@@ -49,3 +49,20 @@ describe("map view", () => {
     expect(v.edges.find((e) => e.to === "warehouse")!.locked).toBe(true);
   });
 });
+
+describe("map routes and direction badges", () => {
+  it("marks places next door with their direction and routes to farther ones", async () => {
+    const { mapView } = await import("../src/world/map");
+    const { allAreas, ZONES } = await import("../src/world/world");
+    const z = ZONES.find((x) => x.id === "oldtown")!;
+    const areas = allAreas().filter((a) => a.zone === "oldtown");
+    const v = mapView(areas, z, "camp_square", ["camp_square", "main_street", "pharmacy", "church"]);
+    const node = (id: string) => v.nodes.find((n) => n.id === id)!;
+    expect(node("church").dir).toBe("west");
+    expect(node("main_street").dir).toBe("east");
+    expect(node("pharmacy").dir).toBeUndefined();
+    expect(node("pharmacy").step).toBe("east");
+    expect(node("pharmacy").steps).toBe(2);
+    expect(node("camp_square").step).toBeUndefined();
+  });
+});

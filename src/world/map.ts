@@ -81,6 +81,11 @@ export interface MapNode {
   unknown?: boolean;
   safe?: boolean;
   hub?: boolean;
+  /** The exit from the player's area that leads straight here, if any ("southwest", "up"). */
+  dir?: Direction;
+  /** The first move toward it along known ways, and how many moves it is. */
+  step?: Direction;
+  steps?: number;
 }
 
 export interface MapEdge {
@@ -133,6 +138,28 @@ export function mapView(
     const p = pos[id];
     if (!p) continue; // exit to another zone
     nodes.push({ id, name: "?", x: p.x, y: p.y, unknown: true });
+  }
+  // Routes from here over known ways (the client pre-fills the first move when a place is clicked).
+  const first = new Map<string, { step: Direction; steps: number }>();
+  const queue: string[] = [current];
+  first.set(current, { step: "in", steps: 0 });
+  while (queue.length) {
+    const id = queue.shift()!;
+    const a = byId.get(id);
+    if (!a || !seen.has(id)) continue;
+    for (const ex of a.exits) {
+      if (first.has(ex.to) || !byId.has(ex.to) || (ex.hidden && !seen.has(ex.to))) continue;
+      const prev = first.get(id)!;
+      first.set(ex.to, { step: id === current ? ex.dir : prev.step, steps: prev.steps + 1 });
+      queue.push(ex.to);
+    }
+  }
+  for (const n of nodes) {
+    const r = first.get(n.id);
+    if (!r || n.current) continue;
+    n.step = r.step;
+    n.steps = r.steps;
+    if (r.steps === 1) n.dir = r.step;
   }
   return {
     zone: zone.id,
