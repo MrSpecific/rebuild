@@ -105,6 +105,21 @@ export interface GameConfig {
     npcAggroRoll: number;
     /** Real ms an NPC waits between its own attacks (ticks and counterattacks alike). */
     npcAttackCooldownMs: number;
+    /** Per attack style: accuracy bonus, armor ignored, and chances of special effects. */
+    styles: Record<string, { accuracy: number; armorPen: number; bleedChance: number; stunChance: number }>;
+    /** Slashing hits on someone with no armor do this much extra. */
+    slashVsUnarmored: number;
+    /** Bleeding: game minutes it lasts and HP lost per game minute. It never takes anyone below 1 HP. */
+    bleedMinutes: number;
+    bleedPerMinute: number;
+    /** Stun: real seconds a stunned fighter can't attack (doubled on a critical blunt hit: knockdown). */
+    stunSeconds: number;
+    /** Defender reactions against melee: parry needs a weapon; block needs hard armor. */
+    parryChance: number;
+    blockChance: number;
+    blockReduction: number;
+    /** Stance trade-offs: attack and defense modifiers. */
+    stances: Record<"defensive" | "normal" | "aggressive", { attack: number; defense: number; parry: number }>;
   };
   knockout: {
     /** Game minutes an NPC stays unconscious after being subdued. */
@@ -147,6 +162,10 @@ export interface GameConfig {
     /** Traders sell at value * markup and buy at value * buyback. */
     markup: number;
     buyback: number;
+  };
+  npcs: {
+    /** Give NPCs random looks and sometimes names (tables in variety.ts). */
+    variety: boolean;
   };
   carry: {
     /** Carry capacity = base + str * perStr (weight units). */
@@ -219,6 +238,26 @@ export const DEFAULT_CONFIG: GameConfig = {
     fleeDc: 8,
     npcAggroRoll: 12,
     npcAttackCooldownMs: 5000,
+    styles: {
+      stab: { accuracy: 0, armorPen: 1, bleedChance: 0.15, stunChance: 0 },
+      slash: { accuracy: 1, armorPen: 0, bleedChance: 0.35, stunChance: 0 },
+      bash: { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0.25 },
+      shoot: { accuracy: 0, armorPen: 1, bleedChance: 0.25, stunChance: 0 },
+      throw: { accuracy: -1, armorPen: 0, bleedChance: 0.1, stunChance: 0.1 },
+      unarmed: { accuracy: 1, armorPen: 0, bleedChance: 0, stunChance: 0.1 },
+    },
+    slashVsUnarmored: 1,
+    bleedMinutes: 12,
+    bleedPerMinute: 0.5,
+    stunSeconds: 6,
+    parryChance: 0.12,
+    blockChance: 0.2,
+    blockReduction: 2,
+    stances: {
+      defensive: { attack: -2, defense: 2, parry: 0.1 },
+      normal: { attack: 0, defense: 0, parry: 0 },
+      aggressive: { attack: 2, defense: -2, parry: -0.05 },
+    },
   },
   knockout: {
     npcMinutes: 120,
@@ -233,6 +272,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
   pvp: { hostileMinutes: 30 },
   trade: { markup: 1.5, buyback: 0.5 },
+  npcs: { variety: true },
   carry: { base: 30, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },

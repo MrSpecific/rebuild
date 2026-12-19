@@ -1,6 +1,7 @@
 // In-memory state of one area, plus helpers. The host loads it from storage,
 // the engine mutates it, and the host saves whatever is marked dirty.
 
+import { applyVariety } from "./variety";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -108,23 +109,20 @@ export class AreaState {
    * Searches the given candidates in order.
    */
   find(query: string, candidates: Entity[]): Entity | undefined {
-    let q = query.trim().toLowerCase();
-    let nth = 1;
-    const m = /^(\d+)\.(.+)$/.exec(q);
-    if (m) {
-      nth = Number(m[1]);
-      q = m[2]!;
-    }
-    q = normalizeTarget(q);
+    const { nth, words, q } = parseQuery(query);
     if (!q) return undefined;
-    const words = q.split(/\s+/);
     let seen = 0;
     for (const e of candidates) {
-      const name = e.name.toLowerCase();
-      const hit = name === q || words.every((w) => e.keywords.some((k) => k.startsWith(w)) || name.includes(w));
-      if (hit && ++seen === nth) return e;
+      if (matches(e, q, words) && ++seen === nth) return e;
     }
     return undefined;
+  }
+
+  /** Every candidate matching a query ("corpses", "dog corpse"). */
+  findAll(query: string, candidates: Entity[]): Entity[] {
+    const { words, q } = parseQuery(query);
+    if (!q) return [];
+    return candidates.filter((e) => matches(e, q, words));
   }
 
   // ---------- Mutation ----------
@@ -162,6 +160,10 @@ export class AreaState {
       ...extra,
     };
     if (e.kind === "npc" && e.npc) e.npc.template = templateId;
+    if (e.kind === "npc" && this.config.npcs.variety && !extra.name) {
+      const taken = new Set(this.entities.size ? [...this.entities.values()].filter((o) => o.kind === "npc").map((o) => o.name.toLowerCase()) : []);
+      applyVariety(e, taken);
+    }
     this.add(e);
     for (const sub of inventory ?? []) this.give(e, templateId === sub ? sub : sub, now);
     if (wield) {
@@ -302,6 +304,49 @@ export function downedHelp(state: AreaState, e: Entity, now: number): string {
     help,
     "While you're down you can still: look, score, say, shout, tell, mail, quests, wait. NPCs leave downed players alone.",
   ].join("\n");
+}
+
+const ORDINALS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, "8th": 8, "9th": 9, "10th": 10,
+};
+
+/** "2.dog", "second dog", "2nd dog", "the rusted crowbar" → which match, and the words to match. */
+export function parseQuery(query: string): { nth: number; words: string[]; q: string } {
+  let q = query.trim().toLowerCase();
+  let nth = 1;
+  const dot = /^(\d+)\.(.+)$/.exec(q);
+  if (dot) {
+    nth = Number(dot[1]);
+    q = dot[2]!;
+  }
+  q = normalizeTarget(q);
+  const words = q.split(/\s+/).filter(Boolean);
+  if (words.length > 1 && ORDINALS[words[0]!]) {
+    nth = ORDINALS[words.shift()!]!;
+    q = words.join(" ");
+  }
+  return { nth, words, q };
+}
+
+/** A word matches a keyword prefix or the name; plurals ("corpses", "boxes") match too. */
+function wordHits(e: Entity, name: string, w: string): boolean {
+  const forms = [w];
+  if (w.length > 3 && w.endsWith("es")) forms.push(w.slice(0, -2));
+  if (w.length > 2 && w.endsWith("s")) forms.push(w.slice(0, -1));
+  return forms.some((f) => e.keywords.some((k) => k.startsWith(f)) || name.includes(f));
+}
+
+function matches(e: Entity, q: string, words: string[]): boolean {
+  const name = e.name.toLowerCase();
+  return name === q || words.every((w) => wordHits(e, name, w));
+}
+
+/** "a feral dog, a feral dog, a rope" → "a feral dog (x2), a rope". */
+export function stackLabels(labels: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const l of labels) counts.set(l, (counts.get(l) ?? 0) + 1);
+  return [...counts].map(([l, n]) => (n > 1 ? `${l} (x${n})` : l));
 }
 
 export function isAwake(e: Entity, now?: number): boolean {

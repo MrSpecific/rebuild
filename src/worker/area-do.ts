@@ -13,7 +13,7 @@ import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
-import { levelFor } from "../engine/combat";
+import { levelFor, readyIn } from "../engine/combat";
 
 const EVENT_KEEP = 500;
 const WEATHER_REFRESH_MS = 30 * 60_000;
@@ -151,6 +151,10 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
+      ...(() => {
+        const r = readyIn(s, p, Date.now(), gameNow(s.config));
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why };
+      })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
   }
@@ -187,7 +191,7 @@ export class AreaDO extends DurableObject<Env> {
       const bundle = s.extract(t.entity);
       const name = e.player ? e.name.toLowerCase() : undefined;
       try {
-        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir);
+        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by);
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
@@ -382,7 +386,7 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- RPC from other areas and the world ----------
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction): Promise<void> {
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown", by?: string): Promise<void> {
     const s = await this.load(areaId);
     const root = s.receive(bundle);
     if (!root) return;
@@ -390,7 +394,7 @@ export class AreaDO extends DurableObject<Env> {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
     }
-    const out = arrive(s, root.id, gameNow(s.config), dir);
+    const out = arrive(s, root.id, gameNow(s.config), dir, how, by);
     // The arriving player sees the room on connect; don't send it twice.
     out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
     await this.process(out);

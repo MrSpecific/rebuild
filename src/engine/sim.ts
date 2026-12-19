@@ -107,6 +107,22 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     addHp(e, cfg.health.regenPerHour * hours);
   }
 
+  // ----- Bleeding: a slow loss that a bandage stops, and never kills on its own -----
+  const bl = e.conditions?.bleeding;
+  if (bl && e.stats) {
+    const from = Math.max(start, bl.since);
+    const to = Math.min(now, bl.until);
+    if (to > from && e.stats.hp > 1) {
+      const loss = Math.min(bl.perMinute * ((to - from) / MINUTE), e.stats.hp - 1);
+      addHp(e, -loss);
+    }
+    if (now >= bl.until) {
+      delete e.conditions!.bleeding;
+      if (e.kind === "player" && e.player?.online) out.to(e.id, "Your wound has stopped bleeding.");
+    }
+    state.touch(e);
+  }
+
   // ----- Waking up -----
   const until = e.conditions?.unconsciousUntil;
   if (until !== undefined && until <= now) {

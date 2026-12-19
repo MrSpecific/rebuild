@@ -25,7 +25,11 @@
   main .me { color: var(--dim); }
   main .sys { color: var(--accent); }
   main .room { color: #e8efd9; }
-  form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); }
+  form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
+  #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--warn, #d9a441); }
+  #cool.stunned { background: var(--bad, #d9534f); }
+  #coolText { padding: .7rem .8rem .7rem 0; color: var(--dim); white-space: nowrap; }
+  form#cmd.cooling > span:first-of-type { color: var(--dim); }
   form#cmd span { padding: .7rem 0 .7rem 1rem; color: var(--accent); }
   form#cmd input { flex: 1; background: transparent; border: 0; color: var(--fg); font: inherit; padding: .7rem; outline: none; }
   #gate { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 1rem; }
@@ -68,6 +72,8 @@
     <form id="cmd" autocomplete="off">
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
+      <span id="coolText" aria-live="off"></span>
+      <div id="cool" aria-hidden="true"></div>
     </form>
   </div>
   <aside id="side">
@@ -149,7 +155,33 @@
     return `<span>${label} <span class="bar ${cls}"><i style="width:${good}%"></i></span></span>`;
   }
 
+  // Combat cooldown: a bar over the input that drains until you can attack again.
+  let coolUntil = 0, coolTotal = 0, coolWhy = "", coolRaf = 0;
+  function cooldown(ms, total, why) {
+    coolUntil = Date.now() + ms;
+    coolTotal = Math.max(total, ms, 1);
+    coolWhy = why;
+    if (!coolRaf) coolRaf = requestAnimationFrame(drawCool);
+  }
+  function drawCool() {
+    const left = coolUntil - Date.now();
+    const form = $("cmd"), bar = $("cool"), text = $("coolText");
+    if (left <= 0) {
+      coolRaf = 0;
+      bar.style.width = "0";
+      text.textContent = "";
+      form.classList.remove("cooling");
+      return;
+    }
+    form.classList.add("cooling");
+    bar.className = coolWhy === "stunned" ? "stunned" : "";
+    bar.style.width = `${Math.min(100, (left / coolTotal) * 100)}%`;
+    text.textContent = `${coolWhy === "stunned" ? "dazed" : "recovering"} ${(left / 1000).toFixed(1)}s`;
+    coolRaf = requestAnimationFrame(drawCool);
+  }
+
   function status(s) {
+    if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     $("status").innerHTML =
       `<span><b>${esc(s.area)}</b> · ${esc(s.zone)}</span><span>Lv ${s.level}</span>` +

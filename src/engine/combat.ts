@@ -2,35 +2,67 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { listName } from "./variety";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
-import type { Entity, Weapon } from "./types";
+import type { AttackStyle, DamageType, Entity, Weapon } from "./types";
 
 export interface AttackOptions {
   /** Pull punches: knock out instead of killing. */
   subdue?: boolean;
   /** Extra attack bonus (a stalked first shot when hunting). */
   bonus?: number;
+  /** Throwing an item instead of using the wielded weapon. */
+  thrown?: Entity;
+  /** How the attacker wants to attack (from the verb: stab, slash, bash, shoot, punch). */
+  style?: AttackStyle;
 }
 
-function weaponOf(state: AreaState, e: Entity): { w: Weapon; name: string; verb: string; item?: Entity } {
+const STYLE_TYPE: Record<AttackStyle, DamageType> = {
+  stab: "pierce", slash: "slash", bash: "blunt", shoot: "ballistic", unarmed: "blunt", throw: "blunt",
+};
+
+const YOU_VERB: Record<AttackStyle, string> = { stab: "stab", slash: "slash", bash: "bash", shoot: "shoot", throw: "hit", unarmed: "punch" };
+const THEY_VERB: Record<AttackStyle, string> = { stab: "stabs", slash: "slashes", bash: "bashes", shoot: "shoots", throw: "hits", unarmed: "punches" };
+
+interface Wielded {
+  w: Weapon;
+  name: string;
+  item?: Entity;
+  /** Natural attack verb for animals (bites, nips). */
+  natural?: string;
+}
+
+function weaponOf(state: AreaState, e: Entity): Wielded {
   const item = state.get(e.equipment?.weapon);
-  if (item?.weapon && item.loc.in === e.id) {
-    return { w: item.weapon, name: item.name, verb: item.weapon.ranged ? "shoots" : "hits", item };
-  }
-  if (e.npc?.attack) return { w: e.npc.attack, name: "", verb: e.npc.attack.verb };
-  return { w: { damage: state.config.combat.unarmed }, name: "", verb: "punches" };
+  if (item?.weapon && item.loc.in === e.id) return { w: item.weapon, name: item.name, item };
+  if (e.npc?.attack) return { w: e.npc.attack, name: "", natural: e.npc.attack.verb };
+  return { w: { damage: state.config.combat.unarmed, styles: ["unarmed"] }, name: "" };
 }
 
-function armorOf(state: AreaState, e: Entity): { soak: number; bulk: number } {
+/** Pick the attack style: what the player asked for if the weapon allows it, else the weapon's default. */
+export function resolveStyle(w: Weapon, requested?: AttackStyle): { style: AttackStyle; fellBack: boolean } {
+  const styles = w.styles?.length ? w.styles : [w.ranged ? "shoot" : "bash"] as AttackStyle[];
+  if (!requested) return { style: styles[0]!, fellBack: false };
+  if (requested === "unarmed") return { style: "unarmed", fellBack: false };
+  if (styles.includes(requested)) return { style: requested, fellBack: false };
+  return { style: styles[0]!, fellBack: true };
+}
+
+function armorOf(state: AreaState, e: Entity): { soak: number; bulk: number; armor?: Entity } {
   const a = state.get(e.equipment?.armor);
-  return a?.armor && a.loc.in === e.id ? { soak: a.armor.soak, bulk: a.armor.bulk ?? 0 } : { soak: 0, bulk: 0 };
+  return a?.armor && a.loc.in === e.id ? { soak: a.armor.soak, bulk: a.armor.bulk ?? 0, armor: a } : { soak: 0, bulk: 0 };
+}
+
+function stanceOf(state: AreaState, e: Entity) {
+  const st = (e.attrs?.stance as "defensive" | "normal" | "aggressive" | undefined) ?? "normal";
+  return state.config.combat.stances[st] ?? state.config.combat.stances.normal;
 }
 
 export function defenseOf(state: AreaState, e: Entity, now: number): number {
   if (!isAwake(e, now) || e.conditions?.bound) return 0;
-  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) - armorOf(state, e).bulk;
+  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) - armorOf(state, e).bulk + stanceOf(state, e).defense;
 }
 
 /** Allies (not the attacker) who hit this target within the assist window. */
@@ -50,29 +82,69 @@ function needsPenalty(state: AreaState, e: Entity): number {
   return p;
 }
 
+/** Real ms until a player can attack again, and why (for the web UI's cooldown bar). */
+export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "stunned" } {
+  const cc = state.config.combat;
+  const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;
+  const swing = Math.max(0, cc.attackCooldownMs - (realNow - last));
+  const stun = Math.max(0, ((e.conditions?.stunnedUntil ?? 0) - gameNow) / state.config.time.scale);
+  if (stun > swing) return { ms: Math.ceil(stun), total: Math.max(Math.ceil(stun), cc.stunSeconds * 1000), why: "stunned" };
+  if (swing > 0) return { ms: swing, total: cc.attackCooldownMs, why: "recovering" };
+  return { ms: 0, total: 0, why: "" };
+}
+
+export function isStunned(e: Entity, now: number): boolean {
+  return (e.conditions?.stunnedUntil ?? 0) > now;
+}
+
 export function attack(state: AreaState, attacker: Entity, target: Entity, now: number, opts: AttackOptions = {}): Out {
   const out = new Out();
   const cfg = state.config;
+  const cc = cfg.combat;
   const stats = attacker.stats!;
-  const { w, name: wName, verb, item } = weaponOf(state, attacker);
+  let { w, name: wName, item, natural } = weaponOf(state, attacker);
+  let style: AttackStyle;
+  if (opts.thrown) {
+    const t = opts.thrown;
+    w = { damage: t.weapon?.damage ?? `1d2+${Math.floor((t.item?.weight ?? 0) / 3)}`, accuracy: t.weapon?.accuracy };
+    wName = t.name;
+    item = t;
+    natural = undefined;
+    style = "throw";
+  } else if (opts.style === "unarmed" && !natural) {
+    w = { damage: cc.unarmed, styles: ["unarmed"] };
+    wName = "";
+    item = undefined;
+    style = "unarmed";
+  } else {
+    const r = resolveStyle(w, opts.style);
+    style = r.style;
+    if (r.fellBack && opts.style && wName) {
+      out.to(attacker.id, `You can't ${opts.style} with ${wName}, so you ${YOU_VERB[style]} instead.`);
+    }
+  }
+  const dtype: DamageType = style === "throw" ? (opts.thrown?.attrs?.blade ? "pierce" : "blunt") : STYLE_TYPE[style];
+  const sm = cc.styles[style] ?? { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0 };
   let dmgExpr = w.damage;
-  let ranged = !!w.ranged;
+  let ranged = style === "shoot" || style === "throw";
 
-  if (ranged && w.ammo) {
+  if (style === "shoot" && w.ammo) {
     if (!state.consume(attacker.id, w.ammo, 1)) {
       out.to(attacker.id, `*Click.* ${capitalize(wName)} is empty, so you swing it like a club.`);
-      dmgExpr = cfg.combat.unarmed;
+      dmgExpr = cc.unarmed;
       ranged = false;
+      style = "bash";
     }
   }
 
   const assisters = assistersOf(state, target, attacker, now);
-  const assist = Math.min(cfg.combat.assistCap, assisters.length * cfg.combat.assistBonus);
+  const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
   let rangedPenalty = 0;
   if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty = cfg.weather.stormRangedPenalty;
 
   const d20 = state.rng.die(20);
-  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + assist + (opts.bonus ?? 0) - needsPenalty(state, attacker) - rangedPenalty;
+  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
+    + stanceOf(state, attacker).attack - needsPenalty(state, attacker) - rangedPenalty;
   const def = defenseOf(state, target, now);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
@@ -90,43 +162,80 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const tName = target.name;
   const aName = capitalize(attacker.name);
-  const withW = wName ? ` with ${wName}` : "";
+  const withW = wName ? (style === "throw" ? ` with a thrown ${wName.replace(/^(a|an|the)\s+/, "")}` : ` with ${wName}`) : "";
   const teamNote = assist ? ` (teamwork +${assist})` : "";
+  const youV = natural && !opts.style ? natural.replace(/s$/, "").replace(/s at$/, " at") : YOU_VERB[style];
+  const theyV = natural && !opts.style ? natural : THEY_VERB[style];
 
   if (!hit) {
-    out.to(attacker.id, `You swing at ${tName}${withW} and miss.${teamNote}`);
-    out.to(target.id, `${aName} attacks you${withW} and misses.`);
-    out.room(`${aName} attacks ${tName}${withW} and misses.`, attacker.id, target.id);
-    out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName}` });
+    const how = ranged ? "goes wide" : `${tName} dodges`;
+    out.to(attacker.id, `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${ranged ? "it goes wide" : "they dodge"}.${teamNote}`);
+    out.to(target.id, `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`);
+    out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
+    out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
     return out;
+  }
+
+  // Defender reactions against melee: parry with a weapon, block with hard armor.
+  const melee = !ranged;
+  const tWeapon = state.get(target.equipment?.weapon);
+  const tArmor = armorOf(state, target);
+  if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id) {
+    const parry = cc.parryChance + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
+    if (state.rng.next() < parry) {
+      out.to(attacker.id, `${capitalize(tName)} parries your ${style === "unarmed" ? "punch" : style} with ${tWeapon.name}!`);
+      out.to(target.id, `You parry ${attacker.name}'s attack with ${tWeapon.name}!`);
+      out.room(`${capitalize(tName)} parries ${attacker.name}'s attack.`, attacker.id, target.id);
+      out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${tName} parried ${attacker.name}`, data: { parry: true } });
+      return out;
+    }
   }
 
   const crit = d20 === 20;
   let dmg = roll(state.rng, dmgExpr) + (ranged ? 0 : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
-  dmg = Math.max(1, dmg - armorOf(state, target).soak);
+  const resist = tArmor.armor?.armor?.resist?.[dtype] ?? 0;
+  let soak = Math.max(0, tArmor.soak + resist - sm.armorPen);
+  if (dtype === "slash" && !tArmor.armor) dmg += cc.slashVsUnarmored;
+  let blocked = false;
+  if (melee && !helpless && tArmor.armor?.armor?.kind === "hard" && state.rng.next() < cc.blockChance) {
+    soak += cc.blockReduction;
+    blocked = true;
+  }
+  dmg = Math.max(1, dmg - soak);
   const ts = target.stats!;
   ts.hp -= dmg;
   state.touch(target);
 
   const critText = crit ? " A critical hit!" : "";
-  const youVerb = verb === "hits" ? "hit" : verb === "shoots" ? "shoot" : verb.replace(/s$/, "").replace(/ at$/, "");
-  out.to(attacker.id, `You ${youVerb} ${tName}${withW} for ${dmg} damage.${critText}${teamNote}`);
-  out.to(target.id, `${aName} ${verb} you${withW} for ${dmg} damage!${critText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
-  out.room(`${aName} ${verb} ${tName}${withW}.${critText}`, attacker.id, target.id);
+  const blockText = blocked ? ` (${tArmor.armor!.name} takes some of it)` : "";
+  out.to(attacker.id, `You ${youV} ${tName}${withW} for ${dmg} damage.${critText}${blockText}${teamNote}`);
+  out.to(target.id, `${aName} ${theyV} you${withW} for ${dmg} damage!${critText}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
+  out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id);
   out.event({
     type: "attack", at: now, actor: attacker.id, target: target.id,
-    text: `${attacker.name} hit ${tName} for ${dmg}`, data: { dmg, weapon: item?.template },
+    text: `${attacker.name} ${theyV} ${tName} for ${dmg}`, data: { dmg, weapon: item?.template, style, type: dtype },
   });
 
   if (ts.hp <= 0) {
-    if (target.kind === "player" || opts.subdue || helpless === false && target.conditions?.bound) {
-      out.merge(knockOut(state, target, now, attacker));
-    } else if (target.kind === "npc" && opts.subdue === undefined && !isAwake(target, now)) {
-      out.merge(kill(state, target, now, attacker));
-    } else {
-      out.merge(kill(state, target, now, attacker));
-    }
+    if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
+    else out.merge(kill(state, target, now, attacker));
+    return out;
+  }
+
+  // Lingering effects.
+  if (sm.bleedChance > 0 && state.rng.next() < sm.bleedChance && !target.conditions?.bleeding) {
+    target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: cc.bleedPerMinute } };
+    out.to(target.id, "You're bleeding! A bandage would stop it.");
+    out.room(`${capitalize(tName)} is bleeding.`, target.id);
+  }
+  const stunChance = sm.stunChance + (crit && dtype === "blunt" ? 1 : 0);
+  if (stunChance > 0 && state.rng.next() < stunChance) {
+    const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);
+    target.conditions = { ...target.conditions, stunnedUntil: now + secs * 1000 * cfg.time.scale };
+    const kd = crit && dtype === "blunt";
+    out.to(target.id, kd ? "You're knocked off your feet, ears ringing!" : "You're dazed!");
+    out.room(kd ? `${capitalize(tName)} is knocked off their feet!` : `${capitalize(tName)} staggers, dazed.`, target.id);
   }
   return out;
 }
@@ -220,28 +329,29 @@ function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): 
 
 export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity {
   const d = state.config.decay;
-  const base = dead.name.replace(/^(a|an|the)\s+/i, "");
+  const who = listName(dead);
+  const base = who.replace(/^(a|an|the)\s+/i, "");
   const animal = ["prey", "predator", "livestock"].includes(dead.npc?.role ?? "");
   const body = animal ? "carcass" : "corpse";
   const corpse = state.add({
     id: `c${dead.id}`,
     kind: "item",
-    name: `the ${body} of ${dead.name}`,
+    name: `the ${body} of ${who}`,
     keywords: [body, "corpse", "body", ...dead.keywords],
     desc: animal
-      ? `The carcass of ${dead.name}. You could 'skin' or 'butcher' it with a blade.`
-      : `The body of ${dead.name}. Search it with 'look in corpse', or 'loot corpse'.`,
+      ? `The carcass of ${who}. You could 'skin' or 'butcher' it with a blade.`
+      : `The body of ${who}. Search it with 'look in corpse', or 'loot corpse'.`,
     loc: dead.loc.area ? { area: dead.loc.area } : { area: state.area.id },
     updatedAt: now,
-    item: { weight: 60, value: 0 },
+    // Carryable if you're strong enough; heavier bodies can be dragged.
+    item: { weight: Number(dead.attrs?.weight ?? Math.max(2, (dead.stats?.maxHp ?? 10) * 3)), value: 0 },
     container: { capacity: 100 },
-    fixed: true,
     decay: {
       startedAt: now,
       stages: [
-        { name: `the ${body} of ${dead.name}`, desc: animal ? `The carcass of ${dead.name}, still fresh. 'skin' or 'butcher' it.` : `The body of ${dead.name}, still fresh.`, hours: d.corpseFreshHours },
-        { name: `the rotting ${body} of ${dead.name}`, desc: `What's left of ${base} is bloated and buzzing with flies.`, hours: d.corpseRottingHours },
-        { name: `a pile of bones`, desc: `Picked-clean bones. Once, ${dead.name}.`, hours: d.corpseBonesHours },
+        { name: `the ${body} of ${who}`, desc: animal ? `The carcass of ${who}, still fresh. 'skin' or 'butcher' it.` : `The body of ${who}, still fresh.`, hours: d.corpseFreshHours },
+        { name: `the rotting ${body} of ${who}`, desc: `What's left of ${base} is bloated and buzzing with flies.`, hours: d.corpseRottingHours },
+        { name: `a pile of bones`, desc: `Picked-clean bones. Once, ${who}.`, hours: d.corpseBonesHours },
       ],
     },
     attrs: {
@@ -261,6 +371,7 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
 export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: number = now): Out {
   const out = new Out();
   if (!npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
+  if (isStunned(npc, now)) return out;
   const cfg = state.config;
   // NPCs pace themselves, so fights give players time to react, flee or call friends.
   const last = npc.attrs?.lastAttackAt as number | undefined;

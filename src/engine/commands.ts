@@ -2,13 +2,14 @@
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { HOUR, MINUTE } from "./config";
-import { attack, grantXp, levelFor, npcTurn } from "./combat";
+import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
-import { PHRASES, VERBS, canonicalize } from "./synonyms";
+import { listName } from "./variety";
+import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
-import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake, minutesUntilWake } from "./state";
+import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
 import type { Direction, Entity } from "./types";
 
 export interface Ctx {
@@ -99,9 +100,11 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const people = things.filter((e) => e.kind === "player");
   const npcs = things.filter((e) => e.kind === "npc");
   const items = things.filter((e) => e.kind === "item");
-  for (const n of npcs) lines.push(`${capitalize(n.name)} is here${describeEntityState(s, n, now)}.`);
+  for (const l of stackLabels(npcs.map((n) => `${capitalize(listName(n))}${describeEntityState(s, n, now)}`))) {
+    lines.push(`${l.replace(/ \(x(\d+)\)$/, "")} ${/ \(x(\d+)\)$/.test(l) ? `is here (x${/ \(x(\d+)\)$/.exec(l)![1]})` : "is here"}.`);
+  }
   for (const p of people) lines.push(`${p.name} is here${describeEntityState(s, p, now)}.`);
-  if (items.length) lines.push(`On the ground: ${items.map((i) => itemLabel(i)).join(", ")}.`);
+  if (items.length) lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).join(", ")}.`);
   if (a.safe) lines.push("(This is a safe place. No fighting here.)");
   return lines.join("\n");
 }
@@ -188,11 +191,19 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
 }
 
 /** Called by the host after a player (or NPC) has been placed in this area. */
-export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction): Out {
+export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown", by?: string): Out {
   const out = new Out();
   const e = s.get(id);
   if (!e) return out;
   const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
+  if (how === "thrown") {
+    out.room(`${capitalize(e.name)} comes flying in${from} and clatters to the ground.`);
+    return out;
+  }
+  if (how === "dragged") {
+    out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? `p:${by.toLowerCase()}` : undefined);
+    return out;
+  }
   out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id);
   out.event({ type: "enter", at: now, actor: e.id, text: `${e.name} arrived${from}` });
   if (e.kind === "player") out.to(e.id, describeRoom(s, e, now));
@@ -258,6 +269,7 @@ const look: Handler = (s, me, args, { now }) => {
     const c = s.find(m[1]!, [...carriedBy(s, me), ...visible(s, me)]);
     if (!c) return say("You don't see that here.", me);
     if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
+    if (c.container?.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
     const inside = s.contents(c.id);
     return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
   }
@@ -281,10 +293,10 @@ const inventory: Handler = (s, me) => {
   const items = carriedBy(s, me);
   if (!items.length) return say("You're carrying nothing.", me);
   const eq = me.equipment ?? {};
-  const lines = items.map((i) => {
+  const lines = stackLabels(items.map((i) => {
     const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.armor ? " (worn)" : "";
-    return `  ${itemLabel(i)}${tag}`;
-  });
+    return `${itemLabel(i)}${tag}`;
+  })).map((l) => `  ${l}`);
   const w = s.carried(me.id).toFixed(1);
   return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${lines.join("\n")}`, me);
 };
@@ -361,6 +373,116 @@ const search: Handler = (s, me, args, ctx) => {
   out.to(me.id, `You search${help ? " with your group" : ""} and find ${qty > 1 ? `${qty} ${found.name}` : found.name}!`);
   out.event({ type: "take", at: now, actor: me.id, target: found.id, text: `${me.name} found ${found.name} while searching` });
   return out;
+};
+
+// ---------- Handling objects ----------
+
+const drag: Handler = (s, me, args, ctx, verb) => {
+  const { now } = ctx;
+  const words = args.trim().split(/\s+/);
+  const last = (words[words.length - 1] ?? "").toLowerCase();
+  const dir = DIRS[last];
+  const what = (dir ? words.slice(0, -1) : words).join(" ").replace(/\b(to|toward|towards)$/i, "").trim();
+  if (!what) return ask(me, verb === "drag" ? "drag" : verb, `${capitalize(verb)} what?`);
+  const t = s.find(what, visible(s, me));
+  if (!t) return say(`You don't see "${what}" here.`, me);
+  if (t.kind === "player") return say("You can't drag other players around. Ask them to 'follow' you.", me);
+  const movableNpc = t.kind === "npc" && (!isAwake(t, now) || t.conditions?.bound || !isAlive(t));
+  if (t.kind === "npc" && !movableNpc) return say(`${capitalize(t.name)} won't let you push them around.`, me);
+  if (t.fixed) return say(`${capitalize(t.name)} won't budge.`, me);
+  if (!dir) {
+    if (verb === "drag") return ask(me, `drag ${what}`, "Drag it which way? (e.g. north, out)");
+    return new Out().to(me.id, `You ${verb} ${t.name} a little way across the ground.`).room(`${me.name} ${verb}s ${t.name} around.`, me.id);
+  }
+  const exit = s.area.exits.find((x) => x.dir === dir);
+  if (!exit) return say("You can't go that way.", me);
+  const tired = travelBlock(s, me);
+  if (tired) return say(tired, me);
+  const helpers = s.groupmatesHere(me);
+  if (exit.needsPeople && helpers.length + 1 < exit.needsPeople) return say(`The way ${dir} is blocked. It needs ${exit.needsPeople} people in your group.`, me);
+  const weight = (t.item?.weight ?? Number(t.attrs?.weight ?? (t.stats?.maxHp ?? 10) * 3)) + s.carried(t.id);
+  const limit = s.capacity(me) * 2 * (1 + helpers.length);
+  if (weight > limit) return say(`${capitalize(t.name)} is too heavy to drag${helpers.length ? "" : " alone. Get your group to help"}.`, me);
+  const out = new Out();
+  spendEnergy(s, me, (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * 2, out);
+  out.to(me.id, `You drag ${t.name} ${dir}.`);
+  out.room(`${me.name} drags ${t.name} away ${dir}.`, me.id);
+  out.transfers.push({ entity: t.id, to: exit.to, dir, how: "dragged", by: me.name });
+  out.transfers.push({ entity: me.id, to: exit.to, dir });
+  out.event({ type: "leave", at: now, actor: me.id, target: t.id, text: `${me.name} dragged ${t.name} ${dir}`, data: { to: exit.to } });
+  return out;
+};
+
+const throwCmd: Handler = (s, me, args, ctx) => {
+  const { now, realNow } = ctx;
+  const m = /^(.+?)(?:\s+(?:at|to|towards?|into)\s+(.+))?$/i.exec(args.trim());
+  if (!m || !m[1]) return ask(me, "throw", "Throw what?");
+  let what = m[1];
+  let at = m[2]?.trim();
+  // "throw knife north"
+  const tail = what.split(/\s+/);
+  if (!at && tail.length > 1 && DIRS[tail[tail.length - 1]!.toLowerCase()]) {
+    at = tail.pop()!;
+    what = tail.join(" ");
+  }
+  const item = s.find(what, carriedBy(s, me));
+  if (!item) return say("You aren't carrying that.", me);
+  if ((item.item?.weight ?? 0) > s.capacity(me) / 3) return say(`${capitalize(item.name)} is too heavy to throw.`, me);
+  const out = new Out();
+  s.unequipIfNeeded(me.id, item.id);
+  const dir = at ? DIRS[at.toLowerCase()] : undefined;
+  if (dir) {
+    const exit = s.area.exits.find((x) => x.dir === dir);
+    if (!exit || exit.needsPeople) {
+      item.loc = { area: s.area.id };
+      s.touch(item);
+      return out.to(me.id, `You throw ${item.name} ${dir}, but it bounces back and lands at your feet.`).room(`${me.name} throws ${item.name}, which bounces back.`, me.id);
+    }
+    item.loc = { area: s.area.id };
+    out.to(me.id, `You hurl ${item.name} ${dir}.`).room(`${me.name} hurls ${item.name} ${dir}.`, me.id);
+    out.transfers.push({ entity: item.id, to: exit.to, dir, how: "thrown" });
+    return out;
+  }
+  item.loc = { area: s.area.id };
+  item.updatedAt = now;
+  s.touch(item);
+  if (!at) return out.to(me.id, `You toss ${item.name} aside.`).room(`${me.name} tosses ${item.name} aside.`, me.id);
+  const t = s.find(at, visible(s, me).filter((e) => e.kind !== "item"));
+  if (!t) return out.to(me.id, `You throw ${item.name} at nothing in particular. It lands nearby.`);
+  const block = pvpBlock(s, me, t);
+  if (block) {
+    item.loc = { in: me.id };
+    return say(block, me);
+  }
+  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
+  if (realNow - lastAt < s.config.combat.attackCooldownMs) {
+    item.loc = { in: me.id };
+    return say("You're still recovering from your last swing.", me);
+  }
+  (me.attrs ??= {}).lastAttackAt = realNow;
+  out.merge(attack(s, me, t, now, { thrown: item }));
+  if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
+    if (t.npc?.skittish && s.rng.next() < s.config.hunting.preyBoltChance) {
+      out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
+      s.remove(t.id);
+    } else if (!t.npc?.skittish) out.merge(npcTurn(s, t, now, realNow));
+  }
+  return out;
+};
+
+const openClose: Handler = (s, me, args, _ctx, verb) => {
+  const opening = verb === "open" || verb === "unlock";
+  const c = s.find(args.trim(), [...visible(s, me), ...carriedBy(s, me)]);
+  if (!args.trim()) return ask(me, verb, `${capitalize(verb)} what?`);
+  if (!c) return say(`You don't see "${args.trim()}" here.`, me);
+  if (!c.container) return say(`You can't ${verb} ${c.name}.`, me);
+  if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
+  if (!!c.container.closed === !opening) return say(`${capitalize(c.name)} is already ${opening ? "open" : "closed"}.`, me);
+  c.container.closed = !opening;
+  s.touch(c);
+  const inside = opening ? s.contents(c.id) : [];
+  const peek = opening ? (inside.length ? ` Inside: ${stackLabels(inside.map(itemLabel)).join(", ")}.` : " It's empty.") : "";
+  return new Out().to(me.id, `You ${verb} ${c.name}.${peek}`).room(`${me.name} ${opening ? "opens" : "closes"} ${c.name}.`, me.id);
 };
 
 // ---------- Hunting, butchering, cooking, fishing ----------
@@ -615,7 +737,9 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
   const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
   const effective = need > 1 ? w / need : w;
   if (s.carried(me.id) + effective > s.capacity(me)) {
-    out.to(me.id, `You can't carry ${item.name}; you're loaded down already.`);
+    out.to(me.id, effective > s.capacity(me)
+      ? `${capitalize(item.name)} is too heavy to carry. You could 'drag ${item.keywords[0]} <direction>' it to the next area.`
+      : `You can't carry ${item.name}; you're loaded down already. Drop something first.`);
     return false;
   }
   // Merge stackables.
@@ -653,12 +777,14 @@ const take: Handler = (s, me, args, { now }) => {
     if (!from.container && !(from.kind === "npc" && (!isAwake(from, now) || from.conditions?.bound))) {
       return say(`You can't take things from ${from.name}.`, me);
     }
+    if (from.container?.closed) return say(`${capitalize(from.name)} is closed. 'open ${from.keywords[0]}' first.`, me);
     pool = s.contents(from.id);
   } else {
     pool = visible(s, me).filter((e) => e.kind === "item");
   }
-  if (what === "all") {
-    const items = pool.filter((e) => e.kind === "item" && !e.fixed);
+  const allOf = /^all\s+(.+)$/.exec(what);
+  if (what === "all" || allOf) {
+    const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed);
     if (!items.length) return say("There's nothing to take.", me);
     for (const i of items) takeOne(s, me, i, from, out, now);
     return out;
@@ -673,7 +799,10 @@ const take: Handler = (s, me, args, { now }) => {
 const drop: Handler = (s, me, args, { now }) => {
   const what = args.trim();
   if (!what) return ask(me, "drop", "Drop what?");
-  const items = what === "all" ? carriedBy(s, me) : [s.find(what, carriedBy(s, me))].filter((x): x is Entity => !!x);
+  const allOf = /^all\s+(.+)$/.exec(what);
+  const items = what === "all" ? carriedBy(s, me)
+    : allOf ? s.findAll(allOf[1]!, carriedBy(s, me))
+    : [s.find(what, carriedBy(s, me))].filter((x): x is Entity => !!x);
   if (!items.length) return say("You aren't carrying that.", me);
   const out = new Out();
   for (const i of items) {
@@ -692,6 +821,7 @@ const put: Handler = (s, me, args, { now }) => {
   if (!m) return say("Put what where? 'put <item> in <container>'", me);
   const c = s.find(m[2]!, [...carriedBy(s, me), ...visible(s, me)]);
   if (!c?.container) return say("You can't put things in that.", me);
+  if (c.container.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
   if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
   const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id) : [s.find(m[1]!, carriedBy(s, me))].filter((x): x is Entity => !!x);
   if (!items.length) return say("You aren't carrying that.", me);
@@ -799,14 +929,17 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   if (t.kind === "npc" && t.npc?.role === "trader" && !t.attrs?.target) {
     // Attacking a trader is allowed but costs: other traders will hear of it (future reputation).
   }
+  if (isStunned(me, now)) return say("You're still reeling and can't fight back yet.", me);
   const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
-  if (realNow - lastAt < s.config.combat.attackCooldownMs) return say("You're still recovering from your last swing.", me);
+  const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
+  if (wait > 0) return say(`You're still recovering from your last swing (${(wait / 1000).toFixed(1)}s).`, me);
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const subdue = verb === "subdue" || verb === "knock";
   const stalked = me.attrs.stalking === t.id;
   delete me.attrs.stalking;
-  const out = attack(s, me, t, now, { subdue, bonus: stalked ? s.config.hunting.stalkBonus : 0 });
+  const style = STYLE_VERBS[verb];
+  const out = attack(s, me, t, now, { subdue, style, bonus: stalked ? s.config.hunting.stalkBonus : 0 });
   if (stalked) out.messages.unshift({ to: [me.id], text: `You strike from cover (+${s.config.hunting.stalkBonus}).` });
   if (t.kind === "player") {
     me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
@@ -823,6 +956,20 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
     }
   }
   return out;
+};
+
+const stance: Handler = (s, me, args) => {
+  const want = args.trim().toLowerCase();
+  const names = Object.keys(s.config.combat.stances);
+  const cur = (me.attrs?.stance as string | undefined) ?? "normal";
+  if (!want) return say(`You're fighting in a ${cur} stance. Options: ${names.join(", ")}.`, me);
+  const pick = names.find((n) => n.startsWith(want));
+  if (!pick) return say(`Stances: ${names.join(", ")}.`, me);
+  (me.attrs ??= {}).stance = pick;
+  s.touch(me);
+  const st = s.config.combat.stances[pick as keyof typeof s.config.combat.stances];
+  const fmt = (n: number) => (n >= 0 ? `+${n}` : String(n));
+  return say(`You shift into a ${pick} stance (attack ${fmt(st.attack)}, defense ${fmt(st.defense)}).`, me);
 };
 
 const bind: Handler = (s, me, args, { now }) => {
@@ -867,6 +1014,8 @@ const bandage: Handler = (s, me, args, { now }) => {
   const helping = target.id !== me.id;
   if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
   target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + heal);
+  const stoppedBleeding = !!target.conditions?.bleeding;
+  if (target.conditions?.bleeding) delete target.conditions.bleeding;
   s.touch(target);
   const out = new Out();
   if (helping) {
@@ -876,6 +1025,7 @@ const bandage: Handler = (s, me, args, { now }) => {
   } else {
     out.to(me.id, `You bandage yourself (+${heal} HP).`).room(`${me.name} bandages their wounds.`, me.id);
   }
+  if (stoppedBleeding) out.to(target.id, "The bleeding stops.");
   return out;
 };
 
@@ -1201,12 +1351,16 @@ const HELP = `Commands:
   Items:     get/take <item> [from <container>], get all, drop <item>, put <item> in <container>,
              give <item> to <name>, wield <weapon>, wear <armor>, remove <item>, eat <food>, drink <drink>
   Fighting:  attack/kill <target>, subdue <target> (knock out), tie <target>, untie <target>, flee
+             stab / slash / bash / shoot / punch / kick <target>, throw <item> at <target>
+             stance defensive|normal|aggressive
              bandage [name], revive <name>, pvp on|off
   Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
   People:    talk <npc>, accept, list, buy <item>, sell <item>
   Making:    recipes, craft/make/build <thing> (e.g. 'build fire', 'craft knife'), tame <animal>
   Wild:      hunt [animal] (track and strike from cover), skin/butcher <carcass>, cook [food|all], fish
-  Items+:    loot <corpse>, use <item>
+  Items+:    loot <corpse>, use <item>, drag <thing> <dir>, push/pull <thing> [dir],
+             throw <item> [at <target> | <dir>], open/close <container>
+             Refer to one of several with 'second corpse' or '2.corpse'; 'get all corpses', 'drop all rags'.
   Survival:  search/forage (explore for supplies), rest, sleep, wake/stand, eat, drink
              Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
   Other:     wait, credits, help
@@ -1222,6 +1376,8 @@ export const COMMANDS: Record<string, Handler> = {
   get: take, take, pick: take, drop, put, give,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
+  ...Object.fromEntries(Object.keys(STYLE_VERBS).map((v) => [v, attackCmd])),
+  stance: stance,
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, follow, claim,
@@ -1236,6 +1392,9 @@ export const COMMANDS: Record<string, Handler> = {
   cook, roast: cook, grill: cook,
   fish, angle: fish,
   loot, use,
+  drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
+  throw: throwCmd, toss: throwCmd, hurl: throwCmd, chuck: throwCmd, lob: throwCmd,
+  open: openClose, close: openClose, shut: openClose,
   build: craft, light: craft,
 };
 

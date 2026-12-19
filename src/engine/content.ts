@@ -68,27 +68,27 @@ export const TEMPLATES: Record<string, Template> = {
   pipe: {
     kind: "item", name: "a length of steel pipe", keywords: ["pipe", "steel"],
     desc: "Heavy and reassuring.", item: { weight: 3, value: 4 },
-    weapon: { damage: "1d6" },
+    weapon: { damage: "1d6", styles: ["bash"] },
   },
   crowbar: {
     kind: "item", name: "a rusted crowbar", keywords: ["crowbar", "bar"],
     desc: "Opens doors. Opens heads.", item: { weight: 3, value: 10 },
-    weapon: { damage: "1d8", accuracy: 1 }, attrs: { pries: true },
+    weapon: { damage: "1d8", accuracy: 1, styles: ["bash", "stab"] }, attrs: { pries: true },
   },
   knife: {
     kind: "item", name: "a kitchen knife", keywords: ["knife", "blade"],
     desc: "Sharpened on concrete until it gleams.", item: { weight: 0.5, value: 6 },
-    weapon: { damage: "1d4+1", accuracy: 2 }, attrs: { blade: true },
+    weapon: { damage: "1d4+1", accuracy: 2, styles: ["stab", "slash"] }, attrs: { blade: true },
   },
   spear: {
     kind: "item", name: "a pipe spear", keywords: ["spear"],
     desc: "A kitchen knife lashed to steel pipe. Crude but long.",
-    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1 }, attrs: { blade: true },
+    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1, styles: ["stab", "bash"] }, attrs: { blade: true },
   },
   pistol: {
     kind: "item", name: "a battered 9mm pistol", keywords: ["pistol", "gun", "9mm"],
     desc: "It still works, mostly.", item: { weight: 1.5, value: 60 },
-    weapon: { damage: "2d6", accuracy: 1, ranged: true, ammo: "ammo_9mm" },
+    weapon: { damage: "2d6", accuracy: 1, ranged: true, ammo: "ammo_9mm", styles: ["shoot", "bash"] },
   },
   ammo_9mm: {
     kind: "item", name: "9mm rounds", keywords: ["ammo", "rounds", "bullets", "9mm"],
@@ -96,12 +96,12 @@ export const TEMPLATES: Record<string, Template> = {
   },
   leather_jacket: {
     kind: "item", name: "a scuffed leather jacket", keywords: ["jacket", "leather"],
-    desc: "Road-worn and thick.", item: { weight: 3, value: 15 }, armor: { soak: 1 },
+    desc: "Road-worn and thick.", item: { weight: 3, value: 15 }, armor: { soak: 1, kind: "soft", resist: { slash: 1 } },
   },
   riot_vest: {
     kind: "item", name: "a cracked riot vest", keywords: ["vest", "riot", "armor"],
     desc: "Stamped POLICE. Heavy, but it stops a knife.",
-    item: { weight: 6, value: 40 }, armor: { soak: 3, bulk: 1 },
+    item: { weight: 6, value: 40 }, armor: { soak: 2, bulk: 1, kind: "hard", resist: { pierce: 1, ballistic: 2, blunt: -1 } },
   },
   filter_cartridge: {
     kind: "item", name: "a water filter cartridge", keywords: ["cartridge", "filter"],
@@ -166,12 +166,12 @@ export const TEMPLATES: Record<string, Template> = {
   bone_knife: {
     kind: "item", name: "a bone knife", keywords: ["knife", "bone", "blade"],
     desc: "A sharpened bone with a rag-wrapped grip. Good enough for skinning.",
-    item: { weight: 0.4, value: 5 }, weapon: { damage: "1d4", accuracy: 1 }, attrs: { blade: true },
+    item: { weight: 0.4, value: 5 }, weapon: { damage: "1d4", accuracy: 1, styles: ["stab", "slash"] }, attrs: { blade: true },
   },
   hide_vest: {
     kind: "item", name: "a stitched hide vest", keywords: ["vest", "hide"],
     desc: "Rough hides laced together with rope. Warm and tough.",
-    item: { weight: 3, value: 18 }, armor: { soak: 1 },
+    item: { weight: 3, value: 18 }, armor: { soak: 1, kind: "soft", resist: { slash: 1, blunt: 1 } },
   },
   fishing_line: {
     kind: "item", name: "a fishing line", keywords: ["line", "fishing", "hook"],
@@ -200,8 +200,8 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a white-tailed deer", keywords: ["deer", "doe", "buck"],
     desc: "Lean and alert, ears swivelling at every sound.",
     stats: npcStats(10, 10, 15, 11, 5),
-    npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d4", verb: "kicks" } },
-    attrs: { yields: { raw_meat: 3, hide: 2, bone: 2 } },
+    npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d4", verb: "kicks", styles: ["bash"] } },
+    attrs: { yields: { raw_meat: 3, hide: 2, bone: 2 }, weight: 55 },
   },
   feral_chicken: {
     kind: "npc", name: "a scrawny chicken", keywords: ["chicken", "hen"],
@@ -235,7 +235,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a feral dog", keywords: ["dog", "feral", "hound"],
     desc: "Ribs showing, teeth bared, it watches you with flat yellow eyes.",
     stats: npcStats(9, 11, 13, 10, 4),
-    npc: { temper: "aggressive", role: "predator", attack: { damage: "1d4", verb: "bites" } },
+    npc: { temper: "aggressive", role: "predator", attack: { damage: "1d4", verb: "bites", styles: ["stab"] } },
     needs: { hunger: 20, thirst: 10 },
     inventory: ["jerky"],
     attrs: { yields: { raw_meat: 1, hide: 1, bone: 1 } },
@@ -244,19 +244,19 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a swarm of rats", keywords: ["rats", "swarm", "rat"],
     desc: "A seething carpet of grey bodies.",
     stats: npcStats(6, 6, 14, 8, 2),
-    npc: { temper: "defensive", role: "predator", attack: { damage: "1d3", verb: "nips" } },
+    npc: { temper: "defensive", role: "predator", attack: { damage: "1d3", verb: "nips", styles: ["stab"] } },
   },
   raider: {
     kind: "npc", name: "a Rust Gang raider", keywords: ["raider", "rust", "gang", "bandit"],
     desc: "Scrap-metal armor, a grin full of broken teeth, and a club with nails in it.",
     stats: npcStats(14, 12, 11, 12, 9),
     npc: {
-      temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at" },
+      temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at", styles: ["bash"] },
       talk: ["\"Your scrap or your teeth, pick one.\""],
     },
     needs: { hunger: 30, thirst: 20 },
     wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "canned_food"],
-    attrs: { faction: "rust_gang" },
+    attrs: { faction: "rust_gang", weight: 70 },
   },
   scavenger: {
     kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
@@ -270,7 +270,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
     desc: "A wiry woman in waders, wrench on her belt. She keeps the camp's water running. Try 'talk mara'.",
     stats: npcStats(16, 11, 11, 12, 14),
-    npc: { temper: "defensive", role: "survivor", attack: { damage: "1d6", verb: "swings her wrench at" } },
+    npc: { temper: "defensive", role: "survivor", attack: { damage: "1d6", verb: "swings a wrench at", styles: ["bash"] } },
     needs: { hunger: 10, thirst: 0 },
     attrs: { quests: ["rats_in_the_pumphouse", "clean_water"] },
   },
@@ -278,7 +278,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "Old Tom", keywords: ["tom", "old", "man", "guard"],
     desc: "A grey-bearded sentry with a hunting rifle he never seems to load. Try 'talk tom'.",
     stats: npcStats(18, 12, 9, 13, 12),
-    npc: { temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs" } },
+    npc: { temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs", styles: ["bash"] } },
     attrs: { quests: ["the_rust_gang"] },
   },
 };

@@ -145,10 +145,10 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 }
 
 /** After the host places a transferred entity in this area. */
-export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction): Outcome {
+export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown", by?: string): Outcome {
   const out = advance(state, now);
   markVisited(state, state.get(id));
-  out.merge(arriveRaw(state, id, now, fromDir));
+  out.merge(arriveRaw(state, id, now, fromDir, how, by));
   return postprocess(state, out);
 }
 

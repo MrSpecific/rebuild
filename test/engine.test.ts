@@ -404,7 +404,7 @@ describe("wildlife and livestock", () => {
     handle(s, a.id, "get grain", ctx());
     handle(s, a.id, "tame chicken", ctx());
     const hen = s.here().find((e) => e.npc?.owner === "Ana")!;
-    expect(hen.name).toBe("Ana's chicken");
+    expect(hen.name).toMatch(/^Ana's .*chicken$/);
     tick(s, T0 + 25 * HOUR);
     expect(s.here().filter((e) => e.template === "egg")).toHaveLength(2);
   });
@@ -546,13 +546,13 @@ describe("hunting, butchering, cooking, fishing", () => {
     const a = player(s, "Ana");
     for (const d of npcs(s, "deer")) s.remove(d.id);
     const o = handle(s, a.id, "hunt deer", ctx());
-    expect(seen(s, o, a.id)).toContain("creep up on a white-tailed deer");
+    expect(seen(s, o, a.id)).toMatch(/creep up on an? [a-z, -]*white-tailed deer/);
     let now = T0;
     for (let i = 0; i < 10 && npcs(s, "deer").length; i++) {
       now += 2000;
       handle(s, a.id, "hunt deer", ctx(now, now));
     }
-    const carcass = s.here().find((e) => e.name.includes("carcass of a white-tailed deer"))!;
+    const carcass = s.here().find((e) => /carcass of an? [a-z, -]*white-tailed deer/.test(e.name))!;
     expect(carcass).toBeDefined();
     expect(seen(s, handle(s, a.id, "skin deer", ctx(now)), a.id)).toContain("2 x an animal hide");
     expect(s.countOf(a.id, "hide")).toBe(2);

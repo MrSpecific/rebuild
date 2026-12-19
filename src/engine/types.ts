@@ -115,6 +115,10 @@ export interface Conditions {
   boundBy?: string;
   dead?: boolean;
   diedAt?: number;
+  /** Bleeding loses HP over time until it stops or is bandaged. */
+  bleeding?: { until: number; perMinute: number; since: number };
+  /** Stunned (game time): can't attack until then. */
+  stunnedUntil?: number;
   /** Resting (sitting) or asleep. Moving or fighting ends it. */
   resting?: "rest" | "sleep";
 }
@@ -129,9 +133,14 @@ export interface ItemProps {
   liftPeople?: number;
 }
 
+export type DamageType = "slash" | "pierce" | "blunt" | "ballistic";
+export type AttackStyle = "stab" | "slash" | "bash" | "shoot" | "throw" | "unarmed";
+
 export interface Weapon {
   /** Dice expression, e.g. "1d6", "2d4+1". */
   damage: string;
+  /** Ways this weapon can be used; the first is the default. */
+  styles?: AttackStyle[];
   /** Added to attack rolls. */
   accuracy?: number;
   ranged?: boolean;
@@ -142,6 +151,10 @@ export interface Weapon {
 export interface Armor {
   /** Damage absorbed per hit. */
   soak: number;
+  /** soft (leather, hide) or hard (plates, riot gear: can block). */
+  kind?: "soft" | "hard";
+  /** Extra soak (or weakness, if negative) against a damage type. */
+  resist?: Partial<Record<DamageType, number>>;
   /** Penalty to defense from bulk. */
   bulk?: number;
 }
@@ -155,6 +168,8 @@ export interface Food {
 
 export interface Container {
   capacity: number;
+  /** Closed containers must be opened before taking or putting things. */
+  closed?: boolean;
   /** Stash containers can be locked to a group. */
   group?: string;
 }
@@ -278,6 +293,9 @@ export interface Transfer {
   entity: EntityId;
   to: AreaId;
   dir?: Direction;
+  /** How a non-player arrives: dragged in by someone, or thrown. */
+  how?: "dragged" | "thrown";
+  by?: string;
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { AttackStyle } from "./types";
 // The synonyms dictionary: plain data, safe to edit. It maps the many ways
 // players phrase things onto the engine's canonical commands and names.
 //
@@ -51,17 +52,25 @@ export const PHRASES: Record<string, string> = {
   "what am i carrying": "inventory",
 };
 
+/** Verbs that attack in a particular style. Each is its own command, so the style survives. */
+export const STYLE_VERBS: Record<string, AttackStyle> = {
+  stab: "stab", jab: "stab", skewer: "stab", impale: "stab", spear: "stab", pierce: "stab",
+  slash: "slash", slice: "slash", cut: "slash", hack: "slash",
+  bash: "bash", club: "bash", smash: "bash", whack: "bash", bludgeon: "bash", clobber: "bash", pummel: "bash",
+  shoot: "shoot", fire: "shoot", snipe: "shoot",
+  punch: "unarmed", kick: "unarmed", headbutt: "unarmed", elbow: "unarmed", slap: "unarmed",
+};
+
 export const VERBS: Record<string, string> = {
   // Fighting
-  stab: "attack", slash: "attack", strike: "attack", punch: "attack", kick: "attack", shoot: "attack",
-  fight: "attack", smash: "attack", bash: "attack", club: "attack", whack: "attack", swing: "attack",
-  murder: "attack", slay: "attack", assault: "attack", fire: "attack", beat: "attack",
+  strike: "attack", fight: "attack", swing: "attack",
+  murder: "attack", slay: "attack", assault: "attack", beat: "attack",
   restrain: "tie", truss: "tie", rope: "tie", release: "free", unbind: "free",
   heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "revive",
   run: "flee", escape: "flee", retreat: "flee",
   // Items
   grab: "take", collect: "take", gather: "take", acquire: "take", snag: "take", pocket: "take",
-  discard: "drop", toss: "drop", ditch: "drop",
+  discard: "drop", ditch: "drop",
   store: "put", stash: "put", place: "put", stow: "put",
   hand: "give", offer: "give",
   don: "wear", wield: "wield", brandish: "wield", ready: "wield", draw: "wield",
@@ -87,7 +96,7 @@ export const VERBS: Record<string, string> = {
   craft: "craft", make: "craft", build: "craft", assemble: "craft", fashion: "craft", forge: "craft", construct: "craft",
   tame: "tame", befriend: "tame", domesticate: "tame", feed: "tame",
   // Moving
-  walk: "go", head: "go", travel: "travel", journey: "travel", climb: "go", move: "go",
+  walk: "go", head: "go", travel: "travel", journey: "travel", climb: "go",
   // Trading
   purchase: "buy", shop: "list", wares: "list", browse: "list", barter: "list", trade: "list", pawn: "sell", vend: "sell",
   // Groups
