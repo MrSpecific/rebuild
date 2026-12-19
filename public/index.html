@@ -14,16 +14,19 @@
     --c-item: #e0b870; --c-dmg: #ff6b5c; --c-heal: #7ee08a; --c-crit: #ffd24a; --c-miss: #7d8a6e;
     --c-say: #ffffff; --c-tell: #d79cf0; --c-mail: #d79cf0; --c-sys: #7d8a6e; --c-warn: #e0a84a;
     --c-good: #8fbf6a; --c-bad: #ff7a5c; --c-xp: #f0d060;
+    /* Text on an accent-coloured button. */
+    --on-accent: #111111;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
   :root[data-theme="light"] {
-    --bg: #f6f3ea; --panel: #ebe6d8; --fg: #2d3326; --dim: #6b7360; --accent: #a8661a;
-    --bad: #b8402a; --good: #3f7a2a; --line: #cfc8b4;
-    --c-title: #8a4f00; --c-desc: #2d3326; --c-exits: #1f6e66; --c-dir: #0f5a52; --c-weather: #3a5a9a;
-    --c-safe: #3f7a2a; --c-npc: #4a4636; --c-hostile: #b8302a; --c-friendly: #2f7a1f; --c-player: #7a3a9a;
-    --c-item: #8a5a00; --c-dmg: #b8302a; --c-heal: #2a8a3a; --c-crit: #a86a00; --c-miss: #8a907e;
-    --c-say: #000000; --c-tell: #7a3a9a; --c-mail: #7a3a9a; --c-sys: #6b7360; --c-warn: #a8661a;
-    --c-good: #3f7a2a; --c-bad: #b8402a; --c-xp: #8a6a00;
+    --bg: #f6f3ea; --panel: #ebe6d8; --fg: #2d3326; --dim: #535a48; --accent: #8a5210;
+    --bad: #9e3522; --good: #33661f; --line: #cfc8b4;
+    --c-title: #7a4500; --c-desc: #2d3326; --c-exits: #1f6e66; --c-dir: #0f5a52; --c-weather: #3a5a9a;
+    --c-safe: #33661f; --c-npc: #4a4636; --c-hostile: #a62a22; --c-friendly: #2a661a; --c-player: #7a3a9a;
+    --c-item: #7a5000; --c-dmg: #a62a22; --c-heal: #1f6e2c; --c-crit: #855300; --c-miss: #5e6452;
+    --c-say: #000000; --c-tell: #7a3a9a; --c-mail: #7a3a9a; --c-sys: #535a48; --c-warn: #8a5210;
+    --c-good: #33661f; --c-bad: #9e3522; --c-xp: #6e5400;
+    --on-accent: #ffffff;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); }
@@ -67,20 +70,29 @@
   .t-warn { color: var(--c-warn); }
   .t-warn::before { content: "! "; }
   .t-good { color: var(--c-good); }
+  .t-opt { color: var(--c-dir); cursor: pointer; text-decoration: underline dotted; }
+  .t-opt:hover { text-decoration: underline; }
+  .t-cmd { color: var(--c-title); font-weight: bold; cursor: pointer; }
+  .t-cmd:hover { text-decoration: underline; }
+  .t-arg { color: var(--c-exits); font-style: italic; }
+  .t-head { color: var(--c-title); font-weight: bold; text-transform: uppercase; letter-spacing: .05em; }
+  .t-note { color: var(--c-sys); font-style: italic; }
+  .t-fire { color: var(--c-crit); font-weight: bold; }
+  .t-fire::before { content: "🔥 "; }
   .t-bad { color: var(--c-bad); }
   .t-xp { color: var(--c-xp); }
   .t-xp::before { content: "★ "; }
   main .sys { color: var(--accent); }
-  main .room { color: #e8efd9; }
+  main .room { color: var(--fg); }
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
-  #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--warn, #d9a441); }
-  #cool.stunned { background: var(--bad, #d9534f); }
+  #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--c-warn); }
+  #cool.stunned { background: var(--bad); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
   #picker.open { display: block; }
   #picker button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--fg);
     font: inherit; padding: .3rem .7rem; cursor: pointer; }
-  #picker button.sel, #picker button:hover { background: var(--line); color: var(--accent); }
+  #picker button.sel, #picker button:hover, #picker button:focus-visible { background: var(--line); color: var(--fg); outline: 1px solid var(--accent); outline-offset: -1px; }
   #picker .hint { color: var(--dim); font-size: .8rem; padding: .2rem .7rem; }
   #coolText { padding: .7rem .8rem .7rem 0; color: var(--dim); white-space: nowrap; }
   form#cmd.cooling > span:first-of-type { color: var(--dim); }
@@ -91,12 +103,15 @@
   #gate h2 { margin-top: 0; color: var(--accent); letter-spacing: .2em; }
   #gate label { display: block; margin: .6rem 0 .2rem; color: var(--dim); }
   #gate input { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg); font: inherit; padding: .5rem; }
-  #gate button { margin-top: 1rem; background: var(--accent); color: #111; border: 0; font: inherit; padding: .5rem 1rem; cursor: pointer; }
+  #gate button { margin-top: 1rem; background: var(--accent); color: var(--on-accent); border: 0; font: inherit; padding: .5rem 1rem; cursor: pointer; }
+  #gate button:hover, #gate button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   #gate .err { color: var(--bad); min-height: 1.2em; margin-top: .5rem; }
-  .region { border: 1px solid var(--line); padding: .7rem; margin: .5rem 0; cursor: pointer; background: var(--bg); width: 100%; text-align: left; color: var(--fg); font: inherit; }
-  .region:hover, .region:focus { border-color: var(--accent); }
-  .region small { color: var(--dim); display: block; margin-top: .3rem; }
-  .region .n { float: right; color: var(--good); }
+  /* Region cards: themed panels, not accent buttons (the #gate prefix beats '#gate button'). */
+  #gate .region { border: 1px solid var(--line); padding: .7rem; margin: .5rem 0; cursor: pointer; background: var(--bg); width: 100%; text-align: left; color: var(--fg); font: inherit; }
+  #gate .region:hover, #gate .region:focus-visible { border-color: var(--accent); background: var(--panel); outline: 2px solid var(--accent); outline-offset: -2px; }
+  #gate .region strong { color: var(--c-title); }
+  #gate .region small { color: var(--fg); opacity: .85; display: block; margin-top: .3rem; }
+  #gate .region .n { float: right; color: var(--c-good); }
   .hidden { display: none !important; }
   #wrap { flex: 1; display: flex; min-height: 0; }
   #term { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -104,13 +119,22 @@
   #side h3 { margin: .6rem .8rem .3rem; font-size: .8rem; letter-spacing: .2em; color: var(--dim); font-weight: normal; }
   #map { width: 100%; height: 320px; display: block; }
   #map text { font-family: inherit; }
+  /* Map colours follow the theme. */
+  #map .m-edge { stroke: var(--dim); } #map .m-faint { stroke: var(--line); }
+  #map .m-dim { fill: var(--dim); }
+  #map .m-unknown { fill: var(--panel); stroke: var(--dim); }
+  #map .m-node { fill: var(--bg); stroke: var(--dim); } #map .m-safe { stroke: var(--c-safe); }
+  #map .m-here { fill: var(--accent); stroke: var(--accent); }
+  #map .m-text { fill: var(--fg); } #map .m-here-text { fill: var(--on-accent); }
   #admin { padding: 0 .8rem .8rem; font-size: .85rem; }
   #admin .row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .4rem 0; }
   #admin button, #admin select, #admin input { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: inherit; padding: .25rem .5rem; }
   #admin button { cursor: pointer; }
-  #admin button:hover { border-color: var(--accent); }
+  #admin button:hover, #admin button:focus-visible { border-color: var(--accent); color: var(--accent); }
+  #admin select:focus-visible, #admin input:focus-visible, #gate input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #admin select { max-width: 200px; }
   header button.toggle { margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--dim); font: inherit; padding: .1rem .6rem; cursor: pointer; }
+  header button.toggle:hover, header button.toggle:focus-visible { color: var(--fg); border-color: var(--accent); }
   @media (max-width: 800px) { #side { position: fixed; right: 0; top: 2.5rem; bottom: 0; z-index: 5; } }
 </style>
 </head>
@@ -206,6 +230,13 @@
       const span = document.createElement("span");
       span.className = `t-${m[1]}`;
       span.textContent = m[2];
+      // Menu options send their number; command names fill the input.
+      if (m[1] === "opt") {
+        const n = /^\s*(\d+)\)/.exec(m[2]);
+        if (n) span.addEventListener("click", () => send(n[1]));
+      } else if (m[1] === "cmd") {
+        span.addEventListener("click", () => { input.value = m[2].replace(/\s*<.*$/, "") + " "; input.focus(); });
+      }
       div.append(span);
       last = m.index + m[0].length;
     }
@@ -283,25 +314,25 @@
       if (!a || !b) continue;
       svg.appendChild(el("line", {
         x1: a.x * U, y1: a.y * U, x2: b.x * U, y2: b.y * U,
-        stroke: b.unknown || a.unknown ? "#3a4434" : "#5c6a50", "stroke-width": 2,
+        class: b.unknown || a.unknown ? "m-edge m-faint" : "m-edge", "stroke-width": 2,
         "stroke-dasharray": e.locked ? "6 4" : "none",
       }));
       const mx = (a.x * 0.62 + b.x * 0.38) * U, my = (a.y * 0.62 + b.y * 0.38) * U;
-      svg.appendChild(el("text", { x: mx, y: my - 3, fill: "#7d8a6e", "font-size": 10, "text-anchor": "middle" }, SHORT[e.dir] + (e.locked ? " 🔒" : "")));
+      svg.appendChild(el("text", { x: mx, y: my - 3, class: "m-dim", "font-size": 10, "text-anchor": "middle" }, SHORT[e.dir] + (e.locked ? " 🔒" : "")));
     }
     for (const n of view.nodes) {
       const g = el("g", {});
       if (n.unknown) {
-        g.appendChild(el("circle", { cx: n.x * U, cy: n.y * U, r: 11, fill: "#141812", stroke: "#3a4434", "stroke-dasharray": "3 3" }));
-        g.appendChild(el("text", { x: n.x * U, y: n.y * U + 4, fill: "#7d8a6e", "font-size": 12, "text-anchor": "middle" }, "?"));
+        g.appendChild(el("circle", { cx: n.x * U, cy: n.y * U, r: 11, class: "m-unknown", "stroke-dasharray": "3 3" }));
+        g.appendChild(el("text", { x: n.x * U, y: n.y * U + 4, class: "m-dim", "font-size": 12, "text-anchor": "middle" }, "?"));
       } else {
         const label = n.name.length > 16 ? n.name.slice(0, 15) + "…" : n.name;
         const w = Math.max(50, label.length * 6.4 + 14);
         g.appendChild(el("rect", {
           x: n.x * U - w / 2, y: n.y * U - 12, width: w, height: 24, rx: 4,
-          fill: n.current ? "#e0a84a" : "#1d2319", stroke: n.current ? "#e0a84a" : n.safe ? "#8fbf6a" : "#5c6a50",
+          class: n.current ? "m-node m-here" : n.safe ? "m-node m-safe" : "m-node",
         }));
-        g.appendChild(el("text", { x: n.x * U, y: n.y * U + 4, fill: n.current ? "#111" : "#c8d3b8", "font-size": 11, "text-anchor": "middle" }, label));
+        g.appendChild(el("text", { x: n.x * U, y: n.y * U + 4, class: n.current ? "m-text m-here-text" : "m-text", "font-size": 11, "text-anchor": "middle" }, label));
         const title = el("title", {}, n.name + (n.current ? " (you are here)" : "") + (n.safe ? " · safe" : ""));
         g.appendChild(title);
       }
