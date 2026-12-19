@@ -1,0 +1,122 @@
+# Rebuild
+
+A text-based online game, part MUD and part tabletop RPG, set in the near future a
+few years after a collapse. Players connect through a terminal in the browser
+(SSH is planned), pick a starting region, and explore, scavenge, trade, hunt and
+fight together. The tone is closer to an old-school fantasy adventure than to
+hardcore survival: needs are gentle, NPCs knock you down rather than kill you,
+and most mechanics reward playing with friends. The world is made of **areas**
+that remember what happens in them: a raider you tie up and leave stays there,
+starves after a few game days, and rots to bones next to their gear. Everything
+runs on a deterministic rules engine; an LLM **game master** for free-form
+actions comes later, behind a clean interface.
+
+## Quick start
+
+You need Node 20 or later. `wrangler dev` runs the Worker and both Durable
+Object classes locally, so no Cloudflare account is needed.
+
+```sh
+npm install
+npm run dev            # wrangler dev, serves http://localhost:8787
+```
+
+1. Open http://localhost:8787, pick a name and password (a new name creates a character), then pick a starting region.
+2. To play a second character, open a second browser window in private/incognito mode (the session is kept per tab) and log in with another name.
+
+Checks:
+
+```sh
+npm test               # vitest: engine, weather and OpenStreetMap import tests
+npm run typecheck      # tsc --noEmit
+npm run smoke          # two-player end-to-end check; needs `npm run dev` running
+```
+
+## Things to try
+
+A short session for two players, Ana and Ben, both starting in **Old Town**:
+
+1. `look`, `score`, `inventory`. You start with food, water, a bandage, a knife and 15 scrap. The status bar shows HP, food, water and energy.
+2. `talk tom` and `talk survivor` in Camp Square for rumours. `list` to see the trader's wares.
+3. Ana: `group invite ben`. Ben: `accept` (or `group accept`), then `follow ana`. Ben now moves when Ana moves.
+4. `north` to the Pump House Yard. `talk mara`, then `accept` to take on "Rats in the Pump House".
+5. `down` into the pump house cellar. `attack rats` together: allies hitting the same target get a teamwork bonus, and the whole group gets kill credit and bonus XP. Swarms come back every few minutes until you have cleared three. If someone is downed, the other can `revive` them or `bandage` them (bandaging someone else heals more).
+6. `up`, `talk mara` to turn in. She then offers "Clean Water": `search` around for rags, and `craft filter` needs both of you in the same place.
+7. Back in Camp Square, `down` into the bunker. `claim locker` for your group, `put beans in locker`, and `sleep` (sleeping indoors restores energy faster). `wake` when rested.
+8. `up`, `east` to Main Street, `south` to the Farm & Feed Store. `get grain`, then `tame chicken`: a tamed chicken lays eggs over time. `get rope` while you're there.
+9. `east` into the fields to hunt rabbits and deer. Hunt them all and the fields stay empty for a while.
+10. From Main Street, `east` to the Overpass. Raiders attack on sight. `subdue raider` knocks one out; `tie raider` with the rope. The roller shutter `east` needs two group members, and so does hauling the generator inside (`get generator`).
+11. `shout` (heard in neighbouring areas), `tell ben ...` (anywhere), `mail send ben Supplies: meet at the bunker` (kept until read), `who`, `news` (world plots), `weather`, `time`.
+12. `regions`, then `travel riverside` to fast travel to the River Landing. It costs energy and food, is blocked mid-fight, and has a 30 minute real-time cooldown.
+
+## Commands
+
+| Group | Commands |
+|---|---|
+| Moving | `n` `s` `e` `w` `ne` `nw` `se` `sw` `u` `d` `in` `out`, `go <dir>`, `flee`, `regions`, `travel <region>` |
+| Looking | `look` / `l`, `look <thing>`, `look in <container>`, `score`, `inventory` / `i`, `quests`, `weather`, `time`, `news`, `credits` |
+| Talking | `say` / `'`, `emote` / `:`, `whisper <name> <msg>`, `shout <msg>`, `tell <name> <msg>`, `who`, `mail`, `mail send <name> <subject>: <msg>`, `mail read <n>`, `mail delete <n>` |
+| Items | `get <item> [from <container>]`, `get all`, `drop`, `put <item> in <container>`, `give <item> to <name>`, `wield`, `wear`, `remove`, `eat`, `drink` |
+| Fighting | `attack` / `kill <target>`, `subdue <target>`, `tie` / `untie <target>`, `bandage [name]`, `revive <name>`, `pvp on` / `pvp off`, `flee` |
+| Together | `group`, `group invite <name>`, `group accept`, `group leave`, `follow <name>` / `follow stop`, `claim locker` |
+| People and animals | `talk <npc>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>` |
+| Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
+
+Anything the parser doesn't know goes to the game master hook. Today that is a
+stub that answers politely.
+
+## Repo layout
+
+```
+public/index.html        web terminal: login, region picker, status bar, WebSocket client
+src/engine/              pure TypeScript rules engine (no Cloudflare imports)
+  types.ts               entities, components, events, outcomes, host requests
+  config.ts              every tunable number, with generous defaults
+  content.ts             item and NPC templates, recipes, search loot tables
+  state.ts               AreaState: entities in one area, lookup, spawning, inventory helpers
+  commands.ts            command parser and handlers
+  combat.ts              d20 combat, knockouts, corpses, XP and shared credit, NPC turns
+  sim.ts                 lazy time-based simulation: needs, energy, decay, wildlife, respawns
+  quests.ts              local quests and world plots (data-driven state machines)
+  gm.ts                  game master contract: GmEffect, GameMaster, NullGameMaster, context bundle
+  engine.ts              public API for hosts: handle, tick, login, logout, arrive, initArea
+  rng.ts                 seeded RNG and dice
+src/worker/
+  index.ts               Worker entry: /api/login, /api/regions, /api/region, /ws routing, static assets
+  area-do.ts             AreaDO: one per area; entities, event log, sockets, transfers, alarms
+  world-do.ts            WorldDO: one per game; accounts, sessions, locations, mail, plots, flags
+  shared.ts              Env, config setup, game clock, stubs, server message types
+src/world/world.ts       seed world: regions (zones) Old Town and Riverside, and their areas
+src/data/weather.ts      procedural weather and the cached Open-Meteo adapter
+src/data/places.ts       OpenStreetMap (Overpass) places turned into linked areas
+scripts/import-osm.ts    npm run world:import: build a world file from OSM around a point
+scripts/smoke.mjs        two-player end-to-end check against wrangler dev
+test/                    vitest suites (engine, weather, places) and an Overpass fixture
+docs/DESIGN.md           architecture and design
+wrangler.jsonc           Worker, assets, Durable Object bindings, vars
+```
+
+## Configuration and tuning
+
+Every game number (time scale, hunger and energy rates, knockout times,
+cooldowns, wildlife growth, trade prices and so on) lives in
+`src/engine/config.ts`. Override any of it without code changes through the
+`CONFIG_JSON` var in `wrangler.jsonc` (or `.dev.vars`), for example
+`{"time":{"scale":8},"travel":{"cooldownMinutes":10}}`.
+
+Other vars: `WEATHER` (`procedural`, the default, or `open-meteo` for real
+weather), and `OLDTOWN_COORDS` / `RIVERSIDE_COORDS` (`"lat,lon"`) to pin the
+starter regions to real places. See [docs/DESIGN.md](docs/DESIGN.md) for real-world
+data, licensing, and how to import a region from OpenStreetMap.
+
+## Design
+
+See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
+mechanics, quests and plots, the game master contract, costs, the roadmap and
+open questions.
+
+## Status
+
+Playable prototype for local testing. Not deployed anywhere, and the repository
+has no remote. The game master is a stub, accounts are name and password only,
+and SSH is not built yet.

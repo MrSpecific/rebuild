@@ -1,0 +1,268 @@
+// The content catalog: item and NPC templates, crafting recipes. Pure data, so
+// it can later move to JSON files or a world-builder tool without code changes.
+
+import type { Entity } from "./types";
+
+export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
+  /** Templates created inside this one (NPC gear, container contents). */
+  inventory?: string[];
+  /** Templates to create and equip. */
+  wield?: string;
+  wear?: string;
+}
+
+export interface Recipe {
+  id: string;
+  /** What you type: "craft bandage". */
+  keywords: string[];
+  makes: string;
+  /** Template ids consumed (repeat an id to need more than one). */
+  uses: string[];
+  /** Template ids needed but not consumed. */
+  tools?: string[];
+  /** Group members (including you) who must be present to help. Rewards teamwork. */
+  people?: number;
+  desc: string;
+}
+
+const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
+
+export const TEMPLATES: Record<string, Template> = {
+  // ---------- Items ----------
+  scrap: {
+    kind: "item", name: "scrap", keywords: ["scrap", "money", "coins"],
+    desc: "Salvaged bolts, wire and circuit boards. Everyone still takes scrap.",
+    item: { weight: 0, value: 1, qty: 1 },
+  },
+  canned_food: {
+    kind: "item", name: "a dented can of beans", keywords: ["can", "beans", "food"],
+    desc: "The label is gone, but it sloshes like beans.",
+    item: { weight: 1, value: 4 }, food: { nutrition: 40, water: 5 },
+  },
+  jerky: {
+    kind: "item", name: "a strip of dog jerky", keywords: ["jerky", "meat", "food"],
+    desc: "Better not to ask.",
+    item: { weight: 0.5, value: 3 }, food: { nutrition: 25, water: -5 },
+  },
+  water_bottle: {
+    kind: "item", name: "a bottle of filtered water", keywords: ["bottle", "water"],
+    desc: "Clear water in a scratched plastic bottle.",
+    item: { weight: 1, value: 5 }, food: { nutrition: 0, water: 50 },
+  },
+  bandage: {
+    kind: "item", name: "a clean bandage", keywords: ["bandage", "gauze"],
+    desc: "A roll of boiled cloth. Heals more when someone else applies it.",
+    item: { weight: 0.2, value: 6 }, attrs: { heals: "2d4+2" },
+  },
+  rag: {
+    kind: "item", name: "a torn rag", keywords: ["rag", "cloth"],
+    desc: "A strip of old shirt.", item: { weight: 0.2, value: 1 },
+  },
+  rope: {
+    kind: "item", name: "a coil of nylon rope", keywords: ["rope", "cord"],
+    desc: "Twenty feet of faded climbing rope. Good for tying things, or people, up.",
+    item: { weight: 2, value: 8 }, attrs: { binds: true },
+  },
+  pipe: {
+    kind: "item", name: "a length of steel pipe", keywords: ["pipe", "steel"],
+    desc: "Heavy and reassuring.", item: { weight: 3, value: 4 },
+    weapon: { damage: "1d6" },
+  },
+  crowbar: {
+    kind: "item", name: "a rusted crowbar", keywords: ["crowbar", "bar"],
+    desc: "Opens doors. Opens heads.", item: { weight: 3, value: 10 },
+    weapon: { damage: "1d8", accuracy: 1 }, attrs: { pries: true },
+  },
+  knife: {
+    kind: "item", name: "a kitchen knife", keywords: ["knife", "blade"],
+    desc: "Sharpened on concrete until it gleams.", item: { weight: 0.5, value: 6 },
+    weapon: { damage: "1d4+1", accuracy: 2 },
+  },
+  spear: {
+    kind: "item", name: "a pipe spear", keywords: ["spear"],
+    desc: "A kitchen knife lashed to steel pipe. Crude but long.",
+    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1 },
+  },
+  pistol: {
+    kind: "item", name: "a battered 9mm pistol", keywords: ["pistol", "gun", "9mm"],
+    desc: "It still works, mostly.", item: { weight: 1.5, value: 60 },
+    weapon: { damage: "2d6", accuracy: 1, ranged: true, ammo: "ammo_9mm" },
+  },
+  ammo_9mm: {
+    kind: "item", name: "9mm rounds", keywords: ["ammo", "rounds", "bullets", "9mm"],
+    desc: "Precious brass.", item: { weight: 0, value: 3, qty: 1 },
+  },
+  leather_jacket: {
+    kind: "item", name: "a scuffed leather jacket", keywords: ["jacket", "leather"],
+    desc: "Road-worn and thick.", item: { weight: 3, value: 15 }, armor: { soak: 1 },
+  },
+  riot_vest: {
+    kind: "item", name: "a cracked riot vest", keywords: ["vest", "riot", "armor"],
+    desc: "Stamped POLICE. Heavy, but it stops a knife.",
+    item: { weight: 6, value: 40 }, armor: { soak: 3, bulk: 1 },
+  },
+  filter_cartridge: {
+    kind: "item", name: "a water filter cartridge", keywords: ["cartridge", "filter"],
+    desc: "Charcoal and mesh in a plastic shell. The pump house needs one.",
+    item: { weight: 1, value: 25 },
+  },
+  generator: {
+    kind: "item", name: "a portable generator", keywords: ["generator", "genny"],
+    desc: "A red, wheeled generator. Far too heavy to drag alone.",
+    item: { weight: 40, value: 150, liftPeople: 2 },
+  },
+  backpack: {
+    kind: "item", name: "a canvas backpack", keywords: ["backpack", "pack", "bag"],
+    desc: "Many pockets.", item: { weight: 1, value: 12 }, container: { capacity: 20 },
+  },
+  locker: {
+    kind: "item", name: "a steel supply locker", keywords: ["locker", "stash"],
+    desc: "A dented locker bolted to the wall. Claim it for your group to share supplies.",
+    item: { weight: 100, value: 0 }, container: { capacity: 200 }, fixed: true,
+  },
+
+  egg: {
+    kind: "item", name: "a brown egg", keywords: ["egg"],
+    desc: "Still warm.", item: { weight: 0.1, value: 2 }, food: { nutrition: 15, water: 2 },
+  },
+  raw_meat: {
+    kind: "item", name: "a cut of raw meat", keywords: ["meat", "raw", "venison"],
+    desc: "Fresh game. Edible raw if you're desperate; better than nothing.",
+    item: { weight: 1, value: 5 }, food: { nutrition: 30, water: 0 },
+  },
+  hide: {
+    kind: "item", name: "an animal hide", keywords: ["hide", "pelt", "skin"],
+    desc: "Rough, but traders pay for it.", item: { weight: 2, value: 8 },
+  },
+  grain: {
+    kind: "item", name: "a handful of feed grain", keywords: ["grain", "feed", "seed"],
+    desc: "Cracked corn from an old feed store. Animals love it.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 5, water: 0 },
+  },
+
+  // ---------- NPCs: animals ----------
+  rabbit: {
+    kind: "npc", name: "a wild rabbit", keywords: ["rabbit", "bunny", "hare"],
+    desc: "A brown rabbit nibbling at weeds pushing through the asphalt.",
+    stats: npcStats(3, 3, 16, 6, 3),
+    npc: { temper: "passive", role: "prey", skittish: true },
+    inventory: ["raw_meat"],
+  },
+  deer: {
+    kind: "npc", name: "a white-tailed deer", keywords: ["deer", "doe", "buck"],
+    desc: "Lean and alert, ears swivelling at every sound.",
+    stats: npcStats(10, 10, 15, 11, 5),
+    npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d4", verb: "kicks" } },
+    inventory: ["raw_meat", "raw_meat", "hide"],
+  },
+  feral_chicken: {
+    kind: "npc", name: "a scrawny chicken", keywords: ["chicken", "hen"],
+    desc: "A half-wild hen scratching in the dirt. With some grain, you could probably 'tame' it.",
+    stats: npcStats(2, 2, 12, 5, 2),
+    npc: {
+      temper: "passive", role: "livestock", skittish: true, tameWith: "grain",
+      produces: { template: "egg", everyHours: 12, max: 4 },
+    },
+    inventory: ["raw_meat"],
+  },
+
+  // ---------- NPCs: people ----------
+  survivor: {
+    kind: "npc", name: "a ragged survivor", keywords: ["survivor", "stranger", "refugee"],
+    desc: "Someone thin and watchful, wrapped in a tarp. They look like they'd talk.",
+    stats: npcStats(10, 9, 11, 10, 11),
+    npc: {
+      temper: "passive", role: "survivor",
+      talk: [
+        "\"The rats under the pump house are getting worse. Mara could use help.\"",
+        "\"Rust Gang hangs around the overpass. Never go there alone.\"",
+        "\"I saw deer out past the rail yard. Don't hunt them all, or there'll be none next month.\"",
+        "\"Some lockers here still lock. Claim one with your crew and keep your stuff safe.\"",
+      ],
+    },
+  },
+
+  // ---------- NPCs ----------
+  feral_dog: {
+    kind: "npc", name: "a feral dog", keywords: ["dog", "feral", "hound"],
+    desc: "Ribs showing, teeth bared, it watches you with flat yellow eyes.",
+    stats: npcStats(9, 11, 13, 10, 4),
+    npc: { temper: "aggressive", role: "predator", attack: { damage: "1d4", verb: "bites" } },
+    needs: { hunger: 20, thirst: 10 },
+    inventory: ["jerky", "hide"],
+  },
+  rat_swarm: {
+    kind: "npc", name: "a swarm of rats", keywords: ["rats", "swarm", "rat"],
+    desc: "A seething carpet of grey bodies.",
+    stats: npcStats(6, 6, 14, 8, 2),
+    npc: { temper: "defensive", role: "predator", attack: { damage: "1d3", verb: "nips" } },
+  },
+  raider: {
+    kind: "npc", name: "a Rust Gang raider", keywords: ["raider", "rust", "gang", "bandit"],
+    desc: "Scrap-metal armor, a grin full of broken teeth, and a club with nails in it.",
+    stats: npcStats(14, 12, 11, 12, 9),
+    npc: {
+      temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at" },
+      talk: ["\"Your scrap or your teeth, pick one.\""],
+    },
+    needs: { hunger: 30, thirst: 20 },
+    wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "canned_food"],
+    attrs: { faction: "rust_gang" },
+  },
+  scavenger: {
+    kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
+    desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see their wares.",
+    stats: npcStats(12, 10, 10, 10, 13),
+    npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""] },
+    needs: { hunger: 10, thirst: 10 },
+    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain"] },
+  },
+  mara: {
+    kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
+    desc: "A wiry woman in waders, wrench on her belt. She keeps the camp's water running. Try 'talk mara'.",
+    stats: npcStats(16, 11, 11, 12, 14),
+    npc: { temper: "defensive", role: "survivor", attack: { damage: "1d6", verb: "swings her wrench at" } },
+    needs: { hunger: 10, thirst: 0 },
+    attrs: { quests: ["rats_in_the_pumphouse", "clean_water"] },
+  },
+  old_tom: {
+    kind: "npc", name: "Old Tom", keywords: ["tom", "old", "man", "guard"],
+    desc: "A grey-bearded sentry with a hunting rifle he never seems to load. Try 'talk tom'.",
+    stats: npcStats(18, 12, 9, 13, 12),
+    npc: { temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs" } },
+    attrs: { quests: ["the_rust_gang"] },
+  },
+};
+
+export const RECIPES: Recipe[] = [
+  {
+    id: "bandage", keywords: ["bandage"], makes: "bandage", uses: ["rag", "rag"],
+    desc: "Two rags make a clean bandage.",
+  },
+  {
+    id: "spear", keywords: ["spear"], makes: "spear", uses: ["pipe", "knife"], tools: ["rope"],
+    desc: "Lash a knife to a pipe with rope (the rope is kept).",
+  },
+  {
+    id: "water_filter", keywords: ["filter", "cartridge"], makes: "filter_cartridge",
+    uses: ["water_bottle", "rag", "scrap"], people: 2,
+    desc: "Two people can pack a filter cartridge from a bottle, a rag and scrap.",
+  },
+];
+
+/** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */
+export const LOOT: Record<string, string[]> = {
+  general: ["scrap", "rag", "canned_food", "water_bottle", "pipe"],
+  food: ["canned_food", "canned_food", "jerky", "water_bottle", "grain"],
+  medical: ["bandage", "bandage", "rag", "water_bottle"],
+  tools: ["rope", "crowbar", "pipe", "knife", "scrap"],
+  scrap: ["scrap", "scrap", "pipe", "rag"],
+  electronics: ["scrap", "scrap", "filter_cartridge"],
+  weapons: ["knife", "pipe", "ammo_9mm", "ammo_9mm", "crowbar"],
+  supplies: ["rope", "rag", "backpack", "canned_food"],
+  knowledge: ["rag", "scrap"],
+  fuel: ["scrap", "water_bottle"],
+  curios: ["scrap", "scrap", "rag"],
+  water: ["water_bottle", "water_bottle"],
+  wild: ["grain", "rag", "water_bottle"],
+};

@@ -1,0 +1,55 @@
+import type { AreaDO } from "./area-do";
+import type { WorldDO } from "./world-do";
+import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
+import { setZoneCoords } from "../world/world";
+
+export interface Env {
+  AREA: DurableObjectNamespace<AreaDO>;
+  WORLD: DurableObjectNamespace<WorldDO>;
+  ASSETS: Fetcher;
+  WEATHER?: string;
+  OLDTOWN_COORDS?: string;
+  RIVERSIDE_COORDS?: string;
+  CONFIG_JSON?: string;
+}
+
+let configured = false;
+let config: GameConfig = DEFAULT_CONFIG;
+
+/** Apply env settings once per isolate. */
+export function setup(env: Env): GameConfig {
+  if (configured) return config;
+  configured = true;
+  for (const [zone, v] of [["oldtown", env.OLDTOWN_COORDS], ["riverside", env.RIVERSIDE_COORDS]] as const) {
+    const m = v ? /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(v) : null;
+    if (m) setZoneCoords(zone, Number(m[1]), Number(m[2]));
+  }
+  if (env.CONFIG_JSON) {
+    try {
+      config = withConfig(JSON.parse(env.CONFIG_JSON));
+    } catch {
+      console.warn("CONFIG_JSON is not valid JSON; using defaults");
+    }
+  }
+  return config;
+}
+
+/** Game time: real time sped up by config.time.scale. */
+export function gameNow(cfg: GameConfig, realMs = Date.now()): number {
+  return Math.floor(realMs * cfg.time.scale);
+}
+
+export function worldStub(env: Env) {
+  return env.WORLD.get(env.WORLD.idFromName("world"));
+}
+
+export function areaStub(env: Env, areaId: string) {
+  return env.AREA.get(env.AREA.idFromName(areaId));
+}
+
+/** Messages the server sends over the WebSocket. */
+export type ServerMsg =
+  | { type: "out"; text: string }
+  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number }
+  | { type: "moved" }
+  | { type: "error"; text: string };

@@ -1,0 +1,250 @@
+// The World Durable Object: one instance for the whole game. It holds the
+// things that span areas: accounts and sessions, where each player is, mail,
+// world plots and world flags. With few players, one object is plenty; it can
+// be split (accounts, mail, plots) later without changing the areas.
+
+import { DurableObject } from "cloudflare:workers";
+import { PLOTS, advancePlot, startPlot, type PlotState } from "../engine/quests";
+import type { GameEvent } from "../engine/types";
+import { ZONES, getArea } from "../world/world";
+import { areaStub, gameNow, setup, type Env } from "./shared";
+
+const NAME_RE = /^[A-Za-z][A-Za-z'-]{1,15}$/;
+
+function b64(buf: ArrayBuffer | Uint8Array): string {
+  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+}
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100_000 },
+    key,
+    256,
+  );
+  return b64(bits);
+}
+
+export interface LoginResult {
+  ok: boolean;
+  error?: string;
+  token?: string;
+  name?: string;
+  /** True if the player still needs to pick a starting region. */
+  needsRegion?: boolean;
+  regions?: RegionInfo[];
+}
+
+export interface RegionInfo {
+  id: string;
+  name: string;
+  desc: string;
+  online: number;
+}
+
+export class WorldDO extends DurableObject<Env> {
+  private sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    setup(env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, display TEXT, salt TEXT, hash TEXT, created INTEGER);
+      CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
+      CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
+      CREATE TABLE IF NOT EXISTS mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT, subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
+      CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
+      CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
+    `);
+  }
+
+  private cfg() {
+    return setup(this.env);
+  }
+
+  // ---------- Accounts ----------
+
+  async login(name: string, password: string): Promise<LoginResult> {
+    if (!NAME_RE.test(name ?? "")) return { ok: false, error: "Names are 2-16 letters (apostrophes and hyphens allowed)." };
+    if (!password || password.length < 4) return { ok: false, error: "Passwords need at least 4 characters." };
+    const key = name.toLowerCase();
+    const display = key.charAt(0).toUpperCase() + key.slice(1);
+    const row = this.sql.exec<{ salt: string; hash: string; display: string }>("SELECT salt, hash, display FROM accounts WHERE name = ?", key).toArray()[0];
+    if (row) {
+      if ((await hashPassword(password, row.salt)) !== row.hash) return { ok: false, error: "Wrong password for that name." };
+    } else {
+      const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+      this.sql.exec("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", key, display, salt, await hashPassword(password, salt), Date.now());
+    }
+    const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
+    this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
+    const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", key).toArray()[0];
+    return { ok: true, token, name: row?.display ?? display, needsRegion: !loc, regions: this.regions() };
+  }
+
+  /** Active players per region, for the region picker. */
+  regions(): RegionInfo[] {
+    const counts = new Map<string, number>();
+    for (const r of this.sql.exec<{ zone: string; n: number }>("SELECT zone, COUNT(*) AS n FROM locations WHERE online = 1 GROUP BY zone")) {
+      counts.set(r.zone, r.n);
+    }
+    return ZONES.map((z) => ({ id: z.id, name: z.name, desc: z.desc, online: counts.get(z.id) ?? 0 }));
+  }
+
+  /** First-time region choice. */
+  chooseRegion(token: string, zoneId: string): { ok: boolean; error?: string } {
+    const s = this.sessionName(token);
+    if (!s) return { ok: false, error: "Session expired. Log in again." };
+    const zone = ZONES.find((z) => z.id === zoneId);
+    if (!zone) return { ok: false, error: "No such region." };
+    const has = this.sql.exec("SELECT 1 FROM locations WHERE name = ?", s).toArray()[0];
+    if (has) return { ok: true };
+    this.sql.exec("INSERT INTO locations VALUES (?, ?, ?, 0, ?)", s, zone.hub, zone.id, Date.now());
+    return { ok: true };
+  }
+
+  private sessionName(token: string): string | undefined {
+    const row = this.sql.exec<{ name: string }>("SELECT name FROM sessions WHERE token = ?", token ?? "").toArray()[0];
+    return row?.name;
+  }
+
+  /** Resolve a session token to a player and the area they are in. */
+  session(token: string): { name: string; display: string; area: string } | undefined {
+    const name = this.sessionName(token);
+    if (!name) return undefined;
+    const row = this.sql.exec<{ area: string; display: string }>(
+      "SELECT l.area AS area, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", name,
+    ).toArray()[0];
+    if (!row) return undefined;
+    return { name, display: row.display, area: getArea(row.area) ? row.area : ZONES[0]!.hub };
+  }
+
+  setLocation(name: string, area: string, online: boolean): void {
+    const zone = getArea(area)?.zone ?? "";
+    this.sql.exec(
+      "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = excluded.updated",
+      name.toLowerCase(), area, zone, online ? 1 : 0, Date.now(),
+    );
+  }
+
+  // ---------- Messaging ----------
+
+  who(): string {
+    const rows = this.sql.exec<{ display: string; area: string }>(
+      "SELECT a.display AS display, l.area AS area FROM locations l JOIN accounts a ON a.name = l.name WHERE l.online = 1 ORDER BY a.display",
+    ).toArray();
+    if (!rows.length) return "Nobody else is around.";
+    const lines = rows.map((r) => `  ${r.display.padEnd(16)} ${getArea(r.area)?.name ?? "somewhere"}`);
+    return `Survivors online (${rows.length}):\n${lines.join("\n")}`;
+  }
+
+  async tell(from: string, to: string, text: string): Promise<string> {
+    const key = to.toLowerCase();
+    const row = this.sql.exec<{ area: string; online: number; display: string }>(
+      "SELECT l.area AS area, l.online AS online, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", key,
+    ).toArray()[0];
+    if (!row) return `Nobody called ${to} has ever been seen.`;
+    if (!row.online) return `${row.display} isn't around. Send them mail instead: 'mail send ${row.display} <subject>: <message>'.`;
+    await areaStub(this.env, row.area).deliver([key], `${from} tells you over the radio, "${text}"`);
+    return `You radio ${row.display}, "${text}"`;
+  }
+
+  async sendMail(from: string, to: string, subject: string, body: string): Promise<string> {
+    const key = to.toLowerCase();
+    const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", key).toArray()[0];
+    if (!acct) return `There's no survivor called ${to}.`;
+    this.sql.exec("INSERT INTO mail (recipient, sender, subject, body, at) VALUES (?, ?, ?, ?, ?)", key, from, subject, body, Date.now());
+    const loc = this.sql.exec<{ area: string; online: number }>("SELECT area, online FROM locations WHERE name = ?", key).toArray()[0];
+    if (loc?.online) await areaStub(this.env, loc.area).deliver([key], `A runner hands you a note from ${from}. ('mail' to read)`);
+    return `Your note to ${acct.display} is on its way.`;
+  }
+
+  listMail(player: string): string {
+    const rows = this.sql.exec<{ id: number; sender: string; subject: string; at: number; read: number }>(
+      "SELECT id, sender, subject, at, read FROM mail WHERE recipient = ? ORDER BY id DESC LIMIT 30", player.toLowerCase(),
+    ).toArray();
+    if (!rows.length) return "Your mailbox is empty.";
+    const lines = rows.map((r) => `  ${String(r.id).padStart(4)} ${r.read ? " " : "*"} ${r.sender.padEnd(14)} ${r.subject}`);
+    return `Mail (* = unread):\n${lines.join("\n")}\n'mail read <n>' to read, 'mail delete <n>' to delete.`;
+  }
+
+  readMail(player: string, id: number): string {
+    const r = this.sql.exec<{ sender: string; subject: string; body: string; at: number }>(
+      "SELECT sender, subject, body, at FROM mail WHERE id = ? AND recipient = ?", id, player.toLowerCase(),
+    ).toArray()[0];
+    if (!r) return "No such letter.";
+    this.sql.exec("UPDATE mail SET read = 1 WHERE id = ?", id);
+    return `From: ${r.sender}\nSubject: ${r.subject}\nSent: ${new Date(r.at).toUTCString()}\n\n${r.body}`;
+  }
+
+  deleteMail(player: string, id: number): string {
+    const n = this.sql.exec("DELETE FROM mail WHERE id = ? AND recipient = ?", id, player.toLowerCase()).rowsWritten;
+    return n ? "Deleted." : "No such letter.";
+  }
+
+  unreadCount(player: string): number {
+    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM mail WHERE recipient = ? AND read = 0", player.toLowerCase()).one().n;
+  }
+
+  // ---------- World plots and flags ----------
+
+  private plotState(id: string): PlotState {
+    const row = this.sql.exec<{ state: string }>("SELECT state FROM plots WHERE id = ?", id).toArray()[0];
+    if (row) return JSON.parse(row.state) as PlotState;
+    const st = startPlot(PLOTS[id]!, gameNow(this.cfg()));
+    this.savePlot(id, st);
+    return st;
+  }
+
+  private savePlot(id: string, st: PlotState): void {
+    this.sql.exec("INSERT INTO plots VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state", id, JSON.stringify(st));
+    const flags = PLOTS[id]?.stages[st.stage]?.flags ?? {};
+    for (const [k, v] of Object.entries(flags)) {
+      this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", k, JSON.stringify(v));
+    }
+  }
+
+  flags(): Record<string, number | string | boolean> {
+    for (const id of Object.keys(PLOTS)) this.plotState(id); // make sure plots exist
+    const out: Record<string, number | string | boolean> = {};
+    for (const r of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) out[r.key] = JSON.parse(r.value);
+    return out;
+  }
+
+  async plotEvent(ev: GameEvent): Promise<void> {
+    await this.runPlots(ev);
+  }
+
+  news(): string {
+    const lines = Object.values(PLOTS).map((p) => `* ${p.title}: ${p.stages[this.plotState(p.id).stage]?.text ?? ""}`);
+    return `News from the wasteland:\n${lines.join("\n")}`;
+  }
+
+  private async runPlots(ev?: GameEvent): Promise<void> {
+    const now = gameNow(this.cfg());
+    for (const def of Object.values(PLOTS)) {
+      const ch = advancePlot(def, this.plotState(def.id), now, ev);
+      if (!ch.changed) continue;
+      this.savePlot(def.id, ch.state);
+      if (ch.announce) await this.broadcast(`[World] ${ch.announce}`);
+    }
+    // Time-based stages need a clock even when nothing happens.
+    const next = await this.ctx.storage.getAlarm();
+    if (!next) await this.ctx.storage.setAlarm(Date.now() + 15 * 60_000);
+  }
+
+  async alarm(): Promise<void> {
+    await this.runPlots();
+  }
+
+  /** Send a line to every online player, area by area. */
+  async broadcast(text: string): Promise<void> {
+    const byArea = new Map<string, string[]>();
+    for (const r of this.sql.exec<{ name: string; area: string }>("SELECT name, area FROM locations WHERE online = 1")) {
+      byArea.set(r.area, [...(byArea.get(r.area) ?? []), r.name]);
+    }
+    await Promise.all([...byArea].map(([area, names]) => areaStub(this.env, area).deliver(names, text)));
+  }
+}

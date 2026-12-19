@@ -1,0 +1,124 @@
+// Public engine API used by hosts (the Area Durable Object, tests, a future
+// local server). All functions are synchronous and deterministic given the
+// AreaState's RNG.
+
+import { npcTurn } from "./combat";
+import { arrive as arriveRaw, describeRoom, runCommand, type Ctx } from "./commands";
+import { PLOTS, plotsCareAbout, questProgress } from "./quests";
+import { advance, onWildlifeKilled } from "./sim";
+import { AreaState, Out, isAlive } from "./state";
+import type { Direction, Entity, Outcome } from "./types";
+
+export { AreaState } from "./state";
+export type { Ctx } from "./commands";
+
+/** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
+function postprocess(state: AreaState, out: Out): Out {
+  for (const ev of out.events) {
+    if ((ev.type === "death" || ev.type === "starve") && ev.data?.spawnedBy) {
+      onWildlifeKilled(state, ev.data.spawnedBy as string);
+    }
+    for (const p of state.onlinePlayers()) {
+      const lines = questProgress(state.quests, p, ev, state.area.id);
+      if (lines.length) {
+        state.touch(p);
+        out.to(p.id, lines.join("\n"));
+      }
+    }
+    if (plotsCareAbout(PLOTS, ev)) out.host.push({ type: "plot", event: ev });
+  }
+  return out;
+}
+
+/** First load of an area: place its fixtures and initial spawns. Safe to call every load. */
+export function initArea(state: AreaState, now: number): void {
+  if (state.initialized) return;
+  for (const t of state.area.fixtures ?? []) state.spawn(t, { area: state.area.id }, now);
+  state.initialized = true;
+  advance(state, now);
+}
+
+export function newPlayer(state: AreaState, name: string, now: number): Entity {
+  const cfg = state.config;
+  const end = 12;
+  const hp = cfg.health.baseHp + (end - 10) * cfg.health.hpPerEnd;
+  const p = state.add({
+    id: `p:${name.toLowerCase()}`,
+    kind: "player",
+    name,
+    keywords: [name.toLowerCase()],
+    desc: `${name}, a survivor with a road-worn look.`,
+    loc: { area: state.area.id },
+    updatedAt: now,
+    stats: { hp, maxHp: hp, str: 12, agi: 12, end, wits: 12 },
+    needs: { hunger: 10, thirst: 10, energy: 100 },
+    conditions: {},
+    equipment: {},
+    player: { online: false, pvp: false, xp: 0, home: state.area.id },
+    attrs: {},
+  });
+  // A generous starting kit.
+  state.give(p, "canned_food", now);
+  state.give(p, "water_bottle", now, 2);
+  state.give(p, "bandage", now);
+  state.give(p, "scrap", now, 15);
+  const knife = state.give(p, "knife", now);
+  p.equipment = { weapon: knife.id };
+  return p;
+}
+
+export function login(state: AreaState, playerId: string, now: number): Outcome {
+  const out = new Out();
+  const p = state.get(playerId);
+  if (!p?.player) return out;
+  p.player.online = true;
+  // Needs paused while offline: restart the clock.
+  if (state.config.needs.pauseWhileOffline) p.updatedAt = now;
+  state.touch(p);
+  out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
+  out.to(p.id, describeRoom(state, p, now));
+  out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
+  return out;
+}
+
+export function logout(state: AreaState, playerId: string, now: number): Outcome {
+  const out = new Out();
+  const p = state.get(playerId);
+  if (!p?.player) return out;
+  // Settle needs up to now, then freeze them.
+  advance(state, now);
+  p.player.online = false;
+  state.touch(p);
+  out.room(`${p.name} beds down somewhere out of sight.`, p.id);
+  out.event({ type: "logout", at: now, actor: p.id, text: `${p.name} disconnected` });
+  return out;
+}
+
+/** Run one line of input from a player. */
+export function handle(state: AreaState, playerId: string, line: string, ctx: Ctx): Outcome {
+  const out = advance(state, ctx.now);
+  const me = state.get(playerId);
+  if (!me) return out;
+  out.merge(runCommand(state, me, line, ctx));
+  return postprocess(state, out);
+}
+
+/** Periodic tick while players are present: simulation plus NPC turns. */
+export function tick(state: AreaState, now: number): Outcome {
+  const out = advance(state, now);
+  if (!state.onlinePlayers().length) return postprocess(state, out);
+  for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
+    if (!state.entities.has(npc.id)) continue;
+    out.merge(npcTurn(state, npc, now));
+  }
+  return postprocess(state, out);
+}
+
+/** After the host places a transferred entity in this area. */
+export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction): Outcome {
+  const out = advance(state, now);
+  out.merge(arriveRaw(state, id, now, fromDir));
+  return postprocess(state, out);
+}
+
+export { describeRoom, advance };

@@ -1,0 +1,315 @@
+// In-memory state of one area, plus helpers. The host loads it from storage,
+// the engine mutates it, and the host saves whatever is marked dirty.
+
+import type { GameConfig } from "./config";
+import { DEFAULT_CONFIG } from "./config";
+import { TEMPLATES } from "./content";
+import { mulberry32, type Rng } from "./rng";
+import type {
+  Zone, AreaDef, Entity, EntityId, GameEvent, HostRequest, Message, Outcome, Transfer, WeatherReport,
+} from "./types";
+import type { QuestDef } from "./quests";
+import { QUESTS } from "./quests";
+
+let idCounter = 0;
+export function newId(prefix = "e"): EntityId {
+  idCounter = (idCounter + 1) % 1_000_000;
+  return `${prefix}${Date.now().toString(36)}${idCounter.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+}
+
+export class AreaState {
+  readonly entities = new Map<EntityId, Entity>();
+  readonly dirty = new Set<EntityId>();
+  readonly removed = new Set<EntityId>();
+  weather?: WeatherReport;
+  /** Neighbouring area names, for exit listings. Filled by the host when known. */
+  neighbourNames: Record<string, string> = {};
+  /** World flags set by world plots, e.g. { rust_gang_strength: 2 }. */
+  worldFlags: Record<string, number | string | boolean> = {};
+  /** All player-facing regions, for 'regions' and 'travel'. Filled by the host. */
+  zones: Zone[] = [];
+  /** Last time a spawner produced something, keyed by spawner index. */
+  spawnClock: Record<string, number> = {};
+  /** Wildlife population per spawner index (fractional; regrows over time). */
+  populations: Record<string, number> = {};
+  /** Game time the area's wildlife was last advanced to. */
+  wildlifeAt?: number;
+
+  /** Small per-area bookkeeping the host persists alongside entities. */
+  /** Fixtures placed (first load done). */
+  initialized = false;
+
+  meta(): { spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean } {
+    return { spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized };
+  }
+
+  loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
+    if (!m) return;
+    this.spawnClock = m.spawnClock ?? {};
+    this.populations = m.populations ?? {};
+    this.wildlifeAt = m.wildlifeAt;
+    this.initialized = !!m.initialized;
+  }
+
+  constructor(
+    public area: AreaDef,
+    public config: GameConfig = DEFAULT_CONFIG,
+    public rng: Rng = mulberry32(Date.now() & 0xffffffff),
+    public quests: Record<string, QuestDef> = QUESTS,
+  ) {}
+
+  // ---------- Lookup ----------
+
+  get(id: EntityId | undefined): Entity | undefined {
+    return id ? this.entities.get(id) : undefined;
+  }
+
+  /** Entities lying directly in the area. */
+  here(): Entity[] {
+    return [...this.entities.values()].filter((e) => e.loc.area === this.area.id);
+  }
+
+  contents(holder: EntityId): Entity[] {
+    return [...this.entities.values()].filter((e) => e.loc.in === holder);
+  }
+
+  /** An entity plus everything nested inside it, depth first. */
+  tree(id: EntityId): Entity[] {
+    const root = this.get(id);
+    if (!root) return [];
+    const out = [root];
+    for (const child of this.contents(id)) out.push(...this.tree(child.id));
+    return out;
+  }
+
+  /** Players in the area who are connected. */
+  onlinePlayers(): Entity[] {
+    return this.here().filter((e) => e.kind === "player" && e.player?.online);
+  }
+
+  playerByName(name: string): Entity | undefined {
+    const n = name.toLowerCase();
+    return this.here().find((e) => e.kind === "player" && e.name.toLowerCase() === n);
+  }
+
+  /** Which area entity is ultimately in (walks up containers). */
+  rootArea(e: Entity): string | undefined {
+    let cur: Entity | undefined = e;
+    for (let i = 0; cur && i < 20; i++) {
+      if (cur.loc.area) return cur.loc.area;
+      cur = this.get(cur.loc.in);
+    }
+    return undefined;
+  }
+
+  /**
+   * Find an entity by what a player typed: "dog", "2.dog", "rusted crowbar", "all" not handled here.
+   * Searches the given candidates in order.
+   */
+  find(query: string, candidates: Entity[]): Entity | undefined {
+    let q = query.trim().toLowerCase().replace(/^(the|a|an)\s+/, "");
+    let nth = 1;
+    const m = /^(\d+)\.(.+)$/.exec(q);
+    if (m) {
+      nth = Number(m[1]);
+      q = m[2]!;
+    }
+    if (!q) return undefined;
+    const words = q.split(/\s+/);
+    let seen = 0;
+    for (const e of candidates) {
+      const name = e.name.toLowerCase();
+      const hit = name === q || words.every((w) => e.keywords.some((k) => k.startsWith(w)) || name.includes(w));
+      if (hit && ++seen === nth) return e;
+    }
+    return undefined;
+  }
+
+  // ---------- Mutation ----------
+
+  touch(e: Entity): void {
+    this.dirty.add(e.id);
+  }
+
+  add(e: Entity): Entity {
+    this.entities.set(e.id, e);
+    this.removed.delete(e.id);
+    this.dirty.add(e.id);
+    return e;
+  }
+
+  remove(id: EntityId): void {
+    for (const e of this.tree(id)) {
+      this.entities.delete(e.id);
+      this.dirty.delete(e.id);
+      this.removed.add(e.id);
+    }
+  }
+
+  /** Create an entity from a template, including its gear. */
+  spawn(templateId: string, loc: Entity["loc"], now: number, extra: Partial<Entity> = {}): Entity {
+    const t = TEMPLATES[templateId];
+    if (!t) throw new Error(`Unknown template ${templateId}`);
+    const { inventory, wield, wear, ...rest } = structuredClone(t);
+    const e: Entity = {
+      ...rest,
+      id: newId(t.kind === "npc" ? "n" : "i"),
+      loc,
+      updatedAt: now,
+      template: templateId,
+      ...extra,
+    };
+    if (e.kind === "npc" && e.npc) e.npc.template = templateId;
+    this.add(e);
+    for (const sub of inventory ?? []) this.give(e, templateId === sub ? sub : sub, now);
+    if (wield) {
+      const w = this.spawn(wield, { in: e.id }, now);
+      e.equipment = { ...e.equipment, weapon: w.id };
+    }
+    if (wear) {
+      const a = this.spawn(wear, { in: e.id }, now);
+      e.equipment = { ...e.equipment, armor: a.id };
+    }
+    return e;
+  }
+
+  /** Put a new item from a template into a holder, merging stacks. */
+  give(holder: Entity, templateId: string, now: number, qty = 1): Entity {
+    const t = TEMPLATES[templateId];
+    if (t?.item?.qty !== undefined) {
+      const stack = this.contents(holder.id).find((c) => c.template === templateId);
+      if (stack?.item) {
+        stack.item.qty = (stack.item.qty ?? 1) + qty;
+        this.touch(stack);
+        return stack;
+      }
+      const e = this.spawn(templateId, { in: holder.id }, now);
+      e.item!.qty = qty;
+      return e;
+    }
+    let last: Entity | undefined;
+    for (let i = 0; i < qty; i++) last = this.spawn(templateId, { in: holder.id }, now);
+    return last!;
+  }
+
+  /** Count of a template held (stack quantity or number of items). */
+  countOf(holder: EntityId, templateId: string): number {
+    return this.contents(holder)
+      .filter((c) => c.template === templateId)
+      .reduce((n, c) => n + (c.item?.qty ?? 1), 0);
+  }
+
+  /** Remove `qty` of a template from a holder. Returns false (and changes nothing) if not enough. */
+  consume(holder: EntityId, templateId: string, qty = 1): boolean {
+    if (this.countOf(holder, templateId) < qty) return false;
+    let left = qty;
+    for (const c of this.contents(holder).filter((x) => x.template === templateId)) {
+      if (left <= 0) break;
+      const have = c.item?.qty ?? 1;
+      if (c.item?.qty !== undefined && have > left) {
+        c.item.qty = have - left;
+        this.touch(c);
+        left = 0;
+      } else {
+        this.unequipIfNeeded(holder, c.id);
+        this.remove(c.id);
+        left -= have;
+      }
+    }
+    return true;
+  }
+
+  unequipIfNeeded(holderId: EntityId, itemId: EntityId): void {
+    const h = this.get(holderId);
+    if (!h?.equipment) return;
+    if (h.equipment.weapon === itemId) delete h.equipment.weapon;
+    if (h.equipment.armor === itemId) delete h.equipment.armor;
+    this.touch(h);
+  }
+
+  /** Total carried weight of everything inside a holder, recursively. */
+  carried(holder: EntityId): number {
+    let w = 0;
+    for (const c of this.contents(holder)) {
+      w += (c.item?.weight ?? 0) * (c.item?.qty ?? 1) + this.carried(c.id);
+    }
+    return w;
+  }
+
+  capacity(e: Entity): number {
+    if (e.container) return e.container.capacity;
+    const str = e.stats?.str ?? 10;
+    return this.config.carry.base + str * this.config.carry.perStr;
+  }
+
+  /** Group members (other than `e`) present and awake in this area. */
+  groupmatesHere(e: Entity): Entity[] {
+    const g = e.player?.group;
+    if (!g) return [];
+    return this.onlinePlayers().filter((p) => p.id !== e.id && p.player?.group === g && isAwake(p));
+  }
+
+  /** Snapshot entities that left the area (for transfer to another Durable Object). */
+  extract(id: EntityId): Entity[] {
+    const t = this.tree(id).map((e) => structuredClone(e));
+    this.remove(id);
+    return t;
+  }
+
+  /** Accept entities from another area. The root gets placed in this area. */
+  receive(bundle: Entity[]): Entity | undefined {
+    const [root, ...rest] = bundle;
+    if (!root) return undefined;
+    root.loc = { area: this.area.id };
+    this.add(root);
+    for (const e of rest) this.add(e);
+    return root;
+  }
+}
+
+export function isAwake(e: Entity, now?: number): boolean {
+  const c = e.conditions;
+  if (!c) return true;
+  if (c.dead) return false;
+  if (c.unconsciousUntil !== undefined && (now === undefined || c.unconsciousUntil > now)) return false;
+  return true;
+}
+
+export function isAlive(e: Entity): boolean {
+  return !e.conditions?.dead;
+}
+
+/** Collects an outcome while a command runs. */
+export class Out implements Outcome {
+  messages: Message[] = [];
+  events: GameEvent[] = [];
+  transfers: Transfer[] = [];
+  host: HostRequest[] = [];
+
+  to(ids: EntityId | EntityId[], text: string): this {
+    this.messages.push({ to: Array.isArray(ids) ? ids : [ids], text });
+    return this;
+  }
+
+  room(text: string, ...except: (EntityId | undefined)[]): this {
+    this.messages.push({ to: "room", except: except.filter((x): x is string => !!x), text });
+    return this;
+  }
+
+  event(e: GameEvent): this {
+    this.events.push(e);
+    return this;
+  }
+
+  merge(o: Outcome): this {
+    this.messages.push(...o.messages);
+    this.events.push(...o.events);
+    this.transfers.push(...o.transfers);
+    this.host.push(...o.host);
+    return this;
+  }
+}
+
+export function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

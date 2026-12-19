@@ -1,0 +1,602 @@
+# Rebuild: design
+
+Status: describes the playable prototype in this repo (December 2026). Prices
+were checked on 2026-12-19 (sources at the end). Sections say what the prototype
+does now and what is planned next.
+
+## 1. Goals, setting and tone
+
+**Setting.** Post-apocalyptic, near future: a few years after "the Collapse".
+Survivors live in walled camps and barge villages among ruins, raiders hold the
+overpasses, and wildlife is moving back into the towns.
+
+**Tone.** Generous. The focus is exploring and adventuring together, in the
+spirit of an old-school fantasy game, not hardcore survival. Needs rise slowly
+and pause while you are offline; NPCs knock players down instead of killing
+them; friends can revive you; PvP is opt-in.
+
+**Goals**
+
+- A text game that mixes a MUX/MUD with a tabletop RPG, played from a terminal in the browser, and later over SSH.
+- Near real-time play: actions are announced to everyone in the same area.
+- A world of **areas**, each with persistent memory: items, NPCs, corpses and history stay where they were left.
+- A robust, deterministic rules engine that is a complete game on its own. An LLM **game master** (GM) is a later layer for free-form actions, behind a clean interface, and never writes state directly.
+- Mechanics that encourage collaboration (section 8), with PvP available for those who want it.
+- Stories at two scales: local quests and world-wide plots that evolve over time (section 9).
+- Real-world data where it adds flavour: real weather and real places, with offline fallbacks (section 11).
+- Every mechanic easy to tune (section 6).
+- Running cost ideally under $10-20 a month for the whole project.
+
+**Non-goals (for now)**
+
+- Large scale. Design for tens of concurrent players, not thousands.
+- Graphics, a map renderer or a mobile app. Text only.
+- An LLM in the loop for routine actions, or LLM-written content that nobody reviews.
+- Strong anti-cheat. Trusted, small community first.
+
+## 2. Architecture
+
+```
+ browser (public/index.html)                 SSH client (later)
+   | POST /api/login, /api/region               |  ssh
+   | GET  /api/regions                          v
+   | WebSocket /ws?token=...            +------------------------+
+   v                                    | SSH bridge (small VPS) |
+ +------------------------------+<--WS--| section 14, option (a) |
+ | Worker  src/worker/index.ts  |       +------------------------+
+ | - static assets (/public)    |
+ | - /api/* -> WorldDO          |
+ | - /ws: token -> area, then   |
+ |   forwards to that AreaDO    |
+ +------+-----------------------+
+        | RPC                          | idFromName(areaId)
+        v                              v
+ +------------------------+     +--------------------------+  +----------------------+
+ | WorldDO "world" (one)  |<--->| AreaDO "camp_square"     |  | AreaDO "pump_yard"   | ... one per area
+ | accounts, sessions,    | RPC | entities, event log,     |<>| (same schema)        |
+ | locations, mail,       |     | hibernating WebSockets,  |  |                      |
+ | plots, flags           |     | alarm only while players |  +----------------------+
+ | alarm every 15 min     |     | are present              |
+ +------------------------+     +-----------+--------------+
+                                            | src/engine (pure TS): handle/tick/arrive
+                                            | GameMaster interface (NullGameMaster today)
+                                            v
+                             Open-Meteo (optional, cached)   LLM API (later)
+```
+
+Two Durable Object classes, both SQLite-backed (`wrangler.jsonc`, migration `v1`):
+
+- **AreaDO**, one per area (`idFromName(areaId)`). It owns everything physically in the area, including the player entities standing there and everything they carry. A DO is single-threaded, so two players cannot pick up the same item, and broadcasting is a loop over `ctx.getWebSockets()`.
+- **WorldDO**, a single instance (`idFromName("world")`), for what spans areas: accounts, sessions, where each player is, mail, world plots and world flags. One object is plenty at this scale; it can be split later (accounts, mail, plots) without touching areas.
+
+The game logic lives in `src/engine/`, plain TypeScript with no Cloudflare
+imports. The DOs only load state, call the engine, deliver its output and save.
+This keeps a move to a single VPS process (Node + SQLite) possible, and lets
+the tests run the whole game in memory.
+
+### 2.1 Login and connection flow
+
+1. The browser loads `public/index.html` from static assets.
+2. `POST /api/login {name, password}` goes to `WorldDO.login`. A new name creates an account (PBKDF2-SHA256, 100,000 iterations, random salt). It returns a session token, `needsRegion`, and the region list with online counts.
+3. A new player picks a region: `POST /api/region {token, region}` stores their location at that region's hub. `GET /api/regions` returns `[{id, name, desc, online}]`.
+4. The client opens `/ws?token=...`. The Worker resolves the token with `WorldDO.session()` to `{name, display, area}` and forwards the upgrade to that area's DO with `X-Area`, `X-Player` and `X-Display` headers.
+5. The AreaDO accepts the socket (Hibernation API, attachment `{name}`), closes any older socket for the same player (code 4001), creates the player with a starter kit if new, or logs them in, marks them online in the WorldDO, and mentions unread mail.
+6. Client messages are JSON `{type: "cmd", line}` or plain text (handy for an SSH bridge), capped at 500 characters. The DO runs `engine.handle()`, which returns an `Outcome`: `messages`, `events`, `transfers` and `host` requests. The DO delivers messages, saves dirty entities and events in one `transactionSync`, performs transfers, runs host requests, sends each touched player a `status` message, and (re)schedules its alarm.
+
+Server messages (`src/worker/shared.ts`): `{type:"out", text}`,
+`{type:"status", hp, maxHp, hunger, thirst, energy, area, zone, level}`,
+`{type:"moved"}`, `{type:"error", text}`. Close codes: 4000 moved, 4001
+connected elsewhere, 4002 not in this area.
+
+### 2.2 Moving between areas
+
+1. The engine validates the exit (energy, hunger, people needed) and returns a `Transfer` for the player and anyone following them.
+2. The source DO extracts the entity with everything it carries (`AreaState.extract`) and calls `receive()` on the destination DO over RPC. The destination places the bundle, marks the player in transit, and announces the arrival. If the destination fails, the bundle is put back and the player is told to try again.
+3. The source updates the WorldDO location, sends `{type:"moved"}` and closes the socket with code **4000**.
+4. The client reconnects at once with the same token. The Worker looks up the new area and routes there; the destination sees an online player arriving and shows the room.
+5. If the client never reconnects (tab closed mid-move), the destination's alarm logs the player out after a 30 second grace period.
+
+Fast travel and fleeing use the same path. Offline players stay as entities in
+the area where they logged out; they are hidden from others and their needs are
+frozen.
+
+## 3. Cloudflare Durable Objects versus a VPS
+
+| | Workers + Durable Objects | One small VPS (Node or Go process + SQLite/Postgres) |
+|---|---|---|
+| Cost at low scale | $5/mo Workers Paid covers it; the Free plan also allows SQLite DOs | about $4-7/mo for the box |
+| Idle cost | none: hibernating sockets accrue no duration, empty areas have no alarms | the box runs 24/7 either way |
+| Ops | no servers, TLS, patching or backups to run; DO SQLite is durable | you run updates, TLS, backups, process supervision |
+| Real-time fan-out | built in per area | built in, all in one process (simplest) |
+| Raw TCP / SSH | not possible on Workers; needs a bridge | native |
+| Cross-area queries | needs a global index (the WorldDO) | trivial: one database |
+| Global ticks | WorldDO alarm plus per-area alarms | a `setInterval` in one process |
+| Local development | `wrangler dev` emulates DOs well | simplest possible |
+| Lock-in | DO APIs are Cloudflare-specific | portable |
+
+**Honest take.** A single VPS process is the simplest mental model for a MUD,
+and does SSH natively. Durable Objects win on idle cost, on ops and on the fit
+between "area" and "object". The costs are sharding (anything global goes
+through the WorldDO) and a bridge for SSH. Because the engine does not import
+Cloudflare APIs, moving to a VPS later means rewriting only `src/worker/`.
+
+## 4. Data model
+
+### 4.1 Entities with optional typed components
+
+Everything in an area (player, NPC, animal, item, corpse, locker) is an
+`Entity` (`src/engine/types.ts`) with a few core fields (`id`, `kind`
+`player|npc|item`, `name`, `keywords`, `desc`, `loc`, `updatedAt`, `template`)
+and optional components: `stats`, `needs`, `conditions`, `item`, `weapon`,
+`armor`, `food`, `container`, `equipment`, `npc` (brain), `player`, `decay`,
+`fixed`, and a free-form `attrs` bag for new features and the GM. New
+mechanics add an optional component rather than a table or migration.
+
+`loc` is either `{area}` (lying in the area) or `{in: entityId}` (carried, or
+inside a container or corpse). Items, NPCs and fixtures are created from
+templates in `src/engine/content.ts`, which is pure data and could move to JSON
+or a builder tool later.
+
+### 4.2 Per-area SQLite (AreaDO)
+
+```sql
+CREATE TABLE entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);   -- whole Entity as JSON
+CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT); -- last 500 kept
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+  -- 'area': this DO's area id; 'state': spawn clocks, wildlife populations, init flag
+```
+
+The area's static definition (name, description, exits, spawners, fixtures,
+tags, zone, coordinates) comes from `src/world/world.ts`, not SQLite, so editing
+the world is a code change reviewed in git. Only what changes at runtime is
+stored. The whole area is loaded into memory on first use; at our scale an area
+holds tens of entities.
+
+### 4.3 WorldDO SQLite
+
+```sql
+CREATE TABLE accounts (name TEXT PRIMARY KEY, display TEXT, salt TEXT, hash TEXT, created INTEGER);
+CREATE TABLE sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
+CREATE TABLE locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
+CREATE TABLE mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT,
+  subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
+CREATE TABLE plots (id TEXT PRIMARY KEY, state TEXT);   -- PlotState JSON per world plot
+CREATE TABLE flags (key TEXT PRIMARY KEY, value TEXT);  -- world flags, e.g. "spawn:raider" = 1.5
+```
+
+`locations` is an index, not the owner: the player entity itself lives in the
+AreaDO. It answers "which DO is this player in", `who`, `tell`, mail delivery,
+region online counts and world broadcasts.
+
+**Ownership rule.** An entity lives in exactly one area. Moving it to another
+area is a transfer (2.2) that removes it from the source and adds it to the
+destination. Group membership is a field on each player (`player.group`); a
+claimed locker stores the group name in `container.group`.
+
+## 5. Events and time
+
+### 5.1 Every change is an event
+
+Handlers mutate the in-memory `AreaState` and return an `Outcome` with
+messages and `GameEvent`s (`enter`, `leave`, `say`, `take`, `attack`,
+`knockout`, `death`, `bind`, `starve`, `decay`, `craft`, `group`, `gm` and
+more). The AreaDO appends events to its log in the same transaction as the
+entity changes. The log gives:
+
+- **Area memory** for the GM context bundle (the last 20 events today; summaries of older events later).
+- **Quest progress**: `engine.postprocess` feeds each event to every online player's quests.
+- **World plots**: events that some plot listens to are forwarded to the WorldDO (`plotsCareAbout`).
+- **Audit**: who did what, for griefing reports and debugging.
+
+### 5.2 Game time
+
+Game time is real time multiplied by `config.time.scale` (4 by default, so a
+game day is 6 real hours). Rates in the config are per game hour. Real-time
+cooldowns (fast travel, attack spam) use real milliseconds so they cannot be
+skipped.
+
+### 5.3 Lazy, time-based simulation
+
+Nothing ticks while an area is empty. State stores timestamps and rates, and
+`advance(state, now)` (`src/engine/sim.ts`) works out in closed form everything
+that would have happened since each entity's `updatedAt`: needs, regeneration,
+energy, starvation and the time of death, waking up, decay stages, livestock
+production, wildlife regrowth and respawns. It runs on every command, arrival
+and tick.
+
+The AreaDO sets an alarm every `tickMs` (6 s) **only while players are
+present**, for NPC turns (aggressive raiders and dogs attack, defenders fight
+back). When the last player leaves, the alarm is deleted and the area costs
+nothing until someone returns, at which point `advance` catches it up.
+
+**Worked example (a passing test in `test/engine.test.ts`).**
+
+1. Ana subdues a raider at the overpass (`subdue raider`): at 0 HP it is knocked out for 120 game minutes instead of killed.
+2. `tie raider` uses their rope: the raider is `bound`. They log out.
+3. Free NPCs forage for themselves, but a bound one cannot: its hunger rises at half a player's rate. Two game days later it is awake, still tied up, and hungry.
+4. Once hunger reaches 100 it loses 2 HP per game hour. `advance` computes the exact time of death, turns it into a corpse holding its pipe and jacket, and emits a `starve` event. Here that happens within a week.
+5. The corpse rots: fresh (24 game hours), rotting (72), bones (168). Then the bones crumble and the gear is left on the ground for the next scavenger.
+
+All of that resolves in one `advance` call when someone next enters the area,
+however long it has been empty.
+
+## 6. Tunable mechanics
+
+Every number lives in `src/engine/config.ts` (`DEFAULT_CONFIG`) with generous
+defaults. A host overrides any of them with `withConfig()`; the Worker reads the
+`CONFIG_JSON` var, a partial config merged section by section, e.g.
+`{"time":{"scale":8},"needs":{"hungerPerHour":2}}`. Key defaults:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `time.scale` | 4 | game time runs 4x real time (game day = 6 real hours) |
+| `time.tickMs` | 6000 | real ms between NPC turns in an occupied area |
+| `needs.hungerPerHour` / `thirstPerHour` | 100/72, 100/48 | full to starving in 3 game days, parched in 2 |
+| `needs.playerStarveDamagePerHour` | 0 | players never starve to death |
+| `needs.pauseWhileOffline` | true | needs freeze while you are logged out |
+| `energy.perMove` (+`outdoorExtra`) | 2 (+1) | energy per step |
+| `energy.restPerHour` / `sleepPerHour` | 25 / 50 | recovery; x1.5 indoors or in a safe area |
+| `energy.minToMove` / `tooHungryToMove` | 5 / 95 | below or above these you must stop |
+| `explore.searchCooldownMinutes` | 120 | per player per area, game minutes |
+| `health.regenPerHour` | 6 | HP per game hour (+10 while asleep) |
+| `knockout.playerMinutes` / `npcMinutes` | 10 / 120 | game minutes down |
+| `knockout.reviveFraction` | 0.5 | HP restored when a friend revives you |
+| `knockout.npcsSpareDowned` | true | NPCs never attack downed players |
+| `combat.attackCooldownMs` | 1500 | real ms between attacks |
+| `combat.assistBonus` / `assistCap` | +2 / +6 | teamwork bonus per ally on the same target |
+| `xp.groupBonusPerMember` | 0.1 | +10% kill XP per other group member credited |
+| `travel.cooldownMinutes` | 30 | real minutes between fast travels |
+| `energy.travelCost` / `travelHunger` | 30 / 15 | fast travel cost in energy, and hunger and thirst |
+| `wildlife.growthPerDay` / `migrationPerDay` | 0.35 / 0.25 | logistic regrowth rate, animals wandering in per game day |
+| `trade.markup` / `buyback` | 1.5 / 0.5 | trader sell and buy multipliers |
+| `decay.corpseFresh/Rotting/BonesHours` | 24 / 72 / 168 | corpse stages |
+
+## 7. Core mechanics
+
+### 7.1 Vitals: health, hunger, thirst, energy
+
+- **Health** regenerates while not starving, faster asleep. Level-ups raise max HP and heal fully.
+- **Hunger and thirst** rise per game hour (faster outdoors in cold or heat). Above 70 you get a warning and a small combat penalty.
+- **Energy** drains slowly while awake, and each step costs energy (more outdoors). Below 25 you are warned and fight worse.
+- **Forced stops.** Slow travel needs breaks: with energy under 5, or hunger or thirst at 95+, you cannot walk on (and cannot follow your group) until you `rest`, `sleep`, `eat` or `drink`. Resting and sleeping restore energy, better under a roof or in a safe area; moving or fighting ends it.
+- **Search and forage.** `search` (also `forage`, `scavenge`, `explore`) rolls d20 + wits modifier + 1 per groupmate present against DC 9, and draws from a loot table picked by the area's `loot:*` tags (food, medical, tools, weapons, supplies, water, wild...). Each player can search each area once per 120 game minutes, so exploring new places pays.
+- **Offline.** Needs pause while you are logged out; you come back as you left.
+
+Planned: spoilage of raw food, sickness, temperature and clothing, campfires.
+
+### 7.2 Combat and death
+
+Tabletop style (`src/engine/combat.ts`): d20 + strength (melee) or agility
+(ranged) modifier + weapon accuracy + assist bonus, against 10 + agility
+modifier minus armour bulk. Damage is a dice expression minus armour soak; a
+natural 20 is a critical. Ranged weapons use ammo and suffer in storms.
+Helpless (unconscious or bound) targets are hit automatically.
+
+- **NPCs never kill players.** At 0 HP a player is **downed** for 10 game minutes, NPCs leave them alone, and a friend can `revive` them at half HP.
+- **NPCs die** and leave a corpse holding their belongings. `subdue` knocks them out instead, so they can be tied up, questioned (later, by the GM) or let go.
+- **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
+- `flee` runs through a random exit on d20 + agility vs 8.
+
+### 7.3 NPCs and animals
+
+`npc.role` is one of `raider`, `trader`, `survivor`, `guard` (people) or
+`prey`, `predator`, `livestock` (animals). `npc.temper` is `aggressive`
+(attacks on sight), `defensive` (fights back) or `passive`.
+
+- **Raiders** (the Rust Gang) attack on sight, carry scrap and gear, and belong to a faction that a world plot tracks.
+- **Traders** sell from a list (`list`, `buy`) at value x 1.5 and buy anything at value x 0.5 (`sell`), paid in scrap.
+- **Survivors and guards** offer rumours and quests through `talk`.
+- **Prey** (rabbits, deer) is skittish: if it survives a hit it bolts and is gone. **Predators** (feral dogs, rat swarms) bite back.
+- **Hunting and wildlife populations.** A spawner can be marked `wildlife: {capacity}`. Each such spawner keeps a population; each kill lowers it, and the number of animals present is capped by it. The population regrows logistically (`growth * P * (1 - P/K)`) plus a migration trickle, integrated in one-day steps when the area next wakes. Hunt the fields out and they stay quiet for days; leave them alone and they refill.
+- **Livestock.** `tame chicken` with grain (or `give grain to chicken`) makes it yours: it stops being skittish, cannot be attacked by its owner, and lays an egg every 12 game hours, up to 4 lying around.
+- **Respawns.** Non-wildlife spawners refill after `respawnMinutes` of game time, scaled by world flags (`spawn:<template>`).
+
+Planned: NPC movement between areas, faction reputation (attacking traders has
+consequences), raids on camps, feeding and breeding livestock, pens in bases.
+
+### 7.4 Regions and fast travel
+
+The world is split into **regions** (`Zone` in `types.ts`): today **Old Town**
+(hub: Camp Square) and **Riverside** (hub: River Landing). At sign-up a new
+player picks a region from a list showing how many players are online in each
+(`WorldDO.regions()` counts online rows in `locations`), and starts at its hub.
+
+`regions` lists them in game; `travel <region>` fast travels to a hub. It is
+limited: a 30 minute **real-time** cooldown (so it cannot be skipped by idling
+offline), refused while anything is fighting you, and it costs 30 energy plus 15
+hunger and thirst. Within a region you walk.
+
+Planned: roads between regions that can be walked the slow way, travel
+encounters, and generated regions from real places (section 11).
+
+### 7.5 Items, crafting and trade
+
+Inventory has a weight limit (30 + 3 x strength). Weapons and armour are
+equipped with `wield` and `wear`. Stackable items (scrap, ammo) merge. Recipes
+(`craft`, `recipes`): bandage from two rags, a pipe spear (knife + pipe, rope as
+a tool), and a water filter cartridge that needs two people. Scrap is the
+currency.
+
+## 8. Collaboration
+
+The owner's direction is that collaboration is encouraged by mechanics, while
+PvP stays possible for those who opt in. In the prototype:
+
+| Mechanic | How it works |
+|---|---|
+| Groups | `group invite`, `accept`, `group leave`. Shown in `look` and `score`. |
+| Follow | `follow <name>`: you move when they move (if you have the energy). |
+| Teamwork bonus | +2 to hit per ally who hit the same target in the last 4 game minutes, up to +6. |
+| Shared credit | Everyone who hit a target, and the group members present, get kill XP and quest credit. |
+| Group XP bonus | +10% XP per other credited group member. |
+| Heavy items | Items with `liftPeople` (the generator) need that many group members present; the weight is shared. |
+| Exits for two | Exits with `needsPeople` (the overpass roller shutter) need that many group members. |
+| Co-op crafting | Recipes with `people: 2` (the water filter) need a groupmate present; helpers get XP. |
+| Group lockers | `claim locker` locks a fixed locker to your group; only members can take from or put into it. |
+| Helping heals more | Bandaging someone else heals 1.5x and gives XP; `revive` a downed friend for XP. |
+| Searching together | Each groupmate present adds +1 to search rolls. |
+| Quests built for two | Mara's quests ask you to bring friends and need a second person to craft. |
+
+Planned: group bases (claimable areas with storage, defences and building),
+shared group quests and a group chat channel.
+
+## 9. Quests and world plots
+
+Both are data-driven state machines fed by game events (`src/engine/quests.ts`).
+
+**Local quests** (`QuestDef`): a giver NPC (by template) offers them through
+`talk`; `accept` takes one on; `quests` shows progress. Objectives are `kill`
+(credited through shared kill credit, so the whole group progresses), `collect`
+(checked at turn-in) and `visit`. Progress is stored on the player entity, so
+it travels with them between areas. Quests can require earlier ones. Rewards
+are XP, scrap and items. Seed quests: "Rats in the Pump House" and "Clean
+Water" (Mara), "The Rust Gang" (Old Tom).
+
+**World plots** (`PlotDef`): stages with text (shown by `news`), an optional
+announcement broadcast to every online player, world flags set on entry, and
+transitions triggered by `count` (N matching events anywhere in the world, e.g.
+10 raider deaths) or `time` (hours in the stage). The WorldDO holds each plot's
+state, receives forwarded events from areas, and checks time triggers on an
+alarm every 15 minutes. Areas read world flags every 10 minutes; today flags
+scale spawns (`spawn:raider` 1.5 while the Rust Gang is rising, 0.5 once it is
+scattered). Seed plot: the Rust Gang (rising, scattered, regrouping).
+
+Planned: flags that change descriptions, prices and exits; plot-specific
+quests; the GM authoring new plot definitions for review and nudging stages
+with the `advance_plot` effect.
+
+## 10. Messaging
+
+| Command | Reach | How |
+|---|---|---|
+| `say`, `'` | the area | engine message to the room |
+| `emote`, `:` | the area | free-form action text |
+| `whisper <name>` | one player in the area | others see that you whispered |
+| `shout` | the area and every area its exits lead to | host request; neighbouring AreaDOs' `hear()` |
+| `tell <name>` | anywhere, if online | WorldDO looks up the location and calls `deliver()` on that AreaDO; suggests mail if offline |
+| `mail send <name> <subject>: <body>` | persistent | stored in the WorldDO `mail` table; delivered to offline players; online recipients get a notice; unread count shown at login |
+| `who`, `news` | world | WorldDO |
+
+Planned: group and region channels, notice boards in camps, mail with attached
+items (needs a courier mechanic).
+
+## 11. Real-world data
+
+Both adapters are optional, cached, and fall back to procedural content, so the
+game works offline and costs nothing by default. `credits` shows the
+attributions in game.
+
+**Weather** (`src/data/weather.ts`). `proceduralWeather(region, time)` is a
+deterministic, smooth noise function of region and hour, with seasons and a
+day/night cycle, so areas in a region agree without storing anything. With
+`WEATHER=open-meteo` and coordinates on an area, `OpenMeteoWeather` fetches
+current conditions from Open-Meteo, rounds coordinates to about 1 km (better
+cache hits, no precise positions sent), caches for 30 minutes, times out after
+3 s, and on failure serves stale or procedural weather and backs off for 5
+minutes. Weather affects hunger in cold, thirst in heat and ranged attacks in
+storms. Licensing (see the comments in `weather.ts`): the free API is for
+**non-commercial use only**; it is limited to 600 calls a minute, 5,000 an
+hour, 10,000 a day and 300,000 a month; data is **CC BY 4.0** and must be
+credited ("Weather data by Open-Meteo.com"). A commercial game needs a paid
+plan.
+
+**Places** (`src/data/places.ts`, `scripts/import-osm.ts`). At import time
+only, one Overpass API query fetches named, game-relevant places (pharmacies,
+hospitals, supermarkets, hardware stores, stations, bridges, parks, water
+towers, industrial land...) around a point. Each becomes a post-apocalyptic
+area with a profile for its category (description, loot tags, spawns, indoor or
+outdoor, safe), and `buildWorld` links each place to its nearest neighbours with
+two-way compass exits that follow the real bearings, adding links until
+everything is connected. It is pure and deterministic. The game server never
+calls Overpass. Licensing: map data is **© OpenStreetMap contributors, ODbL
+1.0**; a generated world file is a **derivative database**, so it keeps the
+attribution string, players see the credit, and if the file is shared publicly
+it must be offered under the ODbL. The Overpass usage policy asks for low
+volume and an identifying User-Agent; the importer sends one query per run as
+`rebuild-game-importer`.
+
+**Importing a region:**
+
+```sh
+npm run world:import -- --lat <deg> --lon <deg> --radius 800 --neighbors 3 --out world/generated/<name>.json
+```
+
+Then register it in `src/world/world.ts`: import the JSON and call
+`addGeneratedZone({id, name, desc}, json.areas)`. The first area becomes the
+safe hub unless `hub` is given, and the region appears in the region picker.
+Weather for generated areas uses their real coordinates.
+
+**Pinning the starter regions.** Set `OLDTOWN_COORDS` or `RIVERSIDE_COORDS` to
+`"lat,lon"` in `wrangler.jsonc` or `.dev.vars` to give a hand-built region real
+coordinates, and so real weather when `WEATHER=open-meteo`.
+
+Planned: per-region climate in procedural weather, more OSM categories, real
+roads between imported places, and a builder pass to hand-edit generated areas.
+
+## 12. The game master contract
+
+The engine is a complete game without the GM. Anything the parser does not
+recognise becomes a `{type: "gm", player, text}` host request, and the AreaDO
+hands it to a `GameMaster` (`src/engine/gm.ts`). Today that is
+`NullGameMaster`, which narrates that nothing happens. An LLM implementation
+plugs in behind the same interface.
+
+### 12.1 When to invoke
+
+- The verb is unknown or needs judgement ("climb the wall with the rope", "convince the trader to lower prices", "interrogate the tied-up raider").
+- Later: explicit `do <text>` and `gm <question>` commands, and rare, budgeted narrative beats (plot stage changes, a player arriving in a long-empty area).
+- Never for anything the rules handle: moving, looking, talking, items, combat rounds, trading.
+
+### 12.2 Input: the context bundle
+
+`gmContext(state, actor, text, recentEvents)` builds a `GmRequest`, kept under
+about 3-5K tokens:
+
+- `actor`: the player entity (stats, needs, conditions, inventory via the area).
+- `context.area`: id, name, description, tags.
+- `context.entities`: everything visible here as `{id, name, kind, state}` (state like `bound`, `unconscious`, `ok`).
+- `context.recent`: the last 20 events from the area log.
+- `context.weather`: current condition.
+- `text`: the player's request, treated as untrusted.
+
+Planned additions: carried items and their ids, other players present, world
+plot stages and flags, and a summary of older area history. The fixed system
+prompt (role, setting and tone, rules summary, effect schema, injection rules)
+is cached with prompt caching.
+
+### 12.3 Output: structured effects only
+
+`GmResponse` is `{effects: GmEffect[]}`, validated against a schema. The model
+never writes state directly. The allowed effects:
+
+| Effect | Parameters |
+|---|---|
+| `narrate` | `to`: `actor` or `room`, `text` |
+| `set_condition` | `target`, `condition`: `bound` or `unconscious`, `value`, optional `minutes` |
+| `damage` | `target`, `amount` (capped) |
+| `move_item` | `item`, `to` (an entity or this area) |
+| `create_item` | `template` (from the content catalog), `to` |
+| `destroy_item` | `item` |
+| `set_attr` | `target`, `key`, `value` (string, number or boolean; allow-listed keys) |
+| `advance_plot` | `plot`, `to` (a stage that exists) |
+
+Planned: an optional `roll` (skill, difficulty) with `on_success` and
+`on_failure` effect lists, where the engine rolls the dice, and a `schedule`
+effect for delayed consequences.
+
+### 12.4 Validation and application
+
+Today the AreaDO applies only `narrate`. The validator to build:
+
+- Every id must exist in the area or the actor's inventory. No cross-area effects except plot changes.
+- Permissions: no taking other players' items or opening other groups' lockers, no effects on other players beyond capped damage and allowed conditions, and PvP rules still apply.
+- Caps: damage per call, about 8 effects per call, created items only from an allow-list of templates.
+- Valid effects become ordinary events (actor `gm`, original request in `data`) and go through the same save-and-broadcast path, so quests and plots see them. Invalid effects are dropped and logged; if nothing valid remains, the GM narrates a refusal.
+
+### 12.5 Cost control, failure and safety
+
+- **Model:** a small, cheap model (for example Claude Haiku 5.5); provider to be decided.
+- **Rate limits:** per player (for example 1 call per 10 s, 100 a day) and a global monthly spend cap kept in the WorldDO; past the cap, canned answers.
+- **Caching:** prompt caching for the fixed prompt; reuse identical requests in an unchanged area state for a short time.
+- **Fallback:** the game never blocks on the LLM; on error or over budget it falls back to `NullGameMaster`.
+- **Latency:** say "You attempt to ..." at once; the result follows in 1-3 s.
+- **Prompt injection:** player text (and names and say lines that come back through the event log) is untrusted data, wrapped in delimiters. The model can only emit the effect schema and the engine enforces every rule, so a successful injection at worst produces a capped, validated effect. Every call is logged with input and output for review.
+
+## 13. Authentication
+
+- **Now:** name + password. Passwords are hashed with PBKDF2-SHA256 (100,000 iterations, per-account salt) in the WorldDO; login returns a random session token that the client keeps in `sessionStorage` (per tab, so two windows can be two characters) and sends on the WebSocket URL. A new name creates an account.
+- **Gaps:** sessions never expire and there is no logout or rate limiting on login attempts; minimum password length is 4. Fix before inviting players.
+- **Later:** passkeys (WebAuthn) or an email magic link, a signed cookie instead of a token in the URL, an admin or builder role, and SSH keys linked to an account with a one-time code.
+
+## 14. SSH options
+
+| Option | How | Cost | Pros | Cons |
+|---|---|---|---|---|
+| **a. SSH bridge on a small VPS** | Go (`charmbracelet/wish` on `gliderlabs/ssh`) or Node (`ssh2`). Each SSH session logs in through `/api/login` and opens a WebSocket to the Worker, the same as a browser | about $4-7/mo | real `ssh` client; game stays on Cloudflare; bridge is stateless (about 200 lines) | one more box to run; second hop of latency |
+| b. Cloudflare Tunnel / browser-rendered SSH | Cloudflare Access can render an SSH terminal in the browser for a host behind a Tunnel | free tier of Zero Trust, but still needs a host running sshd | no open ports | still needs a machine; browser SSH, not a plain `ssh` client; aimed at admins |
+| c. Everything on a VPS | Run the game as one Node or Go process with SQLite, WebSocket and SSH in one place | about $4-7/mo | simplest, native SSH, one database | gives up the DO model; we run ops ourselves |
+
+**Recommendation:** web only first. When SSH matters, add option (a) with Go
+`wish`. The AreaDO already accepts plain-text lines, so the bridge only needs to
+log in, follow `moved` reconnects, and strip the JSON framing of server
+messages.
+
+## 15. Hosting cost at low scale
+
+Assumptions: up to 10 concurrent players, about 50,000 commands a month, about
+30 areas, about 300 "area-hours" a month with players present, and about 2,000
+GM calls a month at about 4K input and 300 output tokens once the GM exists.
+
+| Item | Usage | Included | Monthly cost |
+|---|---|---|---|
+| Workers Paid plan | base | 10M requests, 30M CPU ms | **$5.00** |
+| DO requests | about 50K WS messages (billed 20:1), connects and RPCs, plus area alarms every 6 s while occupied (about 180K) and a WorldDO alarm every 15 min (about 3K) | 1M | $0 |
+| DO duration | areas stay awake while occupied because of the 6 s alarm: 300 area-hours x 0.125 GB is about 135,000 GB-s; empty areas and idle sockets cost nothing | 400,000 GB-s | $0 |
+| DO SQLite rows written / storage (both classes) | under 1M rows, under 1 GB | 50M rows, 5 GB | $0 |
+| Open-Meteo weather (optional) | a few regions, cached 30 min: about 1,500 calls | free tier, non-commercial | $0 |
+| LLM GM (later), Claude Haiku 5.5 | 2,000 x (4K in, 300 out) is about 8M in, 0.6M out | none | about $1.10 |
+| Domain | about $10-12/yr | | about $1 |
+| **Web-only total** | | | **about $7/mo** |
+| SSH bridge VPS (option a) | smallest instance | | +$4-7 |
+| **With SSH** | | | **about $11-14/mo** |
+
+The second DO class adds no fixed cost: the WorldDO is one object that sleeps
+between calls. The main lever is per-area duration: 10 areas occupied 8 hours a
+day would be about 1.1M GB-s, roughly 0.7M over the included amount and a few
+dollars a month. If that happens, raise `time.tickMs` or run NPC turns only when
+a player acts.
+
+Haiku 5.5 is $0.10 per million input tokens and $0.50 per million output (prompts
+under 100K tokens); input over 100K tokens is billed at 5x, so keep the context
+bundle small. Cached system prompt reads are $0.01 per million. Even 10x the GM
+traffic (20,000 calls) is about $11. Set the global GM cap at $5 a month to start.
+
+The Workers **Free** plan also allows SQLite-backed Durable Objects (100,000 DO
+requests and 100,000 rows written a day), so development and a private alpha can
+run at $0 plus LLM usage. Move to Paid ($5) before inviting players so a daily
+limit cannot stop the game.
+
+## 16. Roadmap
+
+| Phase | Scope | State |
+|---|---|---|
+| 0. Scaffold | Worker, AreaDO with hibernating sockets, seed world, look/say/move | done |
+| 1. Persistent world | entities with components, items, event log, lazy simulation, corpses and decay | done |
+| 2. Players | WorldDO accounts and sessions, region picker, transfers with reconnect, offline players | done (password auth only) |
+| 3. Rules | stats, d20 combat, knockouts, statuses, NPC temper and roles, vitals, search, rest, crafting, trade | done |
+| 4. Together | groups, follow, assists, shared credit, lockers, co-op exits, items and recipes, opt-in PvP | done |
+| 5. Stories and comms | local quests, world plots and flags, shout, tell, mail, news | done (3 quests, 1 plot) |
+| 6. Real-world data | procedural and Open-Meteo weather, OSM import | done (no generated region registered yet) |
+| 7. Game master | LLM `GameMaster`, effect validator, rate limits and spend cap, memory summaries, logging | next |
+| 8. Hardening | session expiry, login rate limits, passkeys, admin role, event log viewer, deploy | next |
+| 9. Bases and economy | claimable group bases, building, regional prices and stock, faction reputation | later |
+| 10. SSH | Go `wish` bridge with key linking | later |
+| 11. Authoring | more regions, quests and plots; builder tools; GM-proposed content for review | ongoing |
+
+## 17. Open questions for Will
+
+1. **LLM provider and budget:** Claude Haiku 5.5 or another model for the GM? What is the hard monthly cap ($5? $10?), and should players have a daily GM quota?
+2. **Auth:** is name + password enough for a friends-only alpha, or do you want passkeys or email links before anyone else plays? Who gets admin or builder rights?
+3. **First real place:** which real-world city or neighbourhood should be imported first as a region, and should the two hand-built regions be pinned to real coordinates (for real weather)?
+4. **Open-Meteo licensing:** will the game ever take money (subscriptions, donations beyond a tip jar)? If so we need a paid weather plan or procedural weather only.
+5. **SSH priority:** needed for the first playtest, or after the web version is solid?
+6. **Bases:** how permanent should group bases be? Can they be raided or lost if the group is inactive, and is there upkeep?
+7. **PvP death:** today a player beaten in PvP is only downed. Should PvP losses cost something (dropped items, a respawn at home, a bounty on the attacker), and should some areas be PvP-free beyond the safe hubs?
+8. **World plots:** hand-written in the repo and reviewed, generated by the GM and approved by you, or a mix? How often should a world-scale event happen?
+9. **Time scale:** is 4x (a game day every 6 real hours) right, and should needs keep pausing while offline?
+10. **Fast travel:** is a 30 minute real-time cooldown the right limit, or should travel cost an item (fuel, a ferry ticket) instead?
+11. **Name and lore:** is "Rebuild" the final name, and how much of the Collapse should be explained versus left to the GM and players?
+
+## Sources (checked 2026-12-19)
+
+- Workers pricing (Paid plan $5/mo, 10M requests, 30M CPU ms): https://developers.cloudflare.com/workers/platform/pricing/
+- Durable Objects pricing (1M requests, 400,000 GB-s, SQLite 25B rows read / 50M written / 5 GB included; WebSocket messages billed 20:1; Free plan allows SQLite DOs; SQLite storage billing on since January 2026): https://developers.cloudflare.com/durable-objects/platform/pricing/
+- Durable Objects WebSocket Hibernation (no duration charges while hibernated; attachments up to 16 KB): https://developers.cloudflare.com/durable-objects/best-practices/websockets/
+- D1 pricing (25B reads, 50M writes, 5 GB included on Paid; Free 5M reads and 100K writes a day; not used by the prototype, kept for reference): https://developers.cloudflare.com/d1/platform/pricing/
+- Claude pricing (Haiku 5.5: $0.10 / $0.50 per million tokens up to 100K-token prompts, $0.50 / $2.50 above; Haiku 4.5: $1 / $5): https://platform.claude.com/docs/en/about-claude/pricing
+- Alternative LLM, Gemini 3.5 Flash-Lite ($0.30 input / $2.50 output per million tokens, from a third-party aggregator dated 2026-12-05; Google's own page could not be fetched, so confirm there): https://anotherwrapper.com/llm-pricing/gemini-3.5-flash-lite and https://ai.google.dev/pricing
+- VPS reference, Hetzner Cloud CX23 (2 vCPU, 4 GB, EUR 5.99/mo excl. VAT, listed as currently unavailable): https://www.hetzner.com/cloud/cost-optimized
+- Open-Meteo terms (free API non-commercial, rate limits, CC BY 4.0 attribution): https://open-meteo.com/en/terms
+- OpenStreetMap copyright and licence (ODbL 1.0): https://www.openstreetmap.org/copyright
+- Overpass API (shared public instance; usage policy): https://overpass-api.de

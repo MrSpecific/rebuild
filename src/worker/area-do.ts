@@ -1,0 +1,390 @@
+// One Durable Object per area. It keeps the area's entities and event log in
+// SQLite, holds the WebSockets of players standing here (hibernation-friendly),
+// runs the engine on each command, and talks to neighbouring areas and the
+// World object for anything that crosses area lines.
+
+import { DurableObject } from "cloudflare:workers";
+import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
+import { arrive, handle, initArea, login, logout, newPlayer, tick } from "../engine/engine";
+import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
+import { AreaState } from "../engine/state";
+import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
+import { ZONES, getArea, neighbourNames } from "../world/world";
+import { areaStub, gameNow, setup, worldStub, type Env, type ServerMsg } from "./shared";
+import { levelFor } from "../engine/combat";
+
+const EVENT_KEEP = 500;
+const WEATHER_REFRESH_MS = 30 * 60_000;
+const FLAGS_REFRESH_MS = 10 * 60_000;
+const TRANSIT_GRACE_MS = 30_000;
+
+let weatherSource: OpenMeteoWeather | undefined;
+
+interface Attachment {
+  name: string;
+}
+
+export class AreaDO extends DurableObject<Env> {
+  private sql: SqlStorage;
+  private state?: AreaState;
+  private weatherAt = 0;
+  private flagsAt = 0;
+  private gm: GameMaster = new NullGameMaster();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT);
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+    `);
+  }
+
+  // ---------- Loading and saving ----------
+
+  private async load(areaId?: string): Promise<AreaState> {
+    if (this.state) return this.state;
+    const cfg = setup(this.env);
+    const stored = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'area'").toArray()[0]?.value;
+    const id = stored ?? areaId;
+    const def = id ? getArea(id) : undefined;
+    if (!def) throw new Error(`Unknown area ${id}`);
+    if (!stored) this.sql.exec("INSERT INTO meta VALUES ('area', ?)", def.id);
+    const s = new AreaState(def, cfg);
+    s.zones = ZONES;
+    s.neighbourNames = neighbourNames(def);
+    for (const r of this.sql.exec<{ data: string }>("SELECT data FROM entities")) {
+      const e = JSON.parse(r.data) as Entity;
+      s.entities.set(e.id, e);
+    }
+    const meta = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'state'").toArray()[0]?.value;
+    s.loadMeta(meta ? JSON.parse(meta) : undefined);
+    this.state = s;
+    await this.refresh(true);
+    initArea(s, gameNow(cfg));
+    this.save();
+    return s;
+  }
+
+  /** Weather and world flags, refreshed now and then. */
+  private async refresh(force = false): Promise<void> {
+    const s = this.state!;
+    const now = Date.now();
+    if (force || now - this.weatherAt > WEATHER_REFRESH_MS) {
+      this.weatherAt = now;
+      if (this.env.WEATHER === "open-meteo" && s.area.coords) {
+        weatherSource ??= new OpenMeteoWeather({ fetch: (u, i) => fetch(u, i) });
+        s.weather = await weatherSource.get(s.area.region, s.area.coords, now);
+      } else {
+        s.weather = proceduralWeather(s.area.region, now);
+      }
+    }
+    if (force || now - this.flagsAt > FLAGS_REFRESH_MS) {
+      this.flagsAt = now;
+      try {
+        s.worldFlags = await worldStub(this.env).flags();
+      } catch (err) {
+        console.warn("world flags unavailable", err);
+      }
+    }
+  }
+
+  private save(events: GameEvent[] = []): void {
+    const s = this.state!;
+    this.ctx.storage.transactionSync(() => {
+      for (const id of s.dirty) {
+        const e = s.entities.get(id);
+        if (e) this.sql.exec("INSERT INTO entities VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data", id, JSON.stringify(e));
+      }
+      for (const id of s.removed) this.sql.exec("DELETE FROM entities WHERE id = ?", id);
+      this.sql.exec("INSERT INTO meta VALUES ('state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(s.meta()));
+      for (const ev of events) {
+        this.sql.exec(
+          "INSERT INTO events (at, type, actor, target, text, data) VALUES (?, ?, ?, ?, ?, ?)",
+          ev.at, ev.type, ev.actor ?? null, ev.target ?? null, ev.text, ev.data ? JSON.stringify(ev.data) : null,
+        );
+      }
+      if (events.length) {
+        this.sql.exec("DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", EVENT_KEEP);
+      }
+    });
+    s.dirty.clear();
+    s.removed.clear();
+  }
+
+  private recentEvents(n = 20): GameEvent[] {
+    return this.sql.exec<{ at: number; type: string; actor: string | null; target: string | null; text: string }>(
+      "SELECT at, type, actor, target, text FROM events ORDER BY seq DESC LIMIT ?", n,
+    ).toArray().reverse().map((r) => ({ at: r.at, type: r.type as GameEvent["type"], actor: r.actor ?? undefined, target: r.target ?? undefined, text: r.text }));
+  }
+
+  // ---------- Sockets ----------
+
+  private sockets(): Map<string, WebSocket[]> {
+    const map = new Map<string, WebSocket[]>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (!a) continue;
+      const id = `p:${a.name}`;
+      map.set(id, [...(map.get(id) ?? []), ws]);
+    }
+    return map;
+  }
+
+  private send(ws: WebSocket, msg: ServerMsg): void {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // Socket already closed.
+    }
+  }
+
+  private sendStatus(playerId: string): void {
+    const s = this.state!;
+    const p = s.get(playerId);
+    if (!p?.stats || !p.needs || !p.player) return;
+    const msg: ServerMsg = {
+      type: "status", hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
+      thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
+      zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
+    };
+    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
+  }
+
+  /** Deliver an outcome: messages, then cross-area work, then save. */
+  private async process(out: Outcome, actor?: string): Promise<void> {
+    const s = this.state!;
+    const socks = this.sockets();
+    const touched = new Set<string>(actor ? [actor] : []);
+    for (const m of out.messages) {
+      const ids = m.to === "room"
+        ? s.onlinePlayers().map((p) => p.id).filter((id) => !m.except?.includes(id))
+        : m.to;
+      for (const id of ids) {
+        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text: m.text });
+        touched.add(id);
+      }
+    }
+    this.save(out.events);
+
+    // Moves to other areas.
+    for (const t of out.transfers) {
+      const e = s.get(t.entity);
+      if (!e) continue;
+      const bundle = s.extract(t.entity);
+      const name = e.player ? e.name.toLowerCase() : undefined;
+      try {
+        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir);
+      } catch (err) {
+        // Destination unavailable: put them back rather than lose them.
+        console.error("transfer failed", err);
+        s.receive(bundle);
+        for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: "Something blocks your way. Try again in a moment." });
+        continue;
+      }
+      if (name) {
+        await worldStub(this.env).setLocation(name, t.to, true);
+        for (const ws of socks.get(t.entity) ?? []) {
+          this.send(ws, { type: "moved" });
+          ws.close(4000, "moved");
+        }
+      }
+      touched.delete(t.entity);
+    }
+    if (out.transfers.length) this.save();
+
+    for (const r of out.host) await this.hostRequest(r, socks);
+    for (const id of touched) this.sendStatus(id);
+    await this.schedule();
+  }
+
+  private async hostRequest(r: Outcome["host"][number], socks: Map<string, WebSocket[]>): Promise<void> {
+    const s = this.state!;
+    const world = worldStub(this.env);
+    const reply = (name: string, text: string) => {
+      for (const ws of socks.get(`p:${name.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    };
+    switch (r.type) {
+      case "shout":
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).hear(a, `You hear ${r.from} shout from nearby, "${r.text}"`)));
+        break;
+      case "tell":
+        reply(r.from, await world.tell(r.from, r.to, r.text));
+        break;
+      case "who":
+        reply(r.player, await world.who());
+        break;
+      case "news":
+        reply(r.player, await world.news());
+        break;
+      case "plot":
+        this.ctx.waitUntil(world.plotEvent(r.event));
+        break;
+      case "mail":
+        if (r.action === "send") reply(r.from, await world.sendMail(r.from, r.to, r.subject, r.body));
+        else if (r.action === "list") reply(r.player, await world.listMail(r.player));
+        else if (r.action === "read") reply(r.player, await world.readMail(r.player, r.id ?? 0));
+        else if (r.action === "delete") reply(r.player, await world.deleteMail(r.player, r.id ?? 0));
+        break;
+      case "gm": {
+        const actor = s.playerByName(r.player);
+        if (!actor) break;
+        const res = await this.gm.decide(gmContext(s, actor, r.text, this.recentEvents()));
+        for (const fx of res.effects) {
+          // Only narration is applied for now; other effects will be validated by the engine (docs/DESIGN.md).
+          if (fx.type === "narrate") {
+            if (fx.to === "actor") reply(r.player, fx.text);
+            else for (const p of s.onlinePlayers()) reply(p.name, fx.text);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  /** Keep ticking while anyone is here; sleep (and cost nothing) when empty. */
+  private async schedule(): Promise<void> {
+    const s = this.state!;
+    const someone = s.onlinePlayers().length > 0;
+    const current = await this.ctx.storage.getAlarm();
+    if (someone && !current) await this.ctx.storage.setAlarm(Date.now() + s.config.time.tickMs);
+    if (!someone && current) await this.ctx.storage.deleteAlarm();
+  }
+
+  // ---------- Entry points ----------
+
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
+    const areaId = req.headers.get("X-Area") ?? undefined;
+    const name = req.headers.get("X-Player")?.toLowerCase();
+    const display = req.headers.get("X-Display") ?? name;
+    if (!name || !display) return new Response("Missing player", { status: 400 });
+    const s = await this.load(areaId);
+    const now = gameNow(s.config);
+    const id = `p:${name}`;
+
+    // One connection per player: close older tabs.
+    for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
+
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server, [name]);
+    server.serializeAttachment({ name } satisfies Attachment);
+
+    let p = s.get(id);
+    let out: Outcome;
+    if (!p) {
+      p = newPlayer(s, display, now);
+      out = login(s, id, now);
+      out.messages.unshift({
+        to: [id],
+        text: `Welcome to Rebuild, ${display}. The world ended; what comes next is up to you, together.\n` +
+          "Type 'help' for commands. Try 'look', 'talk' to people, 'search' for supplies, and 'group invite' a friend.",
+      });
+    } else if (p.player?.online) {
+      // Arriving from another area: already announced, just show the room.
+      delete p.attrs?.transitAt;
+      s.touch(p);
+      out = handle(s, id, "look", { now, realNow: Date.now() });
+    } else {
+      out = login(s, id, now);
+    }
+    await worldStub(this.env).setLocation(name, s.area.id, true);
+    const unread = await worldStub(this.env).unreadCount(name);
+    if (unread) out.messages.push({ to: [id], text: `You have ${unread} unread letter(s). Type 'mail'.` });
+    await this.process(out, id);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (!a) return;
+    const s = await this.load();
+    await this.refresh();
+    let line = typeof message === "string" ? message : new TextDecoder().decode(message);
+    try {
+      const m = JSON.parse(line) as { type?: string; line?: string };
+      if (m && typeof m === "object" && typeof m.line === "string") line = m.line;
+    } catch {
+      // Plain text is fine too (handy for an SSH bridge).
+    }
+    line = line.slice(0, 500);
+    const id = `p:${a.name}`;
+    if (!s.get(id)) {
+      this.send(ws, { type: "error", text: "You're not here. Reconnecting..." });
+      ws.close(4002, "not here");
+      return;
+    }
+    const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now() });
+    await this.process(out, id);
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.disconnected(ws);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.disconnected(ws);
+  }
+
+  private async disconnected(ws: WebSocket): Promise<void> {
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (!a) return;
+    const s = await this.load();
+    const id = `p:${a.name}`;
+    const stillHere = (this.sockets().get(id) ?? []).some((x) => x !== ws && x.readyState === WebSocket.OPEN);
+    if (stillHere || !s.get(id)) return;
+    const out = logout(s, id, gameNow(s.config));
+    await worldStub(this.env).setLocation(a.name, s.area.id, false);
+    await this.process(out);
+  }
+
+  async alarm(): Promise<void> {
+    const s = await this.load();
+    await this.refresh();
+    const now = gameNow(s.config);
+    // Players who left for here but never connected (closed the tab mid-move).
+    const socks = this.sockets();
+    for (const p of s.onlinePlayers()) {
+      const t = p.attrs?.transitAt as number | undefined;
+      if (!socks.has(p.id) && (t === undefined || Date.now() - t > TRANSIT_GRACE_MS)) {
+        const o = logout(s, p.id, now);
+        await worldStub(this.env).setLocation(p.name.toLowerCase(), s.area.id, false);
+        await this.process(o);
+      }
+    }
+    await this.process(tick(s, now));
+  }
+
+  // ---------- RPC from other areas and the world ----------
+
+  /** A player or NPC arrives from another area. */
+  async receive(areaId: string, bundle: Entity[], dir?: Direction): Promise<void> {
+    const s = await this.load(areaId);
+    const root = s.receive(bundle);
+    if (!root) return;
+    if (root.player) {
+      root.player.online = true;
+      (root.attrs ??= {}).transitAt = Date.now();
+    }
+    const out = arrive(s, root.id, gameNow(s.config), dir);
+    // The arriving player sees the room on connect; don't send it twice.
+    out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
+    await this.process(out);
+  }
+
+  /** Deliver a line to named players here (tells, mail notices, world news). */
+  async deliver(names: string[], text: string): Promise<void> {
+    await this.load();
+    const socks = this.sockets();
+    for (const n of names) for (const ws of socks.get(`p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+  }
+
+  /** A shout from a neighbouring area. */
+  async hear(areaId: string, text: string): Promise<void> {
+    const s = await this.load(areaId);
+    const socks = this.sockets();
+    for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text });
+  }
+}

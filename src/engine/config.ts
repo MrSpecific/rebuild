@@ -1,0 +1,222 @@
+// Every tunable number in the game lives here. Defaults are deliberately
+// generous: Rebuild is about exploring and adventuring together, not about
+// hardcore survival. Hosts can override any value with `withConfig()`.
+
+export interface GameConfig {
+  time: {
+    /** Game time runs this many times faster than real time. */
+    scale: number;
+    /** How often (real ms) an area with players online ticks NPC behaviour. */
+    tickMs: number;
+  };
+  needs: {
+    /** Hunger points gained per game hour (100 = starving). 100/72 ≈ three game days to starve. */
+    hungerPerHour: number;
+    thirstPerHour: number;
+    /** Above this, the player gets a gentle warning and a small combat penalty. */
+    warnAt: number;
+    /** Combat penalty when hungry or thirsty above warnAt. */
+    hungryPenalty: number;
+    /** HP lost per game hour once hunger or thirst hits 100. Players: 0 = never starve to death. */
+    playerStarveDamagePerHour: number;
+    npcStarveDamagePerHour: number;
+    /** Free NPCs forage for themselves (their needs don't rise). Bound NPCs can't: their needs rise at this fraction of a player's rate. */
+    npcHungerScale: number;
+    /** Needs stop advancing while a player is offline. */
+    pauseWhileOffline: boolean;
+  };
+  energy: {
+    /** Energy spent per step between areas (outdoors costs a bit more). */
+    perMove: number;
+    outdoorExtra: number;
+    /** Drain per game hour while awake and active. */
+    drainPerHour: number;
+    /** Recovery per game hour while resting / sleeping. Sleeping indoors or in a safe place gets a bonus. */
+    restPerHour: number;
+    sleepPerHour: number;
+    shelterMult: number;
+    /** Below this energy you can't keep walking: rest or sleep first. */
+    minToMove: number;
+    /** Hunger or thirst at or above this stops you walking until you eat/drink. */
+    tooHungryToMove: number;
+    /** Warn when energy drops below this. */
+    warnAt: number;
+    /** Fast travel costs this much energy and adds this much hunger/thirst (a long road). */
+    travelCost: number;
+    travelHunger: number;
+    /** Combat penalty when exhausted (below warnAt). */
+    tiredPenalty: number;
+    /** Sleeping heals extra HP per hour. */
+    sleepHealPerHour: number;
+  };
+  explore: {
+    /** Game minutes before the same player can search the same area again. */
+    searchCooldownMinutes: number;
+    /** d20 needed (plus wits modifier) to find something. */
+    findDc: number;
+    /** Energy cost of a search. */
+    energyCost: number;
+  };
+  health: {
+    /** HP regained per game hour while not starving. */
+    regenPerHour: number;
+    /** Base HP and HP per point of endurance above 10. */
+    baseHp: number;
+    hpPerEnd: number;
+  };
+  combat: {
+    /** Real ms between a player's attacks. */
+    attackCooldownMs: number;
+    /** Defense = base + agility modifier + armor bulk penalty. */
+    baseDefense: number;
+    /** Attack roll bonus per ally who also hit the same target recently. */
+    assistBonus: number;
+    /** Max total assist bonus. */
+    assistCap: number;
+    /** Game ms that an ally's hit counts toward assist. */
+    assistWindowMs: number;
+    /** Unarmed damage. */
+    unarmed: string;
+    /** Flee succeeds on d20 + agi mod >= this. */
+    fleeDc: number;
+    /** Base chance (d20 roll at least this) for an aggressive NPC to attack on a tick. */
+    npcAggroRoll: number;
+  };
+  knockout: {
+    /** Game minutes an NPC stays unconscious after being subdued. */
+    npcMinutes: number;
+    /** Game minutes a downed player stays down before getting up on their own. */
+    playerMinutes: number;
+    /** HP a downed player gets back when they get up alone. */
+    playerWakeHp: number;
+    /** Fraction of max HP restored when an ally revives you. */
+    reviveFraction: number;
+    /** NPCs never attack downed players. Set false for a harsher game. */
+    npcsSpareDowned: boolean;
+  };
+  death: {
+    /** Players who drop below -maxHp (PvP only) respawn at home. Inventory is kept by default. */
+    playerDropsInventory: boolean;
+  };
+  decay: {
+    /** Corpse stages in game hours. */
+    corpseFreshHours: number;
+    corpseRottingHours: number;
+    corpseBonesHours: number;
+    /** Items dropped on the ground vanish after this many game hours (0 = never). */
+    litterHours: number;
+  };
+  xp: {
+    /** XP for a kill = target max HP * this. */
+    perHp: number;
+    /** Every group member present gets full XP, times (1 + this * others present). */
+    groupBonusPerMember: number;
+    perLevel: number;
+  };
+  pvp: {
+    /** Game minutes you stay flagged hostile after attacking a player. */
+    hostileMinutes: number;
+  };
+  trade: {
+    /** Traders sell at value * markup and buy at value * buyback. */
+    markup: number;
+    buyback: number;
+  };
+  carry: {
+    /** Carry capacity = base + str * perStr (weight units). */
+    base: number;
+    perStr: number;
+  };
+  travel: {
+    /** Real minutes between fast travels. */
+    cooldownMinutes: number;
+    /** Fast travel is refused while anything is fighting you. */
+    blockedInCombat: boolean;
+  };
+  wildlife: {
+    /** Logistic growth rate per game day (fraction of current population). */
+    growthPerDay: number;
+    /** Animals that wander in per game day even when an area is hunted out. */
+    migrationPerDay: number;
+    /** A tamed animal that isn't fed for this many game hours goes wild again (0 = never). */
+    tameKeepsHours: number;
+  };
+  weather: {
+    coldBelowC: number;
+    hotAboveC: number;
+    /** Need-rate multipliers outdoors in bad conditions. */
+    coldHungerMult: number;
+    hotThirstMult: number;
+    stormRangedPenalty: number;
+  };
+}
+
+export const DEFAULT_CONFIG: GameConfig = {
+  time: { scale: 4, tickMs: 6000 },
+  needs: {
+    hungerPerHour: 100 / 72,
+    thirstPerHour: 100 / 48,
+    warnAt: 70,
+    hungryPenalty: 1,
+    playerStarveDamagePerHour: 0,
+    npcStarveDamagePerHour: 2,
+    npcHungerScale: 0.5,
+    pauseWhileOffline: true,
+  },
+  energy: {
+    perMove: 2,
+    outdoorExtra: 1,
+    drainPerHour: 2,
+    restPerHour: 25,
+    sleepPerHour: 50,
+    shelterMult: 1.5,
+    minToMove: 5,
+    tooHungryToMove: 95,
+    warnAt: 25,
+    travelCost: 30,
+    travelHunger: 15,
+    tiredPenalty: 1,
+    sleepHealPerHour: 10,
+  },
+  explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3 },
+  health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
+  combat: {
+    attackCooldownMs: 1500,
+    baseDefense: 10,
+    assistBonus: 2,
+    assistCap: 6,
+    assistWindowMs: 60_000 * 4,
+    unarmed: "1d3",
+    fleeDc: 8,
+    npcAggroRoll: 8,
+  },
+  knockout: {
+    npcMinutes: 120,
+    playerMinutes: 10,
+    playerWakeHp: 5,
+    reviveFraction: 0.5,
+    npcsSpareDowned: true,
+  },
+  death: { playerDropsInventory: false },
+  decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
+  xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
+  pvp: { hostileMinutes: 30 },
+  trade: { markup: 1.5, buyback: 0.5 },
+  carry: { base: 30, perStr: 3 },
+  travel: { cooldownMinutes: 30, blockedInCombat: true },
+  wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },
+  weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
+};
+
+type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
+export function withConfig(overrides: DeepPartial<GameConfig> = {}): GameConfig {
+  const out = structuredClone(DEFAULT_CONFIG) as unknown as Record<string, Record<string, unknown>>;
+  for (const [section, values] of Object.entries(overrides)) {
+    if (values && typeof values === "object") Object.assign(out[section] ?? (out[section] = {}), values);
+  }
+  return out as unknown as GameConfig;
+}
+
+export const HOUR = 3_600_000;
+export const MINUTE = 60_000;

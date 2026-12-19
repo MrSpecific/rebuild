@@ -1,0 +1,1060 @@
+// Command parser and handlers. Every command is deterministic and needs no LLM.
+// Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
+
+import { HOUR, MINUTE } from "./config";
+import { attack, grantXp, levelFor, npcTurn } from "./combat";
+import { LOOT, RECIPES, TEMPLATES } from "./content";
+import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
+import { mod, roll } from "./rng";
+import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import type { Direction, Entity } from "./types";
+
+export interface Ctx {
+  /** Game time. */
+  now: number;
+  /** Real time (for real-time cooldowns like fast travel and attack spam). */
+  realNow: number;
+}
+
+type Handler = (s: AreaState, me: Entity, args: string, ctx: Ctx, verb: string) => Out;
+
+export const DIRS: Record<string, Direction> = {
+  n: "north", north: "north", s: "south", south: "south", e: "east", east: "east", w: "west", west: "west",
+  ne: "northeast", northeast: "northeast", nw: "northwest", northwest: "northwest",
+  se: "southeast", southeast: "southeast", sw: "southwest", southwest: "southwest",
+  u: "up", up: "up", d: "down", down: "down", in: "in", out: "out", enter: "in", leave: "out",
+};
+
+export const OPPOSITE: Record<Direction, Direction> = {
+  north: "south", south: "north", east: "west", west: "east",
+  northeast: "southwest", southwest: "northeast", northwest: "southeast", southeast: "northwest",
+  up: "down", down: "up", in: "out", out: "in",
+};
+
+const say = (text: string, to: Entity) => new Out().to(to.id, text);
+
+/** Things a player can see in the room (not themselves). */
+function visible(s: AreaState, me: Entity): Entity[] {
+  return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online));
+}
+
+function carriedBy(s: AreaState, me: Entity): Entity[] {
+  return s.contents(me.id);
+}
+
+function describeEntityState(s: AreaState, e: Entity, now: number): string {
+  const bits: string[] = [];
+  if (e.conditions?.dead) bits.push("dead");
+  else if (!isAwake(e, now)) bits.push("unconscious");
+  if (e.conditions?.bound) bits.push("tied up");
+  if (e.npc?.owner) bits.push(`belongs to ${e.npc.owner}`);
+  if (e.stats && isAlive(e) && isAwake(e, now)) {
+    const pct = e.stats.hp / e.stats.maxHp;
+    if (pct < 0.35) bits.push("badly hurt");
+    else if (pct < 0.75) bits.push("wounded");
+  }
+  if (e.kind === "player" && e.player?.group) bits.push(`group ${e.player.group}`);
+  return bits.length ? ` (${bits.join(", ")})` : "";
+}
+
+export function describeRoom(s: AreaState, me: Entity, now: number): string {
+  const a = s.area;
+  const lines = [`== ${a.name} ==`, a.desc];
+  if (a.outdoor && s.weather) lines.push(weatherLine(s));
+  const exits = a.exits.map((x) => {
+    const where = s.neighbourNames[x.to];
+    const extra = x.needsPeople ? ` [needs ${x.needsPeople} people]` : "";
+    return `${x.dir}${where ? ` (${where})` : ""}${extra}`;
+  });
+  lines.push(`Exits: ${exits.length ? exits.join(", ") : "none"}`);
+  const things = visible(s, me);
+  const people = things.filter((e) => e.kind === "player");
+  const npcs = things.filter((e) => e.kind === "npc");
+  const items = things.filter((e) => e.kind === "item");
+  for (const n of npcs) lines.push(`${capitalize(n.name)} is here${describeEntityState(s, n, now)}.`);
+  for (const p of people) lines.push(`${p.name} is here${describeEntityState(s, p, now)}.`);
+  if (items.length) lines.push(`On the ground: ${items.map((i) => itemLabel(i)).join(", ")}.`);
+  if (a.safe) lines.push("(This is a safe place. No fighting here.)");
+  return lines.join("\n");
+}
+
+function itemLabel(i: Entity): string {
+  const q = i.item?.qty;
+  return q !== undefined && q !== 1 ? `${q} ${i.name}` : i.name;
+}
+
+export function weatherLine(s: AreaState): string {
+  const w = s.weather;
+  if (!w) return "";
+  const feel: Record<string, string> = {
+    clear: "The sky is clear", cloudy: "Grey clouds hang low", fog: "Fog swallows the far end of the street",
+    drizzle: "A thin drizzle falls", rain: "Rain hammers the broken pavement", storm: "A storm howls overhead",
+    snow: "Snow drifts down through the ruins", heatwave: "Heat shimmers off the asphalt",
+  };
+  return `${feel[w.condition] ?? "The weather is strange"}. (${Math.round(w.tempC)}°C, wind ${Math.round(w.windKph)} km/h)`;
+}
+
+function inFight(s: AreaState, me: Entity, now: number): boolean {
+  return s.here().some((e) => e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound);
+}
+
+function canAct(s: AreaState, me: Entity, now: number): string | undefined {
+  if (!isAwake(me, now)) return "You're unconscious. You can only wait (or hope a friend revives you).";
+  if (me.conditions?.bound) return "You're tied up!";
+  return undefined;
+}
+
+// ---------- Movement ----------
+
+const move: Handler = (s, me, args, { now }) => {
+  const dir = DIRS[args.trim().toLowerCase()];
+  if (!dir) return say("Go where? Try a direction like north, s, up, in.", me);
+  const exit = s.area.exits.find((x) => x.dir === dir);
+  if (!exit) return say("You can't go that way.", me);
+  const tired = travelBlock(s, me);
+  if (tired) return say(tired, me);
+  const out = new Out();
+  if (exit.needsPeople) {
+    const helpers = s.groupmatesHere(me);
+    if (helpers.length + 1 < exit.needsPeople) {
+      return say(`The way ${dir} is blocked. It needs ${exit.needsPeople} people in your group working together.`, me);
+    }
+    out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} heave the way ${dir} open.`);
+  }
+  // Followers go along.
+  const party = [me, ...s.onlinePlayers().filter((p) => p.player?.following === me.name && isAwake(p, now) && !p.conditions?.bound)];
+  for (const p of party) {
+    if (p !== me && travelBlock(s, p)) {
+      out.to(p.id, `You're too worn out to follow ${me.name}.`);
+      continue;
+    }
+    spendEnergy(s, p, s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0), out);
+    if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
+    out.room(`${p.name} leaves ${dir}.`, ...party.map((x) => x.id));
+    out.transfers.push({ entity: p.id, to: exit.to, dir });
+    out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${dir}`, data: { to: exit.to } });
+  }
+  return out;
+};
+
+/** Why this player can't walk on right now (needs a stop), or undefined. */
+export function travelBlock(s: AreaState, p: Entity): string | undefined {
+  const n = p.needs;
+  if (!n || p.kind !== "player") return undefined;
+  const e = s.config.energy;
+  if ((n.energy ?? 100) < e.minToMove) return "You're exhausted. You need to 'rest' or 'sleep' before you can go on.";
+  if (n.hunger >= e.tooHungryToMove) return "You're too weak from hunger to keep walking. Eat something first ('search' or 'forage' for food).";
+  if (n.thirst >= e.tooHungryToMove) return "You're too parched to keep walking. Find something to drink.";
+  return undefined;
+}
+
+export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): void {
+  const n = p.needs;
+  if (!n || p.kind !== "player") return;
+  const before = n.energy ?? 100;
+  n.energy = Math.max(0, before - amount);
+  if (p.conditions?.resting) delete p.conditions.resting;
+  s.touch(p);
+  const warn = s.config.energy.warnAt;
+  if (before >= warn && n.energy < warn) out.to(p.id, "You're getting tired. Find somewhere to rest soon.");
+}
+
+/** Called by the host after a player (or NPC) has been placed in this area. */
+export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction): Out {
+  const out = new Out();
+  const e = s.get(id);
+  if (!e) return out;
+  const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
+  out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id);
+  out.event({ type: "enter", at: now, actor: e.id, text: `${e.name} arrived${from}` });
+  if (e.kind === "player") out.to(e.id, describeRoom(s, e, now));
+  return out;
+}
+
+const flee: Handler = (s, me, _a, ctx) => {
+  const exits = s.area.exits.filter((x) => !x.needsPeople);
+  const exit = s.rng.pick(exits);
+  if (!exit) return say("There's nowhere to run!", me);
+  const d20 = s.rng.die(20);
+  if (d20 + mod(me.stats?.agi ?? 10) < s.config.combat.fleeDc) {
+    const out = say("You try to flee but can't get away!", me).room(`${me.name} tries to run, but stumbles.`, me.id);
+    for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now));
+    return out;
+  }
+  const out = say(`You flee ${exit.dir}!`, me).room(`${me.name} flees ${exit.dir}!`, me.id);
+  out.transfers.push({ entity: me.id, to: exit.to, dir: exit.dir });
+  out.event({ type: "leave", at: ctx.now, actor: me.id, text: `${me.name} fled ${exit.dir}` });
+  return out;
+};
+
+const regions: Handler = (s, me) => {
+  const lines = ["Regions of the world (use 'travel <region>'):"];
+  for (const z of s.zones) lines.push(`  ${z.id.padEnd(12)} ${z.name}${z.id === s.area.zone ? "  <- you are here" : ""}\n      ${z.desc}`);
+  return say(lines.join("\n"), me);
+};
+
+const travel: Handler = (s, me, args, { now, realNow }) => {
+  const q = args.trim().toLowerCase();
+  if (!q) return regions(s, me, "", { now, realNow }, "regions");
+  const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase().includes(q));
+  if (!zone) return say("No region by that name. Type 'regions' to list them.", me);
+  if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
+  const cfg = s.config.travel;
+  const last = me.player?.lastTravelAt;
+  const wait = last === undefined ? 0 : last + cfg.cooldownMinutes * MINUTE - realNow;
+  if (wait > 0) return say(`You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`, me);
+  if (cfg.blockedInCombat && inFight(s, me, now)) return say("You can't set off on a long journey in the middle of a fight!", me);
+  const ec = s.config.energy;
+  const n = me.needs!;
+  if ((n.energy ?? 100) < ec.travelCost) return say(`A journey that long needs ${ec.travelCost} energy; you have ${Math.round(n.energy ?? 100)}. Rest or sleep first.`, me);
+  if (n.hunger + ec.travelHunger >= ec.tooHungryToMove) return say("You'd never make it on an empty stomach. Eat first.", me);
+  n.hunger = Math.min(100, n.hunger + ec.travelHunger);
+  n.thirst = Math.min(100, n.thirst + ec.travelHunger);
+  me.player!.lastTravelAt = realNow;
+  s.touch(me);
+  const out = say(`You shoulder your pack and set off for ${zone.name}. Hours of road pass in a blur...`, me);
+  spendEnergy(s, me, ec.travelCost, out);
+  out.room(`${me.name} sets off on a long journey toward ${zone.name}.`, me.id);
+  out.transfers.push({ entity: me.id, to: zone.hub });
+  out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} fast-travelled to ${zone.name}`, data: { to: zone.hub, travel: true } });
+  return out;
+};
+
+// ---------- Perception ----------
+
+const look: Handler = (s, me, args, { now }) => {
+  const a = args.trim().replace(/^at\s+/, "");
+  if (!a) return say(describeRoom(s, me, now), me);
+  const m = /^in(?:to|side)?\s+(.+)$/.exec(a);
+  if (m) {
+    const c = s.find(m[1]!, [...carriedBy(s, me), ...visible(s, me)]);
+    if (!c) return say("You don't see that here.", me);
+    if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
+    const inside = s.contents(c.id);
+    return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
+  }
+  const t = s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
+  if (!t) return say("You don't see that here.", me);
+  const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
+  if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
+    const w = s.get(t.equipment.weapon);
+    const ar = s.get(t.equipment.armor);
+    if (w) lines.push(`Wielding ${w.name}.`);
+    if (ar) lines.push(`Wearing ${ar.name}.`);
+  }
+  if (t.container?.group) lines.push(`Claimed by group "${t.container.group}".`);
+  if (t.weapon) lines.push(`Weapon: ${t.weapon.damage} damage${t.weapon.ranged ? ", ranged" : ""}.`);
+  if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
+  if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
+  return say(lines.join("\n"), me);
+};
+
+const inventory: Handler = (s, me) => {
+  const items = carriedBy(s, me);
+  if (!items.length) return say("You're carrying nothing.", me);
+  const eq = me.equipment ?? {};
+  const lines = items.map((i) => {
+    const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.armor ? " (worn)" : "";
+    return `  ${itemLabel(i)}${tag}`;
+  });
+  const w = s.carried(me.id).toFixed(1);
+  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${lines.join("\n")}`, me);
+};
+
+const score: Handler = (s, me) => {
+  const st = me.stats!;
+  const n = me.needs!;
+  const p = me.player!;
+  const hungerWord = n.hunger < 30 ? "well fed" : n.hunger < s.config.needs.warnAt ? "peckish" : n.hunger < 100 ? "hungry" : "starving";
+  const en = n.energy ?? 100;
+  const energyWord = en > 70 ? "rested" : en > s.config.energy.warnAt ? "a little tired" : en > s.config.energy.minToMove ? "tired" : "exhausted";
+  const thirstWord = n.thirst < 30 ? "hydrated" : n.thirst < s.config.needs.warnAt ? "a bit thirsty" : n.thirst < 100 ? "thirsty" : "parched";
+  return say([
+    `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP)`,
+    `HP ${Math.round(st.hp)}/${st.maxHp}   STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`,
+    `You feel ${hungerWord}, ${thirstWord} and ${energyWord}.   Hunger ${Math.round(n.hunger)}  Thirst ${Math.round(n.thirst)}  Energy ${Math.round(en)}`,
+    me.conditions?.resting ? `You are ${me.conditions.resting === "sleep" ? "asleep" : "resting"}.` : "",
+    `Group: ${p.group ?? "none"}   Following: ${p.following ?? "nobody"}   PvP: ${p.pvp ? "ON" : "off"}`,
+  ].filter(Boolean).join("\n"), me);
+};
+
+// ---------- Resting and exploring ----------
+
+const rest: Handler = (s, me, _a, { now }, verb) => {
+  if (inFight(s, me, now)) return say("Not while something is trying to kill you!", me);
+  const mode = verb === "sleep" ? "sleep" : "rest";
+  me.conditions = { ...me.conditions, resting: mode };
+  s.touch(me);
+  const sheltered = !s.area.outdoor || s.area.safe;
+  const note = sheltered ? "" : " (Out here in the open, you won't rest as well as under a roof.)";
+  return new Out()
+    .to(me.id, mode === "sleep" ? `You curl up and drift off to sleep.${note} Type 'wake' to get up.` : `You sit down to rest.${note} Type 'stand' when you're ready.`)
+    .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
+};
+
+const wake: Handler = (s, me) => {
+  if (!me.conditions?.resting) return say("You're already up.", me);
+  const was = me.conditions.resting;
+  delete me.conditions.resting;
+  s.touch(me);
+  return new Out().to(me.id, was === "sleep" ? "You wake and stretch." : "You get back on your feet.")
+    .room(was === "sleep" ? `${me.name} wakes up.` : `${me.name} stands up.`, me.id);
+};
+
+const search: Handler = (s, me, _a, { now }) => {
+  if (inFight(s, me, now)) return say("Not now!", me);
+  const cfg = s.config.explore;
+  const searched = ((me.attrs ??= {}).searched as Record<string, number> | undefined) ?? {};
+  me.attrs.searched = searched;
+  const last = searched[s.area.id];
+  if (last !== undefined && now - last < cfg.searchCooldownMinutes * MINUTE) {
+    return say("You've picked this place over recently. Explore somewhere else, or come back later.", me);
+  }
+  searched[s.area.id] = now;
+  const out = new Out();
+  spendEnergy(s, me, cfg.energyCost, out);
+  out.room(`${me.name} rummages through the debris.`, me.id);
+  const d20 = s.rng.die(20);
+  // Searching together turns up more: each groupmate here adds +1.
+  const help = s.groupmatesHere(me).length;
+  if (d20 + mod(me.stats?.wits ?? 10) + help < cfg.findDc) {
+    return out.to(me.id, "You search for a while but turn up nothing useful.");
+  }
+  const tags = (s.area.tags ?? []).filter((t) => t.startsWith("loot:")).map((t) => t.slice(5));
+  if (s.area.tags?.includes("water")) tags.push("water");
+  if (s.area.outdoor && !tags.length) tags.push("wild");
+  const table = LOOT[s.rng.pick(tags) ?? "general"] ?? LOOT.general!;
+  const tpl = s.rng.pick(table)!;
+  const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(4) : 1;
+  const found = s.give(me, tpl, now, qty);
+  out.to(me.id, `You search${help ? " with your group" : ""} and find ${qty > 1 ? `${qty} ${found.name}` : found.name}!`);
+  out.event({ type: "take", at: now, actor: me.id, target: found.id, text: `${me.name} found ${found.name} while searching` });
+  return out;
+};
+
+// ---------- Communication ----------
+
+const sayCmd: Handler = (s, me, args, { now }) => {
+  const text = args.trim();
+  if (!text) return say("Say what?", me);
+  return new Out()
+    .to(me.id, `You say, "${text}"`)
+    .room(`${me.name} says, "${text}"`, me.id)
+    .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` });
+};
+
+const emote: Handler = (s, me, args, { now }) => {
+  const text = args.trim();
+  if (!text) return say("Emote what? e.g. 'emote waves'", me);
+  const line = `${me.name} ${text}`;
+  return new Out().to(me.id, line).room(line, me.id).event({ type: "emote", at: now, actor: me.id, text: line });
+};
+
+const whisper: Handler = (s, me, args) => {
+  const m = /^(\S+)\s+(.+)$/.exec(args.trim());
+  if (!m) return say("Whisper to whom? 'whisper <name> <message>'", me);
+  const t = s.playerByName(m[1]!);
+  if (!t || !t.player?.online) return say("They aren't here.", me);
+  return new Out()
+    .to(me.id, `You whisper to ${t.name}, "${m[2]}"`)
+    .to(t.id, `${me.name} whispers to you, "${m[2]}"`)
+    .room(`${me.name} whispers something to ${t.name}.`, me.id, t.id);
+};
+
+const shout: Handler = (s, me, args) => {
+  const text = args.trim();
+  if (!text) return say("Shout what?", me);
+  const out = new Out().to(me.id, `You shout, "${text}"`).room(`${me.name} shouts, "${text}"`, me.id);
+  out.host.push({ type: "shout", from: me.name, text, areas: s.area.exits.map((x) => x.to) });
+  return out;
+};
+
+const tell: Handler = (s, me, args) => {
+  const m = /^(\S+)\s+(.+)$/.exec(args.trim());
+  if (!m) return say("Tell whom? 'tell <name> <message>' (works anywhere, if they're online; otherwise use 'mail')", me);
+  const out = new Out();
+  out.host.push({ type: "tell", from: me.name, to: m[1]!, text: m[2]! });
+  return out;
+};
+
+const mail: Handler = (s, me, args) => {
+  const out = new Out();
+  const a = args.trim();
+  const send = /^send\s+(\S+)\s+(.+)$/i.exec(a);
+  if (send) {
+    const [subject, ...rest] = send[2]!.split(":");
+    const body = rest.join(":").trim() || subject!.trim();
+    out.host.push({ type: "mail", action: "send", from: me.name, to: send[1]!, subject: subject!.trim().slice(0, 80), body: body.slice(0, 2000) });
+    return out;
+  }
+  const read = /^read\s+(\d+)$/i.exec(a);
+  if (read) {
+    out.host.push({ type: "mail", action: "read", player: me.name, id: Number(read[1]) });
+    return out;
+  }
+  const del = /^(?:delete|del)\s+(\d+)$/i.exec(a);
+  if (del) {
+    out.host.push({ type: "mail", action: "delete", player: me.name, id: Number(del[1]) });
+    return out;
+  }
+  if (!a || a === "list" || a === "inbox") {
+    out.host.push({ type: "mail", action: "list", player: me.name });
+    return out;
+  }
+  return say("Mail: 'mail' (inbox), 'mail read <n>', 'mail send <name> <subject>: <message>', 'mail delete <n>'.", me);
+};
+
+// ---------- Items ----------
+
+function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefined, out: Out, now: number): boolean {
+  if (item.fixed) {
+    out.to(me.id, `${capitalize(item.name)} won't budge.`);
+    return false;
+  }
+  if (item.kind !== "item") {
+    out.to(me.id, `You can't pick up ${item.name}.`);
+    return false;
+  }
+  if (from?.container?.group && from.container.group !== me.player?.group) {
+    out.to(me.id, `${capitalize(from.name)} is locked to group "${from.container.group}".`);
+    return false;
+  }
+  const need = item.item?.liftPeople ?? 1;
+  let helpers: Entity[] = [];
+  if (need > 1) {
+    helpers = s.groupmatesHere(me);
+    if (helpers.length + 1 < need) {
+      out.to(me.id, `${capitalize(item.name)} is too heavy. You need ${need} people in your group here to carry it.`);
+      return false;
+    }
+  }
+  const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
+  const effective = need > 1 ? w / need : w;
+  if (s.carried(me.id) + effective > s.capacity(me)) {
+    out.to(me.id, `You can't carry ${item.name}; you're loaded down already.`);
+    return false;
+  }
+  // Merge stackables.
+  const stack = item.item?.qty !== undefined ? carriedBy(s, me).find((c) => c.template === item.template && c.id !== item.id) : undefined;
+  if (stack?.item && item.item) {
+    stack.item.qty = (stack.item.qty ?? 1) + (item.item.qty ?? 1);
+    s.touch(stack);
+    s.remove(item.id);
+  } else {
+    item.loc = { in: me.id };
+    s.touch(item);
+  }
+  const fromText = from ? ` from ${from.name}` : "";
+  if (helpers.length) {
+    out.to(me.id, `With ${helpers.map((h) => h.name).join(" and ")}'s help, you haul up ${item.name}${fromText}.`);
+    out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} haul up ${item.name}.`, me.id);
+  } else {
+    out.to(me.id, `You take ${itemLabel(item)}${fromText}.`);
+    out.room(`${me.name} takes ${itemLabel(item)}${fromText}.`, me.id);
+  }
+  out.event({ type: "take", at: now, actor: me.id, target: item.id, text: `${me.name} took ${item.name}${fromText}` });
+  return true;
+}
+
+const take: Handler = (s, me, args, { now }) => {
+  const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
+  const what = (m ? m[1]! : args).trim();
+  if (!what) return say("Take what?", me);
+  const out = new Out();
+  let from: Entity | undefined;
+  let pool: Entity[];
+  if (m) {
+    from = s.find(m[2]!, [...visible(s, me), ...carriedBy(s, me)]);
+    if (!from) return say("You don't see that here.", me);
+    if (!from.container && !(from.kind === "npc" && (!isAwake(from, now) || from.conditions?.bound))) {
+      return say(`You can't take things from ${from.name}.`, me);
+    }
+    pool = s.contents(from.id);
+  } else {
+    pool = visible(s, me).filter((e) => e.kind === "item");
+  }
+  if (what === "all") {
+    const items = pool.filter((e) => e.kind === "item" && !e.fixed);
+    if (!items.length) return say("There's nothing to take.", me);
+    for (const i of items) takeOne(s, me, i, from, out, now);
+    return out;
+  }
+  const item = s.find(what, pool);
+  if (!item) return say(`You don't see that${from ? ` in ${from.name}` : " here"}.`, me);
+  if (from?.equipment) s.unequipIfNeeded(from.id, item.id);
+  takeOne(s, me, item, from, out, now);
+  return out;
+};
+
+const drop: Handler = (s, me, args, { now }) => {
+  const what = args.trim();
+  if (!what) return say("Drop what?", me);
+  const items = what === "all" ? carriedBy(s, me) : [s.find(what, carriedBy(s, me))].filter((x): x is Entity => !!x);
+  if (!items.length) return say("You aren't carrying that.", me);
+  const out = new Out();
+  for (const i of items) {
+    s.unequipIfNeeded(me.id, i.id);
+    i.loc = { area: s.area.id };
+    i.updatedAt = now;
+    s.touch(i);
+    out.to(me.id, `You drop ${itemLabel(i)}.`).room(`${me.name} drops ${itemLabel(i)}.`, me.id);
+    out.event({ type: "drop", at: now, actor: me.id, target: i.id, text: `${me.name} dropped ${i.name}` });
+  }
+  return out;
+};
+
+const put: Handler = (s, me, args, { now }) => {
+  const m = /^(.+?)\s+(?:in|into|inside)\s+(.+)$/.exec(args.trim());
+  if (!m) return say("Put what where? 'put <item> in <container>'", me);
+  const c = s.find(m[2]!, [...carriedBy(s, me), ...visible(s, me)]);
+  if (!c?.container) return say("You can't put things in that.", me);
+  if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
+  const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id) : [s.find(m[1]!, carriedBy(s, me))].filter((x): x is Entity => !!x);
+  if (!items.length) return say("You aren't carrying that.", me);
+  const out = new Out();
+  for (const i of items) {
+    if (i.id === c.id) continue;
+    const w = (i.item?.weight ?? 0) * (i.item?.qty ?? 1) + s.carried(i.id);
+    if (s.carried(c.id) + w > c.container.capacity) {
+      out.to(me.id, `${capitalize(c.name)} is full.`);
+      break;
+    }
+    s.unequipIfNeeded(me.id, i.id);
+    i.loc = { in: c.id };
+    s.touch(i);
+    out.to(me.id, `You put ${itemLabel(i)} in ${c.name}.`).room(`${me.name} puts ${itemLabel(i)} in ${c.name}.`, me.id);
+    out.event({ type: "put", at: now, actor: me.id, target: i.id, text: `${me.name} put ${i.name} in ${c.name}` });
+  }
+  return out;
+};
+
+const give: Handler = (s, me, args, { now }) => {
+  const m = /^(.+?)\s+to\s+(.+)$/.exec(args.trim());
+  if (!m) return say("Give what to whom? 'give <item> to <name>'", me);
+  const t = s.find(m[2]!, visible(s, me).filter((e) => e.kind !== "item"));
+  if (!t) return say("They aren't here.", me);
+  let qty: number | undefined;
+  let what = m[1]!;
+  const q = /^(\d+)\s+(.+)$/.exec(what);
+  if (q) {
+    qty = Number(q[1]);
+    what = q[2]!;
+  }
+  const i = s.find(what, carriedBy(s, me));
+  if (!i) return say("You aren't carrying that.", me);
+  // Feeding an animal you could tame is 'tame'.
+  if (t.npc?.tameWith && i.template === t.npc.tameWith) return tame(s, me, t.keywords[0]!, { now, realNow: 0 }, "tame");
+  s.unequipIfNeeded(me.id, i.id);
+  if (qty !== undefined && i.item?.qty !== undefined && qty < i.item.qty) {
+    if (!s.consume(me.id, i.template!, qty)) return say("You don't have that many.", me);
+    s.give(t, i.template!, now, qty);
+  } else {
+    i.loc = { in: t.id };
+    s.touch(i);
+  }
+  const label = qty ? `${qty} ${i.name}` : itemLabel(i);
+  return new Out()
+    .to(me.id, `You give ${label} to ${t.name}.`)
+    .to(t.id, `${me.name} gives you ${label}.`)
+    .room(`${me.name} gives ${label} to ${t.name}.`, me.id, t.id)
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` });
+};
+
+const wield: Handler = (s, me, args, { now }, verb) => {
+  const i = s.find(args.trim(), carriedBy(s, me));
+  if (!i) return say("You aren't carrying that.", me);
+  const slot = i.weapon && verb !== "wear" ? "weapon" : i.armor ? "armor" : undefined;
+  if (!slot) return say(`You can't ${verb} ${i.name}.`, me);
+  me.equipment = { ...me.equipment, [slot]: i.id };
+  s.touch(me);
+  const v = slot === "weapon" ? "wield" : "put on";
+  return new Out().to(me.id, `You ${v} ${i.name}.`).room(`${me.name} ${slot === "weapon" ? "wields" : "puts on"} ${i.name}.`, me.id)
+    .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} equipped ${i.name}` });
+};
+
+const unequip: Handler = (s, me, args) => {
+  const i = s.find(args.trim(), carriedBy(s, me));
+  if (!i || (me.equipment?.weapon !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
+  s.unequipIfNeeded(me.id, i.id);
+  return new Out().to(me.id, `You stop using ${i.name}.`);
+};
+
+const eat: Handler = (s, me, args, { now }, verb) => {
+  const i = s.find(args.trim(), carriedBy(s, me));
+  if (!i) return say(`You don't have that to ${verb}.`, me);
+  if (!i.food) return say(`You can't ${verb} ${i.name}.`, me);
+  const n = me.needs!;
+  n.hunger = Math.max(0, n.hunger - i.food.nutrition);
+  n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
+  s.touch(me);
+  s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+  const v = verb === "drink" ? "drink" : "eat";
+  return new Out().to(me.id, `You ${v} ${i.name}. That's better.`).room(`${me.name} ${v}s ${i.name}.`, me.id)
+    .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
+};
+
+// ---------- Combat ----------
+
+function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
+  if (s.area.safe) return "This is a safe place. No fighting here.";
+  if (t.kind !== "player") return undefined;
+  if (!me.player?.pvp) return "You haven't opted into PvP. Type 'pvp on' if you really want to fight other players.";
+  if (!t.player?.pvp) return `${t.name} hasn't opted into PvP.`;
+  if (me.player.group && me.player.group === t.player.group) return "They're in your group!";
+  return undefined;
+}
+
+const attackCmd: Handler = (s, me, args, ctx, verb) => {
+  const { now, realNow } = ctx;
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
+  if (!t) return say("Attack whom?", me);
+  if (!isAlive(t)) return say("They're already dead.", me);
+  if (t.npc?.owner === me.name) return say("That's your own animal!", me);
+  const block = pvpBlock(s, me, t);
+  if (block) return say(block, me);
+  if (t.kind === "npc" && t.npc?.role === "trader" && !t.attrs?.target) {
+    // Attacking a trader is allowed but costs: other traders will hear of it (future reputation).
+  }
+  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
+  if (realNow - lastAt < s.config.combat.attackCooldownMs) return say("You're still recovering from your last swing.", me);
+  (me.attrs ??= {}).lastAttackAt = realNow;
+  if (me.conditions?.resting) delete me.conditions.resting;
+  const subdue = verb === "subdue" || verb === "knock";
+  const out = attack(s, me, t, now, { subdue });
+  if (t.kind === "player") {
+    me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
+    s.touch(me);
+  }
+  // The target reacts if it can.
+  if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
+    if (t.npc?.skittish) {
+      out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
+      out.event({ type: "despawn", at: now, target: t.id, text: `${t.name} escaped` });
+      s.remove(t.id);
+    } else {
+      out.merge(npcTurn(s, t, now));
+    }
+  }
+  return out;
+};
+
+const bind: Handler = (s, me, args, { now }) => {
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
+  if (!t) return say("Tie up whom?", me);
+  if (t.conditions?.bound) return say(`${capitalize(t.name)} is already tied up.`, me);
+  if (isAwake(t, now) && isAlive(t)) return say(`${capitalize(t.name)} won't hold still for that. Knock them out first ('subdue').`, me);
+  if (!isAlive(t)) return say("There's no point tying up a corpse.", me);
+  if (t.kind === "player" && !me.player?.pvp) return say("You haven't opted into PvP.", me);
+  const rope = carriedBy(s, me).find((i) => i.attrs?.binds);
+  if (!rope) return say("You need something to tie them with, like rope.", me);
+  s.remove(rope.id);
+  t.conditions = { ...t.conditions, bound: true, boundBy: me.name };
+  s.touch(t);
+  return new Out()
+    .to(me.id, `You tie ${t.name} up tight with ${rope.name}.`)
+    .room(`${me.name} ties ${t.name} up with ${rope.name}.`, me.id)
+    .event({ type: "bind", at: now, actor: me.id, target: t.id, text: `${me.name} tied up ${t.name} with rope; they are left bound here` });
+};
+
+const free: Handler = (s, me, args, { now }) => {
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
+  if (!t?.conditions?.bound) return say("Nobody like that is tied up here.", me);
+  delete t.conditions.bound;
+  delete t.conditions.boundBy;
+  s.give(me, "rope", now);
+  s.touch(t);
+  const out = new Out().to(me.id, `You untie ${t.name} and coil up the rope.`).room(`${me.name} unties ${t.name}.`, me.id)
+    .event({ type: "free", at: now, actor: me.id, target: t.id, text: `${me.name} freed ${t.name}` });
+  if (t.attrs?.target === me.id) delete t.attrs.target;
+  return out;
+};
+
+const bandage: Handler = (s, me, args, { now }) => {
+  const target = args.trim() ? s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item")) : me;
+  if (!target?.stats) return say("Bandage whom?", me);
+  const b = carriedBy(s, me).find((i) => i.template === "bandage");
+  if (!b) return say("You don't have a bandage. Two rags make one: 'craft bandage'.", me);
+  s.consume(me.id, "bandage", 1);
+  let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2"));
+  const helping = target.id !== me.id;
+  if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
+  target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + heal);
+  s.touch(target);
+  const out = new Out();
+  if (helping) {
+    out.to(me.id, `You bandage ${target.name}'s wounds (+${heal} HP).`).to(target.id, `${me.name} bandages your wounds (+${heal} HP).`)
+      .room(`${me.name} bandages ${target.name}.`, me.id, target.id);
+    if (target.kind === "player") out.merge(grantXp(s, me, 3, " for helping"));
+  } else {
+    out.to(me.id, `You bandage yourself (+${heal} HP).`).room(`${me.name} bandages their wounds.`, me.id);
+  }
+  return out;
+};
+
+const revive: Handler = (s, me, args, { now }) => {
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "player"));
+  if (!t) return say("Revive whom?", me);
+  if (isAwake(t, now)) return say(`${t.name} is awake already.`, me);
+  delete t.conditions!.unconsciousUntil;
+  t.stats!.hp = Math.max(t.stats!.hp, Math.ceil(t.stats!.maxHp * s.config.knockout.reviveFraction));
+  s.touch(t);
+  return new Out()
+    .to(me.id, `You haul ${t.name} to their feet.`)
+    .to(t.id, `${me.name} drags you back to consciousness. You're up!`)
+    .room(`${me.name} revives ${t.name}.`, me.id, t.id)
+    .merge(grantXp(s, me, 5, " for saving a friend"))
+    .event({ type: "wake", at: now, actor: me.id, target: t.id, text: `${me.name} revived ${t.name}` });
+};
+
+const pvp: Handler = (s, me, args, { now }) => {
+  const a = args.trim().toLowerCase();
+  const p = me.player!;
+  if (a === "on") {
+    p.pvp = true;
+    s.touch(me);
+    return new Out().to(me.id, "PvP is ON. Other PvP players can attack you, and you them. Be careful out there.")
+      .room(`${me.name} looks ready for trouble.`, me.id).event({ type: "pvp", at: now, actor: me.id, text: `${me.name} turned PvP on` });
+  }
+  if (a === "off") {
+    if ((p.hostileUntil ?? 0) > now) return say("You attacked someone recently; you can't turn PvP off yet.", me);
+    p.pvp = false;
+    s.touch(me);
+    return say("PvP is off. Other players can't attack you.", me);
+  }
+  return say(`PvP is ${p.pvp ? "ON" : "off"}. Use 'pvp on' or 'pvp off'.`, me);
+};
+
+// ---------- Groups ----------
+
+const group: Handler = (s, me, args, { now }) => {
+  const [sub, name] = args.trim().split(/\s+/);
+  const p = me.player!;
+  const out = new Out();
+  if (!sub) {
+    if (!p.group) return say("You're not in a group. 'group invite <name>' to start one.", me);
+    const here = s.onlinePlayers().filter((x) => x.player?.group === p.group).map((x) => x.name);
+    return say(`Group "${p.group}". Here with you: ${here.join(", ")}.\nGroup perks: shared kill credit and XP bonus, teamwork attack bonus, heavy lifting, co-op crafting, shared lockers.`, me);
+  }
+  if (sub === "invite") {
+    const t = name ? s.playerByName(name) : undefined;
+    if (!t?.player?.online) return say("They aren't here.", me);
+    if (t.id === me.id) return say("You're already in your own company.", me);
+    p.group ??= me.name.toLowerCase();
+    t.player.invitedTo = p.group;
+    s.touch(me);
+    s.touch(t);
+    return out.to(me.id, `You invite ${t.name} to join your group.`).to(t.id, `${me.name} invites you to their group. Type 'group accept'.`);
+  }
+  if (sub === "accept") {
+    if (!p.invitedTo) return say("Nobody has invited you.", me);
+    p.group = p.invitedTo;
+    delete p.invitedTo;
+    s.touch(me);
+    out.event({ type: "group", at: now, actor: me.id, text: `${me.name} joined group ${p.group}` });
+    return out.to(me.id, `You join group "${p.group}".`).room(`${me.name} joins group "${p.group}".`, me.id);
+  }
+  if (sub === "leave") {
+    if (!p.group) return say("You're not in a group.", me);
+    const g = p.group;
+    delete p.group;
+    delete p.following;
+    s.touch(me);
+    return out.to(me.id, `You leave group "${g}".`).room(`${me.name} leaves group "${g}".`, me.id);
+  }
+  return say("Group commands: 'group', 'group invite <name>', 'group accept', 'group leave'.", me);
+};
+
+const follow: Handler = (s, me, args) => {
+  const a = args.trim();
+  if (!a || a === "none" || a === "stop") {
+    delete me.player!.following;
+    s.touch(me);
+    return say("You stop following.", me);
+  }
+  const t = s.playerByName(a);
+  if (!t || t.id === me.id) return say("Follow whom?", me);
+  me.player!.following = t.name;
+  s.touch(me);
+  return new Out().to(me.id, `You start following ${t.name}.`).to(t.id, `${me.name} starts following you.`);
+};
+
+const claim: Handler = (s, me, args, { now }) => {
+  const c = s.find(args.trim() || "locker", visible(s, me));
+  if (!c?.container || !c.fixed) return say("There's nothing like that to claim here.", me);
+  const g = me.player?.group;
+  if (!g) return say("Form a group first ('group invite <name>'); lockers are shared by a group.", me);
+  if (c.container.group && c.container.group !== g) return say(`${capitalize(c.name)} already belongs to group "${c.container.group}".`, me);
+  c.container.group = g;
+  s.touch(c);
+  return new Out().to(me.id, `You scratch your group's mark into ${c.name}. Only group "${g}" can open it now.`)
+    .room(`${me.name} claims ${c.name} for group "${g}".`, me.id)
+    .event({ type: "group", at: now, actor: me.id, target: c.id, text: `${me.name} claimed ${c.name} for ${g}` });
+};
+
+// ---------- NPCs: talking, quests, trading, taming ----------
+
+const talk: Handler = (s, me, args) => {
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
+  if (!t) return say("Talk to whom?", me);
+  if (!isAwake(t) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
+  const out = new Out();
+  const log = questLog(me);
+  const qids = (t.attrs?.quests as string[] | undefined) ?? [];
+  // Turn in anything finished.
+  for (const id of qids) {
+    const def = s.quests[id];
+    const prog = log[id];
+    if (!def || !prog || prog.done) continue;
+    if (objectivesMet(def, prog, (tpl) => s.countOf(me.id, tpl))) {
+      for (const o of def.objectives) if (o.type === "collect") s.consume(me.id, o.template, o.count);
+      prog.done = true;
+      s.touch(me);
+      out.to(me.id, def.complete);
+      out.merge(reward(s, me, def));
+      return out;
+    }
+    out.to(me.id, def.reminder);
+    return out;
+  }
+  // Offer the next available quest.
+  for (const id of qids) {
+    const def = s.quests[id];
+    if (def && canOffer(def, me)) {
+      (me.attrs ??= {}).offered = id;
+      s.touch(me);
+      return out.to(me.id, `${def.offer}\n(Type 'accept' to take on "${def.title}".)`);
+    }
+  }
+  const lines = t.npc?.talk;
+  if (lines?.length) return out.to(me.id, `${capitalize(t.name)} says: ${s.rng.pick(lines)}`);
+  return out.to(me.id, `${capitalize(t.name)} has nothing to say to you.`);
+};
+
+function reward(s: AreaState, me: Entity, def: QuestDef): Out {
+  const out = new Out();
+  const now = me.updatedAt;
+  for (const tpl of def.rewards.items ?? []) {
+    const i = s.give(me, tpl, now);
+    out.to(me.id, `You receive ${i.name}.`);
+  }
+  if (def.rewards.scrap) {
+    s.give(me, "scrap", now, def.rewards.scrap);
+    out.to(me.id, `You receive ${def.rewards.scrap} scrap.`);
+  }
+  out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
+  return out;
+}
+
+const accept: Handler = (s, me, _a, { now }) => {
+  const id = me.attrs?.offered as string | undefined;
+  const def = id ? s.quests[id] : undefined;
+  if (!def) {
+    if (me.player?.invitedTo) return group(s, me, "accept", { now, realNow: 0 }, "group");
+    return say("Nothing to accept. 'talk' to people to find work.", me);
+  }
+  const log = questLog(me);
+  log[def.id] = { counts: def.objectives.map(() => 0) };
+  delete me.attrs!.offered;
+  s.touch(me);
+  return say(`Quest accepted: ${def.title}\n${def.objectives.map((o) => `  - ${o.label}`).join("\n")}`, me);
+};
+
+const quests: Handler = (s, me) => {
+  const log = questLog(me);
+  const lines: string[] = [];
+  for (const [id, prog] of Object.entries(log)) {
+    const def = s.quests[id];
+    if (!def) continue;
+    if (prog.done) {
+      lines.push(`[done] ${def.title}`);
+      continue;
+    }
+    lines.push(`${def.title}:`);
+    def.objectives.forEach((o, i) => {
+      const n = o.type === "collect" ? s.countOf(me.id, o.template) : prog.counts[i] ?? 0;
+      const need = o.type === "visit" ? 1 : o.count;
+      lines.push(`  ${Math.min(n, need) >= need ? "[x]" : "[ ]"} ${o.label} (${Math.min(n, need)}/${need})`);
+    });
+  }
+  return say(lines.length ? lines.join("\n") : "You have no quests. 'talk' to people to find work.", me);
+};
+
+function traderHere(s: AreaState, me: Entity): Entity | undefined {
+  return visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
+}
+
+const list: Handler = (s, me) => {
+  const t = traderHere(s, me);
+  if (!t) return say("There's nobody here to trade with.", me);
+  const lines = (t.attrs!.sells as string[]).map((id) => {
+    const tpl = TEMPLATES[id]!;
+    return `  ${tpl.name.padEnd(32)} ${Math.ceil(tpl.item!.value * s.config.trade.markup)} scrap`;
+  });
+  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nYou have ${s.countOf(me.id, "scrap")} scrap. 'buy <item>', 'sell <item>'.`, me);
+};
+
+const buy: Handler = (s, me, args, { now }) => {
+  const t = traderHere(s, me);
+  if (!t) return say("There's nobody here to trade with.", me);
+  const q = args.trim().toLowerCase();
+  const id = (t.attrs!.sells as string[]).find((x) => {
+    const tpl = TEMPLATES[x]!;
+    return tpl.keywords.some((k) => k.startsWith(q)) || tpl.name.includes(q);
+  });
+  if (!id) return say(`${capitalize(t.name)} doesn't have that.`, me);
+  const price = Math.ceil(TEMPLATES[id]!.item!.value * s.config.trade.markup);
+  if (!s.consume(me.id, "scrap", price)) return say(`That costs ${price} scrap. You have ${s.countOf(me.id, "scrap")}.`, me);
+  const i = s.give(me, id, now);
+  return new Out().to(me.id, `You buy ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
+};
+
+const sell: Handler = (s, me, args, { now }) => {
+  const t = traderHere(s, me);
+  if (!t) return say("There's nobody here to trade with.", me);
+  const i = s.find(args.trim(), carriedBy(s, me).filter((x) => x.template !== "scrap"));
+  if (!i?.item) return say("You aren't carrying that.", me);
+  const price = Math.max(1, Math.floor(i.item.value * s.config.trade.buyback));
+  if (s.contents(i.id).length) return say("Empty it first.", me);
+  s.unequipIfNeeded(me.id, i.id);
+  s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+  s.give(me, "scrap", now, price);
+  return new Out().to(me.id, `You sell ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
+};
+
+const tame: Handler = (s, me, args, { now }) => {
+  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
+  if (!t?.npc?.tameWith) return say("You can't tame that.", me);
+  if (t.npc.owner) return say(`${capitalize(t.name)} already belongs to ${t.npc.owner}.`, me);
+  const food = TEMPLATES[t.npc.tameWith]!;
+  if (!s.consume(me.id, t.npc.tameWith, 1)) return say(`${capitalize(t.name)} eyes you warily. Maybe if you had ${food.name}...`, me);
+  t.npc.owner = me.name;
+  t.npc.skittish = false;
+  if (t.npc.produces) t.npc.produces.lastAt = now;
+  t.name = `${me.name}'s ${t.name.replace(/^(a|an)\s+/, "").replace(/^scrawny /, "")}`;
+  s.touch(t);
+  return new Out().to(me.id, `You scatter ${food.name}. It pecks happily and decides you're alright. It's yours now.`)
+    .room(`${me.name} tames ${t.name}.`, me.id)
+    .event({ type: "group", at: now, actor: me.id, target: t.id, text: `${me.name} tamed ${t.name}` });
+};
+
+// ---------- Crafting ----------
+
+const recipes: Handler = (s, me) => say(
+  "You know how to make:\n" + RECIPES.map((r) => `  ${r.keywords[0]!.padEnd(10)} ${r.desc}`).join("\n"),
+  me,
+);
+
+const craft: Handler = (s, me, args, { now }) => {
+  const q = args.trim().toLowerCase();
+  const r = RECIPES.find((x) => x.keywords.some((k) => k.startsWith(q)) || x.id === q);
+  if (!q || !r) return recipes(s, me, "", { now, realNow: 0 }, "recipes");
+  const helpers = s.groupmatesHere(me);
+  if ((r.people ?? 1) > helpers.length + 1) return say(`That takes ${r.people} people in your group working together.`, me);
+  const need: Record<string, number> = {};
+  for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
+  const missing = Object.entries(need).filter(([t, n]) => s.countOf(me.id, t) < n).map(([t]) => TEMPLATES[t]!.name);
+  for (const t of r.tools ?? []) if (s.countOf(me.id, t) < 1) missing.push(TEMPLATES[t]!.name);
+  if (missing.length) return say(`You need: ${missing.join(", ")}.`, me);
+  for (const [t, n] of Object.entries(need)) s.consume(me.id, t, n);
+  const made = s.give(me, r.makes, now);
+  const out = new Out();
+  if (r.people && r.people > 1) {
+    const names = helpers.slice(0, r.people - 1).map((h) => h.name).join(" and ");
+    out.to(me.id, `Working with ${names}, you make ${made.name}.`).room(`${me.name} and ${names} work together and make ${made.name}.`, me.id);
+    for (const h of helpers.slice(0, r.people - 1)) out.merge(grantXp(s, h, 5, " for helping craft"));
+  } else {
+    out.to(me.id, `You make ${made.name}.`).room(`${me.name} makes ${made.name}.`, me.id);
+  }
+  out.event({ type: "craft", at: now, actor: me.id, target: made.id, text: `${me.name} crafted ${made.name}` });
+  return out;
+};
+
+// ---------- World ----------
+
+const weather: Handler = (s, me) => {
+  if (!s.area.outdoor) return say("You're indoors. Through the cracks you can hear the weather outside.", me);
+  if (!s.weather) return say("Hard to tell what the sky is doing.", me);
+  return say(`${weatherLine(s)}\n(source: ${s.weather.source === "open-meteo" ? "real-world weather by Open-Meteo.com" : "procedural"})`, me);
+};
+
+const time: Handler = (s, me, _a, { now }) => {
+  const d = new Date(now);
+  const h = d.getUTCHours();
+  const part = h < 5 ? "deep night" : h < 8 ? "dawn" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 20 ? "evening" : "night";
+  return say(`It's ${part}, day ${Math.floor(now / (24 * HOUR)) % 1000} after the Collapse. (Game time runs ${s.config.time.scale}x real time.)`, me);
+};
+
+const credits: Handler = (s, me) => say([
+  "Rebuild: a game of exploring and rebuilding, together.",
+  "Real-world weather: Weather data by Open-Meteo.com (CC BY 4.0).",
+  "Real-world places: © OpenStreetMap contributors (ODbL).",
+].join("\n"), me);
+
+const HELP = `Commands:
+  Moving:    north/n south/s east/e west/w ne nw se sw up/u down/d in out, go <dir>, flee
+             regions, travel <region> (fast travel, limited)
+  Looking:   look/l, look <thing>, look in <container>, score, inventory/i, quests, weather, time, news
+  Talking:   say/' <msg>, emote/: <action>, whisper <name> <msg>, shout <msg> (nearby areas too)
+             tell <name> <msg> (anywhere), who, mail (inbox), mail send <name> <subject>: <msg>, mail read <n>
+  Items:     get/take <item> [from <container>], get all, drop <item>, put <item> in <container>,
+             give <item> to <name>, wield <weapon>, wear <armor>, remove <item>, eat <food>, drink <drink>
+  Fighting:  attack/kill <target>, subdue <target> (knock out), tie <target>, untie <target>, flee
+             bandage [name], revive <name>, pvp on|off
+  Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
+  People:    talk <npc>, accept, list, buy <item>, sell <item>
+  Making:    recipes, craft <thing>, tame <animal>
+  Survival:  search/forage (explore for supplies), rest, sleep, wake/stand, eat, drink
+             Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
+  Other:     credits, help
+Anything else you type is passed to the Game Master (coming soon).`;
+
+export const COMMANDS: Record<string, Handler> = {
+  look: look, l: look, examine: look, x: look, exa: look,
+  go: move, walk: move, flee,
+  regions, travel,
+  inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
+  say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
+  get: take, take, pick: take, drop, put, give,
+  wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
+  eat, drink: eat,
+  attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
+  tie: bind, bind, untie: free, free, bandage, revive, pvp,
+  group, follow, claim,
+  talk, ask: talk, accept, quests, quest: quests, journal: quests,
+  list, buy, sell, tame,
+  craft, make: craft, recipes,
+  weather, time, credits,
+  rest, sit: rest, sleep: rest, wake, stand: wake,
+  search, forage: search, explore: search, scavenge: search,
+};
+
+const FREE_WHEN_DOWN = new Set(["wake", "stand", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+
+/** Run one line of player input. */
+export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
+  let input = line.trim();
+  if (!input) return new Out();
+  // Shortcuts: 'hello -> say hello, :waves -> emote waves
+  if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
+  else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
+  const sp = input.indexOf(" ");
+  const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
+  let args = sp < 0 ? "" : input.slice(sp + 1);
+  if (verb === "pick" && args.startsWith("up ")) args = args.slice(3);
+  if (verb === "knock" && args.startsWith("out ")) args = args.slice(4);
+
+  if (!FREE_WHEN_DOWN.has(verb)) {
+    const blocked = canAct(s, me, ctx.now);
+    if (blocked) return say(blocked, me);
+  }
+  if (verb === "help" || verb === "?" || verb === "commands") return say(HELP, me);
+  if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
+  if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
+  if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
+  const h = COMMANDS[verb];
+  if (h) return h(s, me, args, ctx, verb);
+  // Not a built-in action: the game master decides.
+  const out = new Out();
+  out.host.push({ type: "gm", player: me.name, text: input });
+  return out;
+}

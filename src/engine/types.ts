@@ -1,0 +1,308 @@
+// Core data model for the Rebuild engine.
+//
+// The engine is pure TypeScript with no Cloudflare dependencies. It works on an
+// in-memory AreaState and returns messages plus events; the host (an Area
+// Durable Object, or a test) loads and saves state around each call.
+
+export type EntityId = string;
+export type AreaId = string;
+
+/** Where an entity is: lying in an area, or inside another entity (inventory, container, corpse). */
+export type Location =
+  | { area: AreaId; in?: undefined }
+  | { in: EntityId; area?: undefined };
+
+export type Kind = "player" | "npc" | "item";
+
+export type Direction =
+  | "north" | "south" | "east" | "west"
+  | "northeast" | "northwest" | "southeast" | "southwest"
+  | "up" | "down" | "in" | "out";
+
+export interface Exit {
+  dir: Direction;
+  to: AreaId;
+  /** Shown instead of the default when listing exits, e.g. "a collapsed stairwell". */
+  desc?: string;
+  /** If set, the exit needs this many people present (and grouped) to use, e.g. a jammed shutter. */
+  needsPeople?: number;
+}
+
+export interface Spawner {
+  /** Template id from the content catalog. */
+  template: string;
+  max: number;
+  /** Minutes of game time before a missing spawn returns. */
+  respawnMinutes: number;
+  /**
+   * Wildlife spawners draw from a per-area population instead of respawning
+   * forever. Hunting lowers the population; it regrows slowly (logistic growth
+   * plus a trickle of migration), so a hunted-out area stays quiet for a while.
+   */
+  wildlife?: { capacity: number };
+}
+
+/** A player-facing region of the world. New players pick one; fast travel moves between their hubs. */
+export interface Zone {
+  id: string;
+  name: string;
+  desc: string;
+  /** Area where new players start and fast travel arrives. */
+  hub: AreaId;
+  coords?: Coordinates;
+}
+
+export interface Coordinates {
+  lat: number;
+  lon: number;
+}
+
+export interface AreaDef {
+  id: AreaId;
+  name: string;
+  desc: string;
+  /** Outdoor areas show weather and are affected by it. */
+  outdoor: boolean;
+  /** Weather region key. Areas sharing a region share weather. */
+  region: string;
+  /** Player-facing world region (zone) this area belongs to, e.g. "oldtown". */
+  zone?: string;
+  /** Real-world position, when the area was seeded from map data. */
+  coords?: Coordinates;
+  /** Where the area came from, for attribution (e.g. "osm:way/123"). */
+  source?: string;
+  exits: Exit[];
+  spawns?: Spawner[];
+  /** Templates placed once when the area is first created (lockers, a generator...). */
+  fixtures?: string[];
+  /** Safe areas forbid all combat. */
+  safe?: boolean;
+  tags?: string[];
+}
+
+// ---------- Components ----------
+// An entity carries any combination of components. New features add new
+// optional components rather than new tables.
+
+export interface Stats {
+  hp: number;
+  maxHp: number;
+  /** Ability scores, tabletop style (10 = average). */
+  str: number;
+  agi: number;
+  end: number;
+  wits: number;
+}
+
+export interface Needs {
+  /** 0 = full, 100 = starving. */
+  hunger: number;
+  /** 0 = hydrated, 100 = dying of thirst. */
+  thirst: number;
+  /** 100 = fully rested, 0 = exhausted. Walking costs energy; resting and sleeping restore it. */
+  energy?: number;
+}
+
+export interface Conditions {
+  /** Game-time ms until the entity wakes up. */
+  unconsciousUntil?: number;
+  /** Bound entities cannot move, fight, eat or drink. Stays until someone frees them. */
+  bound?: boolean;
+  boundBy?: string;
+  dead?: boolean;
+  diedAt?: number;
+  /** Resting (sitting) or asleep. Moving or fighting ends it. */
+  resting?: "rest" | "sleep";
+}
+
+export interface ItemProps {
+  weight: number;
+  /** Barter value in scrap. */
+  value: number;
+  /** Stackable items carry a quantity (ammo, scrap). */
+  qty?: number;
+  /** Too heavy for one person: needs this many group members present to pick up. */
+  liftPeople?: number;
+}
+
+export interface Weapon {
+  /** Dice expression, e.g. "1d6", "2d4+1". */
+  damage: string;
+  /** Added to attack rolls. */
+  accuracy?: number;
+  ranged?: boolean;
+  /** Item id template for ammo consumed per shot. */
+  ammo?: string;
+}
+
+export interface Armor {
+  /** Damage absorbed per hit. */
+  soak: number;
+  /** Penalty to defense from bulk. */
+  bulk?: number;
+}
+
+export interface Food {
+  nutrition: number;
+  water: number;
+  /** Raw or spoiled food can make you sick (future). */
+  spoilsAfterHours?: number;
+}
+
+export interface Container {
+  capacity: number;
+  /** Stash containers can be locked to a group. */
+  group?: string;
+}
+
+export interface Equipment {
+  weapon?: EntityId;
+  armor?: EntityId;
+}
+
+export interface NpcBrain {
+  /** aggressive: attacks players on sight. defensive: fights back. passive: flees. */
+  temper: "aggressive" | "defensive" | "passive";
+  /** Template this NPC came from (for respawn bookkeeping). */
+  template?: string;
+  /** Spawn point that created it, if any. */
+  spawnedBy?: string;
+  /** Human roles: raider, trader, survivor. Animals: prey, predator, livestock. */
+  role?: "raider" | "trader" | "survivor" | "guard" | "prey" | "predator" | "livestock";
+  /** Prey bolts instead of fighting when hurt (it escapes; the population is unchanged). */
+  skittish?: boolean;
+  /** Lines said by 'talk' when there is no quest to offer. */
+  talk?: string[];
+  /** Food template that can tame this animal. */
+  tameWith?: string;
+  /** Owner (player name) of a tamed animal. */
+  owner?: string;
+  /** Livestock produce items over time while owned, e.g. eggs. */
+  produces?: { template: string; everyHours: number; max: number; lastAt?: number };
+  /** Natural weapon, e.g. teeth. Used when no weapon is equipped. */
+  attack?: Weapon & { verb: string };
+  /** Scrap or items dropped on death are just inventory; loot table later. */
+}
+
+export interface PlayerProps {
+  online: boolean;
+  /** Opt-in PvP. Players can only attack and be attacked by others who opted in. */
+  pvp: boolean;
+  /** Game time until which this player counts as hostile (attacked someone). */
+  hostileUntil?: number;
+  group?: string;
+  /** Who this player follows when they move. */
+  following?: string;
+  /** Pending group invite. */
+  invitedTo?: string;
+  /** Last area for respawn after death. */
+  home?: AreaId;
+  /** Experience, simple for now. */
+  xp: number;
+  /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
+  lastTravelAt?: number;
+}
+
+export interface Decay {
+  /** What this rots into, by stage. Each stage lasts `hours` of game time. */
+  stages: { name: string; desc: string; hours: number }[];
+  startedAt: number;
+}
+
+export interface Entity {
+  id: EntityId;
+  kind: Kind;
+  /** Display name, e.g. "a rusted crowbar". */
+  name: string;
+  /** Words players can use to refer to it. */
+  keywords: string[];
+  desc: string;
+  loc: Location;
+  /** Game time this entity's lazy simulation was last advanced to. */
+  updatedAt: number;
+  template?: string;
+
+  stats?: Stats;
+  needs?: Needs;
+  conditions?: Conditions;
+  item?: ItemProps;
+  weapon?: Weapon;
+  armor?: Armor;
+  food?: Food;
+  container?: Container;
+  equipment?: Equipment;
+  npc?: NpcBrain;
+  player?: PlayerProps;
+  decay?: Decay;
+  /** Fixed in place (cannot be picked up), e.g. a stash locker. */
+  fixed?: boolean;
+  /** Free-form attributes for future features and the game master. */
+  attrs?: Record<string, unknown>;
+}
+
+// ---------- Events ----------
+
+export type EventType =
+  | "enter" | "leave" | "say" | "emote" | "take" | "drop" | "put" | "give"
+  | "equip" | "unequip" | "eat" | "drink"
+  | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
+  | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
+  | "login" | "logout" | "gm";
+
+/** Every state change is recorded as an event. The log is the area's memory. */
+export interface GameEvent {
+  type: EventType;
+  /** Game time. */
+  at: number;
+  actor?: EntityId;
+  target?: EntityId;
+  /** Human-readable summary for the log and for game master context. */
+  text: string;
+  data?: Record<string, unknown>;
+}
+
+/** A message to deliver to one or more connected players. */
+export interface Message {
+  /** Recipient entity ids. "room" means everyone in the area except those in `except`. */
+  to: EntityId[] | "room";
+  except?: EntityId[];
+  text: string;
+}
+
+/** A player that must be moved to another area by the host. */
+export interface Transfer {
+  entity: EntityId;
+  to: AreaId;
+  dir?: Direction;
+}
+
+/**
+ * Work that reaches beyond this area, handed to the host: shouts to
+ * neighbouring areas, tells and mail through the world directory, and events
+ * that world-scale plots listen to.
+ */
+export type HostRequest =
+  | { type: "shout"; from: string; text: string; areas: AreaId[] }
+  | { type: "tell"; from: string; to: string; text: string }
+  | { type: "mail"; action: "send"; from: string; to: string; subject: string; body: string }
+  | { type: "mail"; action: "list" | "read" | "delete"; player: string; id?: number }
+  | { type: "who"; player: string }
+  | { type: "plot"; event: GameEvent }
+  | { type: "news"; player: string }
+  /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
+  | { type: "gm"; player: string; text: string };
+
+export interface Outcome {
+  messages: Message[];
+  events: GameEvent[];
+  transfers: Transfer[];
+  host: HostRequest[];
+}
+
+export interface WeatherReport {
+  condition: "clear" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow" | "heatwave";
+  tempC: number;
+  windKph: number;
+  /** Where the data came from: "procedural" or "open-meteo". */
+  source: string;
+}

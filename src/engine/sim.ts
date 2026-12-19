@@ -1,0 +1,246 @@
+// Lazy, time-based simulation. Nothing runs while an area is empty: when the
+// area wakes up (a player arrives, or an alarm fires) the host calls
+// advance(state, now), which works out everything that would have happened
+// since each entity's `updatedAt` in closed form. A bound NPC left alone for a
+// week is resolved in one step: hunger climbs, starvation sets in, it dies,
+// its corpse rots to bones.
+
+import { HOUR, MINUTE } from "./config";
+import { kill, makeCorpse } from "./combat";
+import { AreaState, Out, capitalize, isAlive } from "./state";
+import type { Entity } from "./types";
+
+/** Advance one entity's needs, health, consciousness and decay to `now`. */
+export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
+  const cfg = state.config;
+  const hours = (now - e.updatedAt) / HOUR;
+  if (hours <= 0) return;
+  const start = e.updatedAt;
+  e.updatedAt = now;
+  state.touch(e);
+
+  // ----- Decay (corpses, spoiled things) -----
+  if (e.decay) {
+    advanceDecay(state, e, now, out);
+    return;
+  }
+
+  // Offline players are safe in their bedroll: needs pause.
+  if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline) return;
+  if (!isAlive(e)) return;
+
+  // ----- Needs -----
+  if (e.needs && e.stats) {
+    let hungerRate = cfg.needs.hungerPerHour;
+    let thirstRate = cfg.needs.thirstPerHour;
+    if (e.kind === "npc") {
+      // Free NPCs forage for themselves; bound ones can't.
+      const scale = e.conditions?.bound ? cfg.needs.npcHungerScale : 0;
+      hungerRate *= scale;
+      thirstRate *= scale;
+    }
+    const w = state.weather;
+    if (w && state.area.outdoor) {
+      if (w.tempC <= cfg.weather.coldBelowC) hungerRate *= cfg.weather.coldHungerMult;
+      if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= cfg.weather.hotThirstMult;
+    }
+    const before = { ...e.needs };
+    e.needs.hunger = Math.min(100, e.needs.hunger + hungerRate * hours);
+    e.needs.thirst = Math.min(100, e.needs.thirst + thirstRate * hours);
+
+    // Hours spent at 100 in either need.
+    const starvingHours = Math.max(
+      hungerRate > 0 ? hours - (100 - before.hunger) / hungerRate : 0,
+      thirstRate > 0 ? hours - (100 - before.thirst) / thirstRate : 0,
+      0,
+    );
+    const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
+    const regenHours = hours - starvingHours;
+    if (regenHours > 0 && e.stats.hp > 0) {
+      e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + cfg.health.regenPerHour * regenHours);
+    }
+    if (starvingHours > 0 && dmgRate > 0) {
+      const hpBefore = e.stats.hp;
+      e.stats.hp -= dmgRate * starvingHours;
+      if (e.stats.hp <= 0) {
+        // Work out when it died, so the corpse has been rotting since then.
+        const diedAt = Math.round(now - (starvingHours - hpBefore / dmgRate) * HOUR);
+        e.updatedAt = diedAt;
+        state.touch(e);
+        if (e.kind === "npc") {
+          const o = kill(state, e, Math.max(start, diedAt), undefined, "starved");
+          for (const ev of o.events) ev.type = ev.type === "death" ? "starve" : ev.type;
+          out.merge(o);
+          const corpse = state.get(`c${e.id}`);
+          if (corpse) advanceDecay(state, corpse, now, out);
+        } else {
+          e.stats.hp = 1; // Players are never starved to death by default config; clamp.
+        }
+        return;
+      }
+    } else if (starvingHours > 0 && e.stats.hp > 0) {
+      // Players at 100 hunger don't regenerate, but don't die either.
+    }
+    // Energy: drains while active, recovers while resting or sleeping.
+    if (e.kind === "player") {
+      const ec = cfg.energy;
+      const mode = e.conditions?.resting;
+      const sheltered = !state.area.outdoor || !!state.area.safe;
+      const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1)
+        : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1)
+        : -ec.drainPerHour;
+      const enBefore = e.needs.energy ?? 100;
+      e.needs.energy = Math.max(0, Math.min(100, enBefore + rate * hours));
+      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours) {
+        e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + ec.sleepHealPerHour * (hours - starvingHours));
+      }
+      if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {
+        out.to(e.id, mode === "sleep" ? "You feel fully rested. ('wake' to get up)" : "You feel rested. ('stand' to get going)");
+      }
+    }
+    if (e.kind === "player" && e.player?.online) {
+      const warn = cfg.needs.warnAt;
+      if (before.hunger < warn && e.needs.hunger >= warn) out.to(e.id, "Your stomach growls. You should eat something soon.");
+      if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, "Your mouth is dry. You need water.");
+    }
+  } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp) {
+    e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + cfg.health.regenPerHour * hours);
+  }
+
+  // ----- Waking up -----
+  const until = e.conditions?.unconsciousUntil;
+  if (until !== undefined && until <= now) {
+    delete e.conditions!.unconsciousUntil;
+    if (e.stats && e.stats.hp <= 0) {
+      e.stats.hp = e.kind === "player" ? cfg.knockout.playerWakeHp : 1;
+    }
+    if (e.kind === "player") out.to(e.id, "You groan and push yourself up off the ground.");
+    out.room(
+      e.conditions?.bound
+        ? `${capitalize(e.name)} comes to and struggles against the ropes.`
+        : `${capitalize(e.name)} stirs and gets back up.`,
+      e.id,
+    );
+    out.event({ type: "wake", at: Math.min(now, until), target: e.id, text: `${e.name} woke up` });
+  }
+
+  // ----- Livestock -----
+  const prod = e.npc?.produces;
+  if (prod && e.npc?.owner) {
+    const last = prod.lastAt ?? start;
+    const n = Math.floor((now - last) / (prod.everyHours * HOUR));
+    if (n > 0) {
+      prod.lastAt = last + n * prod.everyHours * HOUR;
+      const area = state.rootArea(e) ?? state.area.id;
+      const lying = state.here().filter((x) => x.template === prod.template).length;
+      const make = Math.max(0, Math.min(n, prod.max - lying));
+      for (let i = 0; i < make; i++) state.spawn(prod.template, { area }, now);
+      if (make) out.room(`${capitalize(e.name)} clucks proudly.`);
+    }
+  }
+}
+
+function advanceDecay(state: AreaState, e: Entity, now: number, out: Out): void {
+  const d = e.decay!;
+  let t = d.startedAt;
+  for (const stage of d.stages) {
+    t += stage.hours * HOUR;
+    if (now < t) {
+      if (e.name !== stage.name) {
+        e.name = stage.name;
+        e.desc = stage.desc;
+        state.touch(e);
+        out.event({ type: "decay", at: now, target: e.id, text: `${stage.name} decays` });
+      }
+      return;
+    }
+  }
+  // Past the last stage: belongings stay where the body was, the body is gone.
+  const where = e.loc;
+  for (const c of state.contents(e.id)) {
+    c.loc = where.area ? { area: where.area } : { in: where.in! };
+    state.touch(c);
+  }
+  out.event({ type: "despawn", at: now, target: e.id, text: `${e.name} crumbled away` });
+  state.remove(e.id);
+}
+
+/** Wildlife regrows logistically, with a trickle of migration so empty areas recover. */
+export function advanceWildlife(state: AreaState, now: number): void {
+  const spawns = state.area.spawns ?? [];
+  const last = state.wildlifeAt ?? now;
+  const days = Math.max(0, (now - last) / (24 * HOUR));
+  state.wildlifeAt = now;
+  const { growthPerDay, migrationPerDay } = state.config.wildlife;
+  spawns.forEach((s, i) => {
+    if (!s.wildlife) return;
+    const K = s.wildlife.capacity;
+    let P = state.populations[i] ?? K;
+    // Integrate in small steps so long absences stay accurate.
+    let left = days;
+    while (left > 0) {
+      const dt = Math.min(1, left);
+      P += (growthPerDay * P * (1 - P / K) + migrationPerDay) * dt;
+      left -= dt;
+    }
+    state.populations[i] = Math.min(K, P);
+  });
+}
+
+/** Living spawned NPCs from spawner `i`. */
+function spawnedFrom(state: AreaState, key: string): Entity[] {
+  return [...state.entities.values()].filter((e) => e.npc?.spawnedBy === key && isAlive(e) && !e.npc.owner);
+}
+
+export function respawn(state: AreaState, now: number, out: Out): void {
+  const spawns = state.area.spawns ?? [];
+  spawns.forEach((s, i) => {
+    const key = `${state.area.id}:${i}`;
+    const mult = Number(state.worldFlags[`spawn:${s.template}`] ?? 1);
+    let cap = Math.round(s.max * mult);
+    if (s.wildlife) cap = Math.min(cap, Math.floor(state.populations[i] ?? s.wildlife.capacity));
+    const alive = spawnedFrom(state, key).length;
+    if (alive >= cap) {
+      state.spawnClock[i] = now;
+      return;
+    }
+    const last = state.spawnClock[i];
+    const due = last === undefined ? cap - alive : Math.floor((now - last) / (s.respawnMinutes * MINUTE));
+    const n = Math.min(cap - alive, due);
+    if (n <= 0) return;
+    for (let k = 0; k < n; k++) {
+      const e = state.spawn(s.template, { area: state.area.id }, now);
+      e.npc!.spawnedBy = key;
+      if (last !== undefined) out.room(`${capitalize(e.name)} appears.`);
+      out.event({ type: "spawn", at: now, target: e.id, text: `${e.name} appeared`, data: { template: s.template } });
+    }
+    state.spawnClock[i] = now;
+  });
+}
+
+/** Called when a wildlife animal is killed: the area's population drops. */
+export function onWildlifeKilled(state: AreaState, spawnedBy: string | undefined): void {
+  if (!spawnedBy) return;
+  const [areaId, idx] = spawnedBy.split(":");
+  if (areaId !== state.area.id) return;
+  const i = Number(idx);
+  const s = state.area.spawns?.[i];
+  if (!s?.wildlife) return;
+  state.populations[i] = Math.max(0, (state.populations[i] ?? s.wildlife.capacity) - 1);
+}
+
+/** Bring the whole area up to `now`. */
+export function advance(state: AreaState, now: number): Out {
+  const out = new Out();
+  advanceWildlife(state, now);
+  // Top-level and nested entities alike (corpses inside nothing, items in corpses).
+  for (const e of [...state.entities.values()]) {
+    if (!state.entities.has(e.id)) continue; // removed by an earlier step (decayed away)
+    if (now - e.updatedAt < MINUTE && !e.decay) continue;
+    advanceEntity(state, e, now, out);
+  }
+  respawn(state, now, out);
+  return out;
+}
+
+export { makeCorpse };
