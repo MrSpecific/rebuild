@@ -176,7 +176,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   if (!hit) {
     const how = ranged ? "goes wide" : `${tName} dodges`;
-    out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${ranged ? "it goes wide" : "they dodge"}.${teamNote}`));
+    const animal = ["prey", "predator", "livestock"].includes(target.npc?.role ?? "");
+    const dodge = ranged ? "it goes wide" : animal ? "it darts aside" : "they dodge";
+    out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${dodge}.${teamNote}`));
     out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`));
     out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });

@@ -162,6 +162,24 @@ export interface GameConfig {
     /** Traders sell at value * markup and buy at value * buyback. */
     markup: number;
     buyback: number;
+    /** Units of each ware a trader likes to keep; prices rise as stock falls below it. */
+    stockTarget: number;
+    /** Price change per unit of stock away from the target (0.1 = 10%). Clamped to scarcityRange. */
+    scarcityPerUnit: number;
+    scarcityRange: [number, number];
+    /** Units restocked per game hour, per ware, toward the target. */
+    restockPerHour: number;
+    /** Best mood (100) takes this fraction off prices; worst adds it. */
+    moodDiscount: number;
+  };
+  work: {
+    /** Odd jobs at hubs: scrap per shift (+ per level), game hours, energy, and hours between shifts. */
+    wage: number;
+    wagePerLevel: number;
+    hours: number;
+    energy: number;
+    cooldownHours: number;
+    xp: number;
   };
   npcs: {
     /** Give NPCs random looks and sometimes names (tables in variety.ts). */
@@ -306,7 +324,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
   pvp: { hostileMinutes: 30 },
-  trade: { markup: 1.5, buyback: 0.5 },
+  trade: { markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1 },
+  work: { wage: 6, wagePerLevel: 1, hours: 2, energy: 15, cooldownHours: 4, xp: 3 },
   npcs: { variety: true },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {

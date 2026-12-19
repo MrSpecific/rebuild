@@ -27,7 +27,10 @@ export interface QuestDef {
   reminder: string;
   complete: string;
   objectives: Objective[];
-  rewards: { xp: number; scrap?: number; items?: string[] };
+  /** flags: player flags set on completion (e.g. a free ferry pass). */
+  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[] };
+  /** Who gives it, for quests given in dialogue (a character id). Informational. */
+  givenBy?: string;
 }
 
 export interface QuestProgress {
@@ -76,6 +79,57 @@ export const QUESTS: Record<string, QuestDef> = {
       { type: "kill", template: "raider", count: 3, label: "Defeat Rust Gang raiders" },
     ],
     rewards: { xp: 120, scrap: 25, items: ["riot_vest"] },
+  },
+  // ---- Small missions given in dialogue ----
+  ferry_nets: {
+    id: "ferry_nets",
+    title: "Rope for the Nets",
+    giver: "", givenBy: "ferryman",
+    offer: "The ferryman holds up a torn net. \"Rats chewed through my rigging. Bring me two coils of rope and you ride free, any time.\"",
+    reminder: "\"Two coils of rope. Feed store had some, once.\"",
+    complete: "He splices the rope in with quick, ugly knots. \"Free ferry for you, friend. Tell no one.\"",
+    objectives: [{ type: "collect", template: "rope", count: 2, label: "Bring the ferryman two coils of rope" }],
+    rewards: { xp: 30, scrap: 4, flags: ["ferry_pass"] },
+  },
+  bridge_dogs: {
+    id: "bridge_dogs",
+    title: "Dogs on the Bridge",
+    giver: "", givenBy: "ferryman",
+    offer: "\"The pack on the bridge took a kid's dog last week, and nearly the kid. Thin them out. Two will do.\"",
+    reminder: "\"Still hear them howling up there.\"",
+    complete: "\"Quieter already. Here, for your trouble.\"",
+    objectives: [{ type: "kill", template: "feral_dog", count: 2, label: "Deal with feral dogs (the Old Bridge)" }],
+    rewards: { xp: 50, scrap: 12 },
+  },
+  word_from_the_marsh: {
+    id: "word_from_the_marsh",
+    title: "Word from the Marsh",
+    giver: "", givenBy: "old_tom",
+    offer: "Tom lowers his voice. \"Haven't heard from the stilt village in a month. Go see they're still standing. Ferry from Riverside, or the long levee path.\"",
+    reminder: "\"Stilt village. South of Riverside. Go look.\"",
+    complete: "\"Still there? Good. Good.\" He looks older and younger at once. \"That's worth something.\"",
+    objectives: [{ type: "visit", area: "stilt_village", label: "Reach the Stilt Village in the Marshes" }],
+    rewards: { xp: 60, scrap: 15 },
+  },
+  grill_supplies: {
+    id: "grill_supplies",
+    title: "Meat for the Grill",
+    giver: "", givenBy: "cook",
+    offer: "\"I'm down to boiling boots. Bring me three cuts of raw meat and I'll make it worth your while.\"",
+    reminder: "\"Three raw cuts. Rabbits, deer, I'm not fussy.\"",
+    complete: "The grill hisses. \"Now that's a smell. Take these for the road.\"",
+    objectives: [{ type: "collect", template: "raw_meat", count: 3, label: "Bring the cook three cuts of raw meat" }],
+    rewards: { xp: 40, scrap: 12, items: ["cooked_meat", "cooked_meat"] },
+  },
+  the_sealed_trailer: {
+    id: "the_sealed_trailer",
+    title: "The Sealed Trailer",
+    giver: "", givenBy: "cook",
+    offer: "\"That jack-knifed truck east of here. Pry the trailer open and tell me what's inside. Keep what you can carry.\"",
+    reminder: "\"Crowbar. Trailer. East. Go.\"",
+    complete: "\"Water AND tins? We eat this winter.\"",
+    objectives: [{ type: "visit", area: "i_trailer", label: "Get inside the sealed trailer (east of the rest stop)" }],
+    rewards: { xp: 40, scrap: 15 },
   },
 };
 

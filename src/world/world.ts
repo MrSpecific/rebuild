@@ -297,7 +297,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
     desc: "Planks laid across three barges, slick with scales. Ice is a memory; fish are smoked over drums instead.",
     exits: [{ dir: "west", to: "river_landing" }],
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 90 }],
-    tags: ["water", "fire"],
+    tags: ["water", "fire", "jobs"],
     scenery: [{ name: "the smoking drums", keywords: ["drums", "drum", "smoke", "fish"], desc: "Oil drums with racks of fish over smouldering wood. You could cook here." }],
   },
   {

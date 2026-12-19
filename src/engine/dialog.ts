@@ -1,0 +1,346 @@
+/**
+ * Characters: back-stories and dialogue trees.
+ *
+ * A CharacterDef is authored data (see characters.ts): who someone is (backstory, voice), and a
+ * dialogue tree of nodes. Each node says something (with mood variants) and offers numbered
+ * options; options can have conditions (mood, trust, quests, items, flags) and effects (trust,
+ * mood, give/take items, pay, flags, offer or turn in a quest).
+ *
+ * NPCs without an authored character get a generated backstory from tables at spawn, so every
+ * person has a history the game master can read later (describeMind / gmContext include it).
+ *
+ * Authoring: `npm run dialog -- list | show <id> | check | play <id>` (scripts/dialog.ts), and
+ * `@story <npc>` in game. validateCharacters() runs in tests.
+ */
+import { grantXp } from "./combat";
+import { TEMPLATES } from "./content";
+import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
+import { AreaState, Out, capitalize } from "./state";
+import { t as mk } from "./markup";
+import { feel, moodWord } from "./minds";
+import type { Entity, Scenery } from "./types";
+
+export interface Backstory {
+  /** One or two sentences: who they are now. */
+  summary: string;
+  /** Things that happened to them. */
+  past: string[];
+  wants: string[];
+  fears: string[];
+  /** Told only to players they trust this much (trust runs -10..10). */
+  secrets?: { text: string; trust: number }[];
+  /** People and groups they have feelings about. */
+  ties?: { who: string; how: string }[];
+}
+
+export type Condition = {
+  mood_at_least?: number;
+  mood_below?: number;
+  trust_at_least?: number;
+  quest_done?: string;
+  quest_active?: string;
+  quest_ready?: string;
+  quest_available?: string;
+  has_item?: string;
+  flag?: string;
+  not_flag?: string;
+};
+
+export type DialogEffect =
+  | { trust: number }
+  | { mood: number }
+  | { give: string; qty?: number }
+  | { take: string; qty?: number }
+  | { pay: number }
+  | { charge: number }
+  | { flag: string }
+  | { offer_quest: string }
+  | { turn_in: string }
+  | { reveal: number };
+
+export interface DialogOption {
+  text: string;
+  /** Next node; omit to end the conversation. */
+  to?: string;
+  when?: Condition;
+  do?: DialogEffect[];
+}
+
+export interface DialogNode {
+  says: string[];
+  /** Said instead when the speaker's mood is in range (first match wins). */
+  moods?: { below?: number; atLeast?: number; says: string[] }[];
+  options: DialogOption[];
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  /** NPC templates this character is, or the first keyword of an area's scenery person. */
+  appliesTo: { templates?: string[]; scenery?: string };
+  /** How they speak, for writers and the game master. */
+  voice: string;
+  backstory: Backstory;
+  start: string;
+  nodes: Record<string, DialogNode>;
+}
+
+export interface DialogState {
+  char: string;
+  node: string;
+  /** NPC entity id, or "scenery:<keyword>". */
+  with: string;
+  area: string;
+  at: number;
+}
+
+// ---------------------------------------------------------------------------
+// Running conversations
+
+export function characterFor(chars: Record<string, CharacterDef>, who: Entity | Scenery): CharacterDef | undefined {
+  const isEntity = "kind" in who;
+  return Object.values(chars).find((c) =>
+    isEntity ? !!(who as Entity).template && c.appliesTo.templates?.includes((who as Entity).template!) : c.appliesTo.scenery === (who as Scenery).keywords[0]);
+}
+
+function trustOf(p: Entity, char: string): number {
+  return ((p.attrs?.trust as Record<string, number> | undefined) ?? {})[char] ?? 0;
+}
+
+function flagsOf(p: Entity): string[] {
+  return ((p.attrs ??= {}).flags as string[] | undefined) ?? [];
+}
+
+export function hasFlag(p: Entity, f: string): boolean {
+  return flagsOf(p).includes(f);
+}
+
+export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, cond: Condition | undefined): boolean {
+  if (!cond) return true;
+  const mood = npc?.npc?.mind?.mood ?? 0;
+  const log = questLog(p);
+  const q = (id: string) => s.quests[id];
+  if (cond.mood_at_least !== undefined && mood < cond.mood_at_least) return false;
+  if (cond.mood_below !== undefined && mood >= cond.mood_below) return false;
+  if (cond.trust_at_least !== undefined && trustOf(p, c.id) < cond.trust_at_least) return false;
+  if (cond.quest_done && !log[cond.quest_done]?.done) return false;
+  if (cond.quest_active && (!log[cond.quest_active] || log[cond.quest_active]!.done)) return false;
+  if (cond.quest_ready) {
+    const def = q(cond.quest_ready);
+    const prog = log[cond.quest_ready];
+    if (!def || !prog || prog.done || !objectivesMet(def, prog, (t) => s.countOf(p.id, t))) return false;
+  }
+  if (cond.quest_available) {
+    const def = q(cond.quest_available);
+    if (!def || !canOffer(def, p)) return false;
+  }
+  if (cond.has_item && s.countOf(p.id, cond.has_item) < 1) return false;
+  if (cond.flag && !hasFlag(p, cond.flag)) return false;
+  if (cond.not_flag && hasFlag(p, cond.not_flag)) return false;
+  return true;
+}
+
+/** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
+export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
+  const out = new Out();
+  for (const tpl of def.rewards.items ?? []) {
+    const i = s.give(me, tpl, now);
+    out.to(me.id, `You receive ${i.name}.`);
+  }
+  if (def.rewards.scrap) {
+    s.give(me, "scrap", now, def.rewards.scrap);
+    out.to(me.id, `You receive ${mk("item", `${def.rewards.scrap} scrap`)}.`);
+  }
+  for (const f of def.rewards.flags ?? []) {
+    const flags = flagsOf(me);
+    if (!flags.includes(f)) me.attrs!.flags = [...flags, f];
+  }
+  out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
+  s.touch(me);
+  return out;
+}
+
+function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, fx: DialogEffect, now: number, out: Out): void {
+  const attrs = (p.attrs ??= {});
+  if ("trust" in fx) {
+    const trust = ((attrs.trust as Record<string, number> | undefined) ??= {});
+    trust[c.id] = Math.max(-10, Math.min(10, (trust[c.id] ?? 0) + fx.trust));
+  } else if ("mood" in fx) {
+    if (npc) feel(s, npc, fx.mood, `talking with ${p.name}`, now);
+  } else if ("give" in fx) {
+    const i = s.give(p, fx.give, now, fx.qty ?? 1);
+    out.to(p.id, `${capitalize(c.name)} gives you ${fx.qty && fx.qty > 1 ? `${fx.qty} x ` : ""}${i.name}.`);
+  } else if ("take" in fx) {
+    s.consume(p.id, fx.take, fx.qty ?? 1);
+    out.to(p.id, `You hand over ${TEMPLATES[fx.take]?.name ?? fx.take}.`);
+  } else if ("pay" in fx) {
+    s.give(p, "scrap", now, fx.pay);
+    out.to(p.id, `${capitalize(c.name)} pays you ${fx.pay} scrap.`);
+  } else if ("charge" in fx) {
+    s.consume(p.id, "scrap", fx.charge);
+    out.to(p.id, `You pay ${fx.charge} scrap.`);
+  } else if ("flag" in fx) {
+    const flags = flagsOf(p);
+    if (!flags.includes(fx.flag)) attrs.flags = [...flags, fx.flag];
+  } else if ("offer_quest" in fx) {
+    const def = s.quests[fx.offer_quest];
+    if (def && canOffer(def, p)) {
+      attrs.offered = def.id;
+      out.to(p.id, `${def.offer}\n${mk("sys", `(Type 'accept' to take on "${def.title}".)`)}`);
+    }
+  } else if ("turn_in" in fx) {
+    const def = s.quests[fx.turn_in];
+    const prog = questLog(p)[fx.turn_in];
+    if (def && prog && !prog.done && objectivesMet(def, prog, (t) => s.countOf(p.id, t))) {
+      for (const o of def.objectives) if (o.type === "collect") s.consume(p.id, o.template, o.count);
+      prog.done = true;
+      out.to(p.id, def.complete);
+      out.merge(questReward(s, p, def, now));
+    }
+  } else if ("reveal" in fx) {
+    const sec = c.backstory.secrets?.[fx.reveal];
+    if (sec) out.to(p.id, mk("say", sec.text));
+  }
+  s.touch(p);
+}
+
+/** Show a node: what they say (mood-aware) and the numbered options this player can pick. */
+export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string): Out {
+  const out = new Out();
+  const node = c.nodes[nodeId];
+  if (!node) return out.to(p.id, `${capitalize(c.name)} has nothing more to say.`);
+  const mood = npc?.npc?.mind?.mood ?? 0;
+  const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
+  const line = s.rng.pick(variant?.says ?? node.says) ?? "";
+  const opts = node.options.filter((o) => check(s, p, c, npc, o.when));
+  const lines = [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line.replace(/\{name\}/g, p.name)}`];
+  opts.forEach((o, i) => lines.push(`  ${mk("dir", String(i + 1))}) ${o.text}`));
+  lines.push(`  ${mk("dir", "0")}) Goodbye.`);
+  lines.push(mk("sys", "(Type a number to answer.)"));
+  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: npc?.id ?? `scenery:${c.appliesTo.scenery}`, area: s.area.id, at: 0 } satisfies DialogState;
+  s.touch(p);
+  return out.to(p.id, lines.join("\n"));
+}
+
+/** The player picked option n (1-based; 0 ends). */
+export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterDef>, n: number, now: number): Out {
+  const st = p.attrs?.dialog as DialogState | undefined;
+  const out = new Out();
+  if (!st) return out.to(p.id, "You aren't talking to anyone.");
+  const c = chars[st.char];
+  const npc = st.with.startsWith("scenery:") ? undefined : s.get(st.with);
+  if (!c || st.area !== s.area.id || (!st.with.startsWith("scenery:") && (!npc || npc.loc.area !== s.area.id))) {
+    delete p.attrs!.dialog;
+    return out.to(p.id, "The conversation is over.");
+  }
+  if (n === 0) {
+    delete p.attrs!.dialog;
+    s.touch(p);
+    return out.to(p.id, `You say goodbye to ${c.name}.`);
+  }
+  const node = c.nodes[st.node];
+  const opts = (node?.options ?? []).filter((o) => check(s, p, c, npc, o.when));
+  const o = opts[n - 1];
+  if (!o) return out.to(p.id, `Pick a number from 0 to ${opts.length}.`);
+  out.to(p.id, mk("say", `You: "${o.text}"`));
+  for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);
+  if (o.to) out.merge(showNode(s, p, c, npc, o.to));
+  else {
+    delete p.attrs!.dialog;
+    s.touch(p);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Generated backstories for everyone without an authored character
+
+const ORIGINS = ["a bus driver", "a nurse", "a schoolteacher", "a line cook", "a roofer", "a bank teller", "a college student",
+  "a long-haul trucker", "a vet tech", "an electrician", "a preacher's kid", "a mall security guard", "a farmhand", "a librarian"];
+const LOSSES = ["lost their family in the first winter", "walked out of a burning city with nothing", "spent two years alone in a cabin",
+  "was with a convoy that the Rust Gang took apart", "buried their partner by the river", "has never talked about the first year"];
+const WANTS = ["a safe place to sleep", "to find a sibling who went north", "enough scrap to buy a rifle", "to see the sea again",
+  "a real bed", "to rebuild a radio and hear another voice", "revenge on the Rust Gang", "to be left alone"];
+const FEARS = ["dogs", "the dark", "being alone", "fever", "deep water", "the Rust Gang", "going hungry again", "strangers who smile too much"];
+const RAIDER_ORIGINS = ["a debt collector", "a bouncer", "a prison guard", "a car thief", "a soldier who stopped taking orders", "nobody in particular"];
+const RAIDER_WANTS = ["a bigger share", "to be the one giving orders", "to get out before it gets them", "fuel, guns and a fast car"];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** A short history for a person, picked from tables and seeded by their id (so it never changes). */
+export function generateBackstory(e: Entity): Backstory | undefined {
+  const role = e.npc?.role;
+  if (!role || !["survivor", "trader", "raider", "guard"].includes(role)) return undefined;
+  let h = hash(e.id);
+  const pick = <T>(xs: T[]): T => {
+    h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0;
+    return xs[h % xs.length]!;
+  };
+  const raider = role === "raider";
+  const origin = pick(raider ? RAIDER_ORIGINS : ORIGINS);
+  const loss = pick(LOSSES);
+  const want = pick(raider ? RAIDER_WANTS : WANTS);
+  const fear = pick(FEARS);
+  return {
+    summary: `${capitalize(e.name)}: once ${origin}, now a ${role}.`,
+    past: [`Was ${origin} before the Collapse.`, `${capitalize(loss)}.`],
+    wants: [want],
+    fears: [fear],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Validation (tests and `npm run dialog -- check`)
+
+export function validateCharacters(chars: Record<string, CharacterDef>, quests: Record<string, QuestDef>, sceneryKeys: string[] = []): string[] {
+  const issues: string[] = [];
+  const conds = (c: CharacterDef, where: string, cond?: Condition) => {
+    if (!cond) return;
+    for (const k of ["quest_done", "quest_active", "quest_ready", "quest_available"] as const) {
+      const id = cond[k];
+      if (id && !quests[id]) issues.push(`${c.id}/${where}: condition ${k} names unknown quest ${id}`);
+    }
+    if (cond.has_item && !TEMPLATES[cond.has_item]) issues.push(`${c.id}/${where}: has_item names unknown template ${cond.has_item}`);
+  };
+  for (const [key, c] of Object.entries(chars)) {
+    if (key !== c.id) issues.push(`${key}: id is "${c.id}"`);
+    if (!c.nodes[c.start]) issues.push(`${c.id}: start node "${c.start}" is missing`);
+    if (!c.backstory.summary) issues.push(`${c.id}: backstory needs a summary`);
+    if (!c.voice) issues.push(`${c.id}: no voice notes`);
+    for (const t of c.appliesTo.templates ?? []) if (!TEMPLATES[t]) issues.push(`${c.id}: applies to unknown template ${t}`);
+    if (c.appliesTo.scenery && sceneryKeys.length && !sceneryKeys.includes(c.appliesTo.scenery)) issues.push(`${c.id}: no scenery "${c.appliesTo.scenery}" in any area`);
+    if (!c.appliesTo.templates?.length && !c.appliesTo.scenery) issues.push(`${c.id}: applies to nobody`);
+    const reached = new Set([c.start]);
+    const queue = [c.start];
+    while (queue.length) {
+      const n = c.nodes[queue.shift()!];
+      for (const o of n?.options ?? []) if (o.to && !reached.has(o.to)) { reached.add(o.to); queue.push(o.to); }
+    }
+    for (const [nid, n] of Object.entries(c.nodes)) {
+      if (!reached.has(nid)) issues.push(`${c.id}/${nid}: unreachable node`);
+      if (!n.says.length) issues.push(`${c.id}/${nid}: says nothing`);
+      n.options.forEach((o, i) => {
+        const where = `${nid}#${i + 1}`;
+        if (o.to && !c.nodes[o.to]) issues.push(`${c.id}/${where}: goes to missing node "${o.to}"`);
+        conds(c, where, o.when);
+        for (const fx of o.do ?? []) {
+          if ("give" in fx && !TEMPLATES[fx.give]) issues.push(`${c.id}/${where}: gives unknown ${fx.give}`);
+          if ("take" in fx && !TEMPLATES[fx.take]) issues.push(`${c.id}/${where}: takes unknown ${fx.take}`);
+          if ("take" in fx && o.when?.has_item !== fx.take) issues.push(`${c.id}/${where}: takes ${fx.take} without checking has_item`);
+          if ("offer_quest" in fx && !quests[fx.offer_quest]) issues.push(`${c.id}/${where}: offers unknown quest ${fx.offer_quest}`);
+          if ("turn_in" in fx && !quests[fx.turn_in]) issues.push(`${c.id}/${where}: turns in unknown quest ${fx.turn_in}`);
+          if ("reveal" in fx && !c.backstory.secrets?.[fx.reveal]) issues.push(`${c.id}/${where}: reveals missing secret ${fx.reveal}`);
+          if ("charge" in fx && !o.when?.has_item) issues.push(`${c.id}/${where}: charges scrap without checking has_item: "scrap"`);
+        }
+      });
+    }
+    for (const [i, sec] of (c.backstory.secrets ?? []).entries()) {
+      if (sec.trust < -10 || sec.trust > 10) issues.push(`${c.id}: secret ${i} trust must be -10..10`);
+    }
+  }
+  return issues;
+}

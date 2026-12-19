@@ -5,6 +5,7 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
+import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, mindLine, moodWord } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
@@ -166,8 +167,10 @@ export function weatherLine(s: AreaState): string {
   return `${feel[w.condition] ?? "The weather is strange"}. (${Math.round(w.tempC)}°C, wind ${Math.round(w.windKph)} km/h)`;
 }
 
+/** Something hostile is actually attacking this player (prey you're chasing doesn't count). */
 function inFight(s: AreaState, me: Entity, now: number): boolean {
-  return s.here().some((e) => e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound);
+  return s.here().some((e) => e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound &&
+    isAlive(e) && e.npc.temper !== "passive" && e.npc.role !== "prey" && e.npc.role !== "livestock");
 }
 
 function canAct(s: AreaState, me: Entity, now: number): string | undefined {
@@ -665,7 +668,9 @@ const hunt: Handler = (s, me, args, ctx) => {
   if (inFight(s, me, now)) return say("You're a little busy being hunted yourself!", me);
   const q = args.trim().toLowerCase();
   const animals = visible(s, me).filter((e) => e.npc && ANIMAL_ROLES.has(e.npc.role ?? "") && isAlive(e) && !e.npc.owner);
-  let t = q ? s.find(q, animals) : animals.find((a) => a.npc?.role === "prey") ?? animals[0];
+  // Keep after the animal you're already chasing, if it's still here.
+  const chasing = animals.find((a) => a.attrs?.hitBy && (a.attrs.hitBy as Record<string, number>)[me.id] !== undefined);
+  let t = q ? (chasing && s.find(q, [chasing]) ? chasing : s.find(q, animals)) : chasing ?? animals.find((a) => a.npc?.role === "prey") ?? animals[0];
   const out = new Out();
   if (!t) {
     // Nothing in sight: follow tracks.
@@ -692,9 +697,9 @@ const hunt: Handler = (s, me, args, ctx) => {
     out.room(`${me.name} creeps off through the undergrowth.`, me.id);
     return out.to(me.id, `You pick up a trail and creep up on ${t.name}. It hasn't noticed you.\nType 'hunt' again (or 'attack ${t.keywords[0]}') to strike from cover.`);
   }
-  // Something in sight: a stalked strike.
-  (me.attrs ??= {}).stalking = t.id;
-  return attackCmd(s, me, t.keywords[0]!, ctx, "hunt");
+  // Something in sight: strike (from cover, if it hasn't noticed you yet).
+  if (!t.attrs?.hitBy) (me.attrs ??= {}).stalking = t.id;
+  return attackEntity(s, me, t, ctx, "hunt");
 };
 
 const carve: Handler = (s, me, args, { now }, verb) => {
@@ -1104,6 +1109,12 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
     if (sc) return say(`${capitalize(sc.name)} is just part of the scenery here; leave them be.`, me);
     return ask(me, verb, `${capitalize(verb === "k" || verb === "hit" ? "attack" : verb)} whom?`, args, namesOf(foes.filter((e) => e.kind === "npc" && isAlive(e))));
   }
+  return attackEntity(s, me, t, ctx, verb);
+};
+
+/** Attack a specific entity (attack commands and hunting both end up here). */
+function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: string): Out {
+  const { now, realNow } = ctx;
   if (!isAlive(t)) return say("They're already dead.", me);
   if (t.npc?.owner === me.name) return say("That's your own animal!", me);
   const block = pvpBlock(s, me, t);
@@ -1118,7 +1129,8 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const subdue = verb === "subdue" || verb === "knock";
-  const stalked = me.attrs.stalking === t.id;
+  // Striking from cover only works on something that hasn't noticed you yet.
+  const stalked = me.attrs.stalking === t.id && !t.attrs?.hitBy && !t.attrs?.target;
   delete me.attrs.stalking;
   const style = STYLE_VERBS[verb];
   const out = attack(s, me, t, now, { subdue, style, bonus: stalked ? s.config.hunting.stalkBonus : 0 });
@@ -1138,7 +1150,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
     }
   }
   return out;
-};
+}
 
 const stance: Handler = (s, me, args) => {
   const want = args.trim().toLowerCase();
@@ -1411,43 +1423,138 @@ function traderHere(s: AreaState, me: Entity): Entity | undefined {
   return visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
 }
 
-const list: Handler = (s, me) => {
+const list: Handler = (s, me, _a, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
+  restock(s, t, now);
   const lines = (t.attrs!.sells as string[]).map((id) => {
     const tpl = TEMPLATES[id]!;
-    return `  ${tpl.name.padEnd(32)} ${Math.ceil(tpl.item!.value * s.config.trade.markup)} scrap`;
+    const n = Math.floor(stockOf(s, t, id));
+    return `  ${tpl.name.padEnd(32)} ${String(priceFor(s, t, id, "buy")).padStart(4)} scrap   ${n > 0 ? `(${n} in stock)` : "(sold out)"}`;
   });
-  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nYou have ${s.countOf(me.id, "scrap")} scrap. 'buy <item>', 'sell <item>'.`, me);
+  const m = t.npc?.mind;
+  const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
+  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nYou have ${mk("item", `${s.countOf(me.id, "scrap")} scrap`)}.${moodNote}\n'buy <item>', 'sell <item>', 'value <item>', 'barter <yours> for <theirs>'.`, me);
 };
+
+function wareOf(t: Entity, q: string): string | undefined {
+  const words = normalizeTarget(q).split(/\s+/).filter(Boolean);
+  return (t.attrs!.sells as string[]).find((x) => {
+    const tpl = TEMPLATES[x]!;
+    return words.every((w) => tpl.keywords.some((k) => k.startsWith(w)) || tpl.name.includes(w));
+  });
+}
 
 const buy: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
-  const q = args.trim().toLowerCase();
-  const id = (t.attrs!.sells as string[]).find((x) => {
-    const tpl = TEMPLATES[x]!;
-    return tpl.keywords.some((k) => k.startsWith(q)) || tpl.name.includes(q);
-  });
-  if (!id) return say(`${capitalize(t.name)} doesn't have that.`, me);
-  const price = Math.ceil(TEMPLATES[id]!.item!.value * s.config.trade.markup);
-  if (!s.consume(me.id, "scrap", price)) return say(`That costs ${price} scrap. You have ${s.countOf(me.id, "scrap")}.`, me);
-  const i = s.give(me, id, now);
-  return new Out().to(me.id, `You buy ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
+  restock(s, t, now);
+  const m = /^(\d+)\s+(.+)$/.exec(args.trim());
+  const qty = m ? Math.min(20, Number(m[1])) : 1;
+  const id = wareOf(t, m ? m[2]! : args);
+  if (!id) return say(`${capitalize(t.name)} doesn't sell that. 'list' to see what they have.`, me);
+  const out = new Out();
+  let bought = 0, spent = 0;
+  for (let k = 0; k < qty; k++) {
+    if (stockOf(s, t, id) < 1) { out.to(me.id, `${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`); break; }
+    const price = priceFor(s, t, id, "buy");
+    if (s.countOf(me.id, "scrap") < price) {
+      out.to(me.id, `${bought ? "That's all you can afford. " : ""}${TEMPLATES[id]!.name} costs ${price} scrap; you have ${s.countOf(me.id, "scrap")}.`);
+      break;
+    }
+    s.consume(me.id, "scrap", price);
+    s.give(me, id, now);
+    onBought(s, t, id);
+    bought++;
+    spent += price;
+  }
+  if (!bought) return out;
+  out.to(me.id, `You buy ${bought > 1 ? `${bought} x ` : ""}${TEMPLATES[id]!.name} for ${spent} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
+  out.event({ type: "give", at: now, actor: t.id, target: me.id, text: `${me.name} bought ${bought} ${id} from ${t.name} for ${spent} scrap`, data: { trade: "buy", template: id, qty: bought, scrap: spent } });
+  return out;
 };
 
 const sell: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
+  restock(s, t, now);
   const i = s.find(args.trim(), carriedBy(s, me).filter((x) => x.template !== "scrap"));
-  if (!i?.item) return say("You aren't carrying that.", me);
-  const price = Math.max(1, Math.floor(i.item.value * s.config.trade.buyback));
+  if (!i?.item) return say(`You aren't carrying "${args.trim()}".`, me);
   if (s.contents(i.id).length) return say("Empty it first.", me);
+  const price = priceFor(s, t, i.template ?? "", "sell");
   s.unequipIfNeeded(me.id, i.id);
   s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
   s.give(me, "scrap", now, price);
-  return new Out().to(me.id, `You sell ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
+  onSold(s, t, i.template ?? "");
+  return new Out().to(me.id, `You sell ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id)
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${i.name} to ${t.name} for ${price} scrap`, data: { trade: "sell", template: i.template, scrap: price } });
 };
+
+/** What a trader here would pay for something you carry (or what it's worth in general). */
+const appraise: Handler = (s, me, args, { now }) => {
+  const i = s.find(args.trim(), carriedBy(s, me));
+  if (!i?.item) return ask(me, "value", "Value what?", args, namesOf(carriedBy(s, me)));
+  const t = traderHere(s, me);
+  if (t) restock(s, t, now);
+  const sellP = priceFor(s, t, i.template ?? "", "sell");
+  return say(t ? `${capitalize(t.name)} would give you ${sellP} scrap for ${i.name}.` : `${capitalize(i.name)} is worth about ${sellP} scrap to a trader.`, me);
+};
+
+/** Swap something of yours for something of theirs, topping up in scrap if needed. */
+const barter: Handler = (s, me, args, { now }) => {
+  const t = traderHere(s, me);
+  if (!t) return say("There's nobody here to barter with.", me);
+  const m = /^(.+?)\s+for\s+(.+)$/i.exec(args.trim());
+  if (!m) return say("Barter how? 'barter <your item> for <their item>'", me);
+  restock(s, t, now);
+  const mine = s.find(m[1]!, carriedBy(s, me).filter((x) => x.template !== "scrap"));
+  if (!mine?.item) return say(`You aren't carrying "${m[1]}".`, me);
+  const id = wareOf(t, m[2]!);
+  if (!id || stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} doesn't have "${m[2]}" to trade.`, me);
+  const give = priceFor(s, t, mine.template ?? "", "sell");
+  const want = priceFor(s, t, id, "buy");
+  const topUp = Math.max(0, want - give);
+  if (s.countOf(me.id, "scrap") < topUp) return say(`${capitalize(t.name)} values your ${mine.name.replace(/^(a|an|the)\s+/, "")} at ${give} scrap; ${TEMPLATES[id]!.name} is ${want}. You'd need ${topUp} scrap on top.`, me);
+  s.unequipIfNeeded(me.id, mine.id);
+  s.consume(me.id, mine.template ?? "", 1) || s.remove(mine.id);
+  if (topUp) s.consume(me.id, "scrap", topUp);
+  const change = Math.max(0, give - want);
+  if (change) s.give(me, "scrap", now, change);
+  s.give(me, id, now);
+  onSold(s, t, mine.template ?? "");
+  onBought(s, t, id);
+  return new Out()
+    .to(me.id, `You trade ${mine.name} for ${TEMPLATES[id]!.name}${topUp ? ` plus ${topUp} scrap` : change ? ` and get ${change} scrap back` : ""}.`)
+    .room(`${me.name} barters with ${t.name}.`, me.id)
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} bartered ${mine.name} for ${TEMPLATES[id]!.name}` });
+};
+
+/** Odd jobs at hubs: time and energy for scrap. */
+const work: Handler = (s, me, _a, { now }) => {
+  if (!s.area.tags?.includes("hub") && !s.area.tags?.includes("jobs")) return say("There's no work going here. Try a camp or village ('regions' lists them).", me);
+  if (inFight(s, me, now)) return say("Not now!", me);
+  const cfg = s.config.work;
+  const last = (me.attrs?.workedAt as number | undefined) ?? -Infinity;
+  if (now - last < cfg.cooldownHours * HOUR) {
+    const mins = Math.ceil((cfg.cooldownHours * HOUR - (now - last)) / MINUTE);
+    return say(`You've done a shift recently. Come back in about ${mins} game minutes.`, me);
+  }
+  if ((me.needs?.energy ?? 100) < cfg.energy + s.config.energy.minToMove) return say("You're too tired to work. Rest first.", me);
+  const out = new Out();
+  (me.attrs ??= {}).workedAt = now;
+  spendEnergy(s, me, cfg.energy, out);
+  const level = levelFor(s, me.player?.xp ?? 0);
+  const pay = cfg.wage + cfg.wagePerLevel * (level - 1);
+  s.give(me, "scrap", now, pay);
+  const job = jobFor(s);
+  out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", `${pay} scrap`)}.`);
+  out.room(`${me.name} pitches in to ${job}.`, me.id);
+  out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${pay} scrap`, data: { wage: pay } });
+  out.merge(grantXp(s, me, cfg.xp, " for honest work"));
+  return out;
+};
+
+const wallet: Handler = (s, me) => say(`You have ${mk("item", `${s.countOf(me.id, "scrap")} scrap`)}. Earn more with 'work' at a camp, quests, or selling.`, me);
 
 const tame: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
@@ -1577,7 +1684,9 @@ export const COMMANDS: Record<string, Handler> = {
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, follow, claim,
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
-  list, buy, sell, tame,
+  list, wares: list, shop: list, buy, purchase: buy, sell, tame,
+  value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
+  wallet, money: wallet, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake,
@@ -1597,14 +1706,14 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes";
+export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
-  [give, "carried"], [use, "carried"], [sell, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
+  [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "recipes"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "wares"],
 ]);
 
 /** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
@@ -1668,6 +1777,10 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     anyone: [...handles(living, (e) => capitalize(listName(e))), ...players],
     players,
     recipes,
+    wares: (() => {
+      const t = traderHere(s, me);
+      return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceFor(s, t, id, "buy")} scrap)`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
+    })(),
   };
 }
 

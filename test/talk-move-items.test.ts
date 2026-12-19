@@ -145,3 +145,41 @@ describe("what items can do", () => {
     expect(text(run(s, a, "look rope"))).toContain("to tie with");
   });
 });
+
+describe("hunting reads right", () => {
+  it("a knife never 'bashes', even one saved before weapons had styles; prey darts aside, not 'dodges'", () => {
+    const s = area("fields", scripted([2, 21, 21]));
+    const a = player(s);
+    const knife = s.contents(a.id).find((i) => i.template === "knife")!;
+    delete knife.weapon!.styles;
+    run(s, a, "wield knife");
+    for (const d of s.here().filter((e) => e.template === "rabbit")) s.remove(d.id);
+    const deer = s.here().find((e) => e.template === "deer")!;
+    deer.npc!.skittish = false; // so it stays for the next swing
+    const o = text(run(s, a, "hunt deer"));
+    expect(o).not.toMatch(/bash/);
+    expect(o).toMatch(/You stab at .*deer.*but it darts aside/);
+  });
+
+  it("hunting again keeps after the same animal, without a second 'strike from cover', and prey doesn't count as hunting you", () => {
+    const s = area("fields", scripted([2, 21, 21]));
+    const a = player(s);
+    const deer = s.here().find((e) => e.template === "deer")!;
+    deer.npc!.skittish = false;
+    const first = text(run(s, a, "hunt deer"));
+    expect(first).toContain("strike from cover");
+    const later = handle(s, a.id, "hunt deer", { now: T0 + 5000, realNow: T0 + 5000 });
+    const t2 = text(later);
+    expect(t2).not.toContain("busy being hunted");
+    expect(t2).not.toContain("strike from cover");
+    expect(later.events.find((e) => e.type === "attack" || e.type === "miss")?.target).toBe(deer.id);
+  });
+
+  it("a dog that's attacking you does stop you hunting", () => {
+    const s = area("fields");
+    const a = player(s);
+    const dog = s.spawn("feral_dog", { area: s.area.id }, T0);
+    dog.attrs = { ...dog.attrs, target: a.id };
+    expect(text(run(s, a, "hunt deer"))).toContain("busy being hunted");
+  });
+});
