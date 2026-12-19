@@ -21,7 +21,7 @@ const OLD_TOWN: AreaDef[] = [
       { template: "old_tom", max: 1, respawnMinutes: 30 },
       { template: "survivor", max: 1, respawnMinutes: 60 },
     ],
-    tags: ["shelter", "hub"],
+    tags: ["shelter", "hub", "fire"],
   },
   {
     id: "camp_bunker", zone: "oldtown", region: "oldtown", outdoor: false, safe: true,
@@ -143,7 +143,7 @@ const RIVERSIDE: AreaDef[] = [
     desc: "The biggest barge, roofed over and strung with lanterns. Hammocks sway with the river. Lockers line the hull.",
     exits: [{ dir: "out", to: "river_landing" }],
     fixtures: ["locker", "locker"],
-    tags: ["shelter"],
+    tags: ["shelter", "fire"],
   },
   {
     id: "old_bridge", zone: "riverside", region: "riverside", outdoor: true,
@@ -158,7 +158,7 @@ const RIVERSIDE: AreaDef[] = [
       { template: "feral_dog", max: 2, respawnMinutes: 40 },
       { template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
     ],
-    tags: ["loot:scrap"],
+    tags: ["loot:scrap", "water"],
   },
   {
     id: "rail_yard", zone: "riverside", region: "riverside", outdoor: true,

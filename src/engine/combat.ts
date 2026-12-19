@@ -10,6 +10,8 @@ import type { Entity, Weapon } from "./types";
 export interface AttackOptions {
   /** Pull punches: knock out instead of killing. */
   subdue?: boolean;
+  /** Extra attack bonus (a stalked first shot when hunting). */
+  bonus?: number;
 }
 
 function weaponOf(state: AreaState, e: Entity): { w: Weapon; name: string; verb: string; item?: Entity } {
@@ -70,7 +72,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty = cfg.weather.stormRangedPenalty;
 
   const d20 = state.rng.die(20);
-  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + assist - needsPenalty(state, attacker) - rangedPenalty;
+  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + assist + (opts.bonus ?? 0) - needsPenalty(state, attacker) - rangedPenalty;
   const def = defenseOf(state, target, now);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
@@ -219,12 +221,16 @@ function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): 
 export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity {
   const d = state.config.decay;
   const base = dead.name.replace(/^(a|an|the)\s+/i, "");
+  const animal = ["prey", "predator", "livestock"].includes(dead.npc?.role ?? "");
+  const body = animal ? "carcass" : "corpse";
   const corpse = state.add({
     id: `c${dead.id}`,
     kind: "item",
-    name: `the corpse of ${dead.name}`,
-    keywords: ["corpse", "body", ...dead.keywords],
-    desc: `The body of ${dead.name}. Search it with 'look in corpse'.`,
+    name: `the ${body} of ${dead.name}`,
+    keywords: [body, "corpse", "body", ...dead.keywords],
+    desc: animal
+      ? `The carcass of ${dead.name}. You could 'skin' or 'butcher' it with a blade.`
+      : `The body of ${dead.name}. Search it with 'look in corpse', or 'loot corpse'.`,
     loc: dead.loc.area ? { area: dead.loc.area } : { area: state.area.id },
     updatedAt: now,
     item: { weight: 60, value: 0 },
@@ -233,12 +239,15 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
     decay: {
       startedAt: now,
       stages: [
-        { name: `the corpse of ${dead.name}`, desc: `The body of ${dead.name}, still fresh.`, hours: d.corpseFreshHours },
-        { name: `the rotting corpse of ${dead.name}`, desc: `What's left of ${base} is bloated and buzzing with flies.`, hours: d.corpseRottingHours },
+        { name: `the ${body} of ${dead.name}`, desc: animal ? `The carcass of ${dead.name}, still fresh. 'skin' or 'butcher' it.` : `The body of ${dead.name}, still fresh.`, hours: d.corpseFreshHours },
+        { name: `the rotting ${body} of ${dead.name}`, desc: `What's left of ${base} is bloated and buzzing with flies.`, hours: d.corpseRottingHours },
         { name: `a pile of bones`, desc: `Picked-clean bones. Once, ${dead.name}.`, hours: d.corpseBonesHours },
       ],
     },
-    attrs: { was: dead.template, wasName: dead.name },
+    attrs: {
+      was: dead.template, wasName: dead.name,
+      ...(dead.attrs?.yields ? { yields: { ...(dead.attrs.yields as Record<string, number>) } } : {}),
+    },
   });
   for (const c of state.contents(dead.id)) {
     c.loc = { in: corpse.id };

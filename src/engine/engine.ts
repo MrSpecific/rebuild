@@ -6,7 +6,7 @@ import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
-import { AreaState, Out, isAlive } from "./state";
+import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
 export { AreaState } from "./state";
@@ -124,6 +124,19 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = advance(state, now);
   if (!state.onlinePlayers().length) return postprocess(state, out);
+  // With someone downed here, hostiles that have nobody awake to fight tend to wander off.
+  const downed = state.onlinePlayers().some((p) => !isAwake(p, now) && isAlive(p));
+  if (downed) {
+    const awakeTargets = new Set(state.onlinePlayers().filter((p) => isAwake(p, now)).map((p) => p.id));
+    for (const npc of state.here()) {
+      if (npc.kind !== "npc" || npc.npc?.temper !== "aggressive" || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
+      if (awakeTargets.has(npc.attrs?.target as string)) continue;
+      if (state.rng.next() >= state.config.knockout.hostilesLeaveChance) continue;
+      out.room(`${capitalize(npc.name)} loses interest and slinks away.`);
+      out.event({ type: "despawn", at: now, target: npc.id, text: `${npc.name} wandered off` });
+      state.remove(npc.id);
+    }
+  }
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id)) continue;
     out.merge(npcTurn(state, npc, now, realNow));

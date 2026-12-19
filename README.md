@@ -101,6 +101,13 @@ docs/DESIGN.md           architecture and design
 wrangler.jsonc           Worker, assets, Durable Object bindings, vars
 ```
 
+## Hunting and cooking
+
+In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; then `skin deer` and
+`butcher carcass` (you need a knife). `search` outdoors for firewood, `build fire`, then `cook all`.
+`fish` at the pump yard, river landing or old bridge. Plain-English variants work too ("stab dog",
+"pick up the rope", "light a fire"); the list lives in `src/engine/synonyms.ts`.
+
 ## Map and admin panel
 
 The panel on the right shows a map of your current region: places you've been,

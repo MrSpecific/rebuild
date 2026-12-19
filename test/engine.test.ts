@@ -253,9 +253,10 @@ describe("combat", () => {
       handle(s, a.id, "attack dog", ctx(now, now));
       now += 2000;
     }
-    const corpse = s.here().find((e) => e.name.includes("corpse"))!;
+    const corpse = s.here().find((e) => e.name.includes("carcass"))!;
     expect(corpse).toBeDefined();
-    expect(s.contents(corpse.id).map((i) => i.template)).toContain("hide");
+    expect(s.contents(corpse.id).map((i) => i.template)).toContain("jerky");
+    expect(corpse.attrs!.yields).toMatchObject({ hide: 1 });
     expect(a.player!.xp).toBeGreaterThan(0);
     expect(b.player!.xp).toBe(a.player!.xp);
   });
@@ -536,5 +537,147 @@ describe("visited areas", () => {
     a = t.receive(s.extract(a.id))!;
     arrive(t, a.id, T0, "east");
     expect(visitedAreas(a)).toEqual(["camp_square", "main_street"]);
+  });
+});
+
+describe("hunting, butchering, cooking, fishing", () => {
+  it("'hunt deer' tracks game, strikes from cover, and the carcass can be skinned and butchered", () => {
+    const s = area("fields", scripted([20]));
+    const a = player(s, "Ana");
+    for (const d of npcs(s, "deer")) s.remove(d.id);
+    const o = handle(s, a.id, "hunt deer", ctx());
+    expect(seen(s, o, a.id)).toContain("creep up on a white-tailed deer");
+    let now = T0;
+    for (let i = 0; i < 10 && npcs(s, "deer").length; i++) {
+      now += 2000;
+      handle(s, a.id, "hunt deer", ctx(now, now));
+    }
+    const carcass = s.here().find((e) => e.name.includes("carcass of a white-tailed deer"))!;
+    expect(carcass).toBeDefined();
+    expect(seen(s, handle(s, a.id, "skin deer", ctx(now)), a.id)).toContain("2 x an animal hide");
+    expect(s.countOf(a.id, "hide")).toBe(2);
+    handle(s, a.id, "butcher carcass", ctx(now));
+    expect(s.countOf(a.id, "raw_meat")).toBe(3);
+    expect(s.countOf(a.id, "bone")).toBe(2);
+    expect(s.entities.has(carcass.id)).toBe(false);
+  });
+
+  it("can't butcher without a blade; meat spoils but hide keeps", () => {
+    const s = area("fields", scripted([20]));
+    const a = player(s, "Ana");
+    const rabbit = npcs(s, "rabbit")[0]!;
+    handle(s, a.id, "hunt rabbit", ctx());
+    expect(s.entities.has(rabbit.id)).toBe(false);
+    const knife = s.contents(a.id).find((i) => i.template === "knife")!;
+    s.remove(knife.id);
+    expect(seen(s, handle(s, a.id, "butcher rabbit", ctx()), a.id)).toContain("You need a blade");
+    s.give(a, "bone_knife", T0);
+    const later = T0 + 30 * HOUR;
+    expect(seen(s, handle(s, a.id, "butcher rabbit", ctx(later)), a.id)).toContain("meat had gone bad");
+    expect(s.countOf(a.id, "hide")).toBe(1);
+  });
+
+  it("hunting an area out says so", () => {
+    const s = area("fields", scripted([20]));
+    const a = player(s, "Ana");
+    for (const n of npcs(s, "rabbit").concat(npcs(s, "deer"))) s.remove(n.id);
+    s.populations = { 0: 0, 1: 0 };
+    s.wildlifeAt = T0;
+    expect(seen(s, handle(s, a.id, "hunt", ctx()), a.id)).toContain("hunted out");
+  });
+
+  it("builds a campfire from firewood and cooks meat on it", () => {
+    const s = area("fields");
+    const a = player(s, "Ana");
+    s.give(a, "raw_meat", T0, 2);
+    expect(seen(s, handle(s, a.id, "cook meat", ctx()), a.id)).toContain("You need a fire");
+    s.give(a, "firewood", T0, 2);
+    handle(s, a.id, "light a fire", ctx());
+    expect(s.here().some((e) => e.template === "campfire")).toBe(true);
+    handle(s, a.id, "cook all", ctx());
+    expect(s.countOf(a.id, "cooked_meat")).toBe(2);
+    // The fire burns out.
+    s.give(a, "raw_meat", T0);
+    tick(s, T0 + 7 * HOUR);
+    expect(seen(s, handle(s, a.id, "cook", ctx(T0 + 7 * HOUR)), a.id)).toContain("You need a fire");
+  });
+
+  it("fishes where there's water, with a cooldown", () => {
+    const s = area("pump_yard", scripted([20]));
+    const a = player(s, "Ana");
+    handle(s, a.id, "fish", ctx());
+    expect(s.countOf(a.id, "fish")).toBe(1);
+    expect(seen(s, handle(s, a.id, "go fishing", ctx(T0 + MINUTE)), a.id)).toContain("gone quiet");
+    const dry = area("pharmacy");
+    const b = player(dry, "Ben");
+    expect(seen(dry, handle(dry, b.id, "fish", ctx()), b.id)).toContain("no water");
+  });
+
+  it("loots a corpse and uses items", () => {
+    const s = area("pharmacy", scripted([20]));
+    const a = player(s, "Ana");
+    let now = T0;
+    while (npcs(s, "feral_dog").length) {
+      handle(s, a.id, "attack dog", ctx(now, now));
+      now += 2000;
+    }
+    handle(s, a.id, "loot carcass", ctx(now));
+    expect(s.countOf(a.id, "jerky")).toBe(1);
+    a.needs!.hunger = 50;
+    handle(s, a.id, "use jerky", ctx(now));
+    expect(a.needs!.hunger).toBeLessThan(50);
+  });
+});
+
+describe("synonyms", () => {
+  it("'stab dog' attacks, 'pick up' takes, 'knock out' subdues", () => {
+    const s = area("pharmacy", scripted([20]));
+    const a = player(s, "Ana");
+    const o = handle(s, a.id, "stab dog", ctx());
+    expect(o.events.some((e) => e.type === "attack" && e.actor === a.id)).toBe(true);
+    const f = area("feed_store");
+    const b = player(f, "Ben");
+    handle(f, b.id, "pick up the rope", ctx());
+    expect(f.countOf(b.id, "rope")).toBe(1);
+    handle(f, b.id, "grab grain", ctx());
+    expect(f.countOf(b.id, "grain")).toBe(1);
+  });
+
+  it("understands other names for things", () => {
+    const s = area("pharmacy");
+    const a = player(s, "Ana");
+    expect(seen(s, handle(s, a.id, "look at that mutt", ctx()), a.id)).toContain("feral dog");
+  });
+
+  it("suggests the closest command for typos", () => {
+    const s = area("camp_bunker");
+    const a = player(s, "Ana");
+    expect(seen(s, handle(s, a.id, "inventroy", ctx()), a.id)).toContain("Did you mean 'inventory'?");
+    expect(handle(s, a.id, "juggle three cans", ctx()).host[0]).toMatchObject({ type: "gm" });
+  });
+});
+
+describe("hostiles and downed players", () => {
+  it("hostile NPCs tend to wander off while a player is downed", () => {
+    const s = area("overpass", mulberry32(5), withConfig({ knockout: { hostilesLeaveChance: 0.5 } }));
+    const a = player(s, "Ana");
+    a.stats!.hp = 0;
+    a.conditions = { unconsciousUntil: T0 + 10 * HOUR };
+    const before = npcs(s, "raider").length;
+    expect(before).toBe(2);
+    let msgs = "";
+    for (let i = 0; i < 20 && npcs(s, "raider").length; i++) msgs += seen(s, tick(s, T0 + i * 1000, i * 6000), a.id);
+    expect(npcs(s, "raider").length).toBe(0);
+    expect(msgs).toContain("loses interest and slinks away");
+  });
+
+  it("they stay while someone awake is fighting them", () => {
+    const s = area("overpass", mulberry32(5), withConfig({ knockout: { hostilesLeaveChance: 1 } }));
+    const a = player(s, "Ana");
+    const b = player(s, "Ben");
+    a.conditions = { unconsciousUntil: T0 + 10 * HOUR };
+    for (const r of npcs(s, "raider")) r.attrs = { ...r.attrs, target: b.id };
+    tick(s, T0);
+    expect(npcs(s, "raider").length).toBe(2);
   });
 });

@@ -320,6 +320,32 @@ equipped with `wield` and `wear`. Stackable items (scrap, ammo) merge. Recipes
 a tool), and a water filter cartridge that needs two people. Scrap is the
 currency.
 
+### Hunting, butchering, cooking and fishing
+
+- `hunt [animal]` (also track, stalk): with nothing in sight, a tracking roll (d20 + wits + 1 per groupmate vs
+  `hunting.trackDc`) draws an animal from the area's wildlife population, if any is left; otherwise you're told the
+  area is hunted out. Striking an animal you stalked gets `hunting.stalkBonus` and it can't bolt; ordinary hits on
+  skittish prey make it bolt with `hunting.preyBoltChance`.
+- Animals die as carcasses carrying `yields` (meat, hide, bone, feathers). `skin` takes hides/feathers, `butcher`
+  takes the rest; both need a blade (knife, spear, or a crafted bone knife). Meat is only good while the carcass is
+  fresh. A groupmate helping adds a cut of meat.
+- `cook` needs a fire: camp cookfires (areas tagged `fire`) or a campfire built from two armfuls of firewood
+  (`build fire`), which burns for `cooking.campfireHours`. Raw meat and fish become much better food.
+- `fish` works in areas tagged `water`, with a per-area cooldown; a crafted fishing line adds +5.
+- New recipes: campfire, bone knife, hide vest, fishing line. Hides, bones and feathers sell to traders.
+
+### Synonyms
+
+`src/engine/synonyms.ts` is a plain data file: multi-word PHRASES ("pick up", "knock out", "light a fire"),
+single-word VERBS ("stab" → attack, "grab" → take), NOUNS for targets ("mutt" → dog, "gun" → pistol) and FILLER
+words ignored when matching ("the", "my", "that"). Unknown words one or two typos from a command get "Did you
+mean…?"; anything else goes to the game master. Later, a verb could shape the action (a stab needs a blade).
+
+### Hostiles losing interest
+
+While a player lies downed in an area, each tick every aggressive NPC that has nobody awake to fight wanders off
+with chance `knockout.hostilesLeaveChance` (25%), announced to the room. Spawners bring them back later as usual.
+
 ## 8. Collaboration
 
 The owner's direction is that collaboration is encouraged by mechanics, while

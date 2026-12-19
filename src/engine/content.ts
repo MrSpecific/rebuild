@@ -22,6 +22,8 @@ export interface Recipe {
   tools?: string[];
   /** Group members (including you) who must be present to help. Rewards teamwork. */
   people?: number;
+  /** Put the result on the ground here instead of in your pack (campfires). */
+  place?: boolean;
   desc: string;
 }
 
@@ -76,12 +78,12 @@ export const TEMPLATES: Record<string, Template> = {
   knife: {
     kind: "item", name: "a kitchen knife", keywords: ["knife", "blade"],
     desc: "Sharpened on concrete until it gleams.", item: { weight: 0.5, value: 6 },
-    weapon: { damage: "1d4+1", accuracy: 2 },
+    weapon: { damage: "1d4+1", accuracy: 2 }, attrs: { blade: true },
   },
   spear: {
     kind: "item", name: "a pipe spear", keywords: ["spear"],
     desc: "A kitchen knife lashed to steel pipe. Crude but long.",
-    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1 },
+    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1 }, attrs: { blade: true },
   },
   pistol: {
     kind: "item", name: "a battered 9mm pistol", keywords: ["pistol", "gun", "9mm"],
@@ -130,6 +132,52 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Fresh game. Edible raw if you're desperate; better than nothing.",
     item: { weight: 1, value: 5 }, food: { nutrition: 30, water: 0 },
   },
+  cooked_meat: {
+    kind: "item", name: "a hunk of roast meat", keywords: ["roast", "meat", "cooked", "steak"],
+    desc: "Charred outside, juicy inside. Real food.",
+    item: { weight: 1, value: 8 }, food: { nutrition: 60, water: 5 },
+  },
+  fish: {
+    kind: "item", name: "a muddy river fish", keywords: ["fish", "carp", "catfish"],
+    desc: "Whiskered and slippery. Better cooked.",
+    item: { weight: 1, value: 4 }, food: { nutrition: 20, water: 5 },
+  },
+  cooked_fish: {
+    kind: "item", name: "a grilled fish", keywords: ["fish", "grilled", "cooked"],
+    desc: "Flaky and smoky.", item: { weight: 0.8, value: 7 }, food: { nutrition: 45, water: 10 },
+  },
+  bone: {
+    kind: "item", name: "a long bone", keywords: ["bone"],
+    desc: "Cleaned and sturdy. Good for tools.", item: { weight: 0.5, value: 2 },
+  },
+  feather: {
+    kind: "item", name: "a feather", keywords: ["feather", "feathers"],
+    desc: "Fletching, or a hat decoration.", item: { weight: 0, value: 1 },
+  },
+  firewood: {
+    kind: "item", name: "an armful of firewood", keywords: ["firewood", "wood", "sticks", "kindling"],
+    desc: "Dry sticks and broken pallet slats.", item: { weight: 2, value: 1 },
+  },
+  campfire: {
+    kind: "item", name: "a crackling campfire", keywords: ["campfire", "fire"],
+    desc: "A ring of stones around a crackling fire. You could 'cook' here.",
+    item: { weight: 0, value: 0 }, fixed: true, attrs: { fire: true },
+  },
+  bone_knife: {
+    kind: "item", name: "a bone knife", keywords: ["knife", "bone", "blade"],
+    desc: "A sharpened bone with a rag-wrapped grip. Good enough for skinning.",
+    item: { weight: 0.4, value: 5 }, weapon: { damage: "1d4", accuracy: 1 }, attrs: { blade: true },
+  },
+  hide_vest: {
+    kind: "item", name: "a stitched hide vest", keywords: ["vest", "hide"],
+    desc: "Rough hides laced together with rope. Warm and tough.",
+    item: { weight: 3, value: 18 }, armor: { soak: 1 },
+  },
+  fishing_line: {
+    kind: "item", name: "a fishing line", keywords: ["line", "fishing", "hook"],
+    desc: "Fishing line and a bent-wire hook wound on a stick. Doubles your luck fishing.",
+    item: { weight: 0.2, value: 6 },
+  },
   hide: {
     kind: "item", name: "an animal hide", keywords: ["hide", "pelt", "skin"],
     desc: "Rough, but traders pay for it.", item: { weight: 2, value: 8 },
@@ -146,14 +194,14 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "A brown rabbit nibbling at weeds pushing through the asphalt.",
     stats: npcStats(3, 3, 16, 6, 3),
     npc: { temper: "passive", role: "prey", skittish: true },
-    inventory: ["raw_meat"],
+    attrs: { yields: { raw_meat: 1, hide: 1 } },
   },
   deer: {
     kind: "npc", name: "a white-tailed deer", keywords: ["deer", "doe", "buck"],
     desc: "Lean and alert, ears swivelling at every sound.",
     stats: npcStats(10, 10, 15, 11, 5),
     npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d4", verb: "kicks" } },
-    inventory: ["raw_meat", "raw_meat", "hide"],
+    attrs: { yields: { raw_meat: 3, hide: 2, bone: 2 } },
   },
   feral_chicken: {
     kind: "npc", name: "a scrawny chicken", keywords: ["chicken", "hen"],
@@ -163,7 +211,7 @@ export const TEMPLATES: Record<string, Template> = {
       temper: "passive", role: "livestock", skittish: true, tameWith: "grain",
       produces: { template: "egg", everyHours: 12, max: 4 },
     },
-    inventory: ["raw_meat"],
+    attrs: { yields: { raw_meat: 1, feather: 2 } },
   },
 
   // ---------- NPCs: people ----------
@@ -189,7 +237,8 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(9, 11, 13, 10, 4),
     npc: { temper: "aggressive", role: "predator", attack: { damage: "1d4", verb: "bites" } },
     needs: { hunger: 20, thirst: 10 },
-    inventory: ["jerky", "hide"],
+    inventory: ["jerky"],
+    attrs: { yields: { raw_meat: 1, hide: 1, bone: 1 } },
   },
   rat_swarm: {
     kind: "npc", name: "a swarm of rats", keywords: ["rats", "swarm", "rat"],
@@ -215,7 +264,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain"] },
+    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood"] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -236,6 +285,22 @@ export const TEMPLATES: Record<string, Template> = {
 
 export const RECIPES: Recipe[] = [
   {
+    id: "campfire", keywords: ["fire", "campfire", "bonfire"], makes: "campfire", uses: ["firewood", "firewood"], place: true,
+    desc: "Two armfuls of firewood make a campfire here, for cooking. It burns for a few hours.",
+  },
+  {
+    id: "bone_knife", keywords: ["knife", "bone"], makes: "bone_knife", uses: ["bone", "rag"],
+    desc: "A bone and a rag make a bone knife (good for skinning and butchering).",
+  },
+  {
+    id: "hide_vest", keywords: ["vest", "armor", "armour"], makes: "hide_vest", uses: ["hide", "hide"], tools: ["rope"],
+    desc: "Lace two hides into a vest with rope (the rope is kept).",
+  },
+  {
+    id: "fishing_line", keywords: ["line", "fishing", "rod"], makes: "fishing_line", uses: ["rag", "scrap"],
+    desc: "Unravel a rag and bend some scrap into a hook.",
+  },
+  {
     id: "bandage", keywords: ["bandage"], makes: "bandage", uses: ["rag", "rag"],
     desc: "Two rags make a clean bandage.",
   },
@@ -252,17 +317,20 @@ export const RECIPES: Recipe[] = [
 
 /** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */
 export const LOOT: Record<string, string[]> = {
-  general: ["scrap", "rag", "canned_food", "water_bottle", "pipe"],
+  general: ["scrap", "rag", "canned_food", "water_bottle", "pipe", "firewood"],
   food: ["canned_food", "canned_food", "jerky", "water_bottle", "grain"],
   medical: ["bandage", "bandage", "rag", "water_bottle"],
   tools: ["rope", "crowbar", "pipe", "knife", "scrap"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
   electronics: ["scrap", "scrap", "filter_cartridge"],
   weapons: ["knife", "pipe", "ammo_9mm", "ammo_9mm", "crowbar"],
-  supplies: ["rope", "rag", "backpack", "canned_food"],
+  supplies: ["rope", "rag", "backpack", "canned_food", "fishing_line"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],
   curios: ["scrap", "scrap", "rag"],
   water: ["water_bottle", "water_bottle"],
-  wild: ["grain", "rag", "water_bottle"],
+  wild: ["firewood", "firewood", "grain", "rag"],
 };
+
+/** Raw food → cooked version, for 'cook'. */
+export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "cooked_fish" };

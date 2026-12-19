@@ -242,6 +242,22 @@
     $("adminReset").addEventListener("click", () => { if (confirm("Reset this area? NPCs and items here are removed and respawned.")) send("@reset"); });
   }
 
+  // Typing anywhere goes to the terminal, except in other form fields, with modifier
+  // shortcuts (copy, paste, find), or while the login screen is up.
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (!$("gate").classList.contains("hidden")) return;
+    const t = e.target;
+    if (t === input || (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName)))) return;
+    if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      input.focus({ preventScroll: true });
+    }
+  });
+  // After clicking a button (admin, map toggle), hand focus back to the terminal.
+  document.addEventListener("click", (e) => {
+    if (e.target instanceof HTMLButtonElement && !e.target.closest("#gate")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+  });
+
   $("toggleSide").addEventListener("click", () => $("side").classList.toggle("hidden"));
   if (window.matchMedia("(max-width: 800px)").matches) $("side").classList.add("hidden");
 

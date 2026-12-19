@@ -144,9 +144,13 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
 function advanceDecay(state: AreaState, e: Entity, now: number, out: Out): void {
   const d = e.decay!;
   let t = d.startedAt;
-  for (const stage of d.stages) {
+  for (const [idx, stage] of d.stages.entries()) {
     t += stage.hours * HOUR;
     if (now < t) {
+      if (idx > 0 && e.attrs?.fire) {
+        delete e.attrs.fire; // a campfire burned down
+        state.touch(e);
+      }
       if (e.name !== stage.name) {
         e.name = stage.name;
         e.desc = stage.desc;

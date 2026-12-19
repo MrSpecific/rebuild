@@ -3,8 +3,9 @@
 
 import { HOUR, MINUTE } from "./config";
 import { attack, grantXp, levelFor, npcTurn } from "./combat";
-import { LOOT, RECIPES, TEMPLATES } from "./content";
+import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
+import { PHRASES, VERBS, canonicalize } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake, minutesUntilWake } from "./state";
@@ -329,7 +330,9 @@ const wake: Handler = (s, me) => {
     .room(was === "sleep" ? `${me.name} wakes up.` : `${me.name} stands up.`, me.id);
 };
 
-const search: Handler = (s, me, _a, { now }) => {
+const search: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
+  if (args.trim() && s.find(args.trim(), visible(s, me))?.container) return loot(s, me, args, ctx, "loot");
   if (inFight(s, me, now)) return say("Not now!", me);
   const cfg = s.config.explore;
   const searched = ((me.attrs ??= {}).searched as Record<string, number> | undefined) ?? {};
@@ -358,6 +361,159 @@ const search: Handler = (s, me, _a, { now }) => {
   out.to(me.id, `You search${help ? " with your group" : ""} and find ${qty > 1 ? `${qty} ${found.name}` : found.name}!`);
   out.event({ type: "take", at: now, actor: me.id, target: found.id, text: `${me.name} found ${found.name} while searching` });
   return out;
+};
+
+// ---------- Hunting, butchering, cooking, fishing ----------
+
+const ANIMAL_ROLES = new Set(["prey", "predator", "livestock"]);
+
+function hasBlade(s: AreaState, me: Entity): Entity | undefined {
+  return carriedBy(s, me).find((i) => i.attrs?.blade);
+}
+
+export function hasFire(s: AreaState): boolean {
+  return !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
+}
+
+const hunt: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
+  if (s.area.safe) return say("Not here. This is a safe place; take your hunting outside.", me);
+  if (inFight(s, me, now)) return say("You're a little busy being hunted yourself!", me);
+  const q = args.trim().toLowerCase();
+  const animals = visible(s, me).filter((e) => e.npc && ANIMAL_ROLES.has(e.npc.role ?? "") && isAlive(e) && !e.npc.owner);
+  let t = q ? s.find(q, animals) : animals.find((a) => a.npc?.role === "prey") ?? animals[0];
+  const out = new Out();
+  if (!t) {
+    // Nothing in sight: follow tracks.
+    const wild = (s.area.spawns ?? [])
+      .map((sp, i) => ({ sp, i }))
+      .filter(({ sp }) => sp.wildlife && (!q || TEMPLATES[sp.template]!.keywords.some((k) => k.startsWith(q))));
+    if (!wild.length) {
+      return say(q ? `There's no sign of any ${q} around here.` : "There's no game to hunt here. Try open country: fields, riverbanks, old bridges.", me);
+    }
+    spendEnergy(s, me, s.config.hunting.energyCost, out);
+    const live = wild.filter(({ i, sp }) => Math.floor(s.populations[i] ?? sp.wildlife!.capacity) >= 1);
+    if (!live.length) {
+      return out.to(me.id, "You find old tracks, but this area has been hunted out. Give it a few days and the animals will come back.");
+    }
+    const help = s.groupmatesHere(me).length;
+    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + help < s.config.hunting.trackDc) {
+      return out.to(me.id, `You follow tracks for a while${help ? " with your group" : ""}, but lose them. Try again.`);
+    }
+    const pick = s.rng.pick(live)!;
+    t = s.spawn(pick.sp.template, { area: s.area.id }, now);
+    t.npc!.spawnedBy = `${s.area.id}:${pick.i}`;
+    (me.attrs ??= {}).stalking = t.id;
+    s.touch(me);
+    out.room(`${me.name} creeps off through the undergrowth.`, me.id);
+    return out.to(me.id, `You pick up a trail and creep up on ${t.name}. It hasn't noticed you.\nType 'hunt' again (or 'attack ${t.keywords[0]}') to strike from cover.`);
+  }
+  // Something in sight: a stalked strike.
+  (me.attrs ??= {}).stalking = t.id;
+  return attackCmd(s, me, t.keywords[0]!, ctx, "hunt");
+};
+
+const carve: Handler = (s, me, args, { now }, verb) => {
+  const v = verb === "skin" ? "skin" : "butcher";
+  const pool = visible(s, me).filter((e) => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  const t = args.trim() ? s.find(args.trim(), pool) : pool[0];
+  if (!t) {
+    if (!pool.length) return say(`There's nothing here to ${v}. Hunt something first ('hunt').`, me);
+    return ask(me, v, `${capitalize(v)} what?`, args);
+  }
+  const blade = hasBlade(s, me);
+  if (!blade) return say(`You need a blade to ${v} anything. A knife works; you can 'craft knife' from a bone and a rag.`, me);
+  const y = t.attrs!.yields as Record<string, number>;
+  const fresh = !t.decay || now - t.decay.startedAt < s.config.decay.corpseFreshHours * HOUR;
+  const kinds = v === "skin" ? ["hide", "feather"] : Object.keys(y);
+  const helpers = s.groupmatesHere(me);
+  const got: string[] = [];
+  let spoiled = false;
+  for (const k of kinds) {
+    let n = y[k];
+    if (!n || !TEMPLATES[k]) continue;
+    delete y[k];
+    if (k === "raw_meat" && s.config.hunting.meatOnlyWhenFresh && !fresh) {
+      spoiled = true;
+      continue;
+    }
+    if (k === "raw_meat" && helpers.length) n += 1; // Working together, less goes to waste.
+    s.give(me, k, now, n);
+    got.push(`${n > 1 ? `${n} x ` : ""}${TEMPLATES[k]!.name}`);
+  }
+  s.touch(t);
+  const out = new Out();
+  if (!got.length) {
+    return say(spoiled ? `The meat on ${t.name} has gone bad. The hide and bones are still good.` : `There's nothing left on ${t.name} to ${v}.`, me);
+  }
+  out.to(me.id, `You ${v} ${t.name} with ${blade.name}${helpers.length ? ", your group lending a hand" : ""} and get: ${got.join(", ")}.${spoiled ? " (The meat had gone bad.)" : ""}`);
+  out.room(`${me.name} ${v === "skin" ? "skins" : "butchers"} ${t.name}.`, me.id);
+  out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}` });
+  if (!Object.keys(y).length) {
+    for (const c of s.contents(t.id)) {
+      c.loc = { area: s.area.id };
+      s.touch(c);
+    }
+    s.remove(t.id);
+    out.to(me.id, "Nothing useful is left of it.");
+  }
+  return out;
+};
+
+const cook: Handler = (s, me, args, { now }) => {
+  if (!hasFire(s)) {
+    return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires.", me);
+  }
+  const raw = carriedBy(s, me).filter((i) => i.template && COOKS[i.template]);
+  if (!raw.length) return say("You have nothing to cook. Raw meat and fish can be cooked.", me);
+  const q = args.trim().toLowerCase();
+  const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
+  if (!items.length) return say("You don't have that to cook.", me);
+  const out = new Out();
+  const made: string[] = [];
+  for (const i of items) {
+    const to = COOKS[i.template!]!;
+    s.consume(me.id, i.template!, 1) || s.remove(i.id);
+    made.push(s.give(me, to, now).name);
+  }
+  out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. It smells wonderful.`);
+  out.room(`The smell of cooking drifts over from ${me.name}'s fire.`, me.id);
+  return out;
+};
+
+const fish: Handler = (s, me, _a, { now }) => {
+  if (!s.area.tags?.includes("water")) return say("There's no water to fish in here. Try a river, a bridge or a pump yard.", me);
+  if (inFight(s, me, now)) return say("Not now!", me);
+  const cfg = s.config.fishing;
+  const fished = ((me.attrs ??= {}).fished as Record<string, number> | undefined) ?? {};
+  me.attrs.fished = fished;
+  const last = fished[s.area.id];
+  if (last !== undefined && now - last < cfg.cooldownMinutes * MINUTE) return say("The fish here have gone quiet. Give it a little while.", me);
+  fished[s.area.id] = now;
+  const out = new Out();
+  spendEnergy(s, me, cfg.energyCost, out);
+  const line = carriedBy(s, me).some((i) => i.template === "fishing_line");
+  out.room(`${me.name} casts a line into the water.`, me.id);
+  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + (line ? 5 : 0) < cfg.dc) {
+    return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
+  }
+  const f = s.give(me, "fish", now);
+  out.event({ type: "take", at: now, actor: me.id, target: f.id, text: `${me.name} caught a fish` });
+  return out.to(me.id, `Something tugs! You haul in ${f.name}.`);
+};
+
+const loot: Handler = (s, me, args, ctx) => take(s, me, `all from ${args.trim() || "corpse"}`, ctx, "take");
+
+const use: Handler = (s, me, args, ctx) => {
+  const i = s.find(args.trim(), carriedBy(s, me));
+  if (!i) return args.trim() ? say("You aren't carrying that.", me) : ask(me, "use", "Use what?");
+  if (i.template === "bandage") return bandage(s, me, "", ctx, "bandage");
+  if (i.food) return eat(s, me, args, ctx, i.food.nutrition ? "eat" : "drink");
+  if (i.weapon) return wield(s, me, args, ctx, "wield");
+  if (i.armor) return wield(s, me, args, ctx, "wear");
+  if (i.template === "fishing_line") return fish(s, me, "", ctx, "fish");
+  if (i.template === "firewood") return craft(s, me, "fire", ctx, "craft");
+  return say(`You're not sure how to use ${i.name}. Try 'look ${i.keywords[0]}' or 'recipes'.`, me);
 };
 
 // ---------- Communication ----------
@@ -648,18 +804,21 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const subdue = verb === "subdue" || verb === "knock";
-  const out = attack(s, me, t, now, { subdue });
+  const stalked = me.attrs.stalking === t.id;
+  delete me.attrs.stalking;
+  const out = attack(s, me, t, now, { subdue, bonus: stalked ? s.config.hunting.stalkBonus : 0 });
+  if (stalked) out.messages.unshift({ to: [me.id], text: `You strike from cover (+${s.config.hunting.stalkBonus}).` });
   if (t.kind === "player") {
     me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
     s.touch(me);
   }
   // The target reacts if it can.
   if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
-    if (t.npc?.skittish) {
+    if (t.npc?.skittish && !stalked && s.rng.next() < s.config.hunting.preyBoltChance) {
       out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
       out.event({ type: "despawn", at: now, target: t.id, text: `${t.name} escaped` });
       s.remove(t.id);
-    } else {
+    } else if (!t.npc?.skittish) {
       out.merge(npcTurn(s, t, now, realNow));
     }
   }
@@ -985,7 +1144,21 @@ const craft: Handler = (s, me, args, { now }) => {
   for (const t of r.tools ?? []) if (s.countOf(me.id, t) < 1) missing.push(TEMPLATES[t]!.name);
   if (missing.length) return say(`You need: ${missing.join(", ")}.`, me);
   for (const [t, n] of Object.entries(need)) s.consume(me.id, t, n);
-  const made = s.give(me, r.makes, now);
+  let made: Entity;
+  if (r.place) {
+    made = s.spawn(r.makes, { area: s.area.id }, now);
+    if (r.makes === "campfire") {
+      made.decay = {
+        startedAt: now,
+        stages: [
+          { name: made.name, desc: made.desc, hours: s.config.cooking.campfireHours },
+          { name: "a heap of smouldering ashes", desc: "The fire has burned down to ashes.", hours: 2 },
+        ],
+      };
+    }
+  } else {
+    made = s.give(me, r.makes, now);
+  }
   const out = new Out();
   if (r.people && r.people > 1) {
     const names = helpers.slice(0, r.people - 1).map((h) => h.name).join(" and ");
@@ -1031,10 +1204,13 @@ const HELP = `Commands:
              bandage [name], revive <name>, pvp on|off
   Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
   People:    talk <npc>, accept, list, buy <item>, sell <item>
-  Making:    recipes, craft <thing>, tame <animal>
+  Making:    recipes, craft/make/build <thing> (e.g. 'build fire', 'craft knife'), tame <animal>
+  Wild:      hunt [animal] (track and strike from cover), skin/butcher <carcass>, cook [food|all], fish
+  Items+:    loot <corpse>, use <item>
   Survival:  search/forage (explore for supplies), rest, sleep, wake/stand, eat, drink
              Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
   Other:     wait, credits, help
+Many other words work too (stab, grab, pick up, knock out, light a fire...): see src/engine/synonyms.ts.
 Anything else you type is passed to the Game Master (coming soon).`;
 
 export const COMMANDS: Record<string, Handler> = {
@@ -1055,6 +1231,12 @@ export const COMMANDS: Record<string, Handler> = {
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake,
   search, forage: search, explore: search, scavenge: search,
+  hunt, track: hunt, stalk: hunt,
+  skin: carve, butcher: carve, carve, gut: carve, dress: carve,
+  cook, roast: cook, grill: cook,
+  fish, angle: fish,
+  loot, use,
+  build: craft, light: craft,
 };
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
@@ -1082,6 +1264,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
+  input = canonicalize(input, (v) => !!COMMANDS[v] || !!DIRS[v] || ["help", "?", "commands", "who", "news", "wait", "z"].includes(v));
   const sp = input.indexOf(" ");
   const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
   let args = sp < 0 ? "" : input.slice(sp + 1);
@@ -1108,8 +1291,35 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     }
     return out;
   }
+  // A likely typo of a real command?
+  const near = closestCommand(verb);
+  if (near) return say(`I don't know '${verb}'. Did you mean '${near}'? (Type 'help' for all commands.)`, me);
   // Not a built-in action: the game master decides.
   const out = new Out();
   out.host.push({ type: "gm", player: me.name, text: input });
   return out;
+}
+
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** A known command one or two typos away, for "did you mean". */
+export function closestCommand(verb: string): string | undefined {
+  if (verb.length < 4) return undefined;
+  let best: string | undefined;
+  let bestD = verb.length >= 6 ? 2 : 1;
+  for (const c of [...Object.keys(COMMANDS), ...Object.keys(VERBS), ...Object.keys(PHRASES).map((p) => p.split(" ")[0]!), "help", "who", "news"]) {
+    if (c.length < 3) continue;
+    const dd = editDistance(verb, c);
+    if (dd <= bestD && dd > 0 && (best === undefined || dd < editDistance(verb, best))) best = c;
+  }
+  return best;
 }

@@ -49,6 +49,28 @@ export interface GameConfig {
     /** Sleeping heals extra HP per hour. */
     sleepHealPerHour: number;
   };
+  hunting: {
+    /** Tracking: d20 + wits modifier must reach this to find game when none is in sight. */
+    trackDc: number;
+    /** Attack bonus for a stalked first shot, and the prey can't bolt from it. */
+    stalkBonus: number;
+    /** Chance (0-1) a skittish animal bolts after surviving an ordinary (unstalked) hit. */
+    preyBoltChance: number;
+    energyCost: number;
+    /** Carcass meat is only good while the carcass is fresh; hide and bone keep. */
+    meatOnlyWhenFresh: boolean;
+  };
+  fishing: {
+    /** d20 + wits modifier (+5 with a fishing line) must reach this. */
+    dc: number;
+    /** Game minutes between casts in the same area. */
+    cooldownMinutes: number;
+    energyCost: number;
+  };
+  cooking: {
+    /** Game hours a campfire burns. */
+    campfireHours: number;
+  };
   explore: {
     /** Game minutes before the same player can search the same area again. */
     searchCooldownMinutes: number;
@@ -95,6 +117,8 @@ export interface GameConfig {
     reviveFraction: number;
     /** NPCs never attack downed players. Set false for a harsher game. */
     npcsSpareDowned: boolean;
+    /** Each tick, chance (0-1) that a hostile NPC with nobody awake to fight wanders off while a player lies downed here. */
+    hostilesLeaveChance: number;
   };
   death: {
     /** Players who drop below -maxHp (PvP only) respawn at home. Inventory is kept by default. */
@@ -180,6 +204,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     tiredPenalty: 1,
     sleepHealPerHour: 10,
   },
+  hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
+  fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
+  cooking: { campfireHours: 6 },
   explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3 },
   health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
   combat: {
@@ -199,6 +226,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     playerWakeHp: 5,
     reviveFraction: 0.5,
     npcsSpareDowned: true,
+    hostilesLeaveChance: 0.25,
   },
   death: { playerDropsInventory: false },
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },

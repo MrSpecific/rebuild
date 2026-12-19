@@ -1,0 +1,143 @@
+// The synonyms dictionary: plain data, safe to edit. It maps the many ways
+// players phrase things onto the engine's canonical commands and names.
+//
+// - PHRASES are checked first, longest first: multi-word openings like
+//   "pick up" or "knock out". The phrase is replaced by the canonical command.
+// - VERBS map a single first word to a canonical command.
+// - NOUNS map words players use for things onto words the game knows
+//   ("mutt" → "dog"), used when matching targets.
+// - FILLER words are ignored when matching targets ("the", "my", "that"...).
+
+export const PHRASES: Record<string, string> = {
+  "pick up": "take",
+  "grab hold of": "take",
+  "put on": "wear",
+  "take off": "remove",
+  "look at": "look",
+  "look around": "look",
+  "check out": "look",
+  "knock out": "subdue",
+  "knock down": "subdue",
+  "tie up": "tie",
+  "set free": "free",
+  "let go": "free",
+  "get up": "stand",
+  "stand up": "stand",
+  "wake up": "wake",
+  "lie down": "sleep",
+  "go to sleep": "sleep",
+  "take a nap": "sleep",
+  "sit down": "rest",
+  "take a rest": "rest",
+  "have a rest": "rest",
+  "run away": "flee",
+  "patch up": "bandage",
+  "chop up": "butcher",
+  "cut up": "butcher",
+  "light a fire": "build fire",
+  "start a fire": "build fire",
+  "make a fire": "build fire",
+  "make camp": "build fire",
+  "go fishing": "fish",
+  "go hunting": "hunt",
+  "look for": "search",
+  "search for": "search",
+  "talk to": "talk",
+  "speak to": "talk",
+  "speak with": "talk",
+  "talk with": "talk",
+  "trade with": "list",
+  "check inventory": "inventory",
+  "what am i carrying": "inventory",
+};
+
+export const VERBS: Record<string, string> = {
+  // Fighting
+  stab: "attack", slash: "attack", strike: "attack", punch: "attack", kick: "attack", shoot: "attack",
+  fight: "attack", smash: "attack", bash: "attack", club: "attack", whack: "attack", swing: "attack",
+  murder: "attack", slay: "attack", assault: "attack", fire: "attack", beat: "attack",
+  restrain: "tie", truss: "tie", rope: "tie", release: "free", unbind: "free",
+  heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "revive",
+  run: "flee", escape: "flee", retreat: "flee",
+  // Items
+  grab: "take", collect: "take", gather: "take", acquire: "take", snag: "take", pocket: "take",
+  discard: "drop", toss: "drop", ditch: "drop",
+  store: "put", stash: "put", place: "put", stow: "put",
+  hand: "give", offer: "give",
+  don: "wear", wield: "wield", brandish: "wield", ready: "wield", draw: "wield",
+  unequip: "remove", doff: "remove", sheathe: "remove", holster: "remove",
+  consume: "eat", devour: "eat", munch: "eat", chew: "eat", swallow: "eat",
+  sip: "drink", gulp: "drink", quaff: "drink", chug: "drink",
+  inv: "inventory", items: "inventory", pack: "inventory", bag: "inventory",
+  // Looking
+  inspect: "look", check: "look", view: "look", observe: "look", study: "look", peek: "look", glance: "look",
+  status: "score", health: "score", me: "emote", whoami: "score", vitals: "score", stats: "score",
+  // Talking
+  speak: "say", tell: "tell", chat: "say", ask: "talk", greet: "talk", hail: "talk",
+  scream: "shout", holler: "shout", call: "shout",
+  murmur: "whisper", mutter: "whisper",
+  message: "mail", letter: "mail", write: "mail",
+  // Survival
+  nap: "sleep", snooze: "sleep", relax: "rest", sit: "rest",
+  scrounge: "search", rummage: "search", dig: "search", salvage: "search", scavenge: "search",
+  stalk: "hunt", track: "hunt", trap: "hunt",
+  skin: "skin", flay: "skin", pelt: "skin", harvest: "butcher", dress: "butcher", gut: "butcher", carve: "butcher",
+  cook: "cook", roast: "cook", grill: "cook", fry: "cook", bake: "cook", smoke: "cook", boil: "cook",
+  fish: "fish", angle: "fish", cast: "fish",
+  craft: "craft", make: "craft", build: "craft", assemble: "craft", fashion: "craft", forge: "craft", construct: "craft",
+  tame: "tame", befriend: "tame", domesticate: "tame", feed: "tame",
+  // Moving
+  walk: "go", head: "go", travel: "travel", journey: "travel", climb: "go", move: "go",
+  // Trading
+  purchase: "buy", shop: "list", wares: "list", browse: "list", barter: "list", trade: "list", pawn: "sell", vend: "sell",
+  // Groups
+  join: "accept", team: "group", party: "group", invite: "group invite",
+};
+
+export const NOUNS: Record<string, string> = {
+  mutt: "dog", hound: "dog", cur: "dog", mongrel: "dog", canine: "dog", wolf: "dog",
+  bandit: "raider", thug: "raider", ganger: "raider", marauder: "raider",
+  bunny: "rabbit", hare: "rabbit",
+  stag: "deer", doe: "deer", buck: "deer", fawn: "deer",
+  hen: "chicken", rooster: "chicken", chick: "chicken",
+  rat: "rats", vermin: "rats", rodents: "rats",
+  gun: "pistol", handgun: "pistol", firearm: "pistol", sidearm: "pistol",
+  bullets: "ammo", rounds: "ammo", cartridges: "ammo",
+  blade: "knife", dagger: "knife", shiv: "knife",
+  bar: "crowbar", prybar: "crowbar",
+  beans: "can", tin: "can",
+  water: "water", h2o: "water",
+  body: "corpse", remains: "corpse", carcass: "carcass",
+  bandages: "bandage", gauze: "bandage",
+  pelt: "hide", skin: "hide", leather: "hide",
+  wood: "firewood", sticks: "firewood", logs: "firewood",
+  merchant: "trader", vendor: "trader", shopkeeper: "scavenger",
+  coins: "scrap", money: "scrap", cash: "scrap",
+};
+
+/** Words skipped when matching what a player is pointing at. */
+export const FILLER = new Set(["the", "a", "an", "my", "some", "that", "this", "those", "these", "his", "her", "their", "its", "your", "at", "with"]);
+
+/** Rewrite the opening of a line using PHRASES and VERBS. Unknown openings are left alone. */
+export function canonicalize(line: string, known: (verb: string) => boolean): string {
+  const lower = line.toLowerCase();
+  const phrases = Object.keys(PHRASES).sort((a, b) => b.length - a.length);
+  for (const p of phrases) {
+    if (lower === p || lower.startsWith(p + " ")) return PHRASES[p] + line.slice(p.length);
+  }
+  const sp = line.indexOf(" ");
+  const verb = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+  if (known(verb)) return line;
+  const to = VERBS[verb];
+  return to ? to + (sp < 0 ? "" : line.slice(sp)) : line;
+}
+
+/** Normalize the words of a target ("that mangy mutt" → "mangy dog"). */
+export function normalizeTarget(q: string): string {
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w && !FILLER.has(w))
+    .map((w) => NOUNS[w] ?? w)
+    .join(" ");
+}

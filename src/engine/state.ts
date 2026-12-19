@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
+import { normalizeTarget } from "./synonyms";
 
 let idCounter = 0;
 export function newId(prefix = "e"): EntityId {
@@ -107,13 +108,14 @@ export class AreaState {
    * Searches the given candidates in order.
    */
   find(query: string, candidates: Entity[]): Entity | undefined {
-    let q = query.trim().toLowerCase().replace(/^(the|a|an)\s+/, "");
+    let q = query.trim().toLowerCase();
     let nth = 1;
     const m = /^(\d+)\.(.+)$/.exec(q);
     if (m) {
       nth = Number(m[1]);
       q = m[2]!;
     }
+    q = normalizeTarget(q);
     if (!q) return undefined;
     const words = q.split(/\s+/);
     let seen = 0;
