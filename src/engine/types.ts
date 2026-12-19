@@ -38,6 +38,13 @@ export interface Exit {
   overland?: { hours: number };
   /** Deliberately one way (a slide, a drop). The world check expects every other exit to have a way back. */
   oneWay?: boolean;
+  /**
+   * Closed until a condition holds: a scenery state in this area ("trailer=open") or a world flag
+   * ("flag:railyard_points"). Puzzles open ways this way; the state is shared by everyone.
+   */
+  opensWhen?: string;
+  /** Said when someone tries a closed exit. */
+  closedMsg?: string;
 }
 
 export interface Spawner {
@@ -98,6 +105,26 @@ export interface AreaDef {
    * mentions must be scenery or an entity (test/world.test.ts checks).
    */
   scenery?: Scenery[];
+  /**
+   * What you can see from here: keyed by a direction ("down", "north") or a word ("view", "sky",
+   * "ground", "around", or a place name). 'look down', 'look over the rail yard', 'look at the view'.
+   */
+  views?: Record<string, string>;
+  /** What searching turns up here. Missing tiers fall back to defaults from the area's tags. */
+  finds?: Finds;
+  /** Too dark to read or search well without a light (a torch, a fire). */
+  dark?: boolean;
+  /** Burns: dry grass, wooden shacks. Fire can spread through it. */
+  flammable?: boolean;
+}
+
+/** Searching: what is easy, medium and hard to find, plus resources found only when asked for. */
+export interface Finds {
+  easy?: string[];
+  medium?: string[];
+  hard?: string[];
+  /** "water", "wood", "plants"...: templates found by 'search for water'. */
+  resources?: Record<string, string[]>;
 }
 
 export interface Scenery {
@@ -107,6 +134,51 @@ export interface Scenery {
   desc: string;
   /** A person you can talk to, with canned lines. */
   talk?: string[];
+  /** Text shown by 'read' (logbooks, a sign, a list). */
+  read?: string;
+  /** Things you can do to it: pull, oil, pry, search, repair, use... Multi-step via shared state. */
+  actions?: SceneryAction[];
+  /** Different descriptions as its state changes (first match wins): "levers=oiled". */
+  states?: { when: string; desc: string }[];
+  /** Heavy enough to drag across a door as a barricade (pews, pallets). */
+  heavy?: boolean;
+  /** Burns if set alight. */
+  flammable?: boolean;
+}
+
+/**
+ * One thing you can do to a piece of scenery. Conditions and results are small strings so areas
+ * stay easy to write:
+ * - when: "levers=oiled", "!trailer=open", "flag:ferry_pass", "lit" (a light source), several joined by ","
+ * - set: { levers: "oiled" } changes the area's scenery state (everyone sees it; saved with the area)
+ */
+export interface SceneryAction {
+  /** Verbs that do it: "pull", "yank". The first is used in menus. */
+  verbs: string[];
+  /** Menu label: "Pull the points lever". */
+  label: string;
+  when?: string;
+  /** Said instead when 'when' doesn't hold (otherwise the action isn't offered). */
+  notYet?: string;
+  /** A capability or template the player must carry (pry, fire, oil_can), and whether it's used up. */
+  needs?: { item: string; consume?: boolean };
+  /** A roll: d20 + stat modifier (+1 per groupmate here) against dc. fail is said on a miss. */
+  check?: { stat: "str" | "agi" | "end" | "wits"; dc: number; fail: string };
+  /** What the player sees, and (optionally) what others see ({name} is the player). */
+  text: string;
+  room?: string;
+  set?: Record<string, string>;
+  /** A world flag set for everyone (for exits and plots elsewhere). */
+  worldFlag?: string;
+  give?: { template: string; qty?: number };
+  /** Only once per area (loot in a desk), or once per player (a clue). With 'every', refills after N game hours. */
+  once?: "area" | "player";
+  every?: number;
+  xp?: number;
+  /** Quench thirst (a rain barrel) or warm up. */
+  thirst?: number;
+  /** Shouted to neighbouring areas (a bell). */
+  shout?: string;
 }
 
 // ---------- Components ----------
@@ -334,6 +406,8 @@ export interface Entity {
   decay?: Decay;
   /** Fixed in place (cannot be picked up), e.g. a stash locker. */
   fixed?: boolean;
+  /** Uses before it breaks (makeshift gear, a lighter). attrs.worn counts uses so far. */
+  durability?: number;
   /** Free-form attributes for future features and the game master. */
   attrs?: Record<string, unknown>;
 }
@@ -389,6 +463,8 @@ export type HostRequest =
   | { type: "mail"; action: "list" | "read" | "delete"; player: string; id?: number }
   | { type: "who"; player: string }
   | { type: "plot"; event: GameEvent }
+  /** Set a world flag for everyone (a puzzle solved), telling these areas at once. */
+  | { type: "flag"; key: string; value: string | number | boolean; areas: AreaId[] }
   | { type: "news"; player: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
   | { type: "gm"; player: string; text: string };

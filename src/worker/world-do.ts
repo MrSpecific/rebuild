@@ -206,6 +206,10 @@ export class WorldDO extends DurableObject<Env> {
     }
   }
 
+  setFlag(key: string, value: string | number | boolean): void {
+    this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+  }
+
   flags(): Record<string, number | string | boolean> {
     for (const id of Object.keys(PLOTS)) this.plotState(id); // make sure plots exist
     const out: Record<string, number | string | boolean> = {};

@@ -66,33 +66,33 @@ export const TEMPLATES: Record<string, Template> = {
   rag: {
     kind: "item", name: "a torn rag", keywords: ["rag", "cloth"],
     desc: "A strip of old shirt.", item: { weight: 0.2, value: 1 },
-    attrs: { tags: ["material"] },
+    attrs: { tags: ["material", "flammable", "binding:1", "medical:1"] },
   },
   rope: {
     kind: "item", name: "a coil of nylon rope", keywords: ["rope", "cord"],
     desc: "Twenty feet of faded climbing rope. Good for tying things, or people, up.",
-    item: { weight: 2, value: 8 }, attrs: { binds: true },
+    item: { weight: 2, value: 8 }, attrs: { binds: true, tags: ["climb:2"] },
   },
   pipe: {
     kind: "item", name: "a length of steel pipe", keywords: ["pipe", "steel"],
     desc: "Heavy and reassuring.", item: { weight: 3, value: 4 },
     weapon: { damage: "1d6", styles: ["bash"] },
-    attrs: { tags: ["material"] },
+    attrs: { tags: ["material", "pry:1", "hammer:2", "dig:1"] },
   },
   crowbar: {
     kind: "item", name: "a rusted crowbar", keywords: ["crowbar", "bar"],
     desc: "Opens doors. Opens heads.", item: { weight: 3, value: 10 },
-    weapon: { damage: "1d8", accuracy: 1, styles: ["bash", "stab"] }, attrs: { pries: true },
+    weapon: { damage: "1d8", accuracy: 1, styles: ["bash", "stab"] }, attrs: { pries: true, tags: ["pry:3", "hammer:2", "dig:1"] },
   },
   knife: {
     kind: "item", name: "a kitchen knife", keywords: ["knife", "blade"],
     desc: "Sharpened on concrete until it gleams.", item: { weight: 0.5, value: 6 },
-    weapon: { damage: "1d4+1", accuracy: 2, styles: ["stab", "slash"] }, attrs: { blade: true },
+    weapon: { damage: "1d4+1", accuracy: 2, styles: ["stab", "slash"] }, attrs: { blade: true, tags: ["pry:1", "write:1"] },
   },
   spear: {
     kind: "item", name: "a pipe spear", keywords: ["spear"],
     desc: "A kitchen knife lashed to steel pipe. Crude but long.",
-    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1, styles: ["stab", "bash"] }, attrs: { blade: true },
+    item: { weight: 3.5, value: 16 }, weapon: { damage: "1d10", accuracy: 1, styles: ["stab", "bash"] }, attrs: { blade: true, tags: ["pry:1", "dig:1"] },
   },
   pistol: {
     kind: "item", name: "a battered 9mm pistol", keywords: ["pistol", "gun", "9mm"],
@@ -161,7 +161,7 @@ export const TEMPLATES: Record<string, Template> = {
   bone: {
     kind: "item", name: "a long bone", keywords: ["bone"],
     desc: "Cleaned and sturdy. Good for tools.", item: { weight: 0.5, value: 2 },
-    attrs: { tags: ["material"] },
+    attrs: { tags: ["material", "dig:1", "write:1"] },
   },
   feather: {
     kind: "item", name: "a feather", keywords: ["feather", "feathers"],
@@ -171,7 +171,149 @@ export const TEMPLATES: Record<string, Template> = {
   firewood: {
     kind: "item", name: "an armful of firewood", keywords: ["firewood", "wood", "sticks", "kindling"],
     desc: "Dry sticks and broken pallet slats.", item: { weight: 2, value: 1 },
-    attrs: { tags: ["fuel", "material"] },
+    attrs: { tags: ["fuel", "material", "flammable"] },
+  },
+  // ---------- Tools and odds and ends for the environment ----------
+  oil_can: {
+    kind: "item", name: "an oil can", keywords: ["oil", "can", "oiler", "grease"],
+    desc: "A dented oil can with a long spout. A few good squirts left.",
+    item: { weight: 0.5, value: 5 }, attrs: { tags: ["lubricant:3", "fuel:1", "flammable"] }, durability: 6,
+  },
+  cooking_fat: {
+    kind: "item", name: "a lump of cooking fat", keywords: ["fat", "lard", "grease", "tallow"],
+    desc: "Rendered fat in a twist of paper. Greases things in a pinch, and burns.",
+    item: { weight: 0.3, value: 2 }, attrs: { tags: ["lubricant:1", "fuel:1", "flammable"] }, durability: 2,
+  },
+  lighter: {
+    kind: "item", name: "a plastic lighter", keywords: ["lighter", "zippo"],
+    desc: "A disposable lighter. It still sparks.",
+    item: { weight: 0.1, value: 8 }, attrs: { tags: ["ignite:3"] }, durability: 40,
+  },
+  matches: {
+    kind: "item", name: "a box of matches", keywords: ["matches", "matchbox", "match"],
+    desc: "Damp-proof matches, a few left.",
+    item: { weight: 0.1, value: 4 }, attrs: { tags: ["ignite:2"] }, durability: 8,
+  },
+  flint: {
+    kind: "item", name: "a flint and steel", keywords: ["flint", "steel", "striker"],
+    desc: "A chip of flint and a striker. Slow, but it never runs out.",
+    item: { weight: 0.2, value: 5 }, attrs: { tags: ["ignite:1"] },
+  },
+  torch: {
+    kind: "item", name: "a makeshift torch", keywords: ["torch", "brand"],
+    desc: "A stick wrapped in rag. 'light torch' to set it burning; it lights dark places.",
+    item: { weight: 1, value: 2 }, attrs: { tags: ["flammable", "fuel:1"], torch: true },
+  },
+  flashlight: {
+    kind: "item", name: "a wind-up flashlight", keywords: ["flashlight", "torchlight", "lamp"],
+    desc: "Crank it and it shines. Better than fire, and it doesn't burn out.",
+    item: { weight: 0.5, value: 20 }, attrs: { tags: ["light:3"] },
+  },
+  charcoal: {
+    kind: "item", name: "a stick of charcoal", keywords: ["charcoal", "chalk"],
+    desc: "Burnt wood from an old fire. Writes on almost anything.",
+    item: { weight: 0.1, value: 1 }, attrs: { tags: ["write:2", "fuel:1"] },
+  },
+  marker: {
+    kind: "item", name: "a marker pen", keywords: ["marker", "pen", "sharpie"],
+    desc: "A permanent marker with a bit of ink left.",
+    item: { weight: 0.1, value: 4 }, attrs: { tags: ["write:3"] }, durability: 20,
+  },
+  spray_paint: {
+    kind: "item", name: "a can of spray paint", keywords: ["spray", "paint", "aerosol"],
+    desc: "Day-glo orange. Big letters on walls.",
+    item: { weight: 0.5, value: 6 }, attrs: { tags: ["write:3", "flammable"] }, durability: 10,
+  },
+  paper: {
+    kind: "item", name: "a sheet of paper", keywords: ["paper", "page", "sheet"],
+    desc: "Clean on one side. 'write note <text>' to leave a message on it.",
+    item: { weight: 0, value: 1, qty: 1 }, attrs: { tags: ["flammable", "material"] },
+  },
+  note: {
+    kind: "item", name: "a scribbled note", keywords: ["note", "letter", "message", "paper"],
+    desc: "A sheet of paper with writing on it. 'read note'.",
+    item: { weight: 0, value: 0 }, attrs: { tags: ["flammable"] },
+  },
+  wire: {
+    kind: "item", name: "a coil of copper wire", keywords: ["wire", "copper", "cable"],
+    desc: "Stripped from a wall. Ties things, fixes things, makes snares.",
+    item: { weight: 0.5, value: 3 }, attrs: { tags: ["material", "binding:1", "repair:1"] },
+  },
+  duct_tape: {
+    kind: "item", name: "a roll of duct tape", keywords: ["tape", "duct", "ducttape"],
+    desc: "Holds the world together.",
+    item: { weight: 0.3, value: 5 }, attrs: { tags: ["binding:2", "repair:3", "material", "medical:1"] }, durability: 8,
+  },
+  nails: {
+    kind: "item", name: "a handful of nails", keywords: ["nails", "nail", "screws"],
+    desc: "Bent, rusty, and still useful.",
+    item: { weight: 0.3, value: 2 }, attrs: { tags: ["material", "repair:2"] },
+  },
+  plank: {
+    kind: "item", name: "a wooden plank", keywords: ["plank", "board", "boards", "timber"],
+    desc: "A long board pulled off a fence or a floor.",
+    item: { weight: 4, value: 2 }, attrs: { tags: ["material", "fuel:2", "flammable"] },
+  },
+  tarp: {
+    kind: "item", name: "a plastic tarp", keywords: ["tarp", "tarpaulin", "sheet", "plastic"],
+    desc: "Blue, torn at one corner. Keeps the rain off.",
+    item: { weight: 1.5, value: 6 }, attrs: { tags: ["material"] },
+  },
+  glass_shard: {
+    kind: "item", name: "a shard of glass", keywords: ["glass", "shard"],
+    desc: "Wicked sharp. Wrap the end before you hold it.",
+    item: { weight: 0.2, value: 1 }, attrs: { tags: ["blade:1", "material", "write:1"] }, durability: 4,
+  },
+  shovel: {
+    kind: "item", name: "a folding shovel", keywords: ["shovel", "spade", "entrenching"],
+    desc: "An army surplus entrenching tool.",
+    item: { weight: 2.5, value: 14 }, weapon: { damage: "1d6", styles: ["bash", "slash"] }, attrs: { tags: ["dig:3", "pry:2", "hammer:1"] },
+  },
+  lockpick: {
+    kind: "item", name: "a set of lockpicks", keywords: ["lockpick", "lockpicks", "picks"],
+    desc: "Bent hairpins and a tension wrench in a leather roll.",
+    item: { weight: 0.1, value: 15 }, attrs: { tags: ["unlock:3"] },
+  },
+  fuel_can: {
+    kind: "item", name: "a jerry can of diesel", keywords: ["diesel", "jerry", "fuel", "gas", "petrol"],
+    desc: "Sloshes. Burns hot, and fast.",
+    item: { weight: 4, value: 12 }, attrs: { tags: ["fuel:3", "flammable", "lubricant:1"] },
+  },
+  murky_water: {
+    kind: "item", name: "a bottle of murky water", keywords: ["water", "murky", "bottle"],
+    desc: "Not clean, but it's wet. Boil it if you can.",
+    item: { weight: 1, value: 1 }, food: { nutrition: 0, water: 25 },
+  },
+  wild_greens: {
+    kind: "item", name: "a handful of wild greens", keywords: ["greens", "plants", "herbs", "leaves", "dandelion"],
+    desc: "Dandelion, nettle tops and wild garlic. Bitter, filling enough.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 3 },
+  },
+  medicinal_herbs: {
+    kind: "item", name: "a bunch of yarrow", keywords: ["yarrow", "herbs", "medicine", "poultice"],
+    desc: "Crushed into a wound, it slows the bleeding.",
+    item: { weight: 0.1, value: 4 }, attrs: { heals: "1d4+1", tags: ["medical:1"] },
+  },
+  // Makeshift gear: quick to make from what's lying around, and it wears out.
+  makeshift_club: {
+    kind: "item", name: "a makeshift club", keywords: ["club", "cudgel", "makeshift"],
+    desc: "Something heavy with rag wrapped round the grip.",
+    item: { weight: 2, value: 2 }, weapon: { damage: "1d6", styles: ["bash"] }, attrs: { tags: ["hammer:1"] }, durability: 12,
+  },
+  shiv: {
+    kind: "item", name: "a glass shiv", keywords: ["shiv", "makeshift", "glass"],
+    desc: "A shard of glass with a rag grip. Nasty, and fragile.",
+    item: { weight: 0.2, value: 2 }, weapon: { damage: "1d4", accuracy: 1, styles: ["stab", "slash"] }, attrs: { blade: true, tags: ["blade:1", "pry:1"] }, durability: 8,
+  },
+  bent_bar: {
+    kind: "item", name: "a hammered-flat pipe end", keywords: ["bar", "lever", "flat", "makeshift"],
+    desc: "A pipe beaten flat at one end. Pries, badly.",
+    item: { weight: 2.5, value: 3 }, weapon: { damage: "1d6", styles: ["bash"] }, attrs: { tags: ["pry:2", "hammer:2"] }, durability: 10,
+  },
+  snare_kit: {
+    kind: "item", name: "a wire snare", keywords: ["snare", "trap"],
+    desc: "A loop of wire on a peg. 'set snare' outdoors and come back later.",
+    item: { weight: 0.3, value: 3 }, attrs: { tags: ["material"] },
   },
   campfire: {
     kind: "item", name: "a crackling campfire", keywords: ["campfire", "fire"],
@@ -181,7 +323,7 @@ export const TEMPLATES: Record<string, Template> = {
   bone_knife: {
     kind: "item", name: "a bone knife", keywords: ["knife", "bone", "blade"],
     desc: "A sharpened bone with a rag-wrapped grip. Good enough for skinning.",
-    item: { weight: 0.4, value: 5 }, weapon: { damage: "1d4", accuracy: 1, styles: ["stab", "slash"] }, attrs: { blade: true },
+    item: { weight: 0.4, value: 5 }, weapon: { damage: "1d4", accuracy: 1, styles: ["stab", "slash"] }, attrs: { blade: true, tags: ["write:1"] }, durability: 30,
   },
   hide_vest: {
     kind: "item", name: "a stitched hide vest", keywords: ["vest", "hide"],

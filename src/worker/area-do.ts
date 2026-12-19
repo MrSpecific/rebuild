@@ -243,6 +243,10 @@ export class AreaDO extends DurableObject<Env> {
       case "plot":
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
+      case "flag":
+        await world.setFlag(r.key, r.value);
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).setFlag(a, r.key, r.value)));
+        break;
       case "mail":
         if (r.action === "send") reply(r.from, await world.sendMail(r.from, r.to, r.subject, r.body));
         else if (r.action === "list") reply(r.player, await world.listMail(r.player));
@@ -419,6 +423,12 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** A shout from a neighbouring area. */
+  /** A world flag changed elsewhere (a puzzle next door): take it now rather than at the next refresh. */
+  async setFlag(areaId: string, key: string, value: string | number | boolean): Promise<void> {
+    const s = await this.load(areaId);
+    s.worldFlags[key] = value;
+  }
+
   async hear(areaId: string, text: string): Promise<void> {
     const s = await this.load(areaId);
     const socks = this.sockets();

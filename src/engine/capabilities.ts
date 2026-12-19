@@ -11,7 +11,11 @@ import type { Entity } from "./types";
 
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "food" | "drink" | "fuel" | "fire"
-  | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency";
+  | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
+  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair";
+
+/** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
+export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
   blade: { label: "a blade", doesWhat: "cuts: skin and butcher carcasses, slash and stab" },
@@ -32,11 +36,27 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   material: { label: "crafting material", doesWhat: "used in recipes ('recipes')" },
   power: { label: "a power source", doesWhat: "makes electricity (for a base, later)" },
   currency: { label: "money", doesWhat: "spends as money where it's taken ('wallet')" },
+  ignite: { label: "something to start a fire", doesWhat: "lights fires, torches and fuses ('light torch', 'burn')" },
+  light: { label: "a light", doesWhat: "lights up dark places, so you can read and search" },
+  dig: { label: "something to dig with", doesWhat: "digs (and roots out things underground)" },
+  climb: { label: "climbing gear", doesWhat: "gets you up and down where there's no ladder" },
+  unlock: { label: "something to open locks", doesWhat: "opens locks" },
+  lubricant: { label: "oil or grease", doesWhat: "frees rusted machinery ('oil levers')" },
+  write: { label: "something to write with", doesWhat: "writes or carves ('write', 'carve')" },
+  hammer: { label: "something to hammer with", doesWhat: "knocks things together, repairs, breaks things loose" },
+  flammable: { label: "something that burns", doesWhat: "catches fire ('burn')" },
+  repair: { label: "repair supplies", doesWhat: "patches up worn gear ('repair <item>')" },
 };
 
-/** Tags templates declare beyond what their components imply. */
+/** Tags templates declare beyond what their components imply ("pry:1" declares a quality). */
 function declared(t: Template | Entity | undefined): string[] {
-  return ((t?.attrs?.tags as string[] | undefined) ?? []);
+  return ((t?.attrs?.tags as string[] | undefined) ?? []).map((x) => x.split(":")[0]!);
+}
+
+function declaredQuality(t: Template | Entity | undefined, cap: Capability): number | undefined {
+  const tag = ((t?.attrs?.tags as string[] | undefined) ?? []).find((x) => x.split(":")[0] === cap);
+  const q = tag?.split(":")[1];
+  return q ? Number(q) : undefined;
 }
 
 function implied(t: Template | Entity | undefined): Capability[] {
@@ -52,6 +72,8 @@ function implied(t: Template | Entity | undefined): Capability[] {
   if (t.container) caps.push("container");
   if (t.attrs?.pries) caps.push("pry");
   if (t.food) caps.push(t.food.water > t.food.nutrition ? "drink" : "food");
+  // A burning torch lights the way and lights other things.
+  if (t.attrs?.lit) caps.push("light", "ignite");
   return caps;
 }
 
@@ -65,10 +87,27 @@ export function can(e: Entity, cap: Capability): boolean {
   return capsOf(e).has(cap);
 }
 
-/** The first item in a list with a capability, preferring one that's wielded. */
+/** How good an item is at something (0 if it can't): the item's own tag, else its template's, else 2. */
+export function qualityOf(e: Entity, cap: Capability): number {
+  if (!can(e, cap)) return 0;
+  const t = e.template ? TEMPLATES[e.template] : undefined;
+  return declaredQuality(e, cap) ?? declaredQuality(t, cap) ?? 2;
+}
+
+export function qualityWord(q: number): string {
+  return q >= 3 ? "the right tool for it" : q === 2 ? "will do the job" : "might do, at a push";
+}
+
+/** The best item in a list with a capability (a wielded one wins ties). */
 export function findWith(items: Entity[], cap: Capability, wielded?: string): Entity | undefined {
   const hits = items.filter((i) => can(i, cap));
-  return hits.find((i) => i.id === wielded) ?? hits[0];
+  hits.sort((a, b) => qualityOf(b, cap) - qualityOf(a, cap) || (b.id === wielded ? 1 : 0) - (a.id === wielded ? 1 : 0));
+  return hits[0];
+}
+
+/** Every item in a list with a capability, best first. */
+export function allWith(items: Entity[], cap: Capability): Entity[] {
+  return items.filter((i) => can(i, cap)).sort((a, b) => qualityOf(b, cap) - qualityOf(a, cap));
 }
 
 /** Template ids of items that have a capability (for "you need X, e.g. ..." messages). */
@@ -80,7 +119,8 @@ export function templatesWith(cap: Capability): string[] {
 
 /** "You need a blade to skin anything (a kitchen knife, a bone knife or a spear would do)." */
 export function needMessage(cap: Capability, toDo: string): string {
-  const names = templatesWith(cap).map((id) => TEMPLATES[id]!.name);
+  const ids = templatesWith(cap).sort((a, b) => (declaredQuality(TEMPLATES[b], cap) ?? 2) - (declaredQuality(TEMPLATES[a], cap) ?? 2));
+  const names = ids.slice(0, 5).map((id) => TEMPLATES[id]!.name);
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0];
   return `You need ${CAPABILITIES[cap].label} to ${toDo}${list ? ` (${list} would do)` : ""}.`;
 }
@@ -89,7 +129,12 @@ export function needMessage(cap: Capability, toDo: string): string {
 export function usesLine(e: Entity): string {
   const caps = [...capsOf(e)];
   if (!caps.length) return "";
-  return `Can be used as: ${caps.map((c) => CAPABILITIES[c]?.label.replace(/^(a|an|some|something) /, "") ?? c).join(", ")}.`;
+  const label = (c: Capability) => {
+    const base = CAPABILITIES[c]?.label.replace(/^(a|an|some|something) /, "") ?? c;
+    const q = qualityOf(e, c);
+    return q === 1 ? `${base} (poor)` : q >= 3 ? `${base} (good)` : base;
+  };
+  return `Can be used as: ${caps.map(label).join(", ")}.`;
 }
 
 export function isCapability(x: string): x is Capability {

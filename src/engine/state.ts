@@ -42,12 +42,29 @@ export class AreaState {
   /** Game time the area's wildlife was last advanced to. */
   wildlifeAt?: number;
 
+  /** Shared state of this area's scenery ("levers" → "oiled"), changed by players' actions. */
+  scene: Record<string, string> = {};
+  /** When once-per-area scenery actions were last done (action key → game time). */
+  sceneDone: Record<string, number> = {};
+  /** How much is left to find here, per search tier or resource (regrows over time). */
+  pools: Record<string, number> = {};
+  poolsAt?: number;
+  /** A fire burning through the area itself (not a campfire): until when, and how fierce (1-3). */
+  fire?: { until: number; level: number; at: number; by?: string };
+
   /** Small per-area bookkeeping the host persists alongside entities. */
   /** Fixtures placed (first load done). */
   initialized = false;
 
-  meta(): { spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean; away: Record<string, { key: string; at: number }> } {
-    return { spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away };
+  meta(): {
+    spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
+    away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"];
+  } {
+    return {
+      spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
+      scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire,
+    };
   }
 
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
@@ -57,6 +74,11 @@ export class AreaState {
     this.wildlifeAt = m.wildlifeAt;
     this.initialized = !!m.initialized;
     this.away = m.away ?? {};
+    this.scene = m.scene ?? {};
+    this.sceneDone = m.sceneDone ?? {};
+    this.pools = m.pools ?? {};
+    this.poolsAt = m.poolsAt;
+    this.fire = m.fire;
   }
 
   constructor(
