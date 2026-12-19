@@ -5,6 +5,7 @@ import { advance } from "../src/engine/sim";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { mulberry32, scripted, type Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
+import { plain } from "../src/engine/markup";
 import { VARIETY, listName, varietyFor } from "../src/engine/variety";
 import type { Entity, Outcome } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
@@ -26,7 +27,7 @@ const ctx = (now = T0, realNow = now) => ({ now, realNow });
 function seen(s: AreaState, o: Outcome, id: string): string {
   return o.messages
     .filter((m) => (m.to === "room" ? !m.except?.includes(id) : m.to.includes(id)))
-    .map((m) => m.text)
+    .map((m) => plain(m.text))
     .join("\n");
 }
 /** An empty-ish room to stage things in. */

@@ -5,6 +5,7 @@
 // week is resolved in one step: hunger climbs, starvation sets in, it dies,
 // its corpse rots to bones.
 
+import { t } from "./markup";
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
 import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
@@ -100,8 +101,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     }
     if (e.kind === "player" && e.player?.online) {
       const warn = cfg.needs.warnAt;
-      if (before.hunger < warn && e.needs.hunger >= warn) out.to(e.id, "Your stomach growls. You should eat something soon.");
-      if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, "Your mouth is dry. You need water.");
+      if (before.hunger < warn && e.needs.hunger >= warn) out.to(e.id, t("warn", "Your stomach growls. You should eat something soon."));
+      if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, t("warn", "Your mouth is dry. You need water."));
     }
   } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp) {
     addHp(e, cfg.health.regenPerHour * hours);
@@ -118,7 +119,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     }
     if (now >= bl.until) {
       delete e.conditions!.bleeding;
-      if (e.kind === "player" && e.player?.online) out.to(e.id, "Your wound has stopped bleeding.");
+      if (e.kind === "player" && e.player?.online) out.to(e.id, t("good", "Your wound has stopped bleeding."));
     }
     state.touch(e);
   }

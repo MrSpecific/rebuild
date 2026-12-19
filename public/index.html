@@ -8,7 +8,22 @@
   :root {
     --bg: #0d0f0c; --panel: #141812; --fg: #c8d3b8; --dim: #7d8a6e; --accent: #e0a84a;
     --bad: #d9654b; --good: #8fbf6a; --line: #2a3125;
+    /* Text categories. Change these to re-theme the terminal. */
+    --c-title: #f0c060; --c-desc: #c8d3b8; --c-exits: #6fb8b0; --c-dir: #8fe0d6; --c-weather: #8aa6d6;
+    --c-safe: #8fbf6a; --c-npc: #d6d0c0; --c-hostile: #ff7a5c; --c-friendly: #9fd67a; --c-player: #d79cf0;
+    --c-item: #e0b870; --c-dmg: #ff6b5c; --c-heal: #7ee08a; --c-crit: #ffd24a; --c-miss: #7d8a6e;
+    --c-say: #ffffff; --c-tell: #d79cf0; --c-mail: #d79cf0; --c-sys: #7d8a6e; --c-warn: #e0a84a;
+    --c-good: #8fbf6a; --c-bad: #ff7a5c; --c-xp: #f0d060;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f3ea; --panel: #ebe6d8; --fg: #2d3326; --dim: #6b7360; --accent: #a8661a;
+    --bad: #b8402a; --good: #3f7a2a; --line: #cfc8b4;
+    --c-title: #8a4f00; --c-desc: #2d3326; --c-exits: #1f6e66; --c-dir: #0f5a52; --c-weather: #3a5a9a;
+    --c-safe: #3f7a2a; --c-npc: #4a4636; --c-hostile: #b8302a; --c-friendly: #2f7a1f; --c-player: #7a3a9a;
+    --c-item: #8a5a00; --c-dmg: #b8302a; --c-heal: #2a8a3a; --c-crit: #a86a00; --c-miss: #8a907e;
+    --c-say: #000000; --c-tell: #7a3a9a; --c-mail: #7a3a9a; --c-sys: #6b7360; --c-warn: #a8661a;
+    --c-good: #3f7a2a; --c-bad: #b8402a; --c-xp: #8a6a00;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); }
@@ -23,6 +38,38 @@
   .bar.bad > i { background: var(--bad); }
   main { flex: 1; overflow-y: auto; padding: 1rem; white-space: pre-wrap; line-height: 1.4; font-size: .95rem; }
   main .me { color: var(--dim); }
+  /* Tagged text from the engine (⟦kind|text⟧). Icons are CSS-only so plain text stays clean. */
+  .t-title { color: var(--c-title); font-weight: bold; display: inline-block; margin-top: .6rem; }
+  .t-title::before { content: "◆ "; }
+  .t-desc { color: var(--c-desc); }
+  .t-exits { color: var(--c-exits); }
+  .t-exits::before { content: "⇄ "; }
+  .t-dir { color: var(--c-dir); font-weight: bold; }
+  .t-weather { color: var(--c-weather); font-style: italic; }
+  .t-weather::before { content: "☁ "; font-style: normal; }
+  .t-safe { color: var(--c-safe); }
+  .t-safe::before { content: "⛨ "; }
+  .t-npc { color: var(--c-npc); }
+  .t-npc::before { content: "· "; }
+  .t-hostile { color: var(--c-hostile); }
+  .t-hostile::before { content: "⚔ "; }
+  .t-friendly { color: var(--c-friendly); }
+  .t-friendly::before { content: "☺ "; }
+  .t-player { color: var(--c-player); }
+  .t-item { color: var(--c-item); }
+  .t-dmg { color: var(--c-dmg); font-weight: bold; }
+  .t-heal { color: var(--c-heal); font-weight: bold; }
+  .t-crit { color: var(--c-crit); font-weight: bold; }
+  .t-miss { color: var(--c-miss); }
+  .t-say { color: var(--c-say); }
+  .t-tell, .t-mail { color: var(--c-tell); }
+  .t-sys { color: var(--c-sys); }
+  .t-warn { color: var(--c-warn); }
+  .t-warn::before { content: "! "; }
+  .t-good { color: var(--c-good); }
+  .t-bad { color: var(--c-bad); }
+  .t-xp { color: var(--c-xp); }
+  .t-xp::before { content: "★ "; }
   main .sys { color: var(--accent); }
   main .room { color: #e8efd9; }
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
@@ -64,7 +111,8 @@
 <header>
   <h1>REBUILD</h1>
   <div id="status"></div>
-  <button class="toggle" id="toggleSide" type="button">Map</button>
+  <button class="toggle" id="toggleTheme" type="button" title="Light or dark">Theme</button>
+  <button class="toggle" id="toggleSide" type="button" style="margin-left:0">Map</button>
 </header>
 <div id="wrap">
   <div id="term">
@@ -139,10 +187,21 @@
   const history = [];
   let hpos = 0;
 
+  // Engine text carries ⟦kind|text⟧ tags; render each as a span with class t-kind.
+  const TAG_RE = /⟦([a-z]+)\|([^⟦⟧]*)⟧/g;
   function print(text, cls) {
     const div = document.createElement("div");
     if (cls) div.className = cls;
-    div.textContent = text;
+    let last = 0;
+    for (const m of text.matchAll(TAG_RE)) {
+      if (m.index > last) div.append(text.slice(last, m.index));
+      const span = document.createElement("span");
+      span.className = `t-${m[1]}`;
+      span.textContent = m[2];
+      div.append(span);
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) div.append(text.slice(last));
     out.appendChild(div);
     while (out.childNodes.length > 2000) out.removeChild(out.firstChild);
     out.scrollTop = out.scrollHeight;
@@ -290,6 +349,14 @@
     if (e.target instanceof HTMLButtonElement && !e.target.closest("#gate")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
+  const savedTheme = localStorage.getItem("rebuild.theme")
+    || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = savedTheme;
+  $("toggleTheme").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("rebuild.theme", next);
+  });
   $("toggleSide").addEventListener("click", () => $("side").classList.toggle("hidden"));
   if (window.matchMedia("(max-width: 800px)").matches) $("side").classList.add("hidden");
 
@@ -299,8 +366,16 @@
     ws.onopen = () => { retry = 0; };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
-      if (m.type === "out") print(m.text, m.text.startsWith("== ") ? "room" : m.text.startsWith("[") ? "sys" : "");
-      else if (m.type === "status") status(m);
+      if (m.type === "out") {
+        print(m.text, m.text.startsWith("[") ? "sys" : "");
+        const sug = tab && tab.suggestionFrom(m.text);
+        if (sug && lastSent) {
+          suggestion = tab.applySuggestion(lastSent, sug);
+          input.placeholder = `Tab → ${suggestion}`;
+        }
+      }
+      else if (m.type === "status") { status(m); words = m.words || words; }
+      else if (m.type === "hints") commands = m.commands;
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") drawMap(m.view);
       else if (m.type === "admin") setupAdmin(m);
@@ -370,10 +445,30 @@
     if (!line.trim()) return;
     history.push(line);
     hpos = history.length;
+    lastSent = line;
+    suggestion = null;
+    input.placeholder = "type 'help'";
     send(line);
   });
 
+  // Tab: take the game's "Did you mean" suggestion, else complete commands and names (repeat to cycle).
+  let tab = null, suggestion = null, lastSent = "", words = [], commands = [], cycle = null;
+  import("/complete.js").then((mod) => { tab = mod; }).catch(() => {});
+  input.addEventListener("input", () => { cycle = null; });
   input.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      if (!tab) return;
+      if (suggestion && (input.value.trim() === "" || input.value === lastSent)) {
+        input.value = suggestion;
+        suggestion = null;
+        input.placeholder = "type 'help'";
+        return;
+      }
+      const r = tab.complete(input.value, cycle, commands, words);
+      if (r) { input.value = r.value; cycle = r.cycle; }
+      return;
+    }
     if (e.key === "ArrowUp" && hpos > 0) { input.value = history[--hpos]; e.preventDefault(); }
     else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); input.value = history[hpos] || ""; e.preventDefault(); }
   });

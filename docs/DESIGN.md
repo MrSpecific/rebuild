@@ -280,6 +280,23 @@ Helpless (unconscious or bound) targets are hit automatically.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
 - `flee` runs through a random exit on d20 + agility vs 8.
 
+**Attack styles and damage types.** The verb picks the style: `stab` (pierce),
+`slash`/`cut` (slash), `bash`/`club`/`smash` (blunt), `shoot` (ballistic),
+`throw <item> at <target>`, and `punch`/`kick` (unarmed, even with a weapon in
+hand). A weapon lists the styles it supports (knife: stab, slash; crowbar: bash,
+stab); asking for one it can't do falls back to its first style with a note.
+Each style has numbers in `config.combat.styles`: accuracy, armour penetration,
+bleed chance and stun chance. Defaults: stabs and shots punch through armour,
+slashes bleed and hit unarmoured targets harder, blunt hits stun and a critical
+blunt hit knocks someone down (double stun).
+
+- **Bleeding** loses a little HP per game minute for `bleedMinutes`, never below 1 HP. A bandage stops it.
+- **Stun** stops a fighter attacking for `stunSeconds` (real seconds). NPCs skip their turn; players see "still reeling" and a red bar over the input.
+- **Armour** has a kind (soft or hard) and per-type resistances on top of soak. The riot vest resists bullets and points but takes blunt force worse; the leather jacket turns slashes.
+- **Defence**: a miss against melee reads as a dodge; a defender holding a melee weapon may **parry** (no damage); hard armour may **block** (extra soak).
+- **Stances**: `stance defensive|normal|aggressive` trades attack for defence and parry chance.
+- **Cooldown**: after a swing the status message carries `readyInMs`, and the web client draws a draining bar and countdown over the prompt.
+
 ### 7.3 NPCs and animals
 
 `npc.role` is one of `raider`, `trader`, `survivor`, `guard` (people) or
@@ -293,6 +310,13 @@ Helpless (unconscious or bound) targets are hit automatically.
 - **Hunting and wildlife populations.** A spawner can be marked `wildlife: {capacity}`. Each such spawner keeps a population; each kill lowers it, and the number of animals present is capped by it. The population regrows logistically (`growth * P * (1 - P/K)`) plus a migration trickle, integrated in one-day steps when the area next wakes. Hunt the fields out and they stay quiet for days; leave them alone and they refill.
 - **Livestock.** `tame chicken` with grain (or `give grain to chicken`) makes it yours: it stops being skittish, cannot be attacked by its owner, and lays an egg every 12 game hours, up to 4 lying around.
 - **Respawns.** Non-wildlife spawners refill after `respawnMinutes` of game time, scaled by world flags (`spawn:<template>`).
+
+**Looks and names.** Raiders, survivors, traders and common animals get random
+looks at spawn ("a tall, scarred raider", "a mangy, brindled feral dog"), and
+some people get a name ("Sledge, a burly raider"). Tables live in
+`src/engine/variety.ts`, picks are seeded from the entity id and stored, and
+nearby duplicates are avoided. The look words are keywords, so `attack tall
+raider` works; corpses keep who they were. Turn it off with `npcs.variety`.
 
 Planned: NPC movement between areas, faction reputation (attacking traders has
 consequences), raids on camps, feeding and breeding livestock, pens in bases.
@@ -461,6 +485,24 @@ coordinates, and so real weather when `WEATHER=open-meteo`.
 
 Planned: per-region climate in procedural weather, more OSM categories, real
 roads between imported places, and a builder pass to hand-edit generated areas.
+
+## 11a. Readable output
+
+The engine tags what text *is*, never how it looks: `⟦kind|text⟧` with kinds
+such as `title`, `exits`, `dir`, `weather`, `hostile`, `friendly`, `player`,
+`item`, `dmg`, `heal`, `crit`, `miss`, `say`, `warn`, `xp` (`src/engine/markup.ts`).
+Player-typed text has the bracket characters stripped so nobody can fake a tag.
+The web client renders each tag as a span with class `t-<kind>`; colours are CSS
+variables at the top of `public/index.html` (`--c-title`, `--c-hostile`, ...),
+with a dark and a light palette (Theme button, remembered per browser). Small
+icons (◆ room, ⇄ exits, ⚔ hostile, ☺ friendly, ★ XP) are CSS-only. `plain()`
+strips tags for tests and logs, and `ansi()` colours them for a future SSH front end.
+
+**Tab completion.** After "Did you mean 'stab'?", Tab fills in the corrected
+command (keeping the target). Otherwise Tab completes the first word from the
+command list (sent once on connect) and later words from names of things here
+and in your pack (sent with each status update); press Tab again to cycle.
+The logic is `public/complete.js`, tested in `test/complete.test.ts`.
 
 ## 12a. Map (easy version now, geographic later)
 

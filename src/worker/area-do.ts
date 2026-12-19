@@ -6,6 +6,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
+import { commandWords, completionWords } from "../engine/commands";
 import { mapView } from "../world/map";
 import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
 import { AreaState, minutesUntilWake } from "../engine/state";
@@ -153,7 +154,7 @@ export class AreaDO extends DurableObject<Env> {
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
@@ -165,7 +166,10 @@ export class AreaDO extends DurableObject<Env> {
     const zone = ZONES.find((z) => z.id === s.area.zone);
     if (!zone) return;
     const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)));
-    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, { type: "map", view });
+    for (const ws of this.sockets().get(playerId) ?? []) {
+      this.send(ws, { type: "map", view });
+      this.send(ws, { type: "hints", commands: commandWords() });
+    }
   }
 
   /** Deliver an outcome: messages, then cross-area work, then save. */

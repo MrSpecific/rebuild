@@ -25,7 +25,8 @@ class Client {
       this.ws.onopen = () => resolve();
       this.ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
-        if (m.type === "out") this.log.push(m.text);
+        (this.raw ??= []).push(m);
+        if (m.type === "out") this.log.push(m.text.replace(/⟦([a-z]+)\|([^⟦⟧]*)⟧/g, "$2"));
         if (m.type === "status") this.status = m;
       };
       this.ws.onclose = (ev) => { if (ev.code === 4000) setTimeout(() => this.connect(), 0); };
@@ -89,5 +90,9 @@ await a.cmd("dance on a car roof");
 check(a.since(m).includes("Game Master"), "unknown actions go to the game master stub");
 
 a.ws.close(); b.ws.close();
+check(a.raw.some((m) => m.type === "hints" && m.commands.includes("look")), "the client gets command words for Tab");
+check(a.raw.some((m) => m.type === "status" && Array.isArray(m.words) && typeof m.readyInMs === "number"), "status carries Tab words and the cooldown");
+check(a.raw.some((m) => m.type === "out" && m.text.includes("⟦title|")), "room output is tagged for color");
+
 console.log(fail.length ? `\n${fail.length} check(s) failed` : "\nAll smoke checks passed");
 process.exit(fail.length ? 1 : 0);

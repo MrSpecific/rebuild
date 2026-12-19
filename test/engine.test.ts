@@ -4,6 +4,7 @@ import { arrive, handle, initArea, login, logout, newPlayer, tick } from "../src
 import { PLOTS, advancePlot, startPlot } from "../src/engine/quests";
 import { mulberry32, scripted, type Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
+import { plain } from "../src/engine/markup";
 import type { Entity, Outcome } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
 
@@ -28,7 +29,7 @@ const ctx = (now = T0, realNow = now) => ({ now, realNow });
 function seen(s: AreaState, o: Outcome, id: string): string {
   return o.messages
     .filter((m) => (m.to === "room" ? !m.except?.includes(id) && s.get(id)?.loc.area === s.area.id : m.to.includes(id)))
-    .map((m) => m.text)
+    .map((m) => plain(m.text))
     .join("\n");
 }
 

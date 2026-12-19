@@ -1,0 +1,57 @@
+/**
+ * Light semantic markup for game text: ⟦kind|text⟧.
+ *
+ * The engine tags what something *is* (a room title, an exit, a hostile NPC, damage), never how it
+ * looks. The web client turns tags into styled spans (colors live in public/index.html's CSS);
+ * plain() strips them for tests, logs and a future SSH front end, and ansi() colors them for a terminal.
+ */
+
+export type Tag =
+  | "title" | "desc" | "exits" | "dir" | "weather" | "safe"
+  | "npc" | "hostile" | "friendly" | "player" | "item"
+  | "dmg" | "heal" | "crit" | "miss"
+  | "say" | "tell" | "mail" | "sys" | "warn" | "good" | "bad" | "xp";
+
+const OPEN = "⟦";
+const CLOSE = "⟧";
+const TAG_RE = /⟦([a-z]+)\|([^⟦⟧]*)⟧/g;
+
+/** Wrap text in a tag. */
+export function t(kind: Tag, text: string | number): string {
+  return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
+}
+
+/** Remove markup characters from text a player typed, so they can't fake tags. */
+export function clean(text: string): string {
+  return text.replace(/[⟦⟧]/g, "");
+}
+
+/** The text without any tags. */
+export function plain(text: string): string {
+  return text.replace(TAG_RE, "$2");
+}
+
+/** Split tagged text into segments, for a client to render. */
+export function segments(text: string): { kind?: Tag; text: string }[] {
+  const out: { kind?: Tag; text: string }[] = [];
+  let last = 0;
+  for (const m of text.matchAll(TAG_RE)) {
+    if (m.index! > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ kind: m[1] as Tag, text: m[2]! });
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+const ANSI: Partial<Record<Tag, string>> = {
+  title: "1;33", exits: "36", dir: "1;36", weather: "34", safe: "32",
+  npc: "37", hostile: "1;31", friendly: "32", player: "1;35", item: "33",
+  dmg: "31", heal: "32", crit: "1;31", miss: "2",
+  say: "1;37", tell: "35", mail: "35", sys: "2", warn: "33", good: "32", bad: "31", xp: "1;32",
+};
+
+/** ANSI-colored text, for an SSH or terminal front end. */
+export function ansi(text: string): string {
+  return text.replace(TAG_RE, (_, k: Tag, body: string) => (ANSI[k] ? `\x1b[${ANSI[k]}m${body}\x1b[0m` : body));
+}

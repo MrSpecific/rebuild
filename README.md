@@ -108,6 +108,18 @@ In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; the
 `fish` at the pump yard, river landing or old bridge. Plain-English variants work too ("stab dog",
 "pick up the rope", "light a fire"); the list lives in `src/engine/synonyms.ts`.
 
+## Fighting, objects and the terminal
+
+- Pick a style with the verb: `stab`, `slash`, `bash`, `shoot`, `punch`, `kick`, or `throw rope at dog`.
+  Slashes can cause bleeding (a bandage stops it), blunt hits can stun, armour resists some types
+  more than others. `stance defensive` trades attack for defence. A bar over the prompt shows when
+  you can swing again.
+- `take second carcass`, `take all rags`, `drag carcass west`, `throw rag north`, `open backpack`.
+  Heavy things suggest dragging; identical things stack in listings.
+- NPCs have looks and sometimes names: `attack tall raider`, `talk to Wren`.
+- Output is colour-coded (Theme button for light/dark). Tab fills a "Did you mean" suggestion,
+  or completes commands and names here; press it again to cycle.
+
 ## Map and admin panel
 
 The panel on the right shows a map of your current region: places you've been,

@@ -5,6 +5,7 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
+import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
@@ -88,25 +89,40 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
 
 export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const a = s.area;
-  const lines = [`== ${a.name} ==`, a.desc];
-  if (a.outdoor && s.weather) lines.push(weatherLine(s));
+  const lines = [mk("title", a.name), mk("desc", a.desc)];
+  if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
   const exits = a.exits.map((x) => {
     const where = s.neighbourNames[x.to];
     const extra = x.needsPeople ? ` [needs ${x.needsPeople} people]` : "";
-    return `${x.dir}${where ? ` (${where})` : ""}${extra}`;
+    return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
   });
-  lines.push(`Exits: ${exits.length ? exits.join(", ") : "none"}`);
+  lines.push(`${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`);
   const things = visible(s, me);
   const people = things.filter((e) => e.kind === "player");
   const npcs = things.filter((e) => e.kind === "npc");
   const items = things.filter((e) => e.kind === "item");
-  for (const l of stackLabels(npcs.map((n) => `${capitalize(listName(n))}${describeEntityState(s, n, now)}`))) {
-    lines.push(`${l.replace(/ \(x(\d+)\)$/, "")} ${/ \(x(\d+)\)$/.test(l) ? `is here (x${/ \(x(\d+)\)$/.exec(l)![1]})` : "is here"}.`);
+  const npcLines = new Map<string, { kind: Tag; n: number }>();
+  for (const n of npcs) {
+    const label = `${capitalize(listName(n))}${describeEntityState(s, n, now)}`;
+    const prev = npcLines.get(label);
+    if (prev) prev.n++;
+    else npcLines.set(label, { kind: disposition(n, me), n: 1 });
   }
-  for (const p of people) lines.push(`${p.name} is here${describeEntityState(s, p, now)}.`);
-  if (items.length) lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).join(", ")}.`);
-  if (a.safe) lines.push("(This is a safe place. No fighting here.)");
+  for (const [label, { kind, n }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : "is here"}.`);
+  for (const p of people) lines.push(`${mk("player", p.name)} is here${describeEntityState(s, p, now)}.`);
+  if (items.length) {
+    lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).map((l) => mk("item", l)).join(", ")}.`);
+  }
+  if (a.safe) lines.push(mk("safe", "(This is a safe place. No fighting here.)"));
   return lines.join("\n");
+}
+
+/** How an NPC reads to this player: hostile (red), friendly (green) or neutral. */
+function disposition(n: Entity, me: Entity): Tag {
+  if (!isAlive(n)) return "npc";
+  if (n.attrs?.target === me.id || n.npc?.temper === "aggressive") return n.conditions?.bound ? "npc" : "hostile";
+  if (n.npc?.owner === me.name || ["trader", "survivor", "quest", "livestock"].includes(n.npc?.role ?? "") || n.npc?.talk?.length) return "friendly";
+  return "npc";
 }
 
 function itemLabel(i: Entity): string {
@@ -644,8 +660,8 @@ const sayCmd: Handler = (s, me, args, { now }) => {
   const text = args.trim();
   if (!text) return ask(me, "say", "Say what?");
   return new Out()
-    .to(me.id, `You say, "${text}"`)
-    .room(`${me.name} says, "${text}"`, me.id)
+    .to(me.id, `You say, ${mk("say", `"${text}"`)}`)
+    .room(`${mk("player", me.name)} says, ${mk("say", `"${text}"`)}`, me.id)
     .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` });
 };
 
@@ -662,15 +678,15 @@ const whisper: Handler = (s, me, args) => {
   const t = s.playerByName(m[1]!);
   if (!t || !t.player?.online) return say("They aren't here.", me);
   return new Out()
-    .to(me.id, `You whisper to ${t.name}, "${m[2]}"`)
-    .to(t.id, `${me.name} whispers to you, "${m[2]}"`)
+    .to(me.id, `You whisper to ${t.name}, ${mk("tell", `"${m[2]}"`)}`)
+    .to(t.id, `${mk("player", me.name)} whispers to you, ${mk("tell", `"${m[2]}"`)}`)
     .room(`${me.name} whispers something to ${t.name}.`, me.id, t.id);
 };
 
 const shout: Handler = (s, me, args) => {
   const text = args.trim();
   if (!text) return ask(me, "shout", "Shout what?");
-  const out = new Out().to(me.id, `You shout, "${text}"`).room(`${me.name} shouts, "${text}"`, me.id);
+  const out = new Out().to(me.id, `You shout, ${mk("say", `"${text}"`)}`).room(`${mk("player", me.name)} shouts, ${mk("say", `"${text}"`)}`, me.id);
   out.host.push({ type: "shout", from: me.name, text, areas: s.area.exits.map((x) => x.to) });
   return out;
 };
@@ -1019,13 +1035,13 @@ const bandage: Handler = (s, me, args, { now }) => {
   s.touch(target);
   const out = new Out();
   if (helping) {
-    out.to(me.id, `You bandage ${target.name}'s wounds (+${heal} HP).`).to(target.id, `${me.name} bandages your wounds (+${heal} HP).`)
+    out.to(me.id, `You bandage ${target.name}'s wounds (${mk("heal", `+${heal} HP`)}).`).to(target.id, `${me.name} bandages your wounds (${mk("heal", `+${heal} HP`)}).`)
       .room(`${me.name} bandages ${target.name}.`, me.id, target.id);
     if (target.kind === "player") out.merge(grantXp(s, me, 3, " for helping"));
   } else {
-    out.to(me.id, `You bandage yourself (+${heal} HP).`).room(`${me.name} bandages their wounds.`, me.id);
+    out.to(me.id, `You bandage yourself (${mk("heal", `+${heal} HP`)}).`).room(`${me.name} bandages their wounds.`, me.id);
   }
-  if (stoppedBleeding) out.to(target.id, "The bleeding stops.");
+  if (stoppedBleeding) out.to(target.id, mk("good", "The bleeding stops."));
   return out;
 };
 
@@ -1402,7 +1418,7 @@ const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", 
 
 /** Run one line of player input. */
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
-  let input = line.trim();
+  let input = clean(line).trim();
   if (!input) return new Out();
   const pending = me.attrs?.pending as { verb: string; at: number } | undefined;
   if (pending) {
@@ -1452,7 +1468,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   }
   // A likely typo of a real command?
   const near = closestCommand(verb);
-  if (near) return say(`I don't know '${verb}'. Did you mean '${near}'? (Type 'help' for all commands.)`, me);
+  if (near) return say(mk("sys", `I don't know '${verb}'. Did you mean '${near}'? (Type 'help' for all commands.)`), me);
   // Not a built-in action: the game master decides.
   const out = new Out();
   out.host.push({ type: "gm", player: me.name, text: input });
@@ -1481,4 +1497,24 @@ export function closestCommand(verb: string): string | undefined {
     if (dd <= bestD && dd > 0 && (best === undefined || dd < editDistance(verb, best))) best = c;
   }
   return best;
+}
+
+const SKIP_WORDS = new Set(["a", "an", "the", "of", "some", "your", "with", "and"]);
+
+/** Words Tab can complete for this player: names and keywords of what's here and what they carry. */
+export function completionWords(s: AreaState, me: Entity): string[] {
+  const words = new Set<string>();
+  for (const e of [...visible(s, me), ...carriedBy(s, me)]) {
+    for (const k of e.keywords) words.add(k.toLowerCase());
+    for (const w of e.name.toLowerCase().replace(/[^a-z' -]/g, " ").split(/\s+/)) {
+      if (w.length > 2 && !SKIP_WORDS.has(w) && !w.includes("'")) words.add(w);
+    }
+  }
+  for (const p of s.onlinePlayers()) if (p.id !== me.id) words.add(p.name.toLowerCase());
+  return [...words].sort();
+}
+
+/** Command words Tab can complete at the start of a line. */
+export function commandWords(): string[] {
+  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "help", "who", "news"])].filter((w) => w.length > 1).sort();
 }

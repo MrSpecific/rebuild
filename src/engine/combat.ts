@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { t } from "./markup";
 import { listName } from "./variety";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
@@ -169,8 +170,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   if (!hit) {
     const how = ranged ? "goes wide" : `${tName} dodges`;
-    out.to(attacker.id, `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${ranged ? "it goes wide" : "they dodge"}.${teamNote}`);
-    out.to(target.id, `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`);
+    out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${ranged ? "it goes wide" : "they dodge"}.${teamNote}`));
+    out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`));
     out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
     return out;
@@ -209,8 +210,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const critText = crit ? " A critical hit!" : "";
   const blockText = blocked ? ` (${tArmor.armor!.name} takes some of it)` : "";
-  out.to(attacker.id, `You ${youV} ${tName}${withW} for ${dmg} damage.${critText}${blockText}${teamNote}`);
-  out.to(target.id, `${aName} ${theyV} you${withW} for ${dmg} damage!${critText}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
+  out.to(attacker.id, `You ${youV} ${tName}${withW} for ${t("good", `${dmg} damage`)}.${critText ? t("crit", critText) : ""}${blockText}${teamNote}`);
+  out.to(target.id, `${aName} ${theyV} you${withW} for ${t("dmg", `${dmg} damage`)}!${critText ? t("crit", critText) : ""}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
   out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id);
   out.event({
     type: "attack", at: now, actor: attacker.id, target: target.id,
@@ -226,7 +227,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // Lingering effects.
   if (sm.bleedChance > 0 && state.rng.next() < sm.bleedChance && !target.conditions?.bleeding) {
     target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: cc.bleedPerMinute } };
-    out.to(target.id, "You're bleeding! A bandage would stop it.");
+    out.to(target.id, t("bad", "You're bleeding! A bandage would stop it."));
     out.room(`${capitalize(tName)} is bleeding.`, target.id);
   }
   const stunChance = sm.stunChance + (crit && dtype === "blunt" ? 1 : 0);
@@ -234,7 +235,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);
     target.conditions = { ...target.conditions, stunnedUntil: now + secs * 1000 * cfg.time.scale };
     const kd = crit && dtype === "blunt";
-    out.to(target.id, kd ? "You're knocked off your feet, ears ringing!" : "You're dazed!");
+    out.to(target.id, t("bad", kd ? "You're knocked off your feet, ears ringing!" : "You're dazed!"));
     out.room(kd ? `${capitalize(tName)} is knocked off their feet!` : `${capitalize(tName)} staggers, dazed.`, target.id);
   }
   return out;
@@ -303,11 +304,11 @@ export function grantXp(state: AreaState, p: Entity, gain: number, note = ""): O
   const before = levelFor(state, p.player.xp);
   p.player.xp += gain;
   const after = levelFor(state, p.player.xp);
-  out.to(p.id, `You gain ${gain} XP${note}.`);
+  out.to(p.id, t("xp", `You gain ${gain} XP${note}.`));
   if (after > before && p.stats) {
     p.stats.maxHp += 4 * (after - before);
     p.stats.hp = p.stats.maxHp;
-    out.to(p.id, `*** You reach level ${after}! You feel tougher (max HP ${p.stats.maxHp}). ***`);
+    out.to(p.id, t("xp", `*** You reach level ${after}! You feel tougher (max HP ${p.stats.maxHp}). ***`));
     out.room(`${capitalize(p.name)} looks more confident. (Level ${after})`, p.id);
   }
   state.touch(p);
