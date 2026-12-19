@@ -44,7 +44,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   lubricant: { label: "oil or grease", doesWhat: "frees rusted machinery ('oil levers')" },
   write: { label: "something to write with", doesWhat: "writes or carves ('write', 'carve')" },
   hammer: { label: "something to hammer with", doesWhat: "knocks things together, repairs, breaks things loose" },
-  flammable: { label: "something that burns", doesWhat: "catches fire ('burn')" },
+  flammable: { label: "something flammable", doesWhat: "catches fire ('burn')" },
   repair: { label: "repair supplies", doesWhat: "patches up worn gear ('repair <item>')" },
 };
 

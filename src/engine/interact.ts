@@ -1,0 +1,333 @@
+/**
+ * Doing things to the world: tools by capability (a pipe pries, badly; a crowbar pries well),
+ * scenery with stateful, multi-step actions (oil the levers, then pull them), and exits that open
+ * when a puzzle is solved. All of it is data on the area (types.ts: Scenery, SceneryAction).
+ */
+import { CAPABILITIES, allWith, can, isCapability, qualityOf, templatesWith, type Capability } from "./capabilities";
+import { TEMPLATES } from "./content";
+import { hasFlag } from "./dialog";
+import { t as mk } from "./markup";
+import { showMenu, type MenuOption } from "./menus";
+import { mod } from "./rng";
+import { AreaState, Out, capitalize } from "./state";
+import type { Entity, Exit, Scenery, SceneryAction } from "./types";
+
+// ---------- Tools ----------
+
+function carried(s: AreaState, me: Entity): Entity[] {
+  return s.contents(me.id).filter((e) => e.kind === "item");
+}
+
+/** "a length of steel pipe" → "steel pipe", for "your steel pipe". */
+export function shortName(e: Entity): string {
+  return e.name.replace(/^(a|an|the|some)\s+/i, "").replace(/^(length|coil|roll|handful|stick|sheet|box|can|lump|bunch) of /, "");
+}
+
+/**
+ * Who can do this need: carried items that have the capability (best first), or that are the
+ * named template. `prefer` (from "use X on Y") wins if it qualifies.
+ */
+export function toolsFor(s: AreaState, me: Entity, need: string): Entity[] {
+  const items = carried(s, me);
+  if (isCapability(need)) {
+    const list = allWith(items, need);
+    // A fire burning here lights things too.
+    return list;
+  }
+  return items.filter((i) => i.template === need);
+}
+
+export function toolQuality(e: Entity, need: string): number {
+  return isCapability(need) ? qualityOf(e, need) : 3;
+}
+
+/** A fire here (campfire, burning area, or a lit torch someone holds) can light things. */
+export function fireHere(s: AreaState): boolean {
+  return !!s.area.tags?.includes("fire") || !!s.fire || s.here().some((e) => e.attrs?.fire);
+}
+
+/** Can people see here? Lit areas always; dark ones need a fire or someone carrying a light. */
+export function lightHere(s: AreaState): boolean {
+  if (!s.area.dark) return true;
+  if (fireHere(s)) return true;
+  return s.here().some((p) => p.kind === "player" && s.contents(p.id).some((i) => can(i, "light")));
+}
+
+/**
+ * "You need a prying tool to get into the boxcar." Then: what nearby would do, and the best
+ * things that would do in general, so the player knows what to look for.
+ */
+export function needText(s: AreaState, me: Entity, need: string, toDo: string): string {
+  if (!isCapability(need)) return `You need ${TEMPLATES[need]?.name ?? need} to ${toDo}.`;
+  const lying = s.here().filter((e) => e.kind === "item" && !e.fixed && can(e, need));
+  const ideas = templatesWith(need).sort((a, b) => (qualityOf({ template: b } as Entity, need) - qualityOf({ template: a } as Entity, need))).slice(0, 4).map((id) => TEMPLATES[id]!.name);
+  const list = ideas.length > 1 ? `${ideas.slice(0, -1).join(", ")} or ${ideas[ideas.length - 1]}` : ideas[0];
+  let msg = `You need ${CAPABILITIES[need].label} to ${toDo}.`;
+  if (lying.length) msg += ` There's ${lying[0]!.name} right here that would do ('get ${lying[0]!.keywords[0]}').`;
+  else if (list) msg += ` Something like ${list} would do.`;
+  return msg;
+}
+
+/** Use up a bit of an item. Returns true if it broke. */
+export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1): boolean {
+  const max = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
+  if (!max) return false;
+  const attrs = (item.attrs ??= {});
+  const worn = ((attrs.worn as number | undefined) ?? 0) + uses;
+  attrs.worn = worn;
+  s.touch(item);
+  if (worn < max) {
+    if (max - worn === 1) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer.`));
+    return false;
+  }
+  if (me.equipment?.weapon === item.id) delete me.equipment.weapon;
+  if (me.equipment?.armor === item.id) delete me.equipment.armor;
+  if ((item.item?.qty ?? 1) > 1) {
+    item.item!.qty! -= 1;
+    attrs.worn = 0;
+  } else s.remove(item.id);
+  out.to(me.id, mk("bad", `Your ${shortName(item)} ${/s$/.test(shortName(item)) ? "are" : "is"} used up.`));
+  return true;
+}
+
+/** "3/8 uses left" for look and inventory. */
+export function wearText(item: Entity): string {
+  const max = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
+  if (!max) return "";
+  const left = max - ((item.attrs?.worn as number | undefined) ?? 0);
+  return `${left}/${max} uses left`;
+}
+
+/** Bonus a tool gives to a roll: poor +0, decent +3, the right tool +6. */
+export function toolBonus(q: number): number {
+  return q >= 3 ? 6 : q === 2 ? 3 : 0;
+}
+
+// ---------- Conditions and state ----------
+
+export function sceneKey(sc: Scenery): string {
+  return sc.keywords[0]!;
+}
+
+/**
+ * Conditions, joined by ",": "levers=oiled", "!trailer=open", "flag:ferry_pass" (the player's
+ * flag or a world flag), "!flag:x", "lit" (there's light to see by).
+ */
+export function holds(s: AreaState, me: Entity | undefined, cond: string | undefined): boolean {
+  if (!cond) return true;
+  return cond.split(",").map((c) => c.trim()).filter(Boolean).every((c) => {
+    const neg = c.startsWith("!");
+    const body = neg ? c.slice(1) : c;
+    let ok: boolean;
+    if (body === "lit") ok = lightHere(s);
+    else if (body.startsWith("flag:")) {
+      const f = body.slice(5);
+      ok = !!s.worldFlags[f] || (!!me && hasFlag(me, f));
+    } else {
+      const [k, v] = body.split("=");
+      ok = v === undefined ? !!s.scene[k!] : (s.scene[k!] ?? "") === v;
+    }
+    return neg ? !ok : ok;
+  });
+}
+
+export function exitOpen(s: AreaState, x: Exit, me?: Entity): boolean {
+  return holds(s, me, x.opensWhen);
+}
+
+/** The scenery's description for its current state. */
+export function sceneDesc(s: AreaState, sc: Scenery): string {
+  return sc.states?.find((st) => holds(s, undefined, st.when))?.desc ?? sc.desc;
+}
+
+/** Actions on a piece of scenery that can be tried right now (when holds), optionally for a verb. */
+export function actionsOf(s: AreaState, me: Entity, sc: Scenery, verb?: string): { a: SceneryAction; i: number }[] {
+  return (sc.actions ?? []).map((a, i) => ({ a, i }))
+    .filter(({ a }) => !verb || a.verbs.includes(verb))
+    .filter(({ a }) => holds(s, me, a.when) || (!!verb && !!a.notYet));
+}
+
+function doneKey(sc: Scenery, i: number): string {
+  return `${sceneKey(sc)}:${i}`;
+}
+
+/** Menu options for what you can do to a piece of scenery here and now. */
+export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOption[] {
+  const opts: MenuOption[] = [];
+  if (sc.read) opts.push({ label: `Read ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `read ${sceneKey(sc)}` });
+  if (sc.talk?.length) opts.push({ label: `Talk to ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `talk to ${sceneKey(sc)}` });
+  for (const { a } of actionsOf(s, me, sc)) {
+    if (!holds(s, me, a.when)) continue;
+    const tool = a.needs ? toolsFor(s, me, a.needs.item)[0] : undefined;
+    opts.push({ label: `${a.label}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+  }
+  return opts;
+}
+
+/** Look at scenery: its current description, and what you could do. */
+export function lookScenery(s: AreaState, me: Entity, sc: Scenery): Out {
+  const out = new Out();
+  const head = `${mk(sc.talk?.length ? "npc" : "item", capitalize(sc.name))}\n${sceneDesc(s, sc)}`;
+  const opts = sceneMenuOptions(s, me, sc);
+  if (!opts.length) return out.to(me.id, head);
+  return out.to(me.id, `${head}\n${showMenu(me, { title: mk("sys", "You could:"), options: opts })}`);
+}
+
+/** Read a piece of scenery (logbooks, a sign, a list). */
+export function readScenery(s: AreaState, me: Entity, sc: Scenery, now: number): Out {
+  const out = new Out();
+  if (!sc.read) return out.to(me.id, `There's nothing to read on ${sc.name.replace(/^(a|an) /, "the ")}.`);
+  if (!lightHere(s)) return out.to(me.id, "It's too dark to read. You need a light: a torch, a fire, a flashlight.");
+  out.to(me.id, `${mk("item", capitalize(sc.name))}\n${sc.read}`);
+  out.room(`${me.name} reads ${sc.name.replace(/^(a|an) /, "the ")}.`, me.id);
+  // Reading can be an action too (a clue that sets a flag): run any 'read' action that applies.
+  const act = actionsOf(s, me, sc, "read").find(({ a }) => holds(s, me, a.when));
+  if (act) out.merge(doAction(s, me, sc, act.a, act.i, now, undefined, true));
+  return out;
+}
+
+/**
+ * Do one scenery action. `withItem` is what the player said to use ("use pipe on levers").
+ * `quiet` skips the main text (when reading already printed it).
+ */
+export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction, i: number, now: number, withItem?: Entity, quiet = false): Out {
+  const out = new Out();
+  const the = sc.name.replace(/^(a|an) /, "the ");
+  if (!holds(s, me, a.when)) return out.to(me.id, a.notYet ?? `You can't do that to ${the} right now.`);
+  // Done already?
+  const key = doneKey(sc, i);
+  if (a.once) {
+    const book = a.once === "area" ? s.sceneDone : (((me.attrs ??= {}).sceneDone as Record<string, number> | undefined) ?? ((me.attrs.sceneDone = {}) as Record<string, number>));
+    const last = book[`${s.area.id}:${key}`] ?? book[key];
+    if (last !== undefined && (!a.every || now - last < a.every * 3_600_000)) {
+      return out.to(me.id, a.once === "area" ? `There's nothing more to get from ${the}${a.every ? " for now" : ""}.` : `You've already done that.`);
+    }
+  }
+  // The tool.
+  let tool: Entity | undefined;
+  let q = 3;
+  if (a.needs) {
+    const need = a.needs.item;
+    const ok = toolsFor(s, me, need);
+    if (withItem) {
+      if (!ok.includes(withItem)) {
+        const what = isCapability(need) ? CAPABILITIES[need].label : TEMPLATES[need]?.name ?? need;
+        return out.to(me.id, `Your ${shortName(withItem)} won't do for that: you need ${what}.${ok[0] ? ` Your ${shortName(ok[0])} would.` : ""}`);
+      }
+      tool = withItem;
+    } else tool = ok[0];
+    if (!tool) return out.to(me.id, needText(s, me, need, a.label.toLowerCase().replace(/^(\w)/, (m) => m)));
+    q = toolQuality(tool, need);
+  }
+  // The roll: an explicit check, or an implied one when the tool is a poor fit.
+  const check = a.check ?? (q < 3 && a.needs && isCapability(a.needs.item) ? { stat: "str" as const, dc: q === 1 ? 12 : 8, fail: `You work at ${the} with your ${tool ? shortName(tool) : "hands"}, but it won't give.` } : undefined);
+  if (check) {
+    const help = s.groupmatesHere(me).length;
+    const roll = s.rng.die(20) + mod(me.stats?.[check.stat] ?? 10) + help + (a.needs ? toolBonus(q) : 0);
+    if (roll < check.dc) {
+      if (tool && !a.needs?.consume) wear(s, me, tool, out);
+      out.room(`${me.name} struggles with ${the}.`, me.id);
+      const better = tool && q < 3 && a.needs && isCapability(a.needs.item) ? ` Try again, get help, or find something better than your ${shortName(tool)}.` : help ? "" : " Another pair of hands would help.";
+      return out.to(me.id, `${check.fail}${better}`);
+    }
+  }
+  if (tool) {
+    if (a.needs?.consume) {
+      if ((tool.item?.qty ?? 1) > 1) { tool.item!.qty! -= 1; s.touch(tool); } else s.remove(tool.id);
+    } else wear(s, me, tool, out);
+  }
+  // Results.
+  const name = me.name;
+  if (!quiet) out.to(me.id, a.text.replace(/\{tool\}/g, tool ? shortName(tool) : "your hands"));
+  if (a.room) out.room(a.room.replace(/\{name\}/g, name).replace(/\{tool\}/g, tool ? shortName(tool) : "bare hands"), me.id);
+  if (a.set) Object.assign(s.scene, a.set);
+  if (a.worldFlag) {
+    s.worldFlags[a.worldFlag] = true;
+    out.host.push({ type: "flag", key: a.worldFlag, value: true, areas: s.area.exits.map((x) => x.to) });
+  }
+  if (a.give) {
+    const got = s.give(me, a.give.template, now, a.give.qty ?? 1);
+    out.to(me.id, mk("good", `You get ${a.give.qty && a.give.qty > 1 ? `${a.give.qty} x ` : ""}${got.name}.`));
+  }
+  if (a.thirst && me.needs) {
+    me.needs.thirst = Math.max(0, me.needs.thirst - a.thirst);
+    s.touch(me);
+  }
+  if (a.shout) out.host.push({ type: "shout", from: name, text: a.shout, areas: s.area.exits.map((x) => x.to) });
+  if (a.once) {
+    if (a.once === "area") s.sceneDone[key] = now;
+    else (me.attrs!.sceneDone as Record<string, number>)[`${s.area.id}:${key}`] = now;
+    s.touch(me);
+  }
+  out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), action: a.verbs[0], set: a.set } });
+  return out;
+}
+
+/**
+ * Exits closed until a puzzle is solved: say why, and offer the actions here that would open it
+ * (those whose result satisfies the exit's condition).
+ */
+export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
+  const out = new Out();
+  const msg = x.closedMsg ?? `The way ${x.dir} is shut.`;
+  const want = (x.opensWhen ?? "").split(",").map((c) => c.trim()).filter((c) => c && !c.startsWith("!"));
+  const openers: MenuOption[] = [];
+  for (const sc of s.area.scenery ?? []) {
+    for (const { a } of actionsOf(s, me, sc)) {
+      if (!holds(s, me, a.when)) continue;
+      const sets = Object.entries(a.set ?? {}).map(([k, v]) => `${k}=${v}`);
+      if (a.worldFlag) sets.push(`flag:${a.worldFlag}`);
+      if (!sets.some((st) => want.includes(st))) continue;
+      const tool = a.needs ? toolsFor(s, me, a.needs.item)[0] : undefined;
+      if (a.needs && !tool) {
+        out.to(me.id, `${msg}\n${needText(s, me, a.needs.item, a.label.toLowerCase())}`);
+        return out;
+      }
+      openers.push({ label: `${a.label}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+    }
+  }
+  if (!openers.length) return out.to(me.id, msg);
+  return out.to(me.id, `${msg}\n${showMenu(me, { title: mk("sys", "You could:"), options: openers })}`);
+}
+
+// ---------- Finding scenery and verbs ----------
+
+/** Verbs that act on scenery, and the words that mean them. */
+export const SCENE_VERBS: Record<string, string[]> = {
+  read: ["read", "peruse", "study", "browse", "skim"],
+  pull: ["pull", "yank", "heave", "tug", "throw"],
+  push: ["push", "shove", "press"],
+  turn: ["turn", "twist", "crank", "rotate", "spin"],
+  oil: ["oil", "grease", "lubricate"],
+  pry: ["pry", "prise", "prize", "jimmy", "force", "lever", "crack"],
+  repair: ["repair", "fix", "mend", "patch"],
+  ring: ["ring", "toll", "strike", "bang"],
+  open: ["open", "unseal"],
+  unlock: ["unlock", "pick"],
+  search: ["search", "rummage", "check", "inspect", "go"],
+  drink: ["drink", "sip", "fill"],
+  light: ["light", "ignite", "kindle"],
+  dig: ["dig", "excavate"],
+  climb: ["climb", "scale"],
+  use: ["use", "operate", "work", "activate"],
+  wind: ["wind", "crank"],
+  take: ["take", "collect", "gather", "harvest"],
+};
+
+/** The scenery verb a typed word stands for ("yank" → "pull"). */
+export function sceneVerb(word: string): string | undefined {
+  for (const [v, words] of Object.entries(SCENE_VERBS)) if (words.includes(word)) return v;
+  return undefined;
+}
+
+/** Every verb some scenery here (or anywhere in the world list) answers to, for completion. */
+export function sceneryVerbsHere(s: AreaState): string[] {
+  const out = new Set<string>();
+  for (const sc of s.area.scenery ?? []) {
+    if (sc.read) out.add("read");
+    for (const a of sc.actions ?? []) for (const v of a.verbs) out.add(v);
+  }
+  return [...out];
+}
+
+export { can, qualityOf, type Capability };

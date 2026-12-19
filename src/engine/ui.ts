@@ -1,0 +1,93 @@
+/**
+ * What the web client's panels show: money, carrying, clock and weather for the top bar, and the
+ * inventory panel. Pure functions of the area state, so a future SSH front end can reuse them.
+ */
+import { CAPABILITIES, capsOf } from "./capabilities";
+import { HOUR } from "./config";
+import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
+import { wearText } from "./interact";
+import { AreaState } from "./state";
+import type { Entity } from "./types";
+
+export interface InvItem {
+  name: string;
+  count: number;
+  /** A word that finds it, for commands ("drop knife"). */
+  key: string;
+  wielded?: boolean;
+  worn?: boolean;
+  weight: number;
+  /** What it can be used as ("a blade", "food"). */
+  tags: string[];
+  /** Uses left, for gear that wears out. */
+  wear?: string;
+  /** Things you might do with it: label and the command, most likely first. */
+  actions: { label: string; cmd: string }[];
+}
+
+export interface PanelView {
+  money: { id: string; text: string; amount: number }[];
+  weight: number;
+  capacity: number;
+  clock: string;
+  weather?: string;
+  items: InvItem[];
+}
+
+export function clockText(now: number): string {
+  const h = new Date(now).getUTCHours();
+  const part = h < 5 ? "night" : h < 8 ? "dawn" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 20 ? "evening" : "night";
+  return `Day ${Math.floor(now / (24 * HOUR)) % 1000}, ${part}`;
+}
+
+function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean): { label: string; cmd: string }[] {
+  const caps = capsOf(i);
+  const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `look ${key}` }];
+  if (caps.has("food")) out.unshift({ label: "Eat", cmd: `eat ${key}` });
+  if (caps.has("drink")) out.unshift({ label: "Drink", cmd: `drink ${key}` });
+  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: "bandage" });
+  if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
+  if (i.armor) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
+  if (i.attrs?.torch && !i.attrs?.lit) out.push({ label: "Light", cmd: `light ${key}` });
+  if (i.template === "note") out.unshift({ label: "Read", cmd: `read ${key}` });
+  if (i.container) out.push({ label: "Look inside", cmd: `look in ${key}` });
+  out.push({ label: "Drop", cmd: `drop ${key}` }, { label: "Value", cmd: `value ${key}` });
+  return out;
+}
+
+export function panelView(s: AreaState, me: Entity, now: number): PanelView {
+  const carried = s.contents(me.id).filter((e) => e.kind === "item");
+  const money = Object.values(CURRENCIES)
+    .map((c) => ({ id: c.id, amount: s.countOf(me.id, c.template) }))
+    .filter((m) => m.amount > 0 || m.id === "usd")
+    .map((m) => ({ ...m, text: fmt(m.id, m.amount) }));
+  const eq = me.equipment ?? {};
+  const groups = new Map<string, InvItem>();
+  for (const i of carried) {
+    if (currencyOfTemplate(i.template)) continue;
+    const wielded = eq.weapon === i.id, worn = eq.armor === i.id;
+    const label = i.name + (i.attrs?.lit ? " (burning)" : "");
+    const k = `${label}|${wielded}|${worn}`;
+    const count = i.item?.qty ?? 1;
+    const g = groups.get(k);
+    if (g) { g.count += count; g.weight += (i.item?.weight ?? 0) * count; continue; }
+    const key = i.keywords[0] ?? i.name;
+    groups.set(k, {
+      name: label, count, key, wielded: wielded || undefined, worn: worn || undefined,
+      weight: (i.item?.weight ?? 0) * count,
+      tags: [...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
+      wear: wearText(i) || undefined,
+      actions: actionsFor(i, key, wielded, worn),
+    });
+  }
+  const items = [...groups.values()].sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
+  const w = s.weather;
+  return {
+    money,
+    weight: Math.round(s.carried(me.id) * 10) / 10,
+    capacity: s.capacity(me),
+    clock: clockText(now),
+    weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
+    items,
+  };
+}

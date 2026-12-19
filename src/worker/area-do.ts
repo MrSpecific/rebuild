@@ -16,6 +16,7 @@ import { validateWorld } from "../world/validate";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
+import { panelView } from "../engine/ui";
 
 const EVENT_KEEP = 500;
 const WEATHER_REFRESH_MS = 30 * 60_000;
@@ -156,7 +157,7 @@ export class AreaDO extends DurableObject<Env> {
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
@@ -184,7 +185,7 @@ export class AreaDO extends DurableObject<Env> {
         ? s.onlinePlayers().map((p) => p.id).filter((id) => !m.except?.includes(id))
         : m.to;
       for (const id of ids) {
-        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text: m.text });
+        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text: m.text, reply: id === actor || undefined });
         touched.add(id);
       }
     }
