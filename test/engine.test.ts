@@ -72,6 +72,41 @@ describe("perception and talk", () => {
   });
 });
 
+describe("follow-up questions", () => {
+  it("answers 'Bandage whom?' with the next line, and understands 'my wounds'", () => {
+    const s = area("camp_bunker");
+    const a = player(s, "Ana");
+    const b = player(s, "Ash");
+    s.give(a, "bandage", T0);
+    b.stats!.hp = 5;
+    expect(seen(s, handle(s, a.id, "bandage the stranger", ctx()), a.id)).toContain("Bandage whom?");
+    const o = handle(s, a.id, "Ash", ctx(T0, T0 + 5000));
+    expect(seen(s, o, a.id)).toContain("You bandage Ash's wounds");
+    expect(b.stats!.hp).toBeGreaterThan(5);
+    a.stats!.hp = 5;
+    expect(seen(s, handle(s, a.id, "bandage my wounds", ctx()), a.id)).toContain("You bandage yourself");
+    expect(seen(s, handle(s, b.id, "bandage myself", ctx()), b.id)).toContain("You bandage yourself");
+  });
+
+  it("treats a real command as a new command, supports cancel, and expires", () => {
+    const s = area("pharmacy");
+    const a = player(s, "Ana");
+    handle(s, a.id, "attack", ctx());
+    expect(seen(s, handle(s, a.id, "look", ctx()), a.id)).toContain("Looted Pharmacy");
+    handle(s, a.id, "attack", ctx());
+    expect(seen(s, handle(s, a.id, "cancel", ctx()), a.id)).toContain("never mind");
+    handle(s, a.id, "talk", ctx(T0, 0));
+    expect(handle(s, a.id, "nobody special", ctx(T0, 10 * MINUTE)).host[0]).toMatchObject({ type: "gm" });
+  });
+
+  it("answers 'Go where?' with a direction", () => {
+    const s = area("camp_bunker");
+    const a = player(s, "Ana");
+    expect(seen(s, handle(s, a.id, "go", ctx()), a.id)).toContain("Go where?");
+    expect(handle(s, a.id, "up", ctx()).transfers).toHaveLength(1);
+  });
+});
+
 describe("movement and vitals", () => {
   it("moves through exits with a transfer, and followers come along", () => {
     const s = area("camp_bunker");
@@ -259,6 +294,35 @@ describe("combat", () => {
     expect(seen(s, handle(s, a.id, "attack ben", ctx()), a.id)).toContain("hasn't opted into PvP");
     handle(s, b.id, "pvp on", ctx());
     expect(handle(s, a.id, "attack ben", ctx(T0, T0 + 5000)).events.some((e) => e.type === "attack" || e.type === "miss")).toBe(true);
+  });
+
+  it("paces NPC attacks: a warning first, then at most one attack per cooldown", () => {
+    const s = area("pharmacy", scripted([20]));
+    const a = player(s, "Ana");
+    a.stats!.hp = a.stats!.maxHp = 999;
+    const dog = npcs(s, "feral_dog")[0]!;
+    dog.stats!.hp = dog.stats!.maxHp = 999;
+    const first = tick(s, T0, 0);
+    expect(seen(s, first, a.id)).toContain("turns on you");
+    expect(a.stats!.hp).toBe(999);
+    // Rapid player attacks don't make the dog bite back faster than its cooldown.
+    let bites = 0;
+    for (let t = 1600; t <= 10_000; t += 1600) {
+      const o = handle(s, a.id, "attack dog", ctx(T0, t));
+      bites += o.events.filter((e) => e.actor === dog.id).length;
+    }
+    expect(bites).toBe(1);
+  });
+
+  it("keeps hit points whole numbers through slow regeneration", () => {
+    const s = area("camp_bunker");
+    const a = player(s, "Ana");
+    a.stats!.hp = 3;
+    for (let m = 1; m <= 50; m += 7) tick(s, T0 + m * MINUTE);
+    expect(Number.isInteger(a.stats!.hp)).toBe(true);
+    expect(a.stats!.hp).toBeGreaterThan(3);
+    const text = seen(s, handle(s, a.id, "score", ctx(T0 + 50 * MINUTE)), a.id);
+    expect(text).toMatch(/HP \d+\/\d+ /);
   });
 
   it("forbids fighting in safe areas", () => {

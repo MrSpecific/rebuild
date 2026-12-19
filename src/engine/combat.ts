@@ -110,7 +110,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const critText = crit ? " A critical hit!" : "";
   const youVerb = verb === "hits" ? "hit" : verb === "shoots" ? "shoot" : verb.replace(/s$/, "").replace(/ at$/, "");
   out.to(attacker.id, `You ${youVerb} ${tName}${withW} for ${dmg} damage.${critText}${teamNote}`);
-  out.to(target.id, `${aName} ${verb} you${withW} for ${dmg} damage!${critText} (${Math.max(0, ts.hp)}/${ts.maxHp} hp)`);
+  out.to(target.id, `${aName} ${verb} you${withW} for ${dmg} damage!${critText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
   out.room(`${aName} ${verb} ${tName}${withW}.${critText}`, attacker.id, target.id);
   out.event({
     type: "attack", at: now, actor: attacker.id, target: target.id,
@@ -249,10 +249,13 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
 }
 
 /** An NPC's turn: fight whoever it is angry at, or (if aggressive) pick a victim. */
-export function npcTurn(state: AreaState, npc: Entity, now: number): Out {
+export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: number = now): Out {
   const out = new Out();
   if (!npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   const cfg = state.config;
+  // NPCs pace themselves, so fights give players time to react, flee or call friends.
+  const last = npc.attrs?.lastAttackAt as number | undefined;
+  if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
   const valid = (p: Entity | undefined): p is Entity =>
     !!p && p.loc.area === state.area.id && isAlive(p) &&
     (p.kind !== "player" || (!!p.player?.online && (isAwake(p, now) || !cfg.knockout.npcsSpareDowned)));
@@ -268,6 +271,16 @@ export function npcTurn(state: AreaState, npc: Entity, now: number): Out {
   if (!target) return out;
   if (npc.npc.temper === "passive") {
     out.room(`${capitalize(npc.name)} cowers.`);
+    return out;
+  }
+  (npc.attrs ??= {}).lastAttackAt = realNow;
+  const fresh = npc.attrs.target !== target.id && target.kind === "player";
+  if (fresh) {
+    // A warning before the first blow.
+    npc.attrs.target = target.id;
+    state.touch(npc);
+    out.to(target.id, `${capitalize(npc.name)} turns on you, ready to attack!`);
+    out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
     return out;
   }
   return attack(state, npc, target, now);

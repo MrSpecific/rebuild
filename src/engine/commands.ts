@@ -33,6 +33,30 @@ export const OPPOSITE: Record<Direction, Direction> = {
 
 const say = (text: string, to: Entity) => new Out().to(to.id, text);
 
+/** How long (real ms) a follow-up question waits for its answer. */
+const ASK_TTL_MS = 120_000;
+
+/**
+ * Ask a follow-up question. The player's next line answers it ("Bandage whom?" → "Ash"),
+ * unless it is clearly another command. 'cancel' drops it.
+ */
+function ask(me: Entity, verb: string, question: string, tried = ""): Out {
+  (me.attrs ??= {}).pending = { verb, at: 0 }; // stamped with real time by runCommand
+  const miss = tried.trim() ? `You don't see "${tried.trim()}" here. ` : "";
+  return new Out().to(me.id, `${miss}${question}`);
+}
+
+const SELF = new Set(["me", "myself", "self", "yourself", "my wounds", "my wound", "my injuries", "wounds"]);
+
+/** "my wounds", "me", "myself" → self; "Ash's wounds" → "Ash". */
+function targetWords(args: string): { self: boolean; q: string } {
+  let q = args.trim().toLowerCase().replace(/[.!?]+$/, "");
+  if (!q || SELF.has(q)) return { self: true, q: "" };
+  q = q.replace(/'s?\b/g, "").replace(/\b(wounds?|injur(y|ies)|cuts?|up)\b/g, "").replace(/\s+/g, " ").trim();
+  if (!q || SELF.has(q) || q === "my") return { self: true, q: "" };
+  return { self: false, q };
+}
+
 /** Things a player can see in the room (not themselves). */
 function visible(s: AreaState, me: Entity): Entity[] {
   return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online));
@@ -108,7 +132,7 @@ function canAct(s: AreaState, me: Entity, now: number): string | undefined {
 
 const move: Handler = (s, me, args, { now }) => {
   const dir = DIRS[args.trim().toLowerCase()];
-  if (!dir) return say("Go where? Try a direction like north, s, up, in.", me);
+  if (!dir) return ask(me, "go", "Go where? Try a direction like north, s, up, in.");
   const exit = s.area.exits.find((x) => x.dir === dir);
   if (!exit) return say("You can't go that way.", me);
   const tired = travelBlock(s, me);
@@ -178,7 +202,7 @@ const flee: Handler = (s, me, _a, ctx) => {
   const d20 = s.rng.die(20);
   if (d20 + mod(me.stats?.agi ?? 10) < s.config.combat.fleeDc) {
     const out = say("You try to flee but can't get away!", me).room(`${me.name} tries to run, but stumbles.`, me.id);
-    for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now));
+    for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now, ctx.realNow));
     return out;
   }
   const out = say(`You flee ${exit.dir}!`, me).room(`${me.name} flees ${exit.dir}!`, me.id);
@@ -336,7 +360,7 @@ const search: Handler = (s, me, _a, { now }) => {
 
 const sayCmd: Handler = (s, me, args, { now }) => {
   const text = args.trim();
-  if (!text) return say("Say what?", me);
+  if (!text) return ask(me, "say", "Say what?");
   return new Out()
     .to(me.id, `You say, "${text}"`)
     .room(`${me.name} says, "${text}"`, me.id)
@@ -345,7 +369,7 @@ const sayCmd: Handler = (s, me, args, { now }) => {
 
 const emote: Handler = (s, me, args, { now }) => {
   const text = args.trim();
-  if (!text) return say("Emote what? e.g. 'emote waves'", me);
+  if (!text) return ask(me, "emote", "Emote what? e.g. 'waves'");
   const line = `${me.name} ${text}`;
   return new Out().to(me.id, line).room(line, me.id).event({ type: "emote", at: now, actor: me.id, text: line });
 };
@@ -363,7 +387,7 @@ const whisper: Handler = (s, me, args) => {
 
 const shout: Handler = (s, me, args) => {
   const text = args.trim();
-  if (!text) return say("Shout what?", me);
+  if (!text) return ask(me, "shout", "Shout what?");
   const out = new Out().to(me.id, `You shout, "${text}"`).room(`${me.name} shouts, "${text}"`, me.id);
   out.host.push({ type: "shout", from: me.name, text, areas: s.area.exits.map((x) => x.to) });
   return out;
@@ -459,7 +483,7 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
 const take: Handler = (s, me, args, { now }) => {
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
-  if (!what) return say("Take what?", me);
+  if (!what) return ask(me, "take", "Take what?");
   const out = new Out();
   let from: Entity | undefined;
   let pool: Entity[];
@@ -488,7 +512,7 @@ const take: Handler = (s, me, args, { now }) => {
 
 const drop: Handler = (s, me, args, { now }) => {
   const what = args.trim();
-  if (!what) return say("Drop what?", me);
+  if (!what) return ask(me, "drop", "Drop what?");
   const items = what === "all" ? carriedBy(s, me) : [s.find(what, carriedBy(s, me))].filter((x): x is Entity => !!x);
   if (!items.length) return say("You aren't carrying that.", me);
   const out = new Out();
@@ -607,7 +631,7 @@ function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
 const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const { now, realNow } = ctx;
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
-  if (!t) return say("Attack whom?", me);
+  if (!t) return ask(me, verb, `${capitalize(verb === "k" || verb === "hit" ? "attack" : verb)} whom?`, args);
   if (!isAlive(t)) return say("They're already dead.", me);
   if (t.npc?.owner === me.name) return say("That's your own animal!", me);
   const block = pvpBlock(s, me, t);
@@ -632,7 +656,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
       out.event({ type: "despawn", at: now, target: t.id, text: `${t.name} escaped` });
       s.remove(t.id);
     } else {
-      out.merge(npcTurn(s, t, now));
+      out.merge(npcTurn(s, t, now, realNow));
     }
   }
   return out;
@@ -640,7 +664,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
 
 const bind: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
-  if (!t) return say("Tie up whom?", me);
+  if (!t) return ask(me, "tie", "Tie up whom?", args);
   if (t.conditions?.bound) return say(`${capitalize(t.name)} is already tied up.`, me);
   if (isAwake(t, now) && isAlive(t)) return say(`${capitalize(t.name)} won't hold still for that. Knock them out first ('subdue').`, me);
   if (!isAlive(t)) return say("There's no point tying up a corpse.", me);
@@ -670,8 +694,9 @@ const free: Handler = (s, me, args, { now }) => {
 };
 
 const bandage: Handler = (s, me, args, { now }) => {
-  const target = args.trim() ? s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item")) : me;
-  if (!target?.stats) return say("Bandage whom?", me);
+  const tw = targetWords(args);
+  const target = tw.self ? me : s.find(tw.q, visible(s, me).filter((e) => e.kind !== "item"));
+  if (!target?.stats) return ask(me, "bandage", "Bandage whom? (yourself, or someone here)", args);
   const b = carriedBy(s, me).find((i) => i.template === "bandage");
   if (!b) return say("You don't have a bandage. Two rags make one: 'craft bandage'.", me);
   s.consume(me.id, "bandage", 1);
@@ -693,7 +718,7 @@ const bandage: Handler = (s, me, args, { now }) => {
 
 const revive: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "player"));
-  if (!t) return say("Revive whom?", me);
+  if (!t) return ask(me, "revive", "Revive whom?", args);
   if (isAwake(t, now)) return say(`${t.name} is awake already.`, me);
   delete t.conditions!.unconsciousUntil;
   t.stats!.hp = Math.max(t.stats!.hp, Math.ceil(t.stats!.maxHp * s.config.knockout.reviveFraction));
@@ -772,7 +797,7 @@ const follow: Handler = (s, me, args) => {
     return say("You stop following.", me);
   }
   const t = s.playerByName(a);
-  if (!t || t.id === me.id) return say("Follow whom?", me);
+  if (!t || t.id === me.id) return ask(me, "follow", "Follow whom?", t ? "" : args);
   me.player!.following = t.name;
   s.touch(me);
   return new Out().to(me.id, `You start following ${t.name}.`).to(t.id, `${me.name} starts following you.`);
@@ -795,7 +820,7 @@ const claim: Handler = (s, me, args, { now }) => {
 
 const talk: Handler = (s, me, args) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
-  if (!t) return say("Talk to whom?", me);
+  if (!t) return ask(me, "talk", "Talk to whom?", args);
   if (!isAwake(t) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
   const out = new Out();
   const log = questLog(me);
@@ -1034,6 +1059,18 @@ const FREE_WHEN_DOWN = new Set(["wake", "stand", "look", "l", "score", "stats", 
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = line.trim();
   if (!input) return new Out();
+  const pending = me.attrs?.pending as { verb: string; at: number } | undefined;
+  if (pending) {
+    delete me.attrs!.pending;
+    s.touch(me);
+    const lower = input.toLowerCase();
+    if (["cancel", "nevermind", "never mind", "nvm", "stop", "abort"].includes(lower)) return say("Okay, never mind.", me);
+    const first = lower.split(/\s+/)[0]!;
+    const isCommand = !!COMMANDS[first] || !!DIRS[first] || ["help", "?", "commands", "who", "news"].includes(first) || /^['":]/.test(input);
+    const fresh = ctx.realNow - pending.at < ASK_TTL_MS;
+    // An answer, not a new command (self words like "me" always count as an answer).
+    if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
+  }
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
@@ -1052,7 +1089,15 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
-  if (h) return h(s, me, args, ctx, verb);
+  if (h) {
+    const out = h(s, me, args, ctx, verb);
+    const p = me.attrs?.pending as { at: number } | undefined;
+    if (p && p.at === 0) {
+      p.at = ctx.realNow;
+      s.touch(me);
+    }
+    return out;
+  }
   // Not a built-in action: the game master decides.
   const out = new Out();
   out.host.push({ type: "gm", player: me.name, text: input });

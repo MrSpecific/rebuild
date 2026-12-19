@@ -243,7 +243,9 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `knockout.playerMinutes` / `npcMinutes` | 10 / 120 | game minutes down |
 | `knockout.reviveFraction` | 0.5 | HP restored when a friend revives you |
 | `knockout.npcsSpareDowned` | true | NPCs never attack downed players |
-| `combat.attackCooldownMs` | 1500 | real ms between attacks |
+| `combat.attackCooldownMs` | 1500 | real ms between a player's attacks |
+| `combat.npcAttackCooldownMs` | 5000 | real ms between an NPC's attacks (ticks and counterattacks); an NPC warns before its first blow |
+| `combat.npcAggroRoll` | 12 | d20 at or above this for an aggressive NPC to pick a fight on a tick |
 | `combat.assistBonus` / `assistCap` | +2 / +6 | teamwork bonus per ally on the same target |
 | `xp.groupBonusPerMember` | 0.1 | +10% kill XP per other group member credited |
 | `travel.cooldownMinutes` | 30 | real minutes between fast travels |

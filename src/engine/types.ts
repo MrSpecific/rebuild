@@ -85,7 +85,9 @@ export interface AreaDef {
 // optional components rather than new tables.
 
 export interface Stats {
+  /** Whole hit points. Slow regen/starvation fractions accumulate in hpCarry. */
   hp: number;
+  hpCarry?: number;
   maxHp: number;
   /** Ability scores, tabletop style (10 = average). */
   str: number;

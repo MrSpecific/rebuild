@@ -104,12 +104,12 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
 }
 
 /** Periodic tick while players are present: simulation plus NPC turns. */
-export function tick(state: AreaState, now: number): Outcome {
+export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = advance(state, now);
   if (!state.onlinePlayers().length) return postprocess(state, out);
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id)) continue;
-    out.merge(npcTurn(state, npc, now));
+    out.merge(npcTurn(state, npc, now, realNow));
   }
   return postprocess(state, out);
 }

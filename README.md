@@ -65,6 +65,11 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 Anything the parser doesn't know goes to the game master hook. Today that is a
 stub that answers politely.
 
+Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
+just type the answer ("Ash", "north"). Typing another command instead runs that command,
+and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.
+Hit points are always whole numbers.
+
 ## Repo layout
 
 ```

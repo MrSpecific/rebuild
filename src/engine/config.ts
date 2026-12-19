@@ -79,8 +79,10 @@ export interface GameConfig {
     unarmed: string;
     /** Flee succeeds on d20 + agi mod >= this. */
     fleeDc: number;
-    /** Base chance (d20 roll at least this) for an aggressive NPC to attack on a tick. */
+    /** Base chance (d20 roll at least this) for an aggressive NPC to start a fight on a tick. */
     npcAggroRoll: number;
+    /** Real ms an NPC waits between its own attacks (ticks and counterattacks alike). */
+    npcAttackCooldownMs: number;
   };
   knockout: {
     /** Game minutes an NPC stays unconscious after being subdued. */
@@ -188,7 +190,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     assistWindowMs: 60_000 * 4,
     unarmed: "1d3",
     fleeDc: 8,
-    npcAggroRoll: 8,
+    npcAggroRoll: 12,
+    npcAttackCooldownMs: 5000,
   },
   knockout: {
     npcMinutes: 120,

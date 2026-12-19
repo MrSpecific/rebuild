@@ -267,6 +267,20 @@ export class AreaState {
   }
 }
 
+/** Change HP by a possibly fractional amount, keeping hp a whole number (fractions carry over). */
+export function addHp(e: Entity, amount: number): void {
+  const st = e.stats;
+  if (!st || amount === 0) return;
+  const total = st.hp + (st.hpCarry ?? 0) + amount;
+  if (total >= st.maxHp) {
+    st.hp = st.maxHp;
+    st.hpCarry = 0;
+    return;
+  }
+  st.hp = Math.floor(total);
+  st.hpCarry = Math.round((total - st.hp) * 1e6) / 1e6;
+}
+
 export function isAwake(e: Entity, now?: number): boolean {
   const c = e.conditions;
   if (!c) return true;

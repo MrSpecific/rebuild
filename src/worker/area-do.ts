@@ -354,7 +354,7 @@ export class AreaDO extends DurableObject<Env> {
         await this.process(o);
       }
     }
-    await this.process(tick(s, now));
+    await this.process(tick(s, now, Date.now()));
   }
 
   // ---------- RPC from other areas and the world ----------

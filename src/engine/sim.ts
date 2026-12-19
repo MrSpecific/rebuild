@@ -7,7 +7,7 @@
 
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
-import { AreaState, Out, capitalize, isAlive } from "./state";
+import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity } from "./types";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
@@ -57,11 +57,11 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
     const regenHours = hours - starvingHours;
     if (regenHours > 0 && e.stats.hp > 0) {
-      e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + cfg.health.regenPerHour * regenHours);
+      addHp(e, cfg.health.regenPerHour * regenHours);
     }
     if (starvingHours > 0 && dmgRate > 0) {
-      const hpBefore = e.stats.hp;
-      e.stats.hp -= dmgRate * starvingHours;
+      const hpBefore = e.stats.hp + (e.stats.hpCarry ?? 0);
+      addHp(e, -dmgRate * starvingHours);
       if (e.stats.hp <= 0) {
         // Work out when it died, so the corpse has been rotting since then.
         const diedAt = Math.round(now - (starvingHours - hpBefore / dmgRate) * HOUR);
@@ -92,7 +92,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const enBefore = e.needs.energy ?? 100;
       e.needs.energy = Math.max(0, Math.min(100, enBefore + rate * hours));
       if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours) {
-        e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + ec.sleepHealPerHour * (hours - starvingHours));
+        addHp(e, ec.sleepHealPerHour * (hours - starvingHours));
       }
       if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {
         out.to(e.id, mode === "sleep" ? "You feel fully rested. ('wake' to get up)" : "You feel rested. ('stand' to get going)");
@@ -104,7 +104,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, "Your mouth is dry. You need water.");
     }
   } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp) {
-    e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + cfg.health.regenPerHour * hours);
+    addHp(e, cfg.health.regenPerHour * hours);
   }
 
   // ----- Waking up -----
@@ -113,6 +113,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     delete e.conditions!.unconsciousUntil;
     if (e.stats && e.stats.hp <= 0) {
       e.stats.hp = e.kind === "player" ? cfg.knockout.playerWakeHp : 1;
+      e.stats.hpCarry = 0;
     }
     if (e.kind === "player") out.to(e.id, "You groan and push yourself up off the ground.");
     out.room(
