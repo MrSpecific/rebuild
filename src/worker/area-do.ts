@@ -8,7 +8,7 @@ import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
 import { commandWords, completionWords } from "../engine/commands";
 import { mapView } from "../world/map";
-import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
+import { NullGameMaster, gmContext, applyNpcEffect, type GameMaster } from "../engine/gm";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
@@ -57,6 +57,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = new AreaState(def, cfg);
     s.zones = ZONES;
     s.neighbourNames = neighbourNames(def);
+    s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
     for (const r of this.sql.exec<{ data: string }>("SELECT data FROM entities")) {
       const e = JSON.parse(r.data) as Entity;
       s.entities.set(e.id, e);
@@ -257,7 +258,12 @@ export class AreaDO extends DurableObject<Env> {
             if (fx.to === "actor") reply(r.player, fx.text);
             else for (const p of s.onlinePlayers()) reply(p.name, fx.text);
           }
+          else if (fx.type === "npc_goal" || fx.type === "npc_mood") {
+            const err = applyNpcEffect(s, fx, gameNow(s.config));
+            if (err) console.warn("gm effect refused", fx.type, err);
+          }
         }
+        this.save();
         break;
       }
     }

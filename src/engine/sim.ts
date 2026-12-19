@@ -221,7 +221,9 @@ export function respawn(state: AreaState, now: number, out: Out): void {
     const mult = Number(state.worldFlags[`spawn:${s.template}`] ?? 1);
     let cap = Math.round(s.max * mult);
     if (s.wildlife) cap = Math.min(cap, Math.floor(state.populations[i] ?? s.wildlife.capacity));
-    const alive = spawnedFrom(state, key).length;
+    const forget = state.config.minds.awayForgetHours * HOUR;
+    for (const [id, a] of Object.entries(state.away)) if (now - a.at > forget) delete state.away[id];
+    const alive = spawnedFrom(state, key).length + Object.values(state.away).filter((a) => a.key === key).length;
     if (alive >= cap) {
       state.spawnClock[i] = now;
       return;

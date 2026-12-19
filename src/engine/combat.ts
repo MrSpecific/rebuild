@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
 import { listName } from "./variety";
 import { MINUTE } from "./config";
@@ -207,6 +208,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const ts = target.stats!;
   ts.hp -= dmg;
   state.touch(target);
+  if (target.kind === "npc") onHurt(state, target, attacker, now);
 
   const critText = crit ? " A critical hit!" : "";
   const blockText = blocked ? ` (${tArmor.armor!.name} takes some of it)` : "";
@@ -272,6 +274,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   const out = new Out();
   const cfg = state.config;
   const credit = creditFor(state, target, now, by);
+  if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
   out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : `${capitalize(target.name)} dies.`);
 
@@ -386,7 +389,10 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     target = undefined;
     if (npc.npc.temper === "aggressive" && !state.area.safe) {
       const players = state.onlinePlayers().filter((p) => valid(p) && isAwake(p, now));
-      if (players.length && state.rng.die(20) >= cfg.combat.npcAggroRoll) target = state.rng.pick(players);
+      // Mood matters: a cheerful raider might let you pass; a furious one won't.
+      const mood = npc.npc.mind?.mood ?? 0;
+      const need = cfg.combat.npcAggroRoll + (mood > 40 ? 4 : mood < -40 ? -3 : 0);
+      if (players.length && state.rng.die(20) >= need) target = state.rng.pick(players);
     }
   }
   if (!target) return out;

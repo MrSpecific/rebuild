@@ -26,6 +26,10 @@ export class AreaState {
   weather?: WeatherReport;
   /** Neighbouring area names, for exit listings. Filled by the host when known. */
   neighbourNames: Record<string, string> = {};
+  /** Neighbouring areas that are safe (hostile NPCs won't wander in). */
+  neighbourSafe: Record<string, boolean> = {};
+  /** NPCs that wandered off from this area's spawners: id → spawner key and when. */
+  away: Record<string, { key: string; at: number }> = {};
   /** World flags set by world plots, e.g. { rust_gang_strength: 2 }. */
   worldFlags: Record<string, number | string | boolean> = {};
   /** All player-facing regions, for 'regions' and 'travel'. Filled by the host. */
@@ -41,8 +45,8 @@ export class AreaState {
   /** Fixtures placed (first load done). */
   initialized = false;
 
-  meta(): { spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean } {
-    return { spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized };
+  meta(): { spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean; away: Record<string, { key: string; at: number }> } {
+    return { spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away };
   }
 
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
@@ -51,6 +55,7 @@ export class AreaState {
     this.populations = m.populations ?? {};
     this.wildlifeAt = m.wildlifeAt;
     this.initialized = !!m.initialized;
+    this.away = m.away ?? {};
   }
 
   constructor(

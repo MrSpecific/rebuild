@@ -201,6 +201,58 @@ export interface NpcBrain {
   /** Natural weapon, e.g. teeth. Used when no weapon is equipped. */
   attack?: Weapon & { verb: string };
   /** Scrap or items dropped on death are just inventory; loot table later. */
+  /** Whether it wanders between areas (default from its role's profile in minds.ts). */
+  roams?: boolean;
+  /** Per-NPC tweaks to its role's personality. */
+  personality?: Partial<Personality>;
+  /** Ambient lines it may emote when idle ("hums to herself"). */
+  idle?: string[];
+  /** Its inner state: mood, drives and current goal. Created on first thought. */
+  mind?: Mind;
+}
+
+export type GoalKind =
+  | "idle" | "wander" | "patrol" | "scavenge" | "eat" | "rest" | "flee"
+  | "hunt" | "trade" | "socialize" | "follow" | "go_home";
+
+export interface Goal {
+  kind: GoalKind;
+  /** An entity id (prey, leader) when the goal has one. */
+  target?: string;
+  /** Game time it was chosen, and until when it's held no matter what (set by the GM or admin). */
+  since: number;
+  until?: number;
+  by?: "engine" | "gm" | "admin";
+  note?: string;
+}
+
+/** 0..1 traits, except baseMood (-100..100). */
+export interface Personality {
+  bravery: number;
+  greed: number;
+  sociability: number;
+  wanderlust: number;
+  aggression: number;
+  baseMood: number;
+}
+
+export interface Mind {
+  /** -100 (miserable or furious) .. 100 (cheerful). Drifts back to the personality's baseMood. */
+  mood: number;
+  /** 0..100 drives. */
+  fear: number;
+  hunger: number;
+  boredom: number;
+  goal?: Goal;
+  /** Real time of the last think, and game time of the last update and move. */
+  thoughtAt?: number;
+  updatedAt?: number;
+  movedAt?: number;
+  /** Area it calls home, and the way back (area ids, most recent last). */
+  home?: string;
+  trail?: string[];
+  /** Short memory of what moved its mood, newest last. */
+  memories?: { at: number; text: string; delta: number }[];
 }
 
 export interface PlayerProps {
@@ -266,7 +318,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin";
+  | "login" | "logout" | "gm" | "admin" | "mood" | "goal";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {

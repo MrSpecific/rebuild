@@ -167,6 +167,35 @@ export interface GameConfig {
     /** Give NPCs random looks and sometimes names (tables in variety.ts). */
     variety: boolean;
   };
+  minds: {
+    /** Turn NPC goals and wandering on or off. */
+    enabled: boolean;
+    /** Real ms between an NPC's thoughts (plus up to 50% jitter). Only while players are in the area. */
+    thinkEveryMs: number;
+    /** Game minutes an NPC stays in an area before it may move on. */
+    minStayMinutes: number;
+    /** How far (areas) a roaming NPC strays from home before it heads back. */
+    maxTrail: number;
+    /** Drive rates per game hour. */
+    hungerPerHour: number;
+    boredomPerHour: number;
+    fearDecayPerHour: number;
+    moodRecoverPerHour: number;
+    /** Mood shifts from things that happen to it. */
+    moodHurt: number;
+    moodGift: number;
+    moodEat: number;
+    moodChat: number;
+    moodAllyDied: number;
+    /** Fear added per hit taken, scaled down by bravery. */
+    fearPerHit: number;
+    /** Chance per think of an ambient line when idle. */
+    idleChatter: number;
+    /** Hours a spawner keeps counting an NPC that wandered off (so it isn't replaced at once). */
+    awayForgetHours: number;
+    /** Commitment: a new goal must beat the current one by this much to switch. */
+    stickiness: number;
+  };
   carry: {
     /** Carry capacity = base + str * perStr (weight units). */
     base: number;
@@ -273,6 +302,12 @@ export const DEFAULT_CONFIG: GameConfig = {
   pvp: { hostileMinutes: 30 },
   trade: { markup: 1.5, buyback: 0.5 },
   npcs: { variety: true },
+  minds: {
+    enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,
+    hungerPerHour: 3, boredomPerHour: 8, fearDecayPerHour: 60, moodRecoverPerHour: 8,
+    moodHurt: -15, moodGift: 20, moodEat: 10, moodChat: 4, moodAllyDied: -20,
+    fearPerHit: 25, idleChatter: 0.15, awayForgetHours: 12, stickiness: 0.15,
+  },
   carry: { base: 30, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },

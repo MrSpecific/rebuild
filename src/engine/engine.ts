@@ -2,6 +2,7 @@
 // local server). All functions are synchronous and deterministic given the
 // AreaState's RNG.
 
+import { onArrive, think } from "./minds";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress } from "./quests";
@@ -138,6 +139,10 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     }
   }
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
+    if (!state.entities.has(npc.id) || npc.loc.area !== state.area.id) continue;
+    const thought = think(state, npc, now, realNow);
+    out.merge(thought);
+    if (thought.transfers.some((t) => t.entity === npc.id)) continue;
     if (!state.entities.has(npc.id)) continue;
     out.merge(npcTurn(state, npc, now, realNow));
   }
@@ -148,6 +153,8 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown", by?: string): Outcome {
   const out = advance(state, now);
   markVisited(state, state.get(id));
+  const who = state.get(id);
+  if (who?.kind === "npc") onArrive(state, who);
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
   return postprocess(state, out);
 }

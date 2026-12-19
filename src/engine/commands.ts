@@ -5,6 +5,7 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
+import { feel, mindLine, moodWord } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
@@ -19,7 +20,7 @@ export interface Ctx {
   /** Real time (for real-time cooldowns like fast travel and attack spam). */
   realNow: number;
   /** Set only for admins: enables @ commands. */
-  admin?: { areaIds: string[] };
+  admin?: { areaIds: string[]; check?: () => string[] };
 }
 
 type Handler = (s: AreaState, me: Entity, args: string, ctx: Ctx, verb: string) => Out;
@@ -887,8 +888,18 @@ const give: Handler = (s, me, args, { now }) => {
     .to(me.id, `You give ${label} to ${t.name}.`)
     .to(t.id, `${me.name} gives you ${label}.`)
     .room(`${me.name} gives ${label} to ${t.name}.`, me.id, t.id)
-    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` });
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` })
+    .merge(giftMood(s, me, t, i, now));
 };
+
+/** NPCs warm to gifts, food most of all. */
+function giftMood(s: AreaState, me: Entity, t: Entity, i: Entity, now: number): Out {
+  const out = new Out();
+  if (t.kind !== "npc" || !t.npc) return out;
+  feel(s, t, s.config.minds.moodGift * (i.food ? 1.5 : 1), `given ${i.name} by ${me.name}`, now);
+  if (i.food && t.npc.mind) t.npc.mind.hunger = Math.max(0, t.npc.mind.hunger - 50);
+  return out.to(me.id, `${capitalize(t.name)} seems ${moodWord(t.npc.mind!.mood)} about that.`);
+}
 
 const wield: Handler = (s, me, args, { now }, verb) => {
   const i = s.find(args.trim(), carriedBy(s, me));
@@ -1147,7 +1158,7 @@ const claim: Handler = (s, me, args, { now }) => {
 
 // ---------- NPCs: talking, quests, trading, taming ----------
 
-const talk: Handler = (s, me, args) => {
+const talk: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
   if (!t) return ask(me, "talk", "Talk to whom?", args);
   if (!isAwake(t) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
@@ -1180,8 +1191,10 @@ const talk: Handler = (s, me, args) => {
     }
   }
   const lines = t.npc?.talk;
-  if (lines?.length) return out.to(me.id, `${capitalize(t.name)} says: ${s.rng.pick(lines)}`);
-  return out.to(me.id, `${capitalize(t.name)} has nothing to say to you.`);
+  const mood = mindLine(s, t, now);
+  if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
+  if (lines?.length) return out.to(me.id, `${mood ? mood + "\n" : ""}${capitalize(t.name)} says: ${s.rng.pick(lines)}`);
+  return out.to(me.id, mood || `${capitalize(t.name)} has nothing to say to you.`);
 };
 
 function reward(s: AreaState, me: Entity, def: QuestDef): Out {
@@ -1434,7 +1447,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   }
   if (input.startsWith("@")) {
     if (!ctx.admin) return say("You don't have admin powers.", me);
-    return runAdmin(s, me, input, { now: ctx.now, areaIds: ctx.admin.areaIds });
+    return runAdmin(s, me, input, { now: ctx.now, areaIds: ctx.admin.areaIds, check: ctx.admin.check });
   }
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;

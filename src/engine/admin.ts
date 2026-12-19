@@ -3,6 +3,8 @@
 // deployed game has no admins unless you add one). Every use is logged as an
 // "admin" event in the area's log.
 
+import { GOALS, describeMind, feel, moodWord, setGoal } from "./minds";
+import type { GoalKind } from "./types";
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import { advance } from "./sim";
@@ -13,6 +15,8 @@ export interface AdminCtx {
   now: number;
   /** Area ids the admin can teleport to. */
   areaIds: string[];
+  /** World data check, supplied by the host (it knows the whole world). */
+  check?: () => string[];
 }
 
 export const ADMIN_HELP = `Admin commands:
@@ -24,6 +28,10 @@ export const ADMIN_HELP = `Admin commands:
   @goto <area id>            teleport
   @advance <hours>           let time pass in this area (needs, decay, wildlife, respawns)
   @reset                     clear NPCs and items here (players and their gear stay) and respawn
+  @mind <npc>                show an NPC's mood, drives, goal and memories
+  @goal <npc> <goal> [hours] set an NPC's goal (idle wander patrol scavenge eat rest flee hunt trade socialize follow go_home)
+  @mood <npc> <+/-n>         nudge an NPC's mood
+  @check                     check world data for mismatches (descriptions, exits, reachability)
   @templates                 list templates
   @areas                     list area ids`;
 
@@ -40,6 +48,12 @@ export function advanceArea(s: AreaState, hours: number): void {
     if (e.decay) e.decay.startedAt -= dt;
     if (e.conditions?.unconsciousUntil !== undefined) e.conditions.unconsciousUntil -= dt;
     if (e.npc?.produces?.lastAt !== undefined) e.npc.produces.lastAt -= dt;
+    const m = e.npc?.mind;
+    if (m) {
+      if (m.updatedAt !== undefined) m.updatedAt -= dt;
+      if (m.movedAt !== undefined) m.movedAt -= dt;
+      if (m.goal?.until !== undefined) m.goal.until -= dt;
+    }
     s.touch(e);
   }
   for (const k of Object.keys(s.spawnClock)) s.spawnClock[k] = s.spawnClock[k]! - dt;
@@ -132,6 +146,34 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       s.initialized = false;
       log("reset the area");
       return reply("The area resets around you.");
+    }
+    case "mind": {
+      const t = s.find(rest.join(" "), s.here().filter((e) => e.kind === "npc"));
+      if (!t) return reply("No NPC by that name here.");
+      const d = describeMind(s, t, ctx.now);
+      return reply(Object.entries(d).map(([k, v]) => `  ${k.padEnd(12)} ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n"));
+    }
+    case "goal": {
+      const hours = /^\d+(\.\d+)?$/.test(rest[rest.length - 1] ?? "") ? Number(rest.pop()) : 2;
+      const goal = (rest.pop() ?? "").toLowerCase() as GoalKind;
+      if (!GOALS.includes(goal)) return reply(`Goals: ${GOALS.join(", ")}`);
+      const t = s.find(rest.join(" "), s.here().filter((e) => e.kind === "npc"));
+      if (!t) return reply("No NPC by that name here.");
+      setGoal(s, t, goal, ctx.now, { hours, by: "admin" });
+      log(`set ${t.name}'s goal to ${goal} for ${hours}h`);
+      return reply(`${capitalize(t.name)} will ${goal.replace("_", " ")} for ${hours} game hours.`);
+    }
+    case "mood": {
+      const delta = Number(rest.pop());
+      const t = s.find(rest.join(" "), s.here().filter((e) => e.kind === "npc"));
+      if (!t || !Number.isFinite(delta)) return reply("Usage: @mood <npc> <+/-n>");
+      feel(s, t, delta, "admin nudge", ctx.now);
+      log(`nudged ${t.name}'s mood by ${delta}`);
+      return reply(`${capitalize(t.name)} now feels ${moodWord(t.npc!.mind!.mood)} (${t.npc!.mind!.mood}).`);
+    }
+    case "check": {
+      const issues = ctx.check ? ctx.check() : [];
+      return reply(issues.length ? `${issues.length} issue(s):\n${issues.map((i) => `  - ${i}`).join("\n")}` : "World data looks consistent.");
     }
     case "templates":
       return reply(Object.entries(TEMPLATES).map(([id, t]) => `  ${id.padEnd(16)} ${t.kind.padEnd(5)} ${t.name}`).join("\n"));

@@ -1,0 +1,441 @@
+/**
+ * NPC minds: personality, drives, mood and goals, so NPCs act on their own.
+ *
+ * Cheap by design: an NPC only thinks during an area tick (which only runs while players are
+ * there), at most every config.minds.thinkEveryMs, and drives are updated lazily from elapsed
+ * game time. Each thought scores the goals its role allows, keeps the current goal unless a new
+ * one is clearly better, and takes one small step (move, pick something up, eat, chat, rest).
+ * Everything it does is an ordinary message and event, so players see it and the area remembers.
+ *
+ * The game master reads describeMind() and nudges NPCs with setGoal() and feel().
+ */
+import { HOUR, MINUTE } from "./config";
+import { attack } from "./combat";
+import { t } from "./markup";
+import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import type { Entity, Exit, Goal, GoalKind, Mind, Personality } from "./types";
+
+export const GOALS: GoalKind[] = ["idle", "wander", "patrol", "scavenge", "eat", "rest", "flee", "hunt", "trade", "socialize", "follow", "go_home"];
+
+export interface Profile {
+  personality: Personality;
+  roams: boolean;
+  goals: GoalKind[];
+}
+
+/** Behaviour by role. Templates can override with npc.personality, npc.roams and npc.idle. */
+export const PROFILES: Record<string, Profile> = {
+  raider: {
+    personality: { bravery: 0.7, greed: 0.8, sociability: 0.6, wanderlust: 0.5, aggression: 0.8, baseMood: -10 },
+    roams: true, goals: ["idle", "patrol", "scavenge", "follow", "rest", "flee", "eat", "go_home"],
+  },
+  survivor: {
+    personality: { bravery: 0.3, greed: 0.4, sociability: 0.7, wanderlust: 0.4, aggression: 0.1, baseMood: 0 },
+    roams: true, goals: ["idle", "wander", "scavenge", "socialize", "rest", "flee", "eat", "go_home"],
+  },
+  trader: {
+    personality: { bravery: 0.4, greed: 0.9, sociability: 0.8, wanderlust: 0.6, aggression: 0.1, baseMood: 20 },
+    roams: true, goals: ["idle", "trade", "wander", "socialize", "rest", "flee", "eat", "go_home"],
+  },
+  guard: {
+    personality: { bravery: 0.9, greed: 0.2, sociability: 0.5, wanderlust: 0, aggression: 0.4, baseMood: 10 },
+    roams: false, goals: ["idle", "socialize", "rest", "eat"],
+  },
+  predator: {
+    personality: { bravery: 0.6, greed: 0.2, sociability: 0.5, wanderlust: 0.3, aggression: 0.7, baseMood: -20 },
+    roams: true, goals: ["idle", "hunt", "wander", "follow", "rest", "flee", "eat", "go_home"],
+  },
+  prey: {
+    personality: { bravery: 0.1, greed: 0, sociability: 0.3, wanderlust: 0, aggression: 0, baseMood: 0 },
+    roams: false, goals: ["idle", "eat", "rest", "flee"],
+  },
+  livestock: {
+    personality: { bravery: 0.1, greed: 0, sociability: 0.5, wanderlust: 0, aggression: 0, baseMood: 10 },
+    roams: false, goals: ["idle", "eat", "rest"],
+  },
+};
+
+const DEFAULT_PROFILE = PROFILES.survivor!;
+
+/** Things people say or do when idle, by role (templates can add their own with npc.idle). */
+const IDLE: Record<string, string[]> = {
+  raider: ["spits on the ground", "picks at a rusty blade", "laughs at something only they heard", "eyes your pack"],
+  survivor: ["hums tunelessly", "checks their boots for holes", "stares at the sky", "counts a handful of scrap"],
+  trader: ["rearranges their wares", "polishes a tin can until it shines", "calls out, \"Good prices, fair trades!\""],
+  guard: ["watches the road", "leans on the barricade", "adjusts their armband"],
+  predator: ["sniffs the air", "growls low", "circles restlessly"],
+  prey: ["nibbles at weeds", "freezes, ears up", "grooms itself"],
+  livestock: ["pecks at the dirt", "clucks contentedly", "fluffs up"],
+};
+
+const GOAL_SAYS: Partial<Record<GoalKind, string>> = {
+  patrol: "\"Just walking the beat. Keep your hands where I can see them.\"",
+  scavenge: "\"Looking for anything worth keeping.\"",
+  wander: "\"Thinking of moving on. Nothing keeps a person in one place for long.\"",
+  trade: "\"Buying and selling. Take a look, 'list'.\"",
+  rest: "\"Need to sit a while. Still sore.\"",
+  eat: "\"Haven't eaten since yesterday.\"",
+  go_home: "\"Heading back to my patch before dark.\"",
+  socialize: "\"Good to see a face that isn't trying to kill me.\"",
+  flee: "\"Not now! Not here!\"",
+};
+
+export function profileOf(npc: Entity): Profile {
+  const base = PROFILES[npc.npc?.role ?? ""] ?? DEFAULT_PROFILE;
+  return {
+    personality: { ...base.personality, ...npc.npc?.personality },
+    roams: npc.npc?.roams ?? base.roams,
+    goals: base.goals,
+  };
+}
+
+function homeOf(npc: Entity, state: AreaState): string {
+  const sp = npc.npc?.spawnedBy;
+  return sp ? sp.split(":")[0]! : state.area.id;
+}
+
+export function ensureMind(state: AreaState, npc: Entity, now: number): Mind {
+  const n = npc.npc!;
+  if (!n.mind) {
+    const p = profileOf(npc).personality;
+    n.mind = { mood: p.baseMood, fear: 0, hunger: 20, boredom: Math.round(state.rng.next() * 40), home: homeOf(npc, state), trail: [], updatedAt: now };
+    state.touch(npc);
+  }
+  return n.mind;
+}
+
+/** Drives drift with game time: hunger and boredom rise, fear fades, mood returns to normal. */
+function updateDrives(state: AreaState, npc: Entity, now: number): void {
+  const m = ensureMind(state, npc, now);
+  const cfg = state.config.minds;
+  const p = profileOf(npc).personality;
+  const hours = Math.max(0, (now - (m.updatedAt ?? now)) / HOUR);
+  if (hours <= 0) return;
+  m.hunger = clamp(m.hunger + cfg.hungerPerHour * hours, 0, 100);
+  m.boredom = clamp(m.boredom + cfg.boredomPerHour * hours * (0.3 + p.wanderlust), 0, 100);
+  m.fear = clamp(m.fear - cfg.fearDecayPerHour * hours, 0, 100);
+  const pull = cfg.moodRecoverPerHour * hours;
+  m.mood = m.mood > p.baseMood ? Math.max(p.baseMood, m.mood - pull) : Math.min(p.baseMood, m.mood + pull);
+  m.updatedAt = now;
+}
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+/** Shift an NPC's mood (and remember why). Used by the engine and the game master. */
+export function feel(state: AreaState, npc: Entity, delta: number, why: string, now: number): void {
+  if (!npc.npc) return;
+  const m = ensureMind(state, npc, now);
+  m.mood = clamp(Math.round(m.mood + delta), -100, 100);
+  m.memories = [...(m.memories ?? []), { at: now, text: why, delta }].slice(-5);
+  state.touch(npc);
+}
+
+/** Called when an NPC is hit: mood drops, fear rises (less for the brave). */
+export function onHurt(state: AreaState, npc: Entity, by: Entity, now: number): void {
+  if (!npc.npc) return;
+  const m = ensureMind(state, npc, now);
+  const p = profileOf(npc).personality;
+  m.fear = clamp(m.fear + state.config.minds.fearPerHit * (1.2 - p.bravery), 0, 100);
+  feel(state, npc, state.config.minds.moodHurt, `hurt by ${by.name}`, now);
+}
+
+/** Called when an NPC dies: others of its kind here take it badly. */
+export function onDeath(state: AreaState, dead: Entity, now: number): void {
+  for (const o of state.here()) {
+    if (o.id === dead.id || o.kind !== "npc" || !isAlive(o) || !o.npc) continue;
+    if (o.npc.role !== dead.npc?.role) continue;
+    const m = ensureMind(state, o, now);
+    m.fear = clamp(m.fear + 20 * (1.2 - profileOf(o).personality.bravery), 0, 100);
+    feel(state, o, state.config.minds.moodAllyDied, `saw ${dead.name} die`, now);
+  }
+}
+
+export function moodWord(mood: number): string {
+  if (mood <= -60) return "furious";
+  if (mood <= -25) return "sullen";
+  if (mood < -5) return "wary";
+  if (mood < 15) return "calm";
+  if (mood < 50) return "content";
+  return "cheerful";
+}
+
+/** Set a goal from outside the engine's own choice (game master or admin). Held for `hours` of game time. */
+export function setGoal(state: AreaState, npc: Entity, kind: GoalKind, now: number, opts: { target?: string; hours?: number; by?: Goal["by"]; note?: string } = {}): boolean {
+  if (!npc.npc) return false;
+  const m = ensureMind(state, npc, now);
+  m.goal = { kind, target: opts.target, since: now, until: opts.hours ? now + opts.hours * HOUR : undefined, by: opts.by ?? "engine", note: opts.note };
+  state.touch(npc);
+  return true;
+}
+
+/** A compact, readable summary for admins and the game master. */
+export function describeMind(state: AreaState, npc: Entity, now: number): Record<string, unknown> {
+  const m = ensureMind(state, npc, now);
+  updateDrives(state, npc, now);
+  return {
+    id: npc.id, name: npc.name, role: npc.npc?.role, mood: Math.round(m.mood), feels: moodWord(m.mood),
+    fear: Math.round(m.fear), hunger: Math.round(m.hunger), boredom: Math.round(m.boredom),
+    goal: m.goal ? `${m.goal.kind}${m.goal.target ? ` → ${m.goal.target}` : ""}${m.goal.by && m.goal.by !== "engine" ? ` (set by ${m.goal.by})` : ""}` : "none",
+    home: m.home, trail: m.trail ?? [], personality: profileOf(npc).personality,
+    memories: (m.memories ?? []).map((x) => `${x.text} (${x.delta > 0 ? "+" : ""}${x.delta})`),
+  };
+}
+
+/** What talking to an NPC adds: how they seem, and what they're up to. */
+export function mindLine(state: AreaState, npc: Entity, now: number): string {
+  if (!npc.npc || !isPerson(npc)) return "";
+  const m = ensureMind(state, npc, now);
+  const says = m.goal ? GOAL_SAYS[m.goal.kind] : undefined;
+  return `${capitalize(npc.name)} seems ${moodWord(m.mood)}.${says ? ` ${says}` : ""}`;
+}
+
+function isPerson(npc: Entity): boolean {
+  return ["raider", "survivor", "trader", "guard"].includes(npc.npc?.role ?? "");
+}
+
+// ---------------------------------------------------------------------------
+// Thinking
+
+interface Seen {
+  hpFrac: number;
+  threatened: boolean;
+  food?: Entity;
+  loot?: Entity;
+  prey?: Entity;
+  leader?: Entity;
+  company: Entity[];
+  playersHere: number;
+  atHome: boolean;
+  trail: number;
+  canMove: boolean;
+}
+
+function look(state: AreaState, npc: Entity, now: number): Seen {
+  const m = npc.npc!.mind!;
+  const prof = profileOf(npc);
+  const here = state.here().filter((e) => e.id !== npc.id);
+  const awake = (e: Entity) => isAlive(e) && isAwake(e, now);
+  const hp = npc.stats ? npc.stats.hp / npc.stats.maxHp : 1;
+  const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
+    (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && e.npc?.temper === "aggressive" && e.npc.role !== npc.npc?.role && !e.conditions?.bound));
+  const food = state.contents(npc.id).find((i) => i.food);
+  const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields);
+  const prey = npc.npc?.role === "predator" ? here.find((e) => e.kind === "npc" && awake(e) && e.npc?.role === "prey") : undefined;
+  const leader = here.find((e) => e.kind === "npc" && awake(e) && !e.conditions?.bound && e.npc?.template === npc.npc?.template &&
+    e.id < npc.id && e.npc?.mind?.goal?.kind !== "follow" && profileOf(e).roams);
+  const company = here.filter((e) => awake(e) && (e.kind === "player" ? !!e.player?.online : e.kind === "npc" && isPerson(e) && e.npc?.temper !== "aggressive"));
+  const minStay = state.config.minds.minStayMinutes * MINUTE;
+  return {
+    hpFrac: hp, threatened, food, loot, prey, leader, company,
+    playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id).length,
+    atHome: m.home === state.area.id, trail: m.trail?.length ?? 0,
+    canMove: prof.roams && !npc.npc?.owner && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
+  };
+}
+
+function exitsFor(state: AreaState, npc: Entity): Exit[] {
+  const hostile = npc.npc?.temper === "aggressive";
+  return state.area.exits.filter((x) => !x.needsPeople && !(hostile && state.neighbourSafe[x.to]));
+}
+
+function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, maxTrail: number): number {
+  switch (kind) {
+    case "flee": return (m.fear / 100) * (1.2 - p.bravery) + (s.hpFrac < 0.35 ? 0.8 - p.bravery * 0.5 : 0) + (s.threatened ? 0.2 * (1 - p.bravery) : 0);
+    case "rest": return s.hpFrac < 0.7 ? (1 - s.hpFrac) * 0.8 : 0.02;
+    case "eat": return (s.food || ["prey", "livestock"].includes(npc.npc?.role ?? "")) && m.hunger > 40 ? m.hunger / 100 : 0;
+    case "scavenge": return s.loot ? 0.3 + p.greed * 0.5 : (m.hunger > 60 && !s.food ? 0.45 : 0);
+    case "wander": return s.canMove ? p.wanderlust * (m.boredom / 100) : 0;
+    case "patrol": return s.canMove ? p.aggression * 0.2 + p.wanderlust * (m.boredom / 120) : 0;
+    case "hunt": return s.prey ? p.aggression * 0.6 + m.hunger / 200 : 0;
+    case "trade": return s.playersHere ? 0.55 : 0;
+    case "socialize": return s.company.length ? p.sociability * (0.2 + m.boredom / 200) : 0;
+    case "follow": return s.leader && p.sociability > 0.4 ? p.sociability * 0.5 : 0;
+    case "go_home": return !s.atHome && s.canMove ? (s.trail / Math.max(1, maxTrail)) * 0.8 + (s.hpFrac < 0.5 ? 0.3 : 0) : 0;
+    case "idle": return 0.15;
+  }
+}
+
+/** One thought: maybe update the goal, then take one step toward it. */
+export function think(state: AreaState, npc: Entity, now: number, realNow: number): Out {
+  const out = new Out();
+  const cfg = state.config.minds;
+  if (!cfg.enabled || !npc.npc || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) return out;
+  const m = ensureMind(state, npc, now);
+  if (m.thoughtAt !== undefined && realNow - m.thoughtAt < cfg.thinkEveryMs) return out;
+  m.thoughtAt = realNow + Math.round(state.rng.next() * cfg.thinkEveryMs * 0.5);
+  updateDrives(state, npc, now);
+  state.touch(npc);
+
+  const prof = profileOf(npc);
+  const seen = look(state, npc, now);
+  const inFight = !!state.get(npc.attrs?.target as string | undefined)?.loc && state.get(npc.attrs?.target as string)!.loc.area === state.area.id;
+
+  // Keep an imposed goal (GM, admin) until it runs out.
+  const held = m.goal && m.goal.until !== undefined && m.goal.until > now;
+  if (!held) {
+    let best: GoalKind = "idle";
+    let bestScore = -1;
+    for (const g of prof.goals) {
+      if (inFight && g !== "flee") continue;
+      const sc = score(g, seen, m, prof.personality, npc, cfg.maxTrail) + state.rng.next() * 0.05;
+      if (sc > bestScore) { best = g; bestScore = sc; }
+    }
+    // In a fight, only a real scare makes it run; otherwise fighting is npcTurn's job.
+    if (inFight && (best !== "flee" || bestScore < 0.5)) return out;
+    const cur = m.goal?.kind;
+    const curScore = cur && prof.goals.includes(cur) ? score(cur, seen, m, prof.personality, npc, cfg.maxTrail) : -1;
+    if (!cur || best === cur || bestScore > curScore + cfg.stickiness || curScore <= 0) {
+      if (best !== cur) {
+        m.goal = { kind: best, since: now, target: best === "follow" ? seen.leader?.id : best === "hunt" ? seen.prey?.id : undefined };
+        out.event({ type: "goal", at: now, actor: npc.id, text: `${npc.name} decided to ${best.replace("_", " ")}`, data: { goal: best } });
+      }
+    }
+  }
+  return out.merge(act(state, npc, m.goal?.kind ?? "idle", seen, now, realNow));
+}
+
+function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: number, realNow: number): Out {
+  const out = new Out();
+  const m = npc.npc!.mind!;
+  const name = capitalize(npc.name);
+  const cfg = state.config.minds;
+  switch (goal) {
+    case "flee": {
+      const exits = exitsFor(state, npc);
+      const exit = state.rng.pick(exits);
+      if (!exit || !profileOf(npc).roams) {
+        out.room(`${name} cowers, looking for a way out.`);
+        return out;
+      }
+      if (npc.attrs) delete npc.attrs.target;
+      return out.merge(moveNpc(state, npc, exit, now, "flees"));
+    }
+    case "eat": {
+      if (seen.food) {
+        state.consume(npc.id, seen.food.template!, 1);
+        m.hunger = 0;
+        feel(state, npc, cfg.moodEat, `ate ${seen.food.name}`, now);
+        out.room(`${name} eats ${seen.food.name}.`);
+        out.event({ type: "eat", at: now, actor: npc.id, text: `${npc.name} ate ${seen.food.name}` });
+      } else if (["prey", "livestock"].includes(npc.npc?.role ?? "")) {
+        m.hunger = 0;
+        if (state.rng.next() < 0.5) out.room(`${name} grazes.`);
+      }
+      return out;
+    }
+    case "scavenge": {
+      if (seen.loot) {
+        state.touch(seen.loot);
+        seen.loot.loc = { in: npc.id };
+        state.touch(seen.loot);
+        m.boredom = Math.max(0, m.boredom - 10);
+        out.room(`${name} picks up ${seen.loot.name}.`);
+        out.event({ type: "take", at: now, actor: npc.id, target: seen.loot.id, text: `${npc.name} took ${seen.loot.name}` });
+        return out;
+      }
+      return seen.canMove ? out.merge(wanderStep(state, npc, now, "heads")) : out;
+    }
+    case "wander":
+    case "patrol":
+      if (!seen.canMove) return out;
+      return out.merge(wanderStep(state, npc, now, goal === "patrol" ? "stalks off" : "wanders"));
+    case "go_home": {
+      const back = m.trail?.[m.trail.length - 1];
+      const exit = state.area.exits.find((x) => x.to === back) ?? state.area.exits.find((x) => x.to === m.home);
+      if (!exit || !seen.canMove) return out;
+      return out.merge(moveNpc(state, npc, exit, now, "heads"));
+    }
+    case "hunt": {
+      const prey = state.get(m.goal?.target) ?? seen.prey;
+      if (!prey || prey.loc.area !== state.area.id || !isAlive(prey)) {
+        if (m.goal) m.goal.target = undefined;
+        return out;
+      }
+      const o = attack(state, npc, prey, now);
+      if (!isAlive(prey) || !state.entities.has(prey.id)) {
+        m.hunger = 0;
+        feel(state, npc, cfg.moodEat, `caught ${prey.name}`, now);
+      }
+      return out.merge(o);
+    }
+    case "trade":
+      if (state.rng.next() < cfg.idleChatter * 2) out.room(`${name} calls out, "Trading! Hides, scrap, the good stuff. 'list' to see."`);
+      return out;
+    case "socialize": {
+      const other = state.rng.pick(seen.company);
+      if (!other) return out;
+      m.boredom = Math.max(0, m.boredom - 15);
+      feel(state, npc, cfg.moodChat, `talked with ${other.name}`, now);
+      if (state.rng.next() < 0.5) {
+        const line = other.kind === "player" ? `${name} nods to ${other.name}.` : `${name} swaps news with ${other.name}.`;
+        out.room(line);
+        out.event({ type: "emote", at: now, actor: npc.id, target: other.id, text: line });
+      }
+      return out;
+    }
+    case "follow":
+      // Followers move with their leader (see moveNpc); nothing to do on their own.
+      return out;
+    case "rest":
+      if (!m.goal?.note) {
+        out.room(`${name} sits down to catch their breath.`);
+        if (m.goal) m.goal.note = "resting";
+      }
+      return out;
+    case "idle": {
+      if (state.rng.next() >= cfg.idleChatter) return out;
+      const lines = npc.npc?.idle ?? IDLE[npc.npc?.role ?? ""] ?? [];
+      const line = state.rng.pick(lines);
+      if (line) out.room(t("npc", `${name} ${line}.`));
+      return out;
+    }
+  }
+}
+
+function wanderStep(state: AreaState, npc: Entity, now: number, verb: string): Out {
+  const m = npc.npc!.mind!;
+  const cfg = state.config.minds;
+  let exits = exitsFor(state, npc);
+  // Don't stray too far: past maxTrail, only head back.
+  if ((m.trail?.length ?? 0) >= cfg.maxTrail) exits = exits.filter((x) => x.to === m.trail![m.trail!.length - 1]);
+  const exit = state.rng.pick(exits);
+  return exit ? moveNpc(state, npc, exit, now, verb) : new Out();
+}
+
+/** Move an NPC (and anyone following it) through an exit. */
+export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, verb: string): Out {
+  const out = new Out();
+  const m = ensureMind(state, npc, now);
+  const movers = [npc, ...state.here().filter((e) => e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === npc.id && isAwake(e, now) && !e.conditions?.bound)];
+  for (const e of movers) {
+    const em = ensureMind(state, e, now);
+    const trail = em.trail ?? [];
+    if (trail[trail.length - 1] === exit.to) trail.pop();
+    else trail.push(state.area.id);
+    em.trail = trail.slice(-6);
+    em.movedAt = now;
+    em.boredom = Math.max(0, em.boredom - 30);
+    if (em.goal?.kind === "rest") em.goal.note = undefined;
+    const sp = e.npc?.spawnedBy;
+    if (sp && sp.startsWith(`${state.area.id}:`)) state.away[e.id] = { key: sp, at: now };
+    state.touch(e);
+    out.room(e === npc ? `${capitalize(e.name)} ${verb} ${exit.dir}.` : `${capitalize(e.name)} follows ${npc.name} ${exit.dir}.`);
+    out.event({ type: "leave", at: now, actor: e.id, text: `${e.name} left ${exit.dir}`, data: { to: exit.to } });
+    out.transfers.push({ entity: e.id, to: exit.to, dir: exit.dir });
+  }
+  void m;
+  return out;
+}
+
+/** An NPC arrived here: if it's home, it stops counting as away. */
+export function onArrive(state: AreaState, npc: Entity): void {
+  const m = npc.npc?.mind;
+  if (!m) return;
+  if (m.home === state.area.id) {
+    delete state.away[npc.id];
+    m.trail = [];
+    if (m.goal?.kind === "go_home") m.goal = undefined;
+  }
+}
