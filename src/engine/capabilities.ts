@@ -11,7 +11,7 @@ import type { Entity } from "./types";
 
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "food" | "drink" | "fuel" | "fire"
-  | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power";
+  | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency";
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
   blade: { label: "a blade", doesWhat: "cuts: skin and butcher carcasses, slash and stab" },
@@ -31,6 +31,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   hide: { label: "animal hide", doesWhat: "crafting material, sells well" },
   material: { label: "crafting material", doesWhat: "used in recipes ('recipes')" },
   power: { label: "a power source", doesWhat: "makes electricity (for a base, later)" },
+  currency: { label: "money", doesWhat: "spends as money where it's taken ('wallet')" },
 };
 
 /** Tags templates declare beyond what their components imply. */

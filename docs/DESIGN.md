@@ -596,14 +596,33 @@ generated back-story (past, wants, fears) from tables seeded by their id, shown 
 game master. Authoring: `npm run dialog -- list | show <id> | check | play <id> | new <id> [name]`; `check`
 also runs inside the world validator, catching unreachable nodes, missing targets and unknown quests or items.
 
-### Money (src/engine/economy.ts)
-Scrap is the currency. A trader sells at base value x 1.5 and buys at x 0.5. Each unit below the trader's normal
-stock (4) adds 10% and each above takes 10% off, within 0.7 to 1.6; stock refills slowly (a quarter unit per
-game hour). A happy trader gives up to 10% off, a sour one charges up to 10% more (and pays less). World flags
-`economy:prices` and `price:<item>` scale everything, for plots and the game master. Commands: `list`, `buy [N]`,
-`sell`, `value`, `barter <yours> for <theirs>` (the difference is paid in scrap), `wallet`. Odd jobs: `work` at
-camps and the fish market pays 6 scrap + 1 per level for a two-hour shift, costs 15 energy, gives 3 XP, and can
-be repeated every 4 game hours.
+### Money (src/engine/currencies.ts, src/engine/economy.ts)
+US dollars are the main currency (Will, 2026-12-19), but scrap and 9mm rounds trade as money too. Every
+currency is a stackable item, so it can be dropped, stashed and looted. Prices are worked out in value units (an
+item's `value`) and turned into money at local rates:
+
+    worth of one unit here = base rate x local trust x stability x currency flag x daily drift
+
+- Base rates: $1 = 0.2, 1 scrap = 1, one 9mm round = 3 (so a can of beans is about $29 or 6 scrap).
+- Local trust, per region, in `config.money.accepted` (favourite first): Old Town takes dollars and scrap; Riverside
+  dollars (0.9), scrap and rounds; the Interstate prizes dollars (1.1) and rounds (1.2); the Marsh prefers scrap
+  and takes dollars at 0.6. A region that doesn't list a currency won't take it. A trader can override with
+  `attrs.accepts`.
+- Stability: world flag `economy:stability` (1 normal, 0 collapse). Dollars (volatility 1) lose worth with it;
+  scrap (0.2) barely moves; rounds (0.5) in between. `currency:<id>` scales one currency, for plots and the GM.
+- Daily drift: up to 5% x volatility, deterministic per game day.
+
+A trader sells at value x 1.5 and buys at x 0.5. Each unit below the trader's normal stock (4) adds 10% and each
+above takes 10% off, within 0.7 to 1.6; stock refills slowly. A happy trader gives up to 10% off, a sour one
+charges up to 10% more. `economy:prices` and `price:<item>` scale prices.
+
+Paying: the currency you name (`buy rope with scrap`), else the first local currency you have enough of, else a
+mix (favourite first). Being paid: the local favourite, or the one you name (`sell hide for scrap`). `exchange 20
+dollars for scrap` changes money at a trader, who keeps 10%. `wallet` shows each currency and what it is worth
+locally. Fares in money can be paid in any local currency. Odd jobs (`work`) pay 6 + 1/level value units in the
+local favourite for a two-hour shift. New characters start with $60 and 5 scrap; characters saved before
+dollars existed keep their scrap, which still spends everywhere it did. Money is not lost when you are
+knocked out (`money.loseWhenDowned`, default 0; players are downed, never killed).
 
 ### Small missions
 Five short local quests, all offered in conversation: the ferryman's nets (bring 2 rope, earn a free ferry pass),
@@ -616,8 +635,9 @@ flags, which conversations and exits read.
 "not understood", crashes and junk output (`undefined`, `NaN`). It runs as part of `npm test`.
 
 ### Defaults chosen while Will was away (all in config.ts unless noted)
-- Scrap is the only currency; prices as above (markup 1.5, buyback 0.5, scarcity 10% per unit, mood 10%).
-- Odd jobs: 6 + 1/level scrap per two-hour shift, 15 energy, 4 game hour cooldown; only at hubs and areas tagged `jobs`.
+- Dollars primary, scrap and rounds as barter money (Will's call); rates and regional trust as above. Defaults
+  chosen: the Marsh prefers scrap; exchange cut 10%; start with $60 + 5 scrap; no money lost when downed.
+- Odd jobs: 6 + 1/level value units (about $30) per two-hour shift, 15 energy, 4 game hour cooldown; only at hubs and areas tagged `jobs`.
 - Ferry to the marsh: 2 scrap each way, waived by the ferryman's pass (world.ts).
 - Overland legs cost 8 energy, 4 hunger and 5 thirst per hour walked.
 - NPCs think every 15 s only while players are present; minimum stay 20 game minutes before wandering on.
@@ -778,7 +798,7 @@ limit cannot stop the game.
 9. **Time scale:** is 4x (a game day every 6 real hours) right, and should needs keep pausing while offline?
 10. **Fast travel:** is a 30 minute real-time cooldown the right limit, or should travel cost an item (fuel, a ferry ticket) instead?
 11. **Name and lore:** is "Rebuild" the final name, and how much of the Collapse should be explained versus left to the GM and players?
-12. **Money:** is scrap-only right, or do you want a second, rarer currency (fuel, ammo) for big purchases? Should money be lost on death?
+12. **Money:** dollars primary with barter money is decided. Should money ever be lost when downed (today: no)?
 13. **Dialogue authoring:** keep characters in TypeScript (`characters.ts`, checked by `npm run dialog -- check`), or move them to JSON/YAML files a non-programmer could edit?
 
 ## Sources (checked 2026-12-19)

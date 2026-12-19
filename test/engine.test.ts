@@ -212,11 +212,14 @@ describe("items", () => {
   it("buys and sells with a trader", () => {
     const s = area("camp_square");
     const a = player(s, "Ana");
+    const cash = s.countOf(a.id, "dollars");
     handle(s, a.id, "buy rope", ctx());
     expect(s.countOf(a.id, "rope")).toBe(1);
-    expect(s.countOf(a.id, "scrap")).toBe(15 - 12);
+    const left = s.countOf(a.id, "dollars");
+    expect(left).toBeLessThan(cash);
     handle(s, a.id, "sell rope", ctx());
-    expect(s.countOf(a.id, "scrap")).toBe(3 + 4);
+    expect(s.countOf(a.id, "dollars")).toBeGreaterThan(left);
+    expect(s.countOf(a.id, "dollars")).toBeLessThan(cash); // traders buy low and sell high
   });
 
   it("co-op crafting needs a groupmate", () => {

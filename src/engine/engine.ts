@@ -2,6 +2,7 @@
 // local server). All functions are synchronous and deterministic given the
 // AreaState's RNG.
 
+import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, runCommand, type Ctx } from "./commands";
@@ -77,7 +78,10 @@ export function newPlayer(state: AreaState, name: string, now: number): Entity {
   state.give(p, "canned_food", now);
   state.give(p, "water_bottle", now, 2);
   state.give(p, "bandage", now);
-  state.give(p, "scrap", now, 15);
+  for (const [id, n] of Object.entries(state.config.money.start)) {
+    const c = CURRENCIES[id];
+    if (c && n > 0) state.give(p, c.template, now, n);
+  }
   const knife = state.give(p, "knife", now);
   p.equipment = { weapon: knife.id };
   return p;

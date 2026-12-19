@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
@@ -262,6 +263,14 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   if (target.kind === "player") {
     out.to(target.id, `You collapse, the world going grey.\n${downedHelp(state, target, now)}`);
     out.room(`${tName} collapses, unconscious!`, target.id);
+    const lose = state.config.money.loseWhenDowned;
+    for (const c of lose > 0 ? Object.values(CURRENCIES) : []) {
+      const n = Math.floor(state.countOf(target.id, c.template) * lose);
+      if (n <= 0) continue;
+      state.consume(target.id, c.template, n);
+      state.spawn(c.template, { area: state.area.id }, now).item!.qty = n;
+      out.room(`${fmt(c.id, n)} spills from ${target.name}'s pockets.`);
+    }
   } else {
     out.room(`${tName} slumps to the ground, unconscious.`);
   }

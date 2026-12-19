@@ -32,10 +32,16 @@ const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp,
 export const TEMPLATES: Record<string, Template> = {
   // ---------- Items ----------
   scrap: {
-    kind: "item", name: "scrap", keywords: ["scrap", "money", "coins"],
+    kind: "item", name: "scrap", keywords: ["scrap", "coins"],
     desc: "Salvaged bolts, wire and circuit boards. Everyone still takes scrap.",
     item: { weight: 0, value: 1, qty: 1 },
-    attrs: { tags: ["material"] },
+    attrs: { tags: ["material", "currency"] },
+  },
+  dollars: {
+    kind: "item", name: "dollars", keywords: ["dollars", "dollar", "cash", "money", "bills", "bucks"],
+    desc: "Creased US banknotes. Still the money most people quote prices in, though nobody is sure what it's worth.",
+    item: { weight: 0, value: 0.2, qty: 1 },
+    attrs: { tags: ["currency"] },
   },
   canned_food: {
     kind: "item", name: "a dented can of beans", keywords: ["can", "beans", "food"],
@@ -96,7 +102,7 @@ export const TEMPLATES: Record<string, Template> = {
   ammo_9mm: {
     kind: "item", name: "9mm rounds", keywords: ["ammo", "rounds", "bullets", "9mm"],
     desc: "Precious brass.", item: { weight: 0, value: 3, qty: 1 },
-    attrs: { tags: ["ammo"] },
+    attrs: { tags: ["ammo", "currency"] },
   },
   leather_jacket: {
     kind: "item", name: "a scuffed leather jacket", keywords: ["jacket", "leather"],
@@ -329,7 +335,7 @@ export const RECIPES: Recipe[] = [
 
 /** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */
 export const LOOT: Record<string, string[]> = {
-  general: ["scrap", "rag", "canned_food", "water_bottle", "pipe", "firewood"],
+  general: ["scrap", "dollars", "rag", "canned_food", "water_bottle", "pipe", "firewood"],
   food: ["canned_food", "canned_food", "jerky", "water_bottle", "grain"],
   medical: ["bandage", "bandage", "rag", "water_bottle"],
   tools: ["rope", "crowbar", "pipe", "knife", "scrap"],
@@ -339,7 +345,7 @@ export const LOOT: Record<string, string[]> = {
   supplies: ["rope", "rag", "backpack", "canned_food", "fishing_line"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],
-  curios: ["scrap", "scrap", "rag"],
+  curios: ["scrap", "dollars", "dollars", "rag"],
   water: ["water_bottle", "water_bottle"],
   wild: ["firewood", "firewood", "grain", "rag"],
 };

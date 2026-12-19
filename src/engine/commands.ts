@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
@@ -259,7 +260,11 @@ const move: Handler = (s, me, args, { now }, verb) => {
     }
   }
   const fareDue = exit.fare && !(exit.fare.waivedBy && hasFlag(me, exit.fare.waivedBy)) ? exit.fare : undefined;
-  if (fareDue && s.countOf(me.id, fareDue.template) < fareDue.qty) {
+  // A fare in money can be paid in any money taken here, at local rates.
+  const fareMoney = fareDue ? currencyOfTemplate(fareDue.template) : undefined;
+  const farePay = fareDue && fareMoney ? choosePayment(s, me, fareDue.qty * fareMoney.rate, now) : undefined;
+  if (farePay && "error" in farePay) return say(`The fare: ${farePay.error}`, me);
+  if (fareDue && !fareMoney && s.countOf(me.id, fareDue.template) < fareDue.qty) {
     return say(`The fare is ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}, and you don't have it.`, me);
   }
   if (exit.overland) {
@@ -296,7 +301,10 @@ const move: Handler = (s, me, args, { now }, verb) => {
       p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
       out.to(p.id, mk("sys", `You walk for about ${h} hours. (Energy -${Math.round(o.energyPerHour * h)}, and you're hungrier and thirstier.)`));
     }
-    if (fareDue && p === me) {
+    if (farePay && !("error" in farePay) && p === me) {
+      pay(s, me, farePay);
+      out.to(me.id, `You pay the fare: ${paidText(farePay.parts)}.`);
+    } else if (fareDue && p === me) {
       s.consume(me.id, fareDue.template, fareDue.qty);
       out.to(me.id, `You pay the fare: ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}.`);
     } else if (exit.fare && p === me) {
@@ -1430,11 +1438,12 @@ const list: Handler = (s, me, _a, { now }) => {
   const lines = (t.attrs!.sells as string[]).map((id) => {
     const tpl = TEMPLATES[id]!;
     const n = Math.floor(stockOf(s, t, id));
-    return `  ${tpl.name.padEnd(32)} ${String(priceFor(s, t, id, "buy")).padStart(4)} scrap   ${n > 0 ? `(${n} in stock)` : "(sold out)"}`;
+    return `  ${tpl.name.padEnd(30)} ${priceText(s, priceFor(s, t, id, "buy"), now, t).padEnd(24)} ${n > 0 ? `(${n} in stock)` : "(sold out)"}`;
   });
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
-  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nYou have ${mk("item", `${s.countOf(me.id, "scrap")} scrap`)}.${moodNote}\n'buy <item>', 'sell <item>', 'value <item>', 'barter <yours> for <theirs>'.`, me);
+  const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
+  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
 };
 
 function wareOf(t: Entity, q: string): string | undefined {
@@ -1445,32 +1454,40 @@ function wareOf(t: Entity, q: string): string | undefined {
   });
 }
 
+/** Total paid, per currency, for a message: "$30 and 2 scrap". */
+function spentText(spent: Record<string, number>): string {
+  return Object.entries(spent).filter(([, n]) => n > 0).map(([id, n]) => fmt(id, n)).join(" and ");
+}
+
 const buy: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
   restock(s, t, now);
-  const m = /^(\d+)\s+(.+)$/.exec(args.trim());
+  const { rest, currency } = splitCurrency(args, "with");
+  const m = /^(\d+)\s+(.+)$/.exec(rest);
   const qty = m ? Math.min(20, Number(m[1])) : 1;
-  const id = wareOf(t, m ? m[2]! : args);
+  const id = wareOf(t, m ? m[2]! : rest);
   if (!id) return say(`${capitalize(t.name)} doesn't sell that. 'list' to see what they have.`, me);
   const out = new Out();
-  let bought = 0, spent = 0;
+  let bought = 0;
+  const spent: Record<string, number> = {};
   for (let k = 0; k < qty; k++) {
     if (stockOf(s, t, id) < 1) { out.to(me.id, `${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`); break; }
-    const price = priceFor(s, t, id, "buy");
-    if (s.countOf(me.id, "scrap") < price) {
-      out.to(me.id, `${bought ? "That's all you can afford. " : ""}${TEMPLATES[id]!.name} costs ${price} scrap; you have ${s.countOf(me.id, "scrap")}.`);
+    const p = choosePayment(s, me, priceFor(s, t, id, "buy"), now, t, currency);
+    if ("error" in p) {
+      out.to(me.id, `${bought ? "That's all you can afford. " : ""}${capitalize(TEMPLATES[id]!.name)}: ${p.error}`);
       break;
     }
-    s.consume(me.id, "scrap", price);
+    pay(s, me, p);
     s.give(me, id, now);
     onBought(s, t, id);
     bought++;
-    spent += price;
+    for (const x of p.parts) spent[x.id] = (spent[x.id] ?? 0) + x.amount;
   }
   if (!bought) return out;
-  out.to(me.id, `You buy ${bought > 1 ? `${bought} x ` : ""}${TEMPLATES[id]!.name} for ${spent} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id);
-  out.event({ type: "give", at: now, actor: t.id, target: me.id, text: `${me.name} bought ${bought} ${id} from ${t.name} for ${spent} scrap`, data: { trade: "buy", template: id, qty: bought, scrap: spent } });
+  const paid = spentText(spent);
+  out.to(me.id, `You buy ${bought > 1 ? `${bought} x ` : ""}${TEMPLATES[id]!.name} for ${paid}.`).room(`${me.name} trades with ${t.name}.`, me.id);
+  out.event({ type: "give", at: now, actor: t.id, target: me.id, text: `${me.name} bought ${bought} ${id} from ${t.name} for ${paid}`, data: { trade: "buy", template: id, qty: bought, spent } });
   return out;
 };
 
@@ -1478,58 +1495,99 @@ const sell: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
   restock(s, t, now);
-  const i = s.find(args.trim(), carriedBy(s, me).filter((x) => x.template !== "scrap"));
-  if (!i?.item) return say(`You aren't carrying "${args.trim()}".`, me);
+  const { rest, currency } = splitCurrency(args, "for");
+  const i = s.find(rest, carriedBy(s, me).filter((x) => !currencyOfTemplate(x.template)));
+  if (!i?.item) {
+    if (currencyOfTemplate(s.find(rest, carriedBy(s, me))?.template)) return say("That's money. To change it, 'exchange <n> <money> for <money>'.", me);
+    return say(`You aren't carrying "${rest}".`, me);
+  }
   if (s.contents(i.id).length) return say("Empty it first.", me);
-  const price = priceFor(s, t, i.template ?? "", "sell");
+  const cur = payoutCurrency(s, t, currency);
+  const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell"), cur, now, "get", t);
   s.unequipIfNeeded(me.id, i.id);
   s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
-  s.give(me, "scrap", now, price);
+  receive(s, me, cur, got, now);
   onSold(s, t, i.template ?? "");
-  return new Out().to(me.id, `You sell ${i.name} for ${price} scrap.`).room(`${me.name} trades with ${t.name}.`, me.id)
-    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${i.name} to ${t.name} for ${price} scrap`, data: { trade: "sell", template: i.template, scrap: price } });
+  const note = currency && currency !== cur ? ` (${capitalize(t.name)} doesn't deal in ${CURRENCIES[currency]?.plural ?? currency}.)` : "";
+  return new Out().to(me.id, `You sell ${i.name} for ${fmt(cur, got)}.${note}`).room(`${me.name} trades with ${t.name}.`, me.id)
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${i.name} to ${t.name} for ${fmt(cur, got)}`, data: { trade: "sell", template: i.template, currency: cur, amount: got } });
 };
 
 /** What a trader here would pay for something you carry (or what it's worth in general). */
 const appraise: Handler = (s, me, args, { now }) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i?.item) return ask(me, "value", "Value what?", args, namesOf(carriedBy(s, me)));
+  const c = currencyOfTemplate(i.template);
+  if (c) {
+    const w = worthHere(s, c.id, now) * (i.item.qty ?? 1);
+    return say(w ? `${capitalize(fmt(c.id, i.item.qty ?? 1))} is worth about ${priceText(s, w, now, undefined, "get")} here today.` : `Nobody here takes ${c.plural}.`, me);
+  }
   const t = traderHere(s, me);
   if (t) restock(s, t, now);
-  const sellP = priceFor(s, t, i.template ?? "", "sell");
-  return say(t ? `${capitalize(t.name)} would give you ${sellP} scrap for ${i.name}.` : `${capitalize(i.name)} is worth about ${sellP} scrap to a trader.`, me);
+  const v = priceFor(s, t, i.template ?? "", "sell");
+  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
 };
 
-/** Swap something of yours for something of theirs, topping up in scrap if needed. */
+/** Swap something of yours for something of theirs, settling the difference in money. */
 const barter: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to barter with.", me);
-  const m = /^(.+?)\s+for\s+(.+)$/i.exec(args.trim());
-  if (!m) return say("Barter how? 'barter <your item> for <their item>'", me);
+  const { rest, currency } = splitCurrency(args, "with");
+  const m = /^(.+?)\s+for\s+(.+)$/i.exec(rest);
+  if (!m) return say("Barter how? 'barter <your item> for <their item> [with scrap]'", me);
   restock(s, t, now);
-  const mine = s.find(m[1]!, carriedBy(s, me).filter((x) => x.template !== "scrap"));
+  const mine = s.find(m[1]!, carriedBy(s, me).filter((x) => !currencyOfTemplate(x.template)));
   if (!mine?.item) return say(`You aren't carrying "${m[1]}".`, me);
   const id = wareOf(t, m[2]!);
   if (!id || stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} doesn't have "${m[2]}" to trade.`, me);
   const give = priceFor(s, t, mine.template ?? "", "sell");
   const want = priceFor(s, t, id, "buy");
-  const topUp = Math.max(0, want - give);
-  if (s.countOf(me.id, "scrap") < topUp) return say(`${capitalize(t.name)} values your ${mine.name.replace(/^(a|an|the)\s+/, "")} at ${give} scrap; ${TEMPLATES[id]!.name} is ${want}. You'd need ${topUp} scrap on top.`, me);
+  let extra = "";
+  if (want > give) {
+    const p = choosePayment(s, me, want - give, now, t, currency);
+    if ("error" in p) return say(`${capitalize(t.name)} values your ${mine.name.replace(/^(a|an|the)\s+/, "")} below ${TEMPLATES[id]!.name}. On top: ${p.error}`, me);
+    pay(s, me, p);
+    extra = ` plus ${paidText(p.parts)}`;
+  } else if (give - want >= 0.5) {
+    const cur = payoutCurrency(s, t, currency);
+    const change = amountFor(s, give - want, cur, now, "get", t);
+    receive(s, me, cur, change, now);
+    extra = ` and get ${fmt(cur, change)} back`;
+  }
   s.unequipIfNeeded(me.id, mine.id);
   s.consume(me.id, mine.template ?? "", 1) || s.remove(mine.id);
-  if (topUp) s.consume(me.id, "scrap", topUp);
-  const change = Math.max(0, give - want);
-  if (change) s.give(me, "scrap", now, change);
   s.give(me, id, now);
   onSold(s, t, mine.template ?? "");
   onBought(s, t, id);
   return new Out()
-    .to(me.id, `You trade ${mine.name} for ${TEMPLATES[id]!.name}${topUp ? ` plus ${topUp} scrap` : change ? ` and get ${change} scrap back` : ""}.`)
+    .to(me.id, `You trade ${mine.name} for ${TEMPLATES[id]!.name}${extra}.`)
     .room(`${me.name} barters with ${t.name}.`, me.id)
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} bartered ${mine.name} for ${TEMPLATES[id]!.name}` });
 };
 
-/** Odd jobs at hubs: time and energy for scrap. */
+/** Change one currency for another with a trader, who keeps a cut. "exchange 10 scrap for dollars" */
+const exchange: Handler = (s, me, args, { now }) => {
+  const t = traderHere(s, me);
+  if (!t) return say("There's nobody here to change money with.", me);
+  const m = /^(\d+|all)?\s*(\S+)\s+(?:for|to|into)\s+(\S+)$/i.exec(args.trim().replace(/^\$(\d+)/, "$1 dollars"));
+  const from = m ? currencyFromWord(m[2]!) : undefined;
+  const to = m ? currencyFromWord(m[3]!) : undefined;
+  if (!m || !from || !to) return say(`Exchange how? 'exchange 10 scrap for dollars' (money: ${Object.values(CURRENCIES).map((c) => c.plural).join(", ")}).`, me);
+  if (from.id === to.id) return say("That's the same money.", me);
+  const have = balance(s, me, from.id);
+  const n = m[1] && m[1] !== "all" ? Number(m[1]) : have;
+  if (n <= 0 || have < n) return say(`You have ${fmt(from.id, have)}.`, me);
+  const wFrom = worthHere(s, from.id, now, t);
+  const wTo = worthHere(s, to.id, now, t);
+  if (!wFrom || !wTo) return say(`${capitalize(t.name)} won't deal in ${!wFrom ? from.plural : to.plural}.`, me);
+  const got = Math.floor((n * wFrom * (1 - s.config.money.exchangeSpread)) / wTo);
+  if (got < 1) return say(`${capitalize(fmt(from.id, n))} isn't enough to get a single ${to.name}.`, me);
+  s.consume(me.id, from.template, n);
+  receive(s, me, to.id, got, now);
+  return new Out().to(me.id, `${capitalize(t.name)} takes ${fmt(from.id, n)} and counts out ${fmt(to.id, got)}.`).room(`${me.name} changes money with ${t.name}.`, me.id);
+};
+
+/** Odd jobs at hubs: time and energy for money, paid in the local favourite currency. */
 const work: Handler = (s, me, _a, { now }) => {
   if (!s.area.tags?.includes("hub") && !s.area.tags?.includes("jobs")) return say("There's no work going here. Try a camp or village ('regions' lists them).", me);
   if (inFight(s, me, now)) return say("Not now!", me);
@@ -1544,12 +1602,13 @@ const work: Handler = (s, me, _a, { now }) => {
   (me.attrs ??= {}).workedAt = now;
   spendEnergy(s, me, cfg.energy, out);
   const level = levelFor(s, me.player?.xp ?? 0);
-  const pay = cfg.wage + cfg.wagePerLevel * (level - 1);
-  s.give(me, "scrap", now, pay);
+  const cur = payoutCurrency(s);
+  const wage = amountFor(s, cfg.wage + cfg.wagePerLevel * (level - 1), cur, now, "get");
+  receive(s, me, cur, wage, now);
   const job = jobFor(s);
-  out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", `${pay} scrap`)}.`);
+  out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", fmt(cur, wage))}.`);
   out.room(`${me.name} pitches in to ${job}.`, me.id);
-  out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${pay} scrap`, data: { wage: pay } });
+  out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${fmt(cur, wage)}`, data: { wage, currency: cur } });
   out.merge(grantXp(s, me, cfg.xp, " for honest work"));
   return out;
 };
@@ -1557,7 +1616,17 @@ const work: Handler = (s, me, _a, { now }) => {
 const mapCmd: Handler = (s, me) =>
   say(`The map panel shows the places you've been. From ${s.area.name}: ${exitList(s, me)}.`, me);
 
-const wallet: Handler = (s, me) => say(`You have ${mk("item", `${s.countOf(me.id, "scrap")} scrap`)}. Earn more with 'work' at a camp, quests, or selling.`, me);
+const wallet: Handler = (s, me, _a, { now }) => {
+  const ok = accepted(s);
+  const rows = Object.values(CURRENCIES).filter((c) => balance(s, me, c.id) > 0 || ok.some(([id]) => id === c.id)).map((c) => {
+    const n = balance(s, me, c.id);
+    const w = worthHere(s, c.id, now);
+    const usd = w && c.id !== PRIMARY ? ` (about ${fmt(PRIMARY, Math.floor((n * w) / (worthHere(s, PRIMARY, now) || CURRENCIES[PRIMARY]!.rate)))} here)` : "";
+    return `  ${fmt(c.id, n).padEnd(16)}${w ? usd : " (not taken here)"}`.trimEnd();
+  });
+  const takes = ok.map(([id, trust]) => `${CURRENCIES[id]!.plural}${trust < 0.95 ? " (at a discount)" : trust > 1.05 ? " (prized)" : ""}`).join(", ");
+  return say(`Your money:\n${rows.join("\n")}\nAround here they take ${takes}. Earn more with 'work' at a camp, quests, or selling.`, me);
+};
 
 const tame: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
@@ -1662,8 +1731,9 @@ const HELP = `Commands:
              bandage [name], revive <name>, pvp on|off
   Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
   People:    talk <npc> (then type a number to answer, 0 or 'bye' to leave), accept
-  Money:     wallet, list, buy [N] <item>, sell <item>, value <item>, barter <yours> for <theirs>,
-             work (odd jobs at camps; pays scrap). Prices rise when a trader runs low.
+  Money:     wallet, list, buy [N] <item> [with scrap], sell <item> [for cash], value <item>,
+             barter <yours> for <theirs>, exchange <n> <money> for <money>, work (odd jobs at camps)
+             Dollars are the main money; scrap and 9mm rounds work too, at rates that vary by region.
   Making:    recipes, craft/make/build <thing> (e.g. 'build fire', 'craft knife'), tame <animal>
   Wild:      hunt [animal] (track and strike from cover), skin/butcher <carcass>, cook [food|all], fish
   Items+:    loot <corpse>, use <item>, drag <thing> <dir>, push/pull <thing> [dir],
@@ -1694,7 +1764,7 @@ export const COMMANDS: Record<string, Handler> = {
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
-  map: mapCmd, wallet, money: wallet, balance: wallet, scrap: wallet,
+  map: mapCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake,
@@ -1787,7 +1857,7 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     recipes,
     wares: (() => {
       const t = traderHere(s, me);
-      return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceFor(s, t, id, "buy")} scrap)`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
+      return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
     })(),
   };
 }

@@ -60,22 +60,22 @@ describe("money", () => {
     const s = area("camp_square");
     const a = player(s);
     s.give(a, "hide", T0);
-    expect(run(s, a, "value hide")).toMatch(/would give you \d+ scrap/);
-    const before = s.countOf(a.id, "scrap");
-    expect(run(s, a, "sell hide")).toMatch(/You sell an animal hide for \d+ scrap/);
-    expect(s.countOf(a.id, "scrap")).toBeGreaterThan(before);
+    expect(run(s, a, "value hide")).toMatch(/would give you \$\d+ or \d+ scrap/);
+    const before = s.countOf(a.id, "dollars");
+    expect(run(s, a, "sell hide")).toMatch(/You sell an animal hide for \$\d+/);
+    expect(s.countOf(a.id, "dollars")).toBeGreaterThan(before);
     s.give(a, "pipe", T0);
     s.give(a, "scrap", T0, 50);
     expect(run(s, a, "barter pipe for rope")).toMatch(/You trade a length of steel pipe for a coil of nylon rope/);
-    expect(run(s, a, "wallet")).toMatch(/You have \d+ scrap/);
+    expect(run(s, a, "wallet")).toMatch(/Your money:\n\s+\$\d+/);
   });
 
   it("odd jobs pay at hubs, with a cooldown, and not elsewhere", () => {
     const s = area("camp_square");
     const a = player(s);
-    const before = s.countOf(a.id, "scrap");
-    expect(run(s, a, "work")).toMatch(/get paid \d+ scrap/);
-    expect(s.countOf(a.id, "scrap")).toBeGreaterThan(before);
+    const before = s.countOf(a.id, "dollars");
+    expect(run(s, a, "work")).toMatch(/get paid \$\d+/);
+    expect(s.countOf(a.id, "dollars")).toBeGreaterThan(before);
     expect(run(s, a, "work")).toContain("done a shift recently");
     const street = area("main_street");
     expect(run(street, player(street, "Ben"), "work")).toContain("no work going here");

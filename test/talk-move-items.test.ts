@@ -74,8 +74,8 @@ describe("moving around", () => {
     expect(run(s, a, "climb").transfers[0]?.to).toBe("under_bridge");
     const land = area("river_landing");
     const b = player(land, "Ben");
-    for (const i of land.contents(b.id)) if (i.template === "scrap") land.remove(i.id);
-    expect(text(run(land, b, "south"))).toContain("The fare is 2 scrap");
+    for (const i of land.contents(b.id)) if (i.template === "scrap" || i.template === "dollars") land.remove(i.id);
+    expect(text(run(land, b, "south"))).toMatch(/The fare: That's \$\d+ or 2 scrap/);
     land.give(b, "scrap", T0, 5);
     const o = run(land, b, "south");
     expect(o.transfers[0]?.to).toBe("marsh_jetty");

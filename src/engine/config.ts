@@ -172,8 +172,24 @@ export interface GameConfig {
     /** Best mood (100) takes this fraction off prices; worst adds it. */
     moodDiscount: number;
   };
+  money: {
+    /**
+     * Currencies each region (zone) accepts, local favourite first, with how far it is trusted there
+     * (1 = full value, 0.6 = worth 40% less). "" is the default for zones not listed.
+     * Currencies themselves (what they're made of, base worth, volatility) are in currencies.ts.
+     */
+    accepted: Record<string, Record<string, number>>;
+    /** Day-to-day wobble in what a currency is worth: up to this fraction, times its volatility. */
+    dailyDrift: number;
+    /** Traders keep this fraction when changing one currency for another. */
+    exchangeSpread: number;
+    /** What a new character starts with, by currency. */
+    start: Record<string, number>;
+    /** Fraction of carried money dropped when a player is knocked out (0 = keep it all). Players are downed, not killed. */
+    loseWhenDowned: number;
+  };
   work: {
-    /** Odd jobs at hubs: scrap per shift (+ per level), game hours, energy, and hours between shifts. */
+    /** Odd jobs at hubs: pay per shift in value units (+ per level), paid in the local currency; game hours, energy, and hours between shifts. */
     wage: number;
     wagePerLevel: number;
     hours: number;
@@ -325,6 +341,19 @@ export const DEFAULT_CONFIG: GameConfig = {
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
   pvp: { hostileMinutes: 30 },
   trade: { markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1 },
+  money: {
+    accepted: {
+      "": { usd: 1, scrap: 1 },
+      oldtown: { usd: 1, scrap: 1 },
+      riverside: { usd: 0.9, scrap: 1, ammo: 1 },
+      interstate: { usd: 1.1, ammo: 1.2, scrap: 0.9 },
+      marsh: { scrap: 1.1, usd: 0.6 },
+    },
+    dailyDrift: 0.05,
+    exchangeSpread: 0.1,
+    start: { usd: 60, scrap: 5 },
+    loseWhenDowned: 0,
+  },
   work: { wage: 6, wagePerLevel: 1, hours: 2, energy: 15, cooldownHours: 4, xp: 3 },
   npcs: { variety: true },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },

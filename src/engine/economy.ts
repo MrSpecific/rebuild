@@ -1,6 +1,6 @@
 /**
- * Money and trade. Scrap is the currency (a stackable item, so it can be dropped, stolen,
- * stashed and looted like anything else).
+ * Trade. Prices are worked out here in value units; currencies.ts turns them into
+ * dollars, scrap or rounds, depending on what's taken locally.
  *
  * A price is: base value × markup (or buyback) × world price flags × local scarcity × trader mood.
  * - World flags come from the WorldDO (plots and later the game master set them):
@@ -9,7 +9,7 @@
  *   and the price falls. Stock drifts back toward the target over game time (lazily, on access).
  * - A happy trader gives a little discount; an angry one charges more.
  *
- * Players earn scrap from quests, selling, and odd jobs ('work') at hubs.
+ * Players earn money from quests, selling, and odd jobs ('work') at hubs.
  */
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
@@ -46,7 +46,10 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   s.touch(trader);
 }
 
-/** Price in scrap for the player to buy (side "buy") or sell (side "sell") one of a template. */
+/**
+ * What one of a template costs (side "buy") or fetches (side "sell"), in value units.
+ * currencies.ts turns a value into dollars, scrap or rounds at local rates.
+ */
 export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side): number {
   const cfg = s.config.trade;
   const base = TEMPLATES[id]?.item?.value ?? 0;
@@ -60,9 +63,10 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
     const m = trader.npc?.mind?.mood ?? 0;
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
-  if (side === "buy") return Math.max(1, Math.ceil(base * cfg.markup * flags * scarcity * mood));
+  const r = (n: number) => Math.round(n * 100) / 100;
+  if (side === "buy") return r(base * cfg.markup * flags * scarcity * mood);
   // When selling, a trader short of something pays more; mood works the other way round.
-  return Math.max(1, Math.floor(base * cfg.buyback * flags * scarcity * (2 - mood)));
+  return r(base * cfg.buyback * flags * scarcity * (2 - mood));
 }
 
 export function onBought(s: AreaState, trader: Entity, id: string): void {
