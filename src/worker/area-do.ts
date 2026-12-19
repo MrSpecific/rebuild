@@ -5,12 +5,14 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
-import { arrive, handle, initArea, login, logout, newPlayer, tick } from "../engine/engine";
+import { arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
+import { mapView } from "../world/map";
 import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
-import { AreaState } from "../engine/state";
+import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
-import { ZONES, getArea, neighbourNames } from "../world/world";
-import { areaStub, gameNow, setup, worldStub, type Env, type ServerMsg } from "./shared";
+import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
+import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
+import { TEMPLATES } from "../engine/content";
 import { levelFor } from "../engine/combat";
 
 const EVENT_KEEP = 500;
@@ -148,8 +150,18 @@ export class AreaDO extends DurableObject<Env> {
       type: "status", hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
+      downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
+  }
+
+  /** The player's map of the zone they're in. Sent on connect (every move reconnects). */
+  private sendMap(playerId: string): void {
+    const s = this.state!;
+    const zone = ZONES.find((z) => z.id === s.area.zone);
+    if (!zone) return;
+    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)));
+    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, { type: "map", view });
   }
 
   /** Deliver an outcome: messages, then cross-area work, then save. */
@@ -294,6 +306,14 @@ export class AreaDO extends DurableObject<Env> {
     const unread = await worldStub(this.env).unreadCount(name);
     if (unread) out.messages.push({ to: [id], text: `You have ${unread} unread letter(s). Type 'mail'.` });
     await this.process(out, id);
+    this.sendMap(id);
+    if (isAdmin(this.env, name)) {
+      this.send(server, {
+        type: "admin",
+        areas: allAreas().map((x) => ({ id: x.id, name: x.name, zone: x.zone ?? "" })),
+        templates: Object.entries(TEMPLATES).map(([tid, t]) => ({ id: tid, kind: t.kind, name: t.name })),
+      });
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -316,7 +336,9 @@ export class AreaDO extends DurableObject<Env> {
       ws.close(4002, "not here");
       return;
     }
-    const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now() });
+    const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id) } : undefined;
+    const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin });
+    for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     await this.process(out, id);
   }
 

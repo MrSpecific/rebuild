@@ -69,6 +69,8 @@ export interface AreaDef {
   zone?: string;
   /** Real-world position, when the area was seeded from map data. */
   coords?: Coordinates;
+  /** Optional fixed position on the map (grid units, y grows downward). Otherwise laid out from exits. */
+  pos?: { x: number; y: number };
   /** Where the area came from, for attribution (e.g. "osm:way/123"). */
   source?: string;
   exits: Exit[];
@@ -249,7 +251,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm";
+  | "login" | "logout" | "gm" | "admin";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {

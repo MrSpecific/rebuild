@@ -459,3 +459,82 @@ describe("quests and plots", () => {
     expect(npcs(s, "raider")).toHaveLength(1);
   });
 });
+
+describe("downed players", () => {
+  it("explains options and time until waking, which counts down", () => {
+    const s = area("pharmacy", scripted([20]));
+    const a = player(s, "Ana");
+    const b = player(s, "Ben");
+    handle(s, a.id, "group invite ben", ctx());
+    handle(s, b.id, "accept", ctx());
+    a.stats!.hp = 1;
+    const dog = npcs(s, "feral_dog")[0]!;
+    dog.attrs = { target: a.id };
+    const o = tick(s, T0);
+    const text = seen(s, o, a.id);
+    expect(text).toContain("You collapse");
+    expect(text).toMatch(/come to on your own in about 3 minutes/); // 10 game min at 4x
+    expect(text).toContain("Ben is right here and can 'revive Ana'");
+    const later = T0 + 6 * MINUTE; // 1.5 real minutes later
+    expect(seen(s, handle(s, a.id, "north", ctx(later)), a.id)).toMatch(/about 1 minute\b/);
+    expect(seen(s, handle(s, a.id, "wait", ctx(later)), a.id)).toContain("unconscious");
+    expect(seen(s, handle(s, a.id, "score", ctx(later)), a.id)).toContain("UNCONSCIOUS");
+    expect(handle(s, a.id, "shout help!", ctx(later)).host[0]).toMatchObject({ type: "shout" });
+  });
+});
+
+describe("admin", () => {
+  const admin = { areaIds: ["camp_square", "pharmacy"] };
+
+  it("is refused without admin powers", () => {
+    const s = area("pharmacy");
+    const a = player(s, "Ana");
+    expect(seen(s, handle(s, a.id, "@heal", ctx()), a.id)).toContain("don't have admin powers");
+  });
+
+  it("revives yourself even while unconscious, heals, sets vitals, and logs it", () => {
+    const s = area("pharmacy");
+    const a = player(s, "Ana");
+    a.stats!.hp = 0;
+    a.conditions = { unconsciousUntil: T0 + HOUR };
+    const o = handle(s, a.id, "@revive", { ...ctx(), admin });
+    expect(a.conditions.unconsciousUntil).toBeUndefined();
+    expect(a.stats!.hp).toBeGreaterThan(0);
+    expect(o.events.some((e) => e.type === "admin" && e.text.includes("revived Ana"))).toBe(true);
+    handle(s, a.id, "@vitals hunger 90", { ...ctx(), admin });
+    expect(a.needs!.hunger).toBe(90);
+    handle(s, a.id, "@heal", { ...ctx(), admin });
+    expect(a.needs!.hunger).toBe(0);
+    expect(a.stats!.hp).toBe(a.stats!.maxHp);
+  });
+
+  it("gives items, spawns, teleports, advances time and resets the area", () => {
+    const s = area("pharmacy");
+    const a = player(s, "Ana");
+    handle(s, a.id, "@item rope 2", { ...ctx(), admin });
+    expect(s.countOf(a.id, "rope")).toBe(2);
+    handle(s, a.id, "@spawn deer", { ...ctx(), admin });
+    expect(npcs(s, "deer")).toHaveLength(1);
+    expect(handle(s, a.id, "@goto camp_square", { ...ctx(), admin }).transfers[0]).toMatchObject({ to: "camp_square" });
+    const h = a.needs!.hunger;
+    handle(s, a.id, "@advance 24", { ...ctx(), admin });
+    expect(a.needs!.hunger).toBeGreaterThan(h + 20);
+    handle(s, a.id, "@reset", { ...ctx(), admin });
+    expect(npcs(s, "deer")).toHaveLength(0);
+    expect(npcs(s, "feral_dog")).toHaveLength(1);
+    expect(s.countOf(a.id, "rope")).toBe(2);
+  });
+});
+
+describe("visited areas", () => {
+  it("records areas a player has been to", async () => {
+    const { visitedAreas } = await import("../src/engine/engine");
+    const s = area("camp_square");
+    let a = player(s, "Ana");
+    expect(visitedAreas(a)).toEqual(["camp_square"]);
+    const t = area("main_street");
+    a = t.receive(s.extract(a.id))!;
+    arrive(t, a.id, T0, "east");
+    expect(visitedAreas(a)).toEqual(["camp_square", "main_street"]);
+  });
+});

@@ -4,7 +4,7 @@
 
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
-import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
 import type { Entity, Weapon } from "./types";
 
 export interface AttackOptions {
@@ -139,7 +139,7 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   state.touch(target);
   const tName = capitalize(target.name);
   if (target.kind === "player") {
-    out.to(target.id, "You collapse, the world going grey. Someone could 'revive' you, or you'll come to on your own soon.");
+    out.to(target.id, `You collapse, the world going grey.\n${downedHelp(state, target, now)}`);
     out.room(`${tName} collapses, unconscious!`, target.id);
   } else {
     out.room(`${tName} slumps to the ground, unconscious.`);

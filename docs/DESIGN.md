@@ -436,6 +436,58 @@ coordinates, and so real weather when `WEATHER=open-meteo`.
 Planned: per-region climate in procedural weather, more OSM categories, real
 roads between imported places, and a builder pass to hand-edit generated areas.
 
+## 12a. Map (easy version now, geographic later)
+
+What's built: a panel beside the terminal draws the player's current region as a
+node-and-line graph. Each player has a visited list (`attrs.visited`, added on
+login and arrival). The panel shows visited areas as labelled boxes, the current
+one highlighted, exits as lines labelled with their direction (dashed with a lock
+when the exit needs a group), and exits leading somewhere unvisited as "?".
+The area Durable Object sends `{type:"map", view}` on connect, and every move
+reconnects, so the map is always current.
+
+The code keeps layout separate from the view, so it can grow without a rewrite:
+
+- `layoutZone(areas, hub)` in `src/world/map.ts` returns positions. Today it walks
+  exits outward from the hub, one grid step per compass direction (up/down/in/out
+  go diagonally), nudging to avoid overlaps. An area can pin itself with
+  `pos: {x, y}`.
+- `mapView(zoneAreas, zone, current, visited)` filters to what the player knows and
+  returns nodes and edges with positions. `layout` says which layout made them.
+- The client only draws nodes and edges; it doesn't care how they were placed.
+
+Planned expansion:
+
+1. **Geographic layout** for regions imported from OpenStreetMap: areas already
+   carry `coords`, so add a `geoLayout` (equirectangular projection around the
+   region centre, scaled so neighbours sit about one unit apart) and pick it in
+   `layoutZone` when every area has coordinates. Hand-built areas keep the grid, or
+   get `pos`/`coords` added.
+2. Region overview map (all regions and their hubs, for fast travel).
+3. Optional extras: live markers for groupmates, notes/pins, then map tiles under
+   the geographic layout (tile licensing applies).
+
+## 12b. Admin tools
+
+Accounts named in `ADMINS` (comma-separated; empty by default, so deployed games
+have none unless you add one) get `@` commands and an admin panel in the browser.
+Commands (`@help` lists them): `@heal`, `@revive` (works while you're unconscious),
+`@vitals <hp|hunger|thirst|energy> <n> [name]`, `@item <template> [qty]`,
+`@spawn <template>`, `@goto <area>`, `@advance <hours>` (shifts every clock in the
+area back and runs the simulation, so needs, decay, wildlife and respawns catch
+up), `@reset` (removes NPCs and items, keeps players and their gear, respawns),
+`@templates`, `@areas`. Every use is written to the area's event log as an `admin`
+event and to the Worker log. Later: an audit view, and admin auth stronger than
+the account password.
+
+## 12c. Being knocked out
+
+A downed player is told how long until they come to on their own (in real minutes,
+from `knockout.playerMinutes` and the time scale), who in their group can revive
+them, and what still works: look, score, say, shout, tell, mail, quests, wait. Any
+blocked command, `wait` and `score` repeat the updated estimate, and the status bar
+shows "UNCONSCIOUS ~N min".
+
 ## 12. The game master contract
 
 The engine is a complete game without the GM. Anything the parser does not

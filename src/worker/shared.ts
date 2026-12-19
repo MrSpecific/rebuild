@@ -2,6 +2,7 @@ import type { AreaDO } from "./area-do";
 import type { WorldDO } from "./world-do";
 import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
 import { setZoneCoords } from "../world/world";
+import type { MapView } from "../world/map";
 
 export interface Env {
   AREA: DurableObjectNamespace<AreaDO>;
@@ -11,6 +12,12 @@ export interface Env {
   OLDTOWN_COORDS?: string;
   RIVERSIDE_COORDS?: string;
   CONFIG_JSON?: string;
+  /** Comma-separated account names with admin powers. Empty = no admins. */
+  ADMINS?: string;
+}
+
+export function isAdmin(env: Env, name: string): boolean {
+  return (env.ADMINS ?? "").split(",").map((n) => n.trim().toLowerCase()).filter(Boolean).includes(name.toLowerCase());
 }
 
 let configured = false;
@@ -50,6 +57,8 @@ export function areaStub(env: Env, areaId: string) {
 /** Messages the server sends over the WebSocket. */
 export type ServerMsg =
   | { type: "out"; text: string }
-  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number }
+  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number }
+  | { type: "map"; view: MapView }
+  | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }
   | { type: "moved" }
   | { type: "error"; text: string };

@@ -12,6 +12,21 @@ import type { Direction, Entity, Outcome } from "./types";
 export { AreaState } from "./state";
 export type { Ctx } from "./commands";
 
+/** Remember that a player has been to this area (drives their map). */
+export function markVisited(state: AreaState, p: Entity | undefined): void {
+  if (!p?.player) return;
+  const attrs = (p.attrs ??= {});
+  const visited = ((attrs.visited as string[] | undefined) ??= []);
+  if (!visited.includes(state.area.id)) {
+    visited.push(state.area.id);
+    state.touch(p);
+  }
+}
+
+export function visitedAreas(p: Entity | undefined): string[] {
+  return (p?.attrs?.visited as string[] | undefined) ?? [];
+}
+
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out): Out {
   for (const ev of out.events) {
@@ -72,6 +87,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   const p = state.get(playerId);
   if (!p?.player) return out;
   p.player.online = true;
+  markVisited(state, p);
   // Needs paused while offline: restart the clock.
   if (state.config.needs.pauseWhileOffline) p.updatedAt = now;
   state.touch(p);
@@ -100,6 +116,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const me = state.get(playerId);
   if (!me) return out;
   out.merge(runCommand(state, me, line, ctx));
+  if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out);
 }
 
@@ -117,6 +134,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 /** After the host places a transferred entity in this area. */
 export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction): Outcome {
   const out = advance(state, now);
+  markVisited(state, state.get(id));
   out.merge(arriveRaw(state, id, now, fromDir));
   return postprocess(state, out);
 }

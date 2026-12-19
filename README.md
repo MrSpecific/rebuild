@@ -101,6 +101,25 @@ docs/DESIGN.md           architecture and design
 wrangler.jsonc           Worker, assets, Durable Object bindings, vars
 ```
 
+## Map and admin panel
+
+The panel on the right shows a map of your current region: places you've been,
+where you are now, exits labelled by direction, and "?" for exits you haven't
+explored. Hide or show it with the **Map** button.
+
+To get admin tools (heal, revive yourself, set vitals, give items, spawn, teleport,
+advance time, reset an area), create a file called `.dev.vars` in the repo
+(it's git-ignored) containing:
+
+```
+ADMINS=Will
+```
+
+Use your character's name (several names can be comma-separated), then restart
+`npm run dev` and reload. An **Admin** section appears under the map, and the
+`@` commands work in the terminal (`@help`). Leave `ADMINS` empty for any deployed
+game.
+
 ## Configuration and tuning
 
 Every game number (time scale, hunger and energy rates, knockout times,

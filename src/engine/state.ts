@@ -281,6 +281,27 @@ export function addHp(e: Entity, amount: number): void {
   st.hpCarry = Math.round((total - st.hp) * 1e6) / 1e6;
 }
 
+/** Real minutes (rounded up) until an unconscious entity comes to on its own. */
+export function minutesUntilWake(state: AreaState, e: Entity, now: number): number {
+  const until = e.conditions?.unconsciousUntil;
+  if (until === undefined || until <= now) return 0;
+  return Math.max(1, Math.ceil((until - now) / state.config.time.scale / 60_000));
+}
+
+/** What a downed player can do, and how long until they get up. */
+export function downedHelp(state: AreaState, e: Entity, now: number): string {
+  const m = minutesUntilWake(state, e, now);
+  const friends = state.groupmatesHere(e).map((p) => p.name);
+  const help = friends.length
+    ? `${friends.join(" and ")} ${friends.length > 1 ? "are" : "is"} right here and can 'revive ${e.name}'.`
+    : "Anyone here can 'revive' you; 'shout' or 'tell' someone for help.";
+  return [
+    `You're unconscious. You'll come to on your own in about ${m} minute${m === 1 ? "" : "s"}.`,
+    help,
+    "While you're down you can still: look, score, say, shout, tell, mail, quests, wait. NPCs leave downed players alone.",
+  ].join("\n");
+}
+
 export function isAwake(e: Entity, now?: number): boolean {
   const c = e.conditions;
   if (!c) return true;

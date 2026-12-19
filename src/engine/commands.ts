@@ -4,9 +4,10 @@
 import { HOUR, MINUTE } from "./config";
 import { attack, grantXp, levelFor, npcTurn } from "./combat";
 import { LOOT, RECIPES, TEMPLATES } from "./content";
+import { runAdmin } from "./admin";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
-import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake, minutesUntilWake } from "./state";
 import type { Direction, Entity } from "./types";
 
 export interface Ctx {
@@ -14,6 +15,8 @@ export interface Ctx {
   now: number;
   /** Real time (for real-time cooldowns like fast travel and attack spam). */
   realNow: number;
+  /** Set only for admins: enables @ commands. */
+  admin?: { areaIds: string[] };
 }
 
 type Handler = (s: AreaState, me: Entity, args: string, ctx: Ctx, verb: string) => Out;
@@ -123,7 +126,7 @@ function inFight(s: AreaState, me: Entity, now: number): boolean {
 }
 
 function canAct(s: AreaState, me: Entity, now: number): string | undefined {
-  if (!isAwake(me, now)) return "You're unconscious. You can only wait (or hope a friend revives you).";
+  if (!isAwake(me, now)) return downedHelp(s, me, now);
   if (me.conditions?.bound) return "You're tied up!";
   return undefined;
 }
@@ -285,7 +288,7 @@ const inventory: Handler = (s, me) => {
   return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${lines.join("\n")}`, me);
 };
 
-const score: Handler = (s, me) => {
+const score: Handler = (s, me, _a, { now }) => {
   const st = me.stats!;
   const n = me.needs!;
   const p = me.player!;
@@ -298,6 +301,7 @@ const score: Handler = (s, me) => {
     `HP ${Math.round(st.hp)}/${st.maxHp}   STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`,
     `You feel ${hungerWord}, ${thirstWord} and ${energyWord}.   Hunger ${Math.round(n.hunger)}  Thirst ${Math.round(n.thirst)}  Energy ${Math.round(en)}`,
     me.conditions?.resting ? `You are ${me.conditions.resting === "sleep" ? "asleep" : "resting"}.` : "",
+    !isAwake(me, now) ? `UNCONSCIOUS: you'll come to in about ${minutesUntilWake(s, me, now)} minute(s), or sooner if someone revives you.` : "",
     `Group: ${p.group ?? "none"}   Following: ${p.following ?? "nobody"}   PvP: ${p.pvp ? "ON" : "off"}`,
   ].filter(Boolean).join("\n"), me);
 };
@@ -1030,7 +1034,7 @@ const HELP = `Commands:
   Making:    recipes, craft <thing>, tame <animal>
   Survival:  search/forage (explore for supplies), rest, sleep, wake/stand, eat, drink
              Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
-  Other:     credits, help
+  Other:     wait, credits, help
 Anything else you type is passed to the Game Master (coming soon).`;
 
 export const COMMANDS: Record<string, Handler> = {
@@ -1053,7 +1057,7 @@ export const COMMANDS: Record<string, Handler> = {
   search, forage: search, explore: search, scavenge: search,
 };
 
-const FREE_WHEN_DOWN = new Set(["wake", "stand", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 
 /** Run one line of player input. */
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
@@ -1066,10 +1070,14 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const lower = input.toLowerCase();
     if (["cancel", "nevermind", "never mind", "nvm", "stop", "abort"].includes(lower)) return say("Okay, never mind.", me);
     const first = lower.split(/\s+/)[0]!;
-    const isCommand = !!COMMANDS[first] || !!DIRS[first] || ["help", "?", "commands", "who", "news"].includes(first) || /^['":]/.test(input);
+    const isCommand = !!COMMANDS[first] || !!DIRS[first] || ["help", "?", "commands", "who", "news"].includes(first) || /^['":@]/.test(input);
     const fresh = ctx.realNow - pending.at < ASK_TTL_MS;
     // An answer, not a new command (self words like "me" always count as an answer).
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
+  }
+  if (input.startsWith("@")) {
+    if (!ctx.admin) return say("You don't have admin powers.", me);
+    return runAdmin(s, me, input, { now: ctx.now, areaIds: ctx.admin.areaIds });
   }
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
@@ -1080,6 +1088,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "pick" && args.startsWith("up ")) args = args.slice(3);
   if (verb === "knock" && args.startsWith("out ")) args = args.slice(4);
 
+  if (["wait", "wake", "stand", "z"].includes(verb) && !isAwake(me, ctx.now) && isAlive(me)) return say(downedHelp(s, me, ctx.now), me);
+  if (verb === "wait" || verb === "z") return say("You wait a moment.", me);
   if (!FREE_WHEN_DOWN.has(verb)) {
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);
