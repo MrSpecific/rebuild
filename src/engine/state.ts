@@ -1,7 +1,7 @@
 // In-memory state of one area, plus helpers. The host loads it from storage,
 // the engine mutates it, and the host saves whatever is marked dirty.
 
-import { applyVariety } from "./variety";
+import { applyVariety, listName } from "./variety";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -114,11 +114,21 @@ export class AreaState {
    * Searches the given candidates in order.
    */
   find(query: string, candidates: Entity[]): Entity | undefined {
-    const { nth, words, q } = parseQuery(query);
+    const { nth, words, q, raw } = parseQuery(query);
     if (!q) return undefined;
     let seen = 0;
+    // Exact name first ("Tin Jaw" even though "tin" is also a synonym for can).
+    for (const e of candidates) {
+      if ((e.name.toLowerCase() === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
+    }
+    seen = 0;
     for (const e of candidates) {
       if (matches(e, q, words) && ++seen === nth) return e;
+    }
+    // Nothing exact: allow small typos ("survivr", "scavanger").
+    seen = 0;
+    for (const e of candidates) {
+      if (fuzzyMatches(e, words) && ++seen === nth) return e;
     }
     return undefined;
   }
@@ -317,7 +327,7 @@ const ORDINALS: Record<string, number> = {
 };
 
 /** "2.dog", "second dog", "2nd dog", "the rusted crowbar" → which match, and the words to match. */
-export function parseQuery(query: string): { nth: number; words: string[]; q: string } {
+export function parseQuery(query: string): { nth: number; words: string[]; q: string; raw: string } {
   let q = query.trim().toLowerCase();
   let nth = 1;
   const dot = /^(\d+)\.(.+)$/.exec(q);
@@ -325,13 +335,14 @@ export function parseQuery(query: string): { nth: number; words: string[]; q: st
     nth = Number(dot[1]);
     q = dot[2]!;
   }
+  const raw = q;
   q = normalizeTarget(q);
   const words = q.split(/\s+/).filter(Boolean);
   if (words.length > 1 && ORDINALS[words[0]!]) {
     nth = ORDINALS[words.shift()!]!;
     q = words.join(" ");
   }
-  return { nth, words, q };
+  return { nth, words, q, raw };
 }
 
 /** A word matches a keyword prefix or the name; plurals ("corpses", "boxes") match too. */
@@ -345,6 +356,32 @@ function wordHits(e: Entity, name: string, w: string): boolean {
 function matches(e: Entity, q: string, words: string[]): boolean {
   const name = e.name.toLowerCase();
   return name === q || words.every((w) => wordHits(e, name, w));
+}
+
+/** Edit distance, for typo-tolerant matching. */
+export function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** Words close enough to a keyword or name word: one typo for 4+ letters, two for 7+. */
+export function fuzzyWord(w: string, vocab: string[]): boolean {
+  if (w.length < 4) return false;
+  const limit = w.length >= 7 ? 2 : 1;
+  return vocab.some((v) => Math.abs(v.length - w.length) <= limit && editDistance(w, v) <= limit);
+}
+
+function fuzzyMatches(e: Entity, words: string[]): boolean {
+  if (!words.length) return false;
+  const vocab = [...e.keywords, ...e.name.toLowerCase().split(/[^a-z]+/).filter(Boolean)];
+  const name = e.name.toLowerCase();
+  return words.every((w) => wordHits(e, name, w) || fuzzyWord(w, vocab));
 }
 
 /** "a feral dog, a feral dog, a rope" → "a feral dog (x2), a rope". */

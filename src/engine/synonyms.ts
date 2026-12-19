@@ -11,6 +11,17 @@ import type { AttackStyle } from "./types";
 
 export const PHRASES: Record<string, string> = {
   "pick up": "take",
+  "go out": "leave",
+  "go outside": "leave",
+  "step out": "leave",
+  "head out": "leave",
+  "go inside": "enter",
+  "go in": "enter",
+  "step inside": "enter",
+  "go back": "back",
+  "head back": "back",
+  "climb up": "climb up",
+  "climb down": "descend",
   "grab hold of": "take",
   "put on": "wear",
   "take off": "remove",
@@ -79,7 +90,7 @@ export const VERBS: Record<string, string> = {
   sip: "drink", gulp: "drink", quaff: "drink", chug: "drink",
   inv: "inventory", items: "inventory", pack: "inventory", bag: "inventory",
   // Looking
-  inspect: "look", check: "look", view: "look", observe: "look", study: "look", peek: "look", glance: "look",
+  inspect: "look", examine: "look", x: "look", check: "look", view: "look", observe: "look", study: "look", peek: "look", glance: "look",
   status: "score", health: "score", me: "emote", whoami: "score", vitals: "score", stats: "score",
   // Talking
   speak: "say", tell: "tell", chat: "say", ask: "talk", greet: "talk", hail: "talk",
@@ -96,7 +107,7 @@ export const VERBS: Record<string, string> = {
   craft: "craft", make: "craft", build: "craft", assemble: "craft", fashion: "craft", forge: "craft", construct: "craft",
   tame: "tame", befriend: "tame", domesticate: "tame", feed: "tame",
   // Moving
-  walk: "go", head: "go", travel: "travel", journey: "travel", climb: "go",
+  walk: "go", head: "go", travel: "travel", journey: "travel",
   // Trading
   purchase: "buy", shop: "list", wares: "list", browse: "list", barter: "list", trade: "list", pawn: "sell", vend: "sell",
   // Groups

@@ -167,6 +167,12 @@ export interface GameConfig {
     /** Give NPCs random looks and sometimes names (tables in variety.ts). */
     variety: boolean;
   };
+  overland: {
+    /** Per game hour on an overland route: energy spent, hunger and thirst gained. */
+    energyPerHour: number;
+    hungerPerHour: number;
+    thirstPerHour: number;
+  };
   minds: {
     /** Turn NPC goals and wandering on or off. */
     enabled: boolean;
@@ -302,6 +308,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   pvp: { hostileMinutes: 30 },
   trade: { markup: 1.5, buyback: 0.5 },
   npcs: { variety: true },
+  overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {
     enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,
     hungerPerHour: 3, boredomPerHour: 8, fearDecayPerHour: 60, moodRecoverPerHour: 8,

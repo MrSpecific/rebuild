@@ -121,10 +121,11 @@ export function mapView(
     const p = pos[id] ?? { x: 0, y: 0 };
     nodes.push({ id, name: a.name, x: p.x, y: p.y, current: id === current || undefined, safe: a.safe || undefined, hub: id === zone.hub || undefined });
     for (const ex of a.exits) {
+      if (ex.hidden && !seen.has(ex.to)) continue; // don't give away secret ways
       const k = [id, ex.to].sort().join("|");
       if (edgeKeys.has(k)) continue;
       edgeKeys.add(k);
-      edges.push({ from: id, to: ex.to, dir: ex.dir, locked: ex.needsPeople ? true : undefined });
+      edges.push({ from: id, to: ex.to, dir: ex.dir, locked: ex.needsPeople || ex.requires ? true : undefined });
       if (!seen.has(ex.to)) unknown.add(ex.to);
     }
   }

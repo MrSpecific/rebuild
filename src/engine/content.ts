@@ -18,7 +18,7 @@ export interface Recipe {
   makes: string;
   /** Template ids consumed (repeat an id to need more than one). */
   uses: string[];
-  /** Template ids needed but not consumed. */
+  /** Needed but not consumed: a template id, or a capability ("binding", "blade"). */
   tools?: string[];
   /** Group members (including you) who must be present to help. Rewards teamwork. */
   people?: number;
@@ -35,6 +35,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "scrap", keywords: ["scrap", "money", "coins"],
     desc: "Salvaged bolts, wire and circuit boards. Everyone still takes scrap.",
     item: { weight: 0, value: 1, qty: 1 },
+    attrs: { tags: ["material"] },
   },
   canned_food: {
     kind: "item", name: "a dented can of beans", keywords: ["can", "beans", "food"],
@@ -59,6 +60,7 @@ export const TEMPLATES: Record<string, Template> = {
   rag: {
     kind: "item", name: "a torn rag", keywords: ["rag", "cloth"],
     desc: "A strip of old shirt.", item: { weight: 0.2, value: 1 },
+    attrs: { tags: ["material"] },
   },
   rope: {
     kind: "item", name: "a coil of nylon rope", keywords: ["rope", "cord"],
@@ -69,6 +71,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a length of steel pipe", keywords: ["pipe", "steel"],
     desc: "Heavy and reassuring.", item: { weight: 3, value: 4 },
     weapon: { damage: "1d6", styles: ["bash"] },
+    attrs: { tags: ["material"] },
   },
   crowbar: {
     kind: "item", name: "a rusted crowbar", keywords: ["crowbar", "bar"],
@@ -93,6 +96,7 @@ export const TEMPLATES: Record<string, Template> = {
   ammo_9mm: {
     kind: "item", name: "9mm rounds", keywords: ["ammo", "rounds", "bullets", "9mm"],
     desc: "Precious brass.", item: { weight: 0, value: 3, qty: 1 },
+    attrs: { tags: ["ammo"] },
   },
   leather_jacket: {
     kind: "item", name: "a scuffed leather jacket", keywords: ["jacket", "leather"],
@@ -107,11 +111,13 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a water filter cartridge", keywords: ["cartridge", "filter"],
     desc: "Charcoal and mesh in a plastic shell. The pump house needs one.",
     item: { weight: 1, value: 25 },
+    attrs: { tags: ["material"] },
   },
   generator: {
     kind: "item", name: "a portable generator", keywords: ["generator", "genny"],
     desc: "A red, wheeled generator. Far too heavy to drag alone.",
     item: { weight: 40, value: 150, liftPeople: 2 },
+    attrs: { tags: ["power"] },
   },
   backpack: {
     kind: "item", name: "a canvas backpack", keywords: ["backpack", "pack", "bag"],
@@ -149,14 +155,17 @@ export const TEMPLATES: Record<string, Template> = {
   bone: {
     kind: "item", name: "a long bone", keywords: ["bone"],
     desc: "Cleaned and sturdy. Good for tools.", item: { weight: 0.5, value: 2 },
+    attrs: { tags: ["material"] },
   },
   feather: {
     kind: "item", name: "a feather", keywords: ["feather", "feathers"],
     desc: "Fletching, or a hat decoration.", item: { weight: 0, value: 1 },
+    attrs: { tags: ["material"] },
   },
   firewood: {
     kind: "item", name: "an armful of firewood", keywords: ["firewood", "wood", "sticks", "kindling"],
     desc: "Dry sticks and broken pallet slats.", item: { weight: 2, value: 1 },
+    attrs: { tags: ["fuel", "material"] },
   },
   campfire: {
     kind: "item", name: "a crackling campfire", keywords: ["campfire", "fire"],
@@ -177,15 +186,18 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a fishing line", keywords: ["line", "fishing", "hook"],
     desc: "Fishing line and a bent-wire hook wound on a stick. Doubles your luck fishing.",
     item: { weight: 0.2, value: 6 },
+    attrs: { tags: ["fishing"] },
   },
   hide: {
     kind: "item", name: "an animal hide", keywords: ["hide", "pelt", "skin"],
     desc: "Rough, but traders pay for it.", item: { weight: 2, value: 8 },
+    attrs: { tags: ["hide", "material"] },
   },
   grain: {
     kind: "item", name: "a handful of feed grain", keywords: ["grain", "feed", "seed"],
     desc: "Cracked corn from an old feed store. Animals love it.",
     item: { weight: 0.2, value: 1 }, food: { nutrition: 5, water: 0 },
+    attrs: { tags: ["food"] },
   },
 
   // ---------- NPCs: animals ----------
@@ -293,7 +305,7 @@ export const RECIPES: Recipe[] = [
     desc: "A bone and a rag make a bone knife (good for skinning and butchering).",
   },
   {
-    id: "hide_vest", keywords: ["vest", "armor", "armour"], makes: "hide_vest", uses: ["hide", "hide"], tools: ["rope"],
+    id: "hide_vest", keywords: ["vest", "armor", "armour"], makes: "hide_vest", uses: ["hide", "hide"], tools: ["binding"],
     desc: "Lace two hides into a vest with rope (the rope is kept).",
   },
   {
@@ -305,7 +317,7 @@ export const RECIPES: Recipe[] = [
     desc: "Two rags make a clean bandage.",
   },
   {
-    id: "spear", keywords: ["spear"], makes: "spear", uses: ["pipe", "knife"], tools: ["rope"],
+    id: "spear", keywords: ["spear"], makes: "spear", uses: ["pipe", "knife"], tools: ["binding"],
     desc: "Lash a knife to a pipe with rope (the rope is kept).",
   },
   {

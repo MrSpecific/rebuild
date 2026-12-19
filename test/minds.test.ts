@@ -33,7 +33,7 @@ describe("NPC minds", () => {
     sv.npc!.mind!.movedAt = T0 - HOUR;
     const o = think(s, sv, T0, T0);
     expect(o.transfers[0]?.entity).toBe(sv.id);
-    expect(text(o)).toMatch(/wanders (north|in)/);
+    expect(text(o)).toMatch(/wanders (north|in|east)/);
     expect(o.events.some((e) => e.type === "leave")).toBe(true);
     expect(sv.npc!.mind!.trail).toEqual(["river_landing"]);
     expect(s.away[sv.id]?.key).toMatch(/^river_landing:/);

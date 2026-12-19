@@ -12,6 +12,7 @@ import { NullGameMaster, gmContext, applyNpcEffect, type GameMaster } from "../e
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
+import { validateWorld } from "../world/validate";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
@@ -350,7 +351,7 @@ export class AreaDO extends DurableObject<Env> {
       ws.close(4002, "not here");
       return;
     }
-    const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id) } : undefined;
+    const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id), check: () => validateWorld(allAreas(), ZONES) } : undefined;
     const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin });
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     await this.process(out, id);

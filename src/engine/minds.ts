@@ -237,7 +237,8 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
 
 function exitsFor(state: AreaState, npc: Entity): Exit[] {
   const hostile = npc.npc?.temper === "aggressive";
-  return state.area.exits.filter((x) => !x.needsPeople && !(hostile && state.neighbourSafe[x.to]));
+  // NPCs keep to ordinary ways: no secret passages, locked doors, ferries or long overland roads.
+  return state.area.exits.filter((x) => !x.needsPeople && !x.hidden && !x.requires && !x.fare && !x.overland && !(hostile && state.neighbourSafe[x.to]));
 }
 
 function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, maxTrail: number): number {

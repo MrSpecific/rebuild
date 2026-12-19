@@ -38,7 +38,7 @@ describe("map view", () => {
     expect(names).toEqual(["camp_square", "main_street"]);
     expect(v.nodes.find((n) => n.id === "main_street")!.current).toBe(true);
     const unknown = v.nodes.filter((n) => n.unknown).map((n) => n.id).sort();
-    expect(unknown).toEqual(["camp_bunker", "feed_store", "overpass", "pharmacy", "pump_yard"]);
+    expect(unknown).toEqual(["camp_bunker", "church", "feed_store", "overpass", "pharmacy", "pump_yard"]);
     expect(v.nodes.find((n) => n.id === "pharmacy")!.name).toBe("?");
     expect(v.edges.find((e) => [e.from, e.to].includes("overpass"))!.dir).toBe("east");
     expect(v.layout).toBe("grid");

@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { TEMPLATES } from "./content";
 import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
 import { listName } from "./variety";
@@ -38,7 +39,8 @@ interface Wielded {
 
 function weaponOf(state: AreaState, e: Entity): Wielded {
   const item = state.get(e.equipment?.weapon);
-  if (item?.weapon && item.loc.in === e.id) return { w: item.weapon, name: item.name, item };
+  // Template first, so items made before a template gained a field (like styles) still get it.
+  if (item?.weapon && item.loc.in === e.id) return { w: { ...TEMPLATES[item.template ?? ""]?.weapon, ...item.weapon, styles: item.weapon.styles ?? TEMPLATES[item.template ?? ""]?.weapon?.styles }, name: item.name, item };
   if (e.npc?.attack) return { w: e.npc.attack, name: "", natural: e.npc.attack.verb };
   return { w: { damage: state.config.combat.unarmed, styles: ["unarmed"] }, name: "" };
 }
@@ -54,7 +56,10 @@ export function resolveStyle(w: Weapon, requested?: AttackStyle): { style: Attac
 
 function armorOf(state: AreaState, e: Entity): { soak: number; bulk: number; armor?: Entity } {
   const a = state.get(e.equipment?.armor);
-  return a?.armor && a.loc.in === e.id ? { soak: a.armor.soak, bulk: a.armor.bulk ?? 0, armor: a } : { soak: 0, bulk: 0 };
+  if (!a?.armor || a.loc.in !== e.id) return { soak: 0, bulk: 0 };
+  const tpl = TEMPLATES[a.template ?? ""]?.armor;
+  if (tpl && (!a.armor.kind || !a.armor.resist)) a.armor = { ...tpl, ...a.armor, kind: a.armor.kind ?? tpl.kind, resist: a.armor.resist ?? tpl.resist };
+  return { soak: a.armor.soak, bulk: a.armor.bulk ?? 0, armor: a };
 }
 
 function stanceOf(state: AreaState, e: Entity) {

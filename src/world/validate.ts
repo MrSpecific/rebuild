@@ -1,0 +1,104 @@
+/**
+ * World data check: what the game describes must match what players can interact with,
+ * and nobody can get stuck. Run in tests (test/world.test.ts) and in game with '@check'.
+ */
+import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
+import { RECIPES, TEMPLATES } from "../engine/content";
+import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
+
+/** Words that, in a description, promise a person you could talk to or meet. */
+export const PERSON_WORDS = [
+  "ferryman", "boatman", "fisherman", "fisherwoman", "trader", "merchant", "guard", "keeper", "cook", "priest",
+  "raider", "raiders", "survivor", "survivors", "man", "woman", "child", "children", "kid", "doctor", "medic",
+  "mechanic", "farmer", "hunter", "scavenger", "stranger", "sentry", "lookout",
+];
+
+/** Exits anyone can use with nothing special: no item, fare, crowd or secret. */
+export function freeExit(x: Exit): boolean {
+  return !x.requires && !x.fare && !x.needsPeople && !x.hidden;
+}
+
+export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
+  const issues: string[] = [];
+  const byId = new Map(areas.map((a) => [a.id, a]));
+
+  for (const z of zones) {
+    const hub = byId.get(z.hub);
+    if (!hub) issues.push(`zone ${z.id}: hub ${z.hub} doesn't exist`);
+    else if (!hub.safe) issues.push(`zone ${z.id}: hub ${z.hub} isn't safe`);
+  }
+
+  for (const a of areas) {
+    const dirs = new Set<string>();
+    for (const x of a.exits) {
+      if (dirs.has(x.dir)) issues.push(`${a.id}: two exits ${x.dir}`);
+      dirs.add(x.dir);
+      const to = byId.get(x.to);
+      if (!to) {
+        issues.push(`${a.id}: exit ${x.dir} leads to missing area ${x.to}`);
+        continue;
+      }
+      if (!x.oneWay && !to.exits.some((b) => b.to === a.id)) issues.push(`${a.id} → ${x.to}: no way back (mark oneWay if intended)`);
+      if (x.requires && !isCapability(x.requires) && !TEMPLATES[x.requires]) issues.push(`${a.id}: exit ${x.dir} requires unknown "${x.requires}"`);
+      if (x.fare && !TEMPLATES[x.fare.template]) issues.push(`${a.id}: exit ${x.dir} fare uses unknown ${x.fare.template}`);
+    }
+    for (const sp of a.spawns ?? []) {
+      const t = TEMPLATES[sp.template];
+      if (!t) issues.push(`${a.id}: spawns unknown template ${sp.template}`);
+      else if (t.kind !== "npc") issues.push(`${a.id}: spawner ${sp.template} isn't an NPC`);
+    }
+    for (const f of a.fixtures ?? []) if (!TEMPLATES[f]) issues.push(`${a.id}: fixture ${f} is unknown`);
+    for (const sc of a.scenery ?? []) {
+      if (!sc.keywords.length) issues.push(`${a.id}: scenery "${sc.name}" has no keywords`);
+      if (sc.talk && !sc.talk.length) issues.push(`${a.id}: scenery "${sc.name}" has an empty talk list`);
+    }
+    // People the description mentions must be meetable: an NPC that spawns here, or talkable scenery.
+    const desc = a.desc.toLowerCase();
+    const npcWords = new Set((a.spawns ?? []).flatMap((sp) => TEMPLATES[sp.template]?.keywords ?? []));
+    const talkWords = new Set((a.scenery ?? []).filter((x) => x.talk?.length).flatMap((x) => x.keywords));
+    const sceneryWords = new Set((a.scenery ?? []).flatMap((x) => x.keywords));
+    for (const w of PERSON_WORDS) {
+      if (!new RegExp(`\\b${w}\\b`).test(desc)) continue;
+      const base = w.replace(/s$/, "");
+      if (npcWords.has(w) || npcWords.has(base) || talkWords.has(w) || talkWords.has(base)) continue;
+      // "Raider sign", "a trader's cart": only flag if nothing of the kind exists and it isn't scenery.
+      if (sceneryWords.has(w)) continue;
+      if (new RegExp(`\\b${w}('s|\\s+(sign|graffiti|cart|camp|nest|old))`).test(desc)) continue;
+      issues.push(`${a.id}: description mentions "${w}" but there's no such NPC or talkable scenery`);
+    }
+  }
+
+  // Everything reachable from the hubs (by any means).
+  const reach = (starts: string[], ok: (x: Exit) => boolean, reverse = false) => {
+    const seen = new Set(starts);
+    const queue = [...starts];
+    while (queue.length) {
+      const id = queue.shift()!;
+      const nexts = reverse
+        ? areas.filter((a) => a.exits.some((x) => x.to === id && ok(x))).map((a) => a.id)
+        : (byId.get(id)?.exits ?? []).filter(ok).map((x) => x.to);
+      for (const n of nexts) if (byId.has(n) && !seen.has(n)) { seen.add(n); queue.push(n); }
+    }
+    return seen;
+  };
+  const hubs = zones.map((z) => z.hub).filter((h) => byId.has(h));
+  const reachable = reach(hubs, () => true);
+  for (const a of areas) if (!reachable.has(a.id)) issues.push(`${a.id}: can't be reached from any region hub`);
+  // No traps: from every area, some hub can be reached using free exits only.
+  const canGetHome = reach(hubs, freeExit, true);
+  for (const a of areas) if (!canGetHome.has(a.id)) issues.push(`${a.id}: a player here could be stuck (no free way back to a hub)`);
+
+  // Items and recipes.
+  for (const [id, t] of Object.entries(TEMPLATES)) {
+    if (t.kind !== "item") continue;
+    const caps = capsOf({ ...t, id, template: id } as unknown as Entity);
+    if (!caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
+    for (const c of caps) if (!(c in CAPABILITIES)) issues.push(`item ${id} has unknown tag "${c}"`);
+  }
+  for (const r of RECIPES) {
+    if (!TEMPLATES[r.makes]) issues.push(`recipe ${r.id} makes unknown ${r.makes}`);
+    for (const u of r.uses) if (!TEMPLATES[u]) issues.push(`recipe ${r.id} uses unknown ${u}`);
+    for (const t of r.tools ?? []) if (!isCapability(t) && !TEMPLATES[t]) issues.push(`recipe ${r.id} needs unknown tool ${t}`);
+  }
+  return issues;
+}

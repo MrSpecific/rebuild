@@ -26,6 +26,18 @@ export interface Exit {
   desc?: string;
   /** If set, the exit needs this many people present (and grouped) to use, e.g. a jammed shutter. */
   needsPeople?: number;
+  /** How you get through, for messages: a road, a climb, a ferry... */
+  kind?: "road" | "trail" | "door" | "gate" | "climb" | "boat" | "overland";
+  /** Needs an item: a capability ("pry", "binding") or a template id (a key). Not used up. */
+  requires?: string;
+  /** Not shown until a player finds it with 'search' (d20 + wits vs dc). */
+  hidden?: { dc: number };
+  /** Paid each time (a ferry): template and quantity. */
+  fare?: { template: string; qty: number };
+  /** A long walk between regions: game hours on the road, paid in energy, hunger and thirst. */
+  overland?: { hours: number };
+  /** Deliberately one way (a slide, a drop). The world check expects every other exit to have a way back. */
+  oneWay?: boolean;
 }
 
 export interface Spawner {
@@ -80,6 +92,21 @@ export interface AreaDef {
   /** Safe areas forbid all combat. */
   safe?: boolean;
   tags?: string[];
+  /**
+   * Things the description mentions that aren't entities: the ferryman, the nets, the bridge.
+   * They can be looked at, and people among them talked to. Every person the description
+   * mentions must be scenery or an entity (test/world.test.ts checks).
+   */
+  scenery?: Scenery[];
+}
+
+export interface Scenery {
+  name: string;
+  /** Words that find it, including role synonyms (ferryman, boatman, fisherman). */
+  keywords: string[];
+  desc: string;
+  /** A person you can talk to, with canned lines. */
+  talk?: string[];
 }
 
 // ---------- Components ----------
