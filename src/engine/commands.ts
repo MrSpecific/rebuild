@@ -1593,6 +1593,88 @@ export const COMMANDS: Record<string, Handler> = {
   build: craft, light: craft,
 };
 
+// ---------- Target picker ----------
+// What kind of thing each command acts on, so the client can offer a list after "talk to ".
+// Keyed by handler: every alias and synonym of a command gets the same picker automatically.
+
+export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes";
+
+const HANDLER_TARGETS = new Map<Handler, TargetKind>([
+  [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
+  [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
+  [give, "carried"], [use, "carried"], [sell, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
+  [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "recipes"],
+]);
+
+/** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
+export function verbTargets(): Record<string, TargetKind> {
+  const out: Record<string, TargetKind> = {};
+  for (const [verb, h] of Object.entries(COMMANDS)) {
+    const k = HANDLER_TARGETS.get(h);
+    if (k && verb.length > 1) out[verb] = k;
+  }
+  for (const [syn, canon] of Object.entries(VERBS)) if (out[canon] && !out[syn]) out[syn] = out[canon]!;
+  for (const [phrase, canon] of Object.entries(PHRASES)) {
+    const k = out[canon.split(" ")[0]!];
+    if (k && !canon.includes(" ")) out[phrase] = k;
+  }
+  out["talk to"] = "people";
+  out["speak with"] = "people";
+  out["look at"] = "things";
+  out["go to"] = "exits";
+  return out;
+}
+
+export interface PickOption {
+  /** What the list shows. */
+  label: string;
+  /** What gets typed after the verb. */
+  fill: string;
+}
+
+const ORDINAL_WORDS = ["", "", "second ", "third ", "fourth ", "fifth ", "sixth ", "seventh ", "eighth ", "ninth ", "tenth "];
+
+/** A short way to type an entity's name that finds it again ("tall scarred raider", "second rag"). */
+function handles(list: Entity[], label: (e: Entity) => string): PickOption[] {
+  const counts = new Map<string, number>();
+  return list.map((e) => {
+    const base = (e.kind === "npc" && e.attrs?.title ? (e.name) : e.name).toLowerCase().replace(/^(a|an|the|some)\s+/, "").replace(/[,]/g, "");
+    const n = (counts.get(base) ?? 0) + 1;
+    counts.set(base, n);
+    return { label: label(e) + (n > 1 ? ` (#${n})` : ""), fill: `${ORDINAL_WORDS[n] ?? `${n}.`}${base}` };
+  });
+}
+
+/** Everything the picker can offer this player right now, by kind. */
+export function pickerTargets(s: AreaState, me: Entity, now: number): Record<TargetKind, PickOption[]> {
+  const vis = visible(s, me);
+  const npcs = vis.filter((e) => e.kind === "npc");
+  const living = npcs.filter((e) => isAlive(e));
+  const people = handles(living.filter((e) => isAwake(e, now)), (e) => capitalize(listName(e)));
+  const sceneryPeople = (s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
+  const players = s.onlinePlayers().filter((p) => p.id !== me.id).map((p) => ({ label: p.name, fill: p.name }));
+  const here = handles(vis.filter((e) => e.kind === "item" && !e.fixed), (e) => itemLabel(e));
+  const carried = handles(carriedBy(s, me), (e) => itemLabel(e) + (me.equipment?.weapon === e.id || me.equipment?.armor === e.id ? " (equipped)" : ""));
+  const exits = knownExits(s, me).map((x) => ({ label: `${x.dir}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`, fill: x.dir }));
+  const scenery = (s.area.scenery ?? []).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
+  const things = [...handles(vis.filter((e) => e.kind !== "player"), (e) => capitalize(e.kind === "npc" ? listName(e) : itemLabel(e))), ...scenery];
+  const recipes = RECIPES.map((r) => ({ label: `${TEMPLATES[r.makes]?.name ?? r.id}`, fill: r.keywords[0]! }));
+  return {
+    people: [...people.filter((_, i) => isPerson(living.filter((e) => isAwake(e, now))[i]!)), ...sceneryPeople],
+    foes: handles(living.filter((e) => isAwake(e, now) && e.npc?.owner !== me.name), (e) => capitalize(listName(e))),
+    npcs: handles(living, (e) => capitalize(listName(e))),
+    here, carried, exits, things,
+    anyone: [...handles(living, (e) => capitalize(listName(e))), ...players],
+    players,
+    recipes,
+  };
+}
+
+function isPerson(e: Entity): boolean {
+  return ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") || !!e.npc?.talk?.length;
+}
+
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 
 /** Run one line of player input. */

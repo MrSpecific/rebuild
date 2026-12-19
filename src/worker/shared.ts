@@ -57,9 +57,9 @@ export function areaStub(env: Env, areaId: string) {
 /** Messages the server sends over the WebSocket. */
 export type ServerMsg =
   | { type: "out"; text: string }
-  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[] }
+  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]> }
   | { type: "map"; view: MapView }
-  | { type: "hints"; commands: string[] }
+  | { type: "hints"; commands: string[]; verbs: Record<string, string> }
   | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }
   | { type: "moved" }
   | { type: "error"; text: string };

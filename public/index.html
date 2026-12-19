@@ -75,6 +75,13 @@
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
   #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--warn, #d9a441); }
   #cool.stunned { background: var(--bad, #d9534f); }
+  #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
+    background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
+  #picker.open { display: block; }
+  #picker button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--fg);
+    font: inherit; padding: .3rem .7rem; cursor: pointer; }
+  #picker button.sel, #picker button:hover { background: var(--line); color: var(--accent); }
+  #picker .hint { color: var(--dim); font-size: .8rem; padding: .2rem .7rem; }
   #coolText { padding: .7rem .8rem .7rem 0; color: var(--dim); white-space: nowrap; }
   form#cmd.cooling > span:first-of-type { color: var(--dim); }
   form#cmd span { padding: .7rem 0 .7rem 1rem; color: var(--accent); }
@@ -122,6 +129,7 @@
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
       <span id="coolText" aria-live="off"></span>
       <div id="cool" aria-hidden="true"></div>
+      <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
   </div>
   <aside id="side">
@@ -374,8 +382,13 @@
           input.placeholder = `Tab → ${suggestion}`;
         }
       }
-      else if (m.type === "status") { status(m); words = m.words || words; }
-      else if (m.type === "hints") commands = m.commands;
+      else if (m.type === "status") {
+        status(m);
+        words = m.words || words;
+        targets = m.targets || targets;
+        if (pick) renderPicker();
+      }
+      else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") drawMap(m.view);
       else if (m.type === "admin") setupAdmin(m);
@@ -446,6 +459,7 @@
     history.push(line);
     hpos = history.length;
     lastSent = line;
+    closePicker();
     suggestion = null;
     input.placeholder = "type 'help'";
     send(line);
@@ -453,9 +467,48 @@
 
   // Tab: take the game's "Did you mean" suggestion, else complete commands and names (repeat to cycle).
   let tab = null, suggestion = null, lastSent = "", words = [], commands = [], cycle = null;
+  let verbs = {}, targets = {}, pick = null, pickIdx = -1;
+  const picker = $("picker");
+  function closePicker() { pick = null; pickIdx = -1; picker.classList.remove("open"); picker.textContent = ""; }
+  function renderPicker() {
+    pick = tab ? tab.pickerFor(input.value, verbs, targets) : null;
+    if (!pick) { closePicker(); return; }
+    if (pickIdx >= pick.options.length) pickIdx = pick.options.length - 1;
+    picker.textContent = "";
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.textContent = "↑↓ to choose, Tab or Enter to pick, Esc to close";
+    picker.append(hint);
+    pick.options.forEach((o, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = o.label;
+      b.setAttribute("role", "option");
+      if (i === pickIdx) { b.className = "sel"; b.setAttribute("aria-selected", "true"); }
+      b.addEventListener("mousedown", (e) => { e.preventDefault(); choose(i); });
+      picker.append(b);
+    });
+    picker.classList.add("open");
+    picker.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+  }
+  function choose(i) {
+    if (!pick) return;
+    const o = pick.options[i];
+    if (!o) return;
+    input.value = pick.prefix + o.fill;
+    closePicker();
+    input.focus();
+  }
   import("/complete.js").then((mod) => { tab = mod; }).catch(() => {});
-  input.addEventListener("input", () => { cycle = null; });
+  input.addEventListener("input", () => { cycle = null; pickIdx = -1; renderPicker(); });
+  input.addEventListener("blur", () => setTimeout(closePicker, 150));
   input.addEventListener("keydown", (e) => {
+    if (pick) {
+      if (e.key === "ArrowDown") { pickIdx = Math.min(pick.options.length - 1, pickIdx + 1); renderPicker(); e.preventDefault(); return; }
+      if (e.key === "ArrowUp") { pickIdx = Math.max(-1, pickIdx - 1); renderPicker(); e.preventDefault(); return; }
+      if (e.key === "Escape") { closePicker(); e.preventDefault(); return; }
+      if (e.key === "Tab" || (e.key === "Enter" && pickIdx >= 0)) { choose(Math.max(0, pickIdx)); e.preventDefault(); return; }
+    }
     if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
       if (!tab) return;

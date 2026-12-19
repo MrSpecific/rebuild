@@ -36,3 +36,29 @@ export function complete(value, cycle, commands, words) {
   const shown = before + matches[0] + (single ? " " : "");
   return { value: shown, cycle: single ? null : { before, matches, i: 0, shown } };
 }
+
+/**
+ * The target picker: once the input starts with a verb that acts on something ("talk to ",
+ * "take ", "attack "), list the things it could act on, filtered by what's typed after it.
+ * verbs maps verb or phrase → target kind; targets maps kind → [{ label, fill }].
+ * Returns { prefix, options } or null.
+ */
+export function pickerFor(value, verbs, targets) {
+  const lower = value.toLowerCase();
+  let best = null;
+  for (const v of Object.keys(verbs)) {
+    if (lower.startsWith(v + " ") && (!best || v.length > best.length)) best = v;
+  }
+  if (!best) return null;
+  const prefix = value.slice(0, best.length + 1);
+  const partial = lower.slice(best.length + 1).trim();
+  const words = partial.split(/\s+/).filter(Boolean);
+  const all = targets[verbs[best]] || [];
+  const options = all.filter((o) => {
+    const hay = `${o.label} ${o.fill}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  // Hide the list once what's typed is exactly a choice.
+  if (options.length === 1 && options[0].fill.toLowerCase() === partial) return null;
+  return options.length ? { prefix, options } : null;
+}

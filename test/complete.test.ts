@@ -23,3 +23,33 @@ describe("tab completion", () => {
     expect(complete("xyz", null, cmds, words)).toBeNull();
   });
 });
+
+describe("target picker", () => {
+  // @ts-expect-error plain JS module
+  const load = () => import("../public/complete.js");
+  const verbs = { "talk to": "people", talk: "people", take: "here", attack: "foes", stab: "foes", go: "exits" };
+  const targets = {
+    people: [{ label: "Wren, a gaunt survivor", fill: "wren" }, { label: "The ferryman", fill: "ferryman" }],
+    here: [{ label: "a torn rag", fill: "torn rag" }, { label: "a torn rag (#2)", fill: "second torn rag" }],
+    foes: [{ label: "A tall, scarred raider", fill: "tall scarred raider" }],
+    exits: [{ label: "north (The Old Bridge)", fill: "north" }],
+  };
+
+  it("lists who you can talk to after 'talk to ', filtered as you type", async () => {
+    const { pickerFor } = await load();
+    const p = pickerFor("Talk to ", verbs, targets)!;
+    expect(p.prefix).toBe("Talk to ");
+    expect(p.options.map((o: { fill: string }) => o.fill)).toEqual(["wren", "ferryman"]);
+    expect(pickerFor("talk to fer", verbs, targets)!.options).toHaveLength(1);
+    expect(pickerFor("talk to ferryman", verbs, targets)).toBeNull();
+  });
+
+  it("works for every verb with a target kind, and stays out of the way otherwise", async () => {
+    const { pickerFor } = await load();
+    expect(pickerFor("take ", verbs, targets)!.options).toHaveLength(2);
+    expect(pickerFor("stab ", verbs, targets)!.options[0].fill).toBe("tall scarred raider");
+    expect(pickerFor("go old", verbs, targets)!.options[0].fill).toBe("north");
+    expect(pickerFor("say hello", verbs, targets)).toBeNull();
+    expect(pickerFor("take", verbs, targets)).toBeNull();
+  });
+});
