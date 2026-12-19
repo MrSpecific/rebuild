@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -16,7 +17,7 @@ import { listName } from "./variety";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
-import { AreaState, Out, capitalize, fuzzyWord, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
+import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
 import type { Direction, Entity, Exit, Scenery } from "./types";
 
 export interface Ctx {
@@ -1446,12 +1447,34 @@ const list: Handler = (s, me, _a, { now }) => {
   return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
 };
 
+/** Wares matching what was typed, best match tier first (4 exact … 1 typo). */
+function waresMatching(t: Entity, q: string): { id: string; tier: number }[] {
+  return (t.attrs!.sells as string[])
+    .map((id) => ({ id, tier: matchTier(TEMPLATES[id]!, q) }))
+    .filter((x) => x.tier > 0)
+    .sort((a, b) => b.tier - a.tier);
+}
+
+/** A ware only on a clear match (a whole word or better, and only one best). */
 function wareOf(t: Entity, q: string): string | undefined {
-  const words = normalizeTarget(q).split(/\s+/).filter(Boolean);
-  return (t.attrs!.sells as string[]).find((x) => {
-    const tpl = TEMPLATES[x]!;
-    return words.every((w) => tpl.keywords.some((k) => k.startsWith(w)) || tpl.name.includes(w));
-  });
+  const hits = waresMatching(t, q);
+  if (!hits.length || hits[0]!.tier < 3) return undefined;
+  if (hits.length > 1 && hits[1]!.tier === hits[0]!.tier) return undefined;
+  return hits[0]!.id;
+}
+
+/**
+ * When a ware isn't a clear match: "Did you mean...?" with a menu of the near misses (or the whole
+ * list when nothing is close). Nothing is bought or sold on a guess.
+ */
+function wareMiss(s: AreaState, me: Entity, t: Entity, q: string, verb: string, now: number): Out {
+  const hits = waresMatching(t, q);
+  const pool = hits.length ? hits.map((h) => h.id) : (t.attrs!.sells as string[]);
+  const opts = pool.slice(0, 8).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, cmd: `${verb} ${TEMPLATES[id]!.name.replace(/^(a|an|the|some)\s+/, "")}` }));
+  const head = hits.length
+    ? `${capitalize(t.name)} doesn't have "${q}" as such. Did you mean:`
+    : `${capitalize(t.name)} doesn't sell "${q}". For sale:`;
+  return new Out().to(me.id, showMenu(me, { title: head, options: opts }));
 }
 
 /** Total paid, per currency, for a message: "$30 and 2 scrap". */
@@ -1467,7 +1490,7 @@ const buy: Handler = (s, me, args, { now }) => {
   const m = /^(\d+)\s+(.+)$/.exec(rest);
   const qty = m ? Math.min(20, Number(m[1])) : 1;
   const id = wareOf(t, m ? m[2]! : rest);
-  if (!id) return say(`${capitalize(t.name)} doesn't sell that. 'list' to see what they have.`, me);
+  if (!id) return wareMiss(s, me, t, m ? m[2]! : rest, m ? `buy ${m[1]}` : "buy", now);
   const out = new Out();
   let bought = 0;
   const spent: Record<string, number> = {};
@@ -1502,6 +1525,11 @@ const sell: Handler = (s, me, args, { now }) => {
     return say(`You aren't carrying "${rest}".`, me);
   }
   if (s.contents(i.id).length) return say("Empty it first.", me);
+  // A weak match ("sell fish" finding a fishing line): check before selling.
+  if (matchTier(i, rest) < 3 && !/^\d+\./.test(rest)) {
+    const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell"), now, t, "get");
+    return new Out().to(me.id, showMenu(me, { title: `Did you mean ${i.name}? ${capitalize(t.name)} would give ${offer}.`, options: [{ label: `Sell ${i.name}`, cmd: `sell ${i.name.replace(/^(a|an|the|some)\s+/, "")}${currency ? ` for ${currency}` : ""}` }], hint: "Or type what you meant." }));
+  }
   const cur = payoutCurrency(s, t, currency);
   const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell"), cur, now, "get", t);
   s.unequipIfNeeded(me.id, i.id);
@@ -1539,7 +1567,8 @@ const barter: Handler = (s, me, args, { now }) => {
   const mine = s.find(m[1]!, carriedBy(s, me).filter((x) => !currencyOfTemplate(x.template)));
   if (!mine?.item) return say(`You aren't carrying "${m[1]}".`, me);
   const id = wareOf(t, m[2]!);
-  if (!id || stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} doesn't have "${m[2]}" to trade.`, me);
+  if (!id) return wareMiss(s, me, t, m[2]!, `barter ${m[1]} for`, now);
+  if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
   const give = priceFor(s, t, mine.template ?? "", "sell");
   const want = priceFor(s, t, id, "buy");
   let extra = "";
@@ -1872,11 +1901,18 @@ const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", 
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  // A menu stays open only until the next command that isn't a pick from it.
+  if (me.attrs?.menu && !/^\d+\.?$/.test(input)) closeMenu(me);
   // In a conversation, a number picks an answer.
   if (me.attrs?.dialog) {
     const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
     if (m) return choose(s, me, CHARACTERS, Number(m[1]), ctx.now);
     if (/^(bye|goodbye|farewell|leave conversation)$/i.test(input)) return choose(s, me, CHARACTERS, 0, ctx.now);
+  } else if (me.attrs?.menu && /^\d+\.?$/.test(input)) {
+    // A number picks from the menu last shown.
+    const cmd = pickFromMenu(me, Number(input.replace(".", "")));
+    if (!cmd) return say("That's not one of the options.", me);
+    input = cmd;
   } else if (!me.attrs?.pending && /^(?:\d+\.?|bye|goodbye|farewell)$/i.test(input)) {
     const people = [...namesOf(s.here().filter((e) => e.npc && e.id !== me.id && isPerson(e))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
     return new Out().to(me.id, `You're not talking to anyone.${people.length ? ` Try "talk to ${people[0]}".` : ""}`);

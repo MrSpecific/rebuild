@@ -144,6 +144,11 @@ export class AreaState {
     for (const e of candidates) {
       if ((e.name.toLowerCase() === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
     }
+    // Whole words before prefixes: "fish" finds a fish before a fishing line.
+    seen = 0;
+    for (const e of candidates) {
+      if (matchTier(e, query) >= 3 && ++seen === nth) return e;
+    }
     seen = 0;
     for (const e of candidates) {
       if (matches(e, q, words) && ++seen === nth) return e;
@@ -378,6 +383,28 @@ function wordHits(e: Entity, name: string, w: string): boolean {
   if (w.length > 3 && w.endsWith("es")) forms.push(w.slice(0, -2));
   if (w.length > 2 && w.endsWith("s")) forms.push(w.slice(0, -1));
   return forms.some((f) => e.keywords.some((k) => k.startsWith(f)) || name.includes(f));
+}
+
+/**
+ * How well something matches what was typed: 4 exact name, 3 every word is a whole keyword or
+ * name word, 2 every word is a prefix ("fish" of "fishing"), 1 only with a typo, 0 no match.
+ */
+export function matchTier(e: { name: string; keywords: string[] }, query: string): number {
+  const { q, words } = parseQuery(query);
+  if (!q) return 0;
+  const name = e.name.toLowerCase();
+  const bare = name.replace(/^(a|an|the|some)\s+/, "");
+  if (name === q || bare === q) return 4;
+  const nameWords = bare.split(/[^a-z0-9]+/).filter(Boolean);
+  const whole = (w: string) => {
+    const forms = [w, w.replace(/es$/, ""), w.replace(/s$/, "")];
+    return forms.some((f) => e.keywords.includes(f) || nameWords.includes(f) || nameWords.includes(`${f}s`) || e.keywords.includes(`${f}s`));
+  };
+  if (words.every(whole)) return 3;
+  const fake = e as Entity;
+  if (matches(fake, q, words)) return 2;
+  if (fuzzyMatches(fake, words)) return 1;
+  return 0;
 }
 
 function matches(e: Entity, q: string, words: string[]): boolean {
