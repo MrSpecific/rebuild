@@ -1554,6 +1554,9 @@ const work: Handler = (s, me, _a, { now }) => {
   return out;
 };
 
+const mapCmd: Handler = (s, me) =>
+  say(`The map panel shows the places you've been. From ${s.area.name}: ${exitList(s, me)}.`, me);
+
 const wallet: Handler = (s, me) => say(`You have ${mk("item", `${s.countOf(me.id, "scrap")} scrap`)}. Earn more with 'work' at a camp, quests, or selling.`, me);
 
 const tame: Handler = (s, me, args, { now }) => {
@@ -1645,6 +1648,8 @@ const credits: Handler = (s, me) => say([
 
 const HELP = `Commands:
   Moving:    north/n south/s east/e west/w ne nw se sw up/u down/d in out, go <dir>, flee
+             go to <place>, leave/exit, enter, climb, back, map
+             Some ways need a tool (a pry bar), a fare (the ferry), or hours on foot; 'search' can find hidden ways.
              regions, travel <region> (fast travel, limited)
   Looking:   look/l, look <thing>, look in <container>, score, inventory/i, quests, weather, time, news
   Talking:   say/' <msg>, emote/: <action>, whisper <name> <msg>, shout <msg> (nearby areas too)
@@ -1656,7 +1661,9 @@ const HELP = `Commands:
              stance defensive|normal|aggressive
              bandage [name], revive <name>, pvp on|off
   Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
-  People:    talk <npc>, accept, list, buy <item>, sell <item>
+  People:    talk <npc> (then type a number to answer, 0 or 'bye' to leave), accept
+  Money:     wallet, list, buy [N] <item>, sell <item>, value <item>, barter <yours> for <theirs>,
+             work (odd jobs at camps; pays scrap). Prices rise when a trader runs low.
   Making:    recipes, craft/make/build <thing> (e.g. 'build fire', 'craft knife'), tame <animal>
   Wild:      hunt [animal] (track and strike from cover), skin/butcher <carcass>, cook [food|all], fish
   Items+:    loot <corpse>, use <item>, drag <thing> <dir>, push/pull <thing> [dir],
@@ -1666,6 +1673,7 @@ const HELP = `Commands:
              Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
   Other:     wait, credits, help
 Many other words work too (stab, grab, pick up, knock out, light a fire...): see src/engine/synonyms.ts.
+Typing a verb and a space (e.g. 'talk to ') shows who or what you can pick; Tab fills it in.
 Anything else you type is passed to the Game Master (coming soon).`;
 
 export const COMMANDS: Record<string, Handler> = {
@@ -1686,7 +1694,7 @@ export const COMMANDS: Record<string, Handler> = {
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
-  wallet, money: wallet, balance: wallet, scrap: wallet,
+  map: mapCmd, wallet, money: wallet, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake,
@@ -1799,6 +1807,9 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
     if (m) return choose(s, me, CHARACTERS, Number(m[1]), ctx.now);
     if (/^(bye|goodbye|farewell|leave conversation)$/i.test(input)) return choose(s, me, CHARACTERS, 0, ctx.now);
+  } else if (!me.attrs?.pending && /^(?:\d+\.?|bye|goodbye|farewell)$/i.test(input)) {
+    const people = [...namesOf(s.here().filter((e) => e.npc && e.id !== me.id && isPerson(e))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
+    return new Out().to(me.id, `You're not talking to anyone.${people.length ? ` Try "talk to ${people[0]}".` : ""}`);
   }
   const pending = me.attrs?.pending as { verb: string; at: number } | undefined;
   if (pending) {

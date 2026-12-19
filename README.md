@@ -47,7 +47,8 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 9. `east` into the fields to hunt rabbits and deer. Hunt them all and the fields stay empty for a while.
 10. From Main Street, `east` to the Overpass. Raiders attack on sight. `subdue raider` knocks one out; `tie raider` with the rope. The roller shutter `east` needs two group members, and so does hauling the generator inside (`get generator`).
 11. `shout` (heard in neighbouring areas), `tell ben ...` (anywhere), `mail send ben Supplies: meet at the bunker` (kept until read), `who`, `news` (world plots), `weather`, `time`.
-12. `regions`, then `travel riverside` to fast travel to the River Landing. It costs energy and food, is blocked mid-fight, and has a 30 minute real-time cooldown.
+12. In River Landing, `talk to ferryman` and answer with numbers. Bring him two coils of rope for a free ferry pass, then go `south` by boat to the marsh. `work` at the fish market for scrap, `value hide`, `sell hide`, `barter pipe for rope`.
+13. `regions`, then `travel riverside` to fast travel to the River Landing. It costs energy and food, is blocked mid-fight, and has a 30 minute real-time cooldown.
 
 ## Commands
 
@@ -86,6 +87,12 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   gm.ts                  game master contract: GmEffect, GameMaster, NullGameMaster, context bundle
   engine.ts              public API for hosts: handle, tick, login, logout, arrive, initArea
   rng.ts                 seeded RNG and dice
+  minds.ts               NPC personality, mood, drives and goals; autonomous movement and actions
+  capabilities.ts        what items can do (blade, pry, fire...), read from templates
+  economy.ts             prices, stock, scarcity, odd jobs
+  dialog.ts              conversation engine, conditions and effects, generated back-stories
+  characters.ts          authored characters (Mara, Old Tom, the ferryman, the cook)
+  variety.ts, markup.ts  NPC looks and names; colour tags for output
 src/worker/
   index.ts               Worker entry: /api/login, /api/regions, /api/region, /ws routing, static assets
   area-do.ts             AreaDO: one per area; entities, event log, sockets, transfers, alarms
@@ -95,6 +102,9 @@ src/world/world.ts       seed world: regions (zones) Old Town and Riverside, and
 src/data/weather.ts      procedural weather and the cached Open-Meteo adapter
 src/data/places.ts       OpenStreetMap (Overpass) places turned into linked areas
 scripts/import-osm.ts    npm run world:import: build a world file from OSM around a point
+scripts/dialog.ts        npm run dialog: list, show, check, play or scaffold characters
+scripts/playtest.ts      npm run playtest: every area x everyday commands, flags rough edges
+src/world/validate.ts    world consistency checks (also @check in game)
 scripts/smoke.mjs        two-player end-to-end check against wrangler dev
 test/                    vitest suites (engine, weather, places) and an Overpass fixture
 docs/DESIGN.md           architecture and design

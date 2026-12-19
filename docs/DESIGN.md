@@ -556,6 +556,75 @@ them, and what still works: look, score, say, shout, tell, mail, quests, wait. A
 blocked command, `wait` and `score` repeat the updated estimate, and the status bar
 shows "UNCONSCIOUS ~N min".
 
+## 12d. NPC minds, conversations, money and missions
+
+### NPC minds (src/engine/minds.ts)
+Each NPC has a personality (bravery, greed, sociability, wanderlust, aggression, base mood), drives (hunger,
+boredom, fear), a mood from -100 to 100 with its last five reasons, and one goal at a time: flee, eat, scavenge,
+wander, patrol, go home, hunt, trade, socialize, follow, rest or idle. Goals are scored from drives and personality;
+a small "stickiness" keeps them from flip-flopping. NPCs only think while a player is in the area (every 15 s of
+real time, with jitter), so an empty world costs nothing. Wanderers leave a short trail and drift home; their
+spawner does not refill while they are away (forgotten after 12 game hours). Hostiles never walk into safe hubs.
+Mood moves with being hurt, gifts (food counts double), eating, chatting and seeing an ally die, and shifts
+prices and the chance of an attack. Admins: `@mind`, `@goal`, `@mood`. The game master may only set a goal or nudge
+mood (`npc_goal`, `npc_mood`), clamped.
+
+### Talking to what the room describes
+Areas can list scenery (the ferryman, the nets, the cook). Anything a description mentions as a person must be
+an NPC or talkable scenery; the world validator (`@check`, and `test/world.test.ts`) fails the build otherwise.
+Names match loosely: exact name first, then keywords and synonyms, then one typo (two for long words). A miss
+lists what is here. In the web client, typing a verb and a space opens a picker of valid targets.
+
+### Movement and exits
+Exits carry a kind (road, trail, door, gate, climb, boat, overland) used in messages, and optional rules:
+`requires` (a capability such as pry, or an item), `fare` (paid on the way, waived by a flag), `overland` hours
+(costs energy, hunger and thirst), `hidden` with a search DC, and `oneWay`. `leave`, `exit`, `enter`, `climb`,
+`back` and `go to <place>` all resolve to an exit. The validator checks reciprocity and that no area is a trap: from
+every area a hub can be reached without needing a group, a tool, a fare or a hidden way.
+
+### Item capabilities (src/engine/capabilities.ts)
+What an item can do (blade, pry, binding, fire, fuel, food, drink, container, fishing, weapon, medical...) comes
+from its template, read live, so saved items never go stale. "You need a blade to skin anything (a kitchen
+knife, ... would do)" names real items. `look <item>` shows what it is good for.
+
+### Conversations and back-stories (src/engine/dialog.ts, src/engine/characters.ts)
+Authored characters are small node graphs: each node has lines (optionally per mood) and numbered options with
+conditions (mood, trust, quest state, items, flags) and effects (trust, mood, give, take, pay, charge, flag,
+offer a quest, turn one in, reveal a secret). The player types a number; `0` or `bye` ends it. Trust per
+character runs from -10 to 10, and secrets unlock at a trust level. People without an authored character get a
+generated back-story (past, wants, fears) from tables seeded by their id, shown by `@story` and given to the
+game master. Authoring: `npm run dialog -- list | show <id> | check | play <id> | new <id> [name]`; `check`
+also runs inside the world validator, catching unreachable nodes, missing targets and unknown quests or items.
+
+### Money (src/engine/economy.ts)
+Scrap is the currency. A trader sells at base value x 1.5 and buys at x 0.5. Each unit below the trader's normal
+stock (4) adds 10% and each above takes 10% off, within 0.7 to 1.6; stock refills slowly (a quarter unit per
+game hour). A happy trader gives up to 10% off, a sour one charges up to 10% more (and pays less). World flags
+`economy:prices` and `price:<item>` scale everything, for plots and the game master. Commands: `list`, `buy [N]`,
+`sell`, `value`, `barter <yours> for <theirs>` (the difference is paid in scrap), `wallet`. Odd jobs: `work` at
+camps and the fish market pays 6 scrap + 1 per level for a two-hour shift, costs 15 energy, gives 3 XP, and can
+be repeated every 4 game hours.
+
+### Small missions
+Five short local quests, all offered in conversation: the ferryman's nets (bring 2 rope, earn a free ferry pass),
+dogs on the bridge (kill 2 feral dogs), word from the marsh (Old Tom: visit the stilt village), grill supplies (the
+cook: 3 raw meat) and the sealed trailer (the cook: pry open the trailer on the interstate). Quest rewards may set
+flags, which conversations and exits read.
+
+### Scripted playtest
+`npm run playtest` drops a fresh player into every area and runs about sixty everyday commands, flagging silence,
+"not understood", crashes and junk output (`undefined`, `NaN`). It runs as part of `npm test`.
+
+### Defaults chosen while Will was away (all in config.ts unless noted)
+- Scrap is the only currency; prices as above (markup 1.5, buyback 0.5, scarcity 10% per unit, mood 10%).
+- Odd jobs: 6 + 1/level scrap per two-hour shift, 15 energy, 4 game hour cooldown; only at hubs and areas tagged `jobs`.
+- Ferry to the marsh: 2 scrap each way, waived by the ferryman's pass (world.ts).
+- Overland legs cost 8 energy, 4 hunger and 5 thirst per hour walked.
+- NPCs think every 15 s only while players are present; minimum stay 20 game minutes before wandering on.
+- Lockers stay separate objects (each claimable by a group), listed as "(x2)".
+- Trust runs -10 to 10.
+- The game master can steer NPCs only through `npc_goal` and `npc_mood`; it is still not built.
+
 ## 12. The game master contract
 
 The engine is a complete game without the GM. Anything the parser does not
@@ -698,7 +767,7 @@ limit cannot stop the game.
 
 ## 17. Open questions for Will
 
-1. **LLM provider and budget:** Claude Haiku 5.5 or another model for the GM? What is the hard monthly cap ($5? $10?), and should players have a daily GM quota?
+1. **GM quota:** the model (Claude Haiku) and the $5/month cap are decided. Should players also have a daily GM quota?
 2. **Auth:** is name + password enough for a friends-only alpha, or do you want passkeys or email links before anyone else plays? Who gets admin or builder rights?
 3. **First real place:** which real-world city or neighbourhood should be imported first as a region, and should the two hand-built regions be pinned to real coordinates (for real weather)?
 4. **Open-Meteo licensing:** will the game ever take money (subscriptions, donations beyond a tip jar)? If so we need a paid weather plan or procedural weather only.
@@ -709,6 +778,8 @@ limit cannot stop the game.
 9. **Time scale:** is 4x (a game day every 6 real hours) right, and should needs keep pausing while offline?
 10. **Fast travel:** is a 30 minute real-time cooldown the right limit, or should travel cost an item (fuel, a ferry ticket) instead?
 11. **Name and lore:** is "Rebuild" the final name, and how much of the Collapse should be explained versus left to the GM and players?
+12. **Money:** is scrap-only right, or do you want a second, rarer currency (fuel, ammo) for big purchases? Should money be lost on death?
+13. **Dialogue authoring:** keep characters in TypeScript (`characters.ts`, checked by `npm run dialog -- check`), or move them to JSON/YAML files a non-programmer could edit?
 
 ## Sources (checked 2026-12-19)
 
