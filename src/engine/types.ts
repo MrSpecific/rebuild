@@ -33,7 +33,7 @@ export interface Exit {
   /** Not shown until a player finds it with 'search' (d20 + wits vs dc). */
   hidden?: { dc: number };
   /** Paid each time (a ferry): template and quantity. */
-  fare?: { template: string; qty: number };
+  fare?: { template: string; qty: number; waivedBy?: string };
   /** A long walk between regions: game hours on the road, paid in energy, hunger and thirst. */
   overland?: { hours: number };
   /** Deliberately one way (a slide, a drop). The world check expects every other exit to have a way back. */

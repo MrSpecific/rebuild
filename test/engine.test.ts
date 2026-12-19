@@ -415,7 +415,15 @@ describe("quests and plots", () => {
   it("Mara's quest: talk, accept, clear rats with a friend, turn in", () => {
     const yard = area("pump_yard");
     let a = player(yard, "Ana");
-    expect(seen(yard, handle(yard, a.id, "talk mara", ctx()), a.id)).toContain("Rats got into the pump house");
+    const say = (line: string, now = T0) => seen(yard, handle(yard, a.id, line, ctx(now)), a.id);
+    /** Pick a dialogue answer by its text. */
+    const answer = (out: string, text: string, now = T0) => {
+      const n = new RegExp(`(\\d+)\\) ${text}`).exec(out)?.[1];
+      expect(n, `option "${text}" in:\n${out}`).toBeDefined();
+      return say(n!, now);
+    };
+    let o0 = answer(say("talk mara"), "Anything I can help with");
+    expect(answer(o0, "I'll deal with them")).toContain("Rats got into the pump house");
     handle(yard, a.id, "accept", ctx());
 
     const cellar = area("pump_house", scripted([20]));
@@ -435,10 +443,10 @@ describe("quests and plots", () => {
 
     a = yard.receive(cellar.extract(a.id))!;
     arrive(yard, a.id, now, "up");
-    const o = handle(yard, a.id, "talk mara", ctx(now));
-    expect(seen(yard, o, a.id)).toContain("Quiet as a church");
+    o0 = answer(say("talk mara", now), "The rats are gone", now);
+    expect(answer(o0, "Three swarms, cleared", now)).toContain("Quiet as a church");
     expect(yard.countOf(a.id, "water_bottle")).toBeGreaterThanOrEqual(4);
-    expect(seen(yard, handle(yard, a.id, "talk mara", ctx(now)), a.id)).toContain("filter's shot");
+    expect(answer(say("talk mara", now), "What about that filter", now)).toContain("filter's shot");
   });
 
   it("world plots advance on events from anywhere, and on time", () => {

@@ -29,7 +29,7 @@ describe("talking to what the room describes", () => {
     const s = area("river_landing");
     const a = player(s);
     for (const name of ["ferryman", "fisherman", "boatman", "the ferry man"]) {
-      expect(text(run(s, a, `talk to ${name}`))).toMatch(/says: "/);
+      expect(text(run(s, a, `talk to ${name}`))).toMatch(/[Tt]he ferryman: "/);
     }
     expect(text(run(s, a, "look at nets"))).toContain("Patched nylon nets");
     expect(text(run(s, a, "examine ferryman"))).toContain("rubber apron");
@@ -41,7 +41,7 @@ describe("talking to what the room describes", () => {
     const o = text(run(s, a, "talk to wizard"));
     expect(o).toContain('You don\'t see "wizard" here');
     expect(o).toContain("the ferryman");
-    expect(text(run(s, a, "talk to feryman"))).toMatch(/says: "/);
+    expect(text(run(s, a, "talk to feryman"))).toMatch(/[Tt]he ferryman: "/);
     expect(text(run(s, a, "attack ferryman"))).toContain("part of the scenery");
   });
 });

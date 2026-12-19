@@ -5,6 +5,8 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
+import { CHARACTERS } from "./characters";
+import { characterFor, choose, hasFlag, questReward, showNode } from "./dialog";
 import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, mindLine, moodWord } from "./minds";
@@ -256,8 +258,9 @@ const move: Handler = (s, me, args, { now }, verb) => {
       return say(what, me);
     }
   }
-  if (exit.fare && s.countOf(me.id, exit.fare.template) < exit.fare.qty) {
-    return say(`The fare is ${exit.fare.qty} ${TEMPLATES[exit.fare.template]?.name ?? exit.fare.template}, and you don't have it.`, me);
+  const fareDue = exit.fare && !(exit.fare.waivedBy && hasFlag(me, exit.fare.waivedBy)) ? exit.fare : undefined;
+  if (fareDue && s.countOf(me.id, fareDue.template) < fareDue.qty) {
+    return say(`The fare is ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}, and you don't have it.`, me);
   }
   if (exit.overland) {
     const o = s.config.overland;
@@ -293,9 +296,11 @@ const move: Handler = (s, me, args, { now }, verb) => {
       p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
       out.to(p.id, mk("sys", `You walk for about ${h} hours. (Energy -${Math.round(o.energyPerHour * h)}, and you're hungrier and thirstier.)`));
     }
-    if (exit.fare && p === me) {
-      s.consume(me.id, exit.fare.template, exit.fare.qty);
-      out.to(me.id, `You pay the fare: ${exit.fare.qty} ${TEMPLATES[exit.fare.template]?.name ?? exit.fare.template}.`);
+    if (fareDue && p === me) {
+      s.consume(me.id, fareDue.template, fareDue.qty);
+      out.to(me.id, `You pay the fare: ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}.`);
+    } else if (exit.fare && p === me) {
+      out.to(me.id, "The ferryman waves you aboard for free.");
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
     out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} leaves ${dir}.`, ...party.map((x) => x.id));
@@ -1330,11 +1335,20 @@ const talk: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), people);
   if (!t) {
     const sc = args.trim() ? findScenery(s, args, true) : undefined;
-    if (sc) return say(`${capitalize(sc.name)} says: ${s.rng.pick(sc.talk!)}`, me);
+    if (sc) {
+      const c = characterFor(CHARACTERS, sc);
+      if (c) return showNode(s, me, c, undefined, c.start);
+      return say(`${capitalize(sc.name)} says: ${s.rng.pick(sc.talk!)}`, me);
+    }
     const talkable = [...namesOf(people.filter((p) => isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
     return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", args, talkable);
   }
   if (!isAwake(t) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
+  const character = characterFor(CHARACTERS, t);
+  if (character) {
+    if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
+    return showNode(s, me, character, t, character.start);
+  }
   const out = new Out();
   const log = questLog(me);
   const qids = (t.attrs?.quests as string[] | undefined) ?? [];
@@ -1348,7 +1362,7 @@ const talk: Handler = (s, me, args, { now }) => {
       prog.done = true;
       s.touch(me);
       out.to(me.id, def.complete);
-      out.merge(reward(s, me, def));
+      out.merge(questReward(s, me, def, now));
       return out;
     }
     out.to(me.id, def.reminder);
@@ -1370,20 +1384,6 @@ const talk: Handler = (s, me, args, { now }) => {
   return out.to(me.id, mood || `${capitalize(t.name)} has nothing to say to you.`);
 };
 
-function reward(s: AreaState, me: Entity, def: QuestDef): Out {
-  const out = new Out();
-  const now = me.updatedAt;
-  for (const tpl of def.rewards.items ?? []) {
-    const i = s.give(me, tpl, now);
-    out.to(me.id, `You receive ${i.name}.`);
-  }
-  if (def.rewards.scrap) {
-    s.give(me, "scrap", now, def.rewards.scrap);
-    out.to(me.id, `You receive ${def.rewards.scrap} scrap.`);
-  }
-  out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
-  return out;
-}
 
 const accept: Handler = (s, me, _a, { now }) => {
   const id = me.attrs?.offered as string | undefined;
@@ -1794,6 +1794,12 @@ const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", 
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  // In a conversation, a number picks an answer.
+  if (me.attrs?.dialog) {
+    const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
+    if (m) return choose(s, me, CHARACTERS, Number(m[1]), ctx.now);
+    if (/^(bye|goodbye|farewell|leave conversation)$/i.test(input)) return choose(s, me, CHARACTERS, 0, ctx.now);
+  }
   const pending = me.attrs?.pending as { verb: string; at: number } | undefined;
   if (pending) {
     delete me.attrs!.pending;

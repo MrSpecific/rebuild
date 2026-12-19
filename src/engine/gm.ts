@@ -67,7 +67,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         name: e.name,
         kind: e.kind,
         state: [e.conditions?.bound ? "bound" : "", e.conditions?.unconsciousUntil ? "unconscious" : ""].filter(Boolean).join(",") || "ok",
-        mind: e.kind === "npc" && e.npc ? describeMind(state, e, actor.updatedAt) : undefined,
+        mind: e.kind === "npc" && e.npc ? { ...describeMind(state, e, actor.updatedAt), backstory: e.attrs?.backstory } : undefined,
       })),
       recent: recent.slice(-20),
       weather: state.weather?.condition,

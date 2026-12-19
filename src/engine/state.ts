@@ -2,6 +2,7 @@
 // the engine mutates it, and the host saves whatever is marked dirty.
 
 import { applyVariety, listName } from "./variety";
+import { generateBackstory } from "./dialog";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -178,6 +179,10 @@ export class AreaState {
     if (e.kind === "npc" && this.config.npcs.variety && !extra.name) {
       const taken = new Set(this.entities.size ? [...this.entities.values()].filter((o) => o.kind === "npc").map((o) => o.name.toLowerCase()) : []);
       applyVariety(e, taken);
+    }
+    if (e.kind === "npc" && !e.attrs?.backstory) {
+      const story = generateBackstory(e);
+      if (story) (e.attrs ??= {}).backstory = story;
     }
     this.add(e);
     for (const sub of inventory ?? []) this.give(e, templateId === sub ? sub : sub, now);

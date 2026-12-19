@@ -143,7 +143,7 @@ const RIVERSIDE: AreaDef[] = [
       { dir: "north", to: "old_bridge" },
       { dir: "in", to: "barge_hall" },
       { dir: "east", to: "fish_market" },
-      { dir: "south", to: "marsh_jetty", kind: "boat", desc: "the ferry to the marshes", fare: { template: "scrap", qty: 2 } },
+      { dir: "south", to: "marsh_jetty", kind: "boat", desc: "the ferry to the marshes", fare: { template: "scrap", qty: 2, waivedBy: "ferry_pass" } },
     ],
     spawns: [
       { template: "scavenger", max: 1, respawnMinutes: 60 },
@@ -425,7 +425,7 @@ const MARSH: AreaDef[] = [
     desc: "A rickety jetty where the ferry ties up. Stilt houses stand east over the water; the reeds roll away south; " +
       "to the west a drowned shopping mall rises out of the swamp.",
     exits: [
-      { dir: "north", to: "river_landing", kind: "boat", desc: "the ferry back upriver", fare: { template: "scrap", qty: 2 } },
+      { dir: "north", to: "river_landing", kind: "boat", desc: "the ferry back upriver", fare: { template: "scrap", qty: 2, waivedBy: "ferry_pass" } },
       { dir: "east", to: "stilt_village" },
       { dir: "south", to: "reeds", kind: "trail" },
       { dir: "west", to: "drowned_mall", kind: "trail" },

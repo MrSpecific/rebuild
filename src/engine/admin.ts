@@ -3,6 +3,8 @@
 // deployed game has no admins unless you add one). Every use is logged as an
 // "admin" event in the area's log.
 
+import { CHARACTERS } from "./characters";
+import { characterFor, type Backstory } from "./dialog";
 import { GOALS, describeMind, feel, moodWord, setGoal } from "./minds";
 import type { GoalKind } from "./types";
 import { HOUR } from "./config";
@@ -31,6 +33,7 @@ export const ADMIN_HELP = `Admin commands:
   @mind <npc>                show an NPC's mood, drives, goal and memories
   @goal <npc> <goal> [hours] set an NPC's goal (idle wander patrol scavenge eat rest flee hunt trade socialize follow go_home)
   @mood <npc> <+/-n>         nudge an NPC's mood
+  @story <npc|scenery>       show someone's backstory (authored or generated) and dialogue
   @check                     check world data for mismatches (descriptions, exits, reachability)
   @templates                 list templates
   @areas                     list area ids`;
@@ -170,6 +173,25 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       feel(s, t, delta, "admin nudge", ctx.now);
       log(`nudged ${t.name}'s mood by ${delta}`);
       return reply(`${capitalize(t.name)} now feels ${moodWord(t.npc!.mind!.mood)} (${t.npc!.mind!.mood}).`);
+    }
+    case "story": {
+      const q = rest.join(" ");
+      const npc = s.find(q, s.here().filter((e) => e.kind === "npc"));
+      const sc = npc ? undefined : (s.area.scenery ?? []).find((x) => x.keywords.some((k) => q.toLowerCase().includes(k)));
+      const c = npc ? characterFor(CHARACTERS, npc) : sc ? characterFor(CHARACTERS, sc) : undefined;
+      const story = c?.backstory ?? (npc?.attrs?.backstory as Backstory | undefined);
+      if (!story) return reply(npc || sc ? "No backstory for them (only people have one)." : "No one by that name here.");
+      const lines = [
+        `${c ? `${c.name} (authored: ${c.id})` : `${npc!.name} (generated)`}`,
+        `  ${story.summary}`,
+        ...story.past.map((x) => `  past:   ${x}`),
+        ...story.wants.map((x) => `  wants:  ${x}`),
+        ...story.fears.map((x) => `  fears:  ${x}`),
+        ...(story.secrets ?? []).map((x) => `  secret (trust ${x.trust}): ${x.text}`),
+        ...(story.ties ?? []).map((x) => `  tie:    ${x.who}: ${x.how}`),
+      ];
+      if (c) lines.push(`  voice:  ${c.voice}`, `  dialogue: ${Object.keys(c.nodes).length} nodes ('npm run dialog -- show ${c.id}')`);
+      return reply(lines.join("\n"));
     }
     case "check": {
       const issues = ctx.check ? ctx.check() : [];

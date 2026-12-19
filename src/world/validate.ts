@@ -4,6 +4,9 @@
  */
 import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { RECIPES, TEMPLATES } from "../engine/content";
+import { CHARACTERS } from "../engine/characters";
+import { validateCharacters } from "../engine/dialog";
+import { QUESTS } from "../engine/quests";
 import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
 
 /** Words that, in a description, promise a person you could talk to or meet. */
@@ -100,5 +103,18 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     for (const u of r.uses) if (!TEMPLATES[u]) issues.push(`recipe ${r.id} uses unknown ${u}`);
     for (const t of r.tools ?? []) if (!isCapability(t) && !TEMPLATES[t]) issues.push(`recipe ${r.id} needs unknown tool ${t}`);
   }
+  // Quests: objectives point at real things, and every quest can be offered by someone.
+  const offered = new Set(Object.values(CHARACTERS).flatMap((c) => Object.values(c.nodes).flatMap((n) => n.options.flatMap((o) => (o.do ?? []).flatMap((fx) => ("offer_quest" in fx ? [fx.offer_quest] : []))))));
+  const giverQuests = new Set(Object.values(TEMPLATES).flatMap((t) => (t.attrs?.quests as string[] | undefined) ?? []));
+  for (const q of Object.values(QUESTS)) {
+    for (const o of q.objectives) {
+      if ((o.type === "kill" || o.type === "collect") && !TEMPLATES[o.template]) issues.push(`quest ${q.id}: objective names unknown ${o.template}`);
+      if (o.type === "visit" && !byId.has(o.area)) issues.push(`quest ${q.id}: objective visits unknown area ${o.area}`);
+    }
+    if (!offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
+    for (const r of q.requires ?? []) if (!QUESTS[r]) issues.push(`quest ${q.id}: requires unknown quest ${r}`);
+    for (const i of q.rewards.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
+  }
+  issues.push(...validateCharacters(CHARACTERS, QUESTS, areas.flatMap((a) => (a.scenery ?? []).map((x) => x.keywords[0]!))));
   return issues;
 }
