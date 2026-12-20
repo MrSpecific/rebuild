@@ -168,8 +168,24 @@ See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and
 open questions.
 
+## Deploying
+
+The game runs at https://rebuild.willchristenson.com (a custom domain on the
+`rebuild` Worker), with the workers.dev address kept on as a fallback. Both are
+set in `wrangler.jsonc`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run whoami` | Shows which Cloudflare account wrangler is logged in to. If it's the wrong one: `npx wrangler logout`, then `npx wrangler login`. |
+| `npm run check` | Type-checks and runs the tests. |
+| `npm run deploy:dry` | Checks, then builds the Worker without uploading it (output in `.wrangler/dry-run`). |
+| `npm run deploy` | Checks, then deploys. Stops without deploying if a type error or test fails. |
+| `npm run logs` | Streams live logs from the deployed Worker (Ctrl+C to stop). |
+
+Durable Object data (accounts, areas, mail) survives deploys. Keep `ADMINS`
+empty in `wrangler.jsonc`; set it only in `.dev.vars` for local testing.
+
 ## Status
 
-Playable prototype for local testing. Not deployed anywhere, and the repository
-has no remote. The game master is a stub, accounts are name and password only,
+Playable prototype, deployed for testing. The repository has no remote. The game master is a stub, accounts are name and password only,
 and SSH is not built yet.
