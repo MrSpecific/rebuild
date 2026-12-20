@@ -17,6 +17,7 @@ import { feel, mindLine, moodWord, onHurt, setGoal } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
+import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
 import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
@@ -2218,41 +2219,30 @@ const credits: Handler = (s, me) => say([
   "Real-world places: © OpenStreetMap contributors (ODbL).",
 ].join("\n"), me);
 
-const HELP = `Commands:
-  Moving:    north/n south/s east/e west/w ne nw se sw up/u down/d in out, go <dir>, flee
-             go to <place>, leave/exit, enter, climb, back, map
-             Some ways need a tool (a pry bar), a fare (the ferry), or hours on foot; 'search' can find hidden ways.
-             regions, travel <region> (fast travel, limited)
-  Looking:   look/l, look <thing>, look in <container>, score, inventory/i, quests, weather, time, news
-  Talking:   say/' <msg>, emote/: <action>, whisper <name> <msg>, shout <msg> (nearby areas too)
-             tell <name> <msg> (anywhere), who, mail (inbox), mail send <name> <subject>: <msg>, mail read <n>
-  Items:     get/take <item> [from <container>], get all, drop <item>, put <item> in <container>,
-             give <item> to <name>, wield <weapon>, wear <armor>, remove <item>, eat <food>, drink <drink>
-  Bags:      wear <backpack/satchel/belt/holster> to carry more (one per slot: back, shoulder, waist, chest, hip),
-             stow <item> (or 'stow all') packs things into what you wear; what's in worn gear is at hand
-  Fighting:  attack/kill <target>, subdue <target> (knock out), tie <target>, untie <target>, flee
-             stab / slash / bash / shoot / punch / kick <target>, throw <item> at <target>
-             stance defensive|normal|aggressive, trip <target> (knock them down; 'stand' to get up)
-             bandage [name], revive <name>, pvp on|off
-  Together:  party (also 'group'): party invite <name>, party accept, party leave, psay <message> ('party help' for more)
-             follow <name> (a player or an NPC), unfollow, followers, lose <name>, nofollow on|off
-             heel / stay <animal>, encourage <name>, claim locker
-  People:    talk <npc> (then type a number to answer, 0 or 'bye' to leave), accept
-  Money:     wallet, list, buy [N] <item> [with scrap], sell <item> [for cash], value <item>,
-             barter <yours> for <theirs>, exchange <n> <money> for <money>, work (odd jobs at camps)
-             Dollars are the main money; scrap and 9mm rounds work too, at rates that vary by region.
-  Making:    recipes, craft/make/build <thing> (e.g. 'build fire', 'craft knife'), tame <animal>
-  Wild:      hunt [animal] (track and strike from cover), skin/butcher <carcass>, cook [food|all], fish
-  Items+:    loot <corpse>, use <item>, drag <thing> <dir>, push/pull <thing> [dir],
-             throw <item> [at <target> | <dir>], open/close <container>
-             Refer to one of several with 'second corpse' or '2.corpse'; 'get all corpses', 'drop all rags'.
-  Survival:  search/forage (explore for supplies), chop wood, find <thing>, rest, sleep, wake/stand, eat, drink
-             effects: what's affecting you (well fed, poisoned, knocked down...). Herbs help poison and sickness.
-             Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
-  Other:     wait, credits, help
-Many other words work too (stab, grab, pick up, knock out, light a fire...): see src/engine/synonyms.ts.
-Typing a verb and a space (e.g. 'talk to ') shows who or what you can pick; Tab fills it in.
-Anything else you type is passed to the Game Master (coming soon).`;
+/** help, help <topic>, help <command>: topics in help.ts, other words for each command from the tables. */
+function helpCmd(me: Entity, args: string): Out {
+  const q = args.trim().toLowerCase().replace(/^(on|for|with|about)\s+/, "");
+  if (!q) return say(helpOverview(), me);
+  const tp = findTopic(q);
+  if (tp) return say(helpTopic(tp), me);
+  const word = q.split(/\s+/)[0]!;
+  const canon = (VERBS[word] ?? sceneVerb(word) ?? word).split(/\s+/)[0]!;
+  const hit = findEntry(word) ?? findEntry(canon) ?? (COMMANDS[canon] ? HELP_TOPICS.flatMap((x) => x.entries.map((e) => ({ e, tp: x }))).find(({ e }) => entryWords(e).some((w) => COMMANDS[w] === COMMANDS[canon])) : undefined);
+  if (hit) {
+    const h = COMMANDS[entryWords(hit.e)[0]!] ?? COMMANDS[canon];
+    const own = new Set(entryWords(hit.e));
+    const also = [...new Set([
+      ...Object.keys(COMMANDS).filter((k) => h && COMMANDS[k] === h && !own.has(k) && /^[a-z]/.test(k)),
+      ...Object.entries(VERBS).filter(([, v]) => own.has(v.split(/\s+/)[0]!) || (h && COMMANDS[v.split(/\s+/)[0]!] === h)).map(([k]) => k).filter((k) => !own.has(k)),
+    ])].slice(0, 14);
+    return say(helpEntry(hit.e, hit.tp, also), me);
+  }
+  // Nearest topics and commands.
+  const words = [...HELP_TOPICS.map((x) => x.id), ...HELP_TOPICS.flatMap((x) => x.entries.flatMap(entryWords))];
+  const near = [...new Set(words)].map((w) => ({ w, d: editDistance(word, w) })).filter((x) => x.d <= Math.max(1, Math.floor(word.length / 3))).sort((a, b) => a.d - b.d).slice(0, 4);
+  if (near.length) return new Out().to(me.id, showMenu(me, { title: `No help on "${q}". Did you mean:`, options: near.map((n) => ({ label: `help ${n.w}`, cmd: `help ${n.w}` })) }));
+  return say(`No help on "${q}". ${helpOverview()}`, me);
+}
 
 export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
@@ -2510,7 +2500,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);
   }
-  if (verb === "help" || verb === "?" || verb === "commands") return say(HELP, me);
+  if (verb === "help" || verb === "?" || verb === "commands") return helpCmd(me, args);
   if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");

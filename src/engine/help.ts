@@ -1,0 +1,230 @@
+/**
+ * Help: topics of commands, each with how to type it and what it does.
+ *
+ * The command handler (commands.ts) adds the other words that do the same thing, read from the
+ * command table and synonyms, so 'help yank' explains 'pull'. Text is tagged (⟦cmd|...⟧ is
+ * clickable in the web client, colored on SSH, plain elsewhere).
+ */
+import { t } from "./markup";
+
+export interface HelpEntry {
+  /** How to type it: the first word is the command. */
+  usage: string;
+  does: string;
+}
+
+export interface HelpTopic {
+  id: string;
+  title: string;
+  blurb: string;
+  entries: HelpEntry[];
+  notes?: string[];
+}
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    id: "moving", title: "Moving", blurb: "getting around, the map, fast travel",
+    entries: [
+      { usage: "north / n, south, east, west, ne, nw, se, sw, up, down, in, out", does: "walk that way" },
+      { usage: "go <direction or place>", does: "walk somewhere ('go to the market')" },
+      { usage: "leave / exit, enter, climb, back", does: "the obvious way out, in, up, or back where you came from" },
+      { usage: "map", does: "a map of places you know; click a place to head there" },
+      { usage: "flee", does: "run from a fight (it can fail)" },
+      { usage: "regions", does: "the world's regions and who's playing in each" },
+      { usage: "travel <region>", does: "fast travel to another region (not often)" },
+    ],
+    notes: ["Some ways need a tool (a pry bar), a fare (the ferry), a puzzle solved, or hours on foot. 'search' can find hidden ways."],
+  },
+  {
+    id: "looking", title: "Looking", blurb: "looking around, yourself, the world",
+    entries: [
+      { usage: "look / l", does: "the place you're in" },
+      { usage: "look <thing>", does: "a closer look at something or someone" },
+      { usage: "look in <container>", does: "what's inside" },
+      { usage: "look <direction>, look up, look down, look over <place>", does: "views from here" },
+      { usage: "look for <thing>", does: "search for something specific" },
+      { usage: "read <thing>", does: "read a sign, a logbook, a note" },
+      { usage: "score", does: "your stats, vitals and what's affecting you" },
+      { usage: "effects", does: "buffs and debuffs, explained" },
+      { usage: "inventory / i", does: "what you're carrying and wearing" },
+      { usage: "quests", does: "jobs you've taken on" },
+      { usage: "weather, time, news", does: "the sky, the clock, what's happening in the world" },
+    ],
+  },
+  {
+    id: "talking", title: "Talking", blurb: "chat, radio, mail, NPCs",
+    entries: [
+      { usage: "say <message>", does: "speak to everyone here (also ' <message>)" },
+      { usage: "emote <action>", does: "act something out (also : <action>)" },
+      { usage: "whisper <name> <message>", does: "only they hear it" },
+      { usage: "shout <message>", does: "heard here and next door" },
+      { usage: "tell <name> <message>", does: "radio someone anywhere" },
+      { usage: "who", does: "who's online and where" },
+      { usage: "mail, mail send <name> <subject>: <message>, mail read <n>", does: "letters that wait for people offline" },
+      { usage: "talk <person>", does: "talk to someone; answer with a number, 0 or 'bye' to stop" },
+      { usage: "accept", does: "take a job someone offered (or a party invite)" },
+    ],
+  },
+  {
+    id: "items", title: "Items", blurb: "picking up, using, giving things",
+    entries: [
+      { usage: "get <item> [from <container>]", does: "pick something up ('get all', 'get 2.rag')" },
+      { usage: "drop <item>", does: "put it down" },
+      { usage: "put <item> in <container>", does: "store it" },
+      { usage: "give <item> to <name>", does: "hand it over" },
+      { usage: "use <item> [on <thing>]", does: "use something, or use it on something ('use pipe on boxcar')" },
+      { usage: "wield <weapon>", does: "ready a weapon" },
+      { usage: "wear <armor or bag>", does: "put it on" },
+      { usage: "remove <item>", does: "take it off or put it away" },
+      { usage: "eat <food>, drink <drink>", does: "eat and drink" },
+      { usage: "loot <corpse>", does: "take everything from a body" },
+      { usage: "open / close <container>", does: "open or shut it" },
+      { usage: "drag <thing> <direction>", does: "haul something heavy (or someone)" },
+      { usage: "throw <item> [at <target> | <direction>]", does: "throw it" },
+    ],
+    notes: ["Pick one of several with 'second corpse' or '2.corpse'. 'get all corpses', 'drop all rags'."],
+  },
+  {
+    id: "bags", title: "Bags", blurb: "carrying more: packs, belts, holsters",
+    entries: [
+      { usage: "wear <bag>", does: "one per slot (back, shoulder, waist, chest, hip); worn, it lets you carry more" },
+      { usage: "stow <item>", does: "pack something into what you're wearing ('stow all')" },
+      { usage: "remove <bag>", does: "take it off (and lose its carry bonus)" },
+    ],
+    notes: ["What's in worn gear is at hand. Belts, holsters and rigs are quick in a fight; a backpack takes a moment."],
+  },
+  {
+    id: "fighting", title: "Fighting", blurb: "attacks, styles, defense, statuses",
+    entries: [
+      { usage: "attack <target>", does: "fight (also kill, hit, k)" },
+      { usage: "stab / slash / bash / shoot / punch / kick <target>", does: "attack in a style: bleeding, stuns and armor matter" },
+      { usage: "subdue <target>", does: "knock out instead of kill" },
+      { usage: "trip <target>", does: "knock them down: they fight badly until they stand" },
+      { usage: "stance defensive | normal | aggressive", does: "trade defense for attack" },
+      { usage: "stand", does: "get up after being knocked down" },
+      { usage: "tie <target>, untie <target>", does: "tie up (or free) someone who's down" },
+      { usage: "bandage [name]", does: "heal and stop bleeding" },
+      { usage: "revive <name>", does: "bring a downed player round" },
+      { usage: "pvp on | off", does: "opt in to player fights" },
+    ],
+  },
+  {
+    id: "together", title: "Together", blurb: "parties, following, helping each other",
+    entries: [
+      { usage: "party", does: "your party and where everyone is ('party help' for all party commands)" },
+      { usage: "party invite <name>", does: "invite anyone, even offline; they 'party accept'" },
+      { usage: "psay <message>", does: "talk to your whole party, wherever they are" },
+      { usage: "follow <name>", does: "go where they go (players or NPCs)" },
+      { usage: "unfollow", does: "stop following" },
+      { usage: "followers", does: "who's following you" },
+      { usage: "lose <name>", does: "shake off a follower ('lose all')" },
+      { usage: "nofollow on | off", does: "turn away followers outside your party" },
+      { usage: "encourage <name>", does: "a pep talk: a short boost for someone else" },
+      { usage: "heel <animal>, stay <animal>", does: "your tamed animal follows you, or stays" },
+      { usage: "claim <locker>", does: "lock a stash to your party" },
+    ],
+    notes: ["Party members get teamwork bonuses, share kill credit, lift heavy things and open jammed ways together."],
+  },
+  {
+    id: "money", title: "Money", blurb: "buying, selling, barter, work",
+    entries: [
+      { usage: "wallet", does: "your money and what it's worth here" },
+      { usage: "list", does: "what a trader here sells" },
+      { usage: "buy [N] <item> [with <money>]", does: "buy something" },
+      { usage: "sell <item> [for <money>]", does: "sell something" },
+      { usage: "value <item>", does: "what it's worth here" },
+      { usage: "barter <yours> for <theirs>", does: "swap goods" },
+      { usage: "exchange <n> <money> for <money>", does: "change money (for a cut)" },
+      { usage: "work", does: "odd jobs at camps, for pay" },
+    ],
+    notes: ["Dollars are the main money; scrap and 9mm rounds work too, at rates that vary by region."],
+  },
+  {
+    id: "survival", title: "Survival", blurb: "searching, food, rest, hunting, crafting",
+    entries: [
+      { usage: "search", does: "a menu: a quick look, a careful search (takes time, finds better), or a specific resource" },
+      { usage: "search for <thing>", does: "look for something specific: wood, water, a crowbar ('find', 'look for')" },
+      { usage: "chop wood", does: "gather firewood where there are trees" },
+      { usage: "forage", does: "look for edible plants and herbs" },
+      { usage: "stop", does: "give up a careful search" },
+      { usage: "rest, sleep, wake", does: "get your energy (and health) back; a good sleep leaves you well rested" },
+      { usage: "recipes", does: "what you can make" },
+      { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag')" },
+      { usage: "cook [food | all]", does: "cook at a fire" },
+      { usage: "hunt [animal]", does: "track and strike from cover" },
+      { usage: "skin / butcher <carcass>", does: "get meat and hide" },
+      { usage: "fish", does: "fish where there's water" },
+      { usage: "tame <animal>", does: "win an animal over with food" },
+    ],
+    notes: ["Walking costs energy; exhausted or starving, you must stop, rest and eat. Herbs help poison and sickness."],
+  },
+  {
+    id: "world", title: "The world", blurb: "scenery, puzzles, other things to do",
+    entries: [
+      { usage: "pull / push / turn / oil / pry / ring / repair <thing>", does: "work things in the world (levers, doors, bells)" },
+      { usage: "<verb> <thing> with <item>", does: "use a particular tool ('pry door with pipe')" },
+      { usage: "wait", does: "let a little time pass" },
+      { usage: "credits", does: "where the real-world data comes from" },
+    ],
+    notes: ["If a description mentions something, you can probably look at it, and often do something with it.", "Anything the game doesn't understand goes to the Game Master (coming soon)."],
+  },
+];
+
+/** Distance between two short words (for "did you mean"). */
+export function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** The command words an entry covers ("north / n, south" → north, n, south). */
+export function entryWords(e: HelpEntry): string[] {
+  return e.usage.split(/,|\//).map((x) => x.trim().split(/\s+/)[0]!.toLowerCase()).filter((w) => /^[a-z]/.test(w));
+}
+
+function usageText(u: string): string {
+  // Commands clickable, <placeholders> marked.
+  return u.split(/(,\s*|\s+\/\s+|\s*\|\s*)/).map((part) => {
+    if (/^(,\s*|\s+\/\s+|\s*\|\s*)$/.test(part)) return part;
+    return part.replace(/<[^>]+>/g, (m) => t("arg", m)).replace(/^([a-z][a-z'-]*)/, (m) => t("cmd", m));
+  }).join("");
+}
+
+export function helpOverview(): string {
+  const lines = [t("head", "Help"), "Type 'help <topic>' or 'help <command>' (or click one)."];
+  for (const tp of HELP_TOPICS) lines.push(`  ${t("cmd", `help ${tp.id}`)}${" ".repeat(Math.max(1, 12 - tp.id.length))}${tp.blurb}`);
+  lines.push("", `Start with ${t("cmd", "look")}, ${t("cmd", "talk")} to people, ${t("cmd", "search")} for supplies, and ${t("cmd", "party invite")} a friend.`);
+  lines.push("Typing a verb and a space (like 'talk to ') shows what you can pick; Tab fills it in.");
+  return lines.join("\n");
+}
+
+export function helpTopic(tp: HelpTopic): string {
+  const lines = [t("head", tp.title)];
+  for (const e of tp.entries) lines.push(`  ${usageText(e.usage)}\n      ${e.does}`);
+  for (const n of tp.notes ?? []) lines.push(t("note", n));
+  return lines.join("\n");
+}
+
+export function helpEntry(e: HelpEntry, tp: HelpTopic, also: string[]): string {
+  return [
+    `${usageText(e.usage)}: ${e.does}`,
+    also.length ? t("note", `Also: ${also.join(", ")}`) : "",
+    t("note", `More in ${tp.title.toLowerCase()}: 'help ${tp.id}'`),
+  ].filter(Boolean).join("\n");
+}
+
+export function findTopic(q: string): HelpTopic | undefined {
+  const w = q.toLowerCase();
+  return HELP_TOPICS.find((tp) => tp.id === w || tp.title.toLowerCase() === w || tp.id.startsWith(w) && w.length >= 3);
+}
+
+export function findEntry(word: string): { e: HelpEntry; tp: HelpTopic } | undefined {
+  const w = word.toLowerCase();
+  for (const tp of HELP_TOPICS) for (const e of tp.entries) if (entryWords(e).includes(w)) return { e, tp };
+  return undefined;
+}
