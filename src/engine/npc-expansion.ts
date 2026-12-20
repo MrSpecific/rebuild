@@ -1,0 +1,210 @@
+/** Authored encounter types. Game statistics and skills are deliberately varied by role. */
+import type { Template } from "./content";
+import { DEFAULT_CONFIG } from "./config";
+import type { Skill, Spawner } from "./types";
+import type { VarietyTable } from "./variety";
+
+const stats = (hp: number, str: number, agi: number, end: number, wits: number) => ({ hp, maxHp: hp, str, agi, end, wits });
+const skills = (levels: Partial<Record<Skill, number>>): Template["skills"] => Object.fromEntries(
+  Object.entries(levels).map(([skill, level]) => [skill, { xp: DEFAULT_CONFIG.progression.skillXpStep * level * (level + 1) / 2 }]),
+);
+
+export const NEW_NPCS: Record<string, Template> = {
+  salvage_mechanic: {
+    kind: "npc", name: "a salvage mechanic", keywords: ["salvage mechanic", "mechanic", "repairer"],
+    desc: "Grease-blackened cuffs, a carefully organized tool roll, and a habit of listening to machinery before touching it. They trade parts and repair supplies.",
+    stats: stats(21, 13, 10, 13, 15), skills: skills({ crafting: 7, perception: 3, melee: 2 }),
+    npc: { role: "trader", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.65, greed: 0.5, sociability: 0.6 },
+      talk: ['"Most broken things are missing patience, not parts. Try list for my supplies."', '"A repair kit travels better than a workbench. Repair your gear before it gives out."', '"I keep the useful fittings. Shiny scrap is still scrap."'], idle: ["sorts fittings into labeled tins", "checks the teeth of a battered wrench", "wipes oil from a tool roll"] },
+    wield: "pipe", wear: "denim_jacket", inventory: ["repair_kit", "fasteners", "scrap"],
+    attrs: { faction: "independent", sells: ["repair_kit", "fasteners", "metal_plate", "rubber_sheet", "duct_tape", "crowbar", "gun_oil", "whetstone"] },
+  },
+  itinerant_tailor: {
+    kind: "npc", name: "an itinerant tailor", keywords: ["itinerant tailor", "tailor", "clothier"],
+    desc: "A pincushion is strapped over one wrist. Their bundles contain warm clothing, spare fabric, and thread sorted by color.",
+    stats: stats(15, 9, 14, 10, 14), skills: skills({ crafting: 6, perception: 3, hearing: 3 }),
+    npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 10, personality: { bravery: 0.2, sociability: 0.8, aggression: 0 },
+      talk: ['"Warmth is easier to carry than another meal. List shows the clothing I have."', '"A sweater and a coat can be worn together. Give each layer a job."', '"You can have an argument or a mended sleeve. I prefer the sleeve."'], idle: ["sorts thread by the window", "mends a cuff with small, even stitches", "shakes dust from a folded scarf"] },
+    inventory: ["sewing_kit", "sewing_thread", "fabric_patch", "wool_scarf"],
+    attrs: { faction: "independent", sells: ["sewing_kit", "sewing_thread", "fabric_patch", "leather_strip", "wool_scarf", "wool_beanie", "wool_sweater", "wool_gloves", "winter_parka", "padded_vest"] },
+  },
+  camp_cook: {
+    kind: "npc", name: "a caravan cook", keywords: ["caravan cook", "cook", "chef"],
+    desc: "A soot-dark apron hangs over a patched coat. They keep portions covered, knives clean, and a strict count of the camp's remaining food.",
+    stats: stats(20, 12, 11, 13, 13), skills: skills({ cooking: 7, survival: 4, melee: 2 }),
+    npc: { role: "trader", temper: "defensive", moralCode: "honorable", threatResponse: "guard", roams: false, baseOpinion: 25, personality: { bravery: 0.6, sociability: 0.9, greed: 0.3 },
+      talk: ['"List shows the meals and ingredients. Nobody needs another argument on an empty stomach."', '"Beans and potatoes make a better meal together. Bring water and find a fire."', '"Eat what you need. Save something for the next person through."'], idle: ["counts covered food portions", "scrapes the bottom of a cooking pot", "checks a pouch of dried herbs"] },
+    wield: "pipe", inventory: ["knife", "bean_stew", "water_bottle"],
+    attrs: { faction: "caravan_cooperative", sells: ["bean_stew", "camp_hash", "canned_soup", "potato", "canned_food", "cooking_fat", "ground_coffee", "water_bottle"] },
+  },
+  herbalist: {
+    kind: "npc", name: "a traveling herbalist", keywords: ["traveling herbalist", "herbalist", "apothecary"],
+    desc: "Paper packets fill a weatherproof satchel. Labels distinguish familiar medicines from dried plants; the seller watches every hand that reaches toward them.",
+    stats: stats(17, 9, 12, 11, 16), skills: skills({ medicine: 6, survival: 6, perception: 4 }),
+    npc: { role: "trader", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", roams: false, baseOpinion: 20, personality: { bravery: 0.55, aggression: 0, sociability: 0.75 },
+      talk: ['"Inspect a medicine before buying it. The label explains its game effect."', '"I trade clean dressings, familiar medicines, and supplies. List will show you."', '"If you came to settle a grudge, leave my doorway out of it."'], idle: ["checks a packet's faded label", "replaces a damp paper wrapper", "ties a bundle of dried plants"] },
+    wield: "pipe", inventory: ["bandage", "medicinal_herbs", "water_bottle"],
+    attrs: { faction: "independent", sells: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine", "calcium_carbonate", "herbal_tea", "water_bottle"] },
+  },
+  radio_tinker: {
+    kind: "npc", name: "a radio tinker", keywords: ["radio tinker", "tinker", "technician"],
+    desc: "A collection of salvaged receivers hangs from their pack. They trade working lights, radio parts, and batteries, and keep a personal-channel radio switched on.",
+    stats: stats(16, 9, 12, 10, 17), skills: skills({ crafting: 7, hearing: 6, perception: 4 }),
+    npc: { role: "trader", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", roams: false, personality: { bravery: 0.25, sociability: 0.75, wanderlust: 0.9 },
+      talk: ['"Working batteries, working sets. List shows what survived the bench."', '"A stronger transmitter costs more charge. Hills and bad weather still get a vote."', '"I listen on personal channel one. Call before you come up the stairs."'], idle: ["listens to a brief burst of static", "turns an empty battery pack over in their hands", "checks a receiver against a handwritten list"] },
+    inventory: ["gmrs_radio", "radio_battery", "led_flashlight", "copper_coil"],
+    attrs: { faction: "independent", radioOperator: true, sells: ["frs_radio", "gmrs_radio", "ham_handheld", "weather_radio", "radio_battery", "battery_cells", "led_flashlight", "headlamp", "led_module", "copper_coil"] },
+  },
+  caravan_guard: {
+    kind: "npc", name: "a caravan guard", keywords: ["caravan guard", "escort guard", "escort"],
+    desc: "An old convoy badge is stitched to a protective jacket. They watch the approaches while everyone else counts supplies.",
+    stats: stats(25, 14, 12, 14, 13), skills: skills({ melee: 5, marksmanship: 4, perception: 6, hearing: 4 }),
+    npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: false, baseOpinion: 20, personality: { bravery: 0.85, sociability: 0.6 },
+      talk: ['"Keep your weapon down and there is room by the fire."', '"I protect people, not their pride. Start a fight and I will stop it."', '"A shout carries farther than you think. Save it for something worth attracting."'], idle: ["checks the road beyond the camp", "counts arrivals against an escort list", "adjusts a scuffed convoy badge"] },
+    wield: "pipe", wear: "motorcycle_jacket", inventory: ["bandage", "ration_pack", "gmrs_radio"],
+    sidearm: { chance: 0.35, guns: ["beretta_92fs", "colt_1911"], rounds: [4, 8] }, attrs: { faction: "caravan_cooperative", radioOperator: true },
+  },
+  trail_ranger: {
+    kind: "npc", name: "a trail ranger", keywords: ["trail ranger", "ranger", "warden"],
+    desc: "A faded trail-service patch survives on a carefully mended coat. They notice tracks, broken branches, and people trying too hard to be quiet.",
+    stats: stats(23, 12, 14, 13, 16), skills: skills({ survival: 7, perception: 7, hearing: 5, stealth: 4, marksmanship: 3 }),
+    npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: false, baseOpinion: 20, personality: { bravery: 0.8, wanderlust: 0.8, sociability: 0.5 },
+      talk: ['"Take what you need from the fields. Hunt everything and there will be nothing tomorrow."', '"Look at the ground before looking for trouble. Tracks tell you who arrived first."', '"I have heard quieter people than you coming through that grass."'], idle: ["studies a fresh track", "tests the wind with a lifted hand", "watches a distant gap in the grass"] },
+    wield: "spear", wear: "leather_jacket", inventory: ["bandage", "water_bottle", "paracord"], attrs: { faction: "trail_wardens" },
+  },
+  traveling_courier: {
+    kind: "npc", name: "a traveling courier", keywords: ["traveling courier", "courier", "runner"],
+    desc: "Sealed pouches are tied close to a light pack. Their boots are worn unevenly, and they never sit with their back to the road.",
+    stats: stats(15, 9, 16, 12, 13), skills: skills({ athletics: 7, stealth: 5, perception: 4, hearing: 4 }),
+    npc: { role: "survivor", temper: "passive", moralCode: "honorable", threatResponse: "flee", roams: true, personality: { bravery: 0.25, wanderlust: 0.9, sociability: 0.7 },
+      talk: ['"I carry letters, not rumors. Ask me about the road instead."', '"No parcel is worth dying for. Neither is the last word in a fight."', '"Rest before the next stretch. A tired runner is an easy mark."'], idle: ["checks the seals on a pouch", "reties a worn bootlace", "counts the exits without turning their head"] },
+    inventory: ["satchel", "trail_mix", "water_bottle", "hiking_boots"], attrs: { faction: "independent" },
+  },
+  homesteader: {
+    kind: "npc", name: "a displaced homesteader", keywords: ["displaced homesteader", "homesteader", "farmer"],
+    desc: "Seed packets and a dented water bottle share space in a patched bag. They have lost one home and are quietly planning the next.",
+    stats: stats(20, 13, 10, 14, 12), skills: skills({ survival: 5, crafting: 3, cooking: 3 }),
+    npc: { role: "survivor", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", roams: false, baseOpinion: 15, personality: { bravery: 0.6, sociability: 0.8, aggression: 0 },
+      talk: ['"A little clean water and a patch of ground. That is still a beginning."', '"I will share a meal. I will not help you start a fight."', '"Keep your cord and spare cloth. A shelter uses both."'], idle: ["sorts seeds into folded paper", "repairs a split bag seam", "looks for a patch of workable soil"] },
+    wield: "shovel", inventory: ["grain", "potato", "water_bottle", "paracord"], attrs: { faction: "independent" },
+  },
+  scrap_prospector: {
+    kind: "npc", name: "a scrap prospector", keywords: ["scrap prospector", "prospector", "salvager"],
+    desc: "A magnet, a pry bar, and a sack of carefully sorted fittings hang from a scarred frame pack. They judge ruins by what can still be carried out.",
+    stats: stats(21, 14, 11, 13, 13), skills: skills({ crafting: 5, perception: 5, survival: 3, melee: 3 }),
+    npc: { role: "survivor", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: true, personality: { bravery: 0.65, greed: 0.8, wanderlust: 0.8 },
+      talk: ['"Someone searched this place. That does not mean they searched it carefully."', '"Fasteners disappear first. Everybody wants plates; nobody remembers what holds them on."', '"Touch my pack and we have a problem. Share a lead and we might be friends."'], idle: ["sorts metal by the sound it makes", "weighs a fitting in one palm", "examines a promising crack in the debris"] },
+    wield: "crowbar", wear: "denim_jacket", inventory: ["metal_plate", "fasteners", "scrap", "repair_kit"], attrs: { faction: "independent" },
+  },
+  rust_scout: {
+    kind: "npc", name: "a Rust Gang scout", keywords: ["rust scout", "rust gang scout", "scout"],
+    desc: "A strip of rust-colored cloth marks a light pack. They watch the road from cover, looking for someone slower and more heavily loaded.",
+    stats: stats(16, 10, 16, 10, 14), skills: skills({ stealth: 6, perception: 5, hearing: 4, melee: 2 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "flee", personality: { bravery: 0.25, aggression: 0.6, wanderlust: 0.8 },
+      talk: ['"Nice pack. Shame about the road ahead."', '"I only count travelers. Someone else collects."', '"Nothing personal. Rust Gang likes to know who is coming."'], idle: ["peers around a broken sign", "checks the route behind them", "tightens a rust-colored wrist wrap"], loot: ["noise_trap", "caltrops", "trail_mix", "headlamp", "battery_cells"] },
+    wield: "knife", wear: "denim_jacket", inventory: ["scrap", "crackers"], attrs: { faction: "rust_gang" },
+  },
+  road_marauder: {
+    kind: "npc", name: "a road marauder", keywords: ["road marauder", "marauder", "road thug"],
+    desc: "A patched riding jacket and a heavy club announce someone who expects every encounter to end with another person's supplies.",
+    stats: stats(25, 16, 10, 14, 9), skills: skills({ melee: 5, athletics: 3, perception: 2 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 0.9, aggression: 0.95, greed: 0.9 },
+      talk: ['"Leave the bag. Keep walking."', '"The road belongs to whoever can hold it."', '"You should have taken the long way."'], idle: ["drags a club across the concrete", "paces between abandoned cars", "tests a repaired shoulder pad"], loot: ["motorcycle_jacket", "lager", "canned_food", "gun_oil"] },
+    wield: "nail_bat", wear: "leather_jacket", inventory: ["scrap", "water_bottle"],
+    sidearm: { chance: 0.2, guns: ["colt_1911"], rounds: [3, 6] }, attrs: { faction: "road_thieves" },
+  },
+  bridge_extortionist: {
+    kind: "npc", name: "a bridge extortionist", keywords: ["bridge extortionist", "extortionist", "toll taker"],
+    desc: "A homemade checkpoint badge is pinned to a padded vest. Their demands change whenever they spot something valuable in a traveler's pack.",
+    stats: stats(20, 13, 12, 12, 13), skills: skills({ melee: 3, perception: 5, hearing: 3 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.65, greed: 1, sociability: 0.4 },
+      talk: ['"Inspection fee. Road fee. Call it what you like."', '"Plenty of room to turn around."', '"I am not interested in a corpse. I am interested in your pack."'], idle: ["taps a homemade checkpoint badge", "studies a traveler's pockets", "blocks the driest path with one boot"], loot: ["belt_pouch", "padded_vest", "cola", "fasteners"] },
+    wield: "pipe", wear: "padded_vest", inventory: ["dollars", "scrap", "crackers"], attrs: { faction: "bridge_racket" },
+  },
+  outlaw_hunter: {
+    kind: "npc", name: "an outlaw hunter", keywords: ["outlaw hunter", "hunter", "poacher"],
+    desc: "A scavenged rifle rests beside a bundle of traps. They watch people with the same patience they bring to waiting for game.",
+    stats: stats(19, 11, 14, 12, 15), skills: skills({ marksmanship: 5, survival: 6, stealth: 5, perception: 6 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", roams: false, personality: { bravery: 0.75, aggression: 0.7, sociability: 0.1 },
+      talk: ['"These are my runs. Find another patch of ground."', '"People leave tracks too."', '"You have already made enough noise."'], idle: ["studies the far edge of the ruins", "checks a bundle of snares", "holds still until the wind changes"], loot: ["snare_kit", "winter_parka", "ammo_22lr", "jerky"] },
+    wield: "ruger_1022", wear: "leather_jacket", inventory: ["knife", "ammo_22lr", "ammo_22lr", "ammo_22lr", "ammo_22lr", "snare_kit"], attrs: { faction: "outlaw_hunters" },
+  },
+  depot_looter: {
+    kind: "npc", name: "a depot looter", keywords: ["depot looter", "looter", "warehouse thief"],
+    desc: "A hurried scavenger with a bulging sack and a sharp piece of glass. They attack easy competition and run from anyone who fights back.",
+    stats: stats(13, 9, 15, 9, 12), skills: skills({ stealth: 4, athletics: 5, perception: 3 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.1, greed: 0.9, aggression: 0.5 },
+      talk: ['"Found it first. All of it."', '"There is nothing left here. Move along."', '"We do not have to make this expensive."'], idle: ["checks a sack for tears", "glances toward the nearest open door", "tests the wrapped grip of a glass blade"], loot: ["fabric_patch", "fasteners", "canned_soup", "battery_cells", "leather_strip"] },
+    wield: "shiv", inventory: ["rag_satchel", "scrap", "canned_food"], attrs: { faction: "independent" },
+  },
+  ash_preacher: {
+    kind: "npc", name: "an Ash Circle preacher", keywords: ["ash preacher", "ash circle preacher", "preacher"],
+    desc: "Ash-marked cloth hangs over a padded vest. They speak softly about purification and grip a staff hard enough to whiten the knuckles.",
+    stats: stats(22, 12, 11, 14, 15), skills: skills({ melee: 4, perception: 4, hearing: 5 }),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", roams: false, personality: { bravery: 0.95, aggression: 0.75, sociability: 0.7 },
+      talk: ['"The old world taught you to hoard. Leave its gifts behind."', '"Every ruin is a lesson. You are standing in ours."', '"We have waited longer than you have been afraid."'], idle: ["draws an ash circle around a boot", "murmurs a memorized litany", "folds an ash-marked scrap of cloth"], loot: ["lamp_oil", "oil_lantern", "wool_scarf", "medicinal_herbs"] },
+    wield: "pipe", wear: "padded_vest", inventory: ["matches", "water_bottle"], attrs: { faction: "ash_circle" },
+  },
+  coyote: {
+    kind: "npc", name: "a coyote", keywords: ["coyote", "wild canine"], desc: "A narrow-faced coyote circles the edge of the ruins, ears turning at every small sound.",
+    stats: stats(13, 10, 16, 10, 7), skills: skills({ hearing: 7, perception: 4, stealth: 5, athletics: 5 }),
+    npc: { role: "predator", temper: "aggressive", moralCode: "feral", threatResponse: "flee", personality: { bravery: 0.3, aggression: 0.6, sociability: 0.1 }, attack: { damage: "1d4+1", verb: "bites", styles: ["stab"] }, idle: ["tests the air with its nose", "pauses with one forepaw raised", "gives a short, questioning yip"] },
+    attrs: { yields: { raw_meat: 2, hide: 1, bone: 1 }, weight: 18 },
+  },
+  red_fox: {
+    kind: "npc", name: "a red fox", keywords: ["red fox", "fox"], desc: "A red fox picks its way through the grass, watching the ground for the slightest movement.",
+    stats: stats(8, 6, 17, 8, 7), skills: skills({ hearing: 7, stealth: 6, perception: 4 }),
+    npc: { role: "prey", temper: "passive", moralCode: "feral", threatResponse: "flee", skittish: true, personality: { bravery: 0.1, wanderlust: 0.8, sociability: 0.1 }, attack: { damage: "1d3", verb: "nips", styles: ["stab"] }, idle: ["listens with ears cocked", "vanishes briefly behind a tuft of grass", "sniffs an abandoned track"] },
+    attrs: { yields: { raw_meat: 1, hide: 1, bone: 1 }, weight: 6 },
+  },
+  raccoon: {
+    kind: "npc", name: "a scavenging raccoon", keywords: ["raccoon", "masked scavenger"], desc: "A masked face peers over nimble paws. It seems especially interested in anything that might once have held food.",
+    stats: stats(10, 8, 14, 10, 8), skills: skills({ hearing: 5, perception: 4, stealth: 4 }),
+    npc: { role: "prey", temper: "defensive", moralCode: "feral", threatResponse: "flee", skittish: true, personality: { bravery: 0.25, wanderlust: 0.95, greed: 0.8 }, attack: { damage: "1d3", verb: "bites", styles: ["stab"] }, idle: ["turns a discarded lid over in its paws", "rummages beneath a loose panel", "freezes with a scrap of food halfway to its mouth"] },
+    attrs: { yields: { raw_meat: 1, hide: 1, bone: 1 }, weight: 9 },
+  },
+  elk: {
+    kind: "npc", name: "an elk", keywords: ["elk", "wapiti"], desc: "A large elk stands among the young trees. It raises its head at the sound of footsteps and leaves plenty of space between itself and the ruins.",
+    stats: stats(34, 17, 12, 16, 6), skills: skills({ hearing: 6, perception: 5, athletics: 4 }),
+    npc: { role: "prey", temper: "passive", moralCode: "feral", threatResponse: "flee", skittish: true, personality: { bravery: 0.3, sociability: 0.2 }, attack: { damage: "1d8", verb: "kicks", styles: ["bash"] }, idle: ["turns one ear toward a distant sound", "strips leaves from a low branch", "stamps once and watches the treeline"] },
+    attrs: { yields: { raw_meat: 7, hide: 3, bone: 3 }, weight: 230 },
+  },
+};
+
+export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
+export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabitat[]; wildlife?: number }> = {
+  salvage_mechanic: { area: "main_street", habitats: ["industrial", "road"] },
+  itinerant_tailor: { area: "school_yard", habitats: ["settlement", "road"] },
+  camp_cook: { area: "barge_hall", habitats: ["settlement", "water"] },
+  herbalist: { area: "church", habitats: ["settlement", "wild"] },
+  radio_tinker: { area: "signal_box", habitats: ["industrial", "road"] },
+  caravan_guard: { area: "i_rest_stop", habitats: ["settlement", "road"] },
+  trail_ranger: { area: "fields", habitats: ["wild"] },
+  traveling_courier: { area: "i_motel", habitats: ["settlement", "road", "water"] },
+  homesteader: { area: "pump_yard", habitats: ["settlement", "wild", "water"] },
+  scrap_prospector: { area: "siding", habitats: ["industrial", "ruins"] },
+  rust_scout: { area: "i_offramp", habitats: ["road", "industrial"] },
+  road_marauder: { area: "i_onramp", habitats: ["road"] },
+  bridge_extortionist: { area: "under_bridge", habitats: ["water", "road"] },
+  outlaw_hunter: { area: "mall_roof", habitats: ["wild", "ruins"] },
+  depot_looter: { area: "rail_yard", habitats: ["industrial", "ruins"] },
+  ash_preacher: { area: "crypt", habitats: ["ruins"] },
+  coyote: { area: "drowned_mall", habitats: ["wild", "ruins"], wildlife: 3 },
+  red_fox: { area: "water_tower", habitats: ["wild"], wildlife: 3 },
+  raccoon: { area: "school_roof", habitats: ["ruins", "water"], wildlife: 4 },
+  elk: { area: "fields", habitats: ["wild"], wildlife: 2 },
+};
+
+/** Append these after existing spawners: saved population/cooldown keys use their indices. */
+export function additionalNpcSpawns(area: string): Spawner[] {
+  return Object.entries(NPC_HOMES).filter(([, home]) => home.area === area).map(([template, home]) => ({
+    template, max: 1, respawnMinutes: home.wildlife ? 120 : NEW_NPCS[template]!.npc!.temper === "aggressive" ? 150 : 240,
+    ...(home.wildlife ? { wildlife: { capacity: home.wildlife } } : {}),
+  }));
+}
+const NAMES = ["Ada", "Bex", "Cleo", "Dara", "Emil", "Finch", "Gus", "Hollis", "Idris", "Joss", "Kit", "Len", "Mina", "Nell", "Orin", "Petra", "Reed", "Sana", "Teo", "Vale"];
+export const NPC_VARIETY: Record<string, VarietyTable> = Object.fromEntries(Object.entries(NEW_NPCS).map(([id, npc]) => [id, {
+  noun: npc.name.replace(/^(a|an) /, ""),
+  looks: NPC_HOMES[id]!.wildlife ? [["young", "watchful", "lean", "mud-streaked", "wary"]] : [["tall", "stocky", "wiry", "slight"], ["weathered", "freckled", "grey-haired", "sunburnt"]],
+  ...(NPC_HOMES[id]!.wildlife ? {} : { namedChance: 0.65, names: NAMES }),
+}]));

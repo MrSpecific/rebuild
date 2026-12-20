@@ -597,8 +597,8 @@ describe("hunting, butchering, cooking, fishing", () => {
   it("hunting an area out says so", () => {
     const s = area("fields", scripted([20]));
     const a = player(s, "Ana");
-    for (const n of npcs(s, "rabbit").concat(npcs(s, "deer"))) s.remove(n.id);
-    s.populations = { 0: 0, 1: 0 };
+    for (const n of s.here().filter(e => ["prey", "predator", "livestock"].includes(e.npc?.role ?? ""))) s.remove(n.id);
+    s.populations = Object.fromEntries((s.area.spawns ?? []).flatMap((sp, i) => sp.wildlife ? [[i, 0]] : []));
     s.wildlifeAt = T0;
     expect(seen(s, handle(s, a.id, "hunt", ctx()), a.id)).toContain("hunted out");
   });

@@ -1,8 +1,10 @@
 /** Distinct encounters, with equipment, principles and personal responses to danger. */
+import { NEW_NPCS } from "./npc-expansion";
 import type { Template } from "./content";
 const stats = (hp: number, str: number, agi: number, end: number, wits: number) => ({ hp, maxHp: hp, str, agi, end, wits });
 
 export const NPC_CATALOG: Record<string, Template> = {
+  ...NEW_NPCS,
   highway_bandit: {
     kind: "npc", name: "a highway bandit", keywords: ["bandit", "highway bandit", "robber", "highwayman"],
     desc: "A road thief in a patched jacket, watching both your pack and the nearest escape route. Easy pickings interest them more than a fair fight.",

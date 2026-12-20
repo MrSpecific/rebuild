@@ -52,11 +52,11 @@ describe("local knowledge", () => {
     opinion(friend.s, friend.npc, friend.ana, 40);
     const f = mine(friend.run(`ask ${friend.word} about trade`), friend.ana.id);
     expect(f).toContain("Camp Square");
-    expect(f).toContain("Mile 40 Rest Stop");
+    expect(f).toContain("Main Street");
 
     const neutral = setup();
     const n = mine(neutral.run(`ask ${neutral.word} about trade`), neutral.ana.id);
-    expect(n).not.toContain("Mile 40 Rest Stop");
+    expect(n).not.toContain("Camp Square");
     expect(n).toContain("don't know you that well");
 
     const enemy = setup();

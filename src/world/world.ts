@@ -2,6 +2,7 @@
 // live here. Regions generated from real map data (npm run world:import) can be
 // added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
 
+import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { environmentOf } from "../engine/environment";
@@ -880,7 +881,8 @@ for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], 
 
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS]) {
-  const local = { ...a, environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+  const additions = additionalNpcSpawns(a.id);
+  const local = { ...a, ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 

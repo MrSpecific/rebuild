@@ -7,6 +7,7 @@ import { exitOpen, lightHere } from "./interact";
 import { offerLoot } from "./loot";
 import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
+import { encounterPool } from "./npc-encounters";
 import { practice, skillBonus, skillLevel } from "./progression";
 import { attitudeOf, refusingGifts, rememberPet } from "./relationships";
 import { mod } from "./rng";
@@ -91,10 +92,7 @@ function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy
   if (!paths.length) return out;
   s.interactionClock.encounter = now;
   if (s.rng.next() >= (noisy ? 0.3 : 0.2)) return out;
-  const wild = s.area.tags?.includes("wild");
-  const pool = noisy ? wild ? ["feral_dog", "wild_boar"] : ["highway_bandit", "ash_zealot"]
-    : s.area.safe ? ["drifter", "survivor"] : ["drifter", "survivor", wild ? "feral_dog" : "highway_bandit"];
-  const candidates = pool.filter(id => TEMPLATES[id]?.npc && Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0);
+  const candidates = encounterPool(s, noisy);
   const template = s.rng.pick(candidates);
   if (!template) return out;
   const hostile = TEMPLATES[template]!.npc!.temper === "aggressive";

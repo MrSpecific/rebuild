@@ -5,6 +5,7 @@
  * Picked once at spawn from the tables below and stored on the entity, so they stay put.
  * Descriptor words go into the name (and keywords), so "attack tall raider" or "skin mangy dog" works.
  */
+import { NPC_VARIETY } from "./npc-expansion";
 import type { Entity } from "./types";
 
 export interface VarietyTable {
@@ -25,6 +26,7 @@ const PEOPLE_NAMES = [
 ];
 
 export const VARIETY: Record<string, VarietyTable> = {
+  ...NPC_VARIETY,
   raider: {
     noun: "raider", looks: [BUILD, FEATURE], namedChance: 0.3,
     names: ["Sledge", "Knuckles", "Rattle", "Grin", "Spike", "Tin Jaw", "Mange", "Hatchet", "Cinder", "Lugnut", "Wick"],
