@@ -21,6 +21,7 @@ import { validateWorld } from "../world/validate";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
+import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
 
 const EVENT_KEEP = 500;
@@ -161,6 +162,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
+      actions: actionView(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)) };

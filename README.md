@@ -189,7 +189,68 @@ stock, crafting, currency, and material stacks aren't randomly upgraded.
 Tune the curves under `loot` in `config.ts`, grades in `quality.ts`, and enemy
 drop choices in each NPC template's `npc.loot` list.
 
-## Repo layout
+## Progression and world interaction
+
+### Stats, skills, and concealment
+
+`skills` shows ten proficiencies: melee, marksmanship, athletics, survival,
+crafting, cooking, medicine, stealth, perception, and hearing. Meaningful actions
+earn three practice points on success or one on failure, at most once per skill
+per 30 game seconds. Empty searches, invalid commands, hiding alone, and attacking
+helpless targets do not train the relevant skills. Skills range from 0–10;
+each rank takes more practice than the last and awards 10 character XP.
+
+Combat trains strength or agility, travel and rushing train endurance, crafting
+trains strength, and observation/survival/cooking/medicine train wits. Stealth
+trains agility. On each character level, the most-practiced eligible stat rises
+by one (cap 30), and the practice tally resets. Multi-level rewards distribute
+growth using those tallies. Old saves with no history default to endurance.
+The usual +4 maximum HP per level remains, with another +2 for each endurance
+point, and leveling restores health. `stats` shows the current practice tally.
+
+Skills affect outcomes: weapon accuracy, defense/escape, search/tracking/fishing,
+bandage healing, crafted gear durability, and cooked food/energy benefits.
+New players start at rank zero. NPCs use the same system, with role-based senses:
+guards are observant, and predators have especially good hearing. Saved NPCs
+pick up these defaults without needing to respawn.
+
+Try `hide`, `hide behind crates`, `sneak north`, `stalk deer`, `unhide`, `scan`,
+or `listen`. Stealth and agility oppose each observer's perception and hearing.
+Cover helps hiding; armor bulk and overloading make it harder. Observers already
+targeting you are harder to shake. A successful hide can break an NPC's target;
+sneaking checks both the departure and arrival areas, and followers must remain
+concealed independently. Concealment lasts five game minutes; retrying takes
+15 game seconds and costs energy. Detection results are remembered per observer
+for 30 game seconds, so repeated observation cannot force free rerolls.
+
+Attacking from undetected concealment grants a one-shot +3 accuracy bonus and
+reveals you. Talking, handling items, crafting, searching, ordinary movement,
+and rushing also reveal you. Idle raiders may conceal themselves; `scan` and
+`listen` can uncover them. An unseen ambusher gives an anonymous warning before
+its first attack. `rush north` moves noisily; `rush raider` adds attack accuracy
+based on athletics. Both cost six extra energy and leave you at -2 defense for
+one game minute. Safe-area and PvP restrictions still apply.
+
+### Day and night
+
+The existing accelerated clock now drives outdoor visibility: dawn 05:00–08:00,
+daylight 08:00–17:00, dusk 17:00–20:00, and night 20:00–05:00. A full day takes
+six real hours at the default 4× speed. `time`, room descriptions, and the header
+use the same clock; outdoor phase changes are announced once, including after
+an area wakes from storage. Night makes unlit outdoor searches harder and blocks
+reading; light sources and fires restore visibility. Darkness hinders visual
+detection but not hearing. Normal interiors keep their ambient light; explicitly
+dark interiors still need a light at any hour.
+
+### Understanding items
+
+`what is cetirizine?`, `whatis cetirizine`, and `inspect cetirizine` explain an
+item's description, game effects, contents, and usage before you buy it. Owned
+or nearby items show their actual quality and remaining contents; otherwise the
+command shows catalog information. Ambiguous names ask you to choose. Inspecting
+scenery examines it and offers actions without executing a search or taking loot.
+
+## Code layout
 
 ```
 public/index.html        web terminal: login, region picker, status bar, WebSocket client

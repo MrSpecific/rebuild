@@ -15,7 +15,7 @@ import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
 import { consumePortions, portionCount } from "./portions";
-import { canSee } from "./stealth";
+import { beginConcealment, canSee, checkObservers, concealed } from "./stealth";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Exit, Goal, GoalKind, Mind, Personality } from "./types";
 
@@ -313,6 +313,7 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
 
 function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: number, realNow: number): Out {
   const out = new Out();
+  if (concealed(state, npc, now)) return out;
   const m = npc.npc!.mind!;
   const name = capitalize(npc.name);
   const cfg = state.config.minds;
@@ -412,6 +413,12 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       return out;
     case "idle": {
       if (state.rng.next() >= cfg.idleChatter) return out;
+      if (npc.npc?.role === "raider" && !state.area.safe && !npc.attrs?.target && now - (npc.stealthAttemptAt ?? -Infinity) >= state.config.stealth.durationMinutes * MINUTE) {
+        beginConcealment(state, npc, "hiding", now);
+        checkObservers(state, npc, now, out);
+        out.room("Something shifts among the nearby cover.");
+        return out;
+      }
       const lines = [...(npc.npc?.idle ?? []), ...(IDLE[npc.npc?.role ?? ""] ?? [])];
       const line = ambientAction(state, npc, lines, realNow);
       if (line) out.room(t("npc", line));

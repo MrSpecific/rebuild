@@ -14,6 +14,7 @@ import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillsText } from "./progression";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
 import { dayCycle } from "./daylight";
+import { combatTargets } from "./actions";
 import { varyLine } from "./narration";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
@@ -1685,13 +1686,43 @@ function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
 const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const { now, realNow } = ctx;
   const foes = visible(s, me).filter((e) => e.kind !== "item");
-  const t = s.find(args.trim(), foes);
+  const q = args.trim();
+  const remembered = me.player?.combatTarget;
+  const exact = q.startsWith("#") ? q.slice(1) : !q && remembered?.area === s.area.id ? remembered.id : undefined;
+  const t = exact ? combatTargets(s, me, now).find((e) => e.id === exact) : s.find(q, foes);
   if (!t) {
+    if (exact) return say("That target is no longer available. Choose another with 'target <name>' or the target picker.", me);
     const sc = args.trim() ? findScenery(s, args) : undefined;
     if (sc) return say(`${capitalize(sc.name)} is just part of the scenery here; leave them be.`, me);
     return ask(me, verb, `${capitalize(verb === "k" || verb === "hit" ? "attack" : verb)} whom?`, args, namesOf(foes.filter((e) => e.kind === "npc" && isAlive(e))));
   }
   return attackEntity(s, me, t, ctx, verb);
+};
+
+const targetCmd: Handler = (s, me, args, { now }) => {
+  const q = args.trim();
+  if (["clear", "none", "off"].includes(q.toLowerCase())) {
+    if (me.player) delete me.player.combatTarget;
+    s.touch(me);
+    return say("Combat target cleared.", me);
+  }
+  const options = combatTargets(s, me, now);
+  if (!q) {
+    const current = options.find((e) => e.id === me.player?.combatTarget?.id);
+    return say(`${current ? `Target: ${current.name}.` : "No available combat target selected."} Use 'target <name>' to select without attacking.`, me);
+  }
+  const target = q.startsWith("#") ? options.find((e) => e.id === q.slice(1)) : s.find(q, options);
+  if (!target) return say("That target is not available here. Choose a visible enemy.", me);
+  me.player!.combatTarget = { id: target.id, area: s.area.id };
+  s.touch(me);
+  return say(`You target ${target.name}. 'attack' strikes this enemy; 'target <name>' switches.`, me);
+};
+
+const again: Handler = (s, me, _args, ctx) => {
+  const action = me.player?.repeatAction;
+  if (!action || action.area !== s.area.id) return say("No action to repeat here yet. Try an action first, then 'again'.", me);
+  if (action.target && !combatTargets(s, me, ctx.now).some((e) => e.id === action.target)) return say("Your last target is no longer available. Choose another target before attacking again.", me);
+  return runCommand(s, me, action.line, ctx);
 };
 
 /** Attack a specific entity (attack commands and hunting both end up here). */
@@ -1710,6 +1741,7 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   if (wait > 0) return say(`You're still recovering from your last swing (${(wait / 1000).toFixed(1)}s).`, me);
   const rushing = verb === "rush";
   if (rushing && (me.needs?.energy ?? 100) < s.config.stealth.rushEnergy) return say("You're too exhausted to rush. Rest first.", me);
+  me.player!.combatTarget = { id: t.id, area: s.area.id };
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const subdue = verb === "subdue" || verb === "knock";
@@ -1725,6 +1757,9 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
     out.to(me.id, `You rush ${t.name} (+${2 + skillBonus(s, me, "athletics")} attack).`);
   }
   out.merge(attack(s, me, t, now, { subdue, style, bonus: rushing ? 2 + skillBonus(s, me, "athletics") : 0 }));
+  const repeatVerb = verb === "hunt" ? "attack" : verb;
+  me.player!.repeatAction = { line: `${repeatVerb} #${t.id}`, label: `${capitalize(repeatVerb)} ${t.name}`, area: s.area.id, target: t.id };
+  s.touch(me);
   if (rushing) practice(s, me, "athletics", now, out);
   if (t.kind === "player") {
     me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
@@ -2233,7 +2268,7 @@ const list: Handler = (s, me, _a, { now }) => {
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
   const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
-  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
+  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'inspect <item>' or 'what is <item>?' explains benefits before you buy.\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
 };
 
 /** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
@@ -2742,6 +2777,7 @@ const readCmd: Handler = (s, me, args, ctx) => {
 export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
+  again, repeat: again, target: targetCmd,
   sneak, creep: sneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
   skills, inspect, what: inspect, whatis: inspect,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
@@ -2974,6 +3010,8 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 }
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+const REVEALING_HANDLERS = new Set(["say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REPEATABLE_HANDLERS = new Set(["search", "find", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Run one line of player input. */
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
@@ -3035,9 +3073,14 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
   if (h) {
-    if (["say", "shout", "yell", "emote", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage"].includes(verb)) reveal(s, me);
+    if (REVEALING_HANDLERS.has(h)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const out = h(s, me, args, ctx, verb);
+    // Remember resolved menu commands, never raw menu numbers or informational recipe lists.
+    if (REPEATABLE_HANDLERS.has(h) && !me.attrs?.pending && !me.attrs?.menu && !/^(recipes|list|help)$/i.test(args.trim())) {
+      me.player!.repeatAction = { line: input, label: input, area: s.area.id };
+      s.touch(me);
+    }
     if (picked) out.messages.unshift(...picked.messages);
     const p = me.attrs?.pending as { at: number } | undefined;
     if (p && p.at === 0) {
@@ -3092,6 +3135,9 @@ export function completionWords(s: AreaState, me: Entity): string[] {
   }
   for (const p of s.onlinePlayers()) if (p.id !== me.id) words.add(p.name.toLowerCase());
   for (const r of COOKING_RECIPES) for (const word of r.keywords) words.add(word);
+  for (const recipe of BREWS) words.add(recipe.id);
+  const trader = traderHere(s, me);
+  for (const id of (trader?.attrs?.sells as string[] | undefined) ?? []) for (const word of TEMPLATES[id]?.keywords ?? []) words.add(word);
   return [...words].sort();
 }
 

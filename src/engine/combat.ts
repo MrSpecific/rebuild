@@ -442,6 +442,10 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     // A warning before the first blow.
     npc.attrs.target = target.id;
     state.touch(npc);
+    if (concealed(state, npc, now) && !canSee(state, target, npc, now)) {
+      out.to(target.id, "You hear movement in nearby cover. Something is preparing to attack! Try 'scan' or 'listen'.");
+      return out;
+    }
     out.to(target.id, `${capitalize(npc.name)} turns on you, ready to attack!`);
     out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
     return out;

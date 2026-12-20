@@ -41,7 +41,7 @@ export function beginConcealment(s: AreaState, e: Entity, mode: "hiding" | "snea
 /** Sight and hearing both oppose stealth. Darkness only hinders sight, not hearing. */
 export function detect(s: AreaState, observer: Entity, target: Entity, now: number, out: Out, sense?: "perception" | "hearing"): boolean {
   if (!concealed(s, target, now) || observer.id === target.id) return true;
-  if (!isAwake(observer, now) || observer.conditions?.bound || observer.loc.area !== s.area.id) return false;
+  if (!isAwake(observer, now) || observer.conditions?.resting === "sleep" || observer.conditions?.bound || observer.loc.area !== s.area.id) return false;
   const c = target.concealment!;
   const previous = c.observers[observer.id];
   if (previous?.detected) return true;
@@ -68,7 +68,7 @@ export function detect(s: AreaState, observer: Entity, target: Entity, now: numb
 }
 
 export function checkObservers(s: AreaState, actor: Entity, now: number, out: Out): void {
-  const observers = s.here().filter((e) => e.id !== actor.id && !!e.stats && isAwake(e, now) && !e.conditions?.bound && (e.kind !== "player" || e.player?.online));
+  const observers = s.here().filter((e) => e.id !== actor.id && !!e.stats && isAwake(e, now) && e.conditions?.resting !== "sleep" && !e.conditions?.bound && (e.kind !== "player" || e.player?.online));
   let hiddenFromAny = false;
   for (const observer of observers) {
     if (!detect(s, observer, actor, now, out)) {

@@ -89,6 +89,7 @@ export function newPlayer(state: AreaState, name: string, now: number): Entity {
 
 export function login(state: AreaState, playerId: string, now: number): Outcome {
   const out = new Out();
+  state.now = now;
   const p = state.get(playerId);
   if (!p?.player) return out;
   p.player.online = true;

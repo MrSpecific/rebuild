@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
 import { setZoneCoords } from "../world/world";
 import type { MapView } from "../world/map";
 import type { PanelView } from "../engine/ui";
+import type { ActionView } from "../engine/actions";
 
 export interface Env {
   AREA: DurableObjectNamespace<AreaDO>;
@@ -59,7 +60,7 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView }
+  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView }
   | { type: "map"; view: MapView }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }
   | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }
