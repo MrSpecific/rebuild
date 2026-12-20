@@ -644,6 +644,19 @@ breaks, opinion drops, a broken-word deed spreads, and a ruthless lender outside
 Favours are repaid an hour or more later with something useful they carry. `ask <npc> about deals` lists what is
 open. The GM sees `deals_with_actor` on each NPC.
 
+### Freeform crafting (src/engine/freecraft.ts)
+When `craft <words>` matches no recipe, the engine looks for an archetype noun in the words (blanket, cloak,
+vest, club, spear, shiv, pouch, trinket, each with synonyms such as quilt, poncho, cudgel, javelin, dagger, satchel,
+charm). It picks materials from the player's pack by group (soft: hide, rag, tarp; wood: plank, firewood, pipe;
+point: bone, glass, scrap, nails; and so on), preferring ones the player named, checks tools (binding, blade), uses
+them up and makes a `crafted_thing` with the archetype's base stats: weapon dice, accuracy, soak, container capacity,
+weight, and `warmth` (bedding and cloaks make resting and sleeping recover energy faster, most of all outdoors).
+Naming a stud (nails, glass, scrap, wire) on a club or spear uses one and adds a damage step. `craft X called Y`
+names it. Otherwise, with the GM on, one quiet "(crafting)" call answers with `tune_item`: a name, a description and
+stat steps of -1, 0 or 1. The engine applies it once, only to the item the actor just made, clamps each stat to the
+archetype's range, and allows one net step up (two with crafting skill bonus 2+); weight going down counts as an
+improvement.
+
 ### Talking to what the room describes
 Areas can list scenery (the ferryman, the nets, the cook). Anything a description mentions as a person must be
 an NPC or talkable scenery; the world validator (`@check`, and `test/world.test.ts`) fails the build otherwise.

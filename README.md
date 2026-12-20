@@ -82,6 +82,12 @@ a grudge if you don't. Friendly traders lend money (`ask <trader> about a loan`)
 someone you fed when they were starving owes you a favour, and `ask <npc> about
 deals` shows what's open between you.
 
+Crafting isn't limited to the recipe list. Describe what you want to make,
+`craft animal hide blanket`, `craft nail-studded club`, `craft bone charm called
+Lucky`, and the engine works out what kind of thing it is, which of your
+materials and tools it needs, and its stats. The game master then names it and
+gives it a small, balanced twist.
+
 Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.

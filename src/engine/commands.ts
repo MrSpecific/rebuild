@@ -3,6 +3,7 @@
 
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
+import { freeCraft } from "./freecraft";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
@@ -2731,7 +2732,18 @@ const craft: Handler = (s, me, args, { now }) => {
       dir = DIRS[m[2]!];
     }
   }
-  if (!q || !r) return recipes(s, me, "", { now, realNow: 0 }, "recipes");
+  if (!q || !r) {
+    // Nothing in the recipe book: try making it freeform ("craft animal hide blanket").
+    const free = q ? freeCraft(s, me, args.trim(), now) : undefined;
+    if (free) {
+      if (free.made) {
+        improveMade(s, me, free.made, "crafting");
+        practice(s, me, "crafting", now, free.out);
+      }
+      return free.out;
+    }
+    return recipes(s, me, "", { now, realNow: 0 }, "recipes");
+  }
   if (r.station && !s.here().some((e) => e.template === r!.station)) {
     return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that. ('build ${r.station}': ${RECIPES.find((x) => x.makes === r!.station)?.desc ?? ""})`, me);
   }

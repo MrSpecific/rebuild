@@ -178,7 +178,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "stop", does: "give up a careful search" },
       { usage: "rest, sleep, wake", does: "get your energy (and health) back; a good sleep leaves you well rested" },
       { usage: "recipes", does: "what you can make" },
-      { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag')" },
+      { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag'). Not in the recipes? Describe it: 'craft hide blanket', 'craft nail-studded club', 'craft bone charm called Lucky'" },
       { usage: "cook recipes", does: "meal ingredients, servings, and what you're missing (also 'recipes cooking')" },
       { usage: "cook <meal>", does: "make one batch at a fire, e.g. 'cook bean stew'; uses inventory, worn bags, and loose supplies here" },
       { usage: "cook <ingredient> and <ingredient>", does: "find a matching meal, e.g. 'cook beans and potatoes'; explains any missing ingredients" },

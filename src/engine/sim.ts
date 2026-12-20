@@ -92,8 +92,11 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const mode = e.conditions?.resting;
       // A roof, a safe camp, or a campfire to sleep by.
       const sheltered = !state.area.outdoor || !!state.area.safe || !!campfireHere(state) || shelterHere(state);
-      const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1)
-        : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1)
+      // Bedding or a warm cloak helps a little, most of all sleeping rough.
+      const warmth = mode ? Math.min(3, Math.max(0, ...state.held(e.id).map((i) => typeof i.attrs?.warmth === "number" ? i.attrs.warmth : 0))) : 0;
+      const bedding = 1 + warmth * (sheltered ? 0.05 : 0.1);
+      const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1) * bedding
+        : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1) * bedding
         : -ec.drainPerHour;
       const enBefore = e.needs.energy ?? 100;
       e.needs.energy = Math.max(0, Math.min(100, enBefore + rate * hours));
