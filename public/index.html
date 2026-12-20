@@ -41,6 +41,14 @@
   .bar > i { display: block; height: 100%; background: var(--good); }
   .bar.warn > i { background: var(--accent); }
   .bar.bad > i { background: var(--bad); }
+  .bar.recovering { position: relative; overflow: hidden; outline: 1px solid var(--c-heal); outline-offset: 2px; }
+  .bar.recovering::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--c-heal) 50%, transparent 80%); background-size: 200% 100%; animation: recoveryFlow 1.8s linear infinite; opacity: .65; }
+  .recovery-label { margin-left: .4rem; color: var(--c-heal); font-size: .7rem; white-space: nowrap; }
+  .energy .bar.recovering { outline-color: var(--c-xp); }
+  .energy .bar.recovering::after { background-image: linear-gradient(100deg, transparent 20%, var(--c-xp) 50%, transparent 80%); }
+  .energy .recovery-label { color: var(--c-xp); }
+  @keyframes recoveryFlow { from { background-position: 200% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .bar.recovering::after { animation: none; background: none; } }
   main { flex: 1; overflow-y: auto; padding: 1rem; white-space: pre-wrap; line-height: 1.4; font-size: .95rem; }
   /* Each command and its replies form a block; things that just happen are marked at the side. */
   main .block { margin-top: .7rem; padding-top: .35rem; border-top: 1px solid var(--line); }
@@ -667,12 +675,12 @@
     out.scrollTop = out.scrollHeight;
   }
 
-  function bar(label, value, max, invert, ic, key) {
+  function bar(label, value, max, invert, ic, key, recovering = false) {
     const pct = Math.max(0, Math.min(100, (value / max) * 100));
     const good = invert ? 100 - pct : pct;
     const cls = good < 25 ? "bad" : good < 50 ? "warn" : "";
     const [word, num] = label.split(" ");
-    return `<span class="${key}" title="${label}: ${Math.round(good)}%">${icon(ic)}<span class="vlbl">${word}</span>${num ? ` ${num}` : ""} <span class="bar ${cls}"><i style="width:${good}%"></i></span></span>`;
+    return `<span class="${key}" title="${label}: ${Math.round(good)}%${recovering ? " — recovering" : ""}">${icon(ic)}<span class="vlbl">${word}</span>${num ? ` ${num}` : ""} <span class="bar ${cls}${recovering ? " recovering" : ""}" role="progressbar" aria-label="${word}${recovering ? ", recovering" : ""}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(good)}"><i style="width:${good}%"></i></span>${recovering ? '<span class="recovery-label">↑ recovering</span>' : ""}</span>`;
   }
 
   // Combat cooldown: a bar over the input that drains until you can attack again.
@@ -702,11 +710,12 @@
 
   function status(s) {
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
+    const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
       `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><span title="Level">${icon("star")}Lv ${s.level}</span>` +
       (s.downMinutes ? `<span class="down">${icon("skull")}UNCONSCIOUS ~${s.downMinutes} min</span>` : "") +
-      bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp") + bar("Food", s.hunger, 100, true, "food", "food") +
-      bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy") +
+      bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp", recovering.has("hp")) + bar("Food", s.hunger, 100, true, "food", "food") +
+      bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy", recovering.has("energy")) +
       (s.panel ? money(s.panel) + `<span title="Carrying ${s.panel.weight} of ${s.panel.capacity} weight">${icon("weight")}${s.panel.weight}/${s.panel.capacity}</span>` +
         `<span title="Game time">${icon("clock")}${esc(s.panel.clock)}</span>` +
         (s.panel.weather ? `<span title="Weather here">${icon(weatherIcon(s.panel.weather))}${esc(s.panel.weather)}</span>` : "") : "") +

@@ -290,9 +290,10 @@ const PROFILES: Record<string, Profile> = {
   restaurant: EATERY,
   bar: {
     ...EATERY,
+    tags: ["shelter", "loot:food", "loot:alcohol", "loot:drinks"],
     names: ["Ruins of {name}", "{name}, Last Call", "The Gutted {bare}"],
   },
-  cafe: EATERY,
+  cafe: { ...EATERY, tags: ["shelter", "loot:food", "loot:coffee", "loot:drinks"] },
   supermarket: {
     names: ["Ruins of {name}", "The Stripped {bare}", "What's Left of {name}"],
     descs: [
@@ -300,7 +301,7 @@ const PROFILES: Record<string, Profile> = {
       "The sliding doors were forced long ago. Price tags still cling to empty shelves. The loading dock out back is walled off with pallets, and something has made a nest in the bakery.",
     ],
     outdoor: false,
-    tags: ["shelter", "loot:food", "trade"],
+    tags: ["shelter", "loot:food", "loot:drinks", "loot:coffee", "loot:alcohol", "trade"],
     spawns: [sp("rat_swarm", 2, 60), sp("scavenger", 1, 240)],
   },
   convenience: {
@@ -310,7 +311,7 @@ const PROFILES: Record<string, Profile> = {
       "Plywood over the windows, a buzzing absence where the neon sign was. The till drawer lies open on the floor, full of money nobody bothers with.",
     ],
     outdoor: false,
-    tags: ["shelter", "loot:food"],
+    tags: ["shelter", "loot:food", "loot:drinks", "loot:coffee", "loot:alcohol"],
     spawns: [sp("rat_swarm", 1, 90)],
   },
   hardware: {

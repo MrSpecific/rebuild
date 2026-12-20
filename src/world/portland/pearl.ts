@@ -42,7 +42,7 @@ export const PEARL: AreaDef[] = [
       { name: "the well pump", keywords: ["well", "pump", "handle", "water"], desc: "The brewery's old deep well, with a hand pump somebody fitted to it.",
         actions: [{ verbs: ["drink", "use", "pump", "pull"], label: "Pump water from the old well", text: "You work the handle and cold well water gushes out. You drink deep.", room: "{name} pumps water from the brewery's old well.", thirst: 45, check: { stat: "str", dc: 7, fail: "The handle's stiff. A few drops, nothing more." } }] },
     ],
-    finds: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "oil_can", "water_bottle"], hard: ["crowbar"] },
+    finds: { easy: ["scrap", "wire", "nails", "lager", "pale_ale", "pilsner"], medium: ["pipe", "oil_can", "water_bottle", "ipa", "porter"], hard: ["crowbar", "bourbon", "red_wine"] },
   }),
   pdx("pdx_eastside", 45.5131, -122.6700, {
     id: "pdx_hawthorne_bridge", name: "The Hawthorne Bridge", outdoor: true,

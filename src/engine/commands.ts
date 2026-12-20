@@ -10,6 +10,7 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
+import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { varyLine } from "./narration";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
@@ -1529,16 +1530,22 @@ const eat: Handler = (s, me, args, { now }, verb) => {
   if (!i.food) return say(`You can't ${verb} ${i.name}.${BREWS.some((r) => r.ingredient === i.template) ? " Try 'brew recipes'." : ""}`, me);
   const n = me.needs!;
   const hungerBefore = n.hunger;
+  const energyBefore = n.energy ?? 100;
+  const energy = foodEnergy(i);
+  const overate = !i.food.drink && i.food.nutrition > 0 && hungerBefore <= s.config.statusRules.wellFedBelow && s.rng.next() < OVEREATING_CHANCE;
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
-  if (i.food.energy) n.energy = Math.min(100, (n.energy ?? 100) + i.food.energy);
+  n.energy = Math.max(0, Math.min(100, energyBefore + (overate ? -Math.max(5, Math.ceil(energy / 2)) : energy)));
+  const energyChange = n.energy - energyBefore;
+  const energyText = overate ? ` You were already full; overeating leaves you sluggish. Energy -${-energyChange}.`
+    : energy ? ` Energy +${energyChange}${n.energy === 100 ? " (fully restored)" : ""}.` : "";
   s.touch(me);
   consumePortions(s, i);
   const v = i.food.drink || verb === "drink" ? "drink" : "eat";
   const finish = varyLine(s, me, v, v === "drink"
     ? ["You take a few steady swallows.", "You finish with a last careful sip.", "You pause a moment after drinking.", "You swallow and take a breath."]
     : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
-  const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${i.food.energy ? ` Energy +${i.food.energy} (maximum 100).` : ""}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
+  const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
   for (const fx of (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? []) {
     if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);

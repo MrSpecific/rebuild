@@ -649,7 +649,7 @@ const INTERSTATE: AreaDef[] = [
       { template: "scavenger", max: 1, respawnMinutes: 60 },
       { template: "survivor", max: 1, respawnMinutes: 60 },
     ],
-    tags: ["hub", "fire", "shelter"],
+    tags: ["hub", "fire", "shelter", "loot:food", "loot:drinks", "loot:coffee"],
     scenery: [
       {
         name: "the diesel generator", keywords: ["generator", "diesel generator", "diesel", "engine"],

@@ -461,7 +461,7 @@ export interface Entity {
 
 export type EventType =
   | "enter" | "leave" | "say" | "emote" | "take" | "drop" | "put" | "give"
-  | "equip" | "unequip" | "eat" | "drink"
+  | "equip" | "unequip" | "eat" | "drink" | "use"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
   | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire";

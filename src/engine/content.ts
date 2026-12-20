@@ -62,87 +62,87 @@ export const TEMPLATES: Record<string, Template> = {
   canned_food: {
     kind: "item", name: "a dented can of beans", keywords: ["beans", "can", "tin", "food"],
     desc: "The label is gone, but it sloshes like beans.",
-    item: { weight: 1, value: 4 }, food: { nutrition: 40, water: 5 },
+    item: { weight: 1, value: 4 }, food: { nutrition: 40, water: 5, energy: 12 },
   },
   canned_soup: {
     kind: "item", name: "a can of vegetable soup", keywords: ["soup", "vegetable", "can", "tin", "food"],
     desc: "Carrots, potatoes and tiny alphabet pasta. A light meal with plenty of broth; fine cold if there's no fire.",
-    item: { weight: 0.8, value: 4 }, food: { nutrition: 25, water: 25 },
+    item: { weight: 0.8, value: 4 }, food: { nutrition: 25, water: 25, energy: 8 },
   },
   canned_peaches: {
     kind: "item", name: "a tin of peaches", keywords: ["peaches", "peach", "fruit", "tin", "can", "food"],
     desc: "Peach halves in syrup, under a faded orchard label. Sweet, juicy and a welcome change.",
-    item: { weight: 0.6, value: 4 }, food: { nutrition: 25, water: 15 },
+    item: { weight: 0.6, value: 4 }, food: { nutrition: 25, water: 15, energy: 8 },
   },
   canned_sardines: {
     kind: "item", name: "a tin of sardines", keywords: ["sardines", "sardine", "tin", "can", "food"],
     desc: "Little silver fish packed in oil in a pull-ring tin. Filling for their size, but salty.",
-    item: { weight: 0.3, value: 4 }, food: { nutrition: 30, water: -5 },
+    item: { weight: 0.3, value: 4 }, food: { nutrition: 30, water: -5, energy: 10 },
   },
   crackers: {
     kind: "item", name: "a packet of oat crackers", keywords: ["crackers", "cracker", "oat", "packet", "snack", "food"],
     desc: "Dry, sturdy crackers in a waxed sleeve. Easy to carry, better with a drink.",
-    item: { weight: 0.2, value: 2 }, food: { nutrition: 18, water: -5 },
+    item: { weight: 0.2, value: 2 }, food: { nutrition: 18, water: -5, energy: 6 },
   },
   peanut_butter: {
     kind: "item", name: "a small jar of peanut butter", keywords: ["peanut", "peanut butter", "butter", "jar", "food"],
     desc: "The oil has separated, but a stir brings it together. A dense meal in a small jar; you'll want water afterward.",
-    item: { weight: 0.5, value: 6 }, food: { nutrition: 45, water: -10 },
+    item: { weight: 0.5, value: 6 }, food: { nutrition: 45, water: -10, energy: 16 },
   },
   trail_mix: {
     kind: "item", name: "a pouch of trail mix", keywords: ["trail mix", "mix", "nuts", "raisins", "snack", "food"],
     desc: "Peanuts, raisins and a few stubborn chocolate chips in a resealable pouch. Good walking food.",
-    item: { weight: 0.25, value: 5 }, food: { nutrition: 30, water: -5 },
+    item: { weight: 0.25, value: 5 }, food: { nutrition: 30, water: -5, energy: 14 },
   },
   dried_apples: {
     kind: "item", name: "a bag of dried apple rings", keywords: ["apples", "apple", "rings", "fruit", "snack", "food"],
     desc: "Leathery apple rings, dried over someone's stove and wrapped in paper. Tart and chewy.",
-    item: { weight: 0.2, value: 3 }, food: { nutrition: 20, water: 0 },
+    item: { weight: 0.2, value: 3 }, food: { nutrition: 20, water: 0, energy: 7 },
   },
   ration_pack: {
     kind: "item", name: "a sealed field ration", keywords: ["ration", "rations", "field ration", "meal", "food"],
     desc: "A tough foil pouch marked LENTIL STEW. A whole meal, ready to eat; the little spoon is still taped to the side.",
-    item: { weight: 0.7, value: 9 }, food: { nutrition: 55, water: 5 },
+    item: { weight: 0.7, value: 9 }, food: { nutrition: 55, water: 5, energy: 20 },
   },
   potato: {
     kind: "item", name: "a garden potato", keywords: ["potato", "potatoes", "tuber", "food"],
     desc: "A small, firm potato, soil still in its eyes. Much better baked over a fire: 'cook potato'.",
-    item: { weight: 0.3, value: 1 }, food: { nutrition: 8, water: 0 },
+    item: { weight: 0.3, value: 1 }, food: { nutrition: 8, water: 0, energy: 2 },
   },
   baked_potato: {
     kind: "item", name: "a baked potato", keywords: ["baked potato", "baked", "potato", "potatoes", "food"],
     desc: "A blackened skin around a soft, steaming middle. Simple campfire food.",
-    item: { weight: 0.3, value: 3 }, food: { nutrition: 30, water: 5 },
+    item: { weight: 0.3, value: 3 }, food: { nutrition: 30, water: 5, energy: 10 },
   },
   bean_stew: {
     kind: "item", name: "a bowl of bean stew", keywords: ["bean stew", "stew", "food"],
     desc: "Beans and tender potato in a thick broth. A small tin stretched into a proper shared meal.",
-    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25 },
+    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25, energy: 18 },
   },
   fish_chowder: {
     kind: "item", name: "a bowl of fish chowder", keywords: ["chowder", "fish chowder", "food"],
     desc: "Flakes of river fish and soft potato in a smoky broth. Nothing fancy, but it warms you through.",
-    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25 },
+    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25, energy: 18 },
   },
   camp_hash: {
     kind: "item", name: "a serving of camp hash", keywords: ["hash", "camp hash", "food"],
     desc: "Crisp-edged potatoes fried in rendered fat, with egg folded through them. A camp breakfast worth sitting down for.",
-    item: { weight: 0.4, value: 5 }, food: { nutrition: 40, water: 5 },
+    item: { weight: 0.4, value: 5 }, food: { nutrition: 40, water: 5, energy: 18 },
   },
   apple_porridge: {
     kind: "item", name: "a bowl of apple porridge", keywords: ["porridge", "apple porridge", "food"],
     desc: "Grain simmered until soft with dried apple rings. The fruit has plumped up and sweetened the whole pot.",
-    item: { weight: 0.5, value: 4 }, food: { nutrition: 30, water: 20 },
+    item: { weight: 0.5, value: 4 }, food: { nutrition: 30, water: 20, energy: 14 },
   },
   peanut_oat_cakes: {
     kind: "item", name: "a peanut oat cake", keywords: ["cake", "cakes", "peanut oat cake", "food"],
     desc: "Crumbled oat crackers bound with peanut butter and toasted at the fire. Dense, nutty walking food; bring water.",
-    item: { weight: 0.3, value: 5 }, food: { nutrition: 40, water: -5 },
+    item: { weight: 0.3, value: 5 }, food: { nutrition: 40, water: -5, energy: 18 },
   },
   jerky: {
     kind: "item", name: "a strip of dog jerky", keywords: ["jerky", "meat", "food"],
     desc: "Better not to ask.",
-    item: { weight: 0.5, value: 3 }, food: { nutrition: 25, water: -5 },
+    item: { weight: 0.5, value: 3 }, food: { nutrition: 25, water: -5, energy: 10 },
   },
   water_bottle: {
     kind: "item", name: "a bottle of filtered water", keywords: ["bottle", "water"],
@@ -290,27 +290,27 @@ export const TEMPLATES: Record<string, Template> = {
 
   egg: {
     kind: "item", name: "a brown egg", keywords: ["egg"],
-    desc: "Still warm.", item: { weight: 0.1, value: 2 }, food: { nutrition: 15, water: 2 },
+    desc: "Still warm.", item: { weight: 0.1, value: 2 }, food: { nutrition: 15, water: 2, energy: 4 },
   },
   raw_meat: {
     kind: "item", name: "a cut of raw meat", keywords: ["meat", "raw", "venison"],
     desc: "Fresh game. Edible raw if you're desperate; better than nothing.",
-    item: { weight: 1, value: 5 }, food: { nutrition: 30, water: 0 },
+    item: { weight: 1, value: 5 }, food: { nutrition: 30, water: 0, energy: 4 },
     attrs: { effects: [{ status: "sick", chance: 0.3 }] },
   },
   cooked_meat: {
     kind: "item", name: "a hunk of roast meat", keywords: ["roast", "meat", "cooked", "steak"],
     desc: "Charred outside, juicy inside. Real food.",
-    item: { weight: 1, value: 8 }, food: { nutrition: 60, water: 5 },
+    item: { weight: 1, value: 8 }, food: { nutrition: 60, water: 5, energy: 22 },
   },
   fish: {
     kind: "item", name: "a muddy river fish", keywords: ["fish", "carp", "catfish"],
     desc: "Whiskered and slippery. Better cooked.",
-    item: { weight: 1, value: 4 }, food: { nutrition: 20, water: 5 },
+    item: { weight: 1, value: 4 }, food: { nutrition: 20, water: 5, energy: 3 },
   },
   cooked_fish: {
     kind: "item", name: "a grilled fish", keywords: ["fish", "grilled", "cooked"],
-    desc: "Flaky and smoky.", item: { weight: 0.8, value: 7 }, food: { nutrition: 45, water: 10 },
+    desc: "Flaky and smoky.", item: { weight: 0.8, value: 7 }, food: { nutrition: 45, water: 10, energy: 16 },
   },
   bone: {
     kind: "item", name: "a long bone", keywords: ["bone"],
@@ -477,7 +477,7 @@ export const TEMPLATES: Record<string, Template> = {
   wild_greens: {
     kind: "item", name: "a handful of wild greens", keywords: ["greens", "plants", "herbs", "leaves", "dandelion"],
     desc: "Dandelion, nettle tops and wild garlic. Bitter, filling enough.",
-    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 3 },
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 3, energy: 3 },
   },
   medicinal_herbs: {
     kind: "item", name: "a bunch of yarrow", keywords: ["yarrow", "herbs", "medicine", "poultice"],
@@ -487,7 +487,7 @@ export const TEMPLATES: Record<string, Template> = {
   pale_mushrooms: {
     kind: "item", name: "a handful of pale mushrooms", keywords: ["mushrooms", "mushroom", "pale", "fungus"],
     desc: "Smooth, pale caps from somewhere damp. Some kinds are fine to eat. Some kinds aren't.",
-    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 2 },
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 2, energy: 2 },
     attrs: { effects: [{ status: "poisoned", chance: 0.5 }] },
   },
   // Makeshift gear: quick to make from what's lying around, and it wears out.
@@ -540,7 +540,7 @@ export const TEMPLATES: Record<string, Template> = {
   grain: {
     kind: "item", name: "a handful of feed grain", keywords: ["grain", "feed", "seed"],
     desc: "Cracked corn from an old feed store. Animals love it; simmer it with dried apples and filtered water for apple porridge.",
-    item: { weight: 0.2, value: 1 }, food: { nutrition: 5, water: 0 },
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 5, water: 0, energy: 1 },
     attrs: { tags: ["food"] },
   },
 

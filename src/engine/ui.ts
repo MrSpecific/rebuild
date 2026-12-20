@@ -9,10 +9,13 @@ import { wearText } from "./interact";
 import { QUALITY, qualityRank } from "./quality";
 import { displayItem, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
+import { foodEnergy } from "./nutrition";
 import { AreaState } from "./state";
 import type { Entity } from "./types";
 import { gearHolding, isWorn } from "./carry";
-import { hasStatus, healingStopped, statusView, type StatusChip } from "./statuses";
+import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
+import { campfireHere } from "./fire";
+import { shelterHere } from "./building";
 
 export interface InvItem {
   name: string;
@@ -94,7 +97,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       weight: (i.item?.weight ?? 0) * count,
       tags: [
         ...(i.portions ? [portionText(i)] : []),
-        ...(i.food?.energy ? [`+${i.food.energy} energy`] : []),
+        ...(foodEnergy(i) ? [`+${foodEnergy(i)} energy`] : []),
         ...(qualityRank(i) ? [QUALITY[i.quality!.tier].label] : []),
         ...(i.wearable ? [`+${i.wearable.carry} carry`, ...(i.wearable.quick ? ["quick"] : [])] : []),
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
@@ -113,15 +116,31 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
     statuses: statusView(s, me, now),
-    recovering: recovering(me, now),
+    recovering: recovering(s, me, now),
   };
 }
 
-function recovering(me: Entity, now: number): PanelView["recovering"] {
+function recovering(s: AreaState, me: Entity, now: number): PanelView["recovering"] {
   const out: PanelView["recovering"] = [];
+  if (me.conditions?.dead || !me.stats || me.stats.hp <= 0 || !me.player?.online) return out;
   const r = me.conditions?.resting;
-  if (r && (me.needs?.energy ?? 100) < 100) out.push("energy");
-  const st = me.stats;
-  if (st && st.hp < st.maxHp && !healingStopped(me, now) && (r === "sleep" || hasStatus(me, "well_fed", now))) out.push("hp");
+  const sheltered = !s.area.outdoor || !!s.area.safe || !!campfireHere(s) || shelterHere(s);
+  const ec = s.config.energy;
+  let energyRate = r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) : -ec.drainPerHour;
+  const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
+  let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0
+    : s.config.health.regenPerHour + (r === "sleep" ? ec.sleepHealPerHour : 0);
+  let hpBuff = false;
+  for (const [id, status] of Object.entries(me.statuses ?? {})) {
+    if (status.until <= now) continue;
+    const rates = STATUSES[id]?.perHour;
+    hpRate += (rates?.hp ?? 0) * status.stacks;
+    energyRate += (rates?.energy ?? 0) * status.stacks;
+    hpBuff ||= (rates?.hp ?? 0) > 0;
+  }
+  const bleeding = me.conditions?.bleeding;
+  if (bleeding && bleeding.until > now) hpRate -= bleeding.perMinute * 60;
+  if (r && (me.needs?.energy ?? 100) < 100 && energyRate > 0) out.push("energy");
+  if ((r || hpBuff) && me.stats.hp < me.stats.maxHp && hpRate > 0) out.push("hp");
   return out;
 }

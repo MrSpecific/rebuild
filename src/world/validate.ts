@@ -7,6 +7,8 @@ import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
 import { validateCharacters } from "../engine/dialog";
 import { QUESTS } from "../engine/quests";
+import { BREWS } from "../engine/refreshments";
+import { STATUSES } from "../engine/statuses";
 import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
 
 /** Words that, in a description, promise a person you could talk to or meet. */
@@ -164,6 +166,11 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const [id, t] of Object.entries(TEMPLATES)) {
     for (const drop of t.npc?.loot ?? []) if (TEMPLATES[drop]?.kind !== "item") issues.push(`NPC ${id} drops unknown item ${drop}`);
     if (t.kind !== "item") continue;
+    if (t.portions) {
+      const p = t.portions;
+      if (!Number.isInteger(p.total) || !Number.isInteger(p.remaining) || p.total < 1 || p.remaining < 0 || p.remaining > p.total || p.emptyWeight < 0 || p.emptyWeight > (t.item?.weight ?? 0)) issues.push(`item ${id} has invalid portions`);
+    }
+    for (const effect of [t.medicine?.effect, t.medicine?.sideEffect]) if (effect && !STATUSES[effect]) issues.push(`item ${id} has unknown medicine effect ${effect}`);
     const caps = capsOf({ ...t, id, template: id } as unknown as Entity);
     if (!caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
     for (const c of caps) if (!(c in CAPABILITIES)) issues.push(`item ${id} has unknown tag "${c}"`);
@@ -172,6 +179,10 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     if (!TEMPLATES[r.makes]) issues.push(`recipe ${r.id} makes unknown ${r.makes}`);
     for (const u of r.uses) if (!TEMPLATES[u]) issues.push(`recipe ${r.id} uses unknown ${u}`);
     for (const t of r.tools ?? []) if (!isCapability(t) && !TEMPLATES[t]) issues.push(`recipe ${r.id} needs unknown tool ${t}`);
+  }
+  for (const r of BREWS) {
+    if (!TEMPLATES[r.makes]?.food?.drink) issues.push(`brew ${r.id} must make a drink`);
+    if (!TEMPLATES[r.ingredient]?.portions) issues.push(`brew ${r.id} needs a portioned ingredient`);
   }
   for (const r of COOKING_RECIPES) {
     if (!TEMPLATES[r.makes]?.food) issues.push(`cooking recipe ${r.id} must make edible food`);

@@ -14,6 +14,8 @@
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, playerLevel } from "./quality";
+import { discoverPortions, displayItem } from "./portions";
+import { SOFT_DRINKS, COFFEE_STOCK, BEERS, WINES, SPIRITS, MEDICINES } from "./refreshments";
 import { lightHere, toolBonus, toolsFor, wear } from "./interact";
 import { t as mk } from "./markup";
 import { type MenuOption } from "./menus";
@@ -32,7 +34,10 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   scrap: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
   tools: { easy: ["nails", "wire", "scrap"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch"], hard: ["crowbar", "lockpick", "shovel", "tool_belt"] },
   supplies: { easy: ["rag", "paper", "canned_food", "canned_soup", "crackers", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack", "canned_sardines"], hard: ["hiking_pack", "flashlight", "ration_pack"] },
-  medical: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage"] },
+  medical: { easy: ["rag", "paper", "aspirin", "calcium_carbonate"], medium: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine"], hard: ["bandage", ...MEDICINES] },
+  drinks: { easy: SOFT_DRINKS, medium: ["canned_coffee", "canned_latte", "instant_coffee", "sports_drink"], hard: ["cold_brew", "energy_drink"] },
+  coffee: { easy: ["ground_coffee", "black_tea", "herbal_tea"], medium: COFFEE_STOCK, hard: ["coffee_beans", "cold_brew", "green_tea"] },
+  alcohol: { easy: BEERS, medium: WINES, hard: SPIRITS },
   food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat"], hard: ["peanut_butter", "ration_pack"] },
   electronics: { easy: ["wire", "scrap"], medium: ["filter_cartridge", "duct_tape"], hard: ["flashlight"] },
   weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm", "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack"] },
@@ -63,7 +68,7 @@ export const RESOURCES: Record<string, { words: string[]; label: string; finds: 
 
 /** Which resources an area has, from its tags (areas can list their own). */
 export function resourcesOf(a: AreaDef): string[] {
-  const food = Object.values(findsOf(a)).flat().some((id) => (TEMPLATES[id]?.food?.nutrition ?? 0) > 0) ? ["food"] : [];
+  const food = Object.values(findsOf(a)).flat().some((id) => isFood(id)) ? ["food"] : [];
   if (a.finds?.resources) return [...new Set([...food, ...Object.keys(a.finds.resources)])];
   const tags = new Set(a.tags ?? []);
   const loot = (t: string) => tags.has(`loot:${t}`);
@@ -85,11 +90,19 @@ export function resourcesOf(a: AreaDef): string[] {
 function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[] {
   if (r === "food") {
     const tables = findsOf(a);
-    return TIERS.flatMap((tier) => tables[tier].filter((id) => (TEMPLATES[id]?.food?.nutrition ?? 0) > 0).map((template) => ({ template, tier })));
+    return TIERS.flatMap((tier) => tables[tier].filter(isFood).map((template) => ({ template, tier })));
   }
   const own = a.finds?.resources?.[r];
   if (own) return own.map((template, i) => ({ template, tier: (["easy", "medium", "hard"] as Tier[])[Math.min(i, 2)]! }));
+  if (r === "medicine" && a.tags?.includes("loot:medical")) {
+    const tables = findsOf(a);
+    return [...RESOURCES.medicine!.finds, ...TIERS.flatMap((tier) => tables[tier].filter((id) => TEMPLATES[id]?.medicine).map((template) => ({ template, tier })))];
+  }
   return RESOURCES[r]?.finds ?? [];
+}
+
+function isFood(id: string): boolean {
+  return (TEMPLATES[id]?.food?.nutrition ?? 0) > 0 && !TEMPLATES[id]?.food?.alcohol;
 }
 
 /** The area's easy/medium/hard lists. */
@@ -166,8 +179,9 @@ function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out,
   const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(tpl === "dollars" ? 12 : 3) : 1;
   const got = s.give(me, tpl, now, qty);
   gradeDiscovery(s, got, playerLevel(s, me), "search");
+  discoverPortions(s, got);
   const have = s.countOf(me.id, tpl);
-  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${got.name}` : got.name}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
+  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${displayItem(got)}` : displayItem(got)}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
   const max = s.capacity(me);
   if (s.carried(me.id) > max) out.to(me.id, mk("warn", `You're carrying more than you can manage (${Math.round(s.carried(me.id))}/${max}). Drop something or wear a bag.`));
   out.event({ type: "take", at: now, actor: me.id, target: got.id, text: `${me.name} found ${got.name} while searching` });

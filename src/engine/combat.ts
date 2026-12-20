@@ -5,6 +5,7 @@
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
+import { discoverPortions } from "./portions";
 import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
 import { deadKeywords, deadName } from "./variety";
@@ -309,6 +310,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
     if (state.rng.next() < chance) {
       const found = state.give(corpse, state.rng.pick(loot)!, now);
       gradeDiscovery(state, found, level, "enemy");
+      discoverPortions(state, found);
     }
   }
   out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : `${capitalize(target.name)} dies.`);

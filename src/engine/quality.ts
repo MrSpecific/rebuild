@@ -2,6 +2,7 @@
 import type { GameConfig } from "./config";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
+import { foodEnergy } from "./nutrition";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -96,7 +97,7 @@ export function itemRatings(e: Entity) {
     damage: e.weapon ? average(e.weapon.damage) : 0,
     protection: e.armor?.soak ?? 0,
     healing: e.attrs?.heals ? average(String(e.attrs.heals)) : 0,
-    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: e.food?.energy ?? 0,
+    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: foodEnergy(e),
     durability: e.durability, value: e.item?.value ?? 0,
     effects: ((e.attrs?.effects ?? []) as { status: string; chance?: number }[]).map((fx) => ({
       status: fx.status, name: STATUSES[fx.status]?.name ?? fx.status,
