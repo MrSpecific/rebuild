@@ -572,7 +572,18 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
   restaurant: { scenery: [{ name: "the kitchen", keywords: ["kitchen", "booths", "counter", "cooler", "bar", "menus", "list", "sign", "chairs", "grease"], desc: "Slashed booths, a scarred counter, an empty walk-in cooler, old grease on every surface, and water-stained menus with a price list nobody can pay." }] },
   supermarket: {
     scenery: [
-      { name: "the aisles", keywords: ["aisles", "shelving", "carts", "shelves", "dock", "bakery"], desc: "A maze of fallen shelving and tangled carts. Out back, the loading dock is walled off with pallets." },
+      { name: "the aisles", keywords: ["aisles", "shelving", "carts", "shelves", "bakery"], desc: "A maze of fallen shelving and tangled carts. Out back, the loading dock is walled off with pallets." },
+      {
+        name: "the loading dock pallets", keywords: ["pallets", "pallet", "dock", "loading dock", "boards"],
+        desc: "Stacked pallets wall off the loading dock. A few loose outer boards could be pried off without disturbing the whole pile.",
+        states: [{ when: "pallets=salvaged", desc: "The loose outer boards have been salvaged. The remaining pallets are rotten or pinned beneath the pile." }],
+        actions: [{
+          verbs: ["pry", "salvage", "pull"], label: "Pry loose boards from the pallets", needs: { item: "pry" }, once: "area",
+          give: { template: "plank", qty: 2 }, set: { pallets: "salvaged" },
+          text: "You work {tool} under the loose boards and lever two sound planks free. The rest would crumble or bring the pile down.",
+          room: "{name} pries loose boards from the loading dock pallets.",
+        }],
+      },
     ],
   },
   convenience: { scenery: [{ name: "the counter", keywords: ["counter", "racks", "fridge", "till", "tickets", "sign", "neon"], desc: "Bent racks, a cracked counter, an empty drinks fridge and a till drawer full of useless money." }] },

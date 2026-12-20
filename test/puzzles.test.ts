@@ -80,3 +80,56 @@ describe("the rail yard points puzzle", () => {
     expect(run(s, a, "use pipe on boxcar")).toContain("grinds open");
   });
 });
+
+describe("the sealed boxcar's relief crates", () => {
+  it("recognises the described crates and explains how to open them", () => {
+    const s = area("boxcar");
+    const a = player(s);
+    expect(run(s, a, "look")).toContain("still nailed shut");
+    expect(run(s, a, "look at crate")).toContain("prying tool");
+    expect(run(s, a, "look in crates")).toContain("nailed shut");
+    expect(run(s, a, "read stencils")).toContain("RIVERSIDE SHELTER");
+    for (const command of ["Open crate", "Open crates"]) {
+      expect(run(s, a, command)).toContain("You need a prying tool");
+    }
+    expect(run(s, a, "search crates")).toContain("nailed shut");
+    expect(s.countOf(a.id, "canned_food")).toBe(0);
+  });
+
+  it.each(["Open crate", "Open crates", "pry crate with crowbar", "use crowbar on crates"])("opens the shared cache with '%s'", (command) => {
+    const s = area("boxcar");
+    const a = player(s);
+    const b = player(s, "Bo");
+    s.give(a, "crowbar", T0);
+    const opened = go(s, a, command);
+    expect(opened.messages.some((m) => m.to === "room" && m.text.includes("pries the relief crates open"))).toBe(true);
+    expect(run(s, b, "look")).toContain("crates stand open");
+    expect(run(s, b, "look")).not.toContain("still nailed shut");
+    expect(run(s, b, "look inside crate")).toContain("intact tins");
+    expect(run(s, b, "search crates")).toContain("two intact cans");
+    expect(s.countOf(b.id, "canned_food")).toBe(2);
+    expect(run(s, a, "loot crate")).toContain("nothing more");
+    expect(s.countOf(a.id, "canned_food")).toBe(0);
+    expect(run(s, a, "look in crates")).toContain("open and empty");
+    expect(run(s, a, "look")).toContain("pried open and emptied");
+    expect(run(s, a, "open crates")).toContain("already been pried off");
+
+    // The host saves scene state in area metadata: a reload must not refill the cache.
+    const reloaded = area("boxcar");
+    reloaded.loadMeta(JSON.parse(JSON.stringify(s.meta())));
+    const c = player(reloaded, "Cy");
+    expect(run(reloaded, c, "look in crate")).toContain("open and empty");
+    expect(run(reloaded, c, "take supplies")).toContain("nothing more");
+    expect(reloaded.countOf(c.id, "canned_food")).toBe(0);
+  });
+
+  it("leaves the crates sealed after a failed attempt with an improvised tool", () => {
+    const s = area("boxcar", scripted([1]));
+    const a = player(s);
+    s.give(a, "knife", T0);
+    expect(run(s, a, "open crates with knife")).toContain("won't give");
+    expect(run(s, a, "look in crates")).toContain("nailed shut");
+    expect(run(s, a, "search crates")).toContain("nailed shut");
+    expect(s.countOf(a.id, "canned_food")).toBe(0);
+  });
+});

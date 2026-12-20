@@ -25,6 +25,7 @@ export const INTERACT_WORDS = [
   "lever", "levers", "logbook", "logbooks", "desk", "sign", "signs", "bell", "barrel", "barrels", "gate", "list",
   "notice", "noticeboard", "board", "radio", "generator", "pump", "valve", "crank", "safe", "switch", "panel",
   "clipboard", "map", "poster", "graffiti", "terminal", "altar", "candles", "drums", "grease",
+  "crate", "crates", "pallet", "pallets", "sack", "sacks", "glovebox", "gloveboxes",
 ];
 
 /** Exits anyone can use with nothing special: no item, fare, crowd or secret. */

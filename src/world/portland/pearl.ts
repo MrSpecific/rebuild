@@ -39,8 +39,8 @@ export const PEARL: AreaDef[] = [
     tags: ["shelter", "loot:scrap", "loot:tools"],
     scenery: [
       { name: "the copper kettles", keywords: ["kettles", "kettle", "copper", "brewhouse"], desc: "Great domed copper kettles, green with age. Scrappers have tried; they're bolted through the floor." },
-      { name: "the well pump", keywords: ["well", "pump", "handle"], desc: "The brewery's old deep well, with a hand pump somebody fitted to it.",
-        actions: [{ verbs: ["drink", "use"], label: "Pump water from the old well", text: "You work the handle and cold well water gushes out. You drink deep.", room: "{name} pumps water from the brewery's old well.", thirst: 45, check: { stat: "str", dc: 7, fail: "The handle's stiff. A few drops, nothing more." } }] },
+      { name: "the well pump", keywords: ["well", "pump", "handle", "water"], desc: "The brewery's old deep well, with a hand pump somebody fitted to it.",
+        actions: [{ verbs: ["drink", "use", "pump", "pull"], label: "Pump water from the old well", text: "You work the handle and cold well water gushes out. You drink deep.", room: "{name} pumps water from the brewery's old well.", thirst: 45, check: { stat: "str", dc: 7, fail: "The handle's stiff. A few drops, nothing more." } }] },
     ],
     finds: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "oil_can", "water_bottle"], hard: ["crowbar"] },
   }),
@@ -56,7 +56,7 @@ export const PEARL: AreaDef[] = [
     spawns: [{ template: "raider", max: 1, respawnMinutes: 120 }],
     tags: ["water", "loot:scrap"],
     scenery: [
-      { name: "the lift towers", keywords: ["towers", "tower", "counterweights", "span", "lift"], desc: "Two lattice towers painted green, and between them the span that used to rise for ships. The operator's booth hangs on the west tower.",
+      { name: "the lift towers", keywords: ["towers", "tower", "counterweights", "span", "lift", "booth", "ladder", "operator's booth"], desc: "Two lattice towers painted green, and between them the span that used to rise for ships. The operator's booth hangs on the west tower.",
         actions: [{ verbs: ["search", "climb"], label: "Climb to the operator's booth", check: { stat: "agi", dc: 10, fail: "The ladder rungs are slick with rain. You come back down." }, text: "You climb the tower ladder to the operator's booth. Inside: a logbook, a dead radio, and a coil of wire in a drawer.", give: { template: "wire", qty: 2 }, once: "area", every: 48 }] },
       { name: "the counter", keywords: ["counter", "bikes", "display"], desc: "A digital bike counter by the path, dark. Its last number is frozen: 4,108 today." },
     ],

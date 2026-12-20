@@ -22,7 +22,7 @@ describe("world data", () => {
   it("catches promised interactables, unopenable doors and impossible tools", () => {
     const issues = validateWorld([
       {
-        id: "hub", name: "Hub", desc: "Rusted levers and a desk of logbooks.", outdoor: false, region: "r", safe: true,
+        id: "hub", name: "Hub", desc: "Rusted levers, a desk of logbooks and crates nailed shut. Sacks lie on pallets.", outdoor: false, region: "r", safe: true,
         exits: [
           { dir: "north", to: "vault", opensWhen: "vault=open", closedMsg: "Shut." },
           { dir: "east", to: "vault2", opensWhen: "flag:nobody_sets_this", closedMsg: "Shut." },
@@ -35,6 +35,9 @@ describe("world data", () => {
     const text = issues.join("\n");
     expect(text).toContain('hub: description mentions "desk"');
     expect(text).toContain('hub: description mentions "logbooks"');
+    expect(text).toContain('hub: description mentions "crates"');
+    expect(text).toContain('hub: description mentions "sacks"');
+    expect(text).toContain('hub: description mentions "pallets"');
     expect(text).not.toContain('mentions "levers"');
     expect(text).toContain('exit north opens when "vault=open", but no scenery action here sets it');
     expect(text).toContain("waits on flag nobody_sets_this");

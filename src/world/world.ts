@@ -26,7 +26,8 @@ const OLD_TOWN: AreaDef[] = [
     tags: ["shelter", "hub", "fire"],
     scenery: [
       { name: "the cookfires", keywords: ["cookfires", "cookfire", "fires", "tarps"], desc: "Pots of something brown bubble over low fires. Anyone can cook here." },
-      { name: "the sign", keywords: ["sign", "rebuild"], desc: "REBUILD TOGETHER, in red house paint, with a dozen handprints around it." },
+      { name: "the sign", keywords: ["sign", "rebuild"], desc: "REBUILD TOGETHER, in red house paint, with a dozen handprints around it.",
+        read: "REBUILD TOGETHER. Below the handprints: 'Water north at the pump. Beds down in the bunker. Trade here in the square. Nobody makes it alone.'" },
       { name: "the old fountain", keywords: ["fountain", "cart"], desc: "Dry for years. The trader's cart is parked against it." },
     ],
   },
@@ -102,6 +103,30 @@ const OLD_TOWN: AreaDef[] = [
       { dir: "east", to: "overpass" },
     ],
     tags: ["loot:scrap"],
+    scenery: [
+      {
+        name: "the abandoned cars", keywords: ["cars", "car", "wrecks", "glovebox", "gloveboxes", "glove compartment", "dashboard", "dashboards"],
+        desc: "Rusted cars with broken windows. Their gloveboxes hang open, but a few small metal fittings are still attached to the dashboards.",
+        states: [{ when: "cars=searched", desc: "The gloveboxes are empty and the loose dashboard fittings have been stripped out." }],
+        actions: [{
+          verbs: ["search", "open", "rummage", "salvage"], label: "Search the cars and gloveboxes", once: "area",
+          give: { template: "scrap", qty: 3 }, set: { cars: "searched" },
+          text: "You reach through the broken windows, check the gloveboxes and pull free a few loose dashboard fittings. The rest is rust and old receipts.",
+          room: "{name} searches the abandoned cars.",
+        }],
+      },
+      {
+        name: "the stuck trunk", keywords: ["trunk", "trunks", "boot", "car trunk"],
+        desc: "One car's trunk is still shut, its latch seized with rust. A prying tool could force it open.",
+        states: [{ when: "trunk=searched", desc: "The trunk has been forced open and emptied. A rotten spare tyre is all that remains." }],
+        actions: [{
+          verbs: ["open", "pry", "search", "force"], label: "Pry open the stuck trunk", needs: { item: "pry" }, once: "area",
+          give: { template: "rope" }, set: { trunk: "searched" },
+          text: "You force the latch with {tool}. Under a rotten spare tyre you find a coil of rope, still dry enough to use, and take it.",
+          room: "{name} forces open a car trunk.",
+        }],
+      },
+    ],
   },
   {
     id: "pharmacy", zone: "oldtown", region: "oldtown", outdoor: false,
@@ -110,6 +135,25 @@ const OLD_TOWN: AreaDef[] = [
     exits: [{ dir: "south", to: "main_street" }],
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 45 }],
     tags: ["loot:medical", "shelter"],
+    scenery: [
+      {
+        name: "the pharmacy counter", keywords: ["counter", "pharmacy counter", "drawer", "drawers", "cabinet", "cabinets"],
+        desc: "The counter has been clawed and chewed. A shallow drawer underneath is hidden by a fallen shelf.",
+        states: [{ when: "counter=searched", desc: "The shallow drawer stands open and empty. You've only left damp packaging behind." }],
+        actions: [{
+          verbs: ["search", "open", "rummage", "pull"], label: "Search the drawer under the counter", once: "area",
+          give: { template: "bandage", qty: 2 }, set: { counter: "searched" },
+          text: "You shift the fallen shelf and pull out the drawer. Two sealed bandages have stayed dry at the back; you take them, leaving the damp packaging.",
+          room: "{name} searches beneath the pharmacy counter.",
+        }],
+      },
+      {
+        name: "the fallen shelves", keywords: ["shelves", "shelf", "bottles", "bottle", "pill bottles", "labels"],
+        desc: "Bent shelves and empty pill bottles. Even the lids are gone. The useful stock was cleared out long ago.",
+        read: "Faded stock labels and torn price stickers. Someone has scrawled EMPTY on the end of every shelf.",
+        actions: [{ verbs: ["search", "rummage"], label: "Check the shelves", text: "The bottles are all empty. A shallow drawer under the counter looks less disturbed; try 'search counter'." }],
+      },
+    ],
   },
   {
     id: "feed_store", zone: "oldtown", region: "oldtown", outdoor: false,
@@ -123,6 +167,17 @@ const OLD_TOWN: AreaDef[] = [
     spawns: [{ template: "feral_chicken", max: 2, respawnMinutes: 60, wildlife: { capacity: 4 } }],
     fixtures: ["rope", "grain", "grain"],
     tags: ["loot:food", "loot:supplies"],
+    scenery: [{
+      name: "the torn feed sacks", keywords: ["sacks", "sack", "feed", "feed sacks"],
+      desc: "Split burlap sacks, picked over by chickens. There may still be dry grain under the folded corners.",
+      states: [{ when: "feed=searched", desc: "The sacks have been shaken out. Only husks, grit and chicken feathers remain." }],
+      actions: [{
+        verbs: ["search", "open", "rummage", "take", "get", "scoop"], label: "Gather grain from the sacks", once: "area",
+        give: { template: "grain", qty: 2 }, set: { feed: "searched" },
+        text: "You shake the last dry grain out of the folded sack corners and gather two handfuls. The rest is husks and grit.",
+        room: "{name} gathers grain from the torn sacks.",
+      }],
+    }],
   },
   {
     id: "fields", zone: "oldtown", region: "oldtown", outdoor: true,
@@ -160,12 +215,23 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "warehouse", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Sealed Warehouse",
-    desc: "Nobody has been in here since the Collapse. Pallets of supplies under dust sheets, and in the corner " +
+    desc: "Pallets under dust sheets fill the warehouse, and in the corner " +
       "a red generator on wheels.",
     // The shutter lifts easily from inside, so nobody gets shut in.
     exits: [{ dir: "west", to: "overpass", desc: "the roller shutter (it lifts easily from inside)" }],
     fixtures: ["generator", "pistol", "ammo_9mm"],
     tags: ["loot:weapons", "loot:tools"],
+    scenery: [{
+      name: "the covered pallets", keywords: ["pallets", "pallet", "supplies", "sheets", "sheet", "dust sheets", "cover", "covers"],
+      desc: "Sagging pallets hidden under dusty covers. Most of the cloth crumbles when touched, but one heavy waterproof sheet looks intact.",
+      states: [{ when: "pallets=searched", desc: "The covers have been pulled back. The intact waterproof sheet has been taken; the rest is rotten cloth and water-damaged packing." }],
+      actions: [{
+        verbs: ["search", "open", "lift", "pull", "uncover", "take", "get"], label: "Uncover the pallets and salvage a sheet", once: "area",
+        give: { template: "tarp" }, set: { pallets: "searched" },
+        text: "You pull back the dust sheets. The packing beneath is water-damaged, but one waterproof cover is sound. You fold it into a usable tarp.",
+        room: "{name} pulls back the pallet covers and salvages a tarp.",
+      }],
+    }],
   },
 ];
 
@@ -490,10 +556,36 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "boxcar", zone: "riverside", region: "riverside", outdoor: false,
     name: "Sealed Boxcar",
-    desc: "Crates stencilled RELIEF SUPPLIES, most of them still nailed shut.",
+    desc: "Stacks of wooden crates stencilled RELIEF SUPPLIES crowd the boxcar.",
     exits: [{ dir: "out", to: "rail_yard", kind: "door" }],
     fixtures: ["canned_food", "water_bottle", "backpack"],
     tags: ["loot:supplies", "loot:food"],
+    scenery: [{
+      name: "the relief crates", keywords: ["crates", "crate", "relief crates", "supplies", "relief supplies", "lids", "lid", "nails", "stencils"],
+      desc: "Wooden relief crates with their lids nailed shut. A prying tool could lift the lids; even a sturdy knife or pipe might do.",
+      read: "RELIEF SUPPLIES — TINNED FOOD. KEEP DRY. RIVERSIDE SHELTER.",
+      states: [
+        { when: "supplies=taken", desc: "The crates stand open and empty, with packing straw and bent nails inside. The usable tins have been taken.", note: "The relief crates have been pried open and emptied." },
+        { when: "crates=open", desc: "The lids have been pried off. Among the damp packing straw are a few intact tins. You could 'search crates' for usable food.", note: "The relief crates stand open, their lids stacked against the wall." },
+        { when: "!crates=open", desc: "Wooden relief crates with their lids nailed shut. A prying tool could lift the lids; even a sturdy knife or pipe might do.", note: "The relief crates are still nailed shut." },
+      ],
+      actions: [
+        {
+          verbs: ["open", "pry", "force", "lever", "jimmy"], label: "Pry open the relief crates", when: "!crates=open",
+          notYet: "The crate lids have already been pried off. 'Look in crates' to see what's left.",
+          needs: { item: "pry" }, set: { crates: "open" },
+          text: "You work {tool} under the lids and lever them up. Nails squeal out of the wood, revealing tins packed in straw. Try 'search crates' to sort out the usable food.",
+          room: "{name} pries the relief crates open with {tool}.",
+        },
+        {
+          verbs: ["search", "loot", "rummage", "take", "get"], label: "Take usable food from the crates", when: "crates=open",
+          notYet: "The crates are nailed shut. Try 'open crates' with a prying tool first.",
+          give: { template: "canned_food", qty: 2 }, once: "area", set: { supplies: "taken" },
+          text: "You sort through the packing straw and spoiled tins, salvaging two intact cans of beans. Nothing usable remains in the crates.",
+          room: "{name} searches the relief crates and takes the last usable tins.",
+        },
+      ],
+    }],
   },
   {
     id: "under_bridge", zone: "riverside", region: "riverside", outdoor: true,
@@ -618,10 +710,22 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_trailer", zone: "interstate", region: "oldtown", outdoor: false,
     name: "Inside the Trailer",
-    desc: "Pallets of bottled water and tinned food, untouched since the Collapse.",
+    desc: "Shipping pallets fill the trailer, their faded wrapping marked BOTTLED WATER and TINNED FOOD.",
     exits: [{ dir: "out", to: "i_truck_wreck", kind: "door" }],
     fixtures: ["water_bottle", "water_bottle", "canned_food", "canned_food"],
     tags: ["loot:food"],
+    scenery: [{
+      name: "the shipping pallets", keywords: ["pallets", "pallet", "wrapping", "wrap", "cartons", "carton", "supplies"],
+      desc: "Split wrapping hangs from the pallets. Most cartons have collapsed, but a sealed food carton is wedged underneath.",
+      read: "BOTTLED WATER. TINNED FOOD. RELIEF DISTRIBUTION — KEEP DRY.",
+      states: [{ when: "pallets=searched", desc: "The wrapping has been stripped back and the last intact carton emptied. Only crushed cardboard and spoiled tins remain on the pallets." }],
+      actions: [{
+        verbs: ["search", "open", "unwrap", "rummage", "loot"], label: "Search the pallet cartons", once: "area",
+        give: { template: "canned_food", qty: 2 }, set: { pallets: "searched" },
+        text: "You peel back the wrapping and pull out the last intact carton. Two cans of beans are still sound; you take them and leave the spoiled tins.",
+        room: "{name} searches the trailer's pallet cartons.",
+      }],
+    }],
   },
   {
     id: "i_offramp", zone: "interstate", region: "riverside", outdoor: true,

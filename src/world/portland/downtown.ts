@@ -297,7 +297,7 @@ export const DOWNTOWN: AreaDef[] = [
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 60 }],
     tags: ["loot:scrap", "water"],
     scenery: [
-      { name: "the operator's tower", keywords: ["tower", "towers", "operator", "booth", "controls"], desc: "A little Italianate tower with a peaked roof and windows on all sides. Inside, the control desk and a locker for the bridge crew.",
+      { name: "the operator's tower", keywords: ["tower", "towers", "operator", "booth", "controls", "desk", "locker", "lockers", "crew locker"], desc: "A little Italianate tower with a peaked roof and windows on all sides. Inside, the control desk and a locker for the bridge crew.",
         actions: [{ verbs: ["search", "open"], label: "Search the bridge crew's locker", text: "Under a moth-eaten rain jacket you find a can of machine oil, still half full.", give: { template: "oil_can" }, once: "area", every: 48 }] },
       { name: "the cars", keywords: ["cars", "car", "wrecks"], desc: "Rusted hatchbacks and a city bus, pushed to the rails. Everything worth taking was taken long ago." },
     ],

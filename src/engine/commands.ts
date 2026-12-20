@@ -21,7 +21,7 @@ import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
 import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
-import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
+import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
@@ -77,12 +77,14 @@ function namesOf(list: Entity[]): string[] {
 
 /** Scenery the area describes (the ferryman, the nets) that matches a query. */
 export function findScenery(s: AreaState, query: string, people = false): Scenery | undefined {
-  const words = normalizeTarget(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return undefined;
-  const pool = (s.area.scenery ?? []).filter((x) => !people || x.talk?.length);
-  const hit = (x: Scenery, w: string) => x.keywords.some((k) => k.startsWith(w)) || x.name.toLowerCase().includes(w);
-  return pool.find((x) => words.every((w) => hit(x, w))) ??
-    pool.find((x) => words.every((w) => hit(x, w) || fuzzyWord(w, [...x.keywords, ...x.name.toLowerCase().split(/\W+/)])));
+  let best: Scenery | undefined;
+  let bestTier = 0;
+  for (const sc of s.area.scenery ?? []) {
+    if (people && !sc.talk?.length) continue;
+    const tier = matchTier(sc, query);
+    if (tier > bestTier) { best = sc; bestTier = tier; }
+  }
+  return best;
 }
 
 const SELF = new Set(["me", "myself", "self", "yourself", "my wounds", "my wound", "my injuries", "wounds"]);
@@ -537,14 +539,14 @@ const look: Handler = (s, me, args, ctx) => {
   const m = /^(?:in|inside|into)\s+(.+)$/.exec(a);
   if (m) {
     const c = s.find(m[1]!, [...carriedBy(s, me), ...visible(s, me)]);
+    const sc = findScenery(s, m[1]!);
+    if (sc && (!c || matchTier(sc, m[1]!) > matchTier(c, m[1]!))) return lookScenery(s, me, sc);
     if (c) {
       if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
       if (c.container?.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
       const inside = s.contents(c.id);
       return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
     }
-    const sc = findScenery(s, m[1]!);
-    if (sc) return lookScenery(s, me, sc);
   }
   // Directions: "look north", "look down", "look up at the sky".
   const bare = a.replace(LOOK_PREP, "");
@@ -556,9 +558,9 @@ const look: Handler = (s, me, args, ctx) => {
   if (/^(me|myself|self)$/.test(bare)) return COMMANDS.score!(s, me, "", ctx, "score");
   if (!lightHere(s)) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
   const t = s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) ?? s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
+  const sc = findScenery(s, bare);
+  if (sc && (!t || matchTier(sc, bare) > matchTier(t, bare))) return lookScenery(s, me, sc);
   if (!t) {
-    const sc = findScenery(s, bare);
-    if (sc) return lookScenery(s, me, sc);
     const view = findView(s, bare);
     if (view) return say(view, me);
     // "look out", "look over" with nothing named: the general view.
@@ -2604,7 +2606,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     const wm = /^(.+?)\s+(?:with|using)\s+(?:my\s+|the\s+)?(.+)$/i.exec(rest);
     if (wm) { rest = wm[1]!; withWord = wm[2]; }
   }
-  rest = rest.replace(/^(?:at|on|in|into|the|from|through|open)\s+/i, "").replace(/\s+(?:open|up|down)$/i, "").trim();
+  rest = rest.replace(/^(?:(?:at|on|in|inside|into|the|from|through|under|underneath|beneath|behind|among|open)\s+)+/i, "").replace(/\s+(?:open|up|down)$/i, "").trim();
   if (verb === "read" && (WRITING_WORDS.test(rest) || (!rest && !(s.area.scenery ?? []).some((x) => x.read)))) return undefined;
   const withItem = withWord ? s.find(withWord, carriedBy(s, me)) : undefined;
   if (withWord && !withItem) return say(`You aren't carrying "${withWord}".`, me);
@@ -2781,7 +2783,7 @@ const SKIP_WORDS = new Set(["a", "an", "the", "of", "some", "your", "with", "and
 /** Words Tab can complete for this player: names and keywords of what's here and what they carry. */
 export function completionWords(s: AreaState, me: Entity): string[] {
   const words = new Set<string>();
-  for (const e of [...visible(s, me), ...carriedBy(s, me)]) {
+  for (const e of [...visible(s, me), ...carriedBy(s, me), ...(s.area.scenery ?? [])]) {
     for (const k of e.keywords) words.add(k.toLowerCase());
     for (const w of e.name.toLowerCase().replace(/[^a-z' -]/g, " ").split(/\s+/)) {
       if (w.length > 2 && !SKIP_WORDS.has(w) && !w.includes("'")) words.add(w);

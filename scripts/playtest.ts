@@ -1,7 +1,7 @@
 /**
  * Scripted playtest: drops a fresh player into every area and runs a battery of
- * everyday commands, flagging empty replies, "nothing comes of it" for verbs the
- * game knows, and crashes. Usage: npm run -s playtest
+ * everyday commands and each authored scenery action, flagging empty replies,
+ * missing scenery targets, unknown verbs and crashes. Usage: npm run -s playtest
  */
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -23,7 +23,15 @@ export function playtest(): string[] {
   const problems: string[] = [];
   for (const def of allAreas()) {
     const cmds = [...COMMON];
-    for (const sc of def.scenery ?? []) cmds.push(`look at ${sc.keywords[0]}`, `talk to ${sc.keywords[0]}`);
+    const sceneryCommands = new Set<string>();
+    for (const sc of def.scenery ?? []) {
+      cmds.push(`look at ${sc.keywords[0]}`, `talk to ${sc.keywords[0]}`);
+      if (sc.read) sceneryCommands.add(`read ${sc.keywords[0]}`);
+      for (const action of sc.actions ?? []) {
+        for (const verb of action.verbs) sceneryCommands.add(`${verb} ${sc.keywords[0]}`);
+      }
+    }
+    cmds.push(...sceneryCommands);
     for (const ex of def.exits) cmds.push(ex.dir);
     const s = new AreaState(def, withConfig(), mulberry32(3));
     s.zones = ZONES;
@@ -41,6 +49,9 @@ export function playtest(): string[] {
         out = o.messages.filter((m) => Array.isArray(m.to) && m.to.includes(p.id)).map((m) => plain(m.text)).join("\n");
         const gm = o.host.some((h) => h.type === "gm");
         if (gm && line !== "xyzzy") problems.push(`${def.id}: "${line}" not understood (sent to the game master)`);
+        if (sceneryCommands.has(line) && /You don't see "|You're not sure what "/.test(out)) {
+          problems.push(`${def.id}: "${line}" doesn't recognise its scenery target`);
+        }
         if (!out.trim() && !o.transfers.length && !o.host.length) problems.push(`${def.id}: "${line}" gave no reply`);
         if (/nothing comes of it/.test(out) && line !== "xyzzy") problems.push(`${def.id}: "${line}" not understood`);
         if (/undefined|NaN|\[object/.test(out)) problems.push(`${def.id}: "${line}" printed junk: ${out.slice(0, 120)}`);
