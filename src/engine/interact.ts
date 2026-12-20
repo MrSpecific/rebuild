@@ -143,7 +143,7 @@ export function sceneDesc(s: AreaState, sc: Scenery): string {
 /** Actions on a piece of scenery that can be tried right now (when holds), optionally for a verb. */
 export function actionsOf(s: AreaState, me: Entity, sc: Scenery, verb?: string): { a: SceneryAction; i: number }[] {
   return (sc.actions ?? []).map((a, i) => ({ a, i }))
-    .filter(({ a }) => !verb || a.verbs.includes(verb))
+    .filter(({ a }) => !verb || a.verbs.some((v) => v === verb || sceneVerb(v) === verb))
     .filter(({ a }) => holds(s, me, a.when) || (!!verb && !!a.notYet));
 }
 

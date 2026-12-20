@@ -86,8 +86,10 @@ describe("moving around", () => {
     const s = area("rail_yard");
     const a = player(s);
     for (const i of s.contents(a.id)) s.remove(i.id);
-    expect(text(run(s, a, "in"))).toContain("You need a prying tool");
+    expect(text(run(s, a, "in"))).toContain("pry it open");
+    expect(text(run(s, a, "pry boxcar"))).toContain("prying tool");
     s.give(a, "crowbar", T0);
+    expect(text(run(s, a, "pry boxcar"))).toContain("grinds open");
     expect(run(s, a, "in").transfers[0]?.to).toBe("boxcar");
     const ramp = area("i_onramp");
     const b = player(ramp, "Ben");

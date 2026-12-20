@@ -50,6 +50,20 @@ const OLD_TOWN: AreaDef[] = [
     ],
     spawns: [{ template: "mara", max: 1, respawnMinutes: 30 }],
     tags: ["water"],
+    scenery: [
+      {
+        name: "the rain barrels", keywords: ["barrels", "barrel", "rain barrels", "rain barrel"],
+        desc: "Blue plastic drums under the gutters, lids weighted with bricks. Rainwater, more or less clean.",
+        actions: [{
+          verbs: ["drink", "sip", "fill", "scoop"], label: "Drink from a rain barrel", thirst: 30,
+          text: "You lift a lid and drink from cupped hands. Cold, and it tastes of the roof.", room: "{name} drinks from a rain barrel.",
+        }],
+      },
+      {
+        name: "the hoses", keywords: ["hoses", "hose", "pipes"],
+        desc: "Patched garden hoses running from the pump house to the barrels and the camp beyond.",
+      },
+    ],
   },
   {
     id: "pump_house", zone: "oldtown", region: "oldtown", outdoor: false,
@@ -58,6 +72,22 @@ const OLD_TOWN: AreaDef[] = [
     exits: [{ dir: "up", to: "pump_yard" }],
     spawns: [{ template: "rat_swarm", max: 2, respawnMinutes: 20 }],
     tags: ["loot:scrap", "water"],
+    scenery: [{
+      name: "the old pump", keywords: ["pump", "old pump", "motor", "pipes", "valve"],
+      desc: "A cast-iron pump on a concrete plinth, humming and weeping water from every joint. Someone keeps it running with tape and hope.",
+      states: [{ when: "pump=oiled", desc: "The old pump, freshly greased, runs smoother and quieter than it has in years." }],
+      actions: [
+        {
+          verbs: ["oil", "grease", "lubricate"], label: "Grease the pump bearings", when: "!pump=oiled", needs: { item: "lubricant" },
+          text: "You work {tool} into the bearings. The pump's rattle settles into a steady hum.", room: "{name} greases the old pump.",
+          set: { pump: "oiled" }, xp: 5,
+        },
+        {
+          verbs: ["drink", "fill", "sip"], label: "Drink from the dripping pipe", thirst: 20,
+          text: "You catch the drips from a leaking joint. It takes a while, but it's water.",
+        },
+      ],
+    }],
   },
   {
     id: "main_street", zone: "oldtown", region: "oldtown", outdoor: true,
@@ -120,6 +150,11 @@ const OLD_TOWN: AreaDef[] = [
     ],
     spawns: [{ template: "raider", max: 2, respawnMinutes: 45 }],
     tags: ["loot:scrap"],
+    scenery: [{
+      name: "the Rust Gang graffiti", keywords: ["graffiti", "tags", "pillars", "pillar", "rust gang", "writing"],
+      desc: "Spray-painted tags in rust-red: a gear with teeth, the words RUST GANG, and a lot of crossed-out names.",
+      read: "Most of it is tags. Among them: 'RUST GANG TOLL - PAY OR SWIM'. 'Mags owes us'. And older, in white, nearly scrubbed away: 'Church on 4th takes anyone. Ask for Father Ames.'",
+    }],
   },
   {
     id: "warehouse", zone: "oldtown", region: "oldtown", outdoor: false,
@@ -193,15 +228,95 @@ const RIVERSIDE: AreaDef[] = [
     id: "rail_yard", zone: "riverside", region: "riverside", outdoor: true,
     name: "Rail Yard",
     desc: "Rows of rusted boxcars, some pried open, some still sealed. Raider sign is chalked on the nearest one. " +
-      "A signal box perches above the tracks, and the access road runs west toward the interstate.",
+      "A signal box perches above the tracks, a chained gate closes off the east spur, and the access road runs west toward the interstate.",
     exits: [
       { dir: "south", to: "old_bridge" },
       { dir: "up", to: "signal_box", kind: "climb", desc: "the signal box ladder" },
-      { dir: "in", to: "boxcar", kind: "door", desc: "a sealed boxcar", requires: "pry" },
+      {
+        dir: "in", to: "boxcar", kind: "door", desc: "a sealed boxcar", opensWhen: "boxcar=open",
+        closedMsg: "The boxcar door is rusted shut. You'd need to pry it open.",
+      },
+      {
+        dir: "east", to: "siding", desc: "the gate to the east siding", opensWhen: "flag:railyard_points",
+        closedMsg: "The rolling gate across the east spur is chained to the point rods. It won't slide while the points are set against it. Someone would have to throw them, probably from the signal box.",
+      },
       { dir: "west", to: "i_offramp", kind: "road" },
     ],
     spawns: [{ template: "raider", max: 1, respawnMinutes: 60 }],
     tags: ["loot:tools", "loot:supplies"],
+    scenery: [
+      {
+        name: "the raider sign", keywords: ["sign", "raider sign", "chalk", "chalk mark", "mark", "symbol"],
+        desc: "A chalked circle with a slash through it and three tally marks, on the nearest boxcar.",
+        read: "Raider sign. A slashed circle: 'taken, keep out'. Three marks: three of them, or three days. Under it, smaller and newer, someone has chalked a question mark.",
+      },
+      {
+        name: "the sealed boxcar", keywords: ["boxcar", "sealed boxcar", "car", "door", "boxcar door", "sealed"],
+        desc: "A boxcar with its sliding door rusted shut and the seal still on. RELIEF SUPPLIES is stencilled down the side.",
+        states: [{ when: "boxcar=open", desc: "A boxcar with its door pried a body's width open. RELIEF SUPPLIES is stencilled down the side.", note: "One boxcar's door has been pried open." }],
+        actions: [{
+          verbs: ["pry", "force", "lever", "open", "jimmy"], label: "Pry the boxcar door open", when: "!boxcar=open",
+          needs: { item: "pry" },
+          text: "You jam {tool} into the gap and heave. Rust shrieks, the seal snaps, and the door grinds open a body's width.",
+          room: "{name} pries the boxcar door open with {tool}.", set: { boxcar: "open" }, xp: 5,
+        }],
+      },
+      {
+        name: "the east gate", keywords: ["gate", "east gate", "rolling gate", "chain", "spur", "east spur"],
+        desc: "A chain-link rolling gate across the east spur, its chain bolted to the point rods. Past it, the rails curve away toward a dead-end siding.",
+        states: [{ when: "flag:railyard_points", desc: "The rolling gate stands open, its chain slack now that the points are thrown. The rails curve east to the siding.", note: "The gate to the east siding stands open." }],
+      },
+      {
+        name: "the tracks", keywords: ["tracks", "rails", "track", "points", "switch", "point rods", "rods"],
+        desc: "Rusted rails, weeds between the sleepers. Rods run from the points back toward the signal box.",
+        states: [{ when: "flag:railyard_points", desc: "The points have been thrown: the rails now curve east, through the open gate, to the siding." }],
+      },
+    ],
+    views: {
+      up: "The signal box, glass long gone, looks down over the whole yard.",
+      east: "Past the chained gate, a short spur ends at a siding. Something long and dark sits on it: train cars, maybe.",
+    },
+  },
+  {
+    id: "siding", zone: "riverside", region: "riverside", outdoor: true,
+    name: "East Siding",
+    desc: "A dead-end spur behind the rail yard, weeds to the axles. Relief train 4471 sits here: a locomotive and two cars, " +
+      "their doors wired shut and stencilled with red crosses. Nobody has been back here in a long time.",
+    exits: [{ dir: "west", to: "rail_yard" }],
+    spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 90 }],
+    tags: ["loot:supplies", "loot:food", "wood"],
+    scenery: [
+      {
+        name: "the relief cars", keywords: ["cars", "car", "relief cars", "train", "doors", "wire", "red cross", "crosses"],
+        desc: "Two boxcars stencilled with red crosses, their door handles twisted shut with heavy wire.",
+        states: [{ when: "relief=open", desc: "Two relief cars, doors hanging open, the wire cut and coiled on the gravel." }],
+        actions: [
+          {
+            verbs: ["cut", "snip", "open", "untwist"], label: "Cut the wire on the relief cars", when: "!relief=open",
+            needs: { item: "blade" },
+            text: "You saw through the wire with {tool}. It parts with a twang and the doors swing open on cartons of supplies.",
+            room: "{name} cuts the wire on the relief cars.", set: { relief: "open" }, xp: 10,
+          },
+          {
+            verbs: ["search", "loot", "rummage", "open"], label: "Take supplies from the relief cars", when: "relief=open",
+            notYet: "The doors are wired shut. You'd need something to cut the wire.",
+            give: { template: "canned_food", qty: 2 }, once: "player",
+            text: "You fill your arms from the cartons: tins, mostly, stamped with a date years gone.",
+            room: "{name} takes supplies from the relief cars.",
+          },
+        ],
+      },
+      {
+        name: "the locomotive", keywords: ["locomotive", "engine", "cab", "loco", "clipboard", "manifest"],
+        desc: "A diesel locomotive, paint blistered, the cab door ajar. A clipboard hangs inside.",
+        read: "The driver's clipboard. Manifest for relief train 4471: water, tinned food, field dressings, for the Riverside shelter. Scrawled at the bottom: 'Shelter gone. Bridge crowded. Told to wait here. Waiting.'",
+        actions: [{
+          verbs: ["search", "check", "rummage"], label: "Search the cab", once: "area", every: 72,
+          give: { template: "bandage" },
+          text: "Under the driver's seat, a first-aid tin. One dressing left inside.",
+        }],
+      },
+    ],
   },
 ];
 
@@ -268,6 +383,17 @@ const OLD_TOWN_MORE: AreaDef[] = [
     desc: "Tar paper and rain puddles. Someone has set out buckets and a solar still.",
     exits: [{ dir: "down", to: "school_gym", kind: "climb" }],
     tags: ["water", "loot:electronics"],
+    scenery: [
+      {
+        name: "the solar still", keywords: ["still", "solar still", "plastic", "sheet", "bucket", "buckets"],
+        desc: "A plastic sheet over a hole in a tub, a stone in the middle, a cup underneath. Clever, and slow.",
+        actions: [{
+          verbs: ["drink", "collect", "take", "empty", "check"], label: "Drink what the still has made", once: "area", every: 6, thirst: 25,
+          text: "You lift the sheet and drink the cupful of clean water the sun has made. Someone will be annoyed.",
+          room: "{name} drinks the water from the solar still.",
+        }],
+      },
+    ],
   },
   {
     id: "water_tower", zone: "oldtown", region: "oldtown", outdoor: true,
@@ -303,9 +429,62 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "signal_box", zone: "riverside", region: "riverside", outdoor: false,
     name: "Signal Box",
-    desc: "Levers frozen in rust, a desk of yellowed logbooks, and a view down the whole rail yard.",
+    desc: "Levers frozen in rust, a desk of yellowed logbooks, and a view down the whole rail yard. A tin of axle grease sits on the sill.",
     exits: [{ dir: "down", to: "rail_yard", kind: "climb" }],
     tags: ["loot:electronics", "shelter"],
+    scenery: [
+      {
+        name: "the logbooks", keywords: ["logbooks", "logbook", "log", "logs", "books", "book", "entries"],
+        desc: "Ledgers of train movements in neat columns, the last few pages in a shakier hand.",
+        read: "The last entries: 'Relief 4471 shunted to east siding, to wait for the bridge to clear.' Then: 'Point frames seized again. OIL THEM before you pull or you will snap the rod.' " +
+          "And last: 'Gate is chained to the points. Throw No. 3 and it opens. Gone to find my family. God help whoever reads this.'",
+      },
+      {
+        name: "the desk", keywords: ["desk", "drawer", "drawers"],
+        desc: "A steel desk under the logbooks. One drawer is stuck half open.",
+        actions: [{
+          verbs: ["search", "open", "rummage", "check"], label: "Search the desk drawer", once: "area", every: 48,
+          give: { template: "paper", qty: 2 },
+          text: "The drawer is mostly mouse droppings, but there are some clean log sheets at the back.",
+        }],
+      },
+      {
+        name: "the grease tin", keywords: ["grease", "tin", "grease tin", "axle grease", "sill"],
+        desc: "A squat tin of black axle grease, the lid rusted on but not sealed.",
+        actions: [{
+          verbs: ["take", "scoop", "get", "grab"], label: "Scoop out some grease", once: "area", every: 24,
+          give: { template: "cooking_fat" },
+          text: "You scoop out a lump of stiff black grease and twist it into a scrap of log sheet. It'll do to oil something.",
+        }],
+      },
+      {
+        name: "the levers", keywords: ["levers", "lever", "frame", "lever frame", "no. 3", "no 3", "number 3", "points lever", "point lever"],
+        desc: "A row of tall levers, numbered on brass plates, frozen in rust. No. 3 is marked POINTS: E. SIDING.",
+        states: [
+          { when: "flag:railyard_points", desc: "The levers, oiled and gleaming. No. 3, POINTS: E. SIDING, has been thrown." },
+          { when: "levers=oiled", desc: "The levers glisten with fresh grease. No. 3 is marked POINTS: E. SIDING.", note: "The levers glisten with fresh grease." },
+        ],
+        actions: [
+          {
+            verbs: ["oil", "grease", "lubricate", "free"], label: "Oil the lever frames", when: "!levers=oiled,!flag:railyard_points",
+            needs: { item: "lubricant" },
+            text: "You work {tool} into the frames and joints until the rust bleeds orange. The levers shift a hair when you test them.",
+            room: "{name} oils the lever frames.", set: { levers: "oiled" },
+          },
+          {
+            verbs: ["pull", "yank", "heave", "work"], label: "Pull lever No. 3 (the points)", when: "levers=oiled,!flag:railyard_points",
+            notYet: "You lean on No. 3. It won't budge, and somewhere below a rod groans like it might snap. (The logbooks might say why.)",
+            check: { stat: "str", dc: 10, fail: "You haul on No. 3, but it's still stiff. Try again, or get someone to pull with you." },
+            text: "With a groan and a bang, No. 3 comes over. Down in the yard, the points clank across and a chain rattles loose.",
+            room: "{name} hauls lever No. 3 over with a bang.", worldFlag: "railyard_points", xp: 15,
+          },
+        ],
+      },
+    ],
+    views: {
+      down: "The whole rail yard: boxcars in rows, the chained gate on the east spur, and past it a dark train on the siding.",
+      view: "The whole rail yard: boxcars in rows, the chained gate on the east spur, and past it a dark train on the siding.",
+    },
   },
   {
     id: "boxcar", zone: "riverside", region: "riverside", outdoor: false,
@@ -358,6 +537,10 @@ const INTERSTATE: AreaDef[] = [
     tags: ["hub", "fire", "shelter"],
     scenery: [
       {
+        name: "the diesel generator", keywords: ["generator", "diesel generator", "diesel", "engine"],
+        desc: "A yellow site generator, chugging away inside a cage of pallets. It runs the lights and the grill fan.",
+      },
+      {
         name: "the cook", keywords: ["cook", "chef", "woman", "man", "talker"],
         desc: "An apron over a flak vest, a spatula in each hand. The grill never goes out.",
         talk: [
@@ -385,6 +568,16 @@ const INTERSTATE: AreaDef[] = [
     desc: "A sign with half its letters (S AR I E) and a clear view down the highway both ways.",
     exits: [{ dir: "down", to: "i_motel", kind: "climb" }],
     tags: ["loot:electronics"],
+    scenery: [{
+      name: "the motel sign", keywords: ["sign", "motel sign", "letters"],
+      desc: "A tall roadside sign, most of its letters gone: S AR I E. The rest are in the weeds below.",
+      read: "S AR I E. STARLITE, once. Someone has added in marker: 'NO VACANCY (EVER)'.",
+    }],
+    views: {
+      north: "The highway runs north toward the Riverside off-ramp, empty but for a burnt-out bus.",
+      south: "South, the highway bends back toward Old Town. Smoke rises from the rest stop's grill.",
+      view: "The highway both ways, grey and empty, and the rest stop's smoke curling up.",
+    },
   },
   {
     id: "i_truck_wreck", zone: "interstate", region: "oldtown", outdoor: true,
@@ -392,7 +585,31 @@ const INTERSTATE: AreaDef[] = [
     desc: "A tanker cab on its side and a box trailer still padlocked shut. Someone has tried, and failed, to pry it.",
     exits: [
       { dir: "west", to: "i_rest_stop" },
-      { dir: "in", to: "i_trailer", kind: "door", desc: "the padlocked trailer", requires: "pry" },
+      {
+        dir: "in", to: "i_trailer", kind: "door", desc: "the padlocked trailer", opensWhen: "trailer=open",
+        closedMsg: "The trailer doors are padlocked. You could pry the hasp off, or pick the lock.",
+      },
+    ],
+    scenery: [
+      {
+        name: "the padlocked trailer", keywords: ["trailer", "padlock", "lock", "hasp", "doors", "box trailer"],
+        desc: "A box trailer with a fat padlock through the hasp. Gouges around it show where someone tried a crowbar and gave up.",
+        states: [{ when: "trailer=open", desc: "The trailer's doors hang open, the hasp torn off.", note: "The trailer's doors hang open." }],
+        actions: [
+          {
+            verbs: ["pry", "force", "lever", "open", "jimmy"], label: "Pry the hasp off", when: "!trailer=open",
+            needs: { item: "pry" }, check: { stat: "str", dc: 11, fail: "The hasp bends but holds." },
+            text: "You get {tool} behind the hasp and throw your weight on it. The screws tear out of the door with a screech.",
+            room: "{name} tears the hasp off the trailer with {tool}.", set: { trailer: "open" }, xp: 5,
+          },
+          {
+            verbs: ["unlock", "pick"], label: "Pick the padlock", when: "!trailer=open",
+            needs: { item: "unlock" }, check: { stat: "agi", dc: 12, fail: "The pins won't set. Your fingers are cold." },
+            text: "A little patience with {tool} and the padlock clicks open.",
+            room: "{name} picks the trailer's padlock.", set: { trailer: "open" }, xp: 8,
+          },
+        ],
+      },
     ],
     spawns: [{ template: "raider", max: 1, respawnMinutes: 60 }],
     tags: ["loot:scrap"],
@@ -480,6 +697,11 @@ const MARSH: AreaDef[] = [
     ],
     spawns: [{ template: "raider", max: 1, respawnMinutes: 90 }],
     tags: ["loot:supplies", "loot:general"],
+    scenery: [{
+      name: "the shop signs", keywords: ["signs", "sign", "shop signs", "shops", "shopfronts"],
+      desc: "Plastic signs over drowned shopfronts: a shoe store, a pharmacy, a phone shop, a food court.",
+      read: "SOLE MATES. RIVERSIDE PHARMACY (someone has painted EMPTY over it). CELL CITY. And the food court, under a hand-painted arrow: 'DRY UPSTAIRS'.",
+    }],
   },
   {
     id: "mall_roof", zone: "marsh", region: "riverside", outdoor: true,

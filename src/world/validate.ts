@@ -16,14 +16,47 @@ export const PERSON_WORDS = [
   "mechanic", "farmer", "hunter", "scavenger", "stranger", "sentry", "lookout",
 ];
 
+/**
+ * Words that, in a description, promise something you could read, pull or poke at. Each one
+ * mentioned must be scenery (or a thing that spawns there, or an exit), so "read logbooks" never
+ * gets "I don't know 'read'".
+ */
+export const INTERACT_WORDS = [
+  "lever", "levers", "logbook", "logbooks", "desk", "sign", "signs", "bell", "barrel", "barrels", "gate", "list",
+  "notice", "noticeboard", "board", "radio", "generator", "pump", "valve", "crank", "safe", "switch", "panel",
+  "clipboard", "map", "poster", "graffiti", "terminal", "altar", "candles", "drums", "grease",
+];
+
 /** Exits anyone can use with nothing special: no item, fare, crowd or secret. */
 export function freeExit(x: Exit): boolean {
   return !x.requires && !x.fare && !x.needsPeople && !x.hidden;
 }
 
+function sceneryWords0(a: AreaDef): string[] {
+  return (a.scenery ?? []).flatMap((x) => x.keywords.map((k) => k.toLowerCase()));
+}
+
+/** Positive conditions in a "k=v,!x,flag:y" string (negated ones are what's true at the start). */
+function conds(when: string | undefined): string[] {
+  return (when ?? "").split(",").map((c) => c.trim()).filter((c) => c && !c.startsWith("!"));
+}
+
+/** A tool requirement must name something real, and some item must provide it. */
+function needIssues(where: string, need: string): string[] {
+  if (TEMPLATES[need]) return [];
+  if (!isCapability(need)) return [`${where} needs unknown "${need}"`];
+  const some = Object.values(TEMPLATES).some((t) => capsOf(t as Entity).has(need));
+  return some ? [] : [`${where} needs ${need}, but no item provides it`];
+}
+
 export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const issues: string[] = [];
   const byId = new Map(areas.map((a) => [a.id, a]));
+  // Flags something can set: scenery actions (world flags) and dialogue effects (player flags).
+  const flagSetters = new Set<string>([
+    ...areas.flatMap((a) => (a.scenery ?? []).flatMap((sc) => (sc.actions ?? []).flatMap((act) => (act.worldFlag ? [act.worldFlag] : [])))),
+    ...[...JSON.stringify(CHARACTERS).matchAll(/"flag":"([^"]+)"/g)].map((m) => m[1]!),
+  ]);
 
   for (const z of zones) {
     const hub = byId.get(z.hub);
@@ -54,6 +87,39 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     for (const sc of a.scenery ?? []) {
       if (!sc.keywords.length) issues.push(`${a.id}: scenery "${sc.name}" has no keywords`);
       if (sc.talk && !sc.talk.length) issues.push(`${a.id}: scenery "${sc.name}" has an empty talk list`);
+    }
+    // Things the description promises you can interact with must exist.
+    const thingWords = new Set([
+      ...sceneryWords0(a),
+      ...(a.spawns ?? []).flatMap((sp) => TEMPLATES[sp.template]?.keywords ?? []),
+      ...(a.fixtures ?? []).flatMap((f) => TEMPLATES[f]?.keywords ?? []),
+    ]);
+    const exitText = a.exits.map((x) => (x.desc ?? "").toLowerCase()).join(" ");
+    for (const w of INTERACT_WORDS) {
+      if (!new RegExp(`\\b${w}\\b`).test(a.desc.toLowerCase())) continue;
+      const base = w.replace(/s$/, "");
+      if (thingWords.has(w) || thingWords.has(base) || [...thingWords].some((k) => k.split(" ").includes(w) || k.split(" ").includes(base))) continue;
+      if (new RegExp(`\\b${base}`).test(exitText)) continue;
+      issues.push(`${a.id}: description mentions "${w}" but there's nothing here by that name to look at or use`);
+    }
+    // Scenery actions: known tools and items, and puzzle state that something can actually set.
+    for (const sc of a.scenery ?? []) {
+      for (const act of sc.actions ?? []) {
+        if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
+        if (act.give && !TEMPLATES[act.give.template]) issues.push(`${a.id}: "${sc.name}" ${act.verbs[0]} gives unknown ${act.give.template}`);
+        if (!act.verbs.length) issues.push(`${a.id}: "${sc.name}" has an action with no verbs`);
+      }
+    }
+    for (const x of a.exits) {
+      if (x.requires) issues.push(...needIssues(`${a.id}: exit ${x.dir}`, x.requires));
+      for (const c of conds(x.opensWhen)) {
+        if (c.startsWith("flag:")) {
+          if (!flagSetters.has(c.slice(5))) issues.push(`${a.id}: exit ${x.dir} waits on flag ${c.slice(5)}, which nothing sets`);
+        } else if (c !== "lit" && !(a.scenery ?? []).some((sc) => (sc.actions ?? []).some((act) => act.set && Object.entries(act.set).some(([k, v]) => c === `${k}=${v}` || c === k)))) {
+          issues.push(`${a.id}: exit ${x.dir} opens when "${c}", but no scenery action here sets it`);
+        }
+      }
+      if (x.opensWhen && !x.closedMsg) issues.push(`${a.id}: exit ${x.dir} can be closed but has no closedMsg`);
     }
     // People the description mentions must be meetable: an NPC that spawns here, or talkable scenery.
     const desc = a.desc.toLowerCase();

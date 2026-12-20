@@ -3,7 +3,7 @@
 
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
-import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, shortName, toolsFor, wearText } from "./interact";
+import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -2191,7 +2191,9 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     withWord = useOn[1];
     rest = useOn[2]!;
   } else {
-    verb = sceneVerb(w);
+    // A synonym the game knows ("yank" for pull), or a verb some scenery here asks for itself
+    // ("scoop grease", "cut wire", "pick lock"): those only count when they hit that scenery.
+    verb = sceneVerb(w) ?? (sceneryVerbsHere(s).includes(w) && !/^pick up\b/i.test(line.trim()) ? w : undefined);
     if (!verb) return undefined;
     const wm = /^(.+?)\s+(?:with|using)\s+(?:my\s+|the\s+)?(.+)$/i.exec(rest);
     if (wm) { rest = wm[1]!; withWord = wm[2]; }
