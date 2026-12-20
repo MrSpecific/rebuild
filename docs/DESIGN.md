@@ -368,7 +368,8 @@ encounters, and generated regions from real places (section 11).
 
 ### 7.5 Items, crafting and trade
 
-Inventory has a weight limit (30 + 3 x strength). Weapons and armour are
+Inventory has a weight limit (60 + 3 x strength, plus worn bag bonuses): a
+starting character with 12 strength can carry 96 weight units. Weapons and armour are
 equipped with `wield` and `wear`. Stackable items (scrap, ammo) merge. Recipes
 (`craft`, `recipes`): bandage from two rags, a pipe spear (knife + pipe, rope as
 a tool), and a water filter cartridge that needs two people. Scrap is the

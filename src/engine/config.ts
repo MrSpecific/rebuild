@@ -523,7 +523,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     fearPerHit: 25, idleChatter: 0.15, awayForgetHours: 12, stickiness: 0.15,
     ambientCooldownMs: 45_000, ambientRoomCooldownMs: 5_000, ambientRepeatMs: 120_000,
   },
-  carry: { base: 30, perStr: 3 },
+  carry: { base: 60, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },
   weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
