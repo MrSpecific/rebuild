@@ -37,12 +37,25 @@ describe("radio operation", () => {
     rx.radio!.on = true; rx.radio!.channel = 4;
     expect(text(run("use frs"))).toContain("FRS/GMRS");
     expect(text(run("transmit hello"))).toContain("Switch on");
-    run("radio on"); run("radio tune 4"); beginConcealment(s, me, "hiding", NOW);
+    run("radio on"); run("radio tune channel 4"); beginConcealment(s, me, "hiding", NOW);
     const out = run("radio say meet at the bridge");
     expect(text(out, listener)).toContain('[FRS/GMRS 4] Asha: "meet at the bridge"');
     expect(transmission(out)).toMatchObject({ sender: me.id, origin: "a", band: "personal", channel: 4 });
     expect(tx.radio!.charge).toBe(99); expect(me.concealment).toBeUndefined();
     expect(TEMPLATES.frs_radio!.radio).toMatchObject({ on: false, channel: 1, charge: 100 });
+  });
+
+  it("accepts natural channel phrasing and retains strict channel limits", () => {
+    const { s, me, run } = setup(); const item = s.give(me, "frs_radio", NOW);
+    for (const command of ["radio tune 3", "radio tune channel 3", "radio tune to channel 3", "radio tune to 3", "RADIO TUNE TO THE CHANNEL 3", "radio tune ch. 3", "radio tune channel #3."]) {
+      item.radio!.channel = 1;
+      expect(text(run(command)), command).toContain("Tuned to FRS/GMRS channel 3.");
+      expect(item.radio).toMatchObject({ channel: 3, charge: 100 });
+    }
+    for (const command of ["radio tune channel 0", "radio tune channel 23", "radio tune channel -1", "radio tune channel 1.5", "radio tune channel", "radio tune channel 3 junk"]) {
+      expect(text(run(command)), command).toContain("Choose a channel from 1 to 22");
+      expect(item.radio).toMatchObject({ channel: 3, charge: 100 });
+    }
   });
 
   it("delivers once per listener and respects channels, bands, power, accessibility and sleep", () => {

@@ -91,8 +91,8 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
     return out.to(me.id, `You fit a fresh battery in ${item.name}.`);
   }
   if (lower.startsWith("tune")) {
-    const channel = /^tune\s+(\d+)$/i.exec(q);
-    if (!channel || Number(channel[1]) < 1 || Number(channel[1]) > r.channels) return out.to(me.id, `Choose a channel from 1 to ${r.channels}: 'radio tune <number>'.`);
+    const channel = /^tune\s+(?:to\s+)?(?:(?:the\s+)?(?:channel|ch\.?)\s+)?#?(\d+)[.!?]?$/i.exec(q);
+    if (!channel || Number(channel[1]) < 1 || Number(channel[1]) > r.channels) return out.to(me.id, `Choose a channel from 1 to ${r.channels}: 'radio tune channel <number>'.`);
     r.channel = Number(channel[1]); s.touch(item);
     return out.to(me.id, `Tuned to ${RADIO_BANDS[r.band]} channel ${r.channel}.`);
   }
