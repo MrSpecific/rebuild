@@ -143,3 +143,21 @@ describe("interacting with what the world describes", () => {
     expect(run(command)).toContain("Two sealed bandages");
   });
 });
+
+
+describe("scenery entrance choices", () => {
+  it("keeps hidden exits hidden and checks movement again when a menu is selected", () => {
+    const { s, a, run } = setup({
+      id: "vault_door", name: "Vault Door", desc: "A stone panel.", region: "r", outdoor: false,
+      exits: [{ dir: "in", to: "vault", hidden: { dc: 10 } }],
+      scenery: [{ name: "the panel", keywords: ["panel"], desc: "A loose stone panel.", entrance: "in" }],
+    });
+    expect(run("look panel")).not.toContain("Go in");
+    (a.attrs ??= {}).foundExits = ["vault_door:in"];
+    expect(run("look panel")).toContain("1) Go in");
+    a.conditions = { bound: true };
+    const selected = handle(s, a.id, "1", { now: NOW, realNow: NOW });
+    expect(selected.transfers).toHaveLength(0);
+    expect(selected.messages.map((m) => plain(m.text)).join("\n")).toContain("tied up");
+  });
+});

@@ -143,11 +143,25 @@ export function sceneDesc(s: AreaState, sc: Scenery): string {
   return sc.states?.find((st) => holds(s, undefined, st.when))?.desc ?? sc.desc;
 }
 
-/** Actions on a piece of scenery that can be tried right now (when holds), optionally for a verb. */
+/** All persistent results still hold: a completed step can explain what to do next. */
+export function actionComplete(s: AreaState, a: SceneryAction): boolean {
+  const sets = Object.entries(a.set ?? {});
+  return (sets.length > 0 || !!a.worldFlag)
+    && sets.every(([key, value]) => s.scene[key] === value)
+    && (!a.worldFlag || !!s.worldFlags[a.worldFlag]);
+}
+
+/** A declared entrance, without revealing an undiscovered hidden exit. */
+export function sceneEntrance(s: AreaState, me: Entity, sc: Scenery): Exit | undefined {
+  const found = (me.attrs?.foundExits as string[] | undefined) ?? [];
+  return s.area.exits.find((x) => x.dir === sc.entrance && (!x.hidden || found.includes(`${s.area.id}:${x.dir}`)));
+}
+
+/** Available actions; an explicit verb also finds blocked or completed steps for useful feedback. */
 export function actionsOf(s: AreaState, me: Entity, sc: Scenery, verb?: string): { a: SceneryAction; i: number }[] {
   return (sc.actions ?? []).map((a, i) => ({ a, i }))
     .filter(({ a }) => !verb || a.verbs.some((v) => v === verb || sceneVerb(v) === verb))
-    .filter(({ a }) => holds(s, me, a.when) || (!!verb && !!a.notYet));
+    .filter(({ a }) => holds(s, me, a.when) || (!!verb && (!!a.notYet || actionComplete(s, a))));
 }
 
 function doneKey(sc: Scenery, i: number): string {
@@ -157,6 +171,11 @@ function doneKey(sc: Scenery, i: number): string {
 /** Menu options for what you can do to a piece of scenery here and now. */
 export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOption[] {
   const opts: MenuOption[] = [];
+  const entrance = sceneEntrance(s, me, sc);
+  if (entrance && exitOpen(s, entrance, me)) {
+    const place = s.neighbourNames[entrance.to];
+    opts.push({ label: `Go ${entrance.dir}${place ? ` (${place})` : ` through ${sc.name}`}`, cmd: entrance.dir });
+  }
   if (sc.read) opts.push({ label: `Read ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `read ${sceneKey(sc)}` });
   if (sc.talk?.length) opts.push({ label: `Talk to ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `talk to ${sceneKey(sc)}` });
   for (const { a } of actionsOf(s, me, sc)) {
@@ -196,7 +215,13 @@ export function readScenery(s: AreaState, me: Entity, sc: Scenery, now: number):
 export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction, i: number, now: number, withItem?: Entity, quiet = false): Out {
   const out = new Out();
   const the = sc.name.replace(/^(a|an) /, "the ");
-  if (!holds(s, me, a.when)) return out.to(me.id, a.notYet ?? `You can't do that to ${the} right now.`);
+  if (!holds(s, me, a.when)) {
+    if (!actionComplete(s, a)) return out.to(me.id, a.notYet ?? `You can't do that to ${the} right now.`);
+    out.to(me.id, a.repeatText ?? `That's already done. ${sceneDesc(s, sc)}`);
+    const options = sceneMenuOptions(s, me, sc);
+    if (options.length) { out.to(me.id, showMenu(me, { title: "Next:", options })); s.touch(me); }
+    return out;
+  }
   // Done already?
   const key = doneKey(sc, i);
   if (a.once) {
@@ -236,6 +261,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
       return out.to(me.id, `${check.fail}${better}`);
     }
   }
+  const beforeOptions = new Set(sceneMenuOptions(s, me, sc).map((option) => option.cmd));
   if (tool) {
     if (a.needs?.consume) {
       if ((tool.item?.qty ?? 1) > 1) { tool.item!.qty! -= 1; s.touch(tool); }
@@ -271,6 +297,11 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     s.touch(me);
   }
   out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), action: a.verbs[0], set: a.set } });
+  // Offer only newly unlocked steps; selecting one still runs its ordinary command and checks.
+  if (a.set || a.worldFlag) {
+    const options = sceneMenuOptions(s, me, sc).filter((option) => !beforeOptions.has(option.cmd));
+    if (options.length) { out.to(me.id, showMenu(me, { title: "Next:", options })); s.touch(me); }
+  }
   return out;
 }
 

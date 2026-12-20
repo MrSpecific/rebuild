@@ -250,6 +250,13 @@ or nearby items show their actual quality and remaining contents; otherwise the
 command shows catalog information. Ambiguous names ask you to choose. Inspecting
 scenery examines it and offers actions without executing a search or taking loot.
 
+Scenery steps offer newly available actions as tappable numbered choices: pry a
+trailer open, go inside, then search its cartons. At an open doorway, `search trailer`
+shows what is visible and offers entry; inside it searches the shared pallet cache.
+Repeating a completed step explains its current state without consuming another tool
+use or replaying rewards. Scenery can link to a local exit with `entrance`; movement
+still applies the normal access checks.
+
 ## Code layout
 
 ```

@@ -138,6 +138,8 @@ export interface Scenery {
   read?: string;
   /** Things you can do to it: pull, oil, pry, search, repair, use... Multi-step via shared state. */
   actions?: SceneryAction[];
+  /** The local exit into or through this scenery; follow-up menus use normal movement checks. */
+  entrance?: Direction;
   /** Different descriptions as its state changes (first match wins): "levers=oiled". */
   states?: { when: string; desc: string; note?: string }[];
   /** Heavy enough to drag across a door as a barricade (pews, pallets). */
@@ -342,6 +344,10 @@ export interface NpcBrain {
   roams?: boolean;
   /** Per-NPC tweaks to its role's personality. */
   personality?: Partial<Personality>;
+  /** Principles and preferred response to threats; old NPCs inherit role defaults. */
+  moralCode?: MoralCode;
+  threatResponse?: ThreatResponse;
+  baseOpinion?: number;
   /** Ambient lines it may emote when idle ("hums to herself"). */
   idle?: string[];
   /** Its inner state: mood, drives and current goal. Created on first thought. */
@@ -393,6 +399,21 @@ export interface Mind {
   trail?: string[];
   /** Short memory of what moved its mood, newest last. */
   memories?: { at: number; text: string; delta: number }[];
+  /** Bounded, identity-based memories of players and other NPCs; saved with this NPC. */
+  relationships?: Record<EntityId, Relationship>;
+  reaction?: { target: EntityId; kind: ThreatResponse; until: number };
+}
+
+export type MoralCode = "peaceful" | "honorable" | "pragmatic" | "ruthless" | "feral";
+export type ThreatResponse = "flee" | "guard" | "retaliate" | "lethal";
+export interface Relationship {
+  name: string;
+  kind: "player" | "npc";
+  opinion: number;
+  lastSeenAt: number;
+  lastAttackedAt?: number;
+  lastGiftAt?: number;
+  memories: { at: number; kind: "attack" | "gift" | "conversation"; text: string; delta: number }[];
 }
 
 export interface PlayerProps {

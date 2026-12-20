@@ -105,8 +105,9 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       if (new RegExp(`\\b${base}`).test(exitText)) continue;
       issues.push(`${a.id}: description mentions "${w}" but there's nothing here by that name to look at or use`);
     }
-    // Scenery actions: known tools and items, and puzzle state that something can actually set.
+    // Scenery actions: known tools, items and entrances, and puzzle state that something can actually set.
     for (const sc of a.scenery ?? []) {
+      if (sc.entrance && !a.exits.some((exit) => exit.dir === sc.entrance)) issues.push(`${a.id}: "${sc.name}" links to missing exit ${sc.entrance}`);
       for (const act of sc.actions ?? []) {
         if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
         for (const gift of act.give ? (Array.isArray(act.give) ? act.give : [act.give]) : []) {

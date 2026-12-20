@@ -295,12 +295,12 @@ const RIVERSIDE: AreaDef[] = [
     id: "rail_yard", zone: "riverside", region: "riverside", outdoor: true,
     name: "Rail Yard",
     desc: "Rows of rusted boxcars, some pried open, some still sealed. Raider sign is chalked on the nearest one. " +
-      "A signal box perches above the tracks, a chained gate closes off the east spur, and the access road runs west toward the interstate.",
+      "A signal box perches above the tracks, a rolling gate spans the east spur, and the access road runs west toward the interstate.",
     exits: [
       { dir: "south", to: "old_bridge" },
       { dir: "up", to: "signal_box", kind: "climb", desc: "the signal box ladder" },
       {
-        dir: "in", to: "boxcar", kind: "door", desc: "a sealed boxcar", opensWhen: "boxcar=open",
+        dir: "in", to: "boxcar", kind: "door", desc: "the relief boxcar", opensWhen: "boxcar=open",
         closedMsg: "The boxcar door is rusted shut. You'd need to pry it open.",
       },
       {
@@ -318,9 +318,9 @@ const RIVERSIDE: AreaDef[] = [
         read: "Raider sign. A slashed circle: 'taken, keep out'. Three marks: three of them, or three days. Under it, smaller and newer, someone has chalked a question mark.",
       },
       {
-        name: "the sealed boxcar", keywords: ["boxcar", "sealed boxcar", "car", "door", "boxcar door", "sealed"],
+        name: "the relief boxcar", entrance: "in", keywords: ["boxcar", "sealed boxcar", "car", "door", "boxcar door", "sealed"],
         desc: "A boxcar with its sliding door rusted shut and the seal still on. RELIEF SUPPLIES is stencilled down the side.",
-        states: [{ when: "boxcar=open", desc: "A boxcar with its door pried a body's width open. RELIEF SUPPLIES is stencilled down the side.", note: "One boxcar's door has been pried open." }],
+        states: [{ when: "boxcar=open", desc: "The boxcar's door is already open a body's width. Through the gap you can see relief crates. Go in, then 'search crates' to check them.", note: "One boxcar's door has been pried open." }],
         actions: [{
           verbs: ["pry", "force", "lever", "open", "jimmy"], label: "Pry the boxcar door open", when: "!boxcar=open",
           needs: { item: "pry" },
@@ -329,9 +329,12 @@ const RIVERSIDE: AreaDef[] = [
         }],
       },
       {
-        name: "the east gate", keywords: ["gate", "east gate", "rolling gate", "chain", "spur", "east spur"],
+        name: "the east gate", entrance: "east", keywords: ["gate", "east gate", "rolling gate", "chain", "spur", "east spur"],
         desc: "A chain-link rolling gate across the east spur, its chain bolted to the point rods. Past it, the rails curve away toward a dead-end siding.",
-        states: [{ when: "flag:railyard_points", desc: "The rolling gate stands open, its chain slack now that the points are thrown. The rails curve east to the siding.", note: "The gate to the east siding stands open." }],
+        states: [
+          { when: "flag:railyard_points", desc: "The rolling gate stands open, its chain slack now that the points are thrown. The rails curve east to the siding.", note: "The gate to the east siding stands open." },
+          { when: "!flag:railyard_points", desc: "A chain-link rolling gate across the east spur, its chain bolted to the point rods. Past it, the rails curve away toward a dead-end siding.", note: "The chained gate closes off the east spur." },
+        ],
       },
       {
         name: "the tracks", keywords: ["tracks", "rails", "track", "points", "switch", "point rods", "rods"],
@@ -341,14 +344,14 @@ const RIVERSIDE: AreaDef[] = [
     ],
     views: {
       up: "The signal box, glass long gone, looks down over the whole yard.",
-      east: "Past the chained gate, a short spur ends at a siding. Something long and dark sits on it: train cars, maybe.",
+      east: "Past the rolling gate, a short spur ends at a siding. Something long and dark sits on it: train cars, maybe.",
     },
   },
   {
     id: "siding", zone: "riverside", region: "riverside", outdoor: true,
     name: "East Siding",
     desc: "A dead-end spur behind the rail yard, weeds to the axles. Relief train 4471 sits here: a locomotive and two cars, " +
-      "their doors wired shut and stencilled with red crosses. Nobody has been back here in a long time.",
+      "their sides stencilled with red crosses and streaked with rust.",
     exits: [{ dir: "west", to: "rail_yard" }],
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 90 }],
     tags: ["loot:supplies", "loot:food", "wood"],
@@ -356,7 +359,10 @@ const RIVERSIDE: AreaDef[] = [
       {
         name: "the relief cars", keywords: ["cars", "car", "relief cars", "train", "doors", "wire", "red cross", "crosses"],
         desc: "Two boxcars stencilled with red crosses, their door handles twisted shut with heavy wire.",
-        states: [{ when: "relief=open", desc: "Two relief cars, doors hanging open, the wire cut and coiled on the gravel." }],
+        states: [
+          { when: "relief=open", desc: "Two relief cars, doors hanging open, the wire cut and coiled on the gravel.", note: "The relief cars' doors hang open, their cut wire coiled on the gravel." },
+          { when: "!relief=open", desc: "Two boxcars stencilled with red crosses, their door handles twisted shut with heavy wire.", note: "The relief cars' doors are wired shut." },
+        ],
         actions: [
           {
             verbs: ["cut", "snip", "open", "untwist"], label: "Cut the wire on the relief cars", when: "!relief=open",
@@ -420,7 +426,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
       actions: [
         {
           verbs: ["repair", "fix", "mend"], label: "Fit a pipe as the bell's clapper", when: "!bell=repaired",
-          notYet: "The bell already has a clapper. Try 'ring bell'.",
+          repeatText: "The bell already has a clapper. Try 'ring bell'.",
           needs: { item: "pipe", consume: true }, set: { bell: "repaired" }, worldFlag: "chapel_bell_repaired",
           text: "You fit the pipe into the old clapper hanger and secure it. A tentative tug brings a rough bronze note out of the cracked bell.",
           room: "{name} fits a makeshift clapper to the chapel bell.",
@@ -518,7 +524,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "signal_box", zone: "riverside", region: "riverside", outdoor: false,
     name: "Signal Box",
-    desc: "Levers frozen in rust, a desk of yellowed logbooks, and a view down the whole rail yard. A tin of axle grease sits on the sill.",
+    desc: "A row of tall levers, a desk of yellowed logbooks, and a view down the whole rail yard. A tin of axle grease sits on the sill.",
     exits: [{ dir: "down", to: "rail_yard", kind: "climb" }],
     tags: ["loot:electronics", "shelter"],
     scenery: [
@@ -550,8 +556,9 @@ const RIVERSIDE_MORE: AreaDef[] = [
         name: "the levers", keywords: ["levers", "lever", "frame", "lever frame", "no. 3", "no 3", "number 3", "points lever", "point lever"],
         desc: "A row of tall levers, numbered on brass plates, frozen in rust. No. 3 is marked POINTS: E. SIDING.",
         states: [
-          { when: "flag:railyard_points", desc: "The levers, oiled and gleaming. No. 3, POINTS: E. SIDING, has been thrown." },
+          { when: "flag:railyard_points", desc: "The levers, oiled and gleaming. No. 3, POINTS: E. SIDING, has been thrown.", note: "The greased points lever has been thrown toward the east siding." },
           { when: "levers=oiled", desc: "The levers glisten with fresh grease. No. 3 is marked POINTS: E. SIDING.", note: "The levers glisten with fresh grease." },
+          { when: "!levers=oiled", desc: "A row of tall levers, numbered on brass plates, frozen in rust. No. 3 is marked POINTS: E. SIDING.", note: "The levers are frozen in rust." },
         ],
         actions: [
           {
@@ -571,8 +578,8 @@ const RIVERSIDE_MORE: AreaDef[] = [
       },
     ],
     views: {
-      down: "The whole rail yard: boxcars in rows, the chained gate on the east spur, and past it a dark train on the siding.",
-      view: "The whole rail yard: boxcars in rows, the chained gate on the east spur, and past it a dark train on the siding.",
+      down: "The whole rail yard: boxcars in rows, the rolling gate on the east spur, and past it a dark train on the siding.",
+      view: "The whole rail yard: boxcars in rows, the rolling gate on the east spur, and past it a dark train on the siding.",
     },
   },
   {
@@ -594,7 +601,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
       actions: [
         {
           verbs: ["open", "pry", "force", "lever", "jimmy"], label: "Pry open the relief crates", when: "!crates=open",
-          notYet: "The crate lids have already been pried off. 'Look in crates' to see what's left.",
+          repeatText: "The crate lids have already been pried off. 'Look in crates' to see what's left.",
           needs: { item: "pry" }, set: { crates: "open" },
           text: "You work {tool} under the lids and lever them up. Nails squeal out of the wood, revealing tins packed in straw. Try 'search crates' to sort out the usable food.",
           room: "{name} pries the relief crates open with {tool}.",
@@ -697,19 +704,22 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_truck_wreck", zone: "interstate", region: "oldtown", outdoor: true,
     name: "Jack-knifed Truck",
-    desc: "A tanker cab on its side and a box trailer still padlocked shut. Someone has tried, and failed, to pry it.",
+    desc: "A tanker cab lies on its side beside a box trailer. Deep gouges scar the trailer doors around the hasp.",
     exits: [
       { dir: "west", to: "i_rest_stop" },
       {
-        dir: "in", to: "i_trailer", kind: "door", desc: "the padlocked trailer", opensWhen: "trailer=open",
+        dir: "in", to: "i_trailer", kind: "door", desc: "the box trailer", opensWhen: "trailer=open",
         closedMsg: "The trailer doors are padlocked. You could pry the hasp off, or pick the lock.",
       },
     ],
     scenery: [
       {
-        name: "the padlocked trailer", keywords: ["trailer", "padlock", "lock", "hasp", "doors", "box trailer"],
+        name: "the box trailer", entrance: "in", keywords: ["trailer", "padlock", "lock", "hasp", "doors", "box trailer"],
         desc: "A box trailer with a fat padlock through the hasp. Gouges around it show where someone tried a crowbar and gave up.",
-        states: [{ when: "trailer=open", desc: "The trailer's doors hang open, the hasp torn off.", note: "The trailer's doors hang open." }],
+        states: [
+          { when: "trailer=open", desc: "The trailer's doors are already open. Through the doorway you can see shipping pallets and cartons marked BOTTLED WATER and TINNED FOOD. Go in, then 'search trailer' or 'search pallets' to check the cartons.", note: "The trailer's doors hang open; the padlock no longer holds them shut." },
+          { when: "!trailer=open", desc: "A box trailer with a fat padlock through the hasp. Gouges around it show where someone tried a crowbar and gave up.", note: "The box trailer is still padlocked shut." },
+        ],
         actions: [
           {
             verbs: ["pry", "force", "lever", "open", "jimmy"], label: "Pry the hasp off", when: "!trailer=open",
@@ -737,7 +747,7 @@ const INTERSTATE: AreaDef[] = [
     fixtures: ["water_bottle", "water_bottle", "canned_soup", "peanut_butter"],
     tags: ["loot:food"],
     scenery: [{
-      name: "the shipping pallets", keywords: ["pallets", "pallet", "wrapping", "wrap", "cartons", "carton", "supplies"],
+      name: "the shipping pallets", keywords: ["pallets", "pallet", "wrapping", "wrap", "cartons", "carton", "supplies", "trailer", "box trailer"],
       desc: "Split wrapping hangs from the pallets. Most cartons have collapsed, but a sealed food carton is wedged underneath.",
       read: "BOTTLED WATER. TINNED FOOD. RELIEF DISTRIBUTION — KEEP DRY.",
       states: [{ when: "pallets=searched", desc: "The wrapping has been stripped back and the last intact carton emptied. Only crushed cardboard and spoiled tins remain on the pallets." }],

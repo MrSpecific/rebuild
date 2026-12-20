@@ -31,7 +31,7 @@ describe("the rail yard points puzzle", () => {
     const box = area("signal_box");
     const a = player(box);
     expect(run(box, a, "read logbooks")).toContain("OIL THEM");
-    expect(run(box, a, "look over the rail yard")).toContain("chained gate");
+    expect(run(box, a, "look over the rail yard")).toContain("rolling gate");
     expect(run(box, a, "pull lever")).toContain("won't budge");
     expect(run(box, a, "oil levers")).toMatch(/oil or grease/);
     expect(run(box, a, "scoop grease")).toContain("lump of stiff black grease");
@@ -135,5 +135,102 @@ describe("the sealed boxcar's relief crates", () => {
     expect(run(s, a, "look in crates")).toContain("nailed shut");
     expect(run(s, a, "search crates")).toContain("nailed shut");
     expect(s.countOf(a.id, "canned_food")).toBe(0);
+  });
+});
+
+describe("chained scenery interactions", () => {
+  it("keeps the entrance locked after a failed opening attempt", () => {
+    const s = area("i_truck_wreck", scripted([1])); const a = player(s);
+    s.give(a, "crowbar", T0);
+    expect(run(s, a, "open trailer")).toContain("hasp bends but holds");
+    const searched = run(s, a, "search trailer");
+    expect(searched).toContain("padlocked");
+    expect(searched).not.toContain("Go in");
+    expect(go(s, a, "in").transfers).toHaveLength(0);
+    expect(s.scene.trailer).toBeUndefined();
+  });
+
+  it.each([
+    ["open trailer", "crowbar", "screws tear"],
+    ["pick lock", "lockpick", "clicks open"],
+  ])("%s leads through searching, entry and finite shared loot", (command, tool, success) => {
+    const s = area("i_truck_wreck"); const a = player(s);
+    expect(run(s, a, "search trailer")).toContain("padlocked");
+    expect(s.scene.trailer).toBeUndefined();
+    const item = s.give(a, tool!, T0);
+    const opened = run(s, a, command!);
+    expect(opened).toContain(success);
+    expect(opened).toContain("1) Go in (Inside the Trailer)");
+    expect(a.player!.repeatAction?.line).toBe(command);
+    const wear = item.attrs?.worn;
+    const xp = a.player!.xp;
+    for (const query of ["search trailer", "rummage through trailer", "look in trailer", "open trailer", "pry trailer", "unlock trailer"]) {
+      const out = go(s, a, query);
+      const msg = out.messages.map((m) => plain(m.text)).join("\n");
+      expect(msg, query).toContain("already open");
+      expect(msg, query).toContain("Go in (Inside the Trailer)");
+      expect(msg, query).not.toContain("You can't");
+      expect(out.transfers).toHaveLength(0); // Looking through the doorway doesn't silently move or loot.
+      expect(out.events).toHaveLength(0);
+    }
+    expect(item.attrs?.worn).toBe(wear);
+    expect(a.player!.xp).toBe(xp);
+    expect(s.countOf(a.id, "canned_soup")).toBe(0);
+    expect(run(s, a, "look")).not.toContain("still padlocked shut");
+    expect(run(s, a, "again")).toContain("already open");
+    const transfer = go(s, a, "1").transfers[0];
+    expect(transfer?.to).toBe("i_trailer");
+    const inside = area(transfer!.to);
+    const arrived = inside.receive(JSON.parse(JSON.stringify(s.extract(a.id))))!;
+    expect(run(inside, arrived, "search trailer")).toContain("vegetable soup");
+    expect(inside.countOf(arrived.id, "canned_soup")).toBe(1);
+    expect(inside.countOf(arrived.id, "canned_peaches")).toBe(1);
+    expect(run(inside, arrived, "search pallets")).toContain("nothing more");
+    const b = player(inside, "Bo");
+    expect(run(inside, b, "search trailer")).toContain("nothing more");
+    expect(inside.countOf(b.id, "canned_soup")).toBe(0);
+    const reloaded = area("i_trailer"); reloaded.loadMeta(JSON.parse(JSON.stringify(inside.meta())));
+    const c = player(reloaded, "Cal");
+    expect(run(reloaded, c, "search trailer")).toContain("nothing more");
+  });
+
+  it("keeps the open entrance usable for another player and after a reload", () => {
+    const s = area("i_truck_wreck"); const a = player(s);
+    s.give(a, "crowbar", T0); run(s, a, "open trailer");
+    const loaded = area("i_truck_wreck"); loaded.loadMeta(JSON.parse(JSON.stringify(s.meta())));
+    const b = player(loaded, "Bo");
+    expect(run(loaded, b, "open trailer")).toContain("already open");
+    expect(run(loaded, b, "search trailer")).toContain("1) Go in");
+    expect(go(loaded, b, "1").transfers[0]?.to).toBe("i_trailer");
+  });
+
+  it("offers the boxcar entrance, then unlocking the crates offers their search action", () => {
+    const s = area("rail_yard"); const a = player(s);
+    s.give(a, "crowbar", T0);
+    expect(run(s, a, "search boxcar")).toContain("rusted shut");
+    expect(run(s, a, "open boxcar")).toContain("1) Go in (Sealed Boxcar)");
+    expect(run(s, a, "search boxcar")).toContain("search crates");
+    expect(run(s, a, "open boxcar")).toContain("already open");
+    const transfer = go(s, a, "1").transfers[0];
+    expect(transfer?.to).toBe("boxcar");
+    const inside = area("boxcar"); const arrived = inside.receive(s.extract(a.id))!;
+    expect(run(inside, arrived, "open crates")).toContain("1) Take usable food");
+    expect(run(inside, arrived, "1")).toContain("vegetable soup and sardines");
+    expect(run(inside, arrived, "search crates")).toContain("nothing more");
+  });
+
+  it("distinguishes unmet prerequisites from steps already completed in a longer puzzle", () => {
+    const s = area("signal_box"); const a = player(s);
+    expect(run(s, a, "pull lever")).toContain("won't budge");
+    run(s, a, "scoop grease");
+    expect(run(s, a, "oil levers")).toContain("1) Pull lever No. 3");
+    expect(run(s, a, "1")).toContain("No. 3 comes over");
+    const repeated = go(s, a, "pull lever");
+    const msg = repeated.messages.map((m) => plain(m.text)).join("\n");
+    expect(msg).toContain("already done");
+    expect(msg).toContain("has been thrown");
+    expect(msg).not.toContain("won't budge");
+    expect(repeated.events).toHaveLength(0);
+    expect(repeated.host).toHaveLength(0);
   });
 });

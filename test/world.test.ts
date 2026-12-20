@@ -27,7 +27,7 @@ describe("world data", () => {
           { dir: "north", to: "vault", opensWhen: "vault=open", closedMsg: "Shut." },
           { dir: "east", to: "vault2", opensWhen: "flag:nobody_sets_this", closedMsg: "Shut." },
         ],
-        scenery: [{ name: "the levers", keywords: ["levers"], desc: "Levers.", actions: [{ verbs: ["pull"], label: "Pull", needs: { item: "telepathy" }, text: "x" }] }],
+        scenery: [{ name: "the levers", keywords: ["levers"], desc: "Levers.", entrance: "up", actions: [{ verbs: ["pull"], label: "Pull", needs: { item: "telepathy" }, text: "x" }] }],
       },
       { id: "vault", name: "Vault", desc: "Dark.", outdoor: false, region: "r", exits: [{ dir: "south", to: "hub" }] },
       { id: "vault2", name: "Vault 2", desc: "Dark.", outdoor: false, region: "r", exits: [{ dir: "west", to: "hub" }] },
@@ -42,5 +42,6 @@ describe("world data", () => {
     expect(text).toContain('exit north opens when "vault=open", but no scenery action here sets it');
     expect(text).toContain("waits on flag nobody_sets_this");
     expect(text).toContain('needs unknown "telepathy"');
+    expect(text).toContain('"the levers" links to missing exit up');
   });
 });

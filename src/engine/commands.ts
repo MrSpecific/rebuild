@@ -4,7 +4,7 @@
 import { bookmarkCommands } from "./bookmarks";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
-import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
+import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -139,7 +139,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
   if (a.outdoor) lines.push(dayCycle(now).text);
   if (lit) {
     for (const sc of a.scenery ?? []) {
-      const note = sc.states?.find((st) => st.note && holds(s, me, st.when))?.note;
+      const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
       if (note) lines.push(mk("desc", note));
     }
     const burning = fireNote(s, now);
@@ -2972,13 +2972,15 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
   const the = sc.name.replace(/^(a|an) /, "the ");
   if (verb === "read") return readScenery(s, me, sc, ctx.now);
   // "use pipe on boxcar": the action whose need that item meets.
-  let acts = verb ? actionsOf(s, me, sc, verb) : (sc.actions ?? []).map((a, i) => ({ a, i })).filter(({ a }) => holds(s, me, a.when) && !!a.needs && !!withItem && toolsFor(s, me, a.needs.item).includes(withItem));
+  let acts = verb ? actionsOf(s, me, sc, verb) : (sc.actions ?? []).map((a, i) => ({ a, i })).filter(({ a }) => (holds(s, me, a.when) || actionComplete(s, a)) && !!a.needs && !!withItem && toolsFor(s, me, a.needs.item).includes(withItem));
   if (verb && withItem) {
     const fits = acts.filter(({ a }) => a.needs && toolsFor(s, me, a.needs.item).includes(withItem));
     if (fits.length) acts = fits;
   }
   const ready = acts.filter(({ a }) => holds(s, me, a.when));
   if (!acts.length) {
+    const entrance = verb === "search" ? sceneEntrance(s, me, sc) : undefined;
+    if (entrance) return exitOpen(s, entrance, me) ? lookScenery(s, me, sc) : closedExit(s, me, entrance);
     const opts = sceneMenuOptions(s, me, sc);
     const cant = withItem ? `Your ${shortName(withItem)} won't help with ${the}.` : `You can't ${w} ${the}.`;
     if (!opts.length) return say(cant, me);
@@ -3056,7 +3058,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {
       reveal(s, me);
-      if (scene.events.length && !me.attrs?.menu && !me.attrs?.pending) {
+      if (scene.events.some((event) => event.data?.scenery) && !me.attrs?.pending) {
         me.player!.repeatAction = { line: input, label: input, area: s.area.id };
         s.touch(me);
       }
