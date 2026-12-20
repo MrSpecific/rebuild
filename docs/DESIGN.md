@@ -302,6 +302,31 @@ blunt hit knocks someone down (double stun).
 - **Stances**: `stance defensive|normal|aggressive` trades attack for defence and parry chance.
 - **Cooldown**: after a swing the status message carries `readyInMs`, and the web client draws a draining bar and countdown over the prompt.
 
+#### Tactics: range, cover, guns, bows, two weapons (src/engine/tactics.ts)
+- **Range** is per pair of combatants: close, near or far (in each entity's `attrs.ranges`, forgotten after
+  `combat.rangeStaleMinutes`). Fights start close. An opening shot at someone who isn't already on you starts near.
+  Melee only lands at close range; swinging at someone further off spends the turn closing in (NPCs "charge").
+  `advance` closes in; `retreat` / `back off` opens one band from everyone you're fighting, with an agility contest
+  against anyone close. Each weapon has accuracy per band (`weapon.rangeMods`), defaulting by ammo: pistols
+  0/0/-3, shotguns +1/0/-4, rifles -2/+1/+1, bows -3/0/+1, slings -1/0/-2, thrown 0/-1/-4.
+- **Cover**: `cover [behind X]` / `take cover` uses scenery the area describes (cars, walls, counters, crates and so on),
+  placed structures and heavy fixed things, or a doorframe indoors. +`combat.coverDefense` (4; 3 indoors) against
+  ranged attacks that aren't from close range. Charging or moving leaves it. NPCs with ranged weapons take cover
+  when shot at from range.
+- **Guns** have a magazine (`weapon.magazine`; by default from the weapon's name or ammo: pistols 8, revolvers 6,
+  shotguns and rifles 5). Magazines are counted, not filled: rounds stay in the pack (9mm is money too) and the gun
+  tracks shots since its last reload (`attrs.spent`). When it runs dry, the next attack reloads instead of firing
+  (that's the turn); `reload` does it on purpose. Gunshots (`weapon.loud`) send animals running, wake sleepers and
+  draw aggressive NPCs. Works with the firearm catalog in firearms.ts.
+- **Bows** (`draw`) add the archer's strength bonus to damage; arrows (`recover`, 60%) often land on the ground to
+  be picked up again. Bows and arrows can be made through freeform crafting (stave + cord; stave + point).
+- **Two weapons**: `wield X in off hand` / `dual wield X` (light: weight up to `combat.offhandMaxWeight`, and
+  neither weapon two-handed). Every attack adds an off-hand strike at -`combat.offhandPenalty` (one less with melee
+  skill), with no strength bonus; a dual-wielder can't parry. Two-handed: bows, slings, shotguns, rifles, and
+  anything weighing 3 or more, unless the weapon says otherwise.
+- **Switching**: changing weapons in a fight costs half a turn (digging one out of a pack, a full turn); `switch`
+  goes back to the previous weapon.
+
 ### 7.3 NPCs and animals
 
 `npc.role` is one of `raider`, `trader`, `survivor`, `guard` (people) or

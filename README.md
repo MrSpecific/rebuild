@@ -82,6 +82,13 @@ a grudge if you don't. Friendly traders lend money (`ask <trader> about a loan`)
 someone you fed when they were starving owes you a favour, and `ask <npc> about
 deals` shows what's open between you.
 
+Fights have range and cover. Melee needs you up close; guns and bows work from
+a distance, each best at its own range. `cover` (or `take cover behind the cars`)
+gets you behind something solid, `advance` and `retreat` change the distance,
+guns hold a magazine (`reload`), arrows can be picked up again, `switch` goes back
+to your last weapon, and a light weapon in your off hand (`wield knife in off
+hand`) gives an extra strike.
+
 Crafting isn't limited to the recipe list. Describe what you want to make,
 `craft animal hide blanket`, `craft nail-studded club`, `craft bone charm called
 Lucky`, and the engine works out what kind of thing it is, which of your
