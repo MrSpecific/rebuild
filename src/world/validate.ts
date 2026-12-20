@@ -9,6 +9,7 @@ import { validateCharacters } from "../engine/dialog";
 import { QUESTS } from "../engine/quests";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
+import { environmentIssues } from "../engine/environment";
 import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
 
 /** Words that, in a description, promise a person you could talk to or meet. */
@@ -62,14 +63,17 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   ]);
 
   for (const z of zones) {
+    for (const issue of environmentIssues(z.environment)) issues.push(`zone ${z.id}: ${issue}`);
     const hub = byId.get(z.hub);
     if (!hub) issues.push(`zone ${z.id}: hub ${z.hub} doesn't exist`);
     else if (!hub.safe) issues.push(`zone ${z.id}: hub ${z.hub} isn't safe`);
   }
 
   for (const a of areas) {
+    for (const issue of environmentIssues(a.environment)) issues.push(`${a.id}: ${issue}`);
     const dirs = new Set<string>();
     for (const x of a.exits) {
+      if (x.distanceKm !== undefined && (!Number.isFinite(x.distanceKm) || x.distanceKm <= 0)) issues.push(`${a.id}: exit ${x.dir} distanceKm must be positive`);
       if (dirs.has(x.dir)) issues.push(`${a.id}: two exits ${x.dir}`);
       dirs.add(x.dir);
       const to = byId.get(x.to);
@@ -167,6 +171,12 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const [id, t] of Object.entries(TEMPLATES)) {
     for (const drop of t.npc?.loot ?? []) if (TEMPLATES[drop]?.kind !== "item") issues.push(`NPC ${id} drops unknown item ${drop}`);
     if (t.kind !== "item") continue;
+    if (t.radio) {
+      const r = t.radio;
+      if (!Number.isInteger(r.channels) || r.channels < 1 || !Number.isInteger(r.channel) || r.channel < 1 || r.channel > r.channels
+        || ![r.maxPowerW, r.powerW, r.charge, r.rangePerWattKm].every(Number.isFinite)
+        || r.maxPowerW < 0 || r.powerW < 0 || r.powerW > r.maxPowerW || r.charge < 0 || r.charge > 100 || r.rangePerWattKm < 0) issues.push(`item ${id} has invalid radio settings`);
+    }
     if (t.portions) {
       const p = t.portions;
       if (!Number.isInteger(p.total) || !Number.isInteger(p.remaining) || p.total < 1 || p.remaining < 0 || p.remaining > p.total || p.emptyWeight < 0 || p.emptyWeight > (t.item?.weight ?? 0)) issues.push(`item ${id} has invalid portions`);

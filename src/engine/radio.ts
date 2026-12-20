@@ -1,0 +1,134 @@
+/** A playable radio prototype: shared channels, charge and deterministic endpoint signal loss. */
+import { environmentOf } from "./environment";
+import { showMenu } from "./menus";
+import { AreaState, Out, isAlive, isAwake } from "./state";
+import { reveal } from "./stealth";
+import type { AreaDef, Entity, EnvironmentProfile, RadioBand, RadioTransmission, WeatherReport } from "./types";
+
+export const RADIO_BANDS: Record<RadioBand, string> = {
+  personal: "FRS/GMRS", amateur_vhf: "ham VHF", amateur_hf: "ham HF", cb: "CB", weather: "weather",
+};
+export const RADIO_COOLDOWN_MS = 3000;
+export const RADIO_MESSAGE_LIMIT = 280;
+
+export function radiosHeld(s: AreaState, me: Entity): Entity[] { return s.held(me.id).filter(e => !!e.radio); }
+export function radioRange(item: Entity): number {
+  const r = item.radio;
+  return r ? r.rangePerWattKm * Math.sqrt(Math.max(0, Math.min(r.powerW, r.maxPowerW))) : 0;
+}
+function weatherFactor(w?: WeatherReport): number {
+  if (!w) return 1;
+  // Gameplay penalties. Fog/cloud cover alone is not an opaque barrier to radio.
+  return w.condition === "storm" ? 0.6 : w.condition === "rain" || w.condition === "snow" ? 0.9 : 1;
+}
+function obstruction(e: EnvironmentProfile, band: RadioBand): number {
+  const terrain = e.terrain === "underground" ? 0.08 : e.terrain === "mountains" ? 0.4 : e.terrain === "hills" ? 0.7 : 1;
+  const walls = e.building ? { wood: 0.85, masonry: 0.65, concrete: 0.4, metal: 0.3 }[e.building.material] : 1;
+  const density = 1 - e.buildingDensity * 0.35 - e.treeCover * (band === "amateur_hf" ? 0.15 : 0.3);
+  return terrain * walls * density;
+}
+
+export interface RadioLink { rangeKm: number; strength: number; quality: "clear" | "scratchy" | "lost" }
+/** First pass: obstruction at both endpoints; no repeaters, intermediate ridgelines or ionosphere model yet. */
+export function radioLink(tx: RadioTransmission, origin: AreaDef, destination: AreaDef, distanceKm: number, weather?: WeatherReport): RadioLink {
+  const a = environmentOf(origin), b = environmentOf(destination);
+  const height = 1 + Math.min(0.5, Math.max(0, a.elevationM, b.elevationM) / 1000);
+  const rangeKm = tx.rangeKm * Math.sqrt(obstruction(a, tx.band) * obstruction(b, tx.band))
+    * Math.min(weatherFactor(tx.weather), weatherFactor(weather)) * height;
+  const strength = !Number.isFinite(distanceKm) || distanceKm < 0 || rangeKm <= 0 ? 0
+    : Math.max(0, Math.min(1, 1 - distanceKm / rangeKm));
+  return { rangeKm, strength, quality: strength >= 0.45 ? "clear" : strength >= 0.12 ? "scratchy" : "lost" };
+}
+
+export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDef, distanceKm: number): Out {
+  const out = new Out(), link = radioLink(tx, origin, s.area, distanceKm, s.weather);
+  if (link.quality === "lost") return out;
+  const text = link.quality === "clear" ? tx.text : tx.text.split(/\s+/).map((word, i) => i % 3 === 1 ? "…" : word).join(" ");
+  for (const listener of s.onlinePlayers()) {
+    if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
+    if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
+    out.to(listener.id, `[${RADIO_BANDS[tx.band]} ${tx.channel}${link.quality === "scratchy" ? ", broken by static" : ""}] ${tx.from}: "${text}"`);
+  }
+  return out;
+}
+
+function selectedRadio(s: AreaState, me: Entity): Entity | undefined {
+  const all = radiosHeld(s, me);
+  return me.attrs?.selectedRadio ? all.find(e => e.id === me.attrs!.selectedRadio) : all.length === 1 ? all[0] : undefined;
+}
+export function radioStatus(item: Entity): string {
+  const r = item.radio!;
+  return `${item.name}: ${r.on ? "on" : "off"}, ${RADIO_BANDS[r.band]} channel ${r.channel}, battery ${Math.round(r.charge)}%. `
+    + (r.maxPowerW ? `${r.powerW} W; open-country range about ${radioRange(item).toFixed(1)} km before terrain/weather losses.` : "Receive only.");
+}
+
+export function radioCommand(s: AreaState, me: Entity, args: string, now: number, realNow: number): Out {
+  const out = new Out(), q = args.trim(), all = radiosHeld(s, me);
+  if (!all.length) return out.to(me.id, "You need a radio at hand. Carry one or keep it in a bag you're wearing.");
+  let item = selectedRadio(s, me);
+  if (q && !/^(status|on|off|listen|scan|battery|tune\b|power\b|say\b|transmit\b)/i.test(q)) {
+    item = q.startsWith("#") ? all.find(e => e.id === q.slice(1)) : s.find(q, all);
+    if (!item) return out.to(me.id, `You don't have "${q}" as an accessible radio.`);
+    (me.attrs ??= {}).selectedRadio = item.id; s.touch(me);
+    return out.to(me.id, `${radioStatus(item)}\nUse 'radio on', 'radio tune <channel>', and 'radio say <message>'.`);
+  }
+  if (!item || !q) return out.to(me.id, showMenu(me, {
+    title: item ? radioStatus(item) : "Choose a radio to operate:",
+    options: all.map(e => ({ label: radioStatus(e), cmd: `radio #${e.id}` })),
+    hint: "Select a set, then 'radio on', 'radio tune <channel>', 'radio power low/high', 'radio say <message>', 'radio scan', or 'radio battery'.",
+  }));
+  const r = item.radio!, lower = q.toLowerCase();
+  if (lower === "status") return out.to(me.id, radioStatus(item));
+  if (lower === "on" || lower === "off") {
+    if (lower === "on" && r.charge <= 0) return out.to(me.id, "The battery is flat. Replace it with 'radio battery'.");
+    r.on = lower === "on"; s.touch(item);
+    return out.to(me.id, `You switch ${item.name} ${lower}.`);
+  }
+  if (lower === "battery") {
+    if (r.charge >= 100) return out.to(me.id, "The radio battery is already full.");
+    if (!s.countOf(me.id, "radio_battery")) return out.to(me.id, "You need a replacement radio battery pack.");
+    s.consume(me.id, "radio_battery", 1); r.charge = 100; s.touch(item);
+    return out.to(me.id, `You fit a fresh battery in ${item.name}.`);
+  }
+  if (lower.startsWith("tune")) {
+    const channel = /^tune\s+(\d+)$/i.exec(q);
+    if (!channel || Number(channel[1]) < 1 || Number(channel[1]) > r.channels) return out.to(me.id, `Choose a channel from 1 to ${r.channels}: 'radio tune <number>'.`);
+    r.channel = Number(channel[1]); s.touch(item);
+    return out.to(me.id, `Tuned to ${RADIO_BANDS[r.band]} channel ${r.channel}.`);
+  }
+  if (lower.startsWith("power")) {
+    if (!r.maxPowerW) return out.to(me.id, "This set receives only; it has no transmitter.");
+    const power = /^power\s+(low|high)$/i.exec(q);
+    if (!power) return out.to(me.id, "Use 'radio power low' or 'radio power high'.");
+    r.powerW = power[1]!.toLowerCase() === "high" ? r.maxPowerW : r.maxPowerW / 4;
+    s.touch(item); return out.to(me.id, radioStatus(item));
+  }
+  if (!r.on || r.charge <= 0) return out.to(me.id, "Switch on a charged radio first: 'radio on'.");
+  if (lower === "listen" || lower === "scan") {
+    if (r.band === "weather") return out.to(me.id, s.weather
+      ? `Weather bulletin: ${s.weather.condition}, ${s.weather.tempC}°C, wind ${s.weather.windKph} km/h.`
+      : "The weather channel hisses. No local bulletin is available yet.");
+    const probe: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather, text: "" };
+    const estimate = radioLink(probe, s.area, { ...s.area, outdoor: true, environment: { ...environmentOf(s.area), treeCover: 0, buildingDensity: 0, building: undefined, terrain: "plains" } }, 0);
+    return out.to(me.id, `Listening on ${RADIO_BANDS[r.band]} channel ${r.channel}. Estimated range toward open ground: ${estimate.rangeKm.toFixed(1)} km. Buildings, forest cover and weather can cut reception further. Matching radios will receive new transmissions while you're awake and online.`);
+  }
+  const message = /^(?:say|transmit)\s+(.+)$/is.exec(q)?.[1]?.trim();
+  if (!message) return out.to(me.id, "Use 'radio say <message>' to transmit, or 'radio status' for your settings.");
+  if (!r.maxPowerW) return out.to(me.id, "This radio can receive weather bulletins but cannot transmit.");
+  if (message.length > RADIO_MESSAGE_LIMIT) return out.to(me.id, `Keep radio messages to ${RADIO_MESSAGE_LIMIT} characters or fewer.`);
+  const last = me.attrs?.radioTransmitAt;
+  if (typeof last === "number" && realNow >= last && realNow - last < RADIO_COOLDOWN_MS) return out.to(me.id, "Let the channel clear before transmitting again.");
+  const cost = Math.max(1, Math.ceil(r.powerW / 2));
+  if (r.charge < cost) return out.to(me.id, "The battery is too low for that power setting. Use low power or fit a fresh battery.");
+  r.charge -= cost; if (r.charge <= 0) r.on = false;
+  (me.attrs ??= {}).radioTransmitAt = realNow;
+  if (me.conditions?.resting) delete me.conditions.resting;
+  s.touch(me); s.touch(item); reveal(s, me);
+  const tx: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather && { ...s.weather }, text: message };
+  out.to(me.id, `You transmit on ${RADIO_BANDS[r.band]} channel ${r.channel}: "${message}" (battery ${r.charge}%).`);
+  out.room(`${me.name} speaks into a radio.`, me.id);
+  out.merge(receiveRadio(s, tx, s.area, 0));
+  out.host.push({ type: "radio", transmission: tx });
+  out.event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} transmitted on ${RADIO_BANDS[r.band]} ${r.channel}`, data: { interaction: "radio", channel: r.channel, band: r.band } });
+  return out;
+}

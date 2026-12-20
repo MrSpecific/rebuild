@@ -4,6 +4,8 @@
 
 import type { AreaDef, Zone } from "../engine/types";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
+import { environmentOf } from "../engine/environment";
+import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 
 const OLD_TOWN: AreaDef[] = [
   {
@@ -874,9 +876,13 @@ export const ZONES: Zone[] = [
 ];
 // Portland, Oregon: real places (src/world/portland).
 ZONES.push(...PORTLAND_ZONES);
+for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS]) AREAS.set(a.id, a);
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS]) {
+  const local = { ...a, environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+  AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
+}
 
 export function getArea(id: string): AreaDef | undefined {
   return AREAS.get(id);
@@ -892,7 +898,7 @@ export function allAreas(): AreaDef[] {
  */
 export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, areas: AreaDef[]): void {
   if (!areas.length) return;
-  for (const a of areas) AREAS.set(a.id, { ...a, zone: zone.id });
+  for (const a of areas) AREAS.set(a.id, { ...a, zone: zone.id, environment: environmentOf(a, { ...zone, hub: zone.hub ?? areas[0]!.id }) });
   const hub = zone.hub ?? areas[0]!.id;
   const hubArea = AREAS.get(hub)!;
   AREAS.set(hub, { ...hubArea, safe: true });

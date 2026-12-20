@@ -43,7 +43,7 @@ export function rollQuality(rng: Rng, level: number, cfg: GameConfig["loot"]): Q
 /** Currency, ammunition, materials and fixed scenery keep their ordinary stack semantics. */
 export function canGrade(e: Entity): boolean {
   return e.kind === "item" && !e.fixed && !e.medicine && !e.food?.alcohol && e.item?.qty === undefined &&
-    !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable);
+    !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable || e.radio?.maxPowerW);
 }
 function addToDice(expr: string, extra: number): string {
   const d = parseDice(expr);
@@ -74,6 +74,7 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
   }
   if (e.attrs?.heals) e.attrs.heals = addToDice(String(e.attrs.heals), grade.rank * 2);
   if (e.durability) e.durability = Math.ceil(e.durability * grade.scale);
+  if (e.radio) e.radio.rangePerWattKm *= grade.scale;
   if (e.wearable) {
     e.wearable.carry = Math.ceil(e.wearable.carry * grade.scale);
     if (e.container) e.container.capacity = Math.ceil(e.container.capacity * grade.scale);

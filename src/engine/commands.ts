@@ -18,6 +18,8 @@ import { attitudeOf, onAssault, receiveGift, refusingGifts, relationshipLine, re
 import { combatTargets } from "./actions";
 import { varyLine } from "./narration";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
+import { radioCommand, radioStatus, radiosHeld } from "./radio";
+import { environmentText } from "./environment";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
@@ -620,6 +622,7 @@ const look: Handler = (s, me, args, ctx) => {
   }
   if (t.kind === "item") {
     lines.push(...qualityDetails(t));
+    if (t.radio) lines.push(radioStatus(t));
     if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
@@ -703,9 +706,9 @@ const inspect: Handler = (s, me, args, ctx) => {
   const tied = hits.filter((x) => x.rank === best.rank);
   if (best.rank < 3 || tied.length > 1) return say(`Which item? ${tied.slice(0, 10).map((x) => x.item.name).join(", ")}. Try 'inspect <full name>'.`, me);
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
-  const action = item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
+  const action = item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.radio ? radioStatus(item) : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
 };
 
 const hide: Handler = (s, me, args, { now }, verb) => {
@@ -1285,6 +1288,7 @@ const loot: Handler = (s, me, args, ctx) => take(s, me, `all from ${args.trim() 
 const use: Handler = (s, me, args, ctx) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return args.trim() ? say("You aren't carrying that.", me) : ask(me, "use", "Use what?");
+  if (i.radio) return radioCommand(s, me, `#${i.id}`, ctx.now, ctx.realNow);
   if (i.medicine) return useMedicine(s, me, i, ctx.now);
   if (i.template === "bandage") return bandageWith(s, me, "", ctx, i);
   if (i.food) return eat(s, me, args, ctx, i.food.drink || !i.food.nutrition ? "drink" : "eat");
@@ -1296,6 +1300,21 @@ const use: Handler = (s, me, args, ctx) => {
 };
 
 // ---------- Communication ----------
+
+const radio: Handler = (s, me, args, ctx) => radioCommand(s, me, args, ctx.now, ctx.realNow);
+const transmit: Handler = (s, me, args, ctx) => radioCommand(s, me, `say ${args}`, ctx.now, ctx.realNow);
+const terrain: Handler = (s, me) => say(environmentText(s.area, s.zones.find(z => z.id === s.area.zone)), me);
+const refill: Handler = (s, me, args, { now }) => {
+  const item = s.find(args.trim(), carriedBy(s, me));
+  if (!item) return say("Refill which lighter? Carry it and some lighter fluid first.", me);
+  const fuel = item.attrs?.refillWith;
+  if (typeof fuel !== "string" || !item.durability) return say(`You can't refill ${item.name}.`, me);
+  if (!Number(item.attrs?.worn ?? 0)) return say(`${capitalize(item.name)} is already full.`, me);
+  if (!s.countOf(me.id, fuel)) return say(`You need ${TEMPLATES[fuel]?.name ?? fuel} to refill it.`, me);
+  s.consume(me.id, fuel, 1); item.attrs!.worn = 0; s.touch(item);
+  return new Out().to(me.id, `You refill ${item.name}.`)
+    .event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} refilled ${item.name}` });
+};
 
 const sayCmd: Handler = (s, me, args, { now }) => {
   const text = args.trim();
@@ -3078,6 +3097,7 @@ export const COMMANDS: Record<string, Handler> = {
   regions, travel,
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
+  radio, transmit, terrain, environment: terrain, refill,
   get: take, take, pick: take, drop, put, give,
   stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
@@ -3121,9 +3141,10 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "refillable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
+  [radio, "radios"], [refill, "refillable"],
   [pet, "animals"],
   [talk, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
@@ -3210,6 +3231,11 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     npcs: handles(living, (e) => capitalize(listName(e))),
     animals: handles(living.filter(e => isAnimal(e) && e.template !== "rat_swarm"), (e) => capitalize(listName(e))),
     here, carried, exits, things,
+    radios: radiosHeld(s, me).length ? [
+      ...handles(radiosHeld(s, me), radioStatus),
+      ...["on", "off", "status", "scan", "listen", "battery", "power low", "power high"].map(fill => ({ label: fill, fill })),
+    ] : [],
+    refillable: carriedOptions(e => !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0),
     wearable: carriedOptions(wearable),
     equippable: carriedOptions(e => e.wearable ? wearable(e) : e.weapon ? weapon(e) : wearable(e)),
     weapons: carriedOptions(weapon),

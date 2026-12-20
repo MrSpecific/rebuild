@@ -12,12 +12,13 @@ import type { Entity } from "./types";
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
-  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair";
+  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair" | "radio";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  radio: { label: "a radio", doesWhat: "receives broadcasts and, on transmitting sets, sends messages on shared channels" },
   blade: { label: "a blade", doesWhat: "cuts: skin and butcher carcasses, slash and stab" },
   pry: { label: "a prying tool", doesWhat: "pries things open" },
   binding: { label: "something to tie with", doesWhat: "ties people up, lashes things together in crafting" },
@@ -86,6 +87,7 @@ export function capsOf(e: Entity): Set<Capability> {
 }
 
 export function can(e: Entity, cap: Capability): boolean {
+  if (cap === "ignite" && e.attrs?.refillWith && Number(e.attrs.worn ?? 0) >= (e.durability ?? Infinity)) return false;
   return capsOf(e).has(cap);
 }
 

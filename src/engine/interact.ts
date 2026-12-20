@@ -97,6 +97,11 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
     if (max - worn === warnAt) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer${item.weapon || item.armor ? " ('repair' it with duct tape, nails or wire)" : ""}.`));
     return false;
   }
+  if (attrs.refillWith) {
+    attrs.worn = max;
+    out.to(me.id, mk("warn", `Your ${shortName(item)} is empty. 'refill ${item.keywords[0]}' to use it again.`));
+    return true;
+  }
   if (me.equipment?.weapon === item.id) delete me.equipment.weapon;
   if (me.equipment?.armor === item.id) delete me.equipment.armor;
   if ((item.item?.qty ?? 1) > 1) {

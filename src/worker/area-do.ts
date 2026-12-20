@@ -15,7 +15,9 @@ import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
-import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
+import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
+import { receiveRadio } from "../engine/radio";
+import { areaDistanceKm } from "../engine/environment";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
 
 // Routes to bookmarks need the whole map.
@@ -244,6 +246,9 @@ export class AreaDO extends DurableObject<Env> {
       for (const ws of socks.get(`p:${name.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
     };
     switch (r.type) {
+      case "radio":
+        await world.relayRadio(r.transmission);
+        break;
       case "shout":
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).hear(a, `You hear ${r.from} shout from nearby, "${r.text}"`)));
         break;
@@ -554,5 +559,16 @@ export class AreaDO extends DurableObject<Env> {
     const s = await this.load(areaId);
     const socks = this.sockets();
     for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text });
+  }
+
+  async hearRadio(areaId: string, transmission: RadioTransmission): Promise<void> {
+    const origin = getArea(transmission.origin);
+    if (!origin) return;
+    const s = await this.load(areaId);
+    const km = areaDistanceKm(origin, s.area, allAreas());
+    if (km === undefined) return;
+    s.now = gameNow(s.config);
+    await this.refresh();
+    await this.process(receiveRadio(s, transmission, origin, km));
   }
 }

@@ -27,7 +27,7 @@ export const FIELD_GEAR: Record<string, Template> = {
     item: { weight: 0.3, value: 9 }, attrs: { tags: ["binding:3", "material"] },
   },
   fish_hook: {
-    kind: "item", name: "fish hooks", keywords: ["hook", "hooks", "fish hook", "fish hooks"],
+    kind: "item", name: "fishing hooks", keywords: ["hook", "hooks", "fish hook", "fish hooks"],
     desc: "Small barbed hooks, useful with a length of line. Craft a hook from wire with a blade, then 'craft fishing tackle'.",
     item: { weight: 0.01, value: 2, qty: 1 }, attrs: { tags: ["material"] },
   },

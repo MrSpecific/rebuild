@@ -73,6 +73,47 @@ just type the answer ("Ash", "north"). Typing another command instead runs that 
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.
 Hit points are always whole numbers.
 
+Field gear includes disposable lighters, refillable brass Zippos, lighter fluid,
+paracord, fishing hooks, replacement radio batteries, and FRS, GMRS, VHF ham,
+HF ham, CB, and receive-only weather radios. Search tables, trader stock, and
+selected enemy loot pools include the new gear. Existing wandering traders gain
+the expanded stock without resetting quantities already sold. Empty Zippos stay
+in inventory: `refill zippo` consumes one lighter-fluid refill. Paracord works as
+a binding tool. `craft fish hook` uses wire and a blade (kept), then
+`craft fishing tackle` uses a hook and paracord to make a fishing line. The original
+`craft line` recipe still works.
+
+Try `radio frs`, `radio on`, `radio tune 4`, then `radio say Meet at the bridge`.
+`radio` offers a selection menu; `use <radio>` selects that set. `radio power low`
+trades range for battery life, `radio power high` restores full power, and
+`radio battery` consumes one replacement battery. `radio scan` estimates range;
+`radio listen` on a weather receiver reads the local weather report. `inspect frs`
+shows the catalog specifications before buying.
+
+Radio broadcasts reach awake, online players with an accessible, switched-on,
+charged set tuned to the same band and channel. FRS and GMRS share personal
+channels; ham VHF, ham HF and CB use separate channel groups. Distance, transmitter
+power, item quality, elevation, forest/building cover, wall material, and weather
+affect reception. Weak signals lose words to static. Speaking into a radio reveals
+concealment. Settings and battery charge persist through reconnects and travel;
+transmissions have a three-real-second cooldown. `tell` remains direct player chat.
+
+This is a gameplay radio prototype: ranges and channel presets are balance values,
+not real equipment specifications. Charge is spent on transmissions only. Weather
+receivers use the existing local weather report; there are no broadcast stations,
+repeaters, antenna deployment, idle battery drain, or ionospheric propagation yet.
+Terrain loss currently uses the sending and receiving areas, not every intervening
+ridge. Distances use distinct map coordinates where available; otherwise connected
+exits supply a route estimate, with optional `distanceKm` overrides. Disconnected
+areas without coordinates cannot exchange broadcasts.
+
+`terrain` (or `environment`) describes the area's terrain, biome, tree cover,
+building density, water cover, elevation, and building type/material/condition/floors.
+Regions provide defaults and areas override them. Every authored area has a profile;
+generated areas and old area definitions receive compatible defaults. These values
+are approximate game-world descriptions and provide shared inputs for future
+travel, shelter, weather, and survival mechanics.
+
 Autocomplete filters item suggestions by action: `wear` offers armor and wearable
 gear, `wield` offers weapons, and `equip` offers usable equipment of either kind.
 Already equipped items appear under `remove`; occupied bag and belt slots aren't

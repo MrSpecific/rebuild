@@ -5,9 +5,10 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { PLOTS, advancePlot, startPlot, type PlotState } from "../engine/quests";
-import type { GameEvent } from "../engine/types";
+import type { GameEvent, RadioTransmission } from "../engine/types";
+import { areaDistanceKm } from "../engine/environment";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
-import { ZONES, getArea } from "../world/world";
+import { ZONES, getArea, allAreas } from "../world/world";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 
@@ -268,8 +269,27 @@ export class WorldDO extends DurableObject<Env> {
     ).toArray()[0];
     if (!row) return `Nobody called ${to} has ever been seen.`;
     if (!row.online) return `${row.display} isn't around. Send them mail instead: 'mail send ${row.display} <subject>: <message>'.`;
-    await areaStub(this.env, row.area).deliver([key], `${from} tells you over the radio, "${text}"`);
-    return `You radio ${row.display}, "${text}"`;
+    await areaStub(this.env, row.area).deliver([key], `${from} tells you, "${text}"`);
+    return `You tell ${row.display}, "${text}"`;
+  }
+
+  /** Only contact occupied areas within the broadest possible range; receivers apply local losses. */
+  async relayRadio(tx: RadioTransmission): Promise<void> {
+    const origin = getArea(tx.origin);
+    if (!origin || !Number.isFinite(tx.rangeKm) || tx.rangeKm <= 0) return;
+    const areas = allAreas();
+    const destinations = this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1 AND area != ?", tx.origin).toArray()
+      .filter(row => {
+        const target = getArea(row.area);
+        const km = target && areaDistanceKm(origin, target, areas);
+        return km !== undefined && km <= tx.rangeKm * 1.5;
+      });
+    // A failed destination should not prevent the other receivers hearing the transmission.
+    for (let i = 0; i < destinations.length; i += 8) {
+      const batch = destinations.slice(i, i + 8);
+      const results = await Promise.allSettled(batch.map(row => areaStub(this.env, row.area).hearRadio(row.area, tx)));
+      results.forEach((result, n) => { if (result.status === "rejected") console.error("radio delivery failed", batch[n]!.area, result.reason); });
+    }
   }
 
   async sendMail(from: string, to: string, subject: string, body: string): Promise<string> {

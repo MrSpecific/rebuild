@@ -4,6 +4,7 @@
 import type { Entity } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
+import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
@@ -340,7 +341,7 @@ export const TEMPLATES: Record<string, Template> = {
     item: { weight: 0.3, value: 2 }, attrs: { tags: ["lubricant:1", "fuel:1", "flammable"] }, durability: 2,
   },
   lighter: {
-    kind: "item", name: "a plastic lighter", keywords: ["lighter", "zippo"],
+    kind: "item", name: "a plastic disposable lighter", keywords: ["lighter", "disposable", "plastic lighter"],
     desc: "A disposable lighter. It still sparks.",
     item: { weight: 0.1, value: 8 }, attrs: { tags: ["ignite:3"] }, durability: 40,
   },
@@ -622,7 +623,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK] },
+    attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK, ...FIELD_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -641,9 +642,18 @@ export const TEMPLATES: Record<string, Template> = {
   },
   ...NPC_CATALOG,
   ...REFRESHMENTS,
+  ...FIELD_GEAR,
 };
 
 export const RECIPES: Recipe[] = [
+  {
+    id: "fish_hook", keywords: ["fish hook", "fish hooks", "hook", "hooks"], makes: "fish_hook", uses: ["wire"], tools: ["blade"],
+    desc: "Bend wire into a fish hook and sharpen the point with a blade (kept).",
+  },
+  {
+    id: "paracord_fishing_line", keywords: ["fishing tackle", "paracord line", "tackle"], makes: "fishing_line", uses: ["paracord", "fish_hook"],
+    desc: "Tie a fish hook to the inner strands of a coil of paracord to make a fishing line.",
+  },
   {
     id: "campfire", keywords: ["fire", "campfire", "bonfire"], makes: "campfire", uses: ["firewood", "firewood"], place: true,
     desc: "Two armfuls of firewood (or planks) make a campfire here, for cooking. It burns for a few hours.",
@@ -716,11 +726,11 @@ export const LOOT: Record<string, string[]> = {
   general: ["scrap", "dollars", "rag", "crackers", "trail_mix", "water_bottle", "pipe", "firewood"],
   food: [...PANTRY_FOODS, "jerky", "water_bottle", "grain"],
   medical: ["bandage", "bandage", "rag", "water_bottle"],
-  tools: ["rope", "crowbar", "pipe", "knife", "scrap"],
+  tools: ["rope", "crowbar", "pipe", "knife", "scrap", "paracord", "zippo_lighter"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
-  electronics: ["scrap", "scrap", "filter_cartridge"],
+  electronics: ["scrap", "scrap", "filter_cartridge", "radio_battery", "frs_radio", "gmrs_radio", "ham_handheld", "cb_radio"],
   weapons: ["knife", "pipe", "ammo_9mm", "ammo_9mm", "crowbar"],
-  supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line"],
+  supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line", "lighter", "paracord", "fish_hook"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],
   curios: ["scrap", "dollars", "dollars", "rag"],
