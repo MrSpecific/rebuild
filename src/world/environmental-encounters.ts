@@ -43,7 +43,7 @@ const ENCOUNTERS: Record<string, Scenery[]> = {
       { when: "!enc_cache=done", desc: "A taut cord runs from a metal tin into loose masonry. Pulling blindly risks dropping a brick onto your hand.", note: "A suspicious cache is tucked into the bridge masonry. 'inspect cache' offers cautious and risky approaches." },
     ],
     actions: [
-      { verbs: ["survey", "examine"], label: "Trace the cord without disturbing it", when: "!enc_cache=done,!enc_cache_survey=done", energy: 2, light: true,
+      { verbs: ["survey"], label: "Trace the cord without disturbing it", when: "!enc_cache=done,!enc_cache_survey=done", energy: 2, light: true,
         check: { stat: "wits", skill: "perception", dc: 10, retryMinutes: 5, fail: "You can't follow the cord through the rubble yet. You withdraw without touching it." },
         set: { enc_cache_survey: "done" }, text: "The cord is caught under a loose brick above the tin. Cutting it from the side will let you lift the supplies clear." },
       { verbs: ["cut", "disarm"], label: "Cut the snagged cord and recover the cache", when: "!enc_cache=done,enc_cache_survey=done", notYet: "Trace the cord first: 'survey cache'.",
@@ -61,13 +61,15 @@ const ENCOUNTERS: Record<string, Scenery[]> = {
     desc: "A bedroll and cold hearth occupy one stripped room. An old chalk arrow points beneath the bed frame. There may be more here than the obvious scraps.",
     states: [
       { when: "enc_camp=done,enc_camp_stash=done", desc: "Both the bedroll and the hiding place beneath the hearth have been searched. No usable supplies remain.", note: "The abandoned camp and its hidden stash have been cleared." },
+      { when: "enc_camp_stash=done", desc: "The hearth hiding place is empty. The bedroll still needs searching.", note: "The hidden camp stash has been recovered; the bedroll remains to be searched." },
       { when: "enc_camp_clue=done", desc: "A trail of chalk marks leads beneath the cold hearth. The loose earth can be dug out.", note: "Chalk marks in the abandoned camp reveal a hiding place beneath its cold hearth." },
+      { when: "enc_camp=done", desc: "The bedroll has been emptied. Faint chalk marks still continue beneath the bed frame.", note: "The camp bedroll has been searched, but faint chalk marks suggest another hiding place." },
       { when: "!enc_camp_clue=done", desc: "A bedroll lies beside a cold hearth. Faint chalk marks continue beneath the bed frame.", note: "An abandoned camp fills a stripped motel room. 'inspect camp' shows what can be investigated." },
     ],
     actions: [
       { verbs: ["search"], label: "Search the bedroll", when: "!enc_camp=done", energy: 2, light: true, once: "area", set: { enc_camp: "done" },
         give: [{ template: "trail_mix" }, { template: "wool_scarf" }], text: "You shake out the bedroll and find trail mix and a folded wool scarf. The rest is damp stuffing." },
-      { verbs: ["survey", "examine"], label: "Follow the chalk marks", when: "!enc_camp_clue=done", energy: 3, light: true,
+      { verbs: ["survey"], label: "Follow the chalk marks", when: "!enc_camp_clue=done", energy: 3, light: true,
         check: { stat: "wits", skill: "survival", dc: 11, retryMinutes: 5, fail: "The faded marks lose you among the scuffs. You need another careful look." },
         set: { enc_camp_clue: "done" }, text: "The marks loop under the bed and end at the hearth. The earth below it has been disturbed: 'dig camp'." },
       { verbs: ["dig"], label: "Uncover the hidden supplies", when: "enc_camp_clue=done,!enc_camp_stash=done", notYet: "Follow the chalk marks first: 'survey camp'.",

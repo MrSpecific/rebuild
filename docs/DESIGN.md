@@ -349,6 +349,12 @@ blunt hit knocks someone down (double stun).
   8% of its damage per quality, and uses up one use of the tool. Inspect shows the condition; the inventory panel
   tags it and offers the right button. Sold by traders, found in tool and weapon caches, carried by some raiders.
 
+[Environmental encounters](ENVIRONMENTAL-ENCOUNTERS.md) add authored obstacles
+and discoveries through shared scenery state. Tool and material requirements,
+explicit skill checks, effort costs, minor injuries, and retry timers support
+alternative approaches. Completed work opens optional routes or offers finite
+loot through the pickup interface; stale menus revalidate against current state.
+
 ### 7.3 NPCs and animals
 
 The [NPC catalog](NPC-CATALOG.md) documents 20 additional archetypes, their

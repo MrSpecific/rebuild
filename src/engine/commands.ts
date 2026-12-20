@@ -3455,7 +3455,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
   if (verb === "read" && (WRITING_WORDS.test(rest) || (!rest && !(s.area.scenery ?? []).some((x) => x.read)))) return undefined;
   const withItem = withWord ? s.find(withWord, carriedBy(s, me)) : undefined;
   if (withWord && !withItem) return say(`You aren't carrying "${withWord}".`, me);
-  if (verb && verb !== "read") {
+  if (verb !== "read") {
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);
   }

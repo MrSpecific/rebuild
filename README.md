@@ -583,6 +583,9 @@ Use `services` for [specialist work](docs/NPC-SERVICES.md): repairs, clothing
 padding, meal preparation, wound treatment, and battery recharging.
 The [wildlife guide](docs/WILDLIFE.md) covers tracking, food distractions,
 scavenging, territorial warnings, daily activity, and herd flight.
+The [environmental encounter guide](docs/ENVIRONMENTAL-ENCOUNTERS.md) covers
+repairable crossings, flooded passages, suspicious caches, and salvage choices.
+Start with `inspect footbridge` in the Overgrown Fields.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and
