@@ -9,6 +9,7 @@
  *
  * The game master reads describeMind() and nudges NPCs with setGoal() and feel().
  */
+import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { attack } from "./combat";
 import { t } from "./markup";
@@ -408,6 +409,9 @@ function wanderStep(state: AreaState, npc: Entity, now: number, verb: string): O
 /** Move an NPC (and anyone following it) through an exit. */
 export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, verb: string): Out {
   const out = new Out();
+  // A barricade stops anyone who isn't with its builder (and their animals).
+  const bar = barrierOn(state, exit);
+  if (bar && !mayPass(state, npc, bar.b)) return out;
   const m = ensureMind(state, npc, now);
   const movers = [npc, ...state.here().filter((e) => e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === npc.id && isAwake(e, now) && !e.conditions?.bound)];
   for (const e of movers) {

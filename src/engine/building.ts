@@ -1,0 +1,203 @@
+/**
+ * Building: structures players put up in an area. They're fixed items with `attrs.structure`.
+ *
+ * - Barricade (2 planks + nails, a hammer): blocks one way in and out of this area for anyone
+ *   outside the builder's party, both ways. People and animals on either side can bash at it
+ *   (strength roll, better with a hammer or pry bar); it breaks when its strength runs out.
+ *   Its strength lives in a world flag, `barricade:<area>><neighbour>`, so the area next door
+ *   can see and bash it too.
+ * - Lean-to (a tarp and two armfuls of wood, rope): counts as a roof for resting, and keeps rain off fires.
+ * - Snare (wire): catches small game over a few hours if there's any about; the catch waits in it.
+ * - Workbench (3 planks + nails, a hammer): some recipes need one.
+ * - 'dismantle <structure>' (builder or their party) takes it down for some materials back.
+ */
+import { HOUR } from "./config";
+import { makeCorpse } from "./combat";
+import { TEMPLATES } from "./content";
+import { toolsFor } from "./interact";
+import { t } from "./markup";
+import { mod } from "./rng";
+import { AreaState, Out, capitalize } from "./state";
+import type { Direction, Entity, Exit } from "./types";
+
+export interface Barrier { by: string; group?: string; hp: number; max: number }
+
+export function isStructure(e: Entity): boolean {
+  return e.kind === "item" && !!e.attrs?.structure;
+}
+export function structuresHere(s: AreaState): Entity[] {
+  return s.here().filter(isStructure);
+}
+export function shelterHere(s: AreaState): boolean {
+  return s.here().some((e) => e.template === "lean_to");
+}
+export function workbenchHere(s: AreaState): boolean {
+  return s.here().some((e) => e.template === "workbench");
+}
+
+const flagKey = (from: string, to: string) => `barricade:${from}>${to}`;
+
+function readFlag(s: AreaState, key: string): Barrier | undefined {
+  const v = s.worldFlags[key];
+  if (!v || typeof v !== "string") return undefined;
+  try {
+    const b = JSON.parse(v) as Barrier;
+    return b.hp > 0 ? b : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeFlag(s: AreaState, out: Out, key: string, b: Barrier | undefined, areas: string[]): void {
+  const v = b ? JSON.stringify(b) : "";
+  s.worldFlags[key] = v;
+  out.host.push({ type: "flag", key, value: v, areas });
+}
+
+/** A barricade on this exit, built on this side or the far side. */
+export function barrierOn(s: AreaState, exit: Exit): { b: Barrier; key: string; here?: Entity; side: "here" | "there" } | undefined {
+  const here = structuresHere(s).find((e) => e.template === "barricade" && e.attrs?.exit === exit.dir);
+  const k1 = flagKey(s.area.id, exit.to);
+  const mine = readFlag(s, k1);
+  if (here && mine) return { b: mine, key: k1, here, side: "here" };
+  const k2 = flagKey(exit.to, s.area.id);
+  const far = readFlag(s, k2);
+  if (far) return { b: far, key: k2, side: "there" };
+  return undefined;
+}
+
+/** May this player (or this owned animal) pass? */
+export function mayPass(s: AreaState, e: Entity, b: Barrier): boolean {
+  const who = e.kind === "npc" && e.npc?.owner ? s.playerByName(e.npc.owner) ?? { name: e.npc.owner, player: undefined } as unknown as Entity : e;
+  if (who.name === b.by) return true;
+  return !!b.group && who.player?.group === b.group;
+}
+
+/** Bash at a barricade (trying to walk through it, or 'break barricade'). */
+export function bash(s: AreaState, me: Entity, exit: Exit, bar: NonNullable<ReturnType<typeof barrierOn>>, now: number): Out {
+  const out = new Out();
+  const tool = toolsFor(s, me, "hammer")[0] ?? toolsFor(s, me, "pry")[0];
+  const dmg = Math.max(1, s.rng.die(6) + mod(me.stats?.str ?? 10) + (tool ? 2 : 0));
+  const b = { ...bar.b, hp: bar.b.hp - dmg };
+  const where = bar.side === "here" ? exit.dir : `${exit.dir} (from the other side)`;
+  if (b.hp <= 0) {
+    writeFlag(s, out, bar.key, undefined, [exit.to]);
+    if (bar.here) s.remove(bar.here.id);
+    out.to(me.id, t("good", `You ${tool ? `lay into it with ${tool.name.replace(/^(a|an) /, "your ")}` : "throw your weight at it"}, and the barricade ${where} gives way with a crash!`));
+    out.room(`${me.name} smashes through the barricade ${exit.dir}!`, me.id);
+    out.event({ type: "attack", at: now, actor: me.id, text: `${me.name} broke ${b.by}'s barricade` });
+    return out;
+  }
+  writeFlag(s, out, bar.key, b, [exit.to]);
+  const left = b.hp / b.max;
+  out.to(me.id, `A barricade blocks the way ${where}. You ${tool ? "hammer at" : "shove"} it: it ${left > 0.6 ? "holds firm" : left > 0.3 ? "creaks and shifts" : "is nearly down"}. ('${exit.dir}' again to keep at it.)`);
+  out.room(`${me.name} bashes at the barricade ${exit.dir}.`, me.id);
+  return out;
+}
+
+/** Why a structure can't go up here (checked before materials are used), if it can't. */
+export function structureProblem(s: AreaState, tpl: string, dir: Direction | undefined): string | undefined {
+  if (tpl !== "barricade") return undefined;
+  const exits = (s.area.exits ?? []).filter((x) => !x.overland);
+  if (s.area.safe) return "The people who run this place won't have the ways blocked.";
+  if (!dir) {
+    const open = exits.filter((x) => !barrierOn(s, x)).map((x) => x.dir);
+    return open.length ? `Barricade which way? ${open.map((d) => `'build barricade ${d}'`).join(", ")}.` : "There's no way here left to barricade.";
+  }
+  const exit = exits.find((x) => x.dir === dir);
+  if (!exit) return `There's no way ${dir} here to block.`;
+  if (barrierOn(s, exit)) return `The way ${dir} is already barricaded.`;
+  return undefined;
+}
+
+/** Put a structure up (materials already paid). */
+export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direction | undefined, now: number, out: Out): Entity {
+  const made = s.spawn(tpl, { area: s.area.id }, now);
+  Object.assign((made.attrs ??= {}), { by: me.name, group: me.player?.group });
+  if (tpl === "snare") made.attrs!.setAt = now;
+  if (tpl === "barricade" && dir) {
+    const exit = (s.area.exits ?? []).find((x) => x.dir === dir)!;
+    Object.assign(made.attrs!, { exit: dir, to: exit.to });
+    made.name = `a plank barricade across the way ${dir}`;
+    const hp = s.config.building.barricadeHp;
+    writeFlag(s, out, flagKey(s.area.id, exit.to), { by: me.name, group: me.player?.group, hp, max: hp }, [exit.to]);
+  }
+  s.touch(made);
+  return made;
+}
+
+/** A barricade burned or wrecked here: take it down on both sides. */
+export function destroyBarricade(s: AreaState, e: Entity, out: Out): void {
+  const to = e.attrs?.to as string | undefined;
+  if (to) writeFlag(s, out, flagKey(s.area.id, to), undefined, [to]);
+  s.remove(e.id);
+}
+
+/** 'dismantle barricade': the builder or their party takes it down and gets some materials back. */
+export function dismantle(s: AreaState, me: Entity, args: string, now: number): Out {
+  const out = new Out();
+  const all = structuresHere(s);
+  if (!all.length) return out.to(me.id, "You haven't built anything here.");
+  const it = args.trim() ? s.find(args.trim(), all) : all.length === 1 ? all[0] : undefined;
+  if (!it) return out.to(me.id, `Take down which? ${all.map((e) => e.name).join("; ")}.`);
+  const by = it.attrs?.by as string | undefined;
+  const ok = by === me.name || (!!it.attrs?.group && it.attrs.group === me.player?.group);
+  if (!ok) return out.to(me.id, `That's ${by ?? "someone"}'s. ${it.template === "barricade" ? "You could break it down ('break barricade')." : "Leave it be."}`);
+  if (it.template === "barricade") {
+    const exit = (s.area.exits ?? []).find((x) => x.dir === it.attrs?.exit);
+    if (exit) writeFlag(s, out, flagKey(s.area.id, exit.to), undefined, [exit.to]);
+  }
+  for (const inner of s.contents(it.id)) { inner.loc = { area: s.area.id }; s.touch(inner); }
+  s.remove(it.id);
+  const back = s.config.building.salvage[it.template ?? ""] ?? [];
+  for (const b of back) s.give(me, b, now);
+  return out.to(me.id, `You take down ${it.name}${back.length ? ` and keep ${back.map((b) => TEMPLATES[b]?.name ?? b).join(", ")}` : ""}.`)
+    .room(`${me.name} takes down ${it.name}.`, me.id);
+}
+
+/** Snares catch, barricades whose far side broke them come down. */
+export function advanceStructures(s: AreaState, now: number, out: Out): void {
+  const cfg = s.config.building;
+  for (const e of structuresHere(s)) {
+    if (e.template === "barricade") {
+      const key = flagKey(s.area.id, e.attrs?.to as string);
+      if (!readFlag(s, key) && s.worldFlags[key] !== undefined) {
+        s.remove(e.id);
+        out.room(t("warn", `With a crash, the barricade ${e.attrs?.exit} is smashed in from the other side!`));
+      }
+      continue;
+    }
+    if (e.template !== "snare" || s.contents(e.id).length) continue;
+    const setAt = (e.attrs?.setAt as number | undefined) ?? now;
+    if (now - setAt < cfg.snareHours * HOUR) continue;
+    // One try per snareHours since it was set.
+    const tries = Math.floor((now - setAt) / (cfg.snareHours * HOUR));
+    e.attrs!.setAt = setAt + tries * cfg.snareHours * HOUR;
+    s.touch(e);
+    const prey: { sp: NonNullable<typeof s.area.spawns>[number]; i: number }[] = (s.area.spawns ?? []).map((sp, i) => ({ sp, i })).filter(({ sp, i }) => sp.wildlife && cfg.snarePrey.includes(sp.template) && (s.populations[i] ?? sp.wildlife.capacity) >= 1);
+    if (!prey.length) continue;
+    let caught = false;
+    for (let k = 0; k < tries && !caught; k++) caught = s.rng.next() < cfg.snareChance;
+    if (!caught) continue;
+    const pick = s.rng.pick(prey)!;
+    const { sp, i } = pick;
+    s.populations[i] = Math.max(0, (s.populations[i] ?? sp.wildlife!.capacity) - 1);
+    const animal = s.spawn(sp.template, { area: s.area.id }, now);
+    const corpse = makeCorpse(s, animal, now);
+    corpse.loc = { in: e.id };
+    s.touch(corpse);
+    out.room(`Something thrashes in ${e.name}, then goes still.`);
+  }
+}
+
+/** Lines for the room description. */
+export function structureLines(s: AreaState): string[] {
+  return structuresHere(s).map((e) => {
+    const by = e.attrs?.by ? ` (${e.attrs.by}'s)` : "";
+    if (e.template === "snare") {
+      const c = s.contents(e.id)[0];
+      return `${capitalize(e.name)}${by}${c ? `: ${c.name} is caught in it!` : " is set here."}`;
+    }
+    return `${capitalize(e.name)}${by} stands here.`;
+  });
+}

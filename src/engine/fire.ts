@@ -16,6 +16,7 @@
 import { HOUR, MINUTE } from "./config";
 import { fireHere, needText, shortName, toolsFor, wear } from "./interact";
 import { t } from "./markup";
+import { destroyBarricade, isStructure, shelterHere } from "./building";
 import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
 import { addStatus } from "./statuses";
 import type { Entity } from "./types";
@@ -33,7 +34,7 @@ function fuelOf(e: Entity): number {
   return tag ? Number(tag.split(":")[1] ?? 1) || 1 : 0;
 }
 export function wetHere(s: AreaState): boolean {
-  return !!s.area.outdoor && !!s.weather && WET.has(s.weather.condition);
+  return !!s.area.outdoor && !!s.weather && WET.has(s.weather.condition) && !shelterHere(s);
 }
 /** A burning campfire here, if any. */
 export function campfireHere(s: AreaState): Entity | undefined {
@@ -279,8 +280,9 @@ export function advanceFire(s: AreaState, now: number, out: Out): void {
     const dmg = cfg.damagePerHour[f.level]! * hours;
     for (const e of s.here()) {
       if (e.kind === "item") {
-        if (!e.fixed && e.template !== "campfire" && flammable(e) && s.rng.next() < 1 - (1 - cfg.itemBurnChancePerHour) ** hours) {
+        if ((!e.fixed || isStructure(e)) && e.template !== "campfire" && flammable(e) && s.rng.next() < 1 - (1 - cfg.itemBurnChancePerHour) ** hours) {
           out.room(`${capitalize(e.name)} goes up in flames.`);
+          if (e.template === "barricade") { destroyBarricade(s, e, out); continue; }
           for (const inner of s.contents(e.id)) { inner.loc = { area: s.area.id }; s.touch(inner); }
           s.remove(e.id);
         }

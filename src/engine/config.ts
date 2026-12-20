@@ -92,6 +92,18 @@ export interface GameConfig {
     /** Game hours one piece of fuel adds to a campfire, per point of fuel. */
     fuelHours: number;
   };
+  building: {
+    /** How much bashing a barricade takes (each bash: 1d6 + strength bonus, +2 with a hammer or pry bar). */
+    barricadeHp: number;
+    /** A snare gets one chance per this many game hours. */
+    snareHours: number;
+    /** Chance per try that a snare catches something, when there's game about. */
+    snareChance: number;
+    /** Animals small enough for a snare. */
+    snarePrey: string[];
+    /** What you get back when you take a structure down. */
+    salvage: Record<string, string[]>;
+  };
   writing: {
     /** Longest message, in characters. */
     maxLength: number;
@@ -348,6 +360,10 @@ export const DEFAULT_CONFIG: GameConfig = {
   fire: {
     torchHours: 2, rainBurnMult: 3, areaHours: [0, 1, 2, 3], damagePerHour: [0, 20, 40, 60],
     spreadChancePerHour: 0.3, maxSpreads: 2, itemBurnChancePerHour: 0.6, burntDays: 7, fuelHours: 1,
+  },
+  building: {
+    barricadeHp: 30, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
+    salvage: { barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"] },
   },
   writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },
   party: { maxSize: 6, inviteHours: 24, joinOnLogin: true },

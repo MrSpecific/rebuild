@@ -164,6 +164,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["Walking costs energy; exhausted or starving, you must stop, rest and eat. Herbs help poison and sickness."],
   },
   {
+    id: "building", title: "Building", blurb: "barricades, shelters, snares, workbenches",
+    entries: [
+      { usage: "build barricade <direction>", does: "nail planks across a way (2 planks, nails, a hammer); only your party gets through" },
+      { usage: "break barricade [direction]", does: "bash at a barricade (walking into one does the same); a hammer or pry bar helps" },
+      { usage: "build lean-to", does: "a tarp shelter: sleep dry anywhere, keep the rain off a fire" },
+      { usage: "build snare", does: "set a wire snare; small game gets caught over a few hours ('look in snare')" },
+      { usage: "build workbench", does: "needed for some recipes (crate, nail club)" },
+      { usage: "dismantle <thing>", does: "take down something you or your party built, and get some materials back" },
+    ],
+    notes: ["Things you build show in the room. Fire burns them.", "'recipes' lists everything you can make, and what needs a workbench."],
+  },
+  {
     id: "fire", title: "Fire", blurb: "torches, campfires, burning, warmth",
     entries: [
       { usage: "light torch, light fire", does: "light a torch (lighter, matches, flint or a fire here), or build a campfire" },

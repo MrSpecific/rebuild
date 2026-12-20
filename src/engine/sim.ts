@@ -12,6 +12,7 @@ import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
 import { advanceFire, campfireHere } from "./fire";
+import { advanceStructures, shelterHere } from "./building";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -89,7 +90,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const ec = cfg.energy;
       const mode = e.conditions?.resting;
       // A roof, a safe camp, or a campfire to sleep by.
-      const sheltered = !state.area.outdoor || !!state.area.safe || !!campfireHere(state);
+      const sheltered = !state.area.outdoor || !!state.area.safe || !!campfireHere(state) || shelterHere(state);
       const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1)
         : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1)
         : -ec.drainPerHour;
@@ -271,6 +272,7 @@ export function advance(state: AreaState, now: number): Out {
     advanceEntity(state, e, now, out);
   }
   advanceFire(state, now, out);
+  advanceStructures(state, now, out);
   respawn(state, now, out);
   return out;
 }

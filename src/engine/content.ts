@@ -24,6 +24,8 @@ export interface Recipe {
   people?: number;
   /** Put the result on the ground here instead of in your pack (campfires). */
   place?: boolean;
+  /** Something that has to be here to make it (a workbench). */
+  station?: string;
   desc: string;
 }
 
@@ -312,6 +314,36 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Bent, rusty, and still useful.",
     item: { weight: 0.3, value: 2 }, attrs: { tags: ["material", "repair:2"] },
   },
+  barricade: {
+    kind: "item", name: "a plank barricade", keywords: ["barricade", "barrier", "blockade"],
+    desc: "Planks nailed across the way. Anyone not with the builder has to break through it.",
+    fixed: true, item: { weight: 20, value: 0 }, attrs: { structure: true, tags: ["flammable"] },
+  },
+  lean_to: {
+    kind: "item", name: "a tarp lean-to", keywords: ["lean-to", "leanto", "lean", "shelter", "tarp"],
+    desc: "A tarp stretched over a frame of sticks. Somewhere dry to sleep, and it keeps the rain off a fire.",
+    fixed: true, item: { weight: 10, value: 0 }, attrs: { structure: true, tags: ["flammable"] },
+  },
+  snare: {
+    kind: "item", name: "a wire snare", keywords: ["snare", "trap", "noose"],
+    desc: "A loop of wire pegged by a run. Small game that blunders in stays put. 'look in snare', 'get <catch> from snare'.",
+    fixed: true, item: { weight: 0.5, value: 0 }, container: { capacity: 30 }, attrs: { structure: true },
+  },
+  workbench: {
+    kind: "item", name: "a rough workbench", keywords: ["workbench", "bench", "table"],
+    desc: "Planks nailed into a sturdy bench. Some things can only be made at one ('recipes').",
+    fixed: true, item: { weight: 30, value: 0 }, attrs: { structure: true, tags: ["flammable"] },
+  },
+  crate: {
+    kind: "item", name: "a nailed-up crate", keywords: ["crate", "box", "chest"],
+    desc: "A sturdy box for keeping things in. 'claim crate' to keep it for your group.",
+    fixed: true, item: { weight: 15, value: 0 }, container: { capacity: 40 }, attrs: { structure: true, tags: ["flammable"] },
+  },
+  nail_bat: {
+    kind: "item", name: "a nail-studded club", keywords: ["club", "bat", "nailbat", "nail"],
+    desc: "A plank end bristling with nails. Ugly, and it works.",
+    item: { weight: 2, value: 8 }, weapon: { damage: "1d8", accuracy: 0, styles: ["bash"] }, durability: 25,
+  },
   sign: {
     kind: "item", name: "a hand-lettered sign", keywords: ["sign", "signpost", "placard", "board"],
     desc: "A plank on a post with words on it.",
@@ -546,6 +578,30 @@ export const RECIPES: Recipe[] = [
   {
     id: "fishing_line", keywords: ["line", "fishing", "rod"], makes: "fishing_line", uses: ["rag", "scrap"],
     desc: "Unravel a rag and bend some scrap into a hook.",
+  },
+  {
+    id: "barricade", keywords: ["barricade", "barrier"], makes: "barricade", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,
+    desc: "Nail two planks across a way in or out ('build barricade north'). Only your party gets through; others must break it.",
+  },
+  {
+    id: "lean_to", keywords: ["lean-to", "leanto", "shelter", "lean to"], makes: "lean_to", uses: ["tarp", "firewood", "firewood"], tools: ["binding"], place: true,
+    desc: "Stretch a tarp over a frame of sticks (rope kept): sleep dry anywhere, and keep the rain off a fire.",
+  },
+  {
+    id: "snare", keywords: ["snare", "trap"], makes: "snare", uses: ["wire"], place: true,
+    desc: "Set a wire snare. Small game gets caught in it over a few hours, if there's any about.",
+  },
+  {
+    id: "workbench", keywords: ["workbench", "bench"], makes: "workbench", uses: ["plank", "plank", "plank", "nails"], tools: ["hammer"], place: true,
+    desc: "Nail together a workbench here. Some things can only be made at one.",
+  },
+  {
+    id: "crate", keywords: ["crate", "box"], makes: "crate", uses: ["plank", "plank", "plank", "nails"], tools: ["hammer"], place: true, station: "workbench",
+    desc: "At a workbench: a crate to store things in (claim it for your group).",
+  },
+  {
+    id: "nail_bat", keywords: ["club", "nail bat", "bat"], makes: "nail_bat", uses: ["plank", "nails"], tools: ["hammer"], station: "workbench",
+    desc: "At a workbench: drive nails through a plank end. A nasty club.",
   },
   {
     id: "bandage", keywords: ["bandage"], makes: "bandage", uses: ["rag", "rag"],

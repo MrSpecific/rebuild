@@ -24,6 +24,7 @@ import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, s
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
+import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
 import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
@@ -144,6 +145,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
       x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
       x.overland ? `${x.overland.hours}h on foot` : "",
       x.kind === "climb" ? "climb" : x.kind === "boat" ? "ferry" : "",
+      barrierOn(s, x) ? (mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
     ].filter(Boolean);
     const extra = notes.length ? ` [${notes.join(", ")}]` : "";
     return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
@@ -152,7 +154,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const things = visible(s, me);
   const people = things.filter((e) => e.kind === "player");
   const npcs = things.filter((e) => e.kind === "npc");
-  const items = things.filter((e) => e.kind === "item");
+  const items = things.filter((e) => e.kind === "item" && !isStructure(e));
+  if (lit) for (const l of structureLines(s)) lines.push(mk("desc", l));
   const npcLines = new Map<string, { kind: Tag; n: number }>();
   for (const n of npcs) {
     const label = `${capitalize(listName(n))}${describeEntityState(s, n, now)}`;
@@ -277,6 +280,11 @@ const move: Handler = (s, me, args, { now }, verb) => {
   const down = blockedBy(me, "move", now);
   if (down) return say(`You can't go anywhere while ${down.name}. ${down.endedBy?.length ? `('${down.endedBy[0]}' first)` : ""}`.trim(), me);
   if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
+  const bar = barrierOn(s, exit);
+  if (bar && !mayPass(s, me, bar.b)) {
+    if (inFight(s, me, now)) return say(`A barricade blocks the way ${dir}. No time to break it down now!`, me);
+    return bash(s, me, exit, bar, now);
+  }
   if (me.attrs?.searching) {
     delete me.attrs.searching;
     s.touch(me);
@@ -2167,7 +2175,7 @@ const tame: Handler = (s, me, args, { now }) => {
 // ---------- Crafting ----------
 
 const recipes: Handler = (s, me) => say(
-  "You know how to make:\n" + RECIPES.map((r) => `  ${r.keywords[0]!.padEnd(10)} ${r.desc}`).join("\n"),
+  "You know how to make:\n" + RECIPES.map((r) => `  ${r.keywords[0]!.padEnd(10)} ${r.desc}`).join("\n") + "\n('build <thing>' or 'craft <thing>'.)",
   me,
 );
 
@@ -2212,8 +2220,22 @@ function findRecipe(raw: string) {
 
 const craft: Handler = (s, me, args, { now }) => {
   const q = args.trim().toLowerCase();
-  const r = findRecipe(q);
+  let r = findRecipe(q);
+  // "barricade north", "barricade across the east way"
+  let dir: Direction | undefined;
+  if (!r) {
+    const m = /^(.+?)\s+(?:(?:on|across|at|over|to|blocking)\s+)?(?:the\s+)?([a-z]+)(?:\s+(?:way|exit|door|side))?$/.exec(q);
+    if (m && DIRS[m[2]!]) {
+      r = findRecipe(m[1]!);
+      dir = DIRS[m[2]!];
+    }
+  }
   if (!q || !r) return recipes(s, me, "", { now, realNow: 0 }, "recipes");
+  if (r.station && !s.here().some((e) => e.template === r!.station)) {
+    return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that. ('build ${r.station}': ${RECIPES.find((x) => x.makes === r!.station)?.desc ?? ""})`, me);
+  }
+  const problem = structureProblem(s, r.makes, dir);
+  if (problem) return say(problem, me);
   const helpers = s.groupmatesHere(me);
   if ((r.people ?? 1) > helpers.length + 1) return say(`That takes ${r.people} people in your group working together.`, me);
   const need: Record<string, number> = {};
@@ -2249,7 +2271,10 @@ const craft: Handler = (s, me, args, { now }) => {
     }
   }
   let made: Entity;
-  if (r.place) {
+  const placed = new Out();
+  if (TEMPLATES[r.makes]?.attrs?.structure) {
+    made = placeStructure(s, me, r.makes, dir, now, placed);
+  } else if (r.place) {
     made = s.spawn(r.makes, { area: s.area.id }, now);
     if (r.makes === "campfire") {
       made.decay = {
@@ -2263,7 +2288,7 @@ const craft: Handler = (s, me, args, { now }) => {
   } else {
     made = s.give(me, r.makes, now);
   }
-  const out = new Out();
+  const out = placed;
   if (r.people && r.people > 1) {
     const names = helpers.slice(0, r.people - 1).map((h) => h.name).join(" and ");
     out.to(me.id, `Working with ${names}, you make ${made.name}.`).room(`${me.name} and ${names} work together and make ${made.name}.`, me.id);
@@ -2354,6 +2379,21 @@ const burnCmd: Handler = (s, me, args, ctx) => {
 const douseCmd: Handler = (s, me, args, ctx) => douse(s, me, args, ctx.now);
 const warmCmd: Handler = (s, me, _a, ctx) => warmUp(s, me, ctx.now);
 
+// ---------- Building ----------
+
+const dismantleCmd: Handler = (s, me, args, ctx) => dismantle(s, me, args, ctx.now);
+
+/** 'break barricade [north]': bash at a barricade without trying to walk through. */
+const breakCmd: Handler = (s, me, args, ctx) => {
+  const words = args.trim().toLowerCase().split(/\s+/).filter((w) => w && !["the", "down", "through", "barricade", "barrier", "way"].includes(w));
+  const dir = words.map((w) => DIRS[w]).find(Boolean);
+  const blocked = (s.area.exits ?? []).filter((x) => barrierOn(s, x) && (!dir || x.dir === dir));
+  if (!blocked.length) return say(dir ? `There's no barricade ${dir}.` : "There's no barricade here to break.", me);
+  if (blocked.length > 1 && !dir) return say(`Which one? ${blocked.map((x) => `'break barricade ${x.dir}'`).join(", ")}.`, me);
+  const exit = blocked[0]!;
+  return bash(s, me, exit, barrierOn(s, exit)!, ctx.now);
+};
+
 // ---------- Writing ----------
 
 const writeHandler: Handler = (s, me, args, ctx, verb) => {
@@ -2378,8 +2418,9 @@ const signHandler: Handler = (s, me, args, ctx) => {
   return signCmd(s, me, args, ctx.now);
 };
 
-const takedown: Handler = (s, me, args) => {
-  if (/\bsign\b/i.test(args) || !args.trim()) return takeDownSign(s, me);
+const takedown: Handler = (s, me, args, ctx) => {
+  if (/\bsign\b/i.test(args) || (!args.trim() && s.here().some((e) => e.template === "sign"))) return takeDownSign(s, me);
+  if (s.find(args.trim() || "structure", s.here().filter(isStructure)) || !args.trim()) return dismantle(s, me, args, ctx.now);
   return say("Take down what? ('take down sign' for a sign you put up.)", me);
 };
 
@@ -2436,6 +2477,7 @@ export const COMMANDS: Record<string, Handler> = {
   hunt, track: hunt, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
+  dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
   cook, roast: cook, grill: cook,
   fish, angle: fish,
