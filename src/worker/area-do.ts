@@ -9,7 +9,7 @@ import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visi
 import { startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
-import { bookmarkedAreas, setWorldLookup } from "../engine/bookmarks";
+import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
@@ -19,7 +19,9 @@ import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from ".
 import { receiveRadio } from "../engine/radio";
 import { hearGunshot } from "../engine/noise";
 import { areaDistanceKm } from "../engine/environment";
-import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
+import { ZONES, allAreas, buildsVersion, getArea, loadBuilds, neighbourNames } from "../world/world";
+import { isBuildCommand, parseBuild } from "../world/build-commands";
+import type { BuildOp } from "../world/builder";
 
 // Routes to bookmarks need the whole map.
 setWorldLookup(getArea);
@@ -30,6 +32,7 @@ import { levelFor, readyIn } from "../engine/combat";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
 
+const BUILDS_REFRESH_MS = 30_000;
 const EVENT_KEEP = 500;
 /** Keep the last 200 game master calls per area for review. */
 const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_log) - 200";
@@ -69,6 +72,7 @@ export class AreaDO extends DurableObject<Env> {
     const cfg = setup(this.env);
     const stored = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'area'").toArray()[0]?.value;
     const id = stored ?? areaId;
+    await this.syncBuilds(true);
     const def = id ? getArea(id) : undefined;
     if (!def) throw new Error(`Unknown area ${id}`);
     if (!stored) this.sql.exec("INSERT INTO meta VALUES ('area', ?)", def.id);
@@ -90,10 +94,41 @@ export class AreaDO extends DurableObject<Env> {
     return s;
   }
 
+  /** The world's additions (places and rooms built while the game runs), by version. */
+  private buildsAt = 0;
+  private async syncBuilds(force = false): Promise<void> {
+    const now = Date.now();
+    if (!force && now - this.buildsAt < BUILDS_REFRESH_MS) return;
+    this.buildsAt = now;
+    try {
+      const r = await worldStub(this.env).builds(buildsVersion());
+      if (r.records && loadBuilds(r.records, r.version) && this.state) this.reloadDef();
+    } catch (err) {
+      console.warn("world builds unavailable", err);
+    }
+  }
+
+  /** This room's definition changed (a new way out was built): pick it up. */
+  private reloadDef(): void {
+    const s = this.state!;
+    const def = getArea(s.area.id);
+    if (!def) return;
+    s.area = def;
+    s.neighbourNames = neighbourNames(def);
+    s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
+  }
+
+  /** Another area built something that touches this room: reload now. */
+  async reloadWorld(areaId: string): Promise<void> {
+    await this.load(areaId);
+    await this.syncBuilds(true);
+  }
+
   /** Weather and world flags, refreshed now and then. */
   private async refresh(force = false): Promise<void> {
     const s = this.state!;
     const now = Date.now();
+    await this.syncBuilds(force);
     if (force || now - this.weatherAt > WEATHER_REFRESH_MS) {
       this.weatherAt = now;
       if (this.env.WEATHER === "open-meteo" && s.area.coords) {
@@ -187,6 +222,7 @@ export class AreaDO extends DurableObject<Env> {
     const zone = ZONES.find((z) => z.id === s.area.zone);
     if (!zone) return;
     const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)));
+    view.heading = headingOf(s.get(playerId))?.area;
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
       this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
@@ -271,6 +307,14 @@ export class AreaDO extends DurableObject<Env> {
       case "fire":
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).ignite(a, r.level, r.from, r.by)));
         break;
+      case "build": {
+        const res = await world.build(r.op as unknown as BuildOp, r.by === "gm" ? `gm (${r.player})` : r.by);
+        if (res.ok) {
+          await this.syncBuilds(true);
+          if (r.player) reply(r.player, `(The world grows: ${res.made}.)`);
+        } else console.log(`build refused: ${res.error}`);
+        break;
+      }
       case "noise":
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from)));
         break;
@@ -429,6 +473,9 @@ export class AreaDO extends DurableObject<Env> {
     } catch (err) {
       console.warn("party lookup failed", err);
     }
+    // Navigating somewhere ('navigate', 'goto'): the next step, after the room.
+    const hint = headingHint(s, p);
+    if (hint) out.messages.push({ to: [id], text: hint });
     const unread = await worldStub(this.env).unreadCount(name);
     if (unread) out.messages.push({ to: [id], text: `You have ${unread} unread letter(s). Type 'mail'.` });
     await this.process(out, id);
@@ -462,10 +509,38 @@ export class AreaDO extends DurableObject<Env> {
       ws.close(4002, "not here");
       return;
     }
+    if (isAdmin(this.env, a.name) && isBuildCommand(line)) {
+      for (const ws2 of this.sockets().get(id) ?? []) this.send(ws2, { type: "out", text: await this.buildCommand(line, a.name), reply: true });
+      return;
+    }
     const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id), check: () => validateWorld(allAreas(), ZONES) } : undefined;
     const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin });
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     await this.process(out, id);
+  }
+
+  /** '@build' and friends: checked and stored by the World object, for everyone. */
+  private async buildCommand(line: string, by: string): Promise<string> {
+    const s = this.state!;
+    await this.syncBuilds(true);
+    const cmd = parseBuild(line, s.area, ZONES, getArea);
+    const world = worldStub(this.env);
+    if (cmd.kind === "text") return cmd.text;
+    if (cmd.kind === "log") {
+      const lines = await world.buildLog();
+      return lines.length ? lines.join("\n") : "Nothing has been built yet.";
+    }
+    if (cmd.kind === "unbuild") {
+      const r = await world.unbuild(by, cmd.seq);
+      await this.syncBuilds(true);
+      return r.ok ? `Removed ${r.removed}.` : r.error ?? "Couldn't remove it.";
+    }
+    const r = await world.build(cmd.op, by);
+    if (!r.ok) return r.error ?? "Couldn't build that.";
+    await this.syncBuilds(true);
+    // The other end of a new link lives in another area object: tell it now.
+    if (r.op?.op === "link") await areaStub(this.env, r.op.to).reloadWorld(r.op.to);
+    return `Built ${r.made}. Everyone can see it now.`;
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {

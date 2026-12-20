@@ -8,7 +8,8 @@ import { PLOTS, advancePlot, startPlot, type PlotState } from "../engine/quests"
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
-import { ZONES, getArea, allAreas } from "../world/world";
+import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds } from "../world/world";
+import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 
@@ -71,7 +72,10 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS gm (key TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS builds (seq INTEGER PRIMARY KEY AUTOINCREMENT, by TEXT, at INTEGER, op TEXT);
+      CREATE TABLE IF NOT EXISTS build_meta (key TEXT PRIMARY KEY, value INTEGER);
     `);
+    this.syncBuilds();
   }
 
   private cfg() {
@@ -349,6 +353,64 @@ export class WorldDO extends DurableObject<Env> {
 
   setFlag(key: string, value: string | number | boolean): void {
     this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+  }
+
+  // ---------- The world's additions (src/world/builder.ts) ----------
+  // Places, rooms and links added by admins and the game master, for everyone. Every area
+  // loads this log (by version) before it looks up a room.
+
+  private buildVersion(): number {
+    return this.sql.exec<{ value: number }>("SELECT value FROM build_meta WHERE key = 'version'").toArray()[0]?.value ?? 0;
+  }
+
+  private buildRecords(): BuildRecord[] {
+    return this.sql.exec<{ seq: number; by: string; at: number; op: string }>("SELECT seq, by, at, op FROM builds ORDER BY seq")
+      .toArray().map((r) => ({ seq: r.seq, by: r.by, at: r.at, op: JSON.parse(r.op) as BuildOp }));
+  }
+
+  private syncBuilds(): void {
+    loadBuilds(this.buildRecords(), this.buildVersion());
+  }
+
+  private bumpBuilds(): number {
+    const v = this.buildVersion() + 1;
+    this.sql.exec("INSERT INTO build_meta VALUES ('version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", v);
+    this.syncBuilds();
+    return v;
+  }
+
+  /** The build log, if it changed since the caller's version. */
+  builds(since = -1): { version: number; records?: BuildRecord[] } {
+    const version = this.buildVersion();
+    return version === since ? { version } : { version, records: this.buildRecords() };
+  }
+
+  /** Check and store one addition. Returns what it made, or why not. */
+  build(op: BuildOp, by: string): { ok: boolean; error?: string; made?: string; version?: number; op?: BuildOp } {
+    this.syncBuilds();
+    const res = checkBuildOp(op);
+    if (!res.ok) return { ok: false, error: res.error };
+    this.sql.exec("INSERT INTO builds (by, at, op) VALUES (?, ?, ?)", by, Date.now(), JSON.stringify(res.op));
+    return { ok: true, made: describeBuild(res.op), version: this.bumpBuilds(), op: res.op };
+  }
+
+  /** Remove an addition: the given one, or the latest by this builder. Refuses if later additions build on it. */
+  unbuild(by: string, seq?: number): { ok: boolean; error?: string; removed?: string; version?: number } {
+    const all = this.buildRecords();
+    const rec = seq !== undefined ? all.find((r) => r.seq === seq) : [...all].reverse().find((r) => r.by === by);
+    if (!rec) return { ok: false, error: seq !== undefined ? `No build #${seq}.` : "Nothing of yours to remove." };
+    const ids = new Set(created(rec.op));
+    const dependent = all.find((r) => r.seq > rec.seq && [r.op.from, "to" in r.op ? r.op.to : undefined, "place" in r.op ? r.op.place : undefined].some((x) => x && ids.has(x)));
+    if (dependent) return { ok: false, error: `Build #${dependent.seq} (${describeBuild(dependent.op)}) builds on it; remove that first.` };
+    const here = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM locations WHERE area IN (" + [...ids].map(() => "?").join(",") + ")", ...ids).toArray()[0]?.n ?? 0;
+    if (ids.size && here) return { ok: false, error: "Someone is standing in it. Move them out first." };
+    this.sql.exec("DELETE FROM builds WHERE seq = ?", rec.seq);
+    return { ok: true, removed: `#${rec.seq}: ${describeBuild(rec.op)}`, version: this.bumpBuilds() };
+  }
+
+  /** Recent additions, newest first, for '@builds'. */
+  buildLog(limit = 20): string[] {
+    return this.buildRecords().slice(-limit).reverse().map((r) => `#${r.seq} ${new Date(r.at).toISOString().slice(0, 16)} ${r.by}: ${describeBuild(r.op)}`);
   }
 
   flags(): Record<string, number | string | boolean> {

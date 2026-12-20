@@ -39,7 +39,8 @@ export const ADMIN_HELP = `Admin commands:
   @check                     check world data for mismatches (descriptions, exits, reachability)
   @gm                        game master: this month's spend against the cap, and calls
   @templates                 list templates
-  @areas                     list area ids`;
+  @areas                     list area ids
+  @place / @build / @room / @link / @area / @unbuild / @builds   build the world for everyone ('@build' for help)`;
 
 function target(s: AreaState, me: Entity, name: string | undefined): Entity | undefined {
   if (!name) return me;

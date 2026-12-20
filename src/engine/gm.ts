@@ -39,7 +39,9 @@ export type GmSimpleEffect =
   /** Name, describe and nudge the stats of something the actor just crafted (freecraft.ts checks it). */
   | { type: "tune_item"; item: string; name: string; desc: string; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
   /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
-  | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string };
+  | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string }
+  /** Add a place (beside this room) or a room (inside this place) to the world, for everyone. */
+  | { type: "build"; op: "place" | "room"; dir: string; kind?: string; name: string; desc: string };
 
 /** Effects that happen later (game hours), like a raider's friends coming looking. */
 export interface GmSchedule {
@@ -76,7 +78,7 @@ export interface GmRequest {
   text: string;
   /** Compact context: the area, who and what is here, recent events. */
   context: {
-    area: { id: string; name: string; desc: string; tags: string[] };
+    area: { id: string; name: string; desc: string; tags: string[]; ways?: string[] };
     actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[]; known_for?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
@@ -145,7 +147,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
     actor,
     text,
     context: {
-      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [] },
+      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: state.area.exits.map((x) => x.dir) },
       actor: {
         id: actor.id,
         name: actor.name,
@@ -272,6 +274,7 @@ function rollEffect(s: AreaState, actor: Entity, fx: GmRoll, now: number, out: O
 export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string } = {}): GmApplied {
   const cfg = s.config.gm;
   let spawns = 0;
+  let builds = 0;
   let schedules = 0;
   const out = new Out();
   const applied: string[] = [];
@@ -415,6 +418,18 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         spawns++;
         s.touch(npc);
         out.event({ type: "spawn", at: now, actor: actor?.id, target: npc.id, text: `${npc.name} arrived (gm${fx.note ? `: ${cleanText(fx.note, 60)}` : ""})` });
+        return undefined;
+      }
+      case "build": {
+        if (builds >= cfg.maxBuilds) return "no more building this answer";
+        if (opts.quiet) return "no building in world moments";
+        if (fx.op !== "place" && fx.op !== "room") return "build a place or a room";
+        if (s.area.exits.some((x) => x.dir === fx.dir)) return `there's already a way ${fx.dir}`;
+        const name = cleanText(fx.name, 60), desc = cleanText(fx.desc, 600);
+        if (!name || desc.length < 20) return "a build needs a name and a description";
+        out.host.push({ type: "build", by: "gm", player: actor?.name ?? "", op: { op: fx.op, from: s.area.id, dir: fx.dir, kind: fx.kind, name, desc } });
+        builds++;
+        out.event({ type: "gm", at: now, actor: actor?.id, text: `the game master proposed ${fx.op} ${name} to the ${fx.dir}` });
         return undefined;
       }
       default:

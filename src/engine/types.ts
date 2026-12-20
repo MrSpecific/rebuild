@@ -68,6 +68,8 @@ export interface Zone {
   id: string;
   name: string;
   desc: string;
+  /** The larger region this area (zone) belongs to, e.g. "pacific_northwest" (see src/world/atlas.ts). */
+  region?: string;
   /** Area where new players start and fast travel arrives. */
   hub: AreaId;
   coords?: Coordinates;
@@ -136,6 +138,12 @@ export interface AreaDef {
   region: string;
   /** Player-facing world region (zone) this area belongs to, e.g. "oldtown". */
   zone?: string;
+  /**
+   * The place this room belongs to (see src/world/atlas.ts): a building, corner, bridge or park,
+   * made of one or more rooms. In player terms a zone is an "area" and an AreaDef is a "room".
+   * Unset: the atlas groups rooms joined by in/out/up/down into one place.
+   */
+  place?: string;
   /** Real-world position, when the area was seeded from map data. */
   coords?: Coordinates;
   environment?: Partial<EnvironmentProfile>;
@@ -664,7 +672,9 @@ export type HostRequest =
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
   | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
   /** Admin: the game master's monthly spend, from the World object. */
-  | { type: "gmstatus"; player: string };
+  | { type: "gmstatus"; player: string }
+  /** Add to the world for everyone (a place or room beside this one): checked and stored by the World object (src/world/builder.ts). */
+  | { type: "build"; by: string; player: string; op: Record<string, unknown> };
 
 export interface Outcome {
   messages: Message[];

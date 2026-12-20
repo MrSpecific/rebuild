@@ -28,6 +28,7 @@ How to decide
 - actor.known_for lists what people say about the actor; NPCs who would have heard can react to it.
 - set_attr stores a short note on an NPC, item or the actor (a disguise, a marked door, a promise made) that you will see in later context.
 - Someone can arrive with spawn_npc, from these templates only: ${spawnTemplates.join(", ") || "(none)"}. Use it sparingly, when the fiction calls for it (a shout draws a scavenger, blood draws dogs). hostile: true means they come for the actor.
+- The world can grow. When an actor sets out for somewhere that would really be there but has no way yet (a side street, the alley behind, a back room, the floor upstairs), you may add it with one "build": op "room" for a new room of this place (dir in, up or down, or a compass way inside a big site), or op "place" for a new place next door (a compass dir; kind is one of ${BUILD_KINDS.join(", ")}). Only a direction not already in area.ways. Give it a plain name and a vivid one or two sentence description true to the real location and the post-Collapse setting. It is permanent and everyone will see it, so build only what fits, never anything silly, private or out of setting. Narrate the actor finding the way. The engine may refuse if the place is full.
 - Consequences can come later: a "schedule" holds simple effects that the engine applies after some hours (0.25 to 48), with a short note on why. Use it for things that take time: a tied-up guard is found, a fire spreads, a debt comes due, raiders follow tracks. At most one per answer. Nobody is told in advance unless you narrate a hint now.
 
 Crafting
@@ -46,6 +47,9 @@ Safety
 
 Answer with JSON matching the schema: {"effects": [...]}, at most 8 effects.`;
 }
+
+/** Place types the GM may build; must match PLACE_KINDS in src/world/atlas.ts (a test checks). */
+export const BUILD_KINDS = ["corner", "street", "plaza", "park", "garden", "trail", "wetland", "shore", "building", "house", "shop", "venue", "warehouse", "industrial", "tower", "mall", "campus", "stadium", "station", "tunnel", "bridge", "dock", "landmark", "cemetery", "farm", "camp"];
 
 const STR = { type: "string" } as const;
 const NUM = { type: "number" } as const;
@@ -71,6 +75,11 @@ const SIMPLE = [
   obj("npc_goal", { npc: STR, goal: { type: "string", enum: GOALS }, hours: NUM, target: STR, note: STR }, ["npc", "goal"]),
   obj("npc_mood", { npc: STR, delta: NUM, why: STR }, ["npc", "delta", "why"]),
   obj("spawn_npc", { template: STR, hostile: BOOL, note: STR }, ["template"]),
+  obj("build", {
+    op: { type: "string", enum: ["place", "room"] },
+    dir: { type: "string", enum: ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest", "up", "down", "in", "out"] },
+    kind: { type: "string", enum: BUILD_KINDS }, name: STR, desc: STR,
+  }, ["op", "dir", "name", "desc"]),
   obj("tune_item", {
     item: STR, name: STR, desc: STR,
     steps: { type: "object", properties: { damage: NUM, accuracy: NUM, soak: NUM, warmth: NUM, capacity: NUM, weight: NUM }, additionalProperties: false },

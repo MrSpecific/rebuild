@@ -158,6 +158,8 @@ export interface MapView {
   layout: "grid" | "geo";
   nodes: MapNode[];
   edges: MapEdge[];
+  /** Where the player is navigating to ('navigate', 'goto'), if anywhere. */
+  heading?: string;
 }
 
 /** What one player can see of their current zone. */

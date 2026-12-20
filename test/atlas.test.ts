@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { headingHint, headingOf, setWorldLookup } from "../src/engine/bookmarks";
+import { HOUR, withConfig } from "../src/engine/config";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { BUILD_KINDS } from "../src/engine/gm-prompt";
+import { plain } from "../src/engine/markup";
+import { mulberry32 } from "../src/engine/rng";
+import { AreaState } from "../src/engine/state";
+import type { Entity } from "../src/engine/types";
+import { PLACE_KINDS, REGIONS, allPlaces, checkAtlas, getPlace, neighbourPlaces, placeOf } from "../src/world/atlas";
+import { parseBuild } from "../src/world/build-commands";
+import type { BuildRecord } from "../src/world/builder";
+import { ZONES, allAreas, checkBuildOp, getArea, loadBuilds } from "../src/world/world";
+
+setWorldLookup(getArea);
+const T0 = 1_000 * HOUR;
+
+function standIn(id: string): { s: AreaState; p: Entity } {
+  const s = new AreaState(getArea(id)!, withConfig({}), mulberry32(5));
+  s.zones = ZONES;
+  initArea(s, T0);
+  const p = newPlayer(s, "Ana", T0);
+  login(s, p.id, T0);
+  return { s, p };
+}
+const say = (s: AreaState, p: Entity, line: string) => plain(handle(s, p.id, line, { now: T0, realNow: T0 }).messages.filter((m) => m.to !== "room" && m.to.includes(p.id)).map((m) => m.text).join("\n"));
+
+describe("the atlas: regions > areas > places > rooms", () => {
+  it("puts every area in a region and every room in a place", () => {
+    for (const z of ZONES) expect(REGIONS.some((r) => r.id === z.region), z.id).toBe(true);
+    for (const a of allAreas()) expect(placeOf(a.id), a.id).toBeDefined();
+  });
+
+  it("groups a building's rooms into one place, entered from outside", () => {
+    const powells = placeOf("pdx_rare_books")!;
+    expect(powells.id).toBe(placeOf("pdx_powells")!.id);
+    expect(powells.rooms[0]).toBe("pdx_powells");
+  });
+
+  it("gives Portland's places their own cells on the world grid", () => {
+    const cells = allPlaces().filter((p) => p.zone.startsWith("pdx_") && p.grid).map((p) => `${p.grid!.x},${p.grid!.y}`);
+    expect(cells.length).toBeGreaterThan(50);
+    expect(new Set(cells).size).toBe(cells.length);
+  });
+
+  it("keeps every place within the room cap for its type", () => {
+    const issues = checkAtlas(ZONES, getArea).issues.filter((i) => i.startsWith("place "));
+    expect(issues).toEqual([]);
+  });
+
+  it("the GM's place types match the atlas", () => {
+    expect([...BUILD_KINDS].sort()).toEqual(Object.keys(PLACE_KINDS).sort());
+  });
+});
+
+describe("building the world while it runs", () => {
+  const from = "pdx_lone_fir";
+
+  it("checks a new place: free direction, real type, a description; then everyone gets it", () => {
+    expect(checkBuildOp({ op: "place", from, dir: "east", kind: "park", name: "X", desc: "A long enough description of somewhere." }).ok).toBe(false); // east is taken
+    expect(checkBuildOp({ op: "place", from, dir: "north", kind: "spaceport" as never, name: "X", desc: "A long enough description of somewhere." }).ok).toBe(false);
+    const res = checkBuildOp({ op: "place", from, dir: "north", kind: "shop", name: "Stark Street Hardware", desc: "A hardware store with its shutters half up and a cat asleep on the counter." });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const op = res.op as Extract<typeof res.op, { op: "place" }>;
+    expect(op.coords!.lat).toBeGreaterThan(getArea(from)!.coords!.lat);
+    const log: BuildRecord[] = [{ seq: 1, by: "admin", at: 0, op }];
+    loadBuilds(log, 1);
+    const room = getArea(op.room!)!;
+    expect(room.exits).toContainEqual(expect.objectContaining({ dir: "south", to: from }));
+    expect(getArea(from)!.exits.some((x) => x.dir === "north" && x.to === room.id)).toBe(true);
+    expect(getPlace(op.id!)!.kind).toBe("shop");
+    expect(neighbourPlaces(op.id!, getArea)).toContain(placeOf(from)!.id);
+
+    // A room inside it, then the shop is full at its cap.
+    const back = checkBuildOp({ op: "room", from: room.id, dir: "in", name: "The back room", desc: "Shelves of screws, nails and seed packets, sorted by someone patient." });
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    log.push({ seq: 2, by: "admin", at: 0, op: back.op });
+    loadBuilds(log, 2);
+    expect(placeOf(getArea(room.id)!.exits.find((x) => x.dir === "in")!.to)!.id).toBe(op.id);
+
+    // Removing it from the log removes it from the world.
+    loadBuilds([], 3);
+    expect(getArea(room.id)).toBeUndefined();
+    expect(getArea(from)!.exits.some((x) => x.dir === "north")).toBe(false);
+  });
+
+  it("refuses more rooms than a place type allows", () => {
+    // A street corner holds two rooms at most.
+    const corner = allPlaces().find((p) => p.kind === "corner" && p.rooms.length === 2) ?? allPlaces().find((p) => PLACE_KINDS[p.kind].maxRooms === p.rooms.length);
+    expect(corner).toBeDefined();
+    const room = getArea(corner!.rooms[0]!)!;
+    const dir = (["up", "down", "in", "north", "south", "east", "west"] as const).find((d) => !room.exits.some((x) => x.dir === d))!;
+    const r = checkBuildOp({ op: "room", from: room.id, dir, name: "One room too many", desc: "This should never be allowed to exist at all." });
+    expect(r.ok).toBe(false);
+  });
+
+  it("parses the admin build commands", () => {
+    const here = getArea(from)!;
+    const p = parseBuild("@build n shop Stark Street Hardware : A hardware store with a cat.", here, ZONES, getArea);
+    expect(p).toMatchObject({ kind: "op", op: { op: "place", dir: "north", kind: "shop", name: "Stark Street Hardware" } });
+    expect(parseBuild("@room up The bell tower : Up a ladder.", here, ZONES, getArea)).toMatchObject({ kind: "op", op: { op: "room", dir: "up", name: "The bell tower" } });
+    expect(parseBuild("@link w pdx_ladds", here, ZONES, getArea)).toMatchObject({ kind: "op", op: { op: "link", dir: "west", to: "pdx_ladds" } });
+    expect(parseBuild("@unbuild #4", here, ZONES, getArea)).toEqual({ kind: "unbuild", seq: 4 });
+    const where = parseBuild("@place", here, ZONES, getArea);
+    expect(where.kind === "text" && where.text).toMatch(/Region: The Pacific Northwest[\s\S]*Place: +Lone Fir Cemetery/);
+  });
+});
+
+describe("marks and navigation", () => {
+  it("marks a place on your area's map without walking there, with your own label", () => {
+    const { s, p } = standIn("pdx_hawthorne_blvd");
+    expect(say(s, p, "bookmark movie night at pdx_bagdad")).toMatch(/Bookmarked The Bagdad Theater as "movie night"/);
+    expect(say(s, p, "bookmark nope at pdx_kelley_point")).toMatch(/only mark places you've been/);
+  });
+
+  it("navigating shows the next step at every arrival, and clears on arrival", () => {
+    const { s, p } = standIn("pdx_ladds");
+    expect(say(s, p, "navigate to pdx_laurelhurst")).toMatch(/Heading for Laurelhurst Park/);
+    expect(headingOf(p)?.area).toBe("pdx_laurelhurst");
+    expect(plain(headingHint(s, p)!)).toMatch(/next, .*\b(north|south|east|west|northeast|northwest|southeast|southwest)\b.* to /);
+    // Arrive.
+    const there = standIn("pdx_laurelhurst");
+    there.s.entities.set(p.id, p);
+    expect(plain(headingHint(there.s, p)!)).toMatch(/arrived at Laurelhurst Park/);
+    expect(headingOf(p)).toBeUndefined();
+    expect(say(s, p, "navigate stop")).toMatch(/stop/);
+  });
+});

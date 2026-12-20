@@ -7,6 +7,11 @@
  *   Keep typing it to keep walking. No teleporting: every step is a normal move, with its costs,
  *   fares, locked doors and fights, so fast-travel limits still matter.
  *
+ * - 'bookmark <label> at <room>' marks somewhere you've been or can see on your map (the map's
+ *   "Mark" button sends this), so you can label places without walking back to them.
+ * - 'navigate <name>' (or 'navigate to <room>') sets a heading: every time you arrive anywhere, the
+ *   next step is shown, until you get there or 'navigate stop'. 'goto' sets the heading too.
+ *
  * Bookmarks live on the player (attrs.bookmarks), so they travel with them between areas.
  * Routes need the whole world's map; the host supplies it with setWorldLookup (the engine never
  * imports world data directly).
@@ -46,6 +51,32 @@ export function bookmarkedAreas(me: Entity | undefined): Record<string, string> 
   const out: Record<string, string> = {};
   for (const b of bookmarksOf(me)) out[b.area] = out[b.area] ? `${out[b.area]}, ${b.name}` : b.name;
   return out;
+}
+
+/** Where the player is heading (set by 'navigate' and 'goto'), shown at every arrival. */
+export interface Heading { area: string; label: string }
+
+export function headingOf(me: Entity | undefined): Heading | undefined {
+  return me?.attrs?.heading as Heading | undefined;
+}
+
+/**
+ * The next step toward the heading, for the host to show after an arrival. Clears the heading
+ * when you're there. Undefined when there's no heading.
+ */
+export function headingHint(s: AreaState, me: Entity): string | undefined {
+  const h = headingOf(me);
+  if (!h) return undefined;
+  if (h.area === s.area.id) {
+    delete me.attrs!.heading;
+    s.touch(me);
+    return mk("good", `You've arrived at ${h.label}.`);
+  }
+  const r = findRoute(s.area.id, h.area, knownHidden(me));
+  if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here. ('navigate stop' to stop, or 'route' to look again.)`);
+  const next = r[0]!;
+  const to = lookupArea(next.to)?.name ?? next.to;
+  return mk("sys", `→ ${h.label}: next, ${mk("cmd", next.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
 }
 
 /** Find a bookmark by number, name, name prefix, or the place's name. */
@@ -163,18 +194,30 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const m = a.match(/^(remove|delete|forget|clear|drop|rm)\s+(.+)$/i);
     if (m) return unbookmark(s, me, m[2]!, { now: 0, realNow: 0 }, "unbookmark");
     if (/^(list|all|show)$/i.test(a)) return say(list(me), me);
+    const at = a.match(/^(.*?)\s+at\s+(\S+)$/i);
+    if (at) return say(saveAt(s, me, at[1]!.replace(/^(as|named|called)\s+/i, "").trim(), at[2]!), me);
     a = a.replace(/^here\b\s*/i, "").replace(/^(as|named|called)\s+/i, "").trim();
     return say(saveHere(s, me, a), me);
   };
 
-  const saveHere = (s: AreaState, me: Entity, name: string): string => {
+  /** Mark a room you've been to, or one in the area you're in (picked on the map). */
+  const saveAt = (s: AreaState, me: Entity, name: string, roomId: string): string => {
+    const room = lookupArea(roomId);
+    const visited = ((me.attrs?.visited as string[] | undefined) ?? []).includes(roomId);
+    if (!room || (!visited && room.zone !== s.area.zone && roomId !== s.area.id)) return "You can only mark places you've been, or places on the map of the area you're in.";
+    return saveRoom(s, me, name, room);
+  };
+
+  const saveHere = (s: AreaState, me: Entity, name: string): string => saveRoom(s, me, name, s.area);
+
+  const saveRoom = (s: AreaState, me: Entity, name: string, room: AreaDef): string => {
     const marks = [...bookmarksOf(me)];
-    const label = s.area.name;
+    const label = room.name;
     const nm = (name || label).replace(/[⟦⟧\n]/g, "").slice(0, 40).trim() || label;
     const same = marks.findIndex((b) => b.name.toLowerCase() === nm.toLowerCase());
     if (same >= 0) marks.splice(same, 1);
     if (marks.length >= MAX_BOOKMARKS) return `You can keep ${MAX_BOOKMARKS} bookmarks. Forget one first ('unbookmark <name>').`;
-    marks.push({ name: nm, area: s.area.id, label, zone: s.area.zone });
+    marks.push({ name: nm, area: room.id, label, zone: room.zone });
     (me.attrs ??= {}).bookmarks = marks;
     s.touch(me);
     return mk("good", `Bookmarked ${label}${nm !== label ? ` as "${nm}"` : ""}. Find your way back with 'goto ${nm.toLowerCase()}'.`);
@@ -209,9 +252,35 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     if (!r?.length) return say(`You don't know a way from here to ${b.label}.`, me);
     const next = r[0]!;
     const left = r.length - 1;
+    if (left) {
+      (me.attrs ??= {}).heading = { area: b.area, label: b.label } satisfies Heading;
+      s.touch(me);
+    }
     const out = new Out().to(me.id, mk("sys", `Heading for ${b.label}: ${next.dir}${left ? ` (${left} more after this)` : " (last step)"}.`));
     out.merge(move(s, me, next.dir, ctx, "go"));
     return out;
+  };
+
+  /** 'navigate <bookmark>' or 'travel to <room id>': set a heading, shown at every arrival. 'navigate stop' clears it. */
+  const travel: Handler = (s, me, args) => {
+    const a = args.trim().replace(/^(to|towards?)\s+/i, "");
+    if (!a) {
+      const h = headingOf(me);
+      return say(h ? `You're heading for ${h.label}. ${headingHint(s, me) ?? ""}` : "Travel where? 'navigate <bookmark>', or pick a place on the map.", me);
+    }
+    if (/^(stop|off|cancel|none|clear)$/i.test(a)) {
+      if (me.attrs?.heading) { delete me.attrs.heading; s.touch(me); }
+      return say("You stop following a route.", me);
+    }
+    const b = findBookmark(me, a);
+    const room = b ? lookupArea(b.area) : lookupArea(a);
+    if (!room) return say(`You have no bookmark "${a}". Type 'bookmarks' to see them.`, me);
+    if (room.id === s.area.id) return say(`You're at ${room.name} now.`, me);
+    const r = findRoute(s.area.id, room.id, knownHidden(me));
+    if (!r?.length) return say(`You don't know a way from here to ${room.name}.`, me);
+    (me.attrs ??= {}).heading = { area: room.id, label: b?.label ?? room.name } satisfies Heading;
+    s.touch(me);
+    return say(`Heading for ${mk("item", room.name)}: ${describeRoute(r)}\nThe next step will be shown each time you arrive somewhere ('navigate stop' to stop).`, me);
   };
 
   /** 'go to <bookmark>' when no exit here matches: walk toward the bookmark. */
@@ -227,6 +296,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     unbookmark, unmark: unbookmark, forget: unbookmark,
     route, directions: route, way: route, path: route,
     goto, headto: goto,
+    navigate: travel, nav: travel, heading: travel,
     go,
   };
 }

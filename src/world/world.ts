@@ -7,6 +7,8 @@ import type { AreaDef, Zone } from "../engine/types";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { environmentOf } from "../engine/environment";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
+import { buildAtlas, seedPlaces } from "./atlas";
+import { check as checkBuild, expand as expandBuild, type BuildOp, type BuildRecord } from "./builder";
 
 const OLD_TOWN: AreaDef[] = [
   {
@@ -878,12 +880,65 @@ export const ZONES: Zone[] = [
 // Portland, Oregon: real places (src/world/portland).
 ZONES.push(...PORTLAND_ZONES);
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
+// Regions: every area (zone) sits in one (see atlas.ts).
+for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...a, ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
+}
+
+buildAtlas([...AREAS.values()], ZONES);
+
+// ---------- Building while the game runs (builder.ts) ----------
+
+const BASE_AREAS = new Map(AREAS);
+const BASE_ZONE_COUNT = ZONES.length;
+let builtVersion = 0;
+
+/** Rebuild the atlas after the rooms changed. */
+export function rebuildAtlas(): void {
+  buildAtlas([...AREAS.values()], ZONES);
+}
+
+/** Check a build against the world as it is now: ids, caps, free directions. */
+export function checkBuildOp(op: BuildOp): ReturnType<typeof checkBuild> {
+  return checkBuild(op, { getRoom: getArea, zones: ZONES });
+}
+
+function applyBuildOp(op: BuildOp): boolean {
+  const refs = op.op === "link" ? [op.from, op.to] : [op.from];
+  if (refs.some((r) => !AREAS.has(r))) return false;
+  const res = expandBuild(op, { getRoom: getArea, zones: ZONES });
+  if (res.zone) ZONES.push(res.zone);
+  seedPlaces(res.places);
+  for (const r of res.rooms) {
+    const zone = ZONES.find((z) => z.id === r.zone);
+    AREAS.set(r.id, { ...r, environment: environmentOf(r, zone) });
+  }
+  for (const { room, exit } of res.exits) {
+    const a = AREAS.get(room);
+    if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(room, { ...a, exits: [...a.exits, exit] });
+  }
+  return true;
+}
+
+/** Replay the stored build log (from the World object), once per version. */
+export function loadBuilds(records: BuildRecord[], version: number): boolean {
+  if (version === builtVersion) return false;
+  AREAS.clear();
+  for (const [id, a] of BASE_AREAS) AREAS.set(id, a);
+  ZONES.length = BASE_ZONE_COUNT;
+  for (const r of records) applyBuildOp(r.op);
+  builtVersion = version;
+  rebuildAtlas();
+  return true;
+}
+
+export function buildsVersion(): number {
+  return builtVersion;
 }
 
 export function getArea(id: string): AreaDef | undefined {
@@ -905,12 +960,16 @@ export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, are
   const hubArea = AREAS.get(hub)!;
   AREAS.set(hub, { ...hubArea, safe: true });
   ZONES.push({ ...zone, hub, coords: zone.coords ?? hubArea.coords });
+  rebuildAtlas();
 }
 
 /** Apply real-world coordinates to a hand-built zone so it gets real weather. */
 export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
   for (const [id, a] of AREAS) {
-    if (a.zone === zoneId) AREAS.set(id, { ...a, coords: { lat, lon } });
+    if (a.zone === zoneId) {
+      AREAS.set(id, { ...a, coords: { lat, lon } });
+      if (BASE_AREAS.has(id)) BASE_AREAS.set(id, AREAS.get(id)!);
+    }
   }
   const z = ZONES.find((x) => x.id === zoneId);
   if (z) z.coords = { lat, lon };

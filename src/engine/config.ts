@@ -390,6 +390,8 @@ export interface GameConfig {
     spawnTemplates: string[];
     maxSpawns: number;
     maxSpawnedHere: number;
+    /** Places or rooms the GM may add to the world per answer (0 = never). Caps per place type still apply. */
+    maxBuilds: number;
     /** Consequences waiting per area. */
     maxPending: number;
     /** World moments: when someone arrives somewhere empty this many game hours, this chance of a GM scene. */
@@ -545,6 +547,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     spawnTemplates: ["raider", "scavenger", "survivor", "feral_dog", "rat_swarm", "rabbit", "feral_chicken"],
     maxSpawns: 2,
     maxSpawnedHere: 4,
+    maxBuilds: 1,
     maxPending: 3,
     beatEmptyHours: 12,
     beatChance: 0.25,
