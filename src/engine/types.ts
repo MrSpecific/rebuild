@@ -444,7 +444,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin" | "mood" | "goal";
+  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {
@@ -491,6 +491,8 @@ export type HostRequest =
   /** Set a world flag for everyone (a puzzle solved), telling these areas at once. */
   | { type: "flag"; key: string; value: string | number | boolean; areas: AreaId[] }
   | { type: "news"; player: string }
+  /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
+  | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */

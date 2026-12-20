@@ -10,7 +10,8 @@ import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
 import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity } from "./types";
-import { addStatus, advanceStatuses, healingStopped } from "./statuses";
+import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
+import { advanceFire, campfireHere } from "./fire";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -43,7 +44,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     }
     const w = state.weather;
     if (w && state.area.outdoor) {
-      if (w.tempC <= cfg.weather.coldBelowC) hungerRate *= cfg.weather.coldHungerMult;
+      if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= cfg.weather.coldHungerMult;
       if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= cfg.weather.hotThirstMult;
     }
     const before = { ...e.needs };
@@ -87,7 +88,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     if (e.kind === "player") {
       const ec = cfg.energy;
       const mode = e.conditions?.resting;
-      const sheltered = !state.area.outdoor || !!state.area.safe;
+      // A roof, a safe camp, or a campfire to sleep by.
+      const sheltered = !state.area.outdoor || !!state.area.safe || !!campfireHere(state);
       const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1)
         : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1)
         : -ec.drainPerHour;
@@ -268,6 +270,7 @@ export function advance(state: AreaState, now: number): Out {
     if (now - e.updatedAt < MINUTE && !e.decay) continue;
     advanceEntity(state, e, now, out);
   }
+  advanceFire(state, now, out);
   respawn(state, now, out);
   return out;
 }

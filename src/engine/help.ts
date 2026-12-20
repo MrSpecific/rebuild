@@ -164,6 +164,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["Walking costs energy; exhausted or starving, you must stop, rest and eat. Herbs help poison and sickness."],
   },
   {
+    id: "fire", title: "Fire", blurb: "torches, campfires, burning, warmth",
+    entries: [
+      { usage: "light torch, light fire", does: "light a torch (lighter, matches, flint or a fire here), or build a campfire" },
+      { usage: "burn <thing>", does: "feed a campfire (fuel keeps it going), or burn something up" },
+      { usage: "burn area, set fire to the place", does: "set the whole place alight (asks first; it hurts everyone here and can spread)" },
+      { usage: "douse / extinguish [torch | fire]", does: "put out a torch or campfire; water knocks back a burning area" },
+      { usage: "warm up", does: "warm yourself at a fire: the cold stops making you hungry" },
+      { usage: "ignite / kindle <thing>", does: "same as light" },
+    ],
+    notes: ["A lit torch lights dark places and lasts a couple of hours (less in the rain), leaving charcoal.", "Resting by a campfire counts as shelter. Fire never kills a player outright, but it burns: get out."],
+  },
+  {
     id: "writing", title: "Writing", blurb: "notes, graffiti, carvings, signs",
     entries: [
       { usage: "write <message>", does: "write a note on paper (needs something to write with); give it or drop it" },

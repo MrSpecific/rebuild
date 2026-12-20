@@ -11,6 +11,14 @@ import type { AttackStyle } from "./types";
 
 export const PHRASES: Record<string, string> = {
   "pick up": "take",
+  "set fire to": "burn",
+  "set fire": "burn",
+  "set alight": "burn",
+  "burn down": "burn area",
+  "put out": "douse",
+  "stamp out": "douse",
+  "warm up": "warm",
+  "warm hands": "warm",
   "make sign": "sign",
   "make a sign": "sign",
   "put up sign": "sign",

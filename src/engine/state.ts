@@ -61,7 +61,9 @@ export class AreaState {
   pools: Record<string, number> = {};
   poolsAt?: number;
   /** A fire burning through the area itself (not a campfire): until when, and how fierce (1-3). */
-  fire?: { until: number; level: number; at: number; by?: string };
+  fire?: { until: number; level: number; at: number; by?: string; spread?: number };
+  /** When a fire through this area burned itself out (game time): it looks scorched, and can't burn again for a while. */
+  burntAt?: number;
 
   /** Small per-area bookkeeping the host persists alongside entities. */
   /** Fixtures placed (first load done). */
@@ -70,11 +72,11 @@ export class AreaState {
   meta(): {
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
-    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; writings?: Writing[];
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[];
   } {
     return {
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
-      scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire,
+      scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
       writings: this.writings,
     };
   }
@@ -91,6 +93,7 @@ export class AreaState {
     this.pools = m.pools ?? {};
     this.poolsAt = m.poolsAt;
     this.fire = m.fire;
+    this.burntAt = m.burntAt;
     this.writings = m.writings ?? [];
   }
 

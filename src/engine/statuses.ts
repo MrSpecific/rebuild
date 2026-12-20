@@ -87,6 +87,26 @@ export const STATUSES: Record<string, StatusDef> = {
     note: "A good night's sleep: +1 attack, +2 to searching.",
     start: "You feel sharp and well rested.", end: "The edge from a good sleep has faded.",
   },
+  smoke: {
+    name: "choking on smoke", kind: "debuff", minutes: 20, stacking: "refresh",
+    mods: { attack: -1, search: -3, wits: -1 }, perHour: { energy: -10 },
+    note: "Smoke in your lungs and eyes: -1 attack, -3 to searching, and it tires you. Get to clean air.",
+    start: "Smoke stings your eyes and claws at your throat. You cough and cough.", end: "Your lungs clear.",
+    seen: "{name} doubles over coughing.",
+  },
+  burned: {
+    name: "burned", kind: "debuff", minutes: 120, stacking: "stack", maxStacks: 3,
+    mods: { str: -1, agi: -1 }, perHour: { hp: -2 },
+    note: "Burns: -1 strength and agility, and they hurt (per stack). A bandage or herbs help.",
+    start: "Your skin blisters where the flames caught you.", end: "Your burns have scabbed over.",
+    curedBy: ["medical", "medicinal_herbs"],
+  },
+  warm: {
+    name: "warm", kind: "buff", minutes: 120, stacking: "refresh",
+    mods: { agi: 1 }, perHour: { energy: 3 },
+    note: "Warmed through by a fire: cold weather doesn't make you hungrier, +1 agility, and you recover a little energy.",
+    start: "Warmth soaks into your hands and bones.", end: "The fire's warmth has worn off.",
+  },
   encouraged: {
     name: "encouraged", kind: "buff", minutes: 20, stacking: "refresh",
     mods: { attack: 1, defense: 1, search: 1 },

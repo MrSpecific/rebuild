@@ -5,7 +5,8 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
-import { arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
+import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
+import { startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, setWorldLookup } from "../engine/bookmarks";
@@ -252,6 +253,9 @@ export class AreaDO extends DurableObject<Env> {
       case "plot":
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
+      case "fire":
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).ignite(a, r.level, r.from, r.by)));
+        break;
       case "flag":
         await world.setFlag(r.key, r.value);
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).setFlag(a, r.key, r.value)));
@@ -478,6 +482,19 @@ export class AreaDO extends DurableObject<Env> {
   async setFlag(areaId: string, key: string, value: string | number | boolean): Promise<void> {
     const s = await this.load(areaId);
     s.worldFlags[key] = value;
+  }
+
+  /** Fire next door: smoke on the wind (level 0), or sparks that set this place alight. */
+  async ignite(areaId: string, level: number, from: string, by?: string): Promise<void> {
+    const s = await this.load(areaId);
+    const now = gameNow(s.config);
+    if (level <= 0) {
+      const socks = this.sockets();
+      for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: `You smell smoke. Something is burning over toward ${from}.` });
+      return;
+    }
+    await this.process(advance(s, now));
+    await this.process(startAreaFire(s, now, level, by));
   }
 
   async hear(areaId: string, text: string): Promise<void> {

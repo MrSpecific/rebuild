@@ -24,6 +24,7 @@ import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, s
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
+import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
 import type { Direction, Entity, Exit, Scenery } from "./types";
@@ -128,6 +129,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
       const note = sc.states?.find((st) => st.note && holds(s, me, st.when))?.note;
       if (note) lines.push(mk("desc", note));
     }
+    const burning = fireNote(s, now);
+    if (burning) lines.push(burning.startsWith("⟦") ? burning : mk("desc", burning));
     const written = writingNote(s);
     if (written) lines.push(mk("desc", written));
   }
@@ -2318,6 +2321,39 @@ function helpCmd(me: Entity, args: string): Out {
   return say(`No help on "${q}". ${helpOverview()}`, me);
 }
 
+// ---------- Fire ----------
+
+const AREA_WORDS = /^(?:area|the area|place|the place|here|everything|it all|it down|down|building|the building|this place|the whole place|town)$/i;
+
+/** 'light torch', 'light fire' (builds a campfire), 'light plank'. */
+const lightCmd: Handler = (s, me, args, ctx, verb) => {
+  const q = args.trim().replace(/^(?:the|my|a|an|up)\s+/i, "");
+  if (!q || /^(?:a\s+)?(?:fire|campfire|bonfire|cookfire)$/i.test(q)) {
+    if (!q) {
+      const torch = carriedBy(s, me).find((e) => e.attrs?.torch && !e.attrs.lit);
+      if (torch) return lightTorch(s, me, torch, ctx.now);
+    }
+    return craft(s, me, "fire", ctx, verb);
+  }
+  if (AREA_WORDS.test(q)) return burnArea(s, me, ctx.now, ctx.realNow);
+  const it = s.find(q, [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item")]);
+  if (!it) return say(`You don't have "${q}" to light.`, me);
+  return it.attrs?.torch ? lightTorch(s, me, it, ctx.now) : burnItem(s, me, it, ctx.now);
+};
+
+/** 'burn plank', 'burn the corpse', 'burn area' / 'set fire to the place'. */
+const burnCmd: Handler = (s, me, args, ctx) => {
+  const q = args.trim().replace(/^(?:to\s+)?(?:the|my|a|an)\s+/i, "").replace(/^to\s+/i, "");
+  if (!q) return say("Burn what? 'burn <thing>' (feeds a campfire, or burns it up), or 'burn area' to set the place alight.", me);
+  if (AREA_WORDS.test(q) || q.toLowerCase() === s.area.name.toLowerCase()) return burnArea(s, me, ctx.now, ctx.realNow);
+  const it = s.find(q, [...carriedBy(s, me), ...visible(s, me).filter((e) => e.kind === "item")]);
+  if (!it) return say(`You don't see "${q}" to burn.`, me);
+  return burnItem(s, me, it, ctx.now);
+};
+
+const douseCmd: Handler = (s, me, args, ctx) => douse(s, me, args, ctx.now);
+const warmCmd: Handler = (s, me, _a, ctx) => warmUp(s, me, ctx.now);
+
 // ---------- Writing ----------
 
 const writeHandler: Handler = (s, me, args, ctx, verb) => {
@@ -2407,7 +2443,8 @@ export const COMMANDS: Record<string, Handler> = {
   drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
   throw: throwCmd, toss: throwCmd, hurl: throwCmd, chuck: throwCmd, lob: throwCmd,
   open: openClose, close: openClose, shut: openClose,
-  build: craft, light: craft,
+  build: craft, light: lightCmd, ignite: lightCmd, kindle: lightCmd,
+  burn: burnCmd, torch: burnCmd, douse: douseCmd, extinguish: douseCmd, snuff: douseCmd, quench: douseCmd, warm: warmCmd,
   // Bookmarks and routes back to them (bookmarks.ts). Also wraps "go" so "go to <bookmark>" works.
   ...bookmarkCommands(move, resolveExit),
 };
@@ -2423,7 +2460,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "wares"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "wares"], [burnCmd, "things"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 

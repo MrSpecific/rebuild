@@ -72,6 +72,26 @@ export interface GameConfig {
     campfireHours: number;
   };
   /** Buffs and debuffs (the statuses themselves are in statuses.ts). */
+  fire: {
+    /** Game hours a lit torch burns before it gutters out (to a stick of charcoal). */
+    torchHours: number;
+    /** Out in rain, snow or a storm, fires and torches burn down this many times faster. */
+    rainBurnMult: number;
+    /** Game hours a fire through the whole area burns, by fierceness (index 1-3). */
+    areaHours: number[];
+    /** Burn damage per game hour to anyone in a burning area, by fierceness. Players never die of it (it stops at 1 HP). */
+    damagePerHour: number[];
+    /** Each game hour, the chance a fierce fire (2+) jumps to a neighbouring area. */
+    spreadChancePerHour: number;
+    /** How many times one fire can jump to its neighbours. */
+    maxSpreads: number;
+    /** Each game hour, the chance a loose flammable thing on the ground burns up. */
+    itemBurnChancePerHour: number;
+    /** A burnt-out area can't burn again (and looks scorched) for this many game days. */
+    burntDays: number;
+    /** Game hours one piece of fuel adds to a campfire, per point of fuel. */
+    fuelHours: number;
+  };
   writing: {
     /** Longest message, in characters. */
     maxLength: number;
@@ -325,6 +345,10 @@ export const DEFAULT_CONFIG: GameConfig = {
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
   cooking: { campfireHours: 6 },
+  fire: {
+    torchHours: 2, rainBurnMult: 3, areaHours: [0, 1, 2, 3], damagePerHour: [0, 20, 40, 60],
+    spreadChancePerHour: 0.3, maxSpreads: 2, itemBurnChancePerHour: 0.6, burntDays: 7, fuelHours: 1,
+  },
   writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },
   party: { maxSize: 6, inviteHours: 24, joinOnLogin: true },
   follow: { maxFollowers: 8 },
