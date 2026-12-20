@@ -68,19 +68,31 @@ export const PORTLAND_ITEMS: Record<string, Template> = {
     item: { weight: 2, value: 45 }, weapon: { damage: "1d10", accuracy: 1, ranged: true, ammo: "pdx_arrow", styles: ["shoot", "bash"] }, durability: 120,
   },
   pdx_arrow: {
-    kind: "item", name: "arrows", keywords: ["arrow", "arrows", "bolts"],
+    kind: "item", name: "arrows", keywords: ["arrow", "arrows"],
     desc: "Straight hazel shafts, goose-feather fletching, broadheads cut from sheet steel.",
     item: { weight: 0.05, value: 2, qty: 1 }, attrs: { tags: ["ammo"] },
   },
-  pdx_shotgun: {
-    kind: "item", name: "a pump shotgun", keywords: ["shotgun", "gun", "pump", "scattergun"],
-    desc: "A scuffed pump-action shotgun with a cracked stock. Loud enough to end most arguments.",
-    item: { weight: 3.5, value: 90 }, weapon: { damage: "2d8", accuracy: 0, ranged: true, ammo: "pdx_shells", styles: ["shoot", "bash"] },
+  pdx_crossbow: {
+    kind: "item", name: "a hunting crossbow", keywords: ["crossbow", "xbow"],
+    desc: "A heavy hunting crossbow with a cocking stirrup and a scope with no glass in it. Slow to load, quiet, and it hits like a truck.",
+    item: { weight: 3, value: 60 }, weapon: { damage: "1d10+2", accuracy: 1, ranged: true, ammo: "pdx_bolt", styles: ["shoot", "bash"], magazine: 1, twoHanded: true, draw: false }, durability: 120,
   },
-  pdx_shells: {
-    kind: "item", name: "shotgun shells", keywords: ["shells", "shell", "buckshot", "ammo"],
-    desc: "Red plastic shotgun shells, some of them reloaded by hand.",
-    item: { weight: 0.05, value: 4, qty: 1 }, attrs: { tags: ["ammo"] },
+  pdx_bolt: {
+    kind: "item", name: "crossbow bolts", keywords: ["bolt", "bolts", "quarrel", "quarrels"],
+    desc: "Short, heavy crossbow bolts with steel tips. Often worth pulling back out of whatever they hit.",
+    item: { weight: 0.05, value: 2, qty: 1 }, attrs: { tags: ["ammo"] },
+  },
+  pdx_throwing_knife: {
+    kind: "item", name: "a throwing knife", keywords: ["throwing knife", "knife", "dart"],
+    desc: "A flat, balanced knife with no handle to speak of, filed from a saw blade. Throw it, then go and get it back.",
+    item: { weight: 0.2, value: 8 }, weapon: { damage: "1d4+1", accuracy: 2, styles: ["throw", "stab"] },
+    attrs: { blade: true, tags: ["blade:1"] }, durability: 40,
+  },
+  pdx_tire_iron: {
+    kind: "item", name: "a tire iron", keywords: ["tire iron", "lug wrench", "iron", "wrench"],
+    desc: "A four-way lug wrench from the raceway pits. Takes wheels off, and people down.",
+    item: { weight: 1.5, value: 7 }, weapon: { damage: "1d6+1", accuracy: 0, styles: ["bash"] },
+    attrs: { tags: ["pry:2", "hammer:1"] }, durability: 70,
   },
 
   // ---------- Armor ----------
@@ -195,6 +207,21 @@ export const PORTLAND_ITEMS: Record<string, Template> = {
     desc: "A vinyl LP in a water-stained sleeve: a Portland band from before. Someone, somewhere, still has a turntable.",
     item: { weight: 0.3, value: 6 }, attrs: { tags: ["flammable"] },
   },
+  pdx_bigfoot_cast: {
+    kind: "item", name: "a plaster Bigfoot print", keywords: ["cast", "print", "bigfoot", "footprint", "plaster"],
+    desc: "A plaster cast of an enormous bare footprint, a good eighteen inches long. Almost certainly a prank. Almost.",
+    item: { weight: 2, value: 12 }, attrs: { tags: ["material"] },
+  },
+  pdx_log_slab: {
+    kind: "item", name: "a Timbers log slab", keywords: ["slab", "log slab", "log", "trophy"],
+    desc: "A round slab sawn from a log, as Timber Joey cut for every goal. Branded with a T and a date. The arena gives one to each champion.",
+    item: { weight: 2, value: 20 }, attrs: { tags: ["flammable"] },
+  },
+  pdx_spark_plugs: {
+    kind: "item", name: "a box of spark plugs", keywords: ["spark plugs", "plugs", "box"],
+    desc: "A dusty box of new spark plugs from the raceway's parts room. Engines need them; engines are coming back.",
+    item: { weight: 0.3, value: 10 }, attrs: { tags: ["material"] },
+  },
   pdx_transit_map: {
     kind: "item", name: "a TriMet system map", keywords: ["map", "trimet", "transit map"],
     desc: "A folded transit map of the whole city, the MAX lines in bright colours. The lines don't run, but the streets are the same.",
@@ -223,6 +250,14 @@ export const PORTLAND_RECIPES: Recipe[] = [
   {
     id: "pdx_bike_chain", keywords: ["flail", "chain", "bike chain"], makes: "pdx_bike_chain", uses: ["scrap", "scrap", "rag"], tools: ["hammer"],
     desc: "Hammer scrap links into a chain and wrap a rag handle. A courier's flail.",
+  },
+  {
+    id: "pdx_bolt", keywords: ["bolt", "bolts", "quarrel"], makes: "pdx_bolt", uses: ["firewood", "scrap"], tools: ["blade"],
+    desc: "Whittle a short, heavy shaft from firewood and hammer a scrap tip onto it.",
+  },
+  {
+    id: "pdx_throwing_knife", keywords: ["throwing knife", "dart"], makes: "pdx_throwing_knife", uses: ["scrap", "scrap"], tools: ["hammer", "blade"],
+    desc: "Hammer and file two pieces of scrap into a flat, balanced throwing knife.",
   },
   {
     id: "pdx_salve", keywords: ["salve", "balm", "ointment"], makes: "pdx_salve", uses: ["pdx_honey", "medicinal_herbs"],

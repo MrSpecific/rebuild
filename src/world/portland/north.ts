@@ -185,7 +185,7 @@ export const NORTH: AreaDef[] = [
       "The far end is blocked by a barricade of trucks. The view is enormous.",
     exits: [
       { dir: "down", to: "pdx_cathedral_park", kind: "climb", desc: "the stair down the pier" },
-      { dir: "northwest", to: "pdx_sauvie_bridge", kind: "overland", overland: { hours: 2 }, desc: "over the bridge and north up Highway 30 to Sauvie Island" },
+      { dir: "west", to: "pdx_linnton", desc: "over the bridge and up Highway 30 to Linnton" },
     ],
     spawns: [{ template: "raider", max: 1, respawnMinutes: 120 }],
     tags: ["loot:scrap"],

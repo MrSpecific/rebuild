@@ -87,7 +87,7 @@ export const SAUVIE_ISLAND: AreaDef[] = [
     desc: "A short arched bridge over the Multnomah Channel, the only road onto Sauvie Island. A hay wagon blocks half the " +
       "deck, and a hand-painted sign tells visitors the rules. Farm dogs bark from the far side.",
     exits: [
-      { dir: "southeast", to: "pdx_st_johns_bridge", kind: "overland", overland: { hours: 2 }, desc: "Highway 30, south along the river to the St. Johns Bridge" },
+      { dir: "southeast", to: "pdx_linnton", kind: "overland", overland: { hours: 1 }, desc: "Highway 30, south along the channel to Linnton" },
       { dir: "north", to: "pdx_sauvie_farms", desc: "across the bridge onto the island and its farms" },
     ],
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],

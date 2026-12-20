@@ -203,6 +203,8 @@ export const HILLS: AreaDef[] = [
     scenery: [
       { name: "the ferns", keywords: ["ferns", "fern", "moss", "undergrowth", "sword"], desc: "Sword ferns waist-high, and moss on every trunk and branch, so green it almost glows." },
       { name: "the trail marker", keywords: ["marker", "post", "trail", "blaze"], desc: "A wooden post with a white diamond and a mileage.", read: "WILDWOOD TRAIL. MILE 2.5. Someone has carved under it: ELK, NOV." },
+      { name: "the huge footprints", keywords: ["footprints", "prints", "footprint", "mud", "tracks"], desc: "In the mud by a creek crossing, a line of bare footprints, each one a foot and a half long. A bucket of old plaster sits beside them, as if someone meant to come back.",
+        actions: [{ verbs: ["take", "search", "dig", "use"], label: "Lift a plaster cast of a footprint", text: "Someone poured plaster into one print and never came back for it. You work the cast loose: eighteen inches of enormous, bare foot.", room: "{name} lifts a plaster cast out of the mud by the trail.", give: { template: "pdx_bigfoot_cast" }, once: "player", every: 72 }] },
     ],
     views: { up: "Fir crowns, a hundred feet up, and a sliver of grey sky." },
     finds: { easy: ["firewood", "wild_greens", "pale_mushrooms"], medium: ["medicinal_herbs", "feather", "bone"], hard: ["flint"] },

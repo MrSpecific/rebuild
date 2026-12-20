@@ -16,6 +16,7 @@ export const NORTHWEST: AreaDef[] = [
       { dir: "east", to: "pdx_tanner_springs", desc: "east along Northrup into the Pearl" },
       { dir: "north", to: "pdx_montgomery_park", desc: "north toward the Montgomery Park tower" },
       { dir: "northwest", to: "pdx_lower_macleay", desc: "up Upshur to Lower Macleay Park" },
+      { dir: "southeast", to: "pdx_providence_park", desc: "down 18th to Providence Park" },
       { dir: "in", to: "pdx_nw_clinic", kind: "door", desc: "the clinic with the red cross" },
     ],
     spawns: [
@@ -89,6 +90,7 @@ export const NORTHWEST: AreaDef[] = [
     exits: [
       { dir: "southeast", to: "pdx_nw_23rd", desc: "down Upshur to NW 23rd" },
       { dir: "southwest", to: "pdx_witch_castle", kind: "trail", desc: "the creek trail up to the Witch's Castle" },
+      { dir: "east", to: "pdx_peculiarium", desc: "east along Thurman to the Peculiarium" },
     ],
     spawns: [
       { template: "raccoon", max: 2, respawnMinutes: 60, wildlife: { capacity: 4 } },
