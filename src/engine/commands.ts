@@ -11,6 +11,9 @@ import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./comb
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
+import { improveMade, practice, skillBonus, skillsText } from "./progression";
+import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
+import { dayCycle } from "./daylight";
 import { varyLine } from "./narration";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
@@ -105,7 +108,7 @@ function targetWords(args: string): { self: boolean; q: string } {
 
 /** Things a player can see in the room (not themselves). */
 function visible(s: AreaState, me: Entity): Entity[] {
-  return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online));
+  return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now));
 }
 
 /** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
@@ -130,8 +133,9 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
 
 export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const a = s.area;
-  const lit = lightHere(s);
+  const lit = lightHere(s, now);
   const lines = [mk("title", a.name), lit ? mk("desc", a.desc) : mk("desc", "It's dark. You can make out the ways out, and not much else. A light would help.")];
+  if (a.outdoor) lines.push(dayCycle(now).text);
   if (lit) {
     for (const sc of a.scenery ?? []) {
       const note = sc.states?.find((st) => st.note && holds(s, me, st.when))?.note;
@@ -277,6 +281,8 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
 }
 
 const move: Handler = (s, me, args, { now }, verb) => {
+  if (verb === "sneak" && inFight(s, me, now)) return say("They are watching you too closely to sneak away. Hide successfully first, or flee.", me);
+  if (verb === "sneak" && !stealthReady(s, me, now)) return say("Give yourself a moment before trying to sneak again.", me);
   const found = resolveExit(s, me, args, verb);
   if (typeof found === "string") {
     if (!args.trim() && verb === "go") return ask(me, "go", found);
@@ -319,6 +325,9 @@ const move: Handler = (s, me, args, { now }, verb) => {
   }
   const tired = travelBlock(s, me);
   if (tired) return say(tired, me);
+  const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
+  const moveCost = s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0) + (exit.overland?.hours ?? 0) * s.config.overland.energyPerHour;
+  if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(`You need more energy to ${verb} that way.`, me);
   const out = new Out();
   if (exit.needsPeople) {
     const helpers = s.groupmatesHere(me);
@@ -327,7 +336,16 @@ const move: Handler = (s, me, args, { now }, verb) => {
     }
     out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} heave the way ${dir} open.`);
   }
-  // Followers go along.
+  if (extra) spendEnergy(s, me, extra, out);
+  if (verb === "sneak") {
+    beginConcealment(s, me, "sneaking", now);
+    checkObservers(s, me, now, out);
+    out.to(me.id, `You sneak ${dir}, moving carefully.`);
+  } else {
+    reveal(s, me);
+    if (verb === "rush") { addStatus(s, me, "exposed", now, out); out.to(me.id, `You rush ${dir}, making no attempt to stay quiet.`); }
+  }
+  // Followers use their own visibility, not the leader's stealth result.
   const party = [me, ...followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online))];
   for (const p of party) {
     if (p !== me && p.kind === "npc") {
@@ -344,6 +362,7 @@ const move: Handler = (s, me, args, { now }, verb) => {
       out.to(p.id, `${me.name} boards, but you'd need your own fare. You stay behind.`);
       continue;
     }
+    if (p !== me) reveal(s, p);
     spendEnergy(s, p, s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0), out);
     if (exit.overland && p.needs) {
       const o = s.config.overland;
@@ -363,10 +382,11 @@ const move: Handler = (s, me, args, { now }, verb) => {
       out.to(me.id, "The ferryman waves you aboard for free.");
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
-    out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} leaves ${dir}.`, ...party.map((x) => x.id));
+    out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} leaves ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
     if (exit.kind && p === me) out.to(me.id, `You ${EXIT_VERB[exit.kind][0]} ${dir}${exit.desc ? `, ${exit.desc}` : ""}.`);
     out.transfers.push({ entity: p.id, to: exit.to, dir });
     out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${dir}`, data: { to: exit.to } });
+    practice(s, p, "athletics", now, out);
   }
   return out;
 };
@@ -398,6 +418,12 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
   const out = new Out();
   const e = s.get(id);
   if (!e) return out;
+  if (!how && e.concealment?.mode === "sneaking" && e.concealment.until > now) {
+    e.concealment.area = s.area.id;
+    e.concealment.observers = {};
+    s.touch(e);
+    checkObservers(s, e, now, out);
+  } else reveal(s, e);
   const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
   if (how === "thrown") {
     out.room(`${capitalize(e.name)} comes flying in${from} and clatters to the ground.`);
@@ -407,7 +433,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? `p:${by.toLowerCase()}` : undefined);
     return out;
   }
-  out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id);
+  out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id, ...s.onlinePlayers().filter((x) => !canSee(s, x, e, now)).map((x) => x.id));
   out.event({ type: "enter", at: now, actor: e.id, text: `${e.name} arrived${from}` });
   if (e.kind === "player") {
     if (fromDir) {
@@ -426,12 +452,15 @@ const flee: Handler = (s, me, _a, ctx) => {
   const exit = s.rng.pick(exits);
   if (!exit) return say("There's nowhere to run!", me);
   const d20 = s.rng.die(20);
-  if (d20 + mod(me.stats?.agi ?? 10) < s.config.combat.fleeDc) {
+  reveal(s, me);
+  if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") < s.config.combat.fleeDc) {
     const out = say("You try to flee but can't get away!", me).room(`${me.name} tries to run, but stumbles.`, me.id);
+    practice(s, me, "athletics", ctx.now, out, false);
     for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now, ctx.realNow));
     return out;
   }
   const out = say(`You flee ${exit.dir}!`, me).room(`${me.name} flees ${exit.dir}!`, me.id);
+  practice(s, me, "athletics", ctx.now, out);
   out.transfers.push({ entity: me.id, to: exit.to, dir: exit.dir });
   out.event({ type: "leave", at: ctx.now, actor: me.id, text: `${me.name} fled ${exit.dir}` });
   return out;
@@ -643,6 +672,8 @@ const score: Handler = (s, me, _a, { now }) => {
   return say([
     `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP)`,
     `HP ${Math.round(st.hp)}/${st.maxHp}   STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`,
+    `Practice toward your next level: ${Object.entries(me.statPractice ?? {}).map(([stat, n]) => `${stat.toUpperCase()} ${n}`).join(", ") || "none yet"}. 'skills' shows your proficiencies.`,
+    concealed(s, me, now) ? `You are ${me.concealment!.mode}; detection is checked separately by each observer.` : "",
     `You feel ${hungerWord}, ${thirstWord} and ${energyWord}.   Hunger ${Math.round(n.hunger)}  Thirst ${Math.round(n.thirst)}  Energy ${Math.round(en)}`,
     statusLine(s, me, now),
     !isAwake(me, now) ? `UNCONSCIOUS: you'll come to in about ${minutesUntilWake(s, me, now)} minute(s), or sooner if someone revives you.` : "",
@@ -655,6 +686,7 @@ const score: Handler = (s, me, _a, { now }) => {
 const rest: Handler = (s, me, _a, { now }, verb) => {
   if (inFight(s, me, now)) return say("Not while something is trying to kill you!", me);
   const mode = verb === "sleep" ? "sleep" : "rest";
+  reveal(s, me);
   if (me.conditions?.resting === mode) return say(mode === "sleep" ? "You're already asleep. Type 'wake' to get up." : "You're already resting. Type 'stand' when you're ready.", me);
   me.conditions = { ...me.conditions, resting: mode };
   s.touch(me);
@@ -2481,10 +2513,9 @@ const weather: Handler = (s, me) => {
 };
 
 const time: Handler = (s, me, _a, { now }) => {
-  const d = new Date(now);
-  const h = d.getUTCHours();
-  const part = h < 5 ? "deep night" : h < 8 ? "dawn" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 20 ? "evening" : "night";
-  return say(`It's ${part}, day ${Math.floor(now / (24 * HOUR)) % 1000} after the Collapse. (Game time runs ${s.config.time.scale}x real time.)`, me);
+  const cycle = dayCycle(now);
+  const hour = Math.floor(cycle.hour), minute = Math.floor(cycle.hour % 1 * 60);
+  return say(`It's ${cycle.part}, ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}, day ${Math.floor(now / (24 * HOUR)) % 1000} after the Collapse. ${cycle.text} (Game time runs ${s.config.time.scale}x real time; a day lasts ${24 / s.config.time.scale} real hours.)`, me);
 };
 
 const credits: Handler = (s, me) => say([

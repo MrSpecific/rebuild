@@ -155,7 +155,8 @@ when their net recovery rate is positive. Full stats and blocked healing stop
 the indication. Reduced-motion settings retain the label and outline without
 animation.
 
-Search finds and bonus enemy loot can be **common, fine, superior, or exceptional**.
+Search finds and bonus enemy loot can be **common, fine, superior, exceptional,
+superb, or legendary**, in ascending order.
 Grades improve relevant stats: weapon damage, armor protection, medical healing,
 food and water benefits, durability, and bag capacity. Existing beneficial effect
 chances rise and harmful effect chances fall; unsafe food can still make you sick.
@@ -166,10 +167,18 @@ their recipe stats and use lower-grade ingredients first within your inventory.
 
 Quality odds interpolate from level 1 to level 20, then stop increasing:
 
-| Player level | Common | Fine | Superior | Exceptional |
-|---|---:|---:|---:|---:|
-| 1 | 88% | 10% | 2% | 0% |
-| 20+ | 35% | 35% | 24% | 6% |
+| Player level | Common | Fine | Superior | Exceptional | Superb | Legendary |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 88% | 10% | 2% | 0% | 0% | 0% |
+| 20+ | 35% | 35% | 24% | 4% | 1.8% | 0.2% |
+
+Superb items add +4 weapon damage/armor protection, scale food, hydration,
+energy, durability, and bag capacity by 1.75×, and have 3.2× base value.
+Legendary items add +5, scale those benefits by 2×, and have 5× base value.
+Healing items gain +8/+10 to their healing roll respectively. Beneficial effect
+chances improve and harmful chances decrease, but unsafe food remains risky.
+The odds above apply to eligible discovered items; alcohol and medicine packs
+retain their fixed gameplay potency. Saved grades are never rerolled.
 
 Search rolls also gain 0.25 per level after the first, capped at +5; local find
 tables and depleted pools still apply. Raiders keep their ordinary belongings

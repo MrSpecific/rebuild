@@ -4,6 +4,8 @@
  */
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
+import { dayCycle } from "./daylight";
+import { concealed } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { QUALITY, qualityRank } from "./quality";
@@ -47,8 +49,7 @@ export interface PanelView {
 }
 
 export function clockText(now: number): string {
-  const h = new Date(now).getUTCHours();
-  const part = h < 5 ? "night" : h < 8 ? "dawn" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 20 ? "evening" : "night";
+  const { part } = dayCycle(now);
   return `Day ${Math.floor(now / (24 * HOUR)) % 1000}, ${part}`;
 }
 
@@ -115,7 +116,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
-    statuses: statusView(s, me, now),
+    statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),
   };
 }

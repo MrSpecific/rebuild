@@ -15,6 +15,7 @@ import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
 import { consumePortions, portionCount } from "./portions";
+import { canSee } from "./stealth";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Exit, Goal, GoalKind, Mind, Personality } from "./types";
 
@@ -228,7 +229,7 @@ interface Seen {
 function look(state: AreaState, npc: Entity, now: number): Seen {
   const m = npc.npc!.mind!;
   const prof = profileOf(npc);
-  const here = state.here().filter((e) => e.id !== npc.id);
+  const here = state.here().filter((e) => e.id !== npc.id && canSee(state, npc, e, now));
   const awake = (e: Entity) => isAlive(e) && isAwake(e, now);
   const hp = npc.stats ? npc.stats.hp / npc.stats.maxHp : 1;
   const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
@@ -242,7 +243,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const minStay = state.config.minds.minStayMinutes * MINUTE;
   return {
     hpFrac: hp, threatened, food, loot, prey, leader, company,
-    playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id).length,
+    playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id && canSee(state, npc, p, now)).length,
     atHome: m.home === state.area.id, trail: m.trail?.length ?? 0,
     canMove: prof.roams && !npc.npc?.owner && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
   };

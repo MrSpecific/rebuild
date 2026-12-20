@@ -89,7 +89,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "drag <thing> <direction>", does: "haul something heavy (or someone)" },
       { usage: "throw <item> [at <target> | <direction>]", does: "throw it" },
     ],
-    notes: ["Pick one of several with 'second corpse' or '2.corpse'. 'get all corpses', 'drop all rags'.", "Discoveries can be common, fine, superior or exceptional. 'look <item>' shows quality and benefits; use its grade in commands, e.g. 'wield fine knife'. Higher levels improve search and loot odds."],
+    notes: ["Pick one of several with 'second corpse' or '2.corpse'. 'get all corpses', 'drop all rags'.", "Discoveries can be common, fine, superior, exceptional, superb or legendary. 'look <item>' shows quality and benefits; use its grade in commands, e.g. 'wield legendary knife'. Higher levels improve search and loot odds; superb and legendary finds are especially rare."],
   },
   {
     id: "bags", title: "Bags", blurb: "carrying more: packs, belts, holsters",

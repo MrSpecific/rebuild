@@ -3,13 +3,21 @@
 // hardcore survival. Hosts can override any value with `withConfig()`.
 
 export interface GameConfig {
+  progression: {
+    skillCap: number; skillXpStep: number; practiceCooldownSeconds: number;
+    successXp: number; failureXp: number; characterXpPerSkillLevel: number; statCap: number;
+  };
+  stealth: {
+    durationMinutes: number; retrySeconds: number; detectionSeconds: number;
+    hideEnergy: number; sneakEnergy: number; rushEnergy: number; surpriseBonus: number;
+  };
   loot: {
     levelCap: number;
     searchBonusPerLevel: number;
     maxSearchBonus: number;
     /** Absolute chances; the remaining probability is common. */
-    start: { fine: number; superior: number; exceptional: number };
-    end: { fine: number; superior: number; exceptional: number };
+    start: { fine: number; superior: number; exceptional: number; superb: number; legendary: number };
+    end: { fine: number; superior: number; exceptional: number; superb: number; legendary: number };
     enemyChanceStart: number;
     enemyChanceEnd: number;
   };
@@ -342,10 +350,12 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
+  progression: { skillCap: 10, skillXpStep: 10, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, characterXpPerSkillLevel: 10, statCap: 30 },
+  stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3 },
   loot: {
     levelCap: 20, searchBonusPerLevel: 0.25, maxSearchBonus: 5,
-    start: { fine: 0.10, superior: 0.02, exceptional: 0 },
-    end: { fine: 0.35, superior: 0.24, exceptional: 0.06 },
+    start: { fine: 0.10, superior: 0.02, exceptional: 0, superb: 0, legendary: 0 },
+    end: { fine: 0.35, superior: 0.24, exceptional: 0.04, superb: 0.018, legendary: 0.002 },
     enemyChanceStart: 0.35, enemyChanceEnd: 0.65,
   },
   time: { scale: 4, tickMs: 6000 },

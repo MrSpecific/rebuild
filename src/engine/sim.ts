@@ -6,6 +6,7 @@
 // its corpse rots to bones.
 
 import { t } from "./markup";
+import { dayCycle } from "./daylight";
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
 import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
@@ -264,6 +265,10 @@ export function onWildlifeKilled(state: AreaState, spawnedBy: string | undefined
 /** Bring the whole area up to `now`. */
 export function advance(state: AreaState, now: number): Out {
   const out = new Out();
+  state.now = now;
+  const cycle = dayCycle(now);
+  if (state.dayPhase && state.dayPhase !== cycle.phase && state.area.outdoor && state.onlinePlayers().length) out.room(cycle.text);
+  state.dayPhase = cycle.phase;
   advanceWildlife(state, now);
   // Top-level and nested entities alike (corpses inside nothing, items in corpses).
   for (const e of [...state.entities.values()]) {

@@ -12,6 +12,8 @@ export const QUALITY = {
   fine: { rank: 1, label: "Fine", scale: 1.1, value: 1.3 },
   superior: { rank: 2, label: "Superior", scale: 1.25, value: 1.7 },
   exceptional: { rank: 3, label: "Exceptional", scale: 1.5, value: 2.2 },
+  superb: { rank: 4, label: "Superb", scale: 1.75, value: 3.2 },
+  legendary: { rank: 5, label: "Legendary", scale: 2, value: 5 },
 } as const;
 
 export function qualityRank(e: Entity): number { return QUALITY[e.quality?.tier ?? "common"].rank; }
@@ -24,12 +26,14 @@ export function qualityChances(level: number, cfg: GameConfig["loot"]): Record<Q
   const fine = cfg.start.fine + (cfg.end.fine - cfg.start.fine) * progress;
   const superior = cfg.start.superior + (cfg.end.superior - cfg.start.superior) * progress;
   const exceptional = cfg.start.exceptional + (cfg.end.exceptional - cfg.start.exceptional) * progress;
-  return { common: 1 - fine - superior - exceptional, fine, superior, exceptional };
+  const superb = cfg.start.superb + (cfg.end.superb - cfg.start.superb) * progress;
+  const legendary = cfg.start.legendary + (cfg.end.legendary - cfg.start.legendary) * progress;
+  return { common: 1 - fine - superior - exceptional - superb - legendary, fine, superior, exceptional, superb, legendary };
 }
 export function rollQuality(rng: Rng, level: number, cfg: GameConfig["loot"]): QualityTier {
   const chances = qualityChances(level, cfg);
   let roll = rng.next();
-  for (const tier of ["exceptional", "superior", "fine"] as const) {
+  for (const tier of ["legendary", "superb", "exceptional", "superior", "fine"] as const) {
     if (roll < chances[tier]) return tier;
     roll -= chances[tier];
   }
@@ -108,7 +112,7 @@ export function itemRatings(e: Entity) {
 
 export function qualityDetails(e: Entity): string[] {
   const r = itemRatings(e);
-  const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/4).`];
+  const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/${Object.keys(QUALITY).length}).`];
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
   if (r.healing) lines.push(`Healing: ${e.attrs!.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);

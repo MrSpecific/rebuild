@@ -5,6 +5,8 @@
  */
 import { CAPABILITIES, allWith, can, isCapability, qualityOf, templatesWith, type Capability } from "./capabilities";
 import { TEMPLATES } from "./content";
+import { dayCycle } from "./daylight";
+import { practice, skillBonus } from "./progression";
 import { hasFlag } from "./dialog";
 import { t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
@@ -47,10 +49,11 @@ export function fireHere(s: AreaState): boolean {
 }
 
 /** Can people see here? Lit areas always; dark ones need a fire or someone carrying a light. */
-export function lightHere(s: AreaState): boolean {
-  if (!s.area.dark) return true;
+export function lightHere(s: AreaState, now = s.now): boolean {
+  if (s.area.tags?.includes("lit")) return true;
+  if (!s.area.dark && !(s.area.outdoor && dayCycle(now).dark)) return true;
   if (fireHere(s)) return true;
-  return s.here().some((p) => p.kind === "player" && s.contents(p.id).some((i) => can(i, "light")));
+  return s.here().some((p) => p.kind === "player" && p.player?.online && s.held(p.id).some((i) => can(i, "light"))) || s.here().some((i) => i.kind === "item" && can(i, "light"));
 }
 
 /**
@@ -223,7 +226,9 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
   const check = a.check ?? (q < 3 && a.needs && isCapability(a.needs.item) ? { stat: "str" as const, dc: q === 1 ? 12 : 8, fail: `You work at ${the} with your ${tool ? shortName(tool) : "hands"}, but it won't give.` } : undefined);
   if (check) {
     const help = s.groupmatesHere(me).length;
-    const roll = s.rng.die(20) + mod(me.stats?.[check.stat] ?? 10) + help + (a.needs ? toolBonus(q) : 0);
+    const skill = check.stat === "str" ? "crafting" : check.stat === "agi" ? "athletics" : "survival";
+    const roll = s.rng.die(20) + mod(me.stats?.[check.stat] ?? 10) + skillBonus(s, me, skill) + help + (a.needs ? toolBonus(q) : 0);
+    practice(s, me, skill, now, out, roll >= check.dc);
     if (roll < check.dc) {
       if (tool && !a.needs?.consume) wear(s, me, tool, out);
       out.room(`${me.name} struggles with ${the}.`, me.id);

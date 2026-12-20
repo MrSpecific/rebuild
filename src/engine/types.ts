@@ -200,6 +200,18 @@ export interface Stats {
   wits: number;
 }
 
+export type Ability = "str" | "agi" | "end" | "wits";
+export type Skill = "melee" | "marksmanship" | "athletics" | "survival" | "crafting" | "cooking" | "medicine" | "stealth" | "perception" | "hearing";
+export interface SkillProgress { xp: number; practicedAt?: number }
+export interface Concealment {
+  mode: "hiding" | "sneaking";
+  area: AreaId;
+  until: number;
+  score: number;
+  /** Each observer checks once per interval, and keeps a detected target in sight. */
+  observers: Record<EntityId, { at: number; detected: boolean }>;
+}
+
 export interface Needs {
   /** 0 = full, 100 = starving. */
   hunger: number;
@@ -425,11 +437,17 @@ export interface Entity {
   updatedAt: number;
   template?: string;
   /** Rolled once at discovery; absent on older and ordinary items. Stats are stored on the item. */
-  quality?: { tier: "common" | "fine" | "superior" | "exceptional"; level: number; source: "search" | "enemy" | "cooking" };
+  quality?: { tier: "common" | "fine" | "superior" | "exceptional" | "superb" | "legendary"; level: number; source: "search" | "enemy" | "cooking" };
   /** Bounded recent narration choices, kept across saves and area transfers. */
   narration?: Record<string, { recent: string[]; count: number }>;
 
   stats?: Stats;
+  skills?: Partial<Record<Skill, SkillProgress>>;
+  /** Practice since the last character level, used to choose attribute growth. */
+  statPractice?: Partial<Record<Ability, number>>;
+  concealment?: Concealment;
+  /** Persists through area changes and reconnects so hiding cannot be rerolled by spamming. */
+  stealthAttemptAt?: number;
   needs?: Needs;
   conditions?: Conditions;
   /** Buffs, debuffs and statuses (see statuses.ts), keyed by id. */

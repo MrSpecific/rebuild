@@ -2,6 +2,9 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { grantXp, practice, skillBonus } from "./progression";
+import { canSee, concealed, detect, reveal } from "./stealth";
+export { grantXp, levelFor } from "./progression";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
@@ -73,7 +76,7 @@ function stanceOf(state: AreaState, e: Entity) {
 
 export function defenseOf(state: AreaState, e: Entity, now: number): number {
   if (!isAwake(e, now) || e.conditions?.bound) return 0;
-  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now);
+  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) + skillBonus(state, e, "athletics") - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now);
 }
 
 /** Allies (not the attacker) who hit this target within the assist window. */
@@ -156,11 +159,19 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty = cfg.weather.stormRangedPenalty;
 
   const d20 = state.rng.die(20);
+  const surprise = concealed(state, attacker, now) && !canSee(state, target, attacker, now) ? cfg.stealth.surpriseBonus : 0;
+  reveal(state, attacker);
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
+    + skillBonus(state, attacker, ranged ? "marksmanship" : "melee") + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty;
   const def = defenseOf(state, target, now);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
+  if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
+  if (isAwake(target, now) && !target.conditions?.bound && target.npc?.owner !== attacker.name) {
+    practice(state, attacker, ranged ? "marksmanship" : "melee", now, out, hit);
+    practice(state, target, "athletics", now, out, !hit);
+  }
 
   if (target.conditions?.resting) {
     delete target.conditions.resting;
@@ -333,28 +344,6 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   return out;
 }
 
-export function levelFor(state: AreaState, xp: number): number {
-  return 1 + Math.floor(xp / state.config.xp.perLevel);
-}
-
-/** Give XP; levelling up raises max HP and heals fully (generous, old-school). */
-export function grantXp(state: AreaState, p: Entity, gain: number, note = ""): Out {
-  const out = new Out();
-  if (!p.player || gain <= 0) return out;
-  const before = levelFor(state, p.player.xp);
-  p.player.xp += gain;
-  const after = levelFor(state, p.player.xp);
-  out.to(p.id, t("xp", `You gain ${gain} XP${note}.`));
-  if (after > before && p.stats) {
-    p.stats.maxHp += 4 * (after - before);
-    p.stats.hp = p.stats.maxHp;
-    out.to(p.id, t("xp", `*** You reach level ${after}! You feel tougher (max HP ${p.stats.maxHp}). ***`));
-    out.room(`${capitalize(p.name)} looks more confident. (Level ${after})`, p.id);
-  }
-  state.touch(p);
-  return out;
-}
-
 /** Killer, everyone who hit the target recently, and the killer's group members present. */
 function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): Entity[] {
   const ids = new Set<string>();
@@ -428,7 +417,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
   const valid = (p: Entity | undefined): p is Entity =>
     !!p && p.loc.area === state.area.id && isAlive(p) &&
-    (p.kind !== "player" || (!!p.player?.online && (isAwake(p, now) || !cfg.knockout.npcsSpareDowned)));
+    (p.kind !== "player" || (!!p.player?.online && (isAwake(p, now) || !cfg.knockout.npcsSpareDowned))) && detect(state, npc, p, now, out);
 
   let target = state.get(npc.attrs?.target as string | undefined);
   if (!valid(target)) {

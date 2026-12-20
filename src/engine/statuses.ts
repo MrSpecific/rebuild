@@ -48,6 +48,11 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<string, StatusDef> = {
+  exposed: {
+    name: "exposed after rushing", kind: "debuff", minutes: 1, stacking: "refresh", mods: { defense: -2 },
+    note: "A committed rush leaves you exposed: -2 defense for one game minute.",
+    start: "Your rush leaves you exposed (-2 defense).", end: "You recover your guard after rushing.",
+  },
   caffeinated: {
     name: "caffeinated", kind: "buff", minutes: 60, stacking: "refresh", mods: { search: 1 },
     note: "Caffeine: +1 to searching. More caffeine while this lasts can cause jitters.",
