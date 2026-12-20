@@ -351,6 +351,12 @@ blunt hit knocks someone down (double stun).
 
 ### 7.3 NPCs and animals
 
+The [NPC catalog](NPC-CATALOG.md) documents 20 additional archetypes, their
+regular spawn locations, specialized stock, skills, and threat responses.
+Incidental visitors also draw from these people according to the area's habitat;
+new animals remain tied to wildlife populations. New spawners append after the
+existing entries to preserve saved population and cooldown indices.
+
 `npc.role` is one of `raider`, `trader`, `survivor`, `guard` (people) or
 `prey`, `predator`, `livestock` (animals). `npc.temper` is `aggressive`
 (attacks on sight), `defensive` (fights back) or `passive`.

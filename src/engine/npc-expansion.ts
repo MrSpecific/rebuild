@@ -42,7 +42,7 @@ export const NEW_NPCS: Record<string, Template> = {
     desc: "Paper packets fill a weatherproof satchel. Labels distinguish familiar medicines from dried plants; the seller watches every hand that reaches toward them.",
     stats: stats(17, 9, 12, 11, 16), skills: skills({ medicine: 6, survival: 6, perception: 4 }),
     npc: { role: "trader", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", roams: false, baseOpinion: 20, personality: { bravery: 0.55, aggression: 0, sociability: 0.75 },
-      talk: ['"Inspect a medicine before buying it. The label explains its game effect."', '"I trade clean dressings, familiar medicines, and supplies. List will show you."', '"If you came to settle a grudge, leave my doorway out of it."'], idle: ["checks a packet's faded label", "replaces a damp paper wrapper", "ties a bundle of dried plants"] },
+      talk: ['"Inspect a medicine before buying it. Read the label and know what you are carrying."', '"I trade clean dressings, familiar medicines, and supplies. List will show you."', '"If you came to settle a grudge, leave my doorway out of it."'], idle: ["checks a packet's faded label", "replaces a damp paper wrapper", "ties a bundle of dried plants"] },
     wield: "pipe", inventory: ["bandage", "medicinal_herbs", "water_bottle"],
     attrs: { faction: "independent", sells: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine", "calcium_carbonate", "herbal_tea", "water_bottle"] },
   },

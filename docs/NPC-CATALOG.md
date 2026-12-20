@@ -1,0 +1,86 @@
+# NPC catalog
+
+The catalog adds 20 types of people and wildlife to the existing roster. Each
+has a regular world spawn, varied appearance and ambient actions, and an authored
+personality, moral code, threat response, and skill profile. People also have
+distinct dialogue, possessions, and faction affiliations.
+
+## Specialist traders
+
+Use `talk <npc>`, `list`, `inspect <item>`, and `buy <item> with cash` (or another
+accepted currency). These traders keep specialized stock through restocking.
+
+| NPC | Regular area ID | Specialty | Response to assault |
+| --- | --- | --- | --- |
+| Salvage mechanic | `main_street` | Repair supplies, fittings, tools, weapon upkeep | Retaliates |
+| Itinerant tailor | `school_yard` | Sewing supplies, warm layers, padded armor | Flees |
+| Caravan cook | `barge_hall` | Meals, ingredients, coffee, water | Guards |
+| Traveling herbalist | `church` | Dressings, medicines, herbs, tea | Guards |
+| Radio tinker | `signal_box` | Radios, batteries, lights, electronic parts | Flees |
+
+Specialists sell supplies using ordinary trading; their titles do not add
+automatic repair, cooking, or healing services. The radio tinker also participates
+in existing radio conversations on personal channel 1.
+
+## Travelers and defenders
+
+| NPC | Regular area ID | Character |
+| --- | --- | --- |
+| Caravan guard | `i_rest_stop` | Honorable convoy escort; strong perception; carries a working radio and sometimes a sidearm |
+| Trail ranger | `fields` | Honorable defender with strong perception, hearing, and survival skills |
+| Traveling courier | `i_motel` | Fast, quiet traveler who escapes danger |
+| Displaced homesteader | `pump_yard` | Peaceful survivor who guards against attacks |
+| Scrap prospector | `siding` | Skilled salvager who fights back if threatened |
+
+They use the existing persistent relationship system. Gifts can improve their
+opinion; attacks create personal grudges. Memories distinguish individual players
+and NPCs and survive area transfers. Moral codes influence how they judge what
+they witness. The courier and prospector can roam using the existing mind system.
+
+## Enemies
+
+| NPC | Regular area ID | Character |
+| --- | --- | --- |
+| Rust Gang scout | `i_offramp` | Stealthy lookout who retreats when attacked |
+| Road marauder | `i_onramp` | Aggressive club fighter, sometimes carrying a sidearm |
+| Bridge extortionist | `under_bridge` | Opportunistic checkpoint thug |
+| Outlaw hunter | `mall_roof` | Patient rifle user with tracking and stealth skills |
+| Depot looter | `rail_yard` | Lightly armed thief who runs from retaliation |
+| Ash Circle preacher | `crypt` | Determined, ruthless melee enemy |
+
+Their equipment and bonus loot use the item catalog, including the new clothing,
+components, lights, traps, and weapon supplies. Equipment is carried as real items;
+combat and loot use the existing engine rules.
+
+## Wildlife
+
+| Animal | Regular area ID | Behavior | Population capacity |
+| --- | --- | --- | --- |
+| Coyote | `drowned_mall` | Wary predator; sharp hearing; flees retaliation | 3 |
+| Red fox | `water_tower` | Skittish, quiet prey with sharp hearing | 3 |
+| Raccoon | `school_roof` | Defensive scavenger; flees danger | 4 |
+| Elk | `fields` | Large, skittish prey with a dangerous kick | 2 |
+
+Each spawner allows one living animal at a time, backed by its area's population.
+Hunting reduces that population; ordinary wildlife recovery replenishes it over
+time. Carcasses yield meat, hide, and bone. These species are not added to incidental
+visitor pools, so observing and shouting cannot bypass their population limits.
+
+## Incidental encounters and saved worlds
+
+Observing may bring a new person into view. Shouting may attract hostile people.
+Candidate types depend on settlement, road, industrial, waterfront, wilderness,
+and ruin characteristics from area tags and environment properties. Safe areas
+exclude hostile arrivals; existing encounter cooldowns, route checks, and visitor
+limits still apply. Disabled types and types already present are excluded. A
+second incidental trader is excluded while a living trader is present, keeping
+`list` and `buy` unambiguous.
+
+New regular spawners are appended after existing spawners. Saved population and
+respawn keys retain their indices, and the new entries initialize when the area
+next advances. Appearance, skills, possessions, and relationships remain stored on
+NPC instances.
+
+Definitions and placements live in `src/engine/npc-expansion.ts`; incidental
+selection lives in `src/engine/npc-encounters.ts`. The catalog, appearance tables,
+world assembly, and observation/shouting actions register those definitions.

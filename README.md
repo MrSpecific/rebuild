@@ -577,6 +577,9 @@ The [expedition gear guide](docs/EXPEDITION-GEAR.md) covers layered clothing,
 armor, new crafting components, rechargeable/refillable lights, and deployable
 traps, including their commands and game effects.
 
+The [NPC catalog guide](docs/NPC-CATALOG.md) lists specialist traders, travelers,
+guards, enemies, and wildlife, with their locations and encounter behavior.
+
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and
 open questions.
