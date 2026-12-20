@@ -2,6 +2,7 @@
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
+import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, shortName, toolsFor, wearText } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
@@ -262,6 +263,10 @@ const move: Handler = (s, me, args, { now }, verb) => {
   const exit = found;
   const dir = exit.dir;
   if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
+  if (me.attrs?.searching) {
+    delete me.attrs.searching;
+    s.touch(me);
+  }
   if (exit.requires) {
     // Any carried item with the capability will do (a rope or a knotted sheet to climb).
     const tool = toolsFor(s, me, exit.requires)[0];
@@ -603,46 +608,113 @@ const wake: Handler = (s, me) => {
     .room(was === "sleep" ? `${me.name} wakes up.` : `${me.name} stands up.`, me.id);
 };
 
+const CAREFUL_WORDS = /\b(carefully|thoroughly|properly|everywhere|long|slowly|hard|methodically|careful|thorough)\b/g;
+const QUICK_WORDS = /\b(around|about|here|area|the area|quick|quickly|briefly|room|place|this place)\b/g;
+
+/** Turn "for a lighter", "for wood", "firewood" into a search target. */
+function searchTarget(q: string): SearchOpts["target"] | undefined {
+  const t = q.replace(/^for\s+/, "").replace(/^(some|any|a|an|the)\s+/, "").trim();
+  if (!t) return undefined;
+  const r = resourceFromWords(t);
+  if (r) return { kind: "resource", id: r };
+  const best = Object.entries(TEMPLATES)
+    .filter(([, tp]) => tp.kind === "item" && !tp.fixed)
+    .map(([id, tp]) => ({ id, tier: matchTier(tp, t) }))
+    .filter((x) => x.tier >= 2)
+    .sort((x, y) => y.tier - x.tier)[0];
+  return best ? { kind: "item", id: best.id } : undefined;
+}
+
 const search: Handler = (s, me, args, ctx) => {
-  const { now } = ctx;
-  if (args.trim() && s.find(args.trim(), visible(s, me))?.container) return loot(s, me, args, ctx, "loot");
+  const { now, realNow } = ctx;
+  let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
+  if (a && s.find(a, visible(s, me))?.container) return loot(s, me, args, ctx, "loot");
   if (inFight(s, me, now)) return say("Not now!", me);
-  const cfg = s.config.explore;
-  const searched = ((me.attrs ??= {}).searched as Record<string, number> | undefined) ?? {};
-  me.attrs.searched = searched;
-  const last = searched[s.area.id];
-  if (last !== undefined && now - last < cfg.searchCooldownMinutes * MINUTE) {
-    return say("You've picked this place over recently. Explore somewhere else, or come back later.", me);
+  const busy = me.attrs?.searching as { until: number } | undefined;
+  if (busy) return say(`You're in the middle of a careful search (about ${Math.max(1, Math.ceil((busy.until - realNow) / 1000))} seconds left). 'stop' to give up.`, me);
+  if (!a) return new Out().to(me.id, showMenu(me, { title: `Search ${s.area.name} how?${scarcityNote(s, now) ? ` ${mk("sys", scarcityNote(s, now))}` : ""}`, options: searchMenu(s), hint: "Type a number, or 'search for <anything>' (wood, water, a lighter...)." }));
+  const careful = CAREFUL_WORDS.test(a);
+  CAREFUL_WORDS.lastIndex = 0;
+  const chop = a.startsWith("chop:");
+  a = a.replace(/^chop:/, "").replace(CAREFUL_WORDS, "").replace(QUICK_WORDS, "").replace(/\s+/g, " ").trim();
+  let target: SearchOpts["target"];
+  if (a) {
+    target = searchTarget(a);
+    if (!target) return say(`You're not sure what "${a.replace(/^for\s+/, "")}" would look like. Try 'search for wood', 'search for water', or just 'search'.`, me);
   }
-  searched[s.area.id] = now;
+  const cfg = s.config.explore;
   const out = new Out();
-  spendEnergy(s, me, cfg.energyCost, out);
-  out.room(`${me.name} rummages through the debris.`, me.id);
-  const d20 = s.rng.die(20);
-  // Searching together turns up more: each groupmate here adds +1.
+  spendEnergy(s, me, cfg.energyCost * (careful ? 2 : 1), out);
+  // Any search might turn up a hidden way.
   const help = s.groupmatesHere(me).length;
-  const foundExits = ((me.attrs.foundExits as string[] | undefined) ??= []);
+  const foundExits = ((me.attrs!.foundExits as string[] | undefined) ??= []);
+  const d20 = s.rng.die(20);
   for (const x of s.area.exits) {
     const key = `${s.area.id}:${x.dir}`;
-    if (!x.hidden || foundExits.includes(key) || d20 + mod(me.stats?.wits ?? 10) + help < x.hidden.dc) continue;
+    if (!x.hidden || foundExits.includes(key) || d20 + mod(me.stats?.wits ?? 10) + help + (careful ? 5 : 0) < x.hidden.dc) continue;
     foundExits.push(key);
     s.touch(me);
     out.to(me.id, mk("good", `You find a hidden way ${x.dir}${x.desc ? `: ${x.desc}` : ""}!`));
     out.event({ type: "take", at: now, actor: me.id, text: `${me.name} found a hidden way ${x.dir}` });
   }
-  if (d20 + mod(me.stats?.wits ?? 10) + help < cfg.findDc) {
-    return out.to(me.id, "You search for a while but turn up nothing useful.");
+  if (careful) {
+    const ms = cfg.carefulSeconds * 1000;
+    (me.attrs ??= {}).searching = { until: realNow + ms, total: ms, target, chop };
+    s.touch(me);
+    out.room(`${me.name} starts going through the place inch by inch.`, me.id);
+    return out.to(me.id, `You settle in for a careful search${target ? ` for ${target.kind === "resource" ? RESOURCES[target.id]!.label : TEMPLATES[target.id]!.name}` : ""}. It'll take about ${cfg.carefulSeconds} seconds. ('stop' to give up; a fight will interrupt you.)`);
   }
-  const tags = (s.area.tags ?? []).filter((t) => t.startsWith("loot:")).map((t) => t.slice(5));
-  if (s.area.tags?.includes("water")) tags.push("water");
-  if (s.area.outdoor && !tags.length) tags.push("wild");
-  const table = LOOT[s.rng.pick(tags) ?? "general"] ?? LOOT.general!;
-  const tpl = s.rng.pick(table)!;
-  const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(4) : 1;
-  const found = s.give(me, tpl, now, qty);
-  out.to(me.id, `You search${help ? " with your group" : ""} and find ${qty > 1 ? `${qty} ${found.name}` : found.name}!`);
-  out.event({ type: "take", at: now, actor: me.id, target: found.id, text: `${me.name} found ${found.name} while searching` });
+  out.room(chop ? `${me.name} chops and gathers wood.` : `${me.name} rummages through the debris.`, me.id);
+  out.merge(doSearch(s, me, { target, chop }, now));
   return out;
+};
+
+/** Careful searches that have run their time (or been interrupted). Called from the area tick. */
+export function finishSearches(s: AreaState, now: number, realNow: number): Out {
+  const out = new Out();
+  for (const p of s.onlinePlayers()) {
+    const st = p.attrs?.searching as { until: number; target?: SearchOpts["target"]; chop?: boolean } | undefined;
+    if (!st) continue;
+    if (inFight(s, p, now) || !isAwake(p, now)) {
+      delete p.attrs!.searching;
+      s.touch(p);
+      out.to(p.id, mk("warn", "Your search is interrupted!"));
+      continue;
+    }
+    if (st.until > realNow) continue;
+    delete p.attrs!.searching;
+    s.touch(p);
+    out.merge(doSearch(s, p, { target: st.target, careful: true, chop: st.chop }, now));
+  }
+  return out;
+}
+
+/** "stop": give up a careful search (or rest). */
+const stop: Handler = (s, me) => {
+  if (me.attrs?.searching) {
+    delete me.attrs.searching;
+    s.touch(me);
+    return say("You give up the search.", me);
+  }
+  if (me.conditions?.resting) return COMMANDS.wake!(s, me, "", { now: 0, realNow: 0 } as Ctx, "wake");
+  return say("You aren't doing anything to stop.", me);
+};
+
+/** "chop wood", "cut down a tree", "split logs": gather wood (a blade or hammer helps). */
+const chop: Handler = (s, me, args, ctx, verb) => {
+  const a = args.trim().toLowerCase().replace(/^(down|up)\s+/, "");
+  const r = a ? resourceFromWords(a) : "wood";
+  // "cut the dog", "hack at the raider": that's an attack.
+  if (r !== "wood" && STYLE_VERBS[verb]) return attackCmd(s, me, args, ctx, verb);
+  if (r !== "wood") return say(`You can't chop "${args.trim()}". To gather firewood: 'chop wood'.`, me);
+  return search(s, me, `chop:for wood${/carefully|thoroughly/.test(a) ? " carefully" : ""}`, ctx, "search");
+};
+
+/** "find water", "gather wood", "forage": search for something. */
+const find: Handler = (s, me, args, ctx, verb) => {
+  const a = args.trim();
+  if (!a) return search(s, me, verb === "forage" ? "for plants" : "", ctx, "search");
+  return search(s, me, `for ${a.replace(/^for\s+/i, "")}`, ctx, "search");
 };
 
 // ---------- Handling objects ----------
@@ -1037,7 +1109,8 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
   return true;
 }
 
-const take: Handler = (s, me, args, { now }) => {
+const take: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
   if (!what) return ask(me, "take", "Take what?");
@@ -1066,6 +1139,8 @@ const take: Handler = (s, me, args, { now }) => {
   if (!item) {
     const sc = !from ? findScenery(s, what) : undefined;
     if (sc) return say(`${capitalize(sc.name)} isn't something you can take.`, me);
+    // "gather wood", "get water": nothing lying here, so go and look for some.
+    if (!from && resourceFromWords(what)) return search(s, me, `for ${what}`, ctx, "search");
     const opts = namesOf(pool.filter((e) => e.kind === "item" && !e.fixed));
     return say(`You don't see "${what}"${from ? ` in ${from.name}` : " here"}.${opts.length ? `\n${mk("sys", `You could take: ${stackLabels(opts).join(", ")}.`)}` : ""}`, me);
   }
@@ -1889,7 +1964,8 @@ export const COMMANDS: Record<string, Handler> = {
   craft, make: craft, recipes,
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake,
-  search, forage: search, explore: search, scavenge: search,
+  search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
+  chop, cut: chop, fell: chop, split: chop, hack: chop, saw: chop, stop, cancel: stop,
   hunt, track: hunt, stalk: hunt,
   skin: carve, butcher: carve, carve, gut: carve, dress: carve,
   cook, roast: cook, grill: cook,

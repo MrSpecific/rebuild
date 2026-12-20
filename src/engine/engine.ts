@@ -5,7 +5,7 @@
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { npcTurn } from "./combat";
-import { arrive as arriveRaw, describeRoom, runCommand, type Ctx } from "./commands";
+import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -129,6 +129,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = advance(state, now);
   if (!state.onlinePlayers().length) return postprocess(state, out);
+  out.merge(finishSearches(state, now, realNow));
   // With someone downed here, hostiles that have nobody awake to fight tend to wander off.
   const downed = state.onlinePlayers().some((p) => !isAwake(p, now) && isAlive(p));
   if (downed) {

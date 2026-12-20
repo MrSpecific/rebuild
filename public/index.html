@@ -108,6 +108,7 @@
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
   #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--c-warn); }
   #cool.stunned { background: var(--bad); }
+  #cool.searching { background: var(--c-exits); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
   #picker.open { display: block; }
@@ -179,6 +180,7 @@
   <div id="status"></div>
   <button class="toggle" id="toggleTheme" type="button" title="Light or dark">Theme</button>
   <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide the map and inventory panel">Map &amp; pack</button>
+  <button class="toggle" id="logout" type="button" style="margin-left:0" title="Log out on this browser">Log out</button>
 </header>
 <div id="wrap">
   <div id="term">
@@ -258,7 +260,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const out = $("out"), input = $("line");
-  let token = sessionStorage.getItem("rebuild.token");
+  // The login lives in an HttpOnly cookie the page can't read; the server uses it for every call.
+  let token = "";
   let ws, retry = 0, closing = false;
   const history = [];
   let hpos = 0;
@@ -328,9 +331,9 @@
       return;
     }
     form.classList.add("cooling");
-    bar.className = coolWhy === "stunned" ? "stunned" : "";
+    bar.className = coolWhy === "stunned" ? "stunned" : coolWhy === "searching" ? "searching" : "";
     bar.style.width = `${Math.min(100, (left / coolTotal) * 100)}%`;
-    text.textContent = `${coolWhy === "stunned" ? "dazed" : "recovering"} ${(left / 1000).toFixed(1)}s`;
+    text.textContent = `${coolWhy === "stunned" ? "dazed" : coolWhy === "searching" ? "searching" : "recovering"} ${(left / 1000).toFixed(1)}s`;
     coolRaf = requestAnimationFrame(drawCool);
   }
 
@@ -630,7 +633,7 @@
 
   function connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { retry = 0; };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
@@ -705,8 +708,6 @@
     $("err").textContent = "";
     const res = await post("/api/login", { name: $("name").value.trim(), password: $("pw").value });
     if (!res.ok) { $("err").textContent = res.error || "Login failed."; return; }
-    token = res.token;
-    sessionStorage.setItem("rebuild.token", token);
     if (res.needsRegion) showRegions(res.regions);
     else start();
   });
@@ -764,8 +765,10 @@
   input.addEventListener("blur", () => setTimeout(closePicker, 150));
   input.addEventListener("keydown", (e) => {
     if (pick) {
-      if (e.key === "ArrowDown") { pickIdx = Math.min(pick.options.length - 1, pickIdx + 1); renderPicker(); e.preventDefault(); return; }
-      if (e.key === "ArrowUp") { pickIdx = Math.max(-1, pickIdx - 1); renderPicker(); e.preventDefault(); return; }
+      // The list sits above the input: Up moves into it (nearest first), Down comes back toward the input.
+      const last = pick.options.length - 1;
+      if (e.key === "ArrowUp") { pickIdx = pickIdx < 0 ? last : Math.max(0, pickIdx - 1); renderPicker(); e.preventDefault(); return; }
+      if (e.key === "ArrowDown") { if (pickIdx < 0) return; pickIdx = pickIdx >= last ? -1 : pickIdx + 1; renderPicker(); e.preventDefault(); return; }
       if (e.key === "Escape") { closePicker(); e.preventDefault(); return; }
       if (e.key === "Tab" || (e.key === "Enter" && pickIdx >= 0)) { choose(Math.max(0, pickIdx)); e.preventDefault(); return; }
     }
@@ -786,7 +789,18 @@
     else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); input.value = history[hpos] || ""; e.preventDefault(); }
   });
 
-  if (token) start();
+  // A saved login? Go straight in.
+  fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
+    if (!res.ok) return;
+    if (res.needsRegion) showRegions(res.regions);
+    else start();
+  }).catch(() => {});
+  $("logout").addEventListener("click", async () => {
+    closing = true;
+    try { ws && ws.close(); } catch {}
+    await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+    location.reload();
+  });
 })();
 </script>
 </body>

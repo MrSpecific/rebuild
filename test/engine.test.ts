@@ -234,13 +234,17 @@ describe("items", () => {
     expect(s.countOf(a.id, "filter_cartridge")).toBe(1);
   });
 
-  it("finds supplies by searching, once per area per cooldown", () => {
+  it("finds supplies by searching, until the place is picked clean", () => {
     const s = area("pharmacy", scripted([20]));
     const a = player(s, "Ana");
+    a.needs!.energy = 100;
     const before = s.contents(a.id).length;
-    handle(s, a.id, "search", ctx());
+    expect(seen(s, handle(s, a.id, "search", ctx()), a.id)).toContain("1) Quick look around");
+    handle(s, a.id, "1", ctx());
     expect(s.contents(a.id).length).toBeGreaterThan(before);
-    expect(seen(s, handle(s, a.id, "search", ctx(T0 + MINUTE)), a.id)).toContain("picked this place over");
+    let last = "";
+    for (let i = 0; i < 12; i++) { a.needs!.energy = 100; last = seen(s, handle(s, a.id, "search around", ctx(T0 + MINUTE)), a.id); }
+    expect(last).toContain("picked clean");
   });
 });
 

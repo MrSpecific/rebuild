@@ -91,8 +91,10 @@ function needsPenalty(state: AreaState, e: Entity): number {
 }
 
 /** Real ms until a player can attack again, and why (for the web UI's cooldown bar). */
-export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "stunned" } {
+export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "stunned" | "searching" } {
   const cc = state.config.combat;
+  const searching = e.attrs?.searching as { until: number; total: number } | undefined;
+  if (searching && searching.until > realNow) return { ms: searching.until - realNow, total: searching.total, why: "searching" };
   const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;
   const swing = Math.max(0, cc.attackCooldownMs - (realNow - last));
   const stun = Math.max(0, ((e.conditions?.stunnedUntil ?? 0) - gameNow) / state.config.time.scale);

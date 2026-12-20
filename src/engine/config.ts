@@ -76,8 +76,10 @@ export interface GameConfig {
     searchCooldownMinutes: number;
     /** d20 needed (plus wits modifier) to find something. */
     findDc: number;
-    /** Energy cost of a search. */
+    /** Energy cost of a search (doubled for a careful one). */
     energyCost: number;
+    /** Real seconds a careful search takes. */
+    carefulSeconds: number;
   };
   health: {
     /** HP regained per game hour while not starving. */
@@ -295,7 +297,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
   cooking: { campfireHours: 6 },
-  explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3 },
+  explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3, carefulSeconds: 20 },
   health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
   combat: {
     attackCooldownMs: 1500,

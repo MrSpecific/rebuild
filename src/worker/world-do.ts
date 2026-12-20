@@ -42,6 +42,8 @@ export interface RegionInfo {
   online: number;
 }
 
+export const SESSION_DAYS = 30;
+
 export class WorldDO extends DurableObject<Env> {
   private sql: SqlStorage;
 
@@ -65,6 +67,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   // ---------- Accounts ----------
+  // A login lasts SESSION_DAYS from its last use (the web client keeps it in an HttpOnly cookie).
 
   async login(name: string, password: string): Promise<LoginResult> {
     if (!NAME_RE.test(name ?? "")) return { ok: false, error: "Names are 2-16 letters (apostrophes and hyphens allowed)." };
@@ -106,8 +109,27 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   private sessionName(token: string): string | undefined {
-    const row = this.sql.exec<{ name: string }>("SELECT name FROM sessions WHERE token = ?", token ?? "").toArray()[0];
-    return row?.name;
+    const row = this.sql.exec<{ name: string; created: number }>("SELECT name, created FROM sessions WHERE token = ?", token ?? "").toArray()[0];
+    if (!row) return undefined;
+    if (Date.now() - row.created > SESSION_DAYS * 86_400_000) {
+      this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
+      return undefined;
+    }
+    return row.name;
+  }
+
+  /** Pick up a saved login (the session cookie): who, and whether they still need a region. Renews it. */
+  resume(token: string): LoginResult {
+    const name = this.sessionName(token);
+    if (!name) return { ok: false, error: "Not logged in." };
+    this.sql.exec("UPDATE sessions SET created = ? WHERE token = ?", Date.now(), token);
+    const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", name).toArray()[0];
+    const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", name).toArray()[0];
+    return { ok: true, token, name: acct?.display ?? name, needsRegion: !loc, regions: this.regions() };
+  }
+
+  logout(token: string): void {
+    this.sql.exec("DELETE FROM sessions WHERE token = ?", token ?? "");
   }
 
   /** Resolve a session token to a player and the area they are in. */

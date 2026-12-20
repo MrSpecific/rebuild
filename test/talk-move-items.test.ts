@@ -105,7 +105,7 @@ describe("moving around", () => {
     const a = player(s);
     expect(text(run(s, a, "look"))).not.toMatch(/\bdown\b/);
     expect(text(run(s, a, "down"))).toContain("can't go down");
-    expect(text(run(s, a, "search"))).toContain("hidden way down");
+    expect(text(run(s, a, "search around"))).toContain("hidden way down");
     expect(text(run(s, a, "look"))).toMatch(/\bdown\b/);
     expect(run(s, a, "down").transfers[0]?.to).toBe("crypt");
   });

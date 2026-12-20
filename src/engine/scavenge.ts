@@ -1,0 +1,250 @@
+/**
+ * Searching. Every area has things that are easy, medium and hard to find (its own `finds`, or
+ * defaults from its loot tags), plus resources (wood, water, plants...) you only turn up by
+ * looking for them on purpose. What's there runs out as people search, and comes back slowly.
+ *
+ * - A quick search ('search around') takes a moment.
+ * - A careful search ('search carefully') takes real time (the cooldown bar shows it), can be
+ *   interrupted by a fight, and rolls twice with a bonus: better odds of the hard-to-find.
+ * - 'search for wood', 'find water', 'chop wood', 'look for a lighter': aim at one thing.
+ *
+ * The roll: d20 + wits + 1 per groupmate here + familiarity with the place (up to +3) + bonuses,
+ * against easy 6 / medium 13 / hard 18. Dark places need a light (or take -4).
+ */
+import { HOUR } from "./config";
+import { TEMPLATES } from "./content";
+import { lightHere, toolBonus, toolsFor, wear } from "./interact";
+import { t as mk } from "./markup";
+import { type MenuOption } from "./menus";
+import { mod } from "./rng";
+import { AreaState, Out } from "./state";
+import type { AreaDef, Entity, Finds } from "./types";
+
+export type Tier = "easy" | "medium" | "hard";
+export const TIERS: Tier[] = ["hard", "medium", "easy"];
+export const DC: Record<Tier, number> = { easy: 6, medium: 13, hard: 18 };
+
+/** Default finds by loot tag. Areas can override any tier with `finds`. */
+export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" | "hard">>> = {
+  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "canned_food", "matches", "duct_tape", "nails"], hard: ["lighter", "flashlight", "backpack"] },
+  scrap: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
+  tools: { easy: ["nails", "wire", "scrap"], medium: ["rope", "pipe", "oil_can", "duct_tape"], hard: ["crowbar", "lockpick", "shovel"] },
+  supplies: { easy: ["rag", "paper", "canned_food"], medium: ["water_bottle", "bandage", "tarp", "matches"], hard: ["backpack", "flashlight"] },
+  medical: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage"] },
+  food: { easy: ["grain", "canned_food"], medium: ["jerky", "canned_food", "cooking_fat"], hard: ["jerky"] },
+  electronics: { easy: ["wire", "scrap"], medium: ["filter_cartridge", "duct_tape"], hard: ["flashlight"] },
+  weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm"], hard: ["crowbar", "ammo_9mm"] },
+  water: { easy: ["murky_water"], medium: ["water_bottle", "fishing_line"], hard: ["fishing_line"] },
+  wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs"], hard: ["flint"] },
+  fuel: { easy: ["firewood", "scrap"], medium: ["oil_can", "cooking_fat"], hard: ["fuel_can"] },
+  knowledge: { easy: ["paper", "charcoal"], medium: ["marker"], hard: ["spray_paint"] },
+  curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches"], hard: ["lighter"] },
+};
+
+/** Resources: what you get, and how hard each is to come by when you look for it. */
+export const RESOURCES: Record<string, { words: string[]; label: string; finds: { template: string; tier: Tier }[] }> = {
+  wood: { words: ["wood", "firewood", "sticks", "kindling", "timber", "logs", "log", "branches", "branch", "tree", "trees", "lumber", "planks", "plank", "boards"], label: "wood", finds: [{ template: "firewood", tier: "easy" }, { template: "plank", tier: "medium" }] },
+  water: { words: ["water", "drink", "drinking water", "something to drink", "rainwater"], label: "water", finds: [{ template: "murky_water", tier: "easy" }, { template: "water_bottle", tier: "medium" }] },
+  plants: { words: ["plants", "greens", "food", "forage", "berries", "edibles", "weeds", "leaves", "mushrooms", "nettles"], label: "edible plants", finds: [{ template: "wild_greens", tier: "easy" }] },
+  medicine: { words: ["medicine", "meds", "medical", "herbs", "yarrow", "first aid", "bandages"], label: "medicine", finds: [{ template: "medicinal_herbs", tier: "medium" }, { template: "bandage", tier: "hard" }] },
+  metal: { words: ["metal", "scrap", "salvage", "iron", "steel"], label: "scrap metal", finds: [{ template: "scrap", tier: "easy" }, { template: "pipe", tier: "medium" }] },
+  wire: { words: ["wire", "copper", "cable", "cables"], label: "wire", finds: [{ template: "wire", tier: "easy" }] },
+  cloth: { words: ["cloth", "rags", "rag", "fabric", "clothes", "sheets"], label: "cloth", finds: [{ template: "rag", tier: "easy" }, { template: "tarp", tier: "medium" }] },
+  fuel: { words: ["fuel", "oil", "diesel", "gas", "petrol", "gasoline", "grease"], label: "fuel", finds: [{ template: "cooking_fat", tier: "medium" }, { template: "oil_can", tier: "medium" }, { template: "fuel_can", tier: "hard" }] },
+  paper: { words: ["paper", "books", "pages", "newspaper"], label: "paper", finds: [{ template: "paper", tier: "easy" }] },
+  glass: { words: ["glass", "shards", "shard"], label: "glass", finds: [{ template: "glass_shard", tier: "easy" }] },
+  bones: { words: ["bone", "bones"], label: "bones", finds: [{ template: "bone", tier: "medium" }] },
+  stone: { words: ["stone", "stones", "flint", "rock", "rocks"], label: "flint", finds: [{ template: "flint", tier: "hard" }] },
+  fire: { words: ["fire", "lighter", "matches", "something to light a fire"], label: "a way to make fire", finds: [{ template: "matches", tier: "medium" }, { template: "lighter", tier: "hard" }] },
+};
+
+/** Which resources an area has, from its tags (areas can list their own). */
+export function resourcesOf(a: AreaDef): string[] {
+  if (a.finds?.resources) return Object.keys(a.finds.resources);
+  const tags = new Set(a.tags ?? []);
+  const loot = (t: string) => tags.has(`loot:${t}`);
+  const out: string[] = [];
+  if (a.outdoor || loot("supplies") || loot("scrap") || tags.has("shelter")) out.push("wood");
+  if (tags.has("water")) out.push("water");
+  if (a.outdoor && (tags.has("wild") || tags.has("water"))) out.push("plants", "bones", "stone");
+  if (a.outdoor && tags.has("wild")) out.push("medicine");
+  if (loot("medical")) out.push("medicine");
+  if (loot("scrap") || loot("tools") || loot("electronics") || loot("weapons")) out.push("metal", "wire");
+  if (!a.outdoor || loot("supplies")) out.push("cloth", "paper");
+  if (!tags.has("wild")) out.push("glass");
+  if (loot("tools") || loot("scrap") || loot("fuel") || tags.has("fire")) out.push("fuel");
+  if (loot("general") || loot("supplies") || loot("curios") || tags.has("fire")) out.push("fire");
+  return [...new Set(out)];
+}
+
+/** Templates for a resource here. */
+function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[] {
+  const own = a.finds?.resources?.[r];
+  if (own) return own.map((template, i) => ({ template, tier: (["easy", "medium", "hard"] as Tier[])[Math.min(i, 2)]! }));
+  return RESOURCES[r]?.finds ?? [];
+}
+
+/** The area's easy/medium/hard lists. */
+export function findsOf(a: AreaDef): Record<Tier, string[]> {
+  const tags = (a.tags ?? []).filter((t) => t.startsWith("loot:")).map((t) => t.slice(5));
+  if (a.tags?.includes("water")) tags.push("water");
+  if (a.outdoor && (a.tags?.includes("wild") || !tags.length)) tags.push("wild");
+  if (!tags.length) tags.push("general");
+  const merged: Record<Tier, string[]> = { easy: [], medium: [], hard: [] };
+  for (const t of tags) for (const tier of ["easy", "medium", "hard"] as Tier[]) merged[tier].push(...(FIND_TABLES[t]?.[tier] ?? []));
+  for (const tier of ["easy", "medium", "hard"] as Tier[]) if (a.finds?.[tier]) merged[tier] = a.finds[tier]!;
+  return merged;
+}
+
+/** A resource from what the player typed ("firewood", "something to drink"). */
+export function resourceFromWords(q: string): string | undefined {
+  const w = q.toLowerCase().replace(/^(some|any|a|an|the|for)\s+/g, "").trim();
+  for (const [id, r] of Object.entries(RESOURCES)) if (r.words.includes(w) || id === w) return id;
+  for (const [id, r] of Object.entries(RESOURCES)) if (r.words.some((x) => w.split(/\s+/).includes(x))) return id;
+  return undefined;
+}
+
+// ---------- What's left ----------
+
+const CAP: Record<string, number> = { easy: 6, medium: 3, hard: 1, res: 5 };
+const REGROW: Record<string, number> = { easy: 1, medium: 0.3, hard: 0.04, res: 0.5 };
+
+function poolKind(key: string): string {
+  return key.startsWith("res:") ? "res" : key.slice(5);
+}
+
+/** Bring the pools up to date (lazy regrowth) and return what's left for a key. */
+export function left(s: AreaState, key: string, now: number): number {
+  const last = s.poolsAt ?? now;
+  const hours = Math.max(0, (now - last) / HOUR);
+  if (hours > 0) {
+    for (const k of Object.keys(s.pools)) s.pools[k] = Math.min(CAP[poolKind(k)]!, s.pools[k]! + REGROW[poolKind(k)]! * hours);
+  }
+  s.poolsAt = now;
+  return s.pools[key] ?? CAP[poolKind(key)]!;
+}
+
+function take(s: AreaState, key: string, now: number): void {
+  s.pools[key] = Math.max(0, left(s, key, now) - 1);
+}
+
+// ---------- Searching ----------
+
+export interface SearchOpts {
+  /** A resource id or an item template to look for. */
+  target?: { kind: "resource" | "item"; id: string };
+  careful?: boolean;
+  /** Chopping wood: a blade or hammer helps. */
+  chop?: boolean;
+}
+
+function familiarity(me: Entity, area: string): number {
+  const n = ((me.attrs?.searchCount as Record<string, number> | undefined) ?? {})[area] ?? 0;
+  return Math.min(3, Math.floor(n / 2));
+}
+
+function bump(s: AreaState, me: Entity): void {
+  const c = (((me.attrs ??= {}).searchCount as Record<string, number> | undefined) ??= {});
+  c[s.area.id] = (c[s.area.id] ?? 0) + 1;
+  s.touch(me);
+}
+
+function roll(s: AreaState, me: Entity, bonus: number): number {
+  return s.rng.die(20) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
+}
+
+function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
+  const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(tpl === "dollars" ? 12 : 3) : 1;
+  const got = s.give(me, tpl, now, qty);
+  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${got.name}` : got.name}!`));
+  out.event({ type: "take", at: now, actor: me.id, target: got.id, text: `${me.name} found ${got.name} while searching` });
+  return got;
+}
+
+/** One search. The caller handles energy, fights and timing. */
+export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number): Out {
+  const out = new Out();
+  const a = s.area;
+  const help = s.groupmatesHere(me).length;
+  bump(s, me);
+  const dark = !lightHere(s) ? " (It's dark: a light would help.)" : "";
+  const careful = opts.careful ? 5 : 0;
+  const rolls = opts.careful ? 2 : 1;
+
+  if (opts.target) {
+    // Looking for one thing.
+    let candidates: { template: string; tier: Tier; key: string }[];
+    if (opts.target.kind === "resource") {
+      const r = opts.target.id;
+      if (!resourcesOf(a).includes(r)) {
+        const here = resourcesOf(a).map((x) => RESOURCES[x]!.label);
+        return out.to(me.id, `You won't find ${RESOURCES[r]?.label ?? r} around here.${here.length ? ` This place might give up: ${here.join(", ")}.` : ""}`);
+      }
+      candidates = resourceFinds(a, r).map((f) => ({ ...f, key: `res:${r}` }));
+    } else {
+      const f = findsOf(a);
+      const tier = (["easy", "medium", "hard"] as Tier[]).find((t) => f[t].includes(opts.target!.id));
+      const viaRes = Object.keys(RESOURCES).filter((r) => resourcesOf(a).includes(r)).flatMap((r) => resourceFinds(a, r).filter((x) => x.template === opts.target!.id).map((x) => ({ ...x, key: `res:${r}` })));
+      candidates = tier ? [{ template: opts.target.id, tier, key: `tier:${tier}` }] : viaRes;
+      if (!candidates.length) {
+        const name = TEMPLATES[opts.target.id]?.name ?? opts.target.id;
+        const likely = [...new Set([...f.easy, ...f.medium])].slice(0, 5).map((id) => TEMPLATES[id]?.name ?? id);
+        return out.to(me.id, `You doubt you'll find ${name} here.${likely.length ? ` You might turn up ${likely.join(", ")}.` : ""}`);
+      }
+    }
+    // A blade or a hammer makes short work of chopping wood.
+    let toolB = 0;
+    if (opts.chop) {
+      const tool = toolsFor(s, me, "blade")[0] ?? toolsFor(s, me, "hammer")[0];
+      if (tool) { toolB = toolBonus(2); wear(s, me, tool, out); }
+    }
+    // Hardest first: a good roll gets the better thing.
+    const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
+    let best = -99;
+    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB));
+    const hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
+    if (!hit) {
+      const empty = sorted.every((c) => left(s, c.key, now) < 1);
+      return out.to(me.id, empty
+        ? `Somebody has picked this place clean of that. Give it time, or try somewhere else.`
+        : `You look${help ? " together" : ""} for a while, but come up empty.${dark}${opts.careful ? "" : " A careful search ('search carefully') would turn up more."}`);
+    }
+    take(s, hit.key, now);
+    giveFound(s, me, hit.template, now, out, opts.chop ? "You chop and gather" : "You find");
+    return out;
+  }
+
+  // A general search: the best tier the roll reaches that still has something left.
+  const f = findsOf(a);
+  let finds = 0;
+  for (let i = 0; i < rolls; i++) {
+    const r = roll(s, me, careful);
+    const tier = TIERS.find((t) => r >= DC[t] && f[t].length && left(s, `tier:${t}`, now) >= 1);
+    if (!tier) continue;
+    take(s, `tier:${tier}`, now);
+    const tpl = s.rng.pick(f[tier])!;
+    giveFound(s, me, tpl, now, out, tier === "hard" ? "Tucked well out of sight, you find" : "You find");
+    finds++;
+  }
+  if (!finds) {
+    const empty = TIERS.every((t) => left(s, `tier:${t}`, now) < 1);
+    out.to(me.id, empty ? "This place has been picked clean. It'll be worth another look in a while." : `You search${help ? " together" : ""} but turn up nothing useful.${dark}`);
+  }
+  return out;
+}
+
+/** The search menu: quick, careful, and the resources this place has. */
+export function searchMenu(s: AreaState): MenuOption[] {
+  const opts: MenuOption[] = [
+    { label: "Quick look around (a moment)", cmd: "search around" },
+    { label: "Careful search (takes a while, better finds)", cmd: "search carefully" },
+  ];
+  for (const r of resourcesOf(s.area).slice(0, 6)) opts.push({ label: `Look for ${RESOURCES[r]!.label}`, cmd: `search for ${r}` });
+  return opts;
+}
+
+/** What's left here, in words (for 'search' and admins). */
+export function scarcityNote(s: AreaState, now: number): string {
+  const easy = left(s, "tier:easy", now);
+  return easy < 1 ? "This place looks picked over." : easy < 3 ? "Someone has been through here recently." : "";
+}
