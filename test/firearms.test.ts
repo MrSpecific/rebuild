@@ -45,7 +45,7 @@ describe("real-world firearm catalog", () => {
     for (const kind of AMMO_IDS) s.give(me, kind, NOW, 3);
     expect(text(`inspect ${tpl.keywords[0]}`)).toContain("(3 carried)");
     const result = attack(s, me, target(), NOW, { style: "shoot" });
-    expect(result.events.find(e => e.type === "hit")?.data).toMatchObject({ weapon: id, style: "shoot", type: "pierce" });
+    expect(result.events.find(e => e.type === "attack")?.data).toMatchObject({ weapon: id, style: "shoot", type: "ballistic" });
     for (const kind of AMMO_IDS) expect(s.countOf(me.id, kind)).toBe(kind === ammo ? 2 : 3);
     expect(gun.weapon!.damage).not.toBe(tpl.weapon!.damage);
     expect(FIREARMS[id]).toEqual(original);
@@ -98,6 +98,22 @@ describe("real-world firearm catalog", () => {
     expect(TEMPLATES.ammo_9mm!.attrs!.tags).toContain("currency");
   });
 
+  it.each([
+    ["12 gauge shells", "ammo_12g"], ["5.56 rounds", "ammo_556"],
+    ["22 lr rounds", "ammo_22lr"], [".308 rounds", "ammo_308"],
+  ])("understands '%s' as ammunition rather than a quantity or duplicate selector", (query, id) => {
+    const { s, me, text } = setup();
+    s.spawn("scavenger", { area: s.area.id }, NOW);
+    s.give(me, "dollars", NOW, 1000);
+    expect(text(`buy ${query} with cash`)).toContain("You buy");
+    expect(s.countOf(me.id, id!)).toBe(1);
+    expect(text(`inspect ${query}`)).toContain(TEMPLATES[id!]!.desc);
+    expect(text(`drop ${query}`)).toContain("You drop");
+    expect(s.countOf(me.id, id!)).toBe(0);
+    expect(text(`buy 2 ${query} with cash`)).toContain("You buy 2 x");
+    expect(s.countOf(me.id, id!)).toBe(2);
+  });
+
   it("uses modest blunt damage when ammunition is missing or a gun is used to bash", () => {
     function strike(style: "shoot" | "bash", supply: boolean) {
       const { s, me, target } = setup();
@@ -106,7 +122,7 @@ describe("real-world firearm catalog", () => {
       if (supply) s.give(me, "ammo_308", NOW, 3);
       s.give(me, "ammo_9mm", NOW, 7);
       const out = attack(s, me, target(), NOW, { style });
-      return { data: out.events.find(e => e.type === "hit")!.data!, s, me, out };
+      return { data: out.events.find(e => e.type === "attack")!.data!, s, me, out };
     }
     const empty = strike("shoot", false), bash = strike("bash", true), shot = strike("shoot", true);
     expect(empty.data).toMatchObject({ style: "bash", type: "blunt" });

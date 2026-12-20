@@ -1,7 +1,7 @@
 import type { Template } from "./content";
 
 function ammunition(name: string, keywords: string[], weight: number, value: number): Template {
-  return { kind: "item", name, keywords, desc: `Salvaged ${name}, counted individually.`,
+  return { kind: "item", name, keywords: [...new Set([...keywords, name.toLowerCase().replace(/^\./, ""), "ammo"])], desc: `Salvaged ${name}, counted individually.`,
     item: { weight, value, qty: 1 }, attrs: { tags: ["ammo"] } };
 }
 
@@ -17,8 +17,7 @@ export const AMMUNITION: Record<string, Template> = {
 
 function firearm(name: string, keywords: string[], desc: string, ammo: string, damage: string, accuracy: number, weight: number, value: number): Template {
   return { kind: "item", name, keywords, desc, item: { weight, value },
-    weapon: { damage, accuracy, ranged: true, ammo, styles: ["shoot", "bash"] },
-    attrs: { tags: ["firearm"] } };
+    weapon: { damage, accuracy, ranged: true, ammo, styles: ["shoot", "bash"] } };
 }
 
 /** Real model names/chamberings; all numbers are game balance, not real performance. */

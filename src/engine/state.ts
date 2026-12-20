@@ -440,7 +440,7 @@ const ORDINALS: Record<string, number> = {
 export function parseQuery(query: string): { nth: number; words: string[]; q: string; raw: string } {
   let q = query.trim().toLowerCase();
   let nth = 1;
-  const dot = /^(\d+)\.(.+)$/.exec(q);
+  const dot = /^(\d+)\.([^\d].*)$/.exec(q);
   if (dot) {
     nth = Number(dot[1]);
     q = dot[2]!;
@@ -476,13 +476,13 @@ function wordHits(e: Entity, name: string, w: string): boolean {
  * name word, 2 every word is a prefix ("fish" of "fishing"), 1 only with a typo, 0 no match.
  */
 export function matchTier(e: { name: string; keywords: string[] }, query: string): number {
-  const { q, words } = parseQuery(query);
+  const { q, raw, words } = parseQuery(query);
   if (!q) return 0;
   const name = e.name.toLowerCase();
   const bare = name.replace(/^(a|an|the|some)\s+/, "");
-  if (name === q || bare === q) return 6;
-  if (e.keywords[0] === q) return 5;
-  if (e.keywords.includes(q)) return 4;
+  if (name === raw || bare === raw || name === q || bare === q) return 6;
+  if (e.keywords[0] === raw || e.keywords[0] === q) return 5;
+  if (e.keywords.includes(raw) || e.keywords.includes(q)) return 4;
   const nameWords = bare.split(/[^a-z0-9]+/).filter(Boolean);
   const whole = (w: string) => {
     const forms = [w, w.replace(/es$/, ""), w.replace(/s$/, "")];

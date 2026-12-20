@@ -2475,10 +2475,12 @@ const buy: Handler = (s, me, args, { now }) => {
   if (!t) return say("There's nobody here to trade with.", me);
   restock(s, t, now);
   const { rest, currency } = splitCurrency(args, "with");
-  const m = /^(\d+)\s+(.+)$/.exec(rest);
+  // Calibers such as '12 gauge shells' can start with a number, too.
+  const namedWare = wareOf(t, rest);
+  const m = namedWare ? null : /^(\d+)\s+(.+)$/.exec(rest);
   const qty = m ? Math.min(20, Number(m[1])) : 1;
   if (qty < 1) return say("Buy at least one item.", me);
-  const id = wareOf(t, m ? m[2]! : rest);
+  const id = namedWare ?? wareOf(t, m ? m[2]! : rest);
   if (!id && (m ? m[2]! : rest).startsWith("#")) return say("That item is no longer offered here.", me);
   if (!id) return wareMiss(s, me, t, m ? m[2]! : rest, m ? `buy ${qty}` : "buy", now, currency);
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);

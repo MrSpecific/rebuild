@@ -275,6 +275,11 @@ modifier minus armour bulk. Damage is a dice expression minus armour soak; a
 natural 20 is a critical. Ranged weapons use ammo and suffer in storms.
 Helpless (unconscious or bound) targets are hit automatically.
 
+The [firearm catalog](FIREARMS.md) adds named real-world pistols, revolvers,
+shotguns, and rifles with matching ammunition, search/loot availability, and
+trader stock. Inspection shows ammo requirements and carried rounds. All combat
+numbers are game balance values; gun bashes use blunt melee damage.
+
 - **NPCs never kill players.** At 0 HP a player is **downed** for 10 game minutes, NPCs leave them alone, and a friend can `revive` them at half HP.
 - **NPCs die** and leave a corpse holding their belongings. `subdue` knocks them out instead, so they can be tied up, questioned (later, by the GM) or let go.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
