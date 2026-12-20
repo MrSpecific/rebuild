@@ -41,6 +41,7 @@ export const OAKS: AreaDef[] = [
     ],
     spawns: [
       { template: "rabbit", max: 3, respawnMinutes: 30, wildlife: { capacity: 8 } },
+      { template: "heron", max: 2, respawnMinutes: 45, wildlife: { capacity: 6 } },
       { template: "deer", max: 1, respawnMinutes: 90, wildlife: { capacity: 2 } },
     ],
     tags: ["wild", "water"],
@@ -145,7 +146,10 @@ export const OAKS: AreaDef[] = [
     id: "pdx_antique_row", name: "Sellwood Antique Row", outdoor: false,
     desc: "A row of old storefronts on SE 13th, crammed with antiques: brass lamps, oak furniture, cast-iron pans, hand " +
       "tools, butter churns. Before the end it was all decoration. Now half of it is useful again, and the scavengers know it.",
-    exits: [{ dir: "west", to: "pdx_sellwood_bridge", desc: "down to the Sellwood Bridge" }],
+    exits: [
+      { dir: "west", to: "pdx_sellwood_bridge", desc: "down to the Sellwood Bridge" },
+      { dir: "northeast", to: "pdx_crystal_springs", kind: "road", desc: "up SE 28th toward Reed College" },
+    ],
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 90 }],
     tags: ["shelter", "loot:tools", "loot:curios"],
     scenery: [
@@ -161,6 +165,7 @@ export const OAKS: AreaDef[] = [
     exits: [{ dir: "east", to: "pdx_oaks_bottom", kind: "boat", desc: "the canoe back across Holgate Channel" }],
     spawns: [
       { template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
+      { template: "heron", max: 2, respawnMinutes: 45, wildlife: { capacity: 6 } },
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 5 } },
     ],
     tags: ["wild", "water", "loot:scrap"],

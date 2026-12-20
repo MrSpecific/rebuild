@@ -20,22 +20,12 @@ export const EASTSIDE: AreaDef[] = [
       { dir: "south", to: "pdx_springwater", kind: "trail", desc: "the Springwater Corridor trail" },
     ],
     spawns: [
+      { template: "pdx_curator", max: 1, respawnMinutes: 30 },
       { template: "scavenger", max: 1, respawnMinutes: 60 },
       { template: "survivor", max: 1, respawnMinutes: 60 },
     ],
     tags: ["hub", "shelter", "fire", "jobs", "loot:electronics", "loot:tools"],
     scenery: [
-      {
-        name: "the curator", keywords: ["curator", "tinkerer", "engineer", "director"],
-        desc: "Safety goggles pushed up into grey hair, a tool belt over a museum volunteer's vest. They are rarely without a soldering iron.",
-        talk: [
-          "\"Welcome to OMSI. We fix things. Bring us copper wire, batteries, anything with a motor, and we'll trade fair.\"",
-          "\"The sub? USS Blueback. Last diesel boat the Navy built. Her batteries are long dead, but she's the driest bunk on the river.\"",
-          "\"The Springwater runs south along the river to Oaks Bottom. Herons, a mausoleum with a mural on it, and the old amusement park. People live in the roller rink.\"",
-          "\"Somebody keeps trying to light the GO BY TRAIN sign over Union Station. If you do it, we'll see it from here.\"",
-          "\"Mount Tabor's east, an hour's walk. A volcano with reservoirs on it. Best water in the city, if you get there before the dogs.\"",
-        ],
-      },
       { name: "the Turbine Hall", keywords: ["hall", "turbine", "benches", "workbenches", "motors"], desc: "A high brick hall where the power plant's turbines stood. Now it's the city's best workshop: lathes, vises, a forge in an oil drum." },
       { name: "the planetarium", keywords: ["planetarium", "dome", "stars"], desc: "A dark dome. Once a month they run the old projector off a bicycle generator, and the whole camp comes to see the stars without the clouds." },
     ],
@@ -67,7 +57,10 @@ export const EASTSIDE: AreaDef[] = [
       { dir: "south", to: "pdx_omsi", kind: "trail", desc: "along the river to OMSI" },
       { dir: "west", to: "pdx_waterfront", kind: "boat", desc: "the rope ferry across the river", fare: { template: "scrap", qty: 1 } },
     ],
-    spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 90 }],
+    spawns: [
+      { template: "feral_dog", max: 1, respawnMinutes: 90 },
+      { template: "heron", max: 2, respawnMinutes: 60, wildlife: { capacity: 4 } },
+    ],
     tags: ["water", "loot:scrap"],
     scenery: [
       { name: "the floating walkway", keywords: ["walkway", "pontoons", "dock", "floating"], desc: "Concrete pontoons chained together. When the river runs high it bucks like a boat." },
@@ -100,11 +93,12 @@ export const EASTSIDE: AreaDef[] = [
     id: "pdx_eastside_industrial", name: "Central Eastside Warehouses", outdoor: true,
     desc: "Blocks of brick warehouses and loading docks, the old produce row and the breweries and furniture shops that " +
       "came after. Doors are rolled half up on dark interiors. The Rust Gang paint their mark on everything they've cleared. " +
-      "East, Hawthorne Boulevard runs off toward Mount Tabor.",
+      "East, Hawthorne Boulevard runs off through Ladd's Addition toward Mount Tabor; west, the Hawthorne Bridge crosses the river.",
     exits: [
       { dir: "north", to: "pdx_burnside_skatepark", desc: "back toward the bridge" },
       { dir: "southwest", to: "pdx_omsi", desc: "toward OMSI and the river" },
-      { dir: "east", to: "pdx_mt_tabor", kind: "overland", overland: { hours: 1 }, desc: "Hawthorne Boulevard, east to Mount Tabor" },
+      { dir: "east", to: "pdx_ladds", desc: "SE Hawthorne, toward Ladd's Addition" },
+      { dir: "west", to: "pdx_hawthorne_bridge", desc: "the east end of the Hawthorne Bridge" },
     ],
     spawns: [
       { template: "raider", max: 2, respawnMinutes: 60 },
@@ -177,11 +171,12 @@ export const EASTSIDE: AreaDef[] = [
     id: "pdx_rose_quarter", name: "The Rose Quarter", outdoor: true,
     desc: "Two arenas by the river: the glass box of the old Memorial Coliseum and the big curved one beside it. The Rust Gang " +
       "have made the Coliseum their hall, with sheet-metal walls between its glass panes. The Steel Bridge crosses west; " +
-      "the Lloyd Center mall is east.",
+      "the Lloyd Center mall is east, and Williams Avenue runs north.",
     exits: [
       { dir: "west", to: "pdx_steel_bridge", desc: "onto the Steel Bridge" },
       { dir: "south", to: "pdx_burnside_skatepark", desc: "south toward the Burnside Bridge" },
       { dir: "east", to: "pdx_lloyd_center", desc: "east to the Lloyd Center" },
+      { dir: "north", to: "pdx_mississippi", kind: "road", desc: "up Williams Avenue to North Portland" },
     ],
     spawns: [{ template: "raider", max: 3, respawnMinutes: 45 }],
     tags: ["loot:weapons", "loot:scrap", "dangerous"],
@@ -215,13 +210,13 @@ export const EASTSIDE: AreaDef[] = [
       "its west side behind iron fences and Victorian gatehouses. The water is the best in the city. Deer browse the slopes, " +
       "and a path climbs to the summit.",
     exits: [
-      { dir: "west", to: "pdx_eastside_industrial", kind: "overland", overland: { hours: 1 }, desc: "Hawthorne Boulevard back toward the river" },
+      { dir: "west", to: "pdx_hawthorne_blvd", kind: "road", desc: "down the hill to Hawthorne Boulevard" },
       { dir: "up", to: "pdx_tabor_summit", kind: "trail", desc: "the path to the summit" },
     ],
     spawns: [
       { template: "deer", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } },
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 6 } },
-      { template: "feral_dog", max: 1, respawnMinutes: 90 },
+      { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
     ],
     tags: ["water", "wild"],
     scenery: [

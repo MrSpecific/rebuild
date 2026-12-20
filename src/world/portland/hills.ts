@@ -37,20 +37,12 @@ export const HILLS: AreaDef[] = [
       { dir: "southwest", to: "pdx_zoo", kind: "road", desc: "Kingston Drive, toward the zoo" },
       { dir: "north", to: "pdx_pittock", kind: "trail", desc: "the Wildwood Trail north to Pittock Mansion" },
     ],
-    spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
+    spawns: [
+      { template: "pdx_rosarian", max: 1, respawnMinutes: 30 },
+      { template: "survivor", max: 2, respawnMinutes: 60 },
+    ],
     tags: ["hub", "fire", "shelter", "wild"],
     scenery: [
-      {
-        name: "the head Rosarian", keywords: ["rosarian", "rosarians", "gardener", "commune", "elder"],
-        desc: "Straw hat, white coat gone grey, secateurs in a holster. They speak softly, and everybody listens.",
-        talk: [
-          "\"Welcome to the Rose Garden. The roses were here first. We just weed around them.\"",
-          "\"Rose hips make good tea in winter. Pick from the wild beds, not the test beds. Some of those varieties are the last of their kind.\"",
-          "\"The zoo's south-west. Most of the animals got out. Most.\"",
-          "\"There's a station under the zoo, the deepest in the country. Don't go down without a light.\"",
-          "\"Pittock Mansion's up the trail. Someone's holding it, and they don't like visitors. The view's worth the risk, they say.\"",
-        ],
-      },
       { name: "the roses", keywords: ["roses", "rose", "bushes", "thorns", "hips"], desc: "Every colour of rose, thousands of them, gone leggy and wild. In winter the hips glow red.",
         actions: [{ verbs: ["take", "search"], label: "Pick rose hips", text: "You pick a handful of rose hips. Tart, and full of whatever keeps scurvy away.", give: { template: "wild_greens" }, once: "player", every: 12 }] },
       { name: "the amphitheatre", keywords: ["amphitheatre", "amphitheater", "stage", "terraces"], desc: "Grassy stone terraces facing a little stage. The Rosarians meet here at dusk." },
@@ -200,7 +192,9 @@ export const HILLS: AreaDef[] = [
     ],
     spawns: [
       { template: "deer", max: 2, respawnMinutes: 90, wildlife: { capacity: 4 } },
+      { template: "elk", max: 1, respawnMinutes: 240, wildlife: { capacity: 2 } },
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 6 } },
+      { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
     ],
     tags: ["wild"],
     flammable: true,

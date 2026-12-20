@@ -10,7 +10,7 @@ export const DOWNTOWN: AreaDef[] = [
   pdx(Z, 45.5189, -122.6793, {
     id: "pdx_pioneer_square", name: "Pioneer Courthouse Square", outdoor: true, safe: true,
     desc: "Portland's old living room: a city block of red brick stepped down like an amphitheatre. Tents and tarps fill " +
-      "the terraces now, and cookfires smoke where the coffee kiosk stood. A steward with a clipboard keeps the peace. " +
+      "the terraces now, and cookfires smoke where the coffee kiosk stood. The Square's steward keeps the peace. " +
       "A brass and steel contraption on a column, the Weather Machine, still points at the sky. The old courthouse " +
       "stands across Sixth Avenue to the east, and a stair leads down under the steps.",
     exits: [
@@ -22,22 +22,12 @@ export const DOWNTOWN: AreaDef[] = [
       { dir: "down", to: "pdx_square_vault", desc: "the stair under the steps" },
     ],
     spawns: [
+      { template: "pdx_steward", max: 1, respawnMinutes: 30 },
       { template: "survivor", max: 2, respawnMinutes: 60 },
       { template: "scavenger", max: 1, respawnMinutes: 60 },
     ],
     tags: ["hub", "fire", "jobs"],
     scenery: [
-      {
-        name: "the steward", keywords: ["steward", "clipboard", "organiser", "organizer"],
-        desc: "A wiry figure in a rain shell gone white at the seams, clipboard under one arm, whistle on a lanyard. They know every tent on the square.",
-        talk: [
-          "\"Welcome to the Square. No fighting on the bricks, cook where it's marked, and sign the list if you're staying.\"",
-          "\"Old Town's north-east, past the gate. Market's under the Burnside Bridge on weekends, and most days now.\"",
-          "\"Powell's is north-west. The books are still there. Nobody could carry them all.\"",
-          "\"If you're heading up into the hills, go by the Park Blocks and the Vista Bridge. Don't take the MAX tunnel. Just don't.\"",
-          "\"Rain? This is Portland. It rained before the end and it'll rain after us.\"",
-        ],
-      },
       {
         name: "the Weather Machine", keywords: ["machine", "weather", "column", "contraption", "sculpture"],
         desc: "A tall column topped with a sphere, built long ago to forecast the next day: a sun for clear skies, a blue heron for drizzle, a dragon for storms. Someone has rigged a crank at its base.",
@@ -123,6 +113,8 @@ export const DOWNTOWN: AreaDef[] = [
       "carved with book spines stands by the door, and a stair climbs to the Pearl Room and the Rare Book Room.",
     exits: [
       { dir: "southeast", to: "pdx_pioneer_square", desc: "down Burnside toward the Square" },
+      { dir: "north", to: "pdx_tanner_springs", desc: "north into the Pearl District" },
+      { dir: "west", to: "pdx_brewery_blocks", desc: "across Burnside to the Brewery Blocks" },
       { dir: "up", to: "pdx_rare_books", kind: "door", desc: "the locked Rare Book Room", requires: "unlock" },
     ],
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 120 }],
@@ -211,6 +203,7 @@ export const DOWNTOWN: AreaDef[] = [
       { dir: "east", to: "pdx_steel_bridge", desc: "the tracks to the Steel Bridge" },
       { dir: "up", to: "pdx_clock_tower", kind: "climb", desc: "the clock tower ladder" },
       { dir: "west", to: "pdx_witch_castle", kind: "overland", overland: { hours: 1 }, desc: "NW Thurman and the long climb up Balch Creek" },
+      { dir: "southwest", to: "pdx_tanner_springs", desc: "into the Pearl District" },
     ],
     spawns: [
       { template: "scavenger", max: 1, respawnMinutes: 90 },
@@ -318,16 +311,18 @@ export const DOWNTOWN: AreaDef[] = [
     id: "pdx_waterfront", name: "Tom McCall Waterfront Park", outdoor: true,
     desc: "A long lawn along the seawall, gone to meadow. Cherry trees still flower in spring along the Japanese American " +
       "Historical Plaza, where stones carved with poems stand in the grass. The Salmon Street Springs fountain is dry. " +
-      "A rope ferry crosses the river to the Eastbank Esplanade, and the path runs south under the Hawthorne Bridge.",
+      "A rope ferry crosses the river to the Eastbank Esplanade; the Hawthorne Bridge climbs off to the south-east, and the path runs on south beneath it.",
     exits: [
       { dir: "north", to: "pdx_skidmore", desc: "north along the seawall to the market" },
       { dir: "west", to: "pdx_portlandia", desc: "up Main Street" },
       { dir: "south", to: "pdx_south_waterfront", kind: "trail", desc: "the riverside path under the Hawthorne Bridge" },
+      { dir: "southeast", to: "pdx_hawthorne_bridge", desc: "up onto the Hawthorne Bridge" },
       { dir: "east", to: "pdx_esplanade", kind: "boat", desc: "the rope ferry across the river", fare: { template: "scrap", qty: 1 } },
     ],
     spawns: [
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 5 } },
-      { template: "feral_dog", max: 1, respawnMinutes: 90 },
+      { template: "heron", max: 1, respawnMinutes: 60, wildlife: { capacity: 3 } },
+      { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
     ],
     tags: ["water", "wild"],
     scenery: [
@@ -373,6 +368,7 @@ export const DOWNTOWN: AreaDef[] = [
     spawns: [
       { template: "survivor", max: 1, respawnMinutes: 60 },
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 5 } },
+      { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
     ],
     tags: ["wild"],
     scenery: [
