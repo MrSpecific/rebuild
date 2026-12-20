@@ -159,6 +159,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["Walking costs energy; exhausted or starving, you must stop, rest and eat. Herbs help poison and sickness."],
   },
   {
+    id: "writing", title: "Writing", blurb: "notes, graffiti, carvings, signs",
+    entries: [
+      { usage: "write <message>", does: "write a note on paper (needs something to write with); give it or drop it" },
+      { usage: "write <message> on <wall>, graffiti / spray / scrawl <message>", does: "leave words here for everyone (paint, a marker or charcoal)" },
+      { usage: "carve <words> into <thing>", does: "carve with a blade; carvings don't fade" },
+      { usage: "sign <words>, make sign <words>", does: "letter a plank and put it up here" },
+      { usage: "takedown sign (or 'take down sign')", does: "take down a sign you put up (you keep the plank)" },
+      { usage: "read [writing | note | sign]", does: "read what's written here, or on a thing" },
+      { usage: "scrub <n>, erase <n>", does: "scrub out your own graffiti; with spray paint, paint over anyone's" },
+    ],
+    notes: ["Graffiti fades after a few weeks, and only a few bits fit in one place: new paint covers the oldest."],
+  },
+  {
     id: "world", title: "The world", blurb: "scenery, puzzles, other things to do",
     entries: [
       { usage: "pull / push / turn / oil / pry / ring / repair <thing>", does: "work things in the world (levers, doors, bells)" },

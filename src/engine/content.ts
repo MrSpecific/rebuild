@@ -312,6 +312,11 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Bent, rusty, and still useful.",
     item: { weight: 0.3, value: 2 }, attrs: { tags: ["material", "repair:2"] },
   },
+  sign: {
+    kind: "item", name: "a hand-lettered sign", keywords: ["sign", "signpost", "placard", "board"],
+    desc: "A plank on a post with words on it.",
+    fixed: true, item: { weight: 5, value: 0 }, attrs: { tags: ["flammable"] },
+  },
   plank: {
     kind: "item", name: "a wooden plank", keywords: ["plank", "board", "boards", "timber"],
     desc: "A long board pulled off a fence or a floor.",

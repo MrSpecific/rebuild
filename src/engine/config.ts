@@ -72,6 +72,14 @@ export interface GameConfig {
     campfireHours: number;
   };
   /** Buffs and debuffs (the statuses themselves are in statuses.ts). */
+  writing: {
+    /** Longest message, in characters. */
+    maxLength: number;
+    /** Graffiti and carvings kept per area; the oldest graffiti is painted over first. */
+    perArea: number;
+    /** Real days before graffiti fades away on its own (carvings don't). 0 = never. */
+    graffitiDays: number;
+  };
   party: {
     maxSize: number;
     /** Real hours an invite stays open. */
@@ -317,6 +325,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
   cooking: { campfireHours: 6 },
+  writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },
   party: { maxSize: 6, inviteHours: 24, joinOnLogin: true },
   follow: { maxFollowers: 8 },
   statusRules: { wellFedBelow: 20, tripDc: 11, encourageCooldownMinutes: 30 },

@@ -12,6 +12,7 @@ import { TEMPLATES } from "./content";
 import { advance } from "./sim";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity } from "./types";
+import { eraseWritings, readWritings } from "./writing";
 
 export interface AdminCtx {
   now: number;
@@ -34,6 +35,7 @@ export const ADMIN_HELP = `Admin commands:
   @goal <npc> <goal> [hours] set an NPC's goal (idle wander patrol scavenge eat rest flee hunt trade socialize follow go_home)
   @mood <npc> <+/-n>         nudge an NPC's mood
   @story <npc|scenery>       show someone's backstory (authored or generated) and dialogue
+  @erase [n|all|sign]        remove writing here (graffiti/carvings by number, all of it, or players' signs)
   @check                     check world data for mismatches (descriptions, exits, reachability)
   @templates                 list templates
   @areas                     list area ids`;
@@ -192,6 +194,19 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       ];
       if (c) lines.push(`  voice:  ${c.voice}`, `  dialogue: ${Object.keys(c.nodes).length} nodes ('npm run dialog -- show ${c.id}')`);
       return reply(lines.join("\n"));
+    }
+    case "erase": {
+      const which = (rest[0] ?? "").toLowerCase();
+      if (!which) return reply(readWritings(s));
+      if (which === "sign" || which === "signs") {
+        const signs = s.here().filter((e) => e.template === "sign");
+        for (const x of signs) s.remove(x.id);
+        log(`erased ${signs.length} sign(s) in ${s.area.id}`);
+        return reply(signs.length ? `Took down ${signs.length} sign(s).` : "No signs here.");
+      }
+      const msg = eraseWritings(s, which);
+      log(`${msg} (${s.area.id})`);
+      return reply(msg);
     }
     case "check": {
       const issues = ctx.check ? ctx.check() : [];

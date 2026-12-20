@@ -23,6 +23,7 @@ import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, s
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
+import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, stackLabels } from "./state";
 import type { Direction, Entity, Exit, Scenery } from "./types";
 
@@ -126,6 +127,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
       const note = sc.states?.find((st) => st.note && holds(s, me, st.when))?.note;
       if (note) lines.push(mk("desc", note));
     }
+    const written = writingNote(s);
+    if (written) lines.push(mk("desc", written));
   }
   if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
   const exits = knownExits(s, me).map((x) => {
@@ -2244,6 +2247,57 @@ function helpCmd(me: Entity, args: string): Out {
   return say(`No help on "${q}". ${helpOverview()}`, me);
 }
 
+// ---------- Writing ----------
+
+const writeHandler: Handler = (s, me, args, ctx, verb) => {
+  fadeWritings(s, ctx.realNow);
+  const a = args.trim();
+  if (/^(?:a\s+)?sign\b/i.test(a)) return signCmd(s, me, a, ctx.now);
+  return writeCmd(s, me, a, ctx.now, ctx.realNow, verb);
+};
+
+/** 'carve deer' butchers a carcass here; 'carve STAY OUT into the door' carves words. */
+const carveOrWords: Handler = (s, me, args, ctx, verb) => {
+  const a = args.trim();
+  const pool = visible(s, me).filter((e) => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  const words = /\s(?:into|onto|on|in)\s/i.test(a) || (!!a && !s.find(a, pool));
+  if (!a && !pool.length) return say("Carve what? 'carve <words> into <thing>' to leave your mark, or 'carve <carcass>' to butcher a kill.", me);
+  if (words) return carveText(s, me, a, ctx.realNow);
+  return carve(s, me, args, ctx, verb);
+};
+
+const signHandler: Handler = (s, me, args, ctx) => {
+  if (/^(?:down|off|remove)\b/i.test(args.trim())) return takeDownSign(s, me);
+  return signCmd(s, me, args, ctx.now);
+};
+
+const takedown: Handler = (s, me, args) => {
+  if (/\bsign\b/i.test(args) || !args.trim()) return takeDownSign(s, me);
+  return say("Take down what? ('take down sign' for a sign you put up.)", me);
+};
+
+const scrub: Handler = (s, me, args, ctx) => {
+  fadeWritings(s, ctx.realNow);
+  return scrubCmd(s, me, args);
+};
+
+const WRITING_WORDS = /^(?:writing|writings|graffiti|walls?|carvings?|scrawls?|scrawling|tags?|messages)$/i;
+
+const readCmd: Handler = (s, me, args, ctx) => {
+  fadeWritings(s, ctx.realNow);
+  const a = args.trim().replace(/^(?:the|a|an|my)\s+/i, "");
+  if (!a || WRITING_WORDS.test(a)) {
+    const texts = [...carriedBy(s, me), ...visible(s, me)].filter((e) => e.attrs?.text);
+    if (!a && texts.length && !s.writings.length) return readCmd(s, me, texts[0]!.keywords[0]!, ctx, "read");
+    return say(readWritings(s), me);
+  }
+  const it = s.find(a, [...carriedBy(s, me), ...visible(s, me)]);
+  if (!it) return say(`You don't see "${a}" to read.${s.writings.length ? " ('read writing' for what's on the walls.)" : ""}`, me);
+  if (!it.attrs?.text) return say(`There's nothing written on ${shortName(it)}.`, me);
+  const by = it.attrs.by ? ` ${mk("note", `(${it.attrs.by})`)}` : "";
+  return say(`${capitalize(shortName(it))} reads: "${it.attrs.text}"${by}`, me);
+};
+
 export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
@@ -2273,7 +2327,9 @@ export const COMMANDS: Record<string, Handler> = {
   search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
   chop, cut: chop, fell: chop, split: chop, hack: chop, saw: chop, stop, cancel: stop,
   hunt, track: hunt, stalk: hunt,
-  skin: carve, butcher: carve, carve, gut: carve, dress: carve,
+  skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
+  write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
+  sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
   cook, roast: cook, grill: cook,
   fish, angle: fish,
   loot, use,
@@ -2396,6 +2452,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     if (wm) { rest = wm[1]!; withWord = wm[2]; }
   }
   rest = rest.replace(/^(?:at|on|in|into|the|from|through|open)\s+/i, "").replace(/\s+(?:open|up|down)$/i, "").trim();
+  if (verb === "read" && (WRITING_WORDS.test(rest) || (!rest && !(s.area.scenery ?? []).some((x) => x.read)))) return undefined;
   const withItem = withWord ? s.find(withWord, carriedBy(s, me)) : undefined;
   if (withWord && !withItem) return say(`You aren't carrying "${withWord}".`, me);
   if (verb && verb !== "read") {

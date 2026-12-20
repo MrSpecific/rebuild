@@ -4,6 +4,7 @@
 import { applyVariety, listName } from "./variety";
 import { generateBackstory } from "./dialog";
 import type { PartyBook } from "./parties";
+import type { Writing } from "./writing";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -49,6 +50,9 @@ export class AreaState {
    */
   partyBook?: PartyBook = { parties: {} };
 
+  /** Graffiti and carvings players have left here (see writing.ts). */
+  writings: Writing[] = [];
+
   /** Shared state of this area's scenery ("levers" → "oiled"), changed by players' actions. */
   scene: Record<string, string> = {};
   /** When once-per-area scenery actions were last done (action key → game time). */
@@ -66,11 +70,12 @@ export class AreaState {
   meta(): {
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
-    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"];
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; writings?: Writing[];
   } {
     return {
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire,
+      writings: this.writings,
     };
   }
 
@@ -86,6 +91,7 @@ export class AreaState {
     this.pools = m.pools ?? {};
     this.poolsAt = m.poolsAt;
     this.fire = m.fire;
+    this.writings = m.writings ?? [];
   }
 
   constructor(

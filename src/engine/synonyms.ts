@@ -11,6 +11,12 @@ import type { AttackStyle } from "./types";
 
 export const PHRASES: Record<string, string> = {
   "pick up": "take",
+  "make sign": "sign",
+  "make a sign": "sign",
+  "put up sign": "sign",
+  "put up a sign": "sign",
+  "take down": "takedown",
+  "pull down": "takedown",
   "get back up": "stand",
   "trip up": "trip",
   "pep talk": "encourage",
@@ -99,12 +105,12 @@ export const VERBS: Record<string, string> = {
   speak: "say", tell: "tell", chat: "say", ask: "talk", greet: "talk", hail: "talk",
   scream: "shout", holler: "shout", call: "shout",
   murmur: "whisper", mutter: "whisper",
-  message: "mail", letter: "mail", write: "mail",
+  message: "mail", letter: "mail",
   // Survival
   nap: "sleep", snooze: "sleep", relax: "rest", sit: "rest",
   scrounge: "search", rummage: "search", dig: "search", salvage: "search", scavenge: "search",
   stalk: "hunt", track: "hunt", trap: "hunt",
-  skin: "skin", flay: "skin", pelt: "skin", harvest: "butcher", dress: "butcher", gut: "butcher", carve: "butcher",
+  skin: "skin", flay: "skin", pelt: "skin", harvest: "butcher", dress: "butcher", gut: "butcher",
   cook: "cook", roast: "cook", grill: "cook", fry: "cook", bake: "cook", smoke: "cook", boil: "cook",
   fish: "fish", angle: "fish", cast: "fish",
   craft: "craft", make: "craft", build: "craft", assemble: "craft", fashion: "craft", forge: "craft", construct: "craft",
