@@ -727,6 +727,15 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
 - **Find-then-use**: crafting counts materials in your pack, worn bags and on the ground here, says how many
   you have and where to get more; commands that act on carried things pick a loose item up first.
   `test/chains.test.ts` runs the common chains end to end.
+- **Talking to locals** (`src/engine/gossip.ts`): any person can be asked about water, food, shelter,
+  medicine, salvage, trade, danger, hunting, a place within five steps, or someone in the room. Answers come
+  from the real map (area tags and spawns, routes that skip hidden ways), so directions are true. Attitude
+  decides how much: friends name two places and add what's there, strangers one, enemies nothing. Topics
+  that neither authored lines nor the map cover go to the game master as "ask <name> (<id>) about ...",
+  answered in that person's voice, with a plain "nothing to add" when the GM is offline.
+- **Greetings and replies**: on login or arrival, up to two people who know you react (by name if friendly,
+  a cold look if hostile), at most once per 45 game minutes each. `say hello/thanks/bye/how are you` gets
+  an answer from whoever you name, or the friendliest person here.
 
 ## 12. The game master contract
 

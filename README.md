@@ -487,6 +487,8 @@ game.
 - `build barricade north`, `build lean-to`, `build snare`, `build workbench`, `dismantle <thing>`
 - `wield plank` (makeshift), `repair knife`
 - `trade` at a trader, `trade <player>`, `give <item> to <player>` then they `accept`
+- `ask <person> about water` (or food, shelter, medicine, trade, danger, a place, someone here): true directions from the map, more if they like you
+- `say hello` and someone answers; people who like you greet you by name when you come back
 
 See docs/DESIGN.md section 12e for how each works.
 

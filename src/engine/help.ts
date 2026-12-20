@@ -67,7 +67,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "talking", title: "Talking", blurb: "chat, radio, mail, NPCs",
     entries: [
-      { usage: "say <message>", does: "speak to everyone here (also ' <message>)" },
+      { usage: "say <message>", does: "speak to everyone here (also ' <message>). Say hello, thanks or goodbye and someone answers" },
       { usage: "emote <action>", does: "act something out (also : <action>)" },
       { usage: "whisper <name> <message>", does: "only they hear it" },
       { usage: "shout / yell [message]", does: "make noise, heard here and next door; may scare animals or attract enemies. Reveals your hiding place" },
@@ -79,7 +79,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "who", does: "who's online and where" },
       { usage: "mail, mail send <name> <subject>: <message>, mail read <n>", does: "letters that wait for people offline" },
       { usage: "talk <person>", does: "talk to someone; answer with a number, 0 or 'bye' to stop" },
-      { usage: "ask <person> about <topic>", does: "ask about local places, history or needs; 'about topics' lists subjects they know" },
+      { usage: "ask <person> about <topic>", does: "locals know the area: water, food, shelter, medicine, trade, danger, hunting, a place nearby or someone here. Friends tell you more; anything else, they answer in their own words. 'about topics' lists subjects" },
       { usage: "accept", does: "take a job someone offered (or a party invite)" },
     ],
   },

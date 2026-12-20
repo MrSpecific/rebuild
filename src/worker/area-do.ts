@@ -288,7 +288,7 @@ export class AreaDO extends DurableObject<Env> {
       }
       case "gm":
         // Don't hold up the command: the answer follows when the model replies.
-        this.ctx.waitUntil(this.runGm(r.player, r.text));
+        this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback));
         break;
     }
   }
@@ -300,7 +300,7 @@ export class AreaDO extends DurableObject<Env> {
    * is set and the month's budget allows; otherwise the offline fallback),
    * then validate and apply its effects like any other outcome.
    */
-  private async runGm(player: string, text: string): Promise<void> {
+  private async runGm(player: string, text: string, fallbackLine?: string): Promise<void> {
     const s = this.state!;
     const actor = s.playerByName(player);
     if (!actor) return;
@@ -315,7 +315,11 @@ export class AreaDO extends DurableObject<Env> {
       const allow = await worldStub(this.env).gmAllow(player);
       if (allow.ok) {
         gm = this.claude ??= new ClaudeGameMaster(cfg, key);
-        tell(t("note", "You give it a try..."));
+        // A question to someone is answered by them; anything else, the player is attempting.
+        if (!fallbackLine) tell(t("note", "You give it a try..."));
+      } else if (fallbackLine) {
+        tell(fallbackLine);
+        return;
       } else if (allow.why === "cooldown") {
         tell(`You're still sorting out the last thing. Give it ${allow.wait ?? cfg.cooldownSeconds} seconds.`);
         return;
@@ -323,6 +327,10 @@ export class AreaDO extends DurableObject<Env> {
         tell("You've improvised plenty for one day. The usual commands still work ('help').");
         return;
       } else why = allow.why;
+    }
+    if (why && fallbackLine) {
+      tell(fallbackLine);
+      return;
     }
     const res = await gm.decide(gmContext(s, actor, text, this.recentEvents(), gameNow(s.config)));
     let usd = 0;
@@ -332,6 +340,10 @@ export class AreaDO extends DurableObject<Env> {
       console.log(`gm ${player}: $${usd.toFixed(5)} (${res.usage.inputTokens} in, ${res.usage.cacheReadTokens} cached, ${res.usage.outputTokens} out); ${book.month} $${book.spentUsd.toFixed(3)} of $${book.capUsd}`);
     }
     if (res.fallback ?? why) console.warn("gm fallback:", res.fallback ?? why);
+    if (res.fallback && fallbackLine) {
+      tell(fallbackLine);
+      return;
+    }
     // The world may have moved on while the model thought: check everything against the state now.
     const me = s.playerByName(player);
     if (!me) return;

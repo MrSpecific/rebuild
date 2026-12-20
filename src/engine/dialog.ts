@@ -19,6 +19,7 @@ import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from ".
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
+import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
 import type { Entity, Scenery } from "./types";
 
 export interface Backstory {
@@ -154,7 +155,7 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
 }
 
 /** Answer a direct question without exposing private backstory or executing dialogue effects. */
-export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef): Out {
+export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef, now = p.updatedAt): Out {
   const npc = "kind" in who ? who : undefined;
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
   const topics = [...(c?.topics ?? []).filter((t) => check(s, p, c!, npc, t.when))];
@@ -173,9 +174,19 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   const out = new Out();
   delete (p.attrs ??= {}).dialog;
   s.touch(p);
+  const local = npc && isTalker(npc);
+  if (local) labels.push(...GOSSIP_LABELS.filter((l) => !labels.includes(l)));
+  const hint = labels.length ? `You can ask about: ${labels.join(", ")}. 'Talk ${who.keywords[0]}' for a conversation or work.` : `${name} has no particular topics to discuss. Try 'talk ${who.keywords[0]}'.`;
+  const asked = topic.trim() && !/^(topics|help)$/i.test(topic.trim());
   if (answer) out.to(p.id, `${mk("friendly", name)}: ${varyLine(s, p, `topic:${c?.id ?? npc?.id ?? who.name}:${answer.keywords[0]}`, answer.says).replace(/\{name\}/g, p.name)}`);
-  else if (topic.trim() && !/^(topics|help)$/i.test(topic.trim())) out.to(p.id, `${name} has nothing to add about "${topic}".`);
-  out.to(p.id, labels.length ? `You can ask about: ${labels.join(", ")}. 'Talk ${who.keywords[0]}' for a conversation or work.` : `${name} has no particular topics to discuss. Try 'talk ${who.keywords[0]}'.`);
+  else if (asked && npc && local) {
+    // Local knowledge from the map first; anything else, the game master answers in character.
+    const known = gossipAnswer(s, npc, p, topic, now);
+    if (known) return out.merge(known);
+    out.host.push({ type: "gm", player: p.name, text: `ask ${npc.name} (${npc.id}) about ${topic}`, fallback: `${name} has nothing to add about "${topic}".\n${hint}` });
+    return out;
+  } else if (asked) out.to(p.id, `${name} has nothing to add about "${topic}".`);
+  out.to(p.id, hint);
   return out;
 }
 

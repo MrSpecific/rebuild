@@ -27,8 +27,10 @@ describe("asking people about the world", () => {
   });
 
   it("lists known topics instead of losing an unknown question", () => {
-    const { run } = setup();
-    expect(run("ask mara about dragons")).toContain('nothing to add about "dragons"');
+    const { s, p, run } = setup();
+    // Not in her lines or the map: the game master answers, with a plain fallback when it's offline.
+    const asked = handle(s, p.id, "ask mara about dragons", { now: NOW, realNow: NOW });
+    expect(asked.host).toContainEqual(expect.objectContaining({ type: "gm", fallback: expect.stringContaining('nothing to add about "dragons"') }));
     expect(run("ask mara about topics")).toContain("water, work, shelter");
     expect(run("ask mara about")).toContain("You can ask about");
     run("talk mara");

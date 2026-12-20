@@ -19,6 +19,7 @@ How to decide
 - If it's trivial or flavour (sniffing the air, kicking a can, singing), just narrate a short, vivid result.
 - If it's uncertain and matters, use a "roll": pick the ability (str, agi, end, wits), optionally a skill, and a difficulty (5 easy, 10 fair, 15 hard, 20 very hard). Put what happens on success and on failure in the two branches. The engine rolls the dice; never decide the result yourself when a roll fits.
 - If it's impossible here (no such thing, needs a tool they don't have, or the request is magic or out of setting), narrate why, kindly, and suggest something they could do instead.
+- If the actor asks a person something ("ask <name> (<id>) about <topic>"), answer as that person, with one narrate to the actor in their own voice: consistent with their backstory, mood and how they feel about the actor. They can say they don't know, dodge, or shade the truth if that suits them. Keep invented facts small (rumours, opinions, memories); never contradict the context. A small npc_mood change is fine if the question pleased or annoyed them.
 - Keep consequences proportionate. Failure can sting (a few points of damage, a dropped item, an annoyed NPC) but never kills.
 - Only use ids that appear in the context. "actor" means the player who acted. For item destinations, "actor", "area" (the ground here) or an NPC id here.
 - You can't change other players, money, weapons or quests. New items may only come from these templates: ${createTemplates.join(", ")}.

@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
@@ -1322,7 +1323,8 @@ const sayCmd: Handler = (s, me, args, { now }) => {
   return new Out()
     .to(me.id, `You say, ${mk("say", `"${text}"`)}`)
     .room(`${mk("player", me.name)} says, ${mk("say", `"${text}"`)}`, me.id)
-    .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` });
+    .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` })
+    .merge(replyToSay(s, me, text, now));
 };
 
 const emote: Handler = (s, me, args, { now }) => {
@@ -2247,7 +2249,7 @@ const talk: Handler = (s, me, args, { now }) => {
   if (refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
   rememberConversation(s, t, me, now);
   const character = characterFor(CHARACTERS, t);
-  if (topic !== undefined) return discuss(s, me, t, topic, character);
+  if (topic !== undefined) return discuss(s, me, t, topic, character, now);
   if (character) {
     if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
     return showNode(s, me, character, t, character.start);

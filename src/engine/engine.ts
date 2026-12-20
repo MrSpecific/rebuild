@@ -4,6 +4,7 @@
 
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
+import { greetArrival } from "./gossip";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
@@ -106,6 +107,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   state.touch(p);
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
+  out.merge(greetArrival(state, p, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
   if (restored.length) out.to(p.id, restored.join("\n"));

@@ -32,6 +32,11 @@ export function setWorldLookup(fn: (id: string) => AreaDef | undefined): void {
   lookup = fn;
 }
 
+/** Any area by id, when the host has supplied the world map. */
+export function lookupArea(id: string): AreaDef | undefined {
+  return lookup?.(id);
+}
+
 export function bookmarksOf(me: Entity | undefined): Bookmark[] {
   return (me?.attrs?.bookmarks as Bookmark[] | undefined) ?? [];
 }
