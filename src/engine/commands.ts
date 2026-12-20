@@ -4,7 +4,7 @@
 import { bookmarkCommands } from "./bookmarks";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
-import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
+import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -37,6 +37,7 @@ import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress,
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
 import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
+import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, newId, stackLabels } from "./state";
 import type { Direction, Entity, Exit, Scenery } from "./types";
@@ -1540,7 +1541,7 @@ const stow: Handler = (s, me, args, { now }) => {
   return out;
 };
 
-const give: Handler = (s, me, args, { now }) => {
+const give: Handler = (s, me, args, { now, realNow }) => {
   const m = /^(.+?)\s+to\s+(.+)$/.exec(args.trim());
   if (!m) return say("Give what to whom? 'give <item> to <name>'", me);
   const t = s.find(m[2]!, visible(s, me).filter((e) => e.kind !== "item"));
@@ -1559,6 +1560,11 @@ const give: Handler = (s, me, args, { now }) => {
   if (t.npc && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses your gift; they still remember your attack or are fighting you.`, me);
   // Feeding an animal you could tame is 'tame'.
   if (t.npc?.tameWith && i.template === t.npc.tameWith) return tame(s, me, t.keywords[0]!, { now, realNow: 0 }, "tame");
+  // Another player gets to say yes or no.
+  if (t.kind === "player" && t !== me) {
+    if (qty !== undefined && (i.item?.qty ?? 1) < qty) return say("You don't have that many.", me);
+    return offerGift(s, me, t, i, qty, realNow);
+  }
   s.unequipIfNeeded(me.id, i.id);
   if (qty !== undefined && i.item?.qty !== undefined && qty < i.item.qty) {
     const portion = structuredClone(i);
@@ -1606,6 +1612,19 @@ const wield: Handler = (s, me, args, { now, realNow }, verb) => {
         dug = `You dig ${i.name} out of ${bag.name}. `;
       }
     }
+  }
+  if (!slot && verb !== "wear" && i.kind === "item" && !i.wearable && !i.food && (i.item?.weight ?? 0) >= 0.3 && !currencyOfTemplate(i.template ?? "")) {
+    // Anything with some heft will do in a pinch: an improvised weapon, until it falls apart.
+    const wt = i.item?.weight ?? 1;
+    const tg = (i.attrs?.tags as string[] | undefined) ?? [];
+    const sharp = tg.some((x) => x.startsWith("blade"));
+    i.weapon = { damage: wt < 1 ? "1d3" : wt < 3 ? "1d4+1" : wt < 6 ? "1d6" : "1d6+1", accuracy: wt >= 6 ? -1 : 0, styles: sharp ? ["slash", "stab"] : ["bash"] };
+    (i.attrs ??= {}).improvised = true;
+    s.touch(i);
+    me.equipment = { ...me.equipment, weapon: i.id };
+    s.touch(me);
+    return new Out().to(me.id, `You heft ${i.name} as a makeshift weapon (${i.weapon.damage}${sharp ? ", sharp" : ""}). It won't last long.`)
+      .room(`${me.name} grabs ${i.name} to fight with.`, me.id);
   }
   if (!slot) return say(`You can't ${verb} ${i.name}.`, me);
   me.equipment = { ...me.equipment, [slot]: i.id };
@@ -2252,7 +2271,8 @@ const talk: Handler = (s, me, args, { now }) => {
 };
 
 
-const accept: Handler = (s, me, _a, { now }) => {
+const accept: Handler = (s, me, _a, { now, realNow }) => {
+  if (giftFor(s, me, realNow)) return answerGift(s, me, true, realNow, now);
   const id = me.attrs?.offered as string | undefined;
   const def = id ? s.quests[id] : undefined;
   if (!def) {
@@ -2803,6 +2823,198 @@ const breakCmd: Handler = (s, me, args, ctx) => {
   return bash(s, me, exit, barrierOn(s, exit)!, ctx.now);
 };
 
+// ---------- Repair ----------
+
+/** 'repair pipe': duct tape, nails or wire patch worn gear up; at a workbench, good as new. */
+const repairCmd: Handler = (s, me, args, ctx) => {
+  const q = args.trim().replace(/^(?:my|the)\s+/i, "").split(/\s+with\s+/i)[0]!;
+  const worn = carriedBy(s, me).filter((e) => ((e.attrs?.worn as number | undefined) ?? 0) > 0 && maxDurability(e));
+  const it = q ? s.find(q, carriedBy(s, me)) : worn[0];
+  if (!it) return say(q ? `You aren't carrying "${q}".` : "Nothing you carry needs fixing.", me);
+  const max = maxDurability(it);
+  const used = (it.attrs?.worn as number | undefined) ?? 0;
+  if (!max || used <= 0) return say(`${capitalize(shortName(it))} doesn't need fixing.`, me);
+  const fix = toolsFor(s, me, "repair").filter((x) => x !== it).sort((a, b) => toolQuality(b, "repair") - toolQuality(a, "repair"))[0];
+  if (!fix) return say(needText(s, me, "repair", `fix ${shortName(it)}`), me);
+  const bench = s.here().some((e) => e.template === "workbench");
+  const back = bench ? used : Math.min(used, Math.ceil(max * 0.15 * toolQuality(fix, "repair")));
+  it.attrs!.worn = used - back;
+  s.touch(it);
+  const out = new Out();
+  if ((fix.item?.qty ?? 1) > 1 || maxDurability(fix)) wear(s, me, fix, out);
+  else s.consume(me.id, fix.template!, 1) || s.remove(fix.id);
+  return out.to(me.id, `You patch up ${shortName(it)} with ${shortName(fix)}${bench ? " at the workbench. Good as new" : ""}. (${wearText(it)})`)
+    .room(`${me.name} repairs ${it.name}.`, me.id);
+};
+
+// ---------- Trade window ----------
+
+interface NpcCart { npc: string; buy: Record<string, number>; sell: string[] }
+const TRADE_SUBS = new Set(["buy", "sell", "offer", "add", "put", "remove", "withdraw", "back", "takeback", "accept", "ok", "deal", "confirm", "cancel", "close", "stop", "decline", "clear", "show", "view"]);
+
+function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefined {
+  const cart = me.attrs?.cart as NpcCart | undefined;
+  if (!cart) return undefined;
+  const t = s.get(cart.npc);
+  if (!t || t.loc.area !== s.area.id || !isAlive(t) || !isAwake(t)) {
+    delete me.attrs!.cart;
+    s.touch(me);
+    return undefined;
+  }
+  return { cart, t };
+}
+
+/** The window the client draws for trading with a trader. */
+export interface NpcTradeView {
+  kind: "npc";
+  with: string;
+  stock: { id: string; name: string; price: string; left: number; inCart: number }[];
+  yours: { id: string; name: string; offer: string; inCart: boolean }[];
+  total: string;
+  wallet: string;
+  takes: string;
+}
+
+export function tradeView(s: AreaState, me: Entity, now: number, realNow: number): NpcTradeView | TradeView | undefined {
+  const c = cartOf(s, me);
+  if (!c) return playerTradeView(s, me, realNow);
+  const { cart, t } = c;
+  const sells = t.attrs!.sells as string[];
+  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, price: priceText(s, priceFor(s, t, id, "buy"), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
+  const yours = carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length)
+    .slice(0, 40).map((i) => ({ id: i.id, name: itemLabel(i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell"), now, t, "get"), inCart: cart.sell.includes(i.id) }));
+  return { kind: "npc", with: t.name, stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
+}
+
+function cartTotal(s: AreaState, me: Entity, cart: NpcCart, t: Entity, now: number): string {
+  const payV = Object.entries(cart.buy).reduce((n, [id, k]) => n + priceFor(s, t, id, "buy") * k, 0);
+  const getV = cart.sell.map((id) => s.get(id)).filter((x): x is Entity => !!x).reduce((n, i) => n + priceFor(s, t, i.template ?? "", "sell"), 0);
+  if (!payV && !getV) return "Nothing chosen yet.";
+  const parts = [payV ? `you pay ${priceText(s, payV, now, t)}` : "", getV ? `you get ${priceText(s, getV, now, t, "get")}` : ""].filter(Boolean);
+  return capitalize(parts.join(", ")) + ".";
+}
+
+const tradeCmd: Handler = (s, me, args, ctx, verb) => {
+  const { now, realNow } = ctx;
+  const words = args.trim().split(/\s+/).filter(Boolean);
+  const sub = (words[0] ?? "").toLowerCase();
+  const rest = words.slice(1).join(" ");
+  const c = cartOf(s, me);
+  if (sub && !TRADE_SUBS.has(sub)) {
+    // 'trade Bo' or 'trade trader'
+    const who = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
+    if (!who) return say(`There's nobody called "${args.trim()}" here to trade with.`, me);
+    if (who.kind === "player") return playerTrade(s, me, "", "", realNow, who);
+    if (who.npc?.role !== "trader" || !Array.isArray(who.attrs?.sells)) return say(`${capitalize(who.name)} isn't trading.`, me);
+    return openCart(s, me, who, now, realNow);
+  }
+  if (c) return cartCommand(s, me, c.cart, c.t, sub, rest, ctx, verb);
+  if (tradeOf(s, me)) return playerTrade(s, me, sub, rest, realNow);
+  const t = traderHere(s, me);
+  if (t) {
+    const opened = openCart(s, me, t, now, realNow);
+    return sub && sub !== "show" && sub !== "view" ? cartCommand(s, me, cartOf(s, me)!.cart, t, sub, rest, ctx, verb) : opened;
+  }
+  // A request from someone here? Open it.
+  const asked = Object.values(s.trades).find((x) => x.b.toLowerCase() === me.name.toLowerCase());
+  if (asked) return playerTrade(s, me, "", "", realNow, s.playerByName(asked.a));
+  return say("Trade with whom? 'trade <name>' for another player, or 'trade' where there's a trader.", me);
+};
+
+function openCart(s: AreaState, me: Entity, t: Entity, now: number, realNow: number): Out {
+  if (tradeOf(s, me)) return say("Finish your trade with the other player first ('trade cancel').", me);
+  restock(s, t, now);
+  (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart;
+  s.touch(me);
+  void realNow;
+  return say(`You open a trade with ${t.name}. Pick what to buy and sell, then confirm. ('trade buy <thing> [n]', 'trade sell <thing>', 'trade remove <thing>', 'trade confirm', 'trade close')`, me);
+}
+
+function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: string, rest: string, ctx: Ctx, verb: string): Out {
+  const { now } = ctx;
+  const done = (text: string) => { s.touch(me); return say(`${text}\n${cartTotal(s, me, cart, t, now)}`, me); };
+  if (sub === "close" || sub === "cancel" || sub === "stop") {
+    delete me.attrs!.cart;
+    s.touch(me);
+    return say(`You finish trading with ${t.name}.`, me);
+  }
+  if (sub === "clear") { cart.buy = {}; cart.sell = []; return done("You clear your choices."); }
+  if (sub === "buy") {
+    const m = /^(\d+)\s+(.+)$/.exec(rest) ?? /^(.+?)\s+(\d+)$/.exec(rest)?.slice(0, 3).reverse() as RegExpExecArray | undefined;
+    const n = m ? Math.max(1, Math.min(20, Number(m[1]))) : 1;
+    const q = m ? m[2]! : rest;
+    const id = wareOf(t, q);
+    if (!id) return wareMiss(s, me, t, q, "trade buy", now);
+    const left = Math.floor(stockOf(s, t, id)) - (cart.buy[id] ?? 0);
+    if (left < 1) return done(`${capitalize(t.name)} has no more ${TEMPLATES[id]!.name}.`);
+    const k = Math.min(n, left);
+    cart.buy[id] = (cart.buy[id] ?? 0) + k;
+    return done(`Added ${k > 1 ? `${k} x ` : ""}${TEMPLATES[id]!.name}.`);
+  }
+  if (sub === "sell" || sub === "offer" || sub === "add" || sub === "put") {
+    const pool = carriedBy(s, me).filter((x) => x.item && !currencyOfTemplate(x.template) && !cart.sell.includes(x.id));
+    const i = s.find(rest, pool);
+    if (!i) {
+      if (sub !== "sell" && wareOf(t, rest)) return cartCommand(s, me, cart, t, "buy", rest, ctx, verb);
+      return say(`You aren't carrying "${rest}" to sell.`, me);
+    }
+    if (s.contents(i.id).length) return say("Empty it first.", me);
+    cart.sell.push(i.id);
+    return done(`You'll sell ${i.name}.`);
+  }
+  if (sub === "remove" || sub === "withdraw" || sub === "back" || sub === "takeback") {
+    const id = wareOf(t, rest);
+    if (id && cart.buy[id]) { delete cart.buy[id]; return done(`You won't buy ${TEMPLATES[id]!.name}.`); }
+    const i = s.find(rest, cart.sell.map((x) => s.get(x)).filter((x): x is Entity => !!x));
+    if (i) { cart.sell = cart.sell.filter((x) => x !== i.id); return done(`You'll keep ${i.name}.`); }
+    return say("That isn't in this trade.", me);
+  }
+  if (sub === "confirm" || sub === "accept" || sub === "ok" || sub === "deal") {
+    const out = new Out();
+    const lines: string[] = [];
+    // Sell first: the money from it can pay for what you buy.
+    for (const id of cart.sell) {
+      const i = s.get(id);
+      if (!i || !s.held(me.id).includes(i)) continue;
+      const cur = payoutCurrency(s, t);
+      const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell"), cur, now, "get", t);
+      s.unequipIfNeeded(me.id, i.id);
+      s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+      receive(s, me, cur, got, now);
+      onSold(s, t, i.template ?? "");
+      lines.push(`Sold ${i.name} for ${fmt(cur, got)}.`);
+    }
+    for (const [id, n] of Object.entries(cart.buy)) {
+      let k = 0;
+      const spent: Record<string, number> = {};
+      for (; k < n; k++) {
+        if (stockOf(s, t, id) < 1) break;
+        const p = choosePayment(s, me, priceFor(s, t, id, "buy"), now, t);
+        if ("error" in p) { lines.push(`Couldn't afford ${n - k > 1 ? `${n - k} more ` : ""}${TEMPLATES[id]!.name}: ${p.error}`); break; }
+        pay(s, me, p);
+        s.give(me, id, now);
+        onBought(s, t, id);
+        for (const x of p.parts) spent[x.id] = (spent[x.id] ?? 0) + x.amount;
+      }
+      if (k) lines.push(`Bought ${k > 1 ? `${k} x ` : ""}${TEMPLATES[id]!.name} for ${spentText(spent)}.`);
+    }
+    cart.buy = {};
+    cart.sell = [];
+    s.touch(me);
+    if (!lines.length) return say("Nothing to trade yet. Pick something to buy or sell first.", me);
+    out.to(me.id, `${lines.join("\n")}\nYou have ${mk("item", walletShort(s, me))}.`).room(`${me.name} trades with ${t.name}.`, me.id);
+    out.event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} traded with ${t.name}`, data: { trade: "window" } });
+    return out;
+  }
+  return say(`Trading with ${t.name}. ${cartTotal(s, me, cart, t, now)} ('trade buy <thing>', 'trade sell <thing>', 'trade confirm', 'trade close')`, me);
+}
+
+const declineCmd: Handler = (s, me, args, ctx) => {
+  if (giftFor(s, me, ctx.realNow)) return answerGift(s, me, false, ctx.realNow, ctx.now);
+  if (tradeOf(s, me)) return playerTrade(s, me, "decline", "", ctx.realNow);
+  return group(s, me, `decline ${args}`.trim(), ctx, "party");
+};
+
 // ---------- Writing ----------
 
 const writeHandler: Handler = (s, me, args, ctx, verb) => {
@@ -2877,7 +3089,7 @@ export const COMMANDS: Record<string, Handler> = {
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim,
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
-  list, wares: list, shop: list, buy, purchase: buy, sell, tame,
+  list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
   map: mapCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
@@ -2890,6 +3102,7 @@ export const COMMANDS: Record<string, Handler> = {
   hunt, track: hunt, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
+  repair: repairCmd, fix: repairCmd, mend: repairCmd, patch: repairCmd,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
   cook, roast: cook, grill: cook, brew,
@@ -2917,7 +3130,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"], [tradeCmd, "people"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
@@ -3063,7 +3276,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     if (!verb || !STRONG_SCENE_VERBS.has(verb)) return undefined;
     const opts = scenery.flatMap((sc) => (verb === "read" ? (sc.read ? [sc] : []) : actionsOf(s, me, sc, verb).length ? [sc] : []))
       .map((sc) => ({ label: `${capitalize(w)} ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `${w} ${sceneKey(sc)}` }));
-    if (!opts.length) return say(`There's nothing here to ${w}.`, me);
+    if (!opts.length) return verb === "repair" ? undefined : say(`There's nothing here to ${w}.`, me);
     return new Out().to(me.id, showMenu(me, { title: `${capitalize(w)} what?`, options: opts }));
   }
   const sc = findScenery(s, rest);

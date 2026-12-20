@@ -85,7 +85,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "get <item> [from <container>]", does: "pick something up ('get all', 'get 2.rag')" },
       { usage: "drop <item>", does: "put it down" },
       { usage: "put <item> in <container>", does: "store it" },
-      { usage: "give <item> to <name>", does: "hand it over; useful gifts can improve an NPC's opinion of you. They remember who helps or attacks them" },
+      { usage: "give <item> to <name>", does: "hand it over (a player gets to accept or decline); useful gifts can improve an NPC's opinion of you. They remember who helps or attacks them" },
       { usage: "use <item> [on <thing>]", does: "use something, or use it on something ('use pipe on boxcar')" },
       { usage: "wield <weapon>", does: "ready a weapon" },
       { usage: "wear <armor or bag>", does: "put it on" },
@@ -111,6 +111,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "fighting", title: "Fighting", blurb: "attacks, styles, defense, statuses",
     entries: [
+      { usage: "repair / fix [item]", does: "patch worn gear with duct tape, nails or wire; at a workbench it's good as new" },
+      { usage: "wield <anything heavy>", does: "fight with a makeshift weapon (a plank, a brick); it falls apart fast" },
       { usage: "attack [target]", does: "fight (also kill, hit, k); omit the name to attack your selected enemy again" },
       { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },
       { usage: "again / repeat", does: "repeat your last action in this area, including attacks, searches, cooking, and item use; the Repeat button does the same. Attacks keep the exact enemy and still respect cooldowns" },
@@ -145,6 +147,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "money", title: "Money", blurb: "buying, selling, barter, work",
     entries: [
+      { usage: "trade [trader]", does: "open a trade window: pick what to buy and sell, see the total, then 'trade confirm'" },
+      { usage: "trade <player>", does: "ask a player to trade; both offer things and money, both 'trade accept', and it swaps at once" },
+      { usage: "deal <player>", does: "same as trade" },
+      { usage: "decline", does: "turn down an item someone holds out to you (or a party invite)" },
       { usage: "wallet", does: "your money and what it's worth here" },
       { usage: "list", does: "what a trader here sells" },
       { usage: "buy [N] <item> [with <money>]", does: "choose how to pay, or name a currency to buy directly" },
@@ -219,7 +225,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "world", title: "The world", blurb: "scenery, puzzles, other things to do",
     entries: [
-      { usage: "pull / push / turn / oil / pry / ring / repair <thing>", does: "work things in the world (levers, doors, bells)" },
+      { usage: "pull / push / turn / oil / pry / ring <thing>", does: "work things in the world (levers, doors, bells)" },
       { usage: "<verb> <thing> with <item>", does: "use a particular tool ('pry door with pipe')" },
       { usage: "wait", does: "let a little time pass" },
       { usage: "credits", does: "where the real-world data comes from" },

@@ -5,6 +5,7 @@
 import { grantXp, practice, skillBonus } from "./progression";
 import { canSee, concealed, detect, reveal } from "./stealth";
 export { grantXp, levelFor } from "./progression";
+import { wear } from "./interact";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
@@ -217,6 +218,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id) {
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
+      wear(state, target, tWeapon, out);
       out.to(attacker.id, `${capitalize(tName)} parries your ${style === "unarmed" ? "punch" : style} with ${tWeapon.name}!`);
       out.to(target.id, `You parry ${attacker.name}'s attack with ${tWeapon.name}!`);
       out.room(`${capitalize(tName)} parries ${attacker.name}'s attack.`, attacker.id, target.id);
@@ -251,6 +253,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     type: "attack", at: now, actor: attacker.id, target: target.id,
     text: `${attacker.name} ${theyV} ${tName} for ${dmg}`, data: { dmg, weapon: item?.template, style, type: dtype },
   });
+
+  // Gear wears with use: the weapon that landed the blow, and armor that took some of it.
+  if (item && !natural && item.loc.in === attacker.id) wear(state, attacker, item, out);
+  if (tArmor.armor && soak > 0) wear(state, target, tArmor.armor, out);
 
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));

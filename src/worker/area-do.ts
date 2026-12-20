@@ -7,10 +7,13 @@ import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
 import { startAreaFire } from "../engine/fire";
-import { commandWords, completionWords, pickerTargets, verbTargets } from "../engine/commands";
+import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, setWorldLookup } from "../engine/bookmarks";
-import { NullGameMaster, gmContext, applyNpcEffect, type GameMaster } from "../engine/gm";
+import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
+import { gmCost } from "../engine/gm-prompt";
+import { ClaudeGameMaster } from "./gm-claude";
+import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
@@ -25,6 +28,8 @@ import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
 
 const EVENT_KEEP = 500;
+/** Keep the last 200 game master calls per area for review. */
+const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_log) - 200";
 const WEATHER_REFRESH_MS = 30 * 60_000;
 const FLAGS_REFRESH_MS = 10 * 60_000;
 const TRANSIT_GRACE_MS = 30_000;
@@ -41,6 +46,7 @@ export class AreaDO extends DurableObject<Env> {
   private weatherAt = 0;
   private flagsAt = 0;
   private gm: GameMaster = new NullGameMaster();
+  private claude?: ClaudeGameMaster;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -49,6 +55,7 @@ export class AreaDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS gm_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, player TEXT, request TEXT, response TEXT, applied TEXT, usd REAL);
     `);
   }
 
@@ -165,7 +172,7 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
@@ -268,25 +275,69 @@ export class AreaDO extends DurableObject<Env> {
         else if (r.action === "read") reply(r.player, await world.readMail(r.player, r.id ?? 0));
         else if (r.action === "delete") reply(r.player, await world.deleteMail(r.player, r.id ?? 0));
         break;
-      case "gm": {
-        const actor = s.playerByName(r.player);
-        if (!actor) break;
-        const res = await this.gm.decide(gmContext(s, actor, r.text, this.recentEvents()));
-        for (const fx of res.effects) {
-          // Only narration is applied for now; other effects will be validated by the engine (docs/DESIGN.md).
-          if (fx.type === "narrate") {
-            if (fx.to === "actor") reply(r.player, fx.text);
-            else for (const p of s.onlinePlayers()) reply(p.name, fx.text);
-          }
-          else if (fx.type === "npc_goal" || fx.type === "npc_mood") {
-            const err = applyNpcEffect(s, fx, gameNow(s.config));
-            if (err) console.warn("gm effect refused", fx.type, err);
-          }
-        }
-        this.save();
+      case "gmstatus": {
+        const b = await world.gmStatus();
+        const key = this.env.ANTHROPIC_API_KEY ? "API key set" : "no API key, offline fallback only";
+        reply(r.player, `Game master (${s.config.gm.model}, ${s.config.gm.enabled ? "on" : "off"}, ${key}): ${b.month} spent $${b.spentUsd.toFixed(3)} of $${b.capUsd}; ${b.calls} calls, ${b.overBudget} refused over budget.`);
         break;
       }
+      case "gm":
+        // Don't hold up the command: the answer follows when the model replies.
+        this.ctx.waitUntil(this.runGm(r.player, r.text));
+        break;
     }
+  }
+
+  // ---------- Game master ----------
+
+  /**
+   * Something the rules don't cover: ask the game master (Claude, when a key
+   * is set and the month's budget allows; otherwise the offline fallback),
+   * then validate and apply its effects like any other outcome.
+   */
+  private async runGm(player: string, text: string): Promise<void> {
+    const s = this.state!;
+    const actor = s.playerByName(player);
+    if (!actor) return;
+    const cfg = s.config.gm;
+    const tell = (line: string) => {
+      for (const ws of this.sockets().get(actor.id) ?? []) this.send(ws, { type: "out", text: line, reply: true });
+    };
+    const key = this.env.ANTHROPIC_API_KEY;
+    let gm: GameMaster = this.gm;
+    let why = !cfg.enabled ? "disabled" : !key ? "no key" : undefined;
+    if (!why && key) {
+      const allow = await worldStub(this.env).gmAllow(player);
+      if (allow.ok) {
+        gm = this.claude ??= new ClaudeGameMaster(cfg, key);
+        tell(t("note", "You give it a try..."));
+      } else if (allow.why === "cooldown") {
+        tell(`You're still sorting out the last thing. Give it ${allow.wait ?? cfg.cooldownSeconds} seconds.`);
+        return;
+      } else if (allow.why === "daily") {
+        tell("You've improvised plenty for one day. The usual commands still work ('help').");
+        return;
+      } else why = allow.why;
+    }
+    const res = await gm.decide(gmContext(s, actor, text, this.recentEvents(), gameNow(s.config)));
+    let usd = 0;
+    if (res.usage) {
+      usd = gmCost(res.usage, cfg);
+      const book = await worldStub(this.env).gmCharge(usd);
+      console.log(`gm ${player}: $${usd.toFixed(5)} (${res.usage.inputTokens} in, ${res.usage.cacheReadTokens} cached, ${res.usage.outputTokens} out); ${book.month} $${book.spentUsd.toFixed(3)} of $${book.capUsd}`);
+    }
+    if (res.fallback ?? why) console.warn("gm fallback:", res.fallback ?? why);
+    // The world may have moved on while the model thought: check everything against the state now.
+    const me = s.playerByName(player);
+    if (!me) return;
+    const { out, applied, refused } = applyGmEffects(s, me, text, res.effects, gameNow(s.config));
+    if (refused.length) console.warn("gm effects refused", JSON.stringify(refused));
+    this.sql.exec(
+      "INSERT INTO gm_log (at, player, request, response, applied, usd) VALUES (?, ?, ?, ?, ?, ?)",
+      Date.now(), player, text, JSON.stringify(res.effects).slice(0, 4000), JSON.stringify({ applied, refused, fallback: res.fallback ?? why }), usd,
+    );
+    this.sql.exec(GM_LOG_TRIM);
+    await this.process(out, me.id);
   }
 
   /** Keep ticking while anyone is here; sleep (and cost nothing) when empty. */

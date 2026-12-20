@@ -37,6 +37,7 @@ export const ADMIN_HELP = `Admin commands:
   @story <npc|scenery>       show someone's backstory (authored or generated) and dialogue
   @erase [n|all|sign]        remove writing here (graffiti/carvings by number, all of it, or players' signs)
   @check                     check world data for mismatches (descriptions, exits, reachability)
+  @gm                        game master: this month's spend against the cap, and calls
   @templates                 list templates
   @areas                     list area ids`;
 
@@ -212,6 +213,9 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       const issues = ctx.check ? ctx.check() : [];
       return reply(issues.length ? `${issues.length} issue(s):\n${issues.map((i) => `  - ${i}`).join("\n")}` : "World data looks consistent.");
     }
+    case "gm":
+      out.host.push({ type: "gmstatus", player: me.name });
+      return out;
     case "templates":
       return reply(Object.entries(TEMPLATES).map(([id, t]) => `  ${id.padEnd(16)} ${t.kind.padEnd(5)} ${t.name}`).join("\n"));
     case "areas":

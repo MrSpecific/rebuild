@@ -9,6 +9,7 @@ import type { GameEvent } from "../engine/types";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
 import { ZONES, getArea } from "../world/world";
 import { areaStub, gameNow, setup, type Env } from "./shared";
+import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 
 const NAME_RE = /^[A-Za-z][A-Za-z'-]{1,15}$/;
 
@@ -68,6 +69,7 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS gm (key TEXT PRIMARY KEY, data TEXT);
     `);
   }
 
@@ -334,6 +336,41 @@ export class WorldDO extends DurableObject<Env> {
     const out: Record<string, number | string | boolean> = {};
     for (const r of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) out[r.key] = JSON.parse(r.value);
     return out;
+  }
+
+  // ---------- Game master budget ----------
+  // One book for the whole game: this month's spend against the cap, and each player's call rate.
+
+  private gmBook(): GmBook {
+    const row = this.sql.exec<{ data: string }>("SELECT data FROM gm WHERE key = 'book'").toArray()[0];
+    return row ? (JSON.parse(row.data) as GmBook) : emptyBook(Date.now());
+  }
+
+  private saveGmBook(book: GmBook): void {
+    this.sql.exec("INSERT INTO gm VALUES ('book', ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data", JSON.stringify(book));
+  }
+
+  /** May this player use the game master now? Counts the call if so. */
+  gmAllow(player: string): ReturnType<typeof gmAllow> {
+    const book = this.gmBook();
+    const res = gmAllow(book, player, Date.now(), this.cfg().gm);
+    this.saveGmBook(book);
+    return res;
+  }
+
+  /** Add a finished call's cost to this month's spend. */
+  gmCharge(usd: number): { month: string; spentUsd: number; capUsd: number } {
+    const book = this.gmBook();
+    const month = new Date().toISOString().slice(0, 7);
+    if (book.month !== month) Object.assign(book, emptyBook(Date.now()));
+    book.spentUsd += Math.max(0, usd);
+    this.saveGmBook(book);
+    return { month: book.month, spentUsd: book.spentUsd, capUsd: this.cfg().gm.monthlyUsd };
+  }
+
+  gmStatus(): { month: string; spentUsd: number; capUsd: number; calls: number; overBudget: number } {
+    const b = this.gmBook();
+    return { month: b.month, spentUsd: b.spentUsd, capUsd: this.cfg().gm.monthlyUsd, calls: b.calls, overBudget: b.overBudget };
   }
 
   async plotEvent(ev: GameEvent): Promise<void> {

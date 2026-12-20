@@ -43,6 +43,7 @@ describe("writing", () => {
     expect(s.writings).toHaveLength(0);
     expect(run(s, a, "read note")).toContain("meet me on the bridge");
     run(s, a, "give note to Bo");
+    run(s, b, "accept");
     expect(run(s, b, "read note")).toMatch(/meet me on the bridge.*Ana/);
   });
 
