@@ -20,7 +20,7 @@ import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
-import { radioCommand, radioStatus, radiosHeld } from "./radio";
+import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
 import { environmentText } from "./environment";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
@@ -3195,7 +3195,7 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "refillable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
@@ -3232,6 +3232,9 @@ export function verbTargets(): Record<string, TargetKind> {
   out["speak with"] = "people";
   out["look at"] = "things";
   out["go to"] = "exits";
+  for (const phrase of ["radio tune", "radio tune to", "radio tune channel", "radio tune to channel", "radio tune the channel", "radio tune to the channel", "radio tune ch", "radio tune ch."]) out[phrase] = "radioChannels";
+  out["radio power"] = "radioPower";
+  for (const phrase of ["radio say", "radio transmit", "transmit"]) out[phrase] = "radioMessages";
   return out;
 }
 
@@ -3278,6 +3281,11 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
   const exits = knownExits(s, me).map((x) => ({ label: `${x.dir}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`, fill: x.dir }));
   const scenery = (s.area.scenery ?? []).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
   const things = [...handles(vis.filter((e) => e.kind !== "player"), (e) => capitalize(e.kind === "npc" ? listName(e) : itemLabel(e))), ...scenery];
+  const radioSet = selectedRadio(s, me)?.radio;
+  const radioOptions = radioSet ? ["status", "tune channel ", ...(radioSet.on ? ["off"] : radioSet.charge > 0 ? ["on"] : []),
+    ...(radioSet.on && radioSet.charge > 0 ? ["listen", "scan", ...(radioSet.maxPowerW > 0 && radioSet.charge >= Math.max(1, Math.ceil(radioSet.powerW / 2)) ? ["say "] : [])] : []),
+    ...(radioSet.maxPowerW > 0 ? ["power low", "power high"] : []),
+    ...(radioSet.charge < 100 && s.countOf(me.id, "radio_battery") > 0 ? ["battery"] : [])] : [];
   const recipes = RECIPES.map((r) => ({ label: `${TEMPLATES[r.makes]?.name ?? r.id}`, fill: r.keywords[0]! }));
   return {
     people: [...people.filter((_, i) => isPerson(living.filter((e) => isAwake(e, now))[i]!)), ...sceneryPeople],
@@ -3287,8 +3295,11 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     here, carried, exits, things,
     radios: radiosHeld(s, me).length ? [
       ...handles(radiosHeld(s, me), radioStatus),
-      ...["on", "off", "status", "scan", "listen", "battery", "power low", "power high"].map(fill => ({ label: fill, fill })),
+      ...radioOptions.map(fill => ({ label: fill.trim(), fill })),
     ] : [],
+    radioChannels: radioSet ? Array.from({ length: radioSet.channels }, (_, i) => ({ label: `Channel ${i + 1}${radioSet.channel === i + 1 ? " (current)" : ""}`, fill: String(i + 1) })) : [],
+    radioPower: radioSet?.maxPowerW ? ["low", "high"].map(fill => ({ label: `${fill} power`, fill })) : [],
+    radioMessages: [],
     refillable: carriedOptions(e => !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0),
     wearable: carriedOptions(wearable),
     equippable: carriedOptions(e => e.wearable ? wearable(e) : e.weapon ? weapon(e) : wearable(e)),

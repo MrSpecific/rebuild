@@ -64,6 +64,7 @@ export function pickerFor(value, verbs, targets) {
   const words = partial.split(/\s+/).filter(Boolean);
   const all = targets[verbs[best]] || [];
   const options = all.filter((o) => {
+    if (verbs[best] === "radioChannels") return o.fill.startsWith(partial.replace(/^#/, ""));
     const hay = `${o.label} ${o.fill}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });

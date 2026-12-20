@@ -72,7 +72,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "whisper <name> <message>", does: "only they hear it" },
       { usage: "shout / yell [message]", does: "make noise, heard here and next door; may scare animals or attract enemies. Reveals your hiding place" },
       { usage: "radio [set, on, off, status, scan, listen]", does: "select a carried radio and switch it on to receive matching channels; scan estimates range, weather sets give a local bulletin" },
-      { usage: "radio tune <channel>, radio power low/high, radio battery", does: "tune the selected set, trade transmitter range for battery life, or fit a replacement battery pack" },
+      { usage: "radio tune <channel>, radio power low/high, radio battery", does: "tune the selected set (also 'radio tune channel 3'), trade range for battery life, or fit a battery. The Radio panel provides tap controls; NPC operators usually start on personal channel 1" },
       { usage: "radio say <message>, transmit <message>", does: "broadcast to awake, online listeners with powered radios on the same band and channel; distance, terrain, walls and weather affect reception. Speaking reveals concealment" },
       { usage: "pet / pat / stroke <animal>", does: "try a gentle approach; survival skill and the animal's trust, mood and fear affect whether it warms to you, flees or bites. Friendship doesn't make it your property" },
       { usage: "tell <name> <message>", does: "send a direct message anywhere; separate from physical radio channels" },

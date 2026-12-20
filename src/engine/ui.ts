@@ -19,6 +19,7 @@ import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuse
 import { campfireHere } from "./fire";
 import { shelterHere } from "./building";
 import { lootView, type LootView } from "./loot";
+import { radioView, type RadioView } from "./radio";
 
 export interface InvItem {
   name: string;
@@ -37,6 +38,7 @@ export interface InvItem {
 }
 
 export interface PanelView {
+  radio?: RadioView;
   loot?: LootView;
   money: { id: string; text: string; amount: number }[];
   weight: number;
@@ -70,6 +72,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   if (i.attrs?.torch && !i.attrs?.lit) out.push({ label: "Light", cmd: `light ${key}` });
   if (i.template === "note") out.unshift({ label: "Read", cmd: `read ${key}` });
   if (i.container) out.push({ label: "Look inside", cmd: `look in ${key}` });
+  if (i.radio) out.unshift({ label: "Select radio", cmd: `radio #${i.id}` });
   out.push({ label: "Drop", cmd: `drop ${key}` }, { label: "Value", cmd: `value ${key}` });
   return out;
 }
@@ -113,6 +116,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const w = s.weather;
   return {
     loot: lootView(s, me),
+    radio: radioView(s, me, now),
     money,
     weight: Math.round(s.carried(me.id) * 10) / 10,
     capacity: s.capacity(me),

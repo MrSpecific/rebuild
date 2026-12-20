@@ -3,6 +3,7 @@ import { environmentOf } from "./environment";
 import { showMenu } from "./menus";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import { reveal } from "./stealth";
+import { queueRadioReply } from "./radio-encounters";
 import type { AreaDef, Entity, EnvironmentProfile, RadioBand, RadioTransmission, WeatherReport } from "./types";
 
 export const RADIO_BANDS: Record<RadioBand, string> = {
@@ -44,6 +45,7 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
   const out = new Out(), link = radioLink(tx, origin, s.area, distanceKm, s.weather);
   if (link.quality === "lost") return out;
   const text = link.quality === "clear" ? tx.text : tx.text.split(/\s+/).map((word, i) => i % 3 === 1 ? "…" : word).join(" ");
+  queueRadioReply(s, tx, text);
   for (const listener of s.onlinePlayers()) {
     if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
@@ -52,9 +54,31 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
   return out;
 }
 
-function selectedRadio(s: AreaState, me: Entity): Entity | undefined {
+export function selectedRadio(s: AreaState, me: Entity): Entity | undefined {
   const all = radiosHeld(s, me);
   return me.attrs?.selectedRadio ? all.find(e => e.id === me.attrs!.selectedRadio) : all.length === 1 ? all[0] : undefined;
+}
+export interface RadioView {
+  selected?: string;
+  canAct: boolean;
+  readyAt: number;
+  sets: { id: string; name: string; band: string; channel: number; channels: number; on: boolean; charge: number;
+    power: "low" | "high"; watts: number; rangeKm: number; canTransmit: boolean; canReplaceBattery: boolean }[];
+}
+
+/** Pure status projection: looking at the controls must never tune, spend charge, or roll dice. */
+export function radioView(s: AreaState, me: Entity, now: number): RadioView | undefined {
+  const all = radiosHeld(s, me);
+  if (!all.length) return;
+  return { selected: selectedRadio(s, me)?.id, canAct: isAlive(me) && isAwake(me, now) && !me.conditions?.bound,
+    readyAt: typeof me.attrs?.radioTransmitAt === "number" ? me.attrs.radioTransmitAt + RADIO_COOLDOWN_MS : 0,
+    sets: all.map(item => {
+      const r = item.radio!;
+      return { id: item.id, name: item.name, band: RADIO_BANDS[r.band], channel: r.channel, channels: r.channels,
+        on: r.on, charge: Math.round(r.charge), power: r.powerW === r.maxPowerW ? "high" : "low", watts: r.powerW,
+        rangeKm: Math.round(radioRange(item) * 10) / 10, canTransmit: r.maxPowerW > 0,
+        canReplaceBattery: r.charge < 100 && s.countOf(me.id, "radio_battery") > 0 };
+    }) };
 }
 export function radioStatus(item: Entity): string {
   const r = item.radio!;
@@ -63,10 +87,18 @@ export function radioStatus(item: Entity): string {
 }
 
 export function radioCommand(s: AreaState, me: Entity, args: string, now: number, realNow: number): Out {
-  const out = new Out(), q = args.trim(), all = radiosHeld(s, me);
+  const out = new Out(), all = radiosHeld(s, me);
+  let q = args.trim();
   if (!all.length) return out.to(me.id, "You need a radio at hand. Carry one or keep it in a bag you're wearing.");
   let item = selectedRadio(s, me);
-  if (q && !/^(status|on|off|listen|scan|battery|tune\b|power\b|say\b|transmit\b)/i.test(q)) {
+  const addressed = /^#(\S+)\s+(.+)$/s.exec(q);
+  if (addressed) {
+    item = all.find(e => e.id === addressed[1]);
+    if (!item) return out.to(me.id, "That radio is no longer at hand. Choose an accessible set.");
+    q = addressed[2]!.trim();
+  }
+  if (q && !/^(?:status|on|off|listen|scan|battery|tune|power|say|transmit)(?:\s|$)/i.test(q)) {
+    if (addressed) return out.to(me.id, "Use on, off, tune, power, listen, scan, battery, or say with that radio.");
     item = q.startsWith("#") ? all.find(e => e.id === q.slice(1)) : s.find(q, all);
     if (!item) return out.to(me.id, `You don't have "${q}" as an accessible radio.`);
     (me.attrs ??= {}).selectedRadio = item.id; s.touch(me);

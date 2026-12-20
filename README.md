@@ -104,6 +104,17 @@ trades range for battery life, `radio power high` restores full power, and
 `radio listen` on a weather receiver reads the local weather report. `inspect frs`
 shows the catalog specifications before buying.
 
+Carrying a radio adds a collapsible **Radio** panel with set selection, channel tuning,
+power, listening, scanning, battery replacement, and a message box. Every control targets
+the displayed set by identity, including duplicate radios. Receive-only sets hide transmission
+and power controls; disconnected, stale, busy, and incapacitated controls are disabled.
+Draft messages survive status updates. The radio and pickup panels share a scrollable space
+above combat, preserving the command line and transcript on small screens.
+
+Autocomplete offers the selected set's valid channels after `radio tune`, `radio tune channel`,
+or `radio tune to channel`, and appropriate power settings and subcommands. It leaves radio
+message text alone. `radio tune channel 3` and `radio tune 3` both work.
+
 Radio broadcasts reach awake, online players with an accessible, switched-on,
 charged set tuned to the same band and channel. FRS and GMRS share personal
 channels; ham VHF, ham HF and CB use separate channel groups. Distance, transmitter
@@ -112,9 +123,21 @@ affect reception. Weak signals lose words to static. Speaking into a radio revea
 concealment. Settings and battery charge persist through reconnects and travel;
 transmissions have a three-real-second cooldown. `tell` remains direct player chat.
 
+Wandering traders, Mara, and Old Tom now operate real GMRS sets, initially on personal
+channel 1. In active areas, traders advertise their location, sentries check in, and injured
+or hungry operators can call for help. Matching broadcasts reach other active areas through
+the same distance, weather, and terrain model as player transmissions. NPCs respond on the
+next tick to signals they can receive; friendly contacts recognize you, strangers are cautious,
+and NPCs with grudges refuse help. Static can obscure the words they respond to. Conversations
+are remembered without awarding opinion or skill points. Replies are throttled, ambient
+broadcasts rotate wording, and NPC transmissions never trigger automatic reply loops.
+Operators spend battery charge and stop when their set is flat, lost, inaccessible, or switched
+off. Existing operators receive their initial set once; stolen radios do not regenerate.
+This is ambient interaction, not a new quest system: a distress call reflects actual needs.
+
 This is a gameplay radio prototype: ranges and channel presets are balance values,
 not real equipment specifications. Charge is spent on transmissions only. Weather
-receivers use the existing local weather report; there are no broadcast stations,
+receivers use the existing local weather report; there are no always-on background stations,
 repeaters, antenna deployment, idle battery drain, or ionospheric propagation yet.
 Terrain loss currently uses the sending and receiving areas, not every intervening
 ridge. Distances use distinct map coordinates where available; otherwise connected

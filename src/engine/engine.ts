@@ -14,6 +14,7 @@ import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./
 import { advance, onWildlifeKilled } from "./sim";
 import { rememberRecent, retargetAfterDeath } from "./actions";
 import { offerLoot } from "./loot";
+import { radioEncounters } from "./radio-encounters";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -202,6 +203,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!state.entities.has(npc.id)) continue;
     out.merge(npcTurn(state, npc, now, realNow));
   }
+  out.merge(radioEncounters(state, now));
   return postprocess(state, out);
 }
 

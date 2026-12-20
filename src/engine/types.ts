@@ -109,6 +109,8 @@ export interface RadioProps {
 }
 
 export interface RadioTransmission {
+  /** NPC broadcasts and replies must never prompt another automatic reply. */
+  npc?: boolean;
   from: string;
   sender: EntityId;
   origin: AreaId;
