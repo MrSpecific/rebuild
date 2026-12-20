@@ -122,6 +122,12 @@ export interface GameConfig {
     /** What you get back when you take a structure down. */
     salvage: Record<string, string[]>;
   };
+  bargaining: {
+    /** Real minutes a trade request waits to be opened. */
+    requestMinutes: number;
+    /** Real seconds a held-out gift waits to be accepted. */
+    giftSeconds: number;
+  };
   writing: {
     /** Longest message, in characters. */
     maxLength: number;
@@ -395,6 +401,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     barricadeHp: 30, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
     salvage: { barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"] },
   },
+  bargaining: { requestMinutes: 5, giftSeconds: 120 },
   writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },
   party: { maxSize: 6, inviteHours: 24, joinOnLogin: true },
   follow: { maxFollowers: 8 },

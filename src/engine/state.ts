@@ -4,6 +4,7 @@
 import { applyVariety, listName } from "./variety";
 import { generateBackstory } from "./dialog";
 import type { PartyBook } from "./parties";
+import type { Gift, PlayerTrade } from "./trade";
 import type { Writing } from "./writing";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
@@ -72,6 +73,9 @@ export class AreaState {
   fire?: { until: number; level: number; at: number; by?: string; spread?: number };
   /** When a fire through this area burned itself out (game time): it looks scorched, and can't burn again for a while. */
   burntAt?: number;
+  /** Trades between players here, and gifts held out waiting for an answer. */
+  trades: Record<string, PlayerTrade> = {};
+  gifts: Gift[] = [];
 
   /** Small per-area bookkeeping the host persists alongside entities. */
   /** Fixtures placed (first load done). */
@@ -82,14 +86,14 @@ export class AreaState {
     dayPhase?: string;
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
-    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"];
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"]; trades?: Record<string, PlayerTrade>; gifts?: Gift[];
   } {
     return {
       interactionClock: this.interactionClock,
       dayPhase: this.dayPhase,
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
-      writings: this.writings, ambient: this.ambient,
+      writings: this.writings, ambient: this.ambient, trades: this.trades, gifts: this.gifts,
     };
   }
 
@@ -110,6 +114,8 @@ export class AreaState {
     this.burntAt = m.burntAt;
     this.writings = m.writings ?? [];
     this.ambient = (m.ambient ?? []).slice(-8);
+    this.trades = m.trades ?? {};
+    this.gifts = m.gifts ?? [];
   }
 
   constructor(

@@ -185,7 +185,8 @@ describe("cooking meals", () => {
     const b = player("Ben");
     for (const id of ["canned_food", "potato", "water_bottle"]) s.give(a, id, NOW);
     run("cook bean stew");
-    expect(run("give stew to Ben")).toContain("You give");
+    expect(run("give stew to Ben")).toContain("You hold out");
+    expect(run("accept", b)).toContain("You take");
     expect(s.countOf(b.id, "bean_stew")).toBe(1);
     expect(s.countOf(a.id, "bean_stew")).toBe(1);
     b.needs!.hunger = 75;

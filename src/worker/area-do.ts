@@ -7,7 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
 import { startAreaFire } from "../engine/fire";
-import { commandWords, completionWords, pickerTargets, verbTargets } from "../engine/commands";
+import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, setWorldLookup } from "../engine/bookmarks";
 import { NullGameMaster, gmContext, applyNpcEffect, type GameMaster } from "../engine/gm";
@@ -165,7 +165,7 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);

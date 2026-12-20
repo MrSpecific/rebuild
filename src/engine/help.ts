@@ -85,7 +85,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "get <item> [from <container>]", does: "pick something up ('get all', 'get 2.rag')" },
       { usage: "drop <item>", does: "put it down" },
       { usage: "put <item> in <container>", does: "store it" },
-      { usage: "give <item> to <name>", does: "hand it over; useful gifts can improve an NPC's opinion of you. They remember who helps or attacks them" },
+      { usage: "give <item> to <name>", does: "hand it over (a player gets to accept or decline); useful gifts can improve an NPC's opinion of you. They remember who helps or attacks them" },
       { usage: "use <item> [on <thing>]", does: "use something, or use it on something ('use pipe on boxcar')" },
       { usage: "wield <weapon>", does: "ready a weapon" },
       { usage: "wear <armor or bag>", does: "put it on" },
@@ -147,6 +147,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "money", title: "Money", blurb: "buying, selling, barter, work",
     entries: [
+      { usage: "trade [trader]", does: "open a trade window: pick what to buy and sell, see the total, then 'trade confirm'" },
+      { usage: "trade <player>", does: "ask a player to trade; both offer things and money, both 'trade accept', and it swaps at once" },
+      { usage: "deal <player>", does: "same as trade" },
+      { usage: "decline", does: "turn down an item someone holds out to you (or a party invite)" },
       { usage: "wallet", does: "your money and what it's worth here" },
       { usage: "list", does: "what a trader here sells" },
       { usage: "buy [N] <item> [with <money>]", does: "choose how to pay, or name a currency to buy directly" },

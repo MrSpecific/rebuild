@@ -430,6 +430,33 @@
     main { padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
   }
 
+
+  /* ---------- Trade window (self-contained: #trade and its children) ---------- */
+  #trade { position: fixed; z-index: 40; right: 1rem; bottom: 5.5rem; width: min(26rem, calc(100vw - 2rem)); max-height: min(70vh, 40rem);
+    display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: .92rem; }
+  #trade[hidden] { display: none; }
+  #trade header { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border-bottom: 1px solid var(--line); }
+  #trade header b { flex: 1; }
+  #trade .tw-body { overflow-y: auto; padding: .3rem .7rem; flex: 1; }
+  #trade h4 { margin: .6rem 0 .2rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+  #trade .tw-row { display: flex; align-items: center; gap: .5rem; padding: .15rem 0; min-height: 40px; }
+  #trade .tw-row .n { flex: 1; min-width: 0; }
+  #trade .tw-row .p { opacity: .75; font-size: .85em; white-space: nowrap; }
+  #trade .tw-row.in .n { color: var(--accent); font-weight: bold; }
+  #trade button { min-height: 36px; min-width: 44px; padding: 0 .6rem; border-radius: 6px; border: 1px solid var(--line);
+    background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  #trade button.go { border-color: var(--accent); color: var(--accent); font-weight: bold; }
+  #trade footer { display: flex; gap: .5rem; align-items: center; padding: .5rem .7rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  #trade footer .tot { flex: 1 1 100%; font-size: .9em; }
+  #trade .tw-money { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; }
+  #trade .tw-money input { width: 5rem; min-height: 36px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 0 .4rem; }
+  #trade .tw-money select { min-height: 36px; background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  @media (max-width: 700px), (pointer: coarse) {
+    #trade { left: 0; right: 0; bottom: 0; width: auto; max-height: 75vh; border-radius: 12px 12px 0 0; }
+    #trade button { min-height: 44px; }
+    #trade .tw-row { min-height: 48px; }
+  }
 </style>
 </head>
 <body>
@@ -517,6 +544,7 @@
       <p id="actionHint">Each tap performs one action.</p>
     </section>
     <div id="quick" class="quick" role="toolbar" aria-label="Quick actions"></div>
+    <section id="trade" hidden role="dialog" aria-label="Trade"></section>
     <form id="cmd" autocomplete="off">
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
@@ -1311,6 +1339,72 @@
     renderPicker();
   }
 
+
+  // ---------- Trade window ----------
+  // Drawn from status.trade: a trader's wares and yours (pick, see the total, confirm), or a
+  // two-sided offer with another player. Every button just sends a 'trade ...' command.
+  let lastTrade = "null";
+  function drawTrade(tv) {
+    const box = $("trade");
+    const key = JSON.stringify(tv || null);
+    if (key === lastTrade) return;
+    lastTrade = key;
+    box.textContent = "";
+    box.hidden = !tv;
+    if (!tv) return;
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const btn = (label, cmd, cls) => { const b = el("button", label, cls); b.type = "button"; b.addEventListener("click", () => send(cmd)); return b; };
+    const bare = (n) => n.replace(/^(a|an|the|some)\s+/i, "").replace(/\s+\(x\d+\)$/, "");
+    const row = (name, price, buttons, inCart) => {
+      const r = el("div", null, "tw-row" + (inCart ? " in" : ""));
+      r.append(el("span", name, "n"));
+      if (price) r.append(el("span", price, "p"));
+      for (const b of buttons) r.append(b);
+      return r;
+    };
+    const head = el("header");
+    head.append(el("b", `Trading with ${tv.with}`), btn("Close", tv.kind === "npc" ? "trade close" : "trade cancel"));
+    const body = el("div", null, "tw-body");
+    const foot = el("footer");
+    if (tv.kind === "npc") {
+      body.append(el("h4", "For sale"));
+      for (const w of tv.stock) {
+        const bs = [btn(w.inCart ? `+1 (${w.inCart})` : "Buy", `trade buy ${bare(w.name)}`, w.inCart ? "go" : "")];
+        if (w.inCart) bs.push(btn("−", `trade remove ${bare(w.name)}`));
+        body.append(row(w.name, w.left > 0 ? `${w.price} · ${w.left} left` : "sold out", w.left > 0 || w.inCart ? bs : [], w.inCart > 0));
+      }
+      body.append(el("h4", "Yours"));
+      if (!tv.yours.length) body.append(el("div", "Nothing to sell.", "p"));
+      for (const y of tv.yours) body.append(row(y.name, y.offer, [y.inCart ? btn("Keep", `trade remove ${bare(y.name)}`) : btn("Sell", `trade sell ${bare(y.name)}`)], y.inCart));
+      foot.append(el("div", `${tv.total} You have ${tv.wallet}. Takes ${tv.takes}.`, "tot"), btn("Confirm", "trade confirm", "go"), btn("Clear", "trade clear"));
+    } else {
+      body.append(el("h4", `You offer${tv.youAccepted ? " (accepted)" : ""}`));
+      if (!tv.mine.length && !tv.myMoney) body.append(el("div", "Nothing yet.", "p"));
+      for (const m of tv.mine) body.append(row(m.name, "", [btn("Take back", `trade remove ${bare(m.name)}`)], true));
+      if (tv.myMoney) body.append(row(tv.myMoney, "", [], true));
+      body.append(el("h4", `${tv.with} offers${tv.theyAccepted ? " (accepted)" : ""}`));
+      if (!tv.theirs.length && !tv.theirMoney) body.append(el("div", "Nothing yet.", "p"));
+      for (const m of tv.theirs) body.append(row(m.name, "", [], false));
+      if (tv.theirMoney) body.append(row(tv.theirMoney, "", [], false));
+      if (tv.wallet.length) {
+        body.append(el("h4", "Offer money"));
+        const line = el("div", null, "tw-money");
+        const amt = el("input"); amt.type = "number"; amt.min = "1"; amt.value = "1"; amt.inputMode = "numeric"; amt.setAttribute("aria-label", "Amount");
+        const cur = el("select"); cur.setAttribute("aria-label", "Money");
+        for (const w of tv.wallet) { const o = el("option", `${w.name} (you have ${w.have})`); o.value = w.name; cur.append(o); }
+        const go = el("button", "Offer"); go.type = "button";
+        go.addEventListener("click", () => { const n = Math.max(1, Math.floor(Number(amt.value) || 0)); send(`trade offer ${n} ${cur.value}`); });
+        line.append(amt, cur, go);
+        body.append(line);
+      }
+      body.append(el("h4", "Your pack"));
+      for (const p of tv.pack) body.append(row(p.name, "", [btn("Offer", `trade offer ${bare(p.name)}`)], false));
+      foot.append(el("div", tv.youAccepted ? `Waiting for ${tv.with} to accept.` : tv.theyAccepted ? `${tv.with} has accepted. Accept to close the deal.` : "Both of you must accept. Any change clears it.", "tot"),
+        btn(tv.youAccepted ? "Accepted" : "Accept", "trade accept", "go"), btn("Cancel", "trade cancel"));
+    }
+    box.append(head, body, foot);
+  }
+
   // ---------- Quick actions (touch) ----------
   // Common commands one tap away, plus a button for each way out of here (from the map).
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
@@ -1425,6 +1519,7 @@
         words = m.words || words;
         targets = m.targets || targets;
         if (pick) renderPicker();
+        drawTrade(m.trade);
       }
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
