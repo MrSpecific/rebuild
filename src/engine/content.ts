@@ -608,6 +608,7 @@ export const TEMPLATES: Record<string, Template> = {
     npc: {
       temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at", styles: ["bash"] },
       talk: ["\"Your scrap or your teeth, pick one.\""],
+      loot: ["knife", "bandage", "trail_mix", "water_bottle", "leather_jacket", "backpack"],
     },
     needs: { hunger: 30, thirst: 20 },
     wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "trail_mix"],
@@ -726,7 +727,7 @@ export const LOOT: Record<string, string[]> = {
 /** Raw food → cooked version, for 'cook'. */
 export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "cooked_fish", potato: "baked_potato" };
 
-/** Meals are made explicitly by name; 'cook all' only cooks individual raw foods. */
+/** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
   { id: "bean_stew", keywords: ["bean stew", "stew"], makes: "bean_stew", uses: ["canned_food", "potato", "water_bottle"], servings: 2,
     desc: "Simmer beans and diced potato into a thick stew." },

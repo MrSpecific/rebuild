@@ -1,0 +1,115 @@
+/** Persistent item grades and the shared discovery curve. No loot is rerolled on pickup. */
+import type { GameConfig } from "./config";
+import { parseDice, type Rng } from "./rng";
+import { STATUSES } from "./statuses";
+import type { AreaState } from "./state";
+import type { Entity } from "./types";
+
+export type QualityTier = NonNullable<Entity["quality"]>["tier"];
+export const QUALITY = {
+  common: { rank: 0, label: "Common", scale: 1, value: 1 },
+  fine: { rank: 1, label: "Fine", scale: 1.1, value: 1.3 },
+  superior: { rank: 2, label: "Superior", scale: 1.25, value: 1.7 },
+  exceptional: { rank: 3, label: "Exceptional", scale: 1.5, value: 2.2 },
+} as const;
+
+export function qualityRank(e: Entity): number { return QUALITY[e.quality?.tier ?? "common"].rank; }
+export function playerLevel(s: AreaState, e: Entity): number { return 1 + Math.floor((e.player?.xp ?? 0) / s.config.xp.perLevel); }
+export function lootProgress(level: number, cfg: GameConfig["loot"]): number {
+  return Math.max(0, Math.min(1, (level - 1) / Math.max(1, cfg.levelCap - 1)));
+}
+export function qualityChances(level: number, cfg: GameConfig["loot"]): Record<QualityTier, number> {
+  const progress = lootProgress(level, cfg);
+  const fine = cfg.start.fine + (cfg.end.fine - cfg.start.fine) * progress;
+  const superior = cfg.start.superior + (cfg.end.superior - cfg.start.superior) * progress;
+  const exceptional = cfg.start.exceptional + (cfg.end.exceptional - cfg.start.exceptional) * progress;
+  return { common: 1 - fine - superior - exceptional, fine, superior, exceptional };
+}
+export function rollQuality(rng: Rng, level: number, cfg: GameConfig["loot"]): QualityTier {
+  const chances = qualityChances(level, cfg);
+  let roll = rng.next();
+  for (const tier of ["exceptional", "superior", "fine"] as const) {
+    if (roll < chances[tier]) return tier;
+    roll -= chances[tier];
+  }
+  return "common";
+}
+
+/** Currency, ammunition, materials and fixed scenery keep their ordinary stack semantics. */
+export function canGrade(e: Entity): boolean {
+  return e.kind === "item" && !e.fixed && e.item?.qty === undefined &&
+    !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable);
+}
+function addToDice(expr: string, extra: number): string {
+  const d = parseDice(expr);
+  const bonus = d.bonus + extra;
+  return d.count ? `${d.count}d${d.sides}${bonus ? `${bonus > 0 ? "+" : ""}${bonus}` : ""}` : String(bonus);
+}
+function average(expr: string): number {
+  const d = parseDice(expr);
+  return d.count * (d.sides + 1) / 2 + d.bonus;
+}
+
+/** Applies once to this instance, never its template. Component stats remain ordinary engine data. */
+export function applyQuality(e: Entity, tier: QualityTier, level: number, source: NonNullable<Entity["quality"]>["source"]): void {
+  if (e.quality || !canGrade(e)) return;
+  e.quality = { tier, level, source };
+  const grade = QUALITY[tier];
+  if (!grade.rank) return;
+  const adjective = tier;
+  const bare = e.name.replace(/^(a|an|the|some) /, "");
+  e.name = `${tier === "exceptional" ? "an" : "a"} ${adjective} ${bare}`;
+  e.keywords = [...e.keywords, adjective];
+  if (e.weapon) e.weapon.damage = addToDice(e.weapon.damage, grade.rank);
+  if (e.armor) e.armor.soak += grade.rank;
+  if (e.food) {
+    e.food.nutrition = Math.round(e.food.nutrition * grade.scale);
+    if (e.food.water > 0) e.food.water = Math.round(e.food.water * grade.scale);
+  }
+  if (e.attrs?.heals) e.attrs.heals = addToDice(String(e.attrs.heals), grade.rank * 2);
+  if (e.durability) e.durability = Math.ceil(e.durability * grade.scale);
+  if (e.wearable) {
+    e.wearable.carry = Math.ceil(e.wearable.carry * grade.scale);
+    if (e.container) e.container.capacity = Math.ceil(e.container.capacity * grade.scale);
+  }
+  if (e.item) e.item.value = Math.round(e.item.value * grade.value * 100) / 100;
+  if (Array.isArray(e.attrs?.effects)) {
+    e.attrs.effects = (e.attrs.effects as { status: string; chance?: number }[]).map((fx) => {
+      const kind = STATUSES[fx.status]?.kind;
+      const factor = kind === "debuff" ? 1 - grade.rank * 0.15 : kind === "buff" ? grade.scale : 1;
+      return { ...fx, chance: Math.min(1, Math.max(0, (fx.chance ?? 1) * factor)) };
+    });
+  }
+}
+
+export function gradeDiscovery(s: AreaState, e: Entity, level: number, source: "search" | "enemy"): void {
+  if (!canGrade(e) || e.quality) return;
+  applyQuality(e, rollQuality(s.rng, level, s.config.loot), level, source);
+  s.touch(e);
+}
+
+/** Comparable dimensions, rather than a single score that equates a meal with a weapon. */
+export function itemRatings(e: Entity) {
+  return {
+    tier: e.quality?.tier ?? "common", rank: qualityRank(e),
+    damage: e.weapon ? average(e.weapon.damage) : 0,
+    protection: e.armor?.soak ?? 0,
+    healing: e.attrs?.heals ? average(String(e.attrs.heals)) : 0,
+    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0,
+    durability: e.durability, value: e.item?.value ?? 0,
+    effects: ((e.attrs?.effects ?? []) as { status: string; chance?: number }[]).map((fx) => ({
+      status: fx.status, name: STATUSES[fx.status]?.name ?? fx.status,
+      kind: STATUSES[fx.status]?.kind ?? "status", chance: fx.chance ?? 1,
+    })),
+  };
+}
+
+export function qualityDetails(e: Entity): string[] {
+  const r = itemRatings(e);
+  const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/4).`];
+  if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
+  if (r.healing) lines.push(`Healing: ${e.attrs!.heals} HP (average ${r.healing}).`);
+  if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
+  if (r.effects.length) lines.push(`Effects: ${r.effects.map((fx) => `${fx.name} (${Math.round(fx.chance * 100)}% chance, ${fx.kind})`).join(", ")}.`);
+  return lines;
+}

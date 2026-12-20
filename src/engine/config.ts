@@ -3,6 +3,16 @@
 // hardcore survival. Hosts can override any value with `withConfig()`.
 
 export interface GameConfig {
+  loot: {
+    levelCap: number;
+    searchBonusPerLevel: number;
+    maxSearchBonus: number;
+    /** Absolute chances; the remaining probability is common. */
+    start: { fine: number; superior: number; exceptional: number };
+    end: { fine: number; superior: number; exceptional: number };
+    enemyChanceStart: number;
+    enemyChanceEnd: number;
+  };
   time: {
     /** Game time runs this many times faster than real time. */
     scale: number;
@@ -328,6 +338,12 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
+  loot: {
+    levelCap: 20, searchBonusPerLevel: 0.25, maxSearchBonus: 5,
+    start: { fine: 0.10, superior: 0.02, exceptional: 0 },
+    end: { fine: 0.35, superior: 0.24, exceptional: 0.06 },
+    enemyChanceStart: 0.35, enemyChanceEnd: 0.65,
+  },
   time: { scale: 4, tickMs: 6000 },
   needs: {
     hungerPerHour: 100 / 72,
@@ -450,6 +466,8 @@ export function withConfig(overrides: DeepPartial<GameConfig> = {}): GameConfig 
   for (const [section, values] of Object.entries(overrides)) {
     if (values && typeof values === "object") Object.assign(out[section] ?? (out[section] = {}), values);
   }
+  if (overrides.loot?.start) out.loot!.start = { ...DEFAULT_CONFIG.loot.start, ...overrides.loot.start };
+  if (overrides.loot?.end) out.loot!.end = { ...DEFAULT_CONFIG.loot.end, ...overrides.loot.end };
   return out as unknown as GameConfig;
 }
 

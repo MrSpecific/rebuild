@@ -15,6 +15,7 @@ import type {
 import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
+import { qualityRank } from "./quality";
 
 let idCounter = 0;
 export function newId(prefix = "e"): EntityId {
@@ -158,7 +159,7 @@ export class AreaState {
     let seen = 0;
     // Exact name first ("Tin Jaw" even though "tin" is also a synonym for can).
     for (const e of candidates) {
-      if ((e.name.toLowerCase() === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
+      if ((e.name.toLowerCase() === raw || e.name.toLowerCase().replace(/^(a|an|the|some)\s+/, "") === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
     }
     // Whole words before prefixes: "fish" finds a fish before a fishing line.
     seen = 0;
@@ -278,7 +279,7 @@ export class AreaState {
   consume(holder: EntityId, templateId: string, qty = 1): boolean {
     if (this.countOf(holder, templateId) < qty) return false;
     let left = qty;
-    for (const c of this.held(holder).filter((x) => x.template === templateId)) {
+    for (const c of this.held(holder).filter((x) => x.template === templateId).sort((a, b) => qualityRank(a) - qualityRank(b))) {
       if (left <= 0) break;
       const have = c.item?.qty ?? 1;
       if (c.item?.qty !== undefined && have > left) {
@@ -290,6 +291,19 @@ export class AreaState {
         this.remove(c.id);
         left -= have;
       }
+    }
+    return true;
+  }
+
+  /** Consume the selected instance, so variants of the same template aren't interchangeable. */
+  consumeItem(holder: EntityId, item: Entity, qty = 1): boolean {
+    if (!Number.isInteger(qty) || qty < 1 || !this.held(holder).some((e) => e.id === item.id) || (item.item?.qty ?? 1) < qty) return false;
+    if ((item.item?.qty ?? 1) > qty) {
+      item.item!.qty! -= qty;
+      this.touch(item);
+    } else {
+      this.unequipIfNeeded(holder, item.id);
+      this.remove(item.id);
     }
     return true;
   }

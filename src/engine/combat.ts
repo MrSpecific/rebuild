@@ -4,6 +4,7 @@
 
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
+import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
 import { deadKeywords, deadName } from "./variety";
@@ -294,10 +295,22 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
 /** An NPC dies: leaves a corpse holding its belongings, and everyone who helped gets credit. */
 export function kill(state: AreaState, target: Entity, now: number, by?: Entity, cause = "killed"): Out {
   const out = new Out();
+  if (!state.get(target.id)) return out;
   const cfg = state.config;
   const credit = creditFor(state, target, now, by);
   if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
+  // Roll once on death, using pre-reward levels. The shared corpse has the same loot for everyone.
+  const loot = target.npc?.loot ?? TEMPLATES[target.template ?? ""]?.npc?.loot;
+  if (target.kind === "npc" && !target.npc?.owner && loot?.length && credit.length && cause === "killed") {
+    const level = Math.floor(credit.reduce((sum, p) => sum + playerLevel(state, p), 0) / credit.length);
+    const progress = lootProgress(level, state.config.loot);
+    const chance = cfg.loot.enemyChanceStart + (cfg.loot.enemyChanceEnd - cfg.loot.enemyChanceStart) * progress;
+    if (state.rng.next() < chance) {
+      const found = state.give(corpse, state.rng.pick(loot)!, now);
+      gradeDiscovery(state, found, level, "enemy");
+    }
+  }
   out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : `${capitalize(target.name)} dies.`);
 
   const xp = Math.round((target.stats?.maxHp ?? 5) * cfg.xp.perHp);

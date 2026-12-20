@@ -319,7 +319,8 @@ export interface NpcBrain {
   produces?: { template: string; everyHours: number; max: number; lastAt?: number };
   /** Natural weapon, e.g. teeth. Used when no weapon is equipped. */
   attack?: Weapon & { verb: string };
-  /** Scrap or items dropped on death are just inventory; loot table later. */
+  /** Extra discovery on a credited player kill; belongings still remain in the corpse. */
+  loot?: string[];
   /** Whether it wanders between areas (default from its role's profile in minds.ts). */
   roams?: boolean;
   /** Per-NPC tweaks to its role's personality. */
@@ -415,6 +416,8 @@ export interface Entity {
   /** Game time this entity's lazy simulation was last advanced to. */
   updatedAt: number;
   template?: string;
+  /** Rolled once at discovery; absent on older and ordinary items. Stats are stored on the item. */
+  quality?: { tier: "common" | "fine" | "superior" | "exceptional"; level: number; source: "search" | "enemy" | "cooking" };
 
   stats?: Stats;
   needs?: Needs;

@@ -57,9 +57,9 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
  * What one of a template costs (side "buy") or fetches (side "sell"), in value units.
  * currencies.ts turns a value into dollars, scrap or rounds at local rates.
  */
-export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side): number {
+export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity): number {
   const cfg = s.config.trade;
-  const base = TEMPLATES[id]?.item?.value ?? 0;
+  const base = instance?.item?.value ?? TEMPLATES[id]?.item?.value ?? 0;
   if (base <= 0) return 0;
   const flags = Number(s.worldFlags["economy:prices"] ?? 1) * Number(s.worldFlags[`price:${id}`] ?? 1);
   let scarcity = 1;

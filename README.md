@@ -87,11 +87,41 @@ gardens, then `cook potato` at a fire for a more filling meal.
 `cook recipes` (or `recipes cooking`) lists multi-ingredient meals, batch sizes,
 and any missing ingredients. Try `cook bean stew` with beans, a potato, and filtered
 water, or `cook apple porridge` with grain, dried apples, and filtered water.
+Ingredient lists work too: `cook beans and potatoes`, `cook fish with potato`,
+or `cook peanut butter and crackers`. These select a matching recipe and still
+require its full ingredient list. If several meals match, the game lists them
+so you can choose by name; nothing is consumed until a single recipe is selected
+and all its ingredients are available.
 Fish chowder, camp hash, and peanut oat cakes round out the first recipes. Each
 batch makes two separate servings to eat, give away, or store. Cooking requires
 a fire and checks the whole recipe before using anything; ingredients come from
 your inventory, worn bags, then loose supplies on the ground. `cook all` still
 cooks individual raw foods, leaving meal combinations for you to choose.
+
+Search finds and bonus enemy loot can be **common, fine, superior, or exceptional**.
+Grades improve relevant stats: weapon damage, armor protection, medical healing,
+food and water benefits, durability, and bag capacity. Existing beneficial effect
+chances rise and harmful effect chances fall; unsafe food can still make you sick.
+`look fine knife` or `look superior soup` shows the actual stats, and traders pay
+more for better grades. Names, inventory actions, saves, and area transfers retain
+the exact item. Simple cooking preserves its grade; multi-ingredient meals keep
+their recipe stats and use lower-grade ingredients first within your inventory.
+
+Quality odds interpolate from level 1 to level 20, then stop increasing:
+
+| Player level | Common | Fine | Superior | Exceptional |
+|---|---:|---:|---:|---:|
+| 1 | 88% | 10% | 2% | 0% |
+| 20+ | 35% | 35% | 24% | 6% |
+
+Search rolls also gain 0.25 per level after the first, capped at +5; local find
+tables and depleted pools still apply. Raiders keep their ordinary belongings
+and have a 35–65% chance of one bonus item. The credited players' average level
+before kill XP determines that shared drop, rolled once on death. Uncredited
+deaths, starvation, and owned NPCs don't generate bonus loot. Ordinary shop
+stock, crafting, currency, and material stacks aren't randomly upgraded.
+Tune the curves under `loot` in `config.ts`, grades in `quality.ts`, and enemy
+drop choices in each NPC template's `npc.loot` list.
 
 ## Repo layout
 
@@ -101,6 +131,7 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   types.ts               entities, components, events, outcomes, host requests
   config.ts              every tunable number, with generous defaults
   content.ts             item and NPC templates, recipes, search loot tables
+  quality.ts             discovery grades, level curves, item ratings and stat modifiers
   state.ts               AreaState: entities in one area, lookup, spawning, inventory helpers
   commands.ts            command parser and handlers
   combat.ts              d20 combat, knockouts, corpses, XP and shared credit, NPC turns

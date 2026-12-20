@@ -9,6 +9,7 @@ import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, curre
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe } from "./content";
+import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, choose, discuss, hasFlag, questReward, showNode, type DialogState } from "./dialog";
@@ -580,6 +581,7 @@ const look: Handler = (s, me, args, ctx) => {
     lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
   }
   if (t.kind === "item") {
+    lines.push(...qualityDetails(t));
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
     const w = wearText(t);
@@ -1000,6 +1002,50 @@ function ingredientName(id: string, qty: number): string {
   return `${qty} × ${TEMPLATES[id]!.name.replace(/^(a|an|the) /, "")}`;
 }
 
+/** Ingredient lists name a meal without requiring the player to know its recipe name. */
+function mealFromIngredients(q: string): { matches: CookingRecipe[]; problem?: string } | undefined {
+  if (!/(?:,|\+|&|\band\b|\bwith\b)/.test(q)) return undefined;
+  const parts = q.split(/\s*(?:,|\+|&|\band\b|\bwith\b)\s*/).filter(Boolean);
+  if (parts.length < 2) return { matches: [], problem: "Name at least two ingredients, like 'cook beans and potatoes'." };
+  const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
+  const ingredients: { ids: string[]; qty: number }[] = [];
+  for (const part of parts) {
+    const count = /^(\d+|one|two|three|four)\s+(.+)$/.exec(part);
+    const qty = count ? numbers[count[1]!] ?? Number(count[1]) : 1;
+    const name = count ? count[2]! : part;
+    // Compare all item templates so explicit qualifiers like 'murky water' or 'grilled fish'
+    // cannot be silently dropped to make an incompatible ingredient fit a recipe.
+    const ranked = Object.entries(TEMPLATES).filter(([, t]) => t.kind === "item")
+      .map(([id, t]) => ({ id, tier: matchTier(t, name) })).filter((m) => m.tier >= 3);
+    const best = Math.max(...ranked.map((m) => m.tier));
+    if (!ranked.length || !Number.isInteger(qty) || qty < 1) {
+      return { matches: [], problem: `I don't recognise "${part}" as a cooking ingredient.` };
+    }
+    ingredients.push({ ids: ranked.filter((m) => m.tier === best).map((m) => m.id), qty });
+  }
+  const matches = COOKING_RECIPES.filter((r) => {
+    // Assign every named ingredient to a distinct part of the recipe. This also handles
+    // repeated ingredients and broad names without counting the same unit twice.
+    const remaining = new Map<string, number>();
+    for (const id of r.uses) remaining.set(id, (remaining.get(id) ?? 0) + 1);
+    const fits = (index: number): boolean => {
+      const ingredient = ingredients[index];
+      if (!ingredient) return true;
+      for (const id of ingredient.ids) {
+        const have = remaining.get(id) ?? 0;
+        if (have < ingredient.qty) continue;
+        remaining.set(id, have - ingredient.qty);
+        const matched = fits(index + 1);
+        remaining.set(id, have);
+        if (matched) return true;
+      }
+      return false;
+    };
+    return fits(0);
+  });
+  return { matches };
+}
+
 function cookingRecipes(s: AreaState, me: Entity): string {
   return "Cooking recipes (each batch makes separate servings you can eat or share):\n" + COOKING_RECIPES.map((r) => {
     const ingredients = mealIngredients(s, me, r);
@@ -1007,7 +1053,7 @@ function cookingRecipes(s: AreaState, me: Entity): string {
     const status = missing.length ? `Missing: ${missing.map((i) => ingredientName(i.id, i.qty - i.have)).join(", ")}.` : "Ingredients ready.";
     return `  cook ${r.keywords[0]} — ${r.servings} servings\n    ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(" + ")}\n    ${r.desc} ${status}`;
   }).join("\n") + `\n${hasFire(s) ? "There is a cooking fire here." : "You'll need a fire to cook; camp cookfires work too."}` +
-    "\nIngredients come from your inventory, worn bags, then loose supplies here. Each command makes one batch.\n'cook meat', 'cook fish', 'cook potato', or 'cook all' still cook individual raw foods.";
+    "\nIngredients come from your inventory, worn bags, then loose supplies here. Each command makes one batch.\nYou can name ingredients too: 'cook beans and potatoes' makes bean stew, using filtered water as well.\n'cook meat', 'cook fish', 'cook potato', or 'cook all' still cook individual raw foods.";
 }
 
 const cook: Handler = (s, me, args, { now }) => {
@@ -1016,7 +1062,14 @@ const cook: Handler = (s, me, args, { now }) => {
   if (!hasFire(s)) {
     return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires. 'cook recipes' shows meals and ingredients.", me);
   }
-  const recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
+  let recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
+  const combination = recipe ? undefined : mealFromIngredients(q);
+  if (combination) {
+    if (combination.problem) return say(`${combination.problem} Try 'cook recipes'. No ingredients used.`, me);
+    if (!combination.matches.length) return say("You don't know a meal using that combination. Try 'cook recipes' for ingredients that go together. No ingredients used.", me);
+    if (combination.matches.length > 1) return say(`Those ingredients could make more than one meal. Choose ${combination.matches.map((r) => `'cook ${r.keywords[0]}'`).join(" or ")}. No ingredients used.`, me);
+    recipe = combination.matches[0];
+  }
   if (recipe) {
     const ingredients = mealIngredients(s, me, recipe);
     const missing = ingredients.filter((i) => i.have < i.qty);
@@ -1028,7 +1081,8 @@ const cook: Handler = (s, me, args, { now }) => {
       if (held < i.qty) takeFromGround(s, i.id, i.qty - held);
     }
     const meal = s.give(me, recipe.makes, now, recipe.servings);
-    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share.`)
+    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share.` +
+      (combination ? ` Ingredients used: ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(", ")}.` : ""))
       .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
       .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${recipe.servings} servings of ${recipe.keywords[0]}` });
   }
@@ -1042,9 +1096,11 @@ const cook: Handler = (s, me, args, { now }) => {
   for (const i of items) {
     const to = COOKS[i.template!]!;
     const onGround = i.loc.area === s.area.id;
-    if (!onGround) s.consume(me.id, i.template!, 1) || s.remove(i.id);
+    if (!onGround) s.consumeItem(me.id, i);
     else if ((i.item?.qty ?? 1) > 1) { i.item!.qty! -= 1; s.touch(i); } else s.remove(i.id);
-    made.push(s.give(me, to, now).name);
+    const cooked = s.give(me, to, now);
+    if (i.quality) { applyQuality(cooked, i.quality.tier, i.quality.level, "cooking"); s.touch(cooked); }
+    made.push(cooked.name);
   }
   out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. It smells wonderful.`);
   out.room(`The smell of cooking drifts over from ${me.name}'s fire.`, me.id);
@@ -1077,7 +1133,7 @@ const loot: Handler = (s, me, args, ctx) => take(s, me, `all from ${args.trim() 
 const use: Handler = (s, me, args, ctx) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return args.trim() ? say("You aren't carrying that.", me) : ask(me, "use", "Use what?");
-  if (i.template === "bandage") return bandage(s, me, "", ctx, "bandage");
+  if (i.template === "bandage") return bandageWith(s, me, "", ctx, i);
   if (i.food) return eat(s, me, args, ctx, i.food.nutrition ? "eat" : "drink");
   if (i.weapon) return wield(s, me, args, ctx, "wield");
   if (i.armor) return wield(s, me, args, ctx, "wear");
@@ -1427,7 +1483,7 @@ const eat: Handler = (s, me, args, { now }, verb) => {
   const cures = curesOf(i, me, now);
   if (!i.food && cures.length) {
     // Chewing herbs for what ails you.
-    s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+    s.consumeItem(me.id, i);
     const out = new Out().to(me.id, `You chew ${i.name}. Bitter, but it helps.`).room(`${me.name} chews ${i.name}.`, me.id);
     for (const c of cures) removeStatus(s, me, c, out);
     return out;
@@ -1438,7 +1494,7 @@ const eat: Handler = (s, me, args, { now }, verb) => {
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
   s.touch(me);
-  s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+  s.consumeItem(me.id, i);
   const v = verb === "drink" ? "drink" : "eat";
   const out = new Out().to(me.id, `You ${v} ${i.name}. That's better.`).room(`${me.name} ${v}s ${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
@@ -1561,11 +1617,13 @@ const free: Handler = (s, me, args, { now }) => {
   return out;
 };
 
-const bandage: Handler = (s, me, args, { now }) => {
+const bandage: Handler = (s, me, args, ctx) => bandageWith(s, me, args, ctx);
+
+function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selected?: Entity): Out {
   const tw = targetWords(args);
   const target = tw.self ? me : s.find(tw.q, visible(s, me).filter((e) => e.kind !== "item"));
   if (!target?.stats) return ask(me, "bandage", "Bandage whom? (yourself, or someone here)", args);
-  let b = findWith(carriedBy(s, me), "medical");
+  let b = selected ?? findWith(carriedBy(s, me).sort((a, b) => qualityRank(b) - qualityRank(a)), "medical");
   const lying = b ? undefined : s.here().find((e) => e.kind === "item" && !e.fixed && can(e, "medical"));
   if (lying) {
     lying.loc = { in: me.id };
@@ -1573,7 +1631,7 @@ const bandage: Handler = (s, me, args, { now }) => {
     b = lying;
   }
   if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: 'craft bandage'.`, me);
-  s.consume(me.id, b.template!, 1);
+  s.consumeItem(me.id, b);
   let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2"));
   const helping = target.id !== me.id;
   if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
@@ -1592,7 +1650,7 @@ const bandage: Handler = (s, me, args, { now }) => {
   if (stoppedBleeding) out.to(target.id, mk("good", "The bleeding stops."));
   for (const c of curesOf(b, target, now)) removeStatus(s, target, c, out);
   return out;
-};
+}
 
 /** Sweep someone's legs: down they go (or you do). Works on people and animals; big things are harder. */
 const trip: Handler = (s, me, args, { now, realNow }) => {
@@ -2085,13 +2143,13 @@ const sell: Handler = (s, me, args, { now }) => {
   if (s.contents(i.id).length) return say("Empty it first.", me);
   // A weak match ("sell fish" finding a fishing line): check before selling.
   if (matchTier(i, rest) < 3 && !/^\d+\./.test(rest)) {
-    const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell"), now, t, "get");
+    const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get");
     return new Out().to(me.id, showMenu(me, { title: `Did you mean ${i.name}? ${capitalize(t.name)} would give ${offer}.`, options: [{ label: `Sell ${i.name}`, cmd: `sell ${i.name.replace(/^(a|an|the|some)\s+/, "")}${currency ? ` for ${currency}` : ""}` }], hint: "Or type what you meant." }));
   }
   const cur = payoutCurrency(s, t, currency);
-  const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell"), cur, now, "get", t);
+  const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell", i), cur, now, "get", t);
   s.unequipIfNeeded(me.id, i.id);
-  s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+  s.consumeItem(me.id, i);
   receive(s, me, cur, got, now);
   onSold(s, t, i.template ?? "");
   const note = currency && currency !== cur ? ` (${capitalize(t.name)} doesn't deal in ${CURRENCIES[currency]?.plural ?? currency}.)` : "";
@@ -2110,7 +2168,7 @@ const appraise: Handler = (s, me, args, { now }) => {
   }
   const t = traderHere(s, me);
   if (t) restock(s, t, now);
-  const v = priceFor(s, t, i.template ?? "", "sell");
+  const v = priceFor(s, t, i.template ?? "", "sell", i);
   return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
 };
 
@@ -2127,7 +2185,7 @@ const barter: Handler = (s, me, args, { now }) => {
   const id = wareOf(t, m[2]!);
   if (!id) return wareMiss(s, me, t, m[2]!, `barter ${m[1]} for`, now);
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
-  const give = priceFor(s, t, mine.template ?? "", "sell");
+  const give = priceFor(s, t, mine.template ?? "", "sell", mine);
   const want = priceFor(s, t, id, "buy");
   let extra = "";
   if (want > give) {
@@ -2142,7 +2200,7 @@ const barter: Handler = (s, me, args, { now }) => {
     extra = ` and get ${fmt(cur, change)} back`;
   }
   s.unequipIfNeeded(me.id, mine.id);
-  s.consume(me.id, mine.template ?? "", 1) || s.remove(mine.id);
+  s.consumeItem(me.id, mine);
   s.give(me, id, now);
   onSold(s, t, mine.template ?? "");
   onBought(s, t, id);

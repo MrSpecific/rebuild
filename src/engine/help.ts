@@ -88,7 +88,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "drag <thing> <direction>", does: "haul something heavy (or someone)" },
       { usage: "throw <item> [at <target> | <direction>]", does: "throw it" },
     ],
-    notes: ["Pick one of several with 'second corpse' or '2.corpse'. 'get all corpses', 'drop all rags'."],
+    notes: ["Pick one of several with 'second corpse' or '2.corpse'. 'get all corpses', 'drop all rags'.", "Discoveries can be common, fine, superior or exceptional. 'look <item>' shows quality and benefits; use its grade in commands, e.g. 'wield fine knife'. Higher levels improve search and loot odds."],
   },
   {
     id: "bags", title: "Bags", blurb: "carrying more: packs, belts, holsters",
@@ -158,6 +158,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag')" },
       { usage: "cook recipes", does: "meal ingredients, servings, and what you're missing (also 'recipes cooking')" },
       { usage: "cook <meal>", does: "make one batch at a fire, e.g. 'cook bean stew'; uses inventory, worn bags, and loose supplies here" },
+      { usage: "cook <ingredient> and <ingredient>", does: "find a matching meal, e.g. 'cook beans and potatoes'; explains any missing ingredients" },
       { usage: "cook [food | all]", does: "cook individual raw meat, fish, or potatoes at a fire" },
       { usage: "hunt [animal]", does: "track and strike from cover" },
       { usage: "skin / butcher <carcass>", does: "get meat and hide" },

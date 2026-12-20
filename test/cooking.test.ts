@@ -25,6 +25,67 @@ function setup(fire = true) {
 }
 
 describe("cooking meals", () => {
+  it.each([
+    "Cook beans and potatoes", "cook potatoes with beans", "cook beans + potato",
+    "cook a can of beans, a potato, and filtered water", "cook beans & potatoes",
+  ])("understands '%s' as bean stew", (command) => {
+    const { s, a, run } = setup();
+    for (const id of ["canned_food", "potato", "water_bottle"]) s.give(a, id, NOW);
+    expect(run(command)).toContain("You cook bean stew");
+    expect(s.countOf(a.id, "bean_stew")).toBe(2);
+    for (const id of ["canned_food", "potato", "water_bottle"]) expect(s.countOf(a.id, id)).toBe(0);
+  });
+
+  it("explains the missing water when given just beans and potatoes", () => {
+    const { s, a, run } = setup();
+    s.give(a, "canned_food", NOW);
+    s.give(a, "potato", NOW);
+    const result = run("cook beans and potatoes");
+    expect(result).toContain("To cook bean stew");
+    expect(result).toContain("bottle of filtered water");
+    expect(result).toContain("No ingredients used");
+    expect(s.countOf(a.id, "canned_food")).toBe(1);
+    expect(s.countOf(a.id, "potato")).toBe(1);
+    s.give(a, "water_bottle", NOW);
+    expect(run("cook beans and potatoes")).toContain("Ingredients used: 1 × dented can of beans, 1 × garden potato, 1 × bottle of filtered water");
+  });
+
+  it.each([
+    ["cook fish with potatoes", "fish_chowder"],
+    ["cook grain and dried apples", "apple_porridge"],
+    ["cook peanut butter and oat crackers", "peanut_oat_cakes"],
+    ["fry two potatoes, egg and fat", "camp_hash"],
+  ])("matches '%s' to its meal", (command, id) => {
+    const { s, a, run } = setup();
+    const recipe = COOKING_RECIPES.find((r) => r.id === id)!;
+    for (const ingredient of recipe.uses) s.give(a, ingredient, NOW);
+    expect(run(command)).toContain(`You cook ${recipe.keywords[0]}`);
+    expect(s.countOf(a.id, recipe.makes)).toBe(2);
+  });
+
+  it("asks which meal when ingredients are ambiguous, even if one is ready", () => {
+    const { s, a, run } = setup();
+    for (const id of ["potato", "water_bottle", "canned_food"]) s.give(a, id, NOW);
+    const result = run("cook potato and water");
+    expect(result).toContain("'cook bean stew'");
+    expect(result).toContain("'cook fish chowder'");
+    expect(result).toContain("No ingredients used");
+    expect(s.contents(a.id)).toHaveLength(3);
+    expect(run("cook bean stew")).toContain("You cook bean stew");
+  });
+
+  it.each([
+    "cook beans and sand", "cook beans and peaches", "cook beans, potato and peaches",
+    "cook beans and two potatoes", "cook beans and beans", "cook beans and",
+    "cook grilled fish and potato", "cook beans, potato and murky water",
+  ])("leaves ingredients alone for unsupported combination '%s'", (command) => {
+    const { s, a, run } = setup();
+    for (const id of ["canned_food", "potato", "water_bottle", "canned_peaches", "cooked_fish", "murky_water"]) s.give(a, id, NOW);
+    const before = s.contents(a.id).map((e) => e.id);
+    expect(run(command)).toContain("No ingredients used");
+    expect(s.contents(a.id).map((e) => e.id)).toEqual(before);
+  });
+
   it.each(COOKING_RECIPES)("cooks one batch of $id and leaves unrelated food alone", (recipe) => {
     const { s, a, run } = setup();
     for (const id of recipe.uses) s.give(a, id, NOW);

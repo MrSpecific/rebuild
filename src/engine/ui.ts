@@ -6,6 +6,7 @@ import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
+import { QUALITY, qualityRank } from "./quality";
 import { AreaState } from "./state";
 import type { Entity } from "./types";
 import { gearHolding, isWorn } from "./carry";
@@ -51,7 +52,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `look ${key}` }];
   if (caps.has("food")) out.unshift({ label: "Eat", cmd: `eat ${key}` });
   if (caps.has("drink")) out.unshift({ label: "Drink", cmd: `drink ${key}` });
-  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: "bandage" });
+  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: i.template === "bandage" ? `use ${key}` : "bandage" });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
   if (i.armor || i.wearable) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
   if (canStow) out.push({ label: "Stow", cmd: `stow ${key}` });
@@ -80,11 +81,13 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     const count = i.item?.qty ?? 1;
     const g = groups.get(k);
     if (g) { g.count += count; g.weight += (i.item?.weight ?? 0) * count; continue; }
-    const key = i.keywords[0] ?? i.name;
+    const variants = carried.some((other) => other.template === i.template && qualityRank(other) !== qualityRank(i));
+    const key = qualityRank(i) || variants ? i.name : i.keywords[0] ?? i.name;
     groups.set(k, {
       name: label, count, key, wielded: wielded || undefined, worn: worn || undefined,
       weight: (i.item?.weight ?? 0) * count,
       tags: [
+        ...(qualityRank(i) ? [QUALITY[i.quality!.tier].label] : []),
         ...(i.wearable ? [`+${i.wearable.carry} carry`, ...(i.wearable.quick ? ["quick"] : [])] : []),
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
       ],

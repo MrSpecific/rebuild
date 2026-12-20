@@ -13,6 +13,7 @@
  */
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
+import { gradeDiscovery, playerLevel } from "./quality";
 import { lightHere, toolBonus, toolsFor, wear } from "./interact";
 import { t as mk } from "./markup";
 import { type MenuOption } from "./menus";
@@ -157,12 +158,14 @@ function bump(s: AreaState, me: Entity): void {
 }
 
 function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
-  return s.rng.die(20) + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
+  const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
+  return s.rng.die(20) + experience + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
 }
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
   const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(tpl === "dollars" ? 12 : 3) : 1;
   const got = s.give(me, tpl, now, qty);
+  gradeDiscovery(s, got, playerLevel(s, me), "search");
   const have = s.countOf(me.id, tpl);
   out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${got.name}` : got.name}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
   const max = s.capacity(me);

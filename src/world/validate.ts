@@ -162,6 +162,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
 
   // Items and recipes.
   for (const [id, t] of Object.entries(TEMPLATES)) {
+    for (const drop of t.npc?.loot ?? []) if (TEMPLATES[drop]?.kind !== "item") issues.push(`NPC ${id} drops unknown item ${drop}`);
     if (t.kind !== "item") continue;
     const caps = capsOf({ ...t, id, template: id } as unknown as Entity);
     if (!caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
