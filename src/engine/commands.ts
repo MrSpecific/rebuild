@@ -3361,6 +3361,108 @@ const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", 
 const REVEALING_HANDLERS = new Set(["say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
+/** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
+export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAction, now: number): boolean {
+  if (action.area !== s.area.id) return false;
+  if (action.target) return combatTargets(s, me, now).some(e => e.id === action.target);
+  if (action.scenery) {
+    const sc = s.area.scenery?.find(sc => sceneKey(sc) === action.scenery!.key);
+    const a = sc?.actions?.[action.scenery.action];
+    if (!sc || !a || !holds(s, me, a.when)) return false;
+    if (a.once) {
+      const key = `${sceneKey(sc)}:${action.scenery.action}`;
+      const book = a.once === "area" ? s.sceneDone : me.attrs?.sceneDone as Record<string, number> | undefined;
+      const last = book?.[`${s.area.id}:${key}`] ?? book?.[key];
+      if (last !== undefined && (!a.every || now - last < a.every * HOUR)) return false;
+    }
+    return !a.needs || toolsFor(s, me, a.needs.item).length > 0;
+  }
+  const input = canonicalize(action.line, v => !!COMMANDS[v] || !!DIRS[v]);
+  const [verb = "", ...words] = input.split(/\s+/);
+  const h = COMMANDS[verb.toLowerCase()];
+  let q = words.join(" ").trim();
+  if (verb === "pick" && q.startsWith("up ")) q = q.slice(3);
+  const held = carriedBy(s, me), here = visible(s, me);
+  const matches = (query: string, pool: Entity[]) => query === "all" ? pool : /^all\s+/.test(query)
+    ? s.findAll(query.slice(4), pool) : [s.find(query, pool)].filter((e): e is Entity => !!e);
+  const canTake = (e: Entity) => e.kind === "item" && !e.fixed
+    && (e.item?.liftPeople ?? 1) <= s.groupmatesHere(me).length + 1
+    && s.carried(me.id) + ((e.item?.weight ?? 0) * (e.item?.qty ?? 1) + s.carried(e.id)) / (e.item?.liftPeople ?? 1) <= s.capacity(me);
+  const pickup = (query: string): boolean => {
+    const m = /^(.+?)\s+from\s+(.+)$/.exec(query);
+    let pool = here.filter(e => e.kind === "item");
+    if (m) {
+      const from = s.find(m[2]!, [...here, ...held]);
+      if (!from || (!from.container && !(from.kind === "npc" && (!isAwake(from, now) || from.conditions?.bound)))) return false;
+      if (from.container?.closed || from.container?.group && from.container.group !== me.player?.group) return false;
+      pool = s.contents(from.id);
+    }
+    return matches(m ? m[1]! : query, pool).some(canTake);
+  };
+  if (h === take) return !!q && pickup(q);
+  if (h === drop) return !!q && matches(q, held).length > 0;
+  if (h === search && s.find(q, here)?.container) return pickup(`all from ${q}`);
+  if (h === search || h === find || h === chop) {
+    if (h === chop) return !q || resourceFromWords(q.replace(/\b(down|up)\b/g, "").trim()) === "wood";
+    q = q.toLowerCase().replace(/[.!?]+$/, "").replace(/^chop:/, "").replace(CAREFUL_WORDS, "").replace(QUICK_WORDS, "").replace(/\s+/g, " ").trim();
+    return !q || !!searchTarget(q);
+  }
+  const injured = (e: Entity | undefined) => !!e?.stats && isAlive(e) && (e.stats.hp < e.stats.maxHp || !!e.conditions?.bleeding);
+  if (h === bandage) {
+    const target = targetWords(q);
+    return injured(target.self ? me : s.find(target.q, here.filter(e => e.kind !== "item")))
+      && [...held, ...here.filter(e => !e.fixed)].some(e => can(e, "medical"));
+  }
+  if (h === eat || h === use) {
+    const item = s.find(q, held) ?? s.find(q, here.filter(e => !e.container && canTake(e)));
+    if (!item || portionCount(item) <= 0) return false;
+    if (item.medicine) return verb !== "drink";
+    if (item.food) return true;
+    if (h === eat) return curesOf(item, me, now).length > 0;
+    if (item.template === "bandage") return injured(me);
+    if (item.radio) return true;
+    if (item.weapon || item.armor) return !Object.values(me.equipment ?? {}).includes(item.id);
+    if (can(item, "fishing")) return !!s.area.tags?.includes("water");
+    if (item.template !== "firewood") return false;
+    return repeatApplicable(s, me, { ...action, line: "craft fire" }, now);
+  }
+  if (h === cook) {
+    if (!hasFire(s)) return false;
+    q = q.toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
+    let recipe = COOKING_RECIPES.find(r => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
+    const combination = recipe ? undefined : mealFromIngredients(q);
+    if (combination) {
+      if (combination.problem || combination.matches.length !== 1) return false;
+      recipe = combination.matches[0];
+    }
+    if (recipe) return mealIngredients(s, me, recipe).every(i => i.have >= i.qty);
+    const raw = [...held, ...s.here().filter(e => e.kind === "item" && !e.fixed)].filter(e => e.template && COOKS[e.template]);
+    return !q || q === "everything" ? raw.length > 0 : matches(q, raw).length > 0;
+  }
+  if (h === brew) {
+    q = q.toLowerCase().replace(/[.!?]+$/, "");
+    const ready = BREWS.filter(r => (r.id === q || r.ingredient === q.replace(/\s+/g, "_") || q === "coffee" && r.id.includes("coffee") || q === "tea" && r.id.includes("tea")) && ingredientCount(s, me, r.ingredient) > 0);
+    return hasFire(s) && ingredientCount(s, me, "water_bottle") > 0 && ready.length > 0 && !(q === "tea" && ready.length > 1);
+  }
+  if (h === craft) {
+    q = q.toLowerCase();
+    let recipe = findRecipe(q), dir: Direction | undefined;
+    if (!recipe) {
+      const m = /^(.+?)\s+(?:(?:on|across|at|over|to|blocking)\s+)?(?:the\s+)?([a-z]+)(?:\s+(?:way|exit|door|side))?$/.exec(q);
+      if (m && DIRS[m[2]!]) { recipe = findRecipe(m[1]!); dir = DIRS[m[2]!]; }
+    }
+    if (!recipe || structureProblem(s, recipe.makes, dir) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
+    if (recipe.station && !s.here().some(e => e.template === recipe!.station)) return false;
+    const needs = new Map<string, number>();
+    for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
+    return [...needs].every(([id, count]) => [id, ...(STAND_INS[id] ?? [])].reduce((n, k) => n + s.countOf(me.id, k) + groundCount(s, k), 0) >= count)
+      && (recipe.tools ?? []).every(t => isCapability(t) ? !!findWith(held, t) : s.countOf(me.id, t) > 0);
+  }
+  if (h === fish) return !!s.area.tags?.includes("water");
+  if (h === work) return !!s.area.tags?.some(t => t === "hub" || t === "jobs");
+  return h === COMMANDS.observe;
+}
+
 /** Run one line of player input. */
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
