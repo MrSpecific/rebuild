@@ -6,6 +6,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { PLOTS, advancePlot, startPlot, type PlotState } from "../engine/quests";
 import type { GameEvent } from "../engine/types";
+import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
 import { ZONES, getArea } from "../world/world";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 
@@ -33,6 +34,13 @@ export interface LoginResult {
   /** True if the player still needs to pick a starting region. */
   needsRegion?: boolean;
   regions?: RegionInfo[];
+  /** Their party, so the login screen can offer to join a member where they are. */
+  party?: PartyLogin;
+}
+
+export interface PartyLogin {
+  name: string;
+  mates: { name: string; area: string; place: string; online: boolean }[];
 }
 
 export interface RegionInfo {
@@ -59,6 +67,7 @@ export class WorldDO extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
       CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
     `);
   }
 
@@ -84,7 +93,7 @@ export class WorldDO extends DurableObject<Env> {
     const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
     this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", key).toArray()[0];
-    return { ok: true, token, name: row?.display ?? display, needsRegion: !loc, regions: this.regions() };
+    return { ok: true, token, name: row?.display ?? display, needsRegion: !loc, regions: this.regions(), party: this.partyLogin(key) };
   }
 
   /** Active players per region, for the region picker. */
@@ -125,7 +134,7 @@ export class WorldDO extends DurableObject<Env> {
     this.sql.exec("UPDATE sessions SET created = ? WHERE token = ?", Date.now(), token);
     const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", name).toArray()[0];
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", name).toArray()[0];
-    return { ok: true, token, name: acct?.display ?? name, needsRegion: !loc, regions: this.regions() };
+    return { ok: true, token, name: acct?.display ?? name, needsRegion: !loc, regions: this.regions(), party: this.partyLogin(name) };
   }
 
   logout(token: string): void {
@@ -149,6 +158,94 @@ export class WorldDO extends DurableObject<Env> {
       "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = excluded.updated",
       name.toLowerCase(), area, zone, online ? 1 : 0, Date.now(),
     );
+  }
+
+  // ---------- Parties ----------
+  // The party book is small (a few rows), so it's read whole and written back on change.
+
+  private partyBook(): PartyBook {
+    const parties: Record<string, Party> = {};
+    for (const r of this.sql.exec<{ id: string; data: string }>("SELECT id, data FROM parties")) parties[r.id] = JSON.parse(r.data) as Party;
+    return { parties };
+  }
+
+  private savePartyBook(book: PartyBook): void {
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM parties");
+      for (const p of Object.values(book.parties)) this.sql.exec("INSERT INTO parties VALUES (?, ?)", p.id, JSON.stringify(p));
+    });
+  }
+
+  private loc(name: string): { area: string; online: number; display: string } | undefined {
+    return this.sql.exec<{ area: string; online: number; display: string }>(
+      "SELECT l.area AS area, l.online AS online, a.display AS display FROM accounts a LEFT JOIN locations l ON a.name = l.name WHERE a.name = ?", name.toLowerCase(),
+    ).toArray()[0];
+  }
+
+  /** The party id a player belongs to (areas keep it on the player, for teamwork perks). */
+  partyIdOf(name: string): string | null {
+    return partyOf(this.partyBook(), name)?.id ?? null;
+  }
+
+  /** A party command from a player, wherever they are. */
+  async party(player: string, args: string): Promise<void> {
+    const book = this.partyBook();
+    const res = partyCommand(book, player, args, Date.now(), {
+      account: (n) => this.loc(n)?.display,
+      online: (n) => !!this.loc(n)?.online,
+      where: (n) => { const a = this.loc(n)?.area; return a ? getArea(a)?.name : undefined; },
+    }, this.cfg().party);
+    if (res.changed) this.savePartyBook(book);
+    // Tell people, grouped by the area they're in.
+    const byArea = new Map<string, { names: string[]; text: string }[]>();
+    for (const n of res.notes) {
+      for (const who of n.to) {
+        const l = this.loc(who);
+        if (!l?.online || !l.area) continue;
+        const list = byArea.get(l.area) ?? [];
+        list.push({ names: [who], text: n.text });
+        byArea.set(l.area, list);
+      }
+    }
+    await Promise.all([...byArea].flatMap(([area, list]) => list.map((x) => areaStub(this.env, area).deliver(x.names, x.text))));
+    // Keep each player's cached party id in step, online or not.
+    await Promise.all(Object.entries(res.groups).map(async ([name, g]) => {
+      const l = this.loc(name);
+      if (l?.area) await areaStub(this.env, l.area).setGroup(l.area, name, g);
+    }));
+  }
+
+  private partyLogin(name: string): PartyLogin | undefined {
+    const book = this.partyBook();
+    const p = partyOf(book, name);
+    if (!p) return undefined;
+    const mates = p.members.filter((m) => m.toLowerCase() !== name.toLowerCase()).map((m) => {
+      const l = this.loc(m);
+      return { name: m, area: l?.area ?? "", place: (l?.area && getArea(l.area)?.name) || "somewhere", online: !!l?.online };
+    }).filter((m) => m.area);
+    return { name: p.name, mates };
+  }
+
+  /**
+   * At login, go to a party member instead of where you logged out. Only before you're in the
+   * game (not connected), only to someone in your party, and only if the game allows it.
+   */
+  async joinMember(token: string, member: string): Promise<{ ok: boolean; error?: string; place?: string }> {
+    const name = this.sessionName(token);
+    if (!name) return { ok: false, error: "Session expired. Log in again." };
+    if (!this.cfg().party.joinOnLogin) return { ok: false, error: "Joining your party at login is turned off." };
+    const p = partyOf(this.partyBook(), name);
+    const mate = p?.members.find((m) => m.toLowerCase() === member.toLowerCase() && m.toLowerCase() !== name);
+    if (!p || !mate) return { ok: false, error: "They're not in your party." };
+    const me = this.loc(name);
+    const them = this.loc(mate);
+    if (!me?.area || !them?.area || !getArea(them.area)) return { ok: false, error: "Can't find them right now." };
+    if (me.online) return { ok: false, error: "You're already in the game (another tab?)." };
+    if (me.area === them.area) return { ok: true, place: getArea(them.area)?.name };
+    const moved = await areaStub(this.env, me.area).relocate(me.area, name, them.area);
+    if (!moved) return { ok: false, error: "Couldn't move you there. Try again in a moment." };
+    this.setLocation(name, them.area, false);
+    return { ok: true, place: getArea(them.area)?.name };
   }
 
   // ---------- Messaging ----------

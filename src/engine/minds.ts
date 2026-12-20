@@ -426,6 +426,25 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
     out.event({ type: "leave", at: now, actor: e.id, text: `${e.name} left ${exit.dir}`, data: { to: exit.to } });
     out.transfers.push({ entity: e.id, to: exit.to, dir: exit.dir });
   }
+  // Players tagging along behind it.
+  const en = state.config.energy;
+  for (const p of state.onlinePlayers()) {
+    if (p.player?.followingNpc !== npc.id) continue;
+    const n = p.needs;
+    const tired = !!n && ((n.energy ?? 100) < en.minToMove || n.hunger >= en.tooHungryToMove || n.thirst >= en.tooHungryToMove);
+    const down = (p.statuses?.knocked_down?.until ?? 0) > now;
+    if (!isAwake(p, now) || p.conditions?.bound || tired || down || exit.fare || exit.requires || exit.needsPeople) {
+      out.to(p.id, `${capitalize(npc.name)} goes ${exit.dir}, but you can't follow right now.`);
+      continue;
+    }
+    if (n) n.energy = Math.max(0, (n.energy ?? 100) - en.perMove);
+    delete p.conditions?.resting;
+    state.touch(p);
+    out.to(p.id, `You follow ${npc.name} ${exit.dir}.`);
+    out.room(`${p.name} follows ${npc.name} ${exit.dir}.`, p.id);
+    out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${exit.dir}`, data: { to: exit.to } });
+    out.transfers.push({ entity: p.id, to: exit.to, dir: exit.dir });
+  }
   void m;
   return out;
 }

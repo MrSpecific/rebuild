@@ -89,6 +89,32 @@ m = a.log.length;
 await a.cmd("dance on a car roof");
 check(a.since(m).includes("Game Master"), "unknown actions go to the game master stub");
 
+// Parties: invite across the game, accept, party chat, and join a member at login.
+await a.cmd(`party invite ${b.name}`);
+check(b.since(0).includes("invites you to their party"), "party invite reaches the other player");
+await b.cmd("party accept", 600);
+check(a.log.join("\n").includes(`${b.name} has joined the party`), "party accept tells the party");
+m = a.log.length;
+await b.cmd("psay rally at the square");
+check(a.since(m).includes("rally at the square"), "party chat reaches members");
+await b.cmd("unfollow");
+b.ws.onclose = null;
+b.ws.close();
+await sleep(400);
+await a.cmd("south", 600);
+await a.cmd("look");
+const relog = await post("/api/login", { name: b.name, password: "test-pass" });
+const mate = relog.party && relog.party.mates.find((x) => x.name === a.name);
+check(!!mate && mate.online, "login offers to join an online party member");
+const joined = await post("/api/join", { token: relog.token, member: a.name });
+check(joined.ok, `joining a party member at login works (${joined.error ?? joined.place})`);
+b.token = relog.token;
+m = a.log.length;
+await b.connect();
+await sleep(500);
+await b.cmd("look");
+check(b.log.join("\n").includes(joined.place ?? "???"), "the joined player starts where their party member is");
+
 a.ws.close(); b.ws.close();
 check(a.raw.some((m) => m.type === "hints" && m.commands.includes("look")), "the client gets command words for Tab");
 check(a.raw.some((m) => m.type === "status" && Array.isArray(m.words) && typeof m.readyInMs === "number"), "status carries Tab words and the cooldown");

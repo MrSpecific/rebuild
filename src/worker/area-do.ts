@@ -57,6 +57,7 @@ export class AreaDO extends DurableObject<Env> {
     if (!def) throw new Error(`Unknown area ${id}`);
     if (!stored) this.sql.exec("INSERT INTO meta VALUES ('area', ?)", def.id);
     const s = new AreaState(def, cfg);
+    s.partyBook = undefined; // parties live in the World object
     s.zones = ZONES;
     s.neighbourNames = neighbourNames(def);
     s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
@@ -241,6 +242,9 @@ export class AreaDO extends DurableObject<Env> {
       case "news":
         reply(r.player, await world.news());
         break;
+      case "party":
+        await world.party(r.player, r.args);
+        break;
       case "plot":
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
@@ -323,6 +327,17 @@ export class AreaDO extends DurableObject<Env> {
       out = login(s, id, now);
     }
     await worldStub(this.env).setLocation(name, s.area.id, true);
+    // Party membership is kept by the world; refresh the copy on the player.
+    try {
+      const g = await worldStub(this.env).partyIdOf(name);
+      if (p.player && (p.player.group ?? null) !== g) {
+        if (g) p.player.group = g;
+        else delete p.player.group;
+        s.touch(p);
+      }
+    } catch (err) {
+      console.warn("party lookup failed", err);
+    }
     const unread = await worldStub(this.env).unreadCount(name);
     if (unread) out.messages.push({ to: [id], text: `You have ${unread} unread letter(s). Type 'mail'.` });
     await this.process(out, id);
@@ -421,6 +436,37 @@ export class AreaDO extends DurableObject<Env> {
     await this.load();
     const socks = this.sockets();
     for (const n of names) for (const ws of socks.get(`p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+  }
+
+  /** A player's party changed (the world says so): update the copy they carry. */
+  async setGroup(areaId: string, name: string, group: string | null): Promise<void> {
+    const s = await this.load(areaId);
+    const p = s.get(`p:${name.toLowerCase()}`);
+    if (!p?.player) return;
+    if (group) p.player.group = group;
+    else delete p.player.group;
+    s.touch(p);
+    this.save();
+    this.sendStatus(p.id);
+  }
+
+  /** Move a player who isn't connected to another area (joining their party at login). */
+  async relocate(areaId: string, name: string, to: string): Promise<boolean> {
+    const s = await this.load(areaId);
+    const id = `p:${name.toLowerCase()}`;
+    const p = s.get(id);
+    if (!p?.player || (this.sockets().get(id) ?? []).length) return false;
+    const bundle = s.extract(id);
+    this.save();
+    try {
+      await areaStub(this.env, to).receive(to, bundle);
+    } catch (err) {
+      console.error("relocate failed", err);
+      s.receive(bundle);
+      this.save();
+      return false;
+    }
+    return true;
   }
 
   /** A shout from a neighbouring area. */

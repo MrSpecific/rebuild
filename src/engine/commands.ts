@@ -13,9 +13,10 @@ import { CHARACTERS } from "./characters";
 import { characterFor, choose, hasFlag, questReward, showNode } from "./dialog";
 import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
-import { feel, mindLine, moodWord, onHurt } from "./minds";
+import { feel, mindLine, moodWord, onHurt, setGoal } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
+import { partyCommand } from "./parties";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
@@ -302,10 +303,20 @@ const move: Handler = (s, me, args, { now }, verb) => {
     out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} heave the way ${dir} open.`);
   }
   // Followers go along.
-  const party = [me, ...s.onlinePlayers().filter((p) => p.player?.following === me.name && isAwake(p, now) && !p.conditions?.bound)];
+  const party = [me, ...followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online))];
   for (const p of party) {
-    if (p !== me && travelBlock(s, p)) {
-      out.to(p.id, `You're too worn out to follow ${me.name}.`);
+    if (p !== me && p.kind === "npc") {
+      // An animal at your heel.
+      out.room(`${capitalize(p.name)} follows ${me.name} ${dir}.`, ...party.map((x) => x.id));
+      out.transfers.push({ entity: p.id, to: exit.to, dir });
+      continue;
+    }
+    if (p !== me && (travelBlock(s, p) || blockedBy(p, "move", now))) {
+      out.to(p.id, `You can't keep up with ${me.name} right now.`);
+      continue;
+    }
+    if (p !== me && exit.fare && !(exit.fare.waivedBy && hasFlag(p, exit.fare.waivedBy))) {
+      out.to(p.id, `${me.name} boards, but you'd need your own fare. You stay behind.`);
       continue;
     }
     spendEnergy(s, p, s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0), out);
@@ -1545,56 +1556,175 @@ const pvp: Handler = (s, me, args, { now }) => {
 
 // ---------- Groups ----------
 
+/**
+ * Parties ('party' or 'group'): persistent, across areas. Offline the area runs the rules itself;
+ * deployed, the World object does (see parties.ts).
+ */
 const group: Handler = (s, me, args, { now }) => {
-  const [sub, name] = args.trim().split(/\s+/);
-  const p = me.player!;
+  if (!s.partyBook) {
+    const o = new Out();
+    o.host.push({ type: "party", player: me.name, args: args.trim() });
+    return o;
+  }
+  const res = partyCommand(s.partyBook, me.name, args, Date.now(), {
+    account: (n) => s.playerByName(n)?.name,
+    online: (n) => !!s.playerByName(n)?.player?.online,
+  });
   const out = new Out();
-  if (!sub) {
-    if (!p.group) return say("You're not in a group. 'group invite <name>' to start one.", me);
-    const here = s.onlinePlayers().filter((x) => x.player?.group === p.group).map((x) => x.name);
-    return say(`Group "${p.group}". Here with you: ${here.join(", ")}.\nGroup perks: shared kill credit and XP bonus, teamwork attack bonus, heavy lifting, co-op crafting, shared lockers.`, me);
+  for (const n of res.notes) for (const name of n.to) {
+    const p = s.playerByName(name);
+    if (p?.player?.online) out.to(p.id, n.text);
   }
-  if (sub === "invite") {
-    const t = name ? s.playerByName(name) : undefined;
-    if (!t?.player?.online) return say("They aren't here.", me);
-    if (t.id === me.id) return say("You're already in your own company.", me);
-    p.group ??= me.name.toLowerCase();
-    t.player.invitedTo = p.group;
-    s.touch(me);
-    s.touch(t);
-    return out.to(me.id, `You invite ${t.name} to join your group.`).to(t.id, `${me.name} invites you to their group. Type 'group accept'.`);
+  for (const [name, g] of Object.entries(res.groups)) {
+    const p = s.playerByName(name);
+    if (!p?.player) continue;
+    if (g) p.player.group = g;
+    else { delete p.player.group; }
+    s.touch(p);
+    out.event({ type: "group", at: now, actor: p.id, text: `${p.name} ${g ? `joined party ${g}` : "left their party"}` });
   }
-  if (sub === "accept") {
-    if (!p.invitedTo) return say("Nobody has invited you.", me);
-    p.group = p.invitedTo;
-    delete p.invitedTo;
-    s.touch(me);
-    out.event({ type: "group", at: now, actor: me.id, text: `${me.name} joined group ${p.group}` });
-    return out.to(me.id, `You join group "${p.group}".`).room(`${me.name} joins group "${p.group}".`, me.id);
-  }
-  if (sub === "leave") {
-    if (!p.group) return say("You're not in a group.", me);
-    const g = p.group;
-    delete p.group;
-    delete p.following;
-    s.touch(me);
-    return out.to(me.id, `You leave group "${g}".`).room(`${me.name} leaves group "${g}".`, me.id);
-  }
-  return say("Group commands: 'group', 'group invite <name>', 'group accept', 'group leave'.", me);
+  return out;
 };
 
-const follow: Handler = (s, me, args) => {
-  const a = args.trim();
-  if (!a || a === "none" || a === "stop") {
-    delete me.player!.following;
-    s.touch(me);
-    return say("You stop following.", me);
-  }
-  const t = s.playerByName(a);
-  if (!t || t.id === me.id) return ask(me, "follow", "Follow whom?", t ? "" : args);
-  me.player!.following = t.name;
+const psay: Handler = (s, me, args, ctx) => group(s, me, `say ${args}`, ctx, "party");
+
+
+// ---------- Following ----------
+// Follow a player or an NPC and you move when they do. Followers can be shaken off ('lose'),
+// and 'nofollow on' turns away anyone outside your party. Tamed animals 'heel' and 'stay'.
+
+/** Players (here) following this one, and animals told to heel. */
+export function followersOf(s: AreaState, leader: Entity): Entity[] {
+  return s.here().filter((e) => e.id !== leader.id && (
+    (e.kind === "player" && (leader.kind === "player" ? e.player?.following === leader.name && !e.player?.followingNpc : e.player?.followingNpc === leader.id)) ||
+    (e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === leader.id)));
+}
+
+function stopFollowing(s: AreaState, me: Entity): string | undefined {
+  const was = me.player?.following;
+  if (!was) return undefined;
+  delete me.player!.following;
+  delete me.player!.followingNpc;
   s.touch(me);
-  return new Out().to(me.id, `You start following ${t.name}.`).to(t.id, `${me.name} starts following you.`);
+  return was;
+}
+
+function followStatus(s: AreaState, me: Entity): string {
+  const f = me.player?.following;
+  const mine = followersOf(s, me);
+  return [
+    f ? `You're following ${f}. ('unfollow' to stop)` : "You're not following anyone. ('follow <name>' to tag along with someone, player or not)",
+    mine.length ? `Following you: ${mine.map((e) => e.name).join(", ")}. ('lose <name>' to shake one off)` : "Nobody is following you.",
+    me.player?.noFollow ? "You're turning away followers outside your party ('nofollow off' to allow them)." : "",
+  ].filter(Boolean).join("\n");
+}
+
+const follow: Handler = (s, me, args) => {
+  const a = args.trim().toLowerCase().replace(/^(after|behind)\s+/, "");
+  const p = me.player!;
+  if (!a) return say(followStatus(s, me), me);
+  if (["none", "stop", "nobody", "no one", "off", "noone"].includes(a)) return unfollow(s, me, "", { now: 0, realNow: 0 }, "unfollow");
+  if (a === "me" || a === "myself") return say("You're already right behind yourself.", me);
+  const cands = s.here().filter((e) => e.id !== me.id && (e.kind === "player" ? !!e.player?.online : e.kind === "npc" && isAlive(e)));
+  const t = s.find(a, cands);
+  if (!t) return ask(me, "follow", "Follow whom?", args, namesOf(cands));
+  const max = s.config.follow.maxFollowers;
+  const out = new Out();
+  if (t.kind === "player") {
+    // No loops: Ana follows Bo follows Ana.
+    for (let cur: Entity | undefined = t, i = 0; cur && i < 20; i++) {
+      const next = cur.player?.following;
+      if (!next) break;
+      if (next === me.name) return say(`${t.name} is ${cur === t ? "" : "(in a roundabout way) "}following you. One of you has to lead.`, me);
+      cur = s.playerByName(next);
+    }
+    if (t.player?.noFollow && (!p.group || p.group !== t.player.group)) return say(`${t.name} doesn't want company right now.`, me);
+    if (followersOf(s, t).length >= max) return say(`${t.name} already has a crowd behind them.`, me);
+    stopFollowing(s, me);
+    p.following = t.name;
+    s.touch(me);
+    return out.to(me.id, `You start following ${t.name}. ('unfollow' to stop)`)
+      .to(t.id, `${me.name} starts following you. ('lose ${me.name}' if you'd rather they didn't)`)
+      .room(`${me.name} falls in behind ${t.name}.`, me.id, t.id);
+  }
+  // NPCs: they have a say.
+  const name = capitalize(t.name);
+  if (t.npc?.owner === me.name) return say(`${name} is yours. 'heel ${t.keywords[0]}' to have it follow you, 'stay ${t.keywords[0]}' to leave it.`, me);
+  if (!isAwake(t, 0) || t.conditions?.bound) return say(`${name} isn't going anywhere.`, me);
+  if (t.attrs?.target === me.id) return say(`${name} is busy trying to kill you.`, me);
+  if (["prey", "livestock"].includes(t.npc?.role ?? "")) return say(`${name} bolts as soon as you get close. ('track' or 'stalk' it instead.)`, me);
+  if (t.npc?.temper === "aggressive" || (t.npc?.mind?.mood ?? 0) <= -25) {
+    return out.to(me.id, `${name} rounds on you: "Stop dogging me." You'd better not push it.`).room(`${name} glares at ${me.name}.`, me.id);
+  }
+  stopFollowing(s, me);
+  p.following = t.name;
+  p.followingNpc = t.id;
+  s.touch(me);
+  const settled = ["trader", "guard"].includes(t.npc?.role ?? "");
+  return out.to(me.id, `You fall in behind ${t.name}.${settled ? ` (${name} doesn't look like going anywhere soon.)` : ""} ('unfollow' to stop)`)
+    .room(`${me.name} falls in behind ${t.name}.`, me.id);
+};
+
+const unfollow: Handler = (s, me) => {
+  const was = stopFollowing(s, me);
+  if (!was) return say("You're not following anyone.", me);
+  const out = say(`You stop following ${was}.`, me);
+  const t = s.playerByName(was);
+  if (t?.player?.online) out.to(t.id, `${me.name} stops following you.`);
+  return out;
+};
+
+/** Shake off a follower (or all of them). Always works: it's your say who tags along. */
+const lose: Handler = (s, me, args) => {
+  const a = args.trim().toLowerCase().replace(/^(off\s+)?/, "");
+  const mine = followersOf(s, me);
+  if (!mine.length) return say("Nobody is following you.", me);
+  const targets = !a || a === "all" || a === "everyone" || a === "followers" ? mine : [s.find(a, mine)].filter((e): e is Entity => !!e);
+  if (!targets.length) return ask(me, "lose", "Lose whom?", args, namesOf(mine));
+  const out = new Out();
+  for (const f of targets) {
+    if (f.kind === "player") {
+      stopFollowing(s, f);
+      out.to(f.id, `${me.name} waves you off. You stop following them.`);
+    } else {
+      setGoal(s, f, "idle", 0, { by: "player" });
+    }
+    out.to(me.id, f.kind === "player" ? `You tell ${f.name} to stop following you.` : `You shoo ${f.name} away.`);
+  }
+  out.room(`${me.name} shakes off ${targets.map((f) => f.name).join(" and ")}.`, me.id, ...targets.map((f) => f.id));
+  return out;
+};
+
+const followers: Handler = (s, me) => say(followStatus(s, me), me);
+
+const nofollow: Handler = (s, me, args) => {
+  const a = args.trim().toLowerCase();
+  const p = me.player!;
+  p.noFollow = a === "off" ? false : a === "on" ? true : !p.noFollow;
+  s.touch(me);
+  if (!p.noFollow) return say("Anyone can follow you again.", me);
+  const out = say("You'll turn away followers who aren't in your party.", me);
+  for (const f of followersOf(s, me)) {
+    if (f.kind !== "player" || (p.group && f.player?.group === p.group)) continue;
+    stopFollowing(s, f);
+    out.to(f.id, `${me.name} doesn't want company. You stop following them.`);
+    out.to(me.id, `${f.name} stops following you.`);
+  }
+  return out;
+};
+
+/** Your tamed animal follows you ('heel'), or stays put ('stay'). */
+const heel: Handler = (s, me, args, { now }, verb) => {
+  const mine = s.here().filter((e) => e.kind === "npc" && e.npc?.owner === me.name && isAlive(e));
+  if (!mine.length) return say("You have no animals here.", me);
+  const t = args.trim() ? s.find(args.trim(), mine) : mine.length === 1 ? mine[0] : undefined;
+  if (!t) return ask(me, verb, `${capitalize(verb)} which one?`, args, namesOf(mine));
+  if (verb === "stay") {
+    setGoal(s, t, "idle", now, { by: "player" });
+    return say(`You tell ${t.name} to stay. It settles down.`, me);
+  }
+  setGoal(s, t, "follow", now, { target: me.id, hours: 24 * 365, by: "player" });
+  return new Out().to(me.id, `${capitalize(t.name)} trots to your side. It'll follow you now ('stay' to leave it).`).room(`${capitalize(t.name)} falls in at ${me.name}'s heel.`, me.id);
 };
 
 const claim: Handler = (s, me, args, { now }) => {
@@ -1671,8 +1801,8 @@ const accept: Handler = (s, me, _a, { now }) => {
   const id = me.attrs?.offered as string | undefined;
   const def = id ? s.quests[id] : undefined;
   if (!def) {
-    if (me.player?.invitedTo) return group(s, me, "accept", { now, realNow: 0 }, "group");
-    return say("Nothing to accept. 'talk' to people to find work.", me);
+    // No job on offer: maybe a party invite.
+    return group(s, me, "accept", { now, realNow: 0 }, "party");
   }
   const log = questLog(me);
   log[def.id] = { counts: def.objectives.map(() => 0) };
@@ -2031,7 +2161,9 @@ const HELP = `Commands:
              stab / slash / bash / shoot / punch / kick <target>, throw <item> at <target>
              stance defensive|normal|aggressive, trip <target> (knock them down; 'stand' to get up)
              bandage [name], revive <name>, pvp on|off
-  Together:  encourage <name> (a short boost for a friend), group, group invite <name>, group accept, group leave, follow <name>, claim locker
+  Together:  party (also 'group'): party invite <name>, party accept, party leave, psay <message> ('party help' for more)
+             follow <name> (a player or an NPC), unfollow, followers, lose <name>, nofollow on|off
+             heel / stay <animal>, encourage <name>, claim locker
   People:    talk <npc> (then type a number to answer, 0 or 'bye' to leave), accept
   Money:     wallet, list, buy [N] <item> [with scrap], sell <item> [for cash], value <item>,
              barter <yours> for <theirs>, exchange <n> <money> for <money>, work (odd jobs at camps)
@@ -2063,7 +2195,8 @@ export const COMMANDS: Record<string, Handler> = {
   stance: stance,
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
-  group, follow, claim,
+  group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
+  heel, come: heel, stay: heel, claim,
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,

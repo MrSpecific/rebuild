@@ -54,6 +54,13 @@ export default {
       if (token) await world.logout(token);
       return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(url, "", 0) });
     }
+    if (url.pathname === "/api/join" && req.method === "POST") {
+      // Start next to a party member (offered on the login screen).
+      const b = await body(req);
+      const token = String(b.token || cookieToken(req) || "");
+      const res = token ? await world.joinMember(token, String(b.member ?? "")) : { ok: false, error: "Not logged in." };
+      return json(res, res.ok ? 200 : 400);
+    }
     if (url.pathname === "/api/regions") {
       return json(await world.regions());
     }

@@ -72,6 +72,17 @@ export interface GameConfig {
     campfireHours: number;
   };
   /** Buffs and debuffs (the statuses themselves are in statuses.ts). */
+  party: {
+    maxSize: number;
+    /** Real hours an invite stays open. */
+    inviteHours: number;
+    /** Offer to start next to a party member when logging in. */
+    joinOnLogin: boolean;
+  };
+  follow: {
+    /** Most people (and animals) that can follow one player. */
+    maxFollowers: number;
+  };
   statusRules: {
     /** Eating a meal that leaves hunger at or below this makes you well fed. */
     wellFedBelow: number;
@@ -306,6 +317,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
   cooking: { campfireHours: 6 },
+  party: { maxSize: 6, inviteHours: 24, joinOnLogin: true },
+  follow: { maxFollowers: 8 },
   statusRules: { wellFedBelow: 20, tripDc: 11, encourageCooldownMinutes: 30 },
   explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3, carefulSeconds: 20 },
   health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },

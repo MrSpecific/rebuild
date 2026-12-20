@@ -321,7 +321,7 @@ export interface Goal {
   /** Game time it was chosen, and until when it's held no matter what (set by the GM or admin). */
   since: number;
   until?: number;
-  by?: "engine" | "gm" | "admin";
+  by?: "engine" | "gm" | "admin" | "player";
   note?: string;
 }
 
@@ -361,8 +361,12 @@ export interface PlayerProps {
   /** Game time until which this player counts as hostile (attacked someone). */
   hostileUntil?: number;
   group?: string;
-  /** Who this player follows when they move. */
+  /** Who this player follows when they move (a display name; for an NPC, its name as shown). */
   following?: string;
+  /** Set when following an NPC: its entity id (NPCs can share names). */
+  followingNpc?: EntityId;
+  /** Turn away followers who aren't in your party. */
+  noFollow?: boolean;
   /** Pending group invite. */
   invitedTo?: string;
   /** Last area for respawn after death. */
@@ -468,6 +472,8 @@ export type HostRequest =
   /** Set a world flag for everyone (a puzzle solved), telling these areas at once. */
   | { type: "flag"; key: string; value: string | number | boolean; areas: AreaId[] }
   | { type: "news"; player: string }
+  /** A party command ('party invite Bo'), run by the World object where parties live. */
+  | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
   | { type: "gm"; player: string; text: string };
 

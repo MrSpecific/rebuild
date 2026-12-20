@@ -3,6 +3,7 @@
 
 import { applyVariety, listName } from "./variety";
 import { generateBackstory } from "./dialog";
+import type { PartyBook } from "./parties";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -41,6 +42,12 @@ export class AreaState {
   populations: Record<string, number> = {};
   /** Game time the area's wildlife was last advanced to. */
   wildlifeAt?: number;
+
+  /**
+   * Parties. Offline (tests, local play) the area keeps its own book; the deployed game sets this
+   * to undefined and parties live in the World object (party commands become host requests).
+   */
+  partyBook?: PartyBook = { parties: {} };
 
   /** Shared state of this area's scenery ("levers" → "oiled"), changed by players' actions. */
   scene: Record<string, string> = {};
