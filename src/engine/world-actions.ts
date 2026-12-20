@@ -4,7 +4,7 @@ import { npcTurn } from "./combat";
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { exitOpen, lightHere } from "./interact";
-import { showMenu } from "./menus";
+import { offerLoot } from "./loot";
 import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { practice, skillBonus, skillLevel } from "./progression";
@@ -149,10 +149,8 @@ export function observeArea(s: AreaState, me: Entity, now: number, realNow: numb
   const item = lightHere(s, now) && s.rng.next() < chance ? spotFind(s, me, now) : undefined;
   practice(s, me, "perception", now, out, !!item || found.length > 0);
   if (item) {
-    out.to(me.id, showMenu(me, { title: `Something catches your eye: ${item.name}, partly hidden nearby. You haven't picked it up yet.`, options: [
-      { label: `Pick up ${item.name}`, cmd: `get ${item.name}` },
-      { label: `Inspect ${item.name}`, cmd: `inspect ${item.name}` },
-    ] }));
+    out.to(me.id, `Something catches your eye: ${item.name}, partly hidden nearby. You haven't picked it up yet.`);
+    offerLoot(s, me, [item], out);
     out.event({ type: "emote", at: now, actor: me.id, target: item.id, text: `${me.name} spotted ${item.name}`, data: { interaction: "observe", discovered: item.template } });
   } else {
     const arrived = encounter(s, me, now, realNow, false); out.merge(arrived);

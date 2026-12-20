@@ -474,6 +474,7 @@ export interface RememberedAction {
 }
 
 export interface PlayerProps {
+  lootOffer?: import("./loot").LootOffer;
   online: boolean;
   /** Opt-in PvP. Players can only attack and be attacked by others who opted in. */
   pvp: boolean;

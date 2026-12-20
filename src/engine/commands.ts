@@ -17,6 +17,7 @@ import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, st
 import { dayCycle } from "./daylight";
 import { attitudeOf, onAssault, receiveGift, refusingGifts, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
+import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
 import { radioCommand, radioStatus, radiosHeld } from "./radio";
@@ -1284,7 +1285,16 @@ const fish: Handler = (s, me, _a, { now }) => {
   return out.to(me.id, `Something tugs! You haul in ${f.name}.`);
 };
 
-const loot: Handler = (s, me, args, ctx) => take(s, me, `all from ${args.trim() || "corpse"}`, ctx, "take");
+const loot: Handler = (s, me, args, ctx) => {
+  const source = s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
+  if (!source) return say("You don't see that here.", me);
+  if (source.container?.closed) return say(`${capitalize(source.name)} is closed. Open it first.`, me);
+  if (source.container?.group && source.container.group !== me.player?.group) return say("That container is locked to another group.", me);
+  if (!source.container && !(source.kind === "npc" && (!isAwake(source, ctx.now) || source.conditions?.bound))) return say("You can't loot that.", me);
+  const items = s.contents(source.id).filter(e => e.kind === "item" && !e.fixed);
+  if (!items.length) return say(`There's nothing to take from ${source.name}.`, me);
+  const out = new Out(); offerLoot(s, me, items, out, `From ${source.name}`); return out;
+};
 
 const use: Handler = (s, me, args, ctx) => {
   const i = s.find(args.trim(), carriedBy(s, me));
@@ -1446,10 +1456,15 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
 }
 
 const take: Handler = (s, me, args, ctx) => {
+  if (me.player?.lootOffer?.area === s.area.id && /^(all|none)$/i.test(args.trim())) return collect(s, me, args, ctx, "collect");
   const { now } = ctx;
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
-  if (!what) return ask(me, "take", "Take what?");
+  if (!what) {
+    const items = visible(s, me).filter(e => e.kind === "item" && !e.fixed);
+    if (!items.length) return say("There's nothing here to take.", me);
+    const out = new Out(); offerLoot(s, me, items, out); return out;
+  }
   const out = new Out();
   let from: Entity | undefined;
   let pool: Entity[];
@@ -1487,6 +1502,32 @@ const take: Handler = (s, me, args, ctx) => {
   }
   if (from?.equipment) s.unequipIfNeeded(from.id, item.id);
   takeOne(s, me, item, from, out, now);
+  return out;
+};
+
+/** Stable batch and item IDs prevent an old tap from taking a new or similarly named item. */
+const collect: Handler = (s, me, args, ctx) => {
+  const token = /^@(\S+)\s+(.*)$/.exec(args.trim());
+  const q = (token ? token[2]! : args).trim().toLowerCase();
+  const offer = me.player?.lootOffer;
+  if (!offer || offer.area !== s.area.id || token && token[1] !== offer.id) return say("Those pickup choices are no longer available. Search or loot again to see what's here.", me);
+  if (q === "none") {
+    delete me.player!.lootOffer; s.touch(me);
+    return say("You leave the remaining items where they are.", me);
+  }
+  const choices = q === "all" ? offer.choices : q.split(/[\s,]+/).map(part => token ? offer.choices.find(c => c.id === part) : offer.choices[Number(part) - 1]);
+  if (!choices.length || choices.some(c => !c)) return say("Choose item numbers, like 'collect 1, 3', or 'collect all' / 'collect none'.", me);
+  const out = new Out(), taken: string[] = [];
+  for (const choice of new Set(choices)) {
+    const item = offeredItem(s, me, choice!);
+    if (!item) { out.to(me.id, "One of those items is no longer available."); continue; }
+    const source = choice!.from ? s.get(choice!.from) : undefined;
+    if (takeOne(s, me, item, source, out, ctx.now, taken) && source?.equipment) s.unequipIfNeeded(source.id, item.id);
+  }
+  if (taken.length) out.to(me.id, `You take:\n${taken.map(name => `- ${name}`).join("\n")}`);
+  // Keep original numbering for any remaining items. Capacity failures can be retried after making room.
+  if (!offer.choices.some(c => offeredItem(s, me, c))) delete me.player!.lootOffer;
+  s.touch(me);
   return out;
 };
 
@@ -3100,7 +3141,7 @@ export const COMMANDS: Record<string, Handler> = {
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
   radio, transmit, terrain, environment: terrain, refill,
-  get: take, take, pick: take, drop, put, give,
+  get: take, take, pick: take, collect, drop, put, give,
   stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
@@ -3377,7 +3418,11 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
       const last = book?.[`${s.area.id}:${key}`] ?? book?.[key];
       if (last !== undefined && (!a.every || now - last < a.every * HOUR)) return false;
     }
-    return !a.needs || toolsFor(s, me, a.needs.item).length > 0;
+    const explicit = /^(?:use|apply|try)\s+(.+?)\s+(?:on|to|with|against|in)\s+/i.exec(action.line)?.[1]
+      ?? /\s+(?:with|using)\s+(?:my\s+|the\s+)?(.+?)[.!?]*$/i.exec(action.line)?.[1];
+    const tool = explicit ? s.find(explicit, carriedBy(s, me)) : undefined;
+    if (explicit && !tool) return false;
+    return !a.needs || (tool ? toolsFor(s, me, a.needs.item).includes(tool) : toolsFor(s, me, a.needs.item).length > 0);
   }
   const input = canonicalize(action.line, v => !!COMMANDS[v] || !!DIRS[v]);
   const [verb = "", ...words] = input.split(/\s+/);

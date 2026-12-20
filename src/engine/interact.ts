@@ -10,6 +10,7 @@ import { practice, skillBonus } from "./progression";
 import { hasFlag } from "./dialog";
 import { t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
+import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity, Exit, Scenery, SceneryAction } from "./types";
@@ -301,10 +302,16 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     out.host.push({ type: "flag", key: a.worldFlag, value: true, areas: s.area.exits.map((x) => x.to) });
   }
   if (a.give) {
+    const found: Entity[] = [];
     for (const gift of Array.isArray(a.give) ? a.give : [a.give]) {
-      const got = s.give(me, gift.template, now, gift.qty ?? 1);
-      out.to(me.id, mk("good", `You get ${gift.qty && gift.qty > 1 ? `${gift.qty} x ` : ""}${got.name}.`));
+      const stack = TEMPLATES[gift.template]?.item?.qty !== undefined;
+      for (let n = 0; n < (stack ? 1 : gift.qty ?? 1); n++) {
+        const got = s.spawn(gift.template, { area: s.area.id }, now);
+        if (stack) got.item!.qty = gift.qty ?? 1;
+        found.push(got);
+      }
     }
+    offerLoot(s, me, found, out, `From ${sc.name}`);
   }
   if (a.thirst && me.needs) {
     me.needs.thirst = Math.max(0, me.needs.thirst - a.thirst);

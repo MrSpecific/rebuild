@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { actionView, combatTargets } from "../src/engine/actions";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -29,6 +29,85 @@ function setup() {
 const attacked = (out: Outcome, actor: string) => out.events.filter((e) => ["attack", "miss"].includes(e.type) && e.actor === actor).map((e) => e.target);
 
 describe("repeat actions and stable combat targets", () => {
+  const recent = (s: AreaState, a: ReturnType<typeof newPlayer>) => actionView(s, a, NOW).recent!.map(a => a.line);
+
+  it("removes pickups as items disappear and drops as inventory runs out, even after other commands", () => {
+    const { s, a, run } = setup();
+    s.spawn("rag", { area: s.area.id }, NOW);
+    const second = s.spawn("rag", { area: s.area.id }, NOW);
+    run("take rag");
+    expect(recent(s, a)).toContain("take rag");
+    run("observe"); s.remove(second.id);
+    expect(recent(s, a)).not.toContain("take rag");
+    expect(recent(s, a)).toContain("observe");
+    run("drop all rag");
+    expect(recent(s, a)).not.toContain("drop all rag");
+    expect(recent(s, a)).toContain("take rag");
+    run("take rag");
+    expect(recent(s, a)).not.toContain("take rag");
+  });
+
+  it("hides drained containers and containers that become closed or group locked", () => {
+    const { s, a, run } = setup();
+    const box = s.spawn("backpack", { area: s.area.id }, NOW);
+    box.container = { capacity: 100 };
+    s.spawn("rag", { in: box.id }, NOW);
+    run("search backpack");
+    expect(recent(s, a)).not.toContain("search backpack");
+    s.spawn("rag", { in: box.id }, NOW);
+    expect(recent(s, a)).toContain("search backpack");
+    box.container.closed = true;
+    expect(recent(s, a)).not.toContain("search backpack");
+    box.container.closed = false; box.container.group = "someone else";
+    expect(recent(s, a)).not.toContain("search backpack");
+  });
+
+  it("hides empty consumables and restores recipes only when their ingredients and fire are available", () => {
+    const { s, a, run } = setup();
+    run("eat beans");
+    expect(recent(s, a)).not.toContain("eat beans");
+    const drink = s.give(a, "water_bottle", NOW);
+    drink.portions = { remaining: 1, total: 2, emptyWeight: 0.1, keepEmpty: true };
+    drink.keywords.push("testwater"); run("drink testwater");
+    expect(s.get(drink.id)?.portions?.remaining).toBe(0);
+    expect(recent(s, a)).not.toContain("drink testwater");
+    s.give(a, "rag", NOW, 2); run("craft bandage");
+    expect(recent(s, a)).not.toContain("craft bandage");
+    s.give(a, "rag", NOW, 2);
+    expect(recent(s, a)).toContain("craft bandage");
+    s.give(a, "potato", NOW); run("cook potatoes");
+    expect(recent(s, a)).not.toContain("cook potatoes");
+    s.give(a, "potato", NOW);
+    expect(recent(s, a)).toContain("cook potatoes");
+    s.area.tags = ["lit"];
+    expect(recent(s, a)).not.toContain("cook potatoes");
+  });
+
+  it("filters completed scenery and rechecks prerequisites without changing state or rolling dice", () => {
+    const { s, a, run } = setup();
+    s.area.scenery = [{ name: "a crate", keywords: ["crate"], desc: "A crate.", actions: [
+      { verbs: ["open"], label: "Open", text: "Opened.", once: "area" },
+    ] }];
+    run("open crate");
+    expect(a.player!.repeatAction?.scenery).toBeDefined();
+    expect(recent(s, a)).not.toContain("open crate");
+    const before = JSON.stringify([...s.entities.values()]);
+    s.dirty.clear(); const dice = vi.spyOn(s.rng, "next");
+    for (let i = 0; i < 3; i++) actionView(s, a, NOW);
+    expect(JSON.stringify([...s.entities.values()])).toBe(before);
+    expect(s.dirty.size).toBe(0); expect(dice).not.toHaveBeenCalled();
+  });
+
+  it("keeps applicable history through cooldowns and persistence but removes dead targets", () => {
+    const { s, a, run, foe } = setup(); const target = foe();
+    run(`attack #${target.id}`); run("observe");
+    a.player!.recentActions = JSON.parse(JSON.stringify(a.player!.recentActions));
+    expect(recent(s, a)).toContain(`attack #${target.id}`);
+    target.conditions = { dead: true };
+    expect(recent(s, a)).not.toContain(`attack #${target.id}`);
+    expect(recent(s, a)).toContain("observe");
+  });
+
   it("switches after a kill to the most recent surviving attacker, updating repeat without another attack", () => {
     const { s, a, run, foe } = setup(); const defeated = foe(), older = foe(), latest = foe();
     older.conditions = latest.conditions = {};

@@ -330,6 +330,19 @@
   .quick button:active { border-color: var(--accent); color: var(--accent); }
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
+  #lootPicker { flex: none; padding: .6rem; border-top: 1px solid var(--accent); background: var(--panel); }
+  #lootPicker h2 { font: inherit; font-weight: bold; margin: 0 0 .3rem; }
+  #lootPicker p { font-size: .8rem; color: var(--dim); margin: .3rem 0; }
+  .loot-items { max-height: min(24dvh, 240px); overflow-y: auto; overscroll-behavior: contain; }
+  .loot-item { display: flex; gap: .65rem; align-items: flex-start; min-height: 44px; padding: .5rem .2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .loot-item input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+  .loot-item strong, .loot-item small { display: block; overflow-wrap: anywhere; }
+  .loot-item strong { font-size: .9rem; }
+  .loot-item small { font-size: .75rem; color: var(--dim); }
+  .loot-actions { display: flex; gap: .4rem; }
+  .loot-actions button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .85rem; touch-action: manipulation; }
+  .loot-actions button:disabled { opacity: .5; }
+  #lootPicker :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #actions { flex: none; padding: .4rem .6rem; border-top: 1px solid var(--line); background: var(--panel); }
   #actions .actionrow { display: flex; gap: .4rem; align-items: center; min-width: 0; }
   #actions button, #actions select { min-height: 44px; min-width: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .85rem; padding: .4rem .65rem; touch-action: manipulation; }
@@ -534,6 +547,7 @@
       <span class="spin" aria-hidden="true"></span><strong>Connecting to the world…</strong>
       <span class="lines" aria-hidden="true"><i class="skel" style="width:40%"></i><i class="skel" style="width:95%"></i><i class="skel" style="width:80%"></i><i class="skel" style="width:60%"></i></span>
     </div></main>
+    <section id="lootPicker" hidden aria-labelledby="lootTitle"></section>
     <section id="actions" class="hidden" aria-label="Repeat and combat actions">
       <div id="combatDrawer" aria-hidden="true" inert><div class="combatClip"><div id="combatRow" class="actionrow">
         <select id="combatTarget" aria-label="Combat target"><option value="">Choose a target</option></select>
@@ -1103,6 +1117,12 @@
 
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
+  let lootPicker;
+  import("/loot-picker.js").then(({ mountLootPicker }) => {
+    lootPicker = mountLootPicker($("lootPicker"), send);
+    lootPicker.connection(!!online() && $("conn").classList.contains("online"));
+    if (latestActionStatus) lootPicker.update(latestActionStatus.panel?.loot);
+  });
   // A command waits on its answer: after a moment its echo shows a spinner, after a while a note.
   let pending = null, pendingTimers = [];
   function settle() {
@@ -1127,6 +1147,7 @@
     hpos = history.length;
     lastSent = line;
     if (actionControls) actionControls.busy = true;
+    lootPicker?.pending();
     renderActionButtons();
     pending = block;
     pending.classList.add("pending");
@@ -1284,7 +1305,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate, #actions")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions, #lootPicker")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -1460,6 +1481,7 @@
   // a lost connection, counts down to the next try and offers to try now.
   let retryTimer = 0, countdown = 0, wasLost = false;
   function setConn(state, text) {
+    lootPicker?.connection(state === "online");
     actionControls?.connection(state === "online");
     renderActionButtons();
     const c = $("conn");
@@ -1526,6 +1548,7 @@
       else if (m.type === "status") {
         status(m);
         latestActionStatus = m;
+        lootPicker?.update(m.panel?.loot);
         actionControls?.update(m.actions, m.readyInMs, m.readyWhy);
         renderActions();
         words = m.words || words;

@@ -20,6 +20,7 @@ import { SOFT_DRINKS, COFFEE_STOCK, BEERS, WINES, SPIRITS, MEDICINES } from "./r
 import { lightHere, toolBonus, toolsFor, wear } from "./interact";
 import { t as mk } from "./markup";
 import { type MenuOption } from "./menus";
+import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out } from "./state";
 import { statusMod } from "./statuses";
@@ -178,15 +179,12 @@ function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
   const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(tpl === "dollars" ? 12 : 3) : 1;
-  const got = s.give(me, tpl, now, qty);
+  const got = s.spawn(tpl, { area: s.area.id }, now);
+  if (got.item?.qty !== undefined) got.item.qty = qty;
   gradeDiscovery(s, got, playerLevel(s, me), "search");
   discoverPortions(s, got);
   practice(s, me, "survival", now, out);
-  const have = s.countOf(me.id, tpl);
-  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${displayItem(got)}` : displayItem(got)}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
-  const max = s.capacity(me);
-  if (s.carried(me.id) > max) out.to(me.id, mk("warn", `You're carrying more than you can manage (${Math.round(s.carried(me.id))}/${max}). Drop something or wear a bag.`));
-  out.event({ type: "take", at: now, actor: me.id, target: got.id, text: `${me.name} found ${got.name} while searching` });
+  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${displayItem(got)}` : displayItem(got)}!`));
   return got;
 }
 
@@ -262,27 +260,28 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
         : `You look${help ? " together" : ""} for a while, but come up empty.${dark}${opts.careful ? "" : " A careful search ('search carefully') would turn up more."}`);
     }
     take(s, hit.key, now);
-    giveFound(s, me, hit.template, now, out, opts.chop ? "You chop and gather" : "You find");
+    const found = giveFound(s, me, hit.template, now, out, opts.chop ? "You chop and gather" : "You find");
+    offerLoot(s, me, [found], out, "Search finds");
     return out;
   }
 
   // A general search: the best tier the roll reaches that still has something left.
   const f = findsOf(a);
-  let finds = 0;
+  const finds: Entity[] = [];
   for (let i = 0; i < rolls; i++) {
     const r = roll(s, me, careful, now);
     const tier = TIERS.find((t) => r >= DC[t] && f[t].length && left(s, `tier:${t}`, now) >= 1);
     if (!tier) continue;
     take(s, `tier:${tier}`, now);
     const tpl = s.rng.pick(f[tier])!;
-    giveFound(s, me, tpl, now, out, tier === "hard" ? "Tucked well out of sight, you find" : "You find");
-    finds++;
+    finds.push(giveFound(s, me, tpl, now, out, tier === "hard" ? "Tucked well out of sight, you find" : "You find"));
   }
-  if (!finds) {
+  if (!finds.length) {
     const empty = TIERS.every((t) => !f[t].length || left(s, `tier:${t}`, now) < 1);
     if (!empty) practice(s, me, "survival", now, out, false);
     out.to(me.id, empty ? "This place has been picked clean. It'll be worth another look in a while." : `You search${help ? " together" : ""} but turn up nothing useful.${dark}`);
   }
+  if (finds.length) offerLoot(s, me, finds, out, "Search finds");
   return out;
 }
 

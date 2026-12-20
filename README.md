@@ -450,7 +450,10 @@ In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; the
   is knocked out, repeat attacks stop until you choose again. Duplicate names never select
   a different NPC accidentally. Switching preserves your attack style and cooldown.
 - **Repeat** (or `again` / `repeat`) retries the last action, including searches, cooking,
-  gathering and item use. **Recent** holds the last five distinct actions in this area.
+  gathering and item use. **Recent** remembers the last five distinct actions in this area
+  and only shows those still applicable. Dead or departed targets, missing items, empty
+  containers and consumables, completed scenery steps, and recipes without their supplies
+  disappear on the next status update. Actions can reappear when their prerequisites return.
   Each tap sends one command; nothing attacks automatically. Controls wait for a fresh
   status after reconnecting or moving. `target <name>` selects an enemy; bare `attack`
   attacks that selected enemy. `target clear` clears the selection.

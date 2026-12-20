@@ -11,6 +11,18 @@ function setup(v = view()) {
 const repeat = (line = "attack #a", target: string | undefined = "a") => ({ line, label: line, combat: !!target, available: true, target });
 
 describe("mobile action controls", () => {
+  it("replaces Recent with the server's applicable actions even when the last command is unchanged", () => {
+    const observe = { line: "observe", label: "observe", combat: false, available: true };
+    const pickup = { ...observe, line: "take beans", label: "take beans" };
+    const c = setup(view({ repeat: observe, recent: [observe, pickup, repeat()] }));
+    expect(c.recent).toHaveLength(3);
+    c.update(view({ repeat: observe, recent: [observe] }), 0, "", 1000);
+    expect(c.recent).toEqual([observe]);
+    expect(c.useRecent(1, 1000)).toBeUndefined();
+    c.update(view({ repeat: { ...observe, available: false }, recent: [] }), 0, "", 1000);
+    expect(c.recent).toEqual([]); expect(c.useRecent(0, 1000)).toBeUndefined();
+  });
+
   it("collapses around only friends or no targets, and expands for eligible targets or an explicit friendly selection", () => {
     const friends = enemies.map(t => ({ ...t, hostile: false, friendly: true }));
     const c = setup(view({ targets: friends }));

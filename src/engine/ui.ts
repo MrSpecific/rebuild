@@ -18,6 +18,7 @@ import { gearHolding, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { campfireHere } from "./fire";
 import { shelterHere } from "./building";
+import { lootView, type LootView } from "./loot";
 
 export interface InvItem {
   name: string;
@@ -36,6 +37,7 @@ export interface InvItem {
 }
 
 export interface PanelView {
+  loot?: LootView;
   money: { id: string; text: string; amount: number }[];
   weight: number;
   capacity: number;
@@ -110,6 +112,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const items = [...groups.values()].sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
   const w = s.weather;
   return {
+    loot: lootView(s, me),
     money,
     weight: Math.round(s.carried(me.id) * 10) / 10,
     capacity: s.capacity(me),

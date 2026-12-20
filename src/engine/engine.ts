@@ -10,6 +10,7 @@ import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { rememberRecent, retargetAfterDeath } from "./actions";
+import { offerLoot } from "./loot";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -33,7 +34,12 @@ export function visitedAreas(p: Entity | undefined): string[] {
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out): Out {
-  for (const event of out.events) if (event.type === "death" && event.target) retargetAfterDeath(state, event.target, event.at, out);
+  for (const event of out.events) if (event.type === "death" && event.target) {
+    retargetAfterDeath(state, event.target, event.at, out);
+    const actor = event.actor ? state.get(event.actor) : undefined;
+    const corpse = typeof event.data?.corpse === "string" ? state.get(event.data.corpse) : undefined;
+    if (actor?.player && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, state.contents(corpse.id), out, `From ${corpse.name}`);
+  }
   for (const ev of out.events) {
     if ((ev.type === "death" || ev.type === "starve") && ev.data?.spawnedBy) {
       onWildlifeKilled(state, ev.data.spawnedBy as string);

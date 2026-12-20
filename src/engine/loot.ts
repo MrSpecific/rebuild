@@ -1,0 +1,61 @@
+/** Pending pickup choices refer to real items, never copies or promises of new loot. */
+import { atHand } from "./carry";
+import { displayItem } from "./portions";
+import { canSee } from "./stealth";
+import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
+import type { Entity } from "./types";
+
+export interface LootChoice { id: string; from?: string }
+export interface LootOffer { id: string; area: string; title: string; choices: LootChoice[] }
+export interface LootView {
+  id: string;
+  title: string;
+  canTake: boolean;
+  weight: number;
+  capacity: number;
+  items: { id: string; number: number; name: string; description: string; source: string; weight: number }[];
+}
+
+/** Check the original location as well as identity: a moved item is no longer offered. */
+export function offeredItem(s: AreaState, me: Entity, choice: LootChoice): Entity | undefined {
+  const item = s.get(choice.id);
+  if (!item || item.kind !== "item" || item.fixed) return;
+  if (!choice.from) return item.loc.area === s.area.id && canSee(s, me, item, s.now) ? item : undefined;
+  const source = s.get(choice.from);
+  if (!source || item.loc.in !== source.id || source.container?.closed) return;
+  if (source.container?.group && source.container.group !== me.player?.group) return;
+  if (!source.container && !(source.kind === "npc" && (!isAwake(source, s.now) || source.conditions?.bound))) return;
+  if (!(source.loc.area === s.area.id && canSee(s, me, source, s.now)) && !atHand(s, me).includes(source)) return;
+  return item;
+}
+
+export function lootView(s: AreaState, me: Entity): LootView | undefined {
+  const offer = me.player?.lootOffer;
+  if (!offer || offer.area !== s.area.id) return;
+  const items = offer.choices.flatMap((choice, i) => {
+    const item = offeredItem(s, me, choice);
+    if (!item) return [];
+    return [{ id: item.id, number: i + 1, name: `${(item.item?.qty ?? 1) > 1 ? `${item.item!.qty} × ` : ""}${displayItem(item)}`,
+      description: item.desc, source: choice.from ? s.get(choice.from)!.name : "On the ground",
+      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100 }];
+  });
+  if (!items.length) return;
+  return { id: offer.id, title: offer.title, items, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,
+    weight: Math.round(s.carried(me.id) * 10) / 10, capacity: s.capacity(me) };
+}
+
+/** A new discovery preserves still-available choices from previous discoveries in this area. */
+export function offerLoot(s: AreaState, me: Entity, items: Entity[], out: Out, title = "Choose what to take"): void {
+  if (!me.player) return;
+  const previous = me.player.lootOffer;
+  const choices = previous?.area === s.area.id ? previous.choices.filter(c => offeredItem(s, me, c)) : [];
+  for (const item of items) {
+    const choice = { id: item.id, from: item.loc.in };
+    if (offeredItem(s, me, choice) && !choices.some(c => c.id === item.id)) choices.push(choice);
+  }
+  if (!choices.length) return;
+  me.player.lootOffer = { id: newId("loot"), area: s.area.id, title: choices.length > items.length ? "Choose what to take" : title, choices };
+  s.touch(me);
+  const view = lootView(s, me)!;
+  out.to(me.id, `${view.title}:\n${view.items.map(item => `  ${item.number}) ${item.name} (${item.weight} weight)`).join("\n")}\nChoose items in the pickup panel, or type 'collect 1, 3', 'collect all', or 'collect none'. Unclaimed items stay here.`);
+}
