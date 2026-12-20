@@ -474,6 +474,15 @@ volume and an identifying User-Agent; the importer sends one query per run as
 npm run world:import -- --lat <deg> --lon <deg> --radius 800 --neighbors 3 --out world/generated/<name>.json
 ```
 
+Useful flags: `--zone pdx_alberta --name "Portland: Alberta" --desc "..."` set the
+region written into the file; `--save-raw raw.json` keeps the Overpass response
+and `--input raw.json` rebuilds from it offline. Every build runs the world
+validator and refuses to write a file whose areas would break the world. Each
+category (hospital, bridge, zoo, viewpoint, garden, cemetery, marina, stadium,
+mall, campus, theatre, ferry terminal, market, brewery and more) brings its own
+scenery, views and search table, and `test/places.test.ts` checks every
+category description against the validator.
+
 Then register it in `src/world/world.ts`: import the JSON and call
 `addGeneratedZone({id, name, desc}, json.areas)`. The first area becomes the
 safe hub unless `hub` is given, and the region appears in the region picker.

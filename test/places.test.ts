@@ -181,3 +181,32 @@ describe("fetchPlaces", () => {
     await expect(fetchPlaces(fetch, { lat: 40, lon: -100 }, 500)).rejects.toThrow("504");
   });
 });
+
+describe("category profiles", () => {
+  it("every description of every category passes the world check (people and things it mentions exist)", async () => {
+    const { CATEGORIES, profileFor } = await import("../src/data/places");
+    const { validateWorld } = await import("../src/world/validate");
+    const problems: string[] = [];
+    for (const cat of CATEGORIES) {
+      const prof = profileFor(cat);
+      prof.descs.forEach((desc, i) => {
+        const base = placeToArea({ osmId: `node/${i}`, name: "Test Place", category: cat, lat: 40, lon: -100, tags: {} });
+        const area = { ...base, id: `t-${cat}-${i}`, desc, safe: true };
+        for (const issue of validateWorld([area], [{ id: "z", name: "Z", desc: "", hub: area.id }]).filter((x) => x.startsWith(`${area.id}:`))) problems.push(`${cat}[${i}]: ${issue}`);
+      });
+      if (!prof.scenery?.length) problems.push(`${cat}: no scenery`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("knows the newer categories", async () => {
+    const { categorize } = await import("../src/data/places");
+    expect(categorize({ tourism: "zoo" })).toBe("zoo");
+    expect(categorize({ tourism: "viewpoint" })).toBe("viewpoint");
+    expect(categorize({ leisure: "marina" })).toBe("marina");
+    expect(categorize({ landuse: "cemetery" })).toBe("cemetery");
+    expect(categorize({ shop: "mall" })).toBe("mall");
+    expect(categorize({ craft: "brewery" })).toBe("brewery");
+    expect(categorize({ amenity: "ferry_terminal" })).toBe("ferry_terminal");
+  });
+});

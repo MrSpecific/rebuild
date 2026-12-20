@@ -13,7 +13,7 @@
 //   import script, once per world build, with the User-Agent "rebuild-game-importer"
 //   (no personal info). The game server never calls Overpass at runtime.
 
-import type { AreaDef, Coordinates, Direction, Exit, Spawner } from "../engine/types";
+import type { AreaDef, Coordinates, Direction, Exit, Finds, Scenery, Spawner } from "../engine/types";
 import { hashString, type FetchLike } from "./weather";
 
 export const OSM_ATTRIBUTION =
@@ -40,8 +40,9 @@ export const MAX_RESULTS = 150;
 const AMENITIES = [
   "hospital", "pharmacy", "fuel", "school", "police", "fire_station",
   "place_of_worship", "library", "restaurant", "bar", "cafe",
+  "university", "theatre", "ferry_terminal", "marketplace",
 ];
-const SHOPS = ["supermarket", "convenience", "hardware", "doityourself"];
+const SHOPS = ["supermarket", "convenience", "hardware", "doityourself", "mall"];
 
 /** Overpass QL for named, game-relevant places within radiusM of center. */
 export function overpassQuery(center: Coordinates, radiusM: number, limit = MAX_RESULTS): string {
@@ -58,6 +59,10 @@ export function overpassQuery(center: Coordinates, radiusM: number, limit = MAX_
     `nwr["tourism"="museum"]["name"]${around};`,
     `nwr["landuse"="industrial"]["name"]${around};`,
     `nwr["power"="substation"]["name"]${around};`,
+    `nwr["tourism"~"^(viewpoint|zoo)$"]["name"]${around};`,
+    `nwr["leisure"~"^(garden|marina|stadium)$"]["name"]${around};`,
+    `nwr["landuse"="cemetery"]["name"]${around};`,
+    `nwr["craft"="brewery"]["name"]${around};`,
   ];
   return `[out:json][timeout:25];\n(\n  ${sel.join("\n  ")}\n);\nout center tags ${limit};\n`;
 }
@@ -73,6 +78,13 @@ export function categorize(tags: Record<string, string>): string | undefined {
   if (s && SHOPS.includes(s)) return s;
   if (tags.railway === "station") return "station";
   if (tags.tourism === "museum") return "museum";
+  if (tags.tourism === "zoo") return "zoo";
+  if (tags.tourism === "viewpoint") return "viewpoint";
+  if (tags.leisure === "garden") return "garden";
+  if (tags.leisure === "marina") return "marina";
+  if (tags.leisure === "stadium") return "stadium";
+  if (tags.landuse === "cemetery") return "cemetery";
+  if (tags.craft === "brewery") return "brewery";
   if (tags.power === "substation") return "substation";
   if (tags.man_made === "water_tower") return "water_tower";
   if (tags.man_made === "tower") return "tower";
@@ -160,7 +172,7 @@ export async function fetchPlaces(
 
 // ---------- place -> area ----------
 
-interface Profile {
+export interface Profile {
   /** Name patterns; {name} is the real place name, {bare} drops a leading "The ". */
   names: string[];
   descs: string[];
@@ -168,6 +180,14 @@ interface Profile {
   tags: string[];
   spawns: Spawner[];
   safe?: boolean;
+  /**
+   * Things the descriptions mention, so players can look at and use them. Must cover every
+   * person or interactable any of the profile's descriptions names (test/places.test.ts checks).
+   */
+  scenery?: Scenery[];
+  views?: Record<string, string>;
+  /** Search table; otherwise defaults from the loot tags. */
+  finds?: Finds;
 }
 
 const sp = (template: string, max: number, respawnMinutes: number): Spawner => ({ template, max, respawnMinutes });
@@ -382,12 +402,280 @@ const PROFILES: Record<string, Profile> = {
   },
 };
 
+// New categories (zoo, viewpoints, gardens, cemeteries, marinas, stadiums, malls, campuses,
+// theatres, ferry terminals, markets, breweries).
+Object.assign(PROFILES, {
+  zoo: {
+    names: ["{name}", "The Empty {bare}", "What's Left of {name}"],
+    descs: [
+      "Enclosures with their gates hanging open, faded signs about animals that may or may not still be inside. Some cages were opened in the last days; some weren't. Big tracks in the mud lead off into the trees.",
+    ],
+    outdoor: true,
+    tags: ["wild", "loot:food"],
+    spawns: [sp("feral_dog", 2, 90), sp("deer", 1, 120)],
+  },
+  viewpoint: {
+    names: ["{name}", "The Lookout at {bare}"],
+    descs: [
+      "A railed overlook with a weathered plaque naming the peaks and landmarks on the horizon. From here you can see smoke from distant camps, and which roads still have traffic.",
+    ],
+    outdoor: true,
+    tags: ["lookout"],
+    spawns: [],
+  },
+  garden: {
+    names: ["{name}", "The Overgrown {bare}"],
+    descs: [
+      "Paths between beds gone wild, a pond green with algae, and a toolshed with its door kicked in. Somebody has planted vegetables among the ornamentals.",
+    ],
+    outdoor: true,
+    tags: ["water", "wild"],
+    spawns: [sp("rabbit", 2, 60)],
+  },
+  cemetery: {
+    names: ["{name}", "The Quiet Rows of {bare}"],
+    descs: [
+      "Rows of headstones in long grass, old trees, and a caretaker's shed. Newer graves near the gate are marked with sticks and painted stones, and dated after the Collapse.",
+    ],
+    outdoor: true,
+    tags: ["wild"],
+    spawns: [sp("feral_dog", 1, 120)],
+  },
+  marina: {
+    names: ["{name}", "The Sunken {bare}", "{name} Moorings"],
+    descs: [
+      "Floating docks and sailboats, half of them swamped, masts leaning. Some boats have people living aboard; some have been stripped to the hull. Gulls everywhere.",
+    ],
+    outdoor: true,
+    tags: ["water", "loot:scrap", "loot:fuel"],
+    spawns: [sp("scavenger", 1, 180)],
+  },
+  stadium: {
+    names: ["{name}", "The Gutted {bare}"],
+    descs: [
+      "Tiers of empty seats around a pitch gone to meadow. The concourse was an evacuation centre once: cots, crates and old relief banners. Now whoever holds the gates holds a fortress.",
+    ],
+    outdoor: true,
+    tags: ["shelter", "loot:supplies", "dangerous"],
+    spawns: [sp("raider", 2, 120)],
+  },
+  mall: {
+    names: ["Ruins of {name}", "The Dead {bare}"],
+    descs: [
+      "Three levels of shuttered shops around a dry fountain, escalators frozen, skylights cracked. The department stores were picked over first; the little kiosks, sometimes, not at all.",
+    ],
+    outdoor: false,
+    tags: ["shelter", "loot:general", "loot:supplies"],
+    spawns: [sp("feral_dog", 1, 120), sp("rat_swarm", 1, 90)],
+  },
+  university: {
+    names: ["{name}", "The Old {bare} Campus"],
+    descs: [
+      "Lecture halls and labs around a quad gone to meadow. The labs were stripped for chemicals early; the libraries and workshops were not. Chalkboards still hold half-finished equations.",
+    ],
+    outdoor: true,
+    tags: ["shelter", "loot:knowledge", "loot:electronics"],
+    spawns: [sp("scavenger", 1, 180)],
+  },
+  theatre: {
+    names: ["{name}", "The Dark {bare}"],
+    descs: [
+      "Velvet seats mouldering in the dark, gilt peeling off the balconies. The stage curtain is still up. Someone has been sleeping in the dressing rooms, and someone else in the orchestra pit.",
+    ],
+    outdoor: false,
+    tags: ["shelter", "loot:curios"],
+    spawns: [sp("rat_swarm", 1, 120)],
+  },
+  ferry_terminal: {
+    names: ["{name}", "The Old {bare}"],
+    descs: [
+      "A ramp down to the water and a waiting room of plastic chairs. The big ferries are gone or sunk, but small boats still tie up here, and the ticket window has become a toll booth.",
+    ],
+    outdoor: true,
+    tags: ["water", "travel"],
+    spawns: [sp("scavenger", 1, 180)],
+  },
+  marketplace: {
+    names: ["{name}", "The Market at {bare}"],
+    descs: [
+      "Stalls of tarps and pallets where the old market hall stood. On market days traders come from all around: salvage, seedlings, smoked fish, rumours.",
+    ],
+    outdoor: true,
+    tags: ["trade", "loot:general"],
+    spawns: [sp("scavenger", 2, 120)],
+    safe: true,
+  },
+  brewery: {
+    names: ["{name}", "The Old {bare}", "Ruins of {name}"],
+    descs: [
+      "Tall steel fermenters behind broken windows, kegs stacked to the ceiling, hoses everywhere. The beer went first. The clean brewing water, sealed in its tanks, lasted longer.",
+    ],
+    outdoor: false,
+    tags: ["shelter", "loot:scrap", "loot:tools"],
+    spawns: [sp("rat_swarm", 1, 120)],
+  },
+} satisfies Record<string, Profile>);
+
+// What players can look at and use in each kind of place, and how searching goes there.
+const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
+  hospital: {
+    scenery: [
+      { name: "the gurneys", keywords: ["gurneys", "gurney", "corridor", "tags"], desc: "Gurneys end to end down the corridor, some still strapped closed. Triage tags in four colours litter the floor." },
+      { name: "the quarantine notices", keywords: ["notices", "notice", "quarantine"], desc: "Layer upon layer of printed notices.", read: "The top one: ALL NON-CRITICAL PATIENTS TO BE TRANSFERRED. Under it, in pen: we stayed." },
+      { name: "the supply closets", keywords: ["closets", "closet", "cage", "pharmacy", "shelves"], desc: "Most hang open and empty. Not all." },
+    ],
+    finds: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage", "flashlight"] },
+  },
+  pharmacy: {
+    scenery: [
+      { name: "the pharmacy counter", keywords: ["counter", "bottles", "pharmacy", "aisles"], desc: "A drift of empty pill bottles over a counter, and the shelves behind it bare." },
+      { name: "the car jack", keywords: ["jack", "grille"], desc: "The car jack someone used to bend the grille back. Too heavy to be worth carrying." },
+    ],
+  },
+  fuel: {
+    scenery: [
+      { name: "the pumps", keywords: ["pumps", "pump", "hoses", "canopy", "tanks"], desc: "Dry pumps with cut hoses under a sagging canopy. The underground tanks are empty, mostly." },
+      { name: "the price boards", keywords: ["boards", "board", "prices", "minimart"], desc: "Faded numbers that stopped making sense near the end." },
+    ],
+  },
+  school: {
+    scenery: [
+      { name: "the lockers", keywords: ["lockers", "hallways", "desks", "cots"], desc: "Rows of lockers, most forced open, and desks dragged into the gym to hold up cots." },
+      { name: "the drawings", keywords: ["drawings", "pictures", "walls", "playground"], desc: "Children's drawings curling on the walls, sun-bleached to ghosts." },
+    ],
+  },
+  police: {
+    scenery: [
+      { name: "the armory", keywords: ["armory", "armoury", "cells", "door"], desc: "The armory door hangs off one hinge; the racks inside are bare. The holding cells at the back stand open." },
+      { name: "the riot shields", keywords: ["shields", "files", "sandbags", "radio", "desk"], desc: "Scorched riot shields, sandbags, paper files, and a smashed radio on the desk." },
+    ],
+  },
+  fire_station: {
+    scenery: [
+      { name: "the turnout coats", keywords: ["coats", "hooks", "hoses", "bay"], desc: "Heavy firefighting coats on their hooks, and hoses unrolled across the bay floor." },
+      { name: "the chalkboard", keywords: ["chalkboard", "roster", "board"], desc: "The last shift's roster.", read: "Names, crossed off one by one. The last one isn't." },
+    ],
+    views: { view: "From the drill tower: rooftops, smoke from far-off camps, and the roads in and out." },
+  },
+  place_of_worship: {
+    scenery: [
+      { name: "the candles", keywords: ["candles", "altar", "pews", "bedrolls"], desc: "Candles in tin cans before the altar, and pews pushed aside for bedrolls. Someone keeps them lit." },
+      { name: "the noticeboard", keywords: ["noticeboard", "board", "notes", "glass"], desc: "Crowded with notes.", read: "Names, dates. 'Gone north.' 'Wait for me.' 'Found her. Thank you.'" },
+    ],
+  },
+  library: {
+    scenery: [
+      { name: "the shelves", keywords: ["shelves", "books", "returns", "tables"], desc: "Shelves still mostly full, and tables pushed together under the windows." },
+      { name: "the map board", keywords: ["maps", "map", "board"], desc: "Maps of the old city pinned to a board, annotated in pencil with what's safe and what isn't." },
+    ],
+  },
+  restaurant: { scenery: [{ name: "the kitchen", keywords: ["kitchen", "booths", "counter", "cooler", "bar", "menus", "list", "sign", "chairs", "grease"], desc: "Slashed booths, a scarred counter, an empty walk-in cooler, old grease on every surface, and water-stained menus with a price list nobody can pay." }] },
+  supermarket: {
+    scenery: [
+      { name: "the aisles", keywords: ["aisles", "shelving", "carts", "shelves", "dock", "bakery"], desc: "A maze of fallen shelving and tangled carts. Out back, the loading dock is walled off with pallets." },
+    ],
+  },
+  convenience: { scenery: [{ name: "the counter", keywords: ["counter", "racks", "fridge", "till", "tickets", "sign", "neon"], desc: "Bent racks, a cracked counter, an empty drinks fridge and a till drawer full of useless money." }] },
+  hardware: {
+    scenery: [
+      { name: "the bins", keywords: ["bins", "racks", "aisles", "forklift", "counter", "workbench"], desc: "Bare racks, bins of loose screws, and the old paint counter turned into a workbench." },
+    ],
+  },
+  park: {
+    scenery: [
+      { name: "the garden beds", keywords: ["beds", "garden", "swing", "fountain", "grass"], desc: "Garden beds dug into the old lawns, a rusty swing set, and a dry fountain full of rainwater and leaves." },
+      { name: "the tracks", keywords: ["tracks", "mud", "paths"], desc: "Paw prints in the mud. More than one animal, travelling together." },
+    ],
+  },
+  water_tower: {
+    scenery: [{ name: "the water tower", keywords: ["tower", "tank", "ladder", "catwalk"], desc: "A tank on rust-streaked legs, a ladder up to a catwalk. It rings hollow, but not entirely empty." }],
+    views: { view: "From the catwalk, the whole broken district." },
+  },
+  tower: {
+    scenery: [{ name: "the tower", keywords: ["tower", "antennas", "cables", "platform"], desc: "A steel lattice of dead antennas, cables drooping to the ground." }],
+    views: { view: "From the first platform, smoke rising from far-off camps." },
+  },
+  station: {
+    scenery: [
+      { name: "the train", keywords: ["train", "carriages", "platforms", "canopy", "rails"], desc: "A train stopped at the platform, its carriages a warren of curtains and cookfires." },
+      { name: "the departure boards", keywords: ["boards", "board", "pillar", "graffiti", "hall"], desc: "Dead departure boards, and graffiti on a pillar marking which lines are clear." },
+    ],
+  },
+  bridge: {
+    scenery: [
+      { name: "the cars", keywords: ["cars", "span", "gate", "carts", "toll", "rail", "ropes", "deck"], desc: "Abandoned cars pushed into a crooked lane, ropes strung where the deck slumped, and a toll gate built of shopping carts." },
+    ],
+    views: { down: "The water below, fast and brown." },
+  },
+  museum: {
+    scenery: [{ name: "the display cases", keywords: ["cases", "exhibits", "plaques", "skeleton", "gallery", "list", "tools"], desc: "Smashed display cases and plaques about a past that feels very close now. The tools exhibit reads like a shopping list." }],
+  },
+  industrial: {
+    scenery: [{ name: "the containers", keywords: ["containers", "warehouses", "forklifts", "machinery", "fences", "doors"], desc: "Rusting shipping containers, silent machinery and warehouses with their doors rolled half open." }],
+  },
+  substation: { scenery: [{ name: "the transformers", keywords: ["transformers", "fence", "signs", "copper"], desc: "Squat transformers behind a fence of faded DANGER signs. There's copper in there." }] },
+  zoo: {
+    scenery: [
+      { name: "the enclosures", keywords: ["enclosures", "enclosure", "cages", "cage", "gates"], desc: "Open gates, empty moats, and a bear grotto you'd rather not look into for long." },
+      { name: "the signs", keywords: ["signs", "sign", "map"], desc: "Faded animal signs and a park map.", read: "Animal names, and beside the big cats, scratched into the paint: STILL HERE?" },
+    ],
+    views: { ground: "Mud and tracks: deer, dog, and something with very big paws." },
+  },
+  viewpoint: {
+    scenery: [{ name: "the plaque", keywords: ["plaque", "rail", "overlook"], desc: "A weathered bronze plaque on the rail.", read: "An outline of the horizon, every peak and landmark named. Someone has scratched in where the fires were last night." }],
+    views: { view: "Miles in every direction: rooftops, roads, rivers and smoke." },
+  },
+  garden: {
+    scenery: [
+      { name: "the pond", keywords: ["pond", "water"], desc: "Green water, lilies, and frogs.",
+        actions: [{ verbs: ["drink"], label: "Drink from the pond", text: "Green and cool. You drink, and hope.", thirst: 20 }] },
+      { name: "the toolshed", keywords: ["toolshed", "shed", "beds", "paths"], desc: "A toolshed with its door kicked in, and beds of vegetables between the old flowers." },
+    ],
+    finds: { easy: ["wild_greens", "firewood"], medium: ["medicinal_herbs", "pale_mushrooms"], hard: ["shovel"] },
+  },
+  cemetery: {
+    scenery: [
+      { name: "the headstones", keywords: ["headstones", "graves", "stones", "names"], desc: "Old stones in long grass, and by the gate, new graves marked with sticks and painted stones.", read: "Names and dates. The newest are chalked on stones, the dates after the Collapse." },
+      { name: "the shed", keywords: ["shed", "trees", "gate"], desc: "A shed of rakes, spades and a wheelbarrow, mostly taken." },
+    ],
+    finds: { easy: ["firewood", "wild_greens"], medium: ["medicinal_herbs", "rope"], hard: ["shovel"] },
+  },
+  marina: {
+    scenery: [{ name: "the boats", keywords: ["boats", "boat", "docks", "masts", "sailboats", "hull"], desc: "Sailboats, some swamped, some lived in, some stripped to the hull." }],
+    finds: { easy: ["rope", "scrap", "murky_water"], medium: ["fishing_line", "tarp", "oil_can"], hard: ["fuel_can"] },
+  },
+  stadium: { scenery: [{ name: "the stands", keywords: ["stands", "seats", "pitch", "concourse", "cots", "crates", "banners", "gates"], desc: "Tiers of empty seats, and on the concourse, the cots and crates of an old evacuation centre." }] },
+  mall: { scenery: [{ name: "the shops", keywords: ["shops", "kiosks", "escalators", "fountain", "skylights", "stores"], desc: "Shuttered shops, frozen escalators and a dry fountain full of coins nobody wants." }] },
+  university: { scenery: [{ name: "the chalkboards", keywords: ["chalkboards", "chalkboard", "halls", "labs", "quad", "libraries"], desc: "Lecture halls with half-finished equations on the boards, and labs stripped bare." }] },
+  theatre: { scenery: [{ name: "the stage", keywords: ["stage", "curtain", "seats", "balconies", "pit", "rooms"], desc: "Velvet seats, peeling gilt and a stage curtain still raised on nothing." }] },
+  ferry_terminal: { scenery: [{ name: "the ticket window", keywords: ["window", "ramp", "chairs", "booth", "ferries"], desc: "A ticket window turned toll booth, and a ramp down to the water where small boats tie up." }] },
+  marketplace: { scenery: [{ name: "the stalls", keywords: ["stalls", "tarps", "pallets", "hall"], desc: "Stalls of tarps and pallets: salvage, seedlings, smoked fish." }] },
+  brewery: {
+    scenery: [
+      { name: "the fermenters", keywords: ["fermenters", "tanks", "kegs", "hoses", "windows"], desc: "Tall steel tanks. One is still sealed.",
+        actions: [{ verbs: ["open", "pry"], label: "Crack the sealed tank's valve", needs: { item: "pry" }, text: "The valve groans open and pours clean brewing water, sealed for years. You fill up.", give: { template: "water_bottle" }, once: "area", every: 24 }] },
+    ],
+  },
+};
+EXTRAS.bar = EXTRAS.restaurant!;
+EXTRAS.cafe = EXTRAS.restaurant!;
+for (const [k, x] of Object.entries(EXTRAS)) if (PROFILES[k]) Object.assign(PROFILES[k]!, x);
+
+/** Every category the importer knows. */
+export const CATEGORIES: string[] = Object.keys(PROFILES);
+
+/** Category profiles, for tests and tools. */
+export function profileFor(category: string): Profile {
+  return PROFILES[category] ?? FALLBACK;
+}
+
 const FALLBACK: Profile = {
   names: ["Ruins of {name}"],
   descs: ["Collapsed walls and broken glass, picked over by scavengers long ago."],
   outdoor: true,
   tags: [],
   spawns: [],
+  scenery: [{ name: "the ruins", keywords: ["ruins", "walls", "glass", "rubble"], desc: "Collapsed walls and broken glass. Picked over, but rubble hides things." }],
 };
 
 function pick<T>(arr: T[], seed: string): T {
@@ -436,6 +724,9 @@ export function placeToArea(place: Place): AreaDef {
     tags: [...profile.tags, `category:${place.category}`],
   };
   if (profile.spawns.length) area.spawns = profile.spawns.map((s) => ({ ...s }));
+  if (profile.scenery?.length) area.scenery = structuredClone(profile.scenery);
+  if (profile.views) area.views = { ...profile.views };
+  if (profile.finds) area.finds = structuredClone(profile.finds);
   if (profile.safe) area.safe = true;
   return area;
 }
