@@ -353,6 +353,31 @@ export interface GameConfig {
     hotThirstMult: number;
     stormRangedPenalty: number;
   };
+  /** The game master: an LLM that handles what the rules don't (docs/DESIGN.md section 12). */
+  gm: {
+    /** Off = always the offline fallback. Also off when no API key is set. */
+    enabled: boolean;
+    model: string;
+    /** Hard monthly spend cap in USD, counted from the API's reported token usage. */
+    monthlyUsd: number;
+    /** USD per million tokens (check current pricing if the model changes). */
+    prices: { input: number; output: number; cacheRead: number; cacheWrite: number };
+    /** Thinking effort: low keeps replies quick and cheap. */
+    effort: "low" | "medium" | "high";
+    maxTokens: number;
+    timeoutMs: number;
+    /** Real seconds between one player's GM calls, and calls per player per real day. */
+    cooldownSeconds: number;
+    perPlayerDaily: number;
+    /** Caps on what one answer may do. */
+    maxEffects: number;
+    maxDamage: number;
+    maxCreates: number;
+    /** Longest the GM may knock someone out or tie them up for, in game minutes (0 = engine default). */
+    maxConditionMinutes: number;
+    /** The only templates the GM may conjure: plain junk, never weapons, money or medicine. */
+    createTemplates: string[];
+  };
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -479,6 +504,22 @@ export const DEFAULT_CONFIG: GameConfig = {
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },
   weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
+  gm: {
+    enabled: true,
+    model: "claude-haiku-5-5",
+    monthlyUsd: 5,
+    prices: { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125 },
+    effort: "low",
+    maxTokens: 2000,
+    timeoutMs: 20_000,
+    cooldownSeconds: 8,
+    perPlayerDaily: 100,
+    maxEffects: 8,
+    maxDamage: 8,
+    maxCreates: 2,
+    maxConditionMinutes: 60,
+    createTemplates: ["rag", "rope", "glass_shard", "paper", "bone", "feather", "firewood", "wire", "plank", "murky_water", "wild_greens", "charcoal"],
+  },
 };
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };

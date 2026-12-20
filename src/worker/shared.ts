@@ -18,6 +18,8 @@ export interface Env {
   CONFIG_JSON?: string;
   /** Comma-separated account names with admin powers. Empty = no admins. */
   ADMINS?: string;
+  /** Secret: Anthropic API key for the game master. Unset = offline fallback. Set with 'wrangler secret put'. */
+  ANTHROPIC_API_KEY?: string;
 }
 
 export function isAdmin(env: Env, name: string): boolean {

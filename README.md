@@ -63,8 +63,10 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>`, `pet <animal>` / `pat <animal>` / `stroke <animal>` |
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
-Anything the parser doesn't know goes to the game master hook. Today that is a
-stub that answers politely.
+Anything the parser doesn't know goes to the game master: Claude Haiku, which
+answers with effects the engine checks and applies (it sets the odds, the engine
+rolls the dice). With no API key, or once the month's budget is spent, a polite
+offline fallback answers instead.
 
 Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
@@ -348,7 +350,8 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   combat.ts              d20 combat, knockouts, corpses, XP and shared credit, NPC turns
   sim.ts                 lazy time-based simulation: needs, energy, decay, wildlife, respawns
   quests.ts              local quests and world plots (data-driven state machines)
-  gm.ts                  game master contract: GmEffect, GameMaster, NullGameMaster, context bundle
+  gm.ts                  game master contract: effects, context bundle, validation and application
+  gm-prompt.ts           game master prompt, output schema, cost and budget rules
   engine.ts              public API for hosts: handle, tick, login, logout, arrive, initArea
   rng.ts                 seeded RNG and dice
   minds.ts               NPC personality, mood, drives and goals; autonomous movement and actions
@@ -465,10 +468,25 @@ set in `wrangler.jsonc`.
 | `npm run deploy` | Checks, then deploys. Stops without deploying if a type error or test fails. |
 | `npm run logs` | Streams live logs from the deployed Worker (Ctrl+C to stop). |
 
+### Game master key and budget
+
+The game master needs an Anthropic API key, kept as a Worker secret (never in a file):
+
+```sh
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+For local play, put `ANTHROPIC_API_KEY=...` in `.dev.vars` (git-ignored). Without
+a key the game still works, using the offline fallback. Spending is capped at
+`gm.monthlyUsd` ($5 by default) per calendar month, counted from the token usage
+the API reports; past the cap the fallback answers until the month turns. Each
+player also gets a short cooldown and a daily limit (`gm` in `src/engine/config.ts`).
+`@gm` (admin) shows this month's spend, and `npm run logs` shows each call's cost.
+
 Durable Object data (accounts, areas, mail) survives deploys. Keep `ADMINS`
 empty in `wrangler.jsonc`; set it only in `.dev.vars` for local testing.
 
 ## Status
 
-Playable prototype, deployed for testing. The repository has no remote. The game master is a stub, accounts are name and password only,
+Playable prototype, deployed for testing. The repository has no remote. The game master runs on Claude Haiku when a key is set, accounts are name and password only,
 and SSH is not built yet.

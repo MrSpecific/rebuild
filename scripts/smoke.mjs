@@ -86,8 +86,8 @@ check(a.since(0).includes(b.name), "who lists online players");
 await a.cmd("news");
 check(a.since(0).includes("Rust Gang"), "news shows world plots");
 m = a.log.length;
-await a.cmd("dance on a car roof");
-check(a.since(m).includes("Game Master"), "unknown actions go to the game master stub");
+await a.cmd("dance on a car roof", 1500);
+check(/help|give it a try|You |Nothing/.test(a.since(m).split("\n").slice(1).join("\n")), "unknown actions get an answer from the game master (or its offline fallback)");
 
 // Parties: invite across the game, accept, party chat, and join a member at login.
 await a.cmd(`party invite ${b.name}`);

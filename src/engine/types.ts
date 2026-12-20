@@ -557,7 +557,9 @@ export type HostRequest =
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
-  | { type: "gm"; player: string; text: string };
+  | { type: "gm"; player: string; text: string }
+  /** Admin: the game master's monthly spend, from the World object. */
+  | { type: "gmstatus"; player: string };
 
 export interface Outcome {
   messages: Message[];

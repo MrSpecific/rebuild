@@ -781,7 +781,12 @@ effect for delayed consequences.
 
 ### 12.4 Validation and application
 
-Today the AreaDO applies only `narrate`. The validator to build:
+`applyGmEffects` (`src/engine/gm.ts`) checks and applies every effect; the
+model's answer is re-checked against the state as it is when the answer arrives.
+A `roll` effect (ability, optional skill, difficulty, success and failure
+branches) lets the GM set the odds while the engine rolls the dice.
+`advance_plot` is refused for now (plots move through their own triggers), and
+`set_attr` keys always get a `gm_` prefix so they can't touch engine state. The rules:
 
 - Every id must exist in the area or the actor's inventory. No cross-area effects except plot changes.
 - Permissions: no taking other players' items or opening other groups' lockers, no effects on other players beyond capped damage and allowed conditions, and PvP rules still apply.
@@ -790,7 +795,7 @@ Today the AreaDO applies only `narrate`. The validator to build:
 
 ### 12.5 Cost control, failure and safety
 
-- **Model:** a small, cheap model (for example Claude Haiku 5.5); provider to be decided.
+- **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`) at low effort, with structured outputs (a JSON schema) and the system prompt cached. Key: the `ANTHROPIC_API_KEY` Worker secret. Budget: $5 a month, kept in the WorldDO (`gmAllow` before a call, `gmCharge` after, from reported usage); each area keeps its last 200 calls in `gm_log` for review.
 - **Rate limits:** per player (for example 1 call per 10 s, 100 a day) and a global monthly spend cap kept in the WorldDO; past the cap, canned answers.
 - **Caching:** prompt caching for the fixed prompt; reuse identical requests in an unchanged area state for a short time.
 - **Fallback:** the game never blocks on the LLM; on error or over budget it falls back to `NullGameMaster`.
