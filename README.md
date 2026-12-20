@@ -84,6 +84,15 @@ and peaches help with thirst, while dry snacks and salty fish make you thirstier
 Try `buy soup`, `eat trail mix`, or `harvest potatoes` at the South Park Blocks
 gardens, then `cook potato` at a fire for a more filling meal.
 
+`cook recipes` (or `recipes cooking`) lists multi-ingredient meals, batch sizes,
+and any missing ingredients. Try `cook bean stew` with beans, a potato, and filtered
+water, or `cook apple porridge` with grain, dried apples, and filtered water.
+Fish chowder, camp hash, and peanut oat cakes round out the first recipes. Each
+batch makes two separate servings to eat, give away, or store. Cooking requires
+a fire and checks the whole recipe before using anything; ingredients come from
+your inventory, worn bags, then loose supplies on the ground. `cook all` still
+cooks individual raw foods, leaving meal combinations for you to choose.
+
 ## Repo layout
 
 ```

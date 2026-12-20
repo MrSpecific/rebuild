@@ -3,7 +3,7 @@
  * and nobody can get stuck. Run in tests (test/world.test.ts) and in game with '@check'.
  */
 import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
-import { RECIPES, TEMPLATES } from "../engine/content";
+import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
 import { validateCharacters } from "../engine/dialog";
 import { QUESTS } from "../engine/quests";
@@ -171,6 +171,16 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     if (!TEMPLATES[r.makes]) issues.push(`recipe ${r.id} makes unknown ${r.makes}`);
     for (const u of r.uses) if (!TEMPLATES[u]) issues.push(`recipe ${r.id} uses unknown ${u}`);
     for (const t of r.tools ?? []) if (!isCapability(t) && !TEMPLATES[t]) issues.push(`recipe ${r.id} needs unknown tool ${t}`);
+  }
+  for (const r of COOKING_RECIPES) {
+    if (!TEMPLATES[r.makes]?.food) issues.push(`cooking recipe ${r.id} must make edible food`);
+    if (r.uses.length < 2) issues.push(`cooking recipe ${r.id} needs at least two ingredients`);
+    for (const u of r.uses) if (TEMPLATES[u]?.kind !== "item") issues.push(`cooking recipe ${r.id} uses unknown item ${u}`);
+    if (!Number.isInteger(r.servings) || r.servings < 1) issues.push(`cooking recipe ${r.id} has invalid servings`);
+    if (!r.keywords.length) issues.push(`cooking recipe ${r.id} has no keywords`);
+  }
+  for (const [raw, cooked] of Object.entries(COOKS)) {
+    if (!TEMPLATES[raw]?.food || !TEMPLATES[cooked]?.food) issues.push(`cooking ${raw} → ${cooked} needs edible templates`);
   }
   // Quests: objectives point at real things, and every quest can be offered by someone.
   const offered = new Set(Object.values(CHARACTERS).flatMap((c) => Object.values(c.nodes).flatMap((n) => n.options.flatMap((o) => (o.do ?? []).flatMap((fx) => ("offer_quest" in fx ? [fx.offer_quest] : []))))));

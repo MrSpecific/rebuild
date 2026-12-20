@@ -29,6 +29,16 @@ export interface Recipe {
   desc: string;
 }
 
+export interface CookingRecipe {
+  id: string;
+  keywords: string[];
+  makes: string;
+  /** One entry per ingredient unit; repeat a template to require more than one. */
+  uses: string[];
+  servings: number;
+  desc: string;
+}
+
 const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 
 /** Shelf-stable foods stocked by wandering traders and found in old stores. */
@@ -102,6 +112,31 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a baked potato", keywords: ["baked potato", "baked", "potato", "potatoes", "food"],
     desc: "A blackened skin around a soft, steaming middle. Simple campfire food.",
     item: { weight: 0.3, value: 3 }, food: { nutrition: 30, water: 5 },
+  },
+  bean_stew: {
+    kind: "item", name: "a bowl of bean stew", keywords: ["bean stew", "stew", "food"],
+    desc: "Beans and tender potato in a thick broth. A small tin stretched into a proper shared meal.",
+    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25 },
+  },
+  fish_chowder: {
+    kind: "item", name: "a bowl of fish chowder", keywords: ["chowder", "fish chowder", "food"],
+    desc: "Flakes of river fish and soft potato in a smoky broth. Nothing fancy, but it warms you through.",
+    item: { weight: 0.7, value: 7 }, food: { nutrition: 40, water: 25 },
+  },
+  camp_hash: {
+    kind: "item", name: "a serving of camp hash", keywords: ["hash", "camp hash", "food"],
+    desc: "Crisp-edged potatoes fried in rendered fat, with egg folded through them. A camp breakfast worth sitting down for.",
+    item: { weight: 0.4, value: 5 }, food: { nutrition: 40, water: 5 },
+  },
+  apple_porridge: {
+    kind: "item", name: "a bowl of apple porridge", keywords: ["porridge", "apple porridge", "food"],
+    desc: "Grain simmered until soft with dried apple rings. The fruit has plumped up and sweetened the whole pot.",
+    item: { weight: 0.5, value: 4 }, food: { nutrition: 30, water: 20 },
+  },
+  peanut_oat_cakes: {
+    kind: "item", name: "a peanut oat cake", keywords: ["cake", "cakes", "peanut oat cake", "food"],
+    desc: "Crumbled oat crackers bound with peanut butter and toasted at the fire. Dense, nutty walking food; bring water.",
+    item: { weight: 0.3, value: 5 }, food: { nutrition: 40, water: -5 },
   },
   jerky: {
     kind: "item", name: "a strip of dog jerky", keywords: ["jerky", "meat", "food"],
@@ -690,3 +725,17 @@ export const LOOT: Record<string, string[]> = {
 
 /** Raw food → cooked version, for 'cook'. */
 export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "cooked_fish", potato: "baked_potato" };
+
+/** Meals are made explicitly by name; 'cook all' only cooks individual raw foods. */
+export const COOKING_RECIPES: CookingRecipe[] = [
+  { id: "bean_stew", keywords: ["bean stew", "stew"], makes: "bean_stew", uses: ["canned_food", "potato", "water_bottle"], servings: 2,
+    desc: "Simmer beans and diced potato into a thick stew." },
+  { id: "fish_chowder", keywords: ["fish chowder", "chowder"], makes: "fish_chowder", uses: ["fish", "potato", "water_bottle"], servings: 2,
+    desc: "Poach river fish and potato in a simple broth." },
+  { id: "camp_hash", keywords: ["camp hash", "hash", "potato hash"], makes: "camp_hash", uses: ["potato", "potato", "egg", "cooking_fat"], servings: 2,
+    desc: "Fry diced potatoes until crisp, then fold in an egg." },
+  { id: "apple_porridge", keywords: ["apple porridge", "porridge"], makes: "apple_porridge", uses: ["grain", "dried_apples", "water_bottle"], servings: 2,
+    desc: "Simmer grain with dried apples until soft and sweet." },
+  { id: "peanut_oat_cakes", keywords: ["peanut oat cakes", "peanut oat cake", "oat cakes", "cakes"], makes: "peanut_oat_cakes", uses: ["peanut_butter", "crackers"], servings: 2,
+    desc: "Bind crushed crackers with peanut butter and toast into cakes." },
+];

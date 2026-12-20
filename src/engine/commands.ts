@@ -8,7 +8,7 @@ import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHer
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
-import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
+import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, choose, discuss, hasFlag, questReward, showNode, type DialogState } from "./dialog";
@@ -990,16 +990,53 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   return out;
 };
 
+function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe) {
+  const needs = new Map<string, number>();
+  for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
+  return [...needs].map(([id, qty]) => ({ id, qty, have: s.countOf(me.id, id) + groundCount(s, id) }));
+}
+
+function ingredientName(id: string, qty: number): string {
+  return `${qty} × ${TEMPLATES[id]!.name.replace(/^(a|an|the) /, "")}`;
+}
+
+function cookingRecipes(s: AreaState, me: Entity): string {
+  return "Cooking recipes (each batch makes separate servings you can eat or share):\n" + COOKING_RECIPES.map((r) => {
+    const ingredients = mealIngredients(s, me, r);
+    const missing = ingredients.filter((i) => i.have < i.qty);
+    const status = missing.length ? `Missing: ${missing.map((i) => ingredientName(i.id, i.qty - i.have)).join(", ")}.` : "Ingredients ready.";
+    return `  cook ${r.keywords[0]} — ${r.servings} servings\n    ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(" + ")}\n    ${r.desc} ${status}`;
+  }).join("\n") + `\n${hasFire(s) ? "There is a cooking fire here." : "You'll need a fire to cook; camp cookfires work too."}` +
+    "\nIngredients come from your inventory, worn bags, then loose supplies here. Each command makes one batch.\n'cook meat', 'cook fish', 'cook potato', or 'cook all' still cook individual raw foods.";
+}
+
 const cook: Handler = (s, me, args, { now }) => {
+  const q = args.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
+  if (["recipes", "list", "menu", "help"].includes(q)) return say(cookingRecipes(s, me), me);
   if (!hasFire(s)) {
-    return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires.", me);
+    return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires. 'cook recipes' shows meals and ingredients.", me);
+  }
+  const recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
+  if (recipe) {
+    const ingredients = mealIngredients(s, me, recipe);
+    const missing = ingredients.filter((i) => i.have < i.qty);
+    if (missing.length) return say(`To cook ${recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}. No ingredients used.`, me);
+    // Check the whole batch before consuming anything. Use held ingredients before shared ground supplies.
+    for (const i of ingredients) {
+      const held = Math.min(i.qty, s.countOf(me.id, i.id));
+      if (held) s.consume(me.id, i.id, held);
+      if (held < i.qty) takeFromGround(s, i.id, i.qty - held);
+    }
+    const meal = s.give(me, recipe.makes, now, recipe.servings);
+    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share.`)
+      .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
+      .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${recipe.servings} servings of ${recipe.keywords[0]}` });
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
   const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
-  if (!raw.length) return say("You have nothing to cook. Try raw meat, fish, or a potato from a garden. Tinned food and trail snacks are ready to eat.", me);
-  const q = args.trim().toLowerCase();
+  if (!raw.length) return say("You have no raw meat, fish, or potatoes to cook individually. Try 'cook recipes' for meals you can make from several ingredients. Tinned food and trail snacks can also be eaten as they are.", me);
   const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
-  if (!items.length) return say("You don't have that to cook.", me);
+  if (!items.length) return say("You don't have that to cook. Try 'cook recipes' for meal names and ingredients.", me);
   const out = new Out();
   const made: string[] = [];
   for (const i of items) {
@@ -2196,8 +2233,9 @@ const tame: Handler = (s, me, args, { now }) => {
 
 // ---------- Crafting ----------
 
-const recipes: Handler = (s, me) => say(
-  "You know how to make:\n" + RECIPES.map((r) => `  ${r.keywords[0]!.padEnd(10)} ${r.desc}`).join("\n") + "\n('build <thing>' or 'craft <thing>'.)",
+const recipes: Handler = (s, me, args) => say(
+  /^(cooking|cook|food|meals)$/i.test(args.trim()) ? cookingRecipes(s, me) :
+  "You know how to make:\n" + RECIPES.map((r) => `  ${r.keywords[0]!.padEnd(10)} ${r.desc}`).join("\n") + "\n('build <thing>' or 'craft <thing>'.)\nFor meals, use 'cook recipes' or 'recipes cooking'.",
   me,
 );
 
@@ -2517,14 +2555,14 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "wares"], [burnCmd, "things"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [buy, "wares"], [burnCmd, "things"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
@@ -2589,6 +2627,11 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     anyone: [...handles(living, (e) => capitalize(listName(e))), ...players],
     players,
     recipes,
+    cooking: [
+      { label: "Cooking recipes and ingredients", fill: "recipes" },
+      ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${r.servings} servings)`, fill: r.keywords[0]! })),
+      ...handles([...carriedBy(s, me), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]), (e) => itemLabel(e)),
+    ],
     wares: (() => {
       const t = traderHere(s, me);
       return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
@@ -2810,6 +2853,7 @@ export function completionWords(s: AreaState, me: Entity): string[] {
     }
   }
   for (const p of s.onlinePlayers()) if (p.id !== me.id) words.add(p.name.toLowerCase());
+  for (const r of COOKING_RECIPES) for (const word of r.keywords) words.add(word);
   return [...words].sort();
 }
 
