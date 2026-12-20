@@ -8,7 +8,7 @@ import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
-import { retargetAfterDeath } from "./actions";
+import { rememberRecent, retargetAfterDeath } from "./actions";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -47,6 +47,7 @@ function postprocess(state: AreaState, out: Out): Out {
     if (plotsCareAbout(PLOTS, ev)) out.host.push({ type: "plot", event: ev });
   }
   for (const p of state.onlinePlayers()) {
+    rememberRecent(state, p);
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }

@@ -1,5 +1,6 @@
 import { attitudeOf } from "./relationships";
 import { canSee } from "./stealth";
+import { repeatApplicable } from "./commands";
 import { capitalize, isAlive, isAwake, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
@@ -16,6 +17,16 @@ export interface ActionView {
   selected?: string;
   targets: { id: string; name: string; hp: number; maxHp: number; hostile: boolean; friendly?: boolean }[];
   repeat?: { line: string; label: string; combat: boolean; available: boolean; target?: string };
+  recent?: NonNullable<ActionView["repeat"]>[];
+}
+
+/** Store only five distinct actions, scoped to the current area. Views validate them without mutating state. */
+export function rememberRecent(s: AreaState, me: Entity): void {
+  const p = me.player, action = p?.repeatAction;
+  if (!p || !action || action.area !== s.area.id) return;
+  if (p.recentActions?.[0]?.line === action.line && p.recentActions[0].area === action.area) return;
+  p.recentActions = [{ ...action }, ...(p.recentActions ?? []).filter(a => a.area === s.area.id && a.line !== action.line)].slice(0, 5);
+  s.touch(me);
 }
 
 export function actionView(s: AreaState, me: Entity, now: number): ActionView {
@@ -31,7 +42,10 @@ export function actionView(s: AreaState, me: Entity, now: number): ActionView {
     area: s.area.id, canAct, targets,
     selected: selected?.area === s.area.id ? selected.id : undefined,
     repeat: repeat?.area === s.area.id ? { line: repeat.line, label: repeat.label, combat: !!repeat.target, target: repeat.target,
-      available: canAct && (!repeat.target || targets.some((e) => e.id === repeat.target)) } : undefined,
+      available: canAct && repeatApplicable(s, me, repeat, now) } : undefined,
+    recent: (me.player?.recentActions ?? (repeat ? [repeat] : []))
+      .filter(a => repeatApplicable(s, me, a, now))
+      .map(a => ({ line: a.line, label: a.label, combat: !!a.target, target: a.target, available: true })),
   };
 }
 

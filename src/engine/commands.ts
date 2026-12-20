@@ -42,7 +42,7 @@ import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire"
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, newId, stackLabels } from "./state";
-import type { Direction, Entity, Exit, Scenery } from "./types";
+import type { Direction, Entity, Exit, Scenery, RememberedAction } from "./types";
 
 export interface Ctx {
   /** Game time. */
@@ -3410,8 +3410,10 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {
       reveal(s, me);
-      if (scene.events.some((event) => event.data?.scenery) && !me.attrs?.pending) {
-        me.player!.repeatAction = { line: input, label: input, area: s.area.id };
+      const event = scene.events.find(event => event.data?.scenery);
+      if (event && !me.attrs?.pending) {
+        me.player!.repeatAction = { line: input, label: input, area: s.area.id,
+          scenery: { key: String(event.data!.scenery), action: Number(event.data!.actionIndex) } };
         s.touch(me);
       }
     }

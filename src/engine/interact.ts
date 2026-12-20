@@ -316,7 +316,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     else (me.attrs!.sceneDone as Record<string, number>)[`${s.area.id}:${key}`] = now;
     s.touch(me);
   }
-  out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), action: a.verbs[0], set: a.set } });
+  out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), action: a.verbs[0], actionIndex: i, set: a.set } });
   // Offer only newly unlocked steps; selecting one still runs its ordinary command and checks.
   if (a.set || a.worldFlag) {
     const options = sceneMenuOptions(s, me, sc).filter((option) => !beforeOptions.has(option.cmd));

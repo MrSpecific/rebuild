@@ -41,7 +41,13 @@ export class ActionControls {
     this.readyWhy = why;
     const changed = view.repeat && view.repeat.line !== this.repeat?.line;
     this.repeat = view.repeat;
-    if (changed) this.recent = [{ ...view.repeat }, ...this.recent.filter((r) => r.line !== view.repeat.line)].slice(0, 5);
+    if (Array.isArray(view.recent)) this.recent = view.recent.filter(r => r.available && this.targetAvailable(r)).slice(0, 5);
+    else {
+      // Compatibility with older servers: at least remove unavailable combat targets and refreshed repeats.
+      if (changed) this.recent = [{ ...view.repeat }, ...this.recent.filter((r) => r.line !== view.repeat.line)].slice(0, 5);
+      this.recent = this.recent.map(r => r.line === view.repeat?.line ? { ...view.repeat } : r)
+        .filter(r => r.available && this.targetAvailable(r));
+    }
     this.fresh = true;
     this.busy = false;
   }
@@ -80,7 +86,7 @@ export class ActionControls {
   }
   useRecent(index, now = Date.now()) {
     const action = this.recent[index];
-    if (!action || !this.targetAvailable(action) || this.blocked(action.combat, now)) return undefined;
+    if (!action?.available || !this.targetAvailable(action) || this.blocked(action.combat, now)) return undefined;
     this.busy = true;
     return { line: action.line, label: action.label };
   }

@@ -465,6 +465,14 @@ export interface Relationship {
   memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet"; text: string; delta: number }[];
 }
 
+export interface RememberedAction {
+  line: string;
+  label: string;
+  area: AreaId;
+  target?: EntityId;
+  scenery?: { key: string; action: number };
+}
+
 export interface PlayerProps {
   online: boolean;
   /** Opt-in PvP. Players can only attack and be attacked by others who opted in. */
@@ -487,7 +495,8 @@ export interface PlayerProps {
   combatTarget?: { id: EntityId; area: AreaId };
   /** Most recent attackers first, bounded to eight identities; includes missed attacks. */
   recentAttackers?: { id: EntityId; area: AreaId; at: number }[];
-  repeatAction?: { line: string; label: string; area: AreaId; target?: EntityId };
+  repeatAction?: RememberedAction;
+  recentActions?: RememberedAction[];
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
   lastTravelAt?: number;
 }

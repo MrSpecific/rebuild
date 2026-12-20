@@ -441,8 +441,14 @@ In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; the
   more than others. `stance defensive` trades attack for defence. A bar over the prompt shows when
   you can swing again.
 - The action bar has large tap controls: select an enemy, tap **Attack**, and tap again when
-  its countdown clears. **Next** switches targets without attacking. Losing a target stops
-  repeat attacks until you choose another, even when several enemies share a name.
+  its countdown clears. The combat row slides up for eligible targets and down when none
+  remain; friendly NPCs alone keep it closed until you select or attack one. Hidden controls
+  cannot receive taps or keyboard focus, and reduced-motion preferences disable the animation.
+  **Next** switches targets without attacking. When your selected target dies, selection and
+  combat repeat move to the most recent attacker still visible and eligible in this area.
+  Attacks that miss also count. With no eligible attacker, or if a target leaves, hides, or
+  is knocked out, repeat attacks stop until you choose again. Duplicate names never select
+  a different NPC accidentally. Switching preserves your attack style and cooldown.
 - **Repeat** (or `again` / `repeat`) retries the last action, including searches, cooking,
   gathering and item use. **Recent** holds the last five distinct actions in this area.
   Each tap sends one command; nothing attacks automatically. Controls wait for a fresh

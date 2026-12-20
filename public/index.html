@@ -1161,6 +1161,10 @@
     }
     select.value = c.selected;
     const nextRecentKey = JSON.stringify(c.recent.map((a) => [a.line, a.label]));
+    if (!c.recent.length) {
+      $("recentActions").classList.add("hidden");
+      $("recentToggle").setAttribute("aria-expanded", "false");
+    }
     if (nextRecentKey !== recentKey) {
       recentKey = nextRecentKey;
       $("recentActions").replaceChildren();
@@ -1196,7 +1200,7 @@
       : !c.canAct ? "Actions unavailable while incapacitated or bound."
       : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
       : target ? `${target.name} · HP ${target.hp}/${target.maxHp} · One attack per tap.`
-      : c.chosen ? "Choose another target to attack. Each tap performs one action." : "Each tap performs one action.";
+      : c.combatVisible() && c.chosen ? "Choose another target to attack. Each tap performs one action." : "Each tap performs one action.";
   }
   function sendAction(action) {
     if (!action) return;
