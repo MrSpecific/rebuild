@@ -421,6 +421,17 @@ Use your character's name (several names can be comma-separated), then restart
 `@` commands work in the terminal (`@help`). Leave `ADMINS` empty for any deployed
 game.
 
+## Living in the world
+
+- `follow <name>`, `party invite <name>`, `wear backpack`, `stow all`
+- `write <message> on wall`, `carve <words> into door`, `make sign <words>`
+- `light torch`, `build fire`, `burn plank`, `warm up`, `burn area` (careful), `douse fire`
+- `build barricade north`, `build lean-to`, `build snare`, `build workbench`, `dismantle <thing>`
+- `wield plank` (makeshift), `repair knife`
+- `trade` at a trader, `trade <player>`, `give <item> to <player>` then they `accept`
+
+See docs/DESIGN.md section 12e for how each works.
+
 ## Configuration and tuning
 
 Every game number (time scale, hunger and energy rates, knockout times,

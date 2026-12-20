@@ -695,6 +695,39 @@ flags, which conversations and exits read.
 - Trust runs -10 to 10.
 - The game master can steer NPCs only through `npc_goal` and `npc_mood`; it is still not built.
 
+## 12e. Living in the world: following, parties, bags, writing, fire, building, wear, trading
+
+All of these are pure engine modules with tests; tunables are in `config.ts` under the named key.
+
+- **Following and parties** (`commands.ts` follow handlers, `parties.ts`, `party`): follow a player or an NPC
+  and move with them; `lose`/`nofollow` to shake followers; owned animals `heel`/`stay`. Parties live in the
+  WorldDO (`parties` table), persist across areas and logins, and offer "join <member>" at login (`/api/join`).
+- **Bags** (`carry.ts`, `Wearable` on templates): worn packs, belts, holsters and rigs by slot add carrying
+  capacity; quick bags (belt, holster, chest rig) let you draw mid-fight without losing a turn.
+- **Help** (`help.ts`): topics, per-command help with its other words, did-you-mean; a test fails if a command
+  has no help entry.
+- **Writing** (`writing.ts`, `writing`): notes on paper, graffiti and carvings kept per area (capped; graffiti
+  fades), hand-lettered signs; text cleaned and length-capped; `@erase` for admins.
+- **Fire** (`fire.ts`, `fire`): torches burn down to charcoal; `burn` feeds a campfire or burns things up;
+  `burn area` (asks first) sets the area alight by its flammability: smoke, burns that stop at 1 HP, NPCs flee,
+  loose things burn, a fierce fire jumps to a neighbour through a host `fire` request (`AreaDO.ignite`), rain
+  shortens it, and the area stays scorched for a week. `warm up` or resting by a campfire gives a "warm" buff;
+  a campfire counts as shelter.
+- **Building** (`building.ts`, `building`): barricades block one exit both ways for anyone outside the builder's
+  party; their strength lives in a world flag `barricade:<area>><neighbour>` so the far side can see and bash it.
+  Lean-tos (shelter, keep rain off), snares (catch small game from the area's wildlife), workbenches (a recipe
+  `station`), crates; `dismantle` returns some materials.
+- **Wear** (`interact.ts` `maxDurability`, `wear`): weapons wear per hit and parry, armor per soaked hit
+  (defaults 120/150 uses); anything heavy can be wielded as a makeshift weapon (12 uses); `repair` with duct
+  tape, nails or wire, fully at a workbench.
+- **Trading** (`trade.ts`, NPC cart in `commands.ts`, `bargaining`): a trader window with a cart and running
+  total (sells settle first, then buys); two-sided player trades where any change clears both acceptances and
+  the swap is checked and done all at once; `give` to a player is an offer they `accept` or `decline`.
+  `status.trade` drives a self-contained panel in the client.
+- **Find-then-use**: crafting counts materials in your pack, worn bags and on the ground here, says how many
+  you have and where to get more; commands that act on carried things pick a loose item up first.
+  `test/chains.test.ts` runs the common chains end to end.
+
 ## 12. The game master contract
 
 The engine is a complete game without the GM. Anything the parser does not
