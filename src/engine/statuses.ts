@@ -1,0 +1,258 @@
+/**
+ * Buffs, debuffs and statuses: knocked down, poisoned, well fed and the like.
+ *
+ * Every status is a row in STATUSES: how long it lasts, how it stacks, what it does to
+ * rolls (mods), what it stops you doing (blocks), and what it does over time (perHour).
+ * Entities carry the live ones in `e.statuses`, keyed by id, with game-time expiry.
+ *
+ * Some things shown as statuses already live elsewhere (bleeding, stunned, resting,
+ * unconscious, tied up, hungry...). `statusView` folds those in for display, so the
+ * status bar shows one list.
+ */
+import { HOUR, MINUTE } from "./config";
+import { t } from "./markup";
+import type { AreaState, Out } from "./state";
+import type { Entity } from "./types";
+
+/** What a status can modify. Each is added to the matching roll (per stack). */
+export type StatusMod = "attack" | "defense" | "search" | "str" | "agi" | "end" | "wits";
+/** What a status can stop. */
+export type StatusBlock = "move" | "attack" | "flee" | "craft";
+
+export interface StatusDef {
+  name: string;
+  kind: "buff" | "debuff" | "status";
+  /** Default length in game minutes (the game clock runs faster than real time). */
+  minutes: number;
+  /** refresh: reset the timer. extend: add the time. stack: add a stack (and refresh), up to maxStacks. */
+  stacking: "refresh" | "extend" | "stack";
+  maxStacks?: number;
+  mods?: Partial<Record<StatusMod, number>>;
+  blocks?: StatusBlock[];
+  /** Over time, per stack: hp (+ heals, - hurts; never kills on its own), energy, hunger, thirst. */
+  perHour?: { hp?: number; energy?: number; hunger?: number; thirst?: number };
+  /** No natural healing while it lasts (poison). */
+  stopsHealing?: boolean;
+  /** Shown in the status bar tooltip and 'status'. */
+  note: string;
+  start: string;
+  end: string;
+  /** Others see this when it starts on someone ("{name}" is replaced). */
+  seen?: string;
+  /** Commands that end it ('stand' ends knocked down). */
+  endedBy?: string[];
+  /** Item templates or capability tags that cure it ('use herbs'). */
+  curedBy?: string[];
+  /** Can't have both: gaining one removes the others. */
+  replaces?: string[];
+}
+
+export const STATUSES: Record<string, StatusDef> = {
+  knocked_down: {
+    name: "knocked down", kind: "debuff", minutes: 2, stacking: "refresh",
+    mods: { attack: -4, defense: -4 }, blocks: ["move", "flee"],
+    note: "On the ground: -4 to attack and defense, can't move. 'stand' to get up.",
+    start: "You're knocked to the ground! ('stand' to get up)", end: "You scramble back to your feet.",
+    seen: "{name} goes down hard!", endedBy: ["stand"], replaces: ["off_balance"],
+  },
+  off_balance: {
+    name: "off balance", kind: "debuff", minutes: 0.5, stacking: "refresh",
+    mods: { defense: -2 },
+    note: "Stumbling: -2 defense for a moment.",
+    start: "You stumble, off balance.", end: "You get your footing back.", seen: "{name} stumbles.",
+  },
+  poisoned: {
+    name: "poisoned", kind: "debuff", minutes: 90, stacking: "stack", maxStacks: 3,
+    mods: { attack: -1, str: -1 }, perHour: { hp: -3, energy: -4 }, stopsHealing: true,
+    note: "Poison: -1 attack and strength, no natural healing, slowly losing health (per dose). Herbs or medicine help.",
+    start: "A sick heat spreads through you. You've been poisoned.", end: "The poison has worked its way out of you.",
+    curedBy: ["medicinal_herbs", "antidote"],
+  },
+  sick: {
+    name: "sick", kind: "debuff", minutes: 180, stacking: "refresh",
+    mods: { attack: -1, search: -1 }, perHour: { energy: -6, thirst: 4 },
+    note: "Queasy: -1 to attack and searching; tires you and dries you out. Herbs help.",
+    start: "Your stomach turns. That didn't agree with you.", end: "Your stomach settles.",
+    curedBy: ["medicinal_herbs"], replaces: ["well_fed"],
+  },
+  well_fed: {
+    name: "well fed", kind: "buff", minutes: 240, stacking: "refresh",
+    mods: { end: 1 }, perHour: { hp: 2 },
+    note: "A full belly: +1 endurance, and wounds heal faster.",
+    start: "You're pleasantly full.", end: "The full feeling has worn off.",
+  },
+  rested: {
+    name: "well rested", kind: "buff", minutes: 360, stacking: "refresh",
+    mods: { wits: 1, search: 2, attack: 1 },
+    note: "A good night's sleep: +1 attack, +2 to searching.",
+    start: "You feel sharp and well rested.", end: "The edge from a good sleep has faded.",
+  },
+  encouraged: {
+    name: "encouraged", kind: "buff", minutes: 20, stacking: "refresh",
+    mods: { attack: 1, defense: 1, search: 1 },
+    note: "Someone has your back: +1 to attack, defense and searching.",
+    start: "You feel braver with a friend watching your back.", end: "The rush of encouragement fades.",
+  },
+};
+
+export interface ActiveStatus { until: number; stacks: number; since: number; at: number }
+
+function live(e: Entity, now: number): [string, ActiveStatus, StatusDef][] {
+  const out: [string, ActiveStatus, StatusDef][] = [];
+  for (const [id, st] of Object.entries(e.statuses ?? {})) {
+    const def = STATUSES[id];
+    if (def && st.until > now) out.push([id, st, def]);
+  }
+  return out;
+}
+
+export function hasStatus(e: Entity, id: string, now: number): boolean {
+  return (e.statuses?.[id]?.until ?? 0) > now;
+}
+
+/** Total modifier from statuses for one roll. */
+export function statusMod(e: Entity, key: StatusMod, now: number): number {
+  let n = 0;
+  for (const [, st, def] of live(e, now)) n += (def.mods?.[key] ?? 0) * st.stacks;
+  return n;
+}
+
+/** Something (poison) is stopping natural healing. */
+export function healingStopped(e: Entity, now: number): boolean {
+  return live(e, now).some(([, , d]) => d.stopsHealing);
+}
+
+/** The status that stops this action, if any. */
+export function blockedBy(e: Entity, action: StatusBlock, now: number): StatusDef | undefined {
+  return live(e, now).find(([, , d]) => d.blocks?.includes(action))?.[2];
+}
+
+/** Put a status on someone (or add a stack / more time). Messages go to them and the room. */
+export function addStatus(state: AreaState, e: Entity, id: string, now: number, out?: Out, opts: { minutes?: number; quiet?: boolean } = {}): boolean {
+  const def = STATUSES[id];
+  if (!def) return false;
+  const all = (e.statuses ??= {});
+  for (const r of def.replaces ?? []) delete all[r];
+  const len = (opts.minutes ?? def.minutes) * MINUTE;
+  const cur = all[id] && all[id]!.until > now ? all[id] : undefined;
+  if (cur) {
+    if (def.stacking === "extend") cur.until += len;
+    else cur.until = now + len;
+    if (def.stacking === "stack") cur.stacks = Math.min(def.maxStacks ?? 99, cur.stacks + 1);
+  } else {
+    all[id] = { until: now + len, stacks: 1, since: now, at: now };
+  }
+  state.touch(e);
+  if (out && !opts.quiet) {
+    const st = all[id]!;
+    const more = cur && def.stacking === "stack" ? (st.stacks > cur.stacks || st.stacks === def.maxStacks ? " It's getting worse." : "") : "";
+    if (e.kind === "player") out.to(e.id, t(def.kind === "buff" ? "good" : "bad", cur && def.stacking !== "stack" ? def.start : def.start + more));
+    if (def.seen) out.room(def.seen.replace("{name}", e.name.replace(/^./, (c) => c.toUpperCase())), e.id);
+  }
+  return true;
+}
+
+export function removeStatus(state: AreaState, e: Entity, id: string, out?: Out): boolean {
+  const st = e.statuses?.[id];
+  if (!st) return false;
+  delete e.statuses![id];
+  state.touch(e);
+  if (out && e.kind === "player") out.to(e.id, STATUSES[id]?.end ?? "");
+  return true;
+}
+
+/** Statuses a command ends ('stand' ends knocked down). Returns true if one ended. */
+export function endByCommand(state: AreaState, e: Entity, cmd: string, now: number, out: Out): boolean {
+  let any = false;
+  for (const [id, , def] of live(e, now)) {
+    if (def.endedBy?.includes(cmd)) any = removeStatus(state, e, id, out) || any;
+  }
+  return any;
+}
+
+/** Statuses this item would cure. */
+export function curesOf(item: Entity, e: Entity, now: number): string[] {
+  const tags = (item.attrs?.tags as string[] | undefined) ?? [];
+  return live(e, now).filter(([, , d]) => d.curedBy?.some((c) => c === item.template || tags.some((tg) => tg.split(":")[0] === c))).map(([id]) => id);
+}
+
+/**
+ * Over-time effects and expiry, from `start` to `now` (game ms). Called from the lazy sim,
+ * so it works the same whether a minute or a day has passed.
+ */
+export function advanceStatuses(state: AreaState, e: Entity, start: number, now: number, out: Out): void {
+  if (!e.statuses) return;
+  for (const [id, st] of Object.entries(e.statuses)) {
+    const def = STATUSES[id];
+    if (!def) {
+      delete e.statuses[id];
+      continue;
+    }
+    const from = Math.max(start, st.at);
+    const to = Math.min(now, st.until);
+    if (to > from && def.perHour) {
+      const h = ((to - from) / HOUR) * st.stacks;
+      const p = def.perHour;
+      if (p.hp && e.stats) {
+        const before = e.stats.hp + (e.stats.hpCarry ?? 0);
+        // Poison and sickness wear you down but never kill on their own.
+        const next = Math.min(e.stats.maxHp, Math.max(Math.min(before, 1), before + p.hp * h));
+        const whole = Math.floor(next);
+        e.stats.hp = whole;
+        e.stats.hpCarry = next - whole;
+      }
+      if (e.needs) {
+        if (p.energy) e.needs.energy = Math.max(0, Math.min(100, (e.needs.energy ?? 100) + p.energy * h));
+        if (p.hunger) e.needs.hunger = Math.max(0, Math.min(100, e.needs.hunger + p.hunger * h));
+        if (p.thirst) e.needs.thirst = Math.max(0, Math.min(100, e.needs.thirst + p.thirst * h));
+      }
+    }
+    st.at = Math.max(st.at, Math.min(now, st.until));
+    if (now >= st.until) {
+      delete e.statuses[id];
+      if (e.kind === "player" && e.player?.online) out.to(e.id, def.end);
+    }
+    state.touch(e);
+  }
+  if (!Object.keys(e.statuses).length) delete e.statuses;
+}
+
+/** One status chip for the status bar. */
+export interface StatusChip {
+  id: string;
+  name: string;
+  kind: "buff" | "debuff" | "status";
+  note: string;
+  stacks?: number;
+  /** Real seconds left, when it runs out on its own. */
+  secondsLeft?: number;
+}
+
+/** Everything affecting someone right now, for the status bar and 'status'. */
+export function statusView(state: AreaState, e: Entity, now: number): StatusChip[] {
+  const scale = state.config.time.scale;
+  const secs = (until: number) => Math.max(1, Math.round((until - now) / 1000 / scale));
+  const chips: StatusChip[] = [];
+  const c = e.conditions ?? {};
+  if (c.unconsciousUntil && c.unconsciousUntil > now) chips.push({ id: "unconscious", name: "unconscious", kind: "debuff", note: "Out cold. Someone can 'revive' you.", secondsLeft: secs(c.unconsciousUntil) });
+  if (c.bound) chips.push({ id: "bound", name: "tied up", kind: "debuff", note: "Tied up: can't move or fight. Someone has to free you." });
+  if (c.bleeding && c.bleeding.until > now) chips.push({ id: "bleeding", name: "bleeding", kind: "debuff", note: "Losing health slowly. A bandage stops it.", secondsLeft: secs(c.bleeding.until) });
+  if (c.stunnedUntil && c.stunnedUntil > now) chips.push({ id: "stunned", name: "dazed", kind: "debuff", note: "Dazed: can't attack for a moment.", secondsLeft: secs(c.stunnedUntil) });
+  if (c.resting) chips.push({ id: c.resting === "sleep" ? "sleeping" : "resting", name: c.resting === "sleep" ? "asleep" : "resting", kind: "status", note: c.resting === "sleep" ? "Asleep: energy and health come back. 'wake' to get up." : "Resting: energy comes back. 'stand' to get going." });
+  for (const [id, st, def] of live(e, now)) {
+    chips.push({ id, name: def.name, kind: def.kind, note: def.note, stacks: st.stacks > 1 ? st.stacks : undefined, secondsLeft: secs(st.until) });
+  }
+  const n = e.needs;
+  if (n && e.kind === "player") {
+    const warn = state.config.needs.warnAt;
+    if (n.hunger >= 100) chips.push({ id: "starving", name: "starving", kind: "debuff", note: "Starving: no healing, and fighting is harder. Eat something." });
+    else if (n.hunger >= warn) chips.push({ id: "hungry", name: "hungry", kind: "debuff", note: "Hungry: fighting is harder. Eat something." });
+    if (n.thirst >= 100) chips.push({ id: "parched", name: "parched", kind: "debuff", note: "Parched: no healing, and fighting is harder. Drink something." });
+    else if (n.thirst >= warn) chips.push({ id: "thirsty", name: "thirsty", kind: "debuff", note: "Thirsty: fighting is harder. Drink something." });
+    const en = n.energy ?? 100;
+    if (en < state.config.energy.minToMove) chips.push({ id: "exhausted", name: "exhausted", kind: "debuff", note: "Too tired to travel far. 'rest' or 'sleep'." });
+    else if (en < state.config.energy.warnAt) chips.push({ id: "tired", name: "tired", kind: "debuff", note: "Tired: fighting is harder. 'rest' or 'sleep'." });
+  }
+  if (e.kind === "player" && state.capacity(e) && state.carried(e.id) > state.capacity(e)) chips.push({ id: "overloaded", name: "overloaded", kind: "debuff", note: "Carrying more than you can manage. Drop something." });
+  return chips;
+}

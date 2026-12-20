@@ -45,6 +45,29 @@
   main .echo { color: var(--accent); background: var(--panel); padding: .1rem .5rem; margin: 0 -.5rem .25rem; font-weight: bold; }
   main .echo::before { content: "> "; color: var(--dim); }
   main .ev { border-left: 3px solid var(--line); padding-left: .6rem; margin: .3rem 0; color: var(--fg); }
+  /* Buffs, debuffs and conditions. */
+  #status .chips { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+  .chip { font-size: .75rem; padding: 0 .4rem; border: 1px solid currentColor; border-radius: .7rem; cursor: help; white-space: nowrap; }
+  .chip.buff { color: var(--c-good); }
+  .chip.debuff { color: var(--c-bad); }
+  .chip.status { color: var(--dim); }
+  .chip small { opacity: .75; }
+  /* Progress rings: vitals coming back while resting, sleeping or eating. */
+  #rings { display: flex; gap: .6rem; align-items: center; }
+  #rings:empty { display: none; }
+  .ring { position: relative; width: 38px; height: 38px; transition: opacity .4s; }
+  .ring.gone { opacity: 0; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 3.5; }
+  .ring .track { stroke: var(--line); }
+  .ring .fill { stroke: var(--c-heal); stroke-linecap: round; transition: stroke-dashoffset .9s ease-out; }
+  .ring.energy .fill { stroke: var(--c-xp); }
+  .ring.food .fill { stroke: var(--c-item); }
+  .ring.water .fill { stroke: var(--c-exits, var(--accent)); }
+  .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .6rem; color: var(--fg); text-align: center; line-height: 1; }
+  .ring.tick svg { animation: ringPulse .7s ease-out; }
+  @keyframes ringPulse { 0% { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 4px var(--c-heal)); } 100% { filter: drop-shadow(0 0 0 transparent); } }
+  @media (prefers-reduced-motion: reduce) { .ring .fill { transition: none; } .ring.tick svg { animation: none; } }
   #status .money b { color: var(--c-item); font-weight: bold; }
   #status .money small { color: var(--fg); }
   #inv { padding: 0 .8rem .6rem; font-size: .85rem; max-height: 40vh; overflow-y: auto; }
@@ -178,6 +201,7 @@
 <header>
   <h1>REBUILD</h1>
   <div id="status"></div>
+  <div id="rings" role="status" aria-label="Recovering"></div>
   <button class="toggle" id="toggleTheme" type="button" title="Light or dark">Theme</button>
   <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide the map and inventory panel">Map &amp; pack</button>
   <button class="toggle" id="logout" type="button" style="margin-left:0" title="Log out on this browser">Log out</button>
@@ -346,8 +370,63 @@
       bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp) + bar("Food", s.hunger, 100, true) +
       bar("Water", s.thirst, 100, true) + bar("Energy", s.energy, 100) +
       (s.panel ? money(s.panel) + `<span title="Carrying ${s.panel.weight} of ${s.panel.capacity} weight">⚖ ${s.panel.weight}/${s.panel.capacity}</span>` +
-        `<span title="Game time${s.panel.weather ? " and weather" : ""}">◷ ${esc(s.panel.clock)}${s.panel.weather ? ` · ${esc(s.panel.weather)}` : ""}</span>` : "");
+        `<span title="Game time${s.panel.weather ? " and weather" : ""}">◷ ${esc(s.panel.clock)}${s.panel.weather ? ` · ${esc(s.panel.weather)}` : ""}</span>` : "") +
+      (s.panel && s.panel.statuses && s.panel.statuses.length ? `<span class="chips">${s.panel.statuses.map(chip).join("")}</span>` : "");
     if (s.panel) drawInventory(s.panel);
+    rings(s);
+  }
+  function chip(c) {
+    const esc = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const left = c.secondsLeft === undefined ? "" : c.secondsLeft >= 90 ? `${Math.round(c.secondsLeft / 60)}m` : `${c.secondsLeft}s`;
+    const kind = ["buff", "debuff", "status"].includes(c.kind) ? c.kind : "status";
+    return `<span class="chip ${kind}" title="${esc(c.note)}">${esc(c.name)}${c.stacks ? ` x${c.stacks}` : ""}${left ? ` <small>${left}</small>` : ""}</span>`;
+  }
+
+  // ---------- Progress rings ----------
+  // While resting or sleeping (or right after eating, drinking or a bandage), a ring for each
+  // vital that's coming back fills up as it recovers, and pulses each time it ticks up.
+  const RINGS = { hp: "HP", energy: "Energy", food: "Food", water: "Water" };
+  let lastVitals = null, lastStatusMsg = null, ringTimer = 0;
+  const ringUntil = {};
+  function rings(s) {
+    lastStatusMsg = s;
+    const v = { hp: s.hp / Math.max(1, s.maxHp), energy: s.energy / 100, food: 1 - s.hunger / 100, water: 1 - s.thirst / 100 };
+    const active = new Set((s.panel && s.panel.recovering) || []);
+    const now = Date.now();
+    const rose = {};
+    if (lastVitals) {
+      for (const k of Object.keys(v)) {
+        const gain = v[k] - lastVitals[k];
+        // Eating and drinking always show; HP only for a real jump (a bandage), not slow regen.
+        if (gain > 0.001 && (k === "food" || k === "water" || k === "energy" || gain >= 0.05 || active.has(k))) {
+          rose[k] = true;
+          ringUntil[k] = now + 6000;
+        }
+      }
+    }
+    lastVitals = v;
+    const box = $("rings");
+    for (const k of Object.keys(RINGS)) {
+      let el = box.querySelector(`.ring.${k}`);
+      const show = active.has(k) || (ringUntil[k] || 0) > now;
+      if (!show) { if (el) el.remove(); continue; }
+      if (!el) {
+        el = document.createElement("div");
+        el.className = `ring ${k}`;
+        el.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5"/>' +
+          '<circle class="fill" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span></span>';
+        box.appendChild(el);
+        el.getBoundingClientRect(); // so the first fill animates
+      }
+      const pct = Math.round(Math.max(0, Math.min(1, v[k])) * 100);
+      el.querySelector(".fill").setAttribute("stroke-dashoffset", String(100 - pct));
+      el.querySelector("span").innerHTML = `${RINGS[k]}<br>${pct}%`;
+      el.title = `${RINGS[k]} ${pct}%${active.has(k) ? (k === "energy" ? ": coming back while you rest" : ": healing") : ""}`;
+      if (rose[k]) { el.classList.remove("tick"); el.getBoundingClientRect(); el.classList.add("tick"); }
+    }
+    clearTimeout(ringTimer);
+    const next = Math.min(...Object.values(ringUntil).filter((t) => t > now), Infinity);
+    if (next < Infinity) ringTimer = setTimeout(() => lastStatusMsg && rings({ ...lastStatusMsg }), next - now + 50);
   }
   function money(p) {
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

@@ -11,6 +11,9 @@ import type { AttackStyle } from "./types";
 
 export const PHRASES: Record<string, string> = {
   "pick up": "take",
+  "get back up": "stand",
+  "trip up": "trip",
+  "pep talk": "encourage",
   "go out": "leave",
   "go outside": "leave",
   "step out": "leave",

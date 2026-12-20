@@ -13,9 +13,10 @@ import { CHARACTERS } from "./characters";
 import { characterFor, choose, hasFlag, questReward, showNode } from "./dialog";
 import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
-import { feel, mindLine, moodWord } from "./minds";
+import { feel, mindLine, moodWord, onHurt } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
+import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
@@ -262,6 +263,8 @@ const move: Handler = (s, me, args, { now }, verb) => {
   }
   const exit = found;
   const dir = exit.dir;
+  const down = blockedBy(me, "move", now);
+  if (down) return say(`You can't go anywhere while ${down.name}. ${down.endedBy?.length ? `('${down.endedBy[0]}' first)` : ""}`.trim(), me);
   if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
   if (me.attrs?.searching) {
     delete me.attrs.searching;
@@ -381,6 +384,8 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
 }
 
 const flee: Handler = (s, me, _a, ctx) => {
+  const down = blockedBy(me, "flee", ctx.now);
+  if (down) return say(`You can't run while ${down.name}! ${down.endedBy?.length ? `'${down.endedBy[0]}' first.` : ""}`.trim(), me);
   const exits = s.area.exits.filter((x) => !x.needsPeople);
   const exit = s.rng.pick(exits);
   if (!exit) return say("There's nowhere to run!", me);
@@ -567,6 +572,21 @@ const inventory: Handler = (s, me) => {
   return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${lines.join("\n")}`, me);
 };
 
+function statusLine(s: AreaState, me: Entity, now: number): string {
+  const chips = statusView(s, me, now);
+  if (!chips.length) return "";
+  const kind: Record<string, Tag> = { buff: "good", debuff: "bad", status: "note" };
+  return `Affecting you: ${chips.map((c) => mk(kind[c.kind] ?? "note", c.name + (c.stacks ? ` x${c.stacks}` : ""))).join(", ")}  ('effects' for details)`;
+}
+
+const effects: Handler = (s, me, _a, { now }) => {
+  const chips = statusView(s, me, now);
+  if (!chips.length) return say("Nothing out of the ordinary is affecting you.", me);
+  const kind: Record<string, Tag> = { buff: "good", debuff: "bad", status: "note" };
+  const time = (sec?: number) => (sec === undefined ? "" : sec >= 90 ? ` (about ${Math.round(sec / 60)} min)` : ` (${sec}s)`);
+  return say([mk("head", "Affecting you"), ...chips.map((c) => `  ${mk(kind[c.kind] ?? "note", c.name + (c.stacks ? ` x${c.stacks}` : ""))}${time(c.secondsLeft)}: ${c.note}`)].join("\n"), me);
+};
+
 const score: Handler = (s, me, _a, { now }) => {
   const st = me.stats!;
   const n = me.needs!;
@@ -579,7 +599,7 @@ const score: Handler = (s, me, _a, { now }) => {
     `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP)`,
     `HP ${Math.round(st.hp)}/${st.maxHp}   STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`,
     `You feel ${hungerWord}, ${thirstWord} and ${energyWord}.   Hunger ${Math.round(n.hunger)}  Thirst ${Math.round(n.thirst)}  Energy ${Math.round(en)}`,
-    me.conditions?.resting ? `You are ${me.conditions.resting === "sleep" ? "asleep" : "resting"}.` : "",
+    statusLine(s, me, now),
     !isAwake(me, now) ? `UNCONSCIOUS: you'll come to in about ${minutesUntilWake(s, me, now)} minute(s), or sooner if someone revives you.` : "",
     `Group: ${p.group ?? "none"}   Following: ${p.following ?? "nobody"}   PvP: ${p.pvp ? "ON" : "off"}`,
   ].filter(Boolean).join("\n"), me);
@@ -599,8 +619,13 @@ const rest: Handler = (s, me, _a, { now }, verb) => {
     .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
 };
 
-const wake: Handler = (s, me) => {
-  if (!me.conditions?.resting) return say("You're already up.", me);
+const wake: Handler = (s, me, _a, { now }, verb) => {
+  if (hasStatus(me, "knocked_down", now)) {
+    const out = new Out();
+    endByCommand(s, me, "stand", now, out);
+    return out.room(`${me.name} gets back up.`, me.id);
+  }
+  if (!me.conditions?.resting) return say(verb === "stand" ? "You're already on your feet." : "You're already up.", me);
   const was = me.conditions.resting;
   delete me.conditions.resting;
   s.touch(me);
@@ -1259,15 +1284,33 @@ const unequip: Handler = (s, me, args) => {
 const eat: Handler = (s, me, args, { now }, verb) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return say(`You don't have that to ${verb}.`, me);
+  const cures = curesOf(i, me, now);
+  if (!i.food && cures.length) {
+    // Chewing herbs for what ails you.
+    s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+    const out = new Out().to(me.id, `You chew ${i.name}. Bitter, but it helps.`).room(`${me.name} chews ${i.name}.`, me.id);
+    for (const c of cures) removeStatus(s, me, c, out);
+    return out;
+  }
   if (!i.food) return say(`You can't ${verb} ${i.name}.`, me);
   const n = me.needs!;
+  const hungerBefore = n.hunger;
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
   s.touch(me);
   s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
   const v = verb === "drink" ? "drink" : "eat";
-  return new Out().to(me.id, `You ${v} ${i.name}. That's better.`).room(`${me.name} ${v}s ${i.name}.`, me.id)
+  const out = new Out().to(me.id, `You ${v} ${i.name}. That's better.`).room(`${me.name} ${v}s ${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
+  for (const fx of (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? []) {
+    if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);
+  }
+  for (const c of cures) removeStatus(s, me, c, out);
+  // A real meal (not a nibble) that leaves you full.
+  if (i.food.nutrition >= 15 && n.hunger <= s.config.statusRules.wellFedBelow && hungerBefore > n.hunger && !hasStatus(me, "sick", now)) {
+    addStatus(s, me, "well_fed", now, hasStatus(me, "well_fed", now) ? undefined : out);
+  }
+  return out;
 };
 
 // ---------- Combat ----------
@@ -1401,6 +1444,69 @@ const bandage: Handler = (s, me, args, { now }) => {
     out.to(me.id, `You bandage yourself (${mk("heal", `+${heal} HP`)}).`).room(`${me.name} bandages their wounds.`, me.id);
   }
   if (stoppedBleeding) out.to(target.id, mk("good", "The bleeding stops."));
+  for (const c of curesOf(b, target, now)) removeStatus(s, target, c, out);
+  return out;
+};
+
+/** Sweep someone's legs: down they go (or you do). Works on people and animals; big things are harder. */
+const trip: Handler = (s, me, args, { now, realNow }) => {
+  const foes = visible(s, me).filter((e) => e.kind !== "item" && e.id !== me.id);
+  const t = s.find(args.trim(), foes);
+  if (!t) return ask(me, "trip", "Trip whom?", args, namesOf(foes.filter((e) => e.kind === "npc" && isAlive(e))));
+  if (!isAlive(t)) return say("They're already dead.", me);
+  if (!isAwake(t, now) || hasStatus(t, "knocked_down", now)) return say(`${capitalize(t.name)} is already on the ground.`, me);
+  if (t.npc?.owner === me.name) return say("That's your own animal!", me);
+  const block = pvpBlock(s, me, t);
+  if (block) return say(block, me);
+  if (isStunned(me, now)) return say("You're still reeling.", me);
+  if (hasStatus(me, "knocked_down", now)) return say("Hard to trip anyone from the ground. 'stand' first.", me);
+  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
+  const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
+  if (wait > 0) return say(`You're still recovering from your last move (${(wait / 1000).toFixed(1)}s).`, me);
+  (me.attrs ??= {}).lastAttackAt = realNow;
+  if (me.conditions?.resting) delete me.conditions.resting;
+  const big = Number(t.attrs?.weight ?? 0) > 120 ? 3 : 0;
+  const r = s.rng.die(20) + mod(me.stats?.agi ?? 10) + statusMod(me, "attack", now);
+  const dc = s.config.statusRules.tripDc + mod(t.stats?.agi ?? 10) + big;
+  const tName = t.name;
+  const out = new Out();
+  if (r >= dc) {
+    out.to(me.id, `You hook a foot behind ${tName} and sweep.`);
+    addStatus(s, t, "knocked_down", now, out);
+  } else if (r >= dc - 4) {
+    out.to(me.id, `You catch ${tName}'s leg; they stagger but stay up.`);
+    addStatus(s, t, "off_balance", now, out);
+  } else {
+    out.to(me.id, `${capitalize(tName)} steps out of the way.`).room(`${me.name} tries to trip ${tName} and misses.`, me.id, t.id);
+    out.to(t.id, `${me.name} tries to trip you. You step clear.`);
+    addStatus(s, me, "off_balance", now, out);
+  }
+  if (t.kind === "npc") {
+    (t.attrs ??= {}).target = me.id;
+    onHurt(s, t, me, now);
+    s.touch(t);
+  } else if (t.kind === "player") {
+    me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
+  }
+  return out;
+};
+
+/** A pep talk for someone else here: a short buff. Rewards sticking together. */
+const encourage: Handler = (s, me, args, { now }) => {
+  const others = s.here().filter((e) => e.kind === "player" && e.id !== me.id && e.player?.online && isAlive(e));
+  const t = args.trim() ? s.find(args.trim(), others) : others.length === 1 ? others[0] : undefined;
+  if (!t) {
+    if (!others.length) return say("There's nobody here to encourage.", me);
+    return ask(me, "encourage", "Encourage whom?", args, namesOf(others));
+  }
+  const last = me.attrs?.encouragedAt as number | undefined;
+  const cd = s.config.statusRules.encourageCooldownMinutes * MINUTE;
+  if (last !== undefined && now - last < cd && now >= last) return say("You gave a pep talk just a little while ago. Words wear thin; give it some time.", me);
+  (me.attrs ??= {}).encouragedAt = now;
+  s.touch(me);
+  const out = new Out().to(me.id, `You clap ${t.name} on the shoulder: you've got their back.`)
+    .to(t.id, `${me.name} claps you on the shoulder.`).room(`${me.name} gives ${t.name} a few words of encouragement.`, me.id, t.id);
+  addStatus(s, t, "encouraged", now, out);
   return out;
 };
 
@@ -1923,9 +2029,9 @@ const HELP = `Commands:
              give <item> to <name>, wield <weapon>, wear <armor>, remove <item>, eat <food>, drink <drink>
   Fighting:  attack/kill <target>, subdue <target> (knock out), tie <target>, untie <target>, flee
              stab / slash / bash / shoot / punch / kick <target>, throw <item> at <target>
-             stance defensive|normal|aggressive
+             stance defensive|normal|aggressive, trip <target> (knock them down; 'stand' to get up)
              bandage [name], revive <name>, pvp on|off
-  Together:  group, group invite <name>, group accept, group leave, follow <name>, claim locker
+  Together:  encourage <name> (a short boost for a friend), group, group invite <name>, group accept, group leave, follow <name>, claim locker
   People:    talk <npc> (then type a number to answer, 0 or 'bye' to leave), accept
   Money:     wallet, list, buy [N] <item> [with scrap], sell <item> [for cash], value <item>,
              barter <yours> for <theirs>, exchange <n> <money> for <money>, work (odd jobs at camps)
@@ -1935,7 +2041,8 @@ const HELP = `Commands:
   Items+:    loot <corpse>, use <item>, drag <thing> <dir>, push/pull <thing> [dir],
              throw <item> [at <target> | <dir>], open/close <container>
              Refer to one of several with 'second corpse' or '2.corpse'; 'get all corpses', 'drop all rags'.
-  Survival:  search/forage (explore for supplies), rest, sleep, wake/stand, eat, drink
+  Survival:  search/forage (explore for supplies), chop wood, find <thing>, rest, sleep, wake/stand, eat, drink
+             effects: what's affecting you (well fed, poisoned, knocked down...). Herbs help poison and sickness.
              Walking costs energy; when you're exhausted or starving you must stop, rest and eat.
   Other:     wait, credits, help
 Many other words work too (stab, grab, pick up, knock out, light a fire...): see src/engine/synonyms.ts.
@@ -1963,7 +2070,9 @@ export const COMMANDS: Record<string, Handler> = {
   map: mapCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
-  rest, sit: rest, sleep: rest, wake, stand: wake,
+  rest, sit: rest, sleep: rest, wake, stand: wake, get_up: wake,
+  effects, buffs: effects, debuffs: effects, conditions: effects, statuses: effects,
+  trip, sweep: trip, encourage, cheer: encourage, rally: encourage,
   search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
   chop, cut: chop, fell: chop, split: chop, hack: chop, saw: chop, stop, cancel: stop,
   hunt, track: hunt, stalk: hunt,

@@ -8,6 +8,7 @@ import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { AreaState } from "./state";
 import type { Entity } from "./types";
+import { hasStatus, healingStopped, statusView, type StatusChip } from "./statuses";
 
 export interface InvItem {
   name: string;
@@ -32,6 +33,10 @@ export interface PanelView {
   clock: string;
   weather?: string;
   items: InvItem[];
+  /** Buffs, debuffs and conditions, for the status bar. */
+  statuses: StatusChip[];
+  /** Vitals coming back right now (resting, sleeping, well fed), for the progress rings. */
+  recovering: ("hp" | "energy" | "food" | "water")[];
 }
 
 export function clockText(now: number): string {
@@ -89,5 +94,16 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
+    statuses: statusView(s, me, now),
+    recovering: recovering(me, now),
   };
+}
+
+function recovering(me: Entity, now: number): PanelView["recovering"] {
+  const out: PanelView["recovering"] = [];
+  const r = me.conditions?.resting;
+  if (r && (me.needs?.energy ?? 100) < 100) out.push("energy");
+  const st = me.stats;
+  if (st && st.hp < st.maxHp && !healingStopped(me, now) && (r === "sleep" || hasStatus(me, "well_fed", now))) out.push("hp");
+  return out;
 }

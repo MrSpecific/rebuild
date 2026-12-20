@@ -143,6 +143,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a cut of raw meat", keywords: ["meat", "raw", "venison"],
     desc: "Fresh game. Edible raw if you're desperate; better than nothing.",
     item: { weight: 1, value: 5 }, food: { nutrition: 30, water: 0 },
+    attrs: { effects: [{ status: "sick", chance: 0.3 }] },
   },
   cooked_meat: {
     kind: "item", name: "a hunk of roast meat", keywords: ["roast", "meat", "cooked", "steak"],
@@ -283,6 +284,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a bottle of murky water", keywords: ["water", "murky", "bottle"],
     desc: "Not clean, but it's wet. Boil it if you can.",
     item: { weight: 1, value: 1 }, food: { nutrition: 0, water: 25 },
+    attrs: { effects: [{ status: "sick", chance: 0.35 }] },
   },
   wild_greens: {
     kind: "item", name: "a handful of wild greens", keywords: ["greens", "plants", "herbs", "leaves", "dandelion"],
@@ -293,6 +295,12 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a bunch of yarrow", keywords: ["yarrow", "herbs", "medicine", "poultice"],
     desc: "Crushed into a wound, it slows the bleeding.",
     item: { weight: 0.1, value: 4 }, attrs: { heals: "1d4+1", tags: ["medical:1"] },
+  },
+  pale_mushrooms: {
+    kind: "item", name: "a handful of pale mushrooms", keywords: ["mushrooms", "mushroom", "pale", "fungus"],
+    desc: "Smooth, pale caps from somewhere damp. Some kinds are fine to eat. Some kinds aren't.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 12, water: 2 },
+    attrs: { effects: [{ status: "poisoned", chance: 0.5 }] },
   },
   // Makeshift gear: quick to make from what's lying around, and it wears out.
   makeshift_club: {

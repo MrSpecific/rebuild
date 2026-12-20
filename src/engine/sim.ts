@@ -10,6 +10,7 @@ import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
 import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity } from "./types";
+import { addStatus, advanceStatuses, healingStopped } from "./statuses";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -57,7 +58,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     );
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
     const regenHours = hours - starvingHours;
-    if (regenHours > 0 && e.stats.hp > 0) {
+    if (regenHours > 0 && e.stats.hp > 0 && !healingStopped(e, start)) {
       addHp(e, cfg.health.regenPerHour * regenHours);
     }
     if (starvingHours > 0 && dmgRate > 0) {
@@ -92,9 +93,10 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
         : -ec.drainPerHour;
       const enBefore = e.needs.energy ?? 100;
       e.needs.energy = Math.max(0, Math.min(100, enBefore + rate * hours));
-      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours) {
+      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start)) {
         addHp(e, ec.sleepHealPerHour * (hours - starvingHours));
       }
+      if (mode === "sleep" && enBefore < 100 && e.needs.energy >= 100) addStatus(state, e, "rested", now, out);
       if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {
         out.to(e.id, mode === "sleep" ? "You feel fully rested. ('wake' to get up)" : "You feel rested. ('stand' to get going)");
       }
@@ -104,9 +106,12 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       if (before.hunger < warn && e.needs.hunger >= warn) out.to(e.id, t("warn", "Your stomach growls. You should eat something soon."));
       if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, t("warn", "Your mouth is dry. You need water."));
     }
-  } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp) {
+  } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp && !healingStopped(e, start)) {
     addHp(e, cfg.health.regenPerHour * hours);
   }
+
+  // ----- Buffs, debuffs and statuses -----
+  advanceStatuses(state, e, start, now, out);
 
   // ----- Bleeding: a slow loss that a bandage stops, and never kills on its own -----
   const bl = e.conditions?.bleeding;

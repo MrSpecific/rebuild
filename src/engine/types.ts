@@ -395,6 +395,8 @@ export interface Entity {
   stats?: Stats;
   needs?: Needs;
   conditions?: Conditions;
+  /** Buffs, debuffs and statuses (see statuses.ts), keyed by id. */
+  statuses?: Record<string, { until: number; stacks: number; since: number; at: number }>;
   item?: ItemProps;
   weapon?: Weapon;
   armor?: Armor;

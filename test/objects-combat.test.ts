@@ -6,7 +6,7 @@ import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { mulberry32, scripted, type Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { plain } from "../src/engine/markup";
-import { VARIETY, listName, varietyFor } from "../src/engine/variety";
+import { VARIETY, deadName, listName, varietyFor } from "../src/engine/variety";
 import type { Entity, Outcome } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
 
@@ -39,7 +39,7 @@ function bare(id = "camp_bunker", rng?: Rng) {
 function dogCorpse(s: AreaState): Entity {
   const dog = s.spawn("feral_dog", { area: s.area.id }, T0);
   kill(s, dog, T0);
-  return s.here().find((e) => e.name.includes("carcass") && e.name.includes(dog.name.replace(/^an? /, "")))!;
+  return s.here().find((e) => e.name.includes("carcass") && e.name.includes(deadName(dog).replace(/^an? /, "")))!;
 }
 
 describe("picking things up and moving them", () => {
@@ -236,7 +236,22 @@ describe("NPC looks and names", () => {
     const r = s.spawn("raider", { area: s.area.id }, T0);
     kill(s, r, T0);
     const corpse = s.here().find((e) => e.name.startsWith("the corpse"))!;
-    expect(corpse.name).toContain(listName(r));
+    expect(corpse.name).toContain(deadName(r));
     expect(corpse.name).toContain("raider");
+  });
+
+  it("a corpse drops looks that only fit the living", () => {
+    const s = bare("overpass");
+    const r = s.spawn("raider", { area: s.area.id }, T0);
+    r.name = "a broad-shouldered, limping raider";
+    delete r.attrs!.title;
+    r.attrs!.looks = ["broad-shouldered", "limping"];
+    r.keywords = [...new Set([...r.keywords, "broad", "shouldered", "limping"])];
+    expect(deadName(r)).toBe("a broad-shouldered raider");
+    kill(s, r, T0);
+    const corpse = s.here().find((e) => e.name.startsWith("the corpse"))!;
+    expect(corpse.name).toBe("the corpse of a broad-shouldered raider");
+    expect(corpse.keywords).not.toContain("limping");
+    expect(s.find("limping raider", s.here())).toBeUndefined();
   });
 });

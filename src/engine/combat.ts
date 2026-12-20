@@ -6,7 +6,8 @@ import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { onDeath, onHurt } from "./minds";
 import { t } from "./markup";
-import { listName } from "./variety";
+import { deadKeywords, deadName } from "./variety";
+import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
@@ -70,7 +71,7 @@ function stanceOf(state: AreaState, e: Entity) {
 
 export function defenseOf(state: AreaState, e: Entity, now: number): number {
   if (!isAwake(e, now) || e.conditions?.bound) return 0;
-  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) - armorOf(state, e).bulk + stanceOf(state, e).defense;
+  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now);
 }
 
 /** Allies (not the attacker) who hit this target within the assist window. */
@@ -154,7 +155,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const d20 = state.rng.die(20);
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
-    + stanceOf(state, attacker).attack - needsPenalty(state, attacker) - rangedPenalty;
+    + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty;
   const def = defenseOf(state, target, now);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
@@ -247,8 +248,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);
     target.conditions = { ...target.conditions, stunnedUntil: now + secs * 1000 * cfg.time.scale };
     const kd = crit && dtype === "blunt";
-    out.to(target.id, t("bad", kd ? "You're knocked off your feet, ears ringing!" : "You're dazed!"));
-    out.room(kd ? `${capitalize(tName)} is knocked off their feet!` : `${capitalize(tName)} staggers, dazed.`, target.id);
+    if (kd) addStatus(state, target, "knocked_down", now, out);
+    else {
+      out.to(target.id, t("bad", "You're dazed!"));
+      out.room(`${capitalize(tName)} staggers, dazed.`, target.id);
+    }
   }
   return out;
 }
@@ -351,7 +355,7 @@ function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): 
 
 export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity {
   const d = state.config.decay;
-  const who = listName(dead);
+  const who = deadName(dead);
   const base = who.replace(/^(a|an|the)\s+/i, "");
   const animal = ["prey", "predator", "livestock"].includes(dead.npc?.role ?? "");
   const body = animal ? "carcass" : "corpse";
@@ -359,7 +363,7 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
     id: `c${dead.id}`,
     kind: "item",
     name: `the ${body} of ${who}`,
-    keywords: [body, "corpse", "body", ...dead.keywords],
+    keywords: [body, "corpse", "body", ...deadKeywords(dead)],
     desc: animal
       ? `The carcass of ${who}. You could 'skin' or 'butcher' it with a blade.`
       : `The body of ${who}. Search it with 'look in corpse', or 'loot corpse'.`,
@@ -395,6 +399,15 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (!npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   if (isStunned(npc, now)) return out;
   const cfg = state.config;
+  if (hasStatus(npc, "knocked_down", now)) {
+    // Getting up takes their turn.
+    const last = npc.attrs?.lastAttackAt as number | undefined;
+    if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
+    removeStatus(state, npc, "knocked_down");
+    (npc.attrs ??= {}).lastAttackAt = realNow;
+    out.room(`${capitalize(npc.name)} scrambles back to their feet.`);
+    return out;
+  }
   // NPCs pace themselves, so fights give players time to react, flee or call friends.
   const last = npc.attrs?.lastAttackAt as number | undefined;
   if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;

@@ -89,3 +89,36 @@ export function applyVariety(e: Entity, taken: Set<string>): void {
 export function listName(e: Entity): string {
   return (e.attrs?.title as string | undefined) ?? e.name;
 }
+
+/**
+ * Looks that only make sense on someone alive: a corpse doesn't limp or look nervous.
+ * They drop out of the name (and keywords) once the NPC dies.
+ */
+export const LIVING_ONLY = new Set([
+  "limping", "nervous", "skittish", "cheerful", "talkative", "watchful", "weary", "squinting", "lean", "sleek",
+]);
+
+/** The words describing an NPC as it is now (all its looks, or only the lasting ones once dead). */
+export function looksNow(e: Entity, dead = false): string[] {
+  const words = (e.attrs?.looks as string[] | undefined) ?? [];
+  return dead ? words.filter((w) => !LIVING_ONLY.has(w)) : words;
+}
+
+/** listName for a dead NPC: "the corpse of a broad-shouldered raider", not "...limping raider". */
+export function deadName(e: Entity): string {
+  const table = e.template ? VARIETY[e.template] : undefined;
+  const all = (e.attrs?.looks as string[] | undefined) ?? [];
+  if (!table || !all.length) return listName(e);
+  const words = looksNow(e, true);
+  if (words.length === all.length) return listName(e);
+  const looks = words.join(", ");
+  const title = looks ? `${article(looks)} ${looks} ${table.noun}` : `${article(table.noun)} ${table.noun}`;
+  const given = e.attrs?.title ? e.name : undefined;
+  return given ? `${given}, ${title}` : title;
+}
+
+/** Keywords without the looks that no longer apply. */
+export function deadKeywords(e: Entity): string[] {
+  const gone = new Set(looksNow(e).filter((w) => LIVING_ONLY.has(w)).flatMap((w) => w.split("-")));
+  return e.keywords.filter((k) => !gone.has(k));
+}

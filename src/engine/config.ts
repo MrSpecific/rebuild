@@ -71,6 +71,15 @@ export interface GameConfig {
     /** Game hours a campfire burns. */
     campfireHours: number;
   };
+  /** Buffs and debuffs (the statuses themselves are in statuses.ts). */
+  statusRules: {
+    /** Eating a meal that leaves hunger at or below this makes you well fed. */
+    wellFedBelow: number;
+    /** Trip: d20 + agility vs this + the target's agility (+3 for something big). */
+    tripDc: number;
+    /** Game minutes between pep talks from the same person. */
+    encourageCooldownMinutes: number;
+  };
   explore: {
     /** Game minutes before the same player can search the same area again. */
     searchCooldownMinutes: number;
@@ -297,6 +306,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
   cooking: { campfireHours: 6 },
+  statusRules: { wellFedBelow: 20, tripDc: 11, encourageCooldownMinutes: 30 },
   explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3, carefulSeconds: 20 },
   health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
   combat: {

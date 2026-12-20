@@ -18,6 +18,7 @@ import { t as mk } from "./markup";
 import { type MenuOption } from "./menus";
 import { mod } from "./rng";
 import { AreaState, Out } from "./state";
+import { statusMod } from "./statuses";
 import type { AreaDef, Entity, Finds } from "./types";
 
 export type Tier = "easy" | "medium" | "hard";
@@ -45,7 +46,7 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
 export const RESOURCES: Record<string, { words: string[]; label: string; finds: { template: string; tier: Tier }[] }> = {
   wood: { words: ["wood", "firewood", "sticks", "kindling", "timber", "logs", "log", "branches", "branch", "tree", "trees", "lumber", "planks", "plank", "boards"], label: "wood", finds: [{ template: "firewood", tier: "easy" }, { template: "plank", tier: "medium" }] },
   water: { words: ["water", "drink", "drinking water", "something to drink", "rainwater"], label: "water", finds: [{ template: "murky_water", tier: "easy" }, { template: "water_bottle", tier: "medium" }] },
-  plants: { words: ["plants", "greens", "food", "forage", "berries", "edibles", "weeds", "leaves", "mushrooms", "nettles"], label: "edible plants", finds: [{ template: "wild_greens", tier: "easy" }] },
+  plants: { words: ["plants", "greens", "food", "forage", "berries", "edibles", "weeds", "leaves", "mushrooms", "nettles"], label: "edible plants", finds: [{ template: "wild_greens", tier: "easy" }, { template: "pale_mushrooms", tier: "medium" }] },
   medicine: { words: ["medicine", "meds", "medical", "herbs", "yarrow", "first aid", "bandages"], label: "medicine", finds: [{ template: "medicinal_herbs", tier: "medium" }, { template: "bandage", tier: "hard" }] },
   metal: { words: ["metal", "scrap", "salvage", "iron", "steel"], label: "scrap metal", finds: [{ template: "scrap", tier: "easy" }, { template: "pipe", tier: "medium" }] },
   wire: { words: ["wire", "copper", "cable", "cables"], label: "wire", finds: [{ template: "wire", tier: "easy" }] },
@@ -149,8 +150,8 @@ function bump(s: AreaState, me: Entity): void {
   s.touch(me);
 }
 
-function roll(s: AreaState, me: Entity, bonus: number): number {
-  return s.rng.die(20) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
+function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
+  return s.rng.die(20) + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
 }
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
@@ -201,7 +202,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     // Hardest first: a good roll gets the better thing.
     const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
     let best = -99;
-    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB));
+    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB, now));
     const hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
     if (!hit) {
       const empty = sorted.every((c) => left(s, c.key, now) < 1);
@@ -218,7 +219,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
   const f = findsOf(a);
   let finds = 0;
   for (let i = 0; i < rolls; i++) {
-    const r = roll(s, me, careful);
+    const r = roll(s, me, careful, now);
     const tier = TIERS.find((t) => r >= DC[t] && f[t].length && left(s, `tier:${t}`, now) >= 1);
     if (!tier) continue;
     take(s, `tier:${tier}`, now);
