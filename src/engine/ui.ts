@@ -8,6 +8,7 @@ import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { AreaState } from "./state";
 import type { Entity } from "./types";
+import { gearHolding, isWorn } from "./carry";
 import { hasStatus, healingStopped, statusView, type StatusChip } from "./statuses";
 
 export interface InvItem {
@@ -45,14 +46,15 @@ export function clockText(now: number): string {
   return `Day ${Math.floor(now / (24 * HOUR)) % 1000}, ${part}`;
 }
 
-function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean): { label: string; cmd: string }[] {
+function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, canStow = false): { label: string; cmd: string }[] {
   const caps = capsOf(i);
   const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `look ${key}` }];
   if (caps.has("food")) out.unshift({ label: "Eat", cmd: `eat ${key}` });
   if (caps.has("drink")) out.unshift({ label: "Drink", cmd: `drink ${key}` });
   if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: "bandage" });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
-  if (i.armor) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
+  if (i.armor || i.wearable) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
+  if (canStow) out.push({ label: "Stow", cmd: `stow ${key}` });
   if (i.attrs?.torch && !i.attrs?.lit) out.push({ label: "Light", cmd: `light ${key}` });
   if (i.template === "note") out.unshift({ label: "Read", cmd: `read ${key}` });
   if (i.container) out.push({ label: "Look inside", cmd: `look in ${key}` });
@@ -61,7 +63,8 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean): { 
 }
 
 export function panelView(s: AreaState, me: Entity, now: number): PanelView {
-  const carried = s.contents(me.id).filter((e) => e.kind === "item");
+  const carried = s.held(me.id).filter((e) => e.kind === "item");
+  const wearing = Object.keys(me.equipment?.gear ?? {}).length > 0;
   const money = Object.values(CURRENCIES)
     .map((c) => ({ id: c.id, amount: s.countOf(me.id, c.template) }))
     .filter((m) => m.amount > 0 || m.id === "usd")
@@ -70,8 +73,9 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const groups = new Map<string, InvItem>();
   for (const i of carried) {
     if (currencyOfTemplate(i.template)) continue;
-    const wielded = eq.weapon === i.id, worn = eq.armor === i.id;
-    const label = i.name + (i.attrs?.lit ? " (burning)" : "");
+    const wielded = eq.weapon === i.id, worn = eq.armor === i.id || isWorn(me, i);
+    const bag = gearHolding(s, me, i);
+    const label = i.name + (i.attrs?.lit ? " (burning)" : "") + (bag ? ` (in ${bag.name.replace(/^(a|an|the) /, "")})` : "");
     const k = `${label}|${wielded}|${worn}`;
     const count = i.item?.qty ?? 1;
     const g = groups.get(k);
@@ -80,9 +84,12 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     groups.set(k, {
       name: label, count, key, wielded: wielded || undefined, worn: worn || undefined,
       weight: (i.item?.weight ?? 0) * count,
-      tags: [...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
+      tags: [
+        ...(i.wearable ? [`+${i.wearable.carry} carry`, ...(i.wearable.quick ? ["quick"] : [])] : []),
+        ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
+      ],
       wear: wearText(i) || undefined,
-      actions: actionsFor(i, key, wielded, worn),
+      actions: actionsFor(i, key, wielded, worn, wearing && !bag && !worn && !wielded && !currencyOfTemplate(i.template)),
     });
   }
   const items = [...groups.values()].sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));

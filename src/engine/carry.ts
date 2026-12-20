@@ -1,0 +1,57 @@
+/**
+ * Carrying gear: backpacks, satchels, belts, pouches, holsters.
+ *
+ * Gear is a container you wear in a body slot (one per slot). Worn, it adds to how much you can
+ * carry, and what's inside is at hand (no need to take it out first). Some gear only takes
+ * certain things (a holster takes a pistol, a tool belt takes tools). Quick gear (belts,
+ * holsters, bandoliers) keeps things ready in a fight; getting something out of a pack in a
+ * fight costs you a moment.
+ */
+import { capsOf, isCapability } from "./capabilities";
+import type { AreaState } from "./state";
+import type { Entity, GearSlot } from "./types";
+
+export const SLOT_NAMES: Record<GearSlot, string> = {
+  back: "on your back", shoulder: "over your shoulder", waist: "around your waist", chest: "across your chest", hip: "on your hip",
+};
+
+/** Gear someone is wearing. */
+export function wornGear(s: AreaState, e: Entity): Entity[] {
+  return Object.values(e.equipment?.gear ?? {}).map((id) => s.get(id)).filter((g): g is Entity => !!g && g.loc.in === e.id);
+}
+
+export function isWorn(e: Entity, item: Entity): boolean {
+  return Object.values(e.equipment?.gear ?? {}).includes(item.id);
+}
+
+export function carryBonus(s: AreaState, e: Entity): number {
+  return wornGear(s, e).reduce((n, g) => n + (g.wearable?.carry ?? 0), 0);
+}
+
+/** Everything at hand: what you hold, plus what's in the gear you wear. */
+export function atHand(s: AreaState, e: Entity): Entity[] {
+  return s.held(e.id);
+}
+
+/** Why this item won't go in that gear, or undefined if it fits the gear's rules (not its space). */
+export function gearRefuses(bag: Entity, item: Entity): string | undefined {
+  const holds = bag.wearable?.holds;
+  if (item.wearable && item.container) return `You can't put ${item.name} in ${bag.name}; wear it instead.`;
+  if (!holds?.length) return undefined;
+  const caps = capsOf(item);
+  const ok = holds.some((h) => (h === "small" ? (item.item?.weight ?? 0) <= 1 : isCapability(h) ? caps.has(h) : item.template === h));
+  return ok ? undefined : `${bag.name.replace(/^./, (c) => c.toUpperCase())} only takes ${bag.wearable?.holdsLabel ?? holds.join(" or ")}.`;
+}
+
+/** The worn gear an item is in, if any. */
+export function gearHolding(s: AreaState, e: Entity, item: Entity): Entity | undefined {
+  const bag = item.loc.in ? s.get(item.loc.in) : undefined;
+  return bag && isWorn(e, bag) ? bag : undefined;
+}
+
+/** Best worn gear to stow an item in (for 'stow'): the most specific that has room. */
+export function gearFor(s: AreaState, e: Entity, item: Entity): Entity | undefined {
+  const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
+  const fits = wornGear(s, e).filter((g) => g.id !== item.id && !gearRefuses(g, item) && s.carried(g.id) + w <= (g.container?.capacity ?? 0));
+  return fits.sort((a, b) => Number(!!b.wearable?.holds) - Number(!!a.wearable?.holds) || (b.container!.capacity - s.carried(b.id)) - (a.container!.capacity - s.carried(a.id)))[0];
+}

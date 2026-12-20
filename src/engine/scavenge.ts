@@ -27,14 +27,14 @@ export const DC: Record<Tier, number> = { easy: 6, medium: 13, hard: 18 };
 
 /** Default finds by loot tag. Areas can override any tier with `finds`. */
 export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" | "hard">>> = {
-  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "canned_food", "matches", "duct_tape", "nails"], hard: ["lighter", "flashlight", "backpack"] },
+  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "canned_food", "matches", "duct_tape", "nails"], hard: ["lighter", "flashlight", "backpack", "satchel"] },
   scrap: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
-  tools: { easy: ["nails", "wire", "scrap"], medium: ["rope", "pipe", "oil_can", "duct_tape"], hard: ["crowbar", "lockpick", "shovel"] },
-  supplies: { easy: ["rag", "paper", "canned_food"], medium: ["water_bottle", "bandage", "tarp", "matches"], hard: ["backpack", "flashlight"] },
+  tools: { easy: ["nails", "wire", "scrap"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch"], hard: ["crowbar", "lockpick", "shovel", "tool_belt"] },
+  supplies: { easy: ["rag", "paper", "canned_food", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack"], hard: ["hiking_pack", "flashlight"] },
   medical: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage"] },
   food: { easy: ["grain", "canned_food"], medium: ["jerky", "canned_food", "cooking_fat"], hard: ["jerky"] },
   electronics: { easy: ["wire", "scrap"], medium: ["filter_cartridge", "duct_tape"], hard: ["flashlight"] },
-  weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm"], hard: ["crowbar", "ammo_9mm"] },
+  weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm", "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack"] },
   water: { easy: ["murky_water"], medium: ["water_bottle", "fishing_line"], hard: ["fishing_line"] },
   wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs"], hard: ["flint"] },
   fuel: { easy: ["firewood", "scrap"], medium: ["oil_can", "cooking_fat"], hard: ["fuel_can"] },

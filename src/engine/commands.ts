@@ -17,6 +17,7 @@ import { feel, mindLine, moodWord, onHurt, setGoal } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
+import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
@@ -95,8 +96,9 @@ function visible(s: AreaState, me: Entity): Entity[] {
   return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online));
 }
 
+/** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
 function carriedBy(s: AreaState, me: Entity): Entity[] {
-  return s.contents(me.id);
+  return atHand(s, me);
 }
 
 function describeEntityState(s: AreaState, e: Entity, now: number): string {
@@ -572,15 +574,22 @@ const look: Handler = (s, me, args, ctx) => {
 };
 
 const inventory: Handler = (s, me) => {
-  const items = carriedBy(s, me);
+  const items = s.contents(me.id);
   if (!items.length) return say("You're carrying nothing.", me);
   const eq = me.equipment ?? {};
-  const lines = stackLabels(items.map((i) => {
+  const gear = wornGear(s, me);
+  const loose = items.filter((i) => !isWorn(me, i));
+  const lines = stackLabels(loose.map((i) => {
     const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.armor ? " (worn)" : "";
     return `${itemLabel(i)}${tag}`;
   })).map((l) => `  ${l}`);
+  const gearLines = gear.flatMap((g) => {
+    const inside = s.contents(g.id);
+    const head = `  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (+${g.wearable!.carry} carry; ${s.carried(g.id).toFixed(1)}/${g.container?.capacity ?? 0} inside${g.wearable!.quick ? ", quick to reach" : ""}):`;
+    return [head, ...(inside.length ? stackLabels(inside.map((i) => itemLabel(i))).map((l) => `      ${l}`) : ["      (empty)"])];
+  });
   const w = s.carried(me.id).toFixed(1);
-  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${lines.join("\n")}`, me);
+  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines].join("\n")}${gear.length ? "" : "\n(A backpack, satchel or belt, worn, lets you carry more: 'wear backpack'.)"}`, me);
 };
 
 function statusLine(s: AreaState, me: Entity, now: number): string {
@@ -1210,13 +1219,17 @@ const put: Handler = (s, me, args, { now }) => {
   if (!m) return say("Put what where? 'put <item> in <container>'", me);
   const c = s.find(m[2]!, [...carriedBy(s, me), ...visible(s, me)]);
   if (!c?.container) return say("You can't put things in that.", me);
+  if (c.loc.in && c.loc.in !== me.id && gearHolding(s, me, c)) return say(`${capitalize(c.name)} is inside your gear; take it out first.`, me);
   if (c.container.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
   if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
-  const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id) : [s.find(m[1]!, carriedBy(s, me))].filter((x): x is Entity => !!x);
-  if (!items.length) return say("You aren't carrying that.", me);
+  const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id && i.loc.in === me.id && !isWorn(me, i) && !gearRefuses(c, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.armor) : [s.find(m[1]!, carriedBy(s, me).filter((i) => i.id !== c.id))].filter((x): x is Entity => !!x);
+  if (!items.length) return say(m[1] === "all" ? `Nothing else of yours fits in ${c.name}.` : "You aren't carrying that.", me);
   const out = new Out();
   for (const i of items) {
-    if (i.id === c.id) continue;
+    if (i.id === c.id || i.loc.in === c.id) continue;
+    if (isWorn(me, i)) { out.to(me.id, `You're wearing ${i.name}; take it off first.`); continue; }
+    const no = gearRefuses(c, i);
+    if (no) { out.to(me.id, no); continue; }
     const w = (i.item?.weight ?? 0) * (i.item?.qty ?? 1) + s.carried(i.id);
     if (s.carried(c.id) + w > c.container.capacity) {
       out.to(me.id, `${capitalize(c.name)} is full.`);
@@ -1228,6 +1241,28 @@ const put: Handler = (s, me, args, { now }) => {
     out.to(me.id, `You put ${itemLabel(i)} in ${c.name}.`).room(`${me.name} puts ${itemLabel(i)} in ${c.name}.`, me.id);
     out.event({ type: "put", at: now, actor: me.id, target: i.id, text: `${me.name} put ${i.name} in ${c.name}` });
   }
+  return out;
+};
+
+/** Pack something into the gear you're wearing: the most fitting bag with room. */
+const stow: Handler = (s, me, args, { now }) => {
+  if (!wornGear(s, me).length) return say("You aren't wearing anything to stow things in. 'wear' a backpack, satchel or belt.", me);
+  const a = args.trim();
+  if (!a) return ask(me, "stow", "Stow what?", args, namesOf(s.contents(me.id).filter((i) => !isWorn(me, i))));
+  const loose = s.contents(me.id).filter((i) => !isWorn(me, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.armor && (a !== "all" || !currencyOfTemplate(i.template)));
+  const items = a === "all" || a === "everything" ? loose : [s.find(a, loose)].filter((x): x is Entity => !!x);
+  if (!items.length) return say(a === "all" ? "Everything's already packed (or in use)." : "You aren't holding that (loose).", me);
+  const out = new Out();
+  const packed: string[] = [];
+  for (const i of items) {
+    const g = gearFor(s, me, i);
+    if (!g) { out.to(me.id, `No room for ${itemLabel(i)} in your gear.`); continue; }
+    i.loc = { in: g.id };
+    s.touch(i);
+    packed.push(`${itemLabel(i)} in ${g.name}`);
+    out.event({ type: "put", at: now, actor: me.id, target: i.id, text: `${me.name} stowed ${i.name} in ${g.name}` });
+  }
+  if (packed.length) out.to(me.id, `You stow ${packed.join(", ")}.`);
   return out;
 };
 
@@ -1273,20 +1308,56 @@ function giftMood(s: AreaState, me: Entity, t: Entity, i: Entity, now: number): 
   return out.to(me.id, `${capitalize(t.name)} seems ${moodWord(t.npc.mind!.mood)} about that.`);
 }
 
-const wield: Handler = (s, me, args, { now }, verb) => {
+const wield: Handler = (s, me, args, { now, realNow }, verb) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return say("You aren't carrying that.", me);
+  if (i.wearable && !(i.weapon && verb === "wield")) return wearGear(s, me, i, now);
   const slot = i.weapon && verb !== "wear" ? "weapon" : i.armor ? "armor" : undefined;
+  let dug = "";
+  if (slot) {
+    // Out of a bag and into your hands. From a pack, in a fight, that takes a moment.
+    const bag = gearHolding(s, me, i);
+    if (bag) {
+      i.loc = { in: me.id };
+      s.touch(i);
+      if (!bag.wearable?.quick && inFight(s, me, now)) {
+        (me.attrs ??= {}).lastAttackAt = realNow;
+        s.touch(me);
+        dug = `You dig ${i.name} out of ${bag.name}. `;
+      }
+    }
+  }
   if (!slot) return say(`You can't ${verb} ${i.name}.`, me);
   me.equipment = { ...me.equipment, [slot]: i.id };
   s.touch(me);
   const v = slot === "weapon" ? "wield" : "put on";
-  return new Out().to(me.id, `You ${v} ${i.name}.`).room(`${me.name} ${slot === "weapon" ? "wields" : "puts on"} ${i.name}.`, me.id)
+  return new Out().to(me.id, `${dug}You ${v} ${i.name}.`).room(`${me.name} ${slot === "weapon" ? "wields" : "puts on"} ${i.name}.`, me.id)
     .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} equipped ${i.name}` });
 };
 
+/** Put on a backpack, belt or holster: one per body slot. */
+function wearGear(s: AreaState, me: Entity, i: Entity, now: number): Out {
+  const slot = i.wearable!.slot;
+  if (isWorn(me, i)) return say(`You're already wearing ${i.name}.`, me);
+  const cur = me.equipment?.gear?.[slot] ? s.get(me.equipment.gear[slot]) : undefined;
+  if (cur && cur.loc.in === me.id) return say(`You're already wearing ${cur.name} ${SLOT_NAMES[slot]}. 'remove ${cur.keywords[0]}' first.`, me);
+  i.loc = { in: me.id };
+  me.equipment = { ...me.equipment, gear: { ...me.equipment?.gear, [slot]: i.id } };
+  s.touch(i);
+  s.touch(me);
+  const w = i.wearable!;
+  return new Out().to(me.id, `You put on ${i.name} ${SLOT_NAMES[slot]}. (+${w.carry} carrying capacity, now ${s.capacity(me)}${w.holds ? `; it takes ${w.holdsLabel ?? "certain things"}` : ""}. 'stow <item>' to pack things into your gear.)`)
+    .room(`${me.name} puts on ${i.name}.`, me.id)
+    .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} put on ${i.name}` });
+}
+
 const unequip: Handler = (s, me, args) => {
   const i = s.find(args.trim(), carriedBy(s, me));
+  if (i && isWorn(me, i)) {
+    s.unequipIfNeeded(me.id, i.id);
+    const over = s.carried(me.id) > s.capacity(me);
+    return new Out().to(me.id, `You take off ${i.name} and carry it.${over ? " " + mk("warn", `That's more than you can manage (${s.carried(me.id).toFixed(1)}/${s.capacity(me)}). Drop something or put it back on.`) : ""}`);
+  }
   if (!i || (me.equipment?.weapon !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
   s.unequipIfNeeded(me.id, i.id);
   return new Out().to(me.id, `You stop using ${i.name}.`);
@@ -2157,6 +2228,8 @@ const HELP = `Commands:
              tell <name> <msg> (anywhere), who, mail (inbox), mail send <name> <subject>: <msg>, mail read <n>
   Items:     get/take <item> [from <container>], get all, drop <item>, put <item> in <container>,
              give <item> to <name>, wield <weapon>, wear <armor>, remove <item>, eat <food>, drink <drink>
+  Bags:      wear <backpack/satchel/belt/holster> to carry more (one per slot: back, shoulder, waist, chest, hip),
+             stow <item> (or 'stow all') packs things into what you wear; what's in worn gear is at hand
   Fighting:  attack/kill <target>, subdue <target> (knock out), tie <target>, untie <target>, flee
              stab / slash / bash / shoot / punch / kick <target>, throw <item> at <target>
              stance defensive|normal|aggressive, trip <target> (knock them down; 'stand' to get up)
@@ -2189,6 +2262,7 @@ export const COMMANDS: Record<string, Handler> = {
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
   get: take, take, pick: take, drop, put, give,
+  stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
   ...Object.fromEntries(Object.keys(STYLE_VERBS).map((v) => [v, attackCmd])),

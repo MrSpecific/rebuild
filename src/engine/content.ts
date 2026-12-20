@@ -125,9 +125,71 @@ export const TEMPLATES: Record<string, Template> = {
     item: { weight: 40, value: 150, liftPeople: 2 },
     attrs: { tags: ["power"] },
   },
+  // Carrying gear: 'wear' it to carry more (see carry.ts). One per body slot.
   backpack: {
-    kind: "item", name: "a canvas backpack", keywords: ["backpack", "pack", "bag"],
-    desc: "Many pockets.", item: { weight: 1, value: 12 }, container: { capacity: 20 },
+    kind: "item", name: "a canvas backpack", keywords: ["backpack", "pack", "bag", "canvas"],
+    desc: "Many pockets. Worn, it lets you carry a good deal more.", item: { weight: 1, value: 12 }, container: { capacity: 20 },
+    wearable: { slot: "back", carry: 14 },
+  },
+  school_bag: {
+    kind: "item", name: "a kid's school backpack", keywords: ["backpack", "school", "bag", "schoolbag", "pack"],
+    desc: "Bright plastic cartoon print, one strap mended with wire. Better than nothing.", item: { weight: 0.5, value: 6 }, container: { capacity: 10 },
+    wearable: { slot: "back", carry: 8 },
+  },
+  hiking_pack: {
+    kind: "item", name: "a hiking pack", keywords: ["pack", "hiking", "backpack", "rucksack"],
+    desc: "A framed pack with a hip belt that takes the weight off your shoulders.", item: { weight: 2, value: 35 }, container: { capacity: 30 },
+    wearable: { slot: "back", carry: 22 },
+  },
+  military_rucksack: {
+    kind: "item", name: "a military rucksack", keywords: ["rucksack", "military", "ruck", "pack", "backpack"],
+    desc: "Olive drab, MOLLE webbing, built to haul a soldier's whole life.", item: { weight: 3, value: 60 }, container: { capacity: 40 },
+    wearable: { slot: "back", carry: 30 },
+  },
+  satchel: {
+    kind: "item", name: "a leather satchel", keywords: ["satchel", "bag", "shoulder bag", "leather"],
+    desc: "A scuffed leather bag on a long strap.", item: { weight: 0.8, value: 10 }, container: { capacity: 10 },
+    wearable: { slot: "shoulder", carry: 6 },
+  },
+  rag_satchel: {
+    kind: "item", name: "a rag sling bag", keywords: ["sling", "bag", "satchel", "rag"],
+    desc: "Rags knotted into a bag on a rope strap. It holds.", item: { weight: 0.5, value: 3 }, container: { capacity: 6 },
+    wearable: { slot: "shoulder", carry: 4 },
+  },
+  belt_pouch: {
+    kind: "item", name: "a belt pouch", keywords: ["pouch", "belt pouch", "belt"],
+    desc: "A canvas pouch on a web belt, for small things you want at hand.", item: { weight: 0.3, value: 6 }, container: { capacity: 3 },
+    wearable: { slot: "waist", carry: 2, quick: true, holds: ["small"], holdsLabel: "small things (weight 1 or less)" },
+  },
+  hide_pouch: {
+    kind: "item", name: "a hide pouch", keywords: ["pouch", "hide", "belt"],
+    desc: "A rawhide pouch laced to a cord belt.", item: { weight: 0.3, value: 4 }, container: { capacity: 3 },
+    wearable: { slot: "waist", carry: 2, quick: true, holds: ["small"], holdsLabel: "small things (weight 1 or less)" },
+  },
+  tool_belt: {
+    kind: "item", name: "a tool belt", keywords: ["tool belt", "belt", "toolbelt"],
+    desc: "A carpenter's belt with loops and pockets for tools.", item: { weight: 0.8, value: 18 }, container: { capacity: 8 },
+    wearable: { slot: "waist", carry: 5, quick: true, holds: ["pry", "hammer", "blade", "dig", "light", "ignite", "write", "repair", "unlock", "lubricant", "binding"], holdsLabel: "tools" },
+  },
+  bandolier: {
+    kind: "item", name: "an ammo bandolier", keywords: ["bandolier", "ammo belt", "belt"],
+    desc: "Loops for rounds, worn across the chest.", item: { weight: 0.5, value: 15 }, container: { capacity: 4 },
+    wearable: { slot: "chest", carry: 3, quick: true, holds: ["ammo"], holdsLabel: "ammunition" },
+  },
+  chest_rig: {
+    kind: "item", name: "a chest rig", keywords: ["rig", "chest rig", "vest"],
+    desc: "A webbing rig of pouches: magazines, a first-aid kit, a radio, whatever fits.", item: { weight: 1, value: 45 }, container: { capacity: 8 },
+    wearable: { slot: "chest", carry: 6, quick: true, holds: ["small", "ammo", "medical"], holdsLabel: "small things, ammunition and medical supplies" },
+  },
+  holster: {
+    kind: "item", name: "a pistol holster", keywords: ["holster"],
+    desc: "A worn leather holster on a belt clip.", item: { weight: 0.3, value: 10 }, container: { capacity: 2 },
+    wearable: { slot: "hip", carry: 0, quick: true, holds: ["ranged"], holdsLabel: "a pistol" },
+  },
+  knife_sheath: {
+    kind: "item", name: "a knife sheath", keywords: ["sheath", "scabbard"],
+    desc: "A hide sheath that keeps a blade at your hip.", item: { weight: 0.2, value: 5 }, container: { capacity: 1.5 },
+    wearable: { slot: "hip", carry: 0, quick: true, holds: ["blade"], holdsLabel: "a blade" },
   },
   locker: {
     kind: "item", name: "a steel supply locker", keywords: ["locker", "stash"],
@@ -432,7 +494,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood"] },
+    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack"] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -459,6 +521,18 @@ export const RECIPES: Recipe[] = [
   {
     id: "bone_knife", keywords: ["knife", "bone"], makes: "bone_knife", uses: ["bone", "rag"],
     desc: "A bone and a rag make a bone knife (good for skinning and butchering).",
+  },
+  {
+    id: "rag_satchel", keywords: ["sling", "bag", "satchel", "sling bag"], makes: "rag_satchel", uses: ["rag", "rag", "rag"], tools: ["binding"],
+    desc: "Knot three rags into a sling bag with a rope strap (the rope is kept). Wear it to carry more.",
+  },
+  {
+    id: "hide_pouch", keywords: ["pouch", "belt pouch"], makes: "hide_pouch", uses: ["hide", "rag"], tools: ["blade"],
+    desc: "Cut a hide into a belt pouch, lined with a rag. Keeps small things at hand.",
+  },
+  {
+    id: "knife_sheath", keywords: ["sheath", "scabbard"], makes: "knife_sheath", uses: ["hide"], tools: ["blade"],
+    desc: "Cut and fold a hide into a sheath, so your knife is always at your hip.",
   },
   {
     id: "hide_vest", keywords: ["vest", "armor", "armour"], makes: "hide_vest", uses: ["hide", "hide"], tools: ["binding"],

@@ -251,8 +251,16 @@ export class AreaState {
   }
 
   /** Count of a template held (stack quantity or number of items). */
+  /** A holder's things, plus what's in the gear they wear (a bandolier's rounds, a pouch's cash). */
+  held(holder: EntityId): Entity[] {
+    const h = this.get(holder);
+    const top = this.contents(holder);
+    const gear = Object.values(h?.equipment?.gear ?? {}).filter((id) => this.get(id)?.loc.in === holder);
+    return gear.length ? [...top, ...gear.flatMap((g) => this.contents(g))] : top;
+  }
+
   countOf(holder: EntityId, templateId: string): number {
-    return this.contents(holder)
+    return this.held(holder)
       .filter((c) => c.template === templateId)
       .reduce((n, c) => n + (c.item?.qty ?? 1), 0);
   }
@@ -261,7 +269,7 @@ export class AreaState {
   consume(holder: EntityId, templateId: string, qty = 1): boolean {
     if (this.countOf(holder, templateId) < qty) return false;
     let left = qty;
-    for (const c of this.contents(holder).filter((x) => x.template === templateId)) {
+    for (const c of this.held(holder).filter((x) => x.template === templateId)) {
       if (left <= 0) break;
       const have = c.item?.qty ?? 1;
       if (c.item?.qty !== undefined && have > left) {
@@ -282,6 +290,7 @@ export class AreaState {
     if (!h?.equipment) return;
     if (h.equipment.weapon === itemId) delete h.equipment.weapon;
     if (h.equipment.armor === itemId) delete h.equipment.armor;
+    for (const [slot, id] of Object.entries(h.equipment.gear ?? {})) if (id === itemId) delete h.equipment.gear![slot as keyof typeof h.equipment.gear];
     this.touch(h);
   }
 
@@ -297,7 +306,13 @@ export class AreaState {
   capacity(e: Entity): number {
     if (e.container) return e.container.capacity;
     const str = e.stats?.str ?? 10;
-    return this.config.carry.base + str * this.config.carry.perStr;
+    // Worn carrying gear (a backpack, a tool belt) adds its bonus.
+    let gear = 0;
+    for (const id of Object.values(e.equipment?.gear ?? {})) {
+      const g = this.get(id);
+      if (g?.loc.in === e.id) gear += g.wearable?.carry ?? 0;
+    }
+    return this.config.carry.base + str * this.config.carry.perStr + gear;
   }
 
   /** Group members (other than `e`) present and awake in this area. */

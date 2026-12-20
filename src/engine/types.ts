@@ -276,6 +276,23 @@ export interface Container {
 export interface Equipment {
   weapon?: EntityId;
   armor?: EntityId;
+  /** Carrying gear worn in each body slot (a backpack on your back, a tool belt at the waist). */
+  gear?: Partial<Record<GearSlot, EntityId>>;
+}
+
+export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip";
+
+/** Carrying gear: worn in a slot, it raises how much you can carry, and holds things. */
+export interface Wearable {
+  slot: GearSlot;
+  /** Extra carrying capacity while worn. */
+  carry: number;
+  /** Things in it are at hand in a fight (a holster, a belt pouch): no digging around. */
+  quick?: boolean;
+  /** Only these fit: capabilities ("blade", "ammo"), templates, or "small" (weight 1 or less). */
+  holds?: string[];
+  /** How to say what fits: "tools", "a pistol". */
+  holdsLabel?: string;
 }
 
 export interface NpcBrain {
@@ -407,6 +424,8 @@ export interface Entity {
   food?: Food;
   container?: Container;
   equipment?: Equipment;
+  /** Carrying gear (see Wearable). Gear is also a container. */
+  wearable?: Wearable;
   npc?: NpcBrain;
   player?: PlayerProps;
   decay?: Decay;
