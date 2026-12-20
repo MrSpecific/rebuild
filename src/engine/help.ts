@@ -111,6 +111,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "fighting", title: "Fighting", blurb: "attacks, styles, defense, statuses",
     entries: [
+      { usage: "repair / fix [item]", does: "patch worn gear with duct tape, nails or wire; at a workbench it's good as new" },
+      { usage: "wield <anything heavy>", does: "fight with a makeshift weapon (a plank, a brick); it falls apart fast" },
       { usage: "attack [target]", does: "fight (also kill, hit, k); omit the name to attack your selected enemy again" },
       { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },
       { usage: "again / repeat", does: "repeat your last action in this area, including attacks, searches, cooking, and item use; the Repeat button does the same. Attacks keep the exact enemy and still respect cooldowns" },
@@ -219,7 +221,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "world", title: "The world", blurb: "scenery, puzzles, other things to do",
     entries: [
-      { usage: "pull / push / turn / oil / pry / ring / repair <thing>", does: "work things in the world (levers, doors, bells)" },
+      { usage: "pull / push / turn / oil / pry / ring <thing>", does: "work things in the world (levers, doors, bells)" },
       { usage: "<verb> <thing> with <item>", does: "use a particular tool ('pry door with pipe')" },
       { usage: "wait", does: "let a little time pass" },
       { usage: "credits", does: "where the real-world data comes from" },

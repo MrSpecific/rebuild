@@ -4,7 +4,7 @@
 import { bookmarkCommands } from "./bookmarks";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
-import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
+import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -1607,6 +1607,19 @@ const wield: Handler = (s, me, args, { now, realNow }, verb) => {
       }
     }
   }
+  if (!slot && verb !== "wear" && i.kind === "item" && !i.wearable && !i.food && (i.item?.weight ?? 0) >= 0.3 && !currencyOfTemplate(i.template ?? "")) {
+    // Anything with some heft will do in a pinch: an improvised weapon, until it falls apart.
+    const wt = i.item?.weight ?? 1;
+    const tg = (i.attrs?.tags as string[] | undefined) ?? [];
+    const sharp = tg.some((x) => x.startsWith("blade"));
+    i.weapon = { damage: wt < 1 ? "1d3" : wt < 3 ? "1d4+1" : wt < 6 ? "1d6" : "1d6+1", accuracy: wt >= 6 ? -1 : 0, styles: sharp ? ["slash", "stab"] : ["bash"] };
+    (i.attrs ??= {}).improvised = true;
+    s.touch(i);
+    me.equipment = { ...me.equipment, weapon: i.id };
+    s.touch(me);
+    return new Out().to(me.id, `You heft ${i.name} as a makeshift weapon (${i.weapon.damage}${sharp ? ", sharp" : ""}). It won't last long.`)
+      .room(`${me.name} grabs ${i.name} to fight with.`, me.id);
+  }
   if (!slot) return say(`You can't ${verb} ${i.name}.`, me);
   me.equipment = { ...me.equipment, [slot]: i.id };
   s.touch(me);
@@ -2803,6 +2816,30 @@ const breakCmd: Handler = (s, me, args, ctx) => {
   return bash(s, me, exit, barrierOn(s, exit)!, ctx.now);
 };
 
+// ---------- Repair ----------
+
+/** 'repair pipe': duct tape, nails or wire patch worn gear up; at a workbench, good as new. */
+const repairCmd: Handler = (s, me, args, ctx) => {
+  const q = args.trim().replace(/^(?:my|the)\s+/i, "").split(/\s+with\s+/i)[0]!;
+  const worn = carriedBy(s, me).filter((e) => ((e.attrs?.worn as number | undefined) ?? 0) > 0 && maxDurability(e));
+  const it = q ? s.find(q, carriedBy(s, me)) : worn[0];
+  if (!it) return say(q ? `You aren't carrying "${q}".` : "Nothing you carry needs fixing.", me);
+  const max = maxDurability(it);
+  const used = (it.attrs?.worn as number | undefined) ?? 0;
+  if (!max || used <= 0) return say(`${capitalize(shortName(it))} doesn't need fixing.`, me);
+  const fix = toolsFor(s, me, "repair").filter((x) => x !== it).sort((a, b) => toolQuality(b, "repair") - toolQuality(a, "repair"))[0];
+  if (!fix) return say(needText(s, me, "repair", `fix ${shortName(it)}`), me);
+  const bench = s.here().some((e) => e.template === "workbench");
+  const back = bench ? used : Math.min(used, Math.ceil(max * 0.15 * toolQuality(fix, "repair")));
+  it.attrs!.worn = used - back;
+  s.touch(it);
+  const out = new Out();
+  if ((fix.item?.qty ?? 1) > 1 || maxDurability(fix)) wear(s, me, fix, out);
+  else s.consume(me.id, fix.template!, 1) || s.remove(fix.id);
+  return out.to(me.id, `You patch up ${shortName(it)} with ${shortName(fix)}${bench ? " at the workbench. Good as new" : ""}. (${wearText(it)})`)
+    .room(`${me.name} repairs ${it.name}.`, me.id);
+};
+
 // ---------- Writing ----------
 
 const writeHandler: Handler = (s, me, args, ctx, verb) => {
@@ -2890,6 +2927,7 @@ export const COMMANDS: Record<string, Handler> = {
   hunt, track: hunt, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
+  repair: repairCmd, fix: repairCmd, mend: repairCmd, patch: repairCmd,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
   cook, roast: cook, grill: cook, brew,
@@ -2917,7 +2955,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
@@ -3040,7 +3078,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     if (!verb || !STRONG_SCENE_VERBS.has(verb)) return undefined;
     const opts = scenery.flatMap((sc) => (verb === "read" ? (sc.read ? [sc] : []) : actionsOf(s, me, sc, verb).length ? [sc] : []))
       .map((sc) => ({ label: `${capitalize(w)} ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `${w} ${sceneKey(sc)}` }));
-    if (!opts.length) return say(`There's nothing here to ${w}.`, me);
+    if (!opts.length) return verb === "repair" ? undefined : say(`There's nothing here to ${w}.`, me);
     return new Out().to(me.id, showMenu(me, { title: `${capitalize(w)} what?`, options: opts }));
   }
   const sc = findScenery(s, rest);

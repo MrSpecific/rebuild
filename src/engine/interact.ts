@@ -71,16 +71,30 @@ export function needText(s: AreaState, me: Entity, need: string, toDo: string): 
   return msg;
 }
 
+/** Uses (or hits) before an item gives out. Weapons and armor wear in a fight even without a set durability. */
+export function maxDurability(item: Entity): number | undefined {
+  const set = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
+  if (set) return set;
+  if (item.attrs?.improvised) return DURABILITY.improvised;
+  if (item.weapon || TEMPLATES[item.template ?? ""]?.weapon) return DURABILITY.weapon;
+  if (item.armor || TEMPLATES[item.template ?? ""]?.armor) return DURABILITY.armor;
+  return undefined;
+}
+
+/** Defaults for weapons and armor that don't set their own durability (hits dealt, hits soaked). */
+export const DURABILITY = { weapon: 120, armor: 150, improvised: 12 };
+
 /** Use up a bit of an item. Returns true if it broke. */
 export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1): boolean {
-  const max = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
+  const max = maxDurability(item);
   if (!max) return false;
   const attrs = (item.attrs ??= {});
   const worn = ((attrs.worn as number | undefined) ?? 0) + uses;
   attrs.worn = worn;
   s.touch(item);
   if (worn < max) {
-    if (max - worn === 1) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer.`));
+    const warnAt = Math.max(1, Math.round(max * 0.1));
+    if (max - worn === warnAt) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer${item.weapon || item.armor ? " ('repair' it with duct tape, nails or wire)" : ""}.`));
     return false;
   }
   if (me.equipment?.weapon === item.id) delete me.equipment.weapon;
@@ -89,13 +103,14 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
     item.item!.qty! -= 1;
     attrs.worn = 0;
   } else s.remove(item.id);
-  out.to(me.id, mk("bad", `Your ${shortName(item)} ${/s$/.test(shortName(item)) ? "are" : "is"} used up.`));
+  const broke = item.weapon || item.armor ? (/s$/.test(shortName(item)) ? "break" : "breaks") : (/s$/.test(shortName(item)) ? "are used up" : "is used up");
+  out.to(me.id, mk("bad", `Your ${shortName(item)} ${broke}${item.weapon || item.armor ? "!" : "."}`));
   return true;
 }
 
 /** "3/8 uses left" for look and inventory. */
 export function wearText(item: Entity): string {
-  const max = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
+  const max = maxDurability(item);
   if (!max) return "";
   const left = max - ((item.attrs?.worn as number | undefined) ?? 0);
   return `${left}/${max} uses left`;
