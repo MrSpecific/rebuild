@@ -2,6 +2,7 @@
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
+import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
@@ -651,7 +652,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (w) lines.push(mk("sys", `Worn: ${w}.`));
     if (t.attrs?.text) lines.push(`Written on it: "${t.attrs.text}"`);
   }
-  if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t));
+  if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t), wildlifeDetails(t, now));
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
   return say(lines.join("\n"), me);
@@ -1010,8 +1011,8 @@ const throwCmd: Handler = (s, me, args, ctx) => {
   out.merge(attack(s, me, t, now, { thrown: item }));
   if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
     if (t.npc?.skittish && s.rng.next() < s.config.hunting.preyBoltChance) {
-      out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
-      s.remove(t.id);
+      if (wildlifeProfile(t)) out.merge(scatterWildlife(s, t, now, realNow, me));
+      else { out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`); s.remove(t.id); }
     } else if (!t.npc?.skittish) out.merge(npcTurn(s, t, now, realNow));
   }
   return out;
@@ -1070,12 +1071,14 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
     if (!live.length) {
       return out.to(me.id, "You find old tracks, but this area has been hunted out. Give it a few days and the animals will come back.");
     }
+    const available = live.filter(({ i }) => wildlifeSlots(s, i, now) > 0);
+    if (!available.length) return out.to(me.id, "You find signs, but the animals are out of reach or already nearby. Try 'tracks', 'scan', or following a trail to another area.");
     const help = s.groupmatesHere(me).length;
     if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help < s.config.hunting.trackDc) {
       practice(s, me, "survival", now, out, false);
       return out.to(me.id, `You follow tracks for a while${help ? " with your group" : ""}, but lose them. Try again.`);
     }
-    const pick = s.rng.pick(live)!;
+    const pick = s.rng.pick(available)!;
     t = s.spawn(pick.sp.template, { area: s.area.id }, now);
     t.npc!.spawnedBy = `${s.area.id}:${pick.i}`;
     beginConcealment(s, me, "sneaking", now);
@@ -1099,6 +1102,8 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
   }
   return attackEntity(s, me, t, ctx, "hunt");
 };
+
+const tracks: Handler = (s, me, args, { now }) => trackWildlife(s, me, args, now);
 
 const carve: Handler = (s, me, args, { now }, verb) => {
   const v = verb === "skin" ? "skin" : "butcher";
@@ -1931,9 +1936,12 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   // The target reacts if it can.
   if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
     if (t.npc?.skittish && !stalked && s.rng.next() < s.config.hunting.preyBoltChance) {
-      out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
-      out.event({ type: "despawn", at: now, target: t.id, text: `${t.name} escaped` });
-      s.remove(t.id);
+      if (wildlifeProfile(t)) out.merge(scatterWildlife(s, t, now, realNow, me));
+      else {
+        out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
+        out.event({ type: "despawn", at: now, target: t.id, text: `${t.name} escaped` });
+        s.remove(t.id);
+      }
     } else if (!t.npc?.skittish) {
       out.merge(npcTurn(s, t, now, realNow));
     }
@@ -3242,7 +3250,7 @@ export const COMMANDS: Record<string, Handler> = {
   trip, sweep: trip, encourage, cheer: encourage, rally: encourage,
   search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
   chop, cut: chop, fell: chop, split: chop, hack: chop, saw: chop, stop, cancel: stop,
-  hunt, track: hunt, stalk: hunt,
+  hunt, track: tracks, tracks, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
   services, service: services,
@@ -3270,11 +3278,11 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
-  [pet, "animals"],
+  [pet, "animals"], [tracks, "wildlifeSigns"],
   [talk, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
@@ -3370,6 +3378,7 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     ...(radioSet.charge < 100 && s.countOf(me.id, "radio_battery") > 0 ? ["battery"] : [])] : [];
   const recipes = RECIPES.map((r) => ({ label: `${TEMPLATES[r.makes]?.name ?? r.id}`, fill: r.keywords[0]! }));
   return {
+    wildlifeSigns: wildlifeTrackOptions(s, now),
     serviceProviders: handles(serviceProviders(s, me, now), e => capitalize(e.name)),
     serviceOptions: serviceCompletions(s, me, now),
     people: [...people.filter((_, i) => isPerson(living.filter((e) => isAwake(e, now))[i]!)), ...sceneryPeople],

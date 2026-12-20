@@ -15,6 +15,7 @@ import { advance, onWildlifeKilled } from "./sim";
 import { rememberRecent, retargetAfterDeath } from "./actions";
 import { offerLoot } from "./loot";
 import { radioEncounters } from "./radio-encounters";
+import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -197,6 +198,9 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   }
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id) || npc.loc.area !== state.area.id) continue;
+    if (out.transfers.some(t => t.entity === npc.id)) continue;
+    const animalTurn = wildlifeTurn(state, npc, now, realNow);
+    if (animalTurn) { out.merge(animalTurn); continue; }
     const thought = think(state, npc, now, realNow);
     out.merge(thought);
     if (thought.transfers.some((t) => t.entity === npc.id)) continue;
@@ -212,7 +216,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   const out = advance(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);
-  if (who?.kind === "npc") onArrive(state, who);
+  if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
   return postprocess(state, out);
 }

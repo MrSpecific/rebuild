@@ -307,7 +307,8 @@ describe("combat", () => {
   });
 
   it("paces NPC attacks: a warning first, then at most one attack per cooldown", () => {
-    const s = area("pharmacy", scripted([20]));
+    // Exercise the combat scheduler independently of species-specific territorial decisions.
+    const s = area("pharmacy", scripted([20]), withConfig({ minds: { enabled: false } }));
     const a = player(s, "Ana");
     a.stats!.hp = a.stats!.maxHp = 999;
     const dog = npcs(s, "feral_dog")[0]!;

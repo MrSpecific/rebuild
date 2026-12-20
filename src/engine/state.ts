@@ -7,6 +7,7 @@ import type { PartyBook } from "./parties";
 import type { Gift, PlayerTrade } from "./trade";
 import type { GmPending } from "./gm";
 import type { Writing } from "./writing";
+import type { WildlifeSign } from "./wildlife";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
 import { TEMPLATES } from "./content";
@@ -35,6 +36,7 @@ export class AreaState {
   dayPhase?: string;
   /** Shared game-time limits for noise reactions and incidental encounters. */
   interactionClock: Record<string, number> = {};
+  wildlifeSigns: WildlifeSign[] = [];
   /** Neighbouring area names, for exit listings. Filled by the host when known. */
   neighbourNames: Record<string, string> = {};
   /** Neighbouring areas that are safe (hostile NPCs won't wander in). */
@@ -86,6 +88,7 @@ export class AreaState {
   initialized = false;
 
   meta(): {
+    wildlifeSigns?: WildlifeSign[];
     interactionClock?: Record<string, number>;
     dayPhase?: string;
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
@@ -94,6 +97,7 @@ export class AreaState {
     gmPending?: GmPending[]; lastOccupiedAt?: number;
   } {
     return {
+      wildlifeSigns: this.wildlifeSigns,
       interactionClock: this.interactionClock,
       dayPhase: this.dayPhase,
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
@@ -105,6 +109,7 @@ export class AreaState {
 
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
     if (!m) return;
+    this.wildlifeSigns = (m.wildlifeSigns ?? []).slice(-24);
     this.dayPhase = m.dayPhase;
     this.interactionClock = m.interactionClock ?? {};
     this.spawnClock = m.spawnClock ?? {};

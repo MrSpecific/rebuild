@@ -8,6 +8,7 @@ import { offerLoot } from "./loot";
 import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { encounterPool } from "./npc-encounters";
+import { scatterWildlife, wildlifeProfile } from "./wildlife";
 import { practice, skillBonus, skillLevel } from "./progression";
 import { attitudeOf, refusingGifts, rememberPet } from "./relationships";
 import { mod } from "./rng";
@@ -70,7 +71,7 @@ export function petAnimal(s: AreaState, me: Entity, animal: Entity, now: number,
   } else {
     mind.fear = Math.min(100, mind.fear + 35);
     out.to(me.id, `${capitalize(animal.name)} shies away from your hand and tries to run.`);
-    out.merge(fleeThreat(s, animal, now, realNow));
+    out.merge(wildlifeProfile(animal) ? scatterWildlife(s, animal, now, realNow, me) : fleeThreat(s, animal, now, realNow));
   }
   out.event({ type: "emote", at: now, actor: me.id, target: animal.id, text: `${me.name} tried to pet ${animal.name}`, data: { interaction: "pet", accepted: accepts } });
   return out;
@@ -113,6 +114,7 @@ export function reactToShout(s: AreaState, me: Entity, now: number, realNow: num
   if (!isAlive(me) || !isAwake(me, now) || cooling(s.interactionClock.noise, now, WORLD_ACTIONS.noiseInterval)) return out;
   s.interactionClock.noise = now;
   for (const npc of s.here().filter(e => e.npc && responsive(e, now))) {
+    if (out.transfers.some(t => t.entity === npc.id)) continue;
     if (isAnimal(npc)) {
       if (attitudeOf(npc, me) === "friendly" || npc.npc!.owner) continue;
       const mind = ensureMind(s, npc, now), personality = profileOf(npc).personality;
@@ -121,7 +123,7 @@ export function reactToShout(s: AreaState, me: Entity, now: number, realNow: num
       if (s.rng.next() < scare) {
         mind.fear = Math.min(100, mind.fear + 35); s.touch(npc);
         out.to(me.id, `${capitalize(npc.name)} startles at your shout.`);
-        out.merge(fleeThreat(s, npc, now, realNow));
+        out.merge(wildlifeProfile(npc) ? scatterWildlife(s, npc, now, realNow, me) : fleeThreat(s, npc, now, realNow));
       } else if (attitudeOf(npc, me) === "hostile") alarm(s, npc, me, now, realNow, out);
     } else if (attitudeOf(npc, me) === "hostile") {
       const hearing = 0.25 + skillLevel(s, npc, "hearing") * 0.06 + profileOf(npc).personality.aggression * 0.3;
@@ -136,6 +138,7 @@ export function observeArea(s: AreaState, me: Entity, now: number, realNow: numb
   const out = new Out();
   if (cooling(me.attrs?.observedAt, now, WORLD_ACTIONS.observeInterval)) return out.to(me.id, "You haven't noticed anything new yet. Give the surroundings a little time, or try 'search'.");
   if ((me.needs?.energy ?? 100) < WORLD_ACTIONS.observeEnergy) return out.to(me.id, "You're too tired to focus on the surroundings. Rest first.");
+  if (s.wildlifeSigns.length || s.here().some(e => wildlifeProfile(e))) out.to(me.id, "There may be animal signs here. 'tracks' examines them without attacking.");
   (me.attrs ??= {}).observedAt = now;
   if (me.needs) me.needs.energy = Math.max(0, (me.needs.energy ?? 100) - WORLD_ACTIONS.observeEnergy);
   s.touch(me);

@@ -10,7 +10,8 @@ import { ZONES, getArea } from "../src/world/world";
 
 const T0 = 1_000 * HOUR;
 function setup() {
-  const s = new AreaState(getArea("fields")!, withConfig(), mulberry32(2));
+  // Keep weapon-wear checks independent of prey escaping through real exits.
+  const s = new AreaState(getArea("fields")!, withConfig({ hunting: { preyBoltChance: 0 } }), mulberry32(2));
   s.zones = ZONES;
   initArea(s, T0);
   for (const e of s.here()) if (e.kind === "npc") s.remove(e.id);

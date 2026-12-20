@@ -196,6 +196,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "cook [food | all]", does: "cook individual raw meat, fish, or potatoes at a fire" },
       { usage: "brew <coffee | tea | ingredient>, brew recipes", does: "at a fire, use one ingredient serving and filtered water to make two cups; try 'brew coffee beans'" },
       { usage: "hunt [animal], stalk <animal>", does: "track and hunt game, or approach quietly first; perception and hearing can defeat your stealth" },
+      { usage: "tracks / track [animal]", does: "read wildlife signs without attacking; survival skill identifies species and travel directions; darkness and weather affect tracks" },
       { usage: "skin / butcher <carcass>", does: "get meat and hide" },
       { usage: "fish", does: "fish where there's water" },
       { usage: "tame <animal>", does: "win an animal over with food" },

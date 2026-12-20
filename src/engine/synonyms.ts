@@ -121,7 +121,7 @@ export const VERBS: Record<string, string> = {
   // Survival
   nap: "sleep", snooze: "sleep", relax: "rest", sit: "rest",
   scrounge: "search", rummage: "search", dig: "search", salvage: "search", scavenge: "search",
-  stalk: "hunt", track: "hunt", trap: "hunt",
+  stalk: "hunt", track: "tracks", trap: "hunt",
   skin: "skin", flay: "skin", pelt: "skin", harvest: "butcher", dress: "butcher", gut: "butcher",
   cook: "cook", roast: "cook", grill: "cook", fry: "cook", bake: "cook", smoke: "cook", boil: "cook",
   fish: "fish", angle: "fish", cast: "fish",

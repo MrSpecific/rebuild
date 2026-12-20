@@ -17,6 +17,7 @@ import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
 import { consumePortions, portionCount } from "./portions";
+import { recordWildlifeSign } from "./wildlife";
 import { beginConcealment, canSee, checkObservers, concealed } from "./stealth";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Exit, Goal, GoalKind, Mind, Personality } from "./types";
@@ -120,7 +121,7 @@ export function ensureMind(state: AreaState, npc: Entity, now: number): Mind {
 }
 
 /** Drives drift with game time: hunger and boredom rise, fear fades, mood returns to normal. */
-function updateDrives(state: AreaState, npc: Entity, now: number): void {
+export function updateDrives(state: AreaState, npc: Entity, now: number): void {
   const m = ensureMind(state, npc, now);
   const cfg = state.config.minds;
   const p = profileOf(npc).personality;
@@ -482,6 +483,7 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
     const sp = e.npc?.spawnedBy;
     if (sp && sp.startsWith(`${state.area.id}:`)) state.away[e.id] = { key: sp, at: now };
     state.touch(e);
+    recordWildlifeSign(state, e, now, "leaving", exit.dir);
     out.room(e === npc ? `${capitalize(e.name)} ${verb} ${exit.dir}.` : `${capitalize(e.name)} follows ${npc.name} ${exit.dir}.`);
     out.event({ type: "leave", at: now, actor: e.id, text: `${e.name} left ${exit.dir}`, data: { to: exit.to } });
     out.transfers.push({ entity: e.id, to: exit.to, dir: exit.dir });
