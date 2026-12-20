@@ -2117,7 +2117,7 @@ const list: Handler = (s, me, _a, { now }) => {
   return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
 };
 
-/** Wares matching what was typed, best match tier first (4 exact … 1 typo). */
+/** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
 function waresMatching(t: Entity, q: string): { id: string; tier: number }[] {
   return (t.attrs!.sells as string[])
     .map((id) => ({ id, tier: matchTier(TEMPLATES[id]!, q) }))

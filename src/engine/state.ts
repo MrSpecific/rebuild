@@ -166,6 +166,8 @@ export class AreaState {
     }
     // A specific keyword ('beans') beats incidental words in another name ('coffee beans').
     seen = 0;
+    for (const e of candidates) if (e.keywords[0] === q && ++seen === nth) return e;
+    seen = 0;
     for (const e of candidates) if (e.keywords.includes(q) && ++seen === nth) return e;
     // Whole words before prefixes: "fish" finds a fish before a fishing line.
     seen = 0;
@@ -437,7 +439,8 @@ function wordHits(e: Entity, name: string, w: string): boolean {
 }
 
 /**
- * How well something matches what was typed: 4 exact name, 3 every word is a whole keyword or
+ * How well something matches what was typed: 6 exact name, 5 primary keyword, 4 keyword,
+ * 3 every word is a whole keyword or
  * name word, 2 every word is a prefix ("fish" of "fishing"), 1 only with a typo, 0 no match.
  */
 export function matchTier(e: { name: string; keywords: string[] }, query: string): number {
@@ -445,7 +448,9 @@ export function matchTier(e: { name: string; keywords: string[] }, query: string
   if (!q) return 0;
   const name = e.name.toLowerCase();
   const bare = name.replace(/^(a|an|the|some)\s+/, "");
-  if (name === q || bare === q) return 4;
+  if (name === q || bare === q) return 6;
+  if (e.keywords[0] === q) return 5;
+  if (e.keywords.includes(q)) return 4;
   const nameWords = bare.split(/[^a-z0-9]+/).filter(Boolean);
   const whole = (w: string) => {
     const forms = [w, w.replace(/es$/, ""), w.replace(/s$/, "")];

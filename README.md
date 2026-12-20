@@ -112,6 +112,49 @@ a fire and checks the whole recipe before using anything; ingredients come from
 your inventory, worn bags, then loose supplies on the ground. `cook all` still
 cooks individual raw foods, leaving meal combinations for you to choose.
 
+The consumables catalog adds 58 drinks, brewing supplies, and medicines:
+
+| Kind | Examples |
+|---|---|
+| Soft drinks | Cola, diet/cherry cola, grape/orange/lemon-lime/cream soda, root beer, ginger ale, juice, sparkling water, sports drinks |
+| Coffee and tea | Canned coffee/latte, cold brew, energy drinks, coffee beans/grounds/instant, black/green/herbal tea |
+| Beer and cider | Lager, pilsner, pale ale, IPA, stout, porter, wheat beer, amber/sour ale, dry cider |
+| Wine and spirits | Red/white/rosé/sparkling wine, bourbon, rye, Scotch, gin, vodka, light/Jamaican rum, tequila, brandy |
+| Medicines | Acetaminophen, ibuprofen, aspirin, naproxen, loratadine, cetirizine, diphenhydramine, calcium carbonate, bismuth subsalicylate |
+
+Shops stock these supplies; local search tables put drinks in shops and cafés,
+alcohol in bars and breweries, and medicine in medical locations. Raider loot
+can include cola, lager, or ibuprofen. `brew recipes` lists six recipes: one
+ingredient serving plus filtered water makes two cups at a fire. Ingredients
+can come from your pack, worn bags, or the ground. Try `brew coffee beans`.
+
+Caffeinated drinks restore energy and briefly improve search; another caffeine
+serving while that effect is active causes jitters. Herbal tea gives gentle
+energy recovery. Medicine effects are fictional game abstractions, using game
+servings rather than real doses: temporary pain relief, allergy relief, or a
+settled stomach. Matching effects do not stack or waste supplies; diphenhydramine
+also causes drowsiness. Medicines do not repair wounds or cure poisoning.
+Alcohol causes capped, temporary impairment and spirits increase thirst.
+
+Wine bottles have four servings and spirits eight; medicine packs have four,
+brewing supplies six. `look`, inventory, and use messages show the contents left.
+Drinking one serving reduces the bottle's weight and value. Empty liquor/wine
+bottles remain but cannot be drunk; exhausted medicine and ingredient packaging
+is discarded. Contents survive dropping, trading, bags, saves, and area travel.
+Scavenged bottles have a 35% chance of being partly full; shop bottles start full.
+
+Nourishing food restores energy too: beans +12, trail mix +14, field rations +20,
+and cooked meals +14–22 (before quality bonuses), capped at 100 energy. Old saved
+food gets the benefit as well. Eating when already full (hunger at or below 20,
+the configurable well-fed threshold) has a 40% chance of costing energy instead:
+at least 5, or half that food's energy benefit rounded up. Drinks are exempt;
+the meal that brings a hungry player to full is not penalized.
+
+While resting or sleeping, HP and energy bars shimmer and show “↑ recovering”
+when their net recovery rate is positive. Full stats and blocked healing stop
+the indication. Reduced-motion settings retain the label and outline without
+animation.
+
 Search finds and bonus enemy loot can be **common, fine, superior, or exceptional**.
 Grades improve relevant stats: weapon damage, armor protection, medical healing,
 food and water benefits, durability, and bag capacity. Existing beneficial effect

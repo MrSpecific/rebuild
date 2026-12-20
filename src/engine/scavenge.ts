@@ -230,7 +230,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     let best = -99;
     for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB, now));
     let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
-    if (hit && opts.target.kind === "resource" && opts.target.id === "food") {
+    if (hit && opts.target.kind === "resource" && (opts.target.id === "food" || opts.target.id === "medicine")) {
       const tier = hit.tier;
       hit = s.rng.pick(sorted.filter((c) => c.tier === tier && left(s, c.key, now) >= 1));
     }

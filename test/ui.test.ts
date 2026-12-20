@@ -4,11 +4,48 @@ import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { panelView } from "../src/engine/ui";
+import { addStatus } from "../src/engine/statuses";
+import { advanceEntity } from "../src/engine/sim";
+import { Out } from "../src/engine/state";
 import { ZONES, getArea, neighbourNames } from "../src/world/world";
 
 const T0 = 1_008 * HOUR + 9 * HOUR;
 
 describe("panels", () => {
+  it.each(["rest", "sleep"])("shows HP and energy recovery during %s, then stops at full or on waking", (mode) => {
+    const s = new AreaState(getArea("camp_bunker")!, withConfig());
+    initArea(s, T0);
+    const p = newPlayer(s, "Ana", T0); login(s, p.id, T0);
+    p.stats!.hp = 10; p.needs = { hunger: 10, thirst: 10, energy: 25 };
+    handle(s, p.id, mode, { now: T0, realNow: T0 });
+    expect(panelView(s, p, T0).recovering).toEqual(expect.arrayContaining(["hp", "energy"]));
+    advanceEntity(s, p, T0 + HOUR / 4, new Out());
+    expect(p.stats!.hp).toBeGreaterThan(10);
+    expect(p.needs.energy).toBeGreaterThan(25);
+    handle(s, p.id, "wake", { now: T0 + HOUR / 4, realNow: T0 + HOUR / 4 });
+    expect(panelView(s, p, T0 + HOUR / 4).recovering).toEqual([]);
+    p.conditions = { resting: mode as "rest" | "sleep" };
+    p.stats!.hp = p.stats!.maxHp; p.needs.energy = 100;
+    expect(panelView(s, p, T0 + HOUR / 4).recovering).toEqual([]);
+  });
+
+  it("does not show HP recovery when starving, poisoned, bleeding faster than healing, or dead", () => {
+    const s = new AreaState(getArea("camp_bunker")!, withConfig());
+    initArea(s, T0);
+    const p = newPlayer(s, "Ana", T0); login(s, p.id, T0);
+    p.stats!.hp = 10; p.needs = { hunger: 100, thirst: 10, energy: 25 };
+    p.conditions = { resting: "sleep" };
+    expect(panelView(s, p, T0).recovering).toEqual(["energy"]);
+    p.needs.hunger = 10;
+    addStatus(s, p, "poisoned", T0);
+    expect(panelView(s, p, T0).recovering).toEqual(["energy"]);
+    p.statuses = {};
+    p.conditions.bleeding = { since: T0, until: T0 + HOUR, perMinute: 1 };
+    expect(panelView(s, p, T0).recovering).toEqual(["energy"]);
+    p.conditions.dead = true;
+    expect(panelView(s, p, T0).recovering).toEqual([]);
+  });
+
   it("shows money first in dollars, weight, clock and a stacked inventory with actions", () => {
     const def = getArea("camp_square")!;
     const s = new AreaState(def, withConfig(), mulberry32(1));

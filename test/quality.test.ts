@@ -136,7 +136,7 @@ describe("persistent item grades", () => {
     expect(armor.armor!.soak).toBe(TEMPLATES.leather_jacket!.armor!.soak + 1);
     expect(bandage.attrs!.heals).toBe("2d4+8");
     expect(itemRatings(bandage).healing).toBe(13);
-    expect(soup.food).toEqual({ nutrition: 31, water: 31 });
+    expect(soup.food).toEqual({ nutrition: 31, water: 31, energy: 10 });
     expect(pack.wearable!.carry).toBeGreaterThan(TEMPLATES.backpack!.wearable!.carry);
     expect(lighter.durability).toBe(44);
     const snapshot = JSON.stringify(knife);

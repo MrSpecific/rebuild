@@ -469,7 +469,7 @@ export const TEMPLATES: Record<string, Template> = {
     item: { weight: 4, value: 12 }, attrs: { tags: ["fuel:3", "flammable", "lubricant:1"] },
   },
   murky_water: {
-    kind: "item", name: "a bottle of murky water", keywords: ["water", "murky", "bottle"],
+    kind: "item", name: "a bottle of murky water", keywords: ["murky water", "water", "murky", "bottle"],
     desc: "Not clean, but it's wet. Boil it if you can.",
     item: { weight: 1, value: 1 }, food: { nutrition: 0, water: 25 },
     attrs: { effects: [{ status: "sick", chance: 0.35 }] },

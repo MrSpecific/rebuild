@@ -26,8 +26,10 @@ const run = (s: AreaState, p: Entity, line: string) => handle(s, p.id, line, { n
 describe("matching what players type", () => {
   it("ranks exact, whole word, prefix, typo", () => {
     const line = { name: "a fishing line", keywords: ["line", "fishing", "hook"] };
-    expect(matchTier(line, "fishing line")).toBe(4);
-    expect(matchTier(line, "line")).toBe(3);
+    expect(matchTier(line, "fishing line")).toBe(6);
+    expect(matchTier(line, "line")).toBe(5);
+    expect(matchTier(line, "hook")).toBe(4);
+    expect(matchTier(line, "fishing hook")).toBe(3);
     expect(matchTier(line, "fish")).toBe(2);
     expect(matchTier(line, "fishng")).toBe(1);
     expect(matchTier(line, "rope")).toBe(0);
