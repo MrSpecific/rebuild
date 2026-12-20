@@ -334,7 +334,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   cooking_fat: {
     kind: "item", name: "a lump of cooking fat", keywords: ["fat", "lard", "grease", "tallow"],
-    desc: "Rendered fat in a twist of paper. Greases things in a pinch, and burns.",
+    desc: "Rendered fat in a twist of paper. Good for frying camp hash; greases things in a pinch, and burns.",
     item: { weight: 0.3, value: 2 }, attrs: { tags: ["lubricant:1", "fuel:1", "flammable"] }, durability: 2,
   },
   lighter: {
@@ -538,7 +538,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   grain: {
     kind: "item", name: "a handful of feed grain", keywords: ["grain", "feed", "seed"],
-    desc: "Cracked corn from an old feed store. Animals love it.",
+    desc: "Cracked corn from an old feed store. Animals love it; simmer it with dried apples and filtered water for apple porridge.",
     item: { weight: 0.2, value: 1 }, food: { nutrition: 5, water: 0 },
     attrs: { tags: ["food"] },
   },
