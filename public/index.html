@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Rebuild</title>
 <meta name="theme-color" content="#141812">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141812'/%3E%3Cpath d='M7 24V9l9-4 9 4v15' fill='none' stroke='%23e0a84a' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M12 24v-7h8v7' fill='none' stroke='%23e0a84a' stroke-width='2.5'/%3E%3C/svg%3E">
@@ -196,7 +196,7 @@
   #admin select { max-width: 200px; }
   header button.toggle { margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--dim); font: inherit; padding: .1rem .6rem; cursor: pointer; }
   header button.toggle:hover, header button.toggle:focus-visible { color: var(--fg); border-color: var(--accent); }
-  @media (max-width: 800px) { #side { position: fixed; right: 0; top: 2.5rem; bottom: 0; z-index: 5; } }
+
 
   /* ---------- Icons ---------- */
   /* Line icons from the sprite at the top of <body>; they take the colour of the text around them. */
@@ -280,7 +280,8 @@
   /* ---------- Transitions ---------- */
   main .block, main .ev, main > div { animation: fadeUp .18s ease-out; }
   @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } }
-  #gate { transition: opacity .25s; }
+  #gate { transition: opacity .25s; overflow-y: auto; align-items: flex-start; }
+  #gate .box { margin: auto 0; } /* centred when it fits, scrollable when it doesn't */
   #gate.leaving { opacity: 0; pointer-events: none; }
   #gate .box { animation: fadeUp .25s ease-out; }
   .chip { animation: fadeUp .25s ease-out; }
@@ -290,6 +291,121 @@
     .spin, main .block.pending.slow .echo::after { animation: spin 1.6s linear infinite !important; }
   }
   @media (max-width: 640px) { header button.toggle .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+  /* ---------- Side panels ---------- */
+  /* Each panel folds away from its heading; the column scrolls, and no panel is squeezed to nothing. */
+  #side > * { flex-shrink: 0; }
+  #side .sheethead { display: none; }
+  #side h3 { margin: 0; }
+  #side .phead { all: unset; box-sizing: border-box; display: flex; align-items: center; width: 100%; padding: .55rem .8rem .35rem;
+    font-size: .8rem; letter-spacing: .2em; color: var(--dim); cursor: pointer; }
+  #side .phead:hover, #side .phead:focus-visible { color: var(--fg); }
+  #side .phead:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #side .phead .chev { transition: transform .15s; width: .9em; height: .9em; margin-right: .3rem; }
+  #side .phead[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  #side .pane.collapsed .pbody { display: none; }
+  #side .pane { border-bottom: 1px solid var(--line); }
+  #admin { padding: 0; }
+  #adminBody { padding: 0 .8rem .8rem; }
+  #scrim { display: none; }
+
+  /* ---------- Quick actions (touch screens) ---------- */
+  .quick { display: none; gap: .4rem; padding: .4rem .6rem; overflow-x: auto; border-top: 1px solid var(--line); background: var(--panel);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .quick::-webkit-scrollbar { display: none; }
+  .quick button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; min-width: 44px;
+    padding: 0 .7rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .9rem; }
+  .quick button.dir { color: var(--c-dir); font-weight: bold; }
+  .quick button:active { border-color: var(--accent); color: var(--accent); }
+  .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
+
+  /* ---------- Touch ---------- */
+  @media (pointer: coarse) {
+    .quick { display: flex; }
+    /* Menu options become tall tap rows that wrap beside their indent. */
+    main .t-opt { display: inline-flex; align-items: center; min-height: 44px; max-width: calc(100% - 4ch); vertical-align: middle;
+      line-height: 1.35; padding: .2rem .1rem; text-decoration: underline; -webkit-tap-highlight-color: transparent; }
+    main .t-opt:active { background: var(--line); }
+    main .t-cmd { display: inline-block; padding: .3rem 0; }
+    #inv summary { min-height: 44px; align-items: center; }
+    #inv .invacts button, .maptools button, #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
+    .maptools label { min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
+    #picker button { min-height: 44px; padding: .6rem .9rem; }
+    #side .phead { min-height: 44px; }
+    #gate .region { min-height: 56px; }
+    #gate input, form#cmd input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
+    #gate button { min-height: 44px; }
+  }
+
+  /* ---------- Small screens ---------- */
+  html, body { height: var(--vvh, 100dvh); }
+  @media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
+    body { overflow: hidden; }
+    header { padding: max(.35rem, env(safe-area-inset-top)) max(.6rem, env(safe-area-inset-right)) .35rem max(.6rem, env(safe-area-inset-left)); gap: .5rem; flex-wrap: wrap; }
+    header h1 { font-size: .85rem; letter-spacing: .2em; }
+    header .conn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    header button.toggle { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 .5rem; }
+    header button.toggle .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    /* The status line becomes one swipeable strip with short labels. */
+    header #status { flex-wrap: nowrap; overflow-x: auto; gap: .8rem; font-size: .8rem; scrollbar-width: none; padding-bottom: .1rem; }
+    header #status::-webkit-scrollbar { display: none; }
+    #status > span { flex: none; order: 5; }
+    #status > .hp, #status > .food, #status > .water, #status > .energy { order: 1; }
+    #status > .down { order: 0; }
+    #status > .money { order: 2; }
+    #status .bar { width: 34px; margin-left: .15rem; }
+    #status .vlbl { display: none; }
+    #rings { order: 11; }
+    .ring { width: 32px; height: 32px; }
+    main { padding: .6rem max(.7rem, env(safe-area-inset-right)) .6rem max(.7rem, env(safe-area-inset-left)); font-size: .92rem; overflow-wrap: anywhere; }
+    main .echo { margin: 0 -.3rem .25rem; }
+    form#cmd { padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    form#cmd input { padding: .8rem .5rem; }
+    #coolText { font-size: .8rem; padding-right: .5rem; }
+    #picker { left: 0; right: 0; min-width: 0; max-height: 45vh; }
+    .banner { padding: .45rem .7rem; font-size: .85rem; }
+    /* Map, pack and admin become a bottom sheet with tabs. */
+    #side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: min(78%, 40rem); z-index: 6; border-left: 0;
+      border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35);
+      transform: translateY(0); transition: transform .25s ease-out; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; }
+    #side.hidden { display: flex !important; transform: translateY(105%); visibility: hidden; transition: transform .2s ease-in, visibility 0s .2s; }
+    #side .sheethead { display: flex; align-items: center; gap: .4rem; padding: .5rem .6rem .4rem; border-bottom: 1px solid var(--line); position: relative; }
+    #side .sheethead::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
+    #side .tabs { display: flex; gap: .3rem; flex: 1; margin-top: .3rem; }
+    #side .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; background: transparent;
+      border: 1px solid transparent; border-radius: 8px; color: var(--dim); font: inherit; font-size: .9rem; }
+    #side .tabs button[aria-selected="true"] { background: var(--bg); border-color: var(--line); color: var(--accent); }
+    #side .sheetclose { min-width: 44px; min-height: 44px; margin-top: .3rem; background: transparent; border: 0; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; }
+    #side .sheetclose .i { transform: rotate(45deg); width: 1.4em; height: 1.4em; }
+    #side h3 { display: none; }
+    #side .pane { display: none; border: 0; }
+    #side .pane.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    #side .pane.collapsed .pbody { display: block; }
+    #side .pane.active .pbody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    #inv { max-height: none; padding-top: .6rem; font-size: .9rem; }
+    #paneMap .maptools { padding-top: .5rem; }
+    #paneMap .mapwrap { flex: 1; min-height: 200px; }
+    #paneMap #map { height: 100%; }
+    #adminBody { padding-top: .6rem; }
+    #scrim { display: block; position: fixed; inset: 0; z-index: 5; background: rgba(0,0,0,.4); transition: opacity .2s; }
+    #scrim.hidden { display: block !important; opacity: 0; pointer-events: none; }
+    #gate { padding: max(1rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); align-items: flex-start; overflow-y: auto; }
+    #gate .box { padding: 1.1rem; margin: auto 0; }
+  }
+  /* Phones on their side: little height, so trim the chrome. */
+  @media (max-width: 950px) and (max-height: 500px) {
+    body { overflow: hidden; }
+    header { padding-top: max(.25rem, env(safe-area-inset-top)); padding-bottom: .25rem; flex-wrap: nowrap; }
+    header #status { order: 0; flex: 1 1 auto; flex-basis: auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; font-size: .8rem; scrollbar-width: none; }
+    header #status::-webkit-scrollbar { display: none; }
+    #status > span { flex: none; }
+    #status .vlbl { display: none; } #status .bar { width: 30px; }
+    header button.toggle { min-height: 36px; }
+    .quick { padding: .25rem .6rem; }
+    .quick button { min-height: 40px; }
+    #side { height: 92%; }
+    main { padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
+  }
+
 </style>
 </head>
 <body>
@@ -339,6 +455,9 @@
   <symbol id="i-shovel" viewBox="0 0 24 24"><path d="M14.5 9.5 21 3M18 2.5l3.5 3.5M14.5 9.5l-1.8-1.8-6.5 6.5a3 3 0 0 0 0 4.2l1.4 1.4a3 3 0 0 0 4.2 0l6.5-6.5z"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4.5"/></symbol>
 </svg>
 <header>
@@ -360,6 +479,7 @@
       <span class="spin" aria-hidden="true"></span><strong>Connecting to the world…</strong>
       <span class="lines" aria-hidden="true"><i class="skel" style="width:40%"></i><i class="skel" style="width:95%"></i><i class="skel" style="width:80%"></i><i class="skel" style="width:60%"></i></span>
     </div></main>
+    <div id="quick" class="quick" role="toolbar" aria-label="Quick actions"></div>
     <form id="cmd" autocomplete="off">
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
@@ -368,24 +488,39 @@
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
   </div>
-  <aside id="side">
-    <h3><svg class="i"><use href="#i-pack"/></svg>INVENTORY<span class="count" id="invCount"></span> <button type="button" class="mini" id="toggleInvBox" aria-expanded="true">hide</button></h3>
-    <div id="inv" aria-live="polite"><span class="skel" style="width:70%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:55%"></span></div>
-    <h3><svg class="i"><use href="#i-map"/></svg><span id="mapTitle">MAP</span></h3>
-    <div class="maptools">
-      <button type="button" id="mapZoomIn" title="Zoom in" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
-      <button type="button" id="mapZoomOut" title="Zoom out" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
-      <button type="button" id="mapFit" title="Show everything"><svg class="i sm"><use href="#i-fit"/></svg>Fit</button>
-      <button type="button" id="mapCenter" title="Centre on where you are"><svg class="i sm"><use href="#i-locate"/></svg>Here</button>
-      <label title="Show ways you haven't explored yet"><input type="checkbox" id="mapUnknown" checked> unexplored</label>
+  <aside id="side" aria-label="Pack, map and admin">
+    <div class="sheethead">
+      <div class="tabs" role="tablist" aria-label="Panels">
+        <button type="button" role="tab" data-tab="pack" aria-selected="true"><svg class="i"><use href="#i-pack"/></svg>Pack</button>
+        <button type="button" role="tab" data-tab="map" aria-selected="false"><svg class="i"><use href="#i-map"/></svg>Map</button>
+        <button type="button" role="tab" data-tab="admin" aria-selected="false" id="tabAdmin" class="hidden"><svg class="i"><use href="#i-wrench"/></svg>Admin</button>
+      </div>
+      <button type="button" class="sheetclose" id="closeSide" aria-label="Close panel"><svg class="i"><use href="#i-plus"/></svg></button>
     </div>
-    <div class="mapwrap loading" id="mapWrap">
-      <svg id="map" role="img" aria-label="Map of areas you have visited. Drag to pan, scroll to zoom, click a place to head there."></svg>
-      <div class="empty" id="mapEmpty"><span class="spin" aria-hidden="true"></span><span>Drawing your map…</span></div>
-      <span class="moving" aria-hidden="true"><span class="spin"></span>Travelling…</span>
-    </div>
-    <div id="admin" class="hidden">
-      <h3 style="margin-left:0"><svg class="i"><use href="#i-wrench"/></svg>ADMIN</h3>
+    <section class="pane active" data-pane="pack" id="panePack">
+      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="inv"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-pack"/></svg>INVENTORY<span class="count" id="invCount"></span></button></h3>
+      <div class="pbody" id="inv" aria-live="polite"><span class="skel" style="width:70%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:55%"></span></div>
+    </section>
+    <section class="pane" data-pane="map" id="paneMap">
+      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="mapBody"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-map"/></svg><span id="mapTitle">MAP</span></button></h3>
+      <div class="pbody" id="mapBody">
+      <div class="maptools">
+        <button type="button" id="mapZoomIn" title="Zoom in" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button type="button" id="mapZoomOut" title="Zoom out" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+        <button type="button" id="mapFit" title="Show everything"><svg class="i sm"><use href="#i-fit"/></svg>Fit</button>
+        <button type="button" id="mapCenter" title="Centre on where you are"><svg class="i sm"><use href="#i-locate"/></svg>Here</button>
+        <label title="Show ways you haven't explored yet"><input type="checkbox" id="mapUnknown" checked> unexplored</label>
+      </div>
+      <div class="mapwrap loading" id="mapWrap">
+        <svg id="map" role="img" aria-label="Map of areas you have visited. Drag to pan, scroll to zoom, click a place to head there."></svg>
+        <div class="empty" id="mapEmpty"><span class="spin" aria-hidden="true"></span><span>Drawing your map…</span></div>
+        <span class="moving" aria-hidden="true"><span class="spin"></span>Travelling…</span>
+      </div>
+      </div>
+    </section>
+    <section class="pane hidden" data-pane="admin" id="admin">
+      <h3><button type="button" class="phead" aria-expanded="false" aria-controls="adminBody"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-wrench"/></svg>ADMIN</button></h3>
+      <div class="pbody" id="adminBody">
       <div class="row">
         <button data-cmd="@heal"><svg class="i sm"><use href="#i-heart"/></svg>Heal me</button>
         <button data-cmd="@revive"><svg class="i sm"><use href="#i-bolt"/></svg>Revive me</button>
@@ -410,8 +545,10 @@
         <button id="adminReset"><svg class="i sm"><use href="#i-refresh"/></svg>Reset this area</button>
         <button data-cmd="@help"><svg class="i sm"><use href="#i-note"/></svg>Admin help</button>
       </div>
-    </div>
+      </div>
+    </section>
   </aside>
+  <div id="scrim" class="hidden" aria-hidden="true"></div>
 </div>
 
 <div id="gate">
@@ -498,6 +635,7 @@
     if (document.hidden && where !== "block") { unread++; document.title = `(${unread}) ${baseTitle}`; }
     const div = document.createElement("div");
     if (cls) div.className = cls;
+    if (text.includes("⟦opt|")) div.classList.add("menu");
     let last = 0;
     for (const m of text.matchAll(TAG_RE)) {
       if (m.index > last) div.append(text.slice(last, m.index));
@@ -533,7 +671,8 @@
     const pct = Math.max(0, Math.min(100, (value / max) * 100));
     const good = invert ? 100 - pct : pct;
     const cls = good < 25 ? "bad" : good < 50 ? "warn" : "";
-    return `<span class="${key}" title="${label}: ${Math.round(good)}%">${icon(ic)}${label} <span class="bar ${cls}"><i style="width:${good}%"></i></span></span>`;
+    const [word, num] = label.split(" ");
+    return `<span class="${key}" title="${label}: ${Math.round(good)}%">${icon(ic)}<span class="vlbl">${word}</span>${num ? ` ${num}` : ""} <span class="bar ${cls}"><i style="width:${good}%"></i></span></span>`;
   }
 
   // Combat cooldown: a bar over the input that drains until you can attack again.
@@ -685,7 +824,7 @@
         if (ai) b.append(iconEl(ai, "sm"));
         b.append(a.label);
         b.title = `Fill in "${a.cmd}" (press Enter to do it)`;
-        b.addEventListener("click", () => { input.value = a.cmd; input.focus(); renderPicker(); });
+        b.addEventListener("click", () => fillInput(a.cmd));
         acts.appendChild(b);
       }
       row.appendChild(acts);
@@ -792,9 +931,7 @@
       if (n.step) {
         g.classList.add("m-go");
         const go = () => {
-          input.value = n.step;
-          input.focus();
-          renderPicker();
+          fillInput(n.step);
           print(n.dir ? `(Enter to go ${n.step} to ${n.unknown ? "somewhere new" : n.name}.)` : `(${n.unknown ? "That place" : n.name} is ${n.steps} moves away. Enter to take the first step, ${n.step}.)`, "sys");
         };
         g.addEventListener("click", (ev) => { if (!mapDragged) go(); });
@@ -816,8 +953,12 @@
     const svg = $("map");
     svg.querySelector(".m-rose")?.remove();
     if (!mapVB) return;
-    const sc = mapVB.w / svg.clientWidth || 1;
-    const cx = mapVB.x + 24 * sc, cy = mapVB.y + 26 * sc;
+    if (!svg.clientWidth) return; // hidden (folded panel or closed sheet): drawn again when shown
+    // The view box is letterboxed into the panel, so find the corner that's actually on screen.
+    const W = svg.clientWidth, H = svg.clientHeight || 1;
+    const sc = 1 / Math.min(W / mapVB.w, H / mapVB.h);
+    const x0 = mapVB.x - (W * sc - mapVB.w) / 2, y0 = mapVB.y - (H * sc - mapVB.h) / 2;
+    const cx = x0 + 24 * sc, cy = y0 + 26 * sc;
     const rose = el("g", { class: "m-rose", transform: `translate(${cx} ${cy}) scale(${sc})` });
     rose.appendChild(el("circle", { cx: 0, cy: 0, r: 14, class: "m-rose-ring" }));
     rose.appendChild(el("path", { d: "M 0 -12 L 4 0 L 0 12 L -4 0 Z", class: "m-rose-needle" }));
@@ -844,8 +985,32 @@
       return { x: mapVB.x + ((ev.clientX - r.left) / r.width) * mapVB.w, y: mapVB.y + ((ev.clientY - r.top) / r.height) * mapVB.h };
     };
     svg.addEventListener("wheel", (ev) => { if (!mapVB) return; ev.preventDefault(); const p = toMap(ev); zoomMap(ev.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
-    svg.addEventListener("pointerdown", (ev) => { if (!mapVB) return; drag = { x: ev.clientX, y: ev.clientY, vb: { ...mapVB } }; mapDragged = false; });
+    // Two fingers on the map pinch to zoom.
+    const touches = new Map();
+    let pinch = null;
+    const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    svg.addEventListener("pointerdown", (ev) => {
+      if (!mapVB) return;
+      touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        pinch = { d: spread(), mid: toMap({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }) };
+        drag = null; mapDragged = true;
+        return;
+      }
+      drag = { x: ev.clientX, y: ev.clientY, vb: { ...mapVB } }; mapDragged = false;
+    });
+    const lift = (ev) => { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; };
+    window.addEventListener("pointerup", lift);
+    window.addEventListener("pointercancel", lift);
     window.addEventListener("pointermove", (ev) => {
+      if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pinch && touches.size === 2) {
+        const d = spread();
+        zoomMap(pinch.d / d, pinch.mid.x, pinch.mid.y);
+        pinch.d = d;
+        return;
+      }
       if (!drag) return;
       const r = svg.getBoundingClientRect();
       const dx = ((ev.clientX - drag.x) / r.width) * drag.vb.w, dy = ((ev.clientY - drag.y) / r.height) * drag.vb.h;
@@ -889,6 +1054,7 @@
   let adminReady = false;
   function setupAdmin(m) {
     $("admin").classList.remove("hidden");
+    $("tabAdmin").classList.remove("hidden");
     const fill = (sel, items, label) => {
       const cur = sel.value;
       sel.textContent = "";
@@ -924,8 +1090,12 @@
     }
   });
   // After clicking a button (admin, map toggle), hand focus back to the terminal.
+  // Not on touch screens, where focusing the input would pop up the keyboard.
+  const coarse = window.matchMedia("(pointer: coarse)");
   document.addEventListener("click", (e) => {
-    if (e.target instanceof HTMLButtonElement && !e.target.closest("#gate")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (coarse.matches) return;
+    const b = e.target instanceof Element && e.target.closest("button");
+    if (b && !b.closest("#gate")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -943,13 +1113,92 @@
     applyTheme(next);
     localStorage.setItem("rebuild.theme", next);
   });
-  $("toggleSide").addEventListener("click", () => $("side").classList.toggle("hidden"));
-  $("toggleInvBox").addEventListener("click", (ev) => {
-    const hidden = $("inv").classList.toggle("hidden");
-    ev.target.textContent = hidden ? "show" : "hide";
-    ev.target.setAttribute("aria-expanded", String(!hidden));
+  // ---------- Side panels ----------
+  // Wide screens: a column of panels, each folding away from its heading (remembered).
+  // Small screens: a bottom sheet with a tab per panel, opened from the header.
+  const narrow = window.matchMedia("(max-width: 800px), (max-width: 950px) and (max-height: 500px)");
+  const folded = JSON.parse(localStorage.getItem("rebuild.folded") || '{"admin":true}');
+  document.querySelectorAll("#side .pane").forEach((pane) => {
+    const key = pane.dataset.pane, btn = pane.querySelector(".phead");
+    const set = (closed) => {
+      pane.classList.toggle("collapsed", closed);
+      btn.setAttribute("aria-expanded", String(!closed));
+      btn.title = closed ? "Show" : "Hide";
+    };
+    set(!!folded[key]);
+    btn.addEventListener("click", () => {
+      const closed = !pane.classList.contains("collapsed");
+      set(closed);
+      folded[key] = closed;
+      localStorage.setItem("rebuild.folded", JSON.stringify(folded));
+      if (!closed && key === "map" && lastMap) drawMap(lastMap);
+    });
   });
-  if (window.matchMedia("(max-width: 800px)").matches) $("side").classList.add("hidden");
+  function showTab(name) {
+    document.querySelectorAll("#side .tabs [data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+    document.querySelectorAll("#side .pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === name));
+    localStorage.setItem("rebuild.tab", name);
+    if (name === "map" && lastMap) requestAnimationFrame(() => drawMap(lastMap));
+  }
+  document.querySelectorAll("#side .tabs [data-tab]").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+  function sheet(open) {
+    $("side").classList.toggle("hidden", !open);
+    $("scrim").classList.toggle("hidden", !open || !narrow.matches);
+    $("toggleSide").setAttribute("aria-expanded", String(open));
+    if (open && lastMap) requestAnimationFrame(() => drawMap(lastMap));
+  }
+  $("toggleSide").addEventListener("click", () => sheet($("side").classList.contains("hidden")));
+  $("closeSide").addEventListener("click", () => sheet(false));
+  $("scrim").addEventListener("click", () => sheet(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches && !$("side").classList.contains("hidden")) sheet(false); });
+  showTab(localStorage.getItem("rebuild.tab") === "map" ? "map" : "pack");
+  if (narrow.matches) sheet(false);
+  narrow.addEventListener("change", () => { $("scrim").classList.toggle("hidden", !narrow.matches || $("side").classList.contains("hidden")); });
+  // Fill the command line from a panel; on a phone, the sheet gets out of the way first.
+  function fillInput(cmd) {
+    if (narrow.matches) sheet(false);
+    input.value = cmd;
+    input.focus();
+    renderPicker();
+  }
+
+  // ---------- Quick actions (touch) ----------
+  // Common commands one tap away, plus a button for each way out of here (from the map).
+  const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
+  function drawQuick() {
+    const bar = $("quick");
+    bar.textContent = "";
+    const add = (label, cmd, ic, cls) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      if (cls) b.className = cls;
+      if (ic) b.append(iconEl(ic, "sm"));
+      b.append(label);
+      b.title = cmd;
+      b.addEventListener("click", () => send(cmd));
+      bar.appendChild(b);
+    };
+    const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
+    const exits = lastMap ? [...new Set(lastMap.nodes.filter((n) => n.dir).map((n) => n.dir))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)) : [];
+    for (const d of exits) {
+      add(SHORT[d] === "dn" ? "Down" : SHORT[d].length > 2 ? SHORT[d][0].toUpperCase() + SHORT[d].slice(1) : SHORT[d].toUpperCase(), d, null, "dir");
+    }
+    if (exits.length) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); }
+    for (const [cmd, ic, label] of QUICK) add(label, cmd, ic);
+    add("Help", "help", "help");
+  }
+
+  drawQuick();
+  // Phones: keep the command line above the on-screen keyboard by sizing the page to what's visible.
+  if (window.visualViewport) {
+    const fit = () => {
+      document.documentElement.style.setProperty("--vvh", `${Math.round(visualViewport.height)}px`);
+      window.scrollTo(0, 0);
+      out.scrollTop = out.scrollHeight;
+    };
+    visualViewport.addEventListener("resize", fit);
+    fit();
+  }
 
   // ---------- Connection state ----------
   // The header pill always says where the connection stands; a banner over the terminal explains
@@ -1025,7 +1274,7 @@
       }
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
-      else if (m.type === "map") { lastMap = m.view; drawMap(m.view); }
+      else if (m.type === "map") { lastMap = m.view; drawMap(m.view); drawQuick(); }
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {
@@ -1148,7 +1397,7 @@
       strong.textContent = title;
       const small = document.createElement("small");
       small.textContent = sub;
-      b.append(strong, small);
+      b.append(iconEl(title.startsWith("Join") ? "users" : "pin", "lg"), strong, small);
       b.addEventListener("click", act);
       box.appendChild(b);
       return b;
@@ -1210,7 +1459,7 @@
     picker.textContent = "";
     const hint = document.createElement("div");
     hint.className = "hint";
-    hint.textContent = "↑↓ to choose, Tab or Enter to pick, Esc to close";
+    hint.textContent = coarse.matches ? "Tap to choose" : "↑↓ to choose, Tab or Enter to pick, Esc to close";
     picker.append(hint);
     pick.options.forEach((o, i) => {
       const b = document.createElement("button");
