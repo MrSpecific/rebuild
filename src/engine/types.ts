@@ -485,6 +485,8 @@ export interface PlayerProps {
   /** Experience, simple for now. */
   xp: number;
   combatTarget?: { id: EntityId; area: AreaId };
+  /** Most recent attackers first, bounded to eight identities; includes missed attacks. */
+  recentAttackers?: { id: EntityId; area: AreaId; at: number }[];
   repeatAction?: { line: string; label: string; area: AreaId; target?: EntityId };
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
   lastTravelAt?: number;

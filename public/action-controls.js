@@ -57,6 +57,9 @@ export class ActionControls {
     this.select(target.id);
     return target;
   }
+  combatVisible() {
+    return this.targets.some(t => !t.friendly || t.id === this.selected);
+  }
   remaining(now = Date.now()) { return Math.max(0, this.readyAt - now); }
   blocked(combat, now = Date.now()) {
     return !this.connected || !this.fresh || this.busy || !this.canAct ||

@@ -11,6 +11,30 @@ function setup(v = view()) {
 const repeat = (line = "attack #a", target: string | undefined = "a") => ({ line, label: line, combat: !!target, available: true, target });
 
 describe("mobile action controls", () => {
+  it("collapses around only friends or no targets, and expands for eligible targets or an explicit friendly selection", () => {
+    const friends = enemies.map(t => ({ ...t, hostile: false, friendly: true }));
+    const c = setup(view({ targets: friends }));
+    expect(c.combatVisible()).toBe(false);
+    c.update(view({ targets: friends, selected: "b" }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(true);
+    c.update(view({ targets: friends, selected: "" }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(false);
+    c.update(view({ targets: [enemies[0]!] }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(true);
+    c.update(view({ targets: [], selected: "a" }), 0, "", 1000);
+    expect(c.chosen).toBe(true); expect(c.combatVisible()).toBe(false);
+    c.update(view({ targets: [{ ...enemies[0]!, hostile: false, friendly: false }] }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(true);
+  });
+
+  it("accepts the server's last-attacker selection after a kill without auto-attacking or skipping recovery", () => {
+    const c = setup(view({ selected: "a", repeat: repeat() }));
+    c.update(view({ selected: "b", targets: [enemies[1]!], repeat: repeat("attack #b", "b") }), 2000, "recovering", 1000);
+    expect(c.selected).toBe("b"); expect(c.combatVisible()).toBe(true); expect(c.busy).toBe(false);
+    expect(c.attack(2999)).toBeUndefined(); expect(c.repeatLast(2999)).toBeUndefined();
+    expect(c.attack(3000)?.line).toBe("attack #b");
+  });
+
   it("sends exactly one attack, blocks double taps, and enables again only after a fresh status and cooldown", () => {
     const c = setup();
     expect(c.attack(1000)).toEqual({ line: "attack #a", label: "Attack a raider" });

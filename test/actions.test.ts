@@ -6,6 +6,7 @@ import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { beginConcealment } from "../src/engine/stealth";
+import { attack } from "../src/engine/combat";
 import type { AreaDef, Outcome } from "../src/engine/types";
 
 const NOW = 1000 * HOUR;
@@ -28,6 +29,48 @@ function setup() {
 const attacked = (out: Outcome, actor: string) => out.events.filter((e) => ["attack", "miss"].includes(e.type) && e.actor === actor).map((e) => e.target);
 
 describe("repeat actions and stable combat targets", () => {
+  it("switches after a kill to the most recent surviving attacker, updating repeat without another attack", () => {
+    const { s, a, run, foe } = setup(); const defeated = foe(), older = foe(), latest = foe();
+    older.conditions = latest.conditions = {};
+    s.rng = scripted([1]);
+    attack(s, older, a, NOW, { style: "unarmed" });
+    attack(s, latest, a, NOW, { style: "unarmed" });
+    attack(s, defeated, a, NOW, { style: "unarmed" }); // It attacked last, but is about to die.
+    expect(a.player!.recentAttackers?.map(e => e.id)).toEqual([defeated.id, latest.id, older.id]);
+    const stored = JSON.parse(JSON.stringify(a.player!.recentAttackers)); a.player!.recentAttackers = stored;
+    defeated.stats!.hp = 1; s.rng = scripted([20]);
+    const result = run(`stab #${defeated.id}`);
+    expect(result.events.some(e => e.type === "death" && e.target === defeated.id)).toBe(true);
+    expect(a.player!.combatTarget?.id).toBe(latest.id);
+    expect(a.player!.repeatAction?.line).toBe(`stab #${latest.id}`);
+    expect(actionView(s, a, NOW).repeat?.available).toBe(true);
+    expect(attacked(result, a.id)).toEqual([defeated.id]);
+    expect(text(run("again"))).toContain("recovering");
+    expect(attacked(run("again", NOW + 5000), a.id)).toEqual([latest.id]);
+  });
+
+  it.each(["gone", "downed", "bound", "hidden", "friendly", "other area"])("skips a recent attacker that is %s", (reason) => {
+    const { s, a, run, foe } = setup(); const defeated = foe(), older = foe(), latest = foe();
+    older.conditions = latest.conditions = {}; s.rng = scripted([1]);
+    attack(s, older, a, NOW, { style: "unarmed" }); attack(s, latest, a, NOW, { style: "unarmed" });
+    if (reason === "gone") s.remove(latest.id);
+    if (reason === "downed") latest.conditions = { unconsciousUntil: NOW + HOUR };
+    if (reason === "bound") latest.conditions = { bound: true };
+    if (reason === "hidden") { beginConcealment(s, latest, "hiding", NOW); latest.concealment!.score = 100; }
+    if (reason === "friendly") { latest.npc!.baseOpinion = 100; latest.npc!.temper = "passive"; delete latest.attrs!.target; }
+    if (reason === "other area") latest.loc = { area: "elsewhere" };
+    defeated.stats!.hp = 1; s.rng = scripted([20]); run(`attack #${defeated.id}`);
+    expect(a.player!.combatTarget?.id).toBe(older.id);
+  });
+
+  it("marks friendly targets for the drawer and opens combat when they are attacked", () => {
+    const { s, a, run } = setup(); const friend = s.spawn("old_tom", { area: s.area.id }, NOW);
+    friend.stats!.hp = friend.stats!.maxHp = 1000;
+    expect(actionView(s, a, NOW).targets[0]).toMatchObject({ id: friend.id, friendly: true, hostile: false });
+    run(`attack #${friend.id}`);
+    expect(actionView(s, a, NOW)).toMatchObject({ selected: friend.id, targets: [{ id: friend.id, friendly: false, hostile: true }] });
+  });
+
   it("selects without attacking, repeats the same duplicate-name enemy, and respects cooldowns", () => {
     const { s, a, run, foe } = setup(); const first = foe(), second = foe();
     run("target 2.raider");

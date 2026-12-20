@@ -190,6 +190,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const attrs = (target.attrs ??= {});
   const hitBy = ((attrs.hitBy as Record<string, number> | undefined) ??= {});
   hitBy[attacker.id] = now;
+  if (target.player) target.player.recentAttackers = [
+    { id: attacker.id, area: state.area.id, at: now },
+    ...(target.player.recentAttackers ?? []).filter(e => e.id !== attacker.id),
+  ].slice(0, 8);
   if (target.kind === "npc") attrs.target = attacker.id;
   state.touch(target);
 

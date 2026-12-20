@@ -8,6 +8,7 @@ import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
+import { retargetAfterDeath } from "./actions";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -31,6 +32,7 @@ export function visitedAreas(p: Entity | undefined): string[] {
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out): Out {
+  for (const event of out.events) if (event.type === "death" && event.target) retargetAfterDeath(state, event.target, event.at, out);
   for (const ev of out.events) {
     if ((ev.type === "death" || ev.type === "starve") && ev.data?.spawnedBy) {
       onWildlifeKilled(state, ev.data.spawnedBy as string);
