@@ -9,7 +9,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(16, 11, 14, 10, 12),
     npc: { role: "raider", temper: "aggressive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.25, greed: 0.9 },
       talk: ['"A little toll, traveller. Nothing worth getting hurt over."'], idle: ["measures the distance to the nearest exit", "rubs a thumb along a knife handle"],
-      loot: ["lockpick", "cola", "trail_mix", "belt_pouch", "knife", "frs_radio", "paracord"] },
+      loot: ["lockpick", "cola", "trail_mix", "belt_pouch", "knife", "frs_radio", "paracord", "glock_19", "ammo_9mm"] },
     wield: "knife", wear: "leather_jacket", inventory: ["dollars", "trail_mix"], attrs: { faction: "road_thieves" },
   },
   rust_enforcer: {
@@ -18,7 +18,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(28, 16, 9, 15, 10),
     npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 0.95, aggression: 0.95, sociability: 0.2 },
       talk: ['"Rust Gang debts do not expire."'], idle: ["tests a dent in their armor", "taps a pipe against one boot"],
-      loot: ["riot_vest", "crowbar", "bourbon", "bandage", "military_rucksack", "gmrs_radio"] },
+      loot: ["riot_vest", "crowbar", "bourbon", "bandage", "military_rucksack", "gmrs_radio", "mossberg_500", "ammo_12g"] },
     wield: "pipe", wear: "riot_vest", inventory: ["scrap", "scrap", "ration_pack"], attrs: { faction: "rust_gang", weight: 95 },
   },
   ash_zealot: {
@@ -36,7 +36,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(22, 13, 12, 14, 13),
     npc: { role: "guard", temper: "aggressive", moralCode: "honorable", threatResponse: "retaliate", roams: false, personality: { bravery: 0.85 },
       talk: ['"Unauthorized crossing. Turn around before I put you down."'], idle: ["checks a boundary marker", "adjusts a faded checkpoint armband"],
-      loot: ["bandage", "ration_pack", "flashlight", "riot_vest", "ham_handheld", "radio_battery"] },
+      loot: ["bandage", "ration_pack", "flashlight", "riot_vest", "ham_handheld", "radio_battery", "sig_p226", "ruger_mini14", "ammo_9mm", "ammo_556"] },
     wield: "pipe", wear: "riot_vest", inventory: ["ration_pack", "bandage"], attrs: { faction: "checkpoint_deserters" },
   },
   wild_boar: {

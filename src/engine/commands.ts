@@ -622,6 +622,7 @@ const look: Handler = (s, me, args, ctx) => {
   if (t.weapon) {
     const w = { ...TEMPLATES[t.template ?? ""]?.weapon, ...t.weapon };
     lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
+    if (w.ammo) lines.push(ammunitionLine(s, me, w.ammo));
   }
   if (t.kind === "item") {
     lines.push(...qualityDetails(t));
@@ -695,6 +696,10 @@ const score: Handler = (s, me, _a, { now }) => {
 
 const skills: Handler = (s, me) => say(`Skills improve through meaningful use; failures teach a little too. Skill improvements earn character XP. Each character level raises your most-practiced stat.\n${skillsText(s, me)}`, me);
 
+function ammunitionLine(s: AreaState, me: Entity, ammo: string): string {
+  return `Ammunition: ${TEMPLATES[ammo]?.name ?? ammo} (${s.countOf(me.id, ammo)} carried); consumes 1 per shot.`;
+}
+
 const inspect: Handler = (s, me, args, ctx) => {
   const q = args.trim().replace(/^(?:is|are)\s+/i, "").replace(/[?!\.]+$/, "").replace(/^(?:the|a|an)\s+/i, "").trim();
   if (!q) return say("Inspect what? Try 'what is cetirizine?' or 'inspect knife'.", me);
@@ -711,7 +716,7 @@ const inspect: Handler = (s, me, args, ctx) => {
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
   const action = item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.radio ? radioStatus(item) : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
 };
 
 const hide: Handler = (s, me, args, { now }, verb) => {

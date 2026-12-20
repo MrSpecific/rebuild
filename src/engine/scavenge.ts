@@ -13,6 +13,7 @@
  */
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
+import { AMMO_IDS, FIREARM_IDS } from "./firearms";
 import { practice, skillBonus } from "./progression";
 import { gradeDiscovery, playerLevel } from "./quality";
 import { discoverPortions, displayItem } from "./portions";
@@ -42,7 +43,7 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   alcohol: { easy: BEERS, medium: WINES, hard: SPIRITS },
   food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat"], hard: ["peanut_butter", "ration_pack"] },
   electronics: { easy: ["wire", "scrap", "radio_battery"], medium: ["filter_cartridge", "duct_tape", "frs_radio", "weather_radio"], hard: ["flashlight", "gmrs_radio", "ham_handheld", "ham_field_radio", "cb_radio"] },
-  weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm", "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack"] },
+  weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack", ...FIREARM_IDS] },
   water: { easy: ["murky_water", "fish_hook"], medium: ["water_bottle", "fishing_line", "paracord"], hard: ["fishing_line", "weather_radio"] },
   wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs"], hard: ["flint"] },
   fuel: { easy: ["firewood", "scrap"], medium: ["oil_can", "cooking_fat"], hard: ["fuel_can"] },

@@ -5,6 +5,7 @@ import type { Entity } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
+import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
@@ -627,7 +628,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK, ...FIELD_STOCK] },
+    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -647,6 +648,8 @@ export const TEMPLATES: Record<string, Template> = {
   ...NPC_CATALOG,
   ...REFRESHMENTS,
   ...FIELD_GEAR,
+  ...FIREARMS,
+  ...AMMUNITION,
 };
 
 export const RECIPES: Recipe[] = [
@@ -733,7 +736,7 @@ export const LOOT: Record<string, string[]> = {
   tools: ["rope", "crowbar", "pipe", "knife", "scrap", "paracord", "zippo_lighter"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
   electronics: ["scrap", "scrap", "filter_cartridge", "radio_battery", "frs_radio", "gmrs_radio", "ham_handheld", "cb_radio"],
-  weapons: ["knife", "pipe", "ammo_9mm", "ammo_9mm", "crowbar"],
+  weapons: ["knife", "pipe", "ammo_9mm", "crowbar", ...AMMO_IDS, ...FIREARM_IDS],
   supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line", "lighter", "paracord", "fish_hook"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],

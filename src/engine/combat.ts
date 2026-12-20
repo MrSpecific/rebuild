@@ -148,9 +148,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       out.to(attacker.id, `You can't ${opts.style} with ${wName}, so you ${YOU_VERB[style]} instead.`);
     }
   }
-  const dtype: DamageType = style === "throw" ? (opts.thrown?.attrs?.blade ? "pierce" : "blunt") : STYLE_TYPE[style];
-  const sm = cc.styles[style] ?? { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0 };
-  let dmgExpr = w.damage;
+  // Striking with a firearm does not deal its ammunition's damage.
+  let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : w.damage;
   let ranged = style === "shoot" || style === "throw";
 
   if (style === "shoot" && w.ammo) {
@@ -161,6 +160,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       style = "bash";
     }
   }
+  const dtype: DamageType = style === "throw" ? (opts.thrown?.attrs?.blade ? "pierce" : "blunt") : STYLE_TYPE[style];
+  const sm = cc.styles[style] ?? { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0 };
 
   const assisters = assistersOf(state, target, attacker, now);
   const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
