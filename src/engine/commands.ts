@@ -11,7 +11,7 @@ import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
-import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
+import { SCENE_VERBS, sceneAttemptBlocked, sceneActionLabel, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -3499,7 +3499,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
   if (ready.length === 1) return doAction(s, me, sc, ready[0]!.a, ready[0]!.i, ctx.now, withItem);
   return new Out().to(me.id, showMenu(me, {
     title: `${capitalize(w)} ${the} how?`,
-    options: ready.map(({ a }) => ({ label: a.label, cmd: `${a.verbs[0]} ${sceneKey(sc)}` })),
+    options: ready.map(({ a }) => ({ label: sceneActionLabel(a), cmd: `${a.verbs[0]} ${sceneKey(sc)}` })),
   }));
 }
 
@@ -3531,7 +3531,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
   if (action.scenery) {
     const sc = s.area.scenery?.find(sc => sceneKey(sc) === action.scenery!.key);
     const a = sc?.actions?.[action.scenery.action];
-    if (!sc || !a || !holds(s, me, a.when)) return false;
+    if (!sc || !a || !holds(s, me, a.when) || sceneAttemptBlocked(s, me, sc, a, now)) return false;
     if (a.once) {
       const key = `${sceneKey(sc)}:${action.scenery.action}`;
       const book = a.once === "area" ? s.sceneDone : me.attrs?.sceneDone as Record<string, number> | undefined;

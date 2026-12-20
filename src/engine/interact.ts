@@ -13,7 +13,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
-import type { Entity, Exit, Scenery, SceneryAction } from "./types";
+import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
 
 // ---------- Tools ----------
 
@@ -193,6 +193,26 @@ function doneKey(sc: Scenery, i: number): string {
   return `${sceneKey(sc)}:${i}`;
 }
 
+/** Pure prerequisites shared by command execution and recent-action shortcuts. */
+export function sceneAttemptBlocked(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction, now: number): string | undefined {
+  if (a.light && !lightHere(s, now)) return "It's too dark for that work. Bring a working light or wait for daylight.";
+  const retry = (me.attrs?.sceneRetries as Record<string, number> | undefined)?.[`${s.area.id}:${sceneKey(sc)}`];
+  if (a.check && retry !== undefined && retry > now) return `You need to recover and reassess before trying that again (${Math.ceil((retry - now) / 60_000)} game minutes).`;
+  if (a.energy && (me.needs?.energy ?? 100) < a.energy) return `You need ${a.energy} energy for that. Rest first.`;
+  const missing = a.materials?.filter(m => s.countOf(me.id, m.template) < m.qty);
+  if (missing?.length) return `You need to carry ${missing.map(m => `${m.qty} × ${TEMPLATES[m.template]?.name ?? m.template}`).join(", ")}. Components are used only when the work succeeds.`;
+  return undefined;
+}
+
+export function sceneActionLabel(a: SceneryAction): string {
+  const costs = [
+    ...(a.energy ? [`${a.energy} energy per attempt`] : []),
+    ...(a.materials?.map(m => `${m.qty} × ${TEMPLATES[m.template]?.name ?? m.template}`) ?? []),
+    ...(a.check?.damage ? [`risk: up to ${a.check.damage} HP on failure`] : []),
+  ];
+  return `${a.label}${costs.length ? ` (${costs.join("; ")})` : ""}`;
+}
+
 /** Menu options for what you can do to a piece of scenery here and now. */
 export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOption[] {
   const opts: MenuOption[] = [];
@@ -206,7 +226,7 @@ export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOpt
   for (const { a } of actionsOf(s, me, sc)) {
     if (!holds(s, me, a.when)) continue;
     const tool = a.needs ? toolsFor(s, me, a.needs.item)[0] : undefined;
-    opts.push({ label: `${a.label}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+    opts.push({ label: `${sceneActionLabel(a)}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
   }
   return opts;
 }
@@ -257,6 +277,8 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     }
   }
   // The tool.
+  const blocked = sceneAttemptBlocked(s, me, sc, a, now);
+  if (blocked) return out.to(me.id, blocked);
   let tool: Entity | undefined;
   let q = 3;
   if (a.needs) {
@@ -273,13 +295,32 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     q = toolQuality(tool, need);
   }
   // The roll: an explicit check, or an implied one when the tool is a poor fit.
-  const check = a.check ?? (q < 3 && a.needs && isCapability(a.needs.item) ? { stat: "str" as const, dc: q === 1 ? 12 : 8, fail: `You work at ${the} with your ${tool ? shortName(tool) : "hands"}, but it won't give.` } : undefined);
+  if (a.energy && me.needs) {
+    me.needs.energy = Math.max(0, (me.needs.energy ?? 100) - a.energy);
+    s.touch(me);
+    out.to(me.id, `Energy -${a.energy}.`);
+  }
+  const check: SceneryAction["check"] = a.check ?? (q < 3 && a.needs && isCapability(a.needs.item) ? { stat: "str" as const, dc: q === 1 ? 12 : 8, fail: `You work at ${the} with your ${tool ? shortName(tool) : "hands"}, but it won't give.` } : undefined);
   if (check) {
     const help = s.groupmatesHere(me).length;
-    const skill = check.stat === "str" ? "crafting" : check.stat === "agi" ? "athletics" : "survival";
+    const skill: Skill = check.skill ?? (check.stat === "str" ? "crafting" : check.stat === "agi" ? "athletics" : "survival");
     const roll = s.rng.die(20) + mod(me.stats?.[check.stat] ?? 10) + skillBonus(s, me, skill) + help + (a.needs ? toolBonus(q) : 0);
     practice(s, me, skill, now, out, roll >= check.dc);
     if (roll < check.dc) {
+      if (check.damage && me.stats) {
+        const injury = Math.min(check.damage, Math.max(0, me.stats.hp - 1));
+        me.stats.hp -= injury;
+        s.touch(me);
+        out.to(me.id, `HP -${injury}.`);
+      }
+      if (check.retryMinutes) {
+        const attrs = me.attrs ??= {};
+        const retries = Object.fromEntries(Object.entries((attrs.sceneRetries as Record<string, number> | undefined) ?? {}).filter(([, until]) => until > now));
+        retries[`${s.area.id}:${sceneKey(sc)}`] = now + check.retryMinutes * 60_000;
+        attrs.sceneRetries = retries;
+        s.touch(me);
+        out.to(me.id, `Reassess for ${check.retryMinutes} game minutes before another risky attempt here.`);
+      }
       if (tool && !a.needs?.consume) wear(s, me, tool, out);
       out.room(`${me.name} struggles with ${the}.`, me.id);
       const better = tool && q < 3 && a.needs && isCapability(a.needs.item) ? ` Try again, get help, or find something better than your ${shortName(tool)}.` : help ? "" : " Another pair of hands would help.";
@@ -287,6 +328,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     }
   }
   const beforeOptions = new Set(sceneMenuOptions(s, me, sc).map((option) => option.cmd));
+  for (const material of a.materials ?? []) s.consume(me.id, material.template, material.qty);
   if (tool) {
     if (a.needs?.consume) {
       if ((tool.item?.qty ?? 1) > 1) { tool.item!.qty! -= 1; s.touch(tool); }
@@ -345,6 +387,7 @@ export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
   const msg = x.closedMsg ?? `The way ${x.dir} is shut.`;
   const want = (x.opensWhen ?? "").split(",").map((c) => c.trim()).filter((c) => c && !c.startsWith("!"));
   const openers: MenuOption[] = [];
+  const hints: string[] = [];
   for (const sc of s.area.scenery ?? []) {
     for (const { a } of actionsOf(s, me, sc)) {
       if (!holds(s, me, a.when)) continue;
@@ -353,14 +396,15 @@ export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
       if (!sets.some((st) => want.includes(st))) continue;
       const tool = a.needs ? toolsFor(s, me, a.needs.item)[0] : undefined;
       if (a.needs && !tool) {
-        out.to(me.id, `${msg}\n${needText(s, me, a.needs.item, a.label.toLowerCase())}`);
-        return out;
+        hints.push(needText(s, me, a.needs.item, a.label.toLowerCase()));
+        continue;
       }
-      openers.push({ label: `${a.label}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+      openers.push({ label: `${sceneActionLabel(a)}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
     }
   }
-  if (!openers.length) return out.to(me.id, msg);
-  return out.to(me.id, `${msg}\n${showMenu(me, { title: mk("sys", "You could:"), options: openers })}`);
+  const explanation = [msg, ...hints].join("\n");
+  if (!openers.length) return out.to(me.id, explanation);
+  return out.to(me.id, `${explanation}\n${showMenu(me, { title: mk("sys", "You could:"), options: openers })}`);
 }
 
 // ---------- Finding scenery and verbs ----------

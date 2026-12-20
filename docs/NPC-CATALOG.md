@@ -68,6 +68,10 @@ Hunting reduces that population; ordinary wildlife recovery replenishes it over
 time. Carcasses yield meat, hide, and bone. These species are not added to incidental
 visitor pools, so observing and shouting cannot bypass their population limits.
 
+The [wildlife behavior guide](WILDLIFE.md) describes species diets, activity
+periods, tracks, feeding, territorial warnings, and herd flight. Use `tracks` to
+read signs without attacking and `inspect <animal>` to learn its behavior.
+
 ## Incidental encounters and saved worlds
 
 Observing may bring a new person into view. Shouting may attract hostile people.

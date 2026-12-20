@@ -370,7 +370,7 @@ The template fallback enables these services for already-saved NPCs.
 - **Raiders** (the Rust Gang) attack on sight, carry scrap and gear, and belong to a faction that a world plot tracks.
 - **Traders** sell from a list (`list`, `buy`) at value x 1.5 and buy anything at value x 0.5 (`sell`), paid in scrap.
 - **Survivors and guards** offer rumours and quests through `talk`.
-- **Prey** (rabbits, deer) is skittish: if it survives a hit it bolts and is gone. **Predators** (feral dogs, rat swarms) bite back.
+- **Wildlife behavior.** [Species profiles](WILDLIFE.md) control activity periods, diets, grazing, scavenging, and territorial warnings. Skittish animals can flee through legal exits, spreading alarm through a herd and leaving saved tracks. Blocked routes leave them present. Food distractions consume actual servings and do not erase grudges.
 - **Hunting and wildlife populations.** A spawner can be marked `wildlife: {capacity}`. Each such spawner keeps a population; each kill lowers it, and the number of animals present is capped by it. The population regrows logistically (`growth * P * (1 - P/K)`) plus a migration trickle, integrated in one-day steps when the area next wakes. Hunt the fields out and they stay quiet for days; leave them alone and they refill.
 - **Livestock.** `tame chicken` with grain (or `give grain to chicken`) makes it yours: it stops being skittish, cannot be attacked by its owner, and lays an egg every 12 game hours, up to 4 lying around.
 - **Respawns.** Non-wildlife spawners refill after `respawnMinutes` of game time, scaled by world flags (`spawn:<template>`).
@@ -416,9 +416,10 @@ currency.
 
 ### Hunting, butchering, cooking and fishing
 
-- `hunt [animal]` (also track, stalk): with nothing in sight, a tracking roll (d20 + wits + 1 per groupmate vs
+- `tracks` / `track [animal]` reads evidence without attacking or creating wildlife. Light, survival skill, and weather affect what you learn; saved signs can outlast an animal's departure.
+- `hunt [animal]` (or `stalk` to approach quietly): with nothing in sight, a tracking roll (d20 + wits + 1 per groupmate vs
   `hunting.trackDc`) draws an animal from the area's wildlife population, if any is left; otherwise you're told the
-  area is hunted out. Striking an animal you stalked gets `hunting.stalkBonus` and it can't bolt; ordinary hits on
+  area is hunted out. Hidden and away animals still count against the spawn cap. Striking an animal you stalked gets `hunting.stalkBonus` and it can't bolt; ordinary hits on
   skittish prey make it bolt with `hunting.preyBoltChance`.
 - Animals die as carcasses carrying `yields` (meat, hide, bone, feathers). `skin` takes hides/feathers, `butcher`
   takes the rest; both need a blade (knife, spear, or a crafted bone knife). Meat is only good while the carcass is

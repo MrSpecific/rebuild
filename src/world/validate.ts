@@ -10,6 +10,7 @@ import { QUESTS } from "../engine/quests";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
 import { environmentIssues } from "../engine/environment";
+import { SKILLS } from "../engine/progression";
 import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
 
 /** Words that, in a description, promise a person you could talk to or meet. */
@@ -114,6 +115,18 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       if (sc.entrance && !a.exits.some((exit) => exit.dir === sc.entrance)) issues.push(`${a.id}: "${sc.name}" links to missing exit ${sc.entrance}`);
       for (const act of sc.actions ?? []) {
         if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
+        const where = `${a.id}: "${sc.name}" ${act.verbs[0]}`;
+        const seenMaterials = new Set<string>();
+        for (const material of act.materials ?? []) {
+          if (TEMPLATES[material.template]?.kind !== "item") issues.push(`${where} uses unknown material ${material.template}`);
+          if (!Number.isInteger(material.qty) || material.qty < 1) issues.push(`${where} material quantity must be a positive integer`);
+          if (seenMaterials.has(material.template)) issues.push(`${where} repeats material ${material.template}`);
+          seenMaterials.add(material.template);
+        }
+        for (const [field, value] of Object.entries({ energy: act.energy, damage: act.check?.damage, retryMinutes: act.check?.retryMinutes })) {
+          if (value !== undefined && (!Number.isFinite(value) || value < 0)) issues.push(`${where} ${field} must be finite and nonnegative`);
+        }
+        if (act.check?.skill && !SKILLS[act.check.skill]) issues.push(`${where} checks unknown skill ${act.check.skill}`);
         for (const gift of act.give ? (Array.isArray(act.give) ? act.give : [act.give]) : []) {
           if (!TEMPLATES[gift.template]) issues.push(`${a.id}: "${sc.name}" ${act.verbs[0]} gives unknown ${gift.template}`);
         }

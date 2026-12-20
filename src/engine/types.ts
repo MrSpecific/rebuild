@@ -223,8 +223,18 @@ export interface SceneryAction {
   notYet?: string;
   /** A capability or template the player must carry (pry, fire, oil_can), and whether it's used up. */
   needs?: { item: string; consume?: boolean };
+  /** Carried components consumed together on success; failed attempts leave them intact. */
+  materials?: { template: string; qty: number }[];
+  /** Energy paid on each valid attempt, including a failed check. */
+  energy?: number;
+  /** Fine work cannot be attempted without local light. */
+  light?: boolean;
   /** A roll: d20 + stat modifier (+1 per groupmate here) against dc. fail is said on a miss. */
-  check?: { stat: "str" | "agi" | "end" | "wits"; dc: number; fail: string };
+  check?: { stat: "str" | "agi" | "end" | "wits"; skill?: Skill; dc: number; fail: string;
+    /** Minor, nonfatal injury on failure. Shown in the action menu. */
+    damage?: number;
+    /** Failed checks on this scenery share a per-player cooldown, in game minutes. */
+    retryMinutes?: number };
   /** What the player sees, and (optionally) what others see ({name} is the player). */
   text: string;
   room?: string;
