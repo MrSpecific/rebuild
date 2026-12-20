@@ -37,7 +37,7 @@ export function rollQuality(rng: Rng, level: number, cfg: GameConfig["loot"]): Q
 
 /** Currency, ammunition, materials and fixed scenery keep their ordinary stack semantics. */
 export function canGrade(e: Entity): boolean {
-  return e.kind === "item" && !e.fixed && e.item?.qty === undefined &&
+  return e.kind === "item" && !e.fixed && !e.medicine && !e.food?.alcohol && e.item?.qty === undefined &&
     !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable);
 }
 function addToDice(expr: string, extra: number): string {
@@ -65,6 +65,7 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
   if (e.food) {
     e.food.nutrition = Math.round(e.food.nutrition * grade.scale);
     if (e.food.water > 0) e.food.water = Math.round(e.food.water * grade.scale);
+    if (e.food.energy) e.food.energy = Math.round(e.food.energy * grade.scale);
   }
   if (e.attrs?.heals) e.attrs.heals = addToDice(String(e.attrs.heals), grade.rank * 2);
   if (e.durability) e.durability = Math.ceil(e.durability * grade.scale);
@@ -95,7 +96,7 @@ export function itemRatings(e: Entity) {
     damage: e.weapon ? average(e.weapon.damage) : 0,
     protection: e.armor?.soak ?? 0,
     healing: e.attrs?.heals ? average(String(e.attrs.heals)) : 0,
-    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0,
+    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: e.food?.energy ?? 0,
     durability: e.durability, value: e.item?.value ?? 0,
     effects: ((e.attrs?.effects ?? []) as { status: string; chance?: number }[]).map((fx) => ({
       status: fx.status, name: STATUSES[fx.status]?.name ?? fx.status,
@@ -110,6 +111,10 @@ export function qualityDetails(e: Entity): string[] {
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
   if (r.healing) lines.push(`Healing: ${e.attrs!.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
+  if (r.energy) lines.push(`Energy: restores ${r.energy} per serving.`);
+  if (e.food?.caffeine) lines.push("Caffeinated: a temporary search bonus; repeated caffeine can cause jitters.");
+  if (e.food?.alcohol) lines.push(`Alcohol: ${e.food.alcohol} impairment stacks per serving (maximum 3).`);
+  if (e.medicine) lines.push(`Medicine: ${STATUSES[e.medicine.effect]?.note ?? e.medicine.effect}${e.medicine.sideEffect ? ` Also causes ${STATUSES[e.medicine.sideEffect]?.name ?? e.medicine.sideEffect}.` : ""}`);
   if (r.effects.length) lines.push(`Effects: ${r.effects.map((fx) => `${fx.name} (${Math.round(fx.chance * 100)}% chance, ${fx.kind})`).join(", ")}.`);
   return lines;
 }

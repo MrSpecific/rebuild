@@ -2,6 +2,7 @@
 // it can later move to JSON files or a world-builder tool without code changes.
 
 import type { Entity } from "./types";
+import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
@@ -607,8 +608,8 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(14, 12, 11, 12, 9),
     npc: {
       temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at", styles: ["bash"] },
-      talk: ["\"Your scrap or your teeth, pick one.\""],
-      loot: ["knife", "bandage", "trail_mix", "water_bottle", "leather_jacket", "backpack"],
+      talk: ["\"Your scrap or your teeth, pick one.\"", "\"Keep those hands where I can see them.\"", "\"This is Rust Gang ground. Remember that.\""],
+      loot: ["knife", "bandage", "trail_mix", "water_bottle", "leather_jacket", "backpack", "cola", "lager", "ibuprofen"],
     },
     needs: { hunger: 30, thirst: 20 },
     wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "trail_mix"],
@@ -618,9 +619,9 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
     desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see their wares.",
     stats: npcStats(12, 10, 10, 10, 13),
-    npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""] },
+    npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack"] },
+    attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -637,6 +638,7 @@ export const TEMPLATES: Record<string, Template> = {
     npc: { temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs", styles: ["bash"] } },
     attrs: { quests: ["the_rust_gang"] },
   },
+  ...REFRESHMENTS,
 };
 
 export const RECIPES: Recipe[] = [

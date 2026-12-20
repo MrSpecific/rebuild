@@ -264,6 +264,11 @@ export interface Armor {
 export interface Food {
   nutrition: number;
   water: number;
+  drink?: boolean;
+  energy?: number;
+  caffeine?: boolean;
+  /** Game impairment stacks per serving, not a real-world alcohol measure. */
+  alcohol?: number;
   /** Raw or spoiled food can make you sick (future). */
   spoilsAfterHours?: number;
 }
@@ -366,6 +371,9 @@ export interface Mind {
   goal?: Goal;
   /** Real time of the last think, and game time of the last update and move. */
   thoughtAt?: number;
+  /** Real time of the last ambient line, and the last social partner. */
+  ambientAt?: number;
+  socialTarget?: EntityId;
   updatedAt?: number;
   movedAt?: number;
   /** Area it calls home, and the way back (area ids, most recent last). */
@@ -418,6 +426,8 @@ export interface Entity {
   template?: string;
   /** Rolled once at discovery; absent on older and ordinary items. Stats are stored on the item. */
   quality?: { tier: "common" | "fine" | "superior" | "exceptional"; level: number; source: "search" | "enemy" | "cooking" };
+  /** Bounded recent narration choices, kept across saves and area transfers. */
+  narration?: Record<string, { recent: string[]; count: number }>;
 
   stats?: Stats;
   needs?: Needs;
@@ -428,6 +438,10 @@ export interface Entity {
   weapon?: Weapon;
   armor?: Armor;
   food?: Food;
+  /** Real medicine names, with explicitly fictional status effects rather than real doses. */
+  medicine?: { effect: string; sideEffect?: string };
+  /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
+  portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };
   container?: Container;
   equipment?: Equipment;
   /** Carrying gear (see Wearable). Gear is also a container. */

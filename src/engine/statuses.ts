@@ -48,6 +48,43 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<string, StatusDef> = {
+  caffeinated: {
+    name: "caffeinated", kind: "buff", minutes: 60, stacking: "refresh", mods: { search: 1 },
+    note: "Caffeine: +1 to searching. More caffeine while this lasts can cause jitters.",
+    start: "You feel a little more alert.", end: "The caffeine lift fades.",
+  },
+  jitters: {
+    name: "jittery", kind: "debuff", minutes: 45, stacking: "refresh", mods: { attack: -1, agi: -1 },
+    note: "Too much caffeine: -1 attack and agility.", start: "Your hands feel unsteady.", end: "Your hands settle.",
+  },
+  tipsy: {
+    name: "intoxicated", kind: "debuff", minutes: 90, stacking: "stack", maxStacks: 3,
+    mods: { attack: -1, defense: -1, search: -1 },
+    note: "Alcohol impairs attack, defense and search by 1 per stack (maximum 3).",
+    start: "Your coordination slips a little.", end: "Your head clears.",
+  },
+  pain_relief: {
+    name: "pain relief", kind: "buff", minutes: 120, stacking: "refresh", mods: { end: 1 },
+    note: "Game effect: +1 endurance. Does not restore HP or stop bleeding.",
+    start: "The aches feel less distracting.", end: "The pain-relief effect wears off.",
+  },
+  allergy_relief: {
+    name: "allergy relief", kind: "buff", minutes: 120, stacking: "refresh", mods: { wits: 1 },
+    note: "Game effect: +1 wits.", start: "You feel a little clearer-headed.", end: "The allergy-relief effect wears off.",
+  },
+  settled_stomach: {
+    name: "settled stomach", kind: "buff", minutes: 90, stacking: "refresh", mods: { end: 1 },
+    note: "Game effect: +1 endurance. Does not cure poison or sickness.",
+    start: "Your stomach feels more settled.", end: "The stomach-relief effect wears off.",
+  },
+  drowsy: {
+    name: "drowsy", kind: "debuff", minutes: 90, stacking: "refresh", mods: { attack: -1, search: -1 },
+    note: "Drowsiness: -1 attack and search.", start: "Your eyelids feel heavy.", end: "The drowsiness lifts.",
+  },
+  soothed: {
+    name: "soothed", kind: "buff", minutes: 60, stacking: "refresh", perHour: { energy: 2 },
+    note: "A soothing drink: recover 2 extra energy per game hour.", start: "You take a quiet breath.", end: "The soothing feeling fades.",
+  },
   knocked_down: {
     name: "knocked down", kind: "debuff", minutes: 2, stacking: "refresh",
     mods: { attack: -4, defense: -4 }, blocks: ["move", "flee"],

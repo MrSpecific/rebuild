@@ -10,7 +10,7 @@ import { TEMPLATES, type Template } from "./content";
 import type { Entity } from "./types";
 
 export type Capability =
-  | "blade" | "pry" | "binding" | "medical" | "food" | "drink" | "fuel" | "fire"
+  | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair";
 
@@ -22,6 +22,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   pry: { label: "a prying tool", doesWhat: "pries things open" },
   binding: { label: "something to tie with", doesWhat: "ties people up, lashes things together in crafting" },
   medical: { label: "medical supplies", doesWhat: "bandages wounds and stops bleeding" },
+  medicine: { label: "medicine", doesWhat: "provides a temporary game effect ('use <medicine>')" },
   food: { label: "food", doesWhat: "can be eaten" },
   drink: { label: "something to drink", doesWhat: "quenches thirst" },
   fuel: { label: "fuel", doesWhat: "feeds a fire ('build fire')" },
@@ -71,7 +72,8 @@ function implied(t: Template | Entity | undefined): Capability[] {
   if (t.armor) caps.push("armor");
   if (t.container) caps.push("container");
   if (t.attrs?.pries) caps.push("pry");
-  if (t.food) caps.push(t.food.water > t.food.nutrition ? "drink" : "food");
+  if (t.food) caps.push(t.food.drink || t.food.water > t.food.nutrition ? "drink" : "food");
+  if (t.medicine) caps.push("medicine");
   // A burning torch lights the way and lights other things.
   if (t.attrs?.lit) caps.push("light", "ignite");
   return caps;

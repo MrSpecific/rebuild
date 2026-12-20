@@ -303,6 +303,10 @@ export interface GameConfig {
     fearPerHit: number;
     /** Chance per think of an ambient line when idle. */
     idleChatter: number;
+    /** Real-time spacing for spontaneous narration; actual pickups, combat and movement still report. */
+    ambientCooldownMs: number;
+    ambientRoomCooldownMs: number;
+    ambientRepeatMs: number;
     /** Hours a spawner keeps counting an NPC that wandered off (so it isn't replaced at once). */
     awayForgetHours: number;
     /** Commitment: a new goal must beat the current one by this much to switch. */
@@ -452,6 +456,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     hungerPerHour: 3, boredomPerHour: 8, fearDecayPerHour: 60, moodRecoverPerHour: 8,
     moodHurt: -15, moodGift: 20, moodEat: 10, moodChat: 4, moodAllyDied: -20,
     fearPerHit: 25, idleChatter: 0.15, awayForgetHours: 12, stickiness: 0.15,
+    ambientCooldownMs: 45_000, ambientRoomCooldownMs: 5_000, ambientRepeatMs: 120_000,
   },
   carry: { base: 30, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },

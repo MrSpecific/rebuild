@@ -14,6 +14,7 @@
  */
 import { grantXp } from "./combat";
 import { TEMPLATES } from "./content";
+import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
@@ -167,7 +168,7 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   const out = new Out();
   delete (p.attrs ??= {}).dialog;
   s.touch(p);
-  if (answer) out.to(p.id, `${mk("friendly", name)}: ${(s.rng.pick(answer.says) ?? "").replace(/\{name\}/g, p.name)}`);
+  if (answer) out.to(p.id, `${mk("friendly", name)}: ${varyLine(s, p, `topic:${c?.id ?? npc?.id ?? who.name}:${answer.keywords[0]}`, answer.says).replace(/\{name\}/g, p.name)}`);
   else if (topic.trim() && !/^(topics|help)$/i.test(topic.trim())) out.to(p.id, `${name} has nothing to add about "${topic}".`);
   out.to(p.id, labels.length ? `You can ask about: ${labels.join(", ")}. 'Talk ${who.keywords[0]}' for a conversation or work.` : `${name} has no particular topics to discuss. Try 'talk ${who.keywords[0]}'.`);
   return out;
@@ -244,7 +245,7 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   if (!node) return out.to(p.id, `${capitalize(c.name)} has nothing more to say.`);
   const mood = npc?.npc?.mind?.mood ?? 0;
   const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
-  const line = s.rng.pick(variant?.says ?? node.says) ?? "";
+  const line = varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says);
   const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
   const opts = indexes.map((i) => node.options[i]!);
   const lines = [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line.replace(/\{name\}/g, p.name)}`];

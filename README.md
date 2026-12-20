@@ -77,6 +77,20 @@ see what they know. Their advice can change after shared repairs or completed
 jobs. At the chapel, `read notices` points you toward a repair: bring a pipe
 to the bell tower, `repair bell`, then `ring bell`.
 
+NPC ambient actions remember recent lines and rotate social partners. Greetings,
+trader calls, idle behaviour, and other spontaneous messages are spaced at least
+45 real seconds apart per NPC and 5 seconds apart across the room. Recent room
+messages also suppress identical lines from NPCs with the same description.
+These cooldowns and recent choices survive saves; actors keep their narration
+memory when they move. Pickups, movement, and combat still report their outcomes.
+
+Waiting, resting, eating, cooking, odd jobs, and conversations use recent-choice
+memory for variety. Authored dialogue still respects its mood and quest conditions,
+and single-line clues remain available when asked again. Prose choices use a
+separate deterministic stream from gameplay rolls. Narration history is bounded
+to 24 channels with three recent choices each; room history keeps eight messages.
+Ambient timing can be tuned in `config.ts` under `minds`.
+
 Food finds include vegetable soup, peaches, sardines, oat crackers, peanut butter,
 trail mix, dried apples and field rations alongside beans. `find food` searches
 for whatever is edible locally; shops and relief caches carry a mix too. Soup
@@ -132,6 +146,7 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   config.ts              every tunable number, with generous defaults
   content.ts             item and NPC templates, recipes, search loot tables
   quality.ts             discovery grades, level curves, item ratings and stat modifiers
+  narration.ts           recent prose choices and room chatter suppression
   state.ts               AreaState: entities in one area, lookup, spawning, inventory helpers
   commands.ts            command parser and handlers
   combat.ts              d20 combat, knockouts, corpses, XP and shared credit, NPC turns

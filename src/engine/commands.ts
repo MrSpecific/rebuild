@@ -10,6 +10,9 @@ import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
+import { varyLine } from "./narration";
+import { BREWS } from "./refreshments";
+import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, choose, discuss, hasFlag, questReward, showNode, type DialogState } from "./dialog";
@@ -185,7 +188,7 @@ function disposition(n: Entity, me: Entity): Tag {
 
 function itemLabel(i: Entity): string {
   const q = i.item?.qty;
-  return q !== undefined && q !== 1 ? `${q} ${i.name}` : i.name;
+  return q !== undefined && q !== 1 ? `${q} ${displayItem(i)}` : displayItem(i);
 }
 
 export function weatherLine(s: AreaState): string {
@@ -582,6 +585,7 @@ const look: Handler = (s, me, args, ctx) => {
   }
   if (t.kind === "item") {
     lines.push(...qualityDetails(t));
+    if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
     const w = wearText(t);
@@ -650,12 +654,13 @@ const score: Handler = (s, me, _a, { now }) => {
 const rest: Handler = (s, me, _a, { now }, verb) => {
   if (inFight(s, me, now)) return say("Not while something is trying to kill you!", me);
   const mode = verb === "sleep" ? "sleep" : "rest";
+  if (me.conditions?.resting === mode) return say(mode === "sleep" ? "You're already asleep. Type 'wake' to get up." : "You're already resting. Type 'stand' when you're ready.", me);
   me.conditions = { ...me.conditions, resting: mode };
   s.touch(me);
   const sheltered = !s.area.outdoor || s.area.safe;
   const note = sheltered ? "" : " (Out here in the open, you won't rest as well as under a roof.)";
   return new Out()
-    .to(me.id, mode === "sleep" ? `You curl up and drift off to sleep.${note} Type 'wake' to get up.` : `You sit down to rest.${note} Type 'stand' when you're ready.`)
+    .to(me.id, mode === "sleep" ? `${varyLine(s, me, "sleep", ["You curl up and drift off to sleep.", "You settle in and let sleep take you.", "You lie down and close your eyes."])}${note} Type 'wake' to get up.` : `${varyLine(s, me, "rest", ["You sit down to rest.", "You settle down and give your legs a break.", "You sit and ease the weight off your feet."])}${note} Type 'stand' when you're ready.`)
     .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
 };
 
@@ -995,7 +1000,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
 function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe) {
   const needs = new Map<string, number>();
   for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
-  return [...needs].map(([id, qty]) => ({ id, qty, have: s.countOf(me.id, id) + groundCount(s, id) }));
+  return [...needs].map(([id, qty]) => ({ id, qty, have: ingredientCount(s, me, id) }));
 }
 
 function ingredientName(id: string, qty: number): string {
@@ -1075,13 +1080,9 @@ const cook: Handler = (s, me, args, { now }) => {
     const missing = ingredients.filter((i) => i.have < i.qty);
     if (missing.length) return say(`To cook ${recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}. No ingredients used.`, me);
     // Check the whole batch before consuming anything. Use held ingredients before shared ground supplies.
-    for (const i of ingredients) {
-      const held = Math.min(i.qty, s.countOf(me.id, i.id));
-      if (held) s.consume(me.id, i.id, held);
-      if (held < i.qty) takeFromGround(s, i.id, i.qty - held);
-    }
+    consumeIngredients(s, me, ingredients);
     const meal = s.give(me, recipe.makes, now, recipe.servings);
-    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share.` +
+    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share. ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
       (combination ? ` Ingredients used: ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(", ")}.` : ""))
       .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
       .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${recipe.servings} servings of ${recipe.keywords[0]}` });
@@ -1102,9 +1103,31 @@ const cook: Handler = (s, me, args, { now }) => {
     if (i.quality) { applyQuality(cooked, i.quality.tier, i.quality.level, "cooking"); s.touch(cooked); }
     made.push(cooked.name);
   }
-  out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. It smells wonderful.`);
+  out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. ${varyLine(s, me, "cooking", ["It smells wonderful.", "You turn it away from the heat and let it cool.", "You check that it's cooked through before packing it away.", "You take a moment to enjoy the smell of a cooked meal."])}`);
   out.room(`The smell of cooking drifts over from ${me.name}'s fire.`, me.id);
   return out;
+};
+
+const brew: Handler = (s, me, args, { now }) => {
+  const q = args.trim().toLowerCase().replace(/[.!?]+$/, "");
+  if (!q || ["recipes", "list", "help"].includes(q)) return say(
+    "Brewing: at a fire, use one ingredient serving and one bottle of filtered water to make two cups.\n" +
+    BREWS.map((r) => `  brew ${r.id}: ${ingredientCount(s, me, r.ingredient)} ingredient servings available`).join("\n") +
+    `\nFiltered water: ${ingredientCount(s, me, "water_bottle")}. Ingredients can be carried, in worn bags, or loose here.`, me);
+  const candidates = BREWS.filter((r) => r.id === q || r.ingredient === q.replace(/\s+/g, "_") || (q === "coffee" && r.id.includes("coffee")) || (q === "tea" && r.id.includes("tea")));
+  if (!candidates.length) return say("You don't know how to brew that. Try 'brew recipes'.", me);
+  const ready = candidates.filter((r) => ingredientCount(s, me, r.ingredient) > 0);
+  if (q === "tea" && ready.length > 1) return say(`Choose ${ready.map((r) => `'brew ${r.id}'`).join(" or ")}. Nothing used.`, me);
+  const recipe = ready[0] ?? candidates[0]!;
+  if (!hasFire(s)) return say("You need a fire to brew. Use a camp's cookfire or 'build fire'.", me);
+  const needs = [{ id: recipe.ingredient, qty: 1 }, { id: "water_bottle", qty: 1 }];
+  const missing = needs.filter((n) => ingredientCount(s, me, n.id) < n.qty);
+  if (missing.length) return say(`To brew ${recipe.id}, you need ${missing.map((n) => ingredientName(n.id, n.qty)).join(" and ")}. No ingredients used.`, me);
+  consumeIngredients(s, me, needs);
+  const made = s.give(me, recipe.makes, now, 2);
+  return new Out().to(me.id, `${recipe.text} You make two cups (${made.keywords[0]}).`)
+    .room(`${me.name} brews ${recipe.id} at the fire.`, me.id)
+    .event({ type: "craft", at: now, actor: me.id, target: made.id, text: `${me.name} brewed two cups of ${recipe.id}` });
 };
 
 const fish: Handler = (s, me, _a, { now }) => {
@@ -1133,8 +1156,9 @@ const loot: Handler = (s, me, args, ctx) => take(s, me, `all from ${args.trim() 
 const use: Handler = (s, me, args, ctx) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return args.trim() ? say("You aren't carrying that.", me) : ask(me, "use", "Use what?");
+  if (i.medicine) return useMedicine(s, me, i, ctx.now);
   if (i.template === "bandage") return bandageWith(s, me, "", ctx, i);
-  if (i.food) return eat(s, me, args, ctx, i.food.nutrition ? "eat" : "drink");
+  if (i.food) return eat(s, me, args, ctx, i.food.drink || !i.food.nutrition ? "drink" : "eat");
   if (i.weapon) return wield(s, me, args, ctx, "wield");
   if (i.armor) return wield(s, me, args, ctx, "wear");
   if (can(i, "fishing")) return fish(s, me, "", ctx, "fish");
@@ -1477,9 +1501,23 @@ const unequip: Handler = (s, me, args) => {
   return new Out().to(me.id, `You stop using ${i.name}.`);
 };
 
+function useMedicine(s: AreaState, me: Entity, item: Entity, now: number): Out {
+  const medicine = item.medicine!;
+  if (!portionCount(item)) return say(`${capitalize(item.name)} is empty.`, me);
+  if (hasStatus(me, medicine.effect, now)) return say("That medicine's game effect is already active. You save the remaining supplies.", me);
+  consumePortions(s, item);
+  const out = new Out().to(me.id, `You use one serving from ${item.name}.${item.portions && s.get(item.id) ? ` ${portionText(item)}.` : ""}`)
+    .event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} used ${item.name}` });
+  addStatus(s, me, medicine.effect, now, out);
+  if (medicine.sideEffect) addStatus(s, me, medicine.sideEffect, now, out);
+  return out;
+}
+
 const eat: Handler = (s, me, args, { now }, verb) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return say(`You don't have that to ${verb}.`, me);
+  if (i.medicine) return verb === "drink" ? say("Use that medicine with 'use <name>'.", me) : useMedicine(s, me, i, now);
+  if (!portionCount(i)) return say(`${capitalize(i.name)} is empty.`, me);
   const cures = curesOf(i, me, now);
   if (!i.food && cures.length) {
     // Chewing herbs for what ails you.
@@ -1488,19 +1526,28 @@ const eat: Handler = (s, me, args, { now }, verb) => {
     for (const c of cures) removeStatus(s, me, c, out);
     return out;
   }
-  if (!i.food) return say(`You can't ${verb} ${i.name}.`, me);
+  if (!i.food) return say(`You can't ${verb} ${i.name}.${BREWS.some((r) => r.ingredient === i.template) ? " Try 'brew recipes'." : ""}`, me);
   const n = me.needs!;
   const hungerBefore = n.hunger;
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
+  if (i.food.energy) n.energy = Math.min(100, (n.energy ?? 100) + i.food.energy);
   s.touch(me);
-  s.consumeItem(me.id, i);
-  const v = verb === "drink" ? "drink" : "eat";
-  const out = new Out().to(me.id, `You ${v} ${i.name}. That's better.`).room(`${me.name} ${v}s ${i.name}.`, me.id)
+  consumePortions(s, i);
+  const v = i.food.drink || verb === "drink" ? "drink" : "eat";
+  const finish = varyLine(s, me, v, v === "drink"
+    ? ["You take a few steady swallows.", "You finish with a last careful sip.", "You pause a moment after drinking.", "You swallow and take a breath."]
+    : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
+  const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${i.food.energy ? ` Energy +${i.food.energy} (maximum 100).` : ""}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
   for (const fx of (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? []) {
     if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);
   }
+  if (i.food.caffeine) {
+    if (hasStatus(me, "caffeinated", now)) addStatus(s, me, "jitters", now, out);
+    addStatus(s, me, "caffeinated", now, out);
+  }
+  for (let n = 0; n < (i.food.alcohol ?? 0); n++) addStatus(s, me, "tipsy", now, n === 0 ? out : undefined);
   for (const c of cures) removeStatus(s, me, c, out);
   // A real meal (not a nibble) that leaves you full.
   if (i.food.nutrition >= 15 && n.hunger <= s.config.statusRules.wellFedBelow && hungerBefore > n.hunger && !hasStatus(me, "sick", now)) {
@@ -1953,7 +2000,7 @@ const talk: Handler = (s, me, args, { now }) => {
       if (c) return showNode(s, me, c, undefined, c.start);
       delete (me.attrs ??= {}).dialog;
       s.touch(me);
-      return say(`${capitalize(sc.name)} says: ${s.rng.pick(sc.talk!)}`, me);
+      return say(`${capitalize(sc.name)} says: ${varyLine(s, me, `talk:${s.area.id}:${sc.name}`, sc.talk ?? [])}`, me);
     }
     const talkable = [...namesOf(people.filter((p) => isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
     return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", target, talkable);
@@ -2002,10 +2049,10 @@ const talk: Handler = (s, me, args, { now }) => {
       return out.to(me.id, `${def.offer}\n(Type 'accept' to take on "${def.title}".)`);
     }
   }
-  const lines = t.npc?.talk;
+  const lines = [...new Set([...(t.npc?.talk ?? []), ...(TEMPLATES[t.template ?? ""]?.npc?.talk ?? [])])];
   const mood = mindLine(s, t, now);
   if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
-  if (lines?.length) return out.to(me.id, `${mood ? mood + "\n" : ""}${capitalize(t.name)} says: ${s.rng.pick(lines)}`);
+  if (lines?.length) return out.to(me.id, `${mood ? mood + "\n" : ""}${capitalize(t.name)} says: ${varyLine(s, me, `talk:${t.id}`, lines)}`);
   return out.to(me.id, mood || `${capitalize(t.name)} has nothing to say to you.`);
 };
 
@@ -2250,7 +2297,7 @@ const work: Handler = (s, me, _a, { now }) => {
   const cur = payoutCurrency(s);
   const wage = amountFor(s, cfg.wage + cfg.wagePerLevel * (level - 1), cur, now, "get");
   receive(s, me, cur, wage, now);
-  const job = jobFor(s);
+  const job = jobFor(s, me);
   out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", fmt(cur, wage))}.`);
   out.room(`${me.name} pitches in to ${job}.`, me.id);
   out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${fmt(cur, wage)}`, data: { wage, currency: cur } });
@@ -2597,7 +2644,7 @@ export const COMMANDS: Record<string, Handler> = {
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
-  cook, roast: cook, grill: cook,
+  cook, roast: cook, grill: cook, brew,
   fish, angle: fish,
   loot, use,
   drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
@@ -2613,14 +2660,14 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [buy, "wares"], [burnCmd, "things"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
@@ -2690,6 +2737,7 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
       ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${r.servings} servings)`, fill: r.keywords[0]! })),
       ...handles([...carriedBy(s, me), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]), (e) => itemLabel(e)),
     ],
+    brewing: [{ label: "Brewing recipes", fill: "recipes" }, ...BREWS.map((r) => ({ label: r.id, fill: r.id }))],
     wares: (() => {
       const t = traderHere(s, me);
       return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
@@ -2845,7 +2893,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "knock" && args.startsWith("out ")) args = args.slice(4);
 
   if (["wait", "wake", "stand", "z"].includes(verb) && !isAwake(me, ctx.now) && isAlive(me)) return say(downedHelp(s, me, ctx.now), me);
-  if (verb === "wait" || verb === "z") return say("You wait a moment.", me);
+  if (verb === "wait" || verb === "z") return say(varyLine(s, me, "wait", ["You wait a moment.", "You wait, watching what happens around you.", "You pause and listen.", "You let a little time pass.", "You stay where you are and take stock."]), me);
   if (!FREE_WHEN_DOWN.has(verb)) {
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);

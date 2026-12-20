@@ -13,6 +13,8 @@ import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { attack } from "./combat";
 import { t } from "./markup";
+import { ambientAction, varyLine } from "./narration";
+import { consumePortions, portionCount } from "./portions";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Exit, Goal, GoalKind, Mind, Personality } from "./types";
 
@@ -60,25 +62,34 @@ const DEFAULT_PROFILE = PROFILES.survivor!;
 
 /** Things people say or do when idle, by role (templates can add their own with npc.idle). */
 const IDLE: Record<string, string[]> = {
-  raider: ["spits on the ground", "picks at a rusty blade", "laughs at something only they heard", "eyes your pack"],
-  survivor: ["hums tunelessly", "checks their boots for holes", "stares at the sky", "counts a handful of scrap"],
-  trader: ["rearranges their wares", "polishes a tin can until it shines", "calls out, \"Good prices, fair trades!\""],
-  guard: ["watches the road", "leans on the barricade", "adjusts their armband"],
-  predator: ["sniffs the air", "growls low", "circles restlessly"],
-  prey: ["nibbles at weeds", "freezes, ears up", "grooms itself"],
-  livestock: ["pecks at the dirt", "clucks contentedly", "fluffs up"],
+  raider: ["spits on the ground", "studies a fresh scrape on their knuckles", "laughs at something only they heard", "eyes your pack", "rolls their shoulders", "scans the way in"],
+  survivor: ["hums tunelessly", "checks their boots for holes", "rubs a tired shoulder", "reties a stubborn bootlace", "brushes dust from a sleeve", "pauses to listen"],
+  trader: ["rearranges their wares", "polishes a tin can until it shines", "checks a price scratched on a label", "straightens a leaning pile of goods", "counts stock under their breath", "folds a scrap of wrapping paper"],
+  guard: ["watches the approach", "shifts their weight from one foot to the other", "adjusts their armband", "checks the way behind them", "works a stiff shoulder", "tilts their head toward a distant sound"],
+  predator: ["sniffs the air", "growls low", "circles restlessly", "goes still, listening", "tests a scent near the ground", "shakes dust from its coat"],
+  prey: ["nibbles at weeds", "freezes, ears up", "grooms itself", "sniffs the ground", "takes a few cautious steps", "looks up sharply, then settles"],
+  livestock: ["pecks at the dirt", "clucks contentedly", "fluffs up", "scratches at the ground", "tilts its head to inspect a speck", "shakes out its feathers"],
 };
 
-const GOAL_SAYS: Partial<Record<GoalKind, string>> = {
-  patrol: "\"Just walking the beat. Keep your hands where I can see them.\"",
-  scavenge: "\"Looking for anything worth keeping.\"",
-  wander: "\"Thinking of moving on. Nothing keeps a person in one place for long.\"",
-  trade: "\"Buying and selling. Take a look, 'list'.\"",
-  rest: "\"Need to sit a while. Still sore.\"",
-  eat: "\"Haven't eaten since yesterday.\"",
-  go_home: "\"Heading back to my patch before dark.\"",
-  socialize: "\"Good to see a face that isn't trying to kill me.\"",
-  flee: "\"Not now! Not here!\"",
+const SOCIAL_PLAYER = ["nods to {other}", "raises a hand in greeting to {other}", "gives {other} a brief, tired smile", "asks {other} how the road has been", "remarks to {other} that it's good to have company", "offers {other} a few words of encouragement"];
+const SOCIAL_NPC = ["swaps news with {other}", "shares a quiet joke with {other}", "asks {other} about the nearby roads", "listens while {other} talks", "compares the day's troubles with {other}", "greets {other} with a familiar nod"];
+const TRADE_CALLS = [
+  "calls out, \"Trading! Hides, scrap, the good stuff. 'list' to see.\"",
+  "says, \"Have a look before you move on. 'list' shows what I've got.\"",
+  "calls out, \"Buying salvage. Selling supplies. We can work something out.\"",
+  "waves toward the stock. \"Something useful for the road?\"",
+];
+
+const GOAL_SAYS: Partial<Record<GoalKind, string[]>> = {
+  patrol: ["\"Just walking the beat. Keep your hands where I can see them.\"", "\"Keeping an eye on things. Somebody has to.\""],
+  scavenge: ["\"Looking for anything worth keeping.\"", "\"Someone always misses something on the first pass.\""],
+  wander: ["\"Thinking of moving on. Nothing keeps a person in one place for long.\"", "\"Might see what the next road has to offer.\""],
+  trade: ["\"Buying and selling. Take a look, 'list'.\"", "\"Let's see what you need. 'list' shows my stock.\""],
+  rest: ["\"Need to sit a while. Still sore.\"", "\"Just getting my breath back.\""],
+  eat: ["\"Could use something to eat.\"", "\"Let me get a mouthful first.\""],
+  go_home: ["\"Heading back to my patch before dark.\"", "\"Time I made my way back.\""],
+  socialize: ["\"Good to see a face that isn't trying to kill me.\"", "\"Always easier with someone to talk to.\"", "\"How are you holding up?\""],
+  flee: ["\"Not now! Not here!\"", "\"We need to get away from this.\""],
 };
 
 export function profileOf(npc: Entity): Profile {
@@ -188,7 +199,8 @@ export function describeMind(state: AreaState, npc: Entity, now: number): Record
 export function mindLine(state: AreaState, npc: Entity, now: number): string {
   if (!npc.npc || !isPerson(npc)) return "";
   const m = ensureMind(state, npc, now);
-  const says = m.goal ? GOAL_SAYS[m.goal.kind] : undefined;
+  const options = m.goal ? GOAL_SAYS[m.goal.kind] : undefined;
+  const says = options ? varyLine(state, npc, `goal:${m.goal!.kind}`, options) : undefined;
   return `${capitalize(npc.name)} seems ${moodWord(m.mood)}.${says ? ` ${says}` : ""}`;
 }
 
@@ -221,7 +233,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const hp = npc.stats ? npc.stats.hp / npc.stats.maxHp : 1;
   const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
     (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && e.npc?.temper === "aggressive" && e.npc.role !== npc.npc?.role && !e.conditions?.bound));
-  const food = state.contents(npc.id).find((i) => i.food);
+  const food = state.contents(npc.id).find((i) => i.food && portionCount(i) > 0);
   const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields);
   const prey = npc.npc?.role === "predator" ? here.find((e) => e.kind === "npc" && awake(e) && e.npc?.role === "prey") : undefined;
   const leader = here.find((e) => e.kind === "npc" && awake(e) && !e.conditions?.bound && e.npc?.template === npc.npc?.template &&
@@ -308,7 +320,8 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       const exits = exitsFor(state, npc);
       const exit = state.rng.pick(exits);
       if (!exit || !profileOf(npc).roams) {
-        out.room(`${name} cowers, looking for a way out.`);
+        const line = ambientAction(state, npc, ["cowers, looking for a way out", "cowers with their arms held close", "cowers, keeping a wary eye on the threat"], realNow);
+        if (line) out.room(line);
         return out;
       }
       if (npc.attrs) delete npc.attrs.target;
@@ -316,14 +329,17 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
     }
     case "eat": {
       if (seen.food) {
-        state.consume(npc.id, seen.food.template!, 1);
+        consumePortions(state, seen.food);
         m.hunger = 0;
         feel(state, npc, cfg.moodEat, `ate ${seen.food.name}`, now);
         out.room(`${name} eats ${seen.food.name}.`);
         out.event({ type: "eat", at: now, actor: npc.id, text: `${npc.name} ate ${seen.food.name}` });
       } else if (["prey", "livestock"].includes(npc.npc?.role ?? "")) {
         m.hunger = 0;
-        if (state.rng.next() < 0.5) out.room(`${name} grazes.`);
+        if (state.rng.next() < 0.5) {
+          const line = ambientAction(state, npc, ["grazes", "searches the ground for another mouthful", "eats a little, then looks around"], realNow);
+          if (line) out.room(line);
+        }
       }
       return out;
     }
@@ -363,17 +379,24 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       return out.merge(o);
     }
     case "trade":
-      if (state.rng.next() < cfg.idleChatter * 2) out.room(`${name} calls out, "Trading! Hides, scrap, the good stuff. 'list' to see."`);
+      if (state.rng.next() < cfg.idleChatter * 2) {
+        const line = ambientAction(state, npc, TRADE_CALLS, realNow);
+        if (line) out.room(line);
+      }
       return out;
     case "socialize": {
-      const other = state.rng.pick(seen.company);
+      const alternatives = seen.company.filter((e) => e.id !== m.socialTarget);
+      const other = state.rng.pick(alternatives.length ? alternatives : seen.company);
       if (!other) return out;
       m.boredom = Math.max(0, m.boredom - 15);
       feel(state, npc, cfg.moodChat, `talked with ${other.name}`, now);
       if (state.rng.next() < 0.5) {
-        const line = other.kind === "player" ? `${name} nods to ${other.name}.` : `${name} swaps news with ${other.name}.`;
-        out.room(line);
-        out.event({ type: "emote", at: now, actor: npc.id, target: other.id, text: line });
+        const line = ambientAction(state, npc, other.kind === "player" ? SOCIAL_PLAYER : SOCIAL_NPC, realNow, other);
+        if (line) {
+          m.socialTarget = other.id;
+          out.room(line);
+          out.event({ type: "emote", at: now, actor: npc.id, target: other.id, text: line });
+        }
       }
       return out;
     }
@@ -382,15 +405,15 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       return out;
     case "rest":
       if (!m.goal?.note) {
-        out.room(`${name} sits down to catch their breath.`);
+        out.room(`${name} ${varyLine(state, npc, "rest", ["sits down to catch their breath", "settles down and rests their tired legs", "sits carefully, easing a sore shoulder"])}.`);
         if (m.goal) m.goal.note = "resting";
       }
       return out;
     case "idle": {
       if (state.rng.next() >= cfg.idleChatter) return out;
-      const lines = npc.npc?.idle ?? IDLE[npc.npc?.role ?? ""] ?? [];
-      const line = state.rng.pick(lines);
-      if (line) out.room(t("npc", `${name} ${line}.`));
+      const lines = [...(npc.npc?.idle ?? []), ...(IDLE[npc.npc?.role ?? ""] ?? [])];
+      const line = ambientAction(state, npc, lines, realNow);
+      if (line) out.room(t("npc", line));
       return out;
     }
   }

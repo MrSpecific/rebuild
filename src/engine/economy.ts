@@ -13,6 +13,8 @@
  */
 import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
+import { varyLine } from "./narration";
+import { REFRESHMENT_STOCK } from "./refreshments";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -38,6 +40,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.pantryStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...PANTRY_FOODS])];
     attrs.pantryStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.refreshmentStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...REFRESHMENT_STOCK])];
+    attrs.refreshmentStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;
@@ -94,7 +101,7 @@ export const JOBS: Record<string, string[]> = {
   "": ["do odd jobs around camp"],
 };
 
-export function jobFor(s: AreaState): string {
+export function jobFor(s: AreaState, worker: Entity): string {
   const list = JOBS[s.area.id] ?? JOBS[""]!;
-  return s.rng.pick(list) ?? "do odd jobs";
+  return varyLine(s, worker, `work:${s.area.id}`, list) || "do odd jobs";
 }

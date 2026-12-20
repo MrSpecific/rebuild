@@ -53,6 +53,8 @@ export class AreaState {
 
   /** Graffiti and carvings players have left here (see writing.ts). */
   writings: Writing[] = [];
+  /** Recent spontaneous room messages (real time), for duplicate and chatter suppression. */
+  ambient: { at: number; text: string }[] = [];
 
   /** Shared state of this area's scenery ("levers" → "oiled"), changed by players' actions. */
   scene: Record<string, string> = {};
@@ -73,12 +75,12 @@ export class AreaState {
   meta(): {
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
-    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[];
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"];
   } {
     return {
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
-      writings: this.writings,
+      writings: this.writings, ambient: this.ambient,
     };
   }
 
@@ -96,6 +98,7 @@ export class AreaState {
     this.fire = m.fire;
     this.burntAt = m.burntAt;
     this.writings = m.writings ?? [];
+    this.ambient = (m.ambient ?? []).slice(-8);
   }
 
   constructor(
@@ -161,6 +164,9 @@ export class AreaState {
     for (const e of candidates) {
       if ((e.name.toLowerCase() === raw || e.name.toLowerCase().replace(/^(a|an|the|some)\s+/, "") === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
     }
+    // A specific keyword ('beans') beats incidental words in another name ('coffee beans').
+    seen = 0;
+    for (const e of candidates) if (e.keywords.includes(q) && ++seen === nth) return e;
     // Whole words before prefixes: "fish" finds a fish before a fishing line.
     seen = 0;
     for (const e of candidates) {
