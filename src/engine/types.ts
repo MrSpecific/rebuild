@@ -22,6 +22,8 @@ export type Direction =
 export interface Exit {
   dir: Direction;
   to: AreaId;
+  /** Authored separation in kilometres, used when map coordinates are unavailable. */
+  distanceKm?: number;
   /** Shown instead of the default when listing exits, e.g. "a collapsed stairwell". */
   desc?: string;
   /** If set, the exit needs this many people present (and grouped) to use, e.g. a jammed shutter. */
@@ -69,6 +71,52 @@ export interface Zone {
   /** Area where new players start and fast travel arrives. */
   hub: AreaId;
   coords?: Coordinates;
+  /** Regional defaults; individual areas can override these. */
+  environment?: Partial<EnvironmentProfile>;
+}
+
+export interface EnvironmentProfile {
+  terrain: "urban" | "industrial" | "plains" | "hills" | "mountains" | "wetlands" | "coast" | "water" | "underground";
+  biome: "temperate_forest" | "grassland" | "wetland" | "coastal" | "arid" | "alpine";
+  /** Fractions from 0 (none) to 1 (complete coverage). */
+  treeCover: number;
+  buildingDensity: number;
+  waterCover: number;
+  /** Game-world elevation above sea level; authored estimates, not survey data. */
+  elevationM: number;
+  /** The building occupied by this area, distinct from surrounding building density. */
+  building?: {
+    kind: "residential" | "commercial" | "industrial" | "public" | "bunker" | "vehicle";
+    material: "wood" | "masonry" | "concrete" | "metal";
+    condition: "intact" | "damaged" | "ruined";
+    floors: number;
+  };
+}
+
+/** Game channel groups, not a real-world frequency or licensing model. FRS/GMRS share personal channels. */
+export type RadioBand = "personal" | "amateur_vhf" | "amateur_hf" | "cb" | "weather";
+export interface RadioProps {
+  band: RadioBand;
+  channels: number;
+  channel: number;
+  maxPowerW: number;
+  powerW: number;
+  /** Open-country range at one watt, a gameplay balance value. */
+  rangePerWattKm: number;
+  on: boolean;
+  /** 0–100; this first pass spends charge on transmission only. */
+  charge: number;
+}
+
+export interface RadioTransmission {
+  from: string;
+  sender: EntityId;
+  origin: AreaId;
+  band: RadioBand;
+  channel: number;
+  rangeKm: number;
+  weather?: WeatherReport;
+  text: string;
 }
 
 export interface Coordinates {
@@ -88,6 +136,7 @@ export interface AreaDef {
   zone?: string;
   /** Real-world position, when the area was seeded from map data. */
   coords?: Coordinates;
+  environment?: Partial<EnvironmentProfile>;
   /** Optional fixed position on the map (grid units, y grows downward). Otherwise laid out from exits. */
   pos?: { x: number; y: number };
   /** Where the area came from, for attribution (e.g. "osm:way/123"). */
@@ -481,6 +530,7 @@ export interface Entity {
   food?: Food;
   /** Real medicine names, with explicitly fictional status effects rather than real doses. */
   medicine?: { effect: string; sideEffect?: string };
+  radio?: RadioProps;
   /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };
   container?: Container;
@@ -544,6 +594,7 @@ export interface Transfer {
  */
 export type HostRequest =
   | { type: "shout"; from: string; text: string; areas: AreaId[] }
+  | { type: "radio"; transmission: RadioTransmission }
   | { type: "tell"; from: string; to: string; text: string }
   | { type: "mail"; action: "send"; from: string; to: string; subject: string; body: string }
   | { type: "mail"; action: "list" | "read" | "delete"; player: string; id?: number }

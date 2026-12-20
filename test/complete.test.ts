@@ -22,6 +22,17 @@ describe("tab completion", () => {
     expect(complete("stab ta", null, cmds, words)!.value).toBe("stab tall ");
     expect(complete("xyz", null, cmds, words)).toBeNull();
   });
+
+  it("does not fall back to unrelated names after a command with filtered targets", () => {
+    const verbs = { wear: "wearable", equip: "equippable", "put on": "wearable" };
+    const words = ["beans", "jacket", "raider"];
+    for (const input of ["wear ", "wear be", "equip ra", "put on be", "Wear jacket"]) {
+      expect(complete(input, null, ["wear"], words, verbs)).toBeNull();
+    }
+    const stale = complete("look b", null, [], words)!;
+    expect(complete("wear be", stale.cycle, ["wear"], words, verbs)).toBeNull();
+    expect(complete("we", null, ["wear"], words, verbs)!.value).toBe("wear ");
+  });
 });
 
 describe("target picker", () => {

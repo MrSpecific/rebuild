@@ -431,6 +431,13 @@ export function parseQuery(query: string): { nth: number; words: string[]; q: st
     nth = Number(dot[1]);
     q = dot[2]!;
   }
+  // Preserve the exact name after a word ordinal, before noun synonyms change it
+  // ("second leather jacket" must still match "leather", not only "hide").
+  const ordinal = /^(\S+)\s+(.+)$/.exec(q);
+  if (ordinal && ORDINALS[ordinal[1]!]) {
+    nth = ORDINALS[ordinal[1]!]!;
+    q = ordinal[2]!;
+  }
   const raw = q;
   q = normalizeTarget(q);
   const words = q.split(/\s+/).filter(Boolean);

@@ -17,7 +17,10 @@ export function applySuggestion(lastSent, suggestion) {
  * the names of things here and in your pack. Pressing Tab again (with the input unchanged) cycles.
  * Returns { value, cycle } or null when nothing matches.
  */
-export function complete(value, cycle, commands, words) {
+export function complete(value, cycle, commands, words, verbs = {}) {
+  // Structured targets are handled by the picker. No matches (or an exact selection)
+  // must not fall back to unrelated names from the room or inventory.
+  if (targetVerb(value, verbs)) return null;
   if (cycle && value === cycle.shown && cycle.matches.length > 1) {
     const i = (cycle.i + 1) % cycle.matches.length;
     const shown = cycle.before + cycle.matches[i];
@@ -37,6 +40,16 @@ export function complete(value, cycle, commands, words) {
   return { value: shown, cycle: single ? null : { before, matches, i: 0, shown } };
 }
 
+/** Longest matching verb or phrase, shared by the picker and the Tab fallback guard. */
+function targetVerb(value, verbs) {
+  const lower = value.toLowerCase();
+  let best = null;
+  for (const v of Object.keys(verbs)) {
+    if (lower.startsWith(v + " ") && (!best || v.length > best.length)) best = v;
+  }
+  return best;
+}
+
 /**
  * The target picker: once the input starts with a verb that acts on something ("talk to ",
  * "take ", "attack "), list the things it could act on, filtered by what's typed after it.
@@ -44,14 +57,10 @@ export function complete(value, cycle, commands, words) {
  * Returns { prefix, options } or null.
  */
 export function pickerFor(value, verbs, targets) {
-  const lower = value.toLowerCase();
-  let best = null;
-  for (const v of Object.keys(verbs)) {
-    if (lower.startsWith(v + " ") && (!best || v.length > best.length)) best = v;
-  }
+  const best = targetVerb(value, verbs);
   if (!best) return null;
   const prefix = value.slice(0, best.length + 1);
-  const partial = lower.slice(best.length + 1).trim();
+  const partial = value.toLowerCase().slice(best.length + 1).trim();
   const words = partial.split(/\s+/).filter(Boolean);
   const all = targets[verbs[best]] || [];
   const options = all.filter((o) => {

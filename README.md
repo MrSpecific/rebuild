@@ -71,6 +71,14 @@ just type the answer ("Ash", "north"). Typing another command instead runs that 
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.
 Hit points are always whole numbers.
 
+Autocomplete filters item suggestions by action: `wear` offers armor and wearable
+gear, `wield` offers weapons, and `equip` offers usable equipment of either kind.
+Already equipped items appear under `remove`; occupied bag and belt slots aren't
+offered for wearing again. `eat` and `drink` have separate lists and omit empty
+containers. Aliases such as `put on`, `don`, and `sip` use the same filters. Duplicate
+items keep their original numbering, and Tab won't fall back to unrelated names
+when a filtered list has no matches.
+
 Animal contact: `pet dog` can earn personal trust, provoke a bite, or frighten the
 animal into fleeing. Survival skill, personality, mood, fear, and remembered
 mistreatment affect the result. Friendship persists without granting ownership;

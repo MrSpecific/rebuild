@@ -1653,7 +1653,7 @@
         input.placeholder = "type 'help'";
         return;
       }
-      const r = tab.complete(input.value, cycle, commands, words);
+      const r = tab.complete(input.value, cycle, commands, words, verbs);
       if (r) { input.value = r.value; cycle = r.cycle; }
       return;
     }

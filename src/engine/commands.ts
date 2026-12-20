@@ -2908,7 +2908,7 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [pet, "animals"],
@@ -2921,11 +2921,18 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
+// Shared handlers accept several verbs, but their suggestions should reflect the intended action.
+// Keep HANDLER_TARGETS' carried classification for automatic pickup before item actions.
+const ITEM_TARGETS: Record<string, TargetKind> = {
+  wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons",
+  remove: "equipped", unwield: "equipped", eat: "edible", drink: "drinkable",
+};
+
 /** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
 export function verbTargets(): Record<string, TargetKind> {
   const out: Record<string, TargetKind> = {};
   for (const [verb, h] of Object.entries(COMMANDS)) {
-    const k = HANDLER_TARGETS.get(h);
+    const k = ITEM_TARGETS[verb] ?? HANDLER_TARGETS.get(h);
     if (k && verb.length > 1) out[verb] = k;
   }
   for (const [syn, canon] of Object.entries(VERBS)) if (out[canon] && !out[syn]) out[syn] = out[canon]!;
@@ -2969,7 +2976,17 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
   const sceneryPeople = (s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
   const players = s.onlinePlayers().filter((p) => p.id !== me.id).map((p) => ({ label: p.name, fill: p.name }));
   const here = handles(vis.filter((e) => e.kind === "item" && !e.fixed), (e) => itemLabel(e));
-  const carried = handles(carriedBy(s, me), (e) => itemLabel(e) + (me.equipment?.weapon === e.id || me.equipment?.armor === e.id ? " (equipped)" : ""));
+  const inventory = carriedBy(s, me);
+  const equipped = (e: Entity) => me.equipment?.weapon === e.id || me.equipment?.armor === e.id || isWorn(me, e);
+  const carried = handles(inventory, (e) => itemLabel(e) + (equipped(e) ? " (equipped)" : ""));
+  // Number duplicates before filtering: "second jacket" must still resolve past an equipped first jacket.
+  const carriedOptions = (accept: (e: Entity) => boolean) => carried.filter((_, i) => accept(inventory[i]!));
+  const wearable = (e: Entity): boolean => {
+    if (!e.wearable) return !!e.armor && me.equipment?.armor !== e.id;
+    const current = s.get(me.equipment?.gear?.[e.wearable.slot]);
+    return !isWorn(me, e) && (!current || current.loc.in !== me.id);
+  };
+  const weapon = (e: Entity) => !!e.weapon && me.equipment?.weapon !== e.id;
   const exits = knownExits(s, me).map((x) => ({ label: `${x.dir}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`, fill: x.dir }));
   const scenery = (s.area.scenery ?? []).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
   const things = [...handles(vis.filter((e) => e.kind !== "player"), (e) => capitalize(e.kind === "npc" ? listName(e) : itemLabel(e))), ...scenery];
@@ -2980,6 +2997,12 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     npcs: handles(living, (e) => capitalize(listName(e))),
     animals: handles(living.filter(e => isAnimal(e) && e.template !== "rat_swarm"), (e) => capitalize(listName(e))),
     here, carried, exits, things,
+    wearable: carriedOptions(wearable),
+    equippable: carriedOptions(e => e.wearable ? wearable(e) : e.weapon ? weapon(e) : wearable(e)),
+    weapons: carriedOptions(weapon),
+    equipped: carriedOptions(equipped),
+    edible: carriedOptions(e => portionCount(e) > 0 && (!!e.medicine || (!!e.food && !can(e, "drink")) || (!e.food && curesOf(e, me, now).length > 0))),
+    drinkable: carriedOptions(e => portionCount(e) > 0 && !e.medicine && !!e.food && can(e, "drink")),
     anyone: [...handles(living, (e) => capitalize(listName(e))), ...players],
     players,
     recipes,
