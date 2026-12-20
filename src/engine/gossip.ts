@@ -17,7 +17,7 @@ import { lookupArea, findRoute } from "./bookmarks";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
 import { varyLine } from "./narration";
-import { attitudeOf, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
+import { attitudeOf, noticeStranger, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
 
@@ -212,7 +212,12 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
     if (greeted >= 2) break;
     if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.bound) continue;
     const rel = relationship(npc, p);
-    if (!rel || now - rel.lastSeenAt < GREET_GAP) continue;
+    if (!rel) {
+      const heard = noticeStranger(s, npc, p, now);
+      if (heard) { out.to(p.id, heard); greeted++; }
+      continue;
+    }
+    if (now - rel.lastSeenAt < GREET_GAP) continue;
     const a = attitudeOf(npc, p);
     const name = capitalize(npc.name);
     let line: string | undefined;

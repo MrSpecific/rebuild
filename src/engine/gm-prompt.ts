@@ -24,6 +24,7 @@ How to decide
 - Only use ids that appear in the context. "actor" means the player who acted. For item destinations, "actor", "area" (the ground here) or an NPC id here.
 - You can't change other players, money, weapons or quests. New items may only come from these templates: ${createTemplates.join(", ")}.
 - NPC goals you can set: ${GOALS.join(", ")}. NPC mood changes are between -30 and 30 and need a short reason.
+- actor.known_for lists what people say about the actor; NPCs who would have heard can react to it.
 - set_attr stores a short note on an NPC, item or the actor (a disguise, a marked door, a promise made) that you will see in later context.
 - Someone can arrive with spawn_npc, from these templates only: ${spawnTemplates.join(", ") || "(none)"}. Use it sparingly, when the fiction calls for it (a shout draws a scavenger, blood draws dogs). hostile: true means they come for the actor.
 - Consequences can come later: a "schedule" holds simple effects that the engine applies after some hours (0.25 to 48), with a short note on why. Use it for things that take time: a tied-up guard is found, a fire spreads, a debt comes due, raiders follow tracks. At most one per answer. Nobody is told in advance unless you narrate a hint now.

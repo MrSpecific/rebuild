@@ -71,7 +71,7 @@ export interface GmRequest {
   /** Compact context: the area, who and what is here, recent events. */
   context: {
     area: { id: string; name: string; desc: string; tags: string[] };
-    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[] };
+    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[]; known_for?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
     weather?: string;
@@ -148,6 +148,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         needs: actor.needs ? { hunger: Math.round(actor.needs.hunger), thirst: Math.round(actor.needs.thirst), energy: Math.round(actor.needs.energy ?? 100) } : undefined,
         conditions: stateWords(actor, now),
         carried,
+        known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => d.text) : undefined,
       },
       entities: others.map((e) => {
         const holds = e.kind === "item" ? undefined : state.contents(e.id).slice(0, 8).map((c) => `${c.id}:${c.name}`);

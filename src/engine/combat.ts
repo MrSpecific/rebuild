@@ -11,7 +11,7 @@ import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
-import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, relationship, responseOf } from "./relationships";
+import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { t } from "./markup";
 import { varyLine } from "./narration";
 import { deadKeywords, deadName } from "./variety";
@@ -328,6 +328,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   if (!state.get(target.id)) return out;
   const cfg = state.config;
   const credit = creditFor(state, target, now, by);
+  if (target.kind === "npc" && by && cause === "killed") onKilled(state, target, by, now);
   if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
   // Roll once on death, using pre-reward levels. The shared corpse has the same loot for everyone.

@@ -619,6 +619,19 @@ Mood moves with being hurt, gifts (food counts double), eating, chatting and see
 prices and the chance of an attack. Admins: `@mind`, `@goal`, `@mood`. The game master may only set a goal or nudge
 mood (`npc_goal`, `npc_mood`), clamped.
 
+### Reputation (src/engine/reputation.ts)
+Players carry a short list of deeds (`player.deeds`, at most 24): `violence` (attacking or killing someone who
+meant no harm, or someone's animal), `protection` (fighting raiders or predators, or fighting back) and `kindness`
+(finished jobs, gifts that land). Hunting is neither. Repeats in one place within 6 hours add up into one story.
+Everyone awake who sees it happen remembers it at once, judged by their moral code, and the victim's friends and
+people of the same role and code take it personally. Word then spreads: the rest of the zone hears after 30 minutes
+(at 80%), other zones hear only of big deeds (8 or more) after 12 hours (at 40%), and everything fades with a
+two-week half-life. A stranger's opinion of a player is their base opinion plus what they've heard (capped at
+plus or minus 40; half as much once they've dealt with the player themselves). Raiders read it the other way:
+they resent anyone who fights their kind and respect a hard name. A stranger who has heard enough says so on
+arrival ("Word is you killed a Rust Gang raider. Welcome."). The game master sees the top deeds as
+`actor.known_for`.
+
 ### Talking to what the room describes
 Areas can list scenery (the ferryman, the nets, the cook). Anything a description mentions as a person must be
 an NPC or talkable scenery; the world validator (`@check`, and `test/world.test.ts`) fails the build otherwise.

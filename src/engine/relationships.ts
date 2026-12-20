@@ -4,6 +4,7 @@ import { TEMPLATES } from "./content";
 import { ensureMind, feel, profileOf } from "./minds";
 import { portionCount } from "./portions";
 import { AreaState, Out, capitalize, isAwake } from "./state";
+import { deedFactor, heardLine, heardOf, recordDeed, type DeedKind } from "./reputation";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
 export const SOCIAL_RULES = { maxPeople: 32, maxMemories: 6, friendlyAt: 20, hostileAt: -25, giftInterval: 30 * MINUTE, grudgeTime: 24 * HOUR, reactionTime: 30 * MINUTE };
@@ -27,13 +28,22 @@ export function responseOf(npc: Entity): ThreatResponse {
 export function relationship(npc: Entity, other: Entity): Relationship | undefined {
   return npc.npc?.mind?.relationships?.[other.id];
 }
-export function opinionOf(npc: Entity, other: Entity): number {
-  return relationship(npc, other)?.opinion ?? npc.npc?.baseOpinion ?? TEMPLATES[npc.template ?? ""]?.npc?.baseOpinion ?? 0;
+function baseOpinion(npc: Entity): number {
+  return npc.npc?.baseOpinion ?? TEMPLATES[npc.template ?? ""]?.npc?.baseOpinion ?? 0;
 }
-export function attitudeOf(npc: Entity, other: Entity): "friendly" | "neutral" | "hostile" {
+/** Personal history first; for players, what word has reached this NPC moves it (less once they've dealt with you). */
+export function opinionOf(npc: Entity, other: Entity, now?: number): number {
+  const rel = relationship(npc, other);
+  const own = rel?.opinion ?? baseOpinion(npc);
+  if (other.kind !== "player" || !other.player?.deeds?.length) return own;
+  const heard = heardOf(npc, other, moralsOf(npc), now ?? Math.max(npc.updatedAt, other.updatedAt)).score;
+  const firsthand = rel?.memories.some((m) => m.kind !== "heard" && m.kind !== "conversation");
+  return clamp(own + Math.round(heard * (firsthand ? 0.5 : 1)));
+}
+export function attitudeOf(npc: Entity, other: Entity, now?: number): "friendly" | "neutral" | "hostile" {
   if (npc.npc?.owner === other.name) return "friendly";
   if (npc.attrs?.target === other.id) return "hostile";
-  const opinion = opinionOf(npc, other);
+  const opinion = opinionOf(npc, other, now);
   if (opinion >= SOCIAL_RULES.friendlyAt) return "friendly";
   if (opinion <= SOCIAL_RULES.hostileAt || npc.npc?.temper === "aggressive") return "hostile";
   return "neutral";
@@ -42,7 +52,7 @@ export function attitudeOf(npc: Entity, other: Entity): "friendly" | "neutral" |
 function remember(s: AreaState, npc: Entity, other: Entity, now: number, kind: Relationship["memories"][number]["kind"], text: string, delta: number): Relationship {
   const m = ensureMind(s, npc, now);
   const people = (m.relationships ??= {});
-  const entry = (people[other.id] ??= { name: other.name, kind: other.kind === "player" ? "player" : "npc", opinion: opinionOf(npc, other), lastSeenAt: now, memories: [] });
+  const entry = (people[other.id] ??= { name: other.name, kind: other.kind === "player" ? "player" : "npc", opinion: baseOpinion(npc), lastSeenAt: now, memories: [] });
   entry.name = other.name; entry.lastSeenAt = now;
   entry.opinion = clamp(entry.opinion + delta);
   entry.memories = [...entry.memories, { at: now, kind, text, delta }].slice(-SOCIAL_RULES.maxMemories);
@@ -58,8 +68,10 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   if (!npc.npc || s.get(npc.id) !== npc) return out;
   const kind = responseOf(npc), m = ensureMind(s, npc, now);
   const fresh = m.reaction?.target !== by.id || m.reaction.until <= now;
+  const wasHostile = attitudeOf(npc, by, now) === "hostile" || npc.attrs?.target === by.id;
   const delta = Math.min(-45, -40 - opinionOf(npc, by)); // Even a trusted friend's betrayal makes them angry.
   const entry = remember(s, npc, by, now, "attack", `${by.name} attacked me`, delta);
+  if (entry.lastAttackedAt === undefined || now - entry.lastAttackedAt > SOCIAL_RULES.grudgeTime) entry.theyStarted = wasHostile;
   entry.lastAttackedAt = now;
   m.reaction = { target: by.id, kind, until: now + SOCIAL_RULES.reactionTime };
   m.goal = undefined;
@@ -69,7 +81,58 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
     const reaction = { flee: "looks for a way to escape", guard: "raises a guard, refusing to strike back", retaliate: "squares up to stop the attack", lethal: "swears to kill their attacker" }[kind];
     out.room(`${capitalize(npc.name)} turns angry with ${by.name} and ${reaction}.`);
   }
+  if (fresh && by.kind === "player") {
+    const kind = deedKindFor(npc, !!entry.theyStarted);
+    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${npc.name}`, -10, now);
+    if (kind) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${npc.name}` : `saw ${by.name} stand up to ${npc.name}`, now);
+  }
   return out;
+}
+
+/** Hurting someone who meant no harm is violence; fighting off raiders and predators is protection. Hunting is neither. */
+function deedKindFor(victim: Entity, wasHostile: boolean): DeedKind | undefined {
+  const code = moralsOf(victim);
+  if (victim.npc?.owner) return "violence";
+  if (code === "feral") return victim.npc?.temper === "aggressive" ? "protection" : undefined;
+  if (code === "ruthless" || victim.npc?.temper === "aggressive" || wasHostile) return "protection";
+  return "violence";
+}
+
+/** Everyone awake here sees it, and judges it by their own code; the victim's friends take it personally. */
+function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
+  for (const w of s.here()) {
+    if (w.kind !== "npc" || !w.npc || w.id === victim.id || !isAwake(w, now) || (w.stats && w.stats.hp <= 0) || w.attrs?.target === doer.id) continue;
+    const code = moralsOf(w);
+    if (code === "feral") continue;
+    let d = Math.round(delta * deedFactor(code, kind));
+    const friend = (w.npc.mind?.relationships?.[victim.id]?.opinion ?? 0) >= SOCIAL_RULES.friendlyAt || (w.npc.role !== undefined && w.npc.role === victim.npc?.role && code === moralsOf(victim));
+    if (friend) d -= 15;
+    if (d) remember(s, w, doer, now, "saw", text, d);
+  }
+}
+
+/** A death at a player's hands: the story goes around, and those who saw it remember. */
+export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number): void {
+  if (by.kind !== "player" || !victim.npc) return;
+  const kind = deedKindFor(victim, !!relationship(victim, by)?.theyStarted);
+  if (!kind) return;
+  const peaceful = moralsOf(victim) === "peaceful";
+  const delta = kind === "violence" ? (peaceful ? -30 : -25) : moralsOf(victim) === "feral" ? 3 : 8;
+  recordDeed(s, by, kind, `killed ${victim.name}`, delta, now);
+  witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${victim.name}`, now);
+}
+
+/** Finishing a job for someone gets around. */
+export function onHelped(s: AreaState, p: Entity, what: string, now: number): void {
+  recordDeed(s, p, "kindness", what, 8, now);
+}
+
+/** A stranger who has heard of the player says so, once; returns the line. */
+export function noticeStranger(s: AreaState, npc: Entity, p: Entity, now: number): string | undefined {
+  if (!npc.npc || p.kind !== "player" || relationship(npc, p)) return undefined;
+  const line = heardLine(npc, p, moralsOf(npc), now, s.area.zone);
+  if (line) remember(s, npc, p, now, "heard", `heard about ${p.name}`, 0);
+  return line;
 }
 
 export function refusingGifts(npc: Entity, from: Entity, now: number): boolean {
@@ -91,6 +154,7 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const delta = improves ? Math.min(18, 6 + Math.floor((item.item?.value ?? 0) / 3) + (useful ? 4 : 0)) : 0;
   const entry = remember(s, npc, from, now, "gift", `${from.name} gave me ${item.name}`, delta);
   if (!cooling) entry.lastGiftAt = now;
+  if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${npc.name}`, Math.max(1, Math.round(delta / 3)), now);
   if (improves) out.to(from.id, `${capitalize(npc.name)} appreciates the gift and warms to you.`);
   else out.to(from.id, `${capitalize(npc.name)} accepts the gift, but their opinion of you is unchanged.`);
   if (before !== "friendly" && attitudeOf(npc, from) === "friendly") out.to(from.id, `${capitalize(npc.name)} now considers you a friend.`);

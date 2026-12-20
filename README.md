@@ -71,6 +71,11 @@ offline fallback answers instead. The game master can also bring someone in
 now and then set a small scene when you arrive somewhere that has been empty
 for a long time.
 
+Word gets around. People who see you hurt someone harmless, fight off raiders or
+help out remember it, and the story reaches the rest of the neighbourhood within
+the hour (big things travel further, more slowly). Strangers who've heard of you
+greet you, or eye you, accordingly.
+
 Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.

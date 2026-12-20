@@ -19,6 +19,7 @@ import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from ".
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
+import { onHelped } from "./relationships";
 import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
 import type { Entity, Scenery } from "./types";
 
@@ -193,6 +194,7 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
 /** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
   const out = new Out();
+  onHelped(s, me, `helped out with "${def.title}"`, now);
   for (const tpl of def.rewards.items ?? []) {
     const i = s.give(me, tpl, now);
     out.to(me.id, `You receive ${i.name}.`);

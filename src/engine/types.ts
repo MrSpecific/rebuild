@@ -461,8 +461,10 @@ export interface Relationship {
   opinion: number;
   lastSeenAt: number;
   lastAttackedAt?: number;
+  /** They were already hostile when the other first struck: self-defence, not violence. */
+  theyStarted?: boolean;
   lastGiftAt?: number;
-  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet"; text: string; delta: number }[];
+  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw"; text: string; delta: number }[];
 }
 
 export interface RememberedAction {
@@ -498,6 +500,8 @@ export interface PlayerProps {
   recentAttackers?: { id: EntityId; area: AreaId; at: number }[];
   repeatAction?: RememberedAction;
   recentActions?: RememberedAction[];
+  /** What this player has done that people talk about (see reputation.ts). */
+  deeds?: import("./reputation").Deed[];
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
   lastTravelAt?: number;
 }
