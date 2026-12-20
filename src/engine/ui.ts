@@ -116,7 +116,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
-    statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
+    statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),
   };
 }

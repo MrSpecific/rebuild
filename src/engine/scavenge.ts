@@ -13,6 +13,7 @@
  */
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
+import { practice, skillBonus } from "./progression";
 import { gradeDiscovery, playerLevel } from "./quality";
 import { discoverPortions, displayItem } from "./portions";
 import { SOFT_DRINKS, COFFEE_STOCK, BEERS, WINES, SPIRITS, MEDICINES } from "./refreshments";
@@ -172,7 +173,7 @@ function bump(s: AreaState, me: Entity): void {
 
 function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
   const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
-  return s.rng.die(20) + experience + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s) ? 0 : -4);
+  return s.rng.die(20) + experience + skillBonus(s, me, "survival") + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s, now) ? 0 : -4);
 }
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
@@ -180,6 +181,7 @@ function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out,
   const got = s.give(me, tpl, now, qty);
   gradeDiscovery(s, got, playerLevel(s, me), "search");
   discoverPortions(s, got);
+  practice(s, me, "survival", now, out);
   const have = s.countOf(me.id, tpl);
   out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${displayItem(got)}` : displayItem(got)}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
   const max = s.capacity(me);
@@ -194,7 +196,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
   const a = s.area;
   const help = s.groupmatesHere(me).length;
   bump(s, me);
-  const dark = !lightHere(s) ? " (It's dark: a light would help.)" : "";
+  const dark = !lightHere(s, now) ? " (It's dark: a light would help.)" : "";
   const careful = opts.careful ? 5 : 0;
   const rolls = opts.careful ? 2 : 1;
 
@@ -236,6 +238,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     }
     if (!hit) {
       const empty = sorted.every((c) => left(s, c.key, now) < 1);
+      if (!empty) practice(s, me, "survival", now, out, false);
       return out.to(me.id, empty
         ? `Somebody has picked this place clean of that. Give it time, or try somewhere else.`
         : `You look${help ? " together" : ""} for a while, but come up empty.${dark}${opts.careful ? "" : " A careful search ('search carefully') would turn up more."}`);
@@ -258,7 +261,8 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     finds++;
   }
   if (!finds) {
-    const empty = TIERS.every((t) => left(s, `tier:${t}`, now) < 1);
+    const empty = TIERS.every((t) => !f[t].length || left(s, `tier:${t}`, now) < 1);
+    if (!empty) practice(s, me, "survival", now, out, false);
     out.to(me.id, empty ? "This place has been picked clean. It'll be worth another look in a while." : `You search${help ? " together" : ""} but turn up nothing useful.${dark}`);
   }
   return out;

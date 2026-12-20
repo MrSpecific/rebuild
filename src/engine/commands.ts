@@ -681,6 +681,58 @@ const score: Handler = (s, me, _a, { now }) => {
   ].filter(Boolean).join("\n"), me);
 };
 
+const skills: Handler = (s, me) => say(`Skills improve through meaningful use; failures teach a little too. Skill improvements earn character XP. Each character level raises your most-practiced stat.\n${skillsText(s, me)}`, me);
+
+const inspect: Handler = (s, me, args, ctx) => {
+  const q = args.trim().replace(/^(?:is|are)\s+/i, "").replace(/[?!\.]+$/, "").replace(/^(?:the|a|an)\s+/i, "").trim();
+  if (!q) return say("Inspect what? Try 'what is cetirizine?' or 'inspect knife'.", me);
+  const nearby = s.find(q, [...carriedBy(s, me), ...visible(s, me)]);
+  if (nearby && matchTier(nearby, q) >= 3) return look(s, me, q, ctx, "look");
+  const scene = findScenery(s, q);
+  if (scene && matchTier(scene, q) >= 3) return lookScenery(s, me, scene);
+  const hits = Object.entries(TEMPLATES).filter(([, item]) => item.kind === "item")
+    .map(([id, item]) => ({ id, item, rank: matchTier(item, q) })).filter((x) => x.rank > 0).sort((a, b) => b.rank - a.rank);
+  const best = hits[0];
+  if (!best) return say(`I don't have an item description for "${q}". Try a specific item name, or 'help'.`, me);
+  const tied = hits.filter((x) => x.rank === best.rank);
+  if (best.rank < 3 || tied.length > 1) return say(`Which item? ${tied.slice(0, 10).map((x) => x.item.name).join(", ")}. Try 'inspect <full name>'.`, me);
+  const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
+  const action = item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
+    : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
+  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+};
+
+const hide: Handler = (s, me, args, { now }, verb) => {
+  if (verb === "unhide") { const was = !!me.concealment; reveal(s, me); return say(was ? "You step out of concealment." : "You aren't hiding.", me); }
+  if (!stealthReady(s, me, now)) return say("Give yourself a moment before trying to hide again.", me);
+  if (blockedBy(me, "move", now)) return say("You can't get into cover while your movement is restricted.", me);
+  const q = args.trim().replace(/^(?:behind|among|in|under)\s+(?:the\s+)?/i, "");
+  if (q && !findScenery(s, q)) return say(`You don't see "${q}" to hide behind. Try 'hide' to use the available cover.`, me);
+  if ((me.needs?.energy ?? 100) < s.config.stealth.hideEnergy) return say("You're too exhausted to find cover. Rest first.", me);
+  const out = new Out();
+  spendEnergy(s, me, s.config.stealth.hideEnergy, out);
+  beginConcealment(s, me, "hiding", now);
+  out.to(me.id, "You lower yourself into cover and try to stay still.");
+  checkObservers(s, me, now, out);
+  return out;
+};
+
+const sneak: Handler = (s, me, args, ctx) => !args.trim() ? say("Sneak which way? Try 'sneak north'. Use 'hide' to stay still in cover.", me) : move(s, me, args, ctx, "sneak");
+
+const rush: Handler = (s, me, args, ctx) => {
+  if (!args.trim()) return say("Rush whom, or which way? Try 'rush raider' or 'rush north'. Rushing costs extra energy and leaves you exposed.", me);
+  if (typeof resolveExit(s, me, args, "go") !== "string") return move(s, me, args, ctx, "rush");
+  return attackCmd(s, me, args, ctx, "rush");
+};
+
+const scan: Handler = (s, me, _args, { now }, verb) => {
+  const out = new Out();
+  const hidden = s.here().filter((e) => e.id !== me.id && !!e.stats && concealed(s, e, now) && (e.kind !== "player" || e.player?.online));
+  const found = hidden.filter((e) => detect(s, me, e, now, out, verb === "listen" ? "hearing" : "perception"));
+  out.to(me.id, found.length ? `You locate ${found.map((e) => e.name).join(", ")}.` : verb === "listen" ? "You pause and listen, but can't locate any concealed movement." : "You scan the available cover, but can't pick out anyone concealed there.");
+  return out;
+};
+
 // ---------- Resting and exploring ----------
 
 const rest: Handler = (s, me, _a, { now }, verb) => {
@@ -943,7 +995,7 @@ export function hasFire(s: AreaState): boolean {
   return !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
 }
 
-const hunt: Handler = (s, me, args, ctx) => {
+const hunt: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
   if (s.area.safe) return say("Not here. This is a safe place; take your hunting outside.", me);
   if (inFight(s, me, now)) return say("You're a little busy being hunted yourself!", me);
@@ -967,19 +1019,32 @@ const hunt: Handler = (s, me, args, ctx) => {
       return out.to(me.id, "You find old tracks, but this area has been hunted out. Give it a few days and the animals will come back.");
     }
     const help = s.groupmatesHere(me).length;
-    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + help < s.config.hunting.trackDc) {
+    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help < s.config.hunting.trackDc) {
+      practice(s, me, "survival", now, out, false);
       return out.to(me.id, `You follow tracks for a while${help ? " with your group" : ""}, but lose them. Try again.`);
     }
     const pick = s.rng.pick(live)!;
     t = s.spawn(pick.sp.template, { area: s.area.id }, now);
     t.npc!.spawnedBy = `${s.area.id}:${pick.i}`;
-    (me.attrs ??= {}).stalking = t.id;
+    beginConcealment(s, me, "sneaking", now);
+    const noticed = detect(s, t, me, now, out);
+    if (!noticed) (me.attrs ??= {}).stalking = t.id;
+    practice(s, me, "survival", now, out);
+    practice(s, me, "stealth", now, out, !noticed);
     s.touch(me);
     out.room(`${me.name} creeps off through the undergrowth.`, me.id);
-    return out.to(me.id, `You pick up a trail and creep up on ${t.name}. It hasn't noticed you.\nType 'hunt' again (or 'attack ${t.keywords[0]}') to strike from cover.`);
+    return out.to(me.id, `You pick up a trail and creep up on ${t.name}. ${noticed ? "It notices your approach." : "It hasn't noticed you."}\nType 'hunt' again (or 'attack ${t.keywords[0]}') to strike.`);
   }
   // Something in sight: strike (from cover, if it hasn't noticed you yet).
-  if (!t.attrs?.hitBy) (me.attrs ??= {}).stalking = t.id;
+  if (verb === "stalk") {
+    if (!stealthReady(s, me, now)) return say("Give yourself a moment before stalking again.", me);
+    if ((me.needs?.energy ?? 100) < s.config.hunting.energyCost) return say("You're too exhausted to stalk anything.", me);
+    spendEnergy(s, me, s.config.hunting.energyCost, out);
+    beginConcealment(s, me, "sneaking", now);
+    checkObservers(s, me, now, out);
+    if (!canSee(s, t, me, now)) (me.attrs ??= {}).stalking = t.id;
+    return out.to(me.id, `You approach ${t.name} cautiously. 'attack ${t.keywords[0]}' when you're ready.`);
+  }
   return attackEntity(s, me, t, ctx, "hunt");
 };
 
@@ -1018,6 +1083,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   }
   out.to(me.id, `You ${v} ${t.name} with ${blade.name}${helpers.length ? ", your group lending a hand" : ""} and get: ${got.join(", ")}.${spoiled ? " (The meat had gone bad.)" : ""}`);
   out.room(`${me.name} ${v === "skin" ? "skins" : "butchers"} ${t.name}.`, me.id);
+  practice(s, me, "survival", now, out);
   out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}` });
   if (!Object.keys(y).length) {
     for (const c of s.contents(t.id)) {
@@ -1114,8 +1180,11 @@ const cook: Handler = (s, me, args, { now }) => {
     if (missing.length) return say(`To cook ${recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}. No ingredients used.`, me);
     // Check the whole batch before consuming anything. Use held ingredients before shared ground supplies.
     consumeIngredients(s, me, ingredients);
-    const meal = s.give(me, recipe.makes, now, recipe.servings);
-    return new Out().to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share. ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
+    let meal!: Entity;
+    for (let n = 0; n < recipe.servings; n++) { meal = s.give(me, recipe.makes, now); improveMade(s, me, meal, "cooking"); }
+    const out = new Out();
+    practice(s, me, "cooking", now, out);
+    return out.to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${recipe.servings} servings to eat or share. ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
       (combination ? ` Ingredients used: ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(", ")}.` : ""))
       .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
       .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${recipe.servings} servings of ${recipe.keywords[0]}` });
@@ -1134,10 +1203,12 @@ const cook: Handler = (s, me, args, { now }) => {
     else if ((i.item?.qty ?? 1) > 1) { i.item!.qty! -= 1; s.touch(i); } else s.remove(i.id);
     const cooked = s.give(me, to, now);
     if (i.quality) { applyQuality(cooked, i.quality.tier, i.quality.level, "cooking"); s.touch(cooked); }
+    improveMade(s, me, cooked, "cooking");
     made.push(cooked.name);
   }
   out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. ${varyLine(s, me, "cooking", ["It smells wonderful.", "You turn it away from the heat and let it cool.", "You check that it's cooked through before packing it away.", "You take a moment to enjoy the smell of a cooked meal."])}`);
   out.room(`The smell of cooking drifts over from ${me.name}'s fire.`, me.id);
+  practice(s, me, "cooking", now, out);
   return out;
 };
 
@@ -1157,8 +1228,11 @@ const brew: Handler = (s, me, args, { now }) => {
   const missing = needs.filter((n) => ingredientCount(s, me, n.id) < n.qty);
   if (missing.length) return say(`To brew ${recipe.id}, you need ${missing.map((n) => ingredientName(n.id, n.qty)).join(" and ")}. No ingredients used.`, me);
   consumeIngredients(s, me, needs);
-  const made = s.give(me, recipe.makes, now, 2);
-  return new Out().to(me.id, `${recipe.text} You make two cups (${made.keywords[0]}).`)
+  let made!: Entity;
+  for (let n = 0; n < 2; n++) { made = s.give(me, recipe.makes, now); improveMade(s, me, made, "cooking"); }
+  const out = new Out();
+  practice(s, me, "cooking", now, out);
+  return out.to(me.id, `${recipe.text} You make two cups (${made.keywords[0]}).`)
     .room(`${me.name} brews ${recipe.id} at the fire.`, me.id)
     .event({ type: "craft", at: now, actor: me.id, target: made.id, text: `${me.name} brewed two cups of ${recipe.id}` });
 };
@@ -1176,10 +1250,12 @@ const fish: Handler = (s, me, _a, { now }) => {
   spendEnergy(s, me, cfg.energyCost, out);
   const line = !!findWith(carriedBy(s, me), "fishing");
   out.room(`${me.name} casts a line into the water.`, me.id);
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + (line ? 5 : 0) < cfg.dc) {
+  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? 5 : 0) < cfg.dc) {
+    practice(s, me, "survival", now, out, false);
     return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
   }
   const f = s.give(me, "fish", now);
+  practice(s, me, "survival", now, out);
   out.event({ type: "take", at: now, actor: me.id, target: f.id, text: `${me.name} caught a fish` });
   return out.to(me.id, `Something tugs! You haul in ${f.name}.`);
 };
@@ -1632,15 +1708,24 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
   const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
   if (wait > 0) return say(`You're still recovering from your last swing (${(wait / 1000).toFixed(1)}s).`, me);
+  const rushing = verb === "rush";
+  if (rushing && (me.needs?.energy ?? 100) < s.config.stealth.rushEnergy) return say("You're too exhausted to rush. Rest first.", me);
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const subdue = verb === "subdue" || verb === "knock";
   // Striking from cover only works on something that hasn't noticed you yet.
-  const stalked = me.attrs.stalking === t.id && !t.attrs?.hitBy && !t.attrs?.target;
+  const stalked = me.attrs.stalking === t.id && concealed(s, me, now) && !canSee(s, t, me, now);
   delete me.attrs.stalking;
   const style = STYLE_VERBS[verb];
-  const out = attack(s, me, t, now, { subdue, style, bonus: stalked ? s.config.hunting.stalkBonus : 0 });
-  if (stalked) out.messages.unshift({ to: [me.id], text: `You strike from cover (+${s.config.hunting.stalkBonus}).` });
+  const out = new Out();
+  if (rushing) {
+    reveal(s, me);
+    spendEnergy(s, me, s.config.stealth.rushEnergy, out);
+    addStatus(s, me, "exposed", now, out);
+    out.to(me.id, `You rush ${t.name} (+${2 + skillBonus(s, me, "athletics")} attack).`);
+  }
+  out.merge(attack(s, me, t, now, { subdue, style, bonus: rushing ? 2 + skillBonus(s, me, "athletics") : 0 }));
+  if (rushing) practice(s, me, "athletics", now, out);
   if (t.kind === "player") {
     me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
     s.touch(me);
@@ -1718,7 +1803,8 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
   }
   if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: 'craft bandage'.`, me);
   s.consumeItem(me.id, b);
-  let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2"));
+  const injured = target.stats.hp < target.stats.maxHp || !!target.conditions?.bleeding;
+  let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2")) + skillBonus(s, me, "medicine");
   const helping = target.id !== me.id;
   if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
   target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + heal);
@@ -1733,6 +1819,7 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
   } else {
     out.to(me.id, `You bandage yourself (${mk("heal", `+${heal} HP`)}).`).room(`${me.name} bandages their wounds.`, me.id);
   }
+  if (injured) practice(s, me, "medicine", now, out);
   if (stoppedBleeding) out.to(target.id, mk("good", "The bleeding stops."));
   for (const c of curesOf(b, target, now)) removeStatus(s, target, c, out);
   return out;
@@ -2340,6 +2427,7 @@ const work: Handler = (s, me, _a, { now }) => {
   out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", fmt(cur, wage))}.`);
   out.room(`${me.name} pitches in to ${job}.`, me.id);
   out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${fmt(cur, wage)}`, data: { wage, currency: cur } });
+  practice(s, me, "crafting", now, out);
   out.merge(grantXp(s, me, cfg.xp, " for honest work"));
   return out;
 };
@@ -2492,7 +2580,9 @@ const craft: Handler = (s, me, args, { now }) => {
   } else {
     made = s.give(me, r.makes, now);
   }
+  improveMade(s, me, made, "crafting");
   const out = placed;
+  practice(s, me, "crafting", now, out);
   if (r.people && r.people > 1) {
     const names = helpers.slice(0, r.people - 1).map((h) => h.name).join(" and ");
     out.to(me.id, `Working with ${names}, you make ${made.name}.`).room(`${me.name} and ${names} work together and make ${made.name}.`, me.id);
@@ -2652,6 +2742,8 @@ const readCmd: Handler = (s, me, args, ctx) => {
 export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
+  sneak, creep: sneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
+  skills, inspect, what: inspect, whatis: inspect,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
   regions, travel,
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
@@ -2703,6 +2795,7 @@ export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exit
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
+  [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
   [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"],
@@ -2880,7 +2973,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 
 /** Run one line of player input. */
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
@@ -2921,8 +3014,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
-  const scene = tryScenery(s, me, input, ctx);
-  if (scene) return scene;
+  const scene = /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
+  if (scene) { if (!/^(look|l|examine|x|read)\b/i.test(input)) reveal(s, me); return scene; }
   input = canonicalize(input, (v) => !!COMMANDS[v] || !!DIRS[v] || ["help", "?", "commands", "who", "news", "wait", "z"].includes(v));
   const sp = input.indexOf(" ");
   const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
@@ -2942,6 +3035,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
   if (h) {
+    if (["say", "shout", "yell", "emote", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage"].includes(verb)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const out = h(s, me, args, ctx, verb);
     if (picked) out.messages.unshift(...picked.messages);

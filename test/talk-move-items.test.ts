@@ -163,17 +163,18 @@ describe("hunting reads right", () => {
     expect(o).toMatch(/You stab at .*deer.*but it darts aside/);
   });
 
-  it("hunting again keeps after the same animal, without a second 'strike from cover', and prey doesn't count as hunting you", () => {
+  it("hunting again keeps after the same animal; surprise requires concealment and only works once", () => {
     const s = area("fields", scripted([2, 21, 21]));
     const a = player(s);
     const deer = s.here().find((e) => e.template === "deer")!;
     deer.npc!.skittish = false;
+    a.concealment = { mode: "sneaking", area: s.area.id, until: T0 + 60_000, score: 30, observers: { [deer.id]: { at: T0, detected: false } } };
     const first = text(run(s, a, "hunt deer"));
-    expect(first).toContain("strike from cover");
+    expect(first).toContain("strike from concealment");
     const later = handle(s, a.id, "hunt deer", { now: T0 + 5000, realNow: T0 + 5000 });
     const t2 = text(later);
     expect(t2).not.toContain("busy being hunted");
-    expect(t2).not.toContain("strike from cover");
+    expect(t2).not.toContain("strike from concealment");
     expect(later.events.find((e) => e.type === "attack" || e.type === "miss")?.target).toBe(deer.id);
   });
 

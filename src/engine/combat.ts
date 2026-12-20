@@ -421,6 +421,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
 
   let target = state.get(npc.attrs?.target as string | undefined);
   if (!valid(target)) {
+    if (npc.attrs?.target) { delete npc.attrs.target; state.touch(npc); }
     target = undefined;
     if (npc.npc.temper === "aggressive" && !state.area.safe) {
       const players = state.onlinePlayers().filter((p) => valid(p) && isAwake(p, now));
