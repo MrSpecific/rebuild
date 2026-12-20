@@ -139,7 +139,7 @@ export interface Scenery {
   /** Things you can do to it: pull, oil, pry, search, repair, use... Multi-step via shared state. */
   actions?: SceneryAction[];
   /** Different descriptions as its state changes (first match wins): "levers=oiled". */
-  states?: { when: string; desc: string }[];
+  states?: { when: string; desc: string; note?: string }[];
   /** Heavy enough to drag across a door as a barricade (pews, pallets). */
   heavy?: boolean;
   /** Burns if set alight. */

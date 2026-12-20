@@ -2,6 +2,7 @@
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
+import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, shortName, toolsFor, wearText } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
@@ -112,11 +113,19 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
 
 export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const a = s.area;
-  const lines = [mk("title", a.name), mk("desc", a.desc)];
+  const lit = lightHere(s);
+  const lines = [mk("title", a.name), lit ? mk("desc", a.desc) : mk("desc", "It's dark. You can make out the ways out, and not much else. A light would help.")];
+  if (lit) {
+    for (const sc of a.scenery ?? []) {
+      const note = sc.states?.find((st) => st.note && holds(s, me, st.when))?.note;
+      if (note) lines.push(mk("desc", note));
+    }
+  }
   if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
   const exits = knownExits(s, me).map((x) => {
     const where = s.neighbourNames[x.to];
     const notes = [
+      x.opensWhen && !exitOpen(s, x, me) ? "shut" : "",
       x.needsPeople ? `needs ${x.needsPeople} people` : "",
       x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
       x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
@@ -252,13 +261,11 @@ const move: Handler = (s, me, args, { now }, verb) => {
   }
   const exit = found;
   const dir = exit.dir;
-  const carried = carriedBy(s, me);
+  if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
   if (exit.requires) {
-    const ok = isCapability(exit.requires) ? findWith(carried, exit.requires) : carried.find((i) => i.template === exit.requires);
-    if (!ok) {
-      const what = isCapability(exit.requires) ? needMessage(exit.requires, `get through ${exit.desc ?? `the way ${dir}`}`) : `You need ${TEMPLATES[exit.requires]?.name ?? exit.requires} to get through ${exit.desc ?? `the way ${dir}`}.`;
-      return say(what, me);
-    }
+    // Any carried item with the capability will do (a rope or a knotted sheet to climb).
+    const tool = toolsFor(s, me, exit.requires)[0];
+    if (!tool) return say(needText(s, me, exit.requires, `get through ${exit.desc ?? `the way ${dir}`}`), me);
   }
   const fareDue = exit.fare && !(exit.fare.waivedBy && hasFlag(me, exit.fare.waivedBy)) ? exit.fare : undefined;
   // A fare in money can be paid in any money taken here, at local rates.
@@ -419,23 +426,105 @@ const travel: Handler = (s, me, args, { now, realNow }) => {
 
 // ---------- Perception ----------
 
-const look: Handler = (s, me, args, { now }) => {
-  const a = args.trim().replace(/^at\s+/, "");
-  if (!a) return say(describeRoom(s, me, now), me);
-  const m = /^in(?:to|side)?\s+(.+)$/.exec(a);
+const LOOK_PREP = /^(?:at|over|across|around|about|through|out(?:\s+(?:of|over|at))?|on|onto|toward|towards|to|up\s+at|down\s+at|down\s+into|into|under|behind|beyond|past)\s+/;
+const LOOK_DIR_WORDS: Record<string, Direction> = {
+  n: "north", s: "south", e: "east", w: "west", ne: "northeast", nw: "northwest", se: "southeast", sw: "southwest",
+  north: "north", south: "south", east: "east", west: "west", northeast: "northeast", northwest: "northwest",
+  southeast: "southeast", southwest: "southwest", up: "up", u: "up", down: "down", d: "down", upward: "up", downward: "down",
+  inside: "in", in: "in", outside: "out", out: "out",
+};
+
+/** What there is to look at here, for a miss: things, scenery, views and ways out. */
+function lookables(s: AreaState, me: Entity): string {
+  const parts = [
+    ...namesOf(visible(s, me)),
+    ...(s.area.scenery ?? []).map((x) => x.name.replace(/^(a|an) /, "the ")),
+    ...Object.keys(s.area.views ?? {}).filter((k) => !LOOK_DIR_WORDS[k]).map((k) => `the ${k}`),
+  ];
+  const dirs = knownExits(s, me).map((x) => x.dir);
+  return `${mk("sys", `You can look at: ${[...new Set(parts)].join(", ") || "the room itself"}.`)}\n${mk("sys", `Or look ${[...dirs, ...(dirs.includes("up") ? [] : ["up"]), ...(dirs.includes("down") ? [] : ["down"])].join(", ")}.`)}`;
+}
+
+/** "look north", "look down": the view that way, and where the way leads. */
+function lookDir(s: AreaState, me: Entity, d: Direction): string {
+  const v = s.area.views ?? {};
+  const x = knownExits(s, me).find((e) => e.dir === d);
+  const where = x ? s.neighbourNames[x.to] : undefined;
+  const lines: string[] = [];
+  const view = v[d] ?? (where ? v[where.toLowerCase()] ?? v[where.toLowerCase().replace(/^the /, "")] : undefined);
+  if (view) lines.push(view);
+  if (x) lines.push(`${mk("dir", capitalize(d))}: ${where ?? "somewhere"}${x.desc ? `, ${x.desc}` : ""}.${x.opensWhen && !exitOpen(s, x, me) ? ` ${x.closedMsg ?? "It's shut."}` : ""}`);
+  if (!lines.length) {
+    if (d === "up") return s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "A ceiling. Nothing much up there.";
+    if (d === "down") return lookGround(s, me);
+    return `Nothing much that way. Ways out: ${exitList(s, me)}.`;
+  }
+  return lines.join("\n");
+}
+
+function lookGround(s: AreaState, me: Entity): string {
+  const items = visible(s, me).filter((e) => e.kind === "item");
+  const v = s.area.views?.ground;
+  return [v ?? (s.area.outdoor ? "Cracked ground, weeds and grit." : "A floor that hasn't seen a broom in years."),
+    items.length ? `On the ground: ${stackLabels(items.map(itemLabel)).join(", ")}.` : ""].filter(Boolean).join("\n");
+}
+
+/** A named view ("the view", "the rail yard", "the river") if this area describes one. */
+function findView(s: AreaState, q: string): string | undefined {
+  const v = s.area.views ?? {};
+  const want = q.toLowerCase().replace(/^(the|a|an)\s+/, "").trim();
+  if (!want) return undefined;
+  for (const [k, text] of Object.entries(v)) {
+    if (LOOK_DIR_WORDS[k]) continue;
+    if (k === want || want.includes(k) || k.includes(want)) return text;
+  }
+  if (["view", "vista", "horizon", "scenery", "landscape", "panorama", "distance"].includes(want)) return v.view ?? v.around;
+  // A neighbouring place by name: "look over the rail yard" from the signal box.
+  for (const x of s.area.exits) {
+    const n = (s.neighbourNames[x.to] ?? "").toLowerCase().replace(/^the /, "");
+    if (n && (n === want || want.includes(n))) return v[x.dir] ?? `${capitalize(x.dir)} lies ${s.neighbourNames[x.to]}.`;
+  }
+  return undefined;
+}
+
+const look: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
+  let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
+  // "look around", "look about", "look here": the room.
+  if (!a || /^(around|about|here|room|area|place|round)$/.test(a)) return say(describeRoom(s, me, now), me);
+  // "look for X" is searching for it.
+  const lf = /^for\s+(.+)$/.exec(a);
+  if (lf) return search(s, me, `for ${lf[1]}`, ctx, "search");
+  const m = /^(?:in|inside|into)\s+(.+)$/.exec(a);
   if (m) {
     const c = s.find(m[1]!, [...carriedBy(s, me), ...visible(s, me)]);
-    if (!c) return say("You don't see that here.", me);
-    if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
-    if (c.container?.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
-    const inside = s.contents(c.id);
-    return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
+    if (c) {
+      if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
+      if (c.container?.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
+      const inside = s.contents(c.id);
+      return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
+    }
+    const sc = findScenery(s, m[1]!);
+    if (sc) return lookScenery(s, me, sc);
   }
-  const t = s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
+  // Directions: "look north", "look down", "look up at the sky".
+  const bare = a.replace(LOOK_PREP, "");
+  if (LOOK_DIR_WORDS[a]) return say(lookDir(s, me, LOOK_DIR_WORDS[a]!), me);
+  if (/^(sky|clouds?|weather|heavens|stars|sun|moon)$/.test(bare)) {
+    return say(s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "You're indoors: a ceiling, and the weather muffled beyond it.", me);
+  }
+  if (/^(ground|floor|dirt|earth|feet|my feet)$/.test(bare)) return say(lookGround(s, me), me);
+  if (/^(me|myself|self)$/.test(bare)) return COMMANDS.score!(s, me, "", ctx, "score");
+  if (!lightHere(s)) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
+  const t = s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) ?? s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
   if (!t) {
-    const sc = findScenery(s, a);
-    if (sc) return say(`${mk("npc", capitalize(sc.name))}\n${sc.desc}${sc.talk?.length ? ` ('talk to ${sc.keywords[0]}')` : ""}`, me);
-    return say(`You don't see "${a}" here.\n${mk("sys", `Here: ${[...namesOf(visible(s, me)), ...(s.area.scenery ?? []).map((x) => x.name)].join(", ") || "nothing much"}.`)}`, me);
+    const sc = findScenery(s, bare);
+    if (sc) return lookScenery(s, me, sc);
+    const view = findView(s, bare);
+    if (view) return say(view, me);
+    // "look out", "look over" with nothing named: the general view.
+    if (/^(over|out|across|around)$/.test(a) && (s.area.views?.view || s.area.views?.around)) return say(s.area.views.view ?? s.area.views.around!, me);
+    return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
   const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
@@ -452,6 +541,9 @@ const look: Handler = (s, me, args, { now }) => {
   if (t.kind === "item") {
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
+    const w = wearText(t);
+    if (w) lines.push(mk("sys", `Worn: ${w}.`));
+    if (t.attrs?.text) lines.push(`Written on it: "${t.attrs.text}"`);
   }
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
@@ -1895,6 +1987,79 @@ function isPerson(e: Entity): boolean {
   return ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") || !!e.npc?.talk?.length;
 }
 
+/** Verbs that only make sense on scenery: answer them here even when nothing matches. */
+const STRONG_SCENE_VERBS = new Set(["read", "pull", "turn", "oil", "pry", "repair", "ring", "unlock", "wind"]);
+
+/**
+ * Actions on scenery: "read logbooks", "oil levers", "pull lever", "pry boxcar with pipe",
+ * "use pipe on boxcar". Returns undefined to let the ordinary commands have a go.
+ */
+function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | undefined {
+  const words = line.trim().split(/\s+/);
+  const w = words[0]!.toLowerCase();
+  let rest = words.slice(1).join(" ").replace(/[.!?]+$/, "");
+  // "use X on Y", "apply X to Y", "put oil on levers"
+  const useOn = /^(?:use|apply|try)$/.test(w) ? /^(.+?)\s+(?:on|to|with|against|in)\s+(?:the\s+)?(.+)$/i.exec(rest) : null;
+  let withWord: string | undefined;
+  let verb: string | undefined;
+  if (useOn) {
+    withWord = useOn[1];
+    rest = useOn[2]!;
+  } else {
+    verb = sceneVerb(w);
+    if (!verb) return undefined;
+    const wm = /^(.+?)\s+(?:with|using)\s+(?:my\s+|the\s+)?(.+)$/i.exec(rest);
+    if (wm) { rest = wm[1]!; withWord = wm[2]; }
+  }
+  rest = rest.replace(/^(?:at|on|in|into|the|from|through|open)\s+/i, "").replace(/\s+(?:open|up|down)$/i, "").trim();
+  const withItem = withWord ? s.find(withWord, carriedBy(s, me)) : undefined;
+  if (withWord && !withItem) return say(`You aren't carrying "${withWord}".`, me);
+  if (verb && verb !== "read") {
+    const blocked = canAct(s, me, ctx.now);
+    if (blocked) return say(blocked, me);
+  }
+  const scenery = s.area.scenery ?? [];
+  // No target: offer what that verb works on here.
+  if (!rest) {
+    if (!verb || !STRONG_SCENE_VERBS.has(verb)) return undefined;
+    const opts = scenery.flatMap((sc) => (verb === "read" ? (sc.read ? [sc] : []) : actionsOf(s, me, sc, verb).length ? [sc] : []))
+      .map((sc) => ({ label: `${capitalize(w)} ${sc.name.replace(/^(a|an) /, "the ")}`, cmd: `${w} ${sceneKey(sc)}` }));
+    if (!opts.length) return say(`There's nothing here to ${w}.`, me);
+    return new Out().to(me.id, showMenu(me, { title: `${capitalize(w)} what?`, options: opts }));
+  }
+  const sc = findScenery(s, rest);
+  if (!sc) {
+    // A real thing here by that name: let the item commands handle it (open a locker, push a crate).
+    if (s.find(rest, [...visible(s, me), ...carriedBy(s, me)])) return undefined;
+    if (!verb || !STRONG_SCENE_VERBS.has(verb)) return undefined;
+    const opts = scenery.filter((x) => (verb === "read" ? !!x.read : actionsOf(s, me, x, verb).length > 0))
+      .map((x) => ({ label: `${capitalize(w)} ${x.name.replace(/^(a|an) /, "the ")}`, cmd: `${w} ${sceneKey(x)}` }));
+    if (!opts.length) return say(`You don't see "${rest}" to ${w} here.\n${lookables(s, me)}`, me);
+    return new Out().to(me.id, showMenu(me, { title: `You don't see "${rest}" here. Did you mean:`, options: opts }));
+  }
+  const the = sc.name.replace(/^(a|an) /, "the ");
+  if (verb === "read") return readScenery(s, me, sc, ctx.now);
+  // "use pipe on boxcar": the action whose need that item meets.
+  let acts = verb ? actionsOf(s, me, sc, verb) : (sc.actions ?? []).map((a, i) => ({ a, i })).filter(({ a }) => holds(s, me, a.when) && !!a.needs && !!withItem && toolsFor(s, me, a.needs.item).includes(withItem));
+  if (verb && withItem) {
+    const fits = acts.filter(({ a }) => a.needs && toolsFor(s, me, a.needs.item).includes(withItem));
+    if (fits.length) acts = fits;
+  }
+  const ready = acts.filter(({ a }) => holds(s, me, a.when));
+  if (!acts.length) {
+    const opts = sceneMenuOptions(s, me, sc);
+    const cant = withItem ? `Your ${shortName(withItem)} won't help with ${the}.` : `You can't ${w} ${the}.`;
+    if (!opts.length) return say(cant, me);
+    return new Out().to(me.id, showMenu(me, { title: `${cant} You could:`, options: opts }));
+  }
+  if (!ready.length) return doAction(s, me, sc, acts[0]!.a, acts[0]!.i, ctx.now, withItem);
+  if (ready.length === 1) return doAction(s, me, sc, ready[0]!.a, ready[0]!.i, ctx.now, withItem);
+  return new Out().to(me.id, showMenu(me, {
+    title: `${capitalize(w)} ${the} how?`,
+    options: ready.map(({ a }) => ({ label: a.label, cmd: `${a.verbs[0]} ${sceneKey(sc)}` })),
+  }));
+}
+
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 
 /** Run one line of player input. */
@@ -1936,6 +2101,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
+  const scene = tryScenery(s, me, input, ctx);
+  if (scene) return scene;
   input = canonicalize(input, (v) => !!COMMANDS[v] || !!DIRS[v] || ["help", "?", "commands", "who", "news", "wait", "z"].includes(v));
   const sp = input.indexOf(" ");
   const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
