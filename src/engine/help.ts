@@ -109,7 +109,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "fighting", title: "Fighting", blurb: "attacks, styles, defense, statuses",
     entries: [
-      { usage: "attack <target>", does: "fight (also kill, hit, k)" },
+      { usage: "attack [target]", does: "fight (also kill, hit, k); omit the name to attack your selected enemy again" },
+      { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },
+      { usage: "again / repeat", does: "repeat your last action in this area, including attacks, searches, cooking, and item use; the Repeat button does the same. Attacks keep the exact enemy and still respect cooldowns" },
       { usage: "stab / slash / bash / shoot / punch / kick <target>", does: "attack in a style: bleeding, stuns and armor matter" },
       { usage: "subdue <target>", does: "knock out instead of kill" },
       { usage: "trip <target>", does: "knock them down: they fight badly until they stand" },

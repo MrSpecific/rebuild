@@ -1702,7 +1702,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
 const targetCmd: Handler = (s, me, args, { now }) => {
   const q = args.trim();
   if (["clear", "none", "off"].includes(q.toLowerCase())) {
-    if (me.player) delete me.player.combatTarget;
+    if (me.player) me.player.combatTarget = { id: "", area: s.area.id };
     s.touch(me);
     return say("Combat target cleared.", me);
   }
@@ -2829,7 +2829,7 @@ export const COMMANDS: Record<string, Handler> = {
 export type TargetKind = "people" | "foes" | "npcs" | "here" | "carried" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
-  [talk, "people"], [attackCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
+  [talk, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
@@ -3053,7 +3053,16 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
   const scene = /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
-  if (scene) { if (!/^(look|l|examine|x|read)\b/i.test(input)) reveal(s, me); return scene; }
+  if (scene) {
+    if (!/^(look|l|examine|x|read)\b/i.test(input)) {
+      reveal(s, me);
+      if (scene.events.length && !me.attrs?.menu && !me.attrs?.pending) {
+        me.player!.repeatAction = { line: input, label: input, area: s.area.id };
+        s.touch(me);
+      }
+    }
+    return scene;
+  }
   input = canonicalize(input, (v) => !!COMMANDS[v] || !!DIRS[v] || ["help", "?", "commands", "who", "news", "wait", "z"].includes(v));
   const sp = input.indexOf(" ");
   const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
@@ -3075,9 +3084,10 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (h) {
     if (REVEALING_HANDLERS.has(h)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
+    const previousRepeat = me.player?.repeatAction;
     const out = h(s, me, args, ctx, verb);
     // Remember resolved menu commands, never raw menu numbers or informational recipe lists.
-    if (REPEATABLE_HANDLERS.has(h) && !me.attrs?.pending && !me.attrs?.menu && !/^(recipes|list|help)$/i.test(args.trim())) {
+    if (REPEATABLE_HANDLERS.has(h) && me.player?.repeatAction === previousRepeat && !me.attrs?.pending && !me.attrs?.menu && !/^(recipes|list|help)$/i.test(args.trim())) {
       me.player!.repeatAction = { line: input, label: input, area: s.area.id };
       s.touch(me);
     }

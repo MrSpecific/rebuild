@@ -28,7 +28,7 @@ export class ActionControls {
     this.targets = view.targets;
     if (view.selected !== this.serverSelection) {
       this.selected = view.selected || "";
-      this.chosen = !!view.selected;
+      this.chosen = true; // An explicit clear must not automatically pick another enemy.
       this.serverSelection = view.selected;
     }
     if (this.selected && !this.targets.some((t) => t.id === this.selected)) this.selected = "";

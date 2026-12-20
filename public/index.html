@@ -624,6 +624,7 @@
   let ws, retry = 0, closing = false;
   const history = [];
   let hpos = 0;
+  let actionControls = null, latestActionStatus = null;
 
   // Icons from the sprite: as markup (for innerHTML) or as an element.
   const icon = (name, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -1071,21 +1072,125 @@
     if (pending) pending.classList.remove("pending", "slow", "stuck");
     pending = null;
   }
-  function send(line) {
+  function send(line, label = line) {
     if (!online()) {
-      print(line, "me echo", "block");
+      print(label, "me echo", "block");
       print("Not connected right now. It will be back in a moment; your command wasn't sent.", "sys", "reply");
       return false;
     }
     settle();
-    print(line, "me echo", "block");
+    print(label, "me echo", "block");
     ws.send(JSON.stringify({ type: "cmd", line }));
+    const historyLine = / #/.test(line) ? label : line;
+    if (history.at(-1) !== historyLine) history.push(historyLine);
+    if (history.length > 100) history.shift();
+    hpos = history.length;
+    lastSent = line;
+    if (actionControls) actionControls.busy = true;
+    renderActionButtons();
     pending = block;
     pending.classList.add("pending");
     pendingTimers.push(setTimeout(() => pending && pending.classList.add("slow"), 350));
     pendingTimers.push(setTimeout(() => pending && pending.classList.add("stuck"), 10000));
     return true;
   }
+
+  // Keep these controls outside the prompt: tapping never opens the mobile keyboard.
+  let targetOptionsKey = "", recentKey = "";
+  function renderActions() {
+    const c = actionControls;
+    if (!c) return;
+    $("actions").classList.toggle("hidden", !c.area);
+    $("combatRow").classList.toggle("hidden", !c.targets.length && !c.chosen);
+    const select = $("combatTarget");
+    const key = JSON.stringify(c.targets.map((t) => [t.id, t.name]));
+    // Don't replace an open native mobile picker while a status update arrives.
+    if (key !== targetOptionsKey && document.activeElement !== select) {
+      targetOptionsKey = key;
+      select.replaceChildren(new Option("Choose a target", ""));
+      const seen = new Map();
+      for (const t of c.targets) {
+        const n = (seen.get(t.name) || 0) + 1; seen.set(t.name, n);
+        const duplicate = c.targets.filter((other) => other.name === t.name).length > 1;
+        select.add(new Option(`${t.name}${duplicate ? ` (${n})` : ""}${t.hostile ? " · hostile" : ""}`, t.id));
+      }
+    }
+    select.value = c.selected;
+    const nextRecentKey = JSON.stringify(c.recent.map((a) => [a.line, a.label]));
+    if (nextRecentKey !== recentKey) {
+      recentKey = nextRecentKey;
+      $("recentActions").replaceChildren();
+      c.recent.forEach((a, i) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = a.label; b.title = a.label;
+        b.addEventListener("click", () => sendAction(c.useRecent(i)));
+        $("recentActions").append(b);
+      });
+    }
+    renderActionButtons();
+  }
+  function renderActionButtons() {
+    const c = actionControls;
+    if (!c) return;
+    const target = c.targets.find((t) => t.id === c.selected);
+    const left = c.remaining();
+    const waiting = left > 0 ? ` (${(left / 1000).toFixed(1)}s)` : "";
+    $("attackAgain").disabled = !target || c.blocked(true);
+    $("attackAgain").textContent = `Attack${waiting}`;
+    $("attackAgain").title = target ? `Attack ${target.name}` : "Choose a target first";
+    $("combatTarget").disabled = c.blocked(false) || !c.targets.length;
+    $("nextTarget").disabled = c.blocked(false) || !c.targets.length;
+    const repeat = c.repeat;
+    $("repeatAction").disabled = !repeat?.available || !c.targetAvailable(repeat) || c.blocked(repeat.combat);
+    $("repeatAction").textContent = repeat ? `Repeat: ${repeat.label}${repeat.combat ? waiting : ""}` : "Repeat an action";
+    $("repeatAction").title = repeat ? `Repeat: ${repeat.label}` : "Search, gather, cook, use an item, or attack to start";
+    $("recentToggle").disabled = !c.recent.length;
+    [...$("recentActions").children].forEach((b, i) => {
+      const a = c.recent[i]; b.disabled = !a || !c.targetAvailable(a) || c.blocked(a.combat);
+    });
+    $("actionHint").textContent = !c.connected ? "Reconnect to use actions." : !c.fresh ? "Waiting for current actions…" : c.busy ? "Waiting for your action…"
+      : !c.canAct ? "Actions unavailable while incapacitated or bound."
+      : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
+      : target ? `${target.name} · HP ${target.hp}/${target.maxHp} · One attack per tap.`
+      : c.chosen ? "Choose another target to attack. Each tap performs one action." : "Each tap performs one action.";
+  }
+  function sendAction(action) {
+    if (!action) return;
+    if (!send(action.line, action.label)) actionControls.connection(false);
+    renderActionButtons();
+  }
+  function selectCombatTarget(id) {
+    const c = actionControls;
+    if (!c || c.blocked(false)) return;
+    if (!id) {
+      c.selected = ""; c.chosen = true;
+      send("target clear");
+    } else if (c.select(id)) {
+      const target = c.targets.find((t) => t.id === id);
+      send(`target #${id}`, `Target ${target.name}`);
+    }
+    renderActions();
+  }
+  $("combatTarget").addEventListener("change", (e) => selectCombatTarget(e.target.value));
+  $("combatTarget").addEventListener("blur", renderActions);
+  $("nextTarget").addEventListener("click", () => {
+    if (actionControls?.blocked(false)) return;
+    const target = actionControls?.next();
+    if (target) selectCombatTarget(target.id);
+  });
+  $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack()));
+  $("repeatAction").addEventListener("click", () => sendAction(actionControls?.repeatLast()));
+  $("recentToggle").addEventListener("click", () => {
+    const hidden = $("recentActions").classList.toggle("hidden");
+    $("recentToggle").setAttribute("aria-expanded", String(!hidden));
+  });
+  import("/action-controls.js").then(({ ActionControls }) => {
+    actionControls = new ActionControls();
+    actionControls.connection(!!online() && $("conn").classList.contains("online"));
+    if (latestActionStatus) actionControls.update(latestActionStatus.actions, latestActionStatus.readyInMs, latestActionStatus.readyWhy);
+    renderActions();
+    setInterval(() => { if (actionControls.remaining() > 0 || !$("attackAgain").textContent.endsWith("Attack")) renderActionButtons(); }, 100);
+  }).catch(() => {});
 
   let adminReady = false;
   function setupAdmin(m) {
@@ -1120,7 +1225,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if (!$("gate").classList.contains("hidden")) return;
     const t = e.target;
-    if (t === input || (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName)))) return;
+    if (t === input || (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA", "BUTTON", "SUMMARY"].includes(t.tagName)))) return;
     if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       input.focus({ preventScroll: true });
     }
@@ -1131,7 +1236,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -1241,6 +1346,8 @@
   // a lost connection, counts down to the next try and offers to try now.
   let retryTimer = 0, countdown = 0, wasLost = false;
   function setConn(state, text) {
+    actionControls?.connection(state === "online");
+    renderActionButtons();
     const c = $("conn");
     c.className = `conn ${state}`;
     c.lastElementChild.textContent = text;
@@ -1304,6 +1411,9 @@
       }
       else if (m.type === "status") {
         status(m);
+        latestActionStatus = m;
+        actionControls?.update(m.actions, m.readyInMs, m.readyWhy);
+        renderActions();
         words = m.words || words;
         targets = m.targets || targets;
         if (pick) renderPicker();
@@ -1474,9 +1584,6 @@
       return;
     }
     input.value = "";
-    history.push(line);
-    hpos = history.length;
-    lastSent = line;
     closePicker();
     suggestion = null;
     input.placeholder = "type 'help'";

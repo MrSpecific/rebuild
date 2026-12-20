@@ -305,6 +305,14 @@ In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; the
   Slashes can cause bleeding (a bandage stops it), blunt hits can stun, armour resists some types
   more than others. `stance defensive` trades attack for defence. A bar over the prompt shows when
   you can swing again.
+- The action bar has large tap controls: select an enemy, tap **Attack**, and tap again when
+  its countdown clears. **Next** switches targets without attacking. Losing a target stops
+  repeat attacks until you choose another, even when several enemies share a name.
+- **Repeat** (or `again` / `repeat`) retries the last action, including searches, cooking,
+  gathering and item use. **Recent** holds the last five distinct actions in this area.
+  Each tap sends one command; nothing attacks automatically. Controls wait for a fresh
+  status after reconnecting or moving. `target <name>` selects an enemy; bare `attack`
+  attacks that selected enemy. `target clear` clears the selection.
 - `take second carcass`, `take all rags`, `drag carcass west`, `throw rag north`, `open backpack`.
   Heavy things suggest dragging; identical things stack in listings.
 - NPCs have looks and sometimes names: `attack tall raider`, `talk to Wren`.
