@@ -3,6 +3,7 @@
 // added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
 
 import type { AreaDef, Zone } from "../engine/types";
+import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 
 const OLD_TOWN: AreaDef[] = [
   {
@@ -730,9 +731,11 @@ export const ZONES: Zone[] = [
     desc: "Stilt houses, reeds full of game and a drowned mall. Reach it by ferry from Riverside, or the long levee path.",
   },
 ];
+// Portland, Oregon: real places (src/world/portland).
+ZONES.push(...PORTLAND_ZONES);
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH]) AREAS.set(a.id, a);
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS]) AREAS.set(a.id, a);
 
 export function getArea(id: string): AreaDef | undefined {
   return AREAS.get(id);

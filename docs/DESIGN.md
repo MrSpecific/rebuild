@@ -483,6 +483,19 @@ Weather for generated areas uses their real coordinates.
 `"lat,lon"` in `wrangler.jsonc` or `.dev.vars` to give a hand-built region real
 coordinates, and so real weather when `WEATHER=open-meteo`.
 
+**Portland, Oregon** (`src/world/portland/`). The first real city, built by hand
+from real places: four regions (Downtown & Old Town, the Eastside, the West
+Hills, Oaks Bottom & Sellwood), about 45 areas, each with real coordinates
+(so real weather and, later, a geographic map), scenery, views, search tables,
+NPC spawns and exits that follow the real bearings between places (checked in
+`test/portland.test.ts`). Regions connect by real routes: the Burnside, Steel
+and Tilikum bridges, a rope ferry, the MAX tunnel, the Springwater Corridor and
+the hill trails. Puzzles and world flags: light the GO BY TRAIN sign (flag
+`pdx_go_by_train_lit`), crank the Weather Machine, pump the Wurlitzer. The
+places, names and history are public knowledge; coordinates are approximate and
+written by hand, not copied from OpenStreetMap, so this data is not an ODbL
+derivative. Use the OSM importer to add more neighbourhoods around it.
+
 Planned: per-region climate in procedural weather, more OSM categories, real
 roads between imported places, and a builder pass to hand-edit generated areas.
 
