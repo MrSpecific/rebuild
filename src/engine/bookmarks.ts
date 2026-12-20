@@ -1,0 +1,227 @@
+/**
+ * Bookmarks: remember a place, and find the way back to it.
+ *
+ * - 'bookmark' or 'bookmark here [as <name>]' saves where you are (named after the place unless you name it).
+ * - 'bookmarks' lists them with how far each is; 'unbookmark <name>' forgets one.
+ * - 'route <name>' shows the way there; 'goto <name>' (or 'go to <name>') takes the next step.
+ *   Keep typing it to keep walking. No teleporting: every step is a normal move, with its costs,
+ *   fares, locked doors and fights, so fast-travel limits still matter.
+ *
+ * Bookmarks live on the player (attrs.bookmarks), so they travel with them between areas.
+ * Routes need the whole world's map; the host supplies it with setWorldLookup (the engine never
+ * imports world data directly).
+ */
+import { t as mk } from "./markup";
+import { AreaState, Out } from "./state";
+import type { AreaDef, Direction, Entity, Exit } from "./types";
+
+export interface Bookmark {
+  name: string;
+  area: string;
+  /** The place's name when it was saved. */
+  label: string;
+  zone?: string;
+}
+
+export const MAX_BOOKMARKS = 20;
+
+let lookup: ((id: string) => AreaDef | undefined) | undefined;
+
+/** The host (or a test) tells the engine how to find any area, for routes. */
+export function setWorldLookup(fn: (id: string) => AreaDef | undefined): void {
+  lookup = fn;
+}
+
+export function bookmarksOf(me: Entity | undefined): Bookmark[] {
+  return (me?.attrs?.bookmarks as Bookmark[] | undefined) ?? [];
+}
+
+/** Area ids the player has bookmarked, with their names (for the map). */
+export function bookmarkedAreas(me: Entity | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const b of bookmarksOf(me)) out[b.area] = out[b.area] ? `${out[b.area]}, ${b.name}` : b.name;
+  return out;
+}
+
+/** Find a bookmark by number, name, name prefix, or the place's name. */
+export function findBookmark(me: Entity, q: string): Bookmark | undefined {
+  const list = bookmarksOf(me);
+  const want = q.trim().toLowerCase().replace(/^(to|the|my)\s+/, "").trim();
+  if (!want) return undefined;
+  const n = Number(want);
+  if (Number.isInteger(n) && n >= 1 && n <= list.length) return list[n - 1];
+  return list.find((b) => b.name.toLowerCase() === want)
+    ?? list.find((b) => b.name.toLowerCase().startsWith(want))
+    ?? list.find((b) => b.label.toLowerCase() === want || b.label.toLowerCase().replace(/^the /, "") === want)
+    ?? list.find((b) => b.label.toLowerCase().includes(want));
+}
+
+export interface RouteStep {
+  dir: Direction;
+  to: string;
+  exit: Exit;
+}
+
+/** How much a step "costs" when choosing a route: long roads and fares count extra. */
+function stepCost(x: Exit): number {
+  return 1 + (x.overland ? x.overland.hours * 3 : 0) + (x.fare ? 1 : 0) + (x.requires ? 2 : 0);
+}
+
+/**
+ * The cheapest way from one area to another, as a list of steps. Skips hidden ways (unless the
+ * player found them: `known`), exits that need a crowd, and exits closed by a puzzle.
+ */
+export function findRoute(from: string, to: string, known: Set<string> = new Set()): RouteStep[] | undefined {
+  if (!lookup) return undefined;
+  if (from === to) return [];
+  const dist = new Map<string, number>([[from, 0]]);
+  const prev = new Map<string, { from: string; step: RouteStep }>();
+  const open = new Set([from]);
+  const done = new Set<string>();
+  while (open.size) {
+    let cur = "";
+    let best = Infinity;
+    for (const id of open) {
+      const d = dist.get(id)!;
+      if (d < best || (d === best && id < cur)) { best = d; cur = id; }
+    }
+    open.delete(cur);
+    if (cur === to) break;
+    done.add(cur);
+    const a = lookup(cur);
+    if (!a) continue;
+    for (const x of a.exits) {
+      if (x.needsPeople || x.opensWhen) continue;
+      if (x.hidden && !known.has(`${cur}:${x.dir}`)) continue;
+      if (!lookup(x.to) || done.has(x.to)) continue;
+      const d = best + stepCost(x);
+      if (d < (dist.get(x.to) ?? Infinity)) {
+        dist.set(x.to, d);
+        prev.set(x.to, { from: cur, step: { dir: x.dir, to: x.to, exit: x } });
+        open.add(x.to);
+      }
+    }
+  }
+  if (!prev.has(to)) return undefined;
+  const steps: RouteStep[] = [];
+  for (let id = to; id !== from; ) {
+    const p = prev.get(id)!;
+    steps.unshift(p.step);
+    id = p.from;
+  }
+  return steps;
+}
+
+/** Hidden exits this player has found (search reveals them per player). */
+function knownHidden(me: Entity): Set<string> {
+  const found = (me.attrs?.foundExits as string[] | undefined) ?? [];
+  return new Set(found);
+}
+
+/** A short description of a route: "4 steps: north, east, up (then the ferry)". */
+export function describeRoute(steps: RouteStep[]): string {
+  if (!steps.length) return "You're there.";
+  const dirs = steps.map((x) => x.dir);
+  const notes: string[] = [];
+  const hours = steps.reduce((h, x) => h + (x.exit.overland?.hours ?? 0), 0);
+  if (hours) notes.push(`about ${hours} hour${hours === 1 ? "" : "s"} on the road`);
+  if (steps.some((x) => x.exit.fare)) notes.push("a fare to pay");
+  const needs = [...new Set(steps.flatMap((x) => (x.exit.requires ? [x.exit.requires] : [])))];
+  if (needs.length) notes.push(`you'll need: ${needs.join(", ")}`);
+  const shown = dirs.length > 12 ? [...dirs.slice(0, 12), `... ${dirs.length - 12} more`] : dirs;
+  return `${steps.length} step${steps.length === 1 ? "" : "s"}: ${shown.join(", ")}${notes.length ? ` (${notes.join("; ")})` : ""}.`;
+}
+
+type Handler = (s: AreaState, me: Entity, args: string, ctx: { now: number; realNow: number }, verb: string) => Out;
+
+function say(text: string, me: Entity): Out {
+  return new Out().to(me.id, text);
+}
+
+function list(me: Entity): string {
+  const marks = bookmarksOf(me);
+  if (!marks.length) return "You haven't bookmarked anywhere. Type 'bookmark' to remember where you are, or 'bookmark here as home'.";
+  const here = me.loc.area;
+  const rows = marks.map((b, i) => {
+    const r = here ? findRoute(here, b.area, knownHidden(me)) : undefined;
+    const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away` : "no known way from here";
+    return `  ${i + 1}. ${mk("item", b.name)}${b.name !== b.label ? `: ${b.label}` : ""} (${how})`;
+  });
+  return `${mk("title", "Your bookmarks")}\n${rows.join("\n")}\n'route <name>' shows the way; 'goto <name>' walks it a step at a time; 'unbookmark <name>' forgets one.`;
+}
+
+/** The bookmark commands. `move` is the normal move handler: every step goes through it. */
+export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: Entity, args: string, verb: string) => Exit | string): Record<string, Handler> {
+  const bookmark: Handler = (s, me, args) => {
+    let a = args.trim();
+    if (!a) return say(`${saveHere(s, me, "")}`, me);
+    const m = a.match(/^(remove|delete|forget|clear|drop|rm)\s+(.+)$/i);
+    if (m) return unbookmark(s, me, m[2]!, { now: 0, realNow: 0 }, "unbookmark");
+    if (/^(list|all|show)$/i.test(a)) return say(list(me), me);
+    a = a.replace(/^here\b\s*/i, "").replace(/^(as|named|called)\s+/i, "").trim();
+    return say(saveHere(s, me, a), me);
+  };
+
+  const saveHere = (s: AreaState, me: Entity, name: string): string => {
+    const marks = [...bookmarksOf(me)];
+    const label = s.area.name;
+    const nm = (name || label).replace(/[⟦⟧\n]/g, "").slice(0, 40).trim() || label;
+    const same = marks.findIndex((b) => b.name.toLowerCase() === nm.toLowerCase());
+    if (same >= 0) marks.splice(same, 1);
+    if (marks.length >= MAX_BOOKMARKS) return `You can keep ${MAX_BOOKMARKS} bookmarks. Forget one first ('unbookmark <name>').`;
+    marks.push({ name: nm, area: s.area.id, label, zone: s.area.zone });
+    (me.attrs ??= {}).bookmarks = marks;
+    s.touch(me);
+    return mk("good", `Bookmarked ${label}${nm !== label ? ` as "${nm}"` : ""}. Find your way back with 'goto ${nm.toLowerCase()}'.`);
+  };
+
+  const bookmarks: Handler = (_s, me) => say(list(me), me);
+
+  const unbookmark: Handler = (s, me, args) => {
+    const b = findBookmark(me, args);
+    if (!b) return say(args.trim() ? `You have no bookmark "${args.trim()}". ${bookmarksOf(me).length ? "Type 'bookmarks' to see them." : ""}`.trim() : "Forget which bookmark? ('unbookmark <name>')", me);
+    (me.attrs ??= {}).bookmarks = bookmarksOf(me).filter((x) => x !== b);
+    s.touch(me);
+    return say(`Forgot the bookmark "${b.name}".`, me);
+  };
+
+  const route: Handler = (s, me, args) => {
+    if (!args.trim()) return say(list(me), me);
+    const b = findBookmark(me, args);
+    if (!b) return say(`You have no bookmark "${args.trim()}". Type 'bookmarks' to see them.`, me);
+    if (b.area === s.area.id) return say(`You're at ${b.label} now.`, me);
+    const r = findRoute(s.area.id, b.area, knownHidden(me));
+    if (!r) return say(`You don't know a way from here to ${b.label}.`, me);
+    return say(`To ${mk("item", b.label)}: ${describeRoute(r)}\nType 'goto ${b.name.toLowerCase()}' to take the next step (${r[0]!.dir}).`, me);
+  };
+
+  const goto: Handler = (s, me, args, ctx) => {
+    if (!args.trim()) return say(list(me), me);
+    const b = findBookmark(me, args);
+    if (!b) return say(`You have no bookmark "${args.trim()}". Type 'bookmarks' to see them.`, me);
+    if (b.area === s.area.id) return say(`You're already at ${b.label}.`, me);
+    const r = findRoute(s.area.id, b.area, knownHidden(me));
+    if (!r?.length) return say(`You don't know a way from here to ${b.label}.`, me);
+    const next = r[0]!;
+    const left = r.length - 1;
+    const out = new Out().to(me.id, mk("sys", `Heading for ${b.label}: ${next.dir}${left ? ` (${left} more after this)` : " (last step)"}.`));
+    out.merge(move(s, me, next.dir, ctx, "go"));
+    return out;
+  };
+
+  /** 'go to <bookmark>' when no exit here matches: walk toward the bookmark. */
+  const go: Handler = (s, me, args, ctx, verb) => {
+    const want = args.trim().replace(/^(to|towards?|back to)\s+/i, "");
+    if (want && bookmarksOf(me).length && typeof resolveExit(s, me, args, verb) === "string" && findBookmark(me, want)) return goto(s, me, want, ctx, "goto");
+    return move(s, me, args, ctx, verb);
+  };
+
+  return {
+    bookmark, mark: bookmark, bm: bookmark, remember: bookmark,
+    bookmarks, marks: bookmarks,
+    unbookmark, unmark: unbookmark, forget: unbookmark,
+    route, directions: route, way: route, path: route,
+    goto, headto: goto,
+    go,
+  };
+}

@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { bookmarkCommands } from "./bookmarks";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText } from "./interact";
@@ -2337,6 +2338,8 @@ export const COMMANDS: Record<string, Handler> = {
   throw: throwCmd, toss: throwCmd, hurl: throwCmd, chuck: throwCmd, lob: throwCmd,
   open: openClose, close: openClose, shut: openClose,
   build: craft, light: craft,
+  // Bookmarks and routes back to them (bookmarks.ts). Also wraps "go" so "go to <bookmark>" works.
+  ...bookmarkCommands(move, resolveExit),
 };
 
 // ---------- Target picker ----------
@@ -2352,6 +2355,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
   [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [buy, "wares"],
 ]);
+HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
 /** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
 export function verbTargets(): Record<string, TargetKind> {

@@ -880,7 +880,8 @@
     }
     const showUnknown = $("mapUnknown").checked;
     const nodes = view.nodes.filter((n) => showUnknown || !n.unknown).map((n) => {
-      const label = n.unknown ? "?" : n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name;
+      const base = n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name;
+      const label = n.unknown ? "?" : n.bookmark ? "★ " + base : base;
       return { ...n, label, x: n.x * UX, y: n.y * UY, w: n.unknown ? 16 : Math.max(56, label.length * 6.6 + 16), h: n.unknown ? 16 : 24, fixed: n.current };
     });
     separate(nodes);
@@ -920,7 +921,7 @@
           class: n.current ? "m-node m-here" : n.safe ? "m-node m-safe" : "m-node",
         }));
         g.appendChild(el("text", { x: n.x, y: n.y + 4, class: n.current ? "m-text m-here-text" : "m-text", "font-size": 11, "text-anchor": "middle" }, n.label));
-        g.appendChild(el("title", {}, n.name + (n.current ? " (you are here)" : "") + (n.safe ? " · safe" : "") +
+        g.appendChild(el("title", {}, n.name + (n.current ? " (you are here)" : "") + (n.safe ? " · safe" : "") + (n.bookmark ? ` · bookmarked: ${n.bookmark}` : "") +
           (n.step && !n.dir ? ` · ${n.steps} moves; first ${n.step}` : "")));
       }
       // Places next door get a direction badge (SW, UP, IN) above them.

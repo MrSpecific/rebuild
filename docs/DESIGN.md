@@ -530,10 +530,34 @@ command list (sent once on connect) and later words from names of things here
 and in your pack (sent with each status update); press Tab again to cycle.
 The logic is `public/complete.js`, tested in `test/complete.test.ts`.
 
+## 12b. Bookmarks and routes
+
+Players can remember places and find their way back, without teleporting
+(`src/engine/bookmarks.ts`, tested in `test/bookmarks.test.ts`).
+
+- `bookmark` saves where you are under the place's name; `bookmark here as home`
+  names it. Up to 20, stored on the player (`attrs.bookmarks`), so they travel
+  between areas. `bookmarks` lists them with the distance from here;
+  `unbookmark <name>` forgets one.
+- `route <name>` shows the way: the steps, hours on the road, fares and any
+  tool the way needs. `goto <name>` (also `go to <name>` or `go <name>` when no
+  exit here matches) takes the next step, as an ordinary move with all its
+  costs, fares, locked doors and dangers; type it again to keep walking. Fast
+  travel stays the only shortcut, with its own limits.
+- Routes use the cheapest known way (overland roads cost more), skip hidden
+  ways the player hasn't found, crowd-only and puzzle-closed exits. The engine
+  doesn't import world data: the host calls `setWorldLookup(getArea)`.
+- The map marks bookmarked places with a star (`MapNode.bookmark`).
+
+Possible next steps: a 'follow route' mode that keeps walking until something
+interrupts it, shared group bookmarks, and bookmarks in the side panel.
+
 ## 12a. Map (easy version now, geographic later)
 
 What's built: a panel beside the terminal draws the player's current region as a
-node-and-line graph. Each player has a visited list (`attrs.visited`, added on
+node-and-line graph. Regions whose areas all have real coordinates (Portland)
+use a geographic layout (`geoLayout`): places sit where they really are around
+the hub, distances square-root compressed so downtown and far parks both fit. Each player has a visited list (`attrs.visited`, added on
 login and arrival). The panel shows visited areas as labelled boxes, the current
 one highlighted, exits as lines labelled with their direction (dashed with a lock
 when the exit needs a group), and exits leading somewhere unvisited as "?".

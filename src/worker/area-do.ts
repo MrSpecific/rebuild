@@ -8,10 +8,14 @@ import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
 import { commandWords, completionWords, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
+import { bookmarkedAreas, setWorldLookup } from "../engine/bookmarks";
 import { NullGameMaster, gmContext, applyNpcEffect, type GameMaster } from "../engine/gm";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome } from "../engine/types";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
+
+// Routes to bookmarks need the whole map.
+setWorldLookup(getArea);
 import { validateWorld } from "../world/validate";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
@@ -169,7 +173,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const zone = ZONES.find((z) => z.id === s.area.zone);
     if (!zone) return;
-    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)));
+    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)));
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
       this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });

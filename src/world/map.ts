@@ -1,12 +1,12 @@
 // Map layout and per-player map views (the "easy" map: a node-and-line graph).
 //
 // Layout is a separate step from the view so it can grow later:
-// - Today: areas are laid out from their exits: walk outward from the hub,
+// - Grid: areas are laid out from their exits: walk outward from the hub,
 //   placing each neighbour one step in the exit's compass direction. An area
-//   can pin itself with `pos`.
-// - Planned: a geographic layout for areas seeded from OpenStreetMap, using
-//   their `coords` (see docs/DESIGN.md, "Map"). It plugs in as another
-//   layout function; mapView and the client don't change.
+//   can pin itself with `pos`. Used by the hand-built regions.
+// - Geo: when every area in a zone has real `coords` (Portland, OSM imports),
+//   places sit where they really are (geoLayout). mapView picks automatically.
+// - Bookmarked places carry the player's bookmark name (bookmark), for a star.
 // - A player's view only includes areas they've visited, plus "?" stubs for
 //   exits leading somewhere they haven't been yet.
 
@@ -26,6 +26,58 @@ export const STEP: Record<Direction, Point> = {
 };
 
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`;
+
+/**
+ * Geographic layout, for zones whose areas all carry real coordinates (Portland, imported regions).
+ * Places sit where they really are relative to the hub, with distance compressed (square root) so
+ * a dense downtown and a far-off park both fit. Areas sharing a spot (a tower above a street, a
+ * room inside) are nudged off in their exit's direction. The client spreads any overlaps.
+ */
+export function geoLayout(areas: AreaDef[], hub?: string): Record<string, Point> | undefined {
+  if (areas.length < 2 || !areas.every((a) => a.coords)) return undefined;
+  const byId = new Map(areas.map((a) => [a.id, a]));
+  const centre = (hub && byId.get(hub)?.coords) || areas[0]!.coords!;
+  const metres = (c: { lat: number; lon: number }) => ({
+    x: (c.lon - centre.lon) * 111_320 * Math.cos((centre.lat * Math.PI) / 180),
+    y: -(c.lat - centre.lat) * 110_540,
+  });
+  const raw = new Map(areas.map((a) => [a.id, metres(a.coords!)]));
+  // Typical spacing: the median distance to the nearest distinct place.
+  const nearest: number[] = [];
+  for (const a of areas) {
+    const p = raw.get(a.id)!;
+    let best = Infinity;
+    for (const b of areas) {
+      const q = raw.get(b.id)!;
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d > 30 && d < best) best = d;
+    }
+    if (best < Infinity) nearest.push(best);
+  }
+  nearest.sort((x, y) => x - y);
+  const d0 = nearest[Math.floor(nearest.length / 2)] ?? 300;
+  const pos: Record<string, Point> = {};
+  for (const a of areas) {
+    const p = raw.get(a.id)!;
+    const d = Math.hypot(p.x, p.y);
+    const k = d < 1 ? 0 : (1.6 * Math.sqrt(d / d0)) / d;
+    pos[a.id] = { x: p.x * k, y: p.y * k };
+  }
+  // Same spot as a neighbour (up a ladder, through a door): step off in the exit's direction.
+  const taken = new Set<string>();
+  const order = [...areas].sort((a, b) => (a.id === hub ? -1 : b.id === hub ? 1 : 0));
+  for (const a of order) {
+    const p = pos[a.id]!;
+    if (!taken.has(key(p))) { taken.add(key(p)); continue; }
+    const via = areas.find((b) => b.id !== a.id && b.exits.some((x) => x.to === a.id) && key(pos[b.id]!) === key(p));
+    const dir = via?.exits.find((x) => x.to === a.id)?.dir ?? "in";
+    let q = { ...p };
+    for (let i = 1; taken.has(key(q)) && i < 10; i++) q = { x: p.x + STEP[dir].x * 0.9 * i, y: p.y + STEP[dir].y * 0.9 * i };
+    pos[a.id] = q;
+    taken.add(key(q));
+  }
+  return pos;
+}
 
 /** Positions for every area of a zone, in abstract units (about 1 unit per exit step). */
 export function layoutZone(areas: AreaDef[], hub?: string): Record<string, Point> {
@@ -86,6 +138,8 @@ export interface MapNode {
   /** The first move toward it along known ways, and how many moves it is. */
   step?: Direction;
   steps?: number;
+  /** The player's bookmark name(s) for this place. */
+  bookmark?: string;
 }
 
 export interface MapEdge {
@@ -100,7 +154,7 @@ export interface MapView {
   zone: string;
   zoneName: string;
   current: string;
-  /** Which layout produced the positions. Only "grid" exists today; "geo" is planned. */
+  /** Which layout produced the positions: "geo" when every area has real coordinates, else "grid". */
   layout: "grid" | "geo";
   nodes: MapNode[];
   edges: MapEdge[];
@@ -112,8 +166,10 @@ export function mapView(
   zone: { id: string; name: string; hub: string },
   current: string,
   visited: Iterable<string>,
+  bookmarks: Record<string, string> = {},
 ): MapView {
-  const pos = layoutZone(zoneAreas, zone.hub);
+  const geo = geoLayout(zoneAreas, zone.hub);
+  const pos = geo ?? layoutZone(zoneAreas, zone.hub);
   const byId = new Map(zoneAreas.map((a) => [a.id, a]));
   const seen = new Set([...visited].filter((id) => byId.has(id)));
   seen.add(current);
@@ -124,7 +180,7 @@ export function mapView(
   for (const id of seen) {
     const a = byId.get(id)!;
     const p = pos[id] ?? { x: 0, y: 0 };
-    nodes.push({ id, name: a.name, x: p.x, y: p.y, current: id === current || undefined, safe: a.safe || undefined, hub: id === zone.hub || undefined });
+    nodes.push({ id, name: a.name, x: p.x, y: p.y, current: id === current || undefined, safe: a.safe || undefined, hub: id === zone.hub || undefined, bookmark: bookmarks[id] });
     for (const ex of a.exits) {
       if (ex.hidden && !seen.has(ex.to)) continue; // don't give away secret ways
       const k = [id, ex.to].sort().join("|");
@@ -165,7 +221,7 @@ export function mapView(
     zone: zone.id,
     zoneName: zone.name,
     current,
-    layout: "grid",
+    layout: geo ? "geo" : "grid",
     nodes,
     edges: edges.filter((e) => nodes.some((n) => n.id === e.to)),
   };
