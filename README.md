@@ -55,12 +55,12 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | Group | Commands |
 |---|---|
 | Moving | `n` `s` `e` `w` `ne` `nw` `se` `sw` `u` `d` `in` `out`, `go <dir>`, `flee`, `regions`, `travel <region>` |
-| Looking | `look` / `l`, `look <thing>`, `look in <container>`, `score`, `inventory` / `i`, `quests`, `weather`, `time`, `news`, `credits` |
-| Talking | `say` / `'`, `emote` / `:`, `whisper <name> <msg>`, `shout <msg>`, `tell <name> <msg>`, `who`, `mail`, `mail send <name> <subject>: <msg>`, `mail read <n>`, `mail delete <n>` |
+| Looking | `look` / `l`, `look <thing>`, `look in <container>`, `observe` / `watch`, `score`, `inventory` / `i`, `quests`, `weather`, `time`, `news`, `credits` |
+| Talking | `say` / `'`, `emote` / `:`, `whisper <name> <msg>`, `shout [msg]` / `yell [msg]`, `tell <name> <msg>`, `who`, `mail`, `mail send <name> <subject>: <msg>`, `mail read <n>`, `mail delete <n>` |
 | Items | `get <item> [from <container>]`, `get all`, `drop`, `put <item> in <container>`, `give <item> to <name>`, `wield`, `wear`, `remove`, `eat`, `drink` |
 | Fighting | `attack` / `kill <target>`, `subdue <target>`, `tie` / `untie <target>`, `bandage [name]`, `revive <name>`, `pvp on` / `pvp off`, `flee` |
 | Together | `group`, `group invite <name>`, `group accept`, `group leave`, `follow <name>` / `follow stop`, `claim locker` |
-| People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>` |
+| People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>`, `pet <animal>` / `pat <animal>` / `stroke <animal>` |
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
 Anything the parser doesn't know goes to the game master hook. Today that is a
@@ -70,6 +70,48 @@ Follow-up questions: when the game asks something like "Bandage whom?" or "Go wh
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.
 Hit points are always whole numbers.
+
+Animal contact: `pet dog` can earn personal trust, provoke a bite, or frighten the
+animal into fleeing. Survival skill, personality, mood, fear, and remembered
+mistreatment affect the result. Friendship persists without granting ownership;
+`tame` remains a separate action. Petting attempts cost one energy and have a
+five-game-minute cooldown per animal; repeated friendly contact does not farm skill XP.
+
+Noise: `shout` or `yell get away` can scare wildlife, alert nearby enemies, or draw
+an occasional new enemy through an open exit. Enemy hearing affects detection.
+Shouting reveals concealment, but friendly and owned animals are left alone and
+safe areas prevent attacks. Messages still reach neighbouring areas on every shout;
+world reactions have a shared ten-game-minute cooldown.
+
+Observation: `observe`, `observe around`, or `watch` costs two energy and can spot
+concealed figures, expose an item on the ground, or notice an arriving NPC. Perception
+and light affect discoveries; items use the same limited, level-scaled loot pools
+as searches and offer pickup/inspect buttons. `observe dog` still examines that
+specific target. Active observation requires a break from combat and has a saved
+five-game-minute cooldown. Incidental arrivals share a thirty-game-minute cooldown,
+respect blocked routes and population limits, and track visitors wandering elsewhere.
+
+Trading: when a trader takes several currencies, selecting an item opens a numbered,
+tappable payment menu with prices and your balances. Nothing changes hands until you
+choose. This also covers sale proceeds and barter differences or change. Use
+`buy belt pouch with scrap`, `sell hide for cash`, or `barter rag for rope with 9mm rounds`
+to specify the currency directly. Automatic payment is an explicit menu option
+(`with auto`) that can combine available currencies. `cancel` leaves without trading.
+Bulk purchase quotes include rising prices as stock falls; purchases use only the
+chosen currency and stop when it runs out. Stock and funds are checked again on selection.
+
+Side quests: `quests` and conversations with the giver show current objectives,
+reminders, and where to report back. One-off visit objectives count places already
+recorded in your travel history, including when accepting a quest or recovering a
+saved game. Reaccepting a stale offer never resets active or completed progress.
+Collected items must still be carried at hand-in; kill credit starts with the quest.
+
+The Sealed Trailer asks you to inspect its interior, even if someone else opened or
+looted it: `east`, open it if needed, `in`, then `out`, `west`, `talk cook`.
+Go By Train requires both visiting the clock tower and the sign actually being lit.
+The `world_flag` objective type records those shared world changes; completed old
+quests keep their rewards. Dialogue validation checks that offered quests have a
+reachable hand-in response, and lifecycle tests cover every quest's reward path.
 
 Ask people about the places and problems around them: `ask mara about water`,
 `ask tom about supplies`, or `ask ferryman about fare`. Use `about topics` to
@@ -188,6 +230,40 @@ deaths, starvation, and owned NPCs don't generate bonus loot. Ordinary shop
 stock, crafting, currency, and material stacks aren't randomly upgraded.
 Tune the curves under `loot` in `config.ts`, grades in `quality.ts`, and enemy
 drop choices in each NPC template's `npc.loot` list.
+
+## NPCs, principles, and relationships
+
+NPCs remember players and other NPCs by identity, including attacks (even misses),
+gifts, and conversations. Each NPC stores opinions of up to 32 people and six recent
+memories per person; these survive area transfers and saves. New individuals start
+with their own memories. `look <npc>` explains their principles and attitude toward
+you; room colors and the combat picker use that same personal attitude.
+
+Peaceful NPCs avoid hurting others, honorable ones use nonlethal retaliation,
+pragmatic ones weigh fighting against escape, ruthless ones fight lethally, and
+animals act on instinct. Personality and template preferences choose fleeing,
+guarding without striking, fighting to subdue, or lethal retaliation. Guards gain
+real defense and parry bonuses; fleeing NPCs use available exits and guard themselves
+when trapped. Existing player knockout protections still apply.
+
+| New NPC | Encounter | Response to being attacked |
+| --- | --- | --- |
+| Highway bandit | Jack-knifed Truck | Flees after an attempted robbery meets resistance |
+| Rust Gang enforcer | Warehouse | Lethal retaliation with heavy equipment |
+| Ash Circle zealot | Mall Atrium | Lethal retaliation |
+| Rogue checkpoint sentry | Water Tower top | Fights to subdue |
+| Wild boar | Reeds | Territorial attack |
+| Field medic | School Gym | Guards and parries without striking |
+| Wary drifter | Starlite Motel | Flees, or guards when trapped |
+| Freelance mercenary | Motel Roof | Fights to subdue |
+
+`give <item> to <npc>` can improve their opinion based on the gift, their needs and
+personality. Enough appreciated gifts can turn a neutral NPC friendly. Gifts have
+at most one chance to improve opinion per giver every 30 game minutes, and an NPC
+refuses gifts from a current opponent or someone who attacked them within the last
+24 game hours. Friendship affects that person's treatment, not everyone's. Existing
+NPCs gain role/template defaults without requiring a save reset. `@mind <npc>` also
+shows their principles, relationships, and remembered events.
 
 ## Progression and world interaction
 

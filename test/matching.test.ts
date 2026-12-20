@@ -42,6 +42,8 @@ describe("matching what players type", () => {
     expect(o).toContain('doesn\'t have "fish" as such. Did you mean:');
     expect(o).toMatch(/1\) a fishing line \(\$\d+/);
     expect(s.countOf(a.id, "fishing_line")).toBe(0);
+    expect(run(s, a, "1")).toContain("how will you pay?");
+    expect(s.countOf(a.id, "fishing_line")).toBe(0);
     expect(run(s, a, "1")).toMatch(/You buy a fishing line/);
     expect(s.countOf(a.id, "fishing_line")).toBe(1);
   });
@@ -56,18 +58,18 @@ describe("matching what players type", () => {
     expect(run(s, a, "1")).toContain("not talking to anyone");
   });
 
-  it("whole words and exact names still buy at once", () => {
+  it("whole words and exact names buy at once with an explicit currency", () => {
     const s = area("camp_square");
     const a = player(s);
-    expect(run(s, a, "buy line")).toMatch(/You buy a fishing line/);
-    expect(run(s, a, "buy beans")).toMatch(/You buy a dented can of beans/);
+    expect(run(s, a, "buy line with cash")).toMatch(/You buy a fishing line/);
+    expect(run(s, a, "buy beans with auto")).toMatch(/You buy a dented can of beans/);
   });
 
   it("selling on a weak match asks first", () => {
     const s = area("camp_square");
     const a = player(s);
     s.give(a, "fishing_line", T0);
-    expect(run(s, a, "sell fish")).toMatch(/Did you mean a fishing line\? .* would give/);
+    expect(run(s, a, "sell fish for cash")).toMatch(/Did you mean a fishing line\? .* would give/);
     expect(s.countOf(a.id, "fishing_line")).toBe(1);
     expect(run(s, a, "1")).toMatch(/You sell a fishing line/);
   });

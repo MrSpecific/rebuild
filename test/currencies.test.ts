@@ -34,7 +34,7 @@ describe("currencies", () => {
     expect(s.countOf(a.id, "scrap")).toBe(5);
     for (const i of s.contents(a.id)) if (i.template === "dollars") s.remove(i.id);
     s.give(a, "scrap", T0, 30);
-    expect(run(s, a, "buy bandage")).toMatch(/You buy a clean bandage for \d+ scrap/);
+    expect(run(s, a, "buy bandage with scrap")).toMatch(/You buy a clean bandage for \d+ scrap/);
   });
 
   it("each region takes its own money, trusted to different degrees", () => {

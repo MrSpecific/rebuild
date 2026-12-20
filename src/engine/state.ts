@@ -31,6 +31,8 @@ export class AreaState {
   /** Current game time, supplied by the host/engine, never wall-clock time. */
   now = 12 * 3_600_000;
   dayPhase?: string;
+  /** Shared game-time limits for noise reactions and incidental encounters. */
+  interactionClock: Record<string, number> = {};
   /** Neighbouring area names, for exit listings. Filled by the host when known. */
   neighbourNames: Record<string, string> = {};
   /** Neighbouring areas that are safe (hostile NPCs won't wander in). */
@@ -76,12 +78,14 @@ export class AreaState {
   initialized = false;
 
   meta(): {
+    interactionClock?: Record<string, number>;
     dayPhase?: string;
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
     pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"];
   } {
     return {
+      interactionClock: this.interactionClock,
       dayPhase: this.dayPhase,
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
@@ -92,6 +96,7 @@ export class AreaState {
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
     if (!m) return;
     this.dayPhase = m.dayPhase;
+    this.interactionClock = m.interactionClock ?? {};
     this.spawnClock = m.spawnClock ?? {};
     this.populations = m.populations ?? {};
     this.wildlifeAt = m.wildlifeAt;

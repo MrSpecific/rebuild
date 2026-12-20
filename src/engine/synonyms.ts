@@ -107,7 +107,7 @@ export const VERBS: Record<string, string> = {
   sip: "drink", gulp: "drink", quaff: "drink", chug: "drink",
   inv: "inventory", items: "inventory", pack: "inventory", bag: "inventory",
   // Looking
-  inspect: "look", examine: "look", x: "look", check: "look", view: "look", observe: "look", study: "look", peek: "look", glance: "look",
+  inspect: "look", examine: "look", x: "look", check: "look", view: "look", study: "look", peek: "look", glance: "look",
   status: "score", health: "score", me: "emote", whoami: "score", vitals: "score", stats: "score",
   // Talking
   speak: "say", tell: "tell", chat: "say", ask: "talk", greet: "talk", hail: "talk",
@@ -133,7 +133,8 @@ export const VERBS: Record<string, string> = {
 
 export const NOUNS: Record<string, string> = {
   mutt: "dog", hound: "dog", cur: "dog", mongrel: "dog", canine: "dog", wolf: "dog",
-  bandit: "raider", thug: "raider", ganger: "raider", marauder: "raider",
+  // Bandits are a distinct archetype; raiders still accept it as an explicit keyword.
+  thug: "raider", ganger: "raider", marauder: "raider",
   bunny: "rabbit", hare: "rabbit",
   stag: "deer", doe: "deer", buck: "deer", fawn: "deer",
   hen: "chicken", rooster: "chicken", chick: "chicken",

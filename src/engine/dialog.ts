@@ -15,7 +15,7 @@
 import { grantXp } from "./combat";
 import { TEMPLATES } from "./content";
 import { varyLine } from "./narration";
-import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
+import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
@@ -40,6 +40,7 @@ export type Condition = {
   trust_at_least?: number;
   quest_done?: string;
   quest_active?: string;
+  quest_incomplete?: string;
   quest_ready?: string;
   quest_available?: string;
   has_item?: string;
@@ -132,6 +133,10 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
   if (cond.trust_at_least !== undefined && trustOf(p, c.id) < cond.trust_at_least) return false;
   if (cond.quest_done && !log[cond.quest_done]?.done) return false;
   if (cond.quest_active && (!log[cond.quest_active] || log[cond.quest_active]!.done)) return false;
+  if (cond.quest_incomplete) {
+    const def = q(cond.quest_incomplete), prog = log[cond.quest_incomplete];
+    if (!def || !prog || prog.done || objectivesMet(def, prog, (t) => s.countOf(p.id, t))) return false;
+  }
   if (cond.quest_ready) {
     const def = q(cond.quest_ready);
     const prog = log[cond.quest_ready];
@@ -249,9 +254,17 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
   const opts = indexes.map((i) => node.options[i]!);
   const lines = [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line.replace(/\{name\}/g, p.name)}`];
-  opts.forEach((o, i) => lines.push(`  ${mk("dir", String(i + 1))}) ${o.text}`));
-  lines.push(`  ${mk("dir", "0")}) Goodbye.`);
-  lines.push(mk("sys", "(Type a number to answer.)"));
+  if (nodeId === c.start) {
+    for (const [id, prog] of Object.entries(questLog(p))) {
+      const def = s.quests[id];
+      if (def && !prog.done && (def.givenBy === c.id || c.appliesTo.templates?.includes(def.giver))) {
+        lines.push(...questStatus(def, prog, (t) => s.countOf(p.id, t)));
+      }
+    }
+  }
+  opts.forEach((o, i) => lines.push(`  ${mk("opt", `${i + 1}) ${o.text}`)}`));
+  lines.push(`  ${mk("opt", "0) Goodbye.")}`);
+  lines.push(mk("sys", "(Choose a response or type its number.)"));
   (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: npc?.id ?? `scenery:${c.appliesTo.scenery}`, area: s.area.id, at: 0, options: indexes } satisfies DialogState;
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
@@ -361,7 +374,7 @@ export function validateCharacters(chars: Record<string, CharacterDef>, quests: 
   const issues: string[] = [];
   const conds = (c: CharacterDef, where: string, cond?: Condition) => {
     if (!cond) return;
-    for (const k of ["quest_done", "quest_active", "quest_ready", "quest_available"] as const) {
+    for (const k of ["quest_done", "quest_active", "quest_incomplete", "quest_ready", "quest_available"] as const) {
       const id = cond[k];
       if (id && !quests[id]) issues.push(`${c.id}/${where}: condition ${k} names unknown quest ${id}`);
     }
@@ -386,6 +399,10 @@ export function validateCharacters(chars: Record<string, CharacterDef>, quests: 
       const n = c.nodes[queue.shift()!];
       for (const o of n?.options ?? []) if (o.to && !reached.has(o.to)) { reached.add(o.to); queue.push(o.to); }
     }
+    const effects = [...reached].flatMap((id) => (c.nodes[id]?.options ?? []).flatMap((o) => o.do ?? []));
+    const offered = new Set(effects.flatMap((fx) => "offer_quest" in fx ? [fx.offer_quest] : []));
+    const handedIn = new Set(effects.flatMap((fx) => "turn_in" in fx ? [fx.turn_in] : []));
+    for (const id of offered) if (!handedIn.has(id)) issues.push(`${c.id}: offers quest ${id} but has no reachable turn-in response`);
     for (const [nid, n] of Object.entries(c.nodes)) {
       if (!reached.has(nid)) issues.push(`${c.id}/${nid}: unreachable node`);
       if (!n.says.length) issues.push(`${c.id}/${nid}: says nothing`);

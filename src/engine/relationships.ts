@@ -3,7 +3,7 @@ import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { ensureMind, feel, profileOf } from "./minds";
 import { portionCount } from "./portions";
-import { AreaState, Out, capitalize } from "./state";
+import { AreaState, Out, capitalize, isAwake } from "./state";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
 export const SOCIAL_RULES = { maxPeople: 32, maxMemories: 6, friendlyAt: 20, hostileAt: -25, giftInterval: 30 * MINUTE, grudgeTime: 24 * HOUR, reactionTime: 30 * MINUTE };
@@ -55,7 +55,7 @@ function remember(s: AreaState, npc: Entity, other: Entity, now: number, kind: R
 /** An attempted blow matters even when it misses, is parried, or is blocked. */
 export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): Out {
   const out = new Out();
-  if (!npc.npc) return out;
+  if (!npc.npc || s.get(npc.id) !== npc) return out;
   const kind = responseOf(npc), m = ensureMind(s, npc, now);
   const fresh = m.reaction?.target !== by.id || m.reaction.until <= now;
   const delta = Math.min(-45, -40 - opinionOf(npc, by)); // Even a trusted friend's betrayal makes them angry.
@@ -63,7 +63,7 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   entry.lastAttackedAt = now;
   m.reaction = { target: by.id, kind, until: now + SOCIAL_RULES.reactionTime };
   m.goal = undefined;
-  (npc.attrs ??= {}).target = by.id;
+  if (isAwake(npc, now)) (npc.attrs ??= {}).target = by.id;
   feel(s, npc, -12, `threatened by ${by.name}`, now);
   if (fresh && moralsOf(npc) !== "feral") {
     const reaction = { flee: "looks for a way to escape", guard: "raises a guard, refusing to strike back", retaliate: "squares up to stop the attack", lethal: "swears to kill their attacker" }[kind];
@@ -99,6 +99,11 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
 
 export function rememberConversation(s: AreaState, npc: Entity, other: Entity, now: number): void {
   if (npc.npc) remember(s, npc, other, now, "conversation", `talked with ${other.name}`, 0);
+}
+
+/** Gentle contact is remembered separately from gifts or assaults. */
+export function rememberPet(s: AreaState, npc: Entity, other: Entity, now: number, accepted: boolean): void {
+  remember(s, npc, other, now, "pet", `${other.name} ${accepted ? "gently petted" : "tried to touch"} me`, accepted ? 25 : -5);
 }
 
 export function relationshipLine(npc: Entity, other: Entity): string {

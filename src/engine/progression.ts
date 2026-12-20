@@ -9,12 +9,12 @@ export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }>
   melee: { name: "Melee", stat: "str", use: "Close combat; improves attack accuracy." },
   marksmanship: { name: "Marksmanship", stat: "agi", use: "Shooting and throwing; improves ranged accuracy." },
   athletics: { name: "Athletics", stat: "end", use: "Travel, fleeing and rushing; improves defense and escape rolls." },
-  survival: { name: "Survival", stat: "wits", use: "Searching, tracking, fishing and butchering; improves searches and tracking." },
+  survival: { name: "Survival", stat: "wits", use: "Searching, tracking, fishing, butchering and approaching animals; improves searches, tracking and gentle animal contact." },
   crafting: { name: "Crafting", stat: "str", use: "Making equipment; improves the durability of crafted gear." },
   cooking: { name: "Cooking", stat: "wits", use: "Cooking and brewing; improves the food and energy in your results." },
   medicine: { name: "Medicine", stat: "wits", use: "Treating injuries; improves bandage healing." },
   stealth: { name: "Stealth", stat: "agi", use: "Hiding and sneaking past observers; improves concealment." },
-  perception: { name: "Perception", stat: "wits", use: "Scanning for concealed people; improves visual detection." },
+  perception: { name: "Perception", stat: "wits", use: "Scanning and observing; improves visual detection and noticing useful items." },
   hearing: { name: "Hearing", stat: "wits", use: "Listening for concealed people; improves detection by sound." },
 };
 const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];

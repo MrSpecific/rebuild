@@ -124,8 +124,12 @@
   .t-warn { color: var(--c-warn); }
   .t-warn::before { content: "! "; }
   .t-good { color: var(--c-good); }
-  .t-opt { color: var(--c-dir); cursor: pointer; text-decoration: underline dotted; }
-  .t-opt:hover { text-decoration: underline; }
+  .t-opt { display: inline-flex; align-items: center; max-width: calc(100% - 4ch); background: var(--panel); color: var(--c-dir);
+    border: 1px solid var(--line); border-radius: 6px; font: inherit; line-height: 1.35; text-align: left; white-space: normal;
+    padding: .3rem .6rem; margin: .15rem 0; cursor: pointer; vertical-align: middle; touch-action: manipulation; }
+  .t-opt:hover:not(:disabled) { border-color: var(--accent); }
+  .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .t-opt:disabled { opacity: .6; cursor: default; }
   .t-cmd { color: var(--c-title); font-weight: bold; cursor: pointer; }
   .t-cmd:hover { text-decoration: underline; }
   .t-arg { color: var(--c-exits); font-style: italic; }
@@ -343,9 +347,8 @@
   @media (pointer: coarse) {
     .quick { display: flex; }
     /* Menu options become tall tap rows that wrap beside their indent. */
-    main .t-opt { display: inline-flex; align-items: center; min-height: 44px; max-width: calc(100% - 4ch); vertical-align: middle;
-      line-height: 1.35; padding: .2rem .1rem; text-decoration: underline; -webkit-tap-highlight-color: transparent; }
-    main .t-opt:active { background: var(--line); }
+    main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
+    main .t-opt:active:not(:disabled) { background: var(--line); }
     main .t-cmd { display: inline-block; padding: .3rem 0; }
     #inv summary { min-height: 44px; align-items: center; }
     #inv .invacts button, .maptools button, #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
@@ -660,27 +663,31 @@
   const baseTitle = document.title;
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { unread = 0; document.title = baseTitle; } });
 
-  // Engine text carries ⟦kind|text⟧ tags; render each as a span with class t-kind.
+  // Engine text carries ⟦kind|text⟧ tags; numbered options become native buttons.
   const TAG_RE = /⟦([a-z]+)\|([^⟦⟧]*)⟧/g;
   // Output comes in blocks: each command you send starts a block (its echo, then the replies);
   // things that happen on their own (other players, NPCs, weather) get their own marked lines.
   let block = null;
+  function disableMenuButtons() {
+    out.querySelectorAll("button.t-opt:not(:disabled)").forEach((button) => { button.disabled = true; });
+  }
   function print(text, cls, where) {
     $("boot")?.remove();
     if (document.hidden && where !== "block") { unread++; document.title = `(${unread}) ${baseTitle}`; }
     const div = document.createElement("div");
     if (cls) div.className = cls;
-    if (text.includes("⟦opt|")) div.classList.add("menu");
+    if (text.includes("⟦opt|")) { disableMenuButtons(); div.classList.add("menu"); }
     let last = 0;
     for (const m of text.matchAll(TAG_RE)) {
       if (m.index > last) div.append(text.slice(last, m.index));
-      const span = document.createElement("span");
+      const option = m[1] === "opt" ? /^\s*(\d+)\)/.exec(m[2]) : null;
+      const span = document.createElement(option ? "button" : "span");
       span.className = `t-${m[1]}`;
       span.textContent = m[2];
       // Menu options send their number; command names fill the input.
-      if (m[1] === "opt") {
-        const n = /^\s*(\d+)\)/.exec(m[2]);
-        if (n) span.addEventListener("click", () => send(n[1]));
+      if (option) {
+        span.type = "button";
+        span.addEventListener("click", () => { if (!span.disabled) send(option[1]); });
       } else if (m[1] === "cmd") {
         span.addEventListener("click", () => { input.value = m[2].replace(/\s*<.*$/, "") + " "; input.focus(); });
       }
@@ -1079,6 +1086,7 @@
       return false;
     }
     settle();
+    if (/^(?:(?:say|choose|answer)\s+)?\d+\.?$/i.test(line.trim())) disableMenuButtons();
     print(label, "me echo", "block");
     ws.send(JSON.stringify({ type: "cmd", line }));
     const historyLine = / #/.test(line) ? label : line;
@@ -1629,10 +1637,10 @@
   input.addEventListener("blur", () => setTimeout(closePicker, 150));
   input.addEventListener("keydown", (e) => {
     if (pick) {
-      // The list sits above the input: Up moves into it (nearest first), Down comes back toward the input.
+      // Enter from either end, then wrap around while moving through suggestions.
       const last = pick.options.length - 1;
-      if (e.key === "ArrowUp") { pickIdx = pickIdx < 0 ? last : Math.max(0, pickIdx - 1); renderPicker(); e.preventDefault(); return; }
-      if (e.key === "ArrowDown") { if (pickIdx < 0) return; pickIdx = pickIdx >= last ? -1 : pickIdx + 1; renderPicker(); e.preventDefault(); return; }
+      if (e.key === "ArrowUp") { pickIdx = pickIdx <= 0 ? last : pickIdx - 1; renderPicker(); e.preventDefault(); return; }
+      if (e.key === "ArrowDown") { pickIdx = pickIdx >= last ? 0 : pickIdx + 1; renderPicker(); e.preventDefault(); return; }
       if (e.key === "Escape") { closePicker(); e.preventDefault(); return; }
       if (e.key === "Tab" || (e.key === "Enter" && pickIdx >= 0)) { choose(Math.max(0, pickIdx)); e.preventDefault(); return; }
     }

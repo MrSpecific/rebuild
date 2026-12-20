@@ -165,7 +165,7 @@ describe("persistent item grades", () => {
     expect(JSON.stringify(TEMPLATES)).toBe(base);
     const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
     expect(priceFor(s, trader, "knife", "sell", knife)).toBeGreaterThan(priceFor(s, trader, "knife", "sell", common));
-    run(`sell ${tier} knife`);
+    run(`sell ${tier} knife for cash`);
     expect(s.get(knife.id)).toBeUndefined();
     expect(s.get(common.id)).toBe(common);
   });
@@ -301,11 +301,11 @@ describe("persistent item grades", () => {
     const common = item("knife"), fine = item("knife", "fine");
     expect(priceFor(s, trader, "knife", "sell", fine)).toBeGreaterThan(priceFor(s, trader, "knife", "sell", common));
     expect(run("value fine knife")).toContain("fine kitchen knife");
-    run("sell fine knife");
+    run("sell fine knife for cash");
     expect(s.get(fine.id)).toBeUndefined();
     expect(s.get(common.id)).toBe(common);
     s.give(a, "dollars", NOW, 1_000);
-    run("buy knife");
+    run("buy knife with cash");
     expect(s.held(a.id).filter((e) => e.template === "knife").every((e) => qualityRank(e) === 0)).toBe(true);
   });
 

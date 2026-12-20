@@ -1,3 +1,4 @@
+import { attitudeOf } from "./relationships";
 import { canSee } from "./stealth";
 import { isAlive, isAwake, type AreaState } from "./state";
 import type { Entity } from "./types";
@@ -20,7 +21,7 @@ export interface ActionView {
 export function actionView(s: AreaState, me: Entity, now: number): ActionView {
   const targets = combatTargets(s, me, now).map((e) => ({
     id: e.id, name: e.name, hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
-    hostile: e.attrs?.target === me.id || e.npc?.temper === "aggressive",
+    hostile: e.npc ? attitudeOf(e, me) === "hostile" : e.attrs?.target === me.id,
   })).sort((a, b) => Number(b.hostile) - Number(a.hostile));
   const selected = me.player?.combatTarget;
   const repeat = me.player?.repeatAction;

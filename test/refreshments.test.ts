@@ -195,9 +195,9 @@ describe("partial contents and discovery", () => {
     expect(trader.attrs!.stock).toEqual({ canned_food: 0 });
     s.give(a, "dollars", NOW, 10_000);
     expect(run("buy beans")).toMatch(/out of|none|sold out/);
-    expect(run("buy coffee beans")).toContain("You buy a bag");
-    expect(run("buy cola")).toContain("You buy a can of cola");
-    run("buy bourbon");
+    expect(run("buy coffee beans with cash")).toContain("You buy a bag");
+    expect(run("buy cola with cash")).toContain("You buy a can of cola");
+    run("buy bourbon with cash");
     expect(portionCount(s.held(a.id).find((e) => e.template === "bourbon")!)).toBe(8);
     const finds = Object.values(findsOf({ ...camp, tags: ["loot:drinks", "loot:coffee", "loot:alcohol", "loot:medical"] })).flat();
     expect(finds).toEqual(expect.arrayContaining(REFRESHMENT_STOCK));

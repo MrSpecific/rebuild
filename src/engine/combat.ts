@@ -9,8 +9,10 @@ import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { discoverPortions } from "./portions";
-import { onDeath, onHurt } from "./minds";
+import { fleeThreat, onDeath, onHurt } from "./minds";
+import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, relationship, responseOf } from "./relationships";
 import { t } from "./markup";
+import { varyLine } from "./narration";
 import { deadKeywords, deadName } from "./variety";
 import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
@@ -74,9 +76,14 @@ function stanceOf(state: AreaState, e: Entity) {
   return state.config.combat.stances[st] ?? state.config.combat.stances.normal;
 }
 
+function guarding(state: AreaState, e: Entity, now: number): boolean {
+  const reaction = e.npc?.mind?.reaction;
+  return !!reaction && ["guard", "flee"].includes(reaction.kind) && reaction.until > now && state.get(reaction.target)?.loc.area === state.area.id;
+}
+
 export function defenseOf(state: AreaState, e: Entity, now: number): number {
   if (!isAwake(e, now) || e.conditions?.bound) return 0;
-  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) + skillBonus(state, e, "athletics") - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now);
+  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) + skillBonus(state, e, "athletics") - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now) + (guarding(state, e, now) ? 3 : 0);
 }
 
 /** Allies (not the attacker) who hit this target within the assist window. */
@@ -115,6 +122,7 @@ export function isStunned(e: Entity, now: number): boolean {
 
 export function attack(state: AreaState, attacker: Entity, target: Entity, now: number, opts: AttackOptions = {}): Out {
   const out = new Out();
+  const finish = () => out.merge(onAssault(state, target, attacker, now));
   const cfg = state.config;
   const cc = cfg.combat;
   const stats = attacker.stats!;
@@ -199,7 +207,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`));
     out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
-    return out;
+    return finish();
   }
 
   // Defender reactions against melee: parry with a weapon, block with hard armor.
@@ -207,13 +215,13 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const tWeapon = state.get(target.equipment?.weapon);
   const tArmor = armorOf(state, target);
   if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id) {
-    const parry = cc.parryChance + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
+    const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       out.to(attacker.id, `${capitalize(tName)} parries your ${style === "unarmed" ? "punch" : style} with ${tWeapon.name}!`);
       out.to(target.id, `You parry ${attacker.name}'s attack with ${tWeapon.name}!`);
       out.room(`${capitalize(tName)} parries ${attacker.name}'s attack.`, attacker.id, target.id);
       out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${tName} parried ${attacker.name}`, data: { parry: true } });
-      return out;
+      return finish();
     }
   }
 
@@ -247,7 +255,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
     else out.merge(kill(state, target, now, attacker));
-    return out;
+    return finish();
   }
 
   // Lingering effects.
@@ -267,7 +275,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       out.room(`${capitalize(tName)} staggers, dazed.`, target.id);
     }
   }
-  return out;
+  return finish();
 }
 
 export function knockOut(state: AreaState, target: Entity, now: number, by?: Entity): Out {
@@ -400,7 +408,7 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
 /** An NPC's turn: fight whoever it is angry at, or (if aggressive) pick a victim. */
 export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: number = now): Out {
   const out = new Out();
-  if (!npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
+  if (state.area.safe || !npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   if (isStunned(npc, now)) return out;
   const cfg = state.config;
   if (hasStatus(npc, "knocked_down", now)) {
@@ -415,16 +423,20 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   // NPCs pace themselves, so fights give players time to react, flee or call friends.
   const last = npc.attrs?.lastAttackAt as number | undefined;
   if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
+  const sparesHelpless = responseOf(npc) !== "lethal";
   const valid = (p: Entity | undefined): p is Entity =>
-    !!p && p.loc.area === state.area.id && isAlive(p) &&
-    (p.kind !== "player" || (!!p.player?.online && (isAwake(p, now) || !cfg.knockout.npcsSpareDowned))) && detect(state, npc, p, now, out);
+    !!p && p.id !== npc.id && !!p.stats && p.loc.area === state.area.id && isAlive(p) &&
+    (!sparesHelpless || !p.conditions?.bound) &&
+    (p.kind === "player" ? !!p.player?.online && (isAwake(p, now) || (!sparesHelpless && !cfg.knockout.npcsSpareDowned)) : isAwake(p, now)) && detect(state, npc, p, now, out);
 
   let target = state.get(npc.attrs?.target as string | undefined);
   if (!valid(target)) {
     if (npc.attrs?.target) { delete npc.attrs.target; state.touch(npc); }
     target = undefined;
-    if (npc.npc.temper === "aggressive" && !state.area.safe) {
-      const players = state.onlinePlayers().filter((p) => valid(p) && isAwake(p, now));
+    const remembered = state.here().filter((p) => relationship(npc, p)?.lastAttackedAt !== undefined && attitudeOf(npc, p) === "hostile" && valid(p));
+    target = remembered[0];
+    if (!target && npc.npc.temper === "aggressive") {
+      const players = state.onlinePlayers().filter((p) => attitudeOf(npc, p) !== "friendly" && valid(p) && isAwake(p, now));
       // Mood matters: a cheerful raider might let you pass; a furious one won't.
       const mood = npc.npc.mind?.mood ?? 0;
       const need = cfg.combat.npcAggroRoll + (mood > 40 ? 4 : mood < -40 ? -3 : 0);
@@ -432,16 +444,23 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     }
   }
   if (!target) return out;
-  if (npc.npc.temper === "passive") {
-    out.room(`${capitalize(npc.name)} cowers.`);
-    return out;
-  }
   (npc.attrs ??= {}).lastAttackAt = realNow;
   const fresh = npc.attrs.target !== target.id && target.kind === "player";
+  npc.attrs.target = target.id;
+  state.touch(npc);
+  const response = relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
+  if (response === "flee" || response === "guard") {
+    if (npc.npc.mind) npc.npc.mind.reaction = { target: target.id, kind: response, until: now + SOCIAL_RULES.reactionTime };
+    if (response === "flee") return out.merge(fleeThreat(state, npc, now, realNow));
+    out.room(`${capitalize(npc.name)} ${varyLine(state, npc, "guard-response", [
+      `keeps a defensive guard against ${target.name}, without striking back`,
+      `keeps their guard raised and tells ${target.name} to stop`,
+      `steps back from ${target.name}, ready to parry another blow`,
+    ])}.`);
+    return out;
+  }
   if (fresh) {
     // A warning before the first blow.
-    npc.attrs.target = target.id;
-    state.touch(npc);
     if (concealed(state, npc, now) && !canSee(state, target, npc, now)) {
       out.to(target.id, "You hear movement in nearby cover. Something is preparing to attack! Try 'scan' or 'listen'.");
       return out;
@@ -450,5 +469,5 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
     return out;
   }
-  return attack(state, npc, target, now);
+  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : {}));
 }

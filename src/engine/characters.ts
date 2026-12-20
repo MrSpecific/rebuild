@@ -43,7 +43,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [
           { text: "Anything I can help with?", to: "work", when: { quest_available: "rats_in_the_pumphouse" } },
           { text: "The rats are gone.", to: "rats_done", when: { quest_ready: "rats_in_the_pumphouse" } },
-          { text: "About the rats...", to: "rats_status", when: { quest_active: "rats_in_the_pumphouse" } },
+          { text: "About the rats...", to: "rats_status", when: { quest_incomplete: "rats_in_the_pumphouse" } },
           { text: "What about that filter?", to: "filter", when: { quest_available: "clean_water" } },
           { text: "I've got the filter cartridge.", to: "filter_done", when: { quest_ready: "clean_water" } },
           { text: "How long have you kept the pump going?", to: "past", do: [{ trust: 1 }] },
@@ -121,7 +121,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         moods: [{ atLeast: 40, says: ["\"Kid.\" A rare nod. \"What do you need?\""] }],
         options: [
           { text: "Heard you've got a problem with raiders.", to: "gang", when: { quest_available: "the_rust_gang" } },
-          { text: "About the Rust Gang...", to: "gang_status", when: { quest_active: "the_rust_gang" } },
+          { text: "About the Rust Gang...", to: "gang_status", when: { quest_incomplete: "the_rust_gang" } },
+          { text: "I've dealt with the Rust Gang raiders.", to: "gang_done", when: { quest_ready: "the_rust_gang" } },
           { text: "Any news from the other settlements?", to: "marsh", when: { quest_available: "word_from_the_marsh" } },
           { text: "The stilt village is still standing.", to: "marsh_done", when: { quest_ready: "word_from_the_marsh" } },
           { text: "How'd you end up on the gate?", to: "past", do: [{ trust: 1 }] },
@@ -135,6 +136,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
       gang_status: {
         says: ["\"They're still out there,\" Tom grunts. \"Overpass. Rail yard, too, I hear.\""],
         options: [{ text: "I'm working on it.", to: "hello" }],
+      },
+      gang_done: {
+        says: ["Tom looks you over. \"Three of them? That'll give the road some breathing room.\""],
+        options: [{ text: "Three fewer raiders at the overpass.", do: [{ turn_in: "the_rust_gang" }, { trust: 2 }, { mood: 15 }] }],
       },
       marsh: {
         says: ["\"Stilt village has gone quiet. A month, no word. Ferry from Riverside, or the levee path under the bridge.\""],
@@ -226,7 +231,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     voice: "Talks nonstop, mid-task, about three things at once. Generous. Swears at the grill.",
     topics: [
       { keywords: ["cooking", "cook", "grill", "fire"], says: ["\"Bring raw meat or fish and 'cook all' here. The grill's always hot. Out on the road, two armfuls of wood make a campfire.\""] },
-      { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock, then go in and check the pallet cartons. Talk to me first if you want the job.\""] },
+      { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock if it's shut; if it's already open, just go 'in' and check the pallet cartons. Talk to me about the job, even if you've already been inside.\""] },
       { keywords: ["routes", "riverside", "old town"], says: ["\"Riverside north, Old Town south. Both long walks. Eat and drink before you leave, and don't walk past a place to rest.\""] },
     ],
     backstory: {
@@ -257,12 +262,12 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [{ text: "Fire it up.", do: [{ turn_in: "grill_supplies" }, { trust: 1 }] }],
       },
       trailer: {
-        says: ["\"Padlocked. Raiders tried to tow it. Pry it open and tell me what's in there. Bring a crowbar.\""],
+        says: ["\"Raiders tried to tow that trailer. If it's still locked, a crowbar or lockpick will get you in. If someone beat you to it, just go inside and read the cartons. I want to know what it carried, even if it's been picked clean.\""],
         options: [{ text: "I'll take a look.", do: [{ offer_quest: "the_sealed_trailer" }] }, { text: "Not now.", to: "hello" }],
       },
       trailer_done: {
         says: ["\"Well? WELL?\""],
-        options: [{ text: "Water and tins. Lots.", do: [{ turn_in: "the_sealed_trailer" }, { trust: 1 }] }],
+        options: [{ text: "Water and tins. That's what the cartons were marked.", do: [{ turn_in: "the_sealed_trailer" }, { trust: 1 }] }],
       },
       rumours: {
         says: ["\"Rust Gang's got a boss now, calls himself Rusty. Marsh folk trade eels for bullets. And the motel ice machine works. Nobody knows why.\""],

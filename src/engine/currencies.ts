@@ -39,7 +39,7 @@ export interface Currency {
 export const CURRENCIES: Record<string, Currency> = {
   usd: { id: "usd", template: "dollars", name: "dollar", plural: "dollars", symbol: "$", rate: 0.2, volatility: 1, words: ["usd", "dollar", "dollars", "cash", "bucks", "money", "$"] },
   scrap: { id: "scrap", template: "scrap", name: "scrap", plural: "scrap", rate: 1, volatility: 0.2, words: ["scrap"] },
-  ammo: { id: "ammo", template: "ammo_9mm", name: "9mm round", plural: "9mm rounds", rate: 3, volatility: 0.5, words: ["ammo", "rounds", "bullets", "9mm"] },
+  ammo: { id: "ammo", template: "ammo_9mm", name: "9mm round", plural: "9mm rounds", rate: 3, volatility: 0.5, words: ["ammo", "rounds", "bullets", "9mm", "9mm round", "9mm rounds"] },
 };
 
 export const PRIMARY = "usd";
@@ -110,12 +110,13 @@ export interface Part { id: string; amount: number }
 export type Payment = { parts: Part[] } | { error: string };
 
 /**
- * How the player pays a value here: in the currency they asked for; else the first currency taken
- * here that covers it; else a mix (local favourite first, then the rest).
+ * How the player pays a value here: in the currency they asked for; with "auto" or no preference,
+ * the first currency taken here that covers it; else a mix (local favourite first, then the rest).
+ * Trade commands ask the player to choose before using this automatic fallback.
  */
 export function choosePayment(s: AreaState, me: Entity, value: number, now: number, trader?: Entity, prefer?: string): Payment {
   const ok = accepted(s, trader);
-  if (prefer) {
+  if (prefer && prefer !== "auto") {
     if (!ok.some(([id]) => id === prefer)) return { error: `They don't take ${CURRENCIES[prefer]?.plural ?? prefer} here. They take ${ok.map(([id]) => CURRENCIES[id]!.plural).join(", ")}.` };
     const amount = amountFor(s, value, prefer, now, "pay", trader);
     if (balance(s, me, prefer) < amount) return { error: `That's ${fmt(prefer, amount)}, and you have ${fmt(prefer, balance(s, me, prefer))}.` };
@@ -168,7 +169,8 @@ export function walletValue(s: AreaState, me: Entity, now: number): number {
 
 /** Pull an optional "with cash" / "for scrap" off the end of a command. */
 export function splitCurrency(args: string, joiner: "with" | "for" | "in"): { rest: string; currency?: string } {
-  const m = new RegExp(`^(.*?)\\s+(?:${joiner}|using|in)\\s+(\\S+)$`, "i").exec(args.trim());
+  const m = new RegExp(`^(.*?)\\s+(?:${joiner}|using|in)\\s+(.+)$`, "i").exec(args.trim());
+  if (m && joiner === "with" && /^(auto|mixed)$/i.test(m[2]!.trim())) return { rest: m[1]!, currency: "auto" };
   const c = m ? currencyFromWord(m[2]!) : undefined;
   return c ? { rest: m![1]!, currency: c.id } : { rest: args.trim() };
 }

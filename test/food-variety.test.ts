@@ -65,7 +65,7 @@ describe("a varied pantry", () => {
     expect(trader.attrs!.sells).toEqual(sells);
     s.give(a, "dollars", NOW, 1_000);
     for (const [name, id] of [["soup", "canned_soup"], ["peaches", "canned_peaches"], ["trail mix", "trail_mix"]]) {
-      expect(run(`buy ${name}`)).toContain(`You buy ${TEMPLATES[id!]!.name}`);
+      expect(run(`buy ${name} with cash`)).toContain(`You buy ${TEMPLATES[id!]!.name}`);
       expect(s.countOf(a.id, id!)).toBe(1);
     }
     expect(run("buy beans")).toMatch(/out of|none|sold out/i);

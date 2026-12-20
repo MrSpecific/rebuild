@@ -62,6 +62,8 @@ describe("searching", () => {
 
   it("bare 'search' offers a menu; a careful search takes real time and finishes on the tick", () => {
     const s = area("warehouse");
+    // Isolate the search timer from the warehouse's combat encounters.
+    for (const e of s.here()) if (e.npc) s.remove(e.id);
     const a = player(s);
     const menu = run(s, a, "search");
     expect(menu).toMatch(/1\) Quick look around/);

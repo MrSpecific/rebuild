@@ -14,7 +14,8 @@ import type { Entity, GameEvent } from "./types";
 export type Objective =
   | { type: "kill"; template: string; count: number; label: string }
   | { type: "collect"; template: string; count: number; label: string }
-  | { type: "visit"; area: string; label: string };
+  | { type: "visit"; area: string; label: string }
+  | { type: "world_flag"; flag: string; label: string };
 
 export interface QuestDef {
   id: string;
@@ -31,6 +32,8 @@ export interface QuestDef {
   rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[] };
   /** Who gives it, for quests given in dialogue (a character id). Informational. */
   givenBy?: string;
+  /** Player-facing directions for reporting back, used by the journal and dialogue. */
+  returnTo?: string;
 }
 
 export interface QuestProgress {
@@ -44,6 +47,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "rats_in_the_pumphouse",
     title: "Rats in the Pump House",
     giver: "mara",
+    returnTo: "Talk to Mara at the Pump House Yard ('talk mara').",
     offer:
       "Mara wipes her hands on a rag. \"Rats got into the pump house again. Chewing the hoses. " +
       "Clear out three swarms for me and I'll make it worth your while. Bring friends, they bite.\"",
@@ -56,6 +60,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "clean_water",
     title: "Clean Water",
     giver: "mara",
+    returnTo: "Talk to Mara at the Pump House Yard ('talk mara').",
     requires: ["rats_in_the_pumphouse"],
     offer:
       "\"The pump runs, but the filter's shot. I need a new cartridge. You can pack one from a water " +
@@ -69,6 +74,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "the_rust_gang",
     title: "The Rust Gang",
     giver: "old_tom",
+    returnTo: "Talk to Old Tom at Camp Square ('talk tom').",
     offer:
       "Old Tom spits. \"Rust Gang's been picking off scavengers out by the overpass. Thin their " +
       "numbers. Three of 'em. Don't go alone, they travel in packs.\"",
@@ -85,6 +91,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "ferry_nets",
     title: "Rope for the Nets",
     giver: "", givenBy: "ferryman",
+    returnTo: "Talk to the ferryman at River Landing ('talk ferryman').",
     offer: "The ferryman holds up a torn net. \"Rats chewed through my rigging. Bring me two coils of rope and you ride free, any time.\"",
     reminder: "\"Two coils of rope. Feed store had some, once.\"",
     complete: "He splices the rope in with quick, ugly knots. \"Free ferry for you, friend. Tell no one.\"",
@@ -95,6 +102,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "bridge_dogs",
     title: "Dogs on the Bridge",
     giver: "", givenBy: "ferryman",
+    returnTo: "Talk to the ferryman at River Landing ('talk ferryman').",
     offer: "\"The pack on the bridge took a kid's dog last week, and nearly the kid. Thin them out. Two will do.\"",
     reminder: "\"Still hear them howling up there.\"",
     complete: "\"Quieter already. Here, for your trouble.\"",
@@ -105,6 +113,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "word_from_the_marsh",
     title: "Word from the Marsh",
     giver: "", givenBy: "old_tom",
+    returnTo: "Talk to Old Tom at Camp Square ('talk tom').",
     offer: "Tom lowers his voice. \"Haven't heard from the stilt village in a month. Go see they're still standing. Ferry from Riverside, or the long levee path.\"",
     reminder: "\"Stilt village. South of Riverside. Go look.\"",
     complete: "\"Still there? Good. Good.\" He looks older and younger at once. \"That's worth something.\"",
@@ -115,6 +124,7 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "grill_supplies",
     title: "Meat for the Grill",
     giver: "", givenBy: "cook",
+    returnTo: "Talk to the cook at Mile 40 Rest Stop ('talk cook').",
     offer: "\"I'm down to boiling boots. Bring me three cuts of raw meat and I'll make it worth your while.\"",
     reminder: "\"Three raw cuts. Rabbits, deer, I'm not fussy.\"",
     complete: "The grill hisses. \"Now that's a smell. Take these for the road.\"",
@@ -125,10 +135,11 @@ export const QUESTS: Record<string, QuestDef> = {
     id: "the_sealed_trailer",
     title: "The Sealed Trailer",
     giver: "", givenBy: "cook",
-    offer: "\"That jack-knifed truck east of here. Pry the trailer open and tell me what's inside. Keep what you can carry.\"",
-    reminder: "\"Crowbar. Trailer. East. Go.\"",
-    complete: "\"Water AND tins? We eat this winter.\"",
-    objectives: [{ type: "visit", area: "i_trailer", label: "Get inside the sealed trailer (east of the rest stop)" }],
+    returnTo: "Talk to the cook at Mile 40 Rest Stop ('talk cook').",
+    offer: "\"Check the jack-knifed truck east of here. If the trailer's shut, pry the hasp or pick the lock. If it's already open, go straight 'in'. Tell me what was stored inside, even if someone has already taken the supplies. Keep what you can carry, then come back and 'talk cook'.\"",
+    reminder: "\"East to the jack-knifed truck, then 'in' to inspect the trailer. If it's locked, use a crowbar or lockpick. You don't need to open it again or bring back loot. After looking inside, go 'out', then 'west' to the rest stop and 'talk cook'.\"",
+    complete: "\"Water and tins. Relief supplies, then. Even empty cartons tell us where to look next. Here, for checking.\"",
+    objectives: [{ type: "visit", area: "i_trailer", label: "Inspect inside the trailer (east of the rest stop, then 'in')" }],
     rewards: { xp: 40, scrap: 15 },
   },
 };
@@ -142,6 +153,37 @@ export function canOffer(def: QuestDef, p: Entity): boolean {
   const log = questLog(p);
   if (log[def.id]) return false;
   return (def.requires ?? []).every((r) => log[r]?.done);
+}
+
+/** Recover durable exploration and world changes; never invent kill credit or replenish collected items. */
+export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity, areaId: string, worldFlags: Record<string, number | string | boolean> = {}): string[] {
+  const visited = new Set([...((p.attrs?.visited as string[] | undefined) ?? []), areaId]);
+  const lines: string[] = [];
+  for (const [id, prog] of Object.entries(questLog(p))) {
+    const def = defs[id];
+    if (!def || prog.done) continue;
+    def.objectives.forEach((o, i) => {
+      const met = o.type === "visit" ? visited.has(o.area) : o.type === "world_flag" && !!worldFlags[o.flag];
+      if (!met || (prog.counts[i] ?? 0) >= 1) return;
+      prog.counts[i] = 1;
+      lines.push(`[${def.title}] ${o.label}: done${o.type === "visit" ? " (you've been there)" : ""}`);
+    });
+  }
+  return lines;
+}
+
+/** Current objectives and a concrete next step, shared by the journal and quest givers. */
+export function questStatus(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): string[] {
+  const lines = [`${def.title}:`];
+  def.objectives.forEach((o, i) => {
+    const n = o.type === "collect" ? countHeld(o.template) : prog.counts[i] ?? 0;
+    const need = o.type === "visit" || o.type === "world_flag" ? 1 : o.count;
+    lines.push(`  ${n >= need ? "[x]" : "[ ]"} ${o.label} (${Math.min(n, need)}/${need})`);
+  });
+  lines.push(objectivesMet(def, prog, countHeld)
+    ? `Ready to report back. ${def.returnTo ?? "Talk to the quest giver."}`
+    : def.reminder);
+  return lines;
 }
 
 /** Apply one event to a player's active quests. Returns lines to tell the player. */
@@ -174,11 +216,11 @@ export function questProgress(
   return lines;
 }
 
-/** Kill and visit objectives done (collect is checked at turn-in). */
+/** Recorded objectives done; collected items must still be held at turn-in. */
 export function objectivesMet(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): boolean {
   return def.objectives.every((o, i) => {
     if (o.type === "collect") return countHeld(o.template) >= o.count;
-    if (o.type === "visit") return (prog.counts[i] ?? 0) >= 1;
+    if (o.type === "visit" || o.type === "world_flag") return (prog.counts[i] ?? 0) >= 1;
     return (prog.counts[i] ?? 0) >= o.count;
   });
 }

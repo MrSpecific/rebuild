@@ -413,7 +413,7 @@ export interface Relationship {
   lastSeenAt: number;
   lastAttackedAt?: number;
   lastGiftAt?: number;
-  memories: { at: number; kind: "attack" | "gift" | "conversation"; text: string; delta: number }[];
+  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet"; text: string; delta: number }[];
 }
 
 export interface PlayerProps {

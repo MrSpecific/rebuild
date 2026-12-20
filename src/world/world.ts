@@ -220,6 +220,7 @@ const OLD_TOWN: AreaDef[] = [
     // The shutter lifts easily from inside, so nobody gets shut in.
     exits: [{ dir: "west", to: "overpass", desc: "the roller shutter (it lifts easily from inside)" }],
     fixtures: ["generator", "pistol", "ammo_9mm"],
+    spawns: [{ template: "rust_enforcer", max: 1, respawnMinutes: 90 }],
     tags: ["loot:weapons", "loot:tools"],
     scenery: [{
       name: "the covered pallets", keywords: ["pallets", "pallet", "supplies", "sheets", "sheet", "dust sheets", "cover", "covers"],
@@ -469,7 +470,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
       { dir: "out", to: "school_yard" },
       { dir: "up", to: "school_roof", kind: "climb", desc: "the fire ladder" },
     ],
-    spawns: [{ template: "rat_swarm", max: 1, respawnMinutes: 60 }],
+    spawns: [{ template: "rat_swarm", max: 1, respawnMinutes: 60 }, { template: "field_medic", max: 1, respawnMinutes: 120 }],
     tags: ["loot:supplies", "shelter"],
   },
   {
@@ -507,6 +508,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
     desc: "The catwalk sways. A raider's old lookout nest: a tarp, a chair, a pile of bottle caps.",
     exits: [{ dir: "down", to: "water_tower", kind: "climb" }],
     tags: ["loot:weapons"],
+    spawns: [{ template: "rogue_sentry", max: 1, respawnMinutes: 90 }],
   },
 ];
 
@@ -668,7 +670,7 @@ const INTERSTATE: AreaDef[] = [
         talk: [
           "\"Two hours north and you're at the Riverside off-ramp. Two hours south, Old Town. Eat first.\"",
           "\"Motel's picked over, but nobody checks the ice machine.\"",
-          "\"That truck east? Raiders tried to tow it. The trailer's still locked. Bring a crowbar.\"",
+          "\"That truck east? Raiders tried to tow it. Bring a crowbar if it's still locked; if not, go straight in.\"",
         ],
       },
       { name: "the semis", keywords: ["semis", "trucks", "ring"], desc: "Eight trailers parked nose to tail, a wall against the road." },
@@ -683,6 +685,7 @@ const INTERSTATE: AreaDef[] = [
       { dir: "up", to: "i_motel_roof", kind: "climb", desc: "the outside stair" },
     ],
     tags: ["loot:supplies", "shelter"],
+    spawns: [{ template: "drifter", max: 1, respawnMinutes: 90 }],
   },
   {
     id: "i_motel_roof", zone: "interstate", region: "oldtown", outdoor: true,
@@ -690,6 +693,7 @@ const INTERSTATE: AreaDef[] = [
     desc: "A sign with half its letters (S AR I E) and a clear view down the highway both ways.",
     exits: [{ dir: "down", to: "i_motel", kind: "climb" }],
     tags: ["loot:electronics"],
+    spawns: [{ template: "freelance_mercenary", max: 1, respawnMinutes: 120 }],
     scenery: [{
       name: "the motel sign", keywords: ["sign", "motel sign", "letters"],
       desc: "A tall roadside sign, most of its letters gone: S AR I E. The rest are in the weeds below.",
@@ -736,7 +740,7 @@ const INTERSTATE: AreaDef[] = [
         ],
       },
     ],
-    spawns: [{ template: "raider", max: 1, respawnMinutes: 60 }],
+    spawns: [{ template: "highway_bandit", max: 1, respawnMinutes: 60 }],
     tags: ["loot:scrap"],
   },
   {
@@ -808,6 +812,7 @@ const MARSH: AreaDef[] = [
       { dir: "northeast", to: "marsh_jetty", kind: "trail" },
     ],
     spawns: [
+      { template: "wild_boar", max: 1, respawnMinutes: 90 },
       { template: "rabbit", max: 3, respawnMinutes: 30, wildlife: { capacity: 8 } },
       { template: "deer", max: 1, respawnMinutes: 90, wildlife: { capacity: 2 } },
     ],
@@ -832,7 +837,7 @@ const MARSH: AreaDef[] = [
       { dir: "out", to: "drowned_mall", kind: "door" },
       { dir: "up", to: "mall_roof", kind: "climb", desc: "the dead escalator" },
     ],
-    spawns: [{ template: "raider", max: 1, respawnMinutes: 90 }],
+    spawns: [{ template: "ash_zealot", max: 1, respawnMinutes: 90 }],
     tags: ["loot:supplies", "loot:general"],
     scenery: [{
       name: "the shop signs", keywords: ["signs", "sign", "shop signs", "shops", "shopfronts"],

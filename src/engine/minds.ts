@@ -11,6 +11,8 @@
  */
 import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
+import { attitudeOf, moralsOf, rememberConversation } from "./relationships";
+import { exitOpen } from "./interact";
 import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
@@ -192,6 +194,7 @@ export function describeMind(state: AreaState, npc: Entity, now: number): Record
     fear: Math.round(m.fear), hunger: Math.round(m.hunger), boredom: Math.round(m.boredom),
     goal: m.goal ? `${m.goal.kind}${m.goal.target ? ` → ${m.goal.target}` : ""}${m.goal.by && m.goal.by !== "engine" ? ` (set by ${m.goal.by})` : ""}` : "none",
     home: m.home, trail: m.trail ?? [], personality: profileOf(npc).personality,
+    moralCode: moralsOf(npc), relationships: m.relationships ?? {}, reaction: m.reaction,
     memories: (m.memories ?? []).map((x) => `${x.text} (${x.delta > 0 ? "+" : ""}${x.delta})`),
   };
 }
@@ -233,13 +236,13 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const awake = (e: Entity) => isAlive(e) && isAwake(e, now);
   const hp = npc.stats ? npc.stats.hp / npc.stats.maxHp : 1;
   const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
-    (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && e.npc?.temper === "aggressive" && e.npc.role !== npc.npc?.role && !e.conditions?.bound));
+    (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && attitudeOf(e, npc) === "hostile" && e.npc?.role !== npc.npc?.role && !e.conditions?.bound));
   const food = state.contents(npc.id).find((i) => i.food && portionCount(i) > 0);
   const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields);
   const prey = npc.npc?.role === "predator" ? here.find((e) => e.kind === "npc" && awake(e) && e.npc?.role === "prey") : undefined;
   const leader = here.find((e) => e.kind === "npc" && awake(e) && !e.conditions?.bound && e.npc?.template === npc.npc?.template &&
     e.id < npc.id && e.npc?.mind?.goal?.kind !== "follow" && profileOf(e).roams);
-  const company = here.filter((e) => awake(e) && (e.kind === "player" ? !!e.player?.online : e.kind === "npc" && isPerson(e) && e.npc?.temper !== "aggressive"));
+  const company = here.filter((e) => attitudeOf(npc, e) !== "hostile" && awake(e) && (e.kind === "player" ? !!e.player?.online : e.kind === "npc" && isPerson(e) && e.npc?.temper !== "aggressive"));
   const minStay = state.config.minds.minStayMinutes * MINUTE;
   return {
     hpFrac: hp, threatened, food, loot, prey, leader, company,
@@ -252,7 +255,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
 function exitsFor(state: AreaState, npc: Entity): Exit[] {
   const hostile = npc.npc?.temper === "aggressive";
   // NPCs keep to ordinary ways: no secret passages, locked doors, ferries or long overland roads.
-  return state.area.exits.filter((x) => !x.needsPeople && !x.hidden && !x.requires && !x.fare && !x.overland && !(hostile && state.neighbourSafe[x.to]));
+  return state.area.exits.filter((x) => !x.needsPeople && !x.hidden && !x.requires && !x.fare && !x.overland && exitOpen(state, x, npc) && !(hostile && state.neighbourSafe[x.to]));
 }
 
 function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, maxTrail: number): number {
@@ -396,6 +399,8 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
         const line = ambientAction(state, npc, other.kind === "player" ? SOCIAL_PLAYER : SOCIAL_NPC, realNow, other);
         if (line) {
           m.socialTarget = other.id;
+          rememberConversation(state, npc, other, now);
+          if (other.npc) rememberConversation(state, other, npc, now);
           out.room(line);
           out.event({ type: "emote", at: now, actor: npc.id, target: other.id, text: line });
         }
@@ -435,6 +440,26 @@ function wanderStep(state: AreaState, npc: Entity, now: number, verb: string): O
   if ((m.trail?.length ?? 0) >= cfg.maxTrail) exits = exits.filter((x) => x.to === m.trail![m.trail!.length - 1]);
   const exit = state.rng.pick(exits);
   return exit ? moveNpc(state, npc, exit, now, verb) : new Out();
+}
+
+/** A threatened NPC can abandon even a stationary post; blocked exits leave it guarding. */
+export function fleeThreat(state: AreaState, npc: Entity, now: number, realNow: number): Out {
+  const options = exitsFor(state, npc).filter((exit) => {
+    const bar = barrierOn(state, exit);
+    return !bar || mayPass(state, npc, bar.b);
+  });
+  const exit = state.rng.pick(options);
+  if (exit) {
+    if (npc.attrs) delete npc.attrs.target;
+    return moveNpc(state, npc, exit, now, "flees");
+  }
+  const out = new Out();
+  const animal = ["prey", "predator", "livestock"].includes(npc.npc?.role ?? "");
+  const line = ambientAction(state, npc, animal
+    ? ["backs into a corner, looking for a way out", "cowers low; the escape route is blocked", "paces nervously, unable to get away"]
+    : ["cowers behind a raised guard, unable to escape", "backs away and shields themselves; the way out is blocked", "looks for an escape while guarding against another blow"], realNow);
+  if (line) out.room(line);
+  return out;
 }
 
 /** Move an NPC (and anyone following it) through an exit. */

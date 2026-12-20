@@ -6,7 +6,7 @@ import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
-import { PLOTS, plotsCareAbout, questProgress } from "./quests";
+import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -43,6 +43,10 @@ function postprocess(state: AreaState, out: Out): Out {
       }
     }
     if (plotsCareAbout(PLOTS, ev)) out.host.push({ type: "plot", event: ev });
+  }
+  for (const p of state.onlinePlayers()) {
+    const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
+    if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
   return out;
 }
@@ -100,6 +104,8 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
+  const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
+  if (restored.length) out.to(p.id, restored.join("\n"));
   return out;
 }
 
@@ -121,6 +127,9 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const out = advance(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
+  // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
+  const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags);
+  if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
   out.merge(runCommand(state, me, line, ctx));
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out);

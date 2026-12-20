@@ -190,6 +190,24 @@ function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out,
   return got;
 }
 
+/** Observation exposes one item on the ground, spending the same finite pools as searching. */
+export function spotFind(s: AreaState, me: Entity, now: number): Entity | undefined {
+  if (!lightHere(s, now)) return;
+  const tables = findsOf(s.area);
+  const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
+  const result = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "perception") + experience;
+  const tier = TIERS.find(t => result >= DC[t] && tables[t].length && left(s, `tier:${t}`, now) >= 1);
+  if (!tier) return;
+  const template = s.rng.pick(tables[tier])!;
+  take(s, `tier:${tier}`, now);
+  const item = s.spawn(template, { area: s.area.id }, now);
+  if (item.item?.qty !== undefined) item.item.qty = 1;
+  gradeDiscovery(s, item, playerLevel(s, me), "search");
+  discoverPortions(s, item);
+  s.touch(item);
+  return item;
+}
+
 /** One search. The caller handles energy, fights and timing. */
 export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number): Out {
   const out = new Out();

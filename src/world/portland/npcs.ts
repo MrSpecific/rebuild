@@ -83,6 +83,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
 export const PORTLAND_QUESTS: Record<string, QuestDef> = {
   pdx_fountain_run: {
     id: "pdx_fountain_run", title: "The Fountain Run", giver: "pdx_steward",
+    returnTo: "Talk to the steward at Pioneer Courthouse Square ('talk steward').",
     offer: "The steward taps the clipboard. \"The Square drinks from Skidmore Fountain, down under the Burnside Bridge. Our runner's laid up. Go down to the market, see the fountain for yourself, and bring back two bottles of clean water.\"",
     reminder: "\"Two bottles. Skidmore Fountain, under the bridge, north-east past Old Town.\"",
     complete: "The steward passes the bottles to a line of kids with cups. \"You're on the list now. That means something here.\"",
@@ -94,6 +95,7 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
   },
   pdx_tunnel_rats: {
     id: "pdx_tunnel_rats", title: "Rats in the Shanghai Tunnels", giver: "pdx_steward", requires: ["pdx_fountain_run"],
+    returnTo: "Talk to the steward at Pioneer Courthouse Square ('talk steward').",
     offer: "\"Something's coming up out of the old tunnels under Old Town and getting into our stores. There's a trapdoor behind one of the bars if you look hard. Clear out the rats down there. Bring a light.\"",
     reminder: "\"Still hearing them under the street. The trapdoor's in Old Town, behind a bar. Search for it.\"",
     complete: "\"Quiet nights again. Here: it's not much, but it's dry.\"",
@@ -105,6 +107,7 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
   },
   pdx_copper_for_the_hall: {
     id: "pdx_copper_for_the_hall", title: "Copper for the Turbine Hall", giver: "pdx_curator",
+    returnTo: "Talk to the curator at OMSI ('talk curator').",
     offer: "The curator holds up a dead radio. \"Everything we build needs copper. Bring me three lengths of wire. The warehouses, the rail yards and the old towers are full of it, if you know where to look.\"",
     reminder: "\"Three lengths of wire. Try 'search for wire' anywhere with old machinery.\"",
     complete: "\"Lovely. That's a working radio by tonight. Take this, you'll want it in the dark places.\"",
@@ -113,14 +116,19 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
   },
   pdx_go_by_train: {
     id: "pdx_go_by_train", title: "Go By Train", giver: "pdx_curator", requires: ["pdx_copper_for_the_hall"],
+    returnTo: "Talk to the curator at OMSI ('talk curator').",
     offer: "\"Across the river, on the Union Station clock tower, there's a sign that says GO BY TRAIN. Get up there, splice its wiring and light it, and every camp in the city will see we can still make things work. Bring wire.\"",
     reminder: "\"The clock tower at Union Station. Climb up, 'repair sign'. You'll need wire.\"",
     complete: "\"We saw it from the roof! The whole hall cheered. You've earned a place at our benches, any time.\"",
-    objectives: [{ type: "visit", area: "pdx_clock_tower", label: "Climb Union Station's clock tower and light the sign" }],
+    objectives: [
+      { type: "visit", area: "pdx_clock_tower", label: "Climb Union Station's clock tower" },
+      { type: "world_flag", flag: "pdx_go_by_train_lit", label: "Light the GO BY TRAIN sign ('repair sign' with wire)" },
+    ],
     rewards: { xp: 90, scrap: 15, items: ["backpack"], flags: ["omsi_friend"] },
   },
   pdx_dogs_at_the_zoo: {
     id: "pdx_dogs_at_the_zoo", title: "Dogs at the Zoo", giver: "pdx_rosarian",
+    returnTo: "Talk to the head Rosarian at the Rose Test Garden ('talk rosarian').",
     offer: "\"A pack has moved into the old zoo and they've started coming up Kingston Drive at night after our chickens. Go south-west to the zoo and drive them off. Three of them, at least. Take friends.\"",
     reminder: "\"The dogs are still at the zoo. South-west down Kingston Drive.\"",
     complete: "\"The beds slept quiet last night. Take these, from the herb terraces.\"",
@@ -132,6 +140,7 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
   },
   pdx_elk_sign: {
     id: "pdx_elk_sign", title: "Elk in Forest Park", giver: "pdx_rosarian", requires: ["pdx_dogs_at_the_zoo"],
+    returnTo: "Talk to the head Rosarian at the Rose Test Garden ('talk rosarian').",
     offer: "\"Elk have been seen on the Wildwood Trail again, the first in years. If they're back, the forest is healing. Walk the trail past Pittock Mansion and down to the Witch's Castle, and tell me what you see. Hunt one if you must, but just one.\"",
     reminder: "\"The Wildwood Trail, north past Pittock Mansion, then down to Balch Creek.\"",
     complete: "\"Elk on the Wildwood. Well, well. The forest is coming back, and so are we.\"",

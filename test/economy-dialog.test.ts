@@ -38,7 +38,7 @@ describe("money", () => {
     const t = s.here().find((e) => e.npc?.role === "trader")!;
     s.give(a, "scrap", T0, 200);
     const first = priceFor(s, t, "bandage", "buy");
-    run(s, a, "buy 3 bandage");
+    run(s, a, "buy 3 bandage with scrap");
     const after = priceFor(s, t, "bandage", "buy");
     expect(after).toBeGreaterThan(first);
     run(s, a, "list", T0 + 24 * HOUR);
@@ -62,11 +62,11 @@ describe("money", () => {
     s.give(a, "hide", T0);
     expect(run(s, a, "value hide")).toMatch(/would give you \$\d+ or \d+ scrap/);
     const before = s.countOf(a.id, "dollars");
-    expect(run(s, a, "sell hide")).toMatch(/You sell an animal hide for \$\d+/);
+    expect(run(s, a, "sell hide for cash")).toMatch(/You sell an animal hide for \$\d+/);
     expect(s.countOf(a.id, "dollars")).toBeGreaterThan(before);
     s.give(a, "pipe", T0);
     s.give(a, "scrap", T0, 50);
-    expect(run(s, a, "barter pipe for rope")).toMatch(/You trade a length of steel pipe for a coil of nylon rope/);
+    expect(run(s, a, "barter pipe for rope with scrap")).toMatch(/You trade a length of steel pipe for a coil of nylon rope/);
     expect(run(s, a, "wallet")).toMatch(/Your money:\n\s+\$\d+/);
   });
 

@@ -43,6 +43,43 @@ function dogCorpse(s: AreaState): Entity {
 }
 
 describe("picking things up and moving them", () => {
+  it.each(["loot corpse", "get all from corpse", "search corpse"])("groups corpse loot for '%s' while preserving quantities and take events", (command) => {
+    const s = bare(), a = player(s, "Ana"), witness = player(s, "Bo");
+    const corpse = dogCorpse(s);
+    corpse.name = "the corpse of Wick, a lanky raider";
+    for (const item of s.contents(corpse.id)) s.remove(item.id);
+    const before = s.countOf(a.id, "scrap");
+    const scrap = s.spawn("scrap", { in: corpse.id }, T0); scrap.item!.qty = 3;
+    const food = s.spawn("trail_mix", { in: corpse.id }, T0);
+    const pipe = s.spawn("pipe", { in: corpse.id }, T0);
+    const result = handle(s, a.id, command, ctx());
+    const message = seen(s, result, a.id);
+    expect(message).toContain(`From ${corpse.name}, you find and take:\n- 3 scrap\n- ${food.name}\n- ${pipe.name}`);
+    expect(message.split(corpse.name)).toHaveLength(2);
+    expect(seen(s, result, witness.id).split(corpse.name)).toHaveLength(2);
+    expect(s.countOf(a.id, "scrap")).toBe(before + 3);
+    expect(food.loc.in).toBe(a.id); expect(pipe.loc.in).toBe(a.id);
+    expect(s.contents(corpse.id)).toHaveLength(0);
+    expect(result.events.filter(e => e.type === "take").map(e => e.target)).toEqual([scrap.id, food.id, pipe.id]);
+  });
+
+  it("summarizes only successful pickups and keeps capacity failures explicit", () => {
+    const s = bare(), a = player(s, "Ana"), corpse = dogCorpse(s);
+    for (const item of s.contents(corpse.id)) s.remove(item.id);
+    const heavy = s.spawn("pipe", { in: corpse.id }, T0); heavy.item!.weight = 10000;
+    const food = s.spawn("trail_mix", { in: corpse.id }, T0);
+    const result = handle(s, a.id, "loot corpse", ctx());
+    const message = seen(s, result, a.id);
+    expect(message).toContain(`you find and take:\n- ${food.name}`);
+    expect(message).not.toContain(`- ${heavy.name}`);
+    expect(message).toContain("too heavy to carry");
+    expect(heavy.loc.in).toBe(corpse.id); expect(food.loc.in).toBe(a.id);
+    expect(result.events.filter(e => e.type === "take")).toHaveLength(1);
+    const denied = handle(s, a.id, "loot corpse", ctx());
+    expect(seen(s, denied, a.id)).not.toContain("you find and take");
+    expect(denied.events.filter(e => e.type === "take")).toHaveLength(0);
+  });
+
   it("picks up a dog corpse, then 'second corpse', with weight limits", () => {
     const s = bare();
     const a = player(s, "Ana");

@@ -2,6 +2,7 @@
 // it can later move to JSON files or a world-builder tool without code changes.
 
 import type { Entity } from "./types";
+import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
@@ -576,7 +577,7 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Someone thin and watchful, wrapped in a tarp. They look like they'd talk.",
     stats: npcStats(10, 9, 11, 10, 11),
     npc: {
-      temper: "passive", role: "survivor",
+      temper: "passive", role: "survivor", moralCode: "pragmatic", threatResponse: "flee",
       talk: [
         "\"The rats under the pump house are getting worse. Mara could use help.\"",
         "\"Rust Gang hangs around the overpass. Never go there alone.\"",
@@ -619,7 +620,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
     desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see their wares.",
     stats: npcStats(12, 10, 10, 10, 13),
-    npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
+    npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
     attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK] },
   },
@@ -627,7 +628,7 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
     desc: "A wiry woman in waders, wrench on her belt. She keeps the camp's water running. Try 'talk mara'.",
     stats: npcStats(16, 11, 11, 12, 14),
-    npc: { temper: "defensive", role: "survivor", attack: { damage: "1d6", verb: "swings a wrench at", styles: ["bash"] } },
+    npc: { temper: "defensive", role: "survivor", moralCode: "honorable", baseOpinion: 25, attack: { damage: "1d6", verb: "swings a wrench at", styles: ["bash"] } },
     needs: { hunger: 10, thirst: 0 },
     attrs: { quests: ["rats_in_the_pumphouse", "clean_water"] },
   },
@@ -635,9 +636,10 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "Old Tom", keywords: ["tom", "old", "man", "guard"],
     desc: "A grey-bearded sentry with a hunting rifle he never seems to load. Try 'talk tom'.",
     stats: npcStats(18, 12, 9, 13, 12),
-    npc: { temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs", styles: ["bash"] } },
+    npc: { temper: "defensive", role: "guard", moralCode: "honorable", baseOpinion: 25, attack: { damage: "1d8", verb: "clubs", styles: ["bash"] } },
     attrs: { quests: ["the_rust_gang"] },
   },
+  ...NPC_CATALOG,
   ...REFRESHMENTS,
 };
 

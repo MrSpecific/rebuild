@@ -1,0 +1,77 @@
+/** Distinct encounters, with equipment, principles and personal responses to danger. */
+import type { Template } from "./content";
+const stats = (hp: number, str: number, agi: number, end: number, wits: number) => ({ hp, maxHp: hp, str, agi, end, wits });
+
+export const NPC_CATALOG: Record<string, Template> = {
+  highway_bandit: {
+    kind: "npc", name: "a highway bandit", keywords: ["bandit", "highway bandit", "robber", "highwayman"],
+    desc: "A road thief in a patched jacket, watching both your pack and the nearest escape route. Easy pickings interest them more than a fair fight.",
+    stats: stats(16, 11, 14, 10, 12),
+    npc: { role: "raider", temper: "aggressive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.25, greed: 0.9 },
+      talk: ['"A little toll, traveller. Nothing worth getting hurt over."'], idle: ["measures the distance to the nearest exit", "rubs a thumb along a knife handle"],
+      loot: ["lockpick", "cola", "trail_mix", "belt_pouch", "knife"] },
+    wield: "knife", wear: "leather_jacket", inventory: ["dollars", "trail_mix"], attrs: { faction: "road_thieves" },
+  },
+  rust_enforcer: {
+    kind: "npc", name: "a Rust Gang enforcer", keywords: ["enforcer", "rust enforcer", "rust", "gang"],
+    desc: "Riot plates wired over a work coat, a heavy pipe, and the patience of someone used to collecting debts by force.",
+    stats: stats(28, 16, 9, 15, 10),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 0.95, aggression: 0.95, sociability: 0.2 },
+      talk: ['"Rust Gang debts do not expire."'], idle: ["tests a dent in their armor", "taps a pipe against one boot"],
+      loot: ["riot_vest", "crowbar", "bourbon", "bandage", "military_rucksack"] },
+    wield: "pipe", wear: "riot_vest", inventory: ["scrap", "scrap", "ration_pack"], attrs: { faction: "rust_gang", weight: 95 },
+  },
+  ash_zealot: {
+    kind: "npc", name: "an Ash Circle zealot", keywords: ["zealot", "ash zealot", "ash circle", "cultist"],
+    desc: "Ash circles mark a weatherproof cloak. They call the old world a mistake and treat anyone crossing their claimed ground as an enemy.",
+    stats: stats(20, 12, 13, 12, 10),
+    npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 1, greed: 0.1, sociability: 0.1 },
+      talk: ['"The old world ends here. Turn back."'], idle: ["renews an ash circle on the floor", "murmurs a private vow"],
+      loot: ["lighter", "rag", "canned_coffee", "spear"] },
+    wield: "spear", inventory: ["lighter", "water_bottle"], attrs: { faction: "ash_circle" },
+  },
+  rogue_sentry: {
+    kind: "npc", name: "a rogue checkpoint sentry", keywords: ["sentry", "checkpoint sentry", "rogue sentry", "soldier"],
+    desc: "A faded armband claims authority nobody recognizes. They enforce their checkpoint with force, but refuse to finish a helpless opponent.",
+    stats: stats(22, 13, 12, 14, 13),
+    npc: { role: "guard", temper: "aggressive", moralCode: "honorable", threatResponse: "retaliate", roams: false, personality: { bravery: 0.85 },
+      talk: ['"Unauthorized crossing. Turn around before I put you down."'], idle: ["checks a boundary marker", "adjusts a faded checkpoint armband"],
+      loot: ["bandage", "ration_pack", "flashlight", "riot_vest"] },
+    wield: "pipe", wear: "riot_vest", inventory: ["ration_pack", "bandage"], attrs: { faction: "checkpoint_deserters" },
+  },
+  wild_boar: {
+    kind: "npc", name: "a wild boar", keywords: ["boar", "wild boar", "pig", "tusks"],
+    desc: "A bristling boar roots through the reeds. It watches its territory with small, angry eyes and lowers its tusks when approached.",
+    stats: stats(20, 15, 10, 14, 5),
+    npc: { role: "predator", temper: "aggressive", moralCode: "feral", personality: { bravery: 0.8, wanderlust: 0.1 },
+      attack: { damage: "1d6", verb: "gores", styles: ["stab"] }, idle: ["rakes the ground with its tusks", "snorts and shakes its bristled mane"] },
+    attrs: { yields: { raw_meat: 4, hide: 2, bone: 2 }, weight: 100 },
+  },
+  field_medic: {
+    kind: "npc", name: "a field medic", keywords: ["medic", "field medic", "healer"],
+    desc: "A white cloth marks a worn medical satchel. They keep a stout stick for parrying, but will not use it to hurt another person.",
+    stats: stats(22, 10, 15, 12, 16),
+    npc: { role: "survivor", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", baseOpinion: 25, roams: false,
+      personality: { bravery: 0.8, sociability: 0.85, aggression: 0 },
+      talk: ['"Everyone gets a chance to walk away. Even the ones who hurt me."', '"Clean bandages and food. Those are always useful."'],
+      idle: ["folds a clean dressing", "checks the clasps on a medical satchel"] },
+    wield: "pipe", inventory: ["bandage", "bandage", "acetaminophen", "water_bottle"],
+  },
+  drifter: {
+    kind: "npc", name: "a wary drifter", keywords: ["drifter", "traveller", "wanderer"],
+    desc: "A traveller with a carefully repaired pack. They keep their distance until they know whether a stranger means trouble.",
+    stats: stats(14, 9, 14, 11, 12),
+    npc: { role: "survivor", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.15, sociability: 0.55 },
+      talk: ['"Share a meal and we can talk. Raise a weapon and I am gone."'], idle: ["checks the straps of a repaired pack", "studies the roads out"] },
+    inventory: ["backpack", "dried_apples"],
+  },
+  freelance_mercenary: {
+    kind: "npc", name: "a freelance mercenary", keywords: ["mercenary", "freelance mercenary", "contractor"],
+    desc: "A former escort guard between contracts. They keep their word and their weapon close, and prefer a bruised attacker to another corpse.",
+    stats: stats(24, 14, 13, 13, 12),
+    npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: true, personality: { bravery: 0.85, greed: 0.55, sociability: 0.6 },
+      talk: ['"A contract is a promise. So is a threat."', '"I return favors. I remember cheap shots, too."'],
+      idle: ["checks an old escort badge", "counts the exits before settling down"] },
+    wield: "pipe", wear: "leather_jacket", inventory: ["bandage", "ration_pack"],
+  },
+};
