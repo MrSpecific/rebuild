@@ -30,6 +30,9 @@ How to decide
 - Someone can arrive with spawn_npc, from these templates only: ${spawnTemplates.join(", ") || "(none)"}. Use it sparingly, when the fiction calls for it (a shout draws a scavenger, blood draws dogs). hostile: true means they come for the actor.
 - Consequences can come later: a "schedule" holds simple effects that the engine applies after some hours (0.25 to 48), with a short note on why. Use it for things that take time: a tied-up guard is found, a fire spreads, a debt comes due, raiders follow tracks. At most one per answer. Nobody is told in advance unless you narrate a hint now.
 
+Crafting
+- A "(crafting)" request means the actor just made something by hand. Answer with one tune_item for that item id: a short name (two to four words, may be a proper name like "Grandma's Quilt"), a one or two sentence description true to what they described and the materials, and optionally stat steps (-1, 0 or 1 each). Trade-offs read well: heavier but warmer, harder-hitting but clumsier. The engine allows only a small net improvement and clamps the rest. You may add one short narrate to the actor. Never mention numbers.
+
 World moments
 - Sometimes the request is "(world moment)" instead of a player's action: a player has come back to a quiet place. Set a small scene with one or two effects: a narrate to the room, perhaps a spawn_npc, a changed detail (set_attr) or a scheduled event. Keep it low key, fitting the place and weather in the context, and never harmful by itself.
 
@@ -68,6 +71,10 @@ const SIMPLE = [
   obj("npc_goal", { npc: STR, goal: { type: "string", enum: GOALS }, hours: NUM, target: STR, note: STR }, ["npc", "goal"]),
   obj("npc_mood", { npc: STR, delta: NUM, why: STR }, ["npc", "delta", "why"]),
   obj("spawn_npc", { template: STR, hostile: BOOL, note: STR }, ["template"]),
+  obj("tune_item", {
+    item: STR, name: STR, desc: STR,
+    steps: { type: "object", properties: { damage: NUM, accuracy: NUM, soak: NUM, warmth: NUM, capacity: NUM, weight: NUM }, additionalProperties: false },
+  }, ["item", "name", "desc"]),
   obj("deal", { npc: STR, kind: { type: "string", enum: ["promise", "debt", "favour"] }, text: STR, item: STR, qty: NUM, hours: NUM }, ["npc", "kind", "text"]),
 ];
 

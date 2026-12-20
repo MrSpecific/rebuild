@@ -10,6 +10,7 @@ import { GOALS, describeMind, feel, setGoal } from "./minds";
 import { knockOut } from "./combat";
 import { TEMPLATES } from "./content";
 import { dealsForGm, makeDeal } from "./deals";
+import { tuneItem } from "./freecraft";
 import { HOUR, MINUTE } from "./config";
 import { mod } from "./rng";
 import { practice, skillBonus } from "./progression";
@@ -35,6 +36,8 @@ export type GmSimpleEffect =
   | { type: "npc_mood"; npc: string; delta: number; why: string }
   /** A promise or debt the actor agreed to with an NPC, or a favour the NPC now owes the actor. The engine tracks and follows up. */
   | { type: "deal"; npc: string; kind: "promise" | "debt" | "favour"; text: string; item?: string; qty?: number; hours?: number }
+  /** Name, describe and nudge the stats of something the actor just crafted (freecraft.ts checks it). */
+  | { type: "tune_item"; item: string; name: string; desc: string; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
   /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
   | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string };
 
@@ -388,6 +391,9 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         return applyNpcEffect(s, fx, now);
       case "advance_plot":
         return "plots move only through their own triggers";
+      case "tune_item":
+        if (!actor) return "tuning needs the actor";
+        return tuneItem(s, actor, fx);
       case "deal": {
         if (!actor) return "a deal needs the actor";
         const npc = s.get(fx.npc);

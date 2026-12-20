@@ -534,6 +534,10 @@ export const TEMPLATES: Record<string, Template> = {
     item: { weight: 0.2, value: 6 },
     attrs: { tags: ["fishing"] },
   },
+  // Base for freeform crafting (freecraft.ts): every made thing gets its own name, stats and description.
+  crafted_thing: {
+    kind: "item", name: "a handmade thing", keywords: ["thing"], desc: "Handmade.", item: { weight: 1, value: 2 }, attrs: { tags: ["material"] },
+  },
   hide: {
     kind: "item", name: "an animal hide", keywords: ["hide", "pelt", "skin"],
     desc: "Rough, but traders pay for it.", item: { weight: 2, value: 8 },
