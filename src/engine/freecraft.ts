@@ -21,14 +21,14 @@ import type { Entity, HostRequest } from "./types";
 
 type Group = "soft" | "hide" | "wood" | "point" | "metal" | "cord" | "stave" | "any";
 const GROUPS: Record<Group, string[]> = {
-  soft: ["hide", "rag", "tarp"],
-  hide: ["hide"],
+  soft: ["hide", "rag", "tarp", "fabric_patch"],
+  hide: ["hide", "leather_strip"],
   wood: ["plank", "firewood", "pipe"],
   point: ["bone", "glass_shard", "scrap", "nails"],
-  metal: ["scrap", "pipe", "wire", "nails"],
-  cord: ["paracord", "rope", "fishing_line", "pdx_bike_tube"],
+  metal: ["scrap", "pipe", "wire", "nails", "metal_plate", "fasteners", "copper_coil"],
+  cord: ["leather_strip", "sewing_thread", "paracord", "rope", "fishing_line", "pdx_bike_tube"],
   stave: ["plank", "firewood"],
-  any: ["feather", "bone", "glass_shard", "wire", "rag", "hide", "plank", "firewood", "scrap", "paper", "nails", "tarp"],
+  any: ["fabric_patch", "leather_strip", "metal_plate", "fasteners", "rubber_sheet", "copper_coil", "feather", "bone", "glass_shard", "wire", "rag", "hide", "plank", "firewood", "scrap", "paper", "nails", "tarp"],
 };
 /** Bits that make a club or spear nastier. */
 const STUDS = ["nails", "glass_shard", "scrap", "wire"];

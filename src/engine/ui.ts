@@ -80,9 +80,14 @@ export function clockText(now: number): string {
 
 function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, canStow = false): { label: string; cmd: string }[] {
   const caps = capsOf(i);
-  const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `look ${key}` }];
+  const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `${i.lamp ? "inspect" : "look"} ${key}` }];
   if (caps.has("food") && portionCount(i)) out.unshift({ label: "Eat", cmd: `eat ${key}` });
   if (caps.has("drink") && portionCount(i)) out.unshift({ label: "Drink", cmd: `drink ${key}` });
+  if (i.lamp) {
+    if (i.lamp.on || i.lamp.charge > 0) out.unshift({ label: i.lamp.on ? "Turn off" : "Turn on", cmd: `${i.lamp.on ? "douse" : "light"} ${key}` });
+    if (i.lamp.charge < 100 && !(i.lamp.flame && i.lamp.on)) out.push({ label: "Refill", cmd: `refill ${key}` });
+  }
+  if (i.trap || i.template === "snare_kit") out.unshift({ label: "Set trap", cmd: `set ${key}` });
   if (i.medicine && portionCount(i)) out.unshift({ label: "Use", cmd: `use ${key}` });
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
@@ -114,22 +119,24 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     const wielded = eq.weapon === i.id, worn = eq.armor === i.id || isWorn(me, i);
     const bag = gearHolding(s, me, i);
     const label = displayItem(i) + (i.attrs?.lit ? " (burning)" : "") + (bag ? ` (in ${bag.name.replace(/^(a|an|the) /, "")})` : "");
-    const k = `${label}|${wielded}|${worn}`;
+    const k = `${label}|${wielded}|${worn}${i.lamp ? `|${i.id}` : ""}`;
     const count = i.item?.qty ?? 1;
     const g = groups.get(k);
     if (g) { g.count += count; g.weight += (i.item?.weight ?? 0) * count; continue; }
     const variants = carried.some((other) => other.template === i.template && qualityRank(other) !== qualityRank(i));
     const copies = carried.filter((x) => x.name === i.name);
-    const key = i.portions ? `${copies.indexOf(i) + 1}.${i.name}` : qualityRank(i) || variants ? i.name : i.keywords[0] ?? i.name;
+    const key = i.portions || i.lamp ? `${copies.indexOf(i) + 1}.${i.name}` : qualityRank(i) || variants ? i.name : i.keywords[0] ?? i.name;
     groups.set(k, {
       name: label, count, key, wielded: wielded || undefined, worn: worn || undefined,
       weight: (i.item?.weight ?? 0) * count,
       tags: [
+        ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
+        ...(i.attrs?.insulation ? [`insulation ${i.attrs.insulation}`] : []),
         ...(i.portions ? [portionText(i)] : []),
         ...(foodEnergy(i) ? [`+${foodEnergy(i)} energy`] : []),
         ...(qualityRank(i) ? [QUALITY[i.quality!.tier].label] : []),
         ...(conditionWord(i) ? [conditionWord(i)] : []),
-        ...(i.wearable ? [`+${i.wearable.carry} carry`, ...(i.wearable.quick ? ["quick"] : [])] : []),
+        ...(i.wearable ? [...(i.wearable.carry ? [`+${i.wearable.carry} carry`] : []), ...(i.wearable.quick ? ["quick"] : [])] : []),
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
       ],
       wear: wearText(i) || undefined,

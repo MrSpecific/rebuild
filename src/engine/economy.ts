@@ -15,6 +15,7 @@ import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { varyLine } from "./narration";
 import { REFRESHMENT_STOCK } from "./refreshments";
+import { EXPEDITION_STOCK } from "./expedition-gear";
 import { FIELD_STOCK } from "./field-gear";
 import { FIREARM_STOCK } from "./firearms";
 import type { AreaState } from "./state";
@@ -57,6 +58,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.firearmsStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...FIREARM_STOCK])];
     attrs.firearmsStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.expeditionStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...EXPEDITION_STOCK])];
+    attrs.expeditionStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

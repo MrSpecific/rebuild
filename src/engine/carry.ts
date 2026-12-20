@@ -13,6 +13,7 @@ import type { Entity, GearSlot } from "./types";
 
 export const SLOT_NAMES: Record<GearSlot, string> = {
   back: "on your back", shoulder: "over your shoulder", waist: "around your waist", chest: "across your chest", hip: "on your hip",
+  head: "on your head", neck: "around your neck", torso: "on your torso", outer: "as your outer layer", legs: "on your legs", feet: "on your feet", hands: "on your hands",
 };
 
 /** Gear someone is wearing. */
@@ -26,6 +27,13 @@ export function isWorn(e: Entity, item: Entity): boolean {
 
 export function carryBonus(s: AreaState, e: Entity): number {
   return wornGear(s, e).reduce((n, g) => n + (g.wearable?.carry ?? 0), 0);
+}
+
+/** Clothing must be worn to insulate. Layering caps at 90% of the cold penalty. */
+export function coldProtection(s: AreaState, e: Entity): number {
+  const body = s.get(e.equipment?.armor);
+  const worn = [...wornGear(s, e), ...(body?.loc.in === e.id ? [body] : [])];
+  return Math.min(0.9, worn.reduce((n, i) => n + Math.max(0, Number(i.attrs?.insulation ?? 0)) * 0.15, 0));
 }
 
 /** Everything at hand: what you hold, plus what's in the gear you wear. */
@@ -52,6 +60,6 @@ export function gearHolding(s: AreaState, e: Entity, item: Entity): Entity | und
 /** Best worn gear to stow an item in (for 'stow'): the most specific that has room. */
 export function gearFor(s: AreaState, e: Entity, item: Entity): Entity | undefined {
   const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
-  const fits = wornGear(s, e).filter((g) => g.id !== item.id && !gearRefuses(g, item) && s.carried(g.id) + w <= (g.container?.capacity ?? 0));
+  const fits = wornGear(s, e).filter((g) => !!g.container && g.id !== item.id && !gearRefuses(g, item) && s.carried(g.id) + w <= g.container!.capacity);
   return fits.sort((a, b) => Number(!!b.wearable?.holds) - Number(!!a.wearable?.holds) || (b.container!.capacity - s.carried(b.id)) - (a.container!.capacity - s.carried(a.id)))[0];
 }

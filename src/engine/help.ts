@@ -91,9 +91,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "put <item> in <container>", does: "store it" },
       { usage: "give <item> to <name>", does: "hand it over (a player gets to accept or decline); useful gifts can improve an NPC's opinion of you. They remember who helps or attacks them" },
       { usage: "use <item> [on <thing>]", does: "use something, or use it on something ('use pipe on boxcar')" },
-      { usage: "refill <lighter>", does: "refill a Zippo with lighter fluid; disposable lighters cannot be refilled" },
+      { usage: "refill <light or lighter>", does: "replace a portable light battery, top up lamp oil, or refill a Zippo; inspection shows the supply needed" },
       { usage: "wield <weapon>", does: "ready a weapon" },
-      { usage: "wear <armor or bag>", does: "put it on" },
+      { usage: "wear <clothing, armor or bag>", does: "put it on; clothing layers use separate slots and insulation reduces extra hunger from cold" },
       { usage: "remove <item>", does: "take it off or put it away" },
       { usage: "eat <food>, drink <drink>", does: "restore food, water and energy; eating when already full can cost energy. Bottles show servings left" },
       { usage: "use <medicine>", does: "use one serving for a temporary effect; the same effect won't stack. Look at medicines for details" },
@@ -204,6 +204,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "build barricade <direction>", does: "nail planks across a way (2 planks, nails, a hammer); only your party gets through" },
       { usage: "break barricade [direction]", does: "bash at a barricade (walking into one does the same); a hammer or pry bar helps" },
       { usage: "build lean-to", does: "a tarp shelter: sleep dry anywhere, keep the rain off a fire" },
+      { usage: "set / deploy <trap>", does: "deploy a carried snare outdoors, or set a single-use caltrop/alarm trap against NPC attackers; one combat trap per person per area, no combat traps in safe areas" },
+      { usage: "disarm <trap>", does: "disarm your own combat trap before it triggers; take it from the ground to reuse it" },
       { usage: "build snare", does: "set a wire snare; small game gets caught over a few hours ('look in snare')" },
       { usage: "build workbench", does: "needed for some recipes (crate, nail club)" },
       { usage: "dismantle <thing>", does: "take down something you or your party built, and get some materials back" },
@@ -213,6 +215,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "fire", title: "Fire", blurb: "torches, campfires, burning, warmth",
     entries: [
+      { usage: "light <lantern or flashlight>", does: "switch a portable light on; oil lights need an ignition source. Use toggles the light; douse turns it off" },
       { usage: "light torch, light fire", does: "light a torch (lighter, matches, flint or a fire here), or build a campfire" },
       { usage: "burn <thing>", does: "feed a campfire (fuel keeps it going), or burn something up" },
       { usage: "burn area, set fire to the place", does: "set the whole place alight (asks first; it hurts everyone here and can spread)" },

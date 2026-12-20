@@ -10,6 +10,7 @@ import { careKind, jamChance, soil, upkeepAccuracy, upkeepDamage } from "./upkee
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
+import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
@@ -562,5 +563,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
       return out;
     }
   }
+  const trapped = triggerFieldTrap(state, npc, target, rangeBetween(state, npc, target, now) === "close", now);
+  if (trapped) return out.merge(trapped);
   return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : {}));
 }

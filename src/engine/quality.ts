@@ -43,7 +43,7 @@ export function rollQuality(rng: Rng, level: number, cfg: GameConfig["loot"]): Q
 /** Currency, ammunition, materials and fixed scenery keep their ordinary stack semantics. */
 export function canGrade(e: Entity): boolean {
   return e.kind === "item" && !e.fixed && !e.medicine && !e.food?.alcohol && e.item?.qty === undefined &&
-    !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable || e.radio?.maxPowerW);
+    !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable || e.lamp || e.radio?.maxPowerW);
 }
 function addToDice(expr: string, extra: number): string {
   const d = parseDice(expr);
@@ -79,6 +79,8 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
     e.wearable.carry = Math.ceil(e.wearable.carry * grade.scale);
     if (e.container) e.container.capacity = Math.ceil(e.container.capacity * grade.scale);
   }
+  if (e.lamp) e.lamp.hours = Math.round(e.lamp.hours * grade.scale * 10) / 10;
+  if (typeof e.attrs?.insulation === "number") e.attrs.insulation = Math.round(e.attrs.insulation * grade.scale * 10) / 10;
   if (e.item) e.item.value = Math.round(e.item.value * grade.value * 100) / 100;
   if (Array.isArray(e.attrs?.effects)) {
     e.attrs.effects = (e.attrs.effects as { status: string; chance?: number }[]).map((fx) => {

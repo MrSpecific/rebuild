@@ -363,13 +363,13 @@ export interface Equipment {
   /** A light one-handed weapon in the other hand (dual-wielding). */
   offhand?: EntityId;
   armor?: EntityId;
-  /** Carrying gear worn in each body slot (a backpack on your back, a tool belt at the waist). */
+  /** Clothing and carrying gear, one item per body slot. */
   gear?: Partial<Record<GearSlot, EntityId>>;
 }
 
-export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip";
+export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands";
 
-/** Carrying gear: worn in a slot, it raises how much you can carry, and holds things. */
+/** Clothing or carrying gear worn in a slot. Only bags also have a container. */
 export interface Wearable {
   slot: GearSlot;
   /** Extra carrying capacity while worn. */
@@ -380,6 +380,22 @@ export interface Wearable {
   holds?: string[];
   /** How to say what fits: "tools", "a pistol". */
   holdsLabel?: string;
+}
+
+/** Portable lights retain their remaining charge/fuel in saved instances. */
+export interface Lamp {
+  on: boolean;
+  charge: number;
+  hours: number;
+  refill: string;
+  flame?: boolean;
+  updatedAt?: number;
+}
+
+export interface FieldTrap {
+  kind: "caltrops" | "alarm";
+  owner?: string;
+  armed?: boolean;
 }
 
 export interface NpcBrain {
@@ -569,8 +585,10 @@ export interface Entity {
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };
   container?: Container;
   equipment?: Equipment;
-  /** Carrying gear (see Wearable). Gear is also a container. */
+  /** Clothing or carrying gear (see Wearable). */
   wearable?: Wearable;
+  lamp?: Lamp;
+  trap?: FieldTrap;
   npc?: NpcBrain;
   player?: PlayerProps;
   decay?: Decay;

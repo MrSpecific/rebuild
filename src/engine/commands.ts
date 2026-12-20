@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
 import { freeCraft } from "./freecraft";
@@ -638,6 +639,9 @@ const look: Handler = (s, me, args, ctx) => {
   if (t.kind === "item") {
     lines.push(...qualityDetails(t));
     if (t.radio) lines.push(radioStatus(t));
+    if (t.lamp) lines.push(lampDetails(t));
+    if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces extra cold hunger while worn.`);
+    if (t.trap) lines.push(`Trap: ${t.trap.armed ? "armed here" : "packed; deploy with set"}.`);
     if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
@@ -663,6 +667,7 @@ const inventory: Handler = (s, me) => {
   })).map((l) => `  ${l}`);
   const gearLines = gear.flatMap((g) => {
     const inside = s.contents(g.id);
+    if (!g.container) return [`  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (worn${g.attrs?.insulation ? `; insulation ${g.attrs.insulation}` : ""})`];
     const head = `  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (+${g.wearable!.carry} carry; ${s.carried(g.id).toFixed(1)}/${g.container?.capacity ?? 0} inside${g.wearable!.quick ? ", quick to reach" : ""}):`;
     return [head, ...(inside.length ? stackLabels(inside.map((i) => itemLabel(i))).map((l) => `      ${l}`) : ["      (empty)"])];
   });
@@ -715,6 +720,7 @@ const inspect: Handler = (s, me, args, ctx) => {
   const q = args.trim().replace(/^(?:is|are)\s+/i, "").replace(/[?!\.]+$/, "").replace(/^(?:the|a|an)\s+/i, "").trim();
   if (!q) return say("Inspect what? Try 'what is cetirizine?' or 'inspect knife'.", me);
   const nearby = s.find(q, [...carriedBy(s, me), ...visible(s, me)]);
+  if (nearby?.lamp && matchTier(nearby, q) >= 3 && carriedBy(s, me).includes(nearby) && !lightHere(s, ctx.now)) return say(`${capitalize(nearby.name)}\n${lampDetails(nearby)}`, me);
   if (nearby && matchTier(nearby, q) >= 3) return look(s, me, q, ctx, "look");
   const scene = findScenery(s, q);
   if (scene && matchTier(scene, q) >= 3) return lookScenery(s, me, scene);
@@ -725,9 +731,9 @@ const inspect: Handler = (s, me, args, ctx) => {
   const tied = hits.filter((x) => x.rank === best.rank);
   if (best.rank < 3 || tied.length > 1) return say(`Which item? ${tied.slice(0, 10).map((x) => x.item.name).join(", ")}. Try 'inspect <full name>'.`, me);
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
-  const action = item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
+  const action = item.lamp ? `light ${item.keywords[0]}` : item.trap ? `set ${item.keywords[0]}` : item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces extra cold hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
 };
 
 const hide: Handler = (s, me, args, { now }, verb) => {
@@ -1318,6 +1324,9 @@ const loot: Handler = (s, me, args, ctx) => {
 const use: Handler = (s, me, args, ctx) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return args.trim() ? say("You aren't carrying that.", me) : ask(me, "use", "Use what?");
+  if (i.lamp) return switchLamp(s, me, i, !i.lamp.on, ctx.now);
+  if (i.trap || i.template === "snare_kit") return setFieldTrap(s, me, args.trim(), ctx.now, ctx.realNow);
+  if (i.wearable) return wield(s, me, args, ctx, "wear");
   if (i.radio) return radioCommand(s, me, `#${i.id}`, ctx.now, ctx.realNow);
   if (i.medicine) return useMedicine(s, me, i, ctx.now);
   if (i.template === "bandage") return bandageWith(s, me, "", ctx, i);
@@ -1336,7 +1345,8 @@ const transmit: Handler = (s, me, args, ctx) => radioCommand(s, me, `say ${args}
 const terrain: Handler = (s, me) => say(environmentText(s.area, s.zones.find(z => z.id === s.area.zone)), me);
 const refill: Handler = (s, me, args, { now }) => {
   const item = s.find(args.trim(), carriedBy(s, me));
-  if (!item) return say("Refill which lighter? Carry it and some lighter fluid first.", me);
+  if (!item) return say("Refill which light or lighter? Carry it and the matching fuel or battery first.", me);
+  if (item.lamp) return refillLamp(s, me, item, now);
   const fuel = item.attrs?.refillWith;
   if (typeof fuel !== "string" || !item.durability) return say(`You can't refill ${item.name}.`, me);
   if (!Number(item.attrs?.worn ?? 0)) return say(`${capitalize(item.name)} is already full.`, me);
@@ -1743,6 +1753,8 @@ function wearGear(s: AreaState, me: Entity, i: Entity, now: number): Out {
   s.touch(i);
   s.touch(me);
   const w = i.wearable!;
+  if (!i.container) return new Out().to(me.id, `You put on ${i.name} ${SLOT_NAMES[slot]}.${i.attrs?.insulation ? ` Insulation: ${i.attrs.insulation}.` : ""}`)
+    .room(`${me.name} puts on ${i.name}.`, me.id).event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} put on ${i.name}` });
   return new Out().to(me.id, `You put on ${i.name} ${SLOT_NAMES[slot]}. (+${w.carry} carrying capacity, now ${s.capacity(me)}${w.holds ? `; it takes ${w.holdsLabel ?? "certain things"}` : ""}. 'stow <item>' to pack things into your gear.)`)
     .room(`${me.name} puts on ${i.name}.`, me.id)
     .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} put on ${i.name}` });
@@ -2903,6 +2915,7 @@ const lightCmd: Handler = (s, me, args, ctx, verb) => {
   if (AREA_WORDS.test(q)) return burnArea(s, me, ctx.now, ctx.realNow);
   const it = s.find(q, [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item")]);
   if (!it) return say(`You don't have "${q}" to light.`, me);
+  if (it.lamp) return switchLamp(s, me, it, true, ctx.now);
   return it.attrs?.torch ? lightTorch(s, me, it, ctx.now) : burnItem(s, me, it, ctx.now);
 };
 
@@ -2916,7 +2929,12 @@ const burnCmd: Handler = (s, me, args, ctx) => {
   return burnItem(s, me, it, ctx.now);
 };
 
-const douseCmd: Handler = (s, me, args, ctx) => douse(s, me, args, ctx.now);
+const douseCmd: Handler = (s, me, args, ctx) => {
+  const item = args.trim() ? s.find(args.trim(), [...carriedBy(s, me), ...s.here().filter(i => i.kind === "item")]) : undefined;
+  return item?.lamp ? switchLamp(s, me, item, false, ctx.now) : douse(s, me, args, ctx.now);
+};
+const setTrap: Handler = (s, me, args, ctx) => setFieldTrap(s, me, args.trim(), ctx.now, ctx.realNow);
+const disarmTrap: Handler = (s, me, args) => disarmFieldTrap(s, me, args.trim());
 const warmCmd: Handler = (s, me, _a, ctx) => warmUp(s, me, ctx.now);
 
 // ---------- Building ----------
@@ -3228,6 +3246,7 @@ export const COMMANDS: Record<string, Handler> = {
   drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
   throw: throwCmd, toss: throwCmd, hurl: throwCmd, chuck: throwCmd, lob: throwCmd,
   open: openClose, close: openClose, shut: openClose,
+  set: setTrap, deploy: setTrap, disarm: disarmTrap,
   build: craft, light: lightCmd, ignite: lightCmd, kindle: lightCmd,
   burn: burnCmd, torch: burnCmd, douse: douseCmd, extinguish: douseCmd, snuff: douseCmd, quench: douseCmd, warm: warmCmd,
   // Bookmarks and routes back to them (bookmarks.ts). Also wraps "go" so "go to <bookmark>" works.
@@ -3242,7 +3261,7 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
@@ -3261,6 +3280,8 @@ HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it
 const ITEM_TARGETS: Record<string, TargetKind> = {
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons",
   remove: "equipped", unwield: "equipped", eat: "edible", drink: "drinkable",
+  set: "traps", deploy: "traps", disarm: "armedTraps",
+  light: "lamps", ignite: "lamps", douse: "litLamps", extinguish: "litLamps",
 };
 
 /** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
@@ -3319,6 +3340,9 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
   const carried = handles(inventory, (e) => itemLabel(e) + (equipped(e) ? " (equipped)" : ""));
   // Number duplicates before filtering: "second jacket" must still resolve past an equipped first jacket.
   const carriedOptions = (accept: (e: Entity) => boolean) => carried.filter((_, i) => accept(inventory[i]!));
+  const lighting = [...inventory, ...s.here().filter(e => e.kind === "item")];
+  const lightOptions = handles(lighting, e => itemLabel(e));
+  const armedTraps = s.here().filter(e => e.trap?.armed);
   const wearable = (e: Entity): boolean => {
     if (!e.wearable) return !!e.armor && me.equipment?.armor !== e.id;
     const current = s.get(me.equipment?.gear?.[e.wearable.slot]);
@@ -3347,7 +3371,12 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     radioChannels: radioSet ? Array.from({ length: radioSet.channels }, (_, i) => ({ label: `Channel ${i + 1}${radioSet.channel === i + 1 ? " (current)" : ""}`, fill: String(i + 1) })) : [],
     radioPower: radioSet?.maxPowerW ? ["low", "high"].map(fill => ({ label: `${fill} power`, fill })) : [],
     radioMessages: [],
-    refillable: carriedOptions(e => !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0),
+    refillable: carriedOptions(e => !!e.lamp && e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) || !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0),
+    lamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp ? !e.lamp.on && e.lamp.charge > 0 : !!e.attrs?.torch && !e.attrs.lit; }),
+    litLamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp?.on || e.attrs?.lit || e.attrs?.fire; }),
+    traps: carriedOptions(e => e.template === "snare_kit" ? !!s.area.outdoor && !s.here().some(i => i.template === "snare" && i.attrs?.by === me.name)
+      : !!e.trap && !s.area.safe && !s.here().some(i => i.trap?.armed && i.trap.owner === me.id)),
+    armedTraps: handles(armedTraps, e => itemLabel(e)).filter((_, i) => armedTraps[i]!.trap!.owner === me.id),
     wearable: carriedOptions(wearable),
     equippable: carriedOptions(e => e.wearable ? wearable(e) : e.weapon ? weapon(e) : wearable(e)),
     weapons: carriedOptions(weapon),
@@ -3470,7 +3499,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 }
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
-const REVEALING_HANDLERS = new Set(["say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REVEALING_HANDLERS = new Set(["say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
@@ -3529,6 +3558,20 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     return injured(target.self ? me : s.find(target.q, here.filter(e => e.kind !== "item")))
       && [...held, ...here.filter(e => !e.fixed)].some(e => can(e, "medical"));
   }
+  if (h === setTrap) {
+    const item = s.find(q, held.filter(e => e.trap || e.template === "snare_kit"));
+    if (item?.template === "snare_kit") return !!s.area.outdoor && !s.here().some(e => e.template === "snare" && e.attrs?.by === me.name);
+    return !!item?.trap && !s.area.safe && (me.needs?.energy ?? 100) >= 5 && !s.here().some(e => e.trap?.armed && e.trap.owner === me.id);
+  }
+  if (h === disarmTrap) return !!s.find(q, s.here().filter(e => e.trap?.armed && e.trap.owner === me.id));
+  if (h === lightCmd || h === douseCmd) {
+    const item = s.find(q, [...held, ...here]);
+    if (item?.lamp) return h === lightCmd ? !item.lamp.on && item.lamp.charge > 0 : item.lamp.on;
+  }
+  if (h === refill) {
+    const item = s.find(q, held);
+    if (item?.lamp) return item.lamp.charge < 100 && !(item.lamp.flame && item.lamp.on) && s.countOf(me.id, item.lamp.refill) > 0;
+  }
   if (h === eat || h === use) {
     const item = s.find(q, held) ?? s.find(q, here.filter(e => !e.container && canTake(e)));
     if (!item || portionCount(item) <= 0) return false;
@@ -3537,6 +3580,9 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     if (h === eat) return curesOf(item, me, now).length > 0;
     if (item.template === "bandage") return injured(me);
     if (item.radio) return true;
+    if (item.lamp) return item.lamp.on || item.lamp.charge > 0;
+    if (item.wearable) return !isWorn(me, item);
+    if (item.trap || item.template === "snare_kit") return repeatApplicable(s, me, { ...action, line: `set ${q}` }, now);
     if (item.weapon || item.armor) return !Object.values(me.equipment ?? {}).includes(item.id);
     if (can(item, "fishing")) return !!s.area.tags?.includes("water");
     if (item.template !== "firewood") return false;

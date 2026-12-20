@@ -13,12 +13,14 @@ export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair" | "radio"
-  | "sharpen" | "gun_care" | "bow_care";
+  | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  clothing: { label: "clothing", doesWhat: "can be worn in a body slot; insulating layers reduce extra hunger from cold" },
+  trap: { label: "a field trap", doesWhat: "can be deployed with 'set <trap>' and recovered before triggering with 'disarm <trap>'" },
   radio: { label: "a radio", doesWhat: "receives broadcasts and, on transmitting sets, sends messages on shared channels" },
   blade: { label: "a blade", doesWhat: "cuts: skin and butcher carcasses, slash and stab" },
   pry: { label: "a prying tool", doesWhat: "pries things open" },
@@ -76,6 +78,9 @@ function implied(t: Template | Entity | undefined): Capability[] {
   if (t.weapon?.ranged) caps.push("ranged");
   if (t.armor) caps.push("armor");
   if (t.container) caps.push("container");
+  if (t.wearable && !t.container) caps.push("clothing");
+  if (t.lamp) caps.push("light");
+  if (t.trap) caps.push("trap");
   if (t.attrs?.pries) caps.push("pry");
   if (t.food) caps.push(t.food.drink || t.food.water > t.food.nutrition ? "drink" : "food");
   if (t.medicine) caps.push("medicine");
@@ -91,6 +96,7 @@ export function capsOf(e: Entity): Set<Capability> {
 }
 
 export function can(e: Entity, cap: Capability): boolean {
+  if (cap === "light" && e.lamp) return e.lamp.on && e.lamp.charge > 0;
   if (cap === "ignite" && e.attrs?.refillWith && Number(e.attrs.worn ?? 0) >= (e.durability ?? Infinity)) return false;
   return capsOf(e).has(cap);
 }

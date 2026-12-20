@@ -14,6 +14,8 @@ import type { Entity } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
 import { advanceFire, campfireHere } from "./fire";
 import { advanceStructures, shelterHere } from "./building";
+import { coldProtection } from "./carry";
+import { advanceLamp } from "./portable-gear";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -46,7 +48,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     }
     const w = state.weather;
     if (w && state.area.outdoor) {
-      if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= cfg.weather.coldHungerMult;
+      if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= 1 + (cfg.weather.coldHungerMult - 1) * (1 - coldProtection(state, e));
       if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= cfg.weather.hotThirstMult;
     }
     const before = { ...e.needs };
@@ -276,6 +278,7 @@ export function advance(state: AreaState, now: number): Out {
   // Top-level and nested entities alike (corpses inside nothing, items in corpses).
   for (const e of [...state.entities.values()]) {
     if (!state.entities.has(e.id)) continue; // removed by an earlier step (decayed away)
+    if (e.lamp) advanceLamp(state, e, now, out);
     if (now - e.updatedAt < MINUTE && !e.decay) continue;
     advanceEntity(state, e, now, out);
   }

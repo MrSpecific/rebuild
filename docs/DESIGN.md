@@ -390,6 +390,11 @@ encounters, and generated regions from real places (section 11).
 
 ### 7.5 Items, crafting and trade
 
+The [expedition gear catalog](EXPEDITION-GEAR.md) adds clothing slots with
+cold-weather insulation, more body armor, recipe components, persistent portable
+lights, and single-use NPC combat traps. Lighting and trap state survive saves;
+traders gain the expanded catalog without resetting depleted stock.
+
 Inventory has a weight limit (60 + 3 x strength, plus worn bag bonuses): a
 starting character with 12 strength can carry 96 weight units. Weapons and armour are
 equipped with `wield` and `wear`. Stackable items (scrap, ammo) merge. Recipes

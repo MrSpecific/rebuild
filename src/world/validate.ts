@@ -171,6 +171,11 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const [id, t] of Object.entries(TEMPLATES)) {
     for (const drop of t.npc?.loot ?? []) if (TEMPLATES[drop]?.kind !== "item") issues.push(`NPC ${id} drops unknown item ${drop}`);
     if (t.kind !== "item") continue;
+    if (t.lamp) {
+      const lamp = t.lamp;
+      if (!TEMPLATES[lamp.refill]?.item || TEMPLATES[lamp.refill]?.item?.qty === undefined) issues.push(`item ${id} has unknown or non-stackable light refill ${lamp.refill}`);
+      if (!Number.isFinite(lamp.hours) || lamp.hours <= 0 || !Number.isFinite(lamp.charge) || lamp.charge < 0 || lamp.charge > 100) issues.push(`item ${id} has invalid light capacity`);
+    }
     if (t.radio) {
       const r = t.radio;
       if (!Number.isInteger(r.channels) || r.channels < 1 || !Number.isInteger(r.channel) || r.channel < 1 || r.channel > r.channels
