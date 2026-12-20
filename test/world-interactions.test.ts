@@ -34,7 +34,9 @@ describe("interacting with what the world describes", () => {
   ] as const)("%s: %s yields finite, shared supplies", (id, command, look, template, qty, after) => {
     const { s, a, run } = setup(id);
     const before = s.countOf(a.id, template);
-    expect(run(command)).toContain("You get");
+    expect(run(command)).toContain("collect all");
+    expect(s.countOf(a.id, template)).toBe(before);
+    run("collect all");
     expect(s.countOf(a.id, template)).toBe(before + qty);
     expect(run(look)).toContain(after);
     expect(run(command)).toContain("nothing more");
@@ -64,6 +66,7 @@ describe("interacting with what the world describes", () => {
     expect(run("open trunk")).toContain("You need a prying tool");
     s.give(a, "crowbar", NOW);
     expect(run("use crowbar on trunk")).toContain("coil of rope");
+    run("collect all");
     expect(s.countOf(a.id, "rope")).toBe(1);
     expect(run("look in boot")).toContain("forced open and emptied");
     expect(run("search trunk")).toContain("nothing more");
@@ -74,6 +77,7 @@ describe("interacting with what the world describes", () => {
     const { s, a, run } = setup(def);
     s.give(a, "crowbar", NOW);
     expect(run("pry pallet")).toContain("two sound planks");
+    run("collect all");
     expect(s.countOf(a.id, "plank")).toBe(2);
     expect(run("look at pallets")).toContain("boards have been salvaged");
     expect(run("salvage boards")).toContain("nothing more");
@@ -85,6 +89,7 @@ describe("interacting with what the world describes", () => {
     expect(run("get grain")).toContain("You take");
     expect(s.countOf(a.id, "grain")).toBe(1);
     expect(run("search sacks")).toContain("two handfuls");
+    run("collect all");
     expect(s.countOf(a.id, "grain")).toBe(3);
   });
 
@@ -96,6 +101,7 @@ describe("interacting with what the world describes", () => {
   it("lets you name the bridge locker rather than its surrounding tower", () => {
     const { s, a, run } = setup("pdx_burnside_bridge");
     expect(run("open locker")).toContain("machine oil");
+    run("collect all");
     expect(s.countOf(a.id, "oil_can")).toBe(1);
     expect(run("search tower")).toContain("nothing more");
     expect(s.countOf(a.id, "oil_can")).toBe(1);
@@ -105,6 +111,7 @@ describe("interacting with what the world describes", () => {
     const { s, a, run } = setup("pdx_hawthorne_bridge");
     expect(run("look at booth")).toContain("operator's booth");
     expect(run("climb ladder")).toContain("You climb the tower ladder");
+    run("collect all");
     expect(s.countOf(a.id, "wire")).toBe(2);
   });
 

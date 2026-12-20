@@ -39,10 +39,10 @@ describe("find it, then use it", () => {
     expect(msg).toContain("'find wood'");
   });
 
-  it("find wood, build fire, cook: wood found goes in your pack and counts", () => {
+  it("find wood, build fire, cook: chosen wood goes in your pack and counts", () => {
     const { s, a, run, pass, count } = setup("fields");
     for (let i = 0; i < 60 && count("firewood") + count("plank") < 2; i++) {
-      run("find wood");
+      run("find wood"); run("collect all");
       pass(30);
     }
     expect(count("firewood") + count("plank")).toBeGreaterThanOrEqual(2);
@@ -85,7 +85,7 @@ describe("find it, then use it", () => {
     expect(run("pry boxcar")).toMatch(/You need .*pry/i);
     let found = false;
     for (let i = 0; i < 80 && !found; i++) {
-      run("find metal");
+      run("find metal"); run("collect all");
       pass(30);
       found = s.contents(a.id).some((e) => /pry/.test(JSON.stringify(e.attrs?.tags ?? [])));
     }

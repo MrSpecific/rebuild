@@ -74,6 +74,9 @@ describe("searching", () => {
     expect(tick(s, T0, T0 + 5_000).messages.length).toBe(0);
     const done = tick(s, T0, T0 + 21_000).messages.map((m) => plain(m.text)).join("\n");
     expect(done).toMatch(/find/);
+    expect(s.contents(a.id).length).toBe(before);
+    expect(a.player!.lootOffer?.choices.length).toBeGreaterThan(0);
+    run(s, a, "collect all");
     expect(s.contents(a.id).length).toBeGreaterThan(before);
     expect(a.attrs?.searching).toBeUndefined();
   });

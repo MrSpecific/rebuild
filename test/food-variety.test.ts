@@ -79,7 +79,7 @@ describe("a varied pantry", () => {
       for (let n = 0; n < 10; n++) {
         doSearch(s, a, { target: { kind: "resource", id: "food" } }, NOW);
       }
-      for (const item of s.contents(a.id)) {
+      for (const item of s.here().filter(e => e.kind === "item")) {
         expect(item.food!.nutrition).toBeGreaterThan(0);
         found.add(item.template!);
       }
@@ -96,6 +96,7 @@ describe("a varied pantry", () => {
     expect(run("search around")).toContain("You find");
     expect(left(s, "tier:easy", NOW)).toBe(3);
     for (let i = 0; i < 3; i++) run("find food");
+    run("collect all");
     expect(s.contents(a.id)).toHaveLength(6);
     expect(run("find food")).toContain("picked this place clean");
     expect(run("find soup")).toContain("picked this place clean");
@@ -107,6 +108,7 @@ describe("a varied pantry", () => {
     const { s, a, run } = setup();
     expect(run("find sardines")).toContain("tin of sardines");
     expect(run("find beans")).toContain("can of beans");
+    run("collect all");
     expect(s.countOf(a.id, "canned_sardines")).toBe(1);
     expect(s.countOf(a.id, "canned_food")).toBe(1);
     const empty = setup({ ...pantry, finds: { easy: ["scrap"], medium: [], hard: [] } });
@@ -119,6 +121,7 @@ describe("a varied pantry", () => {
     for (const e of s.here()) if (e.npc) s.remove(e.id);
     expect(run("harvest potatoes")).toContain("replant a sprouting piece");
     expect(run("dig potatoes")).toContain("Leave the young plants to grow");
+    run("collect all");
     expect(s.countOf(a.id, "potato")).toBe(1);
     expect(run("cook potato")).toContain("You need a fire");
     expect(s.countOf(a.id, "potato")).toBe(1);

@@ -462,6 +462,15 @@ In the Overgrown Fields: `hunt deer` tracks one down and strikes from cover; the
   attacks that selected enemy. `target clear` clears the selection.
 - `take second carcass`, `take all rags`, `drag carcass west`, `throw rag north`, `open backpack`.
   Heavy things suggest dragging; identical things stack in listings.
+- Searches, scenery discoveries, observation finds, and defeated enemies open a pickup panel.
+  `loot <corpse>` / `search <container>` also open it; bare `get` offers loose items nearby.
+  Check individual items and tap **Take selected**, **Take all**, or **Take none**.
+  Each row shows contents, description, source and weight, with your current carrying limit.
+  Keyboard-only play uses `collect 1, 3`, `collect all`, or `collect none`.
+  Unclaimed items stay on the ground or in their container. Pickup checks current access and
+  capacity, so another player's pickup, a locked container, travel, or an old tap cannot take
+  the wrong item. Heavy items remain available after a partial pickup. Explicit commands such
+  as `get beans` and `get all from corpse` still take the items you named directly.
 - NPCs have looks and sometimes names: `attack tall raider`, `talk to Wren`.
 - Output is colour-coded (Theme button for light/dark). Tab fills a "Did you mean" suggestion,
   or completes commands and names here; press it again to cycle.

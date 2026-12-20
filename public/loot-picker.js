@@ -1,7 +1,7 @@
 /** Selection is local; the server owns item identity, location, capacity and pickup. */
 export class LootSelection {
   constructor() { this.view = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.busy = false; }
-  connection(connected) { this.connected = connected; if (!connected) this.fresh = false; }
+  connection(connected) { if (this.connected !== connected || !connected) this.fresh = false; this.connected = connected; }
   update(view) {
     this.view = view;
     this.selected = new Set([...this.selected].filter(id => view?.items.some(item => item.id === id)));
@@ -11,9 +11,9 @@ export class LootSelection {
     if (!this.view?.items.some(item => item.id === id)) return;
     if (selected) this.selected.add(id); else this.selected.delete(id);
   }
-  blocked() { return !this.connected || !this.fresh || this.busy || !this.view?.canTake; }
+  blocked(mode) { return !this.connected || !this.fresh || this.busy || !this.view || mode !== "none" && !this.view.canTake; }
   command(mode) {
-    if (this.blocked() || !["all", "none", "selected"].includes(mode)) return;
+    if (this.blocked(mode) || !["all", "none", "selected"].includes(mode)) return;
     const ids = this.view.items.filter(item => this.selected.has(item.id)).map(item => item.id);
     if (mode === "selected" && !ids.length) return;
     this.busy = true;
@@ -28,7 +28,7 @@ export function mountLootPicker(root, send) {
   const renderControls = () => {
     const blocked = state.blocked();
     for (const check of checks) check.disabled = blocked;
-    for (const [button, mode] of buttons) button.disabled = blocked || mode === "selected" && !state.selected.size;
+    for (const [button, mode] of buttons) button.disabled = state.blocked(mode) || mode === "selected" && !state.selected.size;
     if (summary) {
       const weight = state.view.items.filter(i => state.selected.has(i.id)).reduce((n, i) => n + i.weight, 0);
       summary.textContent = `${state.selected.size} selected · ${Math.round(weight * 10) / 10} weight`;

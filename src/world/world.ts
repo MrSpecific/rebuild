@@ -124,7 +124,7 @@ const OLD_TOWN: AreaDef[] = [
         actions: [{
           verbs: ["open", "pry", "search", "force"], label: "Pry open the stuck trunk", needs: { item: "pry" }, once: "area",
           give: { template: "rope" }, set: { trunk: "searched" },
-          text: "You force the latch with {tool}. Under a rotten spare tyre you find a coil of rope, still dry enough to use, and take it.",
+          text: "You force the latch with {tool}. Under a rotten spare tyre you find a coil of rope, still dry enough to use. You set it beside the trunk.",
           room: "{name} forces open a car trunk.",
         }],
       },
@@ -145,7 +145,7 @@ const OLD_TOWN: AreaDef[] = [
         actions: [{
           verbs: ["search", "open", "rummage", "pull"], label: "Search the drawer under the counter", once: "area",
           give: { template: "bandage", qty: 2 }, set: { counter: "searched" },
-          text: "You shift the fallen shelf and pull out the drawer. Two sealed bandages have stayed dry at the back; you take them, leaving the damp packaging.",
+          text: "You shift the fallen shelf and pull out the drawer. Two sealed bandages have stayed dry at the back. You set them aside from the damp packaging.",
           room: "{name} searches beneath the pharmacy counter.",
         }],
       },
@@ -377,7 +377,7 @@ const RIVERSIDE: AreaDef[] = [
             verbs: ["search", "loot", "rummage", "open"], label: "Take supplies from the relief cars", when: "relief=open",
             notYet: "The doors are wired shut. You'd need something to cut the wire.",
             give: [{ template: "canned_peaches" }, { template: "crackers" }], once: "player",
-            text: "You fill your arms from the cartons: a tin of peaches and a sealed packet of oat crackers, stamped with a date years gone.",
+            text: "You sort through the cartons and find a tin of peaches and a sealed packet of oat crackers, stamped with a date years gone.",
             room: "{name} takes supplies from the relief cars.",
           },
         ],
@@ -760,7 +760,7 @@ const INTERSTATE: AreaDef[] = [
       actions: [{
         verbs: ["search", "open", "unwrap", "rummage", "loot"], label: "Search the pallet cartons", once: "area",
         give: [{ template: "canned_soup" }, { template: "canned_peaches" }], set: { pallets: "searched" },
-        text: "You peel back the wrapping and pull out the last intact carton. A can of vegetable soup and a tin of peaches are still sound; you take them and leave the spoiled tins.",
+        text: "You peel back the wrapping and pull out the last intact carton. A can of vegetable soup and a tin of peaches are still sound. You set them beside the spoiled tins.",
         room: "{name} searches the trailer's pallet cartons.",
       }],
     }],

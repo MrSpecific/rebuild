@@ -176,13 +176,14 @@ describe("partial contents and discovery", () => {
     const { s, a } = setup(1, { ...camp, tags: ["loot:alcohol", "lit"], finds: { easy: [], medium: [], hard: ["bourbon"] } });
     a.stats!.wits = 60;
     const out = doSearch(s, a, { target: { kind: "item", id: "bourbon" } }, NOW);
-    expect(s.held(a.id)[0]!.portions!.remaining).toBe(7);
+    expect(s.here().find(e => e.template === "bourbon")!.portions!.remaining).toBe(7);
     expect(out.messages.map((m) => plain(m.text)).join(" ")).toContain("7/8 servings");
     expect(resourcesOf(s.area)).not.toContain("food");
     const pharmacy = setup(20, { ...camp, tags: ["loot:medical", "lit"] });
     pharmacy.s.rng.pick = (xs) => xs.find((x) => (x as { template?: string }).template === "ibuprofen") ?? xs[0];
     doSearch(pharmacy.s, pharmacy.a, { target: { kind: "resource", id: "medicine" } }, NOW);
-    expect(pharmacy.s.countOf(pharmacy.a.id, "ibuprofen")).toBe(1);
+    expect(pharmacy.s.here().filter(e => e.template === "ibuprofen")).toHaveLength(1);
+    expect(pharmacy.s.countOf(pharmacy.a.id, "ibuprofen")).toBe(0);
   });
 
   it("stocks every new supply and adds it to old traders without refilling sold-out wares", () => {

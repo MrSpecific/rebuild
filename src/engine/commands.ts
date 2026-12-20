@@ -1456,7 +1456,8 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
 }
 
 const take: Handler = (s, me, args, ctx) => {
-  if (me.player?.lootOffer?.area === s.area.id && /^(all|none)$/i.test(args.trim())) return collect(s, me, args, ctx, "collect");
+  if (me.player?.lootOffer?.area === s.area.id && /^(all|none)$/i.test(args.trim())
+    && (args.trim().toLowerCase() === "none" || me.player.lootOffer.choices.some(c => offeredItem(s, me, c)))) return collect(s, me, args, ctx, "collect");
   const { now } = ctx;
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
@@ -1509,6 +1510,8 @@ const take: Handler = (s, me, args, ctx) => {
 const collect: Handler = (s, me, args, ctx) => {
   const token = /^@(\S+)\s+(.*)$/.exec(args.trim());
   const q = (token ? token[2]! : args).trim().toLowerCase();
+  // Preserve the old 'collect wood' synonym alongside numbered pickup choices.
+  if (!token && q && !/^(all|none|[\d,\s]+)$/.test(q)) return take(s, me, args, ctx, "take");
   const offer = me.player?.lootOffer;
   if (!offer || offer.area !== s.area.id || token && token[1] !== offer.id) return say("Those pickup choices are no longer available. Search or loot again to see what's here.", me);
   if (q === "none") {
@@ -1517,14 +1520,22 @@ const collect: Handler = (s, me, args, ctx) => {
   }
   const choices = q === "all" ? offer.choices : q.split(/[\s,]+/).map(part => token ? offer.choices.find(c => c.id === part) : offer.choices[Number(part) - 1]);
   if (!choices.length || choices.some(c => !c)) return say("Choose item numbers, like 'collect 1, 3', or 'collect all' / 'collect none'.", me);
-  const out = new Out(), taken: string[] = [];
+  const out = new Out(), groups = new Map<string, { source?: Entity; taken: string[] }>();
   for (const choice of new Set(choices)) {
     const item = offeredItem(s, me, choice!);
     if (!item) { out.to(me.id, "One of those items is no longer available."); continue; }
     const source = choice!.from ? s.get(choice!.from) : undefined;
-    if (takeOne(s, me, item, source, out, ctx.now, taken) && source?.equipment) s.unequipIfNeeded(source.id, item.id);
+    const group = groups.get(source?.id ?? "") ?? { source, taken: [] };
+    groups.set(source?.id ?? "", group);
+    if (takeOne(s, me, item, source, out, ctx.now, group.taken)) {
+      reveal(s, me);
+      if (source?.equipment) s.unequipIfNeeded(source.id, item.id);
+    }
   }
-  if (taken.length) out.to(me.id, `You take:\n${taken.map(name => `- ${name}`).join("\n")}`);
+  for (const { source, taken } of groups.values()) if (taken.length) {
+    out.to(me.id, `${source ? `From ${source.name}, you find and take:` : "You take:"}\n${taken.map(name => `- ${name}`).join("\n")}`);
+    out.room(`${me.name} takes ${taken.join(", ")}${source ? ` from ${source.name}` : ""}.`, me.id);
+  }
   // Keep original numbering for any remaining items. Capacity failures can be retried after making room.
   if (!offer.choices.some(c => offeredItem(s, me, c))) delete me.player!.lootOffer;
   s.touch(me);
@@ -3555,7 +3566,9 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
-  const scene = /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
+  const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|\d)[\s\S]*)?$/i.test(input)
+    || !!me.player?.lootOffer && /^(?:take|get)\s+(?:all|none)$/i.test(input);
+  const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {
       reveal(s, me);
@@ -3577,7 +3590,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
 
   if (["wait", "wake", "stand", "z"].includes(verb) && !isAwake(me, ctx.now) && isAlive(me)) return say(downedHelp(s, me, ctx.now), me);
   if (verb === "wait" || verb === "z") return say(varyLine(s, me, "wait", ["You wait a moment.", "You wait, watching what happens around you.", "You pause and listen.", "You let a little time pass.", "You stay where you are and take stock."]), me);
-  if (!FREE_WHEN_DOWN.has(verb)) {
+  const dismissPickup = verb === "collect" && /^(?:@\S+\s+)?none$/i.test(args.trim());
+  if (!FREE_WHEN_DOWN.has(verb) && !dismissPickup) {
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);
   }

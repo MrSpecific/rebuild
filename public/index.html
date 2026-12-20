@@ -331,9 +331,11 @@
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
   #lootPicker { flex: none; padding: .6rem; border-top: 1px solid var(--accent); background: var(--panel); }
+  #lootPicker:not([hidden]) { display: flex; flex-direction: column; max-height: 42dvh; }
+  #lootPicker > :not(.loot-items) { flex: none; }
   #lootPicker h2 { font: inherit; font-weight: bold; margin: 0 0 .3rem; }
   #lootPicker p { font-size: .8rem; color: var(--dim); margin: .3rem 0; }
-  .loot-items { max-height: min(24dvh, 240px); overflow-y: auto; overscroll-behavior: contain; }
+  .loot-items { min-height: 0; max-height: min(24dvh, 240px); overflow-y: auto; overscroll-behavior: contain; }
   .loot-item { display: flex; gap: .65rem; align-items: flex-start; min-height: 44px; padding: .5rem .2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
   .loot-item input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
   .loot-item strong, .loot-item small { display: block; overflow-wrap: anywhere; }
@@ -357,6 +359,7 @@
   #attackAgain { min-width: 100px !important; background: var(--c-bad) !important; color: var(--bg) !important; font-weight: bold !important; }
   #repeatAction { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   #actionHint { color: var(--dim); font-size: .75rem; margin: .25rem 0 0; }
+  #actionHint:empty { display: none; }
   #recentActions { display: flex; gap: .4rem; overflow-x: auto; padding-top: .35rem; }
   #recentActions button { flex: none; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -559,7 +562,7 @@
         <button id="recentToggle" type="button" aria-expanded="false" aria-controls="recentActions">Recent</button>
       </div>
       <div id="recentActions" class="hidden" aria-label="Recent actions"></div>
-      <p id="actionHint">Each tap performs one action.</p>
+      <p id="actionHint"></p>
     </section>
     <div id="quick" class="quick" role="toolbar" aria-label="Quick actions"></div>
     <section id="trade" hidden role="dialog" aria-label="Trade"></section>
@@ -1220,8 +1223,8 @@
     $("actionHint").textContent = !c.connected ? "Reconnect to use actions." : !c.fresh ? "Waiting for current actions…" : c.busy ? "Waiting for your action…"
       : !c.canAct ? "Actions unavailable while incapacitated or bound."
       : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
-      : target ? `${target.name} · HP ${target.hp}/${target.maxHp} · One attack per tap.`
-      : c.combatVisible() && c.chosen ? "Choose another target to attack. Each tap performs one action." : "Each tap performs one action.";
+      : target ? `${target.name} · HP ${target.hp}/${target.maxHp}`
+      : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
   }
   function sendAction(action) {
     if (!action) return;

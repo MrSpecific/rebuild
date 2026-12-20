@@ -63,7 +63,7 @@ export const SOUTHWEST: AreaDef[] = [
     scenery: [
       { name: "the logbook", keywords: ["logbook", "log", "desk", "book"], desc: "A maintenance logbook, its last entries in a shaky hand.", read: "LAST ENTRY: Grid down 3rd day. Generator fuel out. Switching off. If anyone reads this, the backup batteries are under the floor panel by the door. Good luck." },
       { name: "the floor panel", keywords: ["panel", "floor", "batteries", "hatch"], desc: "A steel panel in the floor by the door, held by four bolts.",
-        actions: [{ verbs: ["pry", "open"], label: "Pry up the floor panel", needs: { item: "pry" }, text: "The panel comes up with a screech. Underneath: a cable bundle and a box of old batteries, most dead. You take the wire.", give: { template: "wire", qty: 3 }, once: "area", every: 72 }] },
+        actions: [{ verbs: ["pry", "open"], label: "Pry up the floor panel", needs: { item: "pry" }, text: "The panel comes up with a screech. Underneath: a cable bundle and a box of old batteries, most dead. You pull the usable wire free and set it aside.", give: { template: "wire", qty: 3 }, once: "area", every: 72 }] },
       { name: "the transmitters", keywords: ["transmitters", "racks", "equipment", "cables"], desc: "Racks of grey boxes with dead lights. The copper inside is worth something to someone." },
     ],
     finds: { easy: ["wire", "scrap"], medium: ["pdx_vacuum_tube", "filter_cartridge", "duct_tape"], hard: ["flashlight", "generator"] },

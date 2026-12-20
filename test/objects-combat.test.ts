@@ -52,7 +52,8 @@ describe("picking things up and moving them", () => {
     const scrap = s.spawn("scrap", { in: corpse.id }, T0); scrap.item!.qty = 3;
     const food = s.spawn("trail_mix", { in: corpse.id }, T0);
     const pipe = s.spawn("pipe", { in: corpse.id }, T0);
-    const result = handle(s, a.id, command, ctx());
+    const offered = handle(s, a.id, command, ctx());
+    const result = command === "get all from corpse" ? offered : handle(s, a.id, "collect all", ctx());
     const message = seen(s, result, a.id);
     expect(message).toContain(`From ${corpse.name}, you find and take:\n- 3 scrap\n- ${food.name}\n- ${pipe.name}`);
     expect(message.split(corpse.name)).toHaveLength(2);
@@ -68,7 +69,8 @@ describe("picking things up and moving them", () => {
     for (const item of s.contents(corpse.id)) s.remove(item.id);
     const heavy = s.spawn("pipe", { in: corpse.id }, T0); heavy.item!.weight = 10000;
     const food = s.spawn("trail_mix", { in: corpse.id }, T0);
-    const result = handle(s, a.id, "loot corpse", ctx());
+    handle(s, a.id, "loot corpse", ctx());
+    const result = handle(s, a.id, "collect all", ctx());
     const message = seen(s, result, a.id);
     expect(message).toContain(`you find and take:\n- ${food.name}`);
     expect(message).not.toContain(`- ${heavy.name}`);

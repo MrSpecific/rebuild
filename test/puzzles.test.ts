@@ -35,6 +35,7 @@ describe("the rail yard points puzzle", () => {
     expect(run(box, a, "pull lever")).toContain("won't budge");
     expect(run(box, a, "oil levers")).toMatch(/oil or grease/);
     expect(run(box, a, "scoop grease")).toContain("lump of stiff black grease");
+    run(box, a, "collect all");
     expect(run(box, a, "use grease on levers")).toContain("rust bleeds orange");
     expect(run(box, a, "look")).toContain("glisten with fresh grease");
     const o = go(box, a, "pull lever");
@@ -58,7 +59,8 @@ describe("the rail yard points puzzle", () => {
     expect(run(s, a, "search cars")).toContain("wired shut");
     s.give(a, "knife", T0);
     expect(run(s, a, "cut wire")).toContain("doors swing open");
-    expect(run(s, a, "search cars")).toContain("fill your arms");
+    expect(run(s, a, "search cars")).toContain("sort through the cartons");
+    run(s, a, "collect all");
     expect(s.countOf(a.id, "canned_peaches")).toBe(1);
     expect(s.countOf(a.id, "crackers")).toBe(1);
     expect(run(s, a, "search cars")).toContain("already");
@@ -108,6 +110,7 @@ describe("the sealed boxcar's relief crates", () => {
     expect(run(s, b, "look")).not.toContain("still nailed shut");
     expect(run(s, b, "look inside crate")).toContain("intact tins");
     expect(run(s, b, "search crates")).toContain("vegetable soup and sardines");
+    run(s, b, "collect all");
     expect(s.countOf(b.id, "canned_soup")).toBe(1);
     expect(s.countOf(b.id, "canned_sardines")).toBe(1);
     expect(run(s, a, "loot crate")).toContain("nothing more");
@@ -183,6 +186,7 @@ describe("chained scenery interactions", () => {
     const inside = area(transfer!.to);
     const arrived = inside.receive(JSON.parse(JSON.stringify(s.extract(a.id))))!;
     expect(run(inside, arrived, "search trailer")).toContain("vegetable soup");
+    run(inside, arrived, "collect all");
     expect(inside.countOf(arrived.id, "canned_soup")).toBe(1);
     expect(inside.countOf(arrived.id, "canned_peaches")).toBe(1);
     expect(run(inside, arrived, "search pallets")).toContain("nothing more");
@@ -223,6 +227,7 @@ describe("chained scenery interactions", () => {
     const s = area("signal_box"); const a = player(s);
     expect(run(s, a, "pull lever")).toContain("won't budge");
     run(s, a, "scoop grease");
+    run(s, a, "collect all");
     expect(run(s, a, "oil levers")).toContain("1) Pull lever No. 3");
     expect(run(s, a, "1")).toContain("No. 3 comes over");
     const repeated = go(s, a, "pull lever");

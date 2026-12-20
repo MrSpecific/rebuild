@@ -52,7 +52,7 @@ describe("repeat actions and stable combat targets", () => {
     const box = s.spawn("backpack", { area: s.area.id }, NOW);
     box.container = { capacity: 100 };
     s.spawn("rag", { in: box.id }, NOW);
-    run("search backpack");
+    run("search backpack"); run("collect all");
     expect(recent(s, a)).not.toContain("search backpack");
     s.spawn("rag", { in: box.id }, NOW);
     expect(recent(s, a)).toContain("search backpack");

@@ -241,6 +241,7 @@ describe("items", () => {
     const before = s.contents(a.id).length;
     expect(seen(s, handle(s, a.id, "search", ctx()), a.id)).toContain("1) Quick look around");
     handle(s, a.id, "1", ctx());
+    handle(s, a.id, "collect all", ctx());
     expect(s.contents(a.id).length).toBeGreaterThan(before);
     let last = "";
     for (let i = 0; i < 12; i++) { a.needs!.energy = 100; last = seen(s, handle(s, a.id, "search around", ctx(T0 + MINUTE)), a.id); }
@@ -638,6 +639,7 @@ describe("hunting, butchering, cooking, fishing", () => {
       now += 2000;
     }
     handle(s, a.id, "loot carcass", ctx(now));
+    handle(s, a.id, "collect all", ctx(now));
     expect(s.countOf(a.id, "jerky")).toBe(1);
     a.needs!.hunger = 50;
     handle(s, a.id, "use jerky", ctx(now));

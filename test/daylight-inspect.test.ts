@@ -54,6 +54,7 @@ describe("a shared day and night cycle", () => {
     const day = setup(area, DAY), night = setup(area, NIGHT);
     day.s.rng = scripted([15]); night.s.rng = scripted([15]);
     doSearch(day.s, day.a, {}, DAY); doSearch(night.s, night.a, {}, NIGHT);
+    day.run("collect all"); night.run("collect all");
     expect(day.s.countOf(day.a.id, "bandage")).toBe(2); // starter plus search
     expect(night.s.countOf(night.a.id, "bandage")).toBe(1);
     const trial = (now: number, sense: "perception" | "hearing") => {

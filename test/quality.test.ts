@@ -74,12 +74,15 @@ describe("level-based discoveries", () => {
   it("improves search tiers without changing locality or ignoring depleted pools", () => {
     const low = setup(1, scripted([13])), high = setup(20, scripted([13]));
     doSearch(low.s, low.a, {}, NOW);
+    low.run("collect all");
     doSearch(high.s, high.a, {}, NOW);
+    high.run("collect all");
     expect(low.s.countOf(low.a.id, "crackers")).toBe(1);
     expect(high.s.countOf(high.a.id, "knife")).toBe(1);
     expect(high.s.contents(high.a.id)[0]!.quality).toMatchObject({ tier: "fine", level: 20, source: "search" });
     expect(high.s.pools["tier:hard"]).toBe(0);
     doSearch(high.s, high.a, {}, NOW);
+    high.run("collect all");
     expect(high.s.countOf(high.a.id, "knife")).toBe(1);
     expect(high.s.countOf(high.a.id, "crackers")).toBe(1);
     expect(high.s.countOf(high.a.id, "pistol")).toBe(0);
@@ -89,6 +92,7 @@ describe("level-based discoveries", () => {
     const { s, a } = setup(20, scripted([1]));
     a.stats!.wits = 60;
     doSearch(s, a, { target: { kind: "item", id: "knife" } }, NOW);
+    handle(s, a.id, "collect all", { now: NOW, realNow: NOW });
     const knife = s.held(a.id).find((e) => e.template === "knife")!;
     expect(knife.quality!.tier).toBe("legendary");
     const scrap = s.give(a, "scrap", NOW, 4);
@@ -122,6 +126,7 @@ describe("level-based discoveries", () => {
     run("look in corpse", b);
     expect(JSON.stringify(reward)).toBe(before);
     run("loot corpse", b);
+    run("collect all", b);
     expect(s.get(reward.id)!.loc.in).toBe(b.id);
     expect(s.get(reward.id)!.quality!.level).toBe(10);
   });

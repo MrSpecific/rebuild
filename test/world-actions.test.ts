@@ -154,10 +154,10 @@ describe("watching the surroundings", () => {
     me.player!.xp = s.config.xp.perLevel * 19; s.interactionClock.encounter = NOW;
     const template = JSON.stringify(TEMPLATES.backpack); s.rng = rng([0]);
     const result = run("observe"); const item = s.here().find(e => e.template === "backpack")!;
-    expect(text(result)).toContain("haven't picked it up"); expect(text(result)).toContain("1) Pick up");
+    expect(text(result)).toContain("haven't picked it up"); expect(text(result)).toContain("collect all");
     expect(item.quality?.level).toBe(20); expect(item.quality?.source).toBe("search");
     expect(s.countOf(me.id, "backpack")).toBe(0); expect(s.pools["tier:hard"]).toBe(0);
-    const grade = structuredClone(item.quality); expect(text(run("1"))).toContain("You take");
+    const grade = structuredClone(item.quality); expect(text(run("collect 1"))).toContain("You take");
     expect(s.get(item.id)!.quality).toEqual(grade); expect(s.countOf(me.id, "backpack")).toBe(1);
     const other = newPlayer(s, "Bo", NOW); login(s, other.id, NOW);
     handle(s, other.id, "observe", { now: NOW, realNow: NOW });
