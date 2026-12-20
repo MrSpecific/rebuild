@@ -30,7 +30,7 @@ export const SOUTHEAST: AreaDef[] = [
       { name: "the barricades", keywords: ["barricades", "barricade", "ends"], desc: "Buses parked across both ends of the boulevard, with a gate cut through each and someone always watching it." },
     ],
     views: { east: "Mount Tabor's wooded cone at the end of the street.", west: "The boulevard running downhill toward the river and the downtown towers." },
-    finds: { easy: ["rag", "paper", "scrap"], medium: ["canned_food", "rope", "matches"], hard: ["lighter", "backpack"] },
+    finds: { easy: ["rag", "paper", "scrap"], medium: ["canned_food", "canned_peaches", "rope", "matches"], hard: ["lighter", "backpack"] },
   }),
   pdx(Z, 45.5122, -122.6295, {
     id: "pdx_bagdad", name: "The Bagdad Theater", outdoor: false, safe: true,
@@ -44,7 +44,7 @@ export const SOUTHEAST: AreaDef[] = [
         actions: [{ verbs: ["use", "push"], label: "Pedal the projector bikes", check: { stat: "end", dc: 10, fail: "You pedal until your legs burn, but the lamp only flickers." }, text: "You pedal hard. The lamp flares, the reel turns, and an old film flickers across the screen. Everybody in the house cheers.", room: "{name} pedals the projector bikes, and the screen lights up.", shout: "From the Bagdad Theater, laughter and the crackle of an old film soundtrack.", xp: 5 }] },
       { name: "the balcony", keywords: ["balcony", "arches", "tiles"], desc: "Moorish arches and painted tiles, faded, and a balcony full of sleeping bags." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["matches", "canned_food"], hard: ["flashlight"] },
+    finds: { easy: ["rag", "paper"], medium: ["matches", "crackers", "trail_mix"], hard: ["flashlight"] },
   }),
   pdx(Z, 45.5080, -122.6500, {
     id: "pdx_ladds", name: "Ladd's Addition", outdoor: true,

@@ -15,7 +15,7 @@
 import { grantXp } from "./combat";
 import { TEMPLATES } from "./content";
 import { canOffer, objectivesMet, questLog, type QuestDef } from "./quests";
-import { AreaState, Out, capitalize } from "./state";
+import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
 import type { Entity, Scenery } from "./types";
@@ -44,6 +44,8 @@ export type Condition = {
   has_item?: string;
   flag?: string;
   not_flag?: string;
+  /** A shared change in the world, such as a repaired pump or bell. */
+  world_flag?: string;
 };
 
 export type DialogEffect =
@@ -83,6 +85,8 @@ export interface CharacterDef {
   backstory: Backstory;
   start: string;
   nodes: Record<string, DialogNode>;
+  /** Direct questions, e.g. 'ask mara about water'. First matching available topic wins. */
+  topics?: { keywords: string[]; says: string[]; when?: Condition }[];
 }
 
 export interface DialogState {
@@ -92,6 +96,8 @@ export interface DialogState {
   with: string;
   area: string;
   at: number;
+  /** Original option indexes in the order actually shown, so changing conditions cannot renumber a reply. */
+  options?: number[];
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +143,34 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
   if (cond.has_item && s.countOf(p.id, cond.has_item) < 1) return false;
   if (cond.flag && !hasFlag(p, cond.flag)) return false;
   if (cond.not_flag && hasFlag(p, cond.not_flag)) return false;
+  if (cond.world_flag && !s.worldFlags[cond.world_flag]) return false;
   return true;
+}
+
+/** Answer a direct question without exposing private backstory or executing dialogue effects. */
+export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef): Out {
+  const npc = "kind" in who ? who : undefined;
+  const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
+  const topics = [...(c?.topics ?? []).filter((t) => check(s, p, c!, npc, t.when))];
+  if (story) {
+    topics.push({ keywords: ["history", "past", "yourself", "story"], says: [story.past.join(" ") || story.summary] });
+    topics.push({ keywords: ["needs", "plans"], says: [`What matters to ${c?.name ?? who.name}: ${story.wants.join("; ")}.`] });
+  }
+  const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && !["the", "a", "an", "your"].includes(w));
+  const query = words(topic);
+  const matches = topics.flatMap((t, i) => t.keywords.map((k) => ({ t, i, words: words(k) })))
+    .filter((x) => x.words.length && x.words.every((w) => query.includes(w)))
+    .sort((a, b) => b.words.length - a.words.length || a.i - b.i);
+  const answer = matches[0]?.t;
+  const labels = [...new Set(topics.map((t) => t.keywords[0]!))];
+  const name = capitalize(c?.name ?? who.name);
+  const out = new Out();
+  delete (p.attrs ??= {}).dialog;
+  s.touch(p);
+  if (answer) out.to(p.id, `${mk("friendly", name)}: ${(s.rng.pick(answer.says) ?? "").replace(/\{name\}/g, p.name)}`);
+  else if (topic.trim() && !/^(topics|help)$/i.test(topic.trim())) out.to(p.id, `${name} has nothing to add about "${topic}".`);
+  out.to(p.id, labels.length ? `You can ask about: ${labels.join(", ")}. 'Talk ${who.keywords[0]}' for a conversation or work.` : `${name} has no particular topics to discuss. Try 'talk ${who.keywords[0]}'.`);
+  return out;
 }
 
 /** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
@@ -212,12 +245,13 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const mood = npc?.npc?.mind?.mood ?? 0;
   const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
   const line = s.rng.pick(variant?.says ?? node.says) ?? "";
-  const opts = node.options.filter((o) => check(s, p, c, npc, o.when));
+  const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
+  const opts = indexes.map((i) => node.options[i]!);
   const lines = [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line.replace(/\{name\}/g, p.name)}`];
   opts.forEach((o, i) => lines.push(`  ${mk("dir", String(i + 1))}) ${o.text}`));
   lines.push(`  ${mk("dir", "0")}) Goodbye.`);
   lines.push(mk("sys", "(Type a number to answer.)"));
-  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: npc?.id ?? `scenery:${c.appliesTo.scenery}`, area: s.area.id, at: 0 } satisfies DialogState;
+  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: npc?.id ?? `scenery:${c.appliesTo.scenery}`, area: s.area.id, at: 0, options: indexes } satisfies DialogState;
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
 }
@@ -229,8 +263,10 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   if (!st) return out.to(p.id, "You aren't talking to anyone.");
   const c = chars[st.char];
   const npc = st.with.startsWith("scenery:") ? undefined : s.get(st.with);
-  if (!c || st.area !== s.area.id || (!st.with.startsWith("scenery:") && (!npc || npc.loc.area !== s.area.id))) {
+  const scenery = st.with.startsWith("scenery:") ? s.area.scenery?.find((sc) => sc.keywords[0] === st.with.slice(8) && sc.talk?.length) : undefined;
+  if (!c || st.area !== s.area.id || (st.with.startsWith("scenery:") ? !scenery : !npc || npc.loc.area !== s.area.id)) {
     delete p.attrs!.dialog;
+    s.touch(p);
     return out.to(p.id, "The conversation is over.");
   }
   if (n === 0) {
@@ -238,10 +274,34 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
     s.touch(p);
     return out.to(p.id, `You say goodbye to ${c.name}.`);
   }
+  if (!isAlive(p) || !isAwake(p, now) || (npc && (!isAlive(npc) || !isAwake(npc, now)))) {
+    delete p.attrs!.dialog;
+    s.touch(p);
+    return out.to(p.id, "The conversation stops; one of you isn't in a state to talk.");
+  }
   const node = c.nodes[st.node];
-  const opts = (node?.options ?? []).filter((o) => check(s, p, c, npc, o.when));
-  const o = opts[n - 1];
-  if (!o) return out.to(p.id, `Pick a number from 0 to ${opts.length}.`);
+  if (!st.options) return out.to(p.id, "Let's pick up the conversation again.").merge(showNode(s, p, c, npc, st.node));
+  const index = st.options[n - 1];
+  const o = index === undefined ? undefined : node?.options[index];
+  if (!o) return out.to(p.id, `Pick a number from 0 to ${st.options.length}.`);
+  if (!check(s, p, c, npc, o.when)) return out.to(p.id, "That answer is no longer available. Here's where things stand:").merge(showNode(s, p, c, npc, st.node));
+  // Check the whole exchange before applying any effect, including trust or mood rewards.
+  const needed = new Map<string, number>();
+  for (const fx of o.do ?? []) {
+    if ("take" in fx) needed.set(fx.take, (needed.get(fx.take) ?? 0) + (fx.qty ?? 1));
+    if ("charge" in fx) needed.set("scrap", (needed.get("scrap") ?? 0) + fx.charge);
+    if ("turn_in" in fx) {
+      const def = s.quests[fx.turn_in];
+      const prog = questLog(p)[fx.turn_in];
+      if (!def || !prog || prog.done || !objectivesMet(def, prog, (t) => s.countOf(p.id, t))) {
+        return out.to(p.id, "That job isn't ready to turn in. Let's talk again.").merge(showNode(s, p, c, npc, c.start));
+      }
+      for (const objective of def.objectives) if (objective.type === "collect") needed.set(objective.template, (needed.get(objective.template) ?? 0) + objective.count);
+    }
+  }
+  for (const [template, qty] of needed) if (s.countOf(p.id, template) < qty) {
+    return out.to(p.id, `You need ${qty} × ${TEMPLATES[template]?.name ?? template} to do that.`);
+  }
   out.to(p.id, mk("say", `You: "${o.text}"`));
   for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);
   if (o.to) out.merge(showNode(s, p, c, npc, o.to));
@@ -311,6 +371,11 @@ export function validateCharacters(chars: Record<string, CharacterDef>, quests: 
     if (!c.nodes[c.start]) issues.push(`${c.id}: start node "${c.start}" is missing`);
     if (!c.backstory.summary) issues.push(`${c.id}: backstory needs a summary`);
     if (!c.voice) issues.push(`${c.id}: no voice notes`);
+    for (const [i, topic] of (c.topics ?? []).entries()) {
+      if (!topic.keywords.length || topic.keywords.some((k) => !k.trim())) issues.push(`${c.id}/topic${i}: needs keywords`);
+      if (!topic.says.length) issues.push(`${c.id}/topic${i}: says nothing`);
+      conds(c, `topic${i}`, topic.when);
+    }
     for (const t of c.appliesTo.templates ?? []) if (!TEMPLATES[t]) issues.push(`${c.id}: applies to unknown template ${t}`);
     if (c.appliesTo.scenery && sceneryKeys.length && !sceneryKeys.includes(c.appliesTo.scenery)) issues.push(`${c.id}: no scenery "${c.appliesTo.scenery}" in any area`);
     if (!c.appliesTo.templates?.length && !c.appliesTo.scenery) issues.push(`${c.id}: applies to nobody`);

@@ -147,7 +147,7 @@ export const EASTSIDE: AreaDef[] = [
       { name: "the condo towers", keywords: ["towers", "condos", "condo", "glass"], desc: "Glass and steel, built for a future that didn't come. Ground floor lobbies are picked clean; upper floors, less so." },
     ],
     views: { up: "The tram cables climbing to the hospital, and the stuck cabin turning slowly.", south: "The river bends toward Ross Island and the Sellwood Bridge." },
-    finds: { easy: ["rag", "paper", "glass_shard"], medium: ["water_bottle", "canned_food", "tarp"], hard: ["backpack"] },
+    finds: { easy: ["rag", "paper", "glass_shard"], medium: ["water_bottle", "canned_sardines", "tarp"], hard: ["backpack", "ration_pack"] },
   }),
   pdx(Z, 45.4990, -122.6860, {
     id: "pdx_ohsu", name: "Marquam Hill Hospital", outdoor: false,
@@ -202,7 +202,7 @@ export const EASTSIDE: AreaDef[] = [
       { name: "the escalators", keywords: ["escalators", "escalator", "stairs"], desc: "Three storeys of frozen escalators, steps furred with dust." },
     ],
     views: { up: "Skylights, half of them broken, pigeons in the girders." },
-    finds: { easy: ["rag", "paper", "scrap"], medium: ["leather_jacket", "backpack", "canned_food"], hard: ["flashlight", "lighter"] },
+    finds: { easy: ["rag", "paper", "scrap"], medium: ["leather_jacket", "backpack", "trail_mix"], hard: ["flashlight", "lighter"] },
   }),
   pdx(Z, 45.5118, -122.5945, {
     id: "pdx_mt_tabor", name: "Mount Tabor Reservoirs", outdoor: true,

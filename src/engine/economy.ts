@@ -12,7 +12,7 @@
  * Players earn money from quests, selling, and odd jobs ('work') at hubs.
  */
 import { HOUR } from "./config";
-import { TEMPLATES } from "./content";
+import { PANTRY_FOODS, TEMPLATES } from "./content";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -33,6 +33,13 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
 /** Bring stock back toward the target for the time that's passed. */
 export function restock(s: AreaState, trader: Entity, now: number): void {
   const attrs = (trader.attrs ??= {});
+  // Existing wandering traders keep their saved wares across deploys. Add the food expansion
+  // once, retaining their stock counts and any extra wares they already sell.
+  if (trader.template === "scavenger" && !attrs.pantryStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...PANTRY_FOODS])];
+    attrs.pantryStockV1 = true;
+    s.touch(trader);
+  }
   const last = (attrs.stockAt as number | undefined) ?? now;
   const hours = Math.max(0, (now - last) / HOUR);
   attrs.stockAt = now;

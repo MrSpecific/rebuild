@@ -27,12 +27,12 @@ export const DC: Record<Tier, number> = { easy: 6, medium: 13, hard: 18 };
 
 /** Default finds by loot tag. Areas can override any tier with `finds`. */
 export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" | "hard">>> = {
-  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "canned_food", "matches", "duct_tape", "nails"], hard: ["lighter", "flashlight", "backpack", "satchel"] },
+  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "crackers", "trail_mix", "matches", "duct_tape", "nails"], hard: ["lighter", "flashlight", "backpack", "satchel"] },
   scrap: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
   tools: { easy: ["nails", "wire", "scrap"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch"], hard: ["crowbar", "lockpick", "shovel", "tool_belt"] },
-  supplies: { easy: ["rag", "paper", "canned_food", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack"], hard: ["hiking_pack", "flashlight"] },
+  supplies: { easy: ["rag", "paper", "canned_food", "canned_soup", "crackers", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack", "canned_sardines"], hard: ["hiking_pack", "flashlight", "ration_pack"] },
   medical: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage"] },
-  food: { easy: ["grain", "canned_food"], medium: ["jerky", "canned_food", "cooking_fat"], hard: ["jerky"] },
+  food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat"], hard: ["peanut_butter", "ration_pack"] },
   electronics: { easy: ["wire", "scrap"], medium: ["filter_cartridge", "duct_tape"], hard: ["flashlight"] },
   weapons: { easy: ["scrap", "pipe"], medium: ["knife", "ammo_9mm", "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack"] },
   water: { easy: ["murky_water"], medium: ["water_bottle", "fishing_line"], hard: ["fishing_line"] },
@@ -44,9 +44,10 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
 
 /** Resources: what you get, and how hard each is to come by when you look for it. */
 export const RESOURCES: Record<string, { words: string[]; label: string; finds: { template: string; tier: Tier }[] }> = {
+  food: { words: ["food", "something to eat", "edibles", "meal", "snacks"], label: "food", finds: [] },
   wood: { words: ["wood", "firewood", "sticks", "kindling", "timber", "logs", "log", "branches", "branch", "tree", "trees", "lumber", "planks", "plank", "boards"], label: "wood", finds: [{ template: "firewood", tier: "easy" }, { template: "plank", tier: "medium" }] },
   water: { words: ["water", "drink", "drinking water", "something to drink", "rainwater"], label: "water", finds: [{ template: "murky_water", tier: "easy" }, { template: "water_bottle", tier: "medium" }] },
-  plants: { words: ["plants", "greens", "food", "forage", "berries", "edibles", "weeds", "leaves", "mushrooms", "nettles"], label: "edible plants", finds: [{ template: "wild_greens", tier: "easy" }, { template: "pale_mushrooms", tier: "medium" }] },
+  plants: { words: ["plants", "greens", "forage", "berries", "weeds", "leaves", "mushrooms", "nettles"], label: "edible plants", finds: [{ template: "wild_greens", tier: "easy" }, { template: "pale_mushrooms", tier: "medium" }] },
   medicine: { words: ["medicine", "meds", "medical", "herbs", "yarrow", "first aid", "bandages"], label: "medicine", finds: [{ template: "medicinal_herbs", tier: "medium" }, { template: "bandage", tier: "hard" }] },
   metal: { words: ["metal", "scrap", "salvage", "iron", "steel"], label: "scrap metal", finds: [{ template: "scrap", tier: "easy" }, { template: "pipe", tier: "medium" }] },
   wire: { words: ["wire", "copper", "cable", "cables"], label: "wire", finds: [{ template: "wire", tier: "easy" }] },
@@ -61,10 +62,11 @@ export const RESOURCES: Record<string, { words: string[]; label: string; finds: 
 
 /** Which resources an area has, from its tags (areas can list their own). */
 export function resourcesOf(a: AreaDef): string[] {
-  if (a.finds?.resources) return Object.keys(a.finds.resources);
+  const food = Object.values(findsOf(a)).flat().some((id) => (TEMPLATES[id]?.food?.nutrition ?? 0) > 0) ? ["food"] : [];
+  if (a.finds?.resources) return [...new Set([...food, ...Object.keys(a.finds.resources)])];
   const tags = new Set(a.tags ?? []);
   const loot = (t: string) => tags.has(`loot:${t}`);
-  const out: string[] = [];
+  const out: string[] = [...food];
   if (a.outdoor || loot("supplies") || loot("scrap") || tags.has("shelter")) out.push("wood");
   if (tags.has("water")) out.push("water");
   if (a.outdoor && (tags.has("wild") || tags.has("water"))) out.push("plants", "bones", "stone");
@@ -80,6 +82,10 @@ export function resourcesOf(a: AreaDef): string[] {
 
 /** Templates for a resource here. */
 function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[] {
+  if (r === "food") {
+    const tables = findsOf(a);
+    return TIERS.flatMap((tier) => tables[tier].filter((id) => (TEMPLATES[id]?.food?.nutrition ?? 0) > 0).map((template) => ({ template, tier })));
+  }
   const own = a.finds?.resources?.[r];
   if (own) return own.map((template, i) => ({ template, tier: (["easy", "medium", "hard"] as Tier[])[Math.min(i, 2)]! }));
   return RESOURCES[r]?.finds ?? [];
@@ -184,11 +190,11 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
         const here = resourcesOf(a).map((x) => RESOURCES[x]!.label);
         return out.to(me.id, `You won't find ${RESOURCES[r]?.label ?? r} around here.${here.length ? ` This place might give up: ${here.join(", ")}.` : ""}`);
       }
-      candidates = resourceFinds(a, r).map((f) => ({ ...f, key: `res:${r}` }));
+      candidates = resourceFinds(a, r).map((f) => ({ ...f, key: r === "food" ? `tier:${f.tier}` : `res:${r}` }));
     } else {
       const f = findsOf(a);
       const tier = (["easy", "medium", "hard"] as Tier[]).find((t) => f[t].includes(opts.target!.id));
-      const viaRes = Object.keys(RESOURCES).filter((r) => resourcesOf(a).includes(r)).flatMap((r) => resourceFinds(a, r).filter((x) => x.template === opts.target!.id).map((x) => ({ ...x, key: `res:${r}` })));
+      const viaRes = Object.keys(RESOURCES).filter((r) => r !== "food" && resourcesOf(a).includes(r)).flatMap((r) => resourceFinds(a, r).filter((x) => x.template === opts.target!.id).map((x) => ({ ...x, key: `res:${r}` })));
       candidates = tier ? [{ template: opts.target.id, tier, key: `tier:${tier}` }] : viaRes;
       if (!candidates.length) {
         const name = TEMPLATES[opts.target.id]?.name ?? opts.target.id;
@@ -206,7 +212,11 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
     let best = -99;
     for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB, now));
-    const hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
+    let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
+    if (hit && opts.target.kind === "resource" && opts.target.id === "food") {
+      const tier = hit.tier;
+      hit = s.rng.pick(sorted.filter((c) => c.tier === tier && left(s, c.key, now) >= 1));
+    }
     if (!hit) {
       const empty = sorted.every((c) => left(s, c.key, now) < 1);
       return out.to(me.id, empty

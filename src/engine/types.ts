@@ -170,10 +170,13 @@ export interface SceneryAction {
   set?: Record<string, string>;
   /** A world flag set for everyone (for exits and plots elsewhere). */
   worldFlag?: string;
-  give?: { template: string; qty?: number };
+  /** One item or a mixed cache of supplies. */
+  give?: { template: string; qty?: number } | { template: string; qty?: number }[];
   /** Only once per area (loot in a desk), or once per player (a clue). With 'every', refills after N game hours. */
   once?: "area" | "player";
   every?: number;
+  /** Feedback when this action has already been done or is still on cooldown. */
+  repeatText?: string;
   xp?: number;
   /** Quench thirst (a rain barrel) or warm up. */
   thirst?: number;

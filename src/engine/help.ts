@@ -67,6 +67,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "who", does: "who's online and where" },
       { usage: "mail, mail send <name> <subject>: <message>, mail read <n>", does: "letters that wait for people offline" },
       { usage: "talk <person>", does: "talk to someone; answer with a number, 0 or 'bye' to stop" },
+      { usage: "ask <person> about <topic>", does: "ask about local places, history or needs; 'about topics' lists subjects they know" },
       { usage: "accept", does: "take a job someone offered (or a party invite)" },
     ],
   },

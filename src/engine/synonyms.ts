@@ -142,7 +142,7 @@ export const NOUNS: Record<string, string> = {
   bullets: "ammo", rounds: "ammo", cartridges: "ammo",
   blade: "knife", dagger: "knife", shiv: "knife",
   bar: "crowbar", prybar: "crowbar",
-  beans: "can", tin: "can",
+  tin: "can",
   water: "water", h2o: "water",
   body: "corpse", remains: "corpse", carcass: "carcass",
   bandages: "bandage", gauze: "bandage",

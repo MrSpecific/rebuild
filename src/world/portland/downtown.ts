@@ -55,7 +55,7 @@ export const DOWNTOWN: AreaDef[] = [
       up: "Grey cloud low over the towers. Rain is never far off here.",
       ground: "Red brick, worn smooth, each one stamped with a name.",
     },
-    finds: { easy: ["rag", "paper", "scrap"], medium: ["water_bottle", "matches", "canned_food"], hard: ["lighter"] },
+    finds: { easy: ["rag", "paper", "scrap"], medium: ["water_bottle", "matches", "crackers", "canned_soup"], hard: ["lighter"] },
   }),
   pdx(Z, 45.5188, -122.6795, {
     id: "pdx_square_vault", name: "Under the Square", outdoor: false, safe: true,
@@ -374,10 +374,13 @@ export const DOWNTOWN: AreaDef[] = [
     scenery: [
       { name: "the elms", keywords: ["elms", "elm", "trees"], desc: "Huge old American elms, some of the last in the country. Their roots have heaved the paths." },
       { name: "the statues", keywords: ["statues", "statue", "lincoln", "roosevelt", "rider", "horse"], desc: "Lincoln, brooding, and Teddy Roosevelt on a rearing horse. Someone has put a gardening hat on Lincoln." },
-      { name: "the plots", keywords: ["plots", "gardens", "beds", "vegetables", "bedframes"], desc: "Potatoes, kale, beans up poles. A hand-painted sign: TAKE ONE, PLANT ONE." },
+      { name: "the plots", keywords: ["plots", "gardens", "beds", "vegetables", "bedframes", "potatoes", "potato"], desc: "Potatoes, kale, beans up poles. A hand-painted sign: TAKE ONE, PLANT ONE.",
+        actions: [{ verbs: ["harvest", "dig", "take", "gather"], label: "Lift a potato and replant a sprouting piece", once: "area", every: 48,
+          give: { template: "potato" }, text: "You lift a potato from the loose soil and replant a sprouting piece from the seed tray. Enough for one meal; leave the rest to grow.",
+          repeatText: "This patch has been harvested recently. Leave the young plants to grow." }] },
     ],
     views: { west: "The road climbs into the West Hills, through Goose Hollow and under the high span of the Vista Bridge." },
-    finds: { easy: ["wild_greens", "firewood", "grain"], medium: ["medicinal_herbs", "plank"], hard: ["shovel"] },
+    finds: { easy: ["wild_greens", "firewood", "grain", "potato"], medium: ["medicinal_herbs", "plank"], hard: ["shovel"] },
   }),
   pdx(Z, 45.5276, -122.6694, {
     id: "pdx_steel_bridge", name: "The Steel Bridge", outdoor: true,

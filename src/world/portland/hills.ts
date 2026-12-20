@@ -179,7 +179,7 @@ export const HILLS: AreaDef[] = [
       east: "Mount Hood, dead ahead over the city.",
       north: "The Willamette meeting the Columbia, and St. Helens beyond.",
     },
-    finds: { easy: ["scrap", "firewood"], medium: ["ammo_9mm", "rope", "canned_food"], hard: ["riot_vest"] },
+    finds: { easy: ["scrap", "firewood"], medium: ["ammo_9mm", "rope", "canned_sardines"], hard: ["riot_vest", "ration_pack"] },
   }),
   pdx(Z, 45.5310, -122.7250, {
     id: "pdx_wildwood", name: "Forest Park: The Wildwood Trail", outdoor: true,

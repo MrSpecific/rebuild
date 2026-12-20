@@ -17,6 +17,12 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     name: "Mara",
     appliesTo: { templates: ["mara"] },
     voice: "Practical, dry, short sentences. Engineer's humour. Calls everyone 'friend' when she's tired.",
+    topics: [
+      { keywords: ["water", "pump", "repairs"], when: { world_flag: "camp_pump_oiled" }, says: ["\"Someone finally greased those bearings. Hear the difference? The rain barrels here are for drinking; the cellar pump still needs a proper filter.\""] },
+      { keywords: ["water", "pump", "repairs"], says: ["\"Drink from the rain barrels here. Down in the cellar, the pump bearings need oil. An oil can or a bit of cooking fat would do; 'oil pump' when you're down there.\""] },
+      { keywords: ["work", "rats", "filter"], says: ["\"Rats first, then clean water. Talk to me and we'll work out what needs doing next. Bring a friend for the filter; it takes two pairs of hands.\""] },
+      { keywords: ["shelter", "beds", "rest"], says: ["\"Back south to Camp Square, then down into the bunker. Dry beds. Eat and drink before you head out again.\""] },
+    ],
     backstory: {
       summary: "Mara keeps Camp Square's water running. Before the Collapse she maintained the town's treatment plant.",
       past: [
@@ -94,6 +100,12 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     name: "Old Tom",
     appliesTo: { templates: ["old_tom"] },
     voice: "Gruff ex-cop. Few words, lots of spitting. Kind underneath and hates that anyone might notice.",
+    topics: [
+      { keywords: ["bell", "chapel"], when: { world_flag: "chapel_bell_repaired" }, says: ["\"Heard someone got the chapel bell working. A sound that carries is worth something. Ring it from the tower when you need the chapel's attention.\""] },
+      { keywords: ["bell", "chapel"], says: ["\"Chapel's west. List of the missing by the door. Bell upstairs has no clapper; a length of pipe might make it speak again.\""] },
+      { keywords: ["raiders", "rust gang", "danger"], says: ["\"East down Main Street, then the overpass. That's their patch. Take company. You can subdue one instead of killing them, but don't count on a friendly welcome.\""] },
+      { keywords: ["supplies", "food", "medicine"], says: ["\"Pharmacy north off Main Street: check under the counter. Feed store south: grain in the sacks. Search the cars, too. People miss things when they're scared.\""] },
+    ],
     backstory: {
       summary: "Old Tom guards Camp Square's gate. He was a county sheriff's deputy for thirty years.",
       past: ["Thirty years a deputy.", "Led the walk out of the county seat when it burned.", "Took a raider's bullet in the hip; still limps."],
@@ -151,6 +163,12 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     name: "the ferryman",
     appliesTo: { scenery: "ferryman" },
     voice: "Loud, cheerful, a market crier. Talks about fish as if they were people.",
+    topics: [
+      { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], when: { flag: "ferry_pass" }, says: ["\"For you? Free passage south to the marshes. You fixed my nets; I remember.\""] },
+      { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], says: ["\"South by ferry, fare worth two scrap. Or north to the bridge, down to the levee, then south on foot. Long walk, no fare.\""] },
+      { keywords: ["nets", "rope", "work"], says: ["\"Two coils of rope for the rigging, and I'll give you a ferry pass. Talk to me about the job before you go hunting for rope.\""] },
+      { keywords: ["fish", "market", "food"], says: ["\"Market's east along the barges. You can fish here too; a fishing line helps. Cook your catch over a fire before you eat it.\""] },
+    ],
     backstory: {
       summary: "Runs the ferry between River Landing and the marsh villages, and sells the day's catch.",
       past: ["Was a fishing guide on the river before.", "Pulled thirty people out of the water the night the bridge convoy was hit."],
@@ -206,6 +224,11 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     name: "the cook",
     appliesTo: { scenery: "cook" },
     voice: "Talks nonstop, mid-task, about three things at once. Generous. Swears at the grill.",
+    topics: [
+      { keywords: ["cooking", "cook", "grill", "fire"], says: ["\"Bring raw meat or fish and 'cook all' here. The grill's always hot. Out on the road, two armfuls of wood make a campfire.\""] },
+      { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock, then go in and check the pallet cartons. Talk to me first if you want the job.\""] },
+      { keywords: ["routes", "riverside", "old town"], says: ["\"Riverside north, Old Town south. Both long walks. Eat and drink before you leave, and don't walk past a place to rest.\""] },
+    ],
     backstory: {
       summary: "Runs the grill at the Mile 40 rest stop and hears every rumour on the interstate.",
       past: ["Was a short-order cook at this very truck stop.", "Never left. The world came to the grill instead."],

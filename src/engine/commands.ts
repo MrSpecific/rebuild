@@ -11,7 +11,7 @@ import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./comb
 import { COOKS, LOOT, RECIPES, TEMPLATES } from "./content";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
-import { characterFor, choose, hasFlag, questReward, showNode } from "./dialog";
+import { characterFor, choose, discuss, hasFlag, questReward, showNode, type DialogState } from "./dialog";
 import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, mindLine, moodWord, onHurt, setGoal } from "./minds";
@@ -996,7 +996,7 @@ const cook: Handler = (s, me, args, { now }) => {
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
   const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
-  if (!raw.length) return say("You have nothing to cook. Raw meat and fish can be cooked ('hunt', then 'butcher'; or 'fish').", me);
+  if (!raw.length) return say("You have nothing to cook. Try raw meat, fish, or a potato from a garden. Tinned food and trail snacks are ready to eat.", me);
   const q = args.trim().toLowerCase();
   const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
   if (!items.length) return say("You don't have that to cook.", me);
@@ -1842,23 +1842,43 @@ const claim: Handler = (s, me, args, { now }) => {
 
 const talk: Handler = (s, me, args, { now }) => {
   const people = visible(s, me).filter((e) => e.kind === "npc");
-  const t = s.find(args.trim(), people);
-  if (!t) {
-    const sc = args.trim() ? findScenery(s, args, true) : undefined;
+  const question = /^(.*?)\babout(?:\s+(.*))?$/i.exec(args.trim());
+  let target = (question ? question[1]! : args).trim().replace(/^(?:to|with)\s+/i, "");
+  const topic = question ? question[2]?.trim().replace(/[.!?]+$/, "") ?? "" : undefined;
+  if (!target && topic !== undefined) {
+    const current = me.attrs?.dialog as DialogState | undefined;
+    if (current?.area === s.area.id) target = current.with.startsWith("scenery:") ? current.with.slice(8) : s.get(current.with)?.name ?? "";
+  }
+  const t = s.find(target, people);
+  const sc = target ? findScenery(s, target, true) : undefined;
+  if (!t || (sc && matchTier(sc, target) > matchTier(t, target))) {
     if (sc) {
       const c = characterFor(CHARACTERS, sc);
+      if (topic !== undefined) return discuss(s, me, sc, topic, c);
       if (c) return showNode(s, me, c, undefined, c.start);
+      delete (me.attrs ??= {}).dialog;
+      s.touch(me);
       return say(`${capitalize(sc.name)} says: ${s.rng.pick(sc.talk!)}`, me);
     }
     const talkable = [...namesOf(people.filter((p) => isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
-    return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", args, talkable);
+    return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", target, talkable);
   }
-  if (!isAwake(t) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
+  if (!isAwake(t, now) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
+  if (!isPerson(t)) {
+    delete (me.attrs ??= {}).dialog;
+    s.touch(me);
+    return say(t.npc?.owner === me.name
+      ? `${capitalize(t.name)} perks up at your voice. Try 'heel ${t.keywords[0]}' or 'stay ${t.keywords[0]}'.`
+      : `${capitalize(t.name)} ${t.npc?.role === "predator" ? "watches you warily" : "pauses to listen"}, but can't answer in words.`, me);
+  }
   const character = characterFor(CHARACTERS, t);
+  if (topic !== undefined) return discuss(s, me, t, topic, character);
   if (character) {
     if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
     return showNode(s, me, character, t, character.start);
   }
+  delete (me.attrs ??= {}).dialog;
+  s.touch(me);
   const out = new Out();
   const log = questLog(me);
   const qids = (t.attrs?.quests as string[] | undefined) ?? [];

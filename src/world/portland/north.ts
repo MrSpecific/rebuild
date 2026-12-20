@@ -41,7 +41,7 @@ export const NORTH: AreaDef[] = [
       { name: "the bunting", keywords: ["bunting", "flags", "poles"], desc: "Faded triangles of cloth strung pole to pole, mended over and over." },
     ],
     views: { south: "Down Williams, the Rose Quarter's arenas and the towers beyond the river." },
-    finds: { easy: ["plank", "nails", "rag"], medium: ["canned_food", "rope", "matches"], hard: ["backpack"] },
+    finds: { easy: ["plank", "nails", "rag"], medium: ["canned_peaches", "rope", "matches"], hard: ["backpack", "peanut_butter"] },
   }),
   pdx(Z, 45.5502, -122.6760, {
     id: "pdx_music_hall", name: "The Old Music Hall", outdoor: false, safe: true,
@@ -54,7 +54,7 @@ export const NORTH: AreaDef[] = [
       { name: "the posters", keywords: ["posters", "poster", "walls", "bands"], desc: "Layers of gig posters, decades deep.", read: "The newest, hand-lettered: FRIDAY. THE FLOODWATERS + DR. SALVAGE. BRING SOMETHING TO TRADE OR SOMETHING TO SING." },
       { name: "the stage", keywords: ["stage", "amps", "drums"], desc: "A low stage with a drum kit missing half its drums and an amp run off a car battery." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["matches", "canned_food"], hard: ["lighter"] },
+    finds: { easy: ["rag", "paper"], medium: ["matches", "crackers", "dried_apples"], hard: ["lighter"] },
   }),
   pdx(Z, 45.5590, -122.6450, {
     id: "pdx_alberta", name: "Alberta Street", outdoor: true,

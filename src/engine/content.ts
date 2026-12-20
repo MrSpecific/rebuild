@@ -31,6 +31,9 @@ export interface Recipe {
 
 const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 
+/** Shelf-stable foods stocked by wandering traders and found in old stores. */
+export const PANTRY_FOODS = ["canned_food", "canned_soup", "canned_peaches", "canned_sardines", "crackers", "peanut_butter", "trail_mix", "dried_apples", "ration_pack"];
+
 export const TEMPLATES: Record<string, Template> = {
   // ---------- Items ----------
   scrap: {
@@ -46,9 +49,59 @@ export const TEMPLATES: Record<string, Template> = {
     attrs: { tags: ["currency"] },
   },
   canned_food: {
-    kind: "item", name: "a dented can of beans", keywords: ["can", "beans", "food"],
+    kind: "item", name: "a dented can of beans", keywords: ["beans", "can", "tin", "food"],
     desc: "The label is gone, but it sloshes like beans.",
     item: { weight: 1, value: 4 }, food: { nutrition: 40, water: 5 },
+  },
+  canned_soup: {
+    kind: "item", name: "a can of vegetable soup", keywords: ["soup", "vegetable", "can", "tin", "food"],
+    desc: "Carrots, potatoes and tiny alphabet pasta. A light meal with plenty of broth; fine cold if there's no fire.",
+    item: { weight: 0.8, value: 4 }, food: { nutrition: 25, water: 25 },
+  },
+  canned_peaches: {
+    kind: "item", name: "a tin of peaches", keywords: ["peaches", "peach", "fruit", "tin", "can", "food"],
+    desc: "Peach halves in syrup, under a faded orchard label. Sweet, juicy and a welcome change.",
+    item: { weight: 0.6, value: 4 }, food: { nutrition: 25, water: 15 },
+  },
+  canned_sardines: {
+    kind: "item", name: "a tin of sardines", keywords: ["sardines", "sardine", "tin", "can", "food"],
+    desc: "Little silver fish packed in oil in a pull-ring tin. Filling for their size, but salty.",
+    item: { weight: 0.3, value: 4 }, food: { nutrition: 30, water: -5 },
+  },
+  crackers: {
+    kind: "item", name: "a packet of oat crackers", keywords: ["crackers", "cracker", "oat", "packet", "snack", "food"],
+    desc: "Dry, sturdy crackers in a waxed sleeve. Easy to carry, better with a drink.",
+    item: { weight: 0.2, value: 2 }, food: { nutrition: 18, water: -5 },
+  },
+  peanut_butter: {
+    kind: "item", name: "a small jar of peanut butter", keywords: ["peanut", "peanut butter", "butter", "jar", "food"],
+    desc: "The oil has separated, but a stir brings it together. A dense meal in a small jar; you'll want water afterward.",
+    item: { weight: 0.5, value: 6 }, food: { nutrition: 45, water: -10 },
+  },
+  trail_mix: {
+    kind: "item", name: "a pouch of trail mix", keywords: ["trail mix", "mix", "nuts", "raisins", "snack", "food"],
+    desc: "Peanuts, raisins and a few stubborn chocolate chips in a resealable pouch. Good walking food.",
+    item: { weight: 0.25, value: 5 }, food: { nutrition: 30, water: -5 },
+  },
+  dried_apples: {
+    kind: "item", name: "a bag of dried apple rings", keywords: ["apples", "apple", "rings", "fruit", "snack", "food"],
+    desc: "Leathery apple rings, dried over someone's stove and wrapped in paper. Tart and chewy.",
+    item: { weight: 0.2, value: 3 }, food: { nutrition: 20, water: 0 },
+  },
+  ration_pack: {
+    kind: "item", name: "a sealed field ration", keywords: ["ration", "rations", "field ration", "meal", "food"],
+    desc: "A tough foil pouch marked LENTIL STEW. A whole meal, ready to eat; the little spoon is still taped to the side.",
+    item: { weight: 0.7, value: 9 }, food: { nutrition: 55, water: 5 },
+  },
+  potato: {
+    kind: "item", name: "a garden potato", keywords: ["potato", "potatoes", "tuber", "food"],
+    desc: "A small, firm potato, soil still in its eyes. Much better baked over a fire: 'cook potato'.",
+    item: { weight: 0.3, value: 1 }, food: { nutrition: 8, water: 0 },
+  },
+  baked_potato: {
+    kind: "item", name: "a baked potato", keywords: ["baked potato", "baked", "potato", "potatoes", "food"],
+    desc: "A blackened skin around a soft, steaming middle. Simple campfire food.",
+    item: { weight: 0.3, value: 3 }, food: { nutrition: 30, water: 5 },
   },
   jerky: {
     kind: "item", name: "a strip of dog jerky", keywords: ["jerky", "meat", "food"],
@@ -522,7 +575,7 @@ export const TEMPLATES: Record<string, Template> = {
       talk: ["\"Your scrap or your teeth, pick one.\""],
     },
     needs: { hunger: 30, thirst: 20 },
-    wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "canned_food"],
+    wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "trail_mix"],
     attrs: { faction: "rust_gang", weight: 70 },
   },
   scavenger: {
@@ -531,7 +584,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { sells: ["canned_food", "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack"] },
+    attrs: { sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "ammo_9mm", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack"] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -620,14 +673,14 @@ export const RECIPES: Recipe[] = [
 
 /** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */
 export const LOOT: Record<string, string[]> = {
-  general: ["scrap", "dollars", "rag", "canned_food", "water_bottle", "pipe", "firewood"],
-  food: ["canned_food", "canned_food", "jerky", "water_bottle", "grain"],
+  general: ["scrap", "dollars", "rag", "crackers", "trail_mix", "water_bottle", "pipe", "firewood"],
+  food: [...PANTRY_FOODS, "jerky", "water_bottle", "grain"],
   medical: ["bandage", "bandage", "rag", "water_bottle"],
   tools: ["rope", "crowbar", "pipe", "knife", "scrap"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
   electronics: ["scrap", "scrap", "filter_cartridge"],
   weapons: ["knife", "pipe", "ammo_9mm", "ammo_9mm", "crowbar"],
-  supplies: ["rope", "rag", "backpack", "canned_food", "fishing_line"],
+  supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],
   curios: ["scrap", "dollars", "dollars", "rag"],
@@ -636,4 +689,4 @@ export const LOOT: Record<string, string[]> = {
 };
 
 /** Raw food → cooked version, for 'cook'. */
-export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "cooked_fish" };
+export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "cooked_fish", potato: "baked_potato" };

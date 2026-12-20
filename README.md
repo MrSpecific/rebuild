@@ -60,7 +60,7 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | Items | `get <item> [from <container>]`, `get all`, `drop`, `put <item> in <container>`, `give <item> to <name>`, `wield`, `wear`, `remove`, `eat`, `drink` |
 | Fighting | `attack` / `kill <target>`, `subdue <target>`, `tie` / `untie <target>`, `bandage [name]`, `revive <name>`, `pvp on` / `pvp off`, `flee` |
 | Together | `group`, `group invite <name>`, `group accept`, `group leave`, `follow <name>` / `follow stop`, `claim locker` |
-| People and animals | `talk <npc>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>` |
+| People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>` |
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
 Anything the parser doesn't know goes to the game master hook. Today that is a
@@ -70,6 +70,19 @@ Follow-up questions: when the game asks something like "Bandage whom?" or "Go wh
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.
 Hit points are always whole numbers.
+
+Ask people about the places and problems around them: `ask mara about water`,
+`ask tom about supplies`, or `ask ferryman about fare`. Use `about topics` to
+see what they know. Their advice can change after shared repairs or completed
+jobs. At the chapel, `read notices` points you toward a repair: bring a pipe
+to the bell tower, `repair bell`, then `ring bell`.
+
+Food finds include vegetable soup, peaches, sardines, oat crackers, peanut butter,
+trail mix, dried apples and field rations alongside beans. `find food` searches
+for whatever is edible locally; shops and relief caches carry a mix too. Soup
+and peaches help with thirst, while dry snacks and salty fish make you thirstier.
+Try `buy soup`, `eat trail mix`, or `harvest potatoes` at the South Park Blocks
+gardens, then `cook potato` at a fire for a more filling meal.
 
 ## Repo layout
 

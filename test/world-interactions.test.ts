@@ -30,7 +30,7 @@ describe("interacting with what the world describes", () => {
     ["pharmacy", "search under the counter", "look in drawer", "bandage", 2, "open and empty"],
     ["feed_store", "scoop feed", "look inside sack", "grain", 2, "husks, grit"],
     ["warehouse", "lift sheets", "look at pallets", "tarp", 1, "sheet has been taken"],
-    ["i_trailer", "unwrap cartons", "look in pallet", "canned_food", 2, "carton emptied"],
+    ["i_trailer", "unwrap cartons", "look in pallet", "canned_soup", 1, "carton emptied"],
   ] as const)("%s: %s yields finite, shared supplies", (id, command, look, template, qty, after) => {
     const { s, a, run } = setup(id);
     const before = s.countOf(a.id, template);

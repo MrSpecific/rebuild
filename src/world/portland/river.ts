@@ -65,7 +65,7 @@ export const OAKS: AreaDef[] = [
       { name: "the crypts", keywords: ["crypts", "crypt", "plaques", "names", "marble"], desc: "Marble faces with bronze names and dates, floor to ceiling, corridor after corridor.", read: "So many names. Here and there someone has added a new name in chalk, and a date from after the Collapse." },
       { name: "the stained glass", keywords: ["glass", "skylight", "skylights", "windows"], desc: "Coloured skylights throwing dim patches of red and blue on the marble." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["matches", "spray_paint", "canned_food"], hard: ["lighter", "flashlight"] },
+    finds: { easy: ["rag", "paper"], medium: ["matches", "spray_paint", "canned_peaches"], hard: ["lighter", "flashlight"] },
   }),
   pdx(Z, 45.4722, -122.6614, {
     id: "pdx_oaks_park", name: "Oaks Amusement Park", outdoor: true, safe: true,
@@ -89,7 +89,7 @@ export const OAKS: AreaDef[] = [
       { name: "the coaster", keywords: ["coaster", "rollercoaster", "loop", "track"], desc: "A small steel coaster with a single loop, its cars rusted to the track. Kids dare each other to climb it." },
     ],
     views: { view: "The river through the oaks, the Sellwood Bridge's white arch, and Ross Island's trees upstream.", west: "The river, wide and slow here." },
-    finds: { easy: ["scrap", "firewood", "dollars"], medium: ["oil_can", "rope", "canned_food"], hard: ["lighter"] },
+    finds: { easy: ["scrap", "firewood", "dollars"], medium: ["oil_can", "rope", "crackers", "trail_mix"], hard: ["lighter"] },
   }),
   pdx(Z, 45.4724, -122.6610, {
     id: "pdx_roller_rink", name: "Oaks Park Roller Rink", outdoor: false, safe: true,
@@ -113,7 +113,7 @@ export const OAKS: AreaDef[] = [
         actions: [{ verbs: ["use", "push"], label: "Pump the bellows so the organ can play", text: "You heave the bellows pump, the organist's hands come down, and a waltz booms out across the floating floor. People get up and skate.", room: "{name} pumps the bellows, and the Wurlitzer fills the rink with a waltz.", shout: "Somewhere nearby, a pipe organ is playing a waltz.", check: { stat: "end", dc: 9, fail: "You pump until your arms burn, but there's not enough wind for more than a wheeze." }, xp: 5 }] },
       { name: "the floor", keywords: ["floor", "maple", "floats", "rink"], desc: "Polished maple, worn by a century of skates. It flexes under your feet, just slightly." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["canned_food", "matches", "cooking_fat"], hard: ["backpack"] },
+    finds: { easy: ["rag", "paper"], medium: ["canned_soup", "dried_apples", "matches", "cooking_fat"], hard: ["backpack"] },
   }),
   pdx(Z, 45.4720, -122.6618, {
     id: "pdx_ferris_wheel", name: "Top of the Ferris Wheel", outdoor: true,

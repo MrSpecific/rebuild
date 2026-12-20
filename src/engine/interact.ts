@@ -15,7 +15,7 @@ import type { Entity, Exit, Scenery, SceneryAction } from "./types";
 // ---------- Tools ----------
 
 function carried(s: AreaState, me: Entity): Entity[] {
-  return s.contents(me.id).filter((e) => e.kind === "item");
+  return s.held(me.id).filter((e) => e.kind === "item");
 }
 
 /** "a length of steel pipe" → "steel pipe", for "your steel pipe". */
@@ -200,7 +200,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     const book = a.once === "area" ? s.sceneDone : (((me.attrs ??= {}).sceneDone as Record<string, number> | undefined) ?? ((me.attrs.sceneDone = {}) as Record<string, number>));
     const last = book[`${s.area.id}:${key}`] ?? book[key];
     if (last !== undefined && (!a.every || now - last < a.every * 3_600_000)) {
-      return out.to(me.id, a.once === "area" ? `There's nothing more to get from ${the}${a.every ? " for now" : ""}.` : `You've already done that.`);
+      return out.to(me.id, a.repeatText ?? (a.once === "area" ? `There's nothing more to get from ${the}${a.every ? " for now" : ""}.` : `You've already done that.`));
     }
   }
   // The tool.
@@ -233,7 +233,11 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
   }
   if (tool) {
     if (a.needs?.consume) {
-      if ((tool.item?.qty ?? 1) > 1) { tool.item!.qty! -= 1; s.touch(tool); } else s.remove(tool.id);
+      if ((tool.item?.qty ?? 1) > 1) { tool.item!.qty! -= 1; s.touch(tool); }
+      else {
+        s.unequipIfNeeded(me.id, tool.id);
+        s.remove(tool.id);
+      }
     } else wear(s, me, tool, out);
   }
   // Results.
@@ -246,8 +250,10 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     out.host.push({ type: "flag", key: a.worldFlag, value: true, areas: s.area.exits.map((x) => x.to) });
   }
   if (a.give) {
-    const got = s.give(me, a.give.template, now, a.give.qty ?? 1);
-    out.to(me.id, mk("good", `You get ${a.give.qty && a.give.qty > 1 ? `${a.give.qty} x ` : ""}${got.name}.`));
+    for (const gift of Array.isArray(a.give) ? a.give : [a.give]) {
+      const got = s.give(me, gift.template, now, gift.qty ?? 1);
+      out.to(me.id, mk("good", `You get ${gift.qty && gift.qty > 1 ? `${gift.qty} x ` : ""}${got.name}.`));
+    }
   }
   if (a.thirst && me.needs) {
     me.needs.thirst = Math.max(0, me.needs.thirst - a.thirst);

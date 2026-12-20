@@ -59,7 +59,8 @@ describe("the rail yard points puzzle", () => {
     s.give(a, "knife", T0);
     expect(run(s, a, "cut wire")).toContain("doors swing open");
     expect(run(s, a, "search cars")).toContain("fill your arms");
-    expect(s.countOf(a.id, "canned_food")).toBe(2);
+    expect(s.countOf(a.id, "canned_peaches")).toBe(1);
+    expect(s.countOf(a.id, "crackers")).toBe(1);
     expect(run(s, a, "search cars")).toContain("already");
     expect(run(s, a, "read clipboard")).toContain("Waiting");
   });
@@ -106,10 +107,12 @@ describe("the sealed boxcar's relief crates", () => {
     expect(run(s, b, "look")).toContain("crates stand open");
     expect(run(s, b, "look")).not.toContain("still nailed shut");
     expect(run(s, b, "look inside crate")).toContain("intact tins");
-    expect(run(s, b, "search crates")).toContain("two intact cans");
-    expect(s.countOf(b.id, "canned_food")).toBe(2);
+    expect(run(s, b, "search crates")).toContain("vegetable soup and sardines");
+    expect(s.countOf(b.id, "canned_soup")).toBe(1);
+    expect(s.countOf(b.id, "canned_sardines")).toBe(1);
     expect(run(s, a, "loot crate")).toContain("nothing more");
-    expect(s.countOf(a.id, "canned_food")).toBe(0);
+    expect(s.countOf(a.id, "canned_soup")).toBe(0);
+    expect(s.countOf(a.id, "canned_sardines")).toBe(0);
     expect(run(s, a, "look in crates")).toContain("open and empty");
     expect(run(s, a, "look")).toContain("pried open and emptied");
     expect(run(s, a, "open crates")).toContain("already been pried off");
@@ -120,7 +123,8 @@ describe("the sealed boxcar's relief crates", () => {
     const c = player(reloaded, "Cy");
     expect(run(reloaded, c, "look in crate")).toContain("open and empty");
     expect(run(reloaded, c, "take supplies")).toContain("nothing more");
-    expect(reloaded.countOf(c.id, "canned_food")).toBe(0);
+    expect(reloaded.countOf(c.id, "canned_soup")).toBe(0);
+    expect(reloaded.countOf(c.id, "canned_sardines")).toBe(0);
   });
 
   it("leaves the crates sealed after a failed attempt with an improvised tool", () => {

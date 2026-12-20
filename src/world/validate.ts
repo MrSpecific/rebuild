@@ -107,7 +107,9 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     for (const sc of a.scenery ?? []) {
       for (const act of sc.actions ?? []) {
         if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
-        if (act.give && !TEMPLATES[act.give.template]) issues.push(`${a.id}: "${sc.name}" ${act.verbs[0]} gives unknown ${act.give.template}`);
+        for (const gift of act.give ? (Array.isArray(act.give) ? act.give : [act.give]) : []) {
+          if (!TEMPLATES[gift.template]) issues.push(`${a.id}: "${sc.name}" ${act.verbs[0]} gives unknown ${gift.template}`);
+        }
         if (!act.verbs.length) issues.push(`${a.id}: "${sc.name}" has an action with no verbs`);
       }
     }

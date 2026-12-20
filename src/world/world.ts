@@ -82,7 +82,7 @@ const OLD_TOWN: AreaDef[] = [
         {
           verbs: ["oil", "grease", "lubricate"], label: "Grease the pump bearings", when: "!pump=oiled", needs: { item: "lubricant" },
           text: "You work {tool} into the bearings. The pump's rattle settles into a steady hum.", room: "{name} greases the old pump.",
-          set: { pump: "oiled" }, xp: 5,
+          set: { pump: "oiled" }, worldFlag: "camp_pump_oiled", xp: 5,
         },
         {
           verbs: ["drink", "fill", "sip"], label: "Drink from the dripping pipe", thirst: 20,
@@ -367,8 +367,8 @@ const RIVERSIDE: AreaDef[] = [
           {
             verbs: ["search", "loot", "rummage", "open"], label: "Take supplies from the relief cars", when: "relief=open",
             notYet: "The doors are wired shut. You'd need something to cut the wire.",
-            give: { template: "canned_food", qty: 2 }, once: "player",
-            text: "You fill your arms from the cartons: tins, mostly, stamped with a date years gone.",
+            give: [{ template: "canned_peaches" }, { template: "crackers" }], once: "player",
+            text: "You fill your arms from the cartons: a tin of peaches and a sealed packet of oat crackers, stamped with a date years gone.",
             room: "{name} takes supplies from the relief cars.",
           },
         ],
@@ -402,7 +402,8 @@ const OLD_TOWN_MORE: AreaDef[] = [
     ],
     tags: ["shelter"],
     scenery: [
-      { name: "the list of the missing", keywords: ["list", "missing", "names", "door"], desc: "Hundreds of names. Some crossed out with FOUND beside them. Most not." },
+      { name: "the list of the missing", keywords: ["list", "missing", "names", "door", "notices"], desc: "Hundreds of names. Some crossed out with FOUND beside them. Most not.",
+        read: "JONAH — last seen with the river convoy. Ask Mara at the pump. Below it, in a different hand: 'Leave word at Camp Square if you find anyone.' A repair note is pinned beneath the names: 'BELL CLAPPER MISSING. A length of pipe should fit the old hanger. Please try.'" },
       { name: "the candles", keywords: ["candles", "candle", "jars"], desc: "Stubs of wax in jam jars. Someone keeps them lit." },
     ],
   },
@@ -412,14 +413,35 @@ const OLD_TOWN_MORE: AreaDef[] = [
     desc: "Wind whistles through the louvres. From up here you can see the whole of Old Town, the river to the north-east and the interstate's grey ribbon.",
     exits: [{ dir: "down", to: "church", kind: "climb" }],
     tags: ["loot:general"],
-    scenery: [{ name: "the bell", keywords: ["bell"], desc: "Cracked, and missing its clapper. Someone took it for scrap." }],
+    scenery: [{
+      name: "the chapel bell", keywords: ["bell", "clapper", "hanger", "rope", "bell rope"],
+      desc: "A cracked bronze bell with an empty clapper hanger. Its pull-rope is still sound. A length of steel pipe could hang in place of the missing clapper.",
+      states: [{ when: "bell=repaired", desc: "A length of pipe hangs inside the cracked bell as a makeshift clapper. The pull-rope is ready.", note: "The chapel bell has a makeshift clapper again." }],
+      actions: [
+        {
+          verbs: ["repair", "fix", "mend"], label: "Fit a pipe as the bell's clapper", when: "!bell=repaired",
+          notYet: "The bell already has a clapper. Try 'ring bell'.",
+          needs: { item: "pipe", consume: true }, set: { bell: "repaired" }, worldFlag: "chapel_bell_repaired",
+          text: "You fit the pipe into the old clapper hanger and secure it. A tentative tug brings a rough bronze note out of the cracked bell.",
+          room: "{name} fits a makeshift clapper to the chapel bell.",
+        },
+        {
+          verbs: ["ring", "pull", "use"], label: "Ring the chapel bell", when: "bell=repaired",
+          notYet: "You pull the rope, but the bell swings silently. It needs a clapper; try 'repair bell' with a length of pipe.",
+          once: "area", every: 0.25,
+          repeatText: "The bell is still echoing. Let it settle before ringing again.",
+          text: "You haul on the rope. The bell's rough, uneven peal rolls over the chapel roof.",
+          room: "{name} rings the chapel bell.", shout: "The chapel bell is ringing!",
+        },
+      ],
+    }],
   },
   {
     id: "crypt", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Chapel Crypt",
     desc: "Cold stone and old bones. Someone has been storing supplies down here, behind the coffins.",
     exits: [{ dir: "up", to: "church" }],
-    fixtures: ["canned_food", "bandage"],
+    fixtures: ["canned_soup", "bandage"],
     tags: ["loot:supplies", "loot:medical"],
   },
   {
@@ -558,7 +580,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
     name: "Sealed Boxcar",
     desc: "Stacks of wooden crates stencilled RELIEF SUPPLIES crowd the boxcar.",
     exits: [{ dir: "out", to: "rail_yard", kind: "door" }],
-    fixtures: ["canned_food", "water_bottle", "backpack"],
+    fixtures: ["canned_peaches", "water_bottle", "backpack"],
     tags: ["loot:supplies", "loot:food"],
     scenery: [{
       name: "the relief crates", keywords: ["crates", "crate", "relief crates", "supplies", "relief supplies", "lids", "lid", "nails", "stencils"],
@@ -580,8 +602,8 @@ const RIVERSIDE_MORE: AreaDef[] = [
         {
           verbs: ["search", "loot", "rummage", "take", "get"], label: "Take usable food from the crates", when: "crates=open",
           notYet: "The crates are nailed shut. Try 'open crates' with a prying tool first.",
-          give: { template: "canned_food", qty: 2 }, once: "area", set: { supplies: "taken" },
-          text: "You sort through the packing straw and spoiled tins, salvaging two intact cans of beans. Nothing usable remains in the crates.",
+          give: [{ template: "canned_soup" }, { template: "canned_sardines" }], once: "area", set: { supplies: "taken" },
+          text: "You sort through the packing straw and spoiled tins, salvaging vegetable soup and sardines. Nothing usable remains in the crates.",
           room: "{name} searches the relief crates and takes the last usable tins.",
         },
       ],
@@ -712,7 +734,7 @@ const INTERSTATE: AreaDef[] = [
     name: "Inside the Trailer",
     desc: "Shipping pallets fill the trailer, their faded wrapping marked BOTTLED WATER and TINNED FOOD.",
     exits: [{ dir: "out", to: "i_truck_wreck", kind: "door" }],
-    fixtures: ["water_bottle", "water_bottle", "canned_food", "canned_food"],
+    fixtures: ["water_bottle", "water_bottle", "canned_soup", "peanut_butter"],
     tags: ["loot:food"],
     scenery: [{
       name: "the shipping pallets", keywords: ["pallets", "pallet", "wrapping", "wrap", "cartons", "carton", "supplies"],
@@ -721,8 +743,8 @@ const INTERSTATE: AreaDef[] = [
       states: [{ when: "pallets=searched", desc: "The wrapping has been stripped back and the last intact carton emptied. Only crushed cardboard and spoiled tins remain on the pallets." }],
       actions: [{
         verbs: ["search", "open", "unwrap", "rummage", "loot"], label: "Search the pallet cartons", once: "area",
-        give: { template: "canned_food", qty: 2 }, set: { pallets: "searched" },
-        text: "You peel back the wrapping and pull out the last intact carton. Two cans of beans are still sound; you take them and leave the spoiled tins.",
+        give: [{ template: "canned_soup" }, { template: "canned_peaches" }], set: { pallets: "searched" },
+        text: "You peel back the wrapping and pull out the last intact carton. A can of vegetable soup and a tin of peaches are still sound; you take them and leave the spoiled tins.",
         room: "{name} searches the trailer's pallet cartons.",
       }],
     }],
