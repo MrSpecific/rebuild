@@ -157,7 +157,10 @@ function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
   const qty = TEMPLATES[tpl]?.item?.qty !== undefined ? 1 + s.rng.die(tpl === "dollars" ? 12 : 3) : 1;
   const got = s.give(me, tpl, now, qty);
-  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${got.name}` : got.name}!`));
+  const have = s.countOf(me.id, tpl);
+  out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${got.name}` : got.name}!`) + (have > qty ? ` (You have ${have} now.)` : ""));
+  const max = s.capacity(me);
+  if (s.carried(me.id) > max) out.to(me.id, mk("warn", `You're carrying more than you can manage (${Math.round(s.carried(me.id))}/${max}). Drop something or wear a bag.`));
   out.event({ type: "take", at: now, actor: me.id, target: got.id, text: `${me.name} found ${got.name} while searching` });
   return got;
 }

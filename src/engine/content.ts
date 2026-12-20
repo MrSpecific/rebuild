@@ -521,7 +521,7 @@ export const TEMPLATES: Record<string, Template> = {
 export const RECIPES: Recipe[] = [
   {
     id: "campfire", keywords: ["fire", "campfire", "bonfire"], makes: "campfire", uses: ["firewood", "firewood"], place: true,
-    desc: "Two armfuls of firewood make a campfire here, for cooking. It burns for a few hours.",
+    desc: "Two armfuls of firewood (or planks) make a campfire here, for cooking. It burns for a few hours.",
   },
   {
     id: "bone_knife", keywords: ["knife", "bone"], makes: "bone_knife", uses: ["bone", "rag"],

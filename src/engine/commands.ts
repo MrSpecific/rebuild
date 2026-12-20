@@ -981,8 +981,9 @@ const cook: Handler = (s, me, args, { now }) => {
   if (!hasFire(s)) {
     return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires.", me);
   }
-  const raw = carriedBy(s, me).filter((i) => i.template && COOKS[i.template]);
-  if (!raw.length) return say("You have nothing to cook. Raw meat and fish can be cooked.", me);
+  // Raw food in your pack, or lying right here (butchered on the ground).
+  const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
+  if (!raw.length) return say("You have nothing to cook. Raw meat and fish can be cooked ('hunt', then 'butcher'; or 'fish').", me);
   const q = args.trim().toLowerCase();
   const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
   if (!items.length) return say("You don't have that to cook.", me);
@@ -990,7 +991,9 @@ const cook: Handler = (s, me, args, { now }) => {
   const made: string[] = [];
   for (const i of items) {
     const to = COOKS[i.template!]!;
-    s.consume(me.id, i.template!, 1) || s.remove(i.id);
+    const onGround = i.loc.area === s.area.id;
+    if (!onGround) s.consume(me.id, i.template!, 1) || s.remove(i.id);
+    else if ((i.item?.qty ?? 1) > 1) { i.item!.qty! -= 1; s.touch(i); } else s.remove(i.id);
     made.push(s.give(me, to, now).name);
   }
   out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. It smells wonderful.`);
@@ -1512,7 +1515,13 @@ const bandage: Handler = (s, me, args, { now }) => {
   const tw = targetWords(args);
   const target = tw.self ? me : s.find(tw.q, visible(s, me).filter((e) => e.kind !== "item"));
   if (!target?.stats) return ask(me, "bandage", "Bandage whom? (yourself, or someone here)", args);
-  const b = findWith(carriedBy(s, me), "medical");
+  let b = findWith(carriedBy(s, me), "medical");
+  const lying = b ? undefined : s.here().find((e) => e.kind === "item" && !e.fixed && can(e, "medical"));
+  if (lying) {
+    lying.loc = { in: me.id };
+    s.touch(lying);
+    b = lying;
+  }
   if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: 'craft bandage'.`, me);
   s.consume(me.id, b.template!, 1);
   let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2"));
@@ -2159,22 +2168,83 @@ const recipes: Handler = (s, me) => say(
   me,
 );
 
+/** Materials that do the job of another in recipes (a plank burns as well as firewood). */
+const STAND_INS: Record<string, string[]> = { firewood: ["plank"] };
+
+/** Loose things of a template lying here (not fixed, not inside anything). */
+function groundCount(s: AreaState, t: string): number {
+  return s.here().filter((e) => e.kind === "item" && e.template === t && !e.fixed).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
+}
+
+function takeFromGround(s: AreaState, t: string, n: number): void {
+  for (const e of s.here().filter((x) => x.kind === "item" && x.template === t && !x.fixed)) {
+    if (n <= 0) return;
+    const q = e.item?.qty ?? 1;
+    if (q > n) { e.item!.qty = q - n; s.touch(e); return; }
+    s.remove(e.id);
+    n -= q;
+  }
+}
+
+/** " ('find wood' turns it up)" or " ('craft rope')": where a missing material comes from. */
+function whereToGet(t: string): string {
+  const res = Object.entries(RESOURCES).find(([, r]) => r.finds.some((f) => f.template === t));
+  if (res) return ` ('find ${res[1].words[0]}' turns it up)`;
+  const rec = RECIPES.find((x) => x.makes === t);
+  if (rec) return ` ('craft ${rec.keywords[0]}')`;
+  return "";
+}
+
+/** "fire", "hide pouch", "a rag satchel", "pouch": exact id, then keyword, then the thing's name. */
+function findRecipe(raw: string) {
+  const q = raw.replace(/^(?:a|an|the|some)\s+/, "").trim();
+  if (!q) return undefined;
+  const id = q.replace(/\s+/g, "_");
+  return RECIPES.find((x) => x.id === id || x.makes === id)
+    ?? RECIPES.find((x) => x.keywords.some((k) => k === q))
+    ?? RECIPES.find((x) => (TEMPLATES[x.makes]?.name ?? "").toLowerCase().replace(/^(a|an|the|some) /, "") === q)
+    ?? RECIPES.find((x) => x.keywords.some((k) => k.startsWith(q)))
+    ?? RECIPES.find((x) => { const words = q.split(/\s+/); return words.every((w) => x.keywords.includes(w) || (TEMPLATES[x.makes]?.name ?? "").toLowerCase().includes(w)); });
+}
+
 const craft: Handler = (s, me, args, { now }) => {
   const q = args.trim().toLowerCase();
-  const r = RECIPES.find((x) => x.keywords.some((k) => k.startsWith(q)) || x.id === q);
+  const r = findRecipe(q);
   if (!q || !r) return recipes(s, me, "", { now, realNow: 0 }, "recipes");
   const helpers = s.groupmatesHere(me);
   if ((r.people ?? 1) > helpers.length + 1) return say(`That takes ${r.people} people in your group working together.`, me);
   const need: Record<string, number> = {};
   for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
-  const missing = Object.entries(need).filter(([t, n]) => s.countOf(me.id, t) < n).map(([t]) => TEMPLATES[t]!.name);
+  // Materials count from your pack, your worn bags, and loose on the ground right here.
+  const missing: string[] = [];
+  const kinds = (t: string) => [t, ...(STAND_INS[t] ?? [])];
+  const haveOf = (t: string) => kinds(t).reduce((n, k) => n + s.countOf(me.id, k) + groundCount(s, k), 0);
+  for (const [t, n] of Object.entries(need)) {
+    const have = haveOf(t);
+    if (have < n) missing.push(`${n > 1 ? `${n}× ` : ""}${TEMPLATES[t]!.name.replace(n > 1 ? /^(a|an) /i : /^$/, "")}${n > 1 || have ? ` (you have ${have})` : ""}${whereToGet(t)}`);
+  }
   for (const t of r.tools ?? []) {
     if (isCapability(t)) {
-      if (!findWith(carriedBy(s, me), t)) missing.push(`${CAPABILITIES[t].label} (kept)`);
-    } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)`);
+      if (!findWith(carriedBy(s, me), t)) {
+        const lying = s.here().find((e) => e.kind === "item" && !e.fixed && can(e, t));
+        missing.push(`${CAPABILITIES[t].label} (kept)${lying ? `: ${lying.name} is right here, 'get ${lying.keywords[0]}'` : ""}`);
+      }
+    } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${groundCount(s, t) ? ` (one is on the ground here: 'get ${TEMPLATES[t]!.keywords[0]}')` : ""}`);
   }
-  if (missing.length) return say(`You need: ${missing.join(", ")}.`, me);
-  for (const [t, n] of Object.entries(need)) s.consume(me.id, t, n);
+  if (missing.length) return say(`To make ${TEMPLATES[r.makes]?.name ?? r.keywords[0]} you need: ${missing.join("; ")}.`, me);
+  for (const [t, total] of Object.entries(need)) {
+    let n = total;
+    for (const k of kinds(t)) {
+      const fromPack = Math.min(n, s.countOf(me.id, k));
+      if (fromPack) s.consume(me.id, k, fromPack);
+      n -= fromPack;
+    }
+    for (const k of kinds(t)) {
+      const fromGround = Math.min(n, groundCount(s, k));
+      if (fromGround) takeFromGround(s, k, fromGround);
+      n -= fromGround;
+    }
+  }
   let made: Entity;
   if (r.place) {
     made = s.spawn(r.makes, { area: s.area.id }, now);
@@ -2505,6 +2575,23 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
   }));
 }
 
+/**
+ * "eat beans" with the beans on the ground in front of you: pick them up first, then eat.
+ * Only for commands that act on something you carry (not drop), and only for loose things here.
+ */
+function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: string, ctx: Ctx): Out | undefined {
+  if (HANDLER_TARGETS.get(h) !== "carried" || h === drop || !args.trim()) return undefined;
+  const phrase = args.trim().split(/\s+(?:in|into|to|at|on|onto|with|for|from)\s+/i)[0]!.replace(/^(?:the|my|a|an|some)\s+/i, "");
+  if (!phrase || /^(all|everything)$/i.test(phrase) || /^\d+$/.test(phrase)) return undefined;
+  const mine = carriedBy(s, me);
+  if (s.find(phrase, mine)) return undefined;
+  const loose = s.here().filter((e) => e.kind === "item" && !e.fixed && !e.container);
+  const it = s.find(phrase, loose);
+  if (!it) return undefined;
+  const out = take(s, me, it.keywords[0] ?? phrase, ctx, "take");
+  return s.find(phrase, carriedBy(s, me)) ? out : undefined;
+}
+
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 
 /** Run one line of player input. */
@@ -2567,7 +2654,9 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
   if (h) {
+    const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const out = h(s, me, args, ctx, verb);
+    if (picked) out.messages.unshift(...picked.messages);
     const p = me.attrs?.pending as { at: number } | undefined;
     if (p && p.at === 0) {
       p.at = ctx.realNow;
