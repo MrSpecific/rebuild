@@ -1,4 +1,4 @@
-// Portland, Oregon: nine regions built from real places, reimagined years after the Collapse.
+// Portland, Oregon: eleven regions built from real places, reimagined years after the Collapse.
 //
 //   Downtown & Old Town   Pioneer Courthouse Square, Powell's, Chinatown, Union Station, the market under the Burnside Bridge
 //   The Eastside          OMSI and the submarine, the Esplanade, the warehouses, the Rose Quarter, Tilikum Crossing, Mount Tabor
@@ -9,6 +9,9 @@
 //   Northwest             NW 23rd and its clinic, Montgomery Park and its roof garden, Lower Macleay
 //   The Columbia          Vanport's floodplain, the slough, the airport and its tower, the floating homes, the Interstate Bridge
 //   Southwest Hills       The Marquam Trail, Council Crest and its towers, Multnomah Village, Tryon Creek
+//   Northeast             The Hollywood District and its movie palace, the Grotto and its cliff garden
+//   Sauvie Island         The farm co-op, its bridge, and Sturgeon Lake's elk
+//   (and Lone Fir Cemetery, Kenton and its forge, St. Johns town center, in their zones)
 //
 // They connect by real routes: the Burnside, Steel and Tilikum bridges, a rope ferry, the MAX tunnel,
 // the Springwater Corridor and the long walks up the hills. See util.ts for how the data was made.
@@ -25,13 +28,14 @@ import { SOUTHEAST } from "./southeast";
 import { NORTHWEST } from "./northwest";
 import { COLUMBIA } from "./columbia";
 import { SOUTHWEST } from "./southwest";
+import { NEIGHBOURHOODS, NORTHEAST, SAUVIE_ISLAND } from "./outer";
 
 // Portland's animals (coyote, elk, heron), its organisers and their quests.
 registerPortlandContent();
 
 export { PDX_CENTER, PDX_REGION } from "./util";
 
-export const PORTLAND_AREAS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST];
+export const PORTLAND_AREAS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST, ...NORTHEAST, ...SAUVIE_ISLAND, ...NEIGHBOURHOODS];
 
 export const PORTLAND_ZONES: Zone[] = [
   {
@@ -69,5 +73,13 @@ export const PORTLAND_ZONES: Zone[] = [
   {
     id: "pdx_southwest", name: "Portland: Southwest Hills", hub: "pdx_multnomah_village", coords: { lat: 45.467, lon: -122.712 },
     desc: "A small-town main street with a fire bell and a crier, the city's highest summit and its radio masts, and a bear in Tryon Creek.",
+  },
+  {
+    id: "pdx_northeast", name: "Portland: Northeast", hub: "pdx_hollywood", coords: { lat: 45.535, lon: -122.621 },
+    desc: "A barter market under the freeway by a 1926 movie palace, and out along Sandy, the Grotto: a cave shrine, a cliff garden, and quiet.",
+  },
+  {
+    id: "pdx_sauvie", name: "Portland: Sauvie Island", hub: "pdx_sauvie_farms", coords: { lat: 45.648, lon: -122.805 },
+    desc: "The farm island that feeds North Portland: berry fields, orchards, a red barn with a bell, and elk at Sturgeon Lake.",
   },
 ];

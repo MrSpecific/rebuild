@@ -191,7 +191,7 @@ export const EASTSIDE: AreaDef[] = [
       { name: "the Rust Gang graffiti", keywords: ["graffiti", "mark", "paint", "gang"], desc: "A rusty red cog with a fist through it, on every wall. RUST NEVER SLEEPS." },
     ],
     views: { west: "The Steel Bridge's black towers and the river." },
-    finds: { easy: ["scrap", "nails"], medium: ["knife", "ammo_9mm", "pipe"], hard: ["pistol", "riot_vest"] },
+    finds: { easy: ["scrap", "nails"], medium: ["pdx_hockey_stick", "knife", "ammo_9mm", "pipe"], hard: ["pdx_hockey_pads", "pistol", "riot_vest"] },
   }),
   pdx(Z, 45.5320, -122.6540, {
     id: "pdx_lloyd_center", name: "Lloyd Center", outdoor: false,
@@ -205,6 +205,7 @@ export const EASTSIDE: AreaDef[] = [
     ],
     tags: ["shelter", "water", "loot:supplies", "loot:general"],
     scenery: [
+      { name: "the mall cinema", keywords: ["cinema", "movies", "multiplex", "screens"], desc: "A multiplex on the top floor, its screens slashed, its projection hall a maze of dead machines.", actions: [{ verbs: ["search", "open", "take"], label: "Search the projection hall", text: "Behind a dead digital projector, a forgotten film tin: 'THE GOONIES. REEL 2 OF 2'. Someone kept it for sentiment.", room: "{name} searches the old cinema's projection hall.", give: { template: "pdx_film_reel_two" }, once: "player", every: 48 }] },
       { name: "the rink", keywords: ["rink", "ice", "pond", "skating"], desc: "An oval of black water where the ice rink was, with a skate's blade rusting at the edge." },
       { name: "the escalators", keywords: ["escalators", "escalator", "stairs"], desc: "Three storeys of frozen escalators, steps furred with dust." },
     ],

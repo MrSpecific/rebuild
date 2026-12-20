@@ -56,6 +56,7 @@ export const COLUMBIA: AreaDef[] = [
       { dir: "south", to: "pdx_mississippi", kind: "overland", overland: { hours: 1 }, desc: "Interstate Avenue, south into North Portland" },
       { dir: "north", to: "pdx_interstate_bridge", desc: "north to the Interstate Bridge" },
       { dir: "east", to: "pdx_columbia_slough", kind: "trail", desc: "along the levee to the Columbia Slough" },
+      { dir: "southwest", to: "pdx_kenton", desc: "south down Denver Avenue to Kenton and its giant" },
     ],
     spawns: [
       { template: "deer", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } },

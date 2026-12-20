@@ -90,7 +90,7 @@ export const DOWNTOWN: AreaDef[] = [
       { name: "the courtroom", keywords: ["courtroom", "bench", "court"], desc: "Upstairs, the old courtroom: dark wood, a judge's bench, and a jury box someone has turned into a bed." },
     ],
     views: { ground: "Marble tiles, gritty with plaster dust and loose envelopes." },
-    finds: { easy: ["paper", "rag"], medium: ["marker", "duct_tape", "matches"], hard: ["backpack"] },
+    finds: { easy: ["paper", "rag"], medium: ["marker", "duct_tape", "matches"], hard: ["pdx_police_vest", "backpack"] },
   }),
   pdx(Z, 45.5194, -122.6776, {
     id: "pdx_cupola", name: "Courthouse Cupola", outdoor: true,
@@ -219,7 +219,7 @@ export const DOWNTOWN: AreaDef[] = [
       north: "Rail yards and the long green arch of the Fremont Bridge.",
       west: "The West Hills: Forest Park, dark green to the ridge.",
     },
-    finds: { easy: ["scrap", "nails", "rag"], medium: ["oil_can", "rope", "pipe"], hard: ["crowbar", "backpack"] },
+    finds: { easy: ["pdx_transit_map", "scrap", "nails", "rag"], medium: ["oil_can", "rope", "pipe"], hard: ["crowbar", "backpack"] },
   }),
   pdx(Z, 45.5290, -122.6763, {
     id: "pdx_clock_tower", name: "Union Station Clock Tower", outdoor: true,

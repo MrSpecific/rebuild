@@ -36,7 +36,10 @@ export const PEARL: AreaDef[] = [
       "copper kettles are still there behind tall windows, too big to steal. Water is the real treasure: the brewery " +
       "had its own deep well.",
     exits: [{ dir: "east", to: "pdx_powells", desc: "back across Burnside to Powell's" }],
-    spawns: [{ template: "rat_swarm", max: 1, respawnMinutes: 90 }],
+    spawns: [
+      { template: "rat_swarm", max: 1, respawnMinutes: 90 },
+      { template: "pdx_brewer", max: 1, respawnMinutes: 30 },
+    ],
     tags: ["shelter", "loot:scrap", "loot:tools"],
     scenery: [
       { name: "the copper kettles", keywords: ["kettles", "kettle", "copper", "brewhouse"], desc: "Great domed copper kettles, green with age. Scrappers have tried; they're bolted through the floor." },

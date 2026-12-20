@@ -179,8 +179,8 @@ const givers = {
 describe("every authored quest can be handed in", () => {
   it.each(Object.keys(QUESTS))("%s has a reachable reward response that cannot pay twice", (id) => {
     const def = QUESTS[id]!, char = CHARACTERS[def.givenBy ?? def.giver];
-    const [location, name] = char ? givers[char.id as keyof typeof givers]
-      : [allAreas().find(a => a.spawns?.some(sp => sp.template === def.giver))!.id, TEMPLATES[def.giver]!.keywords[0]!];
+    const [location, name] = (char && givers[char.id as keyof typeof givers])
+      || [allAreas().find(a => a.spawns?.some(sp => sp.template === def.giver))!.id, TEMPLATES[def.giver]!.keywords[0]!];
     const f = setup(location);
     questLog(f.p)[id] = { counts: def.objectives.map(o => o.type === "visit" || o.type === "world_flag" ? 1 : o.count) };
     const held: Record<string, number> = {};

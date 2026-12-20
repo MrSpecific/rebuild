@@ -38,6 +38,7 @@ export const SOUTHEAST: AreaDef[] = [
       "projector powered by a row of people pedalling bicycles. The rest of the week it's a dormitory.",
     exits: [{ dir: "out", to: "pdx_hawthorne_blvd", kind: "door", desc: "out onto Hawthorne" }],
     fixtures: ["locker", "locker"],
+    spawns: [{ template: "pdx_projectionist", max: 1, respawnMinutes: 30 }],
     tags: ["shelter", "fire"],
     scenery: [
       { name: "the projector", keywords: ["projector", "bicycles", "bikes", "pedals", "booth"], desc: "A film projector wired to a row of bicycles on stands.",
@@ -54,6 +55,7 @@ export const SOUTHEAST: AreaDef[] = [
     exits: [
       { dir: "northwest", to: "pdx_eastside_industrial", desc: "down Hawthorne to the warehouses" },
       { dir: "east", to: "pdx_hawthorne_blvd", desc: "east up Hawthorne Boulevard" },
+      { dir: "north", to: "pdx_lone_fir", desc: "north across Hawthorne to Lone Fir Cemetery" },
     ],
     spawns: [
       { template: "survivor", max: 1, respawnMinutes: 90 },
@@ -71,7 +73,11 @@ export const SOUTHEAST: AreaDef[] = [
     id: "pdx_laurelhurst", name: "Laurelhurst Park", outdoor: true,
     desc: "A park of tall firs around a duck pond, with paths winding through and a Victorian bandstand by the water. " +
       "The fir needles muffle every sound. Ducks, geese, and something bigger leaving tracks in the mud at night.",
-    exits: [{ dir: "south", to: "pdx_hawthorne_blvd", desc: "south to Hawthorne Boulevard" }],
+    exits: [
+      { dir: "south", to: "pdx_hawthorne_blvd", desc: "south to Hawthorne Boulevard" },
+      { dir: "north", to: "pdx_hollywood", desc: "north through the old houses to the Hollywood District" },
+      { dir: "west", to: "pdx_lone_fir", desc: "west along Stark Street to Lone Fir Cemetery" },
+    ],
     spawns: [
       { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
       { template: "heron", max: 1, respawnMinutes: 60, wildlife: { capacity: 2 } },
@@ -85,7 +91,7 @@ export const SOUTHEAST: AreaDef[] = [
       { name: "the bandstand", keywords: ["bandstand", "gazebo"], desc: "A little Victorian bandstand, its paint peeling, used as a lookout post." },
     ],
     views: { up: "Fir crowns, very high, and grey sky between." },
-    finds: { easy: ["firewood", "wild_greens", "feather"], medium: ["pale_mushrooms", "medicinal_herbs", "egg"], hard: ["flint"] },
+    finds: { easy: ["firewood", "wild_greens", "feather"], medium: ["pdx_bike_tube", "pale_mushrooms", "medicinal_herbs", "egg"], hard: ["flint"] },
   }),
   pdx(Z, 45.4795, -122.6355, {
     id: "pdx_crystal_springs", name: "Crystal Springs Garden", outdoor: true,

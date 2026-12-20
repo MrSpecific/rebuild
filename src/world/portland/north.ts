@@ -24,6 +24,7 @@ export const NORTH: AreaDef[] = [
     spawns: [
       { template: "scavenger", max: 2, respawnMinutes: 60 },
       { template: "survivor", max: 1, respawnMinutes: 60 },
+      { template: "pdx_cart_cook", max: 1, respawnMinutes: 30 },
     ],
     tags: ["hub", "fire", "jobs", "loot:supplies"],
     scenery: [
@@ -42,7 +43,7 @@ export const NORTH: AreaDef[] = [
       { name: "the bunting", keywords: ["bunting", "flags", "poles"], desc: "Faded triangles of cloth strung pole to pole, mended over and over." },
     ],
     views: { south: "Down Williams, the Rose Quarter's arenas and the towers beyond the river." },
-    finds: { easy: ["plank", "nails", "rag"], medium: ["canned_peaches", "rope", "matches"], hard: ["backpack", "peanut_butter"] },
+    finds: { easy: ["plank", "nails", "rag"], medium: ["pdx_coffee", "canned_peaches", "rope", "matches"], hard: ["backpack", "peanut_butter"] },
   }),
   pdx(Z, 45.5502, -122.6760, {
     id: "pdx_music_hall", name: "The Old Music Hall", outdoor: false, safe: true,
@@ -52,10 +53,11 @@ export const NORTH: AreaDef[] = [
     fixtures: ["locker", "locker"],
     tags: ["shelter", "fire"],
     scenery: [
+      { name: "the old tube amps", keywords: ["amps", "amp", "amplifiers", "tubes", "speakers"], desc: "A stack of vintage tube amplifiers by the stage, their backs open. A few glass tubes are still in their sockets.", actions: [{ verbs: ["take", "search", "pry", "open"], label: "Ease a vacuum tube out of an amp", check: { stat: "agi", dc: 9, fail: "Your fingers slip and the glass cracks. That one's ruined." }, text: "You rock a glass tube gently out of its socket. The filament looks intact.", give: { template: "pdx_vacuum_tube" }, once: "player", every: 72 }] },
       { name: "the posters", keywords: ["posters", "poster", "walls", "bands"], desc: "Layers of gig posters, decades deep.", read: "The newest, hand-lettered: FRIDAY. THE FLOODWATERS + DR. SALVAGE. BRING SOMETHING TO TRADE OR SOMETHING TO SING." },
       { name: "the stage", keywords: ["stage", "amps", "drums"], desc: "A low stage with a drum kit missing half its drums and an amp run off a car battery." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["matches", "crackers", "dried_apples"], hard: ["lighter"] },
+    finds: { easy: ["pdx_record", "rag", "paper"], medium: ["matches", "crackers", "dried_apples"], hard: ["lighter"] },
   }),
   pdx(Z, 45.5590, -122.6450, {
     id: "pdx_alberta", name: "Alberta Street", outdoor: true,
@@ -153,7 +155,7 @@ export const NORTH: AreaDef[] = [
       { name: "the hull hatch", keywords: ["hatch", "hull", "ship"], desc: "An access hatch, rusted half open. Inside: the ship's engine room, stripped, except for a locked tool cage.",
         actions: [{ verbs: ["pry", "open"], label: "Pry open the tool cage", needs: { item: "pry" }, check: { stat: "str", dc: 12, fail: "The cage bends but holds." }, text: "The cage door rips free. Inside: a ship's lantern and a can of diesel.", give: { template: "fuel_can" }, once: "area", every: 96 }] },
     ],
-    finds: { easy: ["scrap", "murky_water"], medium: ["oil_can", "wire", "filter_cartridge"], hard: ["generator"] },
+    finds: { easy: ["scrap", "murky_water"], medium: ["pdx_rivet_hammer", "oil_can", "wire", "filter_cartridge"], hard: ["pdx_welding_leathers", "generator"] },
   }),
   pdx(Z, 45.5880, -122.7620, {
     id: "pdx_cathedral_park", name: "Cathedral Park", outdoor: true,
@@ -163,6 +165,7 @@ export const NORTH: AreaDef[] = [
       { dir: "southeast", to: "pdx_swan_island", kind: "overland", overland: { hours: 1 }, desc: "the road back along the river to Swan Island" },
       { dir: "up", to: "pdx_st_johns_bridge", kind: "climb", desc: "the stair up the pier" },
       { dir: "north", to: "pdx_kelley_point", kind: "overland", overland: { hours: 2 }, desc: "the long road north through the port to Kelley Point" },
+      { dir: "east", to: "pdx_st_johns_town", desc: "up the hill to the St. Johns town center" },
     ],
     spawns: [
       { template: "survivor", max: 2, respawnMinutes: 60 },
@@ -180,7 +183,10 @@ export const NORTH: AreaDef[] = [
     id: "pdx_st_johns_bridge", name: "The St. Johns Bridge", outdoor: true,
     desc: "A suspension bridge with two green gothic towers like church spires, the most beautiful bridge in the city. " +
       "The far end is blocked by a barricade of trucks. The view is enormous.",
-    exits: [{ dir: "down", to: "pdx_cathedral_park", kind: "climb", desc: "the stair down the pier" }],
+    exits: [
+      { dir: "down", to: "pdx_cathedral_park", kind: "climb", desc: "the stair down the pier" },
+      { dir: "northwest", to: "pdx_sauvie_bridge", kind: "overland", overland: { hours: 2 }, desc: "over the bridge and north up Highway 30 to Sauvie Island" },
+    ],
     spawns: [{ template: "raider", max: 1, respawnMinutes: 120 }],
     tags: ["loot:scrap"],
     scenery: [

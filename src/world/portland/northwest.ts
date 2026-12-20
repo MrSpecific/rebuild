@@ -73,6 +73,7 @@ export const NORTHWEST: AreaDef[] = [
     exits: [{ dir: "down", to: "pdx_montgomery_park", kind: "climb", desc: "the fire stairs back down" }],
     tags: ["water", "wild"],
     scenery: [
+      { name: "the swarm", keywords: ["swarm", "bees", "hive box", "box"], desc: "A buzzing clump of bees the size of a football, hanging from a tomato cage. An empty hive box sits nearby, its lid off.", actions: [{ verbs: ["use", "take", "open"], label: "Coax the swarm into the hive box", check: { stat: "agi", dc: 10, fail: "You move too fast. The bees boil up angrily and you retreat, stung twice." }, text: "Slowly, gently, you shake the cluster into the box and close the lid. The buzzing settles to a contented hum.", room: "{name} coaxes a swarm of bees into a hive box.", worldFlag: "pdx_swarm_boxed", xp: 10, once: "area", every: 48 }] },
       { name: "the rain barrels", keywords: ["barrels", "barrel", "rain", "water"], desc: "Blue barrels under the gutters, full of rainwater.",
         actions: [{ verbs: ["drink"], label: "Drink from a rain barrel", text: "Rainwater, cold and tasting of the sky. You drink.", thirst: 30 }] },
       { name: "the raised beds", keywords: ["beds", "garden", "tomatoes", "hive"], desc: "Raised beds of tomatoes, beans and herbs, with a beehive humming at one end." },

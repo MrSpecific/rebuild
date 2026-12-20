@@ -1,8 +1,11 @@
 // Portland's people and animals: NPC templates and local quests. Registered into the shared
 // catalogs (TEMPLATES, QUESTS) when the world loads, so engine code doesn't change.
 
-import { TEMPLATES, type Template } from "../../engine/content";
+import { RECIPES, TEMPLATES, type Template } from "../../engine/content";
 import { QUESTS, type QuestDef } from "../../engine/quests";
+import { CHARACTERS } from "../../engine/characters";
+import { PORTLAND_CHARACTERS } from "./characters";
+import { PORTLAND_ITEMS, PORTLAND_RECIPES } from "./items";
 
 const stats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 
@@ -66,7 +69,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"Forest Park's above us. Bears are back. Don't run, make yourself big.\"",
       ],
     },
-    attrs: { sells: ["bandage", "medicinal_herbs", "rag", "water_bottle"], quests: ["pdx_herbs_for_the_clinic"] },
+    attrs: { sells: ["bandage", "medicinal_herbs", "pdx_salve", "rag", "water_bottle"], quests: ["pdx_herbs_for_the_clinic"] },
   },
   pdx_skipper: {
     kind: "npc", name: "the moorage skipper", keywords: ["skipper", "captain", "boatman", "fisherman", "fisher"],
@@ -81,7 +84,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"Vanport was a whole city on this floodplain once, before the war ended the first time. The river took it in a day in '48. The river remembers.\"",
       ],
     },
-    attrs: { sells: ["fish", "fishing_line", "rope", "tarp"], quests: ["pdx_fish_for_the_moorage"] },
+    attrs: { sells: ["fish", "pdx_smoked_salmon", "fishing_line", "pdx_harpoon", "rope", "tarp"], quests: ["pdx_fish_for_the_moorage"] },
   },
   pdx_radio_operator: {
     kind: "npc", name: "the radio operator", keywords: ["operator", "radio", "radioman", "controller"],
@@ -95,7 +98,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"The militia on the bridge listen in too. Mind what you say on channel nine.\"",
       ],
     },
-    attrs: { quests: ["pdx_voices_on_the_hill"] },
+    attrs: { quests: ["pdx_voices_on_the_hill", "pdx_tubes_for_the_tower"] },
   },
   pdx_beekeeper: {
     kind: "npc", name: "the beekeeper", keywords: ["beekeeper", "keeper", "apiarist"],
@@ -109,7 +112,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"Smoke calms them. Fire doesn't. Know the difference.\"",
       ],
     },
-    attrs: { sells: ["wild_greens", "medicinal_herbs", "matches", "rag"] },
+    attrs: { sells: ["pdx_honey", "pdx_salve", "medicinal_herbs", "matches"], quests: ["pdx_swarm_on_the_roof"] },
   },
   pdx_militia: {
     kind: "npc", name: "a Washington militia sentry", keywords: ["militia", "sentry", "guard", "soldier"],
@@ -132,6 +135,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
     npc: {
       temper: "aggressive", role: "raider", attack: { damage: "1d10", verb: "brings a sign-post maul down on", styles: ["bash"] },
       talk: ["\"You're standing in my hall. That's a toll.\"", "\"Rust never sleeps. Neither do I.\""],
+      loot: ["pdx_shotgun", "pdx_shells", "pdx_shells", "pdx_shells", "pdx_road_sign_plate"],
     },
     needs: { hunger: 30, thirst: 20 },
     wield: "pipe", wear: "riot_vest", inventory: ["pistol", "ammo_9mm", "ammo_9mm", "scrap", "scrap", "scrap", "scrap", "dollars"],
@@ -182,6 +186,79 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
       ],
     },
     attrs: { quests: ["pdx_dogs_at_the_zoo", "pdx_elk_sign"] },
+  },
+
+  // ---------- More people: the second wave ----------
+  pdx_projectionist: {
+    kind: "npc", name: "the projectionist", keywords: ["projectionist", "film", "cinephile"],
+    desc: "Cardigan, thick glasses, film cement on their fingers, a splicing loupe on a cord. They run movie night at the Bagdad. Try 'talk projectionist'.",
+    stats: stats(10, 8, 11, 10, 15),
+    npc: {
+      temper: "passive", role: "survivor",
+      talk: ["\"Friday's movie night. Bring legs, we need pedallers.\"", "\"'Hey you guys!' Sorry. Every day, I say it every day.\"", "\"Films are how we remember who we were.\""],
+    },
+    attrs: { quests: ["pdx_last_picture_show"] },
+  },
+  pdx_caretaker: {
+    kind: "npc", name: "the cemetery caretaker", keywords: ["caretaker", "gravedigger", "historian", "sexton"],
+    desc: "A tall, stooped figure in a black coat with a shovel and a fat leather ledger. They know every name in Lone Fir. Try 'talk caretaker'.",
+    stats: stats(13, 11, 9, 12, 15),
+    npc: {
+      temper: "defensive", role: "survivor", attack: { damage: "1d6", verb: "swings a shovel at", styles: ["bash"] },
+      talk: ["\"Mind the roots. And the residents.\"", "\"Every name goes in the ledger. Every one.\"", "\"The robbers come at night. The lantern keeps most away.\""],
+    },
+    attrs: { quests: ["pdx_lone_fir_lantern"] },
+  },
+  pdx_smith: {
+    kind: "npc", name: "the Kenton smith", keywords: ["smith", "blacksmith", "welder", "armorer"],
+    desc: "Leather apron, forearms like hams, burn scars up to the elbow. They forge blades in an old Kenton machine shop. Try 'talk smith' or 'list'.",
+    stats: stats(18, 15, 10, 14, 11),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d8", verb: "swings a forge hammer at", styles: ["bash"] },
+      talk: ["\"Buying or selling.\"", "\"Steel's steel. Heat it, hit it.\"", "\"Don't bring the Rust Gang's scrap here. I'll know.\""],
+    },
+    wield: "pdx_rivet_hammer", wear: "pdx_welding_leathers",
+    attrs: { sells: ["pdx_machete", "pdx_hatchet", "pdx_rebar_spear", "pdx_bike_chain", "pdx_fire_axe", "pdx_slingshot", "pdx_steel_shot", "pdx_arrow", "pdx_welding_leathers"], quests: ["pdx_steel_for_the_forge"] },
+  },
+  pdx_farmer: {
+    kind: "npc", name: "the Sauvie Island farmer", keywords: ["farmer", "grower", "co-op"],
+    desc: "Muddy boots, a straw hat, a hoe used as a walking stick, and a sunburn that never fades. They run the island's farm co-op. Try 'talk farmer' or 'list'.",
+    stats: stats(15, 13, 11, 14, 12),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d6", verb: "swings a hoe at", styles: ["slash"] },
+      talk: ["\"Help or harvest? Both, ideally.\"", "\"Raccoons in the corn again.\"", "\"Rain's coming. Rain's always coming.\""],
+    },
+    attrs: { sells: ["pdx_marionberries", "pdx_marionberry_jam", "pdx_hazelnuts", "pdx_seed_packet", "potato", "egg", "grain"], quests: ["pdx_sauvie_raccoons", "pdx_hides_for_winter"] },
+  },
+  pdx_grotto_keeper: {
+    kind: "npc", name: "the Grotto's keeper", keywords: ["keeper", "friar", "brother", "monk"],
+    desc: "A short, round, smiling figure in a patched brown habit and gardening gloves. They keep the Grotto and its cliff garden. Try 'talk keeper' or 'list'.",
+    stats: stats(11, 9, 9, 11, 15),
+    npc: {
+      temper: "passive", role: "trader",
+      talk: ["\"Peace. Sit, if you like.\"", "\"No weapons drawn in the garden.\"", "\"The view from the top is worth the cranking.\""],
+    },
+    attrs: { sells: ["pdx_elderberry_syrup", "pdx_salve", "medicinal_herbs"], quests: ["pdx_grotto_syrup"] },
+  },
+  pdx_brewer: {
+    kind: "npc", name: "the brewer", keywords: ["brewer", "bartender", "barkeep", "tapster"],
+    desc: "A big laugh, a bigger beard, a leather apron stained with ten years of cider. They brew in the old brewery tanks. Try 'talk brewer' or 'list'.",
+    stats: stats(15, 13, 10, 13, 12),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d6", verb: "swings a mash paddle at", styles: ["bash"] },
+      talk: ["\"Thirsty? Course you are.\"", "\"Cider from island apples. The good stuff.\"", "\"Grain! Anyone got grain?\""],
+    },
+    attrs: { sells: ["pdx_hard_cider", "pdx_coffee", "water_bottle"], quests: ["pdx_grain_for_the_tanks"] },
+  },
+  pdx_cart_cook: {
+    kind: "npc", name: "the food-cart cook", keywords: ["cook", "chef", "cart"],
+    desc: "Bandana, burn-scarred forearms, a ladle in constant motion. They run the busiest noodle cart on Mississippi. Try 'talk cook' or 'list'.",
+    stats: stats(12, 10, 13, 12, 12),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d4+1", verb: "cracks a ladle across", styles: ["bash"] },
+      talk: ["\"Noodles, two scrap. Next!\"", "\"Bring me fish and I'll feed you for a week.\"", "\"Nobody goes hungry on my street.\""],
+    },
+    attrs: { sells: ["pdx_cart_noodles", "pdx_coffee", "canned_food"], quests: ["pdx_fish_for_the_broth"] },
   },
 };
 
@@ -290,10 +367,121 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
     objectives: [{ type: "kill", template: "pdx_rust_boss", count: 1, label: "Defeat Kingpin Rook in the Coliseum" }],
     rewards: { xp: 200, scrap: 40, items: ["riot_vest"], flags: ["rook_defeated"] },
   },
+  pdx_tubes_for_the_tower: {
+    id: "pdx_tubes_for_the_tower", title: "Tubes for the Tower", giver: "pdx_radio_operator", requires: ["pdx_voices_on_the_hill"],
+    returnTo: "Talk to the radio operator in the airport control tower ('talk operator').",
+    offer: "\"My big transmitter eats vacuum tubes. Two more and I can answer that broadcast. Old amps, old transmitters: try the music hall on Mississippi, and the relay shack on Council Crest.\"",
+    reminder: "\"Two vacuum tubes. The music hall's amps, the relay shack, old radios anywhere.\"",
+    complete: "\"Warming up... there. Carrier's up. For the first time in ten years, Portland's talking back. Take these, you've earned them.\"",
+    objectives: [{ type: "collect", template: "pdx_vacuum_tube", count: 2, label: "Bring the operator two vacuum tubes" }],
+    rewards: { xp: 90, scrap: 15, items: ["pdx_rain_shell", "pdx_transit_map"], flags: ["portland_on_the_air"] },
+  },
+  pdx_swarm_on_the_roof: {
+    id: "pdx_swarm_on_the_roof", title: "A Swarm on the Roof", giver: "pdx_beekeeper",
+    returnTo: "Talk to the beekeeper on Alberta Street ('talk beekeeper').",
+    offer: "\"A swarm left my hives and settled on the roof garden of Montgomery Park, in Northwest. Climb up and coax it into the empty hive box there. Slowly. Gently. They're only scared.\"",
+    reminder: "\"The roof of Montgomery Park. 'use swarm' to coax them into the box. Slowly.\"",
+    complete: "\"The queen's safe. The girls will settle. Here: the best of last summer's honey, and a salve for any stings.\"",
+    objectives: [
+      { type: "visit", area: "pdx_montgomery_roof", label: "Climb to the roof of Montgomery Park" },
+      { type: "world_flag", flag: "pdx_swarm_boxed", label: "Coax the swarm into the hive box ('use swarm')" },
+    ],
+    rewards: { xp: 60, items: ["pdx_honey", "pdx_honey", "pdx_salve"] },
+  },
+  pdx_last_picture_show: {
+    id: "pdx_last_picture_show", title: "The Last Picture Show", giver: "pdx_projectionist",
+    returnTo: "Talk to the projectionist at the Bagdad Theater ('talk projectionist').",
+    offer: "\"I have the middle of The Goonies but not the start or the end! One reel was in the projection booth of the Hollywood Theatre, up Sandy. The other went to the old cinema in Lloyd Center. Bring me both and Friday we show the whole film.\"",
+    reminder: "\"Two reels: the Hollywood Theatre's booth, and the cinema at Lloyd Center. 'search' them.\"",
+    complete: "\"The whole film! Friday night, the entire boulevard is coming. You're in the front row, forever. Here, for your trouble.\"",
+    objectives: [
+      { type: "collect", template: "pdx_film_reel", count: 1, label: "Find the first Goonies reel (Hollywood Theatre)" },
+      { type: "collect", template: "pdx_film_reel_two", count: 1, label: "Find the second Goonies reel (Lloyd Center)" },
+    ],
+    rewards: { xp: 90, scrap: 20, items: ["pdx_coffee", "pdx_coffee", "pdx_hatchet"], flags: ["bagdad_front_row"] },
+  },
+  pdx_lone_fir_lantern: {
+    id: "pdx_lone_fir_lantern", title: "The Lantern at Lone Fir", giver: "pdx_caretaker",
+    returnTo: "Talk to the caretaker at Lone Fir Cemetery ('talk caretaker').",
+    offer: "\"Grave robbers dig here at night, for rings and gold teeth. Drive two of them off, and light the lantern at the gate, so the rest know someone is watching.\"",
+    reminder: "\"Drive off two robbers, and 'light lantern' at the gate. You'll need fire.\"",
+    complete: "\"The dead thank you, in their way. So do I. This was buried with a man who'd want it used: take it.\"",
+    objectives: [
+      { type: "kill", template: "raider", count: 2, label: "Drive off two grave robbers" },
+      { type: "world_flag", flag: "pdx_lone_fir_lit", label: "Light the lantern at Lone Fir's gate ('light lantern')" },
+    ],
+    rewards: { xp: 80, scrap: 10, items: ["pdx_machete"] },
+  },
+  pdx_steel_for_the_forge: {
+    id: "pdx_steel_for_the_forge", title: "Steel for the Forge", giver: "pdx_smith",
+    returnTo: "Talk to the smith in Kenton ('talk smith').",
+    offer: "\"Two lengths of pipe and one of wire. Good steel's scarce. Bring it, and I'll make you something worth carrying.\"",
+    reminder: "\"Two pipe. One wire.\"",
+    complete: "The smith works the steel all afternoon and hands you a red-headed fire axe, still warm. \"Doors, wood, skulls. In that order, I hope.\"",
+    objectives: [
+      { type: "collect", template: "pipe", count: 2, label: "Bring the smith two lengths of pipe" },
+      { type: "collect", template: "wire", count: 1, label: "Bring the smith a length of wire" },
+    ],
+    rewards: { xp: 60, items: ["pdx_fire_axe"] },
+  },
+  pdx_sauvie_raccoons: {
+    id: "pdx_sauvie_raccoons", title: "Raccoons in the Corn", giver: "pdx_farmer",
+    returnTo: "Talk to the farmer on Sauvie Island ('talk farmer').",
+    offer: "\"Raccoons. In the corn, the hen house, my kitchen. Deal with three of them and the rest will get the message.\"",
+    reminder: "\"Three raccoons. They're bold at dusk.\"",
+    complete: "\"Ha! Quiet hen house. Here, take some of the summer with you.\"",
+    objectives: [{ type: "kill", template: "raccoon", count: 3, label: "Deal with three raccoons" }],
+    rewards: { xp: 50, items: ["pdx_marionberry_jam", "pdx_marionberry_jam", "pdx_hazelnuts"] },
+  },
+  pdx_hides_for_winter: {
+    id: "pdx_hides_for_winter", title: "Hides for Winter", giver: "pdx_farmer", requires: ["pdx_sauvie_raccoons"],
+    returnTo: "Talk to the farmer on Sauvie Island ('talk farmer').",
+    offer: "\"Winter's coming and we need hides for coats and boots. Go up to Sturgeon Lake where the elk graze, and bring me two hides. Take only what you need from the herd.\"",
+    reminder: "\"Two hides. Sturgeon Lake. Hunt, then 'skin'.\"",
+    complete: "\"Good, clean work. This was my father's: he'd want it hunting again.\"",
+    objectives: [
+      { type: "visit", area: "pdx_sauvie_lake", label: "Go to Sturgeon Lake" },
+      { type: "collect", template: "hide", count: 2, label: "Bring the farmer two hides" },
+    ],
+    rewards: { xp: 90, items: ["pdx_compound_bow", "pdx_arrow", "pdx_arrow", "pdx_arrow", "pdx_arrow", "pdx_arrow", "pdx_arrow"] },
+  },
+  pdx_grotto_syrup: {
+    id: "pdx_grotto_syrup", title: "Syrup for the Winter Coughs", giver: "pdx_grotto_keeper",
+    returnTo: "Talk to the keeper at the Grotto ('talk keeper').",
+    offer: "\"Every winter I make elderberry syrup for the camps' coughs. I need a jar of honey from the beekeeper on Alberta, and two bundles of herbs.\"",
+    reminder: "\"A jar of Alberta honey, and two bundles of herbs.\"",
+    complete: "\"Bless you. The camps will cough a little less this winter. Take the first bottles.\"",
+    objectives: [
+      { type: "collect", template: "pdx_honey", count: 1, label: "Bring the keeper a jar of honey" },
+      { type: "collect", template: "medicinal_herbs", count: 2, label: "Bring the keeper two bundles of herbs" },
+    ],
+    rewards: { xp: 60, items: ["pdx_elderberry_syrup", "pdx_elderberry_syrup", "pdx_salve"] },
+  },
+  pdx_grain_for_the_tanks: {
+    id: "pdx_grain_for_the_tanks", title: "Grain for the Tanks", giver: "pdx_brewer",
+    returnTo: "Talk to the brewer at the Brewery Blocks ('talk brewer').",
+    offer: "\"Three sacks of grain and I can fill the tanks again. Barley, wheat, anything. The Sauvie farmers grow it; the warehouses hide it.\"",
+    reminder: "\"Three sacks of grain! Farms, warehouses, old bakeries.\"",
+    complete: "\"Ha! The tanks will sing by Sunday. Your first growler's on me. Every growler's on me.\"",
+    objectives: [{ type: "collect", template: "grain", count: 3, label: "Bring the brewer three sacks of grain" }],
+    rewards: { xp: 50, items: ["pdx_hard_cider", "pdx_hard_cider", "pdx_coffee"], flags: ["brewery_regular"] },
+  },
+  pdx_fish_for_the_broth: {
+    id: "pdx_fish_for_the_broth", title: "Fish for the Broth", giver: "pdx_cart_cook",
+    returnTo: "Talk to the cook on Mississippi Avenue ('talk cook').",
+    offer: "\"Two fish. The broth wants fish. River's south-west, the slough's up north.\"",
+    reminder: "\"Two fish. Not carp.\"",
+    complete: "\"Smell that? That's the best broth on the street. Eat. Eat!\"",
+    objectives: [{ type: "collect", template: "fish", count: 2, label: "Bring the cook two fish" }],
+    rewards: { xp: 40, scrap: 6, items: ["pdx_cart_noodles", "pdx_cart_noodles"] },
+  },
 };
 
 /** Add Portland's templates and quests to the shared catalogs (idempotent). */
 export function registerPortlandContent(): void {
   for (const [id, t] of Object.entries(PORTLAND_TEMPLATES)) if (!TEMPLATES[id]) TEMPLATES[id] = t;
   for (const [id, q] of Object.entries(PORTLAND_QUESTS)) if (!QUESTS[id]) QUESTS[id] = q;
+  for (const [id, t] of Object.entries(PORTLAND_ITEMS)) if (!TEMPLATES[id]) TEMPLATES[id] = t;
+  for (const r of PORTLAND_RECIPES) if (!RECIPES.some((x) => x.id === r.id)) RECIPES.push(r);
+  for (const [id, c] of Object.entries(PORTLAND_CHARACTERS)) if (!CHARACTERS[id]) CHARACTERS[id] = c;
 }

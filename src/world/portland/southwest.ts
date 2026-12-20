@@ -66,7 +66,7 @@ export const SOUTHWEST: AreaDef[] = [
         actions: [{ verbs: ["pry", "open"], label: "Pry up the floor panel", needs: { item: "pry" }, text: "The panel comes up with a screech. Underneath: a cable bundle and a box of old batteries, most dead. You take the wire.", give: { template: "wire", qty: 3 }, once: "area", every: 72 }] },
       { name: "the transmitters", keywords: ["transmitters", "racks", "equipment", "cables"], desc: "Racks of grey boxes with dead lights. The copper inside is worth something to someone." },
     ],
-    finds: { easy: ["wire", "scrap"], medium: ["filter_cartridge", "duct_tape"], hard: ["flashlight", "generator"] },
+    finds: { easy: ["wire", "scrap"], medium: ["pdx_vacuum_tube", "filter_cartridge", "duct_tape"], hard: ["flashlight", "generator"] },
   }),
   pdx(Z, 45.4670, -122.7120, {
     id: "pdx_multnomah_village", name: "Multnomah Village", outdoor: true, safe: true,

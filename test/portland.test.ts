@@ -19,7 +19,7 @@ describe("Portland regions", () => {
     const problems: string[] = [];
     for (const a of PORTLAND_AREAS) {
       const c = a.coords;
-      if (!c || c.lat < 45.4 || c.lat > 45.66 || c.lon < -122.8 || c.lon > -122.5) problems.push(`${a.id}: coordinates missing or outside Portland`);
+      if (!c || c.lat < 45.4 || c.lat > 45.71 || c.lon < -122.82 || c.lon > -122.5) problems.push(`${a.id}: coordinates missing or outside Portland`);
       if (a.desc.length < 100) problems.push(`${a.id}: description is thin`);
       if (!a.scenery?.length) problems.push(`${a.id}: no scenery to look at`);
       if (!a.finds) problems.push(`${a.id}: no search table`);
