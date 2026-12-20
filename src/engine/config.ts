@@ -193,6 +193,15 @@ export interface GameConfig {
     npcAttackCooldownMs: number;
     /** Per attack style: accuracy bonus, armor ignored, and chances of special effects. */
     styles: Record<string, { accuracy: number; armorPen: number; bleedChance: number; stunChance: number }>;
+    /** Tactics (tactics.ts): defense from cover against ranged attacks (outdoors behind something solid, and indoors). */
+    coverDefense: number;
+    indoorCoverDefense: number;
+    /** Accuracy penalty for the off-hand strike when dual-wielding. */
+    offhandPenalty: number;
+    /** Heaviest weapon (weight) that works in the off hand. */
+    offhandMaxWeight: number;
+    /** Game minutes after the last blow before two combatants are back to "close" by default. */
+    rangeStaleMinutes: number;
     /** Slashing hits on someone with no armor do this much extra. */
     slashVsUnarmored: number;
     /** Bleeding: game minutes it lasts and HP lost per game minute. It never takes anyone below 1 HP. */
@@ -460,6 +469,11 @@ export const DEFAULT_CONFIG: GameConfig = {
       throw: { accuracy: -1, armorPen: 0, bleedChance: 0.1, stunChance: 0.1 },
       unarmed: { accuracy: 1, armorPen: 0, bleedChance: 0, stunChance: 0.1 },
     },
+    coverDefense: 4,
+    indoorCoverDefense: 3,
+    offhandPenalty: 3,
+    offhandMaxWeight: 1.5,
+    rangeStaleMinutes: 15,
     slashVsUnarmored: 1,
     bleedMinutes: 12,
     bleedPerMinute: 0.5,

@@ -313,6 +313,18 @@ export interface Weapon {
   ranged?: boolean;
   /** Item id template for ammo consumed per shot. */
   ammo?: string;
+  /** Accuracy at each range band; a missing band means it can't reach (see tactics.ts for defaults by ammo). */
+  rangeMods?: Partial<Record<"close" | "near" | "far", number>>;
+  /** Rounds the gun holds; reloading takes a turn. Loaded rounds are kept in the item's attrs.loaded. */
+  magazine?: number;
+  /** Needs both hands: can't be paired with an off-hand weapon. */
+  twoHanded?: boolean;
+  /** Bows: drawing it adds the archer's strength to damage. */
+  draw?: boolean;
+  /** Chance a spent round (an arrow) can be picked up again. */
+  recover?: number;
+  /** Gunshots: alarm everything in the area. */
+  loud?: boolean;
 }
 
 export interface Armor {
@@ -348,6 +360,8 @@ export interface Container {
 
 export interface Equipment {
   weapon?: EntityId;
+  /** A light one-handed weapon in the other hand (dual-wielding). */
+  offhand?: EntityId;
   armor?: EntityId;
   /** Carrying gear worn in each body slot (a backpack on your back, a tool belt at the waist). */
   gear?: Partial<Record<GearSlot, EntityId>>;

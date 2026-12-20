@@ -4,6 +4,7 @@
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
 import { freeCraft } from "./freecraft";
+import { loadedIn, tacticsCommands, weaponTraits } from "./tactics";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
@@ -290,7 +291,10 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
   return `Go where? Exits: ${exitList(s, me)}.`;
 }
 
-const move: Handler = (s, me, args, { now }, verb) => {
+const move: Handler = (s, me, args, ctx, verb) => {
+  const tactical = TACTICS.intercept(verb, s, me, args, ctx);
+  if (tactical) return tactical;
+  const { now } = ctx;
   if (verb === "sneak" && inFight(s, me, now)) return say("They are watching you too closely to sneak away. Hide successfully first, or flee.", me);
   if (verb === "sneak" && !stealthReady(s, me, now)) return say("Give yourself a moment before trying to sneak again.", me);
   const found = resolveExit(s, me, args, verb);
@@ -616,12 +620,16 @@ const look: Handler = (s, me, args, ctx) => {
     const w = s.get(t.equipment.weapon);
     const ar = s.get(t.equipment.armor);
     if (w) lines.push(`Wielding ${w.name}.`);
+    const off = s.get(t.equipment.offhand);
+    if (off && off.loc.in === t.id) lines.push(`In the other hand: ${off.name}.`);
     if (ar) lines.push(`Wearing ${ar.name}.`);
   }
   if (t.container?.group) lines.push(`Claimed by group "${t.container.group}".`);
   if (t.weapon) {
     const w = { ...TEMPLATES[t.template ?? ""]?.weapon, ...t.weapon };
-    lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
+    const tr = weaponTraits(w, t);
+    if (tr.magazine && w.ammo) lines.push(`Magazine: ${loadedIn(s, me, t, w)}/${tr.magazine} ready ('reload' when it runs dry).`);
+    lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
     if (w.ammo) lines.push(ammunitionLine(s, me, w.ammo));
   }
   if (t.kind === "item") {
@@ -647,7 +655,7 @@ const inventory: Handler = (s, me) => {
   const gear = wornGear(s, me);
   const loose = items.filter((i) => !isWorn(me, i));
   const lines = stackLabels(loose.map((i) => {
-    const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.armor ? " (worn)" : "";
+    const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor ? " (worn)" : "";
     return `${itemLabel(i)}${tag}`;
   })).map((l) => `  ${l}`);
   const gearLines = gear.flatMap((g) => {
@@ -999,6 +1007,8 @@ const throwCmd: Handler = (s, me, args, ctx) => {
 };
 
 const openClose: Handler = (s, me, args, _ctx, verb) => {
+  const tactical = TACTICS.intercept(verb, s, me, args, _ctx);
+  if (tactical) return tactical;
   const opening = verb === "open" || verb === "unlock";
   const c = s.find(args.trim(), [...visible(s, me), ...carriedBy(s, me)]);
   if (!args.trim()) return ask(me, verb, `${capitalize(verb)} what?`);
@@ -1461,7 +1471,9 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
   return true;
 }
 
-const take: Handler = (s, me, args, ctx) => {
+const take: Handler = (s, me, args, ctx, verb) => {
+  const tactical = TACTICS.intercept(verb ?? "take", s, me, args, ctx);
+  if (tactical) return tactical;
   if (me.player?.lootOffer?.area === s.area.id && /^(all|none)$/i.test(args.trim())
     && (args.trim().toLowerCase() === "none" || me.player.lootOffer.choices.some(c => offeredItem(s, me, c)))) return collect(s, me, args, ctx, "collect");
   const { now } = ctx;
@@ -1673,7 +1685,7 @@ function giftMood(s: AreaState, me: Entity, t: Entity, i: Entity, now: number): 
   return out.to(me.id, `${capitalize(t.name)} seems ${moodWord(t.npc.mind!.mood)} about that.`);
 }
 
-const wield: Handler = (s, me, args, { now, realNow }, verb) => {
+const wieldBase: Handler = (s, me, args, { now, realNow }, verb) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return say("You aren't carrying that.", me);
   if (i.wearable && !(i.weapon && verb === "wield")) return wearGear(s, me, i, now);
@@ -1713,6 +1725,10 @@ const wield: Handler = (s, me, args, { now, realNow }, verb) => {
     .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} equipped ${i.name}` });
 };
 
+// Off-hand, switching costs and "prev weapon" live in tactics.ts; it calls back into the plain wield/unequip.
+const wield: Handler = (s, me, args, ctx, verb) => TACTICS.wield(s, me, args, ctx, verb);
+const unequip: Handler = (s, me, args, ctx, verb) => TACTICS.unwield(s, me, args, ctx, verb);
+
 /** Put on a backpack, belt or holster: one per body slot. */
 function wearGear(s: AreaState, me: Entity, i: Entity, now: number): Out {
   const slot = i.wearable!.slot;
@@ -1729,7 +1745,7 @@ function wearGear(s: AreaState, me: Entity, i: Entity, now: number): Out {
     .event({ type: "equip", at: now, actor: me.id, target: i.id, text: `${me.name} put on ${i.name}` });
 }
 
-const unequip: Handler = (s, me, args) => {
+const unequipBase: Handler = (s, me, args) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (i && isWorn(me, i)) {
     s.unequipIfNeeded(me.id, i.id);
@@ -3157,6 +3173,8 @@ const readCmd: Handler = (s, me, args, ctx) => {
   return say(`${capitalize(shortName(it))} reads: "${it.attrs.text}"${by}`, me);
 };
 
+const TACTICS = tacticsCommands({ wield: (s, me, a, c, v) => wieldBase(s, me, a, c as Ctx, v), unwield: (s, me, a, c, v) => unequipBase(s, me, a, c as Ctx, v) });
+
 export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
@@ -3206,6 +3224,8 @@ export const COMMANDS: Record<string, Handler> = {
   burn: burnCmd, torch: burnCmd, douse: douseCmd, extinguish: douseCmd, snuff: douseCmd, quench: douseCmd, warm: warmCmd,
   // Bookmarks and routes back to them (bookmarks.ts). Also wraps "go" so "go to <bookmark>" works.
   ...bookmarkCommands(move, resolveExit),
+  // Range, cover, reloading, switching and dual-wielding (tactics.ts).
+  ...TACTICS.commands,
 };
 
 // ---------- Target picker ----------

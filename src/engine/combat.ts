@@ -18,6 +18,7 @@ import { deadKeywords, deadName } from "./variety";
 import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
+import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
 import type { AttackStyle, DamageType, Entity, Weapon } from "./types";
 
@@ -30,6 +31,8 @@ export interface AttackOptions {
   thrown?: Entity;
   /** How the attacker wants to attack (from the verb: stab, slash, bash, shoot, punch). */
   style?: AttackStyle;
+  /** The extra strike with the off-hand weapon (dual-wielding). */
+  offhand?: boolean;
 }
 
 const STYLE_TYPE: Record<AttackStyle, DamageType> = {
@@ -47,8 +50,8 @@ interface Wielded {
   natural?: string;
 }
 
-function weaponOf(state: AreaState, e: Entity): Wielded {
-  const item = state.get(e.equipment?.weapon);
+export function weaponOf(state: AreaState, e: Entity, offhand = false): Wielded {
+  const item = state.get(offhand ? e.equipment?.offhand : e.equipment?.weapon);
   // Template first, so items made before a template gained a field (like styles) still get it.
   if (item?.weapon && item.loc.in === e.id) return { w: { ...TEMPLATES[item.template ?? ""]?.weapon, ...item.weapon, styles: item.weapon.styles ?? TEMPLATES[item.template ?? ""]?.weapon?.styles }, name: item.name, item };
   if (e.npc?.attack) return { w: e.npc.attack, name: "", natural: e.npc.attack.verb };
@@ -123,11 +126,19 @@ export function isStunned(e: Entity, now: number): boolean {
 
 export function attack(state: AreaState, attacker: Entity, target: Entity, now: number, opts: AttackOptions = {}): Out {
   const out = new Out();
-  const finish = () => out.merge(onAssault(state, target, attacker, now));
+  const finish = () => {
+    out.merge(onAssault(state, target, attacker, now));
+    // Dual-wielding: a second, weaker strike with the off-hand weapon.
+    if (!opts.offhand && !opts.thrown && attacker.equipment?.offhand && isAlive(target) && state.get(target.id) && target.loc.area === state.area.id) {
+      const off = offhandOf(state, attacker);
+      if (off) out.merge(attack(state, attacker, target, now, { offhand: true, subdue: opts.subdue }));
+    }
+    return out;
+  };
   const cfg = state.config;
   const cc = cfg.combat;
   const stats = attacker.stats!;
-  let { w, name: wName, item, natural } = weaponOf(state, attacker);
+  let { w, name: wName, item, natural } = weaponOf(state, attacker, !!opts.offhand);
   let style: AttackStyle;
   if (opts.thrown) {
     const t = opts.thrown;
@@ -152,8 +163,19 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : w.damage;
   let ranged = style === "shoot" || style === "throw";
 
+  const traits = weaponTraits(w, item);
+  let shotFired = false;
   if (style === "shoot" && w.ammo) {
-    if (!state.consume(attacker.id, w.ammo, 1)) {
+    if (item && traits.magazine) {
+      // A magazine gun: shoot what's loaded; when it runs dry, reloading is this turn.
+      if (fireRound(state, attacker, item, w)) shotFired = true;
+      else if (reloadGun(state, attacker, item, w) > 0) {
+        out.to(attacker.id, `*Click.* Empty. You reload ${wName} (${loadedIn(state, attacker, item, w)}/${traits.magazine}).`);
+        out.room(`${capitalize(attacker.name)} reloads.`, attacker.id);
+        return out;
+      }
+    } else if (state.consume(attacker.id, w.ammo, 1)) shotFired = true;
+    if (!shotFired) {
       out.to(attacker.id, `*Click.* ${capitalize(wName)} is empty, so you swing it like a club.`);
       dmgExpr = cc.unarmed;
       ranged = false;
@@ -162,6 +184,31 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   const dtype: DamageType = style === "throw" ? (opts.thrown?.attrs?.blade ? "pierce" : "blunt") : STYLE_TYPE[style];
   const sm = cc.styles[style] ?? { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0 };
+
+  // Range: melee has to close in first; an opening shot at someone not already on you starts near.
+  const fighting = target.attrs?.target === attacker.id || attacker.attrs?.target === target.id || engaged(state, attacker, target, now);
+  if (ranged && !fighting && isAwake(target, now) && !target.conditions?.bound) setRange(state, attacker, target, "near", now);
+  const band = rangeBetween(state, attacker, target, now);
+  if (!ranged && band !== "close" && isAwake(target, now)) {
+    const left = leaveCover(state, attacker);
+    setRange(state, attacker, target, "close", now);
+    if (target.kind === "npc" && attacker.kind === "player") (target.attrs ??= {}).target ??= attacker.id;
+    out.to(attacker.id, `You ${left ? `break from ${left} and ` : ""}close in on ${target.name}.`);
+    out.to(target.id, t("bad", `${capitalize(attacker.name)} ${attacker.kind === "npc" ? "charges" : "closes in on"} you!`));
+    out.room(`${capitalize(attacker.name)} closes in on ${target.name}.`, attacker.id, target.id);
+    return out;
+  }
+  if (!ranged) leaveCover(state, attacker);
+  else setRange(state, attacker, target, band, now);
+  const reach = profileFor(w, style, item)[band];
+  if (reach === undefined) {
+    out.to(attacker.id, `${target.name} is too far off for that. ('advance' to close in.)`);
+    return out;
+  }
+  const rangeMod = ranged ? reach : 0;
+  const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
+  if (shotFired && traits.loud) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
+  if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
 
   const assisters = assistersOf(state, target, attacker, now);
   const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
@@ -173,8 +220,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   reveal(state, attacker);
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
     + skillBonus(state, attacker, ranged ? "marksmanship" : "melee") + surprise
-    + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty;
-  const def = defenseOf(state, target, now);
+    + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
+    + rangeMod - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
+  const def = defenseOf(state, target, now) + (tCover?.defense ?? 0);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
   if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
@@ -208,9 +256,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (!hit) {
     const how = ranged ? "goes wide" : `${tName} dodges`;
     const animal = ["prey", "predator", "livestock"].includes(target.npc?.role ?? "");
-    const dodge = ranged ? "it goes wide" : animal ? "it darts aside" : "they dodge";
+    const dodge = tCover ? `it smacks into ${tCover.name}` : ranged ? "it goes wide" : animal ? "it darts aside" : "they dodge";
     out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${dodge}.${teamNote}`));
-    out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but you ${ranged ? "aren't hit" : "dodge"}.`));
+    out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but ${tCover ? `${tCover.name} takes it` : `you ${ranged ? "aren't hit" : "dodge"}`}.`));
     out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
     return finish();
@@ -220,7 +268,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const melee = !ranged;
   const tWeapon = state.get(target.equipment?.weapon);
   const tArmor = armorOf(state, target);
-  if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id) {
+  if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id && !offhandOf(state, target)) {
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       wear(state, target, tWeapon, out);
@@ -233,7 +281,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
 
   const crit = d20 === 20;
-  let dmg = roll(state.rng, dmgExpr) + (ranged ? 0 : mod(stats.str));
+  let dmg = roll(state.rng, dmgExpr) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
   const resist = tArmor.armor?.armor?.resist?.[dtype] ?? 0;
   let soak = Math.max(0, tArmor.soak + resist - sm.armorPen);
@@ -480,6 +528,16 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     out.to(target.id, `${capitalize(npc.name)} turns on you, ready to attack!`);
     out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
     return out;
+  }
+  // Shooters look for cover when they're being shot at from a distance.
+  const mine = weaponOf(state, npc);
+  if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && state.rng.next() < 0.35) {
+    const spot = coverHere(state);
+    if (spot) {
+      enterCover(state, npc, spot);
+      out.room(`${capitalize(npc.name)} ducks behind ${spot.name}.`);
+      return out;
+    }
   }
   return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : {}));
 }

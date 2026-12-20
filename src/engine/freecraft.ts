@@ -19,13 +19,15 @@ import { skillBonus } from "./progression";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity, HostRequest } from "./types";
 
-type Group = "soft" | "hide" | "wood" | "point" | "metal" | "any";
+type Group = "soft" | "hide" | "wood" | "point" | "metal" | "cord" | "stave" | "any";
 const GROUPS: Record<Group, string[]> = {
   soft: ["hide", "rag", "tarp"],
   hide: ["hide"],
   wood: ["plank", "firewood", "pipe"],
   point: ["bone", "glass_shard", "scrap", "nails"],
   metal: ["scrap", "pipe", "wire", "nails"],
+  cord: ["paracord", "rope", "fishing_line", "pdx_bike_tube"],
+  stave: ["plank", "firewood"],
   any: ["feather", "bone", "glass_shard", "wire", "rag", "hide", "plank", "firewood", "scrap", "paper", "nails", "tarp"],
 };
 /** Bits that make a club or spear nastier. */
@@ -40,7 +42,11 @@ export interface Archetype {
   tools?: Capability[];
   /** Default stats and the ranges the game master can tune within. */
   stats: Partial<Record<StatKey, { base: number; min: number; max: number }>>;
-  styles?: ("stab" | "slash" | "bash")[];
+  styles?: ("stab" | "slash" | "bash" | "shoot")[];
+  /** A ranged weapon: what it shoots. */
+  ammo?: string;
+  /** Makes a stack of this template instead of one handmade thing (arrows). */
+  stack?: { template: string; qty: number };
   blade?: boolean;
   desc: string;
 }
@@ -63,6 +69,11 @@ export const ARCHETYPES: Archetype[] = [
     stats: { damage: { base: 1, min: 0, max: 2 }, accuracy: { base: 0, min: -1, max: 1 }, weight: { base: 0.4, min: 0.2, max: 1 } }, styles: ["stab", "slash"], blade: true, desc: "A sharp edge with a wrapped grip." },
   { id: "pouch", words: ["pouch", "bag", "sack", "satchel", "purse", "quiver", "bandolier", "holster", "pack"], needs: [{ group: "soft", n: 1 }], tools: ["blade"],
     stats: { capacity: { base: 2, min: 1, max: 4 }, weight: { base: 0.4, min: 0.2, max: 1 } }, desc: "Cut, folded and laced to hold small things." },
+  { id: "bow", words: ["bow", "longbow", "shortbow", "recurve", "flatbow"], needs: [{ group: "stave", n: 1 }, { group: "cord", n: 1 }], tools: ["blade"],
+    stats: { damage: { base: 2, min: 1, max: 3 }, accuracy: { base: 0, min: -1, max: 1 }, weight: { base: 1.2, min: 0.8, max: 2 } }, styles: ["shoot", "bash"], ammo: "pdx_arrow",
+    desc: "A stave shaved down and strung tight. It takes some strength to draw." },
+  { id: "arrows", words: ["arrows", "arrow", "bolts"], needs: [{ group: "stave", n: 1 }, { group: "point", n: 1 }], tools: ["blade"],
+    stats: {}, stack: { template: "pdx_arrow", qty: 4 }, desc: "Straight shafts with points bound on." },
   { id: "trinket", words: ["charm", "necklace", "totem", "amulet", "talisman", "figurine", "carving", "doll", "toy", "bracelet", "ring", "mask", "ornament", "chime", "crown", "flute", "whistle", "token", "pendant", "earring", "keepsake", "statue", "dreamcatcher"],
     needs: [{ group: "any", n: 1 }], stats: { weight: { base: 0.2, min: 0.1, max: 0.5 } }, desc: "Made by hand, for no reason but to have it." },
 ];
@@ -125,7 +136,7 @@ export function freeCraft(s: AreaState, me: Entity, raw: string, now: number, gm
     if (!findWith(atHand(s, me), tool)) missing.push(tool === "binding" ? "something to tie or stitch with (kept)" : `${tool === "blade" ? "a blade" : tool} (kept)`);
   }
   if (missing.length) {
-    out.to(me.id, `To make a ${noun} you need: ${missing.join("; ")}. ${mk("sys", "(Materials must be in your pack.)")}`);
+    out.to(me.id, `To make ${/s$/.test(noun) ? "" : /^[aeiou]/.test(noun) ? "an " : "a "}${noun} you need: ${missing.join("; ")}. ${mk("sys", "(Materials must be in your pack.)")}`);
     return { out };
   }
   // Extras the player named make a club or spear nastier ("nail-studded club").
@@ -140,6 +151,12 @@ export function freeCraft(s: AreaState, me: Entity, raw: string, now: number, gm
     value += (TEMPLATES[t]?.item?.value ?? 1) * n;
     weight += (TEMPLATES[t]?.item?.weight ?? 0.5) * n;
     s.consume(me.id, t, n);
+  }
+  if (arch.stack && TEMPLATES[arch.stack.template]) {
+    const pile = s.give(me, arch.stack.template, now, arch.stack.qty);
+    out.to(me.id, `You make ${arch.stack.qty} ${tplName(arch.stack.template)} from ${[...take].map(([t, n]) => n > 1 ? `${n} ${tplName(t)}` : tplName(t)).join(" and ")}.`).room(`${me.name} makes some ${tplName(arch.stack.template)}.`, me.id);
+    out.event({ type: "craft", at: now, actor: me.id, target: pile.id, text: `${me.name} crafted ${arch.stack.qty} ${tplName(arch.stack.template)}` });
+    return { out };
   }
   const main = [...take.keys()][0]!;
   const autoName = `${ADJ[main] ?? tplName(main)} ${noun}`;
@@ -180,6 +197,7 @@ function applyStats(e: Entity, arch: Archetype, v: Record<string, number>, weigh
   delete e.weapon; delete e.armor; delete e.container;
   if (v.damage !== undefined) {
     e.weapon = { damage: DAMAGE_DICE[Math.max(0, Math.min(DAMAGE_DICE.length - 1, v.damage))]!, accuracy: v.accuracy ?? 0, styles: arch.styles };
+    if (arch.ammo) Object.assign(e.weapon, { ranged: true, ammo: arch.ammo, draw: true, twoHanded: true });
   }
   if (v.soak !== undefined) e.armor = { soak: v.soak, kind: "soft" };
   if (v.capacity !== undefined) e.container = { capacity: v.capacity };
