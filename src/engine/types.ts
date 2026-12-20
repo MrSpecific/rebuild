@@ -450,6 +450,8 @@ export interface Mind {
   memories?: { at: number; text: string; delta: number }[];
   /** Bounded, identity-based memories of players and other NPCs; saved with this NPC. */
   relationships?: Record<EntityId, Relationship>;
+  /** Promises, debts and favours with players (see deals.ts). */
+  deals?: import("./deals").Deal[];
   reaction?: { target: EntityId; kind: ThreatResponse; until: number };
 }
 
@@ -464,7 +466,7 @@ export interface Relationship {
   /** They were already hostile when the other first struck: self-defence, not violence. */
   theyStarted?: boolean;
   lastGiftAt?: number;
-  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw"; text: string; delta: number }[];
+  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw" | "deal"; text: string; delta: number }[];
 }
 
 export interface RememberedAction {
@@ -571,7 +573,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink" | "use"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire";
+  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {

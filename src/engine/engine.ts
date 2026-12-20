@@ -5,6 +5,7 @@
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
+import { followUp } from "./deals";
 import { runGmPending } from "./gm";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
@@ -174,6 +175,11 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   out.merge(runGmPending(state, now));
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   if (!state.onlinePlayers().length) return postprocess(state, out);
+  // People who are owed something speak up when it's due.
+  for (const npc of state.here()) {
+    if (!npc.npc?.mind?.deals?.length) continue;
+    for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
+  }
   out.merge(finishSearches(state, now, realNow));
   // With someone downed here, hostiles that have nobody awake to fight tend to wander off.
   const downed = state.onlinePlayers().some((p) => !isAwake(p, now) && isAlive(p));

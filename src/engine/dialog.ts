@@ -19,7 +19,9 @@ import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from ".
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
-import { onHelped } from "./relationships";
+import { attitudeOf, onHelped } from "./relationships";
+import { askLoan, describeDeals } from "./deals";
+import { CURRENCIES, payoutCurrency } from "./currencies";
 import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
 import type { Entity, Scenery } from "./types";
 
@@ -180,7 +182,12 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   const hint = labels.length ? `You can ask about: ${labels.join(", ")}. 'Talk ${who.keywords[0]}' for a conversation or work.` : `${name} has no particular topics to discuss. Try 'talk ${who.keywords[0]}'.`;
   const asked = topic.trim() && !/^(topics|help)$/i.test(topic.trim());
   if (answer) out.to(p.id, `${mk("friendly", name)}: ${varyLine(s, p, `topic:${c?.id ?? npc?.id ?? who.name}:${answer.keywords[0]}`, answer.says).replace(/\{name\}/g, p.name)}`);
-  else if (asked && npc && local) {
+  else if (asked && npc && local && query.some((w) => DEAL_WORDS.includes(w))) {
+    return out.merge(describeDeals(s, npc, p, now));
+  } else if (asked && npc && local && query.some((w) => LOAN_WORDS.includes(w))) {
+    const cur = payoutCurrency(s, npc);
+    return out.merge(askLoan(s, npc, p, attitudeOf(npc, p, now) === "friendly", CURRENCIES[cur]?.template, now));
+  } else if (asked && npc && local) {
     // Local knowledge from the map first; anything else, the game master answers in character.
     const known = gossipAnswer(s, npc, p, topic, now);
     if (known) return out.merge(known);
@@ -190,6 +197,9 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   out.to(p.id, hint);
   return out;
 }
+
+const DEAL_WORDS = ["deal", "deals", "promise", "promises", "debt", "debts", "favour", "favours", "favor", "favors", "owe", "owed", "agreement"];
+const LOAN_WORDS = ["loan", "credit", "borrow", "lend", "lending"];
 
 /** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {

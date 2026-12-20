@@ -4,6 +4,7 @@ import { TEMPLATES } from "./content";
 import { ensureMind, feel, profileOf } from "./minds";
 import { portionCount } from "./portions";
 import { AreaState, Out, capitalize, isAwake } from "./state";
+import { favourFromGift, onGiven, setOpinionHook } from "./deals";
 import { deedFactor, heardLine, heardOf, recordDeed, type DeedKind } from "./reputation";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
@@ -61,6 +62,8 @@ function remember(s: AreaState, npc: Entity, other: Entity, now: number, kind: R
   s.touch(npc);
   return entry;
 }
+
+setOpinionHook((s, npc, p, delta, text, now) => { remember(s, npc, p, now, "deal", text, delta); });
 
 /** An attempted blow matters even when it misses, is parried, or is blocked. */
 export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): Out {
@@ -155,8 +158,15 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const entry = remember(s, npc, from, now, "gift", `${from.name} gave me ${item.name}`, delta);
   if (!cooling) entry.lastGiftAt = now;
   if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${npc.name}`, Math.max(1, Math.round(delta / 3)), now);
-  if (improves) out.to(from.id, `${capitalize(npc.name)} appreciates the gift and warms to you.`);
-  else out.to(from.id, `${capitalize(npc.name)} accepts the gift, but their opinion of you is unchanged.`);
+  // Count it toward anything they owe. A split stack arrives as a fresh portion with the same template.
+  const given = item.loc.in === npc.id ? (item.item?.qty ?? 1)
+    : s.contents(npc.id).filter((e) => e.template === item.template && e.updatedAt === now).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
+  const owed = onGiven(s, npc, from, item.template, Math.max(1, given), now);
+  if (owed.messages.length) out.merge(owed);
+  else if (improves) {
+    out.to(from.id, `${capitalize(npc.name)} appreciates the gift and warms to you.`);
+    favourFromGift(s, npc, from, item, now);
+  } else out.to(from.id, `${capitalize(npc.name)} accepts the gift, but their opinion of you is unchanged.`);
   if (before !== "friendly" && attitudeOf(npc, from) === "friendly") out.to(from.id, `${capitalize(npc.name)} now considers you a friend.`);
   return out;
 }

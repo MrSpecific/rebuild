@@ -17,6 +17,7 @@ import { lookupArea, findRoute } from "./bookmarks";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
 import { varyLine } from "./narration";
+import { followUp, promiseFromSay } from "./deals";
 import { attitudeOf, noticeStranger, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
@@ -118,7 +119,7 @@ function speak(s: AreaState, npc: Entity, p: Entity, key: string, body: string):
 }
 
 /** Topics anyone local can be asked about, for the "You can ask about" hint. */
-export const GOSSIP_LABELS = [...SUBJECTS.filter((x) => x.id !== "fire").map((x) => x.label), "places nearby", "people here"];
+export const GOSSIP_LABELS = [...SUBJECTS.filter((x) => x.id !== "fire").map((x) => x.label), "places nearby", "people here", "deals"];
 
 /**
  * Answer a question from local knowledge, or undefined if this person can't.
@@ -207,6 +208,7 @@ const GREET_GAP = 45 * MINUTE;
 export function greetArrival(s: AreaState, p: Entity, now: number): Out {
   const out = new Out();
   if (p.kind !== "player") return out;
+  for (const npc of s.here()) if (npc.npc?.mind?.deals?.length) out.merge(followUp(s, npc, p, now));
   let greeted = 0;
   for (const npc of s.here()) {
     if (greeted >= 2) break;
@@ -260,6 +262,12 @@ export function replyToSay(s: AreaState, p: Entity, text: string, now: number): 
   const people = s.here().filter((e) => isTalker(e) && isAwake(e, now) && isAlive(e) && !e.attrs?.target);
   const lower = ` ${text.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ")} `;
   const named = people.find((e) => e.keywords.some((k) => k.length > 2 && lower.includes(` ${k} `)) || lower.includes(` ${e.name.toLowerCase()} `));
+  // A promise is heard by the person named, or the only person here.
+  const listener = named ?? (people.length === 1 ? people[0] : undefined);
+  if (listener && attitudeOf(listener, p) !== "hostile") {
+    const promised = promiseFromSay(s, listener, p, text, now);
+    if (promised) return promised;
+  }
   if (!kind || (!named && people.length === 0)) return out;
   // Without a name, the friendliest (then chattiest) person answers.
   const npc = named ?? [...people].sort((a, b) => opinionOf(b, p) - opinionOf(a, p) || (b.npc?.personality?.sociability ?? 0.5) - (a.npc?.personality?.sociability ?? 0.5))[0]!;

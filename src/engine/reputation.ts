@@ -12,7 +12,7 @@ import { lookupArea } from "./bookmarks";
 import { AreaState, capitalize } from "./state";
 import type { Entity, MoralCode } from "./types";
 
-export type DeedKind = "violence" | "protection" | "kindness";
+export type DeedKind = "violence" | "protection" | "kindness" | "word";
 export interface Deed {
   at: number;
   area: string;
@@ -41,12 +41,12 @@ export const REPUTATION = {
 };
 
 const BY_CODE: Record<MoralCode, Record<DeedKind, number>> = {
-  peaceful: { violence: 1.2, protection: 0.6, kindness: 1 },
-  honorable: { violence: 1, protection: 1, kindness: 1 },
-  pragmatic: { violence: 0.8, protection: 0.8, kindness: 0.8 },
-  // Raiders respect a hard reputation and resent anyone who fights their kind.
-  ruthless: { violence: -0.3, protection: -1, kindness: 0.3 },
-  feral: { violence: 0, protection: 0, kindness: 0 },
+  peaceful: { violence: 1.2, protection: 0.6, kindness: 1, word: 1 },
+  honorable: { violence: 1, protection: 1, kindness: 1, word: 1.3 },
+  pragmatic: { violence: 0.8, protection: 0.8, kindness: 0.8, word: 1 },
+  // Raiders respect a hard reputation and resent anyone who fights their kind; a debt is a debt.
+  ruthless: { violence: -0.3, protection: -1, kindness: 0.3, word: 0.8 },
+  feral: { violence: 0, protection: 0, kindness: 0, word: 0 },
 };
 
 export function deedsOf(p: Entity): Deed[] {

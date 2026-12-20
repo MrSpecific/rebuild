@@ -9,6 +9,7 @@ import type { Ability, Entity, GameEvent, GoalKind, Skill } from "./types";
 import { GOALS, describeMind, feel, setGoal } from "./minds";
 import { knockOut } from "./combat";
 import { TEMPLATES } from "./content";
+import { dealsForGm, makeDeal } from "./deals";
 import { HOUR, MINUTE } from "./config";
 import { mod } from "./rng";
 import { practice, skillBonus } from "./progression";
@@ -32,6 +33,8 @@ export type GmSimpleEffect =
   | { type: "npc_goal"; npc: string; goal: GoalKind; hours?: number; target?: string; note?: string }
   /** Shift an NPC's mood, with a reason it remembers. Clamped to ±30 per effect. */
   | { type: "npc_mood"; npc: string; delta: number; why: string }
+  /** A promise or debt the actor agreed to with an NPC, or a favour the NPC now owes the actor. The engine tracks and follows up. */
+  | { type: "deal"; npc: string; kind: "promise" | "debt" | "favour"; text: string; item?: string; qty?: number; hours?: number }
   /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
   | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string };
 
@@ -158,7 +161,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
           kind: e.kind,
           state: stateWords(e, now),
           holds: holds?.length ? holds : undefined,
-          mind: e.kind === "npc" && e.npc ? { ...describeMind(state, e, now), backstory: e.attrs?.backstory } : undefined,
+          mind: e.kind === "npc" && e.npc ? { ...describeMind(state, e, now), backstory: e.attrs?.backstory, deals_with_actor: dealsForGm(e, actor, now) } : undefined,
         };
       }),
       recent: recent.slice(-20),
@@ -385,6 +388,15 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         return applyNpcEffect(s, fx, now);
       case "advance_plot":
         return "plots move only through their own triggers";
+      case "deal": {
+        if (!actor) return "a deal needs the actor";
+        const npc = s.get(fx.npc);
+        if (!npc?.npc || npc.loc.area !== s.area.id) return "no such person here";
+        const made = makeDeal(s, npc, actor, { kind: fx.kind, text: cleanText(fx.text ?? "", 100), template: fx.item, qty: fx.qty, hours: fx.hours }, now);
+        if (typeof made === "string") return made;
+        out.event({ type: "deal", at: now, actor: actor.id, target: npc.id, text: `${actor.name} and ${npc.name}: ${made.kind}, ${made.text}` });
+        return undefined;
+      }
       case "spawn_npc": {
         if (spawns >= cfg.maxSpawns) return "too many arrivals";
         if (!cfg.spawnTemplates.includes(fx.template) || TEMPLATES[fx.template]?.kind !== "npc") return `template ${fx.template} not allowed`;

@@ -76,6 +76,12 @@ help out remember it, and the story reaches the rest of the neighbourhood within
 the hour (big things travel further, more slowly). Strangers who've heard of you
 greet you, or eye you, accordingly.
 
+People remember deals. Say "I'll bring you two firewood tomorrow" to someone and
+they'll hold you to it: a reminder near the deadline, thanks when you deliver,
+a grudge if you don't. Friendly traders lend money (`ask <trader> about a loan`),
+someone you fed when they were starving owes you a favour, and `ask <npc> about
+deals` shows what's open between you.
+
 Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
 just type the answer ("Ash", "north"). Typing another command instead runs that command,
 and `cancel` drops the question. "bandage my wounds" and "bandage me" target yourself.

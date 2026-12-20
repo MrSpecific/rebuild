@@ -632,6 +632,18 @@ they resent anyone who fights their kind and respect a hard name. A stranger who
 arrival ("Word is you killed a Rust Gang raider. Welcome."). The game master sees the top deeds as
 `actor.known_for`.
 
+### Deals: promises, debts and favours (src/engine/deals.ts)
+An NPC keeps its deals with players in its mind (at most 6, 3 open per player), so they persist and travel with
+it. A **promise** comes from plain speech said to someone ("I'll bring you two firewood tomorrow"; "tonight",
+"soon", "in 3 hours" set the deadline, default 24 hours) or from the GM's `deal` effect. A **debt** comes from
+`ask <trader> about a loan` (friendly traders lend 20 in the local currency, 24 back within 48 hours) or the GM. A
+**favour** is owed to the player: a gift that lands when someone is hungry or hurt, or the GM. Giving the item
+counts toward a promise or debt ("That's 1 of 2"); keeping it raises their opinion and earns a `word` deed. Within
+12 hours of the deadline they remind you (at most every 3 hours) when you arrive or are around; past it the deal
+breaks, opinion drops, a broken-word deed spreads, and a ruthless lender outside a safe area comes to collect.
+Favours are repaid an hour or more later with something useful they carry. `ask <npc> about deals` lists what is
+open. The GM sees `deals_with_actor` on each NPC.
+
 ### Talking to what the room describes
 Areas can list scenery (the ferryman, the nets, the cook). Anything a description mentions as a person must be
 an NPC or talkable scenery; the world validator (`@check`, and `test/world.test.ts`) fails the build otherwise.

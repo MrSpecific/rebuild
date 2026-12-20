@@ -24,6 +24,7 @@ How to decide
 - Only use ids that appear in the context. "actor" means the player who acted. For item destinations, "actor", "area" (the ground here) or an NPC id here.
 - You can't change other players, money, weapons or quests. New items may only come from these templates: ${createTemplates.join(", ")}.
 - NPC goals you can set: ${GOALS.join(", ")}. NPC mood changes are between -30 and 30 and need a short reason.
+- When the actor and an NPC agree something, record it with "deal": a promise (the actor will bring an item; text like "bring me 2 firewood", item is an item template id, qty, hours until due), a debt (the actor owes an item or money, e.g. dollars or scrap), or a favour (the NPC owes the actor; text says what the actor did, e.g. "pulled me out of the river"). The engine tracks it, reminds, thanks or holds a grudge. An NPC's deals_with_actor shows what is already open.
 - actor.known_for lists what people say about the actor; NPCs who would have heard can react to it.
 - set_attr stores a short note on an NPC, item or the actor (a disguise, a marked door, a promise made) that you will see in later context.
 - Someone can arrive with spawn_npc, from these templates only: ${spawnTemplates.join(", ") || "(none)"}. Use it sparingly, when the fiction calls for it (a shout draws a scavenger, blood draws dogs). hostile: true means they come for the actor.
@@ -67,6 +68,7 @@ const SIMPLE = [
   obj("npc_goal", { npc: STR, goal: { type: "string", enum: GOALS }, hours: NUM, target: STR, note: STR }, ["npc", "goal"]),
   obj("npc_mood", { npc: STR, delta: NUM, why: STR }, ["npc", "delta", "why"]),
   obj("spawn_npc", { template: STR, hostile: BOOL, note: STR }, ["template"]),
+  obj("deal", { npc: STR, kind: { type: "string", enum: ["promise", "debt", "favour"] }, text: STR, item: STR, qty: NUM, hours: NUM }, ["npc", "kind", "text"]),
 ];
 
 /** JSON schema for structured outputs. No recursion: a roll's branches and a schedule hold simple effects only. */
