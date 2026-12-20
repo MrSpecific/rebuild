@@ -17,7 +17,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.65, greed: 0.5, sociability: 0.6 },
       talk: ['"Most broken things are missing patience, not parts. Try list for my supplies."', '"A repair kit travels better than a workbench. Repair your gear before it gives out."', '"I keep the useful fittings. Shiny scrap is still scrap."'], idle: ["sorts fittings into labeled tins", "checks the teeth of a battered wrench", "wipes oil from a tool roll"] },
     wield: "pipe", wear: "denim_jacket", inventory: ["repair_kit", "fasteners", "scrap"],
-    attrs: { faction: "independent", sells: ["repair_kit", "fasteners", "metal_plate", "rubber_sheet", "duct_tape", "crowbar", "gun_oil", "whetstone"] },
+    attrs: { services: ["repair"], faction: "independent", sells: ["repair_kit", "fasteners", "metal_plate", "rubber_sheet", "duct_tape", "crowbar", "gun_oil", "whetstone"] },
   },
   itinerant_tailor: {
     kind: "npc", name: "an itinerant tailor", keywords: ["itinerant tailor", "tailor", "clothier"],
@@ -26,7 +26,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 10, personality: { bravery: 0.2, sociability: 0.8, aggression: 0 },
       talk: ['"Warmth is easier to carry than another meal. List shows the clothing I have."', '"A sweater and a coat can be worn together. Give each layer a job."', '"You can have an argument or a mended sleeve. I prefer the sleeve."'], idle: ["sorts thread by the window", "mends a cuff with small, even stitches", "shakes dust from a folded scarf"] },
     inventory: ["sewing_kit", "sewing_thread", "fabric_patch", "wool_scarf"],
-    attrs: { faction: "independent", sells: ["sewing_kit", "sewing_thread", "fabric_patch", "leather_strip", "wool_scarf", "wool_beanie", "wool_sweater", "wool_gloves", "winter_parka", "padded_vest"] },
+    attrs: { services: ["repair", "reinforce"], serviceRepairs: "apparel", faction: "independent", sells: ["sewing_kit", "sewing_thread", "fabric_patch", "leather_strip", "wool_scarf", "wool_beanie", "wool_sweater", "wool_gloves", "winter_parka", "padded_vest"] },
   },
   camp_cook: {
     kind: "npc", name: "a caravan cook", keywords: ["caravan cook", "cook", "chef"],
@@ -35,7 +35,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "defensive", moralCode: "honorable", threatResponse: "guard", roams: false, baseOpinion: 25, personality: { bravery: 0.6, sociability: 0.9, greed: 0.3 },
       talk: ['"List shows the meals and ingredients. Nobody needs another argument on an empty stomach."', '"Beans and potatoes make a better meal together. Bring water and find a fire."', '"Eat what you need. Save something for the next person through."'], idle: ["counts covered food portions", "scrapes the bottom of a cooking pot", "checks a pouch of dried herbs"] },
     wield: "pipe", inventory: ["knife", "bean_stew", "water_bottle"],
-    attrs: { faction: "caravan_cooperative", sells: ["bean_stew", "camp_hash", "canned_soup", "potato", "canned_food", "cooking_fat", "ground_coffee", "water_bottle"] },
+    attrs: { services: ["cook"], faction: "caravan_cooperative", sells: ["bean_stew", "camp_hash", "canned_soup", "potato", "canned_food", "cooking_fat", "ground_coffee", "water_bottle"] },
   },
   herbalist: {
     kind: "npc", name: "a traveling herbalist", keywords: ["traveling herbalist", "herbalist", "apothecary"],
@@ -44,7 +44,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", roams: false, baseOpinion: 20, personality: { bravery: 0.55, aggression: 0, sociability: 0.75 },
       talk: ['"Inspect a medicine before buying it. Read the label and know what you are carrying."', '"I trade clean dressings, familiar medicines, and supplies. List will show you."', '"If you came to settle a grudge, leave my doorway out of it."'], idle: ["checks a packet's faded label", "replaces a damp paper wrapper", "ties a bundle of dried plants"] },
     wield: "pipe", inventory: ["bandage", "medicinal_herbs", "water_bottle"],
-    attrs: { faction: "independent", sells: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine", "calcium_carbonate", "herbal_tea", "water_bottle"] },
+    attrs: { services: ["treat"], faction: "independent", sells: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine", "calcium_carbonate", "herbal_tea", "water_bottle"] },
   },
   radio_tinker: {
     kind: "npc", name: "a radio tinker", keywords: ["radio tinker", "tinker", "technician"],
@@ -53,7 +53,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", roams: false, personality: { bravery: 0.25, sociability: 0.75, wanderlust: 0.9 },
       talk: ['"Working batteries, working sets. List shows what survived the bench."', '"A stronger transmitter costs more charge. Hills and bad weather still get a vote."', '"I listen on personal channel one. Call before you come up the stairs."'], idle: ["listens to a brief burst of static", "turns an empty battery pack over in their hands", "checks a receiver against a handwritten list"] },
     inventory: ["gmrs_radio", "radio_battery", "led_flashlight", "copper_coil"],
-    attrs: { faction: "independent", radioOperator: true, sells: ["frs_radio", "gmrs_radio", "ham_handheld", "weather_radio", "radio_battery", "battery_cells", "led_flashlight", "headlamp", "led_module", "copper_coil"] },
+    attrs: { services: ["recharge"], faction: "independent", radioOperator: true, sells: ["frs_radio", "gmrs_radio", "ham_handheld", "weather_radio", "radio_battery", "battery_cells", "led_flashlight", "headlamp", "led_module", "copper_coil"] },
   },
   caravan_guard: {
     kind: "npc", name: "a caravan guard", keywords: ["caravan guard", "escort guard", "escort"],

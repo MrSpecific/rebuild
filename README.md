@@ -579,6 +579,8 @@ traps, including their commands and game effects.
 
 The [NPC catalog guide](docs/NPC-CATALOG.md) lists specialist traders, travelers,
 guards, enemies, and wildlife, with their locations and encounter behavior.
+Use `services` for [specialist work](docs/NPC-SERVICES.md): repairs, clothing
+padding, meal preparation, wound treatment, and battery recharging.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and

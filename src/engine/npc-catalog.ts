@@ -60,7 +60,7 @@ export const NPC_CATALOG: Record<string, Template> = {
       personality: { bravery: 0.8, sociability: 0.85, aggression: 0 },
       talk: ['"Everyone gets a chance to walk away. Even the ones who hurt me."', '"Clean bandages and food. Those are always useful."'],
       idle: ["folds a clean dressing", "checks the clasps on a medical satchel"] },
-    wield: "pipe", inventory: ["bandage", "bandage", "acetaminophen", "water_bottle"],
+    wield: "pipe", inventory: ["bandage", "bandage", "acetaminophen", "water_bottle"], attrs: { services: ["treat"] },
   },
   drifter: {
     kind: "npc", name: "a wary drifter", keywords: ["drifter", "traveller", "wanderer"],

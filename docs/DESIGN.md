@@ -357,6 +357,12 @@ Incidental visitors also draw from these people according to the area's habitat;
 new animals remain tied to wildlife populations. New spawners append after the
 existing entries to preserve saved population and cooldown indices.
 
+[NPC services](NPC-SERVICES.md) provide paid repairs, padding, cooking, wound
+treatment, and battery charging through `services` / `service`. Personal opinion
+affects prices. Menus select an exact provider and item, then quote payment;
+execution rechecks the quote, materials, funds, and availability before mutation.
+The template fallback enables these services for already-saved NPCs.
+
 `npc.role` is one of `raider`, `trader`, `survivor`, `guard` (people) or
 `prey`, `predator`, `livestock` (animals). `npc.temper` is `aggressive`
 (attacks on sight), `defensive` (fights back) or `passive`.

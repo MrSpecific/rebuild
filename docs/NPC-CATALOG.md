@@ -18,9 +18,11 @@ accepted currency). These traders keep specialized stock through restocking.
 | Traveling herbalist | `church` | Dressings, medicines, herbs, tea | Guards |
 | Radio tinker | `signal_box` | Radios, batteries, lights, electronic parts | Flees |
 
-Specialists sell supplies using ordinary trading; their titles do not add
-automatic repair, cooking, or healing services. The radio tinker also participates
-in existing radio conversations on personal channel 1.
+Specialists also offer [paid services](NPC-SERVICES.md): repairs, clothing padding,
+meal preparation, wound treatment, and battery recharging. Use `services` for a
+numbered, tappable menu with prices and payment choices. Field medics offer wound
+treatment as well. The radio tinker also participates in existing radio
+conversations on personal channel 1.
 
 ## Travelers and defenders
 

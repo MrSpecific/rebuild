@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
@@ -640,6 +641,7 @@ const look: Handler = (s, me, args, ctx) => {
     lines.push(...qualityDetails(t));
     if (t.radio) lines.push(radioStatus(t));
     if (t.lamp) lines.push(lampDetails(t));
+    if (t.attrs?.serviceReinforced) lines.push("Tailor padding: +1 insulation" + (t.armor ? ", +1 damage absorption" : "") + ". Already reinforced; cannot be repeated.");
     if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces extra cold hunger while worn.`);
     if (t.trap) lines.push(`Trap: ${t.trap.armed ? "armed here" : "packed; deploy with set"}.`);
     if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
@@ -649,7 +651,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (w) lines.push(mk("sys", `Worn: ${w}.`));
     if (t.attrs?.text) lines.push(`Written on it: "${t.attrs.text}"`);
   }
-  if (t.npc) lines.push(relationshipLine(t, me));
+  if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t));
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
   return say(lines.join("\n"), me);
@@ -2304,7 +2306,8 @@ const claim: Handler = (s, me, args, { now }) => {
 
 // ---------- NPCs: talking, quests, trading, taming ----------
 
-const talk: Handler = (s, me, args, { now }) => {
+const talk: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
   const people = visible(s, me).filter((e) => e.kind === "npc");
   const question = /^(.*?)\babout(?:\s+(.*))?$/i.exec(args.trim());
   let target = (question ? question[1]! : args).trim().replace(/^(?:to|with)\s+/i, "");
@@ -2338,6 +2341,7 @@ const talk: Handler = (s, me, args, { now }) => {
   if (refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
   rememberConversation(s, t, me, now);
   const character = characterFor(CHARACTERS, t);
+  if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
   if (topic !== undefined) return discuss(s, me, t, topic, character, now);
   if (character) {
     if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
@@ -2375,6 +2379,8 @@ const talk: Handler = (s, me, args, { now }) => {
   }
   const lines = [...new Set([...(t.npc?.talk ?? []), ...(TEMPLATES[t.template ?? ""]?.npc?.talk ?? [])])];
   const mood = `${mindLine(s, t, now)} ${relationshipLine(t, me)}`;
+  const servicesNote = serviceHint(t);
+  if (servicesNote) out.to(me.id, servicesNote);
   if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
   if (lines?.length) return out.to(me.id, `${mood ? mood + "\n" : ""}${capitalize(t.name)} says: ${varyLine(s, me, `talk:${t.id}`, lines)}`);
   return out.to(me.id, mood || `${capitalize(t.name)} has nothing to say to you.`);
@@ -2418,6 +2424,8 @@ function traderHere(s: AreaState, me: Entity): Entity | undefined {
   return visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
 }
 
+const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, args, ctx, verb === "services");
+
 const list: Handler = (s, me, _a, { now }) => {
   const t = traderHere(s, me);
   if (!t) return say("There's nobody here to trade with.", me);
@@ -2430,7 +2438,7 @@ const list: Handler = (s, me, _a, { now }) => {
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
   const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
-  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n'inspect <item>' or 'what is <item>?' explains benefits before you buy.\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
+  return say(`${capitalize(t.name)} offers:\n${lines.join("\n")}\nTakes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}\n${serviceHint(t)}\n'inspect <item>' or 'what is <item>?' explains benefits before you buy.\n'buy <item> [with scrap]', 'sell <item> [for cash]', 'value <item>', 'barter <yours> for <theirs>', 'exchange <n> <money> for <money>'.`, me);
 };
 
 /** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
@@ -3237,6 +3245,7 @@ export const COMMANDS: Record<string, Handler> = {
   hunt, track: hunt, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
+  services, service: services,
   repair: repairCmd, fix: repairCmd, mend: repairCmd, patch: repairCmd,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
@@ -3261,7 +3270,7 @@ export const COMMANDS: Record<string, Handler> = {
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
@@ -3296,6 +3305,8 @@ export function verbTargets(): Record<string, TargetKind> {
     const k = out[canon.split(" ")[0]!];
     if (k && !canon.includes(" ")) out[phrase] = k;
   }
+  out.services = "serviceProviders";
+  out.service = "serviceOptions";
   out["talk to"] = "people";
   out["speak with"] = "people";
   out["look at"] = "things";
@@ -3359,6 +3370,8 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     ...(radioSet.charge < 100 && s.countOf(me.id, "radio_battery") > 0 ? ["battery"] : [])] : [];
   const recipes = RECIPES.map((r) => ({ label: `${TEMPLATES[r.makes]?.name ?? r.id}`, fill: r.keywords[0]! }));
   return {
+    serviceProviders: handles(serviceProviders(s, me, now), e => capitalize(e.name)),
+    serviceOptions: serviceCompletions(s, me, now),
     people: [...people.filter((_, i) => isPerson(living.filter((e) => isAwake(e, now))[i]!)), ...sceneryPeople],
     foes: handles(living.filter((e) => isAwake(e, now) && e.npc?.owner !== me.name), (e) => capitalize(listName(e))),
     npcs: handles(living, (e) => capitalize(listName(e))),
@@ -3499,7 +3512,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 }
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
-const REVEALING_HANDLERS = new Set(["say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
@@ -3629,13 +3642,18 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
-  if (me.attrs?.menu && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {
+  if ((me.attrs?.menu || me.attrs?.serviceQuote) && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {
     closeMenu(me);
+    delete me.attrs!.serviceQuote;
     s.touch(me);
     return say("Okay, never mind.", me);
   }
   // A menu stays open only until the next command that isn't a pick from it.
   if (me.attrs?.menu && !/^\d+\.?$/.test(input)) closeMenu(me);
+  if (me.attrs?.serviceQuote && !/^(?:\d+\.?|service\s+confirm\s+\S+(?:\s+.*)?)$/i.test(input)) {
+    delete me.attrs.serviceQuote;
+    s.touch(me);
+  }
   // In a conversation, a number picks an answer.
   if (me.attrs?.dialog) {
     const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
@@ -3645,7 +3663,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     // A number picks from the menu last shown.
     const cmd = pickFromMenu(me, Number(input.replace(".", "")));
     if (!cmd) return say("That's not one of the options.", me);
-    if (cmd === "cancel") return say("Okay, never mind.", me);
+    if (cmd === "cancel") { delete me.attrs!.serviceQuote; s.touch(me); return say("Okay, never mind.", me); }
     input = cmd;
   } else if (!me.attrs?.pending && /^(?:\d+\.?|bye|goodbye|farewell)$/i.test(input)) {
     const people = [...namesOf(s.here().filter((e) => e.npc && e.id !== me.id && isPerson(e))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
