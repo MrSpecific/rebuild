@@ -243,7 +243,7 @@ export class AreaState {
   spawn(templateId: string, loc: Entity["loc"], now: number, extra: Partial<Entity> = {}): Entity {
     const t = TEMPLATES[templateId];
     if (!t) throw new Error(`Unknown template ${templateId}`);
-    const { inventory, wield, wear, ...rest } = structuredClone(t);
+    const { inventory, wield, wear, sidearm, ...rest } = structuredClone(t);
     const e: Entity = {
       ...rest,
       id: newId(t.kind === "npc" ? "n" : "i"),
@@ -270,6 +270,17 @@ export class AreaState {
     if (wear) {
       const a = this.spawn(wear, { in: e.id }, now);
       e.equipment = { ...e.equipment, armor: a.id };
+    }
+    // Some carry a gun: it goes in their hand, and whatever they'd have swung stays in the pack for later.
+    if (sidearm && sidearm.guns.length && this.rng.next() < sidearm.chance) {
+      const gunId = this.rng.pick(sidearm.guns) ?? "";
+      const ammo = TEMPLATES[gunId]?.weapon?.ammo;
+      if (gunId && TEMPLATES[gunId] && ammo && TEMPLATES[ammo]) {
+        const g = this.spawn(gunId, { in: e.id }, now);
+        e.equipment = { ...e.equipment, weapon: g.id };
+        const [lo, hi] = sidearm.rounds ?? [4, 10];
+        this.give(e, ammo, now, lo + Math.floor(this.rng.next() * (hi - lo + 1)));
+      }
     }
     return e;
   }

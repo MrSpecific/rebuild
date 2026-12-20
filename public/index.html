@@ -303,6 +303,23 @@
     .spin, main .block.pending.slow .echo::after { animation: spin 1.6s linear infinite !important; }
   }
   @media (max-width: 640px) { header button.toggle .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+  /* ---------- Fight box: who you're fighting, how far, and cover ---------- */
+  #fight { margin: .5rem .6rem .2rem; padding: .5rem .6rem; border: 1px solid var(--bad); border-radius: 6px; font-size: .85rem; }
+  #fight[hidden] { display: none; }
+  #fight .ftitle { font-size: .75rem; letter-spacing: .2em; color: var(--bad); margin-bottom: .3rem; }
+  #fight .foe { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: baseline; padding: .2rem 0; border-bottom: 1px solid var(--line); }
+  #fight .foe b { font-weight: normal; overflow-wrap: anywhere; }
+  #fight .band { font-size: .72rem; padding: 0 .4rem; border-radius: 9px; border: 1px solid var(--line); }
+  #fight .band.close { border-color: var(--bad); color: var(--bad); }
+  #fight .band.near { border-color: var(--accent); color: var(--accent); }
+  #fight .band.far { color: var(--dim); }
+  #fight small { color: var(--dim); }
+  #fight .me { margin-top: .35rem; color: var(--dim); }
+  #fight .me b { color: var(--fg); font-weight: normal; }
+  #fight .fbtns { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+  #fight .fbtns button { flex: 1 1 80px; min-height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .8rem; touch-action: manipulation; }
+  #fight .fbtns button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   /* ---------- Side panels ---------- */
   /* Each panel folds away from its heading; the column scrolls, and no panel is squeezed to nothing. */
   #side > * { flex-shrink: 0; }
@@ -604,6 +621,7 @@
       <button type="button" class="sheetclose" id="closeSide" aria-label="Close panel"><svg class="i"><use href="#i-plus"/></svg></button>
     </div>
     <section class="pane active" data-pane="pack" id="panePack">
+      <div id="fight" hidden aria-live="polite" aria-label="Fight"></div>
       <h3><button type="button" class="phead" aria-expanded="true" aria-controls="inv"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-pack"/></svg>INVENTORY<span class="count" id="invCount"></span></button></h3>
       <div class="pbody" id="inv" aria-live="polite"><span class="skel" style="width:70%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:55%"></span></div>
     </section>
@@ -823,7 +841,7 @@
         `<span title="Game time">${icon("clock")}${esc(s.panel.clock)}</span>` +
         (s.panel.weather ? `<span title="Weather here">${icon(weatherIcon(s.panel.weather))}${esc(s.panel.weather)}</span>` : "") : "") +
       (s.panel && s.panel.statuses && s.panel.statuses.length ? `<span class="chips">${s.panel.statuses.map(chip).join("")}</span>` : "");
-    if (s.panel) drawInventory(s.panel);
+    if (s.panel) { drawInventory(s.panel); drawFight(s.panel.fight); }
     rings(s);
   }
   function chip(c) {
@@ -885,6 +903,37 @@
       `<b>${esc(first ? first.text : "$0")}</b>${rest.length ? ` <small>+ ${esc(rest.map((m) => m.text).join(", "))}</small>` : ""}</span>`;
   }
   // ---------- Inventory panel ----------
+  // Range bands, cover and your weapon while a fight is on. Built with textContent: names can come from players.
+  function drawFight(f) {
+    const box = $("fight");
+    if (!f) { box.hidden = true; box.textContent = ""; return; }
+    box.hidden = false;
+    box.textContent = "";
+    const add = (parent, tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+    add(box, "div", "ftitle", f.foes.length ? "FIGHT" : "IN COVER");
+    for (const foe of f.foes) {
+      const row = add(box, "div", "foe");
+      add(row, "b", "", foe.name);
+      add(row, "span", `band ${["close", "near", "far"].includes(foe.range) ? foe.range : ""}`, foe.range);
+      if (foe.cover) add(row, "small", "", `behind ${foe.cover}`);
+      if (foe.health) add(row, "small", "", foe.health);
+    }
+    const me = add(box, "div", "me");
+    const bits = [];
+    if (f.weapon) bits.push(["Holding ", f.weapon + (f.loaded ? ` (${f.loaded})` : "") + (f.condition ? `, ${f.condition}` : "")]);
+    if (f.offhand) bits.push(["off hand ", f.offhand]);
+    bits.push(f.cover ? ["behind ", f.cover] : ["", "in the open"]);
+    bits.forEach(([label, value], i) => { me.append((i ? " · " : "") + label); add(me, "b", "", value); });
+    const btns = add(box, "div", "fbtns");
+    const btn = (label, cmd) => { const b = add(btns, "button", "", label); b.type = "button"; b.title = cmd; b.addEventListener("click", () => send(cmd)); };
+    if (!f.cover && f.coverHere) btn("Take cover", "cover");
+    if (f.foes.length) {
+      if (f.foes.some((x) => x.range !== "close")) btn("Advance", "advance");
+      btn("Back off", "retreat");
+    }
+    if (f.canReload) btn("Reload", "reload");
+  }
+
   function drawInventory(p) {
     const box = $("inv");
     // Keep open rows open when the panel redraws.

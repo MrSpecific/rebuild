@@ -33,9 +33,9 @@ export const DC: Record<Tier, number> = { easy: 6, medium: 13, hard: 18 };
 
 /** Default finds by loot tag. Areas can override any tier with `finds`. */
 export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" | "hard">>> = {
-  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "crackers", "trail_mix", "matches", "duct_tape", "nails", "lighter"], hard: ["lighter", "flashlight", "backpack", "satchel", "zippo_lighter", "frs_radio"] },
+  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "crackers", "trail_mix", "matches", "duct_tape", "nails", "lighter"], hard: ["lighter", "flashlight", "backpack", "satchel", "zippo_lighter", "frs_radio", "knife_sharpener"] },
   scrap: { easy: ["scrap", "wire", "nails"], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
-  tools: { easy: ["nails", "wire", "scrap", "fish_hook"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch", "paracord", "lighter_fluid"], hard: ["crowbar", "lockpick", "shovel", "tool_belt", "zippo_lighter"] },
+  tools: { easy: ["nails", "wire", "scrap", "fish_hook"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch", "paracord", "lighter_fluid", "whetstone", "gun_oil"], hard: ["crowbar", "lockpick", "shovel", "tool_belt", "zippo_lighter"] },
   supplies: { easy: ["rag", "paper", "canned_food", "canned_soup", "crackers", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack", "canned_sardines"], hard: ["hiking_pack", "flashlight", "ration_pack"] },
   medical: { easy: ["rag", "paper", "aspirin", "calcium_carbonate"], medium: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine"], hard: ["bandage", ...MEDICINES] },
   drinks: { easy: SOFT_DRINKS, medium: ["canned_coffee", "canned_latte", "instant_coffee", "sports_drink"], hard: ["cold_brew", "energy_drink"] },
@@ -43,7 +43,7 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   alcohol: { easy: BEERS, medium: WINES, hard: SPIRITS },
   food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat"], hard: ["peanut_butter", "ration_pack"] },
   electronics: { easy: ["wire", "scrap", "radio_battery"], medium: ["filter_cartridge", "duct_tape", "frs_radio", "weather_radio"], hard: ["flashlight", "gmrs_radio", "ham_handheld", "ham_field_radio", "cb_radio"] },
-  weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier"], hard: ["crowbar", "ammo_9mm", "chest_rig", "military_rucksack", ...FIREARM_IDS] },
+  weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier", "gun_oil", "whetstone", "bowstring_wax"], hard: ["crowbar", "ammo_9mm", "gun_cleaning_kit", "chest_rig", "military_rucksack", ...FIREARM_IDS] },
   water: { easy: ["murky_water", "fish_hook"], medium: ["water_bottle", "fishing_line", "paracord"], hard: ["fishing_line", "weather_radio"] },
   wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs"], hard: ["flint"] },
   fuel: { easy: ["firewood", "scrap"], medium: ["oil_can", "cooking_fat"], hard: ["fuel_can"] },

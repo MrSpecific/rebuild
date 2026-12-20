@@ -75,15 +75,19 @@ export function needText(s: AreaState, me: Entity, need: string, toDo: string): 
 /** Uses (or hits) before an item gives out. Weapons and armor wear in a fight even without a set durability. */
 export function maxDurability(item: Entity): number | undefined {
   const set = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
-  if (set) return set;
-  if (item.attrs?.improvised) return DURABILITY.improvised;
-  if (item.weapon || TEMPLATES[item.template ?? ""]?.weapon) return DURABILITY.weapon;
+  const weapon = !!(item.weapon || TEMPLATES[item.template ?? ""]?.weapon);
+  if (set) return weapon ? set * DURABILITY.weaponLife : set;
+  if (item.attrs?.improvised) return DURABILITY.improvised * (weapon ? 2 : 1);
+  if (weapon) return DURABILITY.weapon;
   if (item.armor || TEMPLATES[item.template ?? ""]?.armor) return DURABILITY.armor;
   return undefined;
 }
 
-/** Defaults for weapons and armor that don't set their own durability (hits dealt, hits soaked). */
-export const DURABILITY = { weapon: 120, armor: 150, improvised: 12 };
+/**
+ * Defaults for weapons and armor that don't set their own durability (hits dealt, hits soaked).
+ * Weapons that do set one last weaponLife times that: a knife's 8 uses as a tool are 24 as a weapon.
+ */
+export const DURABILITY = { weapon: 360, armor: 150, improvised: 12, weaponLife: 3 };
 
 /** Use up a bit of an item. Returns true if it broke. */
 export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1): boolean {

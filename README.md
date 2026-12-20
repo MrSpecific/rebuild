@@ -87,7 +87,11 @@ a distance, each best at its own range. `cover` (or `take cover behind the cars`
 gets you behind something solid, `advance` and `retreat` change the distance,
 guns hold a magazine (`reload`), arrows can be picked up again, `switch` goes back
 to your last weapon, and a light weapon in your off hand (`wield knife in off
-hand`) gives an extra strike.
+hand`) gives an extra strike. Gunshots are heard next door, and some raiders
+and guards carry guns. While you fight, the Pack panel shows each opponent's
+range and cover. Look after your weapons between fights: blades go dull, guns
+foul and jam, and bowstrings fray, so `sharpen knife` (whetstone), `clean pistol`
+(gun cleaning kit or oil) and `wax bow` (bowstring wax).
 
 Crafting isn't limited to the recipe list. Describe what you want to make,
 `craft animal hide blanket`, `craft nail-studded club`, `craft bone charm called

@@ -20,6 +20,9 @@ import { campfireHere } from "./fire";
 import { shelterHere } from "./building";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
+import { careKind, conditionWord } from "./upkeep";
+import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { TEMPLATES } from "./content";
 
 export interface InvItem {
   name: string;
@@ -37,7 +40,25 @@ export interface InvItem {
   actions: { label: string; cmd: string }[];
 }
 
+/** The fight you're in: who, how far, who's behind cover, and what's in your hands. */
+export interface FightView {
+  foes: { name: string; range: "close" | "near" | "far"; cover?: string; health: string }[];
+  /** What you're crouched behind. */
+  cover?: string;
+  /** Cover you could take here ('cover'), when you aren't in it. */
+  coverHere?: string;
+  weapon?: string;
+  /** "5/8" rounds ready, for a magazine gun. */
+  loaded?: string;
+  /** Whether 'reload' would do anything. */
+  canReload?: boolean;
+  offhand?: string;
+  /** "dull", "fouled"... */
+  condition?: string;
+}
+
 export interface PanelView {
+  fight?: FightView;
   radio?: RadioView;
   loot?: LootView;
   money: { id: string; text: string; amount: number }[];
@@ -66,6 +87,8 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
   if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: i.template === "bandage" ? `use ${key}` : "bandage" });
+  const care = careKind(i);
+  if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
   if (i.armor || i.wearable) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
   if (canStow) out.push({ label: "Stow", cmd: `stow ${key}` });
@@ -105,6 +128,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
         ...(i.portions ? [portionText(i)] : []),
         ...(foodEnergy(i) ? [`+${foodEnergy(i)} energy`] : []),
         ...(qualityRank(i) ? [QUALITY[i.quality!.tier].label] : []),
+        ...(conditionWord(i) ? [conditionWord(i)] : []),
         ...(i.wearable ? [`+${i.wearable.carry} carry`, ...(i.wearable.quick ? ["quick"] : [])] : []),
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
       ],
@@ -115,6 +139,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const items = [...groups.values()].sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
   const w = s.weather;
   return {
+    fight: fightView(s, me, now),
     loot: lootView(s, me),
     radio: radioView(s, me, now),
     money,
@@ -151,4 +176,38 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   if (r && (me.needs?.energy ?? 100) < 100 && energyRate > 0) out.push("energy");
   if ((r || hpBuff) && me.stats.hp < me.stats.maxHp && hpRate > 0) out.push("hp");
   return out;
+}
+
+function healthWord(e: Entity): string {
+  const st = e.stats;
+  if (!st) return "";
+  const f = st.hp / Math.max(1, st.maxHp);
+  return f >= 0.95 ? "unhurt" : f >= 0.6 ? "hurt" : f >= 0.3 ? "badly hurt" : "barely standing";
+}
+
+/** Only while there's a fight on (or you're sheltering behind something). */
+export function fightView(s: AreaState, me: Entity, now: number): FightView | undefined {
+  const foes = opponents(s, me, now);
+  const mine = coverOf(s, me);
+  if (!foes.length && !mine) return undefined;
+  const view: FightView = {
+    foes: foes.map((f) => ({ name: f.name, range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
+    cover: mine?.name,
+  };
+  if (!mine) view.coverHere = coverHere(s)?.name;
+  const w = s.get(me.equipment?.weapon);
+  if (w?.weapon && w.loc.in === me.id) {
+    view.weapon = w.name;
+    const spec = { ...TEMPLATES[w.template ?? ""]?.weapon, ...w.weapon };
+    const tr = weaponTraits(spec, w);
+    if (tr.magazine && spec.ammo) {
+      const ready = loadedIn(s, me, w, spec);
+      view.loaded = `${ready}/${tr.magazine}`;
+      view.canReload = ready < tr.magazine && s.countOf(me.id, spec.ammo) > ready;
+    }
+    view.condition = conditionWord(w) || undefined;
+  }
+  const off = s.get(me.equipment?.offhand);
+  if (off && off.loc.in === me.id && off.id !== w?.id) view.offhand = off.name;
+  return view;
 }

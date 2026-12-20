@@ -326,6 +326,28 @@ blunt hit knocks someone down (double stun).
   anything weighing 3 or more, unless the weapon says otherwise.
 - **Switching**: changing weapons in a fight costs half a turn (digging one out of a pack, a full turn); `switch`
   goes back to the previous weapon.
+- **Gunshots carry**: the first shot in a minute sends a `noise` host request to every neighbouring area
+  (noise.ts). Players there hear which way it came from, prey and livestock bolt away from it, and aggressive
+  people who roam may head toward it (35%).
+- **Armed NPCs**: a template's `sidearm` (`{ chance, guns, rounds }`) gives some of them a gun from the list and a
+  few rounds; their usual weapon stays in the pack. Out of rounds, they put the gun away and fight with that.
+  Raiders 15%, highway bandits 25%, Rust enforcers 35%, mercenaries 50%, rogue sentries 60%, bridge militia 80%.
+- **Fight panel**: while a fight is on (or you're behind cover) the Pack pane shows each opponent's range band,
+  cover and rough health, your weapon with rounds ready and condition, and buttons for cover, advance, back off and
+  reload (`fightView` in ui.ts).
+
+#### Weapon upkeep (src/engine/upkeep.ts)
+- Weapons last longer: a weapon's set `durability` counts three times over (`DURABILITY.weaponLife`), the default
+  for weapons is 360 hits, and makeshift weapons 24.
+- Besides damage (`attrs.worn`, fixed by `repair`), blades, guns and bows collect grime (`attrs.grime`), one per
+  blow landed or shot fired. A blade 25+ is dull (-1 damage), 50+ very dull (-2). A gun past 30 is fouled and jams
+  1% a shot per point over, up to 25%: the jam is the turn and spends no round. A bowstring past 40 is frayed
+  (-1 accuracy). Clubs and hammers don't collect grime.
+- `sharpen <blade>` (whetstone 3, pocket sharpener 2), `clean <gun>` (gun cleaning kit 3, gun oil 2, any oil or
+  grease 1), `wax <bow>` (bowstring wax 3, oil 1), or `maintain <weapon>`, outside a fight: clears the grime,
+  leaves it at its best (+1 damage for blades, +1 accuracy for guns and bows) for 5 uses per tool quality, mends
+  8% of its damage per quality, and uses up one use of the tool. Inspect shows the condition; the inventory panel
+  tags it and offers the right button. Sold by traders, found in tool and weapon caches, carried by some raiders.
 
 ### 7.3 NPCs and animals
 

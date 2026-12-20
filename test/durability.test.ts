@@ -31,7 +31,7 @@ describe("makeshift weapons and wear", () => {
     const plank = s.give(a, "plank", T0);
     expect(run("wield plank")).toMatch(/makeshift weapon/);
     expect(a.equipment?.weapon).toBe(plank.id);
-    expect(maxDurability(plank)).toBe(12);
+    expect(maxDurability(plank)).toBe(24);
     let broke = false;
     for (let i = 0; i < 60 && !broke; i++) {
       if (!s.here().some((e) => e.template === "rabbit")) s.spawn("rabbit", { area: s.area.id }, T0);
@@ -44,12 +44,12 @@ describe("makeshift weapons and wear", () => {
   it("weapons wear with hits and repair patches them up; a workbench restores fully", () => {
     const { s, a, run } = setup();
     const knife = s.contents(a.id).find((e) => e.template === "knife")!;
-    knife.attrs!.worn = 100;
+    knife.attrs!.worn = 300;
     expect(run("look knife")).toMatch(/uses left/);
     expect(run("repair knife")).toMatch(/You need something to patch|repair/i);
     s.give(a, "duct_tape", T0);
     expect(run("repair knife")).toContain("You patch up");
-    expect(worn(knife)).toBeLessThan(100);
+    expect(worn(knife)).toBeLessThan(300);
     expect(worn(knife)).toBeGreaterThan(0);
     s.spawn("workbench", { area: s.area.id }, T0);
     run("repair knife");

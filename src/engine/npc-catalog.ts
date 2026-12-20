@@ -11,6 +11,7 @@ export const NPC_CATALOG: Record<string, Template> = {
       talk: ['"A little toll, traveller. Nothing worth getting hurt over."'], idle: ["measures the distance to the nearest exit", "rubs a thumb along a knife handle"],
       loot: ["lockpick", "cola", "trail_mix", "belt_pouch", "knife", "frs_radio", "paracord", "glock_19", "ammo_9mm"] },
     wield: "knife", wear: "leather_jacket", inventory: ["dollars", "trail_mix"], attrs: { faction: "road_thieves" },
+    sidearm: { chance: 0.25, guns: ["glock_19", "ruger_mark_iv", "sw_686"], rounds: [3, 8] },
   },
   rust_enforcer: {
     kind: "npc", name: "a Rust Gang enforcer", keywords: ["enforcer", "rust enforcer", "rust", "gang"],
@@ -18,8 +19,9 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(28, 16, 9, 15, 10),
     npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 0.95, aggression: 0.95, sociability: 0.2 },
       talk: ['"Rust Gang debts do not expire."'], idle: ["tests a dent in their armor", "taps a pipe against one boot"],
-      loot: ["riot_vest", "crowbar", "bourbon", "bandage", "military_rucksack", "gmrs_radio", "mossberg_500", "ammo_12g"] },
+      loot: ["riot_vest", "crowbar", "bourbon", "bandage", "military_rucksack", "gmrs_radio", "mossberg_500", "ammo_12g", "gun_oil"] },
     wield: "pipe", wear: "riot_vest", inventory: ["scrap", "scrap", "ration_pack"], attrs: { faction: "rust_gang", weight: 95 },
+    sidearm: { chance: 0.35, guns: ["mossberg_500", "colt_1911"], rounds: [4, 8] },
   },
   ash_zealot: {
     kind: "npc", name: "an Ash Circle zealot", keywords: ["zealot", "ash zealot", "ash circle", "cultist"],
@@ -36,8 +38,9 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(22, 13, 12, 14, 13),
     npc: { role: "guard", temper: "aggressive", moralCode: "honorable", threatResponse: "retaliate", roams: false, personality: { bravery: 0.85 },
       talk: ['"Unauthorized crossing. Turn around before I put you down."'], idle: ["checks a boundary marker", "adjusts a faded checkpoint armband"],
-      loot: ["bandage", "ration_pack", "flashlight", "riot_vest", "ham_handheld", "radio_battery", "sig_p226", "ruger_mini14", "ammo_9mm", "ammo_556"] },
+      loot: ["bandage", "ration_pack", "flashlight", "riot_vest", "ham_handheld", "radio_battery", "gun_cleaning_kit", "sig_p226", "ruger_mini14", "ammo_9mm", "ammo_556"] },
     wield: "pipe", wear: "riot_vest", inventory: ["ration_pack", "bandage"], attrs: { faction: "checkpoint_deserters" },
+    sidearm: { chance: 0.6, guns: ["sig_p226", "ruger_mini14", "beretta_92fs"], rounds: [6, 14] },
   },
   wild_boar: {
     kind: "npc", name: "a wild boar", keywords: ["boar", "wild boar", "pig", "tusks"],
@@ -73,5 +76,6 @@ export const NPC_CATALOG: Record<string, Template> = {
       talk: ['"A contract is a promise. So is a threat."', '"I return favors. I remember cheap shots, too."'],
       idle: ["checks an old escort badge", "counts the exits before settling down"] },
     wield: "pipe", wear: "leather_jacket", inventory: ["bandage", "ration_pack"],
+    sidearm: { chance: 0.5, guns: ["beretta_92fs", "sw_686", "winchester_94"], rounds: [5, 12] },
   },
 };

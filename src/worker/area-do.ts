@@ -17,6 +17,7 @@ import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
+import { hearGunshot } from "../engine/noise";
 import { areaDistanceKm } from "../engine/environment";
 import { ZONES, allAreas, getArea, neighbourNames } from "../world/world";
 
@@ -269,6 +270,9 @@ export class AreaDO extends DurableObject<Env> {
         break;
       case "fire":
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).ignite(a, r.level, r.from, r.by)));
+        break;
+      case "noise":
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from)));
         break;
       case "flag":
         await world.setFlag(r.key, r.value);
@@ -574,6 +578,14 @@ export class AreaDO extends DurableObject<Env> {
     }
     await this.process(advance(s, now));
     await this.process(startAreaFire(s, now, level, by));
+  }
+
+  /** A gunshot next door: players hear it, animals bolt, and some raiders come looking. */
+  async noise(areaId: string, from: string): Promise<void> {
+    const s = await this.load(areaId);
+    s.now = gameNow(s.config);
+    await this.refresh();
+    await this.process(hearGunshot(s, from, s.now));
   }
 
   async hear(areaId: string, text: string): Promise<void> {

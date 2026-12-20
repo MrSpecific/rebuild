@@ -118,6 +118,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "fighting", title: "Fighting", blurb: "attacks, styles, defense, statuses",
     entries: [
       { usage: "repair / fix [item]", does: "patch worn gear with duct tape, nails or wire; at a workbench it's good as new" },
+      { usage: "sharpen <blade>, clean <gun>, wax <bow> (or: maintain <weapon>)", does: "look after a weapon between fights: blades go dull, guns foul and jam, bowstrings fray. Needs a whetstone, a gun cleaning kit or gun oil, or bowstring wax. Leaves it at its best for a while and mends a little damage" },
       { usage: "wield <anything heavy>", does: "fight with a makeshift weapon (a plank, a brick); it falls apart fast" },
       { usage: "attack [target]", does: "fight (also kill, hit, k); omit the name to attack your selected enemy again" },
       { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },

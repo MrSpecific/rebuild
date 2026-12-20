@@ -13,6 +13,8 @@ export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "tem
   /** Templates to create and equip. */
   wield?: string;
   wear?: string;
+  /** Some of these carry a gun: the chance, the guns to pick from, and how many rounds they have on them. */
+  sidearm?: { chance: number; guns: string[]; rounds?: [number, number] };
 }
 
 export interface Recipe {
@@ -401,6 +403,32 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Holds the world together.",
     item: { weight: 0.3, value: 5 }, attrs: { tags: ["binding:2", "repair:3", "material", "medical:1"] }, durability: 8,
   },
+  // Weapon upkeep (see upkeep.ts): 'sharpen knife', 'clean pistol', 'wax bow'.
+  whetstone: {
+    kind: "item", name: "a whetstone", keywords: ["whetstone", "sharpening stone", "hone"],
+    desc: "A worn grey stone, dished in the middle from years of blades. A little water or spit and it puts an edge back on anything.",
+    item: { weight: 0.3, value: 6 }, attrs: { tags: ["sharpen:3"] }, durability: 40,
+  },
+  knife_sharpener: {
+    kind: "item", name: "a pocket knife sharpener", keywords: ["sharpener", "knife sharpener", "pocket sharpener"],
+    desc: "A little carbide V on a keyring. Quick and rough, but it'll keep a blade biting.",
+    item: { weight: 0.05, value: 4 }, attrs: { tags: ["sharpen:2"] }, durability: 25,
+  },
+  gun_cleaning_kit: {
+    kind: "item", name: "a gun cleaning kit", keywords: ["cleaning kit", "gun cleaning kit", "gun kit", "cleaning rod"],
+    desc: "A zip case with a jointed rod, brushes, patches and a little bottle of solvent. Everything a gun needs to keep working.",
+    item: { weight: 0.4, value: 18 }, attrs: { tags: ["gun_care:3", "lubricant:2"] }, durability: 20,
+  },
+  gun_oil: {
+    kind: "item", name: "a bottle of gun oil", keywords: ["gun oil", "oil bottle", "bottle of gun oil"],
+    desc: "A squeeze bottle of light oil, half full. With a rag it'll keep a gun from fouling.",
+    item: { weight: 0.15, value: 6 }, attrs: { tags: ["gun_care:2", "lubricant:2"] }, durability: 8,
+  },
+  bowstring_wax: {
+    kind: "item", name: "a tube of bowstring wax", keywords: ["bowstring wax", "string wax", "wax"],
+    desc: "A stub of waxy stick in a cardboard tube. Rubbed into a bowstring, it keeps the strands from fraying.",
+    item: { weight: 0.05, value: 4 }, attrs: { tags: ["bow_care:3"] }, durability: 20,
+  },
   nails: {
     kind: "item", name: "a handful of nails", keywords: ["nails", "nail", "screws"],
     desc: "Bent, rusty, and still useful.",
@@ -616,10 +644,11 @@ export const TEMPLATES: Record<string, Template> = {
     npc: {
       temper: "aggressive", role: "raider", attack: { damage: "1d4", verb: "swings at", styles: ["bash"] },
       talk: ["\"Your scrap or your teeth, pick one.\"", "\"Keep those hands where I can see them.\"", "\"This is Rust Gang ground. Remember that.\""],
-      loot: ["knife", "bandage", "trail_mix", "water_bottle", "leather_jacket", "backpack", "cola", "lager", "ibuprofen"],
+      loot: ["knife", "bandage", "trail_mix", "water_bottle", "leather_jacket", "backpack", "cola", "lager", "ibuprofen", "whetstone"],
     },
     needs: { hunger: 30, thirst: 20 },
     wield: "pipe", wear: "leather_jacket", inventory: ["scrap", "scrap", "scrap", "trail_mix"],
+    sidearm: { chance: 0.15, guns: ["pistol", "ruger_mark_iv"], rounds: [3, 8] },
     attrs: { faction: "rust_gang", weight: 70 },
   },
   scavenger: {
@@ -628,7 +657,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", ...REFRESHMENT_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK] },
+    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],

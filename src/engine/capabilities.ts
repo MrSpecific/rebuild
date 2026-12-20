@@ -12,7 +12,8 @@ import type { Entity } from "./types";
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
-  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair" | "radio";
+  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair" | "radio"
+  | "sharpen" | "gun_care" | "bow_care";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
@@ -48,6 +49,9 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   hammer: { label: "something to hammer with", doesWhat: "knocks things together, repairs, breaks things loose" },
   flammable: { label: "something flammable", doesWhat: "catches fire ('burn')" },
   repair: { label: "repair supplies", doesWhat: "patches up worn gear ('repair <item>')" },
+  sharpen: { label: "something to sharpen a blade", doesWhat: "puts an edge back on a blade ('sharpen knife')" },
+  gun_care: { label: "a way to clean a gun", doesWhat: "cleans and oils a gun so it doesn't jam ('clean pistol')" },
+  bow_care: { label: "bowstring wax", doesWhat: "keeps a bowstring from fraying ('wax bow')" },
 };
 
 /** Tags templates declare beyond what their components imply ("pry:1" declares a quality). */

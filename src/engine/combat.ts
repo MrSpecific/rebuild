@@ -6,6 +6,7 @@ import { grantXp, practice, skillBonus } from "./progression";
 import { canSee, concealed, detect, reveal } from "./stealth";
 export { grantXp, levelFor } from "./progression";
 import { wear } from "./interact";
+import { careKind, jamChance, soil, upkeepAccuracy, upkeepDamage } from "./upkeep";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
@@ -165,6 +166,13 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const traits = weaponTraits(w, item);
   let shotFired = false;
+  if (style === "shoot" && w.ammo && item && state.rng.next() < jamChance(item) && (loadedIn(state, attacker, item, w) > 0 || !traits.magazine)) {
+    // A fouled gun jams: clearing it is the turn, and no round is spent.
+    out.to(attacker.id, t("bad", `${capitalize(wName)} jams! You work the action to clear it. ('clean ${item.keywords[0]}' when you get a moment.)`));
+    out.room(`${capitalize(attacker.name)}'s gun jams.`, attacker.id);
+    soil(state, item);
+    return out;
+  }
   if (style === "shoot" && w.ammo) {
     if (item && traits.magazine) {
       // A magazine gun: shoot what's loaded; when it runs dry, reloading is this turn.
@@ -207,6 +215,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   const rangeMod = ranged ? reach : 0;
   const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
+  if (shotFired && item) soil(state, item);
   if (shotFired && traits.loud) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
 
@@ -221,7 +230,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
     + skillBonus(state, attacker, ranged ? "marksmanship" : "melee") + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
-    + rangeMod - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
+    + rangeMod + (style === "shoot" ? upkeepAccuracy(item) : 0) - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
   const def = defenseOf(state, target, now) + (tCover?.defense ?? 0);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
@@ -283,6 +292,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const crit = d20 === 20;
   let dmg = roll(state.rng, dmgExpr) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
+  if (!ranged && item && !natural) dmg += upkeepDamage(item);
   const resist = tArmor.armor?.armor?.resist?.[dtype] ?? 0;
   let soak = Math.max(0, tArmor.soak + resist - sm.armorPen);
   if (dtype === "slash" && !tArmor.armor) dmg += cc.slashVsUnarmored;
@@ -308,7 +318,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   });
 
   // Gear wears with use: the weapon that landed the blow, and armor that took some of it.
-  if (item && !natural && item.loc.in === attacker.id) wear(state, attacker, item, out);
+  if (item && !natural && item.loc.in === attacker.id) {
+    if (!ranged && careKind(item) === "blade") soil(state, item);
+    wear(state, attacker, item, out);
+  }
   if (tArmor.armor && soak > 0) wear(state, target, tArmor.armor, out);
 
   if (ts.hp <= 0) {
@@ -529,8 +542,18 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
     return out;
   }
-  // Shooters look for cover when they're being shot at from a distance.
   const mine = weaponOf(state, npc);
+  // Out of rounds: put the gun away and fight with whatever else they carry.
+  if (mine.item && mine.w.ranged && mine.w.ammo && state.countOf(npc.id, mine.w.ammo) === 0) {
+    const club = state.contents(npc.id).find((x) => x.weapon && !x.weapon.ranged);
+    if (club) {
+      npc.equipment = { ...npc.equipment, weapon: club.id };
+      state.touch(npc);
+      out.room(`${capitalize(npc.name)} gives up on the empty gun and comes on with ${club.name}.`);
+      return out;
+    }
+  }
+  // Shooters look for cover when they're being shot at from a distance.
   if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && state.rng.next() < 0.35) {
     const spot = coverHere(state);
     if (spot) {

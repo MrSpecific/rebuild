@@ -39,6 +39,11 @@ const MELEE: Profile = { close: 0 };
 const THROWN: Profile = { close: 0, near: -1, far: -4 };
 const RANGED_DEFAULT: Profile = { close: -1, near: 0, far: -2 };
 
+/** "pistol", "rifle", "bow"... for a ranged weapon, or undefined. */
+export function rangedKind(w: Weapon, item?: Entity): string | undefined {
+  return kindOf(w, item)?.label;
+}
+
 /** By what the weapon is called first (a .22 rifle and a .22 pistol share ammo), then by its ammo. */
 function kindOf(w: Weapon, item?: Entity): Kind | undefined {
   if (!w.ranged) return undefined;
@@ -171,9 +176,18 @@ export function dropSpent(s: AreaState, ammo: string, now: number): void {
 }
 
 /** A gunshot: animals bolt, sleepers wake, and anyone spoiling for a fight turns toward the shooter. */
+const lastHeard = new WeakMap<AreaState, number>();
+
 export function gunshot(s: AreaState, shooter: Entity, now: number, flee: (npc: Entity) => Out): Out {
   const out = new Out();
   out.room(mk("bad", "The crack of the shot echoes off everything."), shooter.id);
+  // Next door hears it too (once a minute is plenty: a firefight is one long noise).
+  const near = [...new Set((s.area.exits ?? []).map((x) => x.to))];
+  const last = lastHeard.get(s);
+  if (near.length && (last === undefined || now - last >= MINUTE || now < last)) {
+    lastHeard.set(s, now);
+    out.host.push({ type: "noise", kind: "gunshot", from: s.area.id, areas: near });
+  }
   for (const e of s.here()) {
     if (e.id === shooter.id || !e.npc || !isAlive(e) || e.conditions?.bound) continue;
     if (e.conditions?.resting) { delete e.conditions.resting; s.touch(e); }

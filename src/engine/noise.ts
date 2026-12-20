@@ -1,0 +1,41 @@
+/**
+ * Noise from next door. A gunshot carries: players hear which way it came from, animals bolt,
+ * and some of the people who go looking for trouble go and look.
+ */
+import { t as mk } from "./markup";
+import { exitsFor, fleeThreat, moveNpc } from "./minds";
+import { AreaState, Out, isAlive, isAwake } from "./state";
+import type { AreaId } from "./types";
+
+export const NOISE = {
+  /** Chance an aggressive person here heads toward a gunshot next door. */
+  investigateChance: 0.35,
+  /** Chance a prey animal or livestock here bolts. */
+  boltChance: 0.6,
+};
+
+const ANIMALS = ["prey", "predator", "livestock"];
+
+export function hearGunshot(s: AreaState, from: AreaId, now: number): Out {
+  const out = new Out();
+  const exit = s.area.exits.find((x) => x.to === from);
+  const where = exit ? (exit.dir === "up" || exit.dir === "down" ? `${exit.dir === "up" ? "above" : "below"} you` : `to the ${exit.dir}`) : "not far off";
+  out.room(mk("warn", `A gunshot cracks somewhere ${where}.`));
+  for (const npc of s.here()) {
+    if (!npc.npc || npc.kind !== "npc" || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
+    const role = npc.npc.role ?? "";
+    if (role === "prey" || role === "livestock") {
+      if (s.rng.next() < NOISE.boltChance) {
+        // Away from the noise if there's another way out.
+        const away = exitsFor(s, npc).filter((x) => x.to !== from);
+        const pick = s.rng.pick(away);
+        out.merge(pick ? moveNpc(s, npc, pick, now, "bolts") : fleeThreat(s, npc, now, now));
+      }
+      continue;
+    }
+    if (ANIMALS.includes(role) || npc.npc.temper !== "aggressive" || npc.attrs?.target || npc.npc.roams === false) continue;
+    const toward = exitsFor(s, npc).find((x) => x.to === from);
+    if (toward && s.rng.next() < NOISE.investigateChance) out.merge(moveNpc(s, npc, toward, now, "heads off toward the gunfire,"));
+  }
+  return out;
+}

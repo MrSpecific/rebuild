@@ -126,6 +126,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"Rust Gang tried the bridge once. Once.\"",
       ],
     },
+    sidearm: { chance: 0.8, guns: ["winchester_94", "ruger_american", "ruger_mini14"], rounds: [5, 12] },
     attrs: { weight: 75 },
   },
   pdx_rust_boss: {

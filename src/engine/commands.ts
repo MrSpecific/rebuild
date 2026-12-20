@@ -4,7 +4,8 @@
 import { replyToSay } from "./gossip";
 import { bookmarkCommands } from "./bookmarks";
 import { freeCraft } from "./freecraft";
-import { loadedIn, tacticsCommands, weaponTraits } from "./tactics";
+import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
+import { maintain, upkeepLine } from "./upkeep";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
@@ -631,6 +632,8 @@ const look: Handler = (s, me, args, ctx) => {
     if (tr.magazine && w.ammo) lines.push(`Magazine: ${loadedIn(s, me, t, w)}/${tr.magazine} ready ('reload' when it runs dry).`);
     lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
     if (w.ammo) lines.push(ammunitionLine(s, me, w.ammo));
+    const kept = upkeepLine(t);
+    if (kept) lines.push(kept);
   }
   if (t.kind === "item") {
     lines.push(...qualityDetails(t));
@@ -3175,6 +3178,9 @@ const readCmd: Handler = (s, me, args, ctx) => {
   return say(`${capitalize(shortName(it))} reads: "${it.attrs.text}"${by}`, me);
 };
 
+/** 'sharpen knife', 'clean pistol', 'wax bow', 'maintain rifle' (upkeep.ts). */
+const maintainCmd: Handler = (s, me, args, ctx, verb) => maintain(s, me, args, verb, opponents(s, me, ctx.now).length > 0);
+
 const TACTICS = tacticsCommands({ wield: (s, me, a, c, v) => wieldBase(s, me, a, c as Ctx, v), unwield: (s, me, a, c, v) => unequipBase(s, me, a, c as Ctx, v) });
 
 export const COMMANDS: Record<string, Handler> = {
@@ -3228,6 +3234,8 @@ export const COMMANDS: Record<string, Handler> = {
   ...bookmarkCommands(move, resolveExit),
   // Range, cover, reloading, switching and dual-wielding (tactics.ts).
   ...TACTICS.commands,
+  // Weapon upkeep (upkeep.ts).
+  maintain: maintainCmd, sharpen: maintainCmd, hone: maintainCmd, whet: maintainCmd, clean: maintainCmd, wax: maintainCmd,
 };
 
 // ---------- Target picker ----------

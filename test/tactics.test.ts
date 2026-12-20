@@ -29,6 +29,13 @@ function setup(areaId = "main_street", seed = 7) {
   const foe = (tpl = "raider") => {
     const e = s.spawn(tpl, { area: s.area.id }, T0);
     e.stats!.hp = e.stats!.maxHp = 500;
+    // Some raiders carry a gun; these tests want the club.
+    const gun = s.get(e.equipment?.weapon);
+    if (gun?.weapon?.ranged) {
+      for (const x of s.contents(e.id)) if (x.id === gun.id || x.template?.startsWith("ammo_")) s.remove(x.id);
+      const club = s.contents(e.id).find((x) => x.weapon && !x.weapon.ranged);
+      e.equipment = { ...e.equipment, weapon: club?.id };
+    }
     return e;
   };
   return { s, ana, run, foe };
