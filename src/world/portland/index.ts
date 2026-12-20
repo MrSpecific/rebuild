@@ -31,13 +31,21 @@ import { COLUMBIA } from "./columbia";
 import { SOUTHWEST } from "./southwest";
 import { NEIGHBOURHOODS, NORTHEAST, SAUVIE_ISLAND } from "./outer";
 import { FRONTIER } from "./frontier";
+import { buildStreets } from "./streets";
 
 // Portland's animals (coyote, elk, heron), its organisers and their quests.
 registerPortlandContent();
 
 export { PDX_CENTER, PDX_REGION } from "./util";
 
-export const PORTLAND_AREAS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST, ...NORTHEAST, ...SAUVIE_ISLAND, ...NEIGHBOURHOODS, ...FRONTIER];
+/** The hand-built places (copied: joining them to the street grid adds exits). */
+const LANDMARKS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST, ...NORTHEAST, ...SAUVIE_ISLAND, ...NEIGHBOURHOODS, ...FRONTIER]
+  .map((a) => ({ ...a, exits: [...a.exits] }));
+
+/** Every street corner of the gridded neighbourhoods, each a place of its own (streets.ts). */
+export const PORTLAND_CORNERS: AreaDef[] = buildStreets(LANDMARKS);
+
+export const PORTLAND_AREAS: AreaDef[] = [...LANDMARKS, ...PORTLAND_CORNERS];
 
 export const PORTLAND_ZONES: Zone[] = [
   {

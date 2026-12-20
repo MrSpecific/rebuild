@@ -128,3 +128,36 @@ describe("marks and navigation", () => {
     expect(say(s, p, "navigate stop")).toMatch(/stop/);
   });
 });
+
+describe("Portland's street grids", () => {
+  it("makes every crossing a place, with several ways on", () => {
+    const corners = allAreas().filter((a) => a.id.startsWith("pdx_x_"));
+    expect(corners.length).toBeGreaterThan(500);
+    for (const c of corners) {
+      expect(c.exits.length, c.id).toBeGreaterThanOrEqual(2);
+      expect(getPlace(c.id)?.kind).toBe("corner");
+    }
+    const { deadEndShare } = checkAtlas(ZONES, getArea);
+    expect(deadEndShare).toBeLessThanOrEqual(0.1);
+  });
+
+  it("can walk from Pioneer Courthouse Square to every corner, and back", () => {
+    const seen = new Set(["pdx_pioneer_square"]);
+    const queue = ["pdx_pioneer_square"];
+    while (queue.length) {
+      for (const x of getArea(queue.shift()!)!.exits) {
+        if (!x.to.startsWith("pdx_") || seen.has(x.to) || x.requires || x.hidden) continue;
+        seen.add(x.to);
+        queue.push(x.to);
+      }
+    }
+    const missed = allAreas().filter((a) => a.id.startsWith("pdx_x_") && !seen.has(a.id)).map((a) => a.id);
+    expect(missed).toEqual([]);
+  });
+
+  it("joins the landmarks to the streets around them", () => {
+    for (const id of ["pdx_pioneer_square", "pdx_powells", "pdx_union_station", "pdx_omsi", "pdx_nw_23rd", "pdx_hawthorne_blvd", "pdx_mississippi"]) {
+      expect(getArea(id)!.exits.some((x) => x.to.startsWith("pdx_x_")), id).toBe(true);
+    }
+  });
+});
