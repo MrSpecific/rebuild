@@ -74,6 +74,7 @@ export const HILLS: AreaDef[] = [
       { dir: "northeast", to: "pdx_rose_garden", kind: "road", desc: "Kingston Drive back to the Rose Garden" },
       { dir: "north", to: "pdx_hoyt", kind: "trail", desc: "a trail into the arboretum" },
       { dir: "down", to: "pdx_max_station", kind: "climb", desc: "the emergency stairs down to the station" },
+      { dir: "south", to: "pdx_council_crest", kind: "trail", desc: "the Marquam Trail south to Council Crest" },
     ],
     spawns: [
       { template: "feral_dog", max: 2, respawnMinutes: 60 },
@@ -195,6 +196,7 @@ export const HILLS: AreaDef[] = [
       { template: "elk", max: 1, respawnMinutes: 240, wildlife: { capacity: 2 } },
       { template: "rabbit", max: 2, respawnMinutes: 40, wildlife: { capacity: 6 } },
       { template: "coyote", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } },
+      { template: "black_bear", max: 1, respawnMinutes: 360, wildlife: { capacity: 1 } },
     ],
     tags: ["wild"],
     flammable: true,
@@ -214,6 +216,7 @@ export const HILLS: AreaDef[] = [
       { dir: "south", to: "pdx_pittock", kind: "trail", desc: "up the canyon to Pittock Mansion" },
       { dir: "west", to: "pdx_wildwood", kind: "trail", desc: "the Wildwood Trail" },
       { dir: "east", to: "pdx_union_station", kind: "overland", overland: { hours: 1 }, desc: "Balch Creek and NW Thurman, down to Union Station" },
+      { dir: "northeast", to: "pdx_lower_macleay", kind: "trail", desc: "down Balch Creek to Lower Macleay Park" },
     ],
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 90 }],
     tags: ["wild", "water", "shelter"],

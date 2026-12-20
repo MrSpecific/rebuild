@@ -14,6 +14,7 @@ export const PEARL: AreaDef[] = [
       { dir: "south", to: "pdx_powells", desc: "south to Powell's" },
       { dir: "northeast", to: "pdx_union_station", desc: "toward Union Station" },
       { dir: "north", to: "pdx_fremont_bridge", desc: "up the ramp onto the Fremont Bridge" },
+      { dir: "west", to: "pdx_nw_23rd", desc: "west along Northrup to NW 23rd" },
     ],
     spawns: [
       { template: "heron", max: 1, respawnMinutes: 60, wildlife: { capacity: 2 } },

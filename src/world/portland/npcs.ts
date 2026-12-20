@@ -23,6 +23,28 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
     npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d6", verb: "lowers its head and rams", styles: ["bash"] } },
     attrs: { yields: { raw_meat: 5, hide: 3, bone: 3 }, weight: 120 },
   },
+  raccoon: {
+    kind: "npc", name: "a raccoon", keywords: ["raccoon", "coon", "raccoons"],
+    desc: "A fat, masked raccoon with clever little hands, going through somebody's things. Portland's raccoons never noticed the world ended.",
+    stats: stats(4, 6, 14, 8, 9),
+    npc: { temper: "defensive", role: "prey", skittish: true, attack: { damage: "1d3", verb: "claws at", styles: ["slash"] } },
+    attrs: { yields: { raw_meat: 1, hide: 1 } },
+  },
+  beaver: {
+    kind: "npc", name: "a beaver", keywords: ["beaver", "beavers"],
+    desc: "A big brown beaver, wet and busy, dragging a branch twice its length. Their dams are turning the sloughs back into wetland.",
+    stats: stats(6, 8, 8, 12, 5),
+    npc: { temper: "passive", role: "prey", skittish: true, attack: { damage: "1d4", verb: "bites", styles: ["stab"] } },
+    attrs: { yields: { raw_meat: 2, hide: 2 } },
+  },
+  black_bear: {
+    kind: "npc", name: "a black bear", keywords: ["bear", "black bear"],
+    desc: "A black bear, glossy and heavy, nosing through the ferns. Bears came back down out of the Coast Range once the city went quiet. Leave it be, or bring friends.",
+    stats: stats(30, 18, 10, 16, 6),
+    npc: { temper: "defensive", role: "predator", attack: { damage: "1d10", verb: "swats", styles: ["slash", "bash"] } },
+    needs: { hunger: 20, thirst: 10 },
+    attrs: { yields: { raw_meat: 6, hide: 4, bone: 3 }, weight: 150 },
+  },
   heron: {
     kind: "npc", name: "a great blue heron", keywords: ["heron", "bird", "crane"],
     desc: "Tall, grey-blue and patient, standing on one leg in the shallows. Portland's city bird.",
@@ -32,6 +54,89 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
   },
 
   // ---------- People: the hubs' organisers, who give Portland's quests ----------
+  pdx_medic: {
+    kind: "npc", name: "the street medic", keywords: ["medic", "doctor", "nurse"],
+    desc: "Scrubs under a wool coat, a stethoscope gone green at the earpieces, tired kind eyes. They run the clinic and sell what they can spare. Try 'talk medic' or 'list'.",
+    stats: stats(12, 9, 11, 11, 16),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d4", verb: "jabs a scalpel at", styles: ["stab"] },
+      talk: [
+        "\"Wash the wound, then bandage it. Every time. Infection kills more people than raiders do.\"",
+        "\"Yarrow and plantain grow in every vacant lot. Bring me herbs and I'll pay in bandages.\"",
+        "\"Forest Park's above us. Bears are back. Don't run, make yourself big.\"",
+      ],
+    },
+    attrs: { sells: ["bandage", "medicinal_herbs", "rag", "water_bottle"], quests: ["pdx_herbs_for_the_clinic"] },
+  },
+  pdx_skipper: {
+    kind: "npc", name: "the moorage skipper", keywords: ["skipper", "captain", "boatman", "fisherman", "fisher"],
+    desc: "Salt-white beard, a cap that was navy once, hands like rope. They run the floating homes and the skiffs on the Columbia. Try 'talk skipper' or 'list'.",
+    stats: stats(15, 13, 11, 13, 12),
+    npc: {
+      temper: "defensive", role: "trader", attack: { damage: "1d6", verb: "swings a boathook at", styles: ["bash"] },
+      talk: [
+        "\"The river feeds us. Salmon in the fall, sturgeon if you're patient, and the floating homes never flood.\"",
+        "\"Skiff runs down to Kelley Point, two scrap. Up to the bridge, you walk, and you talk nice to the militia.\"",
+        "\"The airport? East along the slough. Big carpet, they say. Big ghosts.\"",
+        "\"Vanport was a whole city on this floodplain once, before the war ended the first time. The river took it in a day in '48. The river remembers.\"",
+      ],
+    },
+    attrs: { sells: ["fish", "fishing_line", "rope", "tarp"], quests: ["pdx_fish_for_the_moorage"] },
+  },
+  pdx_radio_operator: {
+    kind: "npc", name: "the radio operator", keywords: ["operator", "radio", "radioman", "controller"],
+    desc: "Headphones around their neck, a pencil in their teeth, surrounded by radios wired to car batteries. They listen to everything. Try 'talk operator'.",
+    stats: stats(11, 9, 10, 10, 17),
+    npc: {
+      temper: "defensive", role: "survivor", attack: { damage: "1d4", verb: "swings a handset at", styles: ["bash"] },
+      talk: [
+        "\"There are voices out there. Seattle, sometimes. Boise. A ship off Astoria. Nobody's coming, but nobody's gone, either.\"",
+        "\"The tallest towers are up on the West Hills, by Council Crest. Get a relay up there and I could hear the whole valley.\"",
+        "\"The militia on the bridge listen in too. Mind what you say on channel nine.\"",
+      ],
+    },
+    attrs: { quests: ["pdx_voices_on_the_hill"] },
+  },
+  pdx_beekeeper: {
+    kind: "npc", name: "the beekeeper", keywords: ["beekeeper", "keeper", "apiarist"],
+    desc: "A veil pushed back on a wide hat, smoker in one hand, a bee walking calmly across their knuckles. Try 'talk beekeeper' or 'list'.",
+    stats: stats(11, 9, 12, 11, 14),
+    npc: {
+      temper: "passive", role: "trader",
+      talk: [
+        "\"Every rooftop on Alberta has a hive now. The city's all flowers and weeds. The bees think it's paradise.\"",
+        "\"Beeswax for candles, propolis for cuts. And the honey, of course. Not for sale today.\"",
+        "\"Smoke calms them. Fire doesn't. Know the difference.\"",
+      ],
+    },
+    attrs: { sells: ["wild_greens", "medicinal_herbs", "matches", "rag"] },
+  },
+  pdx_militia: {
+    kind: "npc", name: "a Washington militia sentry", keywords: ["militia", "sentry", "guard", "soldier"],
+    desc: "Camouflage poncho, a rifle held across the chest, a Washington flag patch. The bridge is theirs and they want you to know it.",
+    stats: stats(16, 13, 12, 13, 11),
+    npc: {
+      temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "drives a rifle butt into", styles: ["bash"] },
+      talk: [
+        "\"Bridge is closed. Vancouver's full. Turn around.\"",
+        "\"We trade at the barricade on the first of the month. Fish, scrap, medicine. No weapons.\"",
+        "\"Rust Gang tried the bridge once. Once.\"",
+      ],
+    },
+    attrs: { weight: 75 },
+  },
+  pdx_rust_boss: {
+    kind: "npc", name: "Kingpin Rook of the Rust Gang", keywords: ["rook", "kingpin", "boss", "raider", "rust", "gang"],
+    desc: "Huge, in plate armor beaten from road signs, a crown of welded bolts on a shaved head. The Rust Gang's boss holds court from a scrap-metal throne. You'll want friends for this.",
+    stats: stats(40, 17, 11, 16, 12),
+    npc: {
+      temper: "aggressive", role: "raider", attack: { damage: "1d10", verb: "brings a sign-post maul down on", styles: ["bash"] },
+      talk: ["\"You're standing in my hall. That's a toll.\"", "\"Rust never sleeps. Neither do I.\""],
+    },
+    needs: { hunger: 30, thirst: 20 },
+    wield: "pipe", wear: "riot_vest", inventory: ["pistol", "ammo_9mm", "ammo_9mm", "scrap", "scrap", "scrap", "scrap", "dollars"],
+    attrs: { faction: "rust_gang", weight: 110 },
+  },
   pdx_steward: {
     kind: "npc", name: "the Square's steward", keywords: ["steward", "organiser", "organizer", "clipboard"],
     desc: "A wiry figure in a rain shell gone white at the seams, clipboard under one arm, whistle on a lanyard. They know every tent on the square. Try 'talk steward'.",
@@ -46,7 +151,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
         "\"Rain? This is Portland. It rained before the end and it'll rain after us.\"",
       ],
     },
-    attrs: { quests: ["pdx_fountain_run", "pdx_tunnel_rats"] },
+    attrs: { quests: ["pdx_fountain_run", "pdx_tunnel_rats", "pdx_rook"] },
   },
   pdx_curator: {
     kind: "npc", name: "the curator", keywords: ["curator", "tinkerer", "engineer"],
@@ -149,6 +254,41 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
       { type: "visit", area: "pdx_witch_castle", label: "Reach the Witch's Castle" },
     ],
     rewards: { xp: 70, scrap: 10, items: ["hide_vest"] },
+  },
+  pdx_herbs_for_the_clinic: {
+    id: "pdx_herbs_for_the_clinic", title: "Herbs for the Clinic", giver: "pdx_medic",
+    offer: "The medic shows you an empty jar. \"I'm out of yarrow, out of everything. Bring me three bundles of medicinal herbs. Forest Park's full of them, and so are the old gardens. 'search for medicine' where things grow.\"",
+    reminder: "\"Three bundles of herbs. Forest Park, Hoyt Arboretum, the gardens.\"",
+    complete: "\"Bless you. That's a week of poultices. Take these, you'll need them more than you think.\"",
+    objectives: [{ type: "collect", template: "medicinal_herbs", count: 3, label: "Bring the medic three bundles of medicinal herbs" }],
+    rewards: { xp: 50, items: ["bandage", "bandage", "bandage"] },
+  },
+  pdx_fish_for_the_moorage: {
+    id: "pdx_fish_for_the_moorage", title: "Fish for the Moorage", giver: "pdx_skipper",
+    offer: "\"Nets came up torn and the smokehouse is empty. Catch me three fish, any kind. You'll want line and patience; the slough and the Columbia shore are best.\"",
+    reminder: "\"Three fish. 'fish' where there's water. Line helps.\"",
+    complete: "\"Now that's supper for six families. You're welcome on the moorage any time.\"",
+    objectives: [{ type: "collect", template: "fish", count: 3, label: "Bring the skipper three fish" }],
+    rewards: { xp: 50, scrap: 10, items: ["fishing_line"] },
+  },
+  pdx_voices_on_the_hill: {
+    id: "pdx_voices_on_the_hill", title: "Voices on the Hill", giver: "pdx_radio_operator",
+    offer: "\"I need ears up high. Go to Council Crest, the highest point in the city, and find the old relay shack under the towers. Then climb Mount Tabor too: from both, I can triangulate whoever keeps broadcasting at midnight.\"",
+    reminder: "\"Council Crest, and the top of Mount Tabor. The high places.\"",
+    complete: "\"Got a fix. Whoever it is, they're east, past Gresham, up toward the mountain. Someone's alive out there with a big transmitter. Good work.\"",
+    objectives: [
+      { type: "visit", area: "pdx_council_crest", label: "Reach the towers on Council Crest" },
+      { type: "visit", area: "pdx_tabor_summit", label: "Reach the summit of Mount Tabor" },
+    ],
+    rewards: { xp: 80, items: ["flashlight", "backpack"], flags: ["heard_the_broadcast"] },
+  },
+  pdx_rook: {
+    id: "pdx_rook", title: "The Kingpin of the Coliseum", giver: "pdx_steward", requires: ["pdx_tunnel_rats"],
+    offer: "The steward lowers their voice. \"The Rust Gang answers to one boss, Rook, who sits in the Coliseum at the Rose Quarter. Take Rook down and the gang falls apart for a while. Don't you dare go alone.\"",
+    reminder: "\"Rook's in the Coliseum, at the Rose Quarter. Bring a group.\"",
+    complete: "The steward stares, then laughs out loud. \"Rook? Really? The whole Square eats well tonight. This is yours, from all of us.\"",
+    objectives: [{ type: "kill", template: "pdx_rust_boss", count: 1, label: "Defeat Kingpin Rook in the Coliseum" }],
+    rewards: { xp: 200, scrap: 40, items: ["riot_vest"], flags: ["rook_defeated"] },
   },
 };
 

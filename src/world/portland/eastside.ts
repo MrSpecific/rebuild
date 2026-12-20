@@ -154,7 +154,10 @@ export const EASTSIDE: AreaDef[] = [
     desc: "The university hospital on its hilltop, linked by skybridges. Corridors of overturned gurneys and quarantine tape; " +
       "the cafeteria is a barricade. The pharmacy cage was cut open long ago, but this place was huge, and not every supply " +
       "closet has been found.",
-    exits: [{ dir: "down", to: "pdx_south_waterfront", kind: "climb", desc: "the long stair down to the tram terminal" }],
+    exits: [
+      { dir: "down", to: "pdx_south_waterfront", kind: "climb", desc: "the long stair down to the tram terminal" },
+      { dir: "west", to: "pdx_marquam_trail", kind: "trail", desc: "the Marquam Trail into the woods" },
+    ],
     spawns: [
       { template: "raider", max: 1, respawnMinutes: 120 },
       { template: "rat_swarm", max: 2, respawnMinutes: 60 },
@@ -178,7 +181,10 @@ export const EASTSIDE: AreaDef[] = [
       { dir: "east", to: "pdx_lloyd_center", desc: "east to the Lloyd Center" },
       { dir: "north", to: "pdx_mississippi", kind: "road", desc: "up Williams Avenue to North Portland" },
     ],
-    spawns: [{ template: "raider", max: 3, respawnMinutes: 45 }],
+    spawns: [
+      { template: "raider", max: 3, respawnMinutes: 45 },
+      { template: "pdx_rust_boss", max: 1, respawnMinutes: 720 },
+    ],
     tags: ["loot:weapons", "loot:scrap", "dangerous"],
     scenery: [
       { name: "the Coliseum", keywords: ["coliseum", "arena", "glass", "box", "hall"], desc: "A glass box on concrete legs. Behind the panes: flags of the Rust Gang, a scrap-metal throne, and a lot of people who'd rather you left." },
@@ -195,6 +201,7 @@ export const EASTSIDE: AreaDef[] = [
     spawns: [
       { template: "feral_dog", max: 2, respawnMinutes: 60 },
       { template: "rat_swarm", max: 1, respawnMinutes: 60 },
+      { template: "raccoon", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } },
     ],
     tags: ["shelter", "water", "loot:supplies", "loot:general"],
     scenery: [

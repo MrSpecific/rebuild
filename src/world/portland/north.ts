@@ -19,6 +19,7 @@ export const NORTH: AreaDef[] = [
       { dir: "west", to: "pdx_overlook", desc: "west to the Overlook bluff" },
       { dir: "east", to: "pdx_alberta", desc: "east along Skidmore to Alberta Street" },
       { dir: "in", to: "pdx_music_hall", kind: "door", desc: "the old music hall" },
+      { dir: "north", to: "pdx_vanport", kind: "overland", overland: { hours: 1 }, desc: "Interstate Avenue north, to the Columbia floodplain" },
     ],
     spawns: [
       { template: "scavenger", max: 2, respawnMinutes: 60 },
@@ -59,15 +60,17 @@ export const NORTH: AreaDef[] = [
   pdx(Z, 45.5590, -122.6450, {
     id: "pdx_alberta", name: "Alberta Street", outdoor: true,
     desc: "Twenty blocks of murals: every wall painted, every painting painted over, and new ones since the end: faces, " +
-      "rivers, burning cities, gardens. The galleries are workshops now, and the old food-cart pod is a smithy.",
+      "rivers, burning cities, gardens. The galleries are workshops now, the old food-cart pod is a smithy, and beehives crowd every flat roof.",
     exits: [{ dir: "west", to: "pdx_mississippi", desc: "west back to Mississippi" }],
     spawns: [
+      { template: "pdx_beekeeper", max: 1, respawnMinutes: 60 },
       { template: "survivor", max: 1, respawnMinutes: 60 },
       { template: "raider", max: 1, respawnMinutes: 120 },
     ],
     tags: ["loot:general", "loot:tools"],
     scenery: [
       { name: "the murals", keywords: ["murals", "mural", "walls", "paintings", "graffiti"], desc: "Layer on layer of paint. The newest shows the city from above, with every camp marked by a little fire.", read: "Painted beside the camps: SQUARE. OMSI. ROSES. OAKS. MISSISSIPPI. And far out on the edge, small, unlabelled fires nobody has visited." },
+      { name: "the hives", keywords: ["hives", "hive", "bees", "roofs"], desc: "White boxes on every flat roof, humming. Bees work the weeds and the wild gardens all down the street." },
       { name: "the smithy", keywords: ["smithy", "forge", "carts", "anvil"], desc: "A forge built from a food truck's grill, an anvil made from a railroad rail." },
     ],
     finds: { easy: ["spray_paint", "scrap", "rag"], medium: ["knife", "nails", "charcoal"], hard: ["crowbar"] },
@@ -191,7 +194,10 @@ export const NORTH: AreaDef[] = [
     id: "pdx_kelley_point", name: "Kelley Point", outdoor: true,
     desc: "At the very tip of the city, where the Willamette pours into the Columbia, a park of cottonwoods and sand " +
       "beaches. Ships rust at anchor out in the channel. Elk come down to the beach at dawn, and nobody lives here.",
-    exits: [{ dir: "south", to: "pdx_cathedral_park", kind: "overland", overland: { hours: 2 }, desc: "the long road back to St. Johns" }],
+    exits: [
+      { dir: "south", to: "pdx_cathedral_park", kind: "overland", overland: { hours: 2 }, desc: "the long road back to St. Johns" },
+      { dir: "southeast", to: "pdx_houseboats", kind: "boat", desc: "a skiff up the Columbia to the floating homes", fare: { template: "scrap", qty: 2 } },
+    ],
     spawns: [
       { template: "elk", max: 1, respawnMinutes: 180, wildlife: { capacity: 3 } },
       { template: "deer", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } },

@@ -1,4 +1,4 @@
-// Portland, Oregon: four regions built from real places, reimagined years after the Collapse.
+// Portland, Oregon: nine regions built from real places, reimagined years after the Collapse.
 //
 //   Downtown & Old Town   Pioneer Courthouse Square, Powell's, Chinatown, Union Station, the market under the Burnside Bridge
 //   The Eastside          OMSI and the submarine, the Esplanade, the warehouses, the Rose Quarter, Tilikum Crossing, Mount Tabor
@@ -6,6 +6,9 @@
 //   Oaks Bottom & Sellwood  The Springwater trail, the heron refuge, Oaks Park's floating roller rink, Ross Island
 //   North Portland        Mississippi and Alberta, the Fremont Bridge and its arch, Swan Island, St. Johns, Kelley Point
 //   Southeast             Hawthorne and the Bagdad, Ladd's Addition, Laurelhurst, Crystal Springs, Reed's canyon and library
+//   Northwest             NW 23rd and its clinic, Montgomery Park and its roof garden, Lower Macleay
+//   The Columbia          Vanport's floodplain, the slough, the airport and its tower, the floating homes, the Interstate Bridge
+//   Southwest Hills       The Marquam Trail, Council Crest and its towers, Multnomah Village, Tryon Creek
 //
 // They connect by real routes: the Burnside, Steel and Tilikum bridges, a rope ferry, the MAX tunnel,
 // the Springwater Corridor and the long walks up the hills. See util.ts for how the data was made.
@@ -19,13 +22,16 @@ import { registerPortlandContent } from "./npcs";
 import { PEARL } from "./pearl";
 import { OAKS } from "./river";
 import { SOUTHEAST } from "./southeast";
+import { NORTHWEST } from "./northwest";
+import { COLUMBIA } from "./columbia";
+import { SOUTHWEST } from "./southwest";
 
 // Portland's animals (coyote, elk, heron), its organisers and their quests.
 registerPortlandContent();
 
 export { PDX_CENTER, PDX_REGION } from "./util";
 
-export const PORTLAND_AREAS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST];
+export const PORTLAND_AREAS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST];
 
 export const PORTLAND_ZONES: Zone[] = [
   {
@@ -51,5 +57,17 @@ export const PORTLAND_ZONES: Zone[] = [
   {
     id: "pdx_southeast", name: "Portland: Southeast", hub: "pdx_hawthorne_blvd", coords: { lat: 45.512, lon: -122.63 },
     desc: "A barricaded boulevard of bungalows and a bike-powered movie palace. Rose gardens, duck ponds, spring water and a college library that still teaches.",
+  },
+  {
+    id: "pdx_northwest", name: "Portland: Northwest", hub: "pdx_nw_23rd", coords: { lat: 45.5285, lon: -122.6985 },
+    desc: "Victorian houses under bottle-lanterns, a street clinic, a warehouse with a garden on its roof, and the forest's edge at Lower Macleay.",
+  },
+  {
+    id: "pdx_columbia", name: "Portland: The Columbia", hub: "pdx_houseboats", coords: { lat: 45.614, lon: -122.685 },
+    desc: "Floating homes on the big river, the militia wall on the Interstate Bridge, Vanport's lost city, beaver sloughs and an airport with one light still on.",
+  },
+  {
+    id: "pdx_southwest", name: "Portland: Southwest Hills", hub: "pdx_multnomah_village", coords: { lat: 45.467, lon: -122.712 },
+    desc: "A small-town main street with a fire bell and a crier, the city's highest summit and its radio masts, and a bear in Tryon Creek.",
   },
 ];
