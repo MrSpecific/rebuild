@@ -620,7 +620,7 @@ export type HostRequest =
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
-  | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string }
+  | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
   /** Admin: the game master's monthly spend, from the World object. */
   | { type: "gmstatus"; player: string };
 

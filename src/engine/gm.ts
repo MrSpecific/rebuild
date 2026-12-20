@@ -9,7 +9,7 @@ import type { Ability, Entity, GameEvent, GoalKind, Skill } from "./types";
 import { GOALS, describeMind, feel, setGoal } from "./minds";
 import { knockOut } from "./combat";
 import { TEMPLATES } from "./content";
-import { MINUTE } from "./config";
+import { HOUR, MINUTE } from "./config";
 import { mod } from "./rng";
 import { practice, skillBonus } from "./progression";
 import { t } from "./markup";
@@ -31,7 +31,26 @@ export type GmSimpleEffect =
   /** Steer an NPC: give it a goal for a while (it acts on it through the normal engine). */
   | { type: "npc_goal"; npc: string; goal: GoalKind; hours?: number; target?: string; note?: string }
   /** Shift an NPC's mood, with a reason it remembers. Clamped to ±30 per effect. */
-  | { type: "npc_mood"; npc: string; delta: number; why: string };
+  | { type: "npc_mood"; npc: string; delta: number; why: string }
+  /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
+  | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string };
+
+/** Effects that happen later (game hours), like a raider's friends coming looking. */
+export interface GmSchedule {
+  type: "schedule";
+  hours: number;
+  note: string;
+  effects: GmSimpleEffect[];
+}
+
+/** A consequence waiting to happen in this area. */
+export interface GmPending {
+  at: number;
+  /** The player whose action caused it (they're the "actor" when it lands, if they're here). */
+  by: string;
+  note: string;
+  effects: GmSimpleEffect[];
+}
 
 /** The GM sets the odds; the engine rolls the dice and applies one branch. */
 export interface GmRoll {
@@ -44,7 +63,7 @@ export interface GmRoll {
   failure: GmSimpleEffect[];
 }
 
-export type GmEffect = GmSimpleEffect | GmRoll;
+export type GmEffect = GmSimpleEffect | GmRoll | GmSchedule;
 
 export interface GmRequest {
   actor: Entity;
@@ -186,7 +205,7 @@ function holderChain(s: AreaState, e: Entity): Entity[] {
 }
 
 /** Can the GM touch this item for this actor? Never another player's things or a fixed locker's contents. */
-function itemProblem(s: AreaState, actor: Entity, id: string): [Entity | undefined, string | undefined] {
+function itemProblem(s: AreaState, actor: Entity | undefined, id: string): [Entity | undefined, string | undefined] {
   const item = s.get(id);
   if (!item || item.kind !== "item") return [undefined, "no such item"];
   const chain = holderChain(s, item);
@@ -194,7 +213,7 @@ function itemProblem(s: AreaState, actor: Entity, id: string): [Entity | undefin
   if (root.loc.area !== s.area.id) return [undefined, "item isn't here"];
   if (item.fixed) return [undefined, "item is fixed in place"];
   for (const h of chain) {
-    if (h.kind === "player" && h.id !== actor.id) return [undefined, "belongs to another player"];
+    if (h.kind === "player" && h.id !== actor?.id) return [undefined, "belongs to another player"];
     if (h.fixed && h.kind === "item") return [undefined, "inside a locked fixture"];
     if (h.kind === "npc" && isAlive(h) && !h.conditions?.bound && !((h.conditions?.unconsciousUntil ?? 0) > 0)) {
       return [undefined, "an awake NPC is holding it"];
@@ -204,17 +223,17 @@ function itemProblem(s: AreaState, actor: Entity, id: string): [Entity | undefin
 }
 
 /** A living person here the GM may affect: any NPC, or the actor (never other players: PvP stays in the rules). */
-function personProblem(s: AreaState, actor: Entity, id: string): [Entity | undefined, string | undefined] {
+function personProblem(s: AreaState, actor: Entity | undefined, id: string): [Entity | undefined, string | undefined] {
   const e = s.get(id);
   if (!e || e.loc.area !== s.area.id || e.kind === "item") return [undefined, "nobody like that here"];
-  if (e.kind === "player" && e.id !== actor.id) return [undefined, "can't affect another player"];
+  if (e.kind === "player" && e.id !== actor?.id) return [undefined, "can't affect another player"];
   if (!isAlive(e)) return [undefined, "they're dead"];
   return [e, undefined];
 }
 
 /** Where an item may go: the actor, the ground here, or an NPC here. */
-function destination(s: AreaState, actor: Entity, to: string): Entity["loc"] | undefined {
-  if (to === "actor" || to === actor.id) return { in: actor.id };
+function destination(s: AreaState, actor: Entity | undefined, to: string): Entity["loc"] | undefined {
+  if (actor && (to === "actor" || to === actor.id)) return { in: actor.id };
   if (to === "area" || to === "ground" || to === "here" || to === s.area.id) return { area: s.area.id };
   const e = s.get(to);
   if (e && e.kind === "npc" && e.loc.area === s.area.id) return { in: e.id };
@@ -243,8 +262,10 @@ function rollEffect(s: AreaState, actor: Entity, fx: GmRoll, now: number, out: O
  * Check every proposed effect against the rules and the config caps, apply the
  * valid ones, and drop the rest. Returns what happened, as an ordinary Out.
  */
-export function applyGmEffects(s: AreaState, actor: Entity, request: string, effects: GmEffect[], now: number): GmApplied {
+export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string } = {}): GmApplied {
   const cfg = s.config.gm;
+  let spawns = 0;
+  let schedules = 0;
   const out = new Out();
   const applied: string[] = [];
   const refused: GmApplied["refused"] = [];
@@ -258,7 +279,7 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
       case "narrate": {
         const text = cleanText(fx.text, 700);
         if (!text) return "empty narration";
-        if (fx.to === "room") out.room(text);
+        if (fx.to === "room" || !actor) out.room(text);
         else out.to(actor.id, text);
         narrated = true;
         return undefined;
@@ -270,12 +291,12 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         if (fx.condition === "bound") {
           if (fx.value) {
             if (e.kind === "player") return "the GM can't tie up players";
-            e.conditions = { ...e.conditions, bound: true, boundBy: actor.name };
-            out.event({ type: "bind", at: now, actor: actor.id, target: e.id, text: `${e.name} was left bound (gm)` });
+            e.conditions = { ...e.conditions, bound: true, boundBy: actor?.name ?? "someone" };
+            out.event({ type: "bind", at: now, actor: actor?.id, target: e.id, text: `${e.name} was left bound (gm)` });
           } else if (e.conditions?.bound) {
             delete e.conditions.bound;
             delete e.conditions.boundBy;
-            out.event({ type: "free", at: now, actor: actor.id, target: e.id, text: `${e.name} was freed (gm)` });
+            out.event({ type: "free", at: now, actor: actor?.id, target: e.id, text: `${e.name} was freed (gm)` });
           }
           s.touch(e);
           return undefined;
@@ -305,7 +326,7 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         const amount = Math.max(1, Math.min(cfg.maxDamage, Math.round(Number(fx.amount) || 0)));
         e.stats.hp = Math.round(e.stats.hp - amount);
         s.touch(e);
-        out.event({ type: "attack", at: now, actor: actor.id, target: e.id, text: `${e.name} took ${amount} damage (gm: ${cleanText(fx.why, 60) || "mishap"})`, data: { gm: true, amount } });
+        out.event({ type: "attack", at: now, actor: actor?.id, target: e.id, text: `${e.name} took ${amount} damage (gm: ${cleanText(fx.why, 60) || "mishap"})`, data: { gm: true, amount } });
         if (e.stats.hp <= 0 && !(e.conditions?.unconsciousUntil)) out.merge(knockOut(s, e, now, actor));
         return undefined;
       }
@@ -319,7 +340,7 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         item.loc = to;
         s.touch(item);
         const dest = to.in ? s.get(to.in)?.name ?? "someone" : "the ground";
-        out.event({ type: to.in === actor.id ? "take" : "drop", at: now, actor: actor.id, target: item.id, text: `${item.name} went to ${dest} (gm)` });
+        out.event({ type: actor && to.in === actor.id ? "take" : "drop", at: now, actor: actor?.id, target: item.id, text: `${item.name} went to ${dest} (gm)` });
         return undefined;
       }
       case "create_item": {
@@ -330,7 +351,7 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         const holder = to.in ? s.get(to.in) : undefined;
         const made = holder ? s.give(holder, fx.template, now) : s.spawn(fx.template, { area: s.area.id }, now);
         creates++;
-        out.event({ type: "spawn", at: now, actor: actor.id, target: made.id, text: `${made.name} turned up (gm)` });
+        out.event({ type: "spawn", at: now, actor: actor?.id, target: made.id, text: `${made.name} turned up (gm)` });
         return undefined;
       }
       case "destroy_item": {
@@ -339,13 +360,13 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         if (s.contents(item.id).length) return "it has things inside";
         if (item.loc.in) s.unequipIfNeeded(item.loc.in, item.id);
         s.remove(item.id);
-        out.event({ type: "despawn", at: now, actor: actor.id, target: item.id, text: `${item.name} was used up or destroyed (gm)` });
+        out.event({ type: "despawn", at: now, actor: actor?.id, target: item.id, text: `${item.name} was used up or destroyed (gm)` });
         return undefined;
       }
       case "set_attr": {
         const e = s.get(fx.target);
         if (!e) return "no such thing";
-        if (e.kind === "player" && e.id !== actor.id) return "can't mark another player";
+        if (e.kind === "player" && e.id !== actor?.id) return "can't mark another player";
         if (e.kind === "item") {
           const [, why] = itemProblem(s, actor, e.id);
           if (why && !(e.loc.area === s.area.id && e.fixed)) return why;
@@ -363,6 +384,20 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
         return applyNpcEffect(s, fx, now);
       case "advance_plot":
         return "plots move only through their own triggers";
+      case "spawn_npc": {
+        if (spawns >= cfg.maxSpawns) return "too many arrivals";
+        if (!cfg.spawnTemplates.includes(fx.template) || TEMPLATES[fx.template]?.kind !== "npc") return `template ${fx.template} not allowed`;
+        const already = s.here().filter((e) => e.kind === "npc" && e.attrs?.gm_spawned && isAlive(e)).length;
+        if (already >= cfg.maxSpawnedHere) return "this place is crowded enough";
+        const npc = s.spawn(fx.template, { area: s.area.id }, now);
+        (npc.attrs ??= {}).gm_spawned = true;
+        if (fx.note) npc.attrs.gm_note = cleanText(fx.note, 120);
+        if (fx.hostile && actor && actor.loc.area === s.area.id) npc.attrs.target = actor.id;
+        spawns++;
+        s.touch(npc);
+        out.event({ type: "spawn", at: now, actor: actor?.id, target: npc.id, text: `${npc.name} arrived (gm${fx.note ? `: ${cleanText(fx.note, 60)}` : ""})` });
+        return undefined;
+      }
       default:
         return `unknown effect ${(fx as { type?: string }).type}`;
     }
@@ -384,10 +419,26 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
     else applied.push(fx.type);
   };
 
-  if (actor.loc.area !== s.area.id || !s.get(actor.id)) return { out, applied, refused: [{ type: "all", why: "actor left" }] };
+  if (actor && (actor.loc.area !== s.area.id || !s.get(actor.id))) return { out, applied, refused: [{ type: "all", why: "actor left" }] };
+
+  const schedule = (fx: GmSchedule) => {
+    if (schedules >= 1) return refused.push({ type: "schedule", why: "one consequence per answer" });
+    if (s.gmPending.length >= cfg.maxPending) return refused.push({ type: "schedule", why: "too much already pending here" });
+    const list = (Array.isArray(fx.effects) ? fx.effects : []).filter((e) => e && typeof e === "object" && !["roll", "schedule"].includes((e as GmEffect).type)).slice(0, cfg.maxEffects);
+    if (!list.length) return refused.push({ type: "schedule", why: "nothing to schedule" });
+    const hours = Math.max(0.25, Math.min(48, Number(fx.hours) || 1));
+    s.gmPending.push({ at: now + hours * HOUR, by: opts.by ?? actor?.name ?? "", note: cleanText(fx.note, 120), effects: list });
+    schedules++;
+    applied.push("schedule");
+  };
 
   for (const fx of Array.isArray(effects) ? effects : []) {
-    if (fx && fx.type === "roll") {
+    if (fx && fx.type === "schedule") {
+      if (count >= cfg.maxEffects) refused.push({ type: "schedule", why: "too many effects" });
+      else { count++; schedule(fx); }
+    } else if (fx && fx.type === "roll" && !actor) {
+      refused.push({ type: "roll", why: "nobody to roll for" });
+    } else if (fx && fx.type === "roll" && actor) {
       if (count >= cfg.maxEffects) {
         refused.push({ type: "roll", why: "too many effects" });
         continue;
@@ -398,20 +449,36 @@ export function applyGmEffects(s: AreaState, actor: Entity, request: string, eff
       applied.push(`roll:${r.ok ? "success" : "failure"}`);
       for (const sub of (r.ok ? fx.success : fx.failure) ?? []) {
         if (sub && (sub as GmEffect).type === "roll") refused.push({ type: "roll", why: "nested roll" });
+        else if (sub && (sub as GmEffect).type === "schedule") { count++; schedule(sub as unknown as GmSchedule); }
         else run(sub);
       }
     } else run(fx as GmSimpleEffect);
   }
 
-  if (!narrated) {
+  if (!narrated && actor && !opts.quiet) {
     out.to(actor.id, applied.length ? "Something changes." : "You try, but nothing comes of it.");
   }
   out.event({
     type: "gm",
     at: now,
-    actor: actor.id,
-    text: `${capitalize(actor.name)} tried: ${cleanText(request, 120)}`,
+    actor: actor?.id,
+    text: actor ? `${capitalize(actor.name)} tried: ${cleanText(request, 120)}` : `The world: ${cleanText(request, 120)}`,
     data: { request: cleanText(request, 300), applied, refused },
   });
   return { out, applied, refused };
+}
+
+/** Run consequences whose time has come. The player who caused one is its actor if they're here. */
+export function runGmPending(s: AreaState, now: number): Out {
+  const out = new Out();
+  if (!s.gmPending.length) return out;
+  const due = s.gmPending.filter((x) => x.at <= now);
+  if (!due.length) return out;
+  s.gmPending = s.gmPending.filter((x) => x.at > now);
+  for (const x of due) {
+    const actor = x.by ? s.playerByName(x.by) : undefined;
+    const here = actor && actor.loc.area === s.area.id && actor.player?.online ? actor : undefined;
+    out.merge(applyGmEffects(s, here, `later: ${x.note}`, x.effects, now, { quiet: true, by: x.by }).out);
+  }
+  return out;
 }

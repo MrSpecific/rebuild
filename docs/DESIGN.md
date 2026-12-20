@@ -748,7 +748,8 @@ plugs in behind the same interface.
 ### 12.1 When to invoke
 
 - The verb is unknown or needs judgement ("climb the wall with the rope", "convince the trader to lower prices", "interrogate the tied-up raider").
-- Later: explicit `do <text>` and `gm <question>` commands, and rare, budgeted narrative beats (plot stage changes, a player arriving in a long-empty area).
+- World moments: when a player arrives alone at a place that has been empty of people for `gm.beatEmptyHours` (12), there is a `gm.beatChance` (25%) chance of a `{type: "gm", beat: true}` request whose text starts "(world moment)". The GM sets a small scene. Beats are silent when there is no key, no budget, or the call fails; they count against the same budget.
+- Later: explicit `do <text>` and `gm <question>` commands, and beats on plot stage changes.
 - Never for anything the rules handle: moving, looking, talking, items, combat rounds, trading.
 
 ### 12.2 Input: the context bundle
@@ -782,11 +783,20 @@ never writes state directly. The allowed effects:
 | `create_item` | `template` (from the content catalog), `to` |
 | `destroy_item` | `item` |
 | `set_attr` | `target`, `key`, `value` (string, number or boolean; allow-listed keys) |
+| `spawn_npc` | `template` (from `gm.spawnTemplates`), optional `hostile` (comes for the actor), `note` |
+| `roll` | `ability`, optional `skill`, `dc`, `success` and `failure` lists of the effects above |
+| `schedule` | `hours` (0.25 to 48), `note`, `effects` (a list of the simple effects above) |
 | `advance_plot` | `plot`, `to` (a stage that exists) |
 
-Planned: an optional `roll` (skill, difficulty) with `on_success` and
-`on_failure` effect lists, where the engine rolls the dice, and a `schedule`
-effect for delayed consequences.
+`spawn_npc` is capped at `gm.maxSpawns` (2) per answer and `gm.maxSpawnedHere`
+(4) living GM arrivals per area; arrivals carry `attrs.gm_spawned`.
+
+`schedule` is a delayed consequence (a tied-up guard is found, tracks are
+followed, a debt comes due). One per answer, at most `gm.maxPending` (3) per
+area, kept in the area's meta (`gmPending`) so it survives restarts. The area's
+tick applies due items through the same validator, with no "something changes"
+filler; the player who caused it is the actor only if they are still here and
+online, otherwise effects go to the room and can't target players.
 
 ### 12.4 Validation and application
 

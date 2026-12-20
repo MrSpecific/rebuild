@@ -66,7 +66,10 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 Anything the parser doesn't know goes to the game master: Claude Haiku, which
 answers with effects the engine checks and applies (it sets the odds, the engine
 rolls the dice). With no API key, or once the month's budget is spent, a polite
-offline fallback answers instead.
+offline fallback answers instead. The game master can also bring someone in
+(a scavenger drawn by a shout), set consequences that land hours later, and
+now and then set a small scene when you arrive somewhere that has been empty
+for a long time.
 
 Follow-up questions: when the game asks something like "Bandage whom?" or "Go where?",
 just type the answer ("Ash", "north"). Typing another command instead runs that command,

@@ -5,7 +5,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
-import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas } from "../engine/engine";
+import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas, welcome } from "../engine/engine";
 import { startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
@@ -288,7 +288,7 @@ export class AreaDO extends DurableObject<Env> {
       }
       case "gm":
         // Don't hold up the command: the answer follows when the model replies.
-        this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback));
+        this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback, r.beat));
         break;
     }
   }
@@ -300,7 +300,7 @@ export class AreaDO extends DurableObject<Env> {
    * is set and the month's budget allows; otherwise the offline fallback),
    * then validate and apply its effects like any other outcome.
    */
-  private async runGm(player: string, text: string, fallbackLine?: string): Promise<void> {
+  private async runGm(player: string, text: string, fallbackLine?: string, beat = false): Promise<void> {
     const s = this.state!;
     const actor = s.playerByName(player);
     if (!actor) return;
@@ -311,12 +311,16 @@ export class AreaDO extends DurableObject<Env> {
     const key = this.env.ANTHROPIC_API_KEY;
     let gm: GameMaster = this.gm;
     let why = !cfg.enabled ? "disabled" : !key ? "no key" : undefined;
+    // A world moment only happens when the model can set it; otherwise nothing at all.
+    if (beat && why) return;
     if (!why && key) {
       const allow = await worldStub(this.env).gmAllow(player);
       if (allow.ok) {
         gm = this.claude ??= new ClaudeGameMaster(cfg, key);
         // A question to someone is answered by them; anything else, the player is attempting.
-        if (!fallbackLine) tell(t("note", "You give it a try..."));
+        if (!fallbackLine && !beat) tell(t("note", "You give it a try..."));
+      } else if (beat) {
+        return;
       } else if (fallbackLine) {
         tell(fallbackLine);
         return;
@@ -344,10 +348,11 @@ export class AreaDO extends DurableObject<Env> {
       tell(fallbackLine);
       return;
     }
+    if (res.fallback && beat) return;
     // The world may have moved on while the model thought: check everything against the state now.
     const me = s.playerByName(player);
     if (!me) return;
-    const { out, applied, refused } = applyGmEffects(s, me, text, res.effects, gameNow(s.config));
+    const { out, applied, refused } = applyGmEffects(s, me, text, res.effects, gameNow(s.config), { quiet: beat });
     if (refused.length) console.warn("gm effects refused", JSON.stringify(refused));
     this.sql.exec(
       "INSERT INTO gm_log (at, player, request, response, applied, usd) VALUES (?, ?, ?, ?, ?, ?)",
@@ -401,6 +406,10 @@ export class AreaDO extends DurableObject<Env> {
       delete p.attrs?.transitAt;
       s.touch(p);
       out = handle(s, id, "look", { now, realNow: Date.now() });
+      const w = welcome(s, id, now);
+      out.messages.push(...w.messages);
+      out.events.push(...w.events);
+      out.host.push(...w.host);
     } else {
       out = login(s, id, now);
     }

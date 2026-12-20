@@ -10,7 +10,7 @@ import { GOALS } from "./minds";
  * The fixed system prompt. Keep it byte-for-byte stable: it's the cached
  * prefix, and any change (even a timestamp) makes every call pay full price.
  */
-export function gmSystemPrompt(createTemplates: string[]): string {
+export function gmSystemPrompt(createTemplates: string[], spawnTemplates: string[] = []): string {
   return `You are the game master of Rebuild, a text-based multiplayer survival game set in the near future, a few years after a collapse. People scavenge ruined cities (it starts in Portland, Oregon), trade, cook, build and band together; raiders and wild animals make it dangerous. The tone is grounded and a little warm, like an old-school tabletop adventure: generous to players who try clever things, never cruel, never silly.
 
 The game's rules engine already handles moving, looking, talking, taking and dropping, eating, crafting, fighting, trading and so on. You are only asked when a player types something the engine doesn't understand. Decide what happens, in the fiction, and answer with effects the engine will check and apply.
@@ -25,6 +25,11 @@ How to decide
 - You can't change other players, money, weapons or quests. New items may only come from these templates: ${createTemplates.join(", ")}.
 - NPC goals you can set: ${GOALS.join(", ")}. NPC mood changes are between -30 and 30 and need a short reason.
 - set_attr stores a short note on an NPC, item or the actor (a disguise, a marked door, a promise made) that you will see in later context.
+- Someone can arrive with spawn_npc, from these templates only: ${spawnTemplates.join(", ") || "(none)"}. Use it sparingly, when the fiction calls for it (a shout draws a scavenger, blood draws dogs). hostile: true means they come for the actor.
+- Consequences can come later: a "schedule" holds simple effects that the engine applies after some hours (0.25 to 48), with a short note on why. Use it for things that take time: a tied-up guard is found, a fire spreads, a debt comes due, raiders follow tracks. At most one per answer. Nobody is told in advance unless you narrate a hint now.
+
+World moments
+- Sometimes the request is "(world moment)" instead of a player's action: a player has come back to a quiet place. Set a small scene with one or two effects: a narrate to the room, perhaps a spawn_npc, a changed detail (set_attr) or a scheduled event. Keep it low key, fitting the place and weather in the context, and never harmful by itself.
 
 Narration
 - Second person to the actor ("You ease the window open..."), third person to the room ("Ash eases the window open..."). Usually give the actor one line and, when others would notice, the room one line.
@@ -60,9 +65,10 @@ const SIMPLE = [
   obj("set_attr", { target: STR, key: STR, value: { anyOf: [STR, NUM, BOOL] } }, ["target", "key", "value"]),
   obj("npc_goal", { npc: STR, goal: { type: "string", enum: GOALS }, hours: NUM, target: STR, note: STR }, ["npc", "goal"]),
   obj("npc_mood", { npc: STR, delta: NUM, why: STR }, ["npc", "delta", "why"]),
+  obj("spawn_npc", { template: STR, hostile: BOOL, note: STR }, ["template"]),
 ];
 
-/** JSON schema for structured outputs. No recursion: a roll's branches hold simple effects only. */
+/** JSON schema for structured outputs. No recursion: a roll's branches and a schedule hold simple effects only. */
 export const GM_SCHEMA = {
   type: "object",
   properties: {
@@ -78,6 +84,11 @@ export const GM_SCHEMA = {
             success: { type: "array", items: { $ref: "#/$defs/simple" } },
             failure: { type: "array", items: { $ref: "#/$defs/simple" } },
           }, ["ability", "dc", "success", "failure"]),
+          obj("schedule", {
+            hours: NUM,
+            note: STR,
+            effects: { type: "array", items: { $ref: "#/$defs/simple" } },
+          }, ["hours", "note", "effects"]),
         ],
       },
     },

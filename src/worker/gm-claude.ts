@@ -31,7 +31,7 @@ export class ClaudeGameMaster implements GameMaster {
         model: this.cfg.model,
         max_tokens: this.cfg.maxTokens,
         // The system prompt is the stable, cached prefix; the context goes in the user turn.
-        system: [{ type: "text", text: gmSystemPrompt(this.cfg.createTemplates), cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: gmSystemPrompt(this.cfg.createTemplates, this.cfg.spawnTemplates), cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: gmUserMessage(req) }],
         output_config: {
           effort: this.cfg.effort,

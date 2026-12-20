@@ -5,6 +5,7 @@ import { applyVariety, listName } from "./variety";
 import { generateBackstory } from "./dialog";
 import type { PartyBook } from "./parties";
 import type { Gift, PlayerTrade } from "./trade";
+import type { GmPending } from "./gm";
 import type { Writing } from "./writing";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
@@ -76,6 +77,9 @@ export class AreaState {
   /** Trades between players here, and gifts held out waiting for an answer. */
   trades: Record<string, PlayerTrade> = {};
   gifts: Gift[] = [];
+  /** Game master consequences waiting to happen here (see gm.ts), and when a player was last here (game time). */
+  gmPending: GmPending[] = [];
+  lastOccupiedAt?: number;
 
   /** Small per-area bookkeeping the host persists alongside entities. */
   /** Fixtures placed (first load done). */
@@ -87,6 +91,7 @@ export class AreaState {
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
     pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"]; trades?: Record<string, PlayerTrade>; gifts?: Gift[];
+    gmPending?: GmPending[]; lastOccupiedAt?: number;
   } {
     return {
       interactionClock: this.interactionClock,
@@ -94,6 +99,7 @@ export class AreaState {
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
       writings: this.writings, ambient: this.ambient, trades: this.trades, gifts: this.gifts,
+      gmPending: this.gmPending, lastOccupiedAt: this.lastOccupiedAt,
     };
   }
 
@@ -116,6 +122,8 @@ export class AreaState {
     this.ambient = (m.ambient ?? []).slice(-8);
     this.trades = m.trades ?? {};
     this.gifts = m.gifts ?? [];
+    this.gmPending = m.gmPending ?? [];
+    this.lastOccupiedAt = m.lastOccupiedAt;
   }
 
   constructor(

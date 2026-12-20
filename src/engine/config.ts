@@ -377,6 +377,15 @@ export interface GameConfig {
     maxConditionMinutes: number;
     /** The only templates the GM may conjure: plain junk, never weapons, money or medicine. */
     createTemplates: string[];
+    /** Who the GM may bring in, how many per answer, and how many GM arrivals an area holds at once. */
+    spawnTemplates: string[];
+    maxSpawns: number;
+    maxSpawnedHere: number;
+    /** Consequences waiting per area. */
+    maxPending: number;
+    /** World moments: when someone arrives somewhere empty this many game hours, this chance of a GM scene. */
+    beatEmptyHours: number;
+    beatChance: number;
   };
 }
 
@@ -519,6 +528,12 @@ export const DEFAULT_CONFIG: GameConfig = {
     maxCreates: 2,
     maxConditionMinutes: 60,
     createTemplates: ["rag", "rope", "glass_shard", "paper", "bone", "feather", "firewood", "wire", "plank", "murky_water", "wild_greens", "charcoal"],
+    spawnTemplates: ["raider", "scavenger", "survivor", "feral_dog", "rat_swarm", "rabbit", "feral_chicken"],
+    maxSpawns: 2,
+    maxSpawnedHere: 4,
+    maxPending: 3,
+    beatEmptyHours: 12,
+    beatChance: 0.25,
   },
 };
 

@@ -5,6 +5,8 @@
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
+import { runGmPending } from "./gm";
+import { HOUR } from "./config";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
@@ -113,7 +115,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   state.touch(p);
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
-  out.merge(greetArrival(state, p, now));
+  out.merge(welcome(state, p.id, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
   if (restored.length) out.to(p.id, restored.join("\n"));
@@ -147,8 +149,30 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
 }
 
 /** Periodic tick while players are present: simulation plus NPC turns. */
+/**
+ * A player has just come into the room (logged in, or arrived from next door): people who know
+ * them react, and an area left empty a long time may get a game master scene.
+ */
+export function welcome(state: AreaState, id: string, now: number): Outcome {
+  const out = new Out();
+  const p = state.get(id);
+  if (!p?.player) return out;
+  out.merge(greetArrival(state, p, now));
+  const cfg = state.config.gm;
+  const last = state.lastOccupiedAt;
+  const alone = !state.onlinePlayers().some((o) => o.id !== p.id);
+  if (cfg.enabled && cfg.beatChance > 0 && last !== undefined && alone && now - last >= cfg.beatEmptyHours * HOUR && state.rng.next() < cfg.beatChance) {
+    const hours = Math.round((now - last) / HOUR);
+    out.host.push({ type: "gm", player: p.name, text: `(world moment) ${p.name} arrives at ${state.area.name}, empty of people for ${hours} hours. Set a small scene: what changed, who or what is here, or a hint of something to do.`, beat: true });
+  }
+  state.lastOccupiedAt = now;
+  return out;
+}
+
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = advance(state, now);
+  out.merge(runGmPending(state, now));
+  if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   if (!state.onlinePlayers().length) return postprocess(state, out);
   out.merge(finishSearches(state, now, realNow));
   // With someone downed here, hostiles that have nobody awake to fight tend to wander off.
