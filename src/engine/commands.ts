@@ -1461,14 +1461,14 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
   }
   const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
   const effective = need > 1 ? w / need : w;
-  if (s.carried(me.id) + effective > s.capacity(me)) {
+  if (!(from?.loc.in === me.id) && s.carried(me.id) + effective > s.capacity(me)) {
     out.to(me.id, effective > s.capacity(me)
       ? `${capitalize(item.name)} is too heavy to carry. You could 'drag ${item.keywords[0]} <direction>' it to the next area.`
       : `You can't carry ${item.name}; you're loaded down already. Drop something first.`);
     return false;
   }
   // Merge stackables.
-  const stack = item.item?.qty !== undefined ? carriedBy(s, me).find((c) => c.template === item.template && c.id !== item.id) : undefined;
+  const stack = item.item?.qty !== undefined ? s.contents(me.id).find((c) => c.template === item.template && c.id !== item.id) : undefined;
   if (stack?.item && item.item) {
     stack.item.qty = (stack.item.qty ?? 1) + (item.item.qty ?? 1);
     s.touch(stack);
@@ -3013,8 +3013,12 @@ function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefi
 export interface NpcTradeView {
   kind: "npc";
   with: string;
+  npc: string;
+  money: { id: string; name: string; have: string; buy: string; sell: string }[];
+  buyCount: number;
+  sellCount: number;
   stock: { id: string; name: string; price: string; left: number; inCart: number }[];
-  yours: { id: string; name: string; offer: string; inCart: boolean }[];
+  yours: { id: string; name: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
   total: string;
   wallet: string;
   takes: string;
@@ -3027,13 +3031,18 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const sells = t.attrs!.sells as string[];
   const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, price: priceText(s, priceFor(s, t, id, "buy"), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
   const yours = carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length)
-    .slice(0, 40).map((i) => ({ id: i.id, name: itemLabel(i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell"), now, t, "get"), inCart: cart.sell.includes(i.id) }));
-  return { kind: "npc", with: t.name, stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
+    .map((i) => ({ id: i.id, name: itemLabel(i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get"), inCart: cart.sell.includes(i.id),
+      equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1 }));
+  const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
+    buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
+    sell: fmt(id, cart.sell.reduce((sum, key) => { const item = s.get(key); return sum + (item ? amountFor(s, priceFor(s, t, item.template ?? "", "sell", item), id, now, "get", t) : 0); }, 0)),
+  }));
+  return { kind: "npc", with: t.name, npc: t.id, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length, stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
 }
 
 function cartTotal(s: AreaState, me: Entity, cart: NpcCart, t: Entity, now: number): string {
   const payV = Object.entries(cart.buy).reduce((n, [id, k]) => n + priceFor(s, t, id, "buy") * k, 0);
-  const getV = cart.sell.map((id) => s.get(id)).filter((x): x is Entity => !!x).reduce((n, i) => n + priceFor(s, t, i.template ?? "", "sell"), 0);
+  const getV = cart.sell.map((id) => s.get(id)).filter((x): x is Entity => !!x).reduce((n, i) => n + priceFor(s, t, i.template ?? "", "sell", i), 0);
   if (!payV && !getV) return "Nothing chosen yet.";
   const parts = [payV ? `you pay ${priceText(s, payV, now, t)}` : "", getV ? `you get ${priceText(s, getV, now, t, "get")}` : ""].filter(Boolean);
   return capitalize(parts.join(", ")) + ".";
@@ -3115,16 +3124,34 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     return say("That isn't in this trade.", me);
   }
   if (sub === "confirm" || sub === "accept" || sub === "ok" || sub === "deal") {
+    const match = /^(?:with\s+(\S+))?(?:\s*for\s+(\S+))?$/.exec(rest.trim());
+    if (!match) return say("Use 'trade confirm with <currency> for <currency>'.", me);
+    const payment = match[1] === "auto" ? "auto" : match[1] ? currencyFromWord(match[1])?.id : undefined;
+    const payout = match[2] ? currencyFromWord(match[2])?.id : undefined;
+    const currencies = accepted(s, t).map(([id]) => id);
+    if (match[1] && (!payment || payment !== "auto" && !currencies.includes(payment)) || match[2] && (!payout || !currencies.includes(payout))) return say("Choose one of this trader's accepted currencies.", me);
+    if (currencies.length > 1 && (Object.keys(cart.buy).length && !payment || cart.sell.length && !payout)) {
+      const buying = Object.keys(cart.buy).length && !payment;
+      const options = currencies.map(id => ({ label: `${buying ? "Pay in" : "Receive"} ${CURRENCIES[id]!.plural}`,
+        cmd: `trade confirm${buying ? ` with ${id}` : payment ? ` with ${payment}` : ""}${buying ? payout ? ` for ${payout}` : "" : ` for ${id}`}` }));
+      if (buying) options.push({ label: "Automatic payment (may combine currencies)", cmd: `trade confirm with auto${payout ? ` for ${payout}` : ""}` });
+      return new Out().to(me.id, showMenu(me, { title: buying ? "Choose how to pay for your cart:" : "Choose payment for your sales:", options }));
+    }
+    // A saved cart is an intention, not permission to sell a moved or newly filled container.
+    for (const id of cart.sell) {
+      const item = s.get(id);
+      if (!item || !s.held(me.id).includes(item) || s.contents(id).length) return say("An item selected for sale has moved or is no longer empty. Clear or update your cart first.", me);
+    }
     const out = new Out();
     const lines: string[] = [];
     // Sell first: the money from it can pay for what you buy.
     for (const id of cart.sell) {
       const i = s.get(id);
       if (!i || !s.held(me.id).includes(i)) continue;
-      const cur = payoutCurrency(s, t);
-      const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell"), cur, now, "get", t);
+      const cur = payoutCurrency(s, t, payout);
+      const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell", i), cur, now, "get", t);
       s.unequipIfNeeded(me.id, i.id);
-      s.consume(me.id, i.template ?? "", 1) || s.remove(i.id);
+      s.consumeItem(me.id, i);
       receive(s, me, cur, got, now);
       onSold(s, t, i.template ?? "");
       lines.push(`Sold ${i.name} for ${fmt(cur, got)}.`);
@@ -3133,17 +3160,17 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
       let k = 0;
       const spent: Record<string, number> = {};
       for (; k < n; k++) {
-        if (stockOf(s, t, id) < 1) break;
-        const p = choosePayment(s, me, priceFor(s, t, id, "buy"), now, t);
+        if (!(t.attrs!.sells as string[]).includes(id) || stockOf(s, t, id) < 1) { lines.push(`${TEMPLATES[id]?.name ?? id} is unavailable; it remains in your cart.`); break; }
+        const p = choosePayment(s, me, priceFor(s, t, id, "buy"), now, t, payment);
         if ("error" in p) { lines.push(`Couldn't afford ${n - k > 1 ? `${n - k} more ` : ""}${TEMPLATES[id]!.name}: ${p.error}`); break; }
         pay(s, me, p);
         s.give(me, id, now);
         onBought(s, t, id);
         for (const x of p.parts) spent[x.id] = (spent[x.id] ?? 0) + x.amount;
       }
+      if (k === n) delete cart.buy[id]; else cart.buy[id] = n - k;
       if (k) lines.push(`Bought ${k > 1 ? `${k} x ` : ""}${TEMPLATES[id]!.name} for ${spentText(spent)}.`);
     }
-    cart.buy = {};
     cart.sell = [];
     s.touch(me);
     if (!lines.length) return say("Nothing to trade yet. Pick something to buy or sell first.", me);

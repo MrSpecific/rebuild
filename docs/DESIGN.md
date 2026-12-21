@@ -355,6 +355,11 @@ explicit skill checks, effort costs, minor injuries, and retry timers support
 alternative approaches. Completed work opens optional routes or offers finite
 loot through the pickup interface; stale menus revalidate against current state.
 
+[Cedar Vale](CEDAR-VALE.md) adds 18 authored rooms in a Heartland district linking
+Old Town and the interstate. A safe service hub, multi-room mill, reservoir, and
+ridge form looping routes with distinct terrain profiles. Shared encounter state
+gates cellar access and a repair/recovery chain; finite caches use the loot picker.
+
 ### 7.3 NPCs and animals
 
 The [NPC catalog](NPC-CATALOG.md) documents 20 additional archetypes, their

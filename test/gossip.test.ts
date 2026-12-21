@@ -38,7 +38,17 @@ describe("local knowledge", () => {
   it("gives true directions to water, from the map", () => {
     const { run, ana, word } = setup();
     const t = mine(run(`ask ${word} about water`), ana.id);
-    expect(t).toMatch(/try Pump House Yard, [a-z, ]+\./i);
+    const directions = /try (.+?), ([a-z, ]+)\./i.exec(t);
+    expect(directions).not.toBeNull();
+    let destination = getArea("fields")!;
+    for (const direction of directions![2]!.replace(/^just /i, "").replace(/ of here$/i, "").split(/,\s*(?:then\s+)?/)) {
+      const exit = destination.exits.find(x => x.dir === direction);
+      expect(exit, `${destination.id}: ${direction}`).toBeDefined();
+      expect(exit!.hidden || exit!.opensWhen).toBeFalsy();
+      destination = getArea(exit!.to)!;
+    }
+    expect(destination.name).toBe(directions![1]);
+    expect(destination.tags).toContain("water");
   });
 
   it("names places nearby and how to get there", () => {

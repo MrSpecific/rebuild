@@ -586,6 +586,9 @@ scavenging, territorial warnings, daily activity, and herd flight.
 The [environmental encounter guide](docs/ENVIRONMENTAL-ENCOUNTERS.md) covers
 repairable crossings, flooded passages, suspicious caches, and salvage choices.
 Start with `inspect footbridge` in the Overgrown Fields.
+Explore [Cedar Vale](docs/CEDAR-VALE.md), an 18-room Heartland district with a
+settlement, mill, reservoir, and wooded ridge. Enter south from the Overgrown
+Fields or west from the Starlite Motel.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and

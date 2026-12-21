@@ -14,7 +14,7 @@ import { BREWS } from "./refreshments";
 import { foodEnergy } from "./nutrition";
 import { AreaState } from "./state";
 import type { Entity } from "./types";
-import { gearHolding, isWorn } from "./carry";
+import { gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { campfireHere } from "./fire";
 import { shelterHere } from "./building";
@@ -25,6 +25,11 @@ import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } f
 import { TEMPLATES } from "./content";
 
 export interface InvItem {
+  id: string;
+  location: { id: string; name: string };
+  slot?: string;
+  storage?: { used: number; capacity: number };
+  destinations: { label: string; cmd: string }[];
   name: string;
   count: number;
   /** A word that finds it, for commands ("drop knife"). */
@@ -67,6 +72,7 @@ export interface PanelView {
   clock: string;
   weather?: string;
   items: InvItem[];
+  shop?: { name: string; cmd: string };
   /** Buffs, debuffs and conditions, for the status bar. */
   statuses: StatusChip[];
   /** Vitals coming back right now (resting, sleeping, well fed), for the progress rings. */
@@ -80,7 +86,7 @@ export function clockText(now: number): string {
 
 function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, canStow = false): { label: string; cmd: string }[] {
   const caps = capsOf(i);
-  const out: { label: string; cmd: string }[] = [{ label: "Look", cmd: `${i.lamp ? "inspect" : "look"} ${key}` }];
+  const out: { label: string; cmd: string }[] = [{ label: "Inspect", cmd: `inspect ${key}` }];
   if (caps.has("food") && portionCount(i)) out.unshift({ label: "Eat", cmd: `eat ${key}` });
   if (caps.has("drink") && portionCount(i)) out.unshift({ label: "Drink", cmd: `drink ${key}` });
   if (i.lamp) {
@@ -106,28 +112,33 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
 }
 
 export function panelView(s: AreaState, me: Entity, now: number): PanelView {
-  const carried = s.held(me.id).filter((e) => e.kind === "item");
-  const wearing = Object.keys(me.equipment?.gear ?? {}).length > 0;
+  const roots = s.contents(me.id).filter(e => e.kind === "item");
+  const bags = roots.filter(e => e.container);
+  const carried = [...roots, ...bags.flatMap(b => s.contents(b.id).filter(e => e.kind === "item"))];
+  const accessible = new Set(s.held(me.id).map(e => e.id));
   const money = Object.values(CURRENCIES)
     .map((c) => ({ id: c.id, amount: s.countOf(me.id, c.template) }))
     .filter((m) => m.amount > 0 || m.id === "usd")
     .map((m) => ({ ...m, text: fmt(m.id, m.amount) }));
   const eq = me.equipment ?? {};
-  const groups = new Map<string, InvItem>();
+  const rows: InvItem[] = [];
   for (const i of carried) {
-    if (currencyOfTemplate(i.template)) continue;
-    const wielded = eq.weapon === i.id, worn = eq.armor === i.id || isWorn(me, i);
-    const bag = gearHolding(s, me, i);
-    const label = displayItem(i) + (i.attrs?.lit ? " (burning)" : "") + (bag ? ` (in ${bag.name.replace(/^(a|an|the) /, "")})` : "");
-    const k = `${label}|${wielded}|${worn}${i.lamp ? `|${i.id}` : ""}`;
-    const count = i.item?.qty ?? 1;
-    const g = groups.get(k);
-    if (g) { g.count += count; g.weight += (i.item?.weight ?? 0) * count; continue; }
-    const variants = carried.some((other) => other.template === i.template && qualityRank(other) !== qualityRank(i));
-    const copies = carried.filter((x) => x.name === i.name);
-    const key = i.portions || i.lamp ? `${copies.indexOf(i) + 1}.${i.name}` : qualityRank(i) || variants ? i.name : i.keywords[0] ?? i.name;
-    groups.set(k, {
-      name: label, count, key, wielded: wielded || undefined, worn: worn || undefined,
+    const bag = bags.find(b => b.id === i.loc.in);
+    if (currencyOfTemplate(i.template) && !bag) continue;
+    const wielded = eq.weapon === i.id || eq.offhand === i.id, worn = eq.armor === i.id || isWorn(me, i);
+    const slot = eq.weapon === i.id ? "Weapon" : eq.offhand === i.id ? "Offhand" : eq.armor === i.id ? "Armor"
+      : Object.entries(eq.gear ?? {}).find(([, id]) => id === i.id)?.[0];
+    const key = `#${i.id}`, count = i.item?.qty ?? 1;
+    const atHand = accessible.has(i.id);
+    const destinations = !worn && !wielded && atHand ? bags.filter(b => b.id !== i.id && b.id !== bag?.id && !b.container!.closed
+      && !gearRefuses(b, i) && (!b.container!.group || b.container!.group === me.player?.group)
+      && s.carried(b.id) + (i.item?.weight ?? 0) * count + s.carried(i.id) <= b.container!.capacity)
+      .map(b => ({ label: b.name, cmd: `put ${key} in #${b.id}` })) : [];
+    rows.push({
+      id: i.id, name: displayItem(i) + (i.attrs?.lit ? " (burning)" : ""), count, key,
+      location: { id: bag?.id ?? me.id, name: bag?.name ?? "Loose items" }, slot,
+      storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
+      destinations, wielded: wielded || undefined, worn: worn || undefined,
       weight: (i.item?.weight ?? 0) * count,
       tags: [
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
@@ -140,10 +151,13 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
       ],
       wear: wearText(i) || undefined,
-      actions: actionsFor(i, key, wielded, worn, wearing && !bag && !worn && !wielded && !currencyOfTemplate(i.template)),
+      actions: [
+        ...(atHand ? actionsFor(i, key, wielded, worn, !bag && !worn && !wielded && !!gearFor(s, me, i)) : []),
+        ...(bag ? [{ label: bag.container!.closed ? "Open bag" : "Retrieve", cmd: bag.container!.closed ? `open #${bag.id}` : `get ${key} from #${bag.id}` }] : []),
+      ],
     });
   }
-  const items = [...groups.values()].sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
+  const items = rows.sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
   const w = s.weather;
   return {
     fight: fightView(s, me, now),
@@ -155,6 +169,8 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
+    shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && !e.conditions?.dead && (e.stats?.hp ?? 0) > 0)
+      .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
     statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),
   };

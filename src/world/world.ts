@@ -1,7 +1,8 @@
-// The world: regions (zones) and their areas. Two hand-built starter regions
-// live here. Regions generated from real map data (npm run world:import) can be
-// added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
+// The world: regions (zones) and their areas. Hand-built Heartland districts
+// live here and in the adjacent world modules. Regions generated from real map
+// data (npm run world:import) can be added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
 
+import { CEDAR_VALE_AREAS, CEDAR_VALE_ZONE, CEDAR_VALE_PLACES, withCedarValeEntrance } from "./cedar-vale";
 import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-encounters";
 import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
@@ -879,18 +880,19 @@ export const ZONES: Zone[] = [
   },
 ];
 // Portland, Oregon: real places (src/world/portland).
-ZONES.push(...PORTLAND_ZONES);
+ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE);
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
-  const local = { ...withEnvironmentalEncounters(a), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+  const local = { ...withCedarValeEntrance(withEnvironmentalEncounters(a)), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 
+seedPlaces(CEDAR_VALE_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 
 // ---------- Building while the game runs (builder.ts) ----------
