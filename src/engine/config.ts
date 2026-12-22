@@ -113,6 +113,8 @@ export interface GameConfig {
   building: {
     /** How much bashing a barricade takes (each bash: 1d6 + strength bonus, +2 with a hammer or pry bar). */
     barricadeHp: number;
+    /** A base's door: a sturdier barricade (see bases.ts). */
+    doorHp: number;
     /** A snare gets one chance per this many game hours. */
     snareHours: number;
     /** Chance per try that a snare catches something, when there's game about. */
@@ -443,8 +445,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     spreadChancePerHour: 0.3, maxSpreads: 2, itemBurnChancePerHour: 0.6, burntDays: 7, fuelHours: 1,
   },
   building: {
-    barricadeHp: 30, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
-    salvage: { barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"] },
+    barricadeHp: 30, doorHp: 60, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
+    salvage: { barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"], door: ["plank"], cache: ["plank"] },
   },
   bargaining: { requestMinutes: 5, giftSeconds: 120 },
   writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },

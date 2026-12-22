@@ -440,6 +440,16 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Planks nailed across the way. Anyone not with the builder has to break through it.",
     fixed: true, item: { weight: 20, value: 0 }, attrs: { structure: true, tags: ["flammable"] },
   },
+  door: {
+    kind: "item", name: "a heavy plank door", keywords: ["door", "plank door"],
+    desc: "Planks nailed edge to edge on a frame, hung on scavenged hinges and barred from inside. Only the base's people get through; anyone else has to break it down.",
+    fixed: true, item: { weight: 25, value: 0 }, attrs: { structure: true, tags: ["flammable"] },
+  },
+  cache: {
+    kind: "item", name: "a hidden cache", keywords: ["cache", "stash", "hole", "hidey-hole"],
+    desc: "A hole lined with a plank and covered over so it looks like nothing at all. Only its owner knows it's there, unless someone searches carefully.",
+    fixed: true, item: { weight: 5, value: 0 }, container: { capacity: 25 }, attrs: { structure: true },
+  },
   lean_to: {
     kind: "item", name: "a tarp lean-to", keywords: ["lean-to", "leanto", "lean", "shelter", "tarp"],
     desc: "A tarp stretched over a frame of sticks. Somewhere dry to sleep, and it keeps the rain off a fire.",
@@ -724,6 +734,14 @@ export const RECIPES: Recipe[] = [
   {
     id: "barricade", keywords: ["barricade", "barrier"], makes: "barricade", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,
     desc: "Nail two planks across a way in or out ('build barricade north'). Only your party gets through; others must break it.",
+  },
+  {
+    id: "door", keywords: ["door", "plank door", "base door"], makes: "door", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,
+    desc: "In your base: hang a door on a way in ('build door north'). Your people pass; others must break it down.",
+  },
+  {
+    id: "cache", keywords: ["cache", "hidden cache", "stash hole", "hidey-hole"], makes: "cache", uses: ["plank"], tools: ["dig"], place: true,
+    desc: "Dig a hidden stash, lidded with a plank. Locked to you (and your party); others only find it by searching.",
   },
   {
     id: "lean_to", keywords: ["lean-to", "leanto", "shelter", "lean to"], makes: "lean_to", uses: ["tarp", "firewood", "firewood"], tools: ["binding"], place: true,
