@@ -1,0 +1,77 @@
+# Inventory and shop controls
+
+Text commands remain available. The web panels send those same commands, with
+stable item IDs so two similar items cannot be mistaken for each other.
+
+## Pack
+
+The mobile **Pack** shortcut opens the inventory sheet directly. Items are grouped
+into equipped gear, loose items, and individual bags. Equipment shows its slot;
+bags show used and total storage weight. Search or filter by equipped gear, loose
+items, or a particular bag. Duplicate bags have numbered labels.
+
+- **Wear / Wield / Take off / Put away** act immediately on the selected item.
+- **Stow** chooses suitable worn storage. **Move to…** lets you choose a particular
+  carried bag that accepts the item and has room.
+- **Retrieve** moves the selected contents back to loose inventory. Contents remain
+  visible after taking a bag off. A closed bag offers **Open bag** first.
+- **Stow loose items** packs eligible loose items while leaving equipment in use
+  alone. Individual storage controls remain available.
+- Expand an item for its properties, condition, and additional actions such as
+  inspect, eat, drink, use, or drop. These buttons execute directly; they no longer
+  require pressing Enter in the command box.
+
+Retrieving your own item does not increase your total carried weight. Retrieving
+a stack cannot silently merge it back into another bag. Items that look identical
+stay separate unless they are already an actual stack in the game.
+
+## Shops
+
+Use `list`, `shop`, or `trade`, or tap **Shop** in the Pack panel when an available
+shopkeeper is nearby. The shop window has **Buy**, **Sell**, and **Cart** views,
+with a search field. Names, prices, stock, and controls occupy separate lines;
+buttons are at least 44 pixels high.
+
+Add purchases or mark individual items for sale, review the cart, choose **Pay
+with** and/or **Receive in**, then confirm. Multiple accepted currencies require
+a choice. Automatic payment is an explicit option and can combine currencies.
+Selling a stack sells one unit, as indicated by **Sell one**; equipped items are
+marked. Filled containers must be emptied before selling them.
+
+The cart uses the selected item's grade and condition when quoting and selling.
+It rechecks ownership and contents at checkout. Sales happen before purchases,
+so the proceeds can fund your purchases. Checkout can complete partially when
+stock or funds run out: unfulfilled purchases remain in the cart and the game
+reports what happened. Displayed totals are estimates; current stock prices apply
+at confirmation.
+
+Text equivalents include:
+
+```text
+stow knife
+put knife in satchel
+get knife from satchel
+wear jacket
+remove jacket
+trade buy bandage
+trade sell knife
+trade confirm with scrap for usd
+trade clear
+trade close
+```
+
+Both panels preserve filters and search during updates, avoid opening the mobile
+keyboard for action buttons, and block repeated taps until a fresh server update.
+Actions are disabled while disconnected and until fresh state arrives after
+reconnection. Shop purchases remain subject to an explicit cart confirmation.
+
+## Implementation
+
+`public/item-panels.js` renders inventory and NPC shops; `public/item-panels.css`
+provides their responsive layouts. `PanelView` and `NpcTradeView` supply identity,
+location, capacity, equipment, currency, and cart metadata. Player-to-player
+trading retains its existing controls with more flexible wrapping.
+
+Exact `#item-id` lookup is limited to the handler's eligible candidate set. A stale
+ID fails rather than falling back to another similarly named item. The original
+text parsers and command execution still enforce ownership and game rules.

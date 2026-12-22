@@ -536,6 +536,7 @@
     #trade .tw-row { min-height: 48px; }
   }
 </style>
+<link rel="stylesheet" href="/item-panels.css">
 </head>
 <body>
 <!-- Icon sprite: 24px line icons, drawn for this game. Use with <svg class="i"><use href="#i-name"/></svg>. -->
@@ -962,63 +963,12 @@
     if (f.canReload) btn("Reload", "reload");
   }
 
+  let inventoryPanel, shopPanel, itemPanelsModule, latestInventory, latestTrade;
   function drawInventory(p) {
-    const box = $("inv");
-    // Keep open rows open when the panel redraws.
-    const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.key));
-    box.textContent = "";
-    const head = document.createElement("div");
-    head.className = "invhead";
-    head.append(iconEl("coin", "sm"), `${p.money.map((m) => m.text).join(" · ")}  ·  `, iconEl("weight", "sm"), `${p.weight}/${p.capacity} weight`);
-    box.appendChild(head);
-    const n = p.items.reduce((a, it) => a + it.count, 0);
-    $("invCount").textContent = n ? `(${n})` : "";
-    if (!p.items.length) {
-      const e = document.createElement("div");
-      e.className = "empty invempty";
-      e.append(iconEl("pack", "lg"));
-      const t = document.createElement("span");
-      t.innerHTML = "Your pack is empty.<br>Try <b>search</b> or <b>look</b> to find something worth carrying.";
-      e.append(t);
-      box.appendChild(e);
-      return;
-    }
-    for (const it of p.items) {
-      const row = document.createElement("details");
-      row.className = "invitem" + (it.wielded || it.worn ? " equipped" : "");
-      row.dataset.key = `${it.name}|${!!it.wielded}|${!!it.worn}`;
-      if (open.has(row.dataset.key)) row.open = true;
-      const sum = document.createElement("summary");
-      const name = document.createElement("span");
-      name.className = "invname";
-      name.append(iconEl(itemIcon(it), "sm"), (it.count > 1 ? `${it.count} × ` : "") + it.name);
-      sum.appendChild(name);
-      if (it.wielded || it.worn) {
-        const tag = document.createElement("span");
-        tag.className = "invtag";
-        tag.textContent = it.wielded ? "wielded" : "worn";
-        sum.appendChild(tag);
-      }
-      row.appendChild(sum);
-      const info = document.createElement("div");
-      info.className = "invinfo";
-      info.textContent = [it.tags.length ? `Use as: ${it.tags.join(", ")}` : "", it.wear || "", `weight ${it.weight}`].filter(Boolean).join(" · ");
-      row.appendChild(info);
-      const acts = document.createElement("div");
-      acts.className = "invacts";
-      for (const a of it.actions) {
-        const b = document.createElement("button");
-        b.type = "button";
-        const ai = ACTION_ICONS[a.label];
-        if (ai) b.append(iconEl(ai, "sm"));
-        b.append(a.label);
-        b.title = `Fill in "${a.cmd}" (press Enter to do it)`;
-        b.addEventListener("click", () => fillInput(a.cmd));
-        acts.appendChild(b);
-      }
-      row.appendChild(acts);
-      box.appendChild(row);
-    }
+    latestInventory = p;
+    const count = p.items.reduce((n, item) => n + item.count, 0);
+    $("invCount").textContent = count ? `(${count})` : "";
+    inventoryPanel?.update(p);
   }
 
   const SVG = "http://www.w3.org/2000/svg";
@@ -1223,6 +1173,13 @@
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
   let lootPicker, radioControls;
+  import("/item-panels.js").then((mod) => {
+    itemPanelsModule = mod;
+    inventoryPanel = mod.mountInventory($("inv"), send);
+    inventoryPanel.connection(!!online() && $("conn").classList.contains("online"));
+    if (latestInventory) inventoryPanel.update(latestInventory);
+    if (latestTrade) drawTrade(latestTrade);
+  });
   import("/radio-controls.js").then(({ mountRadioControls }) => {
     radioControls = mountRadioControls($("radioControls"), send);
     radioControls.connection(!!online() && $("conn").classList.contains("online"));
@@ -1258,6 +1215,8 @@
     hpos = history.length;
     lastSent = line;
     if (actionControls) actionControls.busy = true;
+    inventoryPanel?.pending();
+    shopPanel?.pending();
     lootPicker?.pending();
     radioControls?.pending();
     renderActionButtons();
@@ -1433,7 +1392,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -1527,6 +1486,12 @@
   let lastTrade = "null";
   function drawTrade(tv) {
     const box = $("trade");
+    latestTrade = tv;
+    if (tv?.kind === "npc" && itemPanelsModule) {
+      if (!shopPanel) { shopPanel = itemPanelsModule.mountShop(box, send); shopPanel.connection(!!online() && $("conn").classList.contains("online")); }
+      shopPanel.update(tv); lastTrade = "npc"; return;
+    }
+    shopPanel = undefined;
     const key = JSON.stringify(tv || null);
     if (key === lastTrade) return;
     lastTrade = key;
@@ -1599,7 +1564,7 @@
       if (ic) b.append(iconEl(ic, "sm"));
       b.append(label);
       b.title = cmd;
-      b.addEventListener("click", () => send(cmd));
+      b.addEventListener("click", () => { if (cmd === "inventory") { showTab("pack"); sheet(true); } else send(cmd); });
       bar.appendChild(b);
     };
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
@@ -1629,6 +1594,8 @@
   // a lost connection, counts down to the next try and offers to try now.
   let retryTimer = 0, countdown = 0, wasLost = false;
   function setConn(state, text) {
+    inventoryPanel?.connection(state === "online");
+    shopPanel?.connection(state === "online");
     lootPicker?.connection(state === "online");
     radioControls?.connection(state === "online");
     actionControls?.connection(state === "online");

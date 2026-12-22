@@ -46,7 +46,7 @@ describe("panels", () => {
     expect(panelView(s, p, T0).recovering).toEqual([]);
   });
 
-  it("shows money first in dollars, weight, clock and a stacked inventory with actions", () => {
+  it("shows money first in dollars, weight, clock and an inventory with stable item actions", () => {
     const def = getArea("camp_square")!;
     const s = new AreaState(def, withConfig(), mulberry32(1));
     s.zones = ZONES;
@@ -64,10 +64,11 @@ describe("panels", () => {
     expect(v.capacity).toBeGreaterThan(v.weight);
     expect(v.items[0]!.wielded).toBe(true);
     const rags = v.items.find((i) => i.name === "a torn rag")!;
-    expect(rags.count).toBe(2);
+    expect(v.items.filter(i => i.name === "a torn rag")).toHaveLength(2);
+    expect(new Set(v.items.filter(i => i.name === "a torn rag").map(i => i.key)).size).toBe(2);
     expect(rags.tags).toContain("flammable");
     const water = v.items.find((i) => /water/.test(i.name))!;
-    expect(water.actions[0]).toEqual({ label: "Drink", cmd: "drink bottle" });
+    expect(water.actions[0]).toEqual({ label: "Drink", cmd: `drink #${water.id}` });
     expect(v.items.some((i) => i.name === "dollars" || i.name === "scrap")).toBe(false);
   });
 });

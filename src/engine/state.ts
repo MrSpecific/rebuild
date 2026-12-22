@@ -187,6 +187,7 @@ export class AreaState {
    * Searches the given candidates in order.
    */
   find(query: string, candidates: Entity[]): Entity | undefined {
+    if (query.trim().startsWith("#")) return candidates.find(e => e.id === query.trim().slice(1));
     const { nth, words, q, raw } = parseQuery(query);
     if (!q) return undefined;
     let seen = 0;
@@ -361,6 +362,7 @@ export class AreaState {
     const h = this.get(holderId);
     if (!h?.equipment) return;
     if (h.equipment.weapon === itemId) delete h.equipment.weapon;
+    if (h.equipment.offhand === itemId) delete h.equipment.offhand;
     if (h.equipment.armor === itemId) delete h.equipment.armor;
     for (const [slot, id] of Object.entries(h.equipment.gear ?? {})) if (id === itemId) delete h.equipment.gear![slot as keyof typeof h.equipment.gear];
     this.touch(h);

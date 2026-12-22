@@ -63,6 +63,10 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>`, `pet <animal>` / `pat <animal>` / `stroke <animal>` |
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
+The web [Pack and shop panels](docs/INVENTORY-AND-SHOPS.md) provide direct buttons
+for equipping, stowing, retrieving, and moving items between bags. Shops have
+searchable Buy/Sell/Cart views and payment selectors. Text commands still work.
+
 Anything the parser doesn't know goes to the game master: Claude Haiku, which
 answers with effects the engine checks and applies (it sets the odds, the engine
 rolls the dice). With no API key, or once the month's budget is spent, a polite

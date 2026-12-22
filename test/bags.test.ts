@@ -89,7 +89,7 @@ describe("bags and carrying gear", () => {
     expect(inv).toMatch(/\n\s+a coil of rope|rope/);
     const panel = panelView(s, a, T0);
     expect(panel.items.find((i) => i.name.startsWith("a leather satchel"))?.worn).toBe(true);
-    expect(panel.items.find((i) => i.name.includes("(in leather satchel)"))).toBeTruthy();
+    expect(panel.items.find((i) => i.location.name === "a leather satchel")).toBeTruthy();
   });
 
   it("bags can be crafted, found and bought", () => {

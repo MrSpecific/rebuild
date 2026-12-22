@@ -40,9 +40,9 @@ export function mountInventory(root, send) {
     const items = view.items.filter(i => inventoryMatches(i, filter.value, query.value));
     notice.textContent = items.length ? "" : view.items.length ? "No matching items." : "Your pack is empty.";
     const groups = new Map();
-    for (const item of items) { const name = item.slot ? "Equipped" : item.location.name; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(item); }
-    for (const [name, members] of groups) {
-      list.append(el("h4", name, "inventory-group"));
+    for (const item of items) { const group = item.slot ? "equipped" : item.location.id; if (!groups.has(group)) groups.set(group, []); groups.get(group).push(item); }
+    for (const [group, members] of groups) {
+      list.append(el("h4", group === "equipped" ? "Equipped" : members[0].location.name, "inventory-group"));
       for (const item of members) {
         const card = el("article", null, "inventory-card"), details = el("details", null, "invitem"), summary = el("summary");
         details.dataset.id = item.id; details.open = open.has(item.id);

@@ -5,14 +5,14 @@
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
 import { dayCycle } from "./daylight";
-import { concealed } from "./stealth";
+import { canSee, concealed } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { QUALITY, qualityRank } from "./quality";
 import { displayItem, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
 import { foodEnergy } from "./nutrition";
-import { AreaState } from "./state";
+import { AreaState, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
 import { gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
@@ -115,6 +115,10 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const roots = s.contents(me.id).filter(e => e.kind === "item");
   const bags = roots.filter(e => e.container);
   const carried = [...roots, ...bags.flatMap(b => s.contents(b.id).filter(e => e.kind === "item"))];
+  const bagLabel = (bag: Entity) => {
+    const copies = bags.filter(b => b.name === bag.name);
+    return displayItem(bag) + (copies.length > 1 ? ` (#${copies.indexOf(bag) + 1})` : "");
+  };
   const accessible = new Set(s.held(me.id).map(e => e.id));
   const money = Object.values(CURRENCIES)
     .map((c) => ({ id: c.id, amount: s.countOf(me.id, c.template) }))
@@ -133,10 +137,10 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     const destinations = !worn && !wielded && atHand ? bags.filter(b => b.id !== i.id && b.id !== bag?.id && !b.container!.closed
       && !gearRefuses(b, i) && (!b.container!.group || b.container!.group === me.player?.group)
       && s.carried(b.id) + (i.item?.weight ?? 0) * count + s.carried(i.id) <= b.container!.capacity)
-      .map(b => ({ label: b.name, cmd: `put ${key} in #${b.id}` })) : [];
+      .map(b => ({ label: bagLabel(b), cmd: `put ${key} in #${b.id}` })) : [];
     rows.push({
-      id: i.id, name: displayItem(i) + (i.attrs?.lit ? " (burning)" : ""), count, key,
-      location: { id: bag?.id ?? me.id, name: bag?.name ?? "Loose items" }, slot,
+      id: i.id, name: (i.container ? bagLabel(i) : displayItem(i)) + (i.attrs?.lit ? " (burning)" : ""), count, key,
+      location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
       weight: (i.item?.weight ?? 0) * count,
@@ -169,7 +173,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
     items,
-    shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && !e.conditions?.dead && (e.stats?.hp ?? 0) > 0)
+    shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))
       .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
     statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),

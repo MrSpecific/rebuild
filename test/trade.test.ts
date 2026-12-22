@@ -38,7 +38,8 @@ describe("trading", () => {
     expect(run(ana, "trade sell hide")).toMatch(/You'll sell an animal hide[\s\S]*you get/i);
     expect(run(ana, "trade buy bandage")).toMatch(/Added a clean bandage[\s\S]*you pay/i);
     const before = s.countOf(ana.id, "bandage");
-    const done = run(ana, "trade confirm");
+    expect(run(ana, "trade confirm")).toContain("Choose how to pay");
+    const done = run(ana, "trade confirm with usd for usd");
     expect(done).toMatch(/Sold an animal hide/);
     expect(done).toMatch(/Bought a clean bandage/);
     expect(s.countOf(ana.id, "hide")).toBe(0);

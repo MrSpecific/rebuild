@@ -1635,7 +1635,7 @@ const stow: Handler = (s, me, args, { now }) => {
   if (!wornGear(s, me).length) return say("You aren't wearing anything to stow things in. 'wear' a backpack, satchel or belt.", me);
   const a = args.trim();
   if (!a) return ask(me, "stow", "Stow what?", args, namesOf(s.contents(me.id).filter((i) => !isWorn(me, i))));
-  const loose = s.contents(me.id).filter((i) => !isWorn(me, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.armor && (a !== "all" || !currencyOfTemplate(i.template)));
+  const loose = s.contents(me.id).filter((i) => !isWorn(me, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.offhand && i.id !== me.equipment?.armor && (a !== "all" || !currencyOfTemplate(i.template)));
   const items = a === "all" || a === "everything" ? loose : [s.find(a, loose)].filter((x): x is Entity => !!x);
   if (!items.length) return say(a === "all" ? "Everything's already packed (or in use)." : "You aren't holding that (loose).", me);
   const out = new Out();
@@ -1774,7 +1774,7 @@ const unequipBase: Handler = (s, me, args) => {
     const over = s.carried(me.id) > s.capacity(me);
     return new Out().to(me.id, `You take off ${i.name} and carry it.${over ? " " + mk("warn", `That's more than you can manage (${s.carried(me.id).toFixed(1)}/${s.capacity(me)}). Drop something or put it back on.`) : ""}`);
   }
-  if (!i || (me.equipment?.weapon !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
+  if (!i || (me.equipment?.weapon !== i.id && me.equipment?.offhand !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
   s.unequipIfNeeded(me.id, i.id);
   return new Out().to(me.id, `You stop using ${i.name}.`);
 };
@@ -2436,6 +2436,9 @@ const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, a
 
 const list: Handler = (s, me, _a, { now }) => {
   const t = traderHere(s, me);
+  if (t && !tradeOf(s, me) && (me.attrs?.cart as NpcCart | undefined)?.npc !== t.id) {
+    (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart; s.touch(me);
+  }
   if (!t) return say("There's nobody here to trade with.", me);
   restock(s, t, now);
   const lines = (t.attrs!.sells as string[]).map((id) => {

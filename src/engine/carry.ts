@@ -60,6 +60,6 @@ export function gearHolding(s: AreaState, e: Entity, item: Entity): Entity | und
 /** Best worn gear to stow an item in (for 'stow'): the most specific that has room. */
 export function gearFor(s: AreaState, e: Entity, item: Entity): Entity | undefined {
   const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
-  const fits = wornGear(s, e).filter((g) => !!g.container && g.id !== item.id && !gearRefuses(g, item) && s.carried(g.id) + w <= g.container!.capacity);
+  const fits = wornGear(s, e).filter((g) => !!g.container && !g.container.closed && (!g.container.group || g.container.group === e.player?.group) && g.id !== item.id && !gearRefuses(g, item) && s.carried(g.id) + w <= g.container!.capacity);
   return fits.sort((a, b) => Number(!!b.wearable?.holds) - Number(!!a.wearable?.holds) || (b.container!.capacity - s.carried(b.id)) - (a.container!.capacity - s.carried(a.id)))[0];
 }

@@ -1,0 +1,54 @@
+/* Inventory and shop cards share touch-sized controls and flexible text columns. */
+#inv { overflow-x: hidden; }
+#inv .invhead { line-height: 1.5; overflow-wrap: anywhere; }
+#inv .item-tools { display: grid; grid-template-columns: 1fr; gap: .5rem; margin: .65rem 0; }
+#inv input, #inv select, #inv button, #trade input, #trade select, #trade button {
+  font: inherit; font-size: 1rem; min-height: 44px; min-width: 0; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); padding: .45rem .65rem;
+  touch-action: manipulation;
+}
+#inv input, #inv .item-tools select { width: 100%; }
+#inv > button { margin: 0 .4rem .35rem 0; }
+#inv :disabled, #trade :disabled { opacity: .45; cursor: default; }
+#inv :focus-visible, #trade :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item-note { font-size: .8rem; color: var(--dim); line-height: 1.45; margin: .35rem 0; overflow-wrap: anywhere; }
+.item-note:empty { display: none; }
+#inv .inventory-group { text-transform: none; letter-spacing: 0; margin: 1rem 0 .4rem; font-size: .9rem; overflow-wrap: anywhere; }
+#inv .inventory-card { border: 1px solid var(--line); border-radius: 8px; padding: .55rem; margin: .45rem 0; min-width: 0; }
+#inv .invitem { border: 0; padding: 0; }
+#inv summary { min-height: 44px; align-items: center; flex-wrap: wrap; gap: .35rem; }
+#inv .invname { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+#inv .invtag { flex: none; max-width: 100%; border-radius: 4px; text-transform: capitalize; }
+#inv .invinfo { margin: .35rem 0; overflow-wrap: anywhere; line-height: 1.5; }
+#inv .invacts { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+#inv .invacts:empty { display: none; }
+#inv .invacts button, #inv .invacts select { flex: 1 1 auto; font-size: .85rem; min-height: 44px; padding: .45rem .6rem; white-space: normal; }
+#inv .invacts select { width: 100%; }
+#trade { width: min(36rem, calc(100vw - 2rem)); max-height: min(85dvh, 54rem); overflow: hidden; }
+#trade header { flex-shrink: 0; }
+#trade header b { min-width: 0; overflow-wrap: anywhere; font-size: .95rem; }
+#trade .shop-tools { padding: .55rem .7rem; border-bottom: 1px solid var(--line); flex: none; }
+#trade .shop-tools input { width: 100%; margin-top: .5rem; }
+#trade .shop-tabs { display: flex; gap: .4rem; }
+#trade .shop-tabs button { flex: 1; }
+#trade .shop-tabs [aria-pressed="true"] { background: var(--bg); border-color: var(--accent); color: var(--accent); }
+#trade .tw-body { min-height: 0; overscroll-behavior: contain; padding: .3rem .7rem; }
+#trade .shop-card { border: 1px solid var(--line); border-radius: 8px; padding: .65rem; margin: .5rem 0; }
+#trade .shop-card.selected { border-color: var(--accent); }
+#trade .shop-card strong { display: block; font-size: .95rem; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+#trade .shop-price { font-size: .85rem; line-height: 1.5; margin: .4rem 0; overflow-wrap: anywhere; }
+#trade .shop-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+#trade .shop-actions button { flex: 1 1 auto; font-size: .85rem; white-space: normal; }
+#trade footer { flex: none; gap: .4rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
+#trade footer > p { flex: 1 1 100%; margin: 0; }
+#trade footer > label { flex: 1 1 140px; min-width: 0; font-size: .8rem; }
+#trade footer > label select { display: block; width: 100%; margin-top: .2rem; }
+#trade [hidden], #inv [hidden] { display: none !important; }
+#trade footer > button { flex: 1; }
+/* Player-to-player trades also allow prices and names to wrap without squeezing buttons. */
+#trade .tw-row { flex-wrap: wrap; padding: .4rem 0; }
+#trade .tw-row .n { flex-basis: 100%; overflow-wrap: anywhere; }
+#trade .tw-row .p { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 700px), (pointer: coarse) {
+  #trade { left: 0; right: 0; bottom: 0; width: 100%; max-height: 88dvh; border-radius: 12px 12px 0 0; }
+}

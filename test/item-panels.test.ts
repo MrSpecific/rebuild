@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { panelView } from "../src/engine/ui";
+import { tradeView } from "../src/engine/commands";
+import { HOUR, withConfig } from "../src/engine/config";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { balance } from "../src/engine/currencies";
+import { applyQuality } from "../src/engine/quality";
+import { plain } from "../src/engine/markup";
+import { AreaState } from "../src/engine/state";
+// @ts-expect-error browser module
+import { PanelGate, inventoryMatches, checkoutCommand } from "../public/item-panels.js";
+const NOW = 1020 * HOUR;
+function setup() {
+  const s = new AreaState({ id: "test", name: "Test", desc: "A shop.", outdoor: false, region: "r", exits: [], safe: true }, withConfig({ money: { dailyDrift: 0 } }));
+  initArea(s, NOW); const me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW);
+  for (const i of s.held(me.id)) s.remove(i.id); me.equipment = {};
+  const npc = s.spawn("scavenger", { area: s.area.id }, NOW);
+  npc.attrs!.accepts = { usd: 1, scrap: 1 }; npc.attrs!.sells = ["bandage", "knife", "backpack"];
+  const run = (line: string) => handle(s, me.id, line, { now: NOW, realNow: NOW });
+  const text = (line: string) => run(line).messages.filter(m => Array.isArray(m.to) && m.to.includes(me.id)).map(m => plain(m.text)).join("\n");
+  const view = () => panelView(s, me, NOW);
+  const item = (id: string) => view().items.find(i => i.id === id)!;
+  const give = (id: string, qty = 1) => s.give(me, id, NOW, qty);
+  const shop = () => { const v = tradeView(s, me, NOW, NOW)!; if (v.kind !== "npc") throw new Error("Not NPC shop"); return v; };
+  return { s, me, npc, run, text, view, item, give, shop };
+}
+
+describe("inventory management controls", () => {
+  it("targets duplicate items exactly and refuses missing IDs instead of matching another copy", () => {
+    const { s, me, run, item, give } = setup();
+    const first = give("knife"), second = give("knife");
+    run(item(second.id).actions.find(a => a.label === "Wield")!.cmd);
+    expect(me.equipment!.weapon).toBe(second.id);
+    run(item(first.id).actions.find(a => a.label === "Drop")!.cmd);
+    expect(first.loc.area).toBe(s.area.id);
+    expect(second.loc.in).toBe(me.id);
+    run(`drop #${first.id}`); expect(second.loc.in).toBe(me.id);
+    expect(s.find(`#${first.id}`, [second])).toBeUndefined();
+  });
+  it("stows into a chosen bag and retrieves the same item without charging its weight twice", () => {
+    const { s, me, run, item, give } = setup();
+    const pack = give("backpack"), bag = give("satchel"); run(`wear #${pack.id}`); run(`wear #${bag.id}`);
+    const knife = give("knife");
+    run(item(knife.id).destinations.find(d => d.cmd.endsWith(`#${bag.id}`))!.cmd);
+    expect(item(knife.id).location.id).toBe(bag.id);
+    expect(item(bag.id).storage!.used).toBeGreaterThan(0);
+    const weight = s.carried(me.id);
+    me.stats!.str = -100; // already over capacity: moving within one's pack adds no weight
+    run(item(knife.id).actions.find(a => a.label === "Retrieve")!.cmd);
+    expect(knife.loc.in).toBe(me.id); expect(s.carried(me.id)).toBe(weight);
+  });
+  it("retrieving a stack merges only into loose items, not back into another bag", () => {
+    const { me, run, item, give } = setup();
+    const bag = give("backpack"), satchel = give("satchel"); run(`wear #${bag.id}`); run(`wear #${satchel.id}`);
+    const a = give("fasteners", 2); run(`put #${a.id} in #${bag.id}`);
+    const b = give("fasteners", 3); run(`put #${b.id} in #${satchel.id}`);
+    run(item(b.id).actions.find(a => a.label === "Retrieve")!.cmd);
+    expect(b.loc.in).toBe(me.id); expect(b.item!.qty).toBe(3); expect(a.item!.qty).toBe(2);
+  });
+  it("shows contents of removed bags and lets the player retrieve them", () => {
+    const { me, run, item, give } = setup();
+    const bag = give("backpack"), food = give("canned_food"); run(`wear #${bag.id}`); run(`stow #${food.id}`); run(`remove #${bag.id}`);
+    expect(item(food.id).location.id).toBe(bag.id);
+    expect(item(food.id).actions.map(a => a.label)).toEqual(["Retrieve"]);
+    run(item(food.id).actions[0]!.cmd); expect(food.loc.in).toBe(me.id);
+  });
+  it("filters storage choices by fit, space and equipment and keeps gear in use out of bulk stow", () => {
+    const { me, run, item, give } = setup();
+    const bag = give("holster"), food = give("canned_food"); run(`wear #${bag.id}`);
+    expect(item(food.id).destinations).toEqual([]); expect(item(food.id).actions.some(a => a.label === "Stow")).toBe(false);
+    const pack = give("backpack"), knife = give("knife"); run(`wear #${pack.id}`); me.equipment!.offhand = knife.id;
+    expect(item(knife.id).slot).toBe("Offhand"); run("stow all"); expect(knife.loc.in).toBe(me.id);
+    run(item(knife.id).actions.find(a => a.label === "Put away")!.cmd); expect(me.equipment!.offhand).toBeUndefined();
+  });
+  it("distinguishes duplicate bags and hides unavailable shopkeepers", () => {
+    const { s, npc, item, give, view, run } = setup();
+    const first = give("backpack"), second = give("backpack"), knife = give("knife");
+    expect(item(first.id).name).not.toBe(item(second.id).name);
+    expect(new Set(item(knife.id).destinations.map(d => d.label)).size).toBe(2);
+    run(item(knife.id).destinations.find(d => d.cmd.endsWith(`#${second.id}`))!.cmd);
+    expect(item(knife.id).location.name).toBe(item(second.id).name);
+    expect(view().shop).toBeDefined(); npc.conditions = { unconsciousUntil: NOW + HOUR };
+    expect(view().shop).toBeUndefined(); s.remove(npc.id); expect(view().shop).toBeUndefined();
+  });
+  it("filters items by equipment, bag and text", () => {
+    const { item, give, run } = setup(); const bag = give("backpack"), knife = give("knife"); run(`wear #${bag.id}`); run(`stow #${knife.id}`);
+    expect(inventoryMatches(item(bag.id), "equipped", "backpack")).toBe(true);
+    expect(inventoryMatches(item(knife.id), bag.id, "knife")).toBe(true);
+    expect(inventoryMatches(item(knife.id), "loose", "")).toBe(false);
+  });
+});
+
+describe("shop management controls", () => {
+  it("opens the shop from list and lists all sellable instances, including beyond forty", () => {
+    const { run, shop, give } = setup(); for (let n = 0; n < 45; n++) give("knife");
+    run("list"); expect(shop().yours).toHaveLength(45); expect(new Set(shop().yours.map(i => i.id)).size).toBe(45);
+  });
+  it("sells the selected graded copy for its own value and preserves the other copy", () => {
+    const { s, me, run, give, shop } = setup(); const normal = give("knife"), selected = give("knife"); applyQuality(selected, "superb", 10, "search");
+    run("trade"); const values = shop().yours;
+    expect(values.find(i => i.id === selected.id)!.offer).not.toBe(values.find(i => i.id === normal.id)!.offer);
+    run(`trade sell #${selected.id}`); run("trade confirm for scrap");
+    expect(s.get(selected.id)).toBeUndefined(); expect(s.get(normal.id)).toBeDefined(); expect(balance(s, me, "scrap")).toBeGreaterThan(0);
+  });
+  it("requires explicit currencies, uses only those choices, and does not repeat a completed checkout", () => {
+    const { s, me, run, text, give, shop } = setup(); give("dollars", 1000); give("scrap", 100); const knife = give("knife");
+    run("trade"); run(`trade sell #${knife.id}`); run("trade buy #bandage");
+    expect(checkoutCommand(shop(), "", "scrap")).toBeUndefined(); expect(text("trade confirm")).toContain("Choose how to pay");
+    expect(s.get(knife.id)).toBeDefined(); const cash = balance(s, me, "usd"), scrap = balance(s, me, "scrap");
+    run(checkoutCommand(shop(), "scrap", "scrap")!);
+    expect(balance(s, me, "usd")).toBe(cash); expect(balance(s, me, "scrap")).not.toBe(scrap);
+    expect(s.countOf(me.id, "bandage")).toBe(1); run("trade confirm with scrap for scrap"); expect(s.countOf(me.id, "bandage")).toBe(1);
+  });
+  it("rejects invalid currencies before selling anything and retains unaffordable purchases", () => {
+    const { s, me, run, text, give, shop } = setup(); const knife = give("knife"); run("trade"); run(`trade sell #${knife.id}`);
+    expect(text("trade confirm for nonsense")).toContain("accepted currencies"); expect(s.get(knife.id)).toBeDefined();
+    run("trade clear"); run("trade buy #backpack"); run("trade confirm with usd"); expect(shop().buyCount).toBe(1); expect(s.countOf(me.id, "backpack")).toBe(0);
+  });
+  it("revalidates filled containers at checkout and keeps selected stacks to one sold unit", () => {
+    const { s, me, run, text, give } = setup(); const bag = give("backpack"); run("trade"); run(`trade sell #${bag.id}`);
+    const knife = give("knife"); run(`put #${knife.id} in #${bag.id}`);
+    expect(text("trade confirm for usd")).toContain("no longer empty"); expect(s.get(bag.id)).toBeDefined();
+    run("trade clear"); const stack = give("fasteners", 3); run(`trade sell #${stack.id}`); run("trade confirm for usd"); expect(stack.item!.qty).toBe(2); expect(s.countOf(me.id, "fasteners")).toBe(2);
+  });
+});
+
+describe("panel request gate", () => {
+  it("prevents double taps, stale reconnect actions and offline sends", () => {
+    const gate = new PanelGate(), sent: string[] = []; const send = (cmd: string) => { sent.push(cmd); return true; };
+    expect(gate.run(send, "stow all")).toBe(false); gate.connection(true); expect(gate.run(send, "stow all")).toBe(false);
+    gate.update(); expect(gate.run(send, "stow all")).toBe(true); expect(gate.run(send, "stow all")).toBe(false);
+    gate.update(); gate.connection(false); gate.connection(true); expect(gate.run(send, "stow all")).toBe(false);
+    gate.update(); expect(gate.run(send, "stow all")).toBe(true); expect(sent).toHaveLength(2);
+  });
+});

@@ -326,7 +326,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     let out: Out;
     if (query) {
       const item = s.get(query);
-      out = item ? base.wield(s, me, item.keywords[0] ?? item.name, ctx, "wield") : say("You aren't carrying that.", me);
+      out = item ? base.wield(s, me, `#${item.id}`, ctx, verb) : say("You aren't carrying that.", me);
     } else out = base.wield(s, me, args, ctx, verb);
     const after = me.equipment?.weapon;
     if (after && after !== before) {

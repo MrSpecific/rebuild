@@ -843,7 +843,11 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
 - **Trading** (`trade.ts`, NPC cart in `commands.ts`, `bargaining`): a trader window with a cart and running
   total (sells settle first, then buys); two-sided player trades where any change clears both acceptances and
   the swap is checked and done all at once; `give` to a player is an offer they `accept` or `decline`.
-  `status.trade` drives a self-contained panel in the client.
+  `status.trade` drives a self-contained panel in the client. The
+  [inventory and shop controls](INVENTORY-AND-SHOPS.md) use exact item identities,
+  responsive cards, bag and equipment metadata, and explicit checkout currencies.
+  Inventory buttons execute normal commands directly; shop changes build a cart
+  for confirmation. Unfulfilled purchases remain selected after partial checkout.
 - **Find-then-use**: crafting counts materials in your pack, worn bags and on the ground here, says how many
   you have and where to get more; commands that act on carried things pick a loose item up first.
   `test/chains.test.ts` runs the common chains end to end.
