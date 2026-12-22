@@ -46,6 +46,7 @@ import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, type QuestDef } from "./quests";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
+import { baseCommand, cacheHiddenFrom, claimStash, forceStash, stashLine, stashLock, unclaimStash } from "./bases";
 import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
@@ -122,7 +123,7 @@ function targetWords(args: string): { self: boolean; q: string } {
 
 /** Things a player can see in the room (not themselves). */
 function visible(s: AreaState, me: Entity): Entity[] {
-  return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now));
+  return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now) && !cacheHiddenFrom(s, me, e));
 }
 
 /** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
@@ -170,7 +171,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
       x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
       x.overland ? `${x.overland.hours}h on foot` : "",
       x.kind === "climb" ? "climb" : x.kind === "boat" ? "ferry" : "",
-      barrierOn(s, x) ? (mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
+      barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
     ].filter(Boolean);
     const extra = notes.length ? ` [${notes.join(", ")}]` : "";
     return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
@@ -180,7 +181,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
   const people = things.filter((e) => e.kind === "player");
   const npcs = things.filter((e) => e.kind === "npc");
   const items = things.filter((e) => e.kind === "item" && !isStructure(e));
-  if (lit) for (const l of structureLines(s)) lines.push(mk("desc", l));
+  if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
   const npcLines = new Map<string, { kind: Tag; n: number }>();
   for (const n of npcs) {
     const label = `${capitalize(listName(n))}${describeEntityState(s, n, now)}`;
@@ -313,7 +314,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
   const bar = barrierOn(s, exit);
   if (bar && !mayPass(s, me, bar.b)) {
-    if (inFight(s, me, now)) return say(`A barricade blocks the way ${dir}. No time to break it down now!`, me);
+    if (inFight(s, me, now)) return say(`${bar.b.door ? "A locked door" : "A barricade"} blocks the way ${dir}. No time to break it down now!`, me);
     return bash(s, me, exit, bar, now);
   }
   if (me.attrs?.searching) {
@@ -628,7 +629,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (off && off.loc.in === t.id) lines.push(`In the other hand: ${off.name}.`);
     if (ar) lines.push(`Wearing ${ar.name}.`);
   }
-  if (t.container?.group) lines.push(`Claimed by group "${t.container.group}".`);
+  if (t.container && stashLine(t, me)) lines.push(stashLine(t, me));
   if (t.weapon) {
     const w = { ...TEMPLATES[t.template ?? ""]?.weapon, ...t.weapon };
     const tr = weaponTraits(w, t);
@@ -1026,7 +1027,7 @@ const openClose: Handler = (s, me, args, _ctx, verb) => {
   if (!args.trim()) return ask(me, verb, `${capitalize(verb)} what?`);
   if (!c) return say(`You don't see "${args.trim()}" here.`, me);
   if (!c.container) return say(`You can't ${verb} ${c.name}.`, me);
-  if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
+  if (stashLock(c, me)) return say(stashLock(c, me)!, me);
   if (!!c.container.closed === !opening) return say(`${capitalize(c.name)} is already ${opening ? "open" : "closed"}.`, me);
   c.container.closed = !opening;
   s.touch(c);
@@ -1321,7 +1322,7 @@ const loot: Handler = (s, me, args, ctx) => {
   const source = s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
   if (!source) return say("You don't see that here.", me);
   if (source.container?.closed) return say(`${capitalize(source.name)} is closed. Open it first.`, me);
-  if (source.container?.group && source.container.group !== me.player?.group) return say("That container is locked to another group.", me);
+  if (source.container && stashLock(source, me)) return say(stashLock(source, me)!, me);
   if (!source.container && !(source.kind === "npc" && (!isAwake(source, ctx.now) || source.conditions?.bound))) return say("You can't loot that.", me);
   const items = s.contents(source.id).filter(e => e.kind === "item" && !e.fixed);
   if (!items.length) return say(`There's nothing to take from ${source.name}.`, me);
@@ -1446,8 +1447,8 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
     out.to(me.id, `You can't pick up ${item.name}.`);
     return false;
   }
-  if (from?.container?.group && from.container.group !== me.player?.group) {
-    out.to(me.id, `${capitalize(from.name)} is locked to group "${from.container.group}".`);
+  if (from?.container && stashLock(from, me)) {
+    out.to(me.id, stashLock(from, me)!);
     return false;
   }
   const need = item.item?.liftPeople ?? 1;
@@ -1607,7 +1608,7 @@ const put: Handler = (s, me, args, { now }) => {
   if (!c?.container) return say("You can't put things in that.", me);
   if (c.loc.in && c.loc.in !== me.id && gearHolding(s, me, c)) return say(`${capitalize(c.name)} is inside your gear; take it out first.`, me);
   if (c.container.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
-  if (c.container.group && c.container.group !== me.player?.group) return say(`${capitalize(c.name)} is locked to group "${c.container.group}".`, me);
+  if (stashLock(c, me)) return say(stashLock(c, me)!, me);
   const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id && i.loc.in === me.id && !isWorn(me, i) && !gearRefuses(c, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.armor) : [s.find(m[1]!, carriedBy(s, me).filter((i) => i.id !== c.id))].filter((x): x is Entity => !!x);
   if (!items.length) return say(m[1] === "all" ? `Nothing else of yours fits in ${c.name}.` : "You aren't carrying that.", me);
   const out = new Out();
@@ -2299,18 +2300,31 @@ const heel: Handler = (s, me, args, { now }, verb) => {
   return new Out().to(me.id, `${capitalize(t.name)} trots to your side. It'll follow you now ('stay' to leave it).`).room(`${capitalize(t.name)} falls in at ${me.name}'s heel.`, me.id);
 };
 
+/** 'claim crate [for me | for party]' locks a stash; 'claim base' / 'claim here' claims this room as a base (bases.ts). */
 const claim: Handler = (s, me, args, { now }) => {
-  const c = s.find(args.trim() || "locker", visible(s, me));
-  if (!c?.container || !c.fixed) return say("There's nothing like that to claim here.", me);
-  const g = me.player?.group;
-  if (!g) return say("Form a group first ('group invite <name>'); lockers are shared by a group.", me);
-  if (c.container.group && c.container.group !== g) return say(`${capitalize(c.name)} already belongs to group "${c.container.group}".`, me);
-  c.container.group = g;
-  s.touch(c);
-  return new Out().to(me.id, `You scratch your group's mark into ${c.name}. Only group "${g}" can open it now.`)
-    .room(`${me.name} claims ${c.name} for group "${g}".`, me.id)
-    .event({ type: "group", at: now, actor: me.id, target: c.id, text: `${me.name} claimed ${c.name} for ${g}` });
+  const a = args.trim();
+  const base = /^(?:(?:this\s+)?(?:base|place|room|here|spot))(?:\s+(.*))?$/i.exec(a);
+  if (base) return baseCommand(s, me, `claim ${base[1] ?? ""}`, now);
+  const m = /^(.*?)(?:\s+for\s+(.+))?$/i.exec(a)!;
+  const c = s.find(m[1]!.trim() || "locker", visible(s, me));
+  if (!c?.container || !c.fixed) return say("There's nothing like that to claim here. ('claim base' to claim this room as your base.)", me);
+  return claimStash(s, me, c, m[2] ?? "", now);
 };
+
+const unclaim: Handler = (s, me, args) => {
+  const c = s.find(args.trim() || "crate", visible(s, me));
+  if (!c?.container || !c.fixed) return say("There's nothing like that here.", me);
+  return unclaimStash(s, me, c);
+};
+
+/** 'force crate': pry a locked stash open. */
+const force: Handler = (s, me, args, { now }) => {
+  const c = s.find(args.trim().replace(/^open\s+/i, "") || "crate", visible(s, me));
+  if (!c?.container) return say(args.trim() ? `You don't see "${args.trim()}" here.` : "Force what open?", me);
+  return forceStash(s, me, c, now, inFight(s, me, now));
+};
+
+const base: Handler = (s, me, args, { now }) => baseCommand(s, me, args, now);
 
 // ---------- NPCs: talking, quests, trading, taming ----------
 
@@ -2804,7 +2818,7 @@ const craft: Handler = (s, me, args, { now }) => {
   if (r.station && !s.here().some((e) => e.template === r!.station)) {
     return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that. ('build ${r.station}': ${RECIPES.find((x) => x.makes === r!.station)?.desc ?? ""})`, me);
   }
-  const problem = structureProblem(s, r.makes, dir);
+  const problem = structureProblem(s, r.makes, dir, me);
   if (problem) return say(problem, me);
   const helpers = s.groupmatesHere(me);
   if ((r.people ?? 1) > helpers.length + 1) return say(`That takes ${r.people} people in your group working together.`, me);
@@ -3268,7 +3282,7 @@ export const COMMANDS: Record<string, Handler> = {
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
-  heel, come: heel, stay: heel, claim,
+  heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
   talk, ask: talk, accept, quests, quest: quests, journal: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
@@ -3591,7 +3605,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     if (m) {
       const from = s.find(m[2]!, [...here, ...held]);
       if (!from || (!from.container && !(from.kind === "npc" && (!isAwake(from, now) || from.conditions?.bound)))) return false;
-      if (from.container?.closed || from.container?.group && from.container.group !== me.player?.group) return false;
+      if (from.container?.closed || from.container && stashLock(from, me)) return false;
       pool = s.contents(from.id);
     }
     return matches(m ? m[1]! : query, pool).some(canTake);
@@ -3665,7 +3679,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
       const m = /^(.+?)\s+(?:(?:on|across|at|over|to|blocking)\s+)?(?:the\s+)?([a-z]+)(?:\s+(?:way|exit|door|side))?$/.exec(q);
       if (m && DIRS[m[2]!]) { recipe = findRecipe(m[1]!); dir = DIRS[m[2]!]; }
     }
-    if (!recipe || structureProblem(s, recipe.makes, dir) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
+    if (!recipe || structureProblem(s, recipe.makes, dir, me) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
     if (recipe.station && !s.here().some(e => e.template === recipe!.station)) return false;
     const needs = new Map<string, number>();
     for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);

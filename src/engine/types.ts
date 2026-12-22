@@ -372,8 +372,10 @@ export interface Container {
   capacity: number;
   /** Closed containers must be opened before taking or putting things. */
   closed?: boolean;
-  /** Stash containers can be locked to a group. */
+  /** Stash containers can be locked to a party (party id)... */
   group?: string;
+  /** ...or to one person (lower-case name; with a group too, either may open it). See bases.ts. */
+  owner?: string;
 }
 
 export interface Equipment {

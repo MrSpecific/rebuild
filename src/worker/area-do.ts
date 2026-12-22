@@ -22,9 +22,15 @@ import { areaDistanceKm } from "../engine/environment";
 import { ZONES, allAreas, buildsVersion, getArea, loadBuilds, neighbourNames } from "../world/world";
 import { isBuildCommand, parseBuild } from "../world/build-commands";
 import type { BuildOp } from "../world/builder";
+import { PLACE_KINDS, placeOf } from "../world/atlas";
+import { setPlaceInfo } from "../engine/bases";
 
-// Routes to bookmarks need the whole map.
+// Routes to bookmarks need the whole map; bases need to know how big their place may grow.
 setWorldLookup(getArea);
+setPlaceInfo((room) => {
+  const place = placeOf(room);
+  return place ? { rooms: place.rooms.length, maxRooms: PLACE_KINDS[place.kind].maxRooms, label: PLACE_KINDS[place.kind].label } : undefined;
+});
 import { validateWorld } from "../world/validate";
 import { areaStub, gameNow, isAdmin, setup, worldStub, type Env, type ServerMsg } from "./shared";
 import { TEMPLATES } from "../engine/content";
@@ -312,7 +318,10 @@ export class AreaDO extends DurableObject<Env> {
         if (res.ok) {
           await this.syncBuilds(true);
           if (r.player) reply(r.player, `(The world grows: ${res.made}.)`);
-        } else console.log(`build refused: ${res.error}`);
+        } else {
+          console.log(`build refused: ${res.error}`);
+          if (r.player && r.by !== "gm") reply(r.player, `(That couldn't be built after all: ${res.error})`);
+        }
         break;
       }
       case "noise":

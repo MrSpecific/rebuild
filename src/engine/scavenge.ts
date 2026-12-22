@@ -11,6 +11,7 @@
  * The roll: d20 + wits + 1 per groupmate here + familiarity with the place (up to +3) + bonuses,
  * against easy 6 / medium 13 / hard 18. Dark places need a light (or take -4).
  */
+import { spotCaches } from "./bases";
 import { HOUR } from "./config";
 import { CLOTHING, BODY_ARMOR, COMPONENTS } from "./expedition-gear";
 import { TEMPLATES } from "./content";
@@ -286,6 +287,8 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     out.to(me.id, empty ? "This place has been picked clean. It'll be worth another look in a while." : `You search${help ? " together" : ""} but turn up nothing useful.${dark}`);
   }
   if (finds.length) offerLoot(s, me, finds, out, "Search finds");
+  // A good look around can turn up somebody's hidden cache.
+  out.merge(spotCaches(s, me, !!opts.careful));
   return out;
 }
 
