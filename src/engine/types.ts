@@ -518,6 +518,11 @@ export interface Relationship {
   /** They were already hostile when the other first struck: self-defence, not violence. */
   theyStarted?: boolean;
   lastGiftAt?: number;
+  /** Conversations (conversation.ts): how many, when, what they've told them, and the place they last sent them to. */
+  talk?: { times: number; last: number; told: string[]; sentTo?: { id: AreaId; name: string } };
+  /** Talked out of attacking until this game time, and when that was last tried. */
+  truceUntil?: number;
+  parleyAt?: number;
   memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw" | "deal"; text: string; delta: number }[];
 }
 

@@ -21,7 +21,7 @@ import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillsText } from "./progression";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
 import { dayCycle } from "./daylight";
-import { attitudeOf, onAssault, receiveGift, refusingGifts, relationshipLine, rememberConversation } from "./relationships";
+import { attitudeOf, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
@@ -32,10 +32,11 @@ import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
-import { characterFor, choose, discuss, hasFlag, questReward, showNode, type DialogState } from "./dialog";
+import { characterFor, discuss, hasFlag, questReward, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
+import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
 import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
-import { feel, mindLine, moodWord, onHurt, setGoal } from "./minds";
+import { feel, moodWord, onHurt, setGoal } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
@@ -1364,14 +1365,17 @@ const refill: Handler = (s, me, args, { now }) => {
     .event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} refilled ${item.name}` });
 };
 
-const sayCmd: Handler = (s, me, args, { now }) => {
+const sayCmd: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
   const text = args.trim();
   if (!text) return ask(me, "say", "Say what?");
-  return new Out()
+  const out = new Out()
     .to(me.id, `You say, ${mk("say", `"${text}"`)}`)
     .room(`${mk("player", me.name)} says, ${mk("say", `"${text}"`)}`, me.id)
-    .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` })
-    .merge(replyToSay(s, me, text, now));
+    .event({ type: "say", at: now, actor: me.id, text: `${me.name} said "${text}"` });
+  const answer = hear(s, me, text, now, true);
+  if (!answer) return out.merge(replyToSay(s, me, text, now));
+  return out.merge("run" in answer ? runCommand(s, me, answer.run, ctx) : aloud(answer, me));
 };
 
 const emote: Handler = (s, me, args, { now }) => {
@@ -1401,9 +1405,12 @@ const shout: Handler = (s, me, args, { now, realNow }) => {
   return out;
 };
 
-const tell: Handler = (s, me, args) => {
+const tell: Handler = (s, me, args, ctx) => {
   const m = /^(\S+)\s+(.+)$/.exec(args.trim());
   if (!m) return say("Tell whom? 'tell <name> <message>' (works anywhere, if they're online; otherwise use 'mail')", me);
+  // Someone standing right here who isn't a player: just talk to them.
+  const npc = s.playerByName(m[1]!) ? undefined : s.find(m[1]!, visible(s, me).filter((e) => e.npc && isPerson(e)));
+  if (npc) return sayCmd(s, me, `${m[2]!}, ${npc.keywords[0]}`, ctx, "say");
   const out = new Out();
   out.host.push({ type: "tell", from: me.name, to: m[1]!, text: m[2]! });
   return out;
@@ -2331,7 +2338,8 @@ const base: Handler = (s, me, args, { now }) => baseCommand(s, me, args, now);
 const talk: Handler = (s, me, args, ctx) => {
   const { now } = ctx;
   const people = visible(s, me).filter((e) => e.kind === "npc");
-  const question = /^(.*?)\babout(?:\s+(.*))?$/i.exec(args.trim());
+  const question = /^(.*?)\babout(?:\s+(.*))?$/i.exec(args.trim())
+    ?? /^(\S+?)\s+((?:who|what|where|why|how|when|if|for)\b.*)$/i.exec(args.trim());
   let target = (question ? question[1]! : args).trim().replace(/^(?:to|with)\s+/i, "");
   const topic = question ? question[2]?.trim().replace(/[.!?]+$/, "") ?? "" : undefined;
   if (!target && topic !== undefined) {
@@ -2343,7 +2351,7 @@ const talk: Handler = (s, me, args, ctx) => {
   if (!t || (sc && matchTier(sc, target) > matchTier(t, target))) {
     if (sc) {
       const c = characterFor(CHARACTERS, sc);
-      if (topic !== undefined) return discuss(s, me, sc, topic, c);
+      if (topic !== undefined) return carryOn(s, me, discuss(s, me, sc, topic, c), c, undefined);
       if (c) return showNode(s, me, c, undefined, c.start);
       delete (me.attrs ??= {}).dialog;
       s.touch(me);
@@ -2360,54 +2368,30 @@ const talk: Handler = (s, me, args, ctx) => {
       ? `${capitalize(t.name)} perks up at your voice. Try 'heel ${t.keywords[0]}' or 'stay ${t.keywords[0]}'.`
       : `${capitalize(t.name)} ${t.npc?.role === "predator" ? "watches you warily" : "pauses to listen"}, but can't answer in words.`, me);
   }
-  if (refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
-  rememberConversation(s, t, me, now);
+  // Someone who turned on you unprovoked can still be talked down.
+  const unprovoked = t.npc?.temper === "aggressive" && relationship(t, me)?.lastAttackedAt === undefined;
+  if (refusingGifts(t, me, now) && !unprovoked) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
   const character = characterFor(CHARACTERS, t);
   if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
-  if (topic !== undefined) return discuss(s, me, t, topic, character, now);
+  if (topic !== undefined && !character && !topicIsBusiness(topic)) {
+    const answer = askPerson(s, me, t, topic, now);
+    return "run" in answer ? runCommand(s, me, answer.run, ctx) : answer;
+  }
+  if (!character && topic === undefined) return talkWith(s, me, t, now);
+  rememberConversation(s, t, me, now);
+  if (topic !== undefined) return carryOn(s, me, discuss(s, me, t, topic, character, now), character, t);
   if (character) {
     if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
     return showNode(s, me, character, t, character.start);
   }
-  delete (me.attrs ??= {}).dialog;
-  s.touch(me);
-  const out = new Out();
-  const log = questLog(me);
-  const qids = (t.attrs?.quests as string[] | undefined) ?? [];
-  // Turn in anything finished.
-  for (const id of qids) {
-    const def = s.quests[id];
-    const prog = log[id];
-    if (!def || !prog || prog.done) continue;
-    if (objectivesMet(def, prog, (tpl) => s.countOf(me.id, tpl))) {
-      for (const o of def.objectives) if (o.type === "collect") s.consume(me.id, o.template, o.count);
-      prog.done = true;
-      s.touch(me);
-      out.to(me.id, def.complete);
-      out.merge(questReward(s, me, def, now));
-      return out;
-    }
-    out.to(me.id, questStatus(def, prog, (tpl) => s.countOf(me.id, tpl)).join("\n"));
-    return out;
-  }
-  // Offer the next available quest.
-  for (const id of qids) {
-    const def = s.quests[id];
-    if (def && canOffer(def, me)) {
-      (me.attrs ??= {}).offered = id;
-      s.touch(me);
-      return out.to(me.id, `${def.offer}\n(Type 'accept' to take on "${def.title}".)`);
-    }
-  }
-  const lines = [...new Set([...(t.npc?.talk ?? []), ...(TEMPLATES[t.template ?? ""]?.npc?.talk ?? [])])];
-  const mood = `${mindLine(s, t, now)} ${relationshipLine(t, me)}`;
-  const servicesNote = serviceHint(t);
-  if (servicesNote) out.to(me.id, servicesNote);
-  if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
-  if (lines?.length) return out.to(me.id, `${mood ? mood + "\n" : ""}${capitalize(t.name)} says: ${varyLine(s, me, `talk:${t.id}`, lines)}`);
-  return out.to(me.id, mood || `${capitalize(t.name)} has nothing to say to you.`);
+  return new Out();
 };
 
+/** After a question in the middle of an authored conversation, the replies are still there to pick. */
+function carryOn(s: AreaState, me: Entity, out: Out, c: CharacterDef | undefined, npc: Entity | undefined): Out {
+  const state = me.attrs?.dialog as DialogState | undefined;
+  return c && state?.char === c.id && !out.host.length ? out.merge(showNode(s, me, c, npc, state.node, true)) : out;
+}
 
 const accept: Handler = (s, me, _a, { now, realNow }) => {
   if (giftFor(s, me, realNow)) return answerGift(s, me, true, realNow, now);
@@ -3710,8 +3694,12 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // In a conversation, a number picks an answer.
   if (me.attrs?.dialog) {
     const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
-    if (m) return choose(s, me, CHARACTERS, Number(m[1]), ctx.now);
-    if (/^(bye|goodbye|farewell|leave conversation)$/i.test(input)) return choose(s, me, CHARACTERS, 0, ctx.now);
+    const n = m ? Number(m[1]) : /^(bye|goodbye|farewell|leave conversation)$/i.test(input) ? 0 : undefined;
+    if (n !== undefined) {
+      const picked = chooseReply(s, me, n, ctx.now);
+      if (!("run" in picked)) return picked;
+      input = picked.run;
+    }
   } else if (me.attrs?.menu && /^\d+\.?$/.test(input)) {
     // A number picks from the menu last shown.
     const cmd = pickFromMenu(me, Number(input.replace(".", "")));
@@ -3734,6 +3722,10 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     // An answer, not a new command (self words like "me" always count as an answer).
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
   }
+  // Plain questions and answers go to whoever you're talking to.
+  const heard = canAct(s, me, ctx.now) ? undefined : hear(s, me, input, ctx.now);
+  if (heard && !("run" in heard)) { reveal(s, me); return heard; }
+  if (heard) input = heard.run;
   if (input.startsWith("@")) {
     if (!ctx.admin) return say("You don't have admin powers.", me);
     return runAdmin(s, me, input, { now: ctx.now, areaIds: ctx.admin.areaIds, check: ctx.admin.check });

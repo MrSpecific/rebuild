@@ -510,7 +510,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     const remembered = state.here().filter((p) => relationship(npc, p)?.lastAttackedAt !== undefined && attitudeOf(npc, p) === "hostile" && valid(p));
     target = remembered[0];
     if (!target && npc.npc.temper === "aggressive") {
-      const players = state.onlinePlayers().filter((p) => attitudeOf(npc, p) !== "friendly" && valid(p) && isAwake(p, now));
+      const players = state.onlinePlayers().filter((p) => attitudeOf(npc, p) !== "friendly" && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p) && isAwake(p, now));
       // Mood matters: a cheerful raider might let you pass; a furious one won't.
       const mood = npc.npc.mind?.mood ?? 0;
       const need = cfg.combat.npcAggroRoll + (mood > 40 ? 4 : mood < -40 ? -3 : 0);

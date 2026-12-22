@@ -815,6 +815,23 @@ flags, which conversations and exits read.
 - Trust runs -10 to 10.
 - The game master can steer NPCs only through `npc_goal` and `npc_mood`; it is still not built.
 
+### Talking to anyone (src/engine/conversation.ts, src/engine/voices.ts)
+
+People without an authored tree get a conversation built from what's true about them: their history
+in the first person, one of five steady voices, what they need today (`bring` makes a real promise
+in deals.ts), and news from their own memories, the area and the nearby map. Replies change as you
+talk. `Relationship.talk` keeps what they've told you and where they last sent you, so they notice
+repeats and ask how it went. Harder subjects wait until they know you.
+
+Players can type instead of picking a number: `hear()` maps plain questions to a meaning
+(`MEANINGS`), an authored reply, or local knowledge. The rest goes to the game master with the last
+few lines, the speaker's voice and their real backstory (secrets only once earned). With other
+players in the room, NPCs only answer when spoken to by name or already in conversation.
+
+Aggressive people can be talked down before or during an unprovoked attack: explain yourself (wits),
+threaten (strength, friends help) or pay a toll. Success is an hour's truce (game time), broken if
+you attack; failure starts the fight. Tuning is in `PARLEY` and `TALK_RULES`.
+
 ## 12e. Living in the world: following, parties, bags, writing, fire, building, wear, trading
 
 All of these are pure engine modules with tests; tunables are in `config.ts` under the named key.

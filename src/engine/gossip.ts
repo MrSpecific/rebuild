@@ -16,9 +16,10 @@ import { TEMPLATES } from "./content";
 import { lookupArea, findRoute } from "./bookmarks";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
-import { varyLine } from "./narration";
+import { maybeLine, varyLine } from "./narration";
 import { followUp, promiseFromSay } from "./deals";
 import { attitudeOf, noticeStranger, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
+import { voiceOf } from "./voices";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
 
@@ -103,20 +104,16 @@ function placeNotes(a: AreaDef): string[] {
   return notes;
 }
 
-type Voice = { open: string[]; close: string[] };
-const VOICES: Record<"friendly" | "neutral" | "hostile", Voice> = {
-  friendly: { open: ["For you? Sure.", "Glad you asked.", "Listen,", "Here's what I know."], close: ["Watch yourself out there.", "Tell them I sent you.", "Come back in one piece.", ""] },
-  neutral: { open: ["Hm.", "Well,", "Last I heard,", ""], close: ["", "That's all I know.", "Don't say I never helped."] },
-  hostile: { open: [], close: [] },
-};
-
-function speak(s: AreaState, npc: Entity, p: Entity, key: string, body: string): string {
-  const voice = VOICES[attitudeOf(npc, p)];
-  const open = voice.open.length ? varyLine(s, p, `gossip-open:${npc.id}`, voice.open) : "";
-  const close = voice.close.length ? varyLine(s, p, `gossip-close:${npc.id}:${key}`, voice.close) : "";
-  const text = open.endsWith(",") && /^(You|Try|Stay|Around|There|Right|Can't|It's|Don't|Honestly|Good|Keep)\b/.test(body) ? `${open} ${body[0]!.toLowerCase()}${body.slice(1)}` : [open, body].filter(Boolean).join(" ");
-  return `${mk("friendly", capitalize(npc.name))}: "${[text, close].filter(Boolean).join(" ")}"`;
+function speak(s: AreaState, npc: Entity, p: Entity, body: string): string {
+  const voice = voiceOf(npc);
+  const open = maybeLine(s, p, `gossip-open:${npc.id}`, attitudeOf(npc, p) === "friendly" ? voice.warm : voice.open);
+  const close = maybeLine(s, p, `gossip-close:${npc.id}`, voice.close);
+  const text = /[^.!?]$/.test(open) && !/^I\b/.test(body) && /^(You|Try|Stay|Around|There|Right|Can't|It's|Don't|Honestly|Good|Keep)\b/.test(body) ? `${open} ${body[0]!.toLowerCase()}${body.slice(1)}` : [open.replace(/,$/, "."), body].filter(Boolean).join(" ");
+  return `${mk(attitudeOf(npc, p) === "hostile" ? "hostile" : "friendly", capitalize(npc.name))}: "${[text, close].filter(Boolean).join(" ")}"`;
 }
+
+/** What someone told the player: which subject it was, and the place they were sent to, if any. */
+export type Gossip = Out & { about?: string; sentTo?: { id: string; name: string } };
 
 /** Topics anyone local can be asked about, for the "You can ask about" hint. */
 export const GOSSIP_LABELS = [...SUBJECTS.filter((x) => x.id !== "fire").map((x) => x.label), "places nearby", "people here", "deals"];
@@ -125,11 +122,18 @@ export const GOSSIP_LABELS = [...SUBJECTS.filter((x) => x.id !== "fire").map((x)
  * Answer a question from local knowledge, or undefined if this person can't.
  * A hostile speaker won't help; a friendly one tells you more.
  */
-export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string, now: number): Out | undefined {
+export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string, now: number): Gossip | undefined {
   if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc)) return undefined;
   const q = words(topic);
   if (!q.length) return undefined;
-  const out = new Out();
+  const out: Gossip = new Out();
+  /** An answer, noting what it was about so they remember telling you. */
+  const tell = (key: string, body: string, sentTo?: AreaDef): Gossip => {
+    out.about = key;
+    if (sentTo) out.sentTo = { id: sentTo.id, name: sentTo.name };
+    out.to(p.id, speak(s, npc, p, body));
+    return out;
+  };
   const attitude = attitudeOf(npc, p);
   const name = capitalize(npc.name);
   const refuse = () => out.to(p.id, `${name} ${varyLine(s, p, `gossip-refuse:${npc.id}`, ["looks away and says nothing.", "shakes their head. \"Not telling you anything.\"", "folds their arms. \"Ask someone who likes you.\""])}`);
@@ -139,11 +143,11 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   const person = others.find((e) => q.some((w) => e.keywords.includes(w) || e.name.toLowerCase() === w));
   if (person) {
     if (attitude === "hostile") return refuse();
-    return out.to(p.id, speak(s, npc, p, `person:${person.id}`, opinionLine(npc, person)));
+    return tell(`person:${person.id}`, opinionLine(npc, person));
   }
   if (q.some((w) => ["me", "myself"].includes(w))) {
     if (attitude === "hostile") return out.to(p.id, `${name} glares at you. "I know enough."`);
-    return out.to(p.id, speak(s, npc, p, "me", opinionLine(npc, p, true)));
+    return out.to(p.id, speak(s, npc, p, opinionLine(npc, p, true)));
   }
 
   const near = nearbyAreas(s.area.id);
@@ -158,13 +162,13 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
     if (attitude === "hostile") return refuse();
     const notes = placeNotes(place.area);
     const extra = attitude === "friendly" && notes.length ? ` There's ${notes.join(", ")} there.` : notes.includes("trouble") ? " Mind yourself, there's trouble there." : "";
-    return out.to(p.id, speak(s, npc, p, `place:${place.area.id}`, `${place.area.name}? ${capitalize(way(place.steps))}. ${gist(place.area)}${extra}`));
+    return tell(`place:${place.area.id}`, `${place.area.name}? ${capitalize(way(place.steps))}. ${gist(place.area)}${extra}`, place.area);
   }
   if (!subject && (q.some((w) => ["places", "around", "nearby", "directions", "area", "neighborhood", "neighbourhood", "map", "roads", "way"].includes(w)))) {
     if (attitude === "hostile") return refuse();
     const list = near.slice(0, attitude === "friendly" ? 5 : 3).map((n) => `${n.area.name} (${n.steps.join(", ")})`);
-    if (!list.length) return out.to(p.id, speak(s, npc, p, "places", "There's nothing out there but road."));
-    return out.to(p.id, speak(s, npc, p, "places", `Around here there's ${list.join("; ")}.`));
+    if (!list.length) return out.to(p.id, speak(s, npc, p, "There's nothing out there but road."));
+    return tell("places", `Around here there's ${list.join("; ")}.`);
   }
 
   // A subject?
@@ -181,12 +185,19 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
       : `Try ${n.area.name}, ${way(n.steps)}.`);
   }
   if (!lines.length) lines.push(subject.id === "danger" ? "It's been quiet, near as I can tell. Doesn't last." : `Can't think of anywhere close for ${subject.label}. You'll have to look further out.`);
-  if (attitude === "neutral" && found.length > share) lines.push("There's more, but I don't know you that well.");
-  return out.to(p.id, speak(s, npc, p, `subject:${subject.id}`, lines.join(" ")));
+  // Said once, not after every answer.
+  if (attitude === "neutral" && found.length > share && !relationship(npc, p)?.talk?.told.some((x) => SUBJECTS.some((y) => y.id === x))) lines.push("There's more, but I don't know you that well.");
+  return tell(subject.id, lines.join(" "), subject.id === "danger" ? undefined : found[0]?.area);
 }
 
 /** What one person thinks of another, in their own words. */
-function opinionLine(npc: Entity, other: Entity, self = false): string {
+/** The nearest place with trouble in it, for rumours. */
+export function troubleNear(s: AreaState): string | undefined {
+  const danger = SUBJECTS.find((x) => x.id === "danger")!;
+  return nearbyAreas(s.area.id).find((n) => danger.has(n.area))?.area.name;
+}
+
+export function opinionLine(npc: Entity, other: Entity, self = false): string {
   const rel = relationship(npc, other);
   const o = opinionOf(npc, other);
   const who = self ? "you" : other.name;

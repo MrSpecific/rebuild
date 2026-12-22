@@ -260,7 +260,7 @@ describe("service availability and discovery", () => {
 
   it("discovers services through talk, inspect, list, help and relevant autocomplete, including saved NPCs", () => {
     const { s, me, npc, run, worn } = setup(); const item = worn(); delete npc.attrs!.services;
-    expect(run("talk mechanic")).toContain("Services:");
+    expect(run("talk mechanic")).toContain("What work do you do?");
     expect(run("inspect mechanic")).toContain("Services:");
     expect(run("list")).toContain("Services:");
     expect(run("help services")).toContain("specialists");

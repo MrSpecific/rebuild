@@ -9,6 +9,9 @@ import type { Ability, Entity, GameEvent, GoalKind, Skill } from "./types";
 import { GOALS, describeMind, feel, setGoal } from "./minds";
 import { knockOut } from "./combat";
 import { TEMPLATES } from "./content";
+import { CHARACTERS } from "./characters";
+import { characterFor, logTalk, type DialogState } from "./dialog";
+import { voiceOf } from "./voices";
 import { dealsForGm, makeDeal } from "./deals";
 import { tuneItem } from "./freecraft";
 import { HOUR, MINUTE } from "./config";
@@ -79,7 +82,7 @@ export interface GmRequest {
   /** Compact context: the area, who and what is here, recent events. */
   context: {
     area: { id: string; name: string; desc: string; tags: string[]; ways?: string[] };
-    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[]; known_for?: string[] };
+    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[]; known_for?: string[]; conversation?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
     weather?: string;
@@ -139,6 +142,15 @@ function stateWords(e: Entity, now: number): string {
 
 const MAX_ENTITIES = 40;
 
+/** Their history and how they speak: written by hand for some, generated for the rest. */
+function whoTheyAre(e: Entity, actor: Entity): { backstory: unknown; voice?: string } {
+  const c = characterFor(CHARACTERS, e);
+  if (!c) return { backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
+  // Secrets stay out until this player has earned them.
+  const trust = ((actor.attrs?.trust as Record<string, number> | undefined) ?? {})[c.id] ?? 0;
+  return { backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
+}
+
 export function gmContext(state: AreaState, actor: Entity, text: string, recent: GameEvent[], now = actor.updatedAt): GmRequest {
   const carried = state.contents(actor.id).slice(0, 30).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty }));
   const others = state.here().filter((e) => e.id !== actor.id && (e.kind !== "player" || e.player?.online)).slice(0, MAX_ENTITIES);
@@ -157,6 +169,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         conditions: stateWords(actor, now),
         carried,
         known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => d.text) : undefined,
+        conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,
       },
       entities: others.map((e) => {
         const holds = e.kind === "item" ? undefined : state.contents(e.id).slice(0, 8).map((c) => `${c.id}:${c.name}`);
@@ -166,7 +179,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
           kind: e.kind,
           state: stateWords(e, now),
           holds: holds?.length ? holds : undefined,
-          mind: e.kind === "npc" && e.npc ? { ...describeMind(state, e, now), backstory: e.attrs?.backstory, deals_with_actor: dealsForGm(e, actor, now) } : undefined,
+          mind: e.kind === "npc" && e.npc ? { ...describeMind(state, e, now), ...whoTheyAre(e, actor), deals_with_actor: dealsForGm(e, actor, now) } : undefined,
         };
       }),
       recent: recent.slice(-20),
@@ -290,7 +303,7 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         const text = cleanText(fx.text, 700);
         if (!text) return "empty narration";
         if (fx.to === "room" || !actor) out.room(text);
-        else out.to(actor.id, text);
+        else { out.to(actor.id, text); logTalk(actor, text); }
         narrated = true;
         return undefined;
       }

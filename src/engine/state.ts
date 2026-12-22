@@ -575,6 +575,12 @@ export class Out implements Outcome {
     return this;
   }
 
+  /** Like to(), but shown before everything else. */
+  prepend(id: EntityId, text: string): this {
+    this.messages.unshift({ to: [id], text });
+    return this;
+  }
+
   room(text: string, ...except: (EntityId | undefined)[]): this {
     this.messages.push({ to: "room", except: except.filter((x): x is string => !!x), text });
     return this;

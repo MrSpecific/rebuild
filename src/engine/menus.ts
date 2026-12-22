@@ -29,7 +29,8 @@ export function showMenu(me: Entity, menu: Menu): string {
   // A menu replaces any conversation in progress (numbers now pick from the menu).
   delete me.attrs.dialog;
   const lines = options.map((o, i) => `  ${mk("opt", `${i + 1}) ${o.label}`)}`);
-  return [menu.title, ...lines, mk("note", menu.hint ?? "Type a number, or say what you want to do.")].join("\n");
+  const hint = menu.hint ?? "Type a number, or say what you want to do.";
+  return [menu.title, ...lines, ...(hint ? [mk("note", hint)] : [])].join("\n");
 }
 
 /** The command for a number picked from the player's open menu (and close it). */

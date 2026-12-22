@@ -76,6 +76,7 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   const entry = remember(s, npc, by, now, "attack", `${by.name} attacked me`, delta);
   if (entry.lastAttackedAt === undefined || now - entry.lastAttackedAt > SOCIAL_RULES.grudgeTime) entry.theyStarted = wasHostile;
   entry.lastAttackedAt = now;
+  delete entry.truceUntil; // So much for leaving each other be.
   m.reaction = { target: by.id, kind, until: now + SOCIAL_RULES.reactionTime };
   m.goal = undefined;
   if (isAwake(npc, now)) (npc.attrs ??= {}).target = by.id;
@@ -172,7 +173,11 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
 }
 
 export function rememberConversation(s: AreaState, npc: Entity, other: Entity, now: number): void {
-  if (npc.npc) remember(s, npc, other, now, "conversation", `talked with ${other.name}`, 0);
+  if (!npc.npc) return;
+  // One conversation memory at a time, so a long chat can't crowd out a gift or an attack.
+  const rel = relationship(npc, other);
+  if (rel) rel.memories = rel.memories.filter((m) => m.kind !== "conversation");
+  remember(s, npc, other, now, "conversation", `talked with ${other.name}`, 0);
 }
 
 /** Gentle contact is remembered separately from gifts or assaults. */

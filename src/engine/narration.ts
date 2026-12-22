@@ -24,6 +24,12 @@ export function varyLine(s: AreaState, owner: Entity, key: string, options: read
   return line;
 }
 
+/** Like varyLine, but an empty option means saying nothing (and several of them make it rarer). */
+export function maybeLine(s: AreaState, owner: Entity, key: string, options: readonly string[]): string {
+  const line = varyLine(s, owner, key, options.map((x, i) => x || `-${i}`));
+  return /^-\d+$/.test(line) ? "" : line;
+}
+
 /** Optional NPC flavour: paced per speaker and room, with room-wide exact duplicate suppression. */
 export function ambientAction(s: AreaState, npc: Entity, actions: readonly string[], realNow: number, other?: Entity): string | undefined {
   const mind = npc.npc?.mind;

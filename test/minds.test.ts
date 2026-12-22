@@ -101,7 +101,7 @@ describe("NPC minds", () => {
     const o = handle(s, a.id, `give jerky to ${sv.keywords[0]}`, { now: T0, realNow: T0 });
     expect(sv.npc!.mind!.mood).toBeGreaterThan(before);
     expect(text(o)).toMatch(/seems (content|cheerful|calm)/);
-    expect(text(handle(s, a.id, `talk to ${sv.keywords[0]}`, { now: T0, realNow: T0 }))).toMatch(/seems \w+/);
+    expect(text(handle(s, a.id, `talk to ${sv.keywords[0]}`, { now: T0, realNow: T0 }))).toMatch(/\((content|cheerful|calm)\): "/);
   });
 
   it("raiders don't wander into safe areas", () => {

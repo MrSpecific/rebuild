@@ -200,13 +200,12 @@ export function describeMind(state: AreaState, npc: Entity, now: number): Record
   };
 }
 
-/** What talking to an NPC adds: how they seem, and what they're up to. */
-export function mindLine(state: AreaState, npc: Entity, now: number): string {
-  if (!npc.npc || !isPerson(npc)) return "";
+/** What someone says they're up to just now. */
+export function doingLine(state: AreaState, npc: Entity, now: number): string | undefined {
+  if (!npc.npc || !isPerson(npc)) return undefined;
   const m = ensureMind(state, npc, now);
   const options = m.goal ? GOAL_SAYS[m.goal.kind] : undefined;
-  const says = options ? varyLine(state, npc, `goal:${m.goal!.kind}`, options) : undefined;
-  return `${capitalize(npc.name)} seems ${moodWord(m.mood)}.${says ? ` ${says}` : ""}`;
+  return options ? varyLine(state, npc, `goal:${m.goal!.kind}`, options) : undefined;
 }
 
 function isPerson(npc: Entity): boolean {

@@ -69,7 +69,7 @@ function person(p: Person): CharacterDef {
   const branches = p.quests.map(([id, lines]) => questBranch(id, lines));
   const chatNodes: Record<string, DialogNode> = {};
   const chatOptions: DialogOption[] = p.chat.map(([ask, answer], i) => {
-    chatNodes[`chat${i}`] = { says: [answer], options: [{ text: "Thanks.", to: "hello", do: [{ trust: 1 }] }, { text: "Goodbye." }] };
+    chatNodes[`chat${i}`] = { says: [answer], options: [{ text: "Thanks.", to: "hello", do: [{ trust: 1 }] }] };
     return { text: ask, to: `chat${i}` };
   });
   return {
@@ -78,7 +78,7 @@ function person(p: Person): CharacterDef {
     appliesTo: { templates: p.templates },
     voice: p.voice,
     backstory: p.backstory,
-    topics: p.topics,
+    topics: [{ keywords: ["yourself", "history", "past", "story"], says: [p.past] }, ...(p.topics ?? [])],
     start: "hello",
     nodes: {
       hello: {
@@ -88,7 +88,6 @@ function person(p: Person): CharacterDef {
           ...branches.flatMap((b) => b.options),
           ...chatOptions,
           { text: p.pastAsk, to: "past", do: [{ trust: 1 }] },
-          { text: "Goodbye." },
         ],
       },
       past: {

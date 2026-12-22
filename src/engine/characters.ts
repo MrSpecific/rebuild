@@ -18,6 +18,11 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     appliesTo: { templates: ["mara"] },
     voice: "Practical, dry, short sentences. Engineer's humour. Calls everyone 'friend' when she's tired.",
     topics: [
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Twenty years at the municipal water plant. Then one winter keeping this pump alive with parts off a fire engine. That's the whole story. The rest is plumbing.\""] },
+      { keywords: ["jonah", "brother"], when: { flag: "heard_of_jonah" }, says: ["\"He went with the river convoy. They never found him. That's not the same as dead.\""] },
+      { keywords: ["jonah", "brother"], says: ["Her hands stop moving. \"Who told you about Jonah?\""] },
+      { keywords: ["tom"], says: ["\"Tom? Stubborn as a rusted valve. I'd trust him with my life. Don't tell him.\""] },
+      { keywords: ["needs", "plans"], says: ["\"Clean water for everybody in this camp. A real filter. And one quiet week.\""] },
       { keywords: ["water", "pump", "repairs"], when: { world_flag: "camp_pump_oiled" }, says: ["\"Someone finally greased those bearings. Hear the difference? The rain barrels here are for drinking; the cellar pump still needs a proper filter.\""] },
       { keywords: ["water", "pump", "repairs"], says: ["\"Drink from the rain barrels here. Down in the cellar, the pump bearings need oil. An oil can or a bit of cooking fat would do; 'oil pump' when you're down there.\""] },
       { keywords: ["work", "rats", "filter"], says: ["\"Rats first, then clean water. Talk to me and we'll work out what needs doing next. Bring a friend for the filter; it takes two pairs of hands.\""] },
@@ -101,6 +106,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     appliesTo: { templates: ["old_tom"] },
     voice: "Gruff ex-cop. Few words, lots of spitting. Kind underneath and hates that anyone might notice.",
     topics: [
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Deputy. Thirty years. Walked folks out of the county seat while it burned. Took a bullet in the hip for the trouble.\" He spits. \"Now I'm a gate.\""] },
+      { keywords: ["mara"], says: ["\"Mara keeps the water running, so she keeps us running. Argues like a lawyer.\" He almost smiles."] },
+      { keywords: ["daughter", "stilt village"], says: ["He looks south a while before he answers. \"My girl lives out there, on the stilts. They've gone quiet.\""] },
+      { keywords: ["needs", "plans"], says: ["\"The Rust Gang gone. Word from the other settlements. And a camp that outlasts me.\""] },
       { keywords: ["bell", "chapel"], when: { world_flag: "chapel_bell_repaired" }, says: ["\"Heard someone got the chapel bell working. A sound that carries is worth something. Ring it from the tower when you need the chapel's attention.\""] },
       { keywords: ["bell", "chapel"], says: ["\"Chapel's west. List of the missing by the door. Bell upstairs has no clapper; a length of pipe might make it speak again.\""] },
       { keywords: ["raiders", "rust gang", "danger"], says: ["\"East down Main Street, then the overpass. That's their patch. Take company. You can subdue one instead of killing them, but don't count on a friendly welcome.\""] },
@@ -169,6 +178,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     appliesTo: { scenery: "ferryman" },
     voice: "Loud, cheerful, a market crier. Talks about fish as if they were people.",
     topics: [
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Fishing guide! Best on the river! Took dentists out after sturgeon. The sturgeon had better manners. Now I carry people, and the fish come along for company.\""] },
+      { keywords: ["needs", "plans"], says: ["\"New nets! A crew I can trust! And somebody to have a word with those dogs on the bridge.\""] },
       { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], when: { flag: "ferry_pass" }, says: ["\"For you? Free passage south to the marshes. You fixed my nets; I remember.\""] },
       { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], says: ["\"South by ferry, fare worth two scrap. Or north to the bridge, down to the levee, then south on foot. Long walk, no fare.\""] },
       { keywords: ["nets", "rope", "work"], says: ["\"Two coils of rope for the rigging, and I'll give you a ferry pass. Talk to me about the job before you go hunting for rope.\""] },
@@ -230,6 +241,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     appliesTo: { scenery: "cook" },
     voice: "Talks nonstop, mid-task, about three things at once. Generous. Swears at the grill.",
     topics: [
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Short-order cook, right here, same grill. Everybody ran and I had onions on. You don't leave onions. Hand me that. No, the other one.\""] },
+      { keywords: ["needs", "plans"], says: ["\"Meat that isn't rat. That trailer open. A radio, so I've got someone to shout at besides this grill, the miserable, ungrateful... sorry. Hungry?\""] },
       { keywords: ["cooking", "cook", "grill", "fire"], says: ["\"Bring raw meat or fish and 'cook all' here. The grill's always hot. Out on the road, two armfuls of wood make a campfire.\""] },
       { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock if it's shut; if it's already open, just go 'in' and check the pallet cartons. Talk to me about the job, even if you've already been inside.\""] },
       { keywords: ["routes", "riverside", "old town"], says: ["\"Riverside north, Old Town south. Both long walks. Eat and drink before you leave, and don't walk past a place to rest.\""] },

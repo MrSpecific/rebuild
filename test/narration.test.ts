@@ -225,7 +225,7 @@ describe("player actions and conversations", () => {
     const { npc, run } = setup();
     const trader = npc("scavenger");
     trader.npc!.talk = ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\""];
-    const lines = Array.from({ length: 3 }, () => text(run("talk scavenger")).split("says: ")[1]);
+    const lines = Array.from({ length: 3 }, () => /\([a-z]+\): (.*)/.exec(text(run("talk scavenger")))?.[1]);
     expect(new Set(lines).size).toBe(3);
     expect(lines.every(Boolean)).toBe(true);
   });

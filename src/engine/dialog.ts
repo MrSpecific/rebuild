@@ -18,11 +18,13 @@ import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
+import { showMenu } from "./menus";
 import { feel, moodWord } from "./minds";
 import { attitudeOf, onHelped } from "./relationships";
 import { askLoan, describeDeals } from "./deals";
 import { CURRENCIES, payoutCurrency } from "./currencies";
 import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
+import { firstPerson } from "./voices";
 import type { Entity, Scenery } from "./types";
 
 export interface Backstory {
@@ -104,6 +106,16 @@ export interface DialogState {
   at: number;
   /** Original option indexes in the order actually shown, so changing conditions cannot renumber a reply. */
   options?: number[];
+  /** Replies on offer when talking to someone without an authored tree (conversation.ts). */
+  choices?: { text: string; intent: string }[];
+  /** The last few lines spoken, so the game master can follow the conversation. */
+  log?: string[];
+}
+
+/** Note a line of the conversation the player is in. */
+export function logTalk(p: Entity, line: string): void {
+  const st = p.attrs?.dialog as DialogState | undefined;
+  if (st) st.log = [...(st.log ?? []), line.slice(0, 200)].slice(-6);
 }
 
 // ---------------------------------------------------------------------------
@@ -163,8 +175,9 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
   const topics = [...(c?.topics ?? []).filter((t) => check(s, p, c!, npc, t.when))];
   if (story) {
-    topics.push({ keywords: ["history", "past", "yourself", "story"], says: [story.past.join(" ") || story.summary] });
-    topics.push({ keywords: ["needs", "plans"], says: [`What matters to ${c?.name ?? who.name}: ${story.wants.join("; ")}.`] });
+    // Authored characters tell their own in characters.ts; this is the fallback.
+    topics.push({ keywords: ["history", "past", "yourself", "story"], says: [c ? story.past.join(" ") || story.summary : `"${story.past.map(firstPerson).join(" ")}"`] });
+    topics.push({ keywords: ["needs", "plans"], says: [c ? `What matters to ${c.name}: ${story.wants.join("; ")}.` : `"${story.wants.map(firstPerson).join(" ")}"`] });
   }
   const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && !["the", "a", "an", "your"].includes(w));
   const query = words(topic);
@@ -175,7 +188,9 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   const labels = [...new Set(topics.map((t) => t.keywords[0]!))];
   const name = capitalize(c?.name ?? who.name);
   const out = new Out();
-  delete (p.attrs ??= {}).dialog;
+  // Asking someone else ends the conversation you were in; asking the same person carries it on.
+  const talking = (p.attrs ??= {}).dialog as DialogState | undefined;
+  if (talking && talking.with !== (npc?.id ?? `scenery:${who.keywords[0]}`)) delete p.attrs.dialog;
   s.touch(p);
   const local = npc && isTalker(npc);
   if (local) labels.push(...GOSSIP_LABELS.filter((l) => !labels.includes(l)));
@@ -191,15 +206,21 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
     // Local knowledge from the map first; anything else, the game master answers in character.
     const known = gossipAnswer(s, npc, p, topic, now);
     if (known) return out.merge(known);
-    out.host.push({ type: "gm", player: p.name, text: `ask ${npc.name} (${npc.id}) about ${topic}`, fallback: `${name} has nothing to add about "${topic}".\n${hint}` });
+    out.host.push({ type: "gm", player: p.name, text: `ask ${npc.name} (${npc.id}) about ${topic}`, fallback: `${name} shrugs. "Couldn't tell you."` });
     return out;
   } else if (asked) out.to(p.id, `${name} has nothing to add about "${topic}".`);
-  out.to(p.id, hint);
+  // The list of topics is only for those who ask for it.
+  if (!asked) out.to(p.id, hint);
   return out;
 }
 
 const DEAL_WORDS = ["deal", "deals", "promise", "promises", "debt", "debts", "favour", "favours", "favor", "favors", "owe", "owed", "agreement"];
 const LOAN_WORDS = ["loan", "credit", "borrow", "lend", "lending"];
+
+/** Loans, debts and the list of topics are handled by discuss() for everyone. */
+export function topicIsBusiness(topic: string): boolean {
+  return !topic.trim() || /^(topics|help)$/i.test(topic.trim()) || topic.toLowerCase().split(/[^a-z]+/).some((w) => DEAL_WORDS.includes(w) || LOAN_WORDS.includes(w));
+}
 
 /** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
@@ -248,7 +269,7 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
     const def = s.quests[fx.offer_quest];
     if (def && canOffer(def, p)) {
       attrs.offered = def.id;
-      out.to(p.id, `${def.offer}\n${mk("sys", `(Type 'accept' to take on "${def.title}".)`)}`);
+      out.to(p.id, showMenu(p, { title: def.offer, options: [{ label: "I'll do it.", cmd: "accept" }, { label: "Not now.", cmd: "cancel" }], hint: "" }));
     }
   } else if ("turn_in" in fx) {
     const def = s.quests[fx.turn_in];
@@ -266,18 +287,18 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
   s.touch(p);
 }
 
-/** Show a node: what they say (mood-aware) and the numbered options this player can pick. */
-export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string): Out {
+/** Show a node: what they say (mood-aware) and the numbered options this player can pick. `quiet` lists only the options. */
+export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string, quiet = false): Out {
   const out = new Out();
   const node = c.nodes[nodeId];
   if (!node) return out.to(p.id, `${capitalize(c.name)} has nothing more to say.`);
   const mood = npc?.npc?.mind?.mood ?? 0;
   const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
-  const line = varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says);
+  const line = quiet ? "" : varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says).replace(/\{name\}/g, p.name);
   const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
   const opts = indexes.map((i) => node.options[i]!);
-  const lines = [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line.replace(/\{name\}/g, p.name)}`];
-  if (nodeId === c.start) {
+  const lines = quiet ? [] : [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line}`];
+  if (nodeId === c.start && !quiet) {
     for (const [id, prog] of Object.entries(questLog(p))) {
       const def = s.quests[id];
       if (def && !prog.done && (def.givenBy === c.id || c.appliesTo.templates?.includes(def.giver))) {
@@ -287,8 +308,10 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   }
   opts.forEach((o, i) => lines.push(`  ${mk("opt", `${i + 1}) ${o.text}`)}`));
   lines.push(`  ${mk("opt", "0) Goodbye.")}`);
-  lines.push(mk("sys", "(Choose a response or type its number.)"));
-  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: npc?.id ?? `scenery:${c.appliesTo.scenery}`, area: s.area.id, at: 0, options: indexes } satisfies DialogState;
+  const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
+  const before = p.attrs?.dialog as DialogState | undefined;
+  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: 0, options: indexes, log: before?.with === partner ? before.log : undefined } satisfies DialogState;
+  if (!quiet) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
 }
@@ -340,6 +363,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
     return out.to(p.id, `You need ${qty} × ${TEMPLATES[template]?.name ?? template} to do that.`);
   }
   out.to(p.id, mk("say", `You: "${o.text}"`));
+  logTalk(p, `${p.name}: "${o.text}"`);
   for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);
   if (o.to) out.merge(showNode(s, p, c, npc, o.to));
   else {
@@ -352,15 +376,15 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
 // ---------------------------------------------------------------------------
 // Generated backstories for everyone without an authored character
 
-const ORIGINS = ["a bus driver", "a nurse", "a schoolteacher", "a line cook", "a roofer", "a bank teller", "a college student",
+export const ORIGINS = ["a bus driver", "a nurse", "a schoolteacher", "a line cook", "a roofer", "a bank teller", "a college student",
   "a long-haul trucker", "a vet tech", "an electrician", "a preacher's kid", "a mall security guard", "a farmhand", "a librarian"];
-const LOSSES = ["lost their family in the first winter", "walked out of a burning city with nothing", "spent two years alone in a cabin",
+export const LOSSES = ["lost their family in the first winter", "walked out of a burning city with nothing", "spent two years alone in a cabin",
   "was with a convoy that the Rust Gang took apart", "buried their partner by the river", "has never talked about the first year"];
-const WANTS = ["a safe place to sleep", "to find a sibling who went north", "enough scrap to buy a rifle", "to see the sea again",
+export const WANTS = ["a safe place to sleep", "to find a sibling who went north", "enough scrap to buy a rifle", "to see the sea again",
   "a real bed", "to rebuild a radio and hear another voice", "revenge on the Rust Gang", "to be left alone"];
-const FEARS = ["dogs", "the dark", "being alone", "fever", "deep water", "the Rust Gang", "going hungry again", "strangers who smile too much"];
-const RAIDER_ORIGINS = ["a debt collector", "a bouncer", "a prison guard", "a car thief", "a soldier who stopped taking orders", "nobody in particular"];
-const RAIDER_WANTS = ["a bigger share", "to be the one giving orders", "to get out before it gets them", "fuel, guns and a fast car"];
+export const FEARS = ["dogs", "the dark", "being alone", "fever", "deep water", "the Rust Gang", "going hungry again", "strangers who smile too much"];
+export const RAIDER_ORIGINS = ["a debt collector", "a bouncer", "a prison guard", "a car thief", "a soldier who stopped taking orders", "nobody in particular"];
+export const RAIDER_WANTS = ["a bigger share", "to be the one giving orders", "to get out before it gets them", "fuel, guns and a fast car"];
 
 function hash(s: string): number {
   let h = 2166136261;

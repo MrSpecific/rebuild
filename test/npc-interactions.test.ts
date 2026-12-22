@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "../src/engine/characters";
 import { HOUR, withConfig } from "../src/engine/config";
+import { firstPerson } from "../src/engine/voices";
 import { choose, discuss, showNode, validateCharacters, type CharacterDef, type DialogState } from "../src/engine/dialog";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
@@ -30,7 +31,7 @@ describe("asking people about the world", () => {
     const { s, p, run } = setup();
     // Not in her lines or the map: the game master answers, with a plain fallback when it's offline.
     const asked = handle(s, p.id, "ask mara about dragons", { now: NOW, realNow: NOW });
-    expect(asked.host).toContainEqual(expect.objectContaining({ type: "gm", fallback: expect.stringContaining('nothing to add about "dragons"') }));
+    expect(asked.host).toContainEqual(expect.objectContaining({ type: "gm", fallback: expect.stringContaining('shrugs') }));
     expect(run("ask mara about topics")).toContain("water, work, shelter");
     expect(run("ask mara about")).toContain("You can ask about");
     run("talk mara");
@@ -58,7 +59,7 @@ describe("asking people about the world", () => {
     const { s, p, run } = setup("camp_square");
     const survivor = s.here().find((e) => e.template === "survivor")!;
     const story = survivor.attrs!.backstory as { past: string[] };
-    expect(run(`ask ${survivor.name} about history`)).toContain(story.past[0]);
+    expect(run(`ask ${survivor.name} about history`)).toContain(firstPerson(story.past[0]!));
     const mara = CHARACTERS.mara!;
     expect(text(discuss(s, p, survivor, "secrets", mara))).not.toContain("Jonah's not dead");
   });
