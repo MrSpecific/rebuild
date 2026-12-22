@@ -49,6 +49,14 @@ export const PORTLAND_AREAS: AreaDef[] = [...LANDMARKS, ...PORTLAND_CORNERS];
 
 export const PORTLAND_ZONES: Zone[] = [
   {
+    id: "pdx_pearl", name: "Portland: The Pearl", hub: "pdx_x_w_10th_johnson", coords: { lat: 45.5292, lon: -122.6818 },
+    desc: "Brick warehouses turned lofts and glass towers north of Burnside. Its people meet at Jamison Square, garden on the rooftops and brew in the old brewery blocks.",
+  },
+  {
+    id: "pdx_irvington", name: "Portland: Irvington and the Lloyd", hub: "pdx_x_ne_21st_broadway", coords: { lat: 45.5348, lon: -122.6445 },
+    desc: "Grand old houses under huge elms, north of the sunken freeway. Broadway's little shops, the dead Lloyd towers to the west, and a church lawn that's become the neighbourhood's commons.",
+  },
+  {
     id: "pdx_downtown", name: "Portland: Downtown", hub: "pdx_pioneer_square", coords: { lat: 45.5189, lon: -122.6793 },
     desc: "A tent city on the bricks of Pioneer Courthouse Square, among dead towers. Powell's books, Old Town's tunnels and a daily market under the Burnside Bridge.",
   },

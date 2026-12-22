@@ -131,7 +131,7 @@ describe("marks and navigation", () => {
 
 describe("Portland's street grids", () => {
   it("makes every crossing a place, with several ways on", () => {
-    const corners = allAreas().filter((a) => a.id.startsWith("pdx_x_"));
+    const corners = allAreas().filter((a) => a.id.startsWith("pdx_x_") && a.tags?.includes("street"));
     expect(corners.length).toBeGreaterThan(500);
     for (const c of corners) {
       expect(c.exits.length, c.id).toBeGreaterThanOrEqual(2);
@@ -153,6 +153,21 @@ describe("Portland's street grids", () => {
     }
     const missed = allAreas().filter((a) => a.id.startsWith("pdx_x_") && !seen.has(a.id)).map((a) => a.id);
     expect(missed).toEqual([]);
+  });
+
+  it("has buildings to go into on many corners: front, inside, a way out the back", () => {
+    const fronts = allAreas().filter((a) => /^pdx_x_.*_(ne|nw|se|sw)$/.test(a.id));
+    expect(fronts.length).toBeGreaterThan(150);
+    let throughs = 0;
+    for (const f of fronts) {
+      const place = getPlace(f.id)!;
+      expect(place.rooms.length).toBeLessThanOrEqual(PLACE_KINDS[place.kind].maxRooms);
+      const inside = getArea(f.exits.find((x) => x.dir === "in")!.to)!;
+      expect(inside.outdoor).toBe(false);
+      expect(inside.scenery!.some((s) => s.actions?.some((x) => x.once === "area" && x.give))).toBe(true);
+      if (neighbourPlaces(f.id, getArea).length >= 2) throughs++;
+    }
+    expect(throughs / fronts.length).toBeGreaterThan(0.9);
   });
 
   it("joins the landmarks to the streets around them", () => {

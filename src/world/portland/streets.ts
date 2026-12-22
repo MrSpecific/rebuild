@@ -11,7 +11,8 @@
 
 import { bearing, distanceM } from "../../data/places";
 import type { AreaDef, Direction, Finds, Scenery } from "../../engine/types";
-import { seedPlaces } from "../atlas";
+import { seedPlaces, type PlaceKind } from "../atlas";
+import { BACKS, INTERIORS, USES, type RoomSpec } from "./interiors";
 import { PDX_REGION } from "./util";
 
 // ---------------------------------------------------------------------------
@@ -172,7 +173,8 @@ const WEST: Grid = {
     void s;
     return westAt(west, south);
   },
-  zone: () => "pdx_downtown",
+  // North of Burnside and west of Broadway is the Pearl, an area of its own.
+  zone: (av, st) => (W_ST[st]![1] < 0 && W_AV[av]![1] > 580 ? "pdx_pearl" : "pdx_downtown"),
   name(av, st) {
     const [a] = W_AV[av]!;
     const [s, south] = W_ST[st]!;
@@ -313,6 +315,52 @@ const NORTH: Grid = {
     const [a, lon] = N_AV[av]!;
     const [s] = N_ST[st]!;
     return `${lon < -122.664 ? "N" : "NE"} ${a.name} & ${s.name}`;
+  },
+};
+
+// ---- Irvington, the Lloyd and Hollywood: north of the Banfield freeway -----------------------
+
+// Avenues that cross the freeway share their keys with the Southeast grid, and those that run on
+// north with the North grid, so the grids join up along them.
+const NE_AV: [Line, number][] = [
+  [line("e_12th", "12th", "arterial", ["Twelfth Avenue crosses the freeway on a cracked overpass, the Lloyd's towers to the west."]), eLon(12)],
+  [line("n_15th", "15th", "victorian", ["Fifteenth Avenue is Irvington: big old houses with deep lawns, gone to meadow."]), eLon(15)],
+  [line("ne_21st", "21st", "victorian", ["Twenty-First Avenue runs under huge elms between Irvington's grand old houses."]), eLon(21)],
+  [line("ne_24th", "24th", "homes", ["Twenty-Fourth Avenue is lined with bungalows and a long run of chestnut trees."]), eLon(24)],
+  [line("e_28th", "28th", "homes", ["Twenty-Eighth Avenue crosses the freeway on a narrow bridge, the trench below full of blackberries."]), eLon(28)],
+  [line("n_30th", "30th", "homes", ["Thirtieth Avenue is quiet and shady, its gardens fenced against deer."]), eLon(30)],
+  [line("ne_33rd", "33rd", "arterial", ["Thirty-Third Avenue is a long north-south road, its old grocery's lot full of carts."]), eLon(33)],
+  [line("ne_37th", "37th", "homes", ["Thirty-Seventh Avenue meets Sandy Boulevard at a slant, a wedge of old shops on the point."]), eLon(37)],
+  [line("e_39th", "César Chávez", "arterial", ["César Chávez Boulevard crosses the freeway here, the old transit center below it."]), eLon(39)],
+  [line("n_42nd", "42nd", "main", ["Forty-Second Avenue is Hollywood's main street, the old movie palace's tower up the block."]), eLon(42)],
+  [line("ne_47th", "47th", "homes", ["Forty-Seventh Avenue climbs gently toward Rose City, the golf course's meadows beyond."]), eLon(47)],
+];
+const NE_ST: [Line, number][] = [
+  [line("e_halsey", "Halsey", "arterial", [
+    "Halsey Street runs along the top of the freeway trench, the old light-rail line down in it, trains rusting where they stopped.",
+  ], { name: "the freeway trench", keywords: ["trench", "freeway", "banfield", "light rail", "trains"], desc: "The freeway sunk in its trench, the light-rail line beside it. Dead trains sit on the rails. Blackberries have taken the slopes." }), 45.5326],
+  [line("e_broadway", "Broadway", "main", [
+    "Broadway is a long street of little shops, its streetcar-era storefronts lived in again.",
+    "Broadway runs east from the Lloyd toward Hollywood, its shop awnings patched with tarps.",
+  ]), 45.5348],
+  [line("e_tillamook", "Tillamook", "homes", ["Tillamook Street is a bike street, roundabouts at every crossing planted with flowers."]), 45.5378],
+];
+
+const IRVINGTON: Grid = {
+  id: "ne",
+  avenues: NE_AV.map(([l]) => l),
+  streets: NE_ST.map(([l]) => l),
+  at(av, st) {
+    const [a, lon] = NE_AV[av]!;
+    const [s, lat] = NE_ST[st]!;
+    if (a.key === "e_12th" && s.key === "e_tillamook") return undefined;
+    return { lat, lon };
+  },
+  zone: (av) => (NE_AV[av]![1] < eLon(33) ? "pdx_irvington" : "pdx_northeast"),
+  name(av, st) {
+    const [a] = NE_AV[av]!;
+    const [s] = NE_ST[st]!;
+    return `NE ${a.name} & ${s.name}`;
   },
 };
 
@@ -486,6 +534,8 @@ const SKY: Record<string, string> = {
   pdx_southeast: "Low roofs and tall trees. Mount Tabor's green hump rises to the east; downtown is a cluster of towers to the west.",
   pdx_north: "The Fremont Bridge's white arch to the south, the cranes of the port to the west.",
   pdx_northeast: "Flat streets and big trees. To the east, Mount Hood, when the clouds allow.",
+  pdx_pearl: "Brick lofts and glass towers. The Fremont Bridge's arch fills the sky to the north; the West Hills rise to the west.",
+  pdx_irvington: "Big trees and big old houses. Downtown's towers to the southwest, across the river; Mount Hood to the east, sometimes.",
   pdx_northwest: "The forested West Hills rise close above the roofs; the Fremont Bridge arches to the north.",
 };
 
@@ -501,7 +551,7 @@ const pick = <T>(xs: T[], h: number, salt: number): T => xs[(h >>> salt) % xs.le
 
 const CORNERS: Direction[] = ["northeast", "northwest", "southeast", "southwest"];
 
-interface Corner { def: AreaDef; av: Line; st: Line }
+interface Corner { def: AreaDef; av: Line; st: Line; building: Bit; quadrant: Direction; hash: number }
 
 function slug(s: string) {
   return s.replace(/^[nesw]+_/, "").replace(/[^a-z0-9]+/g, "_");
@@ -546,15 +596,30 @@ function makeCorner(g: Grid, ai: number, si: number): Corner | undefined {
     : roll === 4 && (feel === "homes" || feel === "victorian") ? [{ template: "raccoon", max: 1, respawnMinutes: 240 }]
     : roll === 5 && (feel === "homes" || feel === "main") ? [{ template: "feral_chicken", max: 2, respawnMinutes: 240 }]
     : undefined;
+  const hub = HUBS[id];
+  if (hub) { parts.push(hub.text); scenery.unshift(hub.scenery); }
   const def: AreaDef = {
-    id, name, desc: parts.join(" "), outdoor: true, zone, region: PDX_REGION, coords: at, source: "grid:portland",
+    id, name, desc: parts.join(" "), ...(hub ? { safe: true } : {}), outdoor: true, zone, region: PDX_REGION, coords: at, source: "grid:portland",
     place: id, exits: [], scenery, finds: FINDS[feel],
     views: { view: SKY[zone] ?? SKY.pdx_downtown!, ground: "Cracked pavement, moss in every seam." },
     tags: ["street"],
     ...(spawns ? { spawns } : {}),
   };
-  return { def, av, st };
+  return { def, av, st, building: b1, quadrant: c1, hash: h };
 }
+
+/** Corners that are the heart of their area: safe ground, somewhere to meet. */
+const HUBS: Record<string, { text: string; scenery: Scenery }> = {
+  pdx_x_w_10th_johnson: {
+    text: "Jamison Square opens off the corner: a stepped stone fountain that floods and drains like a tide pool, where the Pearl's people meet, trade and keep the peace.",
+    scenery: { name: "Jamison Square", keywords: ["jamison", "square", "fountain", "steps", "tide pool"], desc: "A plaza of stone steps that a fountain once flooded and drained like a tide. Rain does it now. Stalls stand on the steps on market days, and the Pearl's watch keeps the square a place nobody fights.",
+      actions: [{ verbs: ["drink"], label: "Drink from the fountain pool", text: "You scoop up rainwater from the fountain's top step. Clean enough.", thirst: 20 }] },
+  },
+  pdx_x_ne_21st_broadway: {
+    text: "A big old church on the corner has become Irvington's commons, its lawn a market and its hall open to anyone who keeps the peace.",
+    scenery: { name: "Irvington commons", keywords: ["commons", "church", "lawn", "hall", "market"], desc: "A brick church and its lawn. Stalls on the grass, a hall inside with long tables and a stove, and a rule painted over the door: NO WEAPONS DRAWN." },
+  },
+};
 
 const COMPASS: Direction[] = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 const OPP: Record<string, Direction> = { north: "south", south: "north", east: "west", west: "east", northeast: "southwest", southwest: "northeast", northwest: "southeast", southeast: "northwest" };
@@ -584,7 +649,7 @@ function link(a: AreaDef, b: AreaDef, descAB: string, descBA: string): boolean {
   return false;
 }
 
-const GRIDS = [WEST, EAST, NORTH, NORTHWEST];
+const GRIDS = [WEST, EAST, NORTH, IRVINGTON, NORTHWEST];
 
 /** How far apart two corners on the same street can be and still be linked (a long block, a gap). */
 const STREET_LINK_M = 1800;
@@ -658,5 +723,90 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   }
   const defs = corners.map((c) => c.def);
   seedPlaces(defs.map((d) => ({ id: d.id, name: d.name, kind: "corner" })));
-  return defs;
+  const buildings = buildBuildings(corners);
+  return [...defs, ...buildings];
+}
+
+// ---------------------------------------------------------------------------
+// Buildings you can go into
+
+const Q: Record<string, string> = { northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw" };
+const BEARING: Record<string, number> = { northeast: 45, southeast: 135, southwest: 225, northwest: 315 };
+
+function offset(c: { lat: number; lon: number }, deg: number, m: number) {
+  const r = (deg * Math.PI) / 180;
+  return { lat: +(c.lat + (m * Math.cos(r)) / M_LAT).toFixed(5), lon: +(c.lon + (m * Math.sin(r)) / mLon(c.lat)).toFixed(5) };
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** How many corners get a building you can enter (out of 20). */
+const BUILDING_ODDS = 9;
+
+/**
+ * Turn the main building on some corners into a place of its own: the sidewalk out front, the
+ * inside, upstairs for taller buildings, and a way out the back to another corner, so a building
+ * is a shortcut through the block and never a dead end.
+ */
+function buildBuildings(corners: Corner[]): AreaDef[] {
+  const out: AreaDef[] = [];
+  const seeds: { id: string; name: string; kind: PlaceKind }[] = [];
+  for (const c of corners) {
+    const inner = c.building.scenery && INTERIORS[c.building.scenery.name];
+    if (!inner || (c.hash >>> 25) % 20 >= BUILDING_ODDS) continue;
+    const q = c.quadrant, back = OPP[q]!;
+    const corner = c.def;
+    if (corner.exits.some((x) => x.dir === q)) continue;
+    const id = `${corner.id}_${Q[q]}`;
+    const at = corner.coords!;
+    const title = inner.title;
+    const where = corner.name;
+    const room = (suffix: string, spec: RoomSpec, outdoor: boolean, coords: { lat: number; lon: number }, extra: Partial<AreaDef> = {}): AreaDef => ({
+      id: `${id}${suffix}`, name: `${spec.name}, ${where}`, desc: spec.desc, outdoor, zone: corner.zone, region: PDX_REGION, coords,
+      source: "grid:portland", place: id, exits: [], scenery: [...spec.scenery], finds: spec.finds ?? corner.finds,
+      ...(outdoor ? {} : { environment: { building: inner.building, treeCover: 0 } }),
+      ...extra,
+    });
+    const frontAt = offset(at, BEARING[q]!, 30);
+    const front = room("", { name: `Outside ${title}`, desc: `${inner.front} The corner of ${where} is just ${back}.`, scenery: c.building.scenery ? [c.building.scenery] : [] }, true, frontAt, { finds: corner.finds });
+    const use = USES[(c.hash >>> 3) % USES.length]!;
+    const stashKey = "stash";
+    const prize = inner.stash.give[(c.hash >>> 11) % inner.stash.give.length]!;
+    const inside = room("_in", { ...inner.inside, desc: [inner.inside.desc, use.text].filter(Boolean).join(" ") }, false, frontAt);
+    if (use.scenery) inside.scenery!.push(use.scenery);
+    inside.scenery!.push({
+      name: inner.stash.name, keywords: inner.stash.keywords, desc: inner.stash.desc,
+      states: [{ when: `${stashKey}=empty`, desc: `${cap(inner.stash.name)}: searched already, nothing left worth having.` }],
+      actions: [{ verbs: ["search", "rummage"], label: `Search ${inner.stash.name}`, when: `!${stashKey}=empty`, once: "area",
+        set: { [stashKey]: "empty" }, give: { template: prize }, text: `You go through ${inner.stash.name} carefully, and find something worth keeping.`, room: `{name} searches ${inner.stash.name}.` }],
+    });
+    const kind = inner.building.kind;
+    const backs = BACKS[kind === "residential" ? "home" : kind === "industrial" ? "work" : "city"]!;
+    const bspec = backs[(c.hash >>> 7) % backs.length]!;
+    const backRoom = room("_back", { ...bspec, name: `${bspec.name} behind ${title}` }, true, offset(at, BEARING[q]!, 60), { finds: corner.finds });
+    front.exits.push({ dir: back, to: corner.id, desc: `back to the corner of ${where}` }, { dir: "in", to: inside.id, desc: `into ${title}` });
+    corner.exits.push({ dir: q, to: front.id, desc: `to ${title}` });
+    inside.exits.push({ dir: "out", to: front.id, desc: "out the front" }, { dir: q, to: backRoom.id, desc: "through to the back" });
+    backRoom.exits.push({ dir: back, to: inside.id, desc: `back inside ${title}` });
+    const rooms = [front, inside, backRoom];
+    if (inner.up) {
+      const up = room("_up", inner.up, !!inner.up.outdoor, frontAt);
+      inside.exits.push({ dir: "up", to: up.id, desc: "upstairs" });
+      up.exits.push({ dir: "down", to: inside.id, desc: "back down" });
+      rooms.push(up);
+    }
+    // Out the back: on to the nearest other corner.
+    const others = corners
+      .filter((o) => o !== c)
+      .map((o) => ({ o, d: distanceM(backRoom.coords!, o.def.coords!) }))
+      .filter((x) => x.d < 320)
+      .sort((p, r) => p.d - r.d);
+    for (const { o } of others) {
+      if (link(backRoom, o.def, `through to ${o.def.name}`, `through a gap to the back of ${title}`)) break;
+    }
+    out.push(...rooms);
+    seeds.push({ id, name: `${cap(title)} at ${where}`, kind: inner.kind });
+  }
+  seedPlaces(seeds);
+  return out;
 }
