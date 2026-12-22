@@ -13,6 +13,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
+import { litTrace, traceLooks } from "./traces";
 import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
 
 // ---------- Tools ----------
@@ -53,7 +54,7 @@ export function fireHere(s: AreaState): boolean {
 export function lightHere(s: AreaState, now = s.now): boolean {
   if (s.area.tags?.includes("lit")) return true;
   if (!s.area.dark && !(s.area.outdoor && dayCycle(now).dark)) return true;
-  if (fireHere(s)) return true;
+  if (fireHere(s) || litTrace(s, now)) return true;
   return s.here().some((p) => p.kind === "player" && p.player?.online && s.held(p.id).some((i) => can(i, "light"))) || s.here().some((i) => i.kind === "item" && can(i, "light"));
 }
 
@@ -234,7 +235,7 @@ export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOpt
 /** Look at scenery: its current description, and what you could do. */
 export function lookScenery(s: AreaState, me: Entity, sc: Scenery): Out {
   const out = new Out();
-  const head = `${mk(sc.talk?.length ? "npc" : "item", capitalize(sc.name))}\n${sceneDesc(s, sc)}`;
+  const head = `${mk(sc.talk?.length ? "npc" : "item", capitalize(sc.name))}\n${[sceneDesc(s, sc), ...traceLooks(s, sceneKey(sc))].join(" ")}`;
   const opts = sceneMenuOptions(s, me, sc);
   if (!opts.length) return out.to(me.id, head);
   return out.to(me.id, `${head}\n${showMenu(me, { title: mk("sys", "You could:"), options: opts })}`);

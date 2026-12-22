@@ -185,6 +185,11 @@ export function rememberPet(s: AreaState, npc: Entity, other: Entity, now: numbe
   remember(s, npc, other, now, "pet", `${other.name} ${accepted ? "gently petted" : "tried to touch"} me`, accepted ? 25 : -5);
 }
 
+/** Someone saw a player do something to the place (good or bad), and thinks of them accordingly. */
+export function regard(s: AreaState, npc: Entity, other: Entity, text: string, delta: number, now: number): void {
+  if (npc.npc) remember(s, npc, other, now, "saw", text, delta);
+}
+
 export function relationshipLine(npc: Entity, other: Entity): string {
   const principles: Record<MoralCode, string> = {
     peaceful: "They avoid hurting others and prefer escape or guarding themselves.",

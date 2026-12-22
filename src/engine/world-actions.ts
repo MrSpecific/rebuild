@@ -27,14 +27,14 @@ export function isAnimal(e: Entity): boolean { return ["prey", "predator", "live
 const responsive = (e: Entity, now: number) => isAlive(e) && isAwake(e, now) && !e.conditions?.bound && e.conditions?.resting !== "sleep";
 const cooling = (last: unknown, now: number, duration: number) => typeof last === "number" && now - last < duration;
 
-function alarm(s: AreaState, npc: Entity, me: Entity, now: number, realNow: number, out: Out): void {
+function alarm(s: AreaState, npc: Entity, me: Entity, now: number, realNow: number, out: Out, sound = "shout"): void {
   if (s.area.safe || npc.attrs?.target || attitudeOf(npc, me) === "friendly") return;
   (npc.attrs ??= {}).target = me.id;
   npc.attrs.lastAttackAt = realNow; // The warning gives the player a normal attack interval to react.
   ensureMind(s, npc, now).goal = undefined;
   reveal(s, npc);
   s.touch(npc);
-  out.room(`${capitalize(npc.name)} turns toward ${me.name}'s shout and starts closing in.`);
+  out.room(`${capitalize(npc.name)} turns toward ${sound === "shout" ? `${me.name}'s shout` : `the ${sound}`} and starts closing in.`);
 }
 
 export function petAnimal(s: AreaState, me: Entity, animal: Entity, now: number, realNow: number): Out {
@@ -78,7 +78,7 @@ export function petAnimal(s: AreaState, me: Entity, animal: Entity, now: number,
 }
 
 /** At most one incidental visitor from this area, including visitors currently wandering elsewhere. */
-function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy: boolean): Out {
+function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy: boolean, sound = "shout"): Out {
   const out = new Out();
   if ((noisy && s.area.safe) || cooling(s.interactionClock.encounter, now, WORLD_ACTIONS.encounterInterval)) return out;
   const key = `${s.area.id}:encounter`;
@@ -103,13 +103,18 @@ function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy
   npc.npc!.spawnedBy = key;
   const mind = ensureMind(s, npc, now); mind.home = s.area.id; mind.movedAt = now;
   s.touch(npc);
-  out.room(`${capitalize(npc.name)} approaches from the ${route.dir}${noisy ? ", drawn by the shouting" : " while you watch the surroundings"}.`);
-  if (noisy) alarm(s, npc, me, now, realNow, out);
+  out.room(`${capitalize(npc.name)} approaches from the ${route.dir}${noisy ? `, drawn by the ${sound === "shout" ? "shouting" : sound}` : " while you watch the surroundings"}.`);
+  if (noisy) alarm(s, npc, me, now, realNow, out, sound);
   out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} approached`, data: { template, interaction: noisy ? "shout" : "observe" } });
   return out;
 }
 
 export function reactToShout(s: AreaState, me: Entity, now: number, realNow: number): Out {
+  return reactToNoise(s, me, now, realNow, "shout");
+}
+
+/** Animals bolt, trouble turns its head, and someone may come to see what the noise was. */
+export function reactToNoise(s: AreaState, me: Entity, now: number, realNow: number, sound: string): Out {
   const out = new Out();
   if (!isAlive(me) || !isAwake(me, now) || cooling(s.interactionClock.noise, now, WORLD_ACTIONS.noiseInterval)) return out;
   s.interactionClock.noise = now;
@@ -122,15 +127,15 @@ export function reactToShout(s: AreaState, me: Entity, now: number, realNow: num
         + mind.fear / 200 - personality.bravery * 0.5, 0.1, 0.9);
       if (s.rng.next() < scare) {
         mind.fear = Math.min(100, mind.fear + 35); s.touch(npc);
-        out.to(me.id, `${capitalize(npc.name)} startles at your shout.`);
+        out.to(me.id, `${capitalize(npc.name)} startles at ${sound === "shout" ? "your shout" : `the ${sound}`}.`);
         out.merge(wildlifeProfile(npc) ? scatterWildlife(s, npc, now, realNow, me) : fleeThreat(s, npc, now, realNow));
-      } else if (attitudeOf(npc, me) === "hostile") alarm(s, npc, me, now, realNow, out);
+      } else if (attitudeOf(npc, me) === "hostile") alarm(s, npc, me, now, realNow, out, sound);
     } else if (attitudeOf(npc, me) === "hostile") {
       const hearing = 0.25 + skillLevel(s, npc, "hearing") * 0.06 + profileOf(npc).personality.aggression * 0.3;
-      if (s.rng.next() < Math.min(0.95, hearing)) alarm(s, npc, me, now, realNow, out);
+      if (s.rng.next() < Math.min(0.95, hearing)) alarm(s, npc, me, now, realNow, out, sound);
     }
   }
-  out.merge(encounter(s, me, now, realNow, true));
+  out.merge(encounter(s, me, now, realNow, true, sound));
   return out;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Noise from next door. A gunshot carries: players hear which way it came from, animals bolt,
+ * Noise from next door. A gunshot (or a car alarm) carries: players hear which way it came from, animals bolt,
  * and some of the people who go looking for trouble go and look.
  */
 import { t as mk } from "./markup";
@@ -16,11 +16,18 @@ export const NOISE = {
 
 const ANIMALS = ["prey", "predator", "livestock"];
 
-export function hearGunshot(s: AreaState, from: AreaId, now: number): Out {
+const HEARD = {
+  gunshot: ["A gunshot cracks", "gunfire"], crash: ["Something breaks with a crash", "noise"],
+  alarm: ["A car alarm starts whooping", "alarm"], horn: ["A car horn blares", "horn"],
+} as const;
+
+export function hearGunshot(s: AreaState, from: AreaId, now: number): Out { return hearNoise(s, from, now, "gunshot"); }
+
+export function hearNoise(s: AreaState, from: AreaId, now: number, kind: keyof typeof HEARD): Out {
   const out = new Out();
   const exit = s.area.exits.find((x) => x.to === from);
   const where = exit ? (exit.dir === "up" || exit.dir === "down" ? `${exit.dir === "up" ? "above" : "below"} you` : `to the ${exit.dir}`) : "not far off";
-  out.room(mk("warn", `A gunshot cracks somewhere ${where}.`));
+  out.room(mk("warn", `${HEARD[kind][0]} somewhere ${where}.`));
   for (const npc of s.here()) {
     if (!npc.npc || npc.kind !== "npc" || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
     const role = npc.npc.role ?? "";
@@ -35,7 +42,7 @@ export function hearGunshot(s: AreaState, from: AreaId, now: number): Out {
     }
     if (ANIMALS.includes(role) || npc.npc.temper !== "aggressive" || npc.attrs?.target || npc.npc.roams === false) continue;
     const toward = exitsFor(s, npc).find((x) => x.to === from);
-    if (toward && s.rng.next() < NOISE.investigateChance) out.merge(moveNpc(s, npc, toward, now, "heads off toward the gunfire,"));
+    if (toward && s.rng.next() < NOISE.investigateChance) out.merge(moveNpc(s, npc, toward, now, `heads off toward the ${HEARD[kind][1]},`));
   }
   return out;
 }

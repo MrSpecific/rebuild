@@ -17,7 +17,8 @@ import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
-import { hearGunshot } from "../engine/noise";
+import { seenFromAfar } from "../engine/affordances";
+import { hearNoise } from "../engine/noise";
 import { areaDistanceKm } from "../engine/environment";
 import { ZONES, allAreas, buildsVersion, getArea, loadBuilds, neighbourNames } from "../world/world";
 import { isBuildCommand, parseBuild } from "../world/build-commands";
@@ -325,8 +326,14 @@ export class AreaDO extends DurableObject<Env> {
         break;
       }
       case "noise":
-        await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from)));
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from, r.kind)));
         break;
+      case "lookout": {
+        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, what: await areaStub(this.env, a.id).seen(a.id) })));
+        const lines = seen.filter((x) => x.what).map((x) => `To the ${x.dir}: ${x.what}.`);
+        reply(r.player, lines.length ? lines.join(" ") : "Nothing moves out there. Not that you can see.");
+        break;
+      }
       case "flag":
         await world.setFlag(r.key, r.value);
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).setFlag(a, r.key, r.value)));
@@ -665,12 +672,20 @@ export class AreaDO extends DurableObject<Env> {
     await this.process(startAreaFire(s, now, level, by));
   }
 
-  /** A gunshot next door: players hear it, animals bolt, and some raiders come looking. */
-  async noise(areaId: string, from: string): Promise<void> {
+  /** What someone who has climbed up next door can make out here. */
+  async seen(areaId: string): Promise<string | undefined> {
     const s = await this.load(areaId);
     s.now = gameNow(s.config);
     await this.refresh();
-    await this.process(hearGunshot(s, from, s.now));
+    return seenFromAfar(s, s.now);
+  }
+
+  /** A loud noise next door: players hear it, animals bolt, and some raiders come looking. */
+  async noise(areaId: string, from: string, kind: Parameters<typeof hearNoise>[3] = "gunshot"): Promise<void> {
+    const s = await this.load(areaId);
+    s.now = gameNow(s.config);
+    await this.refresh();
+    await this.process(hearNoise(s, from, s.now, kind));
   }
 
   async hear(areaId: string, text: string): Promise<void> {

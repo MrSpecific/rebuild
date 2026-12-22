@@ -156,6 +156,9 @@ function take(s: AreaState, key: string, now: number): void {
   s.pools[key] = Math.max(0, left(s, key, now) - 1);
 }
 
+/** Something else (filling a bottle) that draws on the same finite pools. */
+export const takeFromPool = take;
+
 // ---------- Searching ----------
 
 export interface SearchOpts {

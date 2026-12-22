@@ -27,6 +27,8 @@ import { attitudeOf, onAssault, receiveGift, refusingGifts, relationship, relati
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
+import { affordance } from "./affordances";
+import { traceNotes } from "./traces";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
 import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
 import { environmentText } from "./environment";
@@ -165,6 +167,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
       if (note) lines.push(mk("desc", note));
     }
+    for (const note of traceNotes(s, now)) lines.push(mk("desc", note));
     const burning = fireNote(s, now);
     if (burning) lines.push(burning.startsWith("⟦") ? burning : mk("desc", burning));
     const written = writingNote(s);
@@ -3779,6 +3782,11 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
   const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|\d)[\s\S]*)?$/i.test(input)
     || !!me.player?.lootOffer && /^(?:take|get)\s+(?:all|none)$/i.test(input);
+  // Ordinary scenery does what you'd expect (affordances.ts); authored actions come first there.
+  const does = pickupChoice ? undefined : affordance(s, me, input, ctx.now, ctx.realNow, {
+    blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l) => runCommand(s, me, l, ctx),
+  });
+  if (does) return does;
   const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {

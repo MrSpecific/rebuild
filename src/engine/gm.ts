@@ -3,6 +3,7 @@
 // proposes structured effects; this file validates them against the rules and
 // applies the valid ones as ordinary events. The LLM never writes state directly.
 
+import { traceNotes } from "./traces";
 import type { AreaState } from "./state";
 import { Out, capitalize, isAlive } from "./state";
 import type { Ability, Entity, GameEvent, GoalKind, Skill } from "./types";
@@ -81,7 +82,7 @@ export interface GmRequest {
   text: string;
   /** Compact context: the area, who and what is here, recent events. */
   context: {
-    area: { id: string; name: string; desc: string; tags: string[]; ways?: string[] };
+    area: { id: string; name: string; desc: string; tags: string[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[] };
     actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number }[]; known_for?: string[]; conversation?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
@@ -155,11 +156,12 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
   const carried = state.contents(actor.id).slice(0, 30).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty }));
   const others = state.here().filter((e) => e.id !== actor.id && (e.kind !== "player" || e.player?.online)).slice(0, MAX_ENTITIES);
   const stats = actor.stats ?? { str: 10, agi: 10, end: 10, wits: 10, hp: 0, maxHp: 0 };
+  const changes = traceNotes(state, now).slice(0, 8);
   return {
     actor,
     text,
     context: {
-      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: state.area.exits.map((x) => x.dir) },
+      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: state.area.exits.map((x) => x.dir), changes: changes.length ? changes : undefined },
       actor: {
         id: actor.id,
         name: actor.name,

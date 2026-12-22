@@ -7,6 +7,7 @@ import type { PartyBook } from "./parties";
 import type { Gift, PlayerTrade } from "./trade";
 import type { GmPending } from "./gm";
 import type { Writing } from "./writing";
+import type { Trace } from "./traces";
 import type { WildlifeSign } from "./wildlife";
 import type { GameConfig } from "./config";
 import { DEFAULT_CONFIG } from "./config";
@@ -62,6 +63,8 @@ export class AreaState {
 
   /** Graffiti and carvings players have left here (see writing.ts). */
   writings: Writing[] = [];
+  /** What people have done to the scenery: broken windows, coins in the fountain (see traces.ts). */
+  traces: Record<string, Trace> = {};
   /** Recent spontaneous room messages (real time), for duplicate and chatter suppression. */
   ambient: { at: number; text: string }[] = [];
 
@@ -89,6 +92,7 @@ export class AreaState {
 
   meta(): {
     wildlifeSigns?: WildlifeSign[];
+    traces?: Record<string, Trace>;
     interactionClock?: Record<string, number>;
     dayPhase?: string;
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
@@ -98,6 +102,7 @@ export class AreaState {
   } {
     return {
       wildlifeSigns: this.wildlifeSigns,
+      traces: this.traces,
       interactionClock: this.interactionClock,
       dayPhase: this.dayPhase,
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
@@ -110,6 +115,7 @@ export class AreaState {
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
     if (!m) return;
     this.wildlifeSigns = (m.wildlifeSigns ?? []).slice(-24);
+    this.traces = m.traces ?? {};
     this.dayPhase = m.dayPhase;
     this.interactionClock = m.interactionClock ?? {};
     this.spawnClock = m.spawnClock ?? {};

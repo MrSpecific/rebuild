@@ -100,6 +100,31 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Peanuts, raisins and a few stubborn chocolate chips in a resealable pouch. Good walking food.",
     item: { weight: 0.25, value: 5 }, food: { nutrition: 30, water: -5, energy: 14 },
   },
+  apple: {
+    kind: "item", name: "an apple", keywords: ["apple", "fruit", "food"],
+    desc: "Small, freckled and hard. A wormhole on one side: the worm thought it was good.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 10, water: 6, energy: 3 },
+  },
+  fig: {
+    kind: "item", name: "a ripe fig", keywords: ["fig", "fruit", "food"],
+    desc: "Purple, soft, splitting at the bottom. It won't last the day.",
+    item: { weight: 0.1, value: 1 }, food: { nutrition: 9, water: 5, energy: 4 },
+  },
+  cherries: {
+    kind: "item", name: "a handful of cherries", keywords: ["cherries", "cherry", "fruit", "food"],
+    desc: "Dark and sour-sweet, stalks still on.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 9, water: 6, energy: 3 },
+  },
+  tomato: {
+    kind: "item", name: "a lumpy tomato", keywords: ["tomato", "vegetable", "food"],
+    desc: "Ugly as sin, warm from the sun, and it smells like summer.",
+    item: { weight: 0.2, value: 1 }, food: { nutrition: 7, water: 8, energy: 2 },
+  },
+  corn: {
+    kind: "item", name: "an ear of corn", keywords: ["corn", "ear", "vegetable", "food"],
+    desc: "Small street-grown corn, silk still on it. Good roasted, all right raw.",
+    item: { weight: 0.3, value: 1 }, food: { nutrition: 12, water: 2, energy: 4 },
+  },
   dried_apples: {
     kind: "item", name: "a bag of dried apple rings", keywords: ["apples", "apple", "rings", "fruit", "snack", "food"],
     desc: "Leathery apple rings, dried over someone's stove and wrapped in paper. Tart and chewy.",

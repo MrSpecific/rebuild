@@ -149,6 +149,22 @@ export const STATUSES: Record<string, StatusDef> = {
     note: "Warmed through by a fire: cold weather doesn't make you hungrier, +1 agility, and you recover a little energy.",
     start: "Warmth soaks into your hands and bones.", end: "The fire's warmth has worn off.",
   },
+  refreshed: {
+    name: "refreshed", kind: "buff", minutes: 60, stacking: "refresh", perHour: { energy: 2 },
+    note: "Clean, for once: recover 2 extra energy per game hour.", start: "You feel fresher.", end: "The day has settled on you again.",
+  },
+  lucky: {
+    name: "lucky", kind: "buff", minutes: 90, stacking: "refresh", mods: { search: 1 }, replaces: ["unlucky"],
+    note: "Things seem to turn up: +1 to searching.", start: "You feel lucky.", end: "The lucky feeling has gone.",
+  },
+  unlucky: {
+    name: "unlucky", kind: "debuff", minutes: 120, stacking: "refresh", mods: { search: -1 }, replaces: ["lucky"],
+    note: "Probably nothing: -1 to searching.", start: "A small cold feeling settles between your shoulders.", end: "The cold feeling lifts.",
+  },
+  heartened: {
+    name: "heartened", kind: "buff", minutes: 60, stacking: "refresh", mods: { wits: 1 }, perHour: { energy: 2 },
+    note: "There's still music in the world: +1 wits, and you tire more slowly.", start: "It gets into you, and something unclenches.", end: "You can't quite remember how the tune went.",
+  },
   encouraged: {
     name: "encouraged", kind: "buff", minutes: 20, stacking: "refresh",
     mods: { attack: 1, defense: 1, search: 1 },

@@ -687,7 +687,9 @@ export type HostRequest =
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn"; from: AreaId; areas: AreaId[] }
+  /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
+  | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction }[] }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
