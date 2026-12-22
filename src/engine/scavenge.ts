@@ -262,7 +262,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
       if (!empty) practice(s, me, "survival", now, out, false);
       return out.to(me.id, empty
         ? `Somebody has picked this place clean of that. Give it time, or try somewhere else.`
-        : `You look${help ? " together" : ""} for a while, but come up empty.${dark}${opts.careful ? "" : " A careful search ('search carefully') would turn up more."}`);
+        : `You look${help ? " together" : ""} for a while, but come up empty.${dark}`);
     }
     take(s, hit.key, now);
     const found = giveFound(s, me, hit.template, now, out, opts.chop ? "You chop and gather" : "You find");

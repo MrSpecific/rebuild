@@ -67,7 +67,7 @@ export function needText(s: AreaState, me: Entity, need: string, toDo: string): 
   const ideas = templatesWith(need).sort((a, b) => (qualityOf({ template: b } as Entity, need) - qualityOf({ template: a } as Entity, need))).slice(0, 4).map((id) => TEMPLATES[id]!.name);
   const list = ideas.length > 1 ? `${ideas.slice(0, -1).join(", ")} or ${ideas[ideas.length - 1]}` : ideas[0];
   let msg = `You need ${CAPABILITIES[need].label} to ${toDo}.`;
-  if (lying.length) msg += ` There's ${lying[0]!.name} right here that would do ('get ${lying[0]!.keywords[0]}').`;
+  if (lying.length) msg += ` There's ${lying[0]!.name} right here that would do.`;
   else if (list) msg += ` Something like ${list} would do.`;
   return msg;
 }
@@ -99,7 +99,7 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
   s.touch(item);
   if (worn < max) {
     const warnAt = Math.max(1, Math.round(max * 0.1));
-    if (max - worn === warnAt) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer${item.weapon || item.armor ? " ('repair' it with duct tape, nails or wire)" : ""}.`));
+    if (max - worn === warnAt) out.to(me.id, mk("warn", `${capitalize(shortName(item))} won't last much longer.`));
     return false;
   }
   if (attrs.refillWith) {

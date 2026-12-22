@@ -138,8 +138,8 @@ export function stashLine(c: Entity, me: Entity): string {
   const k = c.container;
   if (!k?.owner && !k?.group) return "";
   const mine = !stashLock(c, me);
-  if (k.owner) return mine ? `Locked to you${k.group ? " and your party" : ""}.` : `Locked: it's ${ownerName(c)}'s. ('force ${c.keywords[0]}' with a prying tool, if you dare.)`;
-  return mine ? "Locked to your party." : `Locked to another party. ('force ${c.keywords[0]}' with a prying tool, if you dare.)`;
+  if (k.owner) return mine ? `Locked to you${k.group ? " and your party" : ""}.` : `Locked: it's ${ownerName(c)}'s.`;
+  return mine ? "Locked to your party." : `Locked to another party.`;
 }
 
 /** Hidden caches: invisible to anyone who isn't let into it and hasn't found it. */
@@ -206,7 +206,7 @@ export function unclaimStash(s: AreaState, me: Entity, c: Entity): Out {
 export function forceStash(s: AreaState, me: Entity, c: Entity, now: number, inFight: boolean): Out {
   const out = new Out();
   if (!c.container || (!c.container.owner && !c.container.group)) return out.to(me.id, `${capitalize(c.name)} isn't locked.`);
-  if (!stashLock(c, me)) return out.to(me.id, `${capitalize(c.name)} is yours to open. ('unclaim ${c.keywords[0]}' takes the lock off.)`);
+  if (!stashLock(c, me)) return out.to(me.id, `${capitalize(c.name)} is yours to open.`);
   if (inFight) return out.to(me.id, "Not with a fight on.");
   const tool = toolsFor(s, me, "pry")[0];
   if (!tool) return out.to(me.id, `You'd need something to pry with (a crowbar, a pry bar) to force ${c.name}.`);
@@ -217,7 +217,7 @@ export function forceStash(s: AreaState, me: Entity, c: Entity, now: number, inF
   if (left > 0) {
     a.lockHp = left;
     s.touch(c);
-    out.to(me.id, `You jam ${tool.name.replace(/^(a|an) /, "your ")} in and heave. The lock ${left > hp / 2 ? "holds" : "bends"}. ('force ${c.keywords[0]}' again to keep at it.)`);
+    out.to(me.id, `You jam ${tool.name.replace(/^(a|an) /, "your ")} in and heave. The lock ${left > hp / 2 ? "holds" : "bends"}.`);
     return out.room(`${me.name} is prying at ${c.name}.`, me.id);
   }
   delete c.container.owner;
@@ -299,12 +299,12 @@ function info(s: AreaState, me: Entity): Out {
     const st = standing(here, me);
     lines.push(`${mk("title", here.name)}: ${here.group ? `${here.owner}'s party's base` : `${here.owner}'s base`}${st === "owner" ? " (yours)" : st === "party" ? " (your party's)" : st === "guest" ? " (you're welcome here)" : ""}.`);
     lines.push(`Rooms: ${here.rooms.length}/${BASES.maxRooms}. Doors: ${here.open ? "open to anyone" : "locked to outsiders"}.`);
-    if (st && st !== "guest") lines.push(`Let in: ${here.allow.length ? here.allow.join(", ") : "nobody else"}. ('base allow <name>', 'base deny <name>')`);
+    if (st && st !== "guest") lines.push(`Let in: ${here.allow.length ? here.allow.join(", ") : "nobody else"}.`);
     const stashes = s.here().filter((e) => e.container && e.fixed && (e.container.owner || e.container.group) && !cacheHiddenFrom(s, me, e));
     if (stashes.length) lines.push(`Stashes here: ${stashes.map((c) => `${c.name}${stashLock(c, me) ? " (locked)" : ""}`).join(", ")}.`);
   }
   const mine = basesOf(s, me).filter((b) => b.id !== here?.id);
-  for (const b of mine) lines.push(`${b.group ? "Your party's base" : "Your base"}: ${b.name} ('goto home' or 'navigate home' to head back).`);
+  for (const b of mine) lines.push(`${b.group ? "Your party's base" : "Your base"}: ${b.name}.`);
   if (!lines.length) {
     lines.push("You have no base. Find a room indoors that nobody lives in and 'base claim [name]' (or 'base claim for party').",
       "A base counts as shelter; doors ('build door <way>') keep others out; 'claim crate' locks a stash to you.");

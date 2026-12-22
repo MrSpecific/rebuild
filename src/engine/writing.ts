@@ -10,6 +10,7 @@
  * their own graffiti; anyone with paint can paint over graffiti; admins can '@erase' anything.
  */
 import { HOUR } from "./config";
+import { can } from "./capabilities";
 import { needText, toolsFor, wear } from "./interact";
 import { t } from "./markup";
 import { AreaState, Out } from "./state";
@@ -57,7 +58,7 @@ export function writingNote(s: AreaState): string | undefined {
   const g = ws.filter((w) => w.kind === "graffiti").length;
   const c = ws.length - g;
   const what = [g ? `${g === 1 ? "some graffiti" : `${g} bits of graffiti`}` : "", c ? `${c === 1 ? "a carving" : `${c} carvings`}` : ""].filter(Boolean).join(" and ");
-  return `Someone has left ${what} here. The newest, on ${last.on}: "${last.text}" ('read writing' for all)`;
+  return `Someone has left ${what} here. The newest, on ${last.on}: "${last.text}"`;
 }
 
 export function readWritings(s: AreaState): string {
@@ -104,7 +105,7 @@ export function writeCmd(s: AreaState, me: Entity, args: string, now: number, re
   note.desc = `A note in ${me.name}'s hand: "${text}"`;
   s.touch(note);
   wear(s, me, pen, out);
-  return out.to(me.id, `You write a note: "${text}". ('give note to <name>', or 'drop note' to leave it.)`).room(`${me.name} scribbles a note.`, me.id);
+  return out.to(me.id, `You write a note: "${text}".`).room(`${me.name} scribbles a note.`, me.id);
 }
 
 function graffiti(s: AreaState, me: Entity, raw: string, on: string, realNow: number): Out {
@@ -117,7 +118,8 @@ function graffiti(s: AreaState, me: Entity, raw: string, on: string, realNow: nu
   const how = pen.template === "spray_paint" ? "spray paint" : pen.template === "charcoal" ? "charcoal" : pen.template === "marker" ? "marker" : pen.name.replace(/^(a|an|the) /, "");
   add(s, { kind: "graffiti", text, by: me.name, on: where, at: realNow, with: how });
   wear(s, me, pen, out);
-  return out.to(me.id, `You write on ${where} in ${how}: "${text}"`).room(`${me.name} writes something on ${where}.`, me.id);
+  const inked = ["spray_paint", "charcoal", "marker"].includes(pen.template ?? "") || !can(pen, "blade");
+  return out.to(me.id, inked ? `You write on ${where} in ${how}: "${text}"` : `You scratch into ${where} with your ${how}: "${text}"`).room(`${me.name} writes something on ${where}.`, me.id);
 }
 
 /** 'carve <text> into <thing>' (with a blade). */
@@ -189,7 +191,7 @@ export function signCmd(s: AreaState, me: Entity, args: string, now: number): Ou
   sign.desc = `A plank on a post, lettered by ${me.name}: "${text}"`;
   s.touch(sign);
   wear(s, me, tool, out);
-  return out.to(me.id, `You letter a plank and prop it up where people will see: "${text}". ('take down sign' to remove it.)`).room(`${me.name} puts up a sign: "${text}"`, me.id);
+  return out.to(me.id, `You letter a plank and prop it up where people will see: "${text}".`).room(`${me.name} puts up a sign: "${text}"`, me.id);
 }
 
 /** The owner (or an admin, via @erase) takes a sign down. */

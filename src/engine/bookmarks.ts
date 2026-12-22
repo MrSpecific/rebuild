@@ -73,7 +73,7 @@ export function headingHint(s: AreaState, me: Entity): string | undefined {
     return mk("good", `You've arrived at ${h.label}.`);
   }
   const r = findRoute(s.area.id, h.area, knownHidden(me));
-  if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here. ('navigate stop' to stop, or 'route' to look again.)`);
+  if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here.`);
   const next = r[0]!;
   const to = lookupArea(next.to)?.name ?? next.to;
   return mk("sys", `→ ${h.label}: next, ${mk("cmd", next.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
@@ -90,6 +90,21 @@ export function findBookmark(me: Entity, q: string): Bookmark | undefined {
     ?? list.find((b) => b.name.toLowerCase().startsWith(want))
     ?? list.find((b) => b.label.toLowerCase() === want || b.label.toLowerCase().replace(/^the /, "") === want)
     ?? list.find((b) => b.label.toLowerCase().includes(want));
+}
+
+/** Somewhere to head for by name: a bookmark first, else a place they've been. */
+export function findPlace(me: Entity, q: string): Bookmark | undefined {
+  const mark = findBookmark(me, q);
+  if (mark) return mark;
+  const want = q.trim().toLowerCase().replace(/^(to|the|my)\s+/, "").trim();
+  if (want.length < 3) return undefined;
+  const rooms = ((me.attrs?.visited as string[] | undefined) ?? []).flatMap((id) => lookupArea(id) ?? []);
+  const name = (r: AreaDef) => r.name.toLowerCase().replace(/^the /, "");
+  const words = want.split(/\s+/);
+  const room = rooms.find((r) => name(r) === want)
+    ?? rooms.find((r) => name(r).startsWith(want))
+    ?? rooms.find((r) => { const n = name(r).split(/[^a-z0-9']+/); return words.every((w) => n.includes(w)); });
+  return room && { name: room.name, area: room.id, label: room.name, zone: room.zone };
 }
 
 export interface RouteStep {
@@ -183,7 +198,7 @@ function list(me: Entity): string {
     const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away` : "no known way from here";
     return `  ${i + 1}. ${mk("item", b.name)}${b.name !== b.label ? `: ${b.label}` : ""} (${how})`;
   });
-  return `${mk("title", "Your bookmarks")}\n${rows.join("\n")}\n'route <name>' shows the way; 'goto <name>' walks it a step at a time; 'unbookmark <name>' forgets one.`;
+  return `${mk("title", "Your bookmarks")}\n${rows.join("\n")}`;
 }
 
 /** The bookmark commands. `move` is the normal move handler: every step goes through it. */
@@ -220,7 +235,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     marks.push({ name: nm, area: room.id, label, zone: room.zone });
     (me.attrs ??= {}).bookmarks = marks;
     s.touch(me);
-    return mk("good", `Bookmarked ${label}${nm !== label ? ` as "${nm}"` : ""}. Find your way back with 'goto ${nm.toLowerCase()}'.`);
+    return mk("good", `Bookmarked ${label}${nm !== label ? ` as "${nm}"` : ""}.`);
   };
 
   const bookmarks: Handler = (_s, me) => say(list(me), me);
@@ -235,18 +250,18 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
 
   const route: Handler = (s, me, args) => {
     if (!args.trim()) return say(list(me), me);
-    const b = findBookmark(me, args);
-    if (!b) return say(`You have no bookmark "${args.trim()}". Type 'bookmarks' to see them.`, me);
+    const b = findPlace(me, args);
+    if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
     if (b.area === s.area.id) return say(`You're at ${b.label} now.`, me);
     const r = findRoute(s.area.id, b.area, knownHidden(me));
     if (!r) return say(`You don't know a way from here to ${b.label}.`, me);
-    return say(`To ${mk("item", b.label)}: ${describeRoute(r)}\nType 'goto ${b.name.toLowerCase()}' to take the next step (${r[0]!.dir}).`, me);
+    return say(`To ${mk("item", b.label)}: ${describeRoute(r)}`, me);
   };
 
   const goto: Handler = (s, me, args, ctx) => {
     if (!args.trim()) return say(list(me), me);
-    const b = findBookmark(me, args);
-    if (!b) return say(`You have no bookmark "${args.trim()}". Type 'bookmarks' to see them.`, me);
+    const b = findPlace(me, args);
+    if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
     if (b.area === s.area.id) return say(`You're already at ${b.label}.`, me);
     const r = findRoute(s.area.id, b.area, knownHidden(me));
     if (!r?.length) return say(`You don't know a way from here to ${b.label}.`, me);
@@ -272,21 +287,21 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
       if (me.attrs?.heading) { delete me.attrs.heading; s.touch(me); }
       return say("You stop following a route.", me);
     }
-    const b = findBookmark(me, a);
+    const b = findPlace(me, a);
     const room = b ? lookupArea(b.area) : lookupArea(a);
-    if (!room) return say(`You have no bookmark "${a}". Type 'bookmarks' to see them.`, me);
+    if (!room) return say(`You don't know anywhere called "${a}".`, me);
     if (room.id === s.area.id) return say(`You're at ${room.name} now.`, me);
     const r = findRoute(s.area.id, room.id, knownHidden(me));
     if (!r?.length) return say(`You don't know a way from here to ${room.name}.`, me);
     (me.attrs ??= {}).heading = { area: room.id, label: b?.label ?? room.name } satisfies Heading;
     s.touch(me);
-    return say(`Heading for ${mk("item", room.name)}: ${describeRoute(r)}\nThe next step will be shown each time you arrive somewhere ('navigate stop' to stop).`, me);
+    return say(`Heading for ${mk("item", room.name)}: ${describeRoute(r)}`, me);
   };
 
   /** 'go to <bookmark>' when no exit here matches: walk toward the bookmark. */
   const go: Handler = (s, me, args, ctx, verb) => {
     const want = args.trim().replace(/^(to|towards?|back to)\s+/i, "");
-    if (want && bookmarksOf(me).length && typeof resolveExit(s, me, args, verb) === "string" && findBookmark(me, want)) return goto(s, me, want, ctx, "goto");
+    if (want && typeof resolveExit(s, me, args, verb) === "string" && findPlace(me, want)) return goto(s, me, want, ctx, "goto");
     return move(s, me, args, ctx, verb);
   };
 

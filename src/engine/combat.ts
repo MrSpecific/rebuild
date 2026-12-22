@@ -169,7 +169,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let shotFired = false;
   if (style === "shoot" && w.ammo && item && state.rng.next() < jamChance(item) && (loadedIn(state, attacker, item, w) > 0 || !traits.magazine)) {
     // A fouled gun jams: clearing it is the turn, and no round is spent.
-    out.to(attacker.id, t("bad", `${capitalize(wName)} jams! You work the action to clear it. ('clean ${item.keywords[0]}' when you get a moment.)`));
+    out.to(attacker.id, t("bad", `${capitalize(wName)} jams! You work the action to clear it.`));
     out.room(`${capitalize(attacker.name)}'s gun jams.`, attacker.id);
     soil(state, item);
     return out;
@@ -211,7 +211,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   else setRange(state, attacker, target, band, now);
   const reach = profileFor(w, style, item)[band];
   if (reach === undefined) {
-    out.to(attacker.id, `${target.name} is too far off for that. ('advance' to close in.)`);
+    out.to(attacker.id, `${target.name} is too far off for that.`);
     return out;
   }
   const rangeMod = ranged ? reach : 0;
@@ -536,7 +536,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (fresh) {
     // A warning before the first blow.
     if (concealed(state, npc, now) && !canSee(state, target, npc, now)) {
-      out.to(target.id, "You hear movement in nearby cover. Something is preparing to attack! Try 'scan' or 'listen'.");
+      out.to(target.id, "You hear movement in nearby cover. Something is preparing to attack!");
       return out;
     }
     out.to(target.id, `${capitalize(npc.name)} turns on you, ready to attack!`);

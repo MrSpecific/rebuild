@@ -106,7 +106,7 @@ export function bash(s: AreaState, me: Entity, exit: Exit, bar: NonNullable<Retu
   }
   writeFlag(s, out, bar.key, b, [exit.to]);
   const left = b.hp / b.max;
-  out.to(me.id, `${b.door ? "A locked door" : "A barricade"} blocks the way ${where}. You ${tool ? "hammer at" : "shove"} it: it ${left > 0.6 ? "holds firm" : left > 0.3 ? "creaks and shifts" : "is nearly down"}. ('${exit.dir}' again to keep at it.)`);
+  out.to(me.id, `${b.door ? "A locked door" : "A barricade"} blocks the way ${where}. You ${tool ? "hammer at" : "shove"} it: it ${left > 0.6 ? "holds firm" : left > 0.3 ? "creaks and shifts" : "is nearly down"}.`);
   out.room(`${me.name} bashes at the ${what} ${exit.dir}.`, me.id);
   return out;
 }

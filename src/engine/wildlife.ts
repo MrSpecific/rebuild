@@ -241,5 +241,5 @@ export function trackWildlife(s: AreaState, me: Entity, query: string, now: numb
     return `${fresh ? "Fresh" : "Older"} ${p.prints}${level >= 2 ? ` (${TEMPLATES[sign.species]!.keywords[0]})` : ""}${sign.kind === "feeding" ? ", with signs of feeding" : ""}${sign.direction && level >= 3 ? ` ${sign.kind === "arriving" ? "coming from" : "heading"} ${sign.direction}` : ""}.`;
   });
   practice(s, me, "survival", now, out);
-  return out.to(me.id, lines.join("\n") + "\nTracks show activity, not a promise that an animal is still here. 'stalk <animal>' approaches quietly; 'hunt' attacks visible game.");
+  return out.to(me.id, lines.join("\n"));
 }

@@ -105,9 +105,9 @@ export function upkeepLine(item: Entity): string {
   const word = conditionWord(item);
   const verb = CARE[k].verb;
   if (keenOf(item) > 0) return `Condition: ${word} (${keenOf(item)} more ${k === "blade" ? "blows" : "shots"} at its best).`;
-  if (!word) return `Condition: well kept. ('${verb} ${item.keywords[0] ?? "it"}' now and then keeps it that way.)`;
+  if (!word) return `Condition: well kept.`;
   const why = k === "blade" ? "hits for less" : k === "gun" ? `may jam (${Math.round(jamChance(item) * 100)}% a shot)` : "shoots less true";
-  return `Condition: ${mk("warn", word)}, so it ${why}. ('${verb} ${item.keywords[0] ?? "it"}')`;
+  return `Condition: ${mk("warn", word)}, so it ${why}.`;
 }
 
 /** The best thing you carry for looking after this kind of weapon, and how good it is. */

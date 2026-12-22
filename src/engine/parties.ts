@@ -140,7 +140,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
         return `  ${m}${key(m) === key(mine.leader) ? " (leader)" : ""}: ${on ? t("good", "online") : t("note", "offline")}${where ? `, ${where}` : ""}`;
       });
       const pending = Object.keys(mine.invites);
-      me(`${t("head", `Party "${mine.name}"`)} (${mine.members.length}/${rules.maxSize})\n${lines.join("\n")}${pending.length ? `\n  Invited: ${pending.join(", ")}` : ""}\n'psay <message>' talks to the whole party.`);
+      me(`${t("head", `Party "${mine.name}"`)} (${mine.members.length}/${rules.maxSize})\n${lines.join("\n")}${pending.length ? `\n  Invited: ${pending.join(", ")}` : ""}`);
       return res;
     }
 
@@ -187,7 +187,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
     case "join": {
       const offers = Object.values(book.parties).filter((p) => p.invites[key(actor)]);
       const p = rest ? offers.find((x) => key(x.name) === key(rest) || x.id === slug(rest) || x.members.some((m) => key(m) === key(rest))) : offers[0];
-      if (!p) { me(offers.length ? `You're invited to: ${offers.map((x) => `"${x.name}"`).join(", ")}. Which one?` : "Nothing to accept: no job on offer and no party invites. ('talk' to people to find work.)"); return res; }
+      if (!p) { me(offers.length ? `You're invited to: ${offers.map((x) => `"${x.name}"`).join(", ")}. Which one?` : "Nothing to accept: no job on offer and no party invites."); return res; }
       if (mine && mine.id !== p.id) { me(`You're in "${mine.name}". 'party leave' first.`); return res; }
       if (p.members.length >= rules.maxSize) { me(`"${p.name}" is full.`); return res; }
       delete p.invites[key(actor)];

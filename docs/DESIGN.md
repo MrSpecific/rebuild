@@ -234,9 +234,11 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `time.tickMs` | 6000 | real ms between NPC turns in an occupied area |
 | `needs.hungerPerHour` / `thirstPerHour` | 100/72, 100/48 | full to starving in 3 game days, parched in 2 |
 | `needs.playerStarveDamagePerHour` | 0 | players never starve to death |
-| `needs.pauseWhileOffline` | true | needs freeze while you are logged out |
+| `needs.pauseWhileOffline` | true | while logged out, only the gentle `idle` rules apply |
+| `idle.afterMinutes` / `energyPerHour` | 8 / 30 | idle after 8 game minutes (2 real) without a command, or logged out: energy returns, HP heals at its usual pace |
+| `idle.needsMult` / `needsCap` | 0.4 / 60 | hunger and thirst rise at 40% speed while idle or away, and stop at 60 (below the warning at 70) |
 | `energy.perMove` (+`outdoorExtra`) | 2 (+1) | energy per step |
-| `energy.restPerHour` / `sleepPerHour` | 25 / 50 | recovery; x1.5 indoors or in a safe area |
+| `energy.restPerHour` / `sleepPerHour` | 40 / 60 | recovery; x1.5 indoors or in a safe area |
 | `energy.minToMove` / `tooHungryToMove` | 5 / 95 | below or above these you must stop |
 | `explore.searchCooldownMinutes` | 120 | per player per area, game minutes |
 | `health.regenPerHour` | 6 | HP per game hour (+10 while asleep) |

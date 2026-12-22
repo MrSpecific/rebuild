@@ -450,13 +450,14 @@ export class AreaDO extends DurableObject<Env> {
 
     let p = s.get(id);
     let out: Outcome;
+    const arriving = !!p?.player?.online; // walked in from another area, rather than logging in
     if (!p) {
       p = newPlayer(s, display, now);
       out = login(s, id, now);
       out.messages.unshift({
         to: [id],
         text: `Welcome to Rebuild, ${display}. The world ended; what comes next is up to you, together.\n` +
-          "Type 'help' for commands. Try 'look', 'talk' to people, 'search' for supplies, and 'group invite' a friend.",
+          "Look around, talk to people, search for supplies. Type 'help' if you get stuck.",
       });
     } else if (p.player?.online) {
       // Arriving from another area: already announced, just show the room.
@@ -486,7 +487,7 @@ export class AreaDO extends DurableObject<Env> {
     const hint = headingHint(s, p);
     if (hint) out.messages.push({ to: [id], text: hint });
     const unread = await worldStub(this.env).unreadCount(name);
-    if (unread) out.messages.push({ to: [id], text: `You have ${unread} unread letter(s). Type 'mail'.` });
+    if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('mail')` });
     await this.process(out, id);
     this.sendMap(id);
     if (isAdmin(this.env, name)) {

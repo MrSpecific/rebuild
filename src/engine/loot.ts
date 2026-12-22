@@ -1,5 +1,6 @@
 /** Pending pickup choices refer to real items, never copies or promises of new loot. */
 import { atHand } from "./carry";
+import { t as mk } from "./markup";
 import { displayItem } from "./portions";
 import { canSee } from "./stealth";
 import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
@@ -57,5 +58,5 @@ export function offerLoot(s: AreaState, me: Entity, items: Entity[], out: Out, t
   me.player.lootOffer = { id: newId("loot"), area: s.area.id, title: choices.length > items.length ? "Choose what to take" : title, choices };
   s.touch(me);
   const view = lootView(s, me)!;
-  out.to(me.id, `${view.title}:\n${view.items.map(item => `  ${item.number}) ${item.name} (${item.weight} weight)`).join("\n")}\nChoose items in the pickup panel, or type 'collect 1, 3', 'collect all', or 'collect none'. Unclaimed items stay here.`);
+  out.to(me.id, `${view.title}:\n${view.items.map(item => `  ${item.number}) ${item.name} (${item.weight} weight)`).join("\n")}\n  ${mk("cmd", "collect all")}, or by number`);
 }

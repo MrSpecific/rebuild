@@ -94,7 +94,7 @@ export const STATUSES: Record<string, StatusDef> = {
     name: "knocked down", kind: "debuff", minutes: 2, stacking: "refresh",
     mods: { attack: -4, defense: -4 }, blocks: ["move", "flee"],
     note: "On the ground: -4 to attack and defense, can't move. 'stand' to get up.",
-    start: "You're knocked to the ground! ('stand' to get up)", end: "You scramble back to your feet.",
+    start: "You're knocked to the ground!", end: "You scramble back to your feet.",
     seen: "{name} goes down hard!", endedBy: ["stand"], replaces: ["off_balance"],
   },
   off_balance: {

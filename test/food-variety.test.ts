@@ -56,7 +56,7 @@ describe("a varied pantry", () => {
     trader.attrs!.stock = { canned_food: 0, rope: 2 };
     trader.attrs!.stockAt = NOW;
     delete trader.attrs!.pantryStockV1;
-    const menu = run("list");
+    const menu = run("list food");
     for (const id of PANTRY_FOODS) expect(menu).toContain(TEMPLATES[id]!.name);
     expect(trader.attrs!.sells).toEqual(expect.arrayContaining(["rope", "water_bottle", ...PANTRY_FOODS]));
     expect(trader.attrs!.stock).toEqual({ canned_food: 0, rope: 2 });

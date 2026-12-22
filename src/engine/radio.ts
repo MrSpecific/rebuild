@@ -102,12 +102,12 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
     item = q.startsWith("#") ? all.find(e => e.id === q.slice(1)) : s.find(q, all);
     if (!item) return out.to(me.id, `You don't have "${q}" as an accessible radio.`);
     (me.attrs ??= {}).selectedRadio = item.id; s.touch(me);
-    return out.to(me.id, `${radioStatus(item)}\nUse 'radio on', 'radio tune <channel>', and 'radio say <message>'.`);
+    return out.to(me.id, `${radioStatus(item)}`);
   }
   if (!item || !q) return out.to(me.id, showMenu(me, {
     title: item ? radioStatus(item) : "Choose a radio to operate:",
     options: all.map(e => ({ label: radioStatus(e), cmd: `radio #${e.id}` })),
-    hint: "Select a set, then 'radio on', 'radio tune <channel>', 'radio power low/high', 'radio say <message>', 'radio scan', or 'radio battery'.",
+    hint: "'help radio' lists what a set can do.",
   }));
   const r = item.radio!, lower = q.toLowerCase();
   if (lower === "status") return out.to(me.id, radioStatus(item));
@@ -138,7 +138,7 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
   if (!r.on || r.charge <= 0) return out.to(me.id, "Switch on a charged radio first: 'radio on'.");
   if (lower === "listen" || lower === "scan") {
     if (r.band === "weather") return out.to(me.id, s.weather
-      ? `Weather bulletin: ${s.weather.condition}, ${s.weather.tempC}°C, wind ${s.weather.windKph} km/h.`
+      ? `Weather bulletin: ${s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.`
       : "The weather channel hisses. No local bulletin is available yet.");
     const probe: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather, text: "" };
     const estimate = radioLink(probe, s.area, { ...s.area, outdoor: true, environment: { ...environmentOf(s.area), treeCover: 0, buildingDensity: 0, building: undefined, terrain: "plains" } }, 0);

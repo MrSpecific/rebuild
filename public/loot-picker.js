@@ -43,7 +43,7 @@ export function mountLootPicker(root, send) {
       const focusedId = checks.find(check => check === document.activeElement)?.value;
       key = nextKey; root.replaceChildren(); buttons = []; checks = [];
       const heading = document.createElement("h2"); heading.id = "lootTitle"; heading.textContent = view.title; root.append(heading);
-      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity} · Unclaimed items stay here.`; root.append(capacity);
+      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity}`; root.append(capacity);
       const list = document.createElement("div"); list.className = "loot-items";
       for (const item of view.items) {
         const label = document.createElement("label"); label.className = "loot-item";

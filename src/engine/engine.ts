@@ -12,6 +12,7 @@ import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
+import { advanceAway, awaySummary } from "./idle";
 import { rememberRecent, retargetAfterDeath } from "./actions";
 import { offerLoot } from "./loot";
 import { radioEncounters } from "./radio-encounters";
@@ -113,11 +114,15 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   if (!p?.player) return out;
   p.player.online = true;
   markVisited(state, p);
-  // Needs paused while offline: restart the clock.
-  if (state.config.needs.pauseWhileOffline) p.updatedAt = now;
+  // Settle the time away (gentle rest), then the normal clock runs again.
+  if (state.config.needs.pauseWhileOffline) advanceAway(state, p, now);
+  p.updatedAt = now;
+  p.player.activeAt = now;
   state.touch(p);
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
+  const rested = awaySummary(state, p);
+  if (rested) out.to(p.id, rested);
   out.merge(welcome(state, p.id, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
@@ -132,6 +137,7 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
   // Settle needs up to now, then freeze them.
   advance(state, now);
   p.player.online = false;
+  p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);
   out.room(`${p.name} beds down somewhere out of sight.`, p.id);
   out.event({ type: "logout", at: now, actor: p.id, text: `${p.name} disconnected` });
@@ -143,6 +149,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const out = advance(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
+  if (me.player) me.player.activeAt = ctx.now;
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
@@ -216,6 +223,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   const out = advance(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);
+  if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
   return postprocess(state, out);

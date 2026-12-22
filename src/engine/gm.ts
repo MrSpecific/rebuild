@@ -121,7 +121,7 @@ export class NullGameMaster implements GameMaster {
   async decide(req: GmRequest): Promise<GmResponse> {
     const line = CANNED[req.text.length % CANNED.length]!;
     return {
-      effects: [{ type: "narrate", to: "actor", text: `${line} (Type 'help' for what you can do.)` }],
+      effects: [{ type: "narrate", to: "actor", text: `${line}` }],
       fallback: this.why,
     };
   }

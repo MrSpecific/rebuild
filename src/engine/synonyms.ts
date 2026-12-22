@@ -82,6 +82,10 @@ export const PHRASES: Record<string, string> = {
   "trade with": "list",
   "check inventory": "inventory",
   "what am i carrying": "inventory",
+  "where am i": "look",
+  "who am i": "score",
+  "log out": "logout",
+  "sign out": "logout",
 };
 
 /** Verbs that attack in a particular style. Each is its own command, so the style survives. */

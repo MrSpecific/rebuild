@@ -1074,7 +1074,7 @@
         const go = () => {
           if (n.step) {
             fillInput(n.step);
-            print(n.dir ? `(Enter to go ${n.step} to ${n.unknown ? "somewhere new" : n.name}.)` : `(${n.unknown ? "That place" : n.name} is ${n.steps} moves away. Enter to take the first step, ${n.step}.)`, "sys");
+            print(n.dir ? `(${n.step} to ${n.unknown ? "somewhere new" : n.name})` : `(${n.unknown ? "That place" : n.name} is ${n.steps} moves away, ${n.step} first.)`, "sys");
           }
           if (!n.unknown) mapPlaceMenu(n);
         };
@@ -1089,9 +1089,18 @@
     const pad = 30;
     mapFit = { x: Math.min(...xs) - pad - 50, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2 + 50, h: Math.max(...ys) - Math.min(...ys) + pad * 2 };
     mapHere = at[view.current];
-    if (!mapVB || !mapZoomed) setVB({ ...mapFit });
+    if (!mapVB || !mapZoomed) setVB(startView());
     else if (mapHere) setVB({ ...mapVB, x: mapHere.x - mapVB.w / 2, y: mapHere.y - mapVB.h / 2 });
     drawRose();
+  }
+  // Everything, if the labels can still be read at that size; otherwise the streets around you.
+  function startView() {
+    const { clientWidth: W, clientHeight: H } = $("map");
+    if (mapWhole || !mapHere || !W || !H || Math.min(W / mapFit.w, H / mapFit.h) >= MAP_READABLE) return { ...mapFit };
+    const w = W / MAP_READABLE, h = H / MAP_READABLE;
+    // Stay inside the map where it's smaller than the view, so there's no needless blank space.
+    const place = (here, size, from, len) => (len <= size ? from + (len - size) / 2 : Math.min(Math.max(here - size / 2, from), from + len - size));
+    return { x: place(mapHere.x, w, mapFit.x, mapFit.w), y: place(mapHere.y, h, mapFit.y, mapFit.h), w, h };
   }
   // The compass rose stays in the top-left corner of whatever is in view.
   function drawRose() {
@@ -1114,13 +1123,14 @@
     svg.appendChild(rose);
   }
   // Pan (drag) and zoom (wheel or buttons).
-  let mapZoomed = false, mapDragged = false, drag = null;
+  let mapZoomed = false, mapWhole = false, mapDragged = false, drag = null;
+  const MAP_READABLE = 0.9; // screen pixels per map unit below which 11-unit labels get too small
   function zoomMap(f, cx, cy) {
     if (!mapVB) return;
     const w = Math.min(Math.max(mapVB.w * f, 200), (mapFit?.w ?? 1000) * 3), h = mapVB.h * (w / mapVB.w);
     cx ??= mapVB.x + mapVB.w / 2; cy ??= mapVB.y + mapVB.h / 2;
     setVB({ x: cx - (cx - mapVB.x) * (w / mapVB.w), y: cy - (cy - mapVB.y) * (h / mapVB.h), w, h });
-    mapZoomed = true;
+    mapZoomed = true; mapWhole = false;
     drawRose();
   }
   (() => {
@@ -1163,9 +1173,11 @@
       if (mapDragged) { setVB({ ...drag.vb, x: drag.vb.x - dx, y: drag.vb.y - dy }); drawRose(); }
     });
     window.addEventListener("pointerup", () => { drag = null; setTimeout(() => { mapDragged = false; }, 0); });
+    // The panel was unfolded, or the sheet opened: only now is there a size to fit the view to.
+    new ResizeObserver(() => { if (mapFit && svg.clientWidth) { if (!mapZoomed) setVB(startView()); drawRose(); } }).observe(svg);
     $("mapZoomIn").addEventListener("click", () => zoomMap(1 / 1.25));
     $("mapZoomOut").addEventListener("click", () => zoomMap(1.25));
-    $("mapFit").addEventListener("click", () => { if (mapFit) { mapZoomed = false; setVB({ ...mapFit }); drawRose(); } });
+    $("mapFit").addEventListener("click", () => { if (mapFit) { mapZoomed = false; mapWhole = true; setVB({ ...mapFit }); drawRose(); } });
     $("mapCenter").addEventListener("click", () => { if (mapVB && mapHere) { mapZoomed = true; setVB({ ...mapVB, x: mapHere.x - mapVB.w / 2, y: mapHere.y - mapVB.h / 2 }); drawRose(); } });
     $("mapUnknown").addEventListener("change", () => { if (lastMap) drawMap(lastMap); });
   })();
@@ -1857,8 +1869,8 @@
     picker.textContent = "";
     const hint = document.createElement("div");
     hint.className = "hint";
-    hint.textContent = coarse.matches ? "Tap to choose" : "↑↓ to choose, Tab or Enter to pick, Esc to close";
-    picker.append(hint);
+    hint.textContent = "↑↓ Tab Esc";
+    if (!coarse.matches) picker.append(hint);
     pick.options.forEach((o, i) => {
       const b = document.createElement("button");
       b.type = "button";

@@ -104,7 +104,7 @@ describe("find it, then use it", () => {
     s.give(a, "hide", 0);
     s.give(a, "rag", 0);
     s.spawn("knife", { area: s.area.id }, 0);
-    expect(run("craft hide pouch")).toMatch(/right here, 'get knife'/);
+    expect(run("craft hide pouch")).toMatch(/knife is right here/);
   });
 
   it("using something that's on the ground picks it up first", () => {

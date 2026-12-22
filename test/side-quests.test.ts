@@ -167,7 +167,7 @@ describe("side quest lifecycles", () => {
     expect(text(f.run("accept"))).toContain("Ready to report back");
     expect(questLog(f.p).pdx_go_by_train!.counts).toEqual([1, 1]);
     questLog(f.p).pdx_go_by_train = { counts: [1], done: true }; delete f.s.worldFlags.pdx_go_by_train_lit;
-    f.load(); expect(text(f.run("quests"))).toContain("[done] Go By Train");
+    f.load(); expect(text(f.run("quests"))).toMatch(/\[done\] .*Go By Train/);
   });
 });
 

@@ -40,8 +40,19 @@ export interface GameConfig {
     npcStarveDamagePerHour: number;
     /** Free NPCs forage for themselves (their needs don't rise). Bound NPCs can't: their needs rise at this fraction of a player's rate. */
     npcHungerScale: number;
-    /** Needs stop advancing while a player is offline. */
+    /** While a player is offline their needs only follow the gentle `idle` rules; false runs the full simulation. */
     pauseWhileOffline: boolean;
+  };
+  /** Being idle (connected but not typing) or away (logged out): a slow, gentle rest. */
+  idle: {
+    /** Game minutes without a command before a connected player counts as idle. */
+    afterMinutes: number;
+    /** Energy recovered per game hour while idle or away. Fills faster than HP (health.regenPerHour), slower than 'rest'. */
+    energyPerHour: number;
+    /** Hunger and thirst rise at this fraction of the normal rate... */
+    needsMult: number;
+    /** ...and stop rising here, below needs.warnAt, however long you're gone. */
+    needsCap: number;
   };
   energy: {
     /** Energy spent per step between areas (outdoors costs a bit more). */
@@ -422,12 +433,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     npcHungerScale: 0.5,
     pauseWhileOffline: true,
   },
+  idle: { afterMinutes: 8, energyPerHour: 30, needsMult: 0.4, needsCap: 60 },
   energy: {
     perMove: 2,
     outdoorExtra: 1,
     drainPerHour: 2,
-    restPerHour: 25,
-    sleepPerHour: 50,
+    restPerHour: 40,
+    sleepPerHour: 60,
     shelterMult: 1.5,
     minToMove: 5,
     tooHungryToMove: 95,

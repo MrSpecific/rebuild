@@ -95,7 +95,7 @@ describe("radio operation", () => {
   it("rejects invalid settings and receive-only transmissions without spending charge", () => {
     const { s, me, run } = setup(); const item = s.give(me, "weather_radio", NOW);
     s.weather = { condition: "rain", tempC: 8, windKph: 25, source: "test" };
-    run("radio on"); expect(text(run("radio listen"))).toContain("rain, 8°C");
+    run("radio on"); expect(text(run("radio listen"))).toContain("rain, 46°F (8°C)");
     for (const line of ["radio tune 0", "radio tune 8", "radio tune 1.5", "radio tune NaN", "radio power enormous", "transmit hello"]) {
       expect(run(line).host).toEqual([]);
     }

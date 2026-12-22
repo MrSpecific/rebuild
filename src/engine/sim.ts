@@ -16,12 +16,15 @@ import { advanceFire, campfireHere } from "./fire";
 import { advanceStructures, shelterHere } from "./building";
 import { coldProtection } from "./carry";
 import { advanceLamp } from "./portable-gear";
+import { advanceAway, idleNeed, idleSince } from "./idle";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
   const cfg = state.config;
   const hours = (now - e.updatedAt) / HOUR;
   if (hours <= 0) return;
+  // Offline players are safe in their bedroll: they rest, and nothing else happens to them.
+  if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline) return advanceAway(state, e, now);
   const start = e.updatedAt;
   e.updatedAt = now;
   state.touch(e);
@@ -32,8 +35,6 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     return;
   }
 
-  // Offline players are safe in their bedroll: needs pause.
-  if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline) return;
   if (!isAlive(e)) return;
 
   // ----- Needs -----
@@ -52,13 +53,17 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= cfg.weather.hotThirstMult;
     }
     const before = { ...e.needs };
-    e.needs.hunger = Math.min(100, e.needs.hunger + hungerRate * hours);
-    e.needs.thirst = Math.min(100, e.needs.thirst + thirstRate * hours);
+    // Time spent idle comes at the end of the stretch, and is easier on the body.
+    const idleFrom = e.kind === "player" ? idleSince(state, e, now) : undefined;
+    const idleHours = idleFrom === undefined ? 0 : (now - Math.max(start, idleFrom)) / HOUR;
+    const activeHours = hours - idleHours;
+    e.needs.hunger = idleNeed(state, Math.min(100, before.hunger + hungerRate * activeHours), hungerRate, idleHours);
+    e.needs.thirst = idleNeed(state, Math.min(100, before.thirst + thirstRate * activeHours), thirstRate, idleHours);
 
     // Hours spent at 100 in either need.
     const starvingHours = Math.max(
-      hungerRate > 0 ? hours - (100 - before.hunger) / hungerRate : 0,
-      thirstRate > 0 ? hours - (100 - before.thirst) / thirstRate : 0,
+      hungerRate > 0 && e.needs.hunger >= 100 ? hours - (100 - before.hunger) / hungerRate : 0,
+      thirstRate > 0 && e.needs.thirst >= 100 ? hours - (100 - before.thirst) / thirstRate : 0,
       0,
     );
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
@@ -101,13 +106,14 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
         : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1) * bedding
         : -ec.drainPerHour;
       const enBefore = e.needs.energy ?? 100;
-      e.needs.energy = Math.max(0, Math.min(100, enBefore + rate * hours));
+      const active = Math.max(0, Math.min(100, enBefore + rate * activeHours));
+      e.needs.energy = Math.min(100, active + Math.max(rate, cfg.idle.energyPerHour) * idleHours);
       if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start)) {
         addHp(e, ec.sleepHealPerHour * (hours - starvingHours));
       }
       if (mode === "sleep" && enBefore < 100 && e.needs.energy >= 100) addStatus(state, e, "rested", now, out);
       if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {
-        out.to(e.id, mode === "sleep" ? "You feel fully rested. ('wake' to get up)" : "You feel rested. ('stand' to get going)");
+        out.to(e.id, mode === "sleep" ? "You feel fully rested." : "You feel rested.");
       }
     }
     if (e.kind === "player" && e.player?.online) {

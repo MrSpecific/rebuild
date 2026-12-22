@@ -17,6 +17,7 @@ import type { Entity } from "./types";
 import { gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { campfireHere } from "./fire";
+import { idleSince } from "./idle";
 import { shelterHere } from "./building";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
@@ -171,7 +172,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     weight: Math.round(s.carried(me.id) * 10) / 10,
     capacity: s.capacity(me),
     clock: clockText(now),
-    weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC)}°C` : undefined,
+    weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
     items,
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))
       .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
@@ -186,7 +187,8 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   const r = me.conditions?.resting;
   const sheltered = !s.area.outdoor || !!s.area.safe || !!campfireHere(s) || shelterHere(s);
   const ec = s.config.energy;
-  let energyRate = r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) : -ec.drainPerHour;
+  const idle = idleSince(s, me, now) !== undefined;
+  let energyRate = idle && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) : -ec.drainPerHour;
   const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
   let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0
     : s.config.health.regenPerHour + (r === "sleep" ? ec.sleepHealPerHour : 0);
@@ -200,8 +202,8 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   }
   const bleeding = me.conditions?.bleeding;
   if (bleeding && bleeding.until > now) hpRate -= bleeding.perMinute * 60;
-  if (r && (me.needs?.energy ?? 100) < 100 && energyRate > 0) out.push("energy");
-  if ((r || hpBuff) && me.stats.hp < me.stats.maxHp && hpRate > 0) out.push("hp");
+  if ((r || idle) && (me.needs?.energy ?? 100) < 100 && energyRate > 0) out.push("energy");
+  if ((r || idle || hpBuff) && me.stats.hp < me.stats.maxHp && hpRate > 0) out.push("hp");
   return out;
 }
 

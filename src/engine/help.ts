@@ -32,14 +32,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "hide [behind <scenery>], unhide", does: "try to conceal yourself in cover, or step out; observers already watching you are harder to shake" },
       { usage: "leave / exit, enter, climb, back", does: "the obvious way out, in, up, or back where you came from" },
       { usage: "map", does: "a map of places you know; click a place to head there" },
+      { usage: "exits", does: "just the ways out" },
       { usage: "flee", does: "run from a fight (it can fail)" },
       { usage: "regions", does: "the world's regions and who's playing in each" },
       { usage: "travel <region>", does: "fast travel to another region (not often)" },
       { usage: "bookmark / mark [here as <name>]", does: "remember where you are ('bookmark here as home'), or a place on your map ('bookmark camp at <place>', or 'Mark it' on the map)" },
       { usage: "bookmarks / marks", does: "your bookmarks, and how far each one is" },
-      { usage: "route / directions / way / path <bookmark>", does: "the way to a bookmark: steps, hours, fares" },
-      { usage: "goto / headto <bookmark>", does: "take the next step toward a bookmark ('go to home' works too); keep typing it to keep walking" },
-      { usage: "navigate / nav / heading <bookmark>", does: "set a destination: the next step is shown every time you arrive ('navigate stop' to stop; pick 'Navigate here' on the map)" },
+      { usage: "route / directions / way / path <place>", does: "the way to a bookmark, or anywhere you've been: steps, hours, fares" },
+      { usage: "goto / headto <place>", does: "take the next step toward a bookmark or anywhere you've been ('go to camp square' works too); keep typing it to keep walking" },
+      { usage: "navigate / nav / heading <place>", does: "set a destination: the next step is shown every time you arrive ('navigate stop' to stop; pick 'Navigate here' on the map)" },
       { usage: "unbookmark / unmark / forget <bookmark>", does: "forget a bookmark" },
     ],
     notes: ["Some ways need a tool (a pry bar), a fare (the ferry), a puzzle solved, or hours on foot. 'search' can find hidden ways."],
@@ -69,7 +70,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "talking", title: "Talking", blurb: "chat, radio, mail, NPCs",
     entries: [
       { usage: "say <message>", does: "speak to everyone here (also ' <message>). Say hello, thanks or goodbye and someone answers" },
-      { usage: "emote <action>", does: "act something out (also : <action>)" },
+      { usage: "emote <action>", does: "act something out (also : <action>). Simple gestures work by themselves: smile, nod, wave, shrug, dance, 'wave to tom'" },
       { usage: "whisper <name> <message>", does: "only they hear it" },
       { usage: "shout / yell [message]", does: "make noise, heard here and next door; may scare animals or attract enemies. Reveals your hiding place" },
       { usage: "radio [set, on, off, status, scan, listen]", does: "select a carried radio and switch it on to receive matching channels; scan estimates range, weather sets give a local bulletin" },
@@ -121,7 +122,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "repair / fix [item]", does: "patch worn gear with duct tape, nails or wire; at a workbench it's good as new" },
       { usage: "sharpen <blade>, clean <gun>, wax <bow> (or: maintain <weapon>)", does: "look after a weapon between fights: blades go dull, guns foul and jam, bowstrings fray. Needs a whetstone, a gun cleaning kit or gun oil, or bowstring wax. Leaves it at its best for a while and mends a little damage" },
       { usage: "wield <anything heavy>", does: "fight with a makeshift weapon (a plank, a brick); it falls apart fast" },
-      { usage: "attack [target]", does: "fight (also kill, hit, k); omit the name to attack your selected enemy again" },
+      { usage: "attack [target]", does: "fight (also kill, hit, k); with no name, your last enemy, or whoever is after you" },
       { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },
       { usage: "again / repeat", does: "repeat your last action in this area, including attacks, searches, cooking, and item use; the Repeat button does the same. Attacks keep the exact enemy and still respect cooldowns" },
       { usage: "stab / slash / bash / shoot / punch / kick <target>", does: "attack in a style: bleeding, stuns and armor matter" },
@@ -168,7 +169,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "deal <player>", does: "same as trade" },
       { usage: "decline", does: "turn down an item someone holds out to you (or a party invite)" },
       { usage: "wallet", does: "your money and what it's worth here" },
-      { usage: "list", does: "what a trader here sells" },
+      { usage: "list [kind or item]", does: "what a trader here sells: 'list weapons', 'list rope', 'list all'" },
       { usage: "services [npc]", does: "browse nearby specialists and tap a service; also 'ask mechanic about services'" },
       { usage: "service repair | reinforce | cook | treat | recharge", does: "choose an eligible item or meal, review the cost, then choose payment; cancel spends nothing" },
       { usage: "service <action> [item or meal] [at <npc>] [with <money>]", does: "request work directly, e.g. 'service repair pipe at mechanic with scrap'; named payment authorizes the work immediately" },
@@ -190,7 +191,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "forage", does: "look for edible plants and herbs" },
       { usage: "stop", does: "give up a careful search" },
       { usage: "rest, sleep, wake", does: "get your energy (and health) back; a good sleep leaves you well rested" },
-      { usage: "recipes", does: "what you can make" },
+      { usage: "recipes [all]", does: "what you can make now, what's one thing short, and the rest; 'recipes all' describes them" },
       { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag'). Not in the recipes? Describe it: 'craft hide blanket', 'craft nail-studded club', 'craft bone charm called Lucky'" },
       { usage: "cook recipes", does: "meal ingredients, servings, and what you're missing (also 'recipes cooking')" },
       { usage: "cook <meal>", does: "make one batch at a fire, e.g. 'cook bean stew'; uses inventory, worn bags, and loose supplies here" },
@@ -265,9 +266,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "pull / push / turn / oil / pry / ring <thing>", does: "work things in the world (levers, doors, bells)" },
       { usage: "<verb> <thing> with <item>", does: "use a particular tool ('pry door with pipe')" },
       { usage: "wait", does: "let a little time pass" },
+      { usage: "save, logout, quit", does: "nothing to do: the world remembers as you go. While you're away you rest, and get only a little hungrier" },
       { usage: "credits", does: "where the real-world data comes from" },
     ],
-    notes: ["If a description mentions something, you can probably look at it, and often do something with it.", "Anything the game doesn't understand goes to the Game Master (coming soon)."],
+    notes: ["If a description mentions something, you can probably look at it, and often do something with it.", "Try anything. What the rules don't cover, the Game Master decides."],
   },
 ];
 
@@ -297,10 +299,8 @@ function usageText(u: string): string {
 }
 
 export function helpOverview(): string {
-  const lines = [t("head", "Help"), "Type 'help <topic>' or 'help <command>' (or click one)."];
+  const lines = [t("head", "Help"), "'help <topic>' or 'help <command>'."];
   for (const tp of HELP_TOPICS) lines.push(`  ${t("cmd", `help ${tp.id}`)}${" ".repeat(Math.max(1, 12 - tp.id.length))}${tp.blurb}`);
-  lines.push("", `Start with ${t("cmd", "look")}, ${t("cmd", "talk")} to people, ${t("cmd", "search")} for supplies, and ${t("cmd", "party invite")} a friend.`);
-  lines.push("Typing a verb and a space (like 'talk to ') shows what you can pick; Tab fills it in.");
   return lines.join("\n");
 }
 

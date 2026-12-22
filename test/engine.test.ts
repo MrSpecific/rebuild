@@ -92,9 +92,9 @@ describe("follow-up questions", () => {
   it("treats a real command as a new command, supports cancel, and expires", () => {
     const s = area("pharmacy");
     const a = player(s, "Ana");
-    handle(s, a.id, "attack", ctx());
+    handle(s, a.id, "talk", ctx());
     expect(seen(s, handle(s, a.id, "look", ctx()), a.id)).toContain("Looted Pharmacy");
-    handle(s, a.id, "attack", ctx());
+    handle(s, a.id, "talk", ctx());
     expect(seen(s, handle(s, a.id, "cancel", ctx()), a.id)).toContain("never mind");
     handle(s, a.id, "talk", ctx(T0, 0));
     expect(handle(s, a.id, "nobody special", ctx(T0, 10 * MINUTE)).host[0]).toMatchObject({ type: "gm" });
@@ -148,13 +148,13 @@ describe("movement and vitals", () => {
     expect(handle(s, a.id, "west", ctx(later)).transfers).toHaveLength(1);
   });
 
-  it("pauses needs while a player is offline", () => {
+  it("keeps needs gentle while a player is offline", () => {
     const s = area("camp_bunker");
     const a = player(s, "Ana");
     logout(s, a.id, T0);
     const hunger = a.needs!.hunger;
     tick(s, T0 + 48 * HOUR);
-    expect(a.needs!.hunger).toBe(hunger);
+    expect(a.needs!.hunger).toBeLessThan(s.config.needs.warnAt);
     login(s, a.id, T0 + 48 * HOUR);
     tick(s, T0 + 50 * HOUR);
     expect(a.needs!.hunger).toBeGreaterThan(hunger);
