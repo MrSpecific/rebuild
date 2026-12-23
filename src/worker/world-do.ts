@@ -4,11 +4,11 @@
 // be split (accounts, mail, plots) later without changing the areas.
 
 import { DurableObject } from "cloudflare:workers";
-import { PLOTS, advancePlot, plotFlags, plotNews, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
+import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
-import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds } from "../world/world";
+import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
@@ -410,11 +410,12 @@ export class WorldDO extends DurableObject<Env> {
     return this.buildRecords().slice(-limit).reverse().map((r) => `#${r.seq} ${new Date(r.at).toISOString().slice(0, 16)} ${r.by}: ${describeBuild(r.op)}`);
   }
 
-  flags(): Record<string, number | string | boolean> {
+  /** World flags as they stand in this room's region. */
+  flags(area?: string): Record<string, number | string | boolean> {
     const out: Record<string, number | string | boolean> = {};
     for (const r of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) out[r.key] = JSON.parse(r.value);
     // What the plots say wins over anything stored, and goes when the stage does.
-    return { ...out, ...plotFlags(PLOTS, Object.fromEntries(Object.keys(PLOTS).map((id) => [id, this.plotState(id)]))) };
+    return { ...out, ...plotFlags(PLOTS, Object.fromEntries(Object.keys(PLOTS).map((id) => [id, this.plotState(id)])), area ? regionOf(area) : undefined) };
   }
 
   // ---------- Game master budget ----------
@@ -463,8 +464,9 @@ export class WorldDO extends DurableObject<Env> {
     await this.runPlots(ev);
   }
 
-  news(): string {
-    const lines = Object.values(PLOTS).flatMap((p) => plotNews(p, this.plotState(p.id)) ?? []);
+  news(area?: string): string {
+    const region = area ? regionOf(area) : undefined;
+    const lines = Object.values(PLOTS).filter((p) => plotReaches(p, region)).flatMap((p) => plotNews(p, this.plotState(p.id)) ?? []);
     return lines.length ? `News from the wasteland:\n${lines.join("\n")}` : "No news. Out here, that's good news.";
   }
 
@@ -478,7 +480,7 @@ export class WorldDO extends DurableObject<Env> {
       if (ch.state.stage === before.stage) continue;
       await this.spreadFlags([def.stages[before.stage], def.stages[ch.state.stage]]);
       if (ch.credit) await this.thank(ch.credit);
-      if (ch.announce) await this.broadcast(`[World] ${ch.announce}`);
+      if (ch.announce) await this.broadcast(`[World] ${ch.announce}`, (area) => plotReaches(def, regionOf(area)));
     }
     // Time-based stages need a clock even when nothing happens.
     const next = await this.ctx.storage.getAlarm();
@@ -487,10 +489,9 @@ export class WorldDO extends DurableObject<Env> {
 
   /** A plot moved on: tell every area with someone in it, and those the old and new stages change. */
   private async spreadFlags(stages: (PlotStage | undefined)[]): Promise<void> {
-    const flags = this.flags();
     const areas = new Set(this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1").toArray().map((r) => r.area));
     for (const st of stages) for (const part of [st?.signs, st?.props, st?.spawns]) for (const id of Object.keys(part ?? {})) areas.add(id);
-    const told = await Promise.allSettled([...areas].filter((id) => getArea(id)).map((id) => areaStub(this.env, id).takeFlags(id, flags)));
+    const told = await Promise.allSettled([...areas].filter((id) => getArea(id)).map((id) => areaStub(this.env, id).takeFlags(id, this.flags(id))));
     for (const r of told) if (r.status === "rejected") console.error("plot flags not delivered", r.reason);
   }
 
@@ -512,12 +513,12 @@ export class WorldDO extends DurableObject<Env> {
     await this.runPlots();
   }
 
-  /** Send a line to every online player, area by area. */
-  async broadcast(text: string): Promise<void> {
+  /** Send a line to every online player (or those in some rooms), area by area. */
+  async broadcast(text: string, reaches: (area: string) => boolean = () => true): Promise<void> {
     const byArea = new Map<string, string[]>();
     for (const r of this.sql.exec<{ name: string; area: string }>("SELECT name, area FROM locations WHERE online = 1")) {
       byArea.set(r.area, [...(byArea.get(r.area) ?? []), r.name]);
     }
-    await Promise.all([...byArea].map(([area, names]) => areaStub(this.env, area).deliver(names, text)));
+    await Promise.all([...byArea].filter(([area]) => reaches(area)).map(([area, names]) => areaStub(this.env, area).deliver(names, text)));
   }
 }

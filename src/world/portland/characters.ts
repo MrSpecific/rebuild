@@ -21,7 +21,7 @@ export interface QuestLines {
 }
 
 /** Offer / status / turn-in nodes for one quest, and the options that lead to them from hello. */
-function questBranch(id: string, l: QuestLines): { options: DialogOption[]; nodes: Record<string, DialogNode> } {
+export function questBranch(id: string, l: QuestLines): { options: DialogOption[]; nodes: Record<string, DialogNode> } {
   return {
     options: [
       { text: l.ask, to: `${id}_offer`, when: { quest_available: id } },

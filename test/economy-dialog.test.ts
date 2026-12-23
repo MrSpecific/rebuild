@@ -91,7 +91,7 @@ describe("dialogue and missions", () => {
     o = answer(s, a, o, "Need a hand");
     o = answer(s, a, o, "Deal");
     expect(o).toMatch(/two coils of rope/i);
-    run(s, a, "accept");
+    expect(o).toContain("Quest accepted: Rope for the Nets");
     s.give(a, "rope", T0, 2);
     o = answer(s, a, run(s, a, "talk to ferryman"), "I brought rope");
     o = answer(s, a, o, "All yours");
@@ -129,7 +129,6 @@ describe("dialogue and missions", () => {
     let a = player(s);
     let o = answer(s, a, run(s, a, "talk tom"), "Any news");
     answer(s, a, o, "I'll go and look");
-    run(s, a, "accept");
     const v = area("stilt_village");
     a = v.receive(s.extract(a.id))!;
     arrive(v, a.id, T0, "east");

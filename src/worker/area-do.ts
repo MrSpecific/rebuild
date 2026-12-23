@@ -159,7 +159,7 @@ export class AreaDO extends DurableObject<Env> {
     if (force || now - this.flagsAt > FLAGS_REFRESH_MS) {
       this.flagsAt = now;
       try {
-        this.setFlags(await worldStub(this.env).flags());
+        this.setFlags(await worldStub(this.env).flags(s.area.id));
       } catch (err) {
         console.warn("world flags unavailable", err);
       }
@@ -362,7 +362,7 @@ export class AreaDO extends DurableObject<Env> {
         reply(r.player, await world.who());
         break;
       case "news":
-        reply(r.player, await world.news());
+        reply(r.player, await world.news(this.state!.area.id));
         break;
       case "party":
         await world.party(r.player, r.args);

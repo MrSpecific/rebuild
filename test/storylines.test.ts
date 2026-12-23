@@ -191,7 +191,7 @@ describe("jobs that belong to a plot", () => {
     const s = area("pdx_nw_clinic", at("the_cough", "spreading"));
     const a = player(s, "Ana", "g"), b = player(s, "Ben", "g");
     a.attrs!.visited = ["pdx_old_town"]; // been there before: doesn't count this time
-    pick(s, a, pick(s, a, pick(s, a, seen(go(s, a, "talk medic"), a), /ahead of this cough/), /I'll do it/), /I'll do it/);
+    pick(s, a, pick(s, a, seen(go(s, a, "talk medic"), a), /ahead of this cough/), /I'll do it/);
     expect(questLog(a).pdx_house_calls!.counts).toEqual([0, 0, 0]);
     expect(questLog(b).pdx_house_calls).toBeDefined();
     for (const who of [a, b]) questLog(who).pdx_house_calls!.counts = [1, 1, 1];

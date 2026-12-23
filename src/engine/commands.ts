@@ -3773,6 +3773,12 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     return new Out().to(me.id, showMenu(me, { title: `You don't see "${rest}" here. Did you mean:`, options: opts }));
   }
   const the = sc.name.replace(/^(a|an) /, "the ");
+  // The thing's own word for it wins: you can skim oil without reading it.
+  if (verb === "read" && w !== "read" && sc.actions?.some((x) => x.verbs.includes(w))) {
+    verb = w;
+    const blocked = canAct(s, me, ctx.now);
+    if (blocked) return say(blocked, me);
+  }
   if (verb === "read") return readScenery(s, me, sc, ctx.now);
   // "use pipe on boxcar": the action whose need that item meets.
   let acts = verb ? actionsOf(s, me, sc, verb) : (sc.actions ?? []).map((a, i) => ({ a, i })).filter(({ a }) => (holds(s, me, a.when) || actionComplete(s, a)) && !!a.needs && !!withItem && toolsFor(s, me, a.needs.item).includes(withItem));

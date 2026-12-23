@@ -7,6 +7,7 @@ import { CEDAR_VALE_AREAS, CEDAR_VALE_ZONE, CEDAR_VALE_PLACES, withCedarValeEntr
 import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-encounters";
 import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
+import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
@@ -895,10 +896,12 @@ for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], 
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
+registerHeartland();
+
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...GORGE_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
-  const local = { ...withCedarValeEntrance(withEnvironmentalEncounters(a)), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+  const local = { ...withHeartlandPeople({ ...withCedarValeEntrance(withEnvironmentalEncounters(a)), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 
@@ -1007,4 +1010,10 @@ export function neighbourNames(a: AreaDef): Record<string, string> {
     if (n) out[x.to] = n.name;
   }
   return out;
+}
+
+/** The region (atlas.ts) a room is in. */
+export function regionOf(areaId: string): string | undefined {
+  const zone = getArea(areaId)?.zone;
+  return ZONES.find((z) => z.id === zone)?.region;
 }

@@ -50,7 +50,7 @@ function setup(start = "i_rest_stop") {
     let out = choose(run("talk cook"), "truck east");
     out = choose(out, "I'll take a look");
     expect(text(out)).toContain("go straight 'in'");
-    return run("accept");
+    return out;
   };
   const turnInTrailer = () => {
     const reply = choose(run("talk cook"), "I got into the trailer");
@@ -130,7 +130,7 @@ describe("side quest lifecycles", () => {
 
   it("completes the Rust Gang's actual visit and kills, then offers a working hand-in", () => {
     const f = setup("camp_square");
-    let out = f.choose(f.run("talk tom"), "problem with raiders"); f.choose(out, "I'll handle it"); f.run("accept");
+    let out = f.choose(f.run("talk tom"), "problem with raiders"); f.choose(out, "I'll handle it");
     f.move("east"); f.move("east");
     for (let n = 0; n < 3; n++) {
       const raider = f.s.spawn("raider", { area: f.s.area.id }, NOW); raider.stats!.hp = 1;

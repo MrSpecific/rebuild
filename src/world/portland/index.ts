@@ -118,4 +118,7 @@ export const PORTLAND_ZONES: Zone[] = [
 ];
 
 // Portland's own stories are talked about in Portland.
-for (const id of Object.keys(PORTLAND_PLOTS)) PLOTS[id]!.zones ??= PORTLAND_ZONES.map((z) => z.id);
+for (const id of Object.keys(PORTLAND_PLOTS)) {
+  PLOTS[id]!.zones ??= PORTLAND_ZONES.map((z) => z.id);
+  PLOTS[id]!.region ??= "pacific_northwest";
+}

@@ -324,6 +324,8 @@ export interface PlotDef {
   start: string;
   /** Zones where people talk about it. Unset: everywhere. */
   zones?: string[];
+  /** The region (atlas.ts) whose news it is, and whose prices and wildlife it moves. Unset: the whole world's. */
+  region?: string;
   stages: Record<string, PlotStage>;
 }
 
@@ -474,12 +476,16 @@ export function plotsCareAbout(plots: Record<string, PlotDef>, ev: GameEvent): b
 }
 
 /** World flags that hold because of where the plots stand. */
-export function plotFlags(plots: Record<string, PlotDef>, states: Record<string, PlotState>): Record<string, number | string | boolean> {
+/** Does this story reach that region? */
+export const plotReaches = (def: PlotDef, region?: string) => !def.region || !region || def.region === region;
+
+/** Where every plot stands, and what those that reach this region change there. */
+export function plotFlags(plots: Record<string, PlotDef>, states: Record<string, PlotState>, region?: string): Record<string, number | string | boolean> {
   const out: Record<string, number | string | boolean> = {};
   for (const [id, def] of Object.entries(plots)) {
     const st = states[id];
     if (!st) continue;
-    Object.assign(out, def.stages[st.stage]?.flags, { [stageFlag(id)]: st.stage, [roundFlag(id)]: st.round ?? 0 });
+    Object.assign(out, plotReaches(def, region) ? def.stages[st.stage]?.flags : {}, { [stageFlag(id)]: st.stage, [roundFlag(id)]: st.round ?? 0 });
   }
   return out;
 }

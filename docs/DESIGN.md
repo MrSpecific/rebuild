@@ -519,6 +519,18 @@ thanked if a later one ends well.
 Quests with `during` are only offered in given stages, lapse when the plot moves on, and can be done
 again next round.
 
+Taking a job is one step: the reply that offers it (`offer_quest`) starts it, with no `accept` after.
+
+**Plots by region**: a plot with a `region` is announced, appears in `news` and moves prices and wildlife only
+there (`plotReaches`, `plotFlags`, `regionOf`). Its stage is known everywhere, so jobs carried out of the
+region still work. The Rust Gang has no region and reaches everyone.
+
+| Heartland plot (`src/world/heartland.ts`) | Where | What decides it |
+|---|---|---|
+| Black Water | the marshes, Riverside | oil from the pump yard's old lines reaches Stilt Village |
+| The Long Haul | the Interstate, Old Town, Riverside | getting trucks moving between the towns again |
+| The Ash | Cedar Vale, Old Town | the Ash Circle recruits the hungry: feed people, or guard against the fire |
+
 | Plot | How it can go |
 |---|---|
 | The Rust Gang | Left alone they put tolls on the roads and prices rise; beaten, they scatter and regroup. Kill Rook and the gang is leaderless: feed the deserters for an amnesty, or Vee takes over |

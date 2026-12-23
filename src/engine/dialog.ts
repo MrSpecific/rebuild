@@ -16,7 +16,7 @@ import { grantXp } from "./combat";
 import { TEMPLATES, wouldDo } from "./content";
 import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
-import { finishQuest, questHeld } from "./missions";
+import { finishQuest, questHeld, takeQuest } from "./missions";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
@@ -249,8 +249,9 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
   } else if ("offer_quest" in fx) {
     const def = s.quests[fx.offer_quest];
     if (def && canOffer(def, p, s.worldFlags)) {
-      attrs.offered = def.id;
-      out.to(p.id, showMenu(p, { title: def.offer, options: [{ label: "I'll do it.", cmd: "accept" }, { label: "Not now.", cmd: "cancel" }], hint: "" }));
+      // Their own words said yes already: no asking twice.
+      if (attrs.offered === def.id) delete attrs.offered;
+      out.to(p.id, def.offer).merge(takeQuest(s, p, def));
     }
   } else if ("turn_in" in fx) {
     const def = s.quests[fx.turn_in];
@@ -265,6 +266,16 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
   s.touch(p);
 }
 
+/** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
+function spoken(name: string, line: string, mood: string): string {
+  const who = mk("friendly", capitalize(name));
+  if (line.startsWith('"')) return `${who}${mood}: ${line}`;
+  if (line.toLowerCase().startsWith(name.toLowerCase())) return who + line.slice(name.length);
+  const short = name.split(" ").at(-1)!;
+  if (/^(?:He|She) /.test(line)) return who + line.replace(/^(?:He|She)/, "");
+  return line.toLowerCase().includes(short.toLowerCase()) ? line : `${who}${mood}: ${line}`;
+}
+
 /** Show a node: what they say (mood-aware) and the numbered options this player can pick. `quiet` lists only the options. */
 export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string, quiet = false): Out {
   const out = new Out();
@@ -277,7 +288,7 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const opts = indexes.map((i) => node.options[i]!);
   const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
   const before = p.attrs?.dialog as DialogState | undefined;
-  const lines = quiet ? [] : [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line}`];
+  const lines = quiet ? [] : [spoken(c.name, line, npc?.npc?.mind ? ` (${moodWord(mood)})` : "")];
   if (nodeId === c.start && !quiet) {
     // What's weighing on them, once, as the conversation opens.
     const ask = before?.with === partner ? undefined : storyAsk(s, p, npc);
