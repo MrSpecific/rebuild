@@ -798,7 +798,8 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
     inside.exits.push({ dir: "out", to: front.id, desc: "out the front" }, { dir: q, to: backRoom.id, desc: "through to the back" });
     backRoom.exits.push({ dir: back, to: inside.id, desc: `back inside ${title}` });
     const rooms = [front, inside, backRoom];
-    if (inner.up) {
+    if (inner.tall) rooms.push(...floorsOf(inner, c, inside, room, frontAt));
+    else if (inner.up) {
       const up = room("_up", inner.up, !!inner.up.outdoor, frontAt);
       inside.exits.push({ dir: "up", to: up.id, desc: "upstairs" });
       up.exits.push({ dir: "down", to: inside.id, desc: "back down" });
@@ -817,5 +818,44 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
     seeds.push({ id, name: `${cap(title)} at ${where}`, kind: inner.kind });
   }
   seedPlaces(seeds);
+  return out;
+}
+
+type MakeRoom = (suffix: string, spec: RoomSpec, outdoor: boolean, coords: { lat: number; lon: number }, extra?: Partial<AreaDef>) => AreaDef;
+
+/** What a window shows, by how high it is. */
+function windowView(level: number): Scenery {
+  const desc = level <= 3 ? "Windows on the street below, close enough to hear what's said down there."
+    : level <= 10 ? "Windows over the rooftops, the street a long way down, people small on it."
+    : "Windows over the whole city: the river and its bridges, the hills, smoke from a hundred cookfires, and the mountains when the cloud lifts.";
+  return { name: "the windows", keywords: ["windows", "window", "view", "glass"], desc };
+}
+
+/**
+ * The upper floors of a tall building: a few floors to stop at on the way up (the first keeps the
+ * "_up" id that shorter buildings use), then the roof. Each floor is named by its number, has
+ * windows, and is one of the building's rooms, so a fire or a lookout can treat it as such.
+ */
+function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef, room: MakeRoom, at: { lat: number; lon: number }): AreaDef[] {
+  const t = inner.tall!;
+  const storeys = t.min + ((c.hash >>> 5) % (t.max - t.min + 1));
+  const stops = Math.min(4, storeys - 1);
+  const levels = Array.from({ length: stops }, (_, i) => (stops === 1 ? storeys : Math.round(2 + ((storeys - 2) * i) / (stops - 1))));
+  const label = cap(inner.title.replace(/^the /, ""));
+  const out: AreaDef[] = [];
+  let below = inside;
+  levels.forEach((level, i) => {
+    const spec = i === 0 && inner.up ? inner.up : t.floors[(i - 1 + t.floors.length) % t.floors.length]!;
+    const r = room(i === 0 ? "_up" : `_f${level}`, { ...spec, name: `${label}, ${ord(level)} floor`, scenery: [...spec.scenery, windowView(level)] }, false, at, { tags: ["floor"] });
+    below.exits.push({ dir: "up", to: r.id, desc: i === 0 ? "up the stairs" : `up the stairs to the ${ord(level)} floor` });
+    r.exits.push({ dir: "down", to: below.id, desc: "down the stairs" });
+    out.push(r);
+    below = r;
+  });
+  const roof = room("_roof", { ...t.roof, name: `${label} roof, above the ${ord(storeys)} floor` }, true, at, { tags: ["roof"] });
+  roof.desc = `${roof.desc} ${storeys > 10 ? "From up here you can see the whole city." : "From up here you can see over the neighbourhood's roofs."}`;
+  below.exits.push({ dir: "up", to: roof.id, desc: "up to the roof" });
+  roof.exits.push({ dir: "down", to: below.id, desc: "back inside" });
+  out.push(roof);
   return out;
 }

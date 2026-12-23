@@ -8,6 +8,7 @@ import type { CharacterDef } from "../../engine/dialog";
 import type { QuestDef } from "../../engine/quests";
 import type { Template } from "../../engine/content";
 import type { AreaDef } from "../../engine/types";
+import { seedPlaces } from "../atlas";
 import { person } from "./characters";
 import { pdx } from "./util";
 
@@ -103,7 +104,7 @@ export const LANDMARK_AREAS: AreaDef[] = [
     desc: "A tall lobby of pink stone, a security desk, dead escalators. Someone has made it a guardroom: a stove, bedrolls, a slate of names. The stairwell door is open, a rope tied along its rail. Forty-two floors of stairs. They count them out loud, people say, so as not to give up.",
     exits: [
       { dir: "out", to: "pdx_big_pink", desc: "out to the plaza" },
-      { dir: "up", to: "pdx_big_pink_top", desc: "up the stairs, a long way" },
+      { dir: "up", to: "pdx_big_pink_f12", desc: "up the stairs, a long way" },
     ],
     scenery: [
       { name: "the security desk", keywords: ["security desk", "desk", "slate", "names"], desc: "A curved marble desk, a slate of names on it: who's on watch at the top tonight, who's next.", read: "WATCH: Dar. Then: Pell. Then: whoever's fit. WATER UP. BRING THE JAR DOWN." },
@@ -112,9 +113,9 @@ export const LANDMARK_AREAS: AreaDef[] = [
     finds: { easy: ["paper", "rag"], medium: ["water_bottle", "matches"], hard: ["flashlight"] },
   }),
   pdx("pdx_downtown", 45.5221, -122.6764, {
-    id: "pdx_big_pink_top", name: "Big Pink, the top floor", outdoor: false, ...INDOOR(42, "commercial", "concrete"),
+    id: "pdx_big_pink_top", name: "Big Pink, the 42nd floor", tags: ["floor"], outdoor: false, ...INDOOR(42, "commercial", "concrete"),
     desc: "The top floor: an old restaurant, its tables pushed to the walls, glass on every side. The whole city lies below, the rivers, all the bridges, the hills, and the mountains: Hood, St. Helens, Adams, Jefferson on a clear day. A spotter sits by a window with binoculars and a signal lamp.",
-    exits: [{ dir: "down", to: "pdx_big_pink_lobby", desc: "down the long stairs" }],
+    exits: [{ dir: "down", to: "pdx_big_pink_f28", desc: "down the long stairs" }],
     spawns: [{ template: "pdx_spotter", max: 1, respawnMinutes: 60 }],
     scenery: [
       { name: "the view", keywords: ["view", "city", "mountains", "bridges", "windows"], desc: "Every bridge on the river. The West Hills, Mount Tabor's green hump, the airport flats. Smoke from cookfires in a hundred places. Mount Hood, white and enormous, when the cloud lifts." },
@@ -122,6 +123,71 @@ export const LANDMARK_AREAS: AreaDef[] = [
       { name: "the binoculars", keywords: ["binoculars", "glasses", "logbook"], desc: "Good binoculars on a strap, and a logbook of what's been seen: fires, movement, the Rust Gang's trucks.", read: "Night 41: two fires at the Coliseum. Trucks moving on I-5, north. Signal from Tabor answered. Night 42: rain. Saw nothing. Night 43: lights on Council Crest again. Nobody's supposed to be up there." },
     ],
     finds: { easy: ["paper"], medium: ["lamp_oil", "matches"], hard: ["headlamp"] },
+  }),
+
+  pdx("pdx_downtown", 45.5221, -122.6764, {
+    id: "pdx_big_pink_f12", name: "Big Pink, 12th floor", outdoor: false, tags: ["floor"], ...INDOOR(42, "commercial", "concrete"),
+    desc: "The twelfth-floor landing, where climbers stop to breathe: a bench dragged out of an office, a water jar, a tally of who's gone up tonight chalked on the wall. Beyond the stair door, a floor of empty offices, glass walls, wind.",
+    exits: [{ dir: "down", to: "pdx_big_pink_lobby", desc: "down the stairs" }, { dir: "up", to: "pdx_big_pink_f28", desc: "on up, sixteen more floors" }],
+    scenery: [
+      { name: "the resting bench", keywords: ["bench", "jar", "water jar", "tally"], desc: "A bench, a jar of water with a tin cup, a chalk tally on the wall. Climbers' etiquette: drink a little, leave a little." },
+      { name: "the windows", keywords: ["windows", "window", "view", "glass"], desc: "Office windows over the rooftops of downtown, the Willamette grey beyond, the east side's flat streets running off to the mountains." },
+    ],
+    finds: { easy: ["paper"], medium: ["water_bottle"], hard: ["marker"] },
+  }),
+  pdx("pdx_downtown", 45.5221, -122.6764, {
+    id: "pdx_big_pink_f28", name: "Big Pink, 28th floor", outdoor: false, tags: ["floor"], ...INDOOR(42, "commercial", "concrete"),
+    desc: "The twenty-eighth floor, an empty bank's executive suite: thick carpet, dark wood, a boardroom table under a dead chandelier. A gale whistles through one broken pane. Your legs burn. Fourteen floors to go.",
+    exits: [{ dir: "down", to: "pdx_big_pink_f12", desc: "down the stairs" }, { dir: "up", to: "pdx_big_pink_top", desc: "up the last fourteen floors" }],
+    scenery: [
+      { name: "the boardroom table", keywords: ["boardroom", "table", "chandelier", "chairs"], desc: "A table for twenty, polished, every chair still tucked in. Somebody has left a deck of cards dealt out for a game nobody finished." },
+      { name: "the windows", keywords: ["windows", "window", "view", "glass", "pane"], desc: "Floor-to-ceiling glass over the whole city. The bridges look like toys from here. You can see the Coliseum, and the smoke over it." },
+    ],
+    finds: { easy: ["paper"], medium: ["note", "dollars"], hard: ["bourbon"] },
+  }),
+
+  // ---------- The KOIN Tower, SW 3rd & Columbia ----------
+  pdx("pdx_downtown", 45.5138, -122.6780, {
+    id: "pdx_koin_tower", name: "KOIN Tower plaza", outdoor: true, tags: ["entrance"],
+    desc: "A tower of red brick and blue glass climbs thirty-five storeys to a pointed blue cap, like a crayon or a rocket, depending on who you ask. The little plaza at its foot has an old cinema's doors under an awning, and the lobby doors beside them are chained, with one link cut.",
+    exits: [{ dir: "in", to: "pdx_koin_lobby", desc: "through the cut chain into the lobby" }],
+    scenery: [
+      { name: "the pointed cap", keywords: ["cap", "point", "tower", "crayon", "rocket"], desc: "A pyramid of blue glass on top of the brick tower. On clear nights the glass catches the moon." },
+      { name: "the cinema doors", keywords: ["cinema", "doors", "awning"], desc: "Old cinema doors, glass painted over from inside. Someone has written SHOWS FRIDAYS (MAYBE) on the paint." },
+    ],
+    finds: { easy: ["paper", "scrap"], medium: ["wire", "water_bottle"], hard: ["zippo_lighter"] },
+  }),
+  pdx("pdx_downtown", 45.5138, -122.6780, {
+    id: "pdx_koin_lobby", name: "KOIN Tower lobby", outdoor: false, ...INDOOR(35, "commercial", "masonry"),
+    desc: "A narrow lobby of brick and brass, an old television station's logo on the wall, the elevator doors pried open on empty shafts. The stairwell door has a notice nailed to it, and footprints in the dust go up, and not many come down.",
+    exits: [{ dir: "out", to: "pdx_koin_tower", desc: "out to the plaza" }, { dir: "up", to: "pdx_koin_f18", desc: "up the stairwell" }],
+    scenery: [
+      { name: "the notice on the door", keywords: ["notice", "stairwell door", "door", "footprints"], desc: "A sheet of plywood nailed to the stairwell door, words burned into it with a hot nail.", read: "THE TOP IS OURS. COME UP SLOW, HANDS SHOWING. - THE CAP" },
+      { name: "the television logo", keywords: ["logo", "television", "station", "wall"], desc: "The station's call letters in brushed steel. The studios were on the lower floors, they say. The transmitter is long dead." },
+    ],
+    finds: { easy: ["paper", "wire"], medium: ["radio_battery", "copper_coil"], hard: ["frs_radio"] },
+  }),
+  pdx("pdx_downtown", 45.5138, -122.6780, {
+    id: "pdx_koin_f18", name: "KOIN Tower, 18th floor", outdoor: false, tags: ["floor"], ...INDOOR(35, "commercial", "masonry"),
+    desc: "An eighteenth floor of empty offices, their glass partitions etched with frost on cold mornings. Somebody has set tripwires of fishing line across the corridor, strung with tin cans. They've been stepped over, carefully.",
+    exits: [{ dir: "down", to: "pdx_koin_lobby", desc: "down the stairs" }, { dir: "up", to: "pdx_koin_cap", desc: "on up to the top" }],
+    scenery: [
+      { name: "the tin-can tripwires", keywords: ["tripwires", "cans", "fishing line", "wire"], desc: "Fishing line strung ankle-high, tin cans with pebbles hung on it. An alarm. Whoever's at the top wants to know when someone's coming." },
+      { name: "the windows", keywords: ["windows", "window", "view", "glass"], desc: "Windows over the Keller Fountain's green block and the river, the Hawthorne Bridge's towers just south." },
+    ],
+    finds: { easy: ["paper", "rag"], medium: ["fishing_line", "wire"], hard: ["paracord"] },
+  }),
+  pdx("pdx_downtown", 45.5138, -122.6780, {
+    id: "pdx_koin_cap", name: "KOIN Tower, inside the cap, 35th floor", outdoor: false, tags: ["floor"], ...INDOOR(35, "commercial", "masonry"),
+    desc: "Inside the pointed cap at the top of the tower: a room of sloping blue glass, a penthouse once, a nest now. Sleeping bags, a rain catcher, a telescope on a tripod pointed south toward Council Crest. Somebody has been watching the hill.",
+    exits: [{ dir: "down", to: "pdx_koin_f18", desc: "down the stairs" }],
+    spawns: [{ template: "scavenger", max: 1, respawnMinutes: 120 }],
+    scenery: [
+      { name: "the telescope", keywords: ["telescope", "tripod", "council crest"], desc: "A brass telescope on a wooden tripod, aimed at the radio towers on Council Crest. A pencil list by it: dates, and numbers of figures seen." },
+      { name: "the sloping glass", keywords: ["glass", "windows", "view", "slope"], desc: "Sloping blue glass on all four sides, the whole city framed in it, tinted the colour of a cold sea." },
+      { name: "the nest", keywords: ["nest", "sleeping bags", "rain catcher"], desc: "Sleeping bags, a tarp funnel catching rain into a jug, tins of food stacked by size. Somebody lives up here, and is out." },
+    ],
+    finds: { easy: ["rag", "paper"], medium: ["canned_food", "water_bottle"], hard: ["flashlight"] },
   }),
 
   // ---------- Pioneer Place, SW 5th & Yamhill ----------
@@ -266,6 +332,19 @@ export const LANDMARK_AREAS: AreaDef[] = [
     finds: { easy: ["feather", "feather"], medium: ["rag", "charcoal"], hard: ["feather"] },
   }),
 ];
+
+// What kind of place each landmark is (the atlas would otherwise guess from its front room).
+seedPlaces([
+  { id: "pdx_library_steps", name: "Central Library", kind: "building" },
+  { id: "pdx_keller_fountain", name: "Keller Fountain Park", kind: "park" },
+  { id: "pdx_big_pink", name: "Big Pink", kind: "tower" },
+  { id: "pdx_koin_tower", name: "The KOIN Tower", kind: "tower" },
+  { id: "pdx_pioneer_place", name: "Pioneer Place", kind: "mall" },
+  { id: "pdx_revolution_hall", name: "Revolution Hall", kind: "venue" },
+  { id: "pdx_colonel_summers", name: "Colonel Summers Park", kind: "park" },
+  { id: "pdx_alberta_park", name: "Alberta Park", kind: "park" },
+  { id: "pdx_chapman_school", name: "Chapman School and Wallace Park", kind: "building" },
+]);
 
 export const LANDMARK_TEMPLATES: Record<string, Template> = {
   pdx_librarian: {

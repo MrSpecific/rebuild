@@ -23,6 +23,12 @@ export interface Interior {
   inside: RoomSpec;
   /** Upstairs or the roof, for taller buildings. */
   up?: RoomSpec & { outdoor?: boolean };
+  /**
+   * A tall building: how many storeys (picked per building between min and max), more floors to
+   * explore above the first one up (cycled), and the roof. Floors are named "<building>, 14th
+   * floor", and the roof says how many floors up it is, so heights can be read from the names.
+   */
+  tall?: { min: number; max: number; floors: RoomSpec[]; roof: RoomSpec };
   /** Small things to find once, by searching a particular spot inside. */
   stash: { name: string; keywords: string[]; desc: string; give: string[] };
 }
@@ -39,9 +45,19 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Bank tower lobby", desc: "A lobby of grey marble two storeys high, cold as a cave. Teller counters run along one wall behind thick glass. The elevator doors stand open on dark shafts, and a stairwell door is propped with a fire extinguisher.",
       scenery: [sc("the teller counters", ["counters", "teller", "glass", "windows"], "Marble counters behind bulletproof glass, the little slide-trays still in place. Someone has written PRICES HAVE CHANGED on the glass in lipstick."),
         sc("the elevator shafts", ["elevators", "elevator", "shafts", "doors"], "Brushed steel doors open on black shafts. Cables hang down into the dark. A cold draught comes up from the basement.")], finds: FIND_INSIDE },
-    up: { name: "Bank tower, upper offices", outdoor: false, desc: "Twelve flights up the stairwell, an office floor of grey cubicles, windows out on two sides. The wind comes straight through. The whole city lies below: the river, the bridges, the green hills.",
+    up: { name: "Bank tower, upper offices", outdoor: false, desc: "Up the stairwell, an office floor of grey cubicles, windows out on two sides. The wind comes straight through.",
       scenery: [sc("the cubicles", ["cubicles", "desks", "partitions", "chairs"], "Grey fabric partitions in rows. Photos of somebody's children are still pinned up. Most of the chairs have gone for firewood."),
         sc("the view", ["view", "windows", "city", "bridges"], "Every bridge in the city, the river curling between them, and the mountains: Hood, St. Helens, and Adams far off, when the cloud allows.")], finds: FIND_INSIDE },
+    tall: { min: 14, max: 30, floors: [
+      { name: "", desc: "A floor of glass-walled meeting rooms around a dead atrium of potted trees, now dead too. Whiteboards still carry the last meeting's arrows and figures. Wind sings in a broken pane.",
+        scenery: [sc("the whiteboards", ["whiteboards", "whiteboard", "arrows", "figures"], "Arrows, boxes and percentages from a meeting about next year. Somebody has added, in different ink: THERE WASN'T ONE.")] },
+      { name: "", desc: "A law firm's floor: dark wood, leather chairs, walls of bound books nobody will read. A corner office has been made into a bedroom with a view.",
+        scenery: [sc("the corner office", ["corner office", "office", "bedroom", "leather chairs"], "A big corner office, a mattress on the rug, a camp stove on the desk. Somebody lives at the top of the city.")] },
+      { name: "", desc: "A trading floor of long desks and dead screens, chairs scattered as if everyone stood up at once. Pigeons have found a way in and the carpet shows it.",
+        scenery: [sc("the dead screens", ["screens", "monitors", "desks"], "Rows of black screens, six to a desk. Your reflection in every one.")] },
+    ], roof: { name: "", desc: "Out through a service door onto the roof: gravel, humming nothing, dead cooling units, a window-washing crane, and wind that never stops. The whole city lies below you.",
+      scenery: [sc("the window-washing crane", ["crane", "gantry", "cradle"], "A steel gantry on rails around the roof edge, its cradle hanging over the side on cables. Not for the faint-hearted."),
+        sc("the cooling units", ["cooling units", "units", "vents"], "Big grey boxes, fans still. Something to get behind when the wind or anything else comes at you.")] } },
     stash: { name: "the deposit-box room", keywords: ["deposit boxes", "boxes", "vault", "deposit-box room"], desc: "A room of little steel doors behind a round vault door, swung open. Most of the boxes have been pried. Not all.", give: ["dollars", "lighter", "matches"] },
   },
   "the parking garage": {
@@ -63,6 +79,13 @@ export const INTERIORS: Record<string, Interior> = {
         sc("the escalator", ["escalator", "stairs", "steps"], "A dead escalator, now just a steep metal staircase. It climbs into darkness.")], finds: FIND_INSIDE },
     up: { name: "Department store, home goods", outdoor: false, desc: "Up the dead escalator: furniture, beds, kitchenware, all in display rooms that look like homes nobody lived in. Somebody has moved into one, a whole family's things laid out on a show bed.",
       scenery: [sc("the show rooms", ["rooms", "show rooms", "beds", "furniture", "kitchens"], "Little pretend rooms, three walls each: a bedroom, a kitchen, a den. One has real blankets on its bed, a pot on its stove.")], finds: FIND_HOME },
+    tall: { min: 4, max: 6, floors: [
+      { name: "", desc: "Men's and women's coats, shoes in boxes to the ceiling, mirrors everywhere. Everything warm went long ago; the party clothes are all still here.",
+        scenery: [sc("the mirrors", ["mirrors", "mirror", "fitting rooms"], "Full-length mirrors on every pillar. You look like someone who walked a long way.")] },
+      { name: "", desc: "The top floor: offices, a staff canteen, a stockroom. The canteen has become a kitchen for whoever lives in the store.",
+        scenery: [sc("the canteen", ["canteen", "kitchen", "tables"], "A staff canteen with a woodstove in the old salad bar.")] },
+    ], roof: { name: "", desc: "The store's flat roof, the steel frame of its old lettering along the edge, ducts and skylights, and a view along the street both ways.",
+      scenery: [sc("the skylights", ["skylights", "skylight", "ducts"], "Grimy skylights over the shop floors, a few smashed. Don't step on them.")] } },
     stash: { name: "the stockroom shelves", keywords: ["stockroom", "shelves", "boxes"], desc: "A stockroom behind a 'staff only' door, shelves to the ceiling, almost all bare.", give: ["leather_jacket", "rag", "backpack"] },
   },
   "the hotel": {
@@ -73,6 +96,13 @@ export const INTERIORS: Record<string, Interior> = {
         sc("the chandelier", ["chandelier", "crystal", "ceiling"], "Crystal drops, grey with dust. Some have been taken: they make good fire-starters in the sun.")], finds: FIND_INSIDE },
     up: { name: "Hotel corridor, upper floor", outdoor: false, desc: "A long corridor, carpet soft with damp, doors on both sides. Some rooms are open and empty; some are shut and quiet; one has a candle burning behind its door some nights.",
       scenery: [sc("the room doors", ["doors", "rooms", "numbers"], "Numbered doors, a few kicked in. The rooms beyond are all alike: two beds, a TV, a window on the street.")], finds: FIND_HOME },
+    tall: { min: 6, max: 12, floors: [
+      { name: "", desc: "Another corridor of numbered doors, the carpet patterned with roses, the ice machine dead in its alcove. A room service tray still waits outside one door.",
+        scenery: [sc("the room service tray", ["tray", "room service", "plates"], "A silver tray, two plates, a cloche. Whatever was under it is long gone. The little bud vase still has a dry rose.")] },
+      { name: "", desc: "The suites: double doors, a corridor wider than the others, a view down over the street from a tall window at its end. One suite has been made into a home, its door painted with a sun.",
+        scenery: [sc("the painted door", ["door", "suite", "sun"], "A suite door painted with a big yellow sun. Knock first.")] },
+    ], roof: { name: "", desc: "The hotel's flat roof, a water tank on legs, the old neon letters of its name standing along the parapet, taller than you. The street a long way down.",
+      scenery: [sc("the neon letters", ["letters", "neon", "name"], "The hotel's name in giant metal letters, their neon tubes broken. You could hide behind an O.")] } },
     stash: { name: "the housekeeping cart", keywords: ["cart", "housekeeping", "linens"], desc: "A housekeeping cart abandoned in a corner, linens still folded on it.", give: ["rag", "bandage", "matches"] },
   },
   "the walled-off lobby": {
@@ -137,6 +167,13 @@ export const INTERIORS: Record<string, Interior> = {
     up: { name: "Condo tower, eighth floor", outdoor: false, desc: "A hallway of apartments, most doors open. Through them, floor-to-ceiling windows and the whole river below. Some flats are lived in: curtains, plants, a smell of soup.",
       scenery: [sc("the windows", ["windows", "view", "river", "glass"], "Floor-to-ceiling windows on the river, the bridges, the mountains. Worth climbing for."),
         sc("the apartments", ["apartments", "flats", "doors", "plants"], "Doors open on bare rooms, or shut on lived-in ones. Somebody's kept their houseplants alive all these years.")], finds: FIND_HOME },
+    tall: { min: 8, max: 16, floors: [
+      { name: "", desc: "A residents' gym and a lounge with a dead fireplace and leather sofas. Treadmills face the windows as if running toward the view.",
+        scenery: [sc("the treadmills", ["treadmills", "gym", "machines"], "Treadmills facing the river. Somebody has strung washing between them.")] },
+      { name: "", desc: "A corridor of flats, some doors marked with chalk: EMPTY, TAKEN, DON'T. Through the open ones, kitchens of marble and steel, and views worth more than anything inside.",
+        scenery: [sc("the chalk marks", ["chalk", "marks", "doors"], "EMPTY. TAKEN. DON'T. One door has just a drawn eye.")] },
+    ], roof: { name: "", desc: "The roof deck: a dry hot tub, planters gone to weeds, deck chairs blown into a corner. Glass railings all round, and the city below.",
+      scenery: [sc("the hot tub", ["hot tub", "tub", "deck chairs"], "A hot tub full of rainwater and leaves. A frog lives in it.")] } },
     stash: { name: "the storage cages", keywords: ["cages", "storage", "lockers"], desc: "Wire storage cages in the basement, one per flat. Most have been cleared out.", give: ["backpack", "rope", "canned_food"] },
   },
   "the gallery": {
@@ -410,9 +447,14 @@ export const MORE_INTERIORS: Record<string, Interior> = {
     inside: { name: "Apartment block stairwell", desc: "A stairwell that smells of damp and cooking. Doors on each landing, some open on empty flats, some shut and lived behind. Someone has run a rope up the middle of the stairs for a dumbwaiter: a bucket on a pulley.",
       scenery: [sc("the bucket pulley", ["bucket", "pulley", "rope", "dumbwaiter"], "A bucket on a rope through a pulley at the top of the stairwell. People haul water and wood up in it."),
         sc("the buzzer panel", ["buzzer", "panel", "names"], "A panel of buzzers by the door, dead. A few names are still in their slots.")], finds: FIND_HOME },
-    up: { name: "Apartment block, top floor", outdoor: false, desc: "The top-floor landing, a skylight above, a corridor of flats. One door is open on a living room with a view over the street and a tidy bed nobody's slept in for years.",
+    up: { name: "Apartment block, top floor", outdoor: false, desc: "An upstairs landing, a corridor of flats. One door is open on a living room with a view over the street and a tidy bed nobody's slept in for years.",
       scenery: [sc("the skylight", ["skylight", "light", "roof"], "A grimy skylight. A ladder under it reaches a hatch to the roof, padlocked."),
         sc("the empty flat", ["flat", "living room", "bed"], "A neat flat, the bed made, the dishes done, a coat on the hook. Whoever lived here meant to come back.")], finds: FIND_HOME },
+    tall: { min: 4, max: 6, floors: [
+      { name: "", desc: "A higher landing, quieter, most doors shut. A child's bike on the landing, a pot of geraniums by a door, a smell of woodsmoke.",
+        scenery: [sc("the geraniums", ["geraniums", "pot", "flowers"], "Red geraniums in a pot by a door. Somebody waters them.")] },
+    ], roof: { name: "", desc: "Through the padlocked hatch (someone has cut the lock): a tarred roof, a washing line, chimneys, and the neighbourhood's roofs all around.",
+      scenery: [sc("the chimneys", ["chimneys", "chimney", "washing line"], "Brick chimney stacks, a couple smoking. A washing line strung between two of them.")] } },
     stash: { name: "the mailboxes", keywords: ["mailboxes", "mailbox", "letters"], desc: "A bank of brass mailboxes in the lobby, little doors bent open. Letters nobody will collect.", give: ["note", "dollars", "paper", "canned_soup"] },
   },
 };

@@ -192,3 +192,25 @@ describe("Portland's landmarks in the grid", () => {
     for (const n of ["Outside the fire station", "Outside the pharmacy", "Outside the school", "Outside the auto shop"]) expect(names.has(n), n).toBe(true);
   });
 });
+
+describe("tall buildings", () => {
+  it("have floors to climb, each one a room of the same building with windows, and a roof", () => {
+    const roofs = allAreas().filter((a) => a.tags?.includes("roof") && a.id.startsWith("pdx_x_"));
+    expect(roofs.length).toBeGreaterThan(30);
+    for (const roof of roofs) {
+      expect(roof.outdoor).toBe(true);
+      expect(roof.name).toMatch(/above the \d+(st|nd|rd|th) floor/);
+      // Walk down to the street: every floor on the way is in the same place, numbered, with windows.
+      let here = roof, steps = 0;
+      while (here.exits.some((x) => x.dir === "down") && steps++ < 10) {
+        here = getArea(here.exits.find((x) => x.dir === "down")!.to)!;
+        expect(here.place).toBe(roof.place);
+        if (here.tags?.includes("floor")) {
+          expect(here.name).toMatch(/\d+(st|nd|rd|th) floor/);
+          expect(here.scenery!.some((s) => s.keywords.includes("windows"))).toBe(true);
+        }
+      }
+      expect(here.exits.some((x) => x.dir === "out")).toBe(true);
+    }
+  });
+});
