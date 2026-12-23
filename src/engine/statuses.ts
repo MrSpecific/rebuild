@@ -163,7 +163,7 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   heartened: {
     name: "heartened", kind: "buff", minutes: 60, stacking: "refresh", mods: { wits: 1 }, perHour: { energy: 2 },
-    note: "There's still music in the world: +1 wits, and you tire more slowly.", start: "It gets into you, and something unclenches.", end: "You can't quite remember how the tune went.",
+    note: "There's still some good in the world: +1 wits, and you tire more slowly.", start: "It gets into you, and something unclenches.", end: "The good of it wears off, slowly.",
   },
   encouraged: {
     name: "encouraged", kind: "buff", minutes: 20, stacking: "refresh",

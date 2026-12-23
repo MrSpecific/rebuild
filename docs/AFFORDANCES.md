@@ -89,3 +89,25 @@ their scenery. Climbing something adds to it.
 - It also asks up to 10 areas who's there, those with spawns first: people within 1.3 km (further with
   binoculars), smoke and fire at any distance. Trouble is reported first. At night, only lights.
 - From 4 storeys, a hidden compass-direction exit within 350 m gives itself away.
+
+## Things made together
+
+`together.ts` runs after the pastimes. One person can start any of these. More people make them
+better, in a party or not. Tuning is in `TOGETHER`.
+
+- **Murals.** Paint something on any wall painting in the world, or start a mural on any wall (one per
+  room). Each person can add something once an hour of game time, with paint, a marker or charcoal.
+  Painting beside someone counts double. Finished, it stays a year in the room's description with its
+  makers' names, and everyone who worked on it gets experience and a good name. Admiring one takes
+  heart, once a day, and shows who painted what. At the charcoal gallery it's faces and names, and the
+  charcoal is provided. `@erase mural` paints one out.
+- **The pot.** At a camp, a shared kitchen, or any fire with a cooking pot, anyone can put food in.
+  Each different ingredient (+10%) and each extra cook (+15%) makes it go further, up to 1.8 times.
+  People who live there sometimes add something. Anyone can take a bowl; serving feeds everyone
+  hungry, including locals, who think better of every cook present. It keeps for a day.
+- **Stories and songs.** By a fire, each person who takes a turn makes everyone heartened for longer.
+  Locals tell one back, and it's often a true one about what's going on in the world. A song is only
+  a song until somebody joins in.
+- **Weights.** Cars, trucks, dumpsters and fallen trees move when enough people push within ten
+  game minutes. Party members and friendly locals count without being asked, strength and a pry bar
+  count for something, and more hands turn up more underneath.

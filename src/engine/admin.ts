@@ -14,6 +14,7 @@ import { TEMPLATES } from "./content";
 import { catchUp } from "./gm";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity } from "./types";
+import { eraseMural } from "./together";
 import { eraseWritings, readWritings } from "./writing";
 
 export interface AdminCtx {
@@ -236,6 +237,11 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
         for (const x of signs) s.remove(x.id);
         log(`erased ${signs.length} sign(s) in ${s.area.id}`);
         return reply(signs.length ? `Took down ${signs.length} sign(s).` : "No signs here.");
+      }
+      if (which === "mural") {
+        const n = eraseMural(s);
+        log(`erased ${n} bit(s) of mural in ${s.area.id}`);
+        return reply(n ? `Painted out ${n} bit(s) of mural.` : "Nobody has painted a mural here.");
       }
       const msg = eraseWritings(s, which);
       log(`${msg} (${s.area.id})`);

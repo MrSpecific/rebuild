@@ -31,6 +31,7 @@ import { AreaState, Out, capitalize, isAlive, isAwake, matchTier } from "./state
 import { addStatus, removeStatus } from "./statuses";
 import { canSee, reveal } from "./stealth";
 import { leaveTrace, traceKey, traceOf, type Trace } from "./traces";
+import { together } from "./together";
 import type { Entity, HostRequest, Scenery, Skill } from "./types";
 import { reactToNoise } from "./world-actions";
 
@@ -200,6 +201,8 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
   if (discovery) return discovery;
   const passing = pastime(s, me, line, now, realNow, hooks);
   if (passing) return passing;
+  const shared = together(s, me, line, now, realNow, hooks);
+  if (shared) return shared;
   const words = line.trim().toLowerCase().replace(/[.!?]+$/, "")
     .replace(/^(?:put out|blow out|snuff out|turn off|switch off)\b/, "douse").replace(/^(?:turn on|switch on)\b/, "light")
     .replace(/^(?:look|peer|lean|gaze|stare) (?:out over|out from|out of|out|over|off|down from|down)\b/, "peer").replace(/^(?:put|press) (?:my |your |an )?ear (?:to|against|on)\b/, "listen")
@@ -298,7 +301,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
 
 /** What discoveries.ts shares with this file. */
 export const affordanceTools = {
-  bestScenery, hash, kinds: (sc: Scenery, q: string) => kindsOf(sc, q),
+  bestScenery, hash, authored, act, kinds: (sc: Scenery, q: string) => kindsOf(sc, q),
   isBikes: (sc: Scenery) => (kindsOf(sc, "").includes("bikes") || sc.name === "the bicycle shop") && !sc.talk?.length,
   isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
   /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */

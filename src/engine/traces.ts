@@ -19,7 +19,11 @@ export interface Trace {
   note?: string;
   /** Things left here: a letter in the box, whatever fell down the shaft. Kept whole, so they come back as they were. */
   items?: Entity[];
+  /** What each person added, for things several people make: a mural, a pot of stew, a heave. */
+  parts?: Part[];
 }
+
+export interface Part { what: string; by: string; at: number; food?: { nutrition: number; water: number; energy: number } }
 
 const MAX_TRACES = 80;
 
