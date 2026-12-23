@@ -42,7 +42,7 @@ import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
-import { clean, t as mk, type Tag } from "./markup";
+import { around, clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
@@ -179,16 +179,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
   if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
   const exits = knownExits(s, me).map((x) => {
     const where = s.neighbourNames[x.to];
-    const notes = [
-      x.opensWhen && !exitOpen(s, x, me) ? "shut" : "",
-      x.needsPeople ? `needs ${x.needsPeople} people` : "",
-      x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
-      x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
-      x.overland ? `${x.overland.hours}h on foot` : "",
-      x.kind === "climb" ? "climb" : x.kind === "boat" ? "ferry" : "",
-      barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
-    ].filter(Boolean);
-    const extra = notes.length ? ` [${notes.join(", ")}]` : "";
+    const notes = exitNotes(s, me, x);
+    const extra = notes.length ? ` [${notes}]` : "";
     return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
   });
   lines.push(`${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`);
@@ -272,7 +264,31 @@ export function knownExits(s: AreaState, me: Entity): Exit[] {
 /** Exits shown as "north (The Old Bridge)". */
 function exitList(s: AreaState, me?: Entity): string {
   return (me ? knownExits(s, me) : s.area.exits.filter((x) => !x.hidden))
-    .map((x) => `${x.dir}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`).join(", ") || "none";
+    .map((x) => `${mk("dir", x.dir)}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`).join(", ") || "none";
+}
+
+/** The ways out as buttons that do something particular that way: "sneak north", "drag crate north". */
+function waysTo(s: AreaState, me: Entity, command: string): string {
+  return knownExits(s, me).map((x) => mk("dir", `${command} ${x.dir}`)).join(" ") || "There's no way out of here.";
+}
+
+/** What the player should know about a way out before taking it. */
+function exitNotes(s: AreaState, me: Entity, x: Exit): string {
+  return [
+    x.opensWhen && !exitOpen(s, x, me) ? "shut" : "",
+    x.needsPeople ? `needs ${x.needsPeople} people` : "",
+    x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
+    x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
+    x.overland ? `${x.overland.hours}h on foot` : "",
+    x.kind === "climb" ? "climb" : x.kind === "boat" ? "ferry" : "",
+    barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
+  ].filter(Boolean).join(", ");
+}
+
+/** The ways out of here, for the client's direction buttons. */
+export interface ExitView { dir: Direction; to?: string; note?: string }
+export function exitsView(s: AreaState, me: Entity): ExitView[] {
+  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined }));
 }
 
 const EXIT_VERB: Record<NonNullable<Exit["kind"]>, [string, string]> = {
@@ -526,7 +542,7 @@ const flee: Handler = (s, me, _a, ctx) => {
 
 const regions: Handler = (s, me) => {
   const lines = ["Regions of the world:"];
-  for (const z of s.zones) lines.push(`  ${z.id.padEnd(12)} ${z.name}${z.id === s.area.zone ? "  <- you are here" : ""}\n      ${z.desc}`);
+  for (const z of s.zones) lines.push(`  ${z.id === s.area.zone ? `${z.name}  <- you are here` : `${mk("dir", `travel ${z.id}`)} ${z.name}`}\n      ${z.desc}`);
   return say(lines.join("\n"), me);
 };
 
@@ -534,7 +550,7 @@ const travel: Handler = (s, me, args, { now, realNow }) => {
   const q = args.trim().toLowerCase();
   if (!q) return regions(s, me, "", { now, realNow }, "regions");
   const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase().includes(q));
-  if (!zone) return say("No region by that name. Type 'regions' to list them.", me);
+  if (!zone) return say(`No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => mk("dir", `travel ${z.id}`)).join(" ")}`, me);
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
   const cfg = s.config.travel;
   const last = me.player?.lastTravelAt;
@@ -794,10 +810,10 @@ const hide: Handler = (s, me, args, { now }, verb) => {
   return out;
 };
 
-const sneak: Handler = (s, me, args, ctx) => !args.trim() ? say("Sneak which way? Try 'sneak north'. Use 'hide' to stay still in cover.", me) : move(s, me, args, ctx, "sneak");
+const sneak: Handler = (s, me, args, ctx) => !args.trim() ? say("Sneak which way?\n" + waysTo(s, me, "sneak"), me) : move(s, me, args, ctx, "sneak");
 
 const rush: Handler = (s, me, args, ctx) => {
-  if (!args.trim()) return say("Rush whom, or which way? Try 'rush raider' or 'rush north'. Rushing costs extra energy and leaves you exposed.", me);
+  if (!args.trim()) return say(`Rush whom, or which way?\n${waysTo(s, me, "rush")}`, me);
   if (typeof resolveExit(s, me, args, "go") !== "string") return move(s, me, args, ctx, "rush");
   return attackCmd(s, me, args, ctx, "rush");
 };
@@ -900,7 +916,7 @@ const search: Handler = (s, me, args, ctx) => {
     if (!x.hidden || foundExits.includes(key) || d20 + mod(me.stats?.wits ?? 10) + help + (careful ? 5 : 0) < x.hidden.dc) continue;
     foundExits.push(key);
     s.touch(me);
-    out.to(me.id, mk("good", `You find a hidden way ${x.dir}${x.desc ? `: ${x.desc}` : ""}!`));
+    out.to(me.id, around("good", `You find a hidden way ${mk("dir", x.dir)}${x.desc ? `: ${x.desc}` : ""}!`));
     out.event({ type: "take", at: now, actor: me.id, text: `${me.name} found a hidden way ${x.dir}` });
   }
   if (careful) {
@@ -979,7 +995,7 @@ const drag: Handler = (s, me, args, ctx, verb) => {
   if (t.kind === "npc" && !movableNpc) return say(`${capitalize(t.name)} won't let you push them around.`, me);
   if (t.fixed) return say(`${capitalize(t.name)} won't budge.`, me);
   if (!dir) {
-    if (verb === "drag") return ask(me, `drag ${what}`, "Drag it which way? (e.g. north, out)");
+    if (verb === "drag") return ask(me, `drag ${what}`, `Drag it which way?\n${waysTo(s, me, `drag ${what}`)}`);
     return new Out().to(me.id, `You ${verb} ${t.name} a little way across the ground.`).room(`${me.name} ${verb}s ${t.name} around.`, me.id);
   }
   const exit = s.area.exits.find((x) => x.dir === dir);
@@ -3027,7 +3043,7 @@ const breakCmd: Handler = (s, me, args, ctx) => {
   const dir = words.map((w) => DIRS[w]).find(Boolean);
   const blocked = (s.area.exits ?? []).filter((x) => barrierOn(s, x) && (!dir || x.dir === dir));
   if (!blocked.length) return say(dir ? `There's no barricade ${dir}.` : "There's no barricade here to break.", me);
-  if (blocked.length > 1 && !dir) return say(`Which one? ${blocked.map((x) => `'break barricade ${x.dir}'`).join(", ")}.`, me);
+  if (blocked.length > 1 && !dir) return say(`Which one? ${blocked.map((x) => mk("dir", `break barricade ${x.dir}`)).join(" ")}`, me);
   const exit = blocked[0]!;
   return bash(s, me, exit, barrierOn(s, exit)!, ctx.now);
 };

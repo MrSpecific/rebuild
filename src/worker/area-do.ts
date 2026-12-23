@@ -7,7 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, visitedAreas, welcome } from "../engine/engine";
 import { startAreaFire } from "../engine/fire";
-import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
+import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
@@ -223,7 +223,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
-      actions: actionView(s, p, gameNow(s.config)),
+      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
@@ -339,7 +339,7 @@ export class AreaDO extends DurableObject<Env> {
         break;
       case "lookout": {
         const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, what: await areaStub(this.env, a.id).seen(a.id) })));
-        const lines = seen.filter((x) => x.what).map((x) => `To the ${x.dir}: ${x.what}.`);
+        const lines = seen.filter((x) => x.what).map((x) => `To the ${t("dir", x.dir)}: ${x.what}.`);
         reply(r.player, lines.length ? lines.join(" ") : "Nothing moves out there. Not that you can see.");
         break;
       }

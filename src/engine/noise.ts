@@ -2,7 +2,7 @@
  * Noise from next door. A gunshot (or a car alarm) carries: players hear which way it came from, animals bolt,
  * and some of the people who go looking for trouble go and look.
  */
-import { t as mk } from "./markup";
+import { around, t as mk } from "./markup";
 import { exitsFor, fleeThreat, moveNpc } from "./minds";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import type { AreaId } from "./types";
@@ -27,8 +27,8 @@ export function hearGunshot(s: AreaState, from: AreaId, now: number): Out { retu
 export function hearNoise(s: AreaState, from: AreaId, now: number, kind: keyof typeof HEARD): Out {
   const out = new Out();
   const exit = s.area.exits.find((x) => x.to === from);
-  const where = exit ? (exit.dir === "up" || exit.dir === "down" ? `${exit.dir === "up" ? "above" : "below"} you` : `to the ${exit.dir}`) : "not far off";
-  out.room(mk("warn", `${HEARD[kind][0]} somewhere ${where}.`));
+  const where = exit ? (exit.dir === "up" || exit.dir === "down" ? `${exit.dir === "up" ? "above" : "below"} you` : `to the ${exit.hidden ? exit.dir : mk("dir", exit.dir)}`) : "not far off";
+  out.room(around("warn", `${HEARD[kind][0]} somewhere ${where}.`));
   for (const npc of s.here()) {
     if (!npc.npc || npc.kind !== "npc" || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
     const role = npc.npc.role ?? "";

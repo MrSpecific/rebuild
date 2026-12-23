@@ -87,7 +87,9 @@ export function nearbyAreas(from: string, max = KNOWS_STEPS): Nearby[] {
   return out;
 }
 
-function way(steps: string[]): string {
+/** The way there in words. The first step is a button. */
+function way([first, ...rest]: string[], start = false): string {
+  const steps = [mk("dir", start && rest.length ? capitalize(first!) : first!), ...rest];
   if (steps.length === 1) return `just ${steps[0]} of here`;
   if (steps.length === 2) return `${steps[0]}, then ${steps[1]}`;
   return `${steps.slice(0, -1).join(", ")}, then ${steps.at(-1)}`;
@@ -162,11 +164,11 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
     if (attitude === "hostile") return refuse();
     const notes = placeNotes(place.area);
     const extra = attitude === "friendly" && notes.length ? ` There's ${notes.join(", ")} there.` : notes.includes("trouble") ? " Mind yourself, there's trouble there." : "";
-    return tell(`place:${place.area.id}`, `${place.area.name}? ${capitalize(way(place.steps))}. ${gist(place.area)}${extra}`, place.area);
+    return tell(`place:${place.area.id}`, `${place.area.name}? ${capitalize(way(place.steps, true))}. ${gist(place.area)}${extra}`, place.area);
   }
   if (!subject && (q.some((w) => ["places", "around", "nearby", "directions", "area", "neighborhood", "neighbourhood", "map", "roads", "way"].includes(w)))) {
     if (attitude === "hostile") return refuse();
-    const list = near.slice(0, attitude === "friendly" ? 5 : 3).map((n) => `${n.area.name} (${n.steps.join(", ")})`);
+    const list = near.slice(0, attitude === "friendly" ? 5 : 3).map((n) => `${n.area.name} (${[mk("dir", n.steps[0]!), ...n.steps.slice(1)].join(", ")})`);
     if (!list.length) return out.to(p.id, speak(s, npc, p, "There's nothing out there but road."));
     return tell("places", `Around here there's ${list.join("; ")}.`);
   }

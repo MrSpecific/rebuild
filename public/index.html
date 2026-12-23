@@ -101,7 +101,12 @@
   .t-desc { color: var(--c-desc); }
   .t-exits { color: var(--c-exits); }
   .t-exits::before { content: "⇄ "; }
-  .t-dir { color: var(--c-dir); font-weight: bold; }
+  /* A way to go: a small button that sits in the line of text. */
+  .t-dir { color: var(--c-dir); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; font: inherit; font-weight: bold;
+    line-height: 1.3; padding: 0 .45rem; margin: .1rem 0; cursor: pointer; touch-action: manipulation; }
+  .t-dir:hover:not(:disabled) { border-color: var(--accent); }
+  .t-dir:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .t-dir:disabled { background: none; border-color: transparent; padding: 0; opacity: .75; cursor: default; }
   .t-weather { color: var(--c-weather); font-style: italic; }
   .t-weather::before { content: "☁ "; font-style: normal; }
   .t-safe { color: var(--c-safe); }
@@ -358,12 +363,24 @@
   .radio-settings:not([hidden]), .radio-buttons:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
   .radio-settings label, .radio-buttons button { flex: 1 1 110px; }
   .radio-body form:not([hidden]) { display: flex; gap: .4rem; align-items: stretch; }
-  .quick { display: none; gap: .4rem; padding: .4rem .6rem; overflow-x: auto; border-top: 1px solid var(--line); background: var(--panel);
+  .quick { display: flex; gap: .4rem; padding: .4rem .6rem; overflow-x: auto; border-top: 1px solid var(--line); background: var(--panel);
     scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .quick::-webkit-scrollbar { display: none; }
   .quick button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; min-width: 44px;
     padding: 0 .7rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .9rem; }
   .quick button.dir { color: var(--c-dir); font-weight: bold; }
+  .quick button.dir small { color: var(--c-sys); font-weight: normal; }
+  .quick button.dir.barred { border-style: dashed; }
+  .quick button:hover:not(:disabled) { border-color: var(--accent); }
+  .quick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .quick button:disabled { opacity: .5; }
+  .quick:empty { display: none; }
+  /* With a mouse and keyboard the bar holds only the ways out, and wraps instead of scrolling. */
+  @media not (pointer: coarse) {
+    .quick { flex-wrap: wrap; }
+    .quick button { min-height: 30px; min-width: 0; padding: 0 .6rem; font-size: .85rem; cursor: pointer; }
+    .quick .touch { display: none; }
+  }
   .quick button:active { border-color: var(--accent); color: var(--accent); }
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
@@ -423,7 +440,8 @@
 
   /* ---------- Touch ---------- */
   @media (pointer: coarse) {
-    .quick { display: flex; }
+    main .t-dir { min-height: 36px; padding: 0 .7rem; }
+    main .t-dir:disabled { min-height: 0; padding: 0; }
     /* Menu options become tall tap rows that wrap beside their indent. */
     main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
     main .t-opt:active:not(:disabled) { background: var(--line); }
@@ -787,6 +805,12 @@
   function disableMenuButtons() {
     out.querySelectorAll("button.t-opt:not(:disabled)").forEach((button) => { button.disabled = true; });
   }
+  // Once you've moved, directions printed back there no longer mean the same thing.
+  function disableOldWays() {
+    out.querySelectorAll("button.t-dir:not(:disabled)").forEach((button) => { button.disabled = true; });
+    $("quick").querySelectorAll("button.dir").forEach((button) => { button.disabled = true; });
+    lastWays = "";
+  }
   function print(text, cls, where) {
     $("boot")?.remove();
     if (document.hidden && where !== "block") { unread++; document.title = `(${unread}) ${baseTitle}`; }
@@ -797,13 +821,16 @@
     for (const m of text.matchAll(TAG_RE)) {
       if (m.index > last) div.append(text.slice(last, m.index));
       const option = m[1] === "opt" ? /^\s*(\d+)\)/.exec(m[2]) : null;
-      const span = document.createElement(option ? "button" : "span");
+      const span = document.createElement(option || m[1] === "dir" ? "button" : "span");
       span.className = `t-${m[1]}`;
       span.textContent = m[2];
       // Menu options send their number, suggested commands run, and help's command words fill the input.
       if (option) {
         span.type = "button";
         span.addEventListener("click", () => { if (!span.disabled) send(option[1]); });
+      } else if (m[1] === "dir") {
+        span.type = "button";
+        span.addEventListener("click", () => { if (!span.disabled) send(m[2].toLowerCase()); });
       } else if (m[1] === "cmd") {
         span.addEventListener("click", () => send(m[2]));
       } else if (m[1] === "verb") {
@@ -1069,17 +1096,11 @@
       if (n.dir) {
         g.appendChild(el("text", { x: n.x, y: n.y - n.h / 2 - 5, class: "m-badge", "font-size": 10, "text-anchor": "middle" }, SHORT[n.dir].toUpperCase()));
       }
-      // Clicking a place fills in the move toward it (not sent: you press Enter), and offers
-      // to navigate there (the next step is shown at every arrival) or to mark it with a label.
+      // Clicking a place offers the move toward it, to navigate there (the next step is shown at
+      // every arrival) or to mark it with a label.
       if (n.step || (!n.current && !n.unknown)) {
         g.classList.add("m-go");
-        const go = () => {
-          if (n.step) {
-            fillInput(n.step);
-            print(n.dir ? `(${n.step} to ${n.unknown ? "somewhere new" : n.name})` : `(${n.unknown ? "That place" : n.name} is ${n.steps} moves away, ${n.step} first.)`, "sys");
-          }
-          if (!n.unknown) mapPlaceMenu(n);
-        };
+        const go = () => mapPlaceMenu(n);
         g.addEventListener("click", (ev) => { if (!mapDragged) go(); });
         g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go(); });
       }
@@ -1473,11 +1494,12 @@
     box.id = "mapPlaceMenu";
     box.className = "map-place-menu";
     const title = document.createElement("strong");
-    title.textContent = n.name;
+    title.textContent = n.unknown ? "Somewhere new" : n.name;
     box.appendChild(title);
     const add = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", () => { fn(); box.remove(); }); box.appendChild(b); };
-    add("Navigate here", () => send(`navigate to ${n.id}`));
-    add(n.bookmark ? "Rename mark" : "Mark it", () => {
+    if (n.step) add(n.dir ? `Go ${n.step}` : `Go ${n.step} (${n.steps} moves)`, () => { if (narrow.matches) sheet(false); send(n.step); });
+    if (!n.unknown) add("Navigate here", () => send(`navigate to ${n.id}`));
+    if (!n.unknown) add(n.bookmark ? "Rename mark" : "Mark it", () => {
       const label = prompt(`Label for ${n.name}:`, n.bookmark || n.name);
       if (label && label.trim()) send(`bookmark ${label.trim().slice(0, 40)} at ${n.id}`);
     });
@@ -1485,12 +1507,6 @@
     const host = document.getElementById("map")?.parentElement || document.body;
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.appendChild(box);
-  }
-  function fillInput(cmd) {
-    if (narrow.matches) sheet(false);
-    input.value = cmd;
-    input.focus();
-    renderPicker();
   }
 
 
@@ -1565,10 +1581,14 @@
     box.append(head, body, foot);
   }
 
-  // ---------- Quick actions (touch) ----------
-  // Common commands one tap away, plus a button for each way out of here (from the map).
+  // ---------- Quick actions ----------
+  // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
-  function drawQuick() {
+  let lastWays = "";
+  function drawQuick(exits = []) {
+    const key = JSON.stringify(exits);
+    if (key === lastWays) return;
+    lastWays = key;
     const bar = $("quick");
     bar.textContent = "";
     const add = (label, cmd, ic, cls) => {
@@ -1580,15 +1600,20 @@
       b.title = cmd;
       b.addEventListener("click", () => { if (cmd === "inventory") { showTab("pack"); sheet(true); } else send(cmd); });
       bar.appendChild(b);
+      return b;
     };
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
-    const exits = lastMap ? [...new Set(lastMap.nodes.filter((n) => n.dir).map((n) => n.dir))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)) : [];
-    for (const d of exits) {
-      add(SHORT[d] === "dn" ? "Down" : SHORT[d].length > 2 ? SHORT[d][0].toUpperCase() + SHORT[d].slice(1) : SHORT[d].toUpperCase(), d, null, "dir");
+    const ways = [...exits].sort((a, b) => ORDER.indexOf(a.dir) - ORDER.indexOf(b.dir));
+    for (const x of ways) {
+      const b = add(["up", "down", "in", "out"].includes(x.dir) ? x.dir[0].toUpperCase() + x.dir.slice(1) : SHORT[x.dir].toUpperCase(), x.dir, null, "dir");
+      if (x.to) { const to = document.createElement("small"); to.textContent = x.to; b.append(to); }
+      b.title = `Go ${x.dir}${x.to ? ` to ${x.to}` : ""}${x.note ? ` (${x.note})` : ""}`;
+      b.setAttribute("aria-label", b.title);
+      if (/shut|locked|barricaded|needs/.test(x.note || "")) b.classList.add("barred");
     }
-    if (exits.length) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); }
-    for (const [cmd, ic, label] of QUICK) add(label, cmd, ic);
-    add("Help", "help", "help");
+    if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; bar.appendChild(sep); }
+    for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");
+    add("Help", "help", "help", "touch");
   }
 
   drawQuick();
@@ -1666,7 +1691,7 @@
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if ((m.type === "out" && m.reply) || m.type === "status" || m.type === "error" || m.type === "moved") settle();
-      if (m.type === "moved") { setConn("moving", "Travelling"); $("mapWrap").classList.add("loading"); }
+      if (m.type === "moved") { setConn("moving", "Travelling"); $("mapWrap").classList.add("loading"); disableOldWays(); }
       if (m.type === "out") {
         print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
         const sug = tab && tab.suggestionFrom(m.text);
@@ -1677,6 +1702,7 @@
       }
       else if (m.type === "status") {
         status(m);
+        drawQuick(m.exits);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);
@@ -1689,7 +1715,7 @@
       }
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
-      else if (m.type === "map") { lastMap = m.view; drawMap(m.view); drawQuick(); }
+      else if (m.type === "map") { lastMap = m.view; drawMap(m.view); }
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {

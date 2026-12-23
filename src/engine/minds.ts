@@ -495,7 +495,7 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
     const tired = !!n && ((n.energy ?? 100) < en.minToMove || n.hunger >= en.tooHungryToMove || n.thirst >= en.tooHungryToMove);
     const down = (p.statuses?.knocked_down?.until ?? 0) > now;
     if (!isAwake(p, now) || p.conditions?.bound || tired || down || exit.fare || exit.requires || exit.needsPeople) {
-      out.to(p.id, `${capitalize(npc.name)} goes ${exit.dir}, but you can't follow right now.`);
+      out.to(p.id, `${capitalize(npc.name)} goes ${t("dir", exit.dir)}, but you can't follow right now.`);
       continue;
     }
     if (n) n.energy = Math.max(0, (n.energy ?? 100) - en.perMove);

@@ -5,7 +5,7 @@ import { setZoneCoords } from "../world/world";
 import type { MapView } from "../world/map";
 import type { PanelView } from "../engine/ui";
 import type { ActionView } from "../engine/actions";
-import type { NpcTradeView } from "../engine/commands";
+import type { ExitView, NpcTradeView } from "../engine/commands";
 import type { TradeView } from "../engine/trade";
 
 export interface Env {
@@ -64,7 +64,7 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; trade?: NpcTradeView | TradeView }
+  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }
   | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }

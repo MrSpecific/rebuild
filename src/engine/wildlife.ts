@@ -6,6 +6,7 @@ import { TEMPLATES } from "./content";
 import { dayCycle } from "./daylight";
 import { lightHere } from "./interact";
 import { ensureMind, exitsFor, fleeThreat, moveNpc, updateDrives } from "./minds";
+import { t as mk } from "./markup";
 import { ambientAction } from "./narration";
 import { consumePortions, portionCount } from "./portions";
 import { practice, skillLevel } from "./progression";
@@ -238,7 +239,7 @@ export function trackWildlife(s: AreaState, me: Entity, query: string, now: numb
   const level = skillLevel(s, me, "survival");
   const lines = matching.slice(-8).reverse().map(sign => {
     const p = WILDLIFE[sign.species]!, fresh = now - sign.at < HOUR;
-    return `${fresh ? "Fresh" : "Older"} ${p.prints}${level >= 2 ? ` (${TEMPLATES[sign.species]!.keywords[0]})` : ""}${sign.kind === "feeding" ? ", with signs of feeding" : ""}${sign.direction && level >= 3 ? ` ${sign.kind === "arriving" ? "coming from" : "heading"} ${sign.direction}` : ""}.`;
+    return `${fresh ? "Fresh" : "Older"} ${p.prints}${level >= 2 ? ` (${TEMPLATES[sign.species]!.keywords[0]})` : ""}${sign.kind === "feeding" ? ", with signs of feeding" : ""}${sign.direction && level >= 3 ? ` ${sign.kind === "arriving" ? "coming from" : "heading"} ${mk("dir", sign.direction)}` : ""}.`;
   });
   practice(s, me, "survival", now, out);
   return out.to(me.id, lines.join("\n"));

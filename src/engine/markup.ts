@@ -11,6 +11,7 @@ export type Tag =
   | "npc" | "hostile" | "friendly" | "player" | "item"
   | "dmg" | "heal" | "crit" | "miss"
   | "say" | "tell" | "mail" | "sys" | "warn" | "good" | "bad" | "xp"
+  // "dir" is a way to go: a button that sends its text ("north", "sneak north", "travel riverside").
   // Menus and help: a numbered option (clickable: sends its number), a command (clickable: runs
   // it), a command word in the help pages (clickable: fills the input), an argument placeholder, and a heading.
   | "opt" | "cmd" | "verb" | "arg" | "head" | "note" | "fire";
@@ -22,6 +23,20 @@ const TAG_RE = /⟦([a-z]+)\|([^⟦⟧]*)⟧/g;
 /** Wrap text in a tag. */
 export function t(kind: Tag, text: string | number): string {
   return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
+}
+
+/** Wrap text that already holds tags (a way out, a command): those stay themselves, the rest gets this kind. */
+export function around(kind: Tag, text: string): string {
+  let last = 0;
+  const out: string[] = [];
+  const plainPart = (part: string) => { if (part) out.push(t(kind, part)); };
+  for (const m of text.matchAll(TAG_RE)) {
+    plainPart(text.slice(last, m.index));
+    out.push(m[0]);
+    last = m.index! + m[0].length;
+  }
+  plainPart(text.slice(last));
+  return out.join("");
 }
 
 /** Remove markup characters from text a player typed, so they can't fake tags. */

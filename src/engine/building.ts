@@ -124,7 +124,7 @@ export function structureProblem(s: AreaState, tpl: string, dir: Direction | und
   if (s.area.safe) return "The people who run this place won't have the ways blocked.";
   if (!dir) {
     const open = exits.filter((x) => !barrierOn(s, x)).map((x) => x.dir);
-    return open.length ? `${what === "door" ? "Hang a door" : "Barricade"} which way? ${open.map((d) => `'build ${what} ${d}'`).join(", ")}.` : `There's no way here left to ${what === "door" ? "put a door on" : "barricade"}.`;
+    return open.length ? `${what === "door" ? "Hang a door" : "Barricade"} which way? ${open.map((d) => t("dir", `build ${what} ${d}`)).join(" ")}` : `There's no way here left to ${what === "door" ? "put a door on" : "barricade"}.`;
   }
   const exit = exits.find((x) => x.dir === dir);
   if (!exit) return `There's no way ${dir} here to block.`;

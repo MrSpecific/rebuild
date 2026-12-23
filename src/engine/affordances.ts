@@ -15,7 +15,7 @@ import { BOOKS, borrowBook, discover } from "./discoveries";
 import { campfireHere, wetHere } from "./fire";
 import { actionsOf, fireHere, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
-import { t as mk } from "./markup";
+import { around, t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
 import { practice, skillBonus } from "./progression";
@@ -688,7 +688,7 @@ function climb(a: Act): Out {
   if (hidden) {
     a.me.attrs!.foundExits = [...known, `${a.s.area.id}:${hidden.dir}`];
     a.s.touch(a.me);
-    tell(a, mk("good", `From here you can see a way ${hidden.dir} that you'd never spot from the ground.`));
+    tell(a, around("good", `From here you can see a way ${mk("dir", hidden.dir)} that you'd never spot from the ground.`));
   }
   const open = spots.filter((x) => !x.hidden || x === hidden || known.includes(`${a.s.area.id}:${x.dir}`));
   if (open.length) a.out.host.push({ type: "lookout", player: a.me.name, areas: open.map((x) => ({ id: x.to, dir: x.dir })) });
@@ -760,7 +760,7 @@ function knock(a: Act): Out {
   if (n < 0.6) return tell(a, pickLine(a, "knock:voice", ['"Go AWAY," says the door.', '"We\'ve got a dog," says a voice. There\'s a pause. "Woof," says the same voice.', '"Is it raining?" asks somebody inside. You tell them. "Thought so," they say, and that\'s the end of it.', '"If you\'re Rust Gang, we already paid. If you\'re not, don\'t open your coat."']));
   if (n < 0.75) {
     const way = a.s.area.exits.find((x) => a.s.neighbourSafe[x.to] && !x.hidden);
-    return tell(a, way ? `A slot opens at eye level. "Don't stay out here. Go ${way.dir}, they'll see you right." It snaps shut.` : 'A slot opens at eye level. The eye looks you over. "Keep walking, friend. Nothing good stays on this corner after dark."');
+    return tell(a, way ? `A slot opens at eye level. "Don't stay out here. Go ${mk("dir", way.dir)}, they'll see you right." It snaps shut.` : 'A slot opens at eye level. The eye looks you over. "Keep walking, friend. Nothing good stays on this corner after dark."');
   }
   if (n < 0.9 || (a.me.attrs?.doorGiftAt !== undefined && a.now - (a.me.attrs.doorGiftAt as number) < 3 * DAY)) return tell(a, "The door opens three inches on a chain. A child looks at you, very seriously, and closes it again.");
   (a.me.attrs ??= {}).doorGiftAt = a.now;

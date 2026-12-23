@@ -16,7 +16,7 @@
  * Routes need the whole world's map; the host supplies it with setWorldLookup (the engine never
  * imports world data directly).
  */
-import { t as mk } from "./markup";
+import { around, t as mk } from "./markup";
 import { AreaState, Out } from "./state";
 import type { AreaDef, Direction, Entity, Exit } from "./types";
 
@@ -76,7 +76,7 @@ export function headingHint(s: AreaState, me: Entity): string | undefined {
   if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here.`);
   const next = r[0]!;
   const to = lookupArea(next.to)?.name ?? next.to;
-  return mk("sys", `→ ${h.label}: next, ${mk("cmd", next.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
+  return around("sys", `→ ${h.label}: next, ${mk("dir", next.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
 }
 
 /** Find a bookmark by number, name, name prefix, or the place's name. */
@@ -179,7 +179,9 @@ export function describeRoute(steps: RouteStep[]): string {
   if (steps.some((x) => x.exit.fare)) notes.push("a fare to pay");
   const needs = [...new Set(steps.flatMap((x) => (x.exit.requires ? [x.exit.requires] : [])))];
   if (needs.length) notes.push(`you'll need: ${needs.join(", ")}`);
-  const shown = dirs.length > 12 ? [...dirs.slice(0, 12), `... ${dirs.length - 12} more`] : dirs;
+  // The first step is a button; the rest are for later.
+  const list = [mk("dir", dirs[0]!), ...dirs.slice(1, 12)];
+  const shown = dirs.length > 12 ? [...list, `... ${dirs.length - 12} more`] : list;
   return `${steps.length} step${steps.length === 1 ? "" : "s"}: ${shown.join(", ")}${notes.length ? ` (${notes.join("; ")})` : ""}.`;
 }
 
@@ -195,7 +197,7 @@ function list(me: Entity): string {
   const here = me.loc.area;
   const rows = marks.map((b, i) => {
     const r = here ? findRoute(here, b.area, knownHidden(me)) : undefined;
-    const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away` : "no known way from here";
+    const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away, ${mk("dir", r[0]!.dir)}` : "no known way from here";
     return `  ${i + 1}. ${mk("item", b.name)}${b.name !== b.label ? `: ${b.label}` : ""} (${how})`;
   });
   return `${mk("title", "Your bookmarks")}\n${rows.join("\n")}`;
