@@ -689,7 +689,7 @@ export type HostRequest =
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds"; from: AreaId; areas: AreaId[] }
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */

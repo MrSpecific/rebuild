@@ -28,6 +28,7 @@ import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
 import { affordance } from "./affordances";
+import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { traceNotes } from "./traces";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
 import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
@@ -359,16 +360,16 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   if (exit.overland) {
     const o = s.config.overland;
-    const cost = o.energyPerHour * exit.overland.hours;
+    const cost = o.energyPerHour * roadHours(s, me, exit);
     const energy = me.needs?.energy ?? 100;
     if (energy - cost < s.config.energy.minToMove) {
-      return say(`That's a long way (about ${exit.overland.hours} hours on foot). You'd need ${Math.ceil(cost + s.config.energy.minToMove)} energy and have ${Math.round(energy)}. Rest or sleep first, and bring food and water.`, me);
+      return say(`That's a long way (about ${hoursText(roadHours(s, me, exit))}${ridesTo(s, me, exit) ? "" : " on foot"}). You'd need ${Math.ceil(cost + s.config.energy.minToMove)} energy and have ${Math.round(energy)}. Rest or sleep first, and bring food and water.`, me);
     }
   }
   const tired = travelBlock(s, me);
   if (tired) return say(tired, me);
   const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
-  const moveCost = s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0) + (exit.overland?.hours ?? 0) * s.config.overland.energyPerHour;
+  const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
   if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(`You need more energy to ${verb} that way.`, me);
   const out = new Out();
   if (exit.needsPeople) {
@@ -405,14 +406,14 @@ const move: Handler = (s, me, args, ctx, verb) => {
       continue;
     }
     if (p !== me) reveal(s, p);
-    spendEnergy(s, p, s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0), out);
+    spendEnergy(s, p, stepEnergy(s, p, exit), out);
     if (exit.overland && p.needs) {
       const o = s.config.overland;
-      const h = exit.overland.hours;
+      const h = roadHours(s, p, exit);
       spendEnergy(s, p, o.energyPerHour * h, out);
       p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
       p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
-      out.to(p.id, mk("sys", `You walk for about ${h} hours. (Energy -${Math.round(o.energyPerHour * h)}, and you're hungrier and thirstier.)`));
+      out.to(p.id, mk("sys", `You ${ridesTo(s, p, exit) ? "ride" : "walk"} for about ${hoursText(h)}. (Energy -${Math.round(o.energyPerHour * h)}, and you're hungrier and thirstier.)`));
     }
     if (farePay && !("error" in farePay) && p === me) {
       pay(s, me, farePay);
@@ -424,14 +425,26 @@ const move: Handler = (s, me, args, ctx, verb) => {
       out.to(me.id, "The ferryman waves you aboard for free.");
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
-    out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} leaves ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
+    out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
     if (exit.kind && p === me) out.to(me.id, `You ${EXIT_VERB[exit.kind][0]} ${dir}${exit.desc ? `, ${exit.desc}` : ""}.`);
+    bikeStep(s, p, exit, now, out);
     out.transfers.push({ entity: p.id, to: exit.to, dir });
     out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${dir}`, data: { to: exit.to } });
     practice(s, p, "athletics", now, out);
   }
   return out;
 };
+
+/** What one step costs, on foot or by bike. */
+function stepEnergy(s: AreaState, p: Entity, x: Exit): number {
+  return (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * (ridesTo(s, p, x) ? BIKES.effort : 1);
+}
+/** Hours on a long road, on foot or by bike. */
+function roadHours(s: AreaState, p: Entity, x: Exit): number {
+  return (x.overland?.hours ?? 0) * (ridesTo(s, p, x) ? BIKES.hours : 1);
+}
+
+const hoursText = (h: number) => h === 0.5 ? "half an hour" : h === 1 ? "an hour" : `${h} hours`;
 
 /** Why this player can't walk on right now (needs a stop), or undefined. */
 export function travelBlock(s: AreaState, p: Entity): string | undefined {
@@ -495,7 +508,7 @@ const flee: Handler = (s, me, _a, ctx) => {
   if (!exit) return say("There's nowhere to run!", me);
   const d20 = s.rng.die(20);
   reveal(s, me);
-  if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") < s.config.combat.fleeDc) {
+  if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") + (s.area.outdoor && soundBike(s, me) ? BIKES.fleeBonus : 0) < s.config.combat.fleeDc) {
     const out = say("You try to flee but can't get away!", me).room(`${me.name} tries to run, but stumbles.`, me.id);
     practice(s, me, "athletics", ctx.now, out, false);
     for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now, ctx.realNow));
@@ -503,6 +516,7 @@ const flee: Handler = (s, me, _a, ctx) => {
   }
   const out = say(`You flee ${exit.dir}!`, me).room(`${me.name} flees ${exit.dir}!`, me.id);
   practice(s, me, "athletics", ctx.now, out);
+  bikeStep(s, me, exit, ctx.now, out);
   out.transfers.push({ entity: me.id, to: exit.to, dir: exit.dir });
   out.event({ type: "leave", at: ctx.now, actor: me.id, text: `${me.name} fled ${exit.dir}` });
   return out;

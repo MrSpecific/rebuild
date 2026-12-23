@@ -37,3 +37,21 @@ Safe places can't be wrecked.
 - A new kind is a row in `KINDS` (words that recognise it, words that rule it out) and a row in `ACTS`.
 - Durations and limits are in `AFFORDANCES`. `test/affordances.test.ts` tries every verb on every
   piece of scenery in the world.
+
+## Things to find out by trying
+
+`discoveries.ts` and `bikes.ts` run first, from the same hook.
+
+- **Bikes** are an ordinary item. With one along, streets cost a third of the energy, long roads half
+  the hours, and running from a fight is easier. A shop's bike costs $30, or can be lifted with a flat
+  tyre (not in safe places); each shop has one more every 6 days. A bike won't go in, up or down, so it's left
+  outside for anyone. Tyres puncture now and then, and often on broken glass; an inner tube mends them.
+- **Books** can be taken from any shelf (3 per 3 days), read for practice, and written in. The notes in
+  the margins travel with the book.
+- **Leaving things**: small things left in a little library or mailbox show when someone looks at it.
+  Anywhere else they're hidden, and turn up only when somebody searches that very thing. Kept 60 days.
+  They're stored whole in the trace (`Trace.items`), 8 to a spot.
+- **Shafts, grates, wells**: things dropped in stay there. A rope (and some nerve) gets you down a
+  shaft or well; wire or fishing line reaches into a grate. A lit torch shows what's at the bottom.
+- **Birds**, where the place describes them: scaring them up shows anyone hiding and is noticed next
+  door. Feeding them, three times over at least 12 hours, gets you a present.

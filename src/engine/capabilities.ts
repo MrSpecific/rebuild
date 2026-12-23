@@ -12,7 +12,7 @@ import type { Entity } from "./types";
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
-  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "repair" | "radio"
+  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
@@ -49,6 +49,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   lubricant: { label: "oil or grease", doesWhat: "frees rusted machinery ('oil levers')" },
   write: { label: "something to write with", doesWhat: "writes or carves ('write', 'carve')" },
   hammer: { label: "something to hammer with", doesWhat: "knocks things together, repairs, breaks things loose" },
+  wheels: { label: "wheels", doesWhat: "goes" },
   flammable: { label: "something flammable", doesWhat: "catches fire ('burn')" },
   repair: { label: "repair supplies", doesWhat: "patches up worn gear ('repair <item>')" },
   sharpen: { label: "something to sharpen a blade", doesWhat: "puts an edge back on a blade ('sharpen knife')" },

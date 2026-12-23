@@ -125,6 +125,16 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Small street-grown corn, silk still on it. Good roasted, all right raw.",
     item: { weight: 0.3, value: 1 }, food: { nutrition: 12, water: 2, energy: 4 },
   },
+  bicycle: {
+    kind: "item", name: "a bicycle", keywords: ["bicycle", "bike"],
+    desc: "Steel frame, one gear, a bell, and a sticker that says KEEP PORTLAND something. The rest has peeled off.",
+    item: { weight: 9, value: 30 }, attrs: { big: true, tags: ["wheels"] },
+  },
+  book: {
+    kind: "item", name: "a paperback book", keywords: ["book", "paperback"],
+    desc: "Soft with damp and handling. There's room in the margins.",
+    item: { weight: 0.4, value: 1 }, attrs: { tags: ["flammable"] },
+  },
   dried_apples: {
     kind: "item", name: "a bag of dried apple rings", keywords: ["apples", "apple", "rings", "fruit", "snack", "food"],
     desc: "Leathery apple rings, dried over someone's stove and wrapped in paper. Tart and chewy.",

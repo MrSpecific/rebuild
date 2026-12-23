@@ -44,6 +44,7 @@ export function atHand(s: AreaState, e: Entity): Entity[] {
 /** Why this item won't go in that gear, or undefined if it fits the gear's rules (not its space). */
 export function gearRefuses(bag: Entity, item: Entity): string | undefined {
   const holds = bag.wearable?.holds;
+  if (item.attrs?.big) return `${item.name.replace(/^./, (c) => c.toUpperCase())} won't go in there.`;
   if (item.wearable && item.container) return `You can't put ${item.name} in ${bag.name}; wear it instead.`;
   if (!holds?.length) return undefined;
   const caps = capsOf(item);

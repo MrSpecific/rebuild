@@ -11,6 +11,7 @@
  */
 import { barrierOn } from "./building";
 import { HOUR, MINUTE } from "./config";
+import { BOOKS, borrowBook, discover } from "./discoveries";
 import { campfireHere, wetHere } from "./fire";
 import { actionsOf, fireHere, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
@@ -107,13 +108,13 @@ const ACTS: Partial<Record<Kind, Partial<Record<Verb, (a: Act) => Out | undefine
   coop: { pick: pickCrop, feed: feedBirds, search: pickCrop, touch: petHen },
   hive: { pick: takeHoney, search: takeHoney, kick: takeHoney, smash: takeHoney },
   tree: { climb, shake: shakeTree },
-  bikes: { strip: stripBikes, pick: stripBikes },
+  bikes: { strip: stripBikes },
   instrument: { play },
   lamp: { light: lightLamp, douse: snuffLamp },
   hearth: { light: lightHearth },
   statue: { touch: touchStatue, climb },
   machine: { kick: kickMachine, shake: kickMachine, smash: kickMachine, search: kickMachine },
-  books: { read: readBooks, pick: readBooks },
+  books: { read: readBooks, pick: takeBook },
   seat: { sit: sitDown, sleep: sleepIn, search: searchCushions, breakup: breakUp },
   works: { strip: stripWorks },
   glass: { smash: smashGlass, kick: smashGlass, knock },
@@ -150,6 +151,8 @@ function hash(text: string): number {
  * commands should have it.
  */
 export function affordance(s: AreaState, me: Entity, line: string, now: number, realNow: number, hooks: Hooks): Out | undefined {
+  const discovery = discover(s, me, line, now, realNow, hooks);
+  if (discovery) return discovery;
   const words = line.trim().toLowerCase().replace(/[.!?]+$/, "")
     .replace(/^(?:put out|blow out|snuff out|turn off|switch off)\b/, "douse").replace(/^(?:turn on|switch on)\b/, "light").split(/\s+/);
   const w = words[0]!;
@@ -223,6 +226,18 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
   if (verbs[0] === "smash" && !/barricade/.test(target)) return begin(s, me, hooks, () => new Out().to(me.id, varyLine(s, me, "aff:sturdy", ["It's sturdier than you are.", "You give it your best. It doesn't notice.", "That accomplishes a sore hand."])));
   return undefined;
 }
+
+/** What discoveries.ts shares with this file. */
+export const affordanceTools = {
+  bestScenery, hash,
+  isBikes: (sc: Scenery) => (kindsOf(sc, "").includes("bikes") || sc.name === "the bicycle shop") && !sc.talk?.length,
+  isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
+  isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
+  /** Anyone who lives here sees it, and says so. */
+  minded(s: AreaState, me: Entity, out: Out, what: string, now: number): boolean {
+    return minded({ s, me, out, now } as Act, what, OBJECT);
+  },
+};
 
 /** null: an entity here is the better match. */
 function bestScenery(s: AreaState, me: Entity, q: string): Scenery | undefined | null {
@@ -785,29 +800,24 @@ function touchStatue(a: Act): Out {
 
 // ---------- Reading and sitting ----------
 
-const PAGES: [Skill, string][] = [
-  ["survival", "a field guide with half the plates cut out. Somebody has pencilled ATE THIS. FINE. beside a mushroom, and beside another, in different handwriting, HE WAS NOT."],
-  ["survival", "a scouting manual. How to find north by a tree. How to find a tree."],
-  ["crafting", "a repair manual for a car nobody makes. The chapter on patience turns out to be about gaskets."],
-  ["crafting", "a book of knots, with a bit of string still tied through the spine."],
-  ["perception", "a detective novel with the last page torn out. You go back over the clues, and this time you see it."],
-  ["perception", "a birdwatcher's diary. Fourteen years of the same window. The entries get better and better."],
-  ["athletics", "a climber's memoir. He falls off something in every chapter and describes precisely why."],
-  ["athletics", "a yoga book with a water stain shaped like Ohio. You try one of them. Something clicks."],
-];
-
 function readBooks(a: Act): Out {
   if (dark(a)) return a.out;
-  const [skill, text] = PAGES[(hash(`${a.s.area.id}:${a.me.name}`) + Math.floor(a.now / DAY)) % PAGES.length]!;
+  const { skill, name, text } = BOOKS[(hash(`${a.s.area.id}:${a.me.name}`) + Math.floor(a.now / DAY)) % BOOKS.length]!;
   const last = a.me.attrs?.readAt as number | undefined;
   if (last !== undefined && a.now - last < AFFORDANCES.readHours * HOUR) return tell(a, pickLine(a, "read:again", ["You turn pages, but the words slide off. You've read enough for one day.", "A romance. Then a phone book. Then another romance."]));
   (a.me.attrs ??= {}).readAt = a.now;
   a.s.touch(a.me);
-  tell(a, `You pull one out and lose an hour to it: ${text}`);
+  tell(a, `You pull out ${name} and lose an hour to it. ${text}`);
   room(a, `${a.me.name} sits down with a book.`);
   practice(a.s, a.me, skill, a.now, a.out);
   did(a, "read a book");
   return a.out;
+}
+
+function takeBook(a: Act): Out {
+  if (dark(a)) return a.out;
+  did(a, "took a book");
+  return a.out.merge(borrowBook(a.s, a.me, a.sc, a.now));
 }
 
 function sitDown(a: Act): Out | undefined {

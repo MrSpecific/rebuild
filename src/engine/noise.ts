@@ -19,6 +19,7 @@ const ANIMALS = ["prey", "predator", "livestock"];
 const HEARD = {
   gunshot: ["A gunshot cracks", "gunfire"], crash: ["Something breaks with a crash", "noise"],
   alarm: ["A car alarm starts whooping", "alarm"], horn: ["A car horn blares", "horn"],
+  birds: ["A cloud of birds goes up", "commotion"],
 } as const;
 
 export function hearGunshot(s: AreaState, from: AreaId, now: number): Out { return hearNoise(s, from, now, "gunshot"); }

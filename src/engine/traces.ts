@@ -4,6 +4,7 @@
  * they're saved with the area, and they fade on their own (someone sweeps up; the apples grow back).
  */
 import type { AreaState } from "./state";
+import type { Entity } from "./types";
 
 export interface Trace {
   at: number;
@@ -16,6 +17,8 @@ export interface Trace {
   look?: string;
   /** Added to the room's description. */
   note?: string;
+  /** Things left here: a letter in the box, whatever fell down the shaft. Kept whole, so they come back as they were. */
+  items?: Entity[];
 }
 
 const MAX_TRACES = 80;
@@ -32,7 +35,9 @@ export function traceOf(s: AreaState, scenery: string, what: string, now = s.now
 export function leaveTrace(s: AreaState, scenery: string, what: string, trace: Trace): Trace {
   for (const [k, t] of Object.entries(s.traces)) if (t.until <= trace.at) delete s.traces[k];
   const keys = Object.keys(s.traces);
-  if (keys.length >= MAX_TRACES) delete s.traces[keys.sort((a, b) => s.traces[a]!.until - s.traces[b]!.until)[0]!];
+  // Full up: the soonest to fade goes, but not things people left for each other.
+  const rank = (k: string) => (s.traces[k]!.items?.length ? Infinity : s.traces[k]!.until);
+  if (keys.length >= MAX_TRACES) delete s.traces[keys.sort((a, b) => rank(a) - rank(b) || s.traces[a]!.until - s.traces[b]!.until)[0]!];
   return (s.traces[traceKey(scenery, what)] = trace);
 }
 
