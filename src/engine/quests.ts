@@ -9,7 +9,7 @@
 //   descriptions, prices). A later LLM game master can author new plot
 //   definitions or nudge stages through the same interface.
 
-import type { Entity, GameEvent } from "./types";
+import type { Entity, GameEvent, Scenery, Spawner } from "./types";
 
 export type Objective =
   | { type: "kill"; template: string; count: number; label: string }
@@ -28,8 +28,13 @@ export interface QuestDef {
   reminder: string;
   complete: string;
   objectives: Objective[];
-  /** flags: player flags set on completion (e.g. a free ferry pass). */
-  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[] };
+  /** flags: player flags set on completion (e.g. a free ferry pass). aid: counts toward a world plot's shared effort. */
+  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number } };
+  /**
+   * Only offered while a world plot is in one of these stages, once each time the story comes
+   * round. Reaching a stage in `over` (or a new round) ends it unfinished, with the `lapse` line.
+   */
+  during?: { plot: string; stages: string[]; over: string[]; lapse: string };
   /** Who gives it, for quests given in dialogue (a character id). Informational. */
   givenBy?: string;
   /** Player-facing directions for reporting back, used by the journal and dialogue. */
@@ -40,6 +45,8 @@ export interface QuestProgress {
   /** Count per objective, by index. */
   counts: number[];
   done?: boolean;
+  /** Which round of its world plot it was taken in, for quests with `during`. */
+  round?: number;
 }
 
 export const QUESTS: Record<string, QuestDef> = {
@@ -149,10 +156,34 @@ export function questLog(p: Entity): Record<string, QuestProgress> {
   return ((attrs.quests as Record<string, QuestProgress> | undefined) ??= {});
 }
 
-export function canOffer(def: QuestDef, p: Entity): boolean {
+type Flags = Record<string, number | string | boolean>;
+
+/** World flags that say where a plot stands, for areas to read. */
+export const stageFlag = (plot: string) => `plot:${plot}`;
+export const roundFlag = (plot: string) => `plot:${plot}:round`;
+
+export function canOffer(def: QuestDef, p: Entity, flags: Flags = {}): boolean {
   const log = questLog(p);
-  if (log[def.id]) return false;
+  const old = log[def.id];
+  if (def.during) {
+    if (!def.during.stages.includes(String(flags[stageFlag(def.during.plot)] ?? ""))) return false;
+    if (old && (!old.done || (old.round ?? 0) === Number(flags[roundFlag(def.during.plot)] ?? 0))) return false;
+  } else if (old) return false;
   return (def.requires ?? []).every((r) => log[r]?.done);
+}
+
+/** Put a quest in a player's log. */
+export function startQuest(def: QuestDef, p: Entity, flags: Flags = {}): QuestProgress {
+  const prog: QuestProgress = { counts: def.objectives.map(() => 0) };
+  if (def.during) prog.round = Number(flags[roundFlag(def.during.plot)] ?? 0);
+  return questLog(p)[def.id] = prog;
+}
+
+/** The world plot this job belonged to has moved on without it. */
+function lapsed(def: QuestDef, prog: QuestProgress, flags: Flags): boolean {
+  const stage = def.during && flags[stageFlag(def.during.plot)];
+  if (!def.during || stage === undefined) return false;
+  return def.during.over.includes(String(stage)) || (prog.round ?? 0) !== Number(flags[roundFlag(def.during.plot)] ?? 0);
 }
 
 /** Recover durable exploration and world changes; never invent kill credit or replenish collected items. */
@@ -162,8 +193,14 @@ export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity
   for (const [id, prog] of Object.entries(questLog(p))) {
     const def = defs[id];
     if (!def || prog.done) continue;
+    if (lapsed(def, prog, worldFlags)) {
+      delete questLog(p)[id];
+      lines.push(`[${def.title}] ${def.during!.lapse}`);
+      continue;
+    }
     def.objectives.forEach((o, i) => {
-      const met = o.type === "visit" ? visited.has(o.area) : o.type === "world_flag" && !!worldFlags[o.flag];
+      // Jobs that come round again ask you to go and look now, not to have been there once.
+      const met = o.type === "visit" ? (def.during ? o.area === areaId : visited.has(o.area)) : o.type === "world_flag" && !!worldFlags[o.flag];
       if (!met || (prog.counts[i] ?? 0) >= 1) return;
       prog.counts[i] = 1;
       lines.push(`[${def.title}] ${o.label}: done${o.type === "visit" ? " (you've been there)" : ""}`);
@@ -228,19 +265,47 @@ export function objectivesMet(def: QuestDef, prog: QuestProgress, countHeld: (t:
 // ---------- World plots ----------
 
 export type PlotTrigger =
-  /** Advance after `count` matching events anywhere in the world. */
+  /** Advance after `count` matching events anywhere in the world. Players credited with them count as helpers ("fight"). */
   | { type: "count"; event: GameEvent["type"]; template?: string; faction?: string; count: number }
   /** Advance after this many game hours in the stage. */
-  | { type: "time"; hours: number };
+  | { type: "time"; hours: number }
+  /** Advance once everyone's help on this track adds up to `need` points (see story.ts). */
+  | { type: "aid"; track: string; need: number };
+
+/** Someone collecting for a shared effort: gifts of these items count toward it and are used up. */
+export interface PlotTake {
+  /** NPC templates who take them. */
+  to: string[];
+  track: string;
+  /** Item template → points each. */
+  items: Record<string, number>;
+  /** What they do with it, after their name: "adds it to the shelf." */
+  thanks: string;
+}
 
 export interface PlotStage {
   id: string;
-  /** Shown by the 'news' command. */
+  /** Shown by the 'news' command. Empty: nothing to tell. */
   text: string;
+  /** Added to the news as a track fills up, from hardly started to nearly there. */
+  measure?: { track: string; lines: string[] };
   /** Broadcast to every online player on entering this stage. */
   announce?: string;
-  /** World flags set on entering this stage. */
+  /** World flags that hold during this stage. */
   flags?: Record<string, number | string | boolean>;
+  /** Thanks for everyone who helped on this track, wherever they are, on entering this stage. */
+  credit?: { track: string; from: string; line: string; deed: string; xp: number; items?: string[] };
+  takes?: PlotTake[];
+  /** What the place looks like meanwhile: a sentence added to a room's description. */
+  signs?: Record<string, string>;
+  /** Things in a room only during this stage. */
+  props?: Record<string, Scenery[]>;
+  /** Who else turns up in a room during this stage. */
+  spawns?: Record<string, Spawner[]>;
+  /** What people nearby say when asked for news. */
+  talk?: string[];
+  /** What particular people (NPC templates) bring up themselves. */
+  asks?: Record<string, string[]>;
   /** Possible ways out of this stage; the first to fire wins. */
   next: { to: string; when: PlotTrigger }[];
 }
@@ -248,7 +313,10 @@ export interface PlotStage {
 export interface PlotDef {
   id: string;
   title: string;
+  /** Entering this stage again begins a new round of the story. */
   start: string;
+  /** Zones where people talk about it. Unset: everywhere. */
+  zones?: string[];
   stages: Record<string, PlotStage>;
 }
 
@@ -257,6 +325,11 @@ export interface PlotState {
   since: number;
   /** Count per transition index in the current stage. */
   counts: number[];
+  /** Points per track in the current stage. */
+  aid?: Record<string, number>;
+  /** Who has helped on each track since it was last thanked (player name → points). */
+  helpers?: Record<string, Record<string, number>>;
+  round?: number;
 }
 
 export const PLOTS: Record<string, PlotDef> = {
@@ -269,13 +342,37 @@ export const PLOTS: Record<string, PlotDef> = {
         id: "rising",
         text: "The Rust Gang is growing bolder, raiding the roads around the overpass.",
         flags: { "spawn:raider": 1.5 },
-        next: [{ to: "scattered", when: { type: "count", event: "death", template: "raider", count: 10 } }],
+        talk: ["The Rust Gang's getting bold. Somebody ought to do something, before they get bolder."],
+        next: [
+          { to: "scattered", when: { type: "count", event: "death", template: "raider", count: 10 } },
+          { to: "tolls", when: { type: "time", hours: 120 } },
+        ],
+      },
+      tolls: {
+        id: "tolls",
+        text: "Nobody stopped the Rust Gang, so now they charge tolls. Traders are staying home, and prices are up.",
+        announce: "The Rust Gang has closed the roads and put a toll on them. Traders are turning back.",
+        flags: { "spawn:raider": 1.75, "economy:prices": 1.2 },
+        signs: {
+          overpass: "A chain hangs across the road between two burnt cars, with a coffee can wired to the middle of it.",
+          pdx_steel_bridge: "Shopping carts chained in a row narrow the deck to one lane, and a coffee can hangs from the last one.",
+        },
+        talk: ["They want paying just to walk down the road. My grandmother paid less to cross into Canada."],
+        next: [
+          { to: "scattered", when: { type: "count", event: "death", template: "raider", count: 12 } },
+          { to: "rising", when: { type: "time", hours: 168 } },
+        ],
       },
       scattered: {
         id: "scattered",
         text: "Survivors drove the Rust Gang back. The roads are quieter, for now.",
         announce: "Word spreads from camp to camp: the Rust Gang has been scattered!",
         flags: { "spawn:raider": 0.5 },
+        credit: {
+          track: "fight", from: "The camps", xp: 40, deed: "helped break the Rust Gang",
+          line: "The roads are open again, and people know who opened them.",
+        },
+        talk: ["Walked here from two camps over and nobody robbed me. First time in a year."],
         next: [{ to: "regrouping", when: { type: "time", hours: 72 } }],
       },
       regrouping: {
@@ -283,6 +380,7 @@ export const PLOTS: Record<string, PlotDef> = {
         text: "Smoke signals rise in the east. The Rust Gang has a new leader.",
         announce: "Smoke rises in the east. The Rust Gang is regrouping.",
         flags: { "spawn:raider": 1 },
+        talk: ["Smoke in the east again. That's how it started last time."],
         next: [
           { to: "rising", when: { type: "time", hours: 48 } },
           { to: "scattered", when: { type: "count", event: "death", template: "raider", count: 6 } },
@@ -301,45 +399,96 @@ export interface PlotChange {
   changed: boolean;
   announce?: string;
   flags?: Record<string, number | string | boolean>;
+  /** Who to thank, and how. */
+  credit?: { names: string[]; how: NonNullable<PlotStage["credit"]> };
 }
+
+/** Each new person who joins an effort others have started is worth this much on top. */
+const NEW_HAND = 1;
 
 /** Feed an event (or just the passage of time, with ev undefined) to a plot. Pure. */
 export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: GameEvent): PlotChange {
   const stage = def.stages[state.stage];
   if (!stage) return { state, changed: false };
   const counts = [...state.counts];
-  for (let i = 0; i < stage.next.length; i++) {
-    const { to, when } = stage.next[i]!;
-    let fire = false;
-    if (when.type === "time") {
-      fire = now - state.since >= when.hours * 3_600_000;
-    } else if (ev && ev.type === when.event) {
-      const okT = !when.template || ev.data?.template === when.template;
-      const okF = !when.faction || ev.data?.faction === when.faction;
-      if (okT && okF) {
-        counts[i] = (counts[i] ?? 0) + 1;
-        fire = counts[i]! >= when.count;
-      }
-    }
-    if (fire) {
-      const next = def.stages[to];
-      return {
-        state: { stage: to, since: now, counts: [] },
-        changed: true,
-        announce: next?.announce,
-        flags: next?.flags,
-      };
+  const aid = { ...state.aid };
+  const helpers = Object.fromEntries(Object.entries(state.helpers ?? {}).map(([k, v]) => [k, { ...v }]));
+  let touched = false;
+  const help = (track: string, name: string, points: number) => {
+    const list = (helpers[track] ??= {});
+    list[name] = (list[name] ?? 0) + points;
+    touched = true;
+  };
+  if (ev?.type === "aid") {
+    const track = String(ev.data?.track ?? ""), points = Number(ev.data?.points ?? 0), name = String(ev.data?.name ?? "");
+    if (name && points > 0 && stage.next.some((n) => n.when.type === "aid" && n.when.track === track)) {
+      const others = Object.keys(helpers[track] ?? {});
+      aid[track] = (aid[track] ?? 0) + points + (others.length && !others.includes(name) ? NEW_HAND : 0);
+      help(track, name, points);
     }
   }
-  return { state: { ...state, counts }, changed: counts.some((c, i) => c !== state.counts[i]) };
+  let matched = false;
+  for (let i = 0; i < stage.next.length; i++) {
+    const { when } = stage.next[i]!;
+    if (when.type !== "count" || !ev || ev.type !== when.event) continue;
+    if (when.template && ev.data?.template !== when.template) continue;
+    if (when.faction && ev.data?.faction !== when.faction) continue;
+    counts[i] = (counts[i] ?? 0) + 1;
+    matched = true;
+  }
+  if (matched) for (const id of (ev?.data?.credit as string[] | undefined) ?? []) help("fight", id.replace(/^p:/, ""), 1);
+  const way = stage.next.find(({ when }, i) =>
+    when.type === "time" ? now - state.since >= when.hours * 3_600_000
+      : when.type === "aid" ? (aid[when.track] ?? 0) >= when.need
+        : (counts[i] ?? 0) >= when.count);
+  if (!way) return { state: { ...state, counts, aid, helpers }, changed: matched || touched };
+  const next = def.stages[way.to];
+  const how = next?.credit;
+  const names = how ? Object.keys(helpers[how.track] ?? {}) : [];
+  if (how) delete helpers[how.track];
+  const again = way.to === def.start;
+  return {
+    state: { stage: way.to, since: now, counts: [], aid: {}, helpers: again ? {} : helpers, round: (state.round ?? 0) + (again ? 1 : 0) },
+    changed: true,
+    announce: next?.announce,
+    flags: next?.flags,
+    credit: how && names.length ? { names, how } : undefined,
+  };
 }
 
 /** Does any plot care about this event? Lets areas avoid forwarding noise. */
 export function plotsCareAbout(plots: Record<string, PlotDef>, ev: GameEvent): boolean {
   return Object.values(plots).some((p) =>
     Object.values(p.stages).some((s) =>
-      s.next.some((n) => n.when.type === "count" && n.when.event === ev.type &&
-        (!n.when.template || n.when.template === ev.data?.template)),
+      s.next.some((n) => n.when.type === "count" ? n.when.event === ev.type && (!n.when.template || n.when.template === ev.data?.template)
+        : n.when.type === "aid" && ev.type === "aid" && n.when.track === ev.data?.track),
     ),
   );
+}
+
+/** World flags that hold because of where the plots stand. */
+export function plotFlags(plots: Record<string, PlotDef>, states: Record<string, PlotState>): Record<string, number | string | boolean> {
+  const out: Record<string, number | string | boolean> = {};
+  for (const [id, def] of Object.entries(plots)) {
+    const st = states[id];
+    if (!st) continue;
+    Object.assign(out, def.stages[st.stage]?.flags, { [stageFlag(id)]: st.stage, [roundFlag(id)]: st.round ?? 0 });
+  }
+  return out;
+}
+
+/** One plot's line in the news, with how a shared effort is going and who's in on it. */
+export function plotNews(def: PlotDef, st: PlotState): string | undefined {
+  const stage = def.stages[st.stage];
+  if (!stage?.text) return undefined;
+  const parts = [stage.text];
+  const m = stage.measure;
+  if (m) {
+    const need = stage.next.reduce((n, x) => (x.when.type === "aid" && x.when.track === m.track ? x.when.need : n), 1);
+    const share = Math.min(0.999, (st.aid?.[m.track] ?? 0) / need);
+    parts.push(m.lines[Math.floor(share * m.lines.length)]!);
+    const who = Object.entries(st.helpers?.[m.track] ?? {}).sort((a, b) => b[1] - a[1]).map(([n]) => n.charAt(0).toUpperCase() + n.slice(1));
+    if (who.length) parts.push(`People speak well of ${who.length > 4 ? `${who.slice(0, 4).join(", ")} and others` : who.join(who.length === 2 ? " and " : ", ")}.`);
+  }
+  return `* ${def.title}: ${parts.join(" ")}`;
 }

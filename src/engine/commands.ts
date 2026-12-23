@@ -37,7 +37,7 @@ import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
-import { characterFor, discuss, hasFlag, questReward, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
+import { characterFor, discuss, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
 import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
@@ -49,7 +49,9 @@ import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview,
 import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
-import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, type QuestDef } from "./quests";
+import { canOffer, questLog, questStatus } from "./quests";
+import { questHeld, takeQuest } from "./missions";
+import { storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
 import { baseCommand, cacheHiddenFrom, claimStash, forceStash, stashLine, stashLock, unclaimStash } from "./bases";
@@ -1738,7 +1740,8 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     .room(`${me.name} gives ${label} to ${t.name}.`, me.id, t.id)
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` })
     .merge(receiveGift(s, t, me, i, now))
-    .merge(giftMood(s, me, t, i, now));
+    .merge(giftMood(s, me, t, i, now))
+    .merge(storyGift(s, me, t, i, qty ?? i.item?.qty ?? 1, now));
 };
 
 /** NPCs warm to gifts, food most of all. */
@@ -2450,11 +2453,9 @@ const accept: Handler = (s, me, _a, { now, realNow }) => {
   const log = questLog(me);
   delete me.attrs!.offered;
   s.touch(me);
-  if (log[def.id]) return say(log[def.id]!.done ? `You've already completed ${def.title}.` : `You're already working on ${def.title}.\n${questStatus(def, log[def.id]!, (t) => s.countOf(me.id, t)).join("\n")}`, me);
-  if (!canOffer(def, me)) return say(`${def.title} isn't available yet.`, me);
-  const prog = log[def.id] = { counts: def.objectives.map(() => 0) };
-  reconcileQuestProgress({ [def.id]: def }, me, s.area.id, s.worldFlags);
-  return say(`Quest accepted: ${def.title}\n${questStatus(def, prog, (t) => s.countOf(me.id, t)).slice(1).join("\n")}`, me);
+  if (log[def.id] && !canOffer(def, me, s.worldFlags)) return say(log[def.id]!.done ? `You've already completed ${def.title}.` : `You're already working on ${def.title}.\n${questStatus(def, log[def.id]!, questHeld(s, me, def)).join("\n")}`, me);
+  if (!canOffer(def, me, s.worldFlags)) return say(`${def.title} isn't available yet.`, me);
+  return takeQuest(s, me, def);
 };
 
 const quests: Handler = (s, me) => {
@@ -2467,7 +2468,7 @@ const quests: Handler = (s, me) => {
       done.push(def.title);
       continue;
     }
-    lines.push(...questStatus(def, prog, (t) => s.countOf(me.id, t)));
+    lines.push(...questStatus(def, prog, questHeld(s, me, def)));
   }
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
   if (done.length) lines.push(`[done] ${done.join(", ")}`);

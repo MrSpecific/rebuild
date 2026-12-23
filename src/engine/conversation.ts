@@ -17,7 +17,7 @@ import { CHARACTERS } from "./characters";
 import { TEMPLATES } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { dealsWith, makeDeal, promiseFromSay, templateFromWords } from "./deals";
-import { check, choose, discuss, logTalk, questReward, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { check, choose, discuss, logTalk, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { gossipAnswer, isTalker, opinionLine, troubleNear } from "./gossip";
 import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
@@ -27,6 +27,8 @@ import { servicesOf } from "./npc-services";
 import { practice, skillBonus } from "./progression";
 import { canSee } from "./stealth";
 import { canOffer, objectivesMet, questLog, questStatus } from "./quests";
+import { finishQuest, questHeld } from "./missions";
+import { rumours, storyAsk } from "./story";
 import { SOCIAL_RULES, attitudeOf, moralsOf, relationship, rememberConversation } from "./relationships";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -150,6 +152,7 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
     const left = s.populations[i];
     if (TEMPLATES[sp.template]?.npc?.role === "prey" && left !== undefined && left < sp.max * 0.4) out.push("Game's getting thin around here. Somebody's hunting it out.");
   });
+  out.push(...rumours(s));
   const trouble = troubleNear(s);
   if (trouble) out.push(`Word is there's trouble at ${trouble}.`);
   if (/storm|thunder|snow/i.test(s.weather?.condition ?? "")) out.push("Only this weather. It'll keep the sensible ones indoors.");
@@ -251,7 +254,7 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const hostile = attitudeOf(npc, p, now) === "hostile";
   const welcome = known && fresh && !hostile ? varyLine(s, p, `back:${npc.id}`, voice.back).replace(/\{name\}/g, p.name) : undefined;
   const asked = rec.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rec.sentTo.id) ? `Did you find ${rec.sentTo.name} all right?` : undefined;
-  const line = asked && fresh ? undefined : varyLine(s, p, `talk:${npc.id}`, own);
+  const line = asked && fresh ? undefined : (fresh ? storyAsk(s, p, npc) : undefined) ?? varyLine(s, p, `talk:${npc.id}`, own);
   const more = !line && !asked ? varyLine(s, p, `more:${npc.id}`, voice.more) : undefined;
   // Someone new gets a look before the first words.
   const intro = !known ? `${firstLook(npc)}\n` : "";
@@ -273,20 +276,17 @@ function firstLook(npc: Entity): string {
 function quests(s: AreaState, p: Entity, npc: Entity, now: number): Out | undefined {
   const ids = (npc.attrs?.quests as string[] | undefined) ?? [];
   const log = questLog(p);
-  const have = (tpl: string) => s.countOf(p.id, tpl);
   for (const id of ids) {
     const def = s.quests[id];
     const prog = log[id];
     if (!def || !prog || prog.done) continue;
+    const have = questHeld(s, p, def);
     if (!objectivesMet(def, prog, have)) return reply(s, p, npc, now, undefined).prepend(p.id, questStatus(def, prog, have).join("\n"));
-    for (const o of def.objectives) if (o.type === "collect") s.consume(p.id, o.template, o.count);
-    prog.done = true;
-    s.touch(p);
-    return new Out().to(p.id, def.complete).merge(questReward(s, p, def, now)).merge(reply(s, p, npc, now, undefined));
+    return finishQuest(s, p, def, now).merge(reply(s, p, npc, now, undefined));
   }
   for (const id of ids) {
     const def = s.quests[id];
-    if (!def || !canOffer(def, p)) continue;
+    if (!def || !canOffer(def, p, s.worldFlags)) continue;
     (p.attrs ??= {}).offered = id;
     const choices: Choice[] = [{ text: "I'll do it.", intent: "cmd:accept" }, ...choicesFor(s, p, npc, now).slice(0, TALK_RULES.maxOptions - 1)];
     return reply(s, p, npc, now, undefined, choices).prepend(p.id, def.offer);

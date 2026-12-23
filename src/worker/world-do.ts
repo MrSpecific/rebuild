@@ -4,7 +4,7 @@
 // be split (accounts, mail, plots) later without changing the areas.
 
 import { DurableObject } from "cloudflare:workers";
-import { PLOTS, advancePlot, startPlot, type PlotState } from "../engine/quests";
+import { PLOTS, advancePlot, plotFlags, plotNews, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
@@ -337,7 +337,8 @@ export class WorldDO extends DurableObject<Env> {
 
   private plotState(id: string): PlotState {
     const row = this.sql.exec<{ state: string }>("SELECT state FROM plots WHERE id = ?", id).toArray()[0];
-    if (row) return JSON.parse(row.state) as PlotState;
+    const saved = row && (JSON.parse(row.state) as PlotState);
+    if (saved && PLOTS[id]!.stages[saved.stage]) return saved; // else new, or its stage was since written out
     const st = startPlot(PLOTS[id]!, gameNow(this.cfg()));
     this.savePlot(id, st);
     return st;
@@ -345,10 +346,6 @@ export class WorldDO extends DurableObject<Env> {
 
   private savePlot(id: string, st: PlotState): void {
     this.sql.exec("INSERT INTO plots VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state", id, JSON.stringify(st));
-    const flags = PLOTS[id]?.stages[st.stage]?.flags ?? {};
-    for (const [k, v] of Object.entries(flags)) {
-      this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", k, JSON.stringify(v));
-    }
   }
 
   setFlag(key: string, value: string | number | boolean): void {
@@ -414,10 +411,10 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   flags(): Record<string, number | string | boolean> {
-    for (const id of Object.keys(PLOTS)) this.plotState(id); // make sure plots exist
     const out: Record<string, number | string | boolean> = {};
     for (const r of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) out[r.key] = JSON.parse(r.value);
-    return out;
+    // What the plots say wins over anything stored, and goes when the stage does.
+    return { ...out, ...plotFlags(PLOTS, Object.fromEntries(Object.keys(PLOTS).map((id) => [id, this.plotState(id)]))) };
   }
 
   // ---------- Game master budget ----------
@@ -460,21 +457,48 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   news(): string {
-    const lines = Object.values(PLOTS).map((p) => `* ${p.title}: ${p.stages[this.plotState(p.id).stage]?.text ?? ""}`);
-    return `News from the wasteland:\n${lines.join("\n")}`;
+    const lines = Object.values(PLOTS).flatMap((p) => plotNews(p, this.plotState(p.id)) ?? []);
+    return lines.length ? `News from the wasteland:\n${lines.join("\n")}` : "No news. Out here, that's good news.";
   }
 
   private async runPlots(ev?: GameEvent): Promise<void> {
     const now = gameNow(this.cfg());
     for (const def of Object.values(PLOTS)) {
-      const ch = advancePlot(def, this.plotState(def.id), now, ev);
+      const before = this.plotState(def.id);
+      const ch = advancePlot(def, before, now, ev);
       if (!ch.changed) continue;
       this.savePlot(def.id, ch.state);
+      if (ch.state.stage === before.stage) continue;
+      await this.spreadFlags([def.stages[before.stage], def.stages[ch.state.stage]]);
+      if (ch.credit) await this.thank(ch.credit);
       if (ch.announce) await this.broadcast(`[World] ${ch.announce}`);
     }
     // Time-based stages need a clock even when nothing happens.
     const next = await this.ctx.storage.getAlarm();
     if (!next) await this.ctx.storage.setAlarm(Date.now() + 15 * 60_000);
+  }
+
+  /** A plot moved on: tell every area with someone in it, and those the old and new stages change. */
+  private async spreadFlags(stages: (PlotStage | undefined)[]): Promise<void> {
+    const flags = this.flags();
+    const areas = new Set(this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1").toArray().map((r) => r.area));
+    for (const st of stages) for (const part of [st?.signs, st?.props, st?.spawns]) for (const id of Object.keys(part ?? {})) areas.add(id);
+    const told = await Promise.allSettled([...areas].filter((id) => getArea(id)).map((id) => areaStub(this.env, id).takeFlags(id, flags)));
+    for (const r of told) if (r.status === "rejected") console.error("plot flags not delivered", r.reason);
+  }
+
+  /** Thank everyone who helped, where they are; people who are away get a letter too. */
+  private async thank(credit: NonNullable<PlotChange["credit"]>): Promise<void> {
+    for (const name of credit.names) {
+      const l = this.loc(name);
+      if (!l?.area) continue;
+      try {
+        await areaStub(this.env, l.area).credit(l.area, name, credit.how);
+        if (!l.online) await this.sendMail(credit.how.from, name, "Thank you", credit.how.line);
+      } catch (err) {
+        console.error("plot credit failed", name, err);
+      }
+    }
   }
 
   async alarm(): Promise<void> {

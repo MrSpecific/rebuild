@@ -22,7 +22,9 @@ import { DOWNTOWN } from "./downtown";
 import { EASTSIDE } from "./eastside";
 import { HILLS } from "./hills";
 import { NORTH } from "./north";
+import { PLOTS } from "../../engine/quests";
 import { registerPortlandContent } from "./npcs";
+import { PORTLAND_PLOTS } from "./storylines";
 import { PEARL } from "./pearl";
 import { OAKS } from "./river";
 import { SOUTHEAST } from "./southeast";
@@ -106,3 +108,6 @@ export const PORTLAND_ZONES: Zone[] = [
     desc: "A mill town between the highway, the river and Forest Park's steep wall, and south of it the fuel tank farm, where Rust Gang riflemen hold the catwalks.",
   },
 ];
+
+// Portland's own stories are talked about in Portland.
+for (const id of Object.keys(PORTLAND_PLOTS)) PLOTS[id]!.zones ??= PORTLAND_ZONES.map((z) => z.id);

@@ -1,0 +1,89 @@
+/**
+ * Taking on and finishing jobs, alone or as a party. Party members in the room share a job when
+ * one of them takes it, pool what they carry to finish it, and are all paid when one of them
+ * reports back, with a little extra experience for having done it together.
+ */
+import { t as mk } from "./markup";
+import { grantXp } from "./progression";
+import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
+import { onHelped } from "./relationships";
+import { AreaState, Out } from "./state";
+import { aid } from "./story";
+import type { Entity } from "./types";
+
+/** Extra experience, as a share of the job's, for finishing it with others. */
+export const TOGETHER_XP = 0.25;
+
+/** The player, and party members here who have done their part of the same job. */
+export function crewFor(s: AreaState, p: Entity, def: QuestDef): Entity[] {
+  return [p, ...s.groupmatesHere(p).filter((m) => {
+    const prog = questLog(m)[def.id];
+    return !!prog && !prog.done && objectivesMet(def, prog, () => Infinity);
+  })];
+}
+
+/** How many of an item the player and their crew have between them. */
+export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: string) => number {
+  return (t) => crewFor(s, p, def).reduce((n, who) => n + s.countOf(who.id, t), 0);
+}
+
+/** Take a job on, for yourself and any party members here who could. */
+export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
+  const out = new Out();
+  for (const who of [p, ...s.groupmatesHere(p).filter((m) => canOffer(def, m, s.worldFlags))]) {
+    startQuest(def, who, s.worldFlags);
+    reconcileQuestProgress({ [def.id]: def }, who, s.area.id, s.worldFlags);
+    s.touch(who);
+  }
+  for (const who of [p, ...s.groupmatesHere(p)]) {
+    const prog = questLog(who)[def.id];
+    if (!prog || prog.done) continue;
+    const head = who === p ? `Quest accepted: ${def.title}` : `${p.name} takes on a job for your party: ${def.title}`;
+    out.to(who.id, [head, ...questStatus(def, prog, questHeld(s, who, def)).slice(1)].join("\n"));
+  }
+  return out;
+}
+
+/** Hand in a finished job for the whole crew. The caller has checked that it's ready. */
+export function finishQuest(s: AreaState, p: Entity, def: QuestDef, now: number): Out {
+  const out = new Out();
+  const crew = crewFor(s, p, def);
+  for (const o of def.objectives) {
+    if (o.type !== "collect") continue;
+    let left = o.count;
+    for (const who of crew) {
+      const n = Math.min(left, s.countOf(who.id, o.template));
+      if (n > 0 && s.consume(who.id, o.template, n)) left -= n;
+    }
+  }
+  for (const who of crew) {
+    questLog(who)[def.id]!.done = true;
+    s.touch(who);
+    out.to(who.id, def.complete);
+    out.merge(questReward(s, who, def, now));
+    if (crew.length > 1) out.merge(grantXp(s, who, Math.ceil(def.rewards.xp * TOGETHER_XP), " for doing it together"));
+    if (def.rewards.aid) aid(s, who, def.rewards.aid.track, def.rewards.aid.points, out, now);
+  }
+  return out;
+}
+
+/** Pay out a quest's rewards to one player. */
+export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
+  const out = new Out();
+  onHelped(s, me, `helped out with "${def.title}"`, now);
+  for (const tpl of def.rewards.items ?? []) {
+    const i = s.give(me, tpl, now);
+    out.to(me.id, `You receive ${i.name}.`);
+  }
+  if (def.rewards.scrap) {
+    s.give(me, "scrap", now, def.rewards.scrap);
+    out.to(me.id, `You receive ${mk("item", `${def.rewards.scrap} scrap`)}.`);
+  }
+  for (const f of def.rewards.flags ?? []) {
+    const flags = ((me.attrs ??= {}).flags as string[] | undefined) ?? [];
+    if (!flags.includes(f)) me.attrs.flags = [...flags, f];
+  }
+  out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
+  s.touch(me);
+  return out;
+}

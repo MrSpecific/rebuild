@@ -255,6 +255,8 @@ export interface SceneryAction {
   thirst?: number;
   /** Shouted to neighbouring areas (a bell). */
   shout?: string;
+  /** Work toward a shared effort in a world plot (see story.ts); party members here add to it. */
+  aid?: { track: string; points: number };
 }
 
 // ---------- Components ----------
@@ -638,7 +640,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink" | "use"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal";
+  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {

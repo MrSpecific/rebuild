@@ -127,6 +127,7 @@ const PEOPLE: Person[] = [
       ["Where should I go first?", "\"Water first: Skidmore Fountain under the Burnside Bridge. Then OMSI across the river if you can fix things, the Rose Garden if you can grow them.\""],
     ],
     quests: [
+      ["pdx_empty_chairs", { ask: "What happens to Rook's people now?", pitch: "\"Depends who gets to them first, us or Vee. There's room here, if I do some shouting. Somebody has to go and tell them so.\"", status: "\"The Rose Quarter, the Steel Bridge, and two cans of food. They won't believe you. Say it anyway.\"", ready: "The steward is looking past you, at the far side of the street.", handIn: "I told them there was room." }],
       ["pdx_fountain_run", { ask: "Need a runner?", pitch: "\"Our runner's laid up. Go down to Skidmore Fountain under the Burnside Bridge, and bring back two bottles of clean water.\"", status: "\"Two bottles. Skidmore Fountain, under the bridge.\"", ready: "The steward counts the bottles twice, as if they might vanish.", handIn: "I've got your water." }],
       ["pdx_tunnel_rats", { ask: "Anything else that needs doing?", pitch: "\"Something's coming up out of the old Shanghai tunnels under Old Town. Rats. Clear them out, and bring a light.\"", status: "\"Still hearing them under the street. The trapdoor's in Old Town, behind a bar.\"", ready: "\"Quiet nights, I'm told. Already.\"", handIn: "The tunnels are clear." }],
       ["pdx_rook", { ask: "What about the Rust Gang?", pitch: "\"They answer to one boss, Rook, in the Coliseum at the Rose Quarter. Take Rook down and the gang falls apart for a while. Not alone. Promise me.\"", status: "\"Rook's in the Coliseum. Bring a group.\"", ready: "The steward stares at you for a long moment.", handIn: "Rook's finished." }],
@@ -225,7 +226,9 @@ const PEOPLE: Person[] = [
       ["How do I treat a wound?", "\"Clean it, bandage it, rest. Herbs slow bleeding. A salve keeps it clean. Someone else's hands do it better than your own.\""],
       ["What should I watch out for?", "\"Bad water, raw meat and infected cuts. And bears up the hill. Not in that order.\""],
     ],
-    quests: [["pdx_herbs_for_the_clinic", { ask: "Is there anything you need?", pitch: "\"Herbs. I'm out of yarrow, out of everything. Three bundles. Forest Park's full of them.\"", status: "\"Three bundles of herbs. Forest Park, the arboretum, the gardens.\"", ready: "The medic sniffs the herbs and nods.", handIn: "I brought you herbs." }]],
+    quests: [
+      ["pdx_house_calls", { ask: "What would help you get ahead of this cough?", pitch: "\"Eyes. I'm stuck in here with nine beds and no idea what's coming through the door next.\"", status: "\"Old Town, Skidmore, Mississippi. Count them for me.\"", ready: "The medic finds a pencil.", handIn: "I counted them." }],
+      ["pdx_herbs_for_the_clinic", { ask: "Is there anything you need?", pitch: "\"Herbs. I'm out of yarrow, out of everything. Three bundles. Forest Park's full of them.\"", status: "\"Three bundles of herbs. Forest Park, the arboretum, the gardens.\"", ready: "The medic sniffs the herbs and nods.", handIn: "I brought you herbs." }]],
     topics: [
       { keywords: ["herbs", "yarrow", "medicine"], says: ["\"Yarrow for bleeding, plantain for stings, willow bark for pain. 'search for medicine' where things grow.\""] },
       { keywords: ["salve", "honey"], says: ["\"Honey and herbs make a decent salve. The beekeeper on Alberta knows the trick.\""] },
@@ -253,7 +256,9 @@ const PEOPLE: Person[] = [
       ["Can you take me somewhere?", "\"Skiff to Kelley Point, two scrap. Where the Willamette meets the Columbia. Elk on the beach, some mornings.\""],
       ["What's in the river?", "\"Salmon in the fall, sturgeon all year if you've the gear. And the odd body. River gives back what it takes, eventually.\""],
     ],
-    quests: [["pdx_fish_for_the_moorage", { ask: "Need a hand?", pitch: "\"Smokehouses are half-empty and winter's coming. Bring me fish.\"", status: "\"Fish, deckhand. The slough, the river, anywhere with water. 'fish' with a line.\"", ready: "The skipper weighs the fish in one hand, approving.", handIn: "Fish for the smokehouse." }],
+    quests: [
+      ["pdx_reading_the_river", { ask: "How bad is the river?", pitch: "\"Couldn't tell you, and that's what's keeping me up. I painted marks on two pilings, years back. I need somebody to go and read them.\"", status: "\"Kelley Point and the slough. Look for the paint.\"", ready: "\"Well? How far under?\"", handIn: "Here's where the water is." }],
+      ["pdx_fish_for_the_moorage", { ask: "Need a hand?", pitch: "\"Smokehouses are half-empty and winter's coming. Bring me fish.\"", status: "\"Fish, deckhand. The slough, the river, anywhere with water. 'fish' with a line.\"", ready: "The skipper weighs the fish in one hand, approving.", handIn: "Fish for the smokehouse." }],
       ["pdx_diesel_for_the_tug", { ask: "What would really help the moorage?", pitch: "\"Diesel. Fuel cans from the tank farm past Linnton. Gang riflemen up on the tanks. Bring two.\"", status: "\"Two cans of fuel. Tank farm, south of Linnton. Keep your head down.\"", ready: "The skipper sniffs the cans and grins.", handIn: "Two cans of diesel." }],
     ],
     topics: [

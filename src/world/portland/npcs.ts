@@ -2,10 +2,11 @@
 // catalogs (TEMPLATES, QUESTS) when the world loads, so engine code doesn't change.
 
 import { RECIPES, TEMPLATES, type Template } from "../../engine/content";
-import { QUESTS, type QuestDef } from "../../engine/quests";
+import { PLOTS, QUESTS, type QuestDef } from "../../engine/quests";
 import { CHARACTERS } from "../../engine/characters";
 import { PORTLAND_CHARACTERS } from "./characters";
 import { PORTLAND_ITEMS, PORTLAND_RECIPES } from "./items";
+import { PORTLAND_PLOTS, RUST_GANG_STAGES, STORY_QUESTS } from "./storylines";
 
 const stats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 
@@ -617,7 +618,14 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
 /** Add Portland's templates and quests to the shared catalogs (idempotent). */
 export function registerPortlandContent(): void {
   for (const [id, t] of Object.entries(PORTLAND_TEMPLATES)) if (!TEMPLATES[id]) TEMPLATES[id] = t;
-  for (const [id, q] of Object.entries(PORTLAND_QUESTS)) if (!QUESTS[id]) QUESTS[id] = q;
+  for (const [id, q] of Object.entries({ ...PORTLAND_QUESTS, ...STORY_QUESTS })) if (!QUESTS[id]) QUESTS[id] = q;
+  for (const [id, p] of Object.entries(PORTLAND_PLOTS)) if (!PLOTS[id]) PLOTS[id] = p;
+  // Whatever the gang is up to, killing its boss changes everything.
+  const gang = PLOTS.rust_gang!;
+  if (!gang.stages.leaderless) {
+    for (const st of Object.values(gang.stages)) st.next.push({ to: "leaderless", when: { type: "count", event: "death", template: "pdx_rust_boss", count: 1 } });
+    Object.assign(gang.stages, RUST_GANG_STAGES);
+  }
   for (const [id, t] of Object.entries(PORTLAND_ITEMS)) if (!TEMPLATES[id]) TEMPLATES[id] = t;
   for (const r of PORTLAND_RECIPES) if (!RECIPES.some((x) => x.id === r.id)) RECIPES.push(r);
   for (const [id, c] of Object.entries(PORTLAND_CHARACTERS)) if (!CHARACTERS[id]) CHARACTERS[id] = c;

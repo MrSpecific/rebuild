@@ -6,7 +6,8 @@ import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
 import { validateCharacters } from "../engine/dialog";
-import { QUESTS } from "../engine/quests";
+import { PLOTS, QUESTS, stageFlag } from "../engine/quests";
+import { dressed } from "../engine/story";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
 import { environmentIssues } from "../engine/environment";
@@ -54,6 +55,67 @@ function needIssues(where: string, need: string): string[] {
   return some ? [] : [`${where} needs ${need}, but no item provides it`];
 }
 
+/** World plots: every stage reachable, able to move on by itself, and naming only real things. */
+function plotIssues(areas: Map<string, AreaDef>): string[] {
+  const issues: string[] = [];
+  const spawned = new Set([...areas.values()].flatMap((a) => (a.spawns ?? []).map((x) => x.template)));
+  const jobAid = Object.values(QUESTS).flatMap((q) => (q.rewards.aid ? [q.rewards.aid.track] : []));
+  for (const def of Object.values(PLOTS)) {
+    const seen = new Set<string>(), todo = [def.start];
+    while (todo.length) {
+      const id = todo.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!def.stages[id]) issues.push(`plot ${def.id}: no stage ${id}`);
+      else todo.push(...def.stages[id]!.next.map((n) => n.to));
+    }
+    for (const [id, st] of Object.entries(def.stages)) {
+      const where = `plot ${def.id}/${id}`;
+      if (st.id !== id) issues.push(`${where}: id says ${st.id}`);
+      if (!seen.has(id)) issues.push(`${where}: nothing leads here`);
+      if (!st.next.some((n) => n.when.type === "time")) issues.push(`${where}: would wait forever for players`);
+      const tracks = new Set(st.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : [])));
+      const work = Object.values(st.props ?? {}).flat().flatMap((sc) => (sc.actions ?? []).flatMap((a) => (a.aid ? [a.aid.track] : [])));
+      const ways = new Set([...(st.takes ?? []).map((t) => t.track), ...work, ...jobAid]);
+      for (const t of tracks) if (!ways.has(t)) issues.push(`${where}: nobody can help with ${t}`);
+      for (const t of [...(st.takes ?? []).map((x) => x.track), ...work]) if (!tracks.has(t)) issues.push(`${where}: help with ${t} goes nowhere`);
+      if (st.measure && !tracks.has(st.measure.track)) issues.push(`${where}: measures ${st.measure.track}, which isn't open`);
+      for (const n of st.next) if (n.when.type === "count" && n.when.template && !spawned.has(n.when.template)) issues.push(`${where}: counts ${n.when.template}, which lives nowhere`);
+      for (const take of st.takes ?? []) {
+        for (const t of take.to) if (TEMPLATES[t]?.kind !== "npc") issues.push(`${where}: gifts go to unknown ${t}`);
+        for (const t of Object.keys(take.items)) if (TEMPLATES[t]?.kind !== "item") issues.push(`${where}: takes unknown ${t}`);
+      }
+      for (const t of Object.keys(st.asks ?? {})) if (TEMPLATES[t]?.kind !== "npc") issues.push(`${where}: ${t} speaks, but isn't anyone`);
+      for (const t of st.credit?.items ?? []) if (TEMPLATES[t]?.kind !== "item") issues.push(`${where}: thanks with unknown ${t}`);
+      for (const key of Object.keys(st.flags ?? {})) {
+        const m = /^(?:spawn|price):(.+)$/.exec(key);
+        if (m && !TEMPLATES[m[1]!]) issues.push(`${where}: flag ${key} names nothing`);
+      }
+      const rooms = new Set([st.signs, st.props, st.spawns].flatMap((x) => Object.keys(x ?? {})));
+      for (const room of rooms) {
+        const a = areas.get(room);
+        if (!a) { issues.push(`${where}: changes unknown room ${room}`); continue; }
+        // New things mustn't answer to the name of something already there.
+        const taken = new Set((a.scenery ?? []).flatMap((x) => x.keywords));
+        for (const sc of st.props?.[room] ?? []) for (const k of sc.keywords) if (taken.has(k)) issues.push(`${where}: ${room} already has a "${k}"`);
+      }
+    }
+  }
+  for (const q of Object.values(QUESTS)) {
+    const d = q.during;
+    if (!d) continue;
+    for (const st of [...d.stages, ...d.over]) if (!PLOTS[d.plot]?.stages[st]) issues.push(`quest ${q.id}: unknown plot stage ${d.plot}/${st}`);
+  }
+  return issues;
+}
+
+/** Every version of the world the plots can make: the rooms each stage changes, as they are then. */
+export function stagedAreas(areas: AreaDef[]): { where: string; areas: AreaDef[] }[] {
+  return Object.values(PLOTS).flatMap((def) => Object.keys(def.stages).map((id) => ({
+    where: `${def.id}/${id}`, areas: areas.map((a) => dressed(a, { [stageFlag(def.id)]: id })),
+  })));
+}
+
 export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const issues: string[] = [];
   const byId = new Map(areas.map((a) => [a.id, a]));
@@ -61,6 +123,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const flagSetters = new Set<string>([
     ...areas.flatMap((a) => (a.scenery ?? []).flatMap((sc) => (sc.actions ?? []).flatMap((act) => (act.worldFlag ? [act.worldFlag] : [])))),
     ...[...JSON.stringify(CHARACTERS).matchAll(/"flag":"([^"]+)"/g)].map((m) => m[1]!),
+    ...Object.values(PLOTS).flatMap((p) => Object.values(p.stages).flatMap((st) => Object.keys(st.flags ?? {}))),
   ]);
 
   for (const z of zones) {
@@ -236,6 +299,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     for (const r of q.requires ?? []) if (!QUESTS[r]) issues.push(`quest ${q.id}: requires unknown quest ${r}`);
     for (const i of q.rewards.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
   }
+  issues.push(...plotIssues(byId));
   issues.push(...validateCharacters(CHARACTERS, QUESTS, areas.flatMap((a) => (a.scenery ?? []).map((x) => x.keywords[0]!))));
   return issues;
 }

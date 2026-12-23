@@ -13,6 +13,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
+import { aid } from "./story";
 import { litTrace, traceLooks } from "./traces";
 import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
 
@@ -348,6 +349,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     s.worldFlags[a.worldFlag] = true;
     out.host.push({ type: "flag", key: a.worldFlag, value: true, areas: s.area.exits.map((x) => x.to) });
   }
+  if (a.aid) aid(s, me, a.aid.track, a.aid.points, out, now, true);
   if (a.give) {
     const found: Entity[] = [];
     for (const gift of Array.isArray(a.give) ? a.give : [a.give]) {

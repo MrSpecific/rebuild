@@ -16,6 +16,8 @@ import { grantXp } from "./combat";
 import { TEMPLATES } from "./content";
 import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
+import { finishQuest, questHeld } from "./missions";
+import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { showMenu } from "./menus";
@@ -151,16 +153,16 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
   if (cond.quest_active && (!log[cond.quest_active] || log[cond.quest_active]!.done)) return false;
   if (cond.quest_incomplete) {
     const def = q(cond.quest_incomplete), prog = log[cond.quest_incomplete];
-    if (!def || !prog || prog.done || objectivesMet(def, prog, (t) => s.countOf(p.id, t))) return false;
+    if (!def || !prog || prog.done || objectivesMet(def, prog, questHeld(s, p, def))) return false;
   }
   if (cond.quest_ready) {
     const def = q(cond.quest_ready);
     const prog = log[cond.quest_ready];
-    if (!def || !prog || prog.done || !objectivesMet(def, prog, (t) => s.countOf(p.id, t))) return false;
+    if (!def || !prog || prog.done || !objectivesMet(def, prog, questHeld(s, p, def))) return false;
   }
   if (cond.quest_available) {
     const def = q(cond.quest_available);
-    if (!def || !canOffer(def, p)) return false;
+    if (!def || !canOffer(def, p, s.worldFlags)) return false;
   }
   if (cond.has_item && s.countOf(p.id, cond.has_item) < 1) return false;
   if (cond.flag && !hasFlag(p, cond.flag)) return false;
@@ -222,27 +224,6 @@ export function topicIsBusiness(topic: string): boolean {
   return !topic.trim() || /^(topics|help)$/i.test(topic.trim()) || topic.toLowerCase().split(/[^a-z]+/).some((w) => DEAL_WORDS.includes(w) || LOAN_WORDS.includes(w));
 }
 
-/** Pay out a quest's rewards (shared by dialogue and the quest giver flow). */
-export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
-  const out = new Out();
-  onHelped(s, me, `helped out with "${def.title}"`, now);
-  for (const tpl of def.rewards.items ?? []) {
-    const i = s.give(me, tpl, now);
-    out.to(me.id, `You receive ${i.name}.`);
-  }
-  if (def.rewards.scrap) {
-    s.give(me, "scrap", now, def.rewards.scrap);
-    out.to(me.id, `You receive ${mk("item", `${def.rewards.scrap} scrap`)}.`);
-  }
-  for (const f of def.rewards.flags ?? []) {
-    const flags = flagsOf(me);
-    if (!flags.includes(f)) me.attrs!.flags = [...flags, f];
-  }
-  out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
-  s.touch(me);
-  return out;
-}
-
 function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, fx: DialogEffect, now: number, out: Out): void {
   const attrs = (p.attrs ??= {});
   if ("trust" in fx) {
@@ -267,18 +248,15 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
     if (!flags.includes(fx.flag)) attrs.flags = [...flags, fx.flag];
   } else if ("offer_quest" in fx) {
     const def = s.quests[fx.offer_quest];
-    if (def && canOffer(def, p)) {
+    if (def && canOffer(def, p, s.worldFlags)) {
       attrs.offered = def.id;
       out.to(p.id, showMenu(p, { title: def.offer, options: [{ label: "I'll do it.", cmd: "accept" }, { label: "Not now.", cmd: "cancel" }], hint: "" }));
     }
   } else if ("turn_in" in fx) {
     const def = s.quests[fx.turn_in];
     const prog = questLog(p)[fx.turn_in];
-    if (def && prog && !prog.done && objectivesMet(def, prog, (t) => s.countOf(p.id, t))) {
-      for (const o of def.objectives) if (o.type === "collect") s.consume(p.id, o.template, o.count);
-      prog.done = true;
-      out.to(p.id, def.complete);
-      out.merge(questReward(s, p, def, now));
+    if (def && prog && !prog.done && objectivesMet(def, prog, questHeld(s, p, def))) {
+      out.merge(finishQuest(s, p, def, now));
     }
   } else if ("reveal" in fx) {
     const sec = c.backstory.secrets?.[fx.reveal];
@@ -297,19 +275,22 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const line = quiet ? "" : varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says).replace(/\{name\}/g, p.name);
   const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
   const opts = indexes.map((i) => node.options[i]!);
+  const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
+  const before = p.attrs?.dialog as DialogState | undefined;
   const lines = quiet ? [] : [`${mk("friendly", capitalize(c.name))}${npc?.npc?.mind ? ` (${moodWord(mood)})` : ""}: ${line}`];
   if (nodeId === c.start && !quiet) {
+    // What's weighing on them, once, as the conversation opens.
+    const ask = before?.with === partner ? undefined : storyAsk(s, p, npc);
+    if (ask) lines.push(ask);
     for (const [id, prog] of Object.entries(questLog(p))) {
       const def = s.quests[id];
       if (def && !prog.done && (def.givenBy === c.id || c.appliesTo.templates?.includes(def.giver))) {
-        lines.push(...questStatus(def, prog, (t) => s.countOf(p.id, t)));
+        lines.push(...questStatus(def, prog, questHeld(s, p, def)));
       }
     }
   }
   opts.forEach((o, i) => lines.push(`  ${mk("opt", `${i + 1}) ${o.text}`)}`));
   lines.push(`  ${mk("opt", "0) Goodbye.")}`);
-  const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
-  const before = p.attrs?.dialog as DialogState | undefined;
   (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: 0, options: indexes, log: before?.with === partner ? before.log : undefined } satisfies DialogState;
   if (!quiet) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
@@ -347,19 +328,21 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   if (!check(s, p, c, npc, o.when)) return out.to(p.id, "That answer is no longer available. Here's where things stand:").merge(showNode(s, p, c, npc, st.node));
   // Check the whole exchange before applying any effect, including trust or mood rewards.
   const needed = new Map<string, number>();
+  let held = (template: string) => s.countOf(p.id, template);
   for (const fx of o.do ?? []) {
     if ("take" in fx) needed.set(fx.take, (needed.get(fx.take) ?? 0) + (fx.qty ?? 1));
     if ("charge" in fx) needed.set("scrap", (needed.get("scrap") ?? 0) + fx.charge);
     if ("turn_in" in fx) {
       const def = s.quests[fx.turn_in];
       const prog = questLog(p)[fx.turn_in];
-      if (!def || !prog || prog.done || !objectivesMet(def, prog, (t) => s.countOf(p.id, t))) {
+      if (!def || !prog || prog.done || !objectivesMet(def, prog, questHeld(s, p, def))) {
         return out.to(p.id, "That job isn't ready to turn in. Let's talk again.").merge(showNode(s, p, c, npc, c.start));
       }
+      held = questHeld(s, p, def);
       for (const objective of def.objectives) if (objective.type === "collect") needed.set(objective.template, (needed.get(objective.template) ?? 0) + objective.count);
     }
   }
-  for (const [template, qty] of needed) if (s.countOf(p.id, template) < qty) {
+  for (const [template, qty] of needed) if (held(template) < qty) {
     return out.to(p.id, `You need ${qty} × ${TEMPLATES[template]?.name ?? template} to do that.`);
   }
   out.to(p.id, mk("say", `You: "${o.text}"`));

@@ -11,6 +11,7 @@ import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } 
 import { mapView } from "../world/map";
 import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
+import { creditStory, dressed } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
@@ -120,7 +121,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const def = getArea(s.area.id);
     if (!def) return;
-    s.area = def;
+    s.area = dressed(def, s.worldFlags);
     s.neighbourNames = neighbourNames(def);
     s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
   }
@@ -148,11 +149,19 @@ export class AreaDO extends DurableObject<Env> {
     if (force || now - this.flagsAt > FLAGS_REFRESH_MS) {
       this.flagsAt = now;
       try {
-        s.worldFlags = await worldStub(this.env).flags();
+        this.setFlags(await worldStub(this.env).flags());
       } catch (err) {
         console.warn("world flags unavailable", err);
       }
     }
+  }
+
+  /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */
+  private setFlags(flags: AreaState["worldFlags"]): void {
+    const s = this.state!;
+    s.worldFlags = flags;
+    const def = getArea(s.area.id);
+    if (def) s.area = dressed(def, flags);
   }
 
   private save(events: GameEvent[] = []): void {
@@ -683,6 +692,20 @@ export class AreaDO extends DurableObject<Env> {
   async setFlag(areaId: string, key: string, value: string | number | boolean): Promise<void> {
     const s = await this.load(areaId);
     s.worldFlags[key] = value;
+  }
+
+  /** A world plot moved on: every flag, as it stands now. */
+  async takeFlags(areaId: string, flags: AreaState["worldFlags"]): Promise<void> {
+    await this.load(areaId);
+    this.flagsAt = Date.now();
+    this.setFlags(flags);
+  }
+
+  /** A player here (perhaps logged out) is thanked for their part in a world plot. */
+  async credit(areaId: string, name: string, how: Parameters<typeof creditStory>[2]): Promise<void> {
+    const s = await this.load(areaId);
+    const p = s.get(`p:${name.toLowerCase()}`);
+    if (p?.player) await this.process(creditStory(s, p, how, gameNow(s.config)));
   }
 
   /** Fire next door: smoke on the wind (level 0), or sparks that set this place alight. */

@@ -41,7 +41,8 @@ export const COLUMBIA: AreaDef[] = [
     spawns: [{ template: "pdx_militia", max: 2, respawnMinutes: 45 }],
     tags: ["loot:scrap", "water"],
     scenery: [
-      { name: "the container wall", keywords: ["wall", "containers", "wire", "flag", "barricade"], desc: "Shipping containers stacked two high across both decks, topped with razor wire. A small door is cut into one, chained.", read: "Stencilled on the door: WASHINGTON STATE MILITIA. NO ENTRY. TRADE DAY 1ST OF THE MONTH. NO WEAPONS." },
+      { name: "the container wall", keywords: ["wall", "containers", "wire", "flag", "barricade"], desc: "Shipping containers stacked two high across both decks, topped with razor wire. A small door is cut into one, chained.", read: "Stencilled on the door: WASHINGTON STATE MILITIA. NO ENTRY. TRADE DAY 1ST OF THE MONTH. NO WEAPONS.",
+        states: [{ when: "flag:pdx_bridge_open", desc: "Shipping containers stacked two high across both decks. The small door in the middle is propped open with a crate of apples, and there's a queue on both sides of it." }] },
       { name: "the lift towers", keywords: ["towers", "tower", "lift", "counterweights"], desc: "Steel lift towers in the middle of the river, with militia lookouts in their cabs." },
     ],
     views: { north: "Vancouver, Washington: smoke from many chimneys behind the container wall.", down: "The Columbia, fast and deep." },

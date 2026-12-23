@@ -489,18 +489,45 @@ it travels with them between areas. Quests can require earlier ones. Rewards
 are XP, scrap and items. Seed quests: "Rats in the Pump House" and "Clean
 Water" (Mara), "The Rust Gang" (Old Tom).
 
-**World plots** (`PlotDef`): stages with text (shown by `news`), an optional
-announcement broadcast to every online player, world flags set on entry, and
-transitions triggered by `count` (N matching events anywhere in the world, e.g.
-10 raider deaths) or `time` (hours in the stage). The WorldDO holds each plot's
-state, receives forwarded events from areas, and checks time triggers on an
-alarm every 15 minutes. Areas read world flags every 10 minutes; today flags
-scale spawns (`spawn:raider` 1.5 while the Rust Gang is rising, 0.5 once it is
-scattered). Seed plot: the Rust Gang (rising, scattered, regrouping).
+**As a party** (`src/engine/missions.ts`): when one member takes a job, party members in the room
+who could take it get it too. Party members here who have done their own part pool what they carry
+to finish it, all are paid when one reports back, and each gets a quarter more XP (`TOGETHER_XP`).
 
-Planned: flags that change descriptions, prices and exits; plot-specific
-quests; the GM authoring new plot definitions for review and nudging stages
-with the `advance_plot` effect.
+**World plots** (`PlotDef`): stages with text (shown by `news`), an optional announcement broadcast to
+every online player, and transitions: `count` (N matching events anywhere, e.g. 10 raider deaths),
+`time` (game hours in the stage) and `aid` (points toward a shared effort). Every stage has a time
+transition, so nothing waits forever for players who aren't there. The WorldDO holds each plot's
+state, receives forwarded events, and checks time on an alarm every 15 minutes.
+
+Areas learn where a plot stands from world flags: `plot:<id>` is its stage and `plot:<id>:round` counts
+how often it has come round. `src/engine/story.ts` works the rest out from the definitions, so
+areas store nothing. While a stage lasts it can:
+
+| Field | Effect |
+|---|---|
+| `flags` | spawn rates (`spawn:<template>`), prices (`economy:prices`, `price:<id>`), any flag exits and scenery read; gone when the stage ends |
+| `signs`, `props`, `spawns` | a sentence in a room's description, things and people in it (`dressed()`) |
+| `talk`, `asks` | rumours when people are asked for news; what particular people bring up themselves |
+| `takes` | who collects what for a shared effort: gifts are used up and count |
+| `credit` | thanks for everyone who helped on a track: XP, a deed people have heard of, a keepsake; a letter if they're away |
+
+Help reaches a track three ways: gifts (`takes`), work on a prop (`SceneryAction.aid`, plus one per
+party member present, up to three) and finishing a job (`QuestDef.rewards.aid`). Each person who
+joins an effort others began adds one more point. Players who help before a stage turns bad are still
+thanked if a later one ends well.
+
+Quests with `during` are only offered in given stages, lapse when the plot moves on, and can be done
+again next round.
+
+| Plot | How it can go |
+|---|---|
+| The Rust Gang | Left alone they put tolls on the roads and prices rise; beaten, they scatter and regroup. Kill Rook and the gang is leaderless: feed the deserters for an amnesty, or Vee takes over |
+| The Long Cough | Medicine to the clinic stops it early; otherwise it becomes an outbreak, which breaks or burns out |
+| The River | The Vanport levee holds if enough people work on it, or floods the plain until the breach is closed |
+| The Wall on the Bridge | Feed the militia and the bridge opens as a market; arm the Square, or wait, and it's a standoff that can turn into shooting |
+
+The game works all of this without the LLM. `storyBrief(s)` gives the GM the local state of things, and
+`aid()` lets an improvised act count toward an effort. Stages only move through their triggers.
 
 ## 10. Messaging
 
@@ -1027,7 +1054,7 @@ limit cannot stop the game.
 | 2. Players | WorldDO accounts and sessions, region picker, transfers with reconnect, offline players | done (password auth only) |
 | 3. Rules | stats, d20 combat, knockouts, statuses, NPC temper and roles, vitals, search, rest, crafting, trade | done |
 | 4. Together | groups, follow, assists, shared credit, lockers, co-op exits, items and recipes, opt-in PvP | done |
-| 5. Stories and comms | local quests, world plots and flags, shout, tell, mail, news | done (3 quests, 1 plot) |
+| 5. Stories and comms | local quests, world plots and flags, shout, tell, mail, news | done (about 40 quests, 4 plots) |
 | 6. Real-world data | procedural and Open-Meteo weather, OSM import | done (no generated region registered yet) |
 | 7. Game master | LLM `GameMaster`, effect validator, rate limits and spend cap, memory summaries, logging | next |
 | 8. Hardening | session expiry, login rate limits, passkeys, admin role, event log viewer, deploy | next |
