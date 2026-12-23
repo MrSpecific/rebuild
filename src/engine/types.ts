@@ -699,7 +699,7 @@ export type HostRequest =
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
-  | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction }[] }
+  | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction }[]; how?: "listen" }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */

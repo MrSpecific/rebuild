@@ -18,6 +18,17 @@ says what's in the way ("Every door is locked"), never what to type.
 | Pianos and the like | play: people here take heart, and like you a little more |
 | Books | read: a little practice in some skill, once a day |
 | Sofas, tables, machinery, bikes, ticket machines | search the cushions, break up for wood, strip for parts, kick |
+| Loading docks | force the roll-up door: hard alone, much easier with a group or a crowbar, and a group finds more |
+| Rails, doors | listen: who's about next door. Walk along a rail |
+| Parapets, balconies, skybridges, windows | look out or over: who's about next door |
+| Chandeliers, banisters | swing, bring down, slide |
+| Clothes racks, counters, food carts, gas stations, tool chests, record bins | search, each with its own finds |
+| Brewery tanks | drink, kick |
+| Graves, shrines, offerings | pray or pay respects (soothing, once a day); steal from them (unlucky) |
+| Street names | pry off a sign to keep |
+| Fires always going, chalk marks | warm your hands; add a mark |
+
+These last are in `fixtures.ts`.
 
 Anything else described can still be searched (using the area's ordinary finds) or touched.
 
@@ -55,3 +66,10 @@ Safe places can't be wrecked.
   shaft or well; wire or fishing line reaches into a grate. A lit torch shows what's at the bottom.
 - **Birds**, where the place describes them: scaring them up shows anyone hiding and is noticed next
   door. Feeding them, three times over at least 12 hours, gets you a present.
+
+## Passing the time
+
+`pastimes.ts`: arm wrestling, dice and cards with anybody, for money or not. Another player has to
+ask the same back within 5 minutes; a different stake is a new offer. NPCs who aren't hostile play
+for up to $5, once a day, and only with what they have on them. Skipping stones (the best is
+scratched up for everyone to see), snowballs and snowmen in snow, and catching rain when it rains.

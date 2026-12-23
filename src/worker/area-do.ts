@@ -19,7 +19,7 @@ import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
 import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
-import { seenFromAfar } from "../engine/affordances";
+import { heardFromAfar, seenFromAfar } from "../engine/affordances";
 import { hearNoise } from "../engine/noise";
 import { areaDistanceKm } from "../engine/environment";
 import { ZONES, allAreas, buildsVersion, getArea, loadBuilds, neighbourNames } from "../world/world";
@@ -353,9 +353,9 @@ export class AreaDO extends DurableObject<Env> {
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from, r.kind)));
         break;
       case "lookout": {
-        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, what: await areaStub(this.env, a.id).seen(a.id) })));
+        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, what: await areaStub(this.env, a.id).seen(a.id, r.how) })));
         const lines = seen.filter((x) => x.what).map((x) => `To the ${t("dir", x.dir)}: ${x.what}.`);
-        reply(r.player, lines.length ? lines.join(" ") : "Nothing moves out there. Not that you can see.");
+        reply(r.player, lines.length ? lines.join(" ") : r.how === "listen" ? "Nothing. Your own blood." : "Nothing moves out there. Not that you can see.");
         break;
       }
       case "flag":
@@ -739,11 +739,11 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** What someone who has climbed up next door can make out here. */
-  async seen(areaId: string): Promise<string | undefined> {
+  async seen(areaId: string, how?: "listen"): Promise<string | undefined> {
     const s = await this.load(areaId);
     s.now = gameNow(s.config);
     await this.refresh();
-    return seenFromAfar(s, s.now);
+    return how === "listen" ? heardFromAfar(s, s.now) : seenFromAfar(s, s.now);
   }
 
   /** A loud noise next door: players hear it, animals bolt, and some raiders come looking. */

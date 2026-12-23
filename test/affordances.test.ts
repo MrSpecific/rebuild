@@ -224,7 +224,7 @@ describe("ordinary scenery does what you'd expect", () => {
 
 /** Everything the world describes, poked with every verb. */
 describe("across the whole world", () => {
-  const VERBS = ["smash", "kick", "climb", "drink from", "fill", "wash in", "shake", "pick", "honk", "siphon", "strip", "light", "play", "knock on", "touch", "read", "sit on", "search", "chop", "feed", "pry"];
+  const VERBS = ["smash", "kick", "climb", "drink from", "fill", "wash in", "shake", "pick", "honk", "siphon", "strip", "light", "play", "knock on", "touch", "read", "sit on", "search", "chop", "feed", "pry", "lift", "look over", "listen to", "walk along", "swing on", "slide down", "pray at", "warm my hands at", "add mark to", "take"];
   it("nothing throws, and nobody is left dead or below zero", () => {
     const seen = new Set<string>();
     for (const area of allAreas()) for (const x of area.scenery ?? []) {

@@ -12,6 +12,8 @@
 import { barrierOn } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { BOOKS, borrowBook, discover } from "./discoveries";
+import { addMark, bang, bringDown, drinkTap, leanOver, listenAt, openDock, payRespects, robOfferings, searchCart, searchChest, searchCounter, searchRack, searchStation, slideDown, swingOn, takeRecord, takeSign, walkRail, warmHands } from "./fixtures";
+import { pastime } from "./pastimes";
 import { campfireHere, wetHere } from "./fire";
 import { actionsOf, fireHere, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
@@ -40,10 +42,29 @@ export const AFFORDANCES = {
 };
 
 type Kind = "vehicle" | "dumpster" | "water" | "fruit" | "garden" | "coop" | "hive" | "tree" | "glass" | "door" | "building"
-  | "machine" | "instrument" | "hearth" | "lamp" | "statue" | "seat" | "books" | "bikes" | "works" | "wood" | "climbable";
+  | "machine" | "instrument" | "hearth" | "lamp" | "statue" | "seat" | "books" | "bikes" | "works" | "wood" | "climbable"
+  | "dock" | "rack" | "counter" | "tap" | "station" | "rails" | "ledge" | "chandelier" | "stairs" | "grave" | "offering" | "records" | "blaze" | "cart" | "chest" | "shelter" | "sign" | "marks";
 
 /** First match wins for a verb, so the more particular kinds come first. */
 const KINDS: [Kind, RegExp, RegExp?][] = [
+  ["dock", /\bloading docks?\b/],
+  ["rack", /\bclothes racks?\b/],
+  ["counter", /\b(front|teller|reception) (counters?|desk)\b/],
+  ["tap", /\bcopper (tanks?|kettles?)\b|^the bar\b/],
+  ["station", /\bgas station\b/],
+  ["rails", /\b(rails?|tracks)\b/, /\bracks|wall|coaster|seawall|parapet|sign/],
+  ["ledge", /\b(parapets?|balcon(?:y|ies)|view|skybridge|seawall|railing|overlook|lookout|footbridges?|walkways?|viewpoint)\b/],
+  ["chandelier", /\bchandeliers?\b/],
+  ["stairs", /\b(staircase|banisters?|stairwell)\b/],
+  ["offering", /\b(offerings|shrine)\b/],
+  ["grave", /\b(graves?|headstones|tombs?|crypts?|memorial|shrine)\b/, /open graves/],
+  ["records", /\brecord bins\b/],
+  ["blaze", /\b(cookfires?|smoking drums|smokehouses?)\b|^the fire (?:fire|fireplace)\b/],
+  ["cart", /\bfood carts?\b/],
+  ["chest", /\b(tool chests?|parts tins)\b/],
+  ["shelter", /\b(shelter|light-rail platform|dead train|freight car|passenger cars|tents|bandstand)\b/],
+  ["sign", /\bstreet (?:names|signs?)\b/],
+  ["marks", /\bchalk marks\b/],
   ["vehicle", /\b(cars?|vans?|trucks?|semis?|semi-trailers|station wagon|bus|taxis?|jeeps?|wrecks?|traffic)\b/, /shelter|freight|passenger|street|stop|cart|coaster|ferris|traffic light|gondola|boxcar|tram|train/],
   ["dumpster", /\b(dumpsters?|bins?|trash|garbage|skips?)\b/, /record|apple|bruised|feed|market/],
   ["hive", /\b(hives?|beehives?)\b/],
@@ -69,7 +90,8 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
 ];
 
 type Verb = "smash" | "kick" | "climb" | "drink" | "fill" | "wash" | "shake" | "pick" | "honk" | "siphon" | "strip" | "light" | "play"
-  | "douse" | "knock" | "touch" | "read" | "sit" | "sleep" | "search" | "breakup" | "feed" | "pry";
+  | "douse" | "knock" | "touch" | "read" | "sit" | "sleep" | "search" | "breakup" | "feed" | "pry"
+  | "peer" | "listen" | "balance" | "swing" | "slide" | "pray" | "warm" | "lift" | "add";
 
 const VERB_WORDS: Record<string, Verb[]> = {
   smash: ["smash", "breakup"], break: ["smash", "breakup"], shatter: ["smash"], bash: ["smash", "breakup"], hit: ["kick", "smash"], kick: ["kick", "smash"], thump: ["kick"], punch: ["kick"],
@@ -86,10 +108,12 @@ const VERB_WORDS: Record<string, Verb[]> = {
   touch: ["touch"], pat: ["touch"], rub: ["touch"], pet: ["touch"], stroke: ["touch"], kiss: ["touch"],
   read: ["read"], browse: ["read"], sit: ["sit"], rest: ["sit"], lounge: ["sit"], sleep: ["sleep"], nap: ["sleep"], lie: ["sit"],
   search: ["search"], rummage: ["search"], check: ["search"], open: ["search", "knock"], loot: ["search"], ransack: ["search"], raid: ["search"],
+  peer: ["peer"], gaze: ["peer"], lean: ["peer"], listen: ["listen"], eavesdrop: ["listen"], walk: ["balance"], balance: ["balance"], swing: ["swing"], slide: ["slide"],
+  pray: ["pray"], mourn: ["pray"], honor: ["pray"], honour: ["pray"], warm: ["warm"], lift: ["lift"], raise: ["lift"], heave: ["lift"], pull: ["lift"], add: ["add"],
   feed: ["feed"], pry: ["pry"], prise: ["pry"], jimmy: ["pry"], force: ["pry"],
 };
 
-interface Act { s: AreaState; me: Entity; sc: Scenery; key: string; the: string; kind: Kind; now: number; realNow: number; out: Out; tool?: Entity; word: string; run: Hooks["run"] }
+export interface Act { s: AreaState; me: Entity; sc: Scenery; key: string; the: string; kind: Kind; now: number; realNow: number; out: Out; tool?: Entity; word: string; run: Hooks["run"] }
 
 export interface Hooks {
   /** Tied up, out cold, or in a fight: said instead. */
@@ -111,25 +135,43 @@ const ACTS: Partial<Record<Kind, Partial<Record<Verb, (a: Act) => Out | undefine
   bikes: { strip: stripBikes },
   instrument: { play },
   lamp: { light: lightLamp, douse: snuffLamp },
-  hearth: { light: lightHearth },
+  hearth: { light: lightHearth, warm: warmHands },
   statue: { touch: touchStatue, climb },
   machine: { kick: kickMachine, shake: kickMachine, smash: kickMachine, search: kickMachine },
   books: { read: readBooks, pick: takeBook },
   seat: { sit: sitDown, sleep: sleepIn, search: searchCushions, breakup: breakUp },
   works: { strip: stripWorks },
-  glass: { smash: smashGlass, kick: smashGlass, knock },
-  door: { knock, kick: knock },
+  glass: { smash: smashGlass, kick: smashGlass, knock, peer: leanOver },
+  door: { knock, kick: knock, listen: listenAt },
   climbable: { climb },
   wood: { breakup: breakUp },
   building: { knock, smash: smashGlass, kick: smashGlass },
+  dock: { search: openDock, pry: openDock, lift: openDock, kick: (a) => tell(a, "It booms like a drum. Nobody comes."), climb },
+  rack: { search: searchRack, pick: searchRack },
+  counter: { search: searchCounter },
+  tap: { drink: drinkTap, kick: bang, knock: bang },
+  station: { search: searchStation, pry: searchStation, siphon: (a) => tell(a, "You feed the hose down and suck. Air, and a taste you'll have all day. The tanks are dry."), climb },
+  rails: { listen: listenAt, balance: walkRail },
+  ledge: { peer: leanOver },
+  chandelier: { swing: swingOn, climb: swingOn, lift: (a) => bringDown(a), smash: (a) => bringDown(a), shake: (a) => tell(a, "It chimes, and lets down a little dust.") },
+  stairs: { slide: slideDown },
+  grave: { pray: payRespects, touch: payRespects },
+  offering: { pick: robOfferings, search: robOfferings, pray: payRespects },
+  records: { pick: takeRecord, search: takeRecord },
+  blaze: { warm: warmHands, sit: warmHands },
+  cart: { search: searchCart, pry: searchCart, knock, climb },
+  chest: { search: searchChest, pry: searchChest },
+  shelter: { sit: sitDown, sleep: sleepIn, listen: listenAt },
+  sign: { pick: takeSign, pry: takeSign, strip: takeSign, climb },
+  marks: { add: addMark },
 };
 
 /** Part of something bigger: "smash window" on a street with a house and a van, "honk horn". */
 const PARTS: Record<string, Kind[]> = {
   window: ["glass", "building", "vehicle"], windows: ["glass", "building", "vehicle"], glass: ["glass", "vehicle", "building"], pane: ["glass", "building"],
-  windshield: ["vehicle"], windscreen: ["vehicle"], horn: ["vehicle"], fuel: ["vehicle"], gas: ["vehicle"], diesel: ["vehicle"], tank: ["vehicle"], hood: ["vehicle"], trunk: ["vehicle"], glovebox: ["vehicle"],
-  door: ["door", "building"], doors: ["door", "building"], coins: ["water"], cushions: ["seat"], fruit: ["fruit"], tree: ["tree", "fruit"], eggs: ["coop"], honey: ["hive"], music: ["instrument"], book: ["books"], fire: ["hearth"],
-  machine: ["machine"], wire: ["works"], wires: ["works"], parts: ["works", "vehicle"],
+  windshield: ["vehicle"], windscreen: ["vehicle"], horn: ["vehicle"], fuel: ["vehicle", "station"], gas: ["vehicle", "station"], diesel: ["vehicle"], tank: ["vehicle"], hood: ["vehicle"], trunk: ["vehicle"], glovebox: ["vehicle"],
+  door: ["door", "building", "dock"], doors: ["door", "building", "dock"], coins: ["water"], cushions: ["seat"], fruit: ["fruit"], tree: ["tree", "fruit"], eggs: ["coop"], honey: ["hive"], music: ["instrument"], book: ["books"], fire: ["hearth"],
+  sign: ["sign"], beer: ["tap"], brew: ["tap"], machine: ["machine"], wire: ["works"], wires: ["works"], parts: ["works", "vehicle"],
 };
 
 function kindsOf(sc: Scenery, query: string): Kind[] {
@@ -153,8 +195,13 @@ function hash(text: string): number {
 export function affordance(s: AreaState, me: Entity, line: string, now: number, realNow: number, hooks: Hooks): Out | undefined {
   const discovery = discover(s, me, line, now, realNow, hooks);
   if (discovery) return discovery;
+  const passing = pastime(s, me, line, now, realNow, hooks);
+  if (passing) return passing;
   const words = line.trim().toLowerCase().replace(/[.!?]+$/, "")
-    .replace(/^(?:put out|blow out|snuff out|turn off|switch off)\b/, "douse").replace(/^(?:turn on|switch on)\b/, "light").split(/\s+/);
+    .replace(/^(?:put out|blow out|snuff out|turn off|switch off)\b/, "douse").replace(/^(?:turn on|switch on)\b/, "light")
+    .replace(/^(?:look|peer|lean|gaze|stare) (?:out over|out from|out of|out|over|off|down from|down)\b/, "peer").replace(/^(?:put|press) (?:my |your |an )?ear (?:to|against|on)\b/, "listen")
+    .replace(/^pay (?:my )?respects (?:to|at)\b/, "pray").replace(/^warm (?:my hands|my feet|up|myself)(?: (?:at|by|on|over|near|with))?\b/, "warm").replace(/^(?:tear|bring|pull|cut) down\b/, "smash")
+    .replace(/^add (?:a |one |another |my )?(?:mark|tally|line|stroke)(?: (?:to|on|with))?\b/, "add").split(/\s+/);
   const w = words[0]!;
   let rest = words.slice(1).join(" ");
   const wish = /^(?:throw|toss|drop|flip|put|chuck)\s+(?:a |one |my )?(?:coins?|dollars?|bucks?|penny|bills?|money)\s+(?:in|into|at|to)\s+(?:the\s+)?(.+)$/.exec(words.join(" "));
@@ -171,6 +218,14 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
     return begin(s, me, hooks, () => (/wish/.test(words.join(" ")) ? tossCoin(a) : wash(a)));
   }
   const into = /^(?:in|into|inside)\b/.test(rest);
+  // "warm my hands", "pray": so does the fire, or the shrine.
+  const bare = /^(?:pray|pay (?:my )?respects)$/.test(words.join(" ")) ? "pray" : /^warm(?: (?:(?:my |your )?(?:hands|feet)|up|myself))?$/.test(line.trim().toLowerCase()) ? "warm" : undefined;
+  if (bare) {
+    for (const x of s.area.scenery ?? []) {
+      const k = x.talk?.length || authored(s, me, x, bare) ? undefined : kindsOf(x, "").find((n) => ACTS[n]?.[bare] && n !== "hearth");
+      if (k) return begin(s, me, hooks, () => ACTS[k]![bare]!(act(s, me, x, k, now, realNow, "", hooks)) ?? new Out());
+    }
+  }
   const verbs = into && /^(?:get|hop|jump|crawl)$/.test(w) ? VERB_WORDS.climb : Object.hasOwn(VERB_WORDS, w) ? VERB_WORDS[w] : undefined;
   if (!verbs || !rest) return undefined;
   let tool: Entity | undefined;
@@ -182,7 +237,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
   }
   // "take coins from the fountain", "siphon fuel from van": the part, then the thing.
   const from = /^(?:some |the |a )?(\w+)\s+(?:from|out of|off|of|on|in)\s+(?:the |a )?(.+)$/.exec(rest);
-  rest = rest.replace(/^(?:(?:at|on|in|inside|into|the|a|an|from|through|under|behind|up|down|some|over|open|of|to)\s+)+/, "").replace(/\s+(?:open|up|down)$/, "").trim();
+  rest = rest.replace(/^(?:(?:at|by|along|across|on|in|inside|into|the|a|an|from|through|under|behind|up|down|some|over|open|of|to)\s+)+/, "").replace(/\s+(?:open|up|down)$/, "").trim();
   if (!rest) return undefined;
   const target = from ? from[2]! : rest;
   const part = from ? from[1]! : undefined;
@@ -229,7 +284,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
 
 /** What discoveries.ts shares with this file. */
 export const affordanceTools = {
-  bestScenery, hash,
+  bestScenery, hash, kinds: (sc: Scenery, q: string) => kindsOf(sc, q),
   isBikes: (sc: Scenery) => (kindsOf(sc, "").includes("bikes") || sc.name === "the bicycle shop") && !sc.talk?.length,
   isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
@@ -274,12 +329,12 @@ function begin(s: AreaState, me: Entity, hooks: Hooks, go: () => Out): Out {
 
 // ---------- Shared pieces ----------
 
-function tell(a: Act, text: string): Out { return a.out.to(a.me.id, text); }
-function room(a: Act, text: string): void { a.out.room(text, a.me.id); }
-function pickLine(a: Act, id: string, lines: string[]): string { return varyLine(a.s, a.me, `aff:${id}`, lines); }
+export function tell(a: Act, text: string): Out { return a.out.to(a.me.id, text); }
+export function room(a: Act, text: string): void { a.out.room(text, a.me.id); }
+export function pickLine(a: Act, id: string, lines: string[]): string { return varyLine(a.s, a.me, `aff:${id}`, lines); }
 
 /** Spend the effort, or say you can't. */
-function effort(a: Act, n: number): boolean {
+export function effort(a: Act, n: number): boolean {
   if ((a.me.needs?.energy ?? 100) < n) { tell(a, "You haven't the strength for that right now."); return false; }
   if (a.me.needs) a.me.needs.energy = Math.max(0, (a.me.needs.energy ?? 100) - n);
   if (a.me.conditions?.resting) delete a.me.conditions.resting;
@@ -288,23 +343,23 @@ function effort(a: Act, n: number): boolean {
   return true;
 }
 
-function did(a: Act, what: string): void {
+export function did(a: Act, what: string): void {
   a.out.event({ type: "use", at: a.now, actor: a.me.id, text: `${a.me.name} ${what}`, data: { scenery: a.key, affordance: a.kind } });
 }
 
-function trace(a: Act, what: string, hours: number, more: Partial<Trace> = {}): Trace {
+export function trace(a: Act, what: string, hours: number, more: Partial<Trace> = {}): Trace {
   return leaveTrace(a.s, a.key, what, { at: a.now, until: a.now + hours * HOUR, by: a.me.name, ...more });
 }
-const had = (a: Act, what: string) => traceOf(a.s, a.key, what, a.now);
+export const had = (a: Act, what: string) => traceOf(a.s, a.key, what, a.now);
 
-function check(a: Act, stat: "str" | "agi" | "wits" | "end", skill: Skill, dc: number): boolean {
+export function check(a: Act, stat: "str" | "agi" | "wits" | "end", skill: Skill, dc: number): boolean {
   const ok = a.s.rng.die(20) + mod(a.me.stats?.[stat] ?? 10) + skillBonus(a.s, a.me, skill) + a.s.groupmatesHere(a.me).length >= dc;
   practice(a.s, a.me, skill, a.now, a.out, ok);
   return ok;
 }
 
 /** A knock or a cut. Never the end of anybody. */
-function hurt(a: Act, n: number): void {
+export function hurt(a: Act, n: number): void {
   if (!a.me.stats) return;
   const lost = Math.min(n, Math.max(0, a.me.stats.hp - 1));
   a.me.stats.hp -= lost;
@@ -312,7 +367,7 @@ function hurt(a: Act, n: number): void {
   if (lost) a.out.to(a.me.id, mk("bad", `HP -${lost}.`));
 }
 
-function noise(a: Act, kind: Extract<HostRequest, { type: "noise" }>["kind"], word: string): void {
+export function noise(a: Act, kind: Extract<HostRequest, { type: "noise" }>["kind"], word: string): void {
   const areas = [...new Set(a.s.area.exits.map((x) => x.to))];
   const last = a.s.interactionClock.din;
   if (areas.length && (last === undefined || a.now - last >= MINUTE)) {
@@ -322,7 +377,7 @@ function noise(a: Act, kind: Extract<HostRequest, { type: "noise" }>["kind"], wo
   a.out.merge(reactToNoise(a.s, a.me, a.now, a.realNow, word));
 }
 
-function found(a: Act, items: [string, number][], title: string): void {
+export function found(a: Act, items: [string, number][], title: string): void {
   const got = items.map(([id, qty]) => {
     const e = a.s.spawn(id, { area: a.s.area.id }, a.now);
     if (e.item?.qty !== undefined) e.item.qty = qty;
@@ -332,7 +387,7 @@ function found(a: Act, items: [string, number][], title: string): void {
 }
 
 /** People who live here don't like their things being broken or taken. Returns true if someone minded. */
-function minded(a: Act, what: string, said: string[], delta = -8): boolean {
+export function minded(a: Act, what: string, said: string[], delta = -8): boolean {
   const who = a.s.here().find((e) => e.npc && e.kind === "npc" && isAlive(e) && isAwake(e, a.now) && !e.conditions?.bound
     && ["peaceful", "honorable", "pragmatic"].includes(moralsOf(e)) && e.npc.temper !== "aggressive" && attitudeOf(e, a.me) !== "friendly" && canSee(a.s, e, a.me, a.now));
   if (!who) return false;
@@ -340,16 +395,16 @@ function minded(a: Act, what: string, said: string[], delta = -8): boolean {
   a.out.room(`${capitalize(who.name)} ${varyLine(a.s, who, "minded", said)}`);
   return true;
 }
-const OBJECT = ['looks up sharply. "That\'s not yours."', 'stares until you feel it. "We share here. We ask first."', 'shakes their head. "I saw that."'];
+export const OBJECT = ['looks up sharply. "That\'s not yours."', 'stares until you feel it. "We share here. We ask first."', 'shakes their head. "I saw that."'];
 
 /** Looked-after places stay in one piece. */
-function keptUp(a: Act): boolean {
+export function keptUp(a: Act): boolean {
   if (!a.s.area.safe) return false;
   tell(a, pickLine(a, "safe", ["People look after this place. You think better of it.", "Too many eyes on you, and they all live here.", "You'd have to explain that to everyone here. You leave it be."]));
   return true;
 }
 
-const dark = (a: Act) => { if (lightHere(a.s, a.now)) return false; tell(a, "You fumble about in the dark and give up."); return true; };
+export const dark = (a: Act) => { if (lightHere(a.s, a.now)) return false; tell(a, "You fumble about in the dark and give up."); return true; };
 
 // ---------- Vehicles ----------
 
@@ -706,6 +761,14 @@ export function seenFromAfar(s: AreaState, now: number): string | undefined {
   if (animals) bits.push(animals === 1 ? "an animal" : "animals");
   if (campfireHere(s)) bits.push("a thread of smoke");
   return bits.length ? bits.join(", ") : undefined;
+}
+
+/** What carries through a door or along a rail: anybody not taking care to be quiet. */
+export function heardFromAfar(s: AreaState, now: number): string | undefined {
+  const out = s.here().filter((e) => (e.kind === "player" ? e.player?.online : e.kind === "npc") && isAlive(e) && isAwake(e, now) && !e.concealment);
+  const people = out.filter((e) => e.kind === "player" || !["prey", "predator", "livestock"].includes(e.npc?.role ?? "")).length;
+  if (s.fire && s.fire.until > now) return "crackling";
+  return people > 1 ? "voices" : people ? "footsteps" : out.length ? "something with claws" : undefined;
 }
 
 // ---------- Fire and light ----------

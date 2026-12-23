@@ -130,6 +130,11 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Steel frame, one gear, a bell, and a sticker that says KEEP PORTLAND something. The rest has peeled off.",
     item: { weight: 9, value: 30 }, attrs: { big: true, tags: ["wheels"] },
   },
+  street_sign: {
+    kind: "item", name: "a green street sign", keywords: ["sign", "street sign"],
+    desc: "White letters on green, a little bent where it came off its bracket. It would look good on a wall.",
+    item: { weight: 1.5, value: 2 }, attrs: { tags: ["material"] },
+  },
   book: {
     kind: "item", name: "a paperback book", keywords: ["book", "paperback"],
     desc: "Soft with damp and handling. There's room in the margins.",
