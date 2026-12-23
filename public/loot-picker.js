@@ -46,7 +46,8 @@ export function mountLootPicker(root, send) {
       const focusedId = checks.find(check => check === document.activeElement)?.value;
       key = nextKey; root.replaceChildren(); buttons = []; checks = [];
       const heading = document.createElement("h2"); heading.id = "lootTitle"; heading.textContent = view.title; root.append(heading);
-      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity}`; root.append(capacity);
+      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity}`; if (view.items.length > 1) root.append(capacity);
+      const lone = view.items.length === 1; // one thing: take it or leave it, nothing to tick
       const list = document.createElement("div"); list.className = "loot-items";
       for (const item of view.items) {
         const label = document.createElement("label"); label.className = "loot-item";
@@ -55,12 +56,13 @@ export function mountLootPicker(root, send) {
         checks.push(check);
         const text = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
         name.textContent = item.name; detail.textContent = `${item.source} · ${item.weight} weight — ${item.description}`;
-        text.append(name, detail); label.append(check, icon(item.icon), text); list.append(label);
+        text.append(name, detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
       }
       root.append(list);
-      summary = document.createElement("p"); summary.setAttribute("aria-live", "polite"); root.append(summary);
+      summary = undefined;
+      if (!lone) { summary = document.createElement("p"); summary.setAttribute("aria-live", "polite"); root.append(summary); }
       const actions = document.createElement("div"); actions.className = "loot-actions";
-      for (const [mode, title] of [["selected", "Take selected"], ["all", "Take all"], ["none", state.leaveLabel()]]) {
+      for (const [mode, title] of [...(lone ? [["all", "Take"]] : [["selected", "Take selected"], ["all", "Take all"]]), ["none", state.leaveLabel()]]) {
         const button = document.createElement("button"); button.type = "button"; button.textContent = title;
         button.addEventListener("click", () => {
           const action = state.command(mode); renderControls();

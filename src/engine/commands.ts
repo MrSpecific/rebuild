@@ -17,7 +17,7 @@ import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, curre
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
-import { packOrder, stackKey, stackedNames } from "./stacks";
+import { packOrder, stackKey, stackName, stackedNames } from "./stacks";
 import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from "./listing";
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
@@ -106,8 +106,9 @@ const ASK_TTL_MS = 120_000;
 function ask(me: Entity, verb: string, question: string, tried = "", options: string[] = []): Out {
   (me.attrs ??= {}).pending = { verb, at: 0 }; // stamped with real time by runCommand
   const miss = tried.trim() ? `You don't see "${tried.trim()}" here. ` : "";
-  const here = options.length ? `\n${mk("sys", `Here: ${[...new Set(options)].join(", ")}.`)}` : "";
-  return new Out().to(me.id, `${miss}${question}${here}`);
+  const choices = [...new Set(options)].slice(0, 9);
+  if (choices.length) return new Out().to(me.id, showMenu(me, { title: `${miss}${question}`, options: choices.map((name) => ({ label: name, cmd: `${verb} ${name}` })), hint: "" }));
+  return new Out().to(me.id, `${miss}${question}`);
 }
 
 /** Names of the candidates, for "who's here" hints on a miss. */
@@ -139,6 +140,9 @@ function targetWords(args: string): { self: boolean; q: string } {
   return { self: false, q };
 }
 
+/** A body: nobody means to pick it up along with everything else. */
+const isRemains = (e: Entity) => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
+
 /** Things a player can see in the room (not themselves). */
 function visible(s: AreaState, me: Entity): Entity[] {
   return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now) && !cacheHiddenFrom(s, me, e));
@@ -169,11 +173,14 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
   return bits.length ? ` (${bits.join(", ")})` : "";
 }
 
-export function describeRoom(s: AreaState, me: Entity, now: number): string {
+export function describeRoom(s: AreaState, me: Entity, now: number, arriving = me.attrs?.transitAt !== undefined): string {
   const a = s.area;
+  // Walking down a street, the sky is only worth a line when it isn't the one you just read.
+  const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined, sky: Record<string, string> = {};
+  const fresh = (what: string, text: string) => { sky[what] = text; return read?.[what] !== text; };
   const lit = lightHere(s, now);
   const lines = [mk("title", a.name), lit ? mk("desc", a.desc) : mk("desc", "It's dark. You can make out the ways out, and not much else. A light would help.")];
-  if (a.outdoor) lines.push(dayCycle(now).text);
+  if (a.outdoor && fresh("light", dayCycle(now).text)) lines.push(dayCycle(now).text);
   if (lit) {
     for (const sc of a.scenery ?? []) {
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
@@ -185,9 +192,10 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
     const written = writingNote(s);
     if (written) lines.push(mk("desc", written));
   } else for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note)); // no light needed for that
-  if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
+  if (a.outdoor && s.weather && fresh("weather", s.weather.condition)) lines.push(mk("weather", weatherLine(s)));
   const lying = groundLine(s);
-  if (lying) lines.push(mk("weather", lying));
+  if (lying && fresh("ground", lying)) lines.push(mk("weather", lying));
+  if (a.outdoor) (me.attrs ??= {}).skyRead = sky;
   const exits = knownExits(s, me).map((x) => {
     const where = s.neighbourNames[x.to];
     const notes = exitNotes(s, me, x);
@@ -332,7 +340,7 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
     const d = byDir(DIRS[q]);
     if (d) return d;
     if (DIRS[q]) return `You can't go ${DIRS[q]} from here. Exits: ${exitList(s, me)}.`;
-    return named(q) ?? `You don't see a way to "${q}". Exits: ${exitList(s, me)}.`;
+    return named(q) ?? (verb === "climb" && !q.includes(" ") ? `There's no ${q} here to climb.` : `You don't see a way to "${q}". Exits: ${exitList(s, me)}.`);
   }
   switch (verb) {
     case "leave": case "exit": case "outside":
@@ -533,7 +541,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
       (e.attrs ??= {}).backDir = OPPOSITE[fromDir];
       s.touch(e);
     }
-    out.to(e.id, describeRoom(s, e, now));
+    out.to(e.id, describeRoom(s, e, now, true));
   }
   return out;
 }
@@ -1411,7 +1419,9 @@ const fish: Handler = (s, me, _a, { now }) => {
 };
 
 const loot: Handler = (s, me, args, ctx) => {
-  const source = s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
+  // Plain 'loot' goes to a body that still has something on it.
+  const bodies = args.trim() ? [] : visible(s, me).filter((e) => isRemains(e) && s.contents(e.id).length);
+  const source = bodies[0] ?? s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
   if (!source) return say("You don't see that here.", me);
   if (source.container?.closed) return say(`${capitalize(source.name)} is closed. Open it first.`, me);
   if (source.container && stashLock(source, me)) return say(stashLock(source, me)!, me);
@@ -1601,7 +1611,7 @@ const take: Handler = (s, me, args, ctx, verb) => {
     // 'take all' means the finds you're choosing from and whatever else is lying here.
     const offered = new Set(me.player.lootOffer.choices.map((c) => c.id));
     const out = collect(s, me, args, ctx, "collect");
-    if (args.trim().toLowerCase() === "all") for (const i of visible(s, me).filter((e) => e.kind === "item" && !e.fixed && !offered.has(e.id))) takeOne(s, me, i, undefined, out, ctx.now);
+    if (args.trim().toLowerCase() === "all") for (const i of visible(s, me).filter((e) => e.kind === "item" && !e.fixed && !isRemains(e) && !offered.has(e.id))) takeOne(s, me, i, undefined, out, ctx.now);
     return out;
   }
   const { now } = ctx;
@@ -1628,7 +1638,7 @@ const take: Handler = (s, me, args, ctx, verb) => {
   }
   const allOf = /^all\s+(.+)$/.exec(what);
   if (what === "all" || allOf) {
-    const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed);
+    const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed && (allOf || !isRemains(e)));
     if (!items.length) return say("There's nothing to take.", me);
     const taken = items.length > 1 ? [] as string[] : undefined;
     for (const i of items) takeOne(s, me, i, from, out, now, taken);
@@ -2002,7 +2012,16 @@ function useMedicine(s: AreaState, me: Entity, item: Entity, now: number): Out {
   return out;
 }
 
-const eat: Handler = (s, me, args, { now }, verb) => {
+const eat: Handler = (s, me, args, ctx, verb) => {
+  const { now } = ctx;
+  if (!args.trim()) {
+    // Just 'eat': the one thing you have, or a choice.
+    const have = packOrder(carriedBy(s, me).filter((x) => x.food && !x.medicine && portionCount(x) && (wareKind(x.template, x) === "food") === (verb !== "drink")));
+    const names = [...new Set(have.map(stackName))];
+    if (names.length === 1) return eat(s, me, `#${have[0]!.id}`, ctx, verb);
+    if (names.length) return ask(me, verb ?? "eat", `${capitalize(verb ?? "eat")} what?`, "", names);
+    return say(`You have nothing to ${verb ?? "eat"}.`, me);
+  }
   const i = s.find(args.trim(), carriedBy(s, me));
   if (!i) return say(`You don't have that to ${verb}.`, me);
   if (i.medicine) return verb === "drink" ? say("Use that medicine with 'use <name>'.", me) : useMedicine(s, me, i, now);
@@ -2577,7 +2596,8 @@ const talk: Handler = (s, me, args, ctx) => {
       s.touch(me);
       return say(`${capitalize(sc.name)} says: ${varyLine(s, me, `talk:${s.area.id}:${sc.name}`, sc.talk ?? [])}`, me);
     }
-    const talkable = [...namesOf(people.filter((p) => isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
+    const talkable = [...namesOf(people.filter((p) => isPerson(p) && isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
+    if (!target && talkable.length === 1) return talk(s, me, talkable[0]!, ctx, "talk");
     return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", target, talkable);
   }
   if (!isAwake(t, now) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
@@ -3172,7 +3192,7 @@ function helpCmd(me: Entity, args: string): Out {
   const words = [...HELP_TOPICS.map((x) => x.id), ...HELP_TOPICS.flatMap((x) => x.entries.flatMap(entryWords))];
   const near = [...new Set(words)].map((w) => ({ w, d: editDistance(word, w) })).filter((x) => x.d <= Math.max(1, Math.floor(word.length / 3))).sort((a, b) => a.d - b.d).slice(0, 4);
   if (near.length) return new Out().to(me.id, showMenu(me, { title: `No help on "${q}". Did you mean:`, options: near.map((n) => ({ label: `help ${n.w}`, cmd: `help ${n.w}` })) }));
-  return say(`No help on "${q}". ${helpOverview()}`, me);
+  return say(`No help on "${q}".\n${helpOverview()}`, me);
 }
 
 // ---------- Fire ----------
@@ -3530,7 +3550,7 @@ export const COMMANDS: Record<string, Handler> = {
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
-  talk, ask: talk, accept, quests, quest: quests, journal: quests,
+  talk, ask: talk, accept, quests, quest: quests, journal: quests, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
   map: mapCmd, exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
@@ -3989,7 +4009,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const lower = input.toLowerCase();
     if (["cancel", "nevermind", "never mind", "nvm", "stop", "abort"].includes(lower)) return say("Okay, never mind.", me);
     const first = lower.split(/\s+/)[0]!;
-    const isCommand = !!COMMANDS[first] || !!DIRS[first] || ["help", "?", "commands", "who", "news"].includes(first) || /^['":@]/.test(input);
+    const isCommand = !!COMMANDS[first] || !!DIRS[first] || ["help", "?", "commands", "who", "news"].includes(first) || (Object.hasOwn(SOCIALS, first) && lower === first) || /^['":@]/.test(input);
     const fresh = ctx.realNow - pending.at < ASK_TTL_MS;
     // An answer, not a new command (self words like "me" always count as an answer).
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;

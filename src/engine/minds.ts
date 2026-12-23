@@ -339,10 +339,11 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
     }
     case "eat": {
       if (seen.food) {
+        const drinks = !!seen.food.food && (seen.food.food.drink || !seen.food.food.nutrition);
         consumePortions(state, seen.food);
         m.hunger = 0;
         feel(state, npc, cfg.moodEat, `ate ${seen.food.name}`, now);
-        out.room(`${name} eats ${seen.food.name}.`);
+        out.room(`${name} ${drinks ? "drinks" : "eats"} ${seen.food.name}.`);
         out.event({ type: "eat", at: now, actor: npc.id, text: `${npc.name} ate ${seen.food.name}` });
       } else if (["prey", "livestock"].includes(npc.npc?.role ?? "")) {
         m.hunger = 0;

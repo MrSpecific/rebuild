@@ -61,6 +61,7 @@ export function wareKind(id: string | undefined, thing: Thing | undefined = id ?
   const chosen = thing.attrs?.category ?? (id && TEMPLATES[id]?.attrs?.category);
   if (typeof chosen === "string" && KIND_IDS.has(chosen)) return chosen as WareKind;
   if (id && PLACED[id]) return PLACED[id]!;
+  if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "other";
   const caps = capsFor(id, thing);
   const any = (...list: Capability[]) => list.some((c) => caps.has(c));
   if ((id && AMMO.has(id)) || caps.has("ammo")) return "ammo";
@@ -88,6 +89,7 @@ export function wareIcon(id: string | undefined, thing: Thing | undefined = id ?
   if (!thing) return base;
   const caps = capsFor(id, thing);
   const has = (c: Capability) => caps.has(c);
+  if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "skull";
   if (kind !== "ammo" && has("currency")) return "coin";
   if (kind === "weapons") {
     if (thing.weapon?.ammo) return thing.weapon.ammo.startsWith("ammo_") ? "gun" : "bow";

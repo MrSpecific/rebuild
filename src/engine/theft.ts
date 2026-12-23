@@ -201,7 +201,7 @@ function caught(s: AreaState, me: Entity, mark: Entity, now: number, worth: numb
   if (!s.area.safe && (response === "retaliate" || response === "lethal") && mark.npc?.role !== "trader") {
     (mark.attrs ??= {}).target = me.id;
     out.room(`${capitalize(mark.name)} means to have it out of ${me.name}'s hide.`);
-  } else out.room(`"${varyLine(s, mark, "theft-said", ["Thief!", "Hands where I can see them.", "Get away from my things."])}" says ${mark.name}.`);
+  } else out.room(`${capitalize(mark.name)}: "${varyLine(s, mark, "theft-said", ["Thief!", "Hands where I can see them.", "Get away from my things."])}"`);
   return out;
 }
 

@@ -85,7 +85,8 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   feel(s, npc, -12, `threatened by ${by.name}`, now);
   if (fresh && moralsOf(npc) !== "feral") {
     const reaction = { flee: "looks for a way to escape", guard: "raises a guard, refusing to strike back", retaliate: "squares up to stop the attack", lethal: "swears to kill their attacker" }[kind];
-    out.room(`${capitalize(npc.name)} turns angry with ${by.name} and ${reaction}.`);
+    out.to(by.id, `${capitalize(npc.name)} turns angry with you and ${reaction.replace("their attacker", "you")}.`);
+    out.room(`${capitalize(npc.name)} turns angry with ${by.name} and ${reaction}.`, by.id);
   }
   if (fresh && by.kind === "player") {
     const kind = deedKindFor(npc, !!entry.theyStarted);

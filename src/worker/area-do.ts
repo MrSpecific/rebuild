@@ -535,9 +535,10 @@ export class AreaDO extends DurableObject<Env> {
       });
     } else if (p.player?.online) {
       // Arriving from another area: already announced, just show the room.
+      // transitAt is still set while the room is described, so it leaves out a sky they've just read.
+      out = handle(s, id, "look", { now, realNow: Date.now() });
       delete p.attrs?.transitAt;
       s.touch(p);
-      out = handle(s, id, "look", { now, realNow: Date.now() });
       const w = welcome(s, id, now);
       out.messages.push(...w.messages);
       out.events.push(...w.events);
@@ -701,8 +702,10 @@ export class AreaDO extends DurableObject<Env> {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
     }
+    const sky = root.attrs?.skyRead;
     const out = arrive(s, root.id, gameNow(s.config), dir, how, by);
-    // The arriving player sees the room on connect; don't send it twice.
+    // The arriving player sees the room on connect; don't send it twice, or count this sky as read.
+    if (root.player && root.attrs) root.attrs.skyRead = sky;
     out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
     await this.process(out);
   }

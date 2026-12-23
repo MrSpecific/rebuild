@@ -58,13 +58,13 @@ export function beyond(s: AreaState, me: Entity, line: string, said: Out, asked:
   if (said.host.length || said.events.length || said.transfers.length || !said.messages.length) return said;
   if (said.messages.some((m) => m.to.length !== 1 || m.to[0] !== me.id)) return said;
   const text = said.messages.map((m) => plain(m.text)).join("\n");
-  // A numbered choice is a better answer than a guess.
-  if (/^\s*1\)/m.test(text)) return said;
+  // A numbered choice is a better answer than a guess, unless it only asks "whom?" of a line that said more.
+  if (/^\s*1\)/m.test(text) && !me.attrs?.pending) return said;
   const verb = line.trim().toLowerCase().split(/\s+/)[0] ?? "";
   const unknown = text.startsWith("I don't know '") && REAL_VERBS.has(verb) && line.trim().includes(" ");
   if (!unknown && !(NOT_UNDERSTOOD.test(text) && elaborate(line))) return said;
   // The command may have asked "whom?"; their next line isn't an answer to that.
-  if (!asked && me.attrs?.pending) { delete me.attrs.pending; s.touch(me); }
+  if (!asked && me.attrs?.pending) { delete me.attrs.pending; delete me.attrs.menu; s.touch(me); }
   const out = new Out();
   out.host.push({ type: "gm", player: me.name, text: line.trim(), attempt: true, fallback: said.messages.map((m) => m.text).join("\n") });
   return out;
