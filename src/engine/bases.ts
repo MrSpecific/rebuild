@@ -23,6 +23,7 @@
  */
 import { conditions } from "./conditions";
 import { MAX_BOOKMARKS, bookmarksOf } from "./bookmarks";
+import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { toolsFor } from "./interact";
 import { t as mk } from "./markup";
@@ -134,6 +135,35 @@ function ownerName(c: Entity): string {
   return (c.attrs?.ownerName as string | undefined) ?? c.container?.owner ?? "someone";
 }
 
+const pvpKey = (name: string) => `pvp:${name.toLowerCase()}`;
+
+/** Keep the world's note of whether this player has PvP on: their stashes may be far from where they are. */
+export function notePvp(s: AreaState, p: Entity, out: Out): void {
+  const on = !!p.player?.pvp;
+  if (!!s.worldFlags[pvpKey(p.name)] === on) return;
+  s.worldFlags[pvpKey(p.name)] = on;
+  out.host.push({ type: "flag", key: pvpKey(p.name), value: on, areas: basesOf(s, p).flatMap((b) => b.rooms).filter((r) => r !== s.area.id) });
+}
+
+/** Whoever put the lock on. For a party's stash it's the member who claimed it. */
+function lockedBy(c: Entity): string | undefined {
+  return (c.attrs?.claimedBy ?? c.container?.owner ?? c.attrs?.by) as string | undefined;
+}
+
+/**
+ * Why this person may not break into somebody's locked stash, if they may not. The same rules as
+ * fighting and stealing: PvP on for both, and never on safe ground. The owner may well be offline.
+ */
+export function breakInProblem(s: AreaState, me: Entity, c: Entity): string | undefined {
+  if (!stashLock(c, me)) return undefined;
+  if (s.area.safe) return "This is a safe place. Other people's things stay shut here.";
+  if (!me.player?.pvp) return "You haven't opted into PvP, and breaking into other players' stashes counts.";
+  const who = lockedBy(c);
+  const here = who ? s.playerByName(who) : undefined;
+  if (here ? here.player?.pvp : who && s.worldFlags[pvpKey(who)]) return undefined;
+  return `${here?.name ?? (c.attrs?.ownerName as string | undefined) ?? (who ? capitalize(who) : "Whoever locked it")} hasn't opted into PvP.`;
+}
+
 /** A line for 'inspect'. */
 export function stashLine(c: Entity, me: Entity): string {
   const k = c.container;
@@ -185,6 +215,7 @@ export function claimStash(s: AreaState, me: Entity, c: Entity, how: string, now
     (c.attrs ??= {}).ownerName = me.name;
     out.to(me.id, `You fit your own lock to ${c.name}. Only you can open it now.`);
   }
+  (c.attrs ??= {}).claimedBy = me.name;
   s.touch(c);
   return out.room(`${me.name} claims ${c.name}.`, me.id)
     .event({ type: "group", at: now, actor: me.id, target: c.id, text: `${me.name} claimed ${c.name}${forParty ? ` for party ${g}` : ""}` });
@@ -199,6 +230,7 @@ export function unclaimStash(s: AreaState, me: Entity, c: Entity): Out {
   if (lock) return out.to(me.id, lock);
   delete k.owner;
   delete k.group;
+  delete c.attrs?.claimedBy;
   s.touch(c);
   return out.to(me.id, `You take the lock off ${c.name}. Anyone can open it now.`);
 }
@@ -208,9 +240,13 @@ export function forceStash(s: AreaState, me: Entity, c: Entity, now: number, inF
   const out = new Out();
   if (!c.container || (!c.container.owner && !c.container.group)) return out.to(me.id, `${capitalize(c.name)} isn't locked.`);
   if (!stashLock(c, me)) return out.to(me.id, `${capitalize(c.name)} is yours to open.`);
+  const problem = breakInProblem(s, me, c);
+  if (problem) return out.to(me.id, problem);
   if (inFight) return out.to(me.id, "Not with a fight on.");
   const tool = toolsFor(s, me, "pry")[0];
   if (!tool) return out.to(me.id, `You'd need something to pry with (a crowbar, a pry bar) to force ${c.name}.`);
+  if (me.player) me.player.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
+  s.touch(me);
   const a = (c.attrs ??= {});
   const hp = (a.lockHp as number | undefined) ?? BASES.stashLockHp;
   const left = hp - Math.max(1, s.rng.die(6) + mod(me.stats?.str ?? 10) + 2);
@@ -224,6 +260,7 @@ export function forceStash(s: AreaState, me: Entity, c: Entity, now: number, inF
   delete c.container.owner;
   delete c.container.group;
   delete a.lockHp;
+  delete a.claimedBy;
   s.touch(c);
   out.to(me.id, mk("good", `The lock on ${c.name} gives with a screech. It's open.`));
   return out.room(mk("bad", `${me.name} breaks the lock on ${c.name}!`), me.id);
@@ -427,6 +464,6 @@ export function lockCache(c: Entity, me: Entity): void {
   if (!c.container) return;
   c.container.owner = me.name.toLowerCase();
   if (me.player?.group) c.container.group = me.player.group;
-  (c.attrs ??= {}).ownerName = me.name;
+  Object.assign((c.attrs ??= {}), { ownerName: me.name, claimedBy: me.name });
 }
 

@@ -160,6 +160,7 @@ describe("stashes", () => {
     const bo = player(s, "Bo");
     const crate = s.spawn("crate", { area: s.area.id }, T0);
     run(s, ana, "claim crate");
+    ana.player!.pvp = bo.player!.pvp = true;
     expect(run(s, bo, "force crate").text).toMatch(/something to pry with/);
     give(s, bo, "crowbar");
     let open = false, tries = 0;
@@ -167,6 +168,31 @@ describe("stashes", () => {
     expect(open).toBe(true);
     expect(tries).toBeGreaterThan(1);
     expect(crate.container?.owner).toBeUndefined();
+  });
+
+  it("breaking into someone's stash, by force or fire, needs PvP on for both, even when they're away", () => {
+    const s = area("pharmacy");
+    const ana = player(s, "Ana");
+    const bo = player(s, "Bo");
+    const crate = s.spawn("crate", { area: s.area.id }, T0);
+    ana.player!.group = "g1";
+    run(s, ana, "claim crate for party");
+    give(s, bo, "crowbar", "lighter");
+    const tries = () => [run(s, bo, "force crate").text, run(s, bo, "burn crate").text];
+    for (const said of tries()) expect(said).toMatch(/You haven't opted into PvP/);
+    run(s, bo, "pvp on");
+    for (const said of tries()) expect(said).toMatch(/Ana hasn't opted into PvP/);
+    // Ana opts in and goes elsewhere: the world still knows.
+    run(s, ana, "pvp on");
+    s.remove(ana.id);
+    s.area = { ...s.area, safe: true };
+    for (const said of tries()) expect(said).toMatch(/safe place/);
+    s.area = { ...s.area, safe: false };
+    expect(run(s, bo, "force crate").text).toMatch(/The lock|gives with/);
+    expect(run(s, bo, "pvp off").text).toMatch(/can't turn PvP off/);
+    s.worldFlags["pvp:ana"] = false;
+    expect(run(s, bo, "force crate").text).toMatch(/hasn't opted/);
+    expect(s.get(crate.id)).toBeDefined();
   });
 
   it("a cache is hidden from everyone else until they find it by searching", () => {

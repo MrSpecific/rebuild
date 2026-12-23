@@ -16,6 +16,7 @@
  *
  * Everything is lazy: elapsed game time is worked out when the area next runs (see sim.advance).
  */
+import { breakInProblem } from "./bases";
 import { HOUR, MINUTE } from "./config";
 import { fireHere, needText, shortName, toolsFor, wear } from "./interact";
 import { t } from "./markup";
@@ -124,6 +125,8 @@ export function burnItem(s: AreaState, me: Entity, it: Entity, now: number): Out
   if (it.kind !== "item") return out.to(me.id, "You can't burn that.");
   if (it.attrs?.torch) return lightTorch(s, me, it, now);
   if (!flammable(it)) return out.to(me.id, `${capitalize(shortName(it))} won't burn.`);
+  const shut = breakInProblem(s, me, it);
+  if (shut) return out.to(me.id, shut);
   const fire = campfireHere(s);
   if (fire && fuelOf(it) > 0) {
     const hours = fuelOf(it) * s.config.fire.fuelHours * 1;

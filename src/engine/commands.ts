@@ -60,7 +60,7 @@ import { questHeld, takeQuest } from "./missions";
 import { storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
-import { baseCommand, cacheHiddenFrom, claimStash, forceStash, stashLine, stashLock, unclaimStash } from "./bases";
+import { baseCommand, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, footing, groundLine } from "./ground";
 import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
@@ -2318,14 +2318,18 @@ const pvp: Handler = (s, me, args, { now }) => {
   if (a === "on") {
     p.pvp = true;
     s.touch(me);
-    return new Out().to(me.id, "PvP is ON. Other PvP players can attack you, and you them. Be careful out there.")
+    const noted = new Out();
+    notePvp(s, me, noted);
+    return noted.to(me.id, "PvP is ON. Other PvP players can attack you, and you them. Be careful out there.")
       .room(`${me.name} looks ready for trouble.`, me.id).event({ type: "pvp", at: now, actor: me.id, text: `${me.name} turned PvP on` });
   }
   if (a === "off") {
     if ((p.hostileUntil ?? 0) > now) return say("You attacked someone recently; you can't turn PvP off yet.", me);
     p.pvp = false;
     s.touch(me);
-    return say("PvP is off. Other players can't attack you.", me);
+    const noted = new Out();
+    notePvp(s, me, noted);
+    return noted.to(me.id, "PvP is off. Other players can't attack you.");
   }
   return say(`PvP is ${p.pvp ? "ON" : "off"}. Use 'pvp on' or 'pvp off'.`, me);
 };

@@ -50,6 +50,10 @@ effect at once. Other areas pick up the change at their next refresh.
 - `force <crate>` pries a locked stash open with a prying tool. Each try does 1d6 + strength
   bonus + 2 against the lock (`BASES.stashLockHp`, 18), so it takes a few goes and everyone
   here sees it. Every try records an attack event with `{ theft: true }`.
+- Breaking into somebody else's stash (forcing it, or burning it) follows the PvP rules: PvP on for both the
+  person doing it and whoever put the lock on, and never on safe ground (`breakInProblem`). For a party's stash,
+  that's the member who claimed it. It works while they're offline: each player's choice is kept in the world
+  flag `pvp:<name>`, set by `pvp on`/`off` and at login. Areas away from their bases can take ten real minutes to hear.
 - **Caches**: `build cache` (a plank and something to dig with) makes a small hidden stash
   (capacity 25), locked to its maker and their party. Anyone else can't see it or find it by
   name until a search turns it up (d20 + wits bonus, +5 searching carefully, against 15). After

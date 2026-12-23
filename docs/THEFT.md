@@ -17,4 +17,4 @@ Code: `src/engine/theft.ts` (rules and numbers, in `THEFT`), `relationships.ts` 
   money up to $20, then not again for 12 game hours by anyone. Each party member standing with them is +3 against
   the thief. They find out ten game minutes later.
 - **Locks:** Lockpicking covers car doors (`pick the lock on the van`) and any scenery check done with lockpicks.
-  Players' own stashes can't be picked; `force` (loud) still works on them as before.
+  Players' own stashes can't be picked, only forced, and that needs PvP on for both (`docs/BASES.md`).

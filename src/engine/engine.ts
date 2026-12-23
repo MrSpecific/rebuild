@@ -20,6 +20,7 @@ import { rememberRecent, retargetAfterDeath } from "./actions";
 import { offerLoot } from "./loot";
 import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
+import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -130,6 +131,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   out.to(p.id, describeRoom(state, p, now));
   const rested = awaySummary(state, p);
   if (rested) out.to(p.id, rested);
+  notePvp(state, p, out);
   out.merge(welcome(state, p.id, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
