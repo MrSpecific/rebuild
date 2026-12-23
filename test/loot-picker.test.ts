@@ -111,6 +111,20 @@ describe("choosing discovered items", () => {
   });
 });
 
+describe("finishing up", () => {
+  it("offers Take none until something is taken, then Done, and starts over with the next find", () => {
+    const { run, view, ground } = setup();
+    ground("knife"); ground("rag"); ground("bandage"); run("get");
+    const label = () => { const c = new LootSelection(); c.connection(true); c.update(view()); return [c.leaveLabel(), c.command("none")?.label]; };
+    expect(label()).toEqual(["Take none", "Take none"]);
+    run("collect 1"); expect(view()!.items).toHaveLength(2);
+    expect(label()).toEqual(["Done", "Done"]);
+    run("collect none"); expect(view()).toBeUndefined();
+    run("get"); expect(label()[0]).toBe("Take none");
+    run("take rag"); expect(label()[0]).toBe("Done"); // typed instead of tapped
+  });
+});
+
 describe("pickup controls", () => {
   const view = (id = "batch") => ({ id, canTake: true, items: [{ id: "first" }, { id: "second" }] });
   it("sends one selected pickup, blocks double taps, and drops stale selections after status updates", () => {

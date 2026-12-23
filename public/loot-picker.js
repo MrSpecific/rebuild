@@ -13,13 +13,15 @@ export class LootSelection {
     if (selected) this.selected.add(id); else this.selected.delete(id);
   }
   blocked(mode) { return !this.connected || !this.fresh || this.busy || !this.view || mode !== "none" && !this.view.canTake; }
+  /** Once something is taken, there's nothing left to refuse: you're done. */
+  leaveLabel() { return this.view?.taken ? "Done" : "Take none"; }
   command(mode) {
     if (this.blocked(mode) || !["all", "none", "selected"].includes(mode)) return;
     const ids = this.view.items.filter(item => this.selected.has(item.id)).map(item => item.id);
     if (mode === "selected" && !ids.length) return;
     this.busy = true;
     return { line: `collect @${this.view.id} ${mode === "selected" ? ids.join(" ") : mode}`,
-      label: mode === "all" ? "Take all offered items" : mode === "none" ? "Take none" : `Take ${ids.length} selected item${ids.length === 1 ? "" : "s"}` };
+      label: mode === "all" ? "Take all offered items" : mode === "none" ? this.leaveLabel() : `Take ${ids.length} selected item${ids.length === 1 ? "" : "s"}` };
   }
 }
 
@@ -58,7 +60,7 @@ export function mountLootPicker(root, send) {
       root.append(list);
       summary = document.createElement("p"); summary.setAttribute("aria-live", "polite"); root.append(summary);
       const actions = document.createElement("div"); actions.className = "loot-actions";
-      for (const [mode, title] of [["selected", "Take selected"], ["all", "Take all"], ["none", "Take none"]]) {
+      for (const [mode, title] of [["selected", "Take selected"], ["all", "Take all"], ["none", state.leaveLabel()]]) {
         const button = document.createElement("button"); button.type = "button"; button.textContent = title;
         button.addEventListener("click", () => {
           const action = state.command(mode); renderControls();

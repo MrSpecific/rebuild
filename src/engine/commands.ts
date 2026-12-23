@@ -1546,6 +1546,8 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
       : `You can't carry ${item.name}; you're loaded down already. Drop something first.`);
     return false;
   }
+  const offer = me.player?.lootOffer;
+  if (offer?.choices.some((c) => c.id === item.id)) offer.taken = true;
   // Merge stackables.
   const stack = item.item?.qty !== undefined ? s.contents(me.id).find((c) => c.template === item.template && c.id !== item.id) : undefined;
   if (stack?.item && item.item) {
@@ -1634,7 +1636,7 @@ const collect: Handler = (s, me, args, ctx) => {
   if (!offer || offer.area !== s.area.id || token && token[1] !== offer.id) return say("Those pickup choices are no longer available. Search or loot again to see what's here.", me);
   if (q === "none") {
     delete me.player!.lootOffer; s.touch(me);
-    return say("You leave the remaining items where they are.", me);
+    return say(offer.taken ? "You leave the rest." : "You leave the remaining items where they are.", me);
   }
   const choices = q === "all" ? offer.choices : q.split(/[\s,]+/).map(part => token ? offer.choices.find(c => c.id === part) : offer.choices[Number(part) - 1]);
   if (!choices.length || choices.some(c => !c)) return say("Choose item numbers, like 'collect 1, 3', or 'collect all' / 'collect none'.", me);

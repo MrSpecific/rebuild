@@ -8,11 +8,12 @@ import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
 export interface LootChoice { id: string; from?: string }
-export interface LootOffer { id: string; area: string; title: string; choices: LootChoice[] }
+export interface LootOffer { id: string; area: string; title: string; choices: LootChoice[]; /** You've taken something from it: declining the rest is "done", not "none". */ taken?: boolean }
 export interface LootView {
   id: string;
   title: string;
   canTake: boolean;
+  taken: boolean;
   weight: number;
   capacity: number;
   items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string }[];
@@ -42,7 +43,7 @@ export function lootView(s: AreaState, me: Entity): LootView | undefined {
       weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item) }];
   });
   if (!items.length) return;
-  return { id: offer.id, title: offer.title, items, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,
+  return { id: offer.id, title: offer.title, items, taken: !!offer.taken, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,
     weight: Math.round(s.carried(me.id) * 10) / 10, capacity: s.capacity(me) };
 }
 
