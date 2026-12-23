@@ -19,7 +19,7 @@ import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { onBought, onSold, stockOf } from "./economy";
 import { conditions } from "./conditions";
-import { t as mk } from "./markup";
+import { around, t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
 import { practice, skillLevel } from "./progression";
@@ -68,6 +68,11 @@ const PEOPLE = ["raider", "survivor", "trader", "guard"];
 const POCKETS = ["matches", "crackers", "rag", "marker", "aspirin", "battery_cells", "paper", "trail_mix"];
 
 type Stolen = { from: string; name: string; at: number };
+/** Something an NPC thief lifted from a player: one thing by id, or an amount of money. */
+export interface Taken { from: string; name: string; template: string; at: number; id?: string; qty?: number }
+/** A loss a player hasn't noticed yet, and who (and which way they went) if it was an NPC. */
+interface Missed { at: number; what: string; who?: string; name?: string; dir?: string }
+export const missing = (p: Entity) => (p.attrs?.missed as Missed[] | undefined) ?? [];
 const stolenFrom = (i: Entity) => i.attrs?.stolen as Stolen | undefined;
 const say = (me: Entity, text: string) => new Out().to(me.id, text);
 const mindedPerson = (e: Entity) => !!e.npc && (PEOPLE.includes(e.npc.role ?? "") || !!e.npc.talk?.length);
@@ -90,8 +95,29 @@ function distractedBy(s: AreaState, mark: Entity, thief: Entity, now: number): E
   return who?.loc.area === s.area.id && isAwake(who, now) ? who : undefined;
 }
 
+/** What this NPC still has of what they stole from players. */
+export function holdings(s: AreaState, npc: Entity): { taken: Taken; item: Entity; qty?: number }[] {
+  return ((npc.attrs?.took as Taken[] | undefined) ?? []).flatMap((taken) => {
+    const item = taken.id ? s.get(taken.id) : s.held(npc.id).find((i) => i.template === taken.template);
+    if (!item || item.loc.in !== npc.id) return [];
+    return [{ taken, item, ...(taken.qty !== undefined ? { qty: Math.min(taken.qty, item.item?.qty ?? 0) } : {}) }];
+  });
+}
+
+/** Something of this player's has found its way back to them. */
+export function regained(s: AreaState, p: Entity, item: Entity): boolean {
+  if (stolenFrom(item)?.from !== p.id) return false;
+  delete item.attrs!.stolen;
+  const lost = (p.attrs?.lost as Taken[] | undefined)?.filter((x) => x.id !== item.id);
+  if (lost?.length) p.attrs!.lost = lost;
+  else delete p.attrs?.lost;
+  s.touch(item);
+  s.touch(p);
+  return true;
+}
+
 /** Things that could be slipped away from someone: not worn, not in hand, not big. */
-function pickable(s: AreaState, mark: Entity): Entity[] {
+export function pickable(s: AreaState, mark: Entity): Entity[] {
   const worn = new Set([mark.equipment?.weapon, mark.equipment?.offhand, mark.equipment?.armor, ...Object.values(mark.equipment?.gear ?? {})]);
   return s.contents(mark.id).filter((i) => i.kind === "item" && !i.fixed && !worn.has(i.id) && !s.contents(i.id).length
     && (i.item?.weight ?? 0) <= THEFT.pocketWeight && (i.item?.value ?? 0) <= THEFT.pocketValue);
@@ -161,6 +187,10 @@ function caught(s: AreaState, me: Entity, mark: Entity, now: number, worth: numb
       .to(mark.id, mk("bad", `You catch ${me.name} with a hand in your things!`))
       .room(`${mark.name} catches ${me.name} stealing.`, me.id, mark.id);
   }
+  // Nobody holds it against you when it was yours to begin with.
+  if (holdings(s, mark).some((h) => h.taken.from === me.id)) {
+    return out.to(me.id, `${capitalize(mark.name)} slaps your hand away. "Do you mind?" Which is rich.`);
+  }
   caughtStealing(s, mark, me, now, worth);
   alarm(s, mark, now, 2);
   feel(s, mark, -15, `robbed by ${me.name}`, now);
@@ -225,7 +255,8 @@ export function pickPocket(s: AreaState, me: Entity, mark: Entity, what: string,
   const out = new Out();
   const roll = attempt(s, me, mark, now, what ? THEFT.particular : 0, THEFT.amends, out);
   if (!roll) return out;
-  const item = what ? s.find(what, pool) : s.rng.pick(pool);
+  const mine = pool.filter((i) => stolenFrom(i)?.from === me.id);
+  const item = what ? s.find(what, pool) : mine[0] ?? s.rng.pick(pool);
   if (!item) return out.to(me.id, what ? `You go through every pocket. No ${what}.` : "Empty pockets. They're worse off than you are.");
   // Part of a stack, all of anything else.
   const have = item.item?.qty;
@@ -237,6 +268,11 @@ export function pickPocket(s: AreaState, me: Entity, mark: Entity, what: string,
   }
   const weight = (item.item?.weight ?? 0) * (qty ?? 1);
   if (s.carried(me.id) + weight > s.capacity(me)) return out.to(me.id, `Your fingers close on ${item.name}, but you've no room for it.`);
+  if (stolenFrom(item)?.from === me.id) {
+    item.loc = { in: me.id };
+    regained(s, me, item);
+    return out.to(me.id, mk("good", `Your own ${item.name.replace(/^(?:a|an|the|some) /, "")}, back where it belongs. They haven't noticed.`));
+  }
   const label = money && qty ? fmt(money.id, qty) : qty !== undefined && qty > 1 ? `${qty} ${item.name}` : item.name;
   if (qty !== undefined && item.template) {
     s.consumeItem(mark.id, item, qty);
@@ -246,8 +282,8 @@ export function pickPocket(s: AreaState, me: Entity, mark: Entity, what: string,
     (item.attrs ??= {}).stolen = { from: mark.id, name: mark.name, at: now } satisfies Stolen;
     s.touch(item);
   }
-  if (player) (((mark.attrs ??= {}).missed ??= []) as { at: number; what: string }[]).push({ at: now + THEFT.missedMinutes * MINUTE, what: label });
-  return finish(s, me, mark, roll, label, THEFT.amends, now, out);
+  if (player) (((mark.attrs ??= {}).missed ??= []) as Missed[]).push({ at: now + THEFT.missedMinutes * MINUTE, what: label });
+  return finish(s, me, mark, roll, label, item.template, THEFT.amends, now, out);
 }
 
 /** 'steal rope' at a stall. */
@@ -268,14 +304,14 @@ export function shoplift(s: AreaState, me: Entity, trader: Entity, id: string, n
     (it.attrs ??= {}).stolen = { from: trader.id, name: trader.name, at: now } satisfies Stolen;
     s.touch(it);
   }
-  return finish(s, me, trader, roll, ware.name, value, now, out);
+  return finish(s, me, trader, roll, ware.name, id, value, now, out);
 }
 
-function finish(s: AreaState, me: Entity, mark: Entity, roll: Roll, label: string, worth: number, now: number, out: Out): Out {
+function finish(s: AreaState, me: Entity, mark: Entity, roll: Roll, label: string, template: string | undefined, worth: number, now: number, out: Out): Out {
   out.to(me.id, mk("good", `${varyLine(s, me, "theft-got", ["Light fingers, a slow breath, and you have", "You brush past, and come away with", "Nobody looks round. You have"])} ${label}.`));
   if (roll.helper) out.to(roll.helper.id, `Over ${mark.name}'s shoulder, you see ${me.name} pocket ${label}.`);
   witnesses(s, me, mark, roll, label, worth, now, out);
-  return out.event({ type: "take", at: now, actor: me.id, target: mark.id, text: `${me.name} stole ${label} from ${mark.name}`, data: { theft: true } });
+  return out.event({ type: "take", at: now, actor: me.id, target: mark.id, text: `${me.name} stole ${label} from ${mark.name}`, data: { theft: true, template, mark: mark.npc ? mark.template : undefined, credit: [me.id, ...(roll.helper ? [roll.helper.id] : [])] } });
 }
 
 /** 'distract trader': hold someone's attention while somebody else gets on with it. */
@@ -303,7 +339,7 @@ export function distract(s: AreaState, me: Entity, mark: Entity, now: number): O
 /** Selling someone their own property. Undefined when they don't recognise it. */
 export function recognised(s: AreaState, me: Entity, trader: Entity, item: Entity, now: number): Out | undefined {
   const st = stolenFrom(item);
-  if (!st || st.from !== trader.id || now - st.at > THEFT.hotHours * HOUR) return undefined;
+  if (!st || trader.attrs?.fence || st.from !== trader.id || now - st.at > THEFT.hotHours * HOUR) return undefined;
   s.unequipIfNeeded(me.id, item.id);
   s.remove(item.id);
   onSold(s, trader, item.template ?? "");
@@ -326,18 +362,25 @@ export function makeAmends(s: AreaState, me: Entity, npc: Entity, item: Entity, 
   return out.to(me.id, `${capitalize(npc.name)} looks at it for a while, then at you. "All right. We'll say no more about it."`);
 }
 
+function suspicion(s: AreaState, m: Missed): string {
+  if (!m.name) return "";
+  const who = m.name.replace(/^an? /, "the ");
+  if (m.who && s.get(m.who)?.loc.area === s.area.id) return ` And ${who} is standing very close.`;
+  return ` You think of ${who}${m.dir ? `, who went ${mk("dir", m.dir)}` : ""}.`;
+}
+
 /** Players find out, a little later, that something has gone. */
 export function noticeLosses(s: AreaState, now: number): Out {
   const out = new Out();
   for (const p of s.onlinePlayers()) {
-    const missed = p.attrs?.missed as { at: number; what: string }[] | undefined;
-    const due = missed?.filter((m) => m.at <= now);
-    if (!due?.length || !isAwake(p, now)) continue;
-    const left = missed!.filter((m) => m.at > now);
+    const missed = missing(p);
+    const due = missed.filter((m) => m.at <= now);
+    if (!due.length || !isAwake(p, now)) continue;
+    const left = missed.filter((m) => m.at > now);
     if (left.length) p.attrs!.missed = left;
     else delete p.attrs!.missed;
     s.touch(p);
-    for (const m of due) out.to(p.id, mk("warn", `You reach for ${m.what.startsWith("$") ? "your money" : m.what}. ${m.what.startsWith("$") ? `You're ${m.what} short.` : "It's gone."} Somebody has been in your things.`));
+    for (const m of due) out.to(p.id, around("warn", `You reach for ${m.what.startsWith("$") ? "your money" : m.what}. ${m.what.startsWith("$") ? `You're ${m.what} short.` : "It's gone."} Somebody has been in your things.${suspicion(s, m)}`));
   }
   return out;
 }

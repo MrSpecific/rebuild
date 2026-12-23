@@ -292,6 +292,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const q of Object.values(QUESTS)) {
     for (const o of q.objectives) {
       if ((o.type === "kill" || o.type === "collect") && !TEMPLATES[o.template]) issues.push(`quest ${q.id}: objective names unknown ${o.template}`);
+      if (o.type === "steal") for (const id of o.from ?? []) if (!TEMPLATES[id]?.npc) issues.push(`quest ${q.id}: objective robs unknown ${id}`);
       if (o.type === "visit" && !byId.has(o.area)) issues.push(`quest ${q.id}: objective visits unknown area ${o.area}`);
       if (o.type === "world_flag" && !flagSetters.has(o.flag)) issues.push(`quest ${q.id}: objective waits on flag ${o.flag}, which nothing sets`);
     }

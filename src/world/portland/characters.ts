@@ -559,6 +559,38 @@ const PEOPLE: Person[] = [
     ],
   },
   {
+    id: "pdx_fence", name: "the lamp-keeper", templates: ["pdx_fence"],
+    voice: "Quiet, dry, exact. Never says 'stolen'. Talks about objects the way other people talk about relatives.",
+    backstory: {
+      summary: "Buys and sells what other people have lost, from a cellar off the Shanghai Tunnels, and keeps some rules about it.",
+      past: ["Ran the lost property office at Union Station for nineteen years.", "Walked out of the station with one cart, and went back for the lamps.", "Threw the Rust Gang's quartermaster out of the cellar, politely, once."],
+      wants: ["everything to end up with someone who'll look after it", "the smiling sort of thief gone from Old Town", "the Rust Gang to be short of something for a change"],
+      fears: ["fire, with this many lamps", "becoming a warehouse for the Rust Gang"],
+      secrets: [{ text: "\"The tags on the lamps are real. Real people, real claim numbers. If one of them ever walks in, it's theirs, no charge. Nobody has yet. I trim the wicks anyway.\"", trust: 4 }],
+      ties: [{ who: "the steward", how: "pretends not to know about the cellar, and sends lost children's things to it" }, { who: "the Rust Gang", how: "won't buy from them" }],
+    },
+    hello: ["\"Mind the lamps. What have you got, or what have you lost?\"", "The lamp-keeper sets down a watch and waits. \"Yes?\""],
+    warm: "\"There you are. I put the kettle on when I heard nothing on the stairs. It's always you.\"",
+    cold: "\"Hands where the lamps can see them, please.\"",
+    pastAsk: "How did you get into this?",
+    past: "\"Lost property. Nineteen years, at the station. People came in sure they'd never see a thing again, and mostly they were right. This is the same work. I just stopped waiting for them to come in.\"",
+    secretAsk: "Whose names are on the lamps?",
+    secretTrust: 4,
+    chat: [
+      ["Somebody took something of mine.", "\"Then you've two or three days while they still have it. They never go far; they're lazy. After that it comes across this table, like everything does, and I'd want half what it's worth.\""],
+      ["What do you pay?", "\"More than they do upstairs, for a thing with a story. If you found it in a drawer, sell it to somebody who sells drawers.\""],
+    ],
+    quests: [
+      ["pdx_light_fingers", { ask: "Is there work for quiet people?", pitch: "\"There might be. I'd have to see how quiet.\"", status: "\"Two things. And nobody shouting.\"", ready: "The lamp-keeper listens to the tunnel for a moment, and hears nobody coming.", handIn: "Two things. Nobody noticed." }],
+      ["pdx_set_a_thief", { ask: "What's next?", pitch: "\"Something with a moral to it, for once.\"", status: "\"A friendly sort. Too many pockets.\"", ready: "\"You're smiling. Go on.\"", handIn: "They never felt a thing." }],
+      ["pdx_rust_pockets", { ask: "Anything harder?", pitch: "\"Harder, yes. More fun, too.\"", status: "\"Two pockets. Theirs.\"", ready: "\"I've had two of them down the street accusing each other. Was that you?\"", handIn: "Two Rust Gang pockets, lighter than they were." }],
+    ],
+    topics: [
+      { keywords: ["rule", "rules"], says: ["\"Not in here. Not from each other. Not from anyone hungry. You can go a long way on three rules.\""] },
+      { keywords: ["rust", "gang"], says: ["\"I don't buy from them. It isn't principle. They don't look after things.\""] },
+    ],
+  },
+  {
     id: "pdx_curio_keeper", name: "the curio keeper", templates: ["pdx_curio_keeper"],
     voice: "Gleeful, theatrical, speaks in exclamations and whispers. Believes everything a little and nothing completely.",
     backstory: {

@@ -71,7 +71,9 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   if (!npc.npc || s.get(npc.id) !== npc) return out;
   const kind = responseOf(npc), m = ensureMind(s, npc, now);
   const fresh = m.reaction?.target !== by.id || m.reaction.until <= now;
-  const wasHostile = attitudeOf(npc, by, now) === "hostile" || npc.attrs?.target === by.id;
+  // Someone who's had a hand in your pocket started it.
+  const robbed = [...((npc.attrs?.tried as string[] | undefined) ?? []), ...((npc.attrs?.took as { from: string }[] | undefined) ?? []).map((x) => x.from)].includes(by.id);
+  const wasHostile = attitudeOf(npc, by, now) === "hostile" || npc.attrs?.target === by.id || robbed;
   const delta = Math.min(-45, -40 - opinionOf(npc, by)); // Even a trusted friend's betrayal makes them angry.
   const entry = remember(s, npc, by, now, "attack", `${by.name} attacked me`, delta);
   if (entry.lastAttackedAt === undefined || now - entry.lastAttackedAt > SOCIAL_RULES.grudgeTime) entry.theyStarted = wasHostile;

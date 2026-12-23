@@ -106,6 +106,9 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   s.touch(trader);
 }
 
+/** What a fence pays for stolen goods, against what anyone else would. Below cost, so nothing can be bought to sell. */
+export const FENCE_PREMIUM = 1.5;
+
 /**
  * What one of a template costs (side "buy") or fetches (side "sell"), in value units.
  * currencies.ts turns a value into dollars, scrap or rounds at local rates.
@@ -125,6 +128,8 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
   }
   const r = (n: number) => Math.round(n * 100) / 100;
   if (side === "buy") return r(base * cfg.markup * flags * scarcity * mood);
+  // Fences pay over the odds for things with a history.
+  if (trader?.attrs?.fence && instance?.attrs?.stolen) return r(base * cfg.buyback * FENCE_PREMIUM * flags * scarcity * (2 - mood));
   // When selling, a trader short of something pays more; mood works the other way round.
   return r(base * cfg.buyback * flags * scarcity * (2 - mood));
 }

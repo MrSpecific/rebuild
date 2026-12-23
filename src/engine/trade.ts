@@ -11,6 +11,7 @@
  *
  * Times here are real time (ms): these are conversations between people at their keyboards.
  */
+import { regained } from "./theft";
 import { CURRENCIES, balance, currencyFromWord, currencyOfTemplate, fmt } from "./currencies";
 import { t } from "./markup";
 import { AreaState, Out } from "./state";
@@ -272,6 +273,7 @@ export function answerGift(s: AreaState, me: Entity, yes: boolean, realNow: numb
   } else {
     it.loc = { in: me.id };
     s.touch(it);
+    regained(s, me, it);
   }
   out.to(me.id, `You take ${label} from ${from.name}.`).to(from.id, `${me.name} takes ${label}.`)
     .room(`${from.name} gives ${label} to ${me.name}.`, me.id, from.id)

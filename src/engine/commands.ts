@@ -29,7 +29,8 @@ import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relatio
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
-import { distract, makeAmends, pickPocket, recognised, shoplift } from "./theft";
+import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
+import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
@@ -688,6 +689,8 @@ const look: Handler = (s, me, args, ctx) => {
   const t = s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) ?? s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
   const sc = findScenery(s, bare);
   if (sc && (!t || matchTier(sc, bare) > matchTier(t, bare))) return lookScenery(s, me, sc);
+  const seen = t?.npc ? catchEye(s, me, t, now) : undefined;
+  if (seen) return look(s, me, args, ctx, "look").merge(seen);
   if (!t) {
     const view = findView(s, bare);
     if (view) return say(view, me);
@@ -1574,6 +1577,7 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
   } else {
     item.loc = { in: me.id };
     s.touch(item);
+    regained(s, me, item);
   }
   const fromText = from ? ` from ${from.name}` : "";
   if (taken) {
@@ -1673,6 +1677,15 @@ const steal: Handler = (s, me, args, ctx, verb) => {
   const loose = s.find(a, visible(s, me).filter((e) => e.kind === "item" && !e.fixed));
   const ware = trader && (!loose || matchTier(loose, a) < 3) ? wareOf(trader, a.replace(/^(?:the|a|an|some)\s+/i, "")) : undefined;
   return ware ? shoplift(s, me, trader!, ware, ctx.now) : take(s, me, a, ctx, "take");
+};
+
+/** 'accuse stranger': have it out with whoever took something of yours. */
+const accuse: Handler = (s, me, args, { now }) => {
+  const people = visible(s, me).filter((e) => e.kind === "npc" && isPerson(e) && isAlive(e));
+  const who = s.find(args.trim().replace(/\s+(?:of|about|over)\s+.*$/i, ""), people);
+  if (!who) return ask(me, "accuse", "Accuse whom?", args, namesOf(people));
+  if (!isAwake(who, now)) return say(`${capitalize(who.name)} isn't in a state to answer.`, me);
+  return confront(s, me, who, now);
 };
 
 const distractCmd: Handler = (s, me, args, { now }) => {
@@ -2575,6 +2588,9 @@ const talk: Handler = (s, me, args, ctx) => {
       ? `${capitalize(t.name)} perks up at your voice. Try 'heel ${t.keywords[0]}' or 'stay ${t.keywords[0]}'.`
       : `${capitalize(t.name)} ${t.npc?.role === "predator" ? "watches you warily" : "pauses to listen"}, but can't answer in words.`, me);
   }
+  if (knownThief(s, me, t)) return confront(s, me, t, now);
+  const seen = catchEye(s, me, t, now);
+  if (seen) return seen;
   // Someone who turned on you unprovoked can still be talked down.
   const unprovoked = t.npc?.temper === "aggressive" && relationship(t, me)?.lastAttackedAt === undefined;
   if (refusingGifts(t, me, now) && !unprovoked) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
@@ -2661,7 +2677,9 @@ const list: Handler = (s, me, args, { now }) => {
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
   const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
-  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}`, serviceHint(t)].filter(Boolean).join("\n"), me);
+  const known = ownGoods(s, me, t, now).map((g) => `  ${mk("item", g.taken.name)}, ${priceText(s, g.price, now, t)}`);
+  const yours = known.length ? `And from under the counter, without a word, something you know:\n${known.join("\n")}` : "";
+  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, yours, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}`, serviceHint(t)].filter(Boolean).join("\n"), me);
 };
 
 /** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
@@ -2737,6 +2755,16 @@ const buy: Handler = (s, me, args, { now }) => {
   if (!t) return noTrade(s, me);
   restock(s, t, now);
   const { rest, currency } = splitCurrency(args, "with");
+  // Your own things, bought back from a fence.
+  const own = ownGoods(s, me, t, now).find((g) => matchTier(TEMPLATES[g.taken.template]!, rest) >= 3);
+  if (own) {
+    const p = choosePayment(s, me, own.price, now, t, currency);
+    if ("error" in p) return say(`${capitalize(own.taken.name)}: ${p.error}`, me);
+    if (s.carried(me.id) + (TEMPLATES[own.taken.template]!.item?.weight ?? 0) > s.capacity(me)) return say("You've nowhere to put it.", me);
+    pay(s, me, p);
+    boughtBack(s, me, own, now);
+    return new Out().to(me.id, `You buy back ${own.taken.name} for ${spentText(Object.fromEntries(p.parts.map((x) => [x.id, x.amount])))}. ${capitalize(t.name)} doesn't ask how you lost it.`).room(`${me.name} trades with ${t.name}.`, me.id);
+  }
   // Calibers such as '12 gauge shells' can start with a number, too.
   const namedWare = wareOf(t, rest);
   const m = namedWare ? null : /^(\d+)\s+(.+)$/.exec(rest);
@@ -3492,7 +3520,7 @@ export const COMMANDS: Record<string, Handler> = {
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
   radio, transmit, terrain, environment: terrain, refill,
-  get: take, take, pick: take, steal, pickpocket: steal, distract: distractCmd, collect, drop, put, give,
+  get: take, take, pick: take, steal, pickpocket: steal, accuse, confront: accuse, distract: distractCmd, collect, drop, put, give,
   stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
@@ -3549,7 +3577,7 @@ export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions"
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
   [pet, "animals"], [tracks, "wildlifeSigns"],
-  [talk, "people"], [steal, "people"], [distractCmd, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
+  [talk, "people"], [steal, "people"], [distractCmd, "people"], [accuse, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],

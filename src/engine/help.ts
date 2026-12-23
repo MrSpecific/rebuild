@@ -101,6 +101,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "use <medicine>", does: "use one serving for a temporary effect; the same effect won't stack. Look at medicines for details" },
       { usage: "steal <item> [from <name>], pickpocket <name>", does: "help yourself to what isn't yours" },
       { usage: "distract <name>", does: "hold someone's attention" },
+      { usage: "accuse <name>", does: "have it out with whoever took something of yours" },
       { usage: "loot <corpse>", does: "choose items to take from a body" },
       { usage: "collect <numbers> / all / none", does: "choose from discovered items: 'collect 1, 3', 'collect all', or 'collect none'. The pickup panel has checkboxes and buttons; unclaimed items stay where they are" },
       { usage: "open / close <container>", does: "open or shut it" },

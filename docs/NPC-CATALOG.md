@@ -1,6 +1,6 @@
 # NPC catalog
 
-The catalog adds 20 types of people and wildlife to the existing roster. Each
+The catalog adds 21 types of people and wildlife to the existing roster. Each
 has a regular world spawn, varied appearance and ambient actions, and an authored
 personality, moral code, threat response, and skill profile. People also have
 distinct dialogue, possessions, and faction affiliations.
@@ -48,6 +48,7 @@ they witness. The courier and prospector can roam using the existing mind system
 | Bridge extortionist | `under_bridge` | Opportunistic checkpoint thug |
 | Outlaw hunter | `mall_roof` | Patient rifle user with tracking and stealth skills |
 | Depot looter | `rail_yard` | Lightly armed thief who runs from retaliation |
+| Chatty traveller | `main_street` | Pickpocket who never fights; see [THEFT.md](THEFT.md) |
 | Ash Circle preacher | `crypt` | Determined, ruthless melee enemy |
 
 Their equipment and bonus loot use the item catalog, including the new clothing,

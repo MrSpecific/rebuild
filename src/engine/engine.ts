@@ -22,6 +22,7 @@ import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
+import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
 
@@ -186,6 +187,7 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
+  sellOn(state, now);
   out.merge(firstView(state, p, now));
   out.merge(greetArrival(state, p, now));
   const cfg = state.config.gm;
@@ -208,6 +210,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!npc.npc?.mind?.deals?.length) continue;
     for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
   }
+  out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));
   out.merge(finishSearches(state, now, realNow));
   // With someone downed here, hostiles that have nobody awake to fight tend to wander off.

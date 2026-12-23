@@ -154,6 +154,7 @@ export const DOWNTOWN: AreaDef[] = [
     spawns: [
       { template: "raider", max: 1, respawnMinutes: 90 },
       { template: "rat_swarm", max: 1, respawnMinutes: 60 },
+      { template: "pickpocket", max: 1, respawnMinutes: 180 },
     ],
     tags: ["loot:scrap", "loot:general"],
     scenery: [
@@ -249,6 +250,7 @@ export const DOWNTOWN: AreaDef[] = [
     exits: [
       { dir: "up", to: "pdx_old_town", desc: "the trapdoor into a bar" },
       { dir: "east", to: "pdx_skidmore", kind: "trail", desc: "a passage to a cellar hatch by the fountain" },
+      { dir: "down", to: "pdx_lamp_room", desc: "worn steps, and lamplight under a hung carpet" },
     ],
     spawns: [{ template: "rat_swarm", max: 2, respawnMinutes: 45 }],
     tags: ["shelter", "loot:supplies", "loot:weapons"],
@@ -259,6 +261,21 @@ export const DOWNTOWN: AreaDef[] = [
     ],
     views: { ground: "Packed earth, broken bottles, and old shoes. Lots of old shoes." },
     finds: { easy: ["rag", "glass_shard", "bone"], medium: ["knife", "matches", "rope"], hard: ["pistol", "lockpick"] },
+  }),
+  pdx(Z, 45.5224, -122.6722, {
+    id: "pdx_lamp_room", place: "pdx_lamp_room", name: "The Lamp Room", outdoor: false, safe: true,
+    desc: "A dry brick cellar behind a hung carpet, warm with the light of a dozen mismatched lamps. Shelves climb the walls, " +
+      "and nothing on them matches anything else on them. Whoever comes in here lowers their voice without being asked.",
+    exits: [{ dir: "up", to: "pdx_tunnels", desc: "past the carpet and up into the tunnels" }],
+    spawns: [{ template: "pdx_fence", max: 1, respawnMinutes: 60 }],
+    tags: ["shelter", "lit"],
+    scenery: [
+      { name: "the shelves", keywords: ["shelves", "shelf", "goods"], desc: "One boot. A trumpet. Eleven watches, all telling different times. A framed photograph of somebody else's family, dusted more often than the rest." },
+      { name: "the lamps", keywords: ["lamps", "lamp", "lights"], desc: "Railway lamps, a child's night-light, a brass thing from a ship. Each has a paper tag with a name on it, and none of the names is the lamp-keeper's." },
+      { name: "the house rule", keywords: ["rule", "sign", "notice"], desc: "A card pinned to a beam, in a careful hand.", read: "NOT IN HERE. NOT FROM EACH OTHER. NOT FROM ANYONE HUNGRY." },
+    ],
+    views: { ground: "Swept brick, and a rug that was once in a much better room." },
+    finds: { easy: ["paper", "rag"], medium: ["matches"], hard: ["marker"] },
   }),
   pdx(Z, 45.5226, -122.6705, {
     id: "pdx_skidmore", name: "Skidmore Fountain Market", outdoor: true, safe: true,

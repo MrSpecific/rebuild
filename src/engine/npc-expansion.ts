@@ -137,6 +137,14 @@ export const NEW_NPCS: Record<string, Template> = {
       talk: ['"Found it first. All of it."', '"There is nothing left here. Move along."', '"We do not have to make this expensive."'], idle: ["checks a sack for tears", "glances toward the nearest open door", "tests the wrapped grip of a glass blade"], loot: ["fabric_patch", "fasteners", "canned_soup", "battery_cells", "leather_strip"] },
     wield: "shiv", inventory: ["rag_satchel", "scrap", "canned_food"], attrs: { faction: "independent" },
   },
+  pickpocket: {
+    kind: "npc", name: "a chatty traveller", keywords: ["chatty traveller", "traveller", "traveler", "pickpocket", "thief"],
+    desc: "Good boots, a quick smile, and a coat with a great many pockets. They ask where you're headed, and their eyes go to your bag before you've answered.",
+    stats: stats(12, 9, 15, 10, 13), skills: skills({ sleight: 3, perception: 3, stealth: 3, athletics: 4 }),
+    npc: { role: "survivor", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.2, greed: 0.8, wanderlust: 0.5, sociability: 0.6 },
+      talk: ['"Long road, isn\'t it? Longer with a heavy pack."', '"I never stay anywhere. People get attached to their things."', '"You\'ve a kind face. I notice faces. And hands."'], idle: ["flexes their fingers against the cold", "counts something inside a coat pocket", "falls into step with a passer-by, then out of it"], loot: ["lockpick", "matches", "paper", "belt_pouch", "marker"] },
+    inventory: ["dollars", "dollars", "crackers"], attrs: { faction: "independent", thief: true },
+  },
   ash_preacher: {
     kind: "npc", name: "an Ash Circle preacher", keywords: ["ash preacher", "ash circle preacher", "preacher"],
     desc: "Ash-marked cloth hangs over a padded vest. They speak softly about purification and grip a staff hard enough to whiten the knuckles.",
@@ -188,6 +196,7 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   bridge_extortionist: { area: "under_bridge", habitats: ["water", "road"] },
   outlaw_hunter: { area: "mall_roof", habitats: ["wild", "ruins"] },
   depot_looter: { area: "rail_yard", habitats: ["industrial", "ruins"] },
+  pickpocket: { area: "main_street", habitats: ["road", "ruins"] },
   ash_preacher: { area: "crypt", habitats: ["ruins"] },
   coyote: { area: "drowned_mall", habitats: ["wild", "ruins"], wildlife: 3 },
   red_fox: { area: "water_tower", habitats: ["wild"], wildlife: 3 },

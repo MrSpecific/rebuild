@@ -15,6 +15,8 @@ export type Objective =
   | { type: "kill"; template: string; count: number; label: string }
   | { type: "collect"; template: string; count: number; label: string }
   | { type: "visit"; area: string; label: string }
+  /** Clean thefts from NPCs (theft.ts), yours or ones you distracted for: only from these templates, if given. */
+  | { type: "steal"; from?: string[]; count: number; label: string }
   | { type: "world_flag"; flag: string; label: string };
 
 export interface QuestDef {
@@ -243,6 +245,11 @@ export function questProgress(
           prog.counts[i] = have + 1;
           lines.push(`[${def.title}] ${o.label}: ${prog.counts[i]}/${o.count}`);
         }
+      }
+      if (o.type === "steal" && ev.type === "take" && ev.data?.theft && ev.data.mark && (!o.from || o.from.includes(String(ev.data.mark))) && have < o.count
+        && ((ev.data.credit as string[] | undefined) ?? []).includes(p.id)) {
+        prog.counts[i] = have + 1;
+        lines.push(`[${def.title}] ${o.label}: ${prog.counts[i]}/${o.count}`);
       }
       if (o.type === "visit" && ev.type === "enter" && ev.actor === p.id && areaId === o.area && have < 1) {
         prog.counts[i] = 1;
