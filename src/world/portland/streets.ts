@@ -12,13 +12,13 @@
 import { bearing, distanceM } from "../../data/places";
 import type { AreaDef, Direction, Finds, Scenery } from "../../engine/types";
 import { seedPlaces, type PlaceKind } from "../atlas";
-import { BACKS, INTERIORS, USES, type RoomSpec } from "./interiors";
+import { BACKS, INTERIORS, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
 import { PDX_REGION } from "./util";
 
 // ---------------------------------------------------------------------------
 // Streets
 
-type Flavour = "towers" | "transit" | "oldtown" | "lofts" | "industrial" | "main" | "homes" | "victorian" | "arterial";
+export type Flavour = "towers" | "transit" | "oldtown" | "lofts" | "industrial" | "main" | "homes" | "victorian" | "arterial";
 
 interface Line {
   /** Global key: corners on the same key, on the same side of the river, are linked in order. */
@@ -417,7 +417,7 @@ const NORTHWEST: Grid = {
 // ---------------------------------------------------------------------------
 // What's on the corners
 
-interface Bit { text: string; scenery?: Scenery }
+export interface Bit { text: string; scenery?: Scenery }
 
 const sc = (name: string, keywords: string[], desc: string): Scenery => ({ name, keywords, desc });
 
@@ -568,7 +568,10 @@ function makeCorner(g: Grid, ai: number, si: number): Corner | undefined {
   // The busier street sets the buildings.
   const rank: Flavour[] = ["towers", "transit", "main", "oldtown", "lofts", "industrial", "arterial", "victorian", "homes"];
   const feel = rank.indexOf(av.feel) <= rank.indexOf(st.feel) ? av.feel : st.feel;
-  const b1 = pick(BUILDINGS[feel], h, 0);
+  let b1 = pick(BUILDINGS[feel], h, 0);
+  // Where the main feature is something you can't go into, a building you can often stands instead.
+  const more = MORE_BUILDINGS[feel];
+  if (more && !(b1.scenery && INTERIORS[b1.scenery.name]) && (h >>> 27) % 4 !== 0) b1 = pick(more, h, 19);
   const other = BUILDINGS[av.feel === feel ? st.feel : av.feel];
   let b2 = pick(other, h, 5);
   if (b2 === b1) b2 = pick(BUILDINGS[feel], h + 1, 0);
@@ -699,14 +702,15 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   // Rooms inside or under something (a shop floor, a cellar, a rooftop) aren't on the street.
   const inner = new Set<string>();
   for (const a of landmarks) {
-    const street = a.exits.some((x) => COMPASS.includes(x.dir));
+    // A room tagged "entrance" opens on the street even if its only ways so far are in and up.
+    const street = a.exits.some((x) => COMPASS.includes(x.dir)) || !!a.tags?.includes("entrance");
     if (!street) inner.add(a.id);
     // Below or above a street-level room: a cellar, a tunnel, a rooftop.
     for (const x of a.exits) if (x.dir === "in" || (street && a.outdoor && (x.dir === "down" || x.dir === "up"))) inner.add(x.to);
   }
   for (const id of ON_THE_STREET) inner.delete(id);
-  for (const lm of landmarks) {
-    if (!lm.coords || inner.has(lm.id) || !lm.id.startsWith("pdx_")) continue;
+  const join = (lm: AreaDef) => {
+    if (!lm.coords || inner.has(lm.id) || !lm.id.startsWith("pdx_")) return;
     const near = corners
       .map((c) => ({ c, d: distanceM(lm.coords!, c.def.coords!) }))
       .filter((x) => x.d <= LANDMARK_M)
@@ -720,10 +724,15 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
         c.def.desc += ` ${lm.name} is just ${dir === "north" || dir === "south" || dir === "east" || dir === "west" ? `to the ${dir}` : dir}.`;
       }
     }
-  }
+  };
+  // The first landmarks, then the corner buildings, then the newer landmarks (tagged "entrance"),
+  // so that adding a landmark never takes the doorway of a building somebody may be standing in.
+  const entrance = (a: AreaDef) => !!a.tags?.includes("entrance");
+  for (const lm of landmarks) if (!entrance(lm)) join(lm);
   const defs = corners.map((c) => c.def);
   seedPlaces(defs.map((d) => ({ id: d.id, name: d.name, kind: "corner" })));
   const buildings = buildBuildings(corners);
+  for (const lm of landmarks) if (entrance(lm)) join(lm);
   return [...defs, ...buildings];
 }
 

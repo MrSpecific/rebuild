@@ -7,6 +7,7 @@
 
 import type { EnvironmentProfile, Finds, Scenery } from "../../engine/types";
 import type { PlaceKind } from "../atlas";
+import type { Bit, Flavour } from "./streets";
 
 const sc = (name: string, keywords: string[], desc: string): Scenery => ({ name, keywords, desc });
 
@@ -98,7 +99,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "The dragon bar", desc: "A dim bar, all dark wood and red vinyl booths, a long mirror behind the bottles. It's open again, after a fashion: candles on the tables, something clear and fierce in jars behind the bar.",
       scenery: [sc("the booths", ["booths", "vinyl", "tables", "candles"], "Red vinyl booths, patched with tape. Candles in jars on every table."),
         sc("the bar mirror", ["mirror", "bottles", "jars", "bar"], "A long mirror, cracked in one corner. Old bottles line the shelves, empty, kept for show. The real drink is in the jars.")], finds: FIND_INSIDE },
-    stash: { name: "the till", keywords: ["till", "register", "cash register"], desc: "An old brass cash register at the end of the bar, its drawer stuck.", give: ["dollars", "scrap", "matches"] },
+    stash: { name: "the till", keywords: ["till", "register", "cash register"], desc: "An old brass cash register at the end of the bar, its drawer stuck.", give: ["dollars", "bourbon", "gin", "vodka"] },
   },
   "the red lanterns": {
     kind: "shop", title: "the noodle house", building: { kind: "commercial", material: "masonry", condition: "damaged", floors: 2 },
@@ -106,7 +107,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Noodle house", desc: "A small restaurant, chairs up on the tables. The kitchen behind a swing door is all stainless steel and woks hanging on hooks. It smells of old oil and, faintly, of star anise.",
       scenery: [sc("the woks", ["woks", "kitchen", "steel", "hooks"], "Big black woks, still seasoned. A good wok is worth a lot these days."),
         sc("the tables", ["tables", "chairs", "lazy susan"], "Round tables with lazy susans, chairs stacked on top. Someone has been eating here: a clean bowl, chopsticks.")], finds: FIND_INSIDE },
-    stash: { name: "the pantry", keywords: ["pantry", "shelves", "jars"], desc: "A narrow pantry behind the kitchen. Most of it was eaten long ago.", give: ["canned_soup", "crackers", "matches"] },
+    stash: { name: "the pantry", keywords: ["pantry", "shelves", "jars"], desc: "A narrow pantry behind the kitchen. Most of it was eaten long ago.", give: ["canned_soup", "green_tea", "black_tea", "crackers"] },
   },
   "the old hotel": {
     kind: "building", title: "the old hotel", building: { kind: "residential", material: "masonry", condition: "damaged", floors: 5 },
@@ -151,7 +152,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "The brewhouse", desc: "Copper kettles and steel tanks, hoses, a smell of malt and yeast. One tank has been cleaned and something is bubbling in it again. A long bar runs along the windows.",
       scenery: [sc("the copper tanks", ["tanks", "copper", "kettles", "hoses"], "Brewing kettles green with age, all but one. That one shines, and it's warm to the touch."),
         sc("the bar", ["bar", "taps", "stools"], "A long wooden bar, stools along it, taps that pour nothing. The brewer serves from a jug.")], finds: FIND_INSIDE },
-    stash: { name: "the grain sacks", keywords: ["grain", "sacks", "malt", "barley"], desc: "Sacks of old malt in the back, most of it mouldy. Some isn't.", give: ["crackers", "rope", "rag"] },
+    stash: { name: "the grain sacks", keywords: ["grain", "sacks", "malt", "barley"], desc: "Sacks of old malt in the back, most of it mouldy. Some isn't.", give: ["grain", "ipa", "stout", "pale_ale"] },
   },
   "the warehouse": {
     kind: "warehouse", title: "the warehouse", building: { kind: "industrial", material: "metal", condition: "damaged", floors: 1 },
@@ -182,7 +183,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Corner store", desc: "A small shop with wooden shelves, jars and sacks of what people grow and make: beans, honey, pickles, soap, candles. A counter at the back, a ledger, a cat asleep on the scales.",
       scenery: [sc("the shelves of jars", ["jars", "shelves", "honey", "pickles", "beans", "sacks", "candles", "soap"], "Every jar labelled by hand. What it is, when it was made, and who made it."),
         sc("the ledger", ["ledger", "book", "accounts"], "A big ledger of who owes what to whom. Most debts here are paid in eggs.")], finds: FIND_INSIDE },
-    stash: { name: "the back stockroom", keywords: ["stockroom", "back room", "crates"], desc: "A narrow back room stacked with empty crates and a few full ones.", give: ["canned_food", "dried_apples", "matches"] },
+    stash: { name: "the back stockroom", keywords: ["stockroom", "back room", "crates"], desc: "A narrow back room stacked with empty crates and a few full ones.", give: ["canned_food", "pdx_honey", "pdx_hazelnuts", "pdx_marionberry_jam"] },
   },
   "the theatre": {
     kind: "venue", title: "the theatre", building: { kind: "public", material: "masonry", condition: "damaged", floors: 2 },
@@ -208,7 +209,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "The pub", desc: "A low-beamed room, a fire going, tables full of people with stories. The beer is thin, the cider is good, and nobody asks where you came from until you've had a drink.",
       scenery: [sc("the fire", ["fire", "fireplace", "hearth"], "A big brick fireplace, always going. The best seats are the ones nearest it."),
         sc("the tables", ["tables", "drinkers", "voices", "stories"], "Tables of drinkers and talkers. The talk is weather, raiders, prices and old times.")], finds: FIND_INSIDE },
-    stash: { name: "the lost-and-found box", keywords: ["lost and found", "box", "lost"], desc: "A box behind the bar: LOST & FOUND. People leave things in pubs.", give: ["knife", "lighter", "rag"] },
+    stash: { name: "the lost-and-found box", keywords: ["lost and found", "box", "lost"], desc: "A box behind the bar: LOST & FOUND. People leave things in pubs.", give: ["knife", "zippo_lighter", "wool_scarf", "dry_cider"] },
   },
   "the record store": {
     kind: "shop", title: "the record store", building: { kind: "commercial", material: "wood", condition: "intact", floors: 1 },
@@ -216,7 +217,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Record store", desc: "Crates of records to the ceiling, alphabetised by someone who cares. A wind-up gramophone in the back plays something scratchy and lovely. It feels like the world never ended in here.",
       scenery: [sc("the gramophone", ["gramophone", "horn", "music"], "A wind-up gramophone with a brass horn. It plays 78s, and there's a stack of them by it."),
         sc("the record bins", ["records", "bins", "crates", "sleeves", "vinyl"], "Thousands of records. Jazz, punk, folk, a whole bin of Portland bands nobody else ever heard of.")], finds: FIND_INSIDE },
-    stash: { name: "the back counter", keywords: ["back counter", "counter", "drawer"], desc: "A counter with a drawer, and under it, a shoebox.", give: ["dollars", "paper", "matches"] },
+    stash: { name: "the back counter", keywords: ["back counter", "counter", "drawer"], desc: "A counter with a drawer, and under it, a shoebox.", give: ["dollars", "pdx_record", "note"] },
   },
   "the old bank": {
     kind: "building", title: "the library bank", building: { kind: "public", material: "masonry", condition: "intact", floors: 2 },
@@ -224,7 +225,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Library in the old bank", desc: "A high banking hall turned library: shelves of salvaged books where the desks were, readers at the old counters. The vault door stands open at the back, and that's the rare-books room.",
       scenery: [sc("the shelves", ["shelves", "books", "library", "readers"], "Books from every house on the street, sorted roughly. Take one, bring it back, or bring two."),
         sc("the vault", ["vault", "vault door", "rare books"], "A round steel vault door, open. Inside, the rare books: first editions, a family Bible, a box of old maps.")], finds: FIND_INSIDE },
-    stash: { name: "the returns cart", keywords: ["returns", "cart", "returns cart"], desc: "A cart of returned books waiting to be shelved. Things get left in books.", give: ["paper", "dollars", "matches"] },
+    stash: { name: "the returns cart", keywords: ["returns", "cart", "returns cart"], desc: "A cart of returned books waiting to be shelved. Things get left in books.", give: ["book", "book", "note", "dollars"] },
   },
   "the bungalows": {
     kind: "house", title: "the bungalow", building: { kind: "residential", material: "wood", condition: "damaged", floors: 1 },
@@ -286,7 +287,7 @@ export const INTERIORS: Record<string, Interior> = {
     inside: { name: "Gas station shop", desc: "A little shop of empty shelves and a dead drinks fridge, the floor gritty with broken glass. The counter has a lottery machine and a hundred dead lighters in a bin.",
       scenery: [sc("the shelves", ["shelves", "racks", "snacks"], "Wire shelves that once held chips and candy. Long empty."),
         sc("the drinks fridge", ["fridge", "drinks", "cooler"], "A glass-doored fridge, dark and smelling of old milk.")], finds: FIND_WORK },
-    stash: { name: "the lighter bin", keywords: ["lighter bin", "lighters", "bin"], desc: "A bin of cheap plastic lighters by the till. Most are empty. Most.", give: ["lighter", "matches", "oil_can"] },
+    stash: { name: "the lighter bin", keywords: ["lighter bin", "lighters", "bin"], desc: "A bin of cheap plastic lighters by the till. Most are empty. Most.", give: ["lighter", "cola", "energy_drink", "oil_can"] },
   },
 };
 
@@ -322,3 +323,138 @@ export const USES: { text: string; scenery?: Scenery }[] = [
   { text: "Chalk marks on the wall count days: a lot of them." , scenery: sc("the chalk marks", ["chalk", "marks", "tally"], "Tally marks in fives, dozens of rows. Somebody waited here a long time.") },
   { text: "A trail of bootprints in the dust leads in and out again." },
 ];
+
+// ---------------------------------------------------------------------------
+// More kinds of buildings. These take the place of a corner's main feature where that feature
+// was something you can't go into (a skybridge, a bus shelter, a row of dead cars).
+
+const STASH_WORK: Finds = { easy: ["scrap", "wire", "rag"], medium: ["duct_tape", "nails", "paracord"], hard: ["crowbar", "fuel_can"] };
+
+export const MORE_INTERIORS: Record<string, Interior> = {
+  "the fire station": {
+    kind: "building", title: "the fire station", building: { kind: "public", material: "masonry", condition: "damaged", floors: 2 },
+    front: "A brick fire station with two tall red bay doors, one rolled up. A hose tower rises at the back like a little lighthouse.",
+    inside: { name: "Fire station engine bay", desc: "Two engine bays under a high ceiling. One engine is gone; the other sits on flat tyres, its lockers hanging open. Turnout coats still hang on their hooks along the wall, boots below them. A brass pole drops through a hole in the ceiling.",
+      scenery: [sc("the fire engine", ["engine", "fire engine", "truck", "lockers"], "A red engine on flat tyres, its compartments open and mostly stripped. Hose, still neatly folded on top. Heavy steel, good cover."),
+        sc("the turnout coats", ["coats", "turnout coats", "boots", "hooks"], "Heavy fireproof coats and helmets on hooks, names stencilled on the backs. Nobody has taken them. Some things people leave alone."),
+        sc("the brass pole", ["pole", "brass pole", "hole"], "A brass pole from the floor above, polished by a century of hands. You could climb it, with effort.")], finds: FIND_WORK },
+    up: { name: "Fire station dormitory", outdoor: false, desc: "Up the stairs: a long room of narrow beds, a kitchen with a big table, a TV gone grey. The crew left in a hurry. A calendar on the wall stopped in a spring long ago.",
+      scenery: [sc("the narrow beds", ["beds", "bunks", "dormitory"], "A row of narrow beds, blankets folded at the foot of each. Dry and quiet. A good place to sleep."),
+        sc("the calendar", ["calendar", "wall"], "A firefighters' charity calendar, open on April. Someone has drawn a moustache on April.")], finds: FIND_HOME },
+    stash: { name: "the equipment room", keywords: ["equipment room", "equipment", "shelves", "axes"], desc: "A cage of shelves: rope, lanterns, first-aid boxes, axe brackets. Most of the brackets are empty.", give: ["pdx_fire_axe", "bandage", "flashlight", "paracord"] },
+  },
+  "the school": {
+    kind: "building", title: "the school", building: { kind: "public", material: "masonry", condition: "damaged", floors: 2 },
+    front: "A brick school behind a chain-link fence, a playground of rusted climbing frames, and wide front steps under a carved name.",
+    inside: { name: "School hallway", desc: "A long hallway of lockers, children's paintings still taped to the walls, curling. Classroom doors stand open on little chairs and chalkboards. The gym is at the end, through double doors.",
+      scenery: [sc("the lockers", ["lockers", "locker"], "Rows of narrow metal lockers, most of them pried open. Gym clothes, a lunchbox, a love note nobody read."),
+        sc("the paintings", ["paintings", "pictures", "walls"], "Children's paintings of houses, suns, dogs and families, the colours faded. MY FAMILY, says one, with nine people and a lizard."),
+        sc("the chalkboards", ["chalkboards", "chalkboard", "classrooms", "chalk"], "Chalkboards with the last day's lesson still on them: long division, and a list of things to bring on the field trip.")], finds: FIND_INSIDE },
+    up: { name: "School library, upstairs", outdoor: false, desc: "The school library: low shelves of picture books and chapter books, beanbags gone flat, a reading rug with the alphabet around its edge. It's somebody's school again: a few new chairs, a slate with today's lesson.",
+      scenery: [sc("the low shelves", ["shelves", "books", "picture books"], "Books for children, the best-read books in the city now: people teach their kids to read from them."),
+        sc("the slate", ["slate", "lesson"], "A slate with today's lesson in chalk: WATER MUST BE BOILED. 7 x 8 = 56. Also: be kind.")], finds: FIND_INSIDE },
+    stash: { name: "the teachers' supply closet", keywords: ["supply closet", "closet", "supplies"], desc: "A narrow closet of paper, glue, markers and art supplies, picked over.", give: ["marker", "book", "school_bag", "paper"] },
+  },
+  "the grocery store": {
+    kind: "building", title: "the grocery store", building: { kind: "commercial", material: "concrete", condition: "damaged", floors: 1 },
+    front: "A supermarket front of plate glass, half of it boarded, shopping carts piled into a barricade across the entrance with a gap left to squeeze through.",
+    inside: { name: "Grocery store aisles", desc: "Long aisles of bare shelves under a dark ceiling, the floor sticky, the air sour. The produce section is a compost heap that has grown into a garden: tomatoes in the bins. The freezers along the back are tombs.",
+      scenery: [sc("the bare aisles", ["aisles", "shelves", "aisle signs"], "Aisle after aisle, stripped in the first month. People still walk them, hoping. Now and then someone finds a can that rolled under."),
+        sc("the produce garden", ["produce", "bins", "tomatoes", "garden"], "The produce bins have become planters. Tomatoes, potatoes and a pumpkin vine climbing the mister pipes."),
+        sc("the freezers", ["freezers", "freezer", "coolers"], "Glass-doored freezers, long dead. Don't open them.")], finds: FIND_INSIDE },
+    stash: { name: "the stockroom", keywords: ["stockroom", "pallet racks", "stock"], desc: "A big stockroom of empty pallet racks. Mostly empty.", give: ["canned_food", "peanut_butter", "cola", "canned_sardines"] },
+  },
+  "the hardware store": {
+    kind: "shop", title: "the hardware store", building: { kind: "commercial", material: "wood", condition: "intact", floors: 1 },
+    front: "An old hardware store with a wooden front, keys painted on the window, and a wheelbarrow chained outside full of rainwater.",
+    inside: { name: "Hardware store", desc: "Narrow aisles under a pressed-tin ceiling, drawers of nuts and bolts to the rafters, a smell of oil and sawdust. It's run again: a counter at the back, a ledger, things to trade hung behind it.",
+      scenery: [sc("the bolt drawers", ["drawers", "bolts", "nuts", "screws"], "Hundreds of little wooden drawers, each labelled in pencil: 3/8 CARRIAGE, WOOD SCREW #8. Somebody keeps them sorted."),
+        sc("the counter", ["counter", "ledger", "trades"], "A worn counter, a brass bell, a ledger, and things behind it on hooks: saws, a hand drill, coils of rope.")], finds: STASH_WORK },
+    stash: { name: "the back shelves", keywords: ["back shelves", "bins", "back room"], desc: "Bins in the back marked RETURNS and ODDS. People still bring things back.", give: ["duct_tape", "nails", "paracord", "shovel"] },
+  },
+  "the pharmacy": {
+    kind: "shop", title: "the pharmacy", building: { kind: "commercial", material: "concrete", condition: "ruined", floors: 1 },
+    front: "A chain pharmacy, its windows long gone, a green cross over the door hanging by one bolt.",
+    inside: { name: "Pharmacy floor", desc: "Shelves tipped over, a drift of empty pill bottles and torn packaging across the floor. The pharmacy counter at the back is behind a steel shutter, pried up a foot. It was the first place looted, and the last place people stop looking.",
+      scenery: [sc("the empty pill bottles", ["bottles", "pill bottles", "packaging"], "Orange plastic bottles by the hundred, all empty. Somebody sat here and read every label."),
+        sc("the pharmacy shutter", ["shutter", "pharmacy counter", "counter"], "A steel shutter, pried up a foot and jammed. Behind it, shelves of drawers. You could crawl under.")], finds: { easy: ["paper", "rag"], medium: ["bandage", "aspirin", "glass_jar"], hard: ["ibuprofen", "acetaminophen"] } },
+    stash: { name: "the drawers behind the counter", keywords: ["drawers", "behind the counter", "dispensary"], desc: "Drawers of the dispensary, labelled alphabetically. Almost all empty.", give: ["ibuprofen", "acetaminophen", "bandage", "loratadine", "pdx_salve"] },
+  },
+  "the laundromat": {
+    kind: "shop", title: "the laundromat", building: { kind: "commercial", material: "concrete", condition: "damaged", floors: 1 },
+    front: "A laundromat with a big front window, the washers in rows behind it like portholes.",
+    inside: { name: "Laundromat", desc: "Rows of front-loading washers and stacked dryers, plastic chairs, a folding table. People wash clothes here by hand now, in the big sinks, and hang them across the room on lines.",
+      scenery: [sc("the washers", ["washers", "dryers", "machines", "portholes"], "Dead machines, doors open. A few still have someone's clothes in them, years later."),
+        sc("the washing lines", ["lines", "washing", "clothes"], "Lines strung across the room, hung with drying shirts and socks. Not yours.")], finds: FIND_HOME },
+    stash: { name: "the lost-sock bin", keywords: ["lost bin", "bin", "socks"], desc: "A bin of unclaimed clothes: socks, a sweater, a scarf.", give: ["wool_sweater", "flannel_shirt", "wool_beanie", "sewing_kit"] },
+  },
+  "the coffee shop": {
+    kind: "shop", title: "the coffee shop", building: { kind: "commercial", material: "wood", condition: "intact", floors: 1 },
+    front: "A little coffee shop with a chalkboard easel out front and a bicycle rack. The smell of coffee, real coffee, drifts out of it.",
+    inside: { name: "Coffee shop", desc: "Mismatched chairs, a long wooden bar, an espresso machine converted to a woodstove boiler. Portland never gave up its coffee. People sit with cups and talk about the weather as if nothing ever happened.",
+      scenery: [sc("the espresso machine", ["espresso machine", "machine", "boiler", "stove"], "A chrome espresso machine plumbed into a woodstove. It hisses, and it works."),
+        sc("the chalkboard easel", ["chalkboard", "easel", "menu"], "Today: DRIP (CHICORY). TEA. NOT COFFEE (DON'T ASK). Trade or tip.")], finds: FIND_INSIDE },
+    stash: { name: "the bean sacks", keywords: ["bean sacks", "sacks", "beans", "burlap"], desc: "Burlap sacks in the back, most of them empty, one heavy.", give: ["coffee_beans", "instant_coffee", "canned_latte", "cold_brew"] },
+  },
+  "the auto shop": {
+    kind: "warehouse", title: "the auto shop", building: { kind: "industrial", material: "metal", condition: "damaged", floors: 1 },
+    front: "An auto shop with two roll-up bays, a car still up on a lift in one, tyres stacked outside.",
+    inside: { name: "Auto shop bays", desc: "Two service bays, a car up on a lift, oil-black floor, a wall of tools. It smells of rubber and old oil. Somebody has been stripping the cars for parts, carefully.",
+      scenery: [sc("the car on the lift", ["car", "lift", "engine"], "A sedan up on the lift, wheels off, half its engine laid out on a tarp. Heavy steel to hide behind."),
+        sc("the tool wall", ["tool wall", "tools", "wrenches", "pegboard"], "A pegboard of outlines where tools used to hang. A few are still there.")], finds: STASH_WORK },
+    stash: { name: "the parts shelves", keywords: ["parts", "parts shelves", "boxes"], desc: "Steel shelves of boxed parts: filters, belts, plugs. Mostly picked over.", give: ["fuel_can", "oil_can", "battery_cells", "pdx_tire_iron"] },
+  },
+  "the apartment block": {
+    kind: "building", title: "the apartment block", building: { kind: "residential", material: "masonry", condition: "damaged", floors: 4 },
+    front: "A four-storey apartment block of tired brick, a row of dead buzzers by the door with most of the names scratched off.",
+    inside: { name: "Apartment block stairwell", desc: "A stairwell that smells of damp and cooking. Doors on each landing, some open on empty flats, some shut and lived behind. Someone has run a rope up the middle of the stairs for a dumbwaiter: a bucket on a pulley.",
+      scenery: [sc("the bucket pulley", ["bucket", "pulley", "rope", "dumbwaiter"], "A bucket on a rope through a pulley at the top of the stairwell. People haul water and wood up in it."),
+        sc("the buzzer panel", ["buzzer", "panel", "names"], "A panel of buzzers by the door, dead. A few names are still in their slots.")], finds: FIND_HOME },
+    up: { name: "Apartment block, top floor", outdoor: false, desc: "The top-floor landing, a skylight above, a corridor of flats. One door is open on a living room with a view over the street and a tidy bed nobody's slept in for years.",
+      scenery: [sc("the skylight", ["skylight", "light", "roof"], "A grimy skylight. A ladder under it reaches a hatch to the roof, padlocked."),
+        sc("the empty flat", ["flat", "living room", "bed"], "A neat flat, the bed made, the dishes done, a coat on the hook. Whoever lived here meant to come back.")], finds: FIND_HOME },
+    stash: { name: "the mailboxes", keywords: ["mailboxes", "mailbox", "letters"], desc: "A bank of brass mailboxes in the lobby, little doors bent open. Letters nobody will collect.", give: ["note", "dollars", "paper", "canned_soup"] },
+  },
+};
+
+const sh = (text: string, name: string, keywords: string[], desc: string): Bit => ({ text, scenery: sc(name, keywords, desc) });
+
+/** The corner feature, by the feel of the street, that opens onto MORE_INTERIORS. */
+export const MORE_BUILDINGS: Partial<Record<Flavour, Bit[]>> = {
+  towers: [
+    sh("A pharmacy takes the {corner} corner, its green cross hanging by one bolt.", "the pharmacy", ["pharmacy", "drugstore", "green cross"], "A chain pharmacy, windows out. It was looted first and hardest. People still check."),
+    sh("A coffee shop on the {corner} corner has a chalkboard easel out, and smoke from its stovepipe.", "the coffee shop", ["coffee shop", "cafe", "coffee"], "A coffee shop, open, after a fashion. It smells of the old world."),
+    sh("On the {corner} corner, a fire station's red bay doors face the street.", "the fire station", ["fire station", "bay doors", "firehouse"], "A brick fire station, its bay doors tall and red, one rolled up."),
+  ],
+  transit: [
+    sh("A coffee shop on the {corner} corner has a chalkboard easel out, and smoke from its stovepipe.", "the coffee shop", ["coffee shop", "cafe", "coffee"], "A coffee shop, open, after a fashion. It smells of the old world."),
+    sh("A pharmacy takes the {corner} corner, its green cross hanging by one bolt.", "the pharmacy", ["pharmacy", "drugstore", "green cross"], "A chain pharmacy, windows out. It was looted first and hardest. People still check."),
+  ],
+  lofts: [
+    sh("A coffee shop on the {corner} corner has a chalkboard easel out, and smoke from its stovepipe.", "the coffee shop", ["coffee shop", "cafe", "coffee"], "A coffee shop, open, after a fashion. It smells of the old world."),
+    sh("A grocery store fills the {corner} corner, its entrance barricaded with shopping carts.", "the grocery store", ["grocery", "supermarket", "store", "carts"], "A supermarket, stripped, its front barricaded with carts."),
+  ],
+  industrial: [
+    sh("An auto shop sits on the {corner} corner, a car still up on a lift in one bay.", "the auto shop", ["auto shop", "garage", "bays", "tyres"], "A two-bay auto shop, tyres stacked outside, a car on a lift."),
+    sh("On the {corner} corner, a fire station's red bay doors face the street.", "the fire station", ["fire station", "bay doors", "firehouse"], "A brick fire station, its bay doors tall and red, one rolled up."),
+  ],
+  main: [
+    sh("A hardware store takes the {corner} corner, keys painted on its window.", "the hardware store", ["hardware store", "hardware", "keys"], "An old wooden hardware store, keys painted on the window, open for trade."),
+    sh("A laundromat on the {corner} corner has washing lines strung across its windows.", "the laundromat", ["laundromat", "washers", "laundry"], "A laundromat, its machines dead, its sinks busy."),
+    sh("A grocery store fills the {corner} corner, its entrance barricaded with shopping carts.", "the grocery store", ["grocery", "supermarket", "store", "carts"], "A supermarket, stripped, its front barricaded with carts."),
+  ],
+  homes: [
+    sh("A brick school stands on the {corner} corner behind a chain-link fence.", "the school", ["school", "playground", "fence"], "A brick school, its playground rusting, its steps worn."),
+    sh("A four-storey apartment block stands on the {corner} corner.", "the apartment block", ["apartment block", "apartments", "block"], "Tired brick, four storeys, washing on a few balconies."),
+  ],
+  victorian: [
+    sh("A brick school stands on the {corner} corner behind a chain-link fence.", "the school", ["school", "playground", "fence"], "A brick school, its playground rusting, its steps worn."),
+    sh("A four-storey apartment block stands on the {corner} corner.", "the apartment block", ["apartment block", "apartments", "block"], "Tired brick, four storeys, washing on a few balconies."),
+  ],
+  arterial: [
+    sh("An auto shop sits on the {corner} corner, a car still up on a lift in one bay.", "the auto shop", ["auto shop", "garage", "bays", "tyres"], "A two-bay auto shop, tyres stacked outside, a car on a lift."),
+    sh("A pharmacy takes the {corner} corner, its green cross hanging by one bolt.", "the pharmacy", ["pharmacy", "drugstore", "green cross"], "A chain pharmacy, windows out. It was looted first and hardest. People still check."),
+    sh("On the {corner} corner, a fire station's red bay doors face the street.", "the fire station", ["fire station", "bay doors", "firehouse"], "A brick fire station, its bay doors tall and red, one rolled up."),
+  ],
+};
+Object.assign(INTERIORS, MORE_INTERIORS);

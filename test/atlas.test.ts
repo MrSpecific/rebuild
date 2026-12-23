@@ -176,3 +176,19 @@ describe("Portland's street grids", () => {
     }
   });
 });
+
+describe("Portland's landmarks in the grid", () => {
+  it("opens every new landmark onto the streets, and hands out its side quest from someone who lives there", async () => {
+    const { LANDMARK_AREAS, LANDMARK_QUESTS } = await import("../src/world/portland/landmarks");
+    for (const a of LANDMARK_AREAS.filter((x) => x.tags?.includes("entrance"))) {
+      expect(getArea(a.id)!.exits.some((x) => x.to.startsWith("pdx_x_")), a.id).toBe(true);
+    }
+    const spawned = new Set(allAreas().flatMap((a) => (a.spawns ?? []).map((s) => s.template)));
+    for (const q of Object.values(LANDMARK_QUESTS)) expect(spawned.has(q.giver), q.id).toBe(true);
+  });
+
+  it("has more kinds of buildings to go into", () => {
+    const names = new Set(allAreas().filter((a) => /^pdx_x_.*_(ne|nw|se|sw)$/.test(a.id)).map((a) => a.name.replace(/,.*/, "")));
+    for (const n of ["Outside the fire station", "Outside the pharmacy", "Outside the school", "Outside the auto shop"]) expect(names.has(n), n).toBe(true);
+  });
+});

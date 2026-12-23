@@ -7,7 +7,7 @@
 
 import type { CharacterDef, DialogNode, DialogOption } from "../../engine/dialog";
 
-interface QuestLines {
+export interface QuestLines {
   /** What the player says to ask for work. */
   ask: string;
   /** The pitch (the quest's offer text is shown too, when accepted). */
@@ -45,7 +45,7 @@ function questBranch(id: string, l: QuestLines): { options: DialogOption[]; node
   };
 }
 
-interface Person {
+export interface Person {
   id: string;
   name: string;
   templates: string[];
@@ -65,7 +65,7 @@ interface Person {
   topics: CharacterDef["topics"];
 }
 
-function person(p: Person): CharacterDef {
+export function person(p: Person): CharacterDef {
   const branches = p.quests.map(([id, lines]) => questBranch(id, lines));
   const chatNodes: Record<string, DialogNode> = {};
   const chatOptions: DialogOption[] = p.chat.map(([ask, answer], i) => {

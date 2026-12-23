@@ -34,14 +34,22 @@ import { SOUTHWEST } from "./southwest";
 import { NEIGHBOURHOODS, NORTHEAST, SAUVIE_ISLAND } from "./outer";
 import { FRONTIER } from "./frontier";
 import { buildStreets } from "./streets";
+import { LANDMARK_AREAS, LANDMARK_CHARACTERS, LANDMARK_QUESTS, LANDMARK_TEMPLATES } from "./landmarks";
+import { CHARACTERS } from "../../engine/characters";
+import { QUESTS } from "../../engine/quests";
+import { TEMPLATES } from "../../engine/content";
 
 // Portland's animals (coyote, elk, heron), its organisers and their quests.
 registerPortlandContent();
+// The landmarks inside the street grids (landmarks.ts): their people, quests and dialogue.
+for (const [id, t] of Object.entries(LANDMARK_TEMPLATES)) if (!TEMPLATES[id]) TEMPLATES[id] = t;
+for (const [id, q] of Object.entries(LANDMARK_QUESTS)) if (!QUESTS[id]) QUESTS[id] = q;
+for (const [id, c] of Object.entries(LANDMARK_CHARACTERS)) if (!CHARACTERS[id]) CHARACTERS[id] = c;
 
 export { PDX_CENTER, PDX_REGION } from "./util";
 
 /** The hand-built places (copied: joining them to the street grid adds exits). */
-const LANDMARKS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST, ...NORTHEAST, ...SAUVIE_ISLAND, ...NEIGHBOURHOODS, ...FRONTIER]
+const LANDMARKS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...OAKS, ...NORTH, ...SOUTHEAST, ...NORTHWEST, ...COLUMBIA, ...SOUTHWEST, ...NORTHEAST, ...SAUVIE_ISLAND, ...NEIGHBOURHOODS, ...FRONTIER, ...LANDMARK_AREAS]
   .map((a) => ({ ...a, exits: [...a.exits] }));
 
 /** Every street corner of the gridded neighbourhoods, each a place of its own (streets.ts). */
