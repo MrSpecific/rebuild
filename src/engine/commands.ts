@@ -40,8 +40,9 @@ import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
-import { characterFor, discuss, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
-import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
+import { characterFor, discuss, handIn, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
+import { aloud, askPerson, chooseReply, hear, partnerOf, talkWith } from "./conversation";
+import { owedNow, promisesOf, qtyName } from "./deals";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
@@ -51,7 +52,7 @@ import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
 import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
-import { PHRASES, STYLE_VERBS, VERBS, canonicalize } from "./synonyms";
+import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, questLog, questStatus } from "./quests";
 import { questHeld, takeQuest } from "./missions";
 import { storyGift } from "./story";
@@ -1734,13 +1735,55 @@ const stow: Handler = (s, me, args, { now }) => {
   return out;
 };
 
+const PRONOUN = /^(?:him|her|them|it)$/i;
+type Recipient = { npc?: Entity; scenery?: Scenery };
+
+/** Who's meant by a name, or by "them" when you're talking to someone. */
+function recipient(s: AreaState, me: Entity, name: string, now: number): Recipient | undefined {
+  if (PRONOUN.test(name.trim())) {
+    const partner = partnerOf(s, me, now);
+    if (partner?.npc) return { npc: partner.npc };
+    const talking = partner && s.area.scenery?.find((x) => x.keywords[0] === partner.state.with.slice(8));
+    if (talking) return { scenery: talking };
+    const others = visible(s, me).filter((e) => e.kind === "npc" || e.kind === "player");
+    const people = others.filter((e) => e.kind === "player" || isPerson(e));
+    const only = people.length === 1 ? people[0] : others.length === 1 ? others[0] : undefined;
+    return only && { npc: only };
+  }
+  const npc = s.find(name, visible(s, me).filter((e) => e.kind !== "item"));
+  if (npc) return { npc };
+  const w = normalizeTarget(name);
+  const scenery = s.area.scenery?.find((x) => x.talk?.length && x.keywords.some((k) => k.toLowerCase() === w));
+  return scenery && { scenery };
+}
+
+/** "firewood to Emil", "Emil the firewood", or just "firewood" when it's plain who it's for. */
+function giftWords(s: AreaState, me: Entity, args: string, now: number): { what: string; who?: Recipient } | undefined {
+  const m = /^(.+?)\s+to\s+(.+)$/i.exec(args.trim());
+  if (m) return { what: m[1]!, who: recipient(s, me, m[2]!, now) };
+  const words = args.trim().split(/\s+/);
+  let named: { what: string; who: Recipient } | undefined;
+  for (let n = words.length - 1; n > 0; n--) {
+    const who = recipient(s, me, words.slice(0, n).join(" "), now);
+    if (!who) continue;
+    const what = words.slice(n).join(" ");
+    named = { what, who };
+    if (s.find(what.replace(/^\d+\s+/, ""), carriedBy(s, me))) return named;
+  }
+  const i = s.find(args.trim().replace(/^\d+\s+/, ""), carriedBy(s, me));
+  if (!i) return named;
+  const partner = partnerOf(s, me, now);
+  if (partner) return { what: args.trim(), who: recipient(s, me, "them", now) };
+  const waiting = visible(s, me).filter((e) => e.npc && owedNow(s, e, me).some((x) => x.items.includes(i)));
+  return waiting.length === 1 ? { what: args.trim(), who: { npc: waiting[0] } } : named;
+}
+
 const give: Handler = (s, me, args, { now, realNow }) => {
-  const m = /^(.+?)\s+to\s+(.+)$/.exec(args.trim());
-  if (!m) return say("Give what to whom? 'give <item> to <name>'", me);
-  const t = s.find(m[2]!, visible(s, me).filter((e) => e.kind !== "item"));
-  if (!t) return say("They aren't here.", me);
+  const gift = giftWords(s, me, args, now);
+  if (!gift) return say("Give what to whom? 'give <item> to <name>'", me);
+  if (!gift.who) return say("They aren't here.", me);
   let qty: number | undefined;
-  let what = m[1]!;
+  let what = gift.what;
   const q = /^(\d+)\s+(.+)$/.exec(what);
   if (q) {
     qty = Number(q[1]);
@@ -1748,9 +1791,20 @@ const give: Handler = (s, me, args, { now, realNow }) => {
   }
   const i = s.find(what, carriedBy(s, me));
   if (!i) return say("You aren't carrying that.", me);
+  if (gift.who.scenery) {
+    const person = gift.who.scenery;
+    return handIn(s, me, CHARACTERS, person, i.template ?? "", now) ?? say(`${capitalize(person.name)} shakes their head and won't take it.`, me);
+  }
+  const t = gift.who.npc!;
   if (!isAlive(t) || !isAwake(t, now)) return say(`${capitalize(t.name)} isn't able to accept a gift.`, me);
-  if (qty !== undefined && (!Number.isInteger(qty) || qty < 1 || qty > (i.item?.qty ?? 1))) return say("Choose a positive quantity you actually carry in that stack.", me);
+  // Several loose things of a kind count together, like a stack would.
+  const more = qty !== undefined && qty > (i.item?.qty ?? 1) && i.item?.qty === undefined && t.kind === "npc"
+    ? carriedBy(s, me).filter((e) => e !== i && e.template === i.template && e.item?.qty === undefined).slice(0, qty - 1) : [];
+  if (qty !== undefined && (!Number.isInteger(qty) || qty < 1 || qty > (i.item?.qty ?? 1) + more.length)) return say("Choose a positive quantity you actually carry in that stack.", me);
   if (t.npc && !(t.conditions?.bound && i.food) && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses your gift; they still remember your attack or are fighting you.`, me);
+  // Something they asked you for goes toward the job.
+  const job = t.npc && i.template ? handIn(s, me, CHARACTERS, t, i.template, now) : undefined;
+  if (job) return job;
   // Feeding an animal you could tame is 'tame'.
   if (t.npc?.tameWith && i.template === t.npc.tameWith) return tame(s, me, t.keywords[0]!, { now, realNow: 0 }, "tame");
   // Another player gets to say yes or no.
@@ -1764,19 +1818,21 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     portion.id = newId("i"); portion.loc = { in: t.id }; portion.item!.qty = qty; portion.updatedAt = now;
     if (!s.consumeItem(me.id, i, qty)) return say("You don't have that many.", me);
     s.add(portion);
-  } else {
-    i.loc = { in: t.id };
-    s.touch(i);
+  } else for (const e of [i, ...more]) {
+    s.unequipIfNeeded(me.id, e.id);
+    e.loc = { in: t.id };
+    s.touch(e);
   }
-  const label = qty ? `${qty} ${i.name}` : itemLabel(i);
+  const given = more.length + (qty !== undefined && !more.length ? qty : i.item?.qty ?? 1);
+  const label = more.length ? qtyName(i.template!, given) : qty && i.item?.qty !== undefined ? `${qty} ${i.name}` : itemLabel(i);
   return new Out()
     .to(me.id, `You give ${label} to ${t.name}.`)
     .to(t.id, `${me.name} gives you ${label}.`)
     .room(`${me.name} gives ${label} to ${t.name}.`, me.id, t.id)
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` })
-    .merge(receiveGift(s, t, me, i, now))
+    .merge(receiveGift(s, t, me, i, now, given))
     .merge(giftMood(s, me, t, i, now))
-    .merge(storyGift(s, me, t, i, qty ?? i.item?.qty ?? 1, now))
+    .merge(storyGift(s, me, t, i, given, now))
     .merge(feedCaptive(s, t, i, me));
 };
 
@@ -2498,7 +2554,7 @@ const accept: Handler = (s, me, _a, { now, realNow }) => {
   return takeQuest(s, me, def);
 };
 
-const quests: Handler = (s, me) => {
+const quests: Handler = (s, me, _args, { now }) => {
   const log = questLog(me);
   const lines: string[] = [], done: string[] = [];
   for (const [id, prog] of Object.entries(log)) {
@@ -2510,6 +2566,7 @@ const quests: Handler = (s, me) => {
     }
     lines.push(...questStatus(def, prog, questHeld(s, me, def)));
   }
+  lines.push(...promisesOf(me, now));
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
   if (done.length) lines.push(`[done] ${done.join(", ")}`);
   return say(lines.join("\n"), me);

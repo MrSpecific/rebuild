@@ -755,6 +755,13 @@ breaks, opinion drops, a broken-word deed spreads, and a ruthless lender outside
 Favours are repaid an hour or more later with something useful they carry. `ask <npc> about deals` lists what is
 open. The GM sees `deals_with_actor` on each NPC.
 
+Handing over: `give X to Y`, `give Y X`, `give X` (when it's plain who is waiting for it), "here's the X" and a
+reply in conversation all do the same thing (`giftWords`, `handsOver`, `owedNow`). Giving a job's giver what they
+asked for hands the job in (`handIn` in dialog.ts), and they won't take part of it. `wouldDo` in content.ts lists
+things as good as the one asked for. Someone waiting on a promise stays where it was made until it's due. Turning up
+late with it still counts, and bringing it after they've given up wins back half the goodwill. `quests` lists
+promises too, from notes kept on the player.
+
 ### Freeform crafting (src/engine/freecraft.ts)
 When `craft <words>` matches no recipe, the engine looks for an archetype noun in the words (blanket, cloak,
 vest, club, spear, shiv, pouch, trinket, each with synonyms such as quilt, poncho, cudgel, javelin, dagger, satchel,

@@ -145,7 +145,7 @@ export function refusingGifts(npc: Entity, from: Entity, now: number): boolean {
 }
 
 /** Value, needs and personality affect gratitude; repeated tiny gifts don't reroll every tap. */
-export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entity, now: number): Out {
+export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entity, now: number, qty = item.item?.qty ?? 1): Out {
   const out = new Out();
   if (!npc.npc) return out;
   const previous = relationship(npc, from), before = attitudeOf(npc, from);
@@ -159,10 +159,8 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const entry = remember(s, npc, from, now, "gift", `${from.name} gave me ${item.name}`, delta);
   if (!cooling) entry.lastGiftAt = now;
   if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${npc.name}`, Math.max(1, Math.round(delta / 3)), now);
-  // Count it toward anything they owe. A split stack arrives as a fresh portion with the same template.
-  const given = item.loc.in === npc.id ? (item.item?.qty ?? 1)
-    : s.contents(npc.id).filter((e) => e.template === item.template && e.updatedAt === now).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
-  const owed = onGiven(s, npc, from, item.template, Math.max(1, given), now);
+  // Count it toward anything they owe.
+  const owed = onGiven(s, npc, from, item.template, Math.max(1, qty), now);
   if (owed.messages.length) out.merge(owed);
   else if (improves) {
     out.to(from.id, `${capitalize(npc.name)} appreciates the gift and warms to you.`);

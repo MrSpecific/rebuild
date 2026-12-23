@@ -3,6 +3,7 @@
  * one of them takes it, pool what they carry to finish it, and are all paid when one of them
  * reports back, with a little extra experience for having done it together.
  */
+import { wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
@@ -24,7 +25,7 @@ export function crewFor(s: AreaState, p: Entity, def: QuestDef): Entity[] {
 
 /** How many of an item the player and their crew have between them. */
 export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: string) => number {
-  return (t) => crewFor(s, p, def).reduce((n, who) => n + s.countOf(who.id, t), 0);
+  return (t) => crewFor(s, p, def).reduce((n, who) => n + wouldDo(t).reduce((m, id) => m + s.countOf(who.id, id), 0), 0);
 }
 
 /** Take a job on, for yourself and any party members here who could. */
@@ -51,9 +52,9 @@ export function finishQuest(s: AreaState, p: Entity, def: QuestDef, now: number)
   for (const o of def.objectives) {
     if (o.type !== "collect") continue;
     let left = o.count;
-    for (const who of crew) {
-      const n = Math.min(left, s.countOf(who.id, o.template));
-      if (n > 0 && s.consume(who.id, o.template, n)) left -= n;
+    for (const who of crew) for (const id of wouldDo(o.template)) {
+      const n = Math.min(left, s.countOf(who.id, id));
+      if (n > 0 && s.consume(who.id, id, n)) left -= n;
     }
   }
   for (const who of crew) {

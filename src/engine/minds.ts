@@ -9,6 +9,7 @@
  *
  * The game master reads describeMind() and nudges NPCs with setGoal() and feel().
  */
+import { waiting } from "./deals";
 import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { attitudeOf, moralsOf, rememberConversation } from "./relationships";
@@ -227,6 +228,7 @@ interface Seen {
   atHome: boolean;
   trail: number;
   canMove: boolean;
+  promised: boolean;
 }
 
 function look(state: AreaState, npc: Entity, now: number): Seen {
@@ -244,11 +246,14 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
     e.id < npc.id && e.npc?.mind?.goal?.kind !== "follow" && profileOf(e).roams);
   const company = here.filter((e) => attitudeOf(npc, e) !== "hostile" && awake(e) && (e.kind === "player" ? !!e.player?.online : e.kind === "npc" && isPerson(e) && e.npc?.temper !== "aggressive"));
   const minStay = state.config.minds.minStayMinutes * MINUTE;
+  // Someone who's been promised something waits where it was agreed, or makes their way back.
+  const promised = waiting(npc, now);
+  const holding = !!promised && (promised.area ? promised.area === state.area.id : m.home === state.area.id);
   return {
     hpFrac: hp, threatened, food, loot, prey, leader, company,
     playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id && canSee(state, npc, p, now)).length,
-    atHome: m.home === state.area.id, trail: m.trail?.length ?? 0,
-    canMove: prof.roams && !npc.npc?.owner && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
+    atHome: m.home === state.area.id, trail: m.trail?.length ?? 0, promised: !!promised,
+    canMove: prof.roams && !npc.npc?.owner && !holding && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
   };
 }
 
@@ -264,13 +269,13 @@ function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, ma
     case "rest": return s.hpFrac < 0.7 ? (1 - s.hpFrac) * 0.8 : 0.02;
     case "eat": return (s.food || ["prey", "livestock"].includes(npc.npc?.role ?? "")) && m.hunger > 40 ? m.hunger / 100 : 0;
     case "scavenge": return s.loot ? 0.3 + p.greed * 0.5 : (m.hunger > 60 && !s.food ? 0.45 : 0);
-    case "wander": return s.canMove ? p.wanderlust * (m.boredom / 100) : 0;
-    case "patrol": return s.canMove ? p.aggression * 0.2 + p.wanderlust * (m.boredom / 120) : 0;
+    case "wander": return s.canMove && !s.promised ? p.wanderlust * (m.boredom / 100) : 0;
+    case "patrol": return s.canMove && !s.promised ? p.aggression * 0.2 + p.wanderlust * (m.boredom / 120) : 0;
     case "hunt": return s.prey ? p.aggression * 0.6 + m.hunger / 200 : 0;
     case "trade": return s.playersHere ? 0.55 : 0;
     case "socialize": return s.company.length ? p.sociability * (0.2 + m.boredom / 200) : 0;
-    case "follow": return s.leader && p.sociability > 0.4 ? p.sociability * 0.5 : 0;
-    case "go_home": return !s.atHome && s.canMove ? (s.trail / Math.max(1, maxTrail)) * 0.8 + (s.hpFrac < 0.5 ? 0.3 : 0) : 0;
+    case "follow": return s.leader && !s.promised && p.sociability > 0.4 ? p.sociability * 0.5 : 0;
+    case "go_home": return !s.atHome && s.canMove ? (s.promised ? 0.8 : (s.trail / Math.max(1, maxTrail)) * 0.8) + (s.hpFrac < 0.5 ? 0.3 : 0) : 0;
     case "idle": return 0.15;
   }
 }

@@ -856,3 +856,13 @@ export const COOKING_RECIPES: CookingRecipe[] = [
   { id: "peanut_oat_cakes", keywords: ["peanut oat cakes", "peanut oat cake", "oat cakes", "cakes"], makes: "peanut_oat_cakes", uses: ["peanut_butter", "crackers"], servings: 2,
     desc: "Bind crushed crackers with peanut butter and toast into cakes." },
 ];
+
+/** Things as good as what was asked for: a can of food is a can of food, whatever's in it. */
+const AS_GOOD: Record<string, string[]> = {
+  canned_food: ["canned_soup", "canned_peaches", "canned_sardines"],
+};
+
+/** The item asked for, then anything that would do as well. */
+export function wouldDo(template: string): string[] {
+  return [template, ...(AS_GOOD[template] ?? [])];
+}

@@ -13,7 +13,7 @@
  * `@story <npc>` in game. validateCharacters() runs in tests.
  */
 import { grantXp } from "./combat";
-import { TEMPLATES } from "./content";
+import { TEMPLATES, wouldDo } from "./content";
 import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
 import { finishQuest, questHeld } from "./missions";
@@ -295,6 +295,32 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   if (!quiet) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
+}
+
+/**
+ * Hand a job's things to whoever asked for them, however the player put it: the same as picking
+ * the reply that turns it in. Undefined if they aren't waiting for this from the player.
+ */
+export function handIn(s: AreaState, p: Entity, chars: Record<string, CharacterDef>, who: Entity | Scenery, template: string, now: number): Out | undefined {
+  const c = characterFor(chars, who);
+  if (!c) return undefined;
+  const npc = "kind" in who ? who : undefined;
+  let waiting: Out | undefined;
+  for (const [node, { options }] of Object.entries(c.nodes)) for (const [index, o] of options.entries()) {
+    const id = o.do?.flatMap((fx) => ("turn_in" in fx ? [fx.turn_in] : []))[0];
+    const def = id ? s.quests[id] : undefined;
+    const prog = id ? questLog(p)[id] : undefined;
+    if (!def || !prog || prog.done || !def.objectives.some((x) => x.type === "collect" && wouldDo(x.template).includes(template))) continue;
+    const have = questHeld(s, p, def);
+    if (!objectivesMet(def, prog, have)) {
+      waiting ??= new Out().to(p.id, [`${capitalize(c.name)} has you hold on to it until you have everything.`, ...questStatus(def, prog, have)].join("\n"));
+      continue;
+    }
+    const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
+    (p.attrs ??= {}).dialog = { char: c.id, node, with: partner, area: s.area.id, at: 0, options: [index] } satisfies DialogState;
+    return choose(s, p, chars, 1, now);
+  }
+  return waiting;
 }
 
 /** The player picked option n (1-based; 0 ends). */

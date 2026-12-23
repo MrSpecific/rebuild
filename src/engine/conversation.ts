@@ -14,10 +14,10 @@
  */
 import { HOUR, MINUTE } from "./config";
 import { CHARACTERS } from "./characters";
-import { TEMPLATES } from "./content";
+import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
-import { dealsWith, makeDeal, promiseFromSay, templateFromWords } from "./deals";
-import { check, choose, discuss, logTalk, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { COMMON_NEEDS, DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
+import { check, choose, discuss, handIn, logTalk, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { gossipAnswer, isTalker, opinionLine, troubleNear } from "./gossip";
 import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
@@ -109,13 +109,11 @@ function hash(s: string): number {
 
 // ---------- What they know and need ----------
 
-const WANTED = ["firewood", "rag", "water_bottle", "rope", "duct_tape", "matches", "bandage"];
-
 /** Something they could really use now: food if hungry, a bandage if hurt, else a small thing that changes each day. */
 export function needOf(npc: Entity, now: number): { template: string; why: string } {
   if ((npc.npc?.mind?.hunger ?? 0) >= TALK_RULES.hungryAt) return { template: "canned_food", why: "I haven't eaten properly in a while." };
   if (npc.stats && npc.stats.hp < npc.stats.maxHp * 0.8) return { template: "bandage", why: "I'm hurt. It's not as bad as it looks, but it's not good." };
-  const template = WANTED[(hash(npc.id) + Math.floor(now / (24 * HOUR))) % WANTED.length]!;
+  const template = COMMON_NEEDS[(hash(npc.id) + Math.floor(now / (24 * HOUR))) % COMMON_NEEDS.length]!;
   const why: Record<string, string> = {
     firewood: "Nights are cold, and I've burned everything that burns.",
     rag: "You'd be amazed how fast you run out of clean cloth.",
@@ -196,6 +194,11 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   if (rel?.talk?.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rel.talk.sentTo.id)) {
     add(`I found ${rel.talk.sentTo.name}. Thanks.`, "found");
     add(`${rel.talk.sentTo.name} was a bust.`, "notfound");
+  }
+  // You said you'd bring something, and here it is.
+  for (const x of owedNow(s, npc, p)) {
+    const what = x.qty > 1 ? qtyName(x.items[0]!.template!, x.qty) : x.items[0]!.name;
+    add(x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, `cmd:${x.run}`);
   }
   if (Array.isArray(npc.attrs?.sells) && attitude !== "hostile") add("What are you selling?", "cmd:list");
   if (servicesOf(npc).length && attitude !== "hostile") add("What work do you do?", `cmd:services ${kw}`);
@@ -384,7 +387,7 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
       const have = s.countOf(p.id, need.template) > 0;
       const rest = choicesFor(s, p, npc, now).filter((c) => c.intent !== "need");
       const offer: Choice[] = [
-        ...(have ? [{ text: `Here, take ${item.name}.`, intent: `cmd:give ${item.keywords[0]} to ${npc.keywords[0]}` }] : []),
+        ...(have ? [{ text: `Here, take ${item.name}.`, intent: `cmd:give 1 #${s.held(p.id).find((e) => e.template === need.template)!.id} to #${npc.id}` }] : []),
         { text: `I'll bring you ${item.name}.`, intent: `bring:${need.template}` },
       ];
       return reply(s, p, npc, now, speech(need.why, `If you come across ${item.name}, think of me.`), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
@@ -392,9 +395,9 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   }
   if (intent.startsWith("bring:")) {
     const template = intent.slice(6);
-    const deal = makeDeal(s, npc, p, { kind: "promise", template, qty: 1, hours: 48 }, now);
+    const deal = makeDeal(s, npc, p, { kind: "promise", template, qty: 1, hours: DEALS.errandHours }, now);
     if (typeof deal === "string") return say(deal === "already agreed" ? "You already said. I'm still waiting." : "You've promised me enough. One thing at a time.");
-    const out = say(v("thanks"), "I'll be counting on you. Two days, say?");
+    const out = say(v("thanks"), "I'll be counting on you. Inside the week, say?");
     return out.event({ type: "deal", at: now, actor: p.id, target: npc.id, text: `${p.name} promised to ${deal.text.replace(/\bme\b/, npc.name)}` });
   }
   // A question about something.
@@ -496,7 +499,7 @@ function parley(s: AreaState, p: Entity, npc: Entity, how: "passing" | "threat" 
 export interface Run { run: string }
 export type Heard = Out | Run | undefined;
 
-function partnerOf(s: AreaState, p: Entity, now: number): { npc?: Entity; char?: CharacterDef; state: DialogState } | undefined {
+export function partnerOf(s: AreaState, p: Entity, now: number): { npc?: Entity; char?: CharacterDef; state: DialogState } | undefined {
   const state = p.attrs?.dialog as DialogState | undefined;
   if (!state || state.area !== s.area.id) return undefined;
   const npc = state.with.startsWith("scenery:") ? undefined : s.get(state.with);
@@ -568,6 +571,41 @@ export function meaningOf(text: string): string | undefined {
 
 export const isQuestion = (text: string) => /\?\s*$/.test(text) || QUESTION.test(text.trim());
 
+const HANDING = /^(?:(?:ok|okay|well|hey|so|yes|yeah),?\s+)?(?:here\b|(?:i|we)(?:'ve|ve)?\s+(?:finally\s+|just\s+)?(?:got|have|found|brought|collected|gathered|picked up)\b|(?:this|that|these|it)(?:'s| is| are)\s+for you\b|(?:you can )?have (?:this|these|it|my|the)\b|take (?:this|these|it)\b)/i;
+/** Handing something over without naming it. */
+const NAMELESS = /^(?:(?:ok|okay|well|hey|so|yes|yeah),?\s+)?(?:here(?: (?:it is|you go|you are|they are|take (?:it|this|these)))?|here's what you (?:wanted|needed|asked for)|i(?:'ve)? (?:got|have|found|brought) (?:it|them|what you (?:wanted|needed|asked for))|(?:this|these|it)(?:'s| is| are) for you|(?:take|have) (?:this|these|it))[\s.!,]*(?:for you[\s.!]*)?$/i;
+
+/** "Here's the firewood": whatever they're waiting for that the player has and means. */
+function handsOver(s: AreaState, p: Entity, said: string, partner: ReturnType<typeof partnerOf>, now: number): Heard {
+  if (!HANDING.test(said) || /\?\s*$|\b(?:no|not|never|yet|where|nothing)\b|n't\b/i.test(said)) return undefined;
+  const nameless = NAMELESS.test(said);
+  if (nameless && !partner) return undefined;
+  const words = said.toLowerCase().split(/[^a-z0-9]+/);
+  const meant = (template: string) => nameless || (TEMPLATES[template]?.keywords ?? []).some((k) => k.split(" ").every((w) => words.includes(w) || words.includes(`${w}s`)));
+  const people = partner ? (partner.npc ? [partner.npc] : [])
+    : s.here().filter((e) => isTalker(e) && isAlive(e) && isAwake(e, now) && canSee(s, p, e, now));
+  for (const npc of people) {
+    const due = owedNow(s, npc, p).find((x) => meant(x.items[0]!.template!));
+    if (due) {
+      endDialog(s, p);
+      return { run: due.run };
+    }
+  }
+  const who = partner ? [partner.npc ?? sceneryOf(s, partner.state)] : people;
+  for (const prog of Object.entries(questLog(p))) {
+    if (prog[1].done) continue;
+    for (const o of s.quests[prog[0]]?.objectives ?? []) {
+      const template = o.type === "collect" ? wouldDo(o.template).find((id) => s.countOf(p.id, id) > 0 && meant(id)) : undefined;
+      if (!template) continue;
+      for (const x of who) {
+        const out = x && handIn(s, p, CHARACTERS, x, template, now);
+        if (out) return out;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** The authored reply closest to what was typed, if it's close enough to be sure. */
 function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string): number | undefined {
   const small = new Set(["the", "a", "an", "to", "is", "are", "was", "do", "did", "does", "you", "your", "i", "ill", "im", "me", "my", "of", "and", "it", "that", "this", "with", "what", "whats", "who", "whos", "how", "where", "for", "in", "on", "about", "any", "there", "can", "s"]);
@@ -619,6 +657,8 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
   const partner = partnerOf(s, p, now);
   const question = isQuestion(said) && /\s|\?/.test(said);
   const meaning = meaningOf(said);
+  const handed = handsOver(s, p, said, partner, now);
+  if (handed) return handed;
   if (partner) {
     if (!spoken && !question && !(SPOKEN.test(said) && (meaning || said.split(/\s+/).length > 2))) return undefined;
     // 'what is a crowbar' is still the inspect command.

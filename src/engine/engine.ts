@@ -7,7 +7,7 @@ import { beyond } from "./beyond";
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
-import { followUp } from "./deals";
+import { followUp, forgetPromises } from "./deals";
 import { catchUp } from "./gm";
 import { reckon } from "./captives";
 import { HOUR } from "./config";
@@ -54,6 +54,7 @@ function postprocess(state: AreaState, out: Out): Out {
       onWildlifeKilled(state, ev.data.spawnedBy as string);
     }
     for (const p of state.onlinePlayers()) {
+      if (ev.type === "death" && ev.target) forgetPromises(state, p, ev.target);
       const lines = questProgress(state.quests, p, ev, state.area.id);
       if (lines.length) {
         state.touch(p);

@@ -11,7 +11,7 @@
  * someone was in need, or from the game master.
  */
 import { HOUR, MINUTE } from "./config";
-import { TEMPLATES } from "./content";
+import { TEMPLATES, wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { ensureMind, feel } from "./minds";
 import { recordDeed } from "./reputation";
@@ -32,6 +32,22 @@ export interface Deal {
   at: number;
   due?: number;
   remindedAt?: number;
+  /** Where it was agreed. Someone waiting on a promise stays around here. */
+  area?: string;
+}
+
+/** The player's own note of what they said they'd do, so their list of jobs can show it from anywhere. */
+export interface PromiseNote {
+  id: string;
+  npc: string;
+  name: string;
+  kind: DealKind;
+  template: string;
+  /** How many are still to come. */
+  left: number;
+  due?: number;
+  area: string;
+  place: string;
 }
 
 export const DEALS = {
@@ -48,6 +64,10 @@ export const DEALS = {
   loan: 20,
   loanInterest: 0.2,
   loanHours: 48,
+  /** How long someone gives you when you offer to fetch what they need. */
+  errandHours: 7 * 24,
+  /** Opinion won back by turning up with it after all. */
+  mendedOpinion: 10,
   favourHours: 1,
 };
 
@@ -64,12 +84,69 @@ export function dealsWith(npc: Entity, p: Entity): Deal[] {
   return dealsOf(npc).filter((d) => d.player === p.id);
 }
 
-const qtyName = (template: string, qty: number) => {
+/** Everyday things people run short of. */
+export const COMMON_NEEDS = ["firewood", "rag", "water_bottle", "rope", "duct_tape", "matches", "bandage"];
+
+export const qtyName = (template: string, qty: number) => {
   const t = TEMPLATES[template];
   if (qty === 1) return t?.name ?? template;
   const kw = t?.keywords[0] ?? template;
   return `${qty} ${/(s|wood|scrap|meat|water|feed|grain|fish|ammo)$/.test(kw) ? kw : `${kw}s`}`;
 };
+
+/** The player's things that would settle a deal, or go toward it. */
+export function heldFor(s: AreaState, p: Entity, deal: Deal): Entity[] {
+  if (deal.kind === "favour" || !deal.template) return [];
+  const ids = wouldDo(deal.template);
+  return s.held(p.id).filter((e) => !e.fixed && !!e.template && ids.includes(e.template)).sort((a, b) => ids.indexOf(a.template!) - ids.indexOf(b.template!));
+}
+
+/** What this person is waiting for that the player has on them, and the command that hands it over. */
+export function owedNow(s: AreaState, npc: Entity, p: Entity): { deal: Deal; items: Entity[]; qty: number; run: string }[] {
+  return dealsWith(npc, p).flatMap((deal) => {
+    const items = heldFor(s, p, deal);
+    if (!items.length) return [];
+    const same = items.filter((e) => e.template === items[0]!.template).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
+    const qty = Math.min(same, (deal.qty ?? 1) - (deal.got ?? 0));
+    return [{ deal, items, qty, run: `give ${qty} #${items[0]!.id} to #${npc.id}` }];
+  });
+}
+
+/** Is this person staying put for someone who promised them something? */
+export function waiting(npc: Entity, now: number): Deal | undefined {
+  return dealsOf(npc).find((d) => d.kind === "promise" && d.due !== undefined && d.due > now);
+}
+
+const notes = (p: Entity) => (p.attrs?.promises as PromiseNote[] | undefined) ?? [];
+
+function setNotes(s: AreaState, p: Entity, next: PromiseNote[]): void {
+  if (next.length) (p.attrs ??= {}).promises = next;
+  else delete p.attrs?.promises;
+  s.touch(p);
+}
+
+/** Bring the player's note of a deal up to date. */
+function noteDeal(s: AreaState, npc: Entity, p: Entity, deal: Deal): void {
+  if (deal.kind === "favour" || !deal.template) return;
+  const note: PromiseNote = { id: deal.id, npc: npc.id, name: npc.name, kind: deal.kind, template: deal.template, left: (deal.qty ?? 1) - (deal.got ?? 0), due: deal.due, area: s.area.id, place: s.area.name };
+  const old = notes(p).find((n) => n.id === deal.id);
+  if (old && JSON.stringify(old) === JSON.stringify(note)) return;
+  setNotes(s, p, [...notes(p).filter((n) => n.id !== deal.id), note]);
+}
+
+/** There's nobody left to keep the promise to. */
+export function forgetPromises(s: AreaState, p: Entity, npc: string): void {
+  if (notes(p).some((n) => n.npc === npc)) setNotes(s, p, notes(p).filter((n) => n.npc !== npc));
+}
+
+/** What the player has said they'd bring people, for their list of jobs. */
+export function promisesOf(p: Entity, now: number): string[] {
+  return notes(p).filter((n) => n.due === undefined || now - n.due < DEALS.maxHours * HOUR).map((n) => {
+    const what = qtyName(n.template, n.left);
+    const when = n.due === undefined ? "" : now > n.due ? ", overdue" : `, ${hoursText(n.due - now)}`;
+    return `${n.kind === "debt" ? "You owe" : "You promised"} ${n.name} ${what} (${n.place}${when}).`;
+  });
+}
 
 /** Add a deal after checking it makes sense. Returns the deal, or why not. */
 export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKind; text?: string; template?: string; qty?: number; hours?: number }, now: number): Deal | string {
@@ -84,7 +161,7 @@ export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKi
   if (same) return "already agreed";
   const hours = Math.max(DEALS.minHours, Math.min(DEALS.maxHours, d.hours ?? DEALS.defaultHours));
   const text = (d.text?.trim() || (d.template ? `bring me ${qtyName(d.template, qty!)}` : "helped me")).slice(0, 100);
-  const deal: Deal = { id: newId("d"), player: p.id, playerName: p.name, kind: d.kind, text, template: d.template, qty, got: 0, at: now, due: d.kind === "favour" ? undefined : now + hours * HOUR };
+  const deal: Deal = { id: newId("d"), player: p.id, playerName: p.name, kind: d.kind, text, template: d.template, qty, got: 0, at: now, due: d.kind === "favour" ? undefined : now + hours * HOUR, area: s.area.id };
   const m = ensureMind(s, npc, now);
   m.deals = [...(m.deals ?? []), deal];
   // Room for new deals: drop the oldest favours first, then the oldest anything.
@@ -93,6 +170,7 @@ export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKi
     m.deals.splice(i >= 0 ? i : 0, 1);
   }
   s.touch(npc);
+  noteDeal(s, npc, p, deal);
   return deal;
 }
 
@@ -100,6 +178,8 @@ function close(s: AreaState, npc: Entity, deal: Deal): void {
   const m = npc.npc?.mind;
   if (!m?.deals) return;
   m.deals = m.deals.filter((x) => x.id !== deal.id);
+  const p = s.get(deal.player);
+  if (p && notes(p).some((n) => n.id === deal.id)) setNotes(s, p, notes(p).filter((n) => n.id !== deal.id));
   if (!m.deals.length) delete m.deals;
   s.touch(npc);
 }
@@ -112,10 +192,11 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   const out = new Out();
   if (!template) return out;
   for (const deal of dealsWith(npc, p)) {
-    if (deal.kind === "favour" || deal.template !== template || !deal.qty) continue;
+    if (deal.kind === "favour" || !deal.template || !wouldDo(deal.template).includes(template) || !deal.qty) continue;
     deal.got = (deal.got ?? 0) + qty;
     s.touch(npc);
     if (deal.got < deal.qty) {
+      noteDeal(s, npc, p, deal);
       out.to(p.id, line(npc, `That's ${deal.got} of ${deal.qty}. I'm counting.`));
       return out;
     }
@@ -127,7 +208,18 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
     out.to(p.id, line(npc, deal.kind === "debt" ? (late ? "Late, but paid. We're square." : "Paid in full. We're square, and I'll remember you're good for it.") : (late ? "Took you long enough. Still, you came through." : "You came through. I won't forget that.")));
     return out;
   }
-  return out;
+  // Too late for the promise, but not too late to turn up with it.
+  const rel = npc.npc?.mind?.relationships?.[p.id];
+  const broken = rel?.memories.find((m) => {
+    const about = m.kind === "deal" ? /broke their word(?: about (\w+))?$/.exec(m.text) : null;
+    return !!about && (about[1] ? wouldDo(about[1]) : COMMON_NEEDS).includes(template);
+  });
+  if (!rel || !broken) return out;
+  rel.memories = rel.memories.filter((m) => m !== broken);
+  adjust(s, npc, p, DEALS.mendedOpinion, `${p.name} came through late`, now);
+  feel(s, npc, 6, `${p.name} came through late`, now);
+  recordDeed(s, p, "word", `made good on a late promise to ${npc.name}`, 4, now);
+  return out.to(p.id, line(npc, "I'd given up on you. I shouldn't have. Thank you."));
 }
 
 /** What the NPC says about open deals when they see the player: thanks, reminders, grudges, repayment. */
@@ -141,11 +233,21 @@ export function followUp(s: AreaState, npc: Entity, p: Entity, now: number, opts
       continue;
     }
     if (deal.due === undefined) continue;
+    noteDeal(s, npc, p, deal);
     const what = deal.template && deal.qty ? qtyName(deal.template, deal.qty - (deal.got ?? 0)) : deal.text;
+    if (deal.kind === "promise" && now > deal.due && heldFor(s, p, deal).length) {
+      // Late, but they've got it with them.
+      if (opts.talking || deal.remindedAt === undefined || now - deal.remindedAt >= DEALS.remindEvery) {
+        deal.remindedAt = now;
+        s.touch(npc);
+        out.to(p.id, line(npc, `You're late. Tell me that's ${what} you've got there.`));
+      }
+      continue;
+    }
     if (now > deal.due) {
       close(s, npc, deal);
       const debt = deal.kind === "debt";
-      adjust(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : "broke their word"}`, now);
+      adjust(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${deal.template}`}`, now);
       feel(s, npc, -10, `${p.name} let me down`, now);
       recordDeed(s, p, "word", debt ? `skipped out on a debt to ${npc.name}` : `broke their word to ${npc.name}`, debt ? -12 : -8, now);
       const ruthless = npc.npc.moralCode === "ruthless" || npc.npc.temper === "aggressive";
@@ -262,6 +364,7 @@ export function promiseFromSay(s: AreaState, npc: Entity, p: Entity, text: strin
     return undefined;
   }
   deal.due = now + Math.max(DEALS.minHours, Math.min(DEALS.maxHours, hours)) * HOUR;
+  noteDeal(s, npc, p, deal);
   const out = new Out();
   out.to(p.id, line(npc, `${qtyName(template, deal.qty!)}, ${hoursText(deal.due - now)}. I'll hold you to that.`));
   out.event({ type: "deal", at: now, actor: p.id, target: npc.id, text: `${p.name} promised ${npc.name} ${qtyName(template, deal.qty!)}` });
