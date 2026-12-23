@@ -11,7 +11,8 @@ import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
-import { QUESTS } from "../engine/quests";
+import { GORGE_PLOTS } from "./gorge/storyline";
+import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
@@ -891,6 +892,7 @@ ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE);
 ZONES.push(...GORGE_ZONES);
 for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
 for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
+for (const [id, p] of Object.entries(GORGE_PLOTS)) PLOTS[id] ??= p;
 for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).

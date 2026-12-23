@@ -72,6 +72,8 @@ export type DialogEffect =
 
 export interface DialogOption {
   text: string;
+  /** What they say or do on hearing it, before anything changes hands. */
+  answer?: string;
   /** Next node; omit to end the conversation. */
   to?: string;
   when?: Condition;
@@ -384,6 +386,10 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   }
   out.to(p.id, mk("say", `You: "${o.text}"`));
   logTalk(p, `${p.name}: "${o.text}"`);
+  if (o.answer) {
+    out.to(p.id, spoken(c.name, o.answer, ""));
+    logTalk(p, `${c.name}: ${o.answer}`);
+  }
   for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);
   if (o.to) out.merge(showNode(s, p, c, npc, o.to));
   else {

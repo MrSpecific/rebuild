@@ -33,7 +33,7 @@ function pick(s: AreaState, p: Entity, shown: string, text: string) {
 }
 const move = (from: AreaState, to: AreaState, p: Entity) => to.receive(JSON.parse(JSON.stringify(from.extract(p.id))))!;
 
-describe("the Heartland's stories", () => {
+describe("stories outside Portland", () => {
   it("lets you find Mara's brother and bring her word of him", () => {
     const yard = area("pump_yard"), village = area("stilt_village");
     let p = player(yard);
@@ -82,7 +82,7 @@ describe("the Heartland's stories", () => {
   it("has something to do with your hands in every stage that wants help", () => {
     let tried = 0;
     const failed: string[] = [];
-    for (const def of Object.values(PLOTS).filter((x) => x.region === "heartland")) for (const [stage, st] of Object.entries(def.stages)) {
+    for (const def of Object.values(PLOTS).filter((x) => x.region === "heartland" || x.id.startsWith("gorge_"))) for (const [stage, st] of Object.entries(def.stages)) {
       for (const [room, props] of Object.entries(st.props ?? {})) for (const prop of props) {
         const a = prop.actions![0]!;
         for (const verb of a.verbs) for (const word of prop.keywords.slice(0, 1)) {
@@ -97,5 +97,18 @@ describe("the Heartland's stories", () => {
     }
     expect(failed).toEqual([]);
     expect(tried).toBeGreaterThan(30);
+  });
+
+  it("lets the Gorge keep its lights or let the lake down, whichever people work for", () => {
+    const def = PLOTS.gorge_cracked_gate!;
+    const end = (stage: string, track: string, points: number) => advancePlot(def, { ...startPlot(def, 0), stage }, 1, { type: "aid", at: 0, text: "", data: { track, name: "ana", points } }).state.stage;
+    expect([end("weeping", "gate", 14), end("weeping", "lake", 10), end("straining", "lake", 10)]).toEqual(["held", "lowered", "lowered"]);
+    const s = area("gorge_bridge_of_gods", at("gorge_cracked_gate", "weeping"));
+    const p = player(s);
+    const said = pick(s, p, go(s, p, "talk toll boss"), "make of the dam");
+    expect(pick(s, p, said, "I'll do it")).toContain("Quest accepted: A Second Opinion");
+    // Nothing to have an opinion about when the gate's sound.
+    const quiet = area("gorge_bridge_of_gods", at("gorge_cracked_gate", "humming"));
+    expect(go(quiet, player(quiet), "talk toll boss")).not.toContain("make of the dam");
   });
 });

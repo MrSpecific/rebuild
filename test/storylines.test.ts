@@ -195,8 +195,7 @@ describe("jobs that belong to a plot", () => {
     expect(questLog(a).pdx_house_calls!.counts).toEqual([0, 0, 0]);
     expect(questLog(b).pdx_house_calls).toBeDefined();
     for (const who of [a, b]) questLog(who).pdx_house_calls!.counts = [1, 1, 1];
-    const back = pick(s, a, seen(go(s, a, "talk medic"), a), /I counted them/);
-    const line = back.split("\n").find((l) => /It's done/.test(l))!;
+    const line = seen(go(s, a, "talk medic"), a).split("\n").find((l) => /I counted them/.test(l))!;
     const o = go(s, a, /(\d+)\)/.exec(line)![1]!);
     expect(seen(o, b)).toContain("starts moving beds");
     expect(questLog(b).pdx_house_calls!.done).toBe(true);
@@ -217,7 +216,7 @@ describe("missions as a party", () => {
     expect(seen(go(s, a, "quests"), a)).toContain("(2/3)");
     s.give(b, "medicinal_herbs", T0);
     const xp = [a.player!.xp, b.player!.xp];
-    pick(s, a, pick(s, a, seen(go(s, a, "talk medic"), a), /I brought you herbs/), /It's done/);
+    pick(s, a, seen(go(s, a, "talk medic"), a), /I brought you herbs/);
     for (const [i, who] of [a, b].entries()) {
       expect(questLog(who).pdx_herbs_for_the_clinic!.done).toBe(true);
       expect(who.player!.xp - xp[i]!).toBe(63); // 50, and a quarter again for doing it together
@@ -236,7 +235,7 @@ describe("missions as a party", () => {
     expect(short).toContain("(1/2)"); // Ben hasn't been to the fountain, so Ben's bottles don't count
     go(s, a, "0");
     s.give(a, "water_bottle", T0);
-    pick(s, a, pick(s, a, seen(go(s, a, "talk steward"), a), /water|bottles|drink/i), /It's done/);
+    pick(s, a, seen(go(s, a, "talk steward"), a), /water|bottles|drink/i);
     expect(questLog(a).pdx_fountain_run!.done).toBe(true);
     expect(questLog(b).pdx_fountain_run!.done).toBeUndefined();
     expect(s.countOf(b.id, "water_bottle")).toBe(2);

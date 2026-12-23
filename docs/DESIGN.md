@@ -519,7 +519,8 @@ thanked if a later one ends well.
 Quests with `during` are only offered in given stages, lapse when the plot moves on, and can be done
 again next round.
 
-Taking a job is one step: the reply that offers it (`offer_quest`) starts it, with no `accept` after.
+Taking a job is one step: the reply that offers it (`offer_quest`) starts it, with no `accept` after. Handing it
+in is one step too: the reply carries `turn_in`, and `answer` is what they say before anything changes hands.
 
 **Plots by region**: a plot with a `region` is announced, appears in `news` and moves prices and wildlife only
 there (`plotReaches`, `plotFlags`, `regionOf`). Its stage is known everywhere, so jobs carried out of the
@@ -529,7 +530,10 @@ region still work. The Rust Gang has no region and reaches everyone.
 |---|---|---|
 | Black Water | the marshes, Riverside | oil from the pump yard's old lines reaches Stilt Village |
 | The Long Haul | the Interstate, Old Town, Riverside | getting trucks moving between the towns again |
-| The Ash | Cedar Vale, Old Town | the Ash Circle recruits the hungry: feed people, or guard against the fire |
+| The Ash Circle | Cedar Vale, Old Town | the Ash Circle recruits the hungry: feed people, or guard against the fire |
+
+In the Gorge, The Ninth Gate (`src/world/gorge/storyline.ts`): a cracked gate in Bonneville Dam. People either
+brace it and keep the lights, or let the lake down and are safe in the dark. If nobody does either, it breaks.
 
 | Plot | How it can go |
 |---|---|

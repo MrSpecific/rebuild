@@ -193,12 +193,14 @@ describe("every authored quest can be handed in", () => {
     if (char) {
       const option = char.nodes[char.start]!.options.find(o => o.when?.quest_ready === id)!;
       expect(option).toBeDefined();
-      const node = f.choose(f.run(`talk ${name}`), option.text);
-      const reward = char.nodes[option.to!]!.options.find(o => o.do?.some(fx => "turn_in" in fx && fx.turn_in === id))!;
+      const turnsIn = (o: typeof option) => o.do?.some(fx => "turn_in" in fx && fx.turn_in === id);
+      // Saying it's done is enough for most; a few have a word to say first.
+      let shown = f.run(`talk ${name}`), reward = option;
+      if (!turnsIn(option)) { shown = f.choose(shown, option.text); reward = char.nodes[option.to!]!.options.find(turnsIn)!; }
       expect(reward).toBeDefined();
       const stale = structuredClone(f.p.attrs!.dialog as DialogState);
       const n = stale.options!.findIndex(i => char.nodes[stale.node]!.options[i] === reward) + 1;
-      f.choose(node, reward.text);
+      f.choose(shown, reward.text);
       replay = () => { f.p.attrs!.dialog = stale; f.run(String(n)); };
     } else {
       expect(text(f.run(`talk ${name}`))).toContain(def.complete);

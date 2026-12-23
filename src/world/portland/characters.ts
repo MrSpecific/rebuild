@@ -25,7 +25,7 @@ export function questBranch(id: string, l: QuestLines): { options: DialogOption[
   return {
     options: [
       { text: l.ask, to: `${id}_offer`, when: { quest_available: id } },
-      { text: l.handIn, to: `${id}_ready`, when: { quest_ready: id } },
+      { text: l.handIn, answer: l.ready, to: "hello", when: { quest_ready: id }, do: [{ turn_in: id }, { trust: 2 }, { mood: 15 }] },
       { text: "About that job...", to: `${id}_status`, when: { quest_incomplete: id } },
     ],
     nodes: {
@@ -37,10 +37,6 @@ export function questBranch(id: string, l: QuestLines): { options: DialogOption[
         ],
       },
       [`${id}_status`]: { says: [l.status], options: [{ text: "I'm on it.", to: "hello" }] },
-      [`${id}_ready`]: {
-        says: [l.ready],
-        options: [{ text: "Here. It's done.", to: "hello", do: [{ turn_in: id }, { trust: 2 }, { mood: 15 }] }],
-      },
     },
   };
 }

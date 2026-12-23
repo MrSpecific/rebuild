@@ -9,6 +9,7 @@
 // Real places, hand-written from public knowledge with approximate coordinates (as in
 // src/world/portland/util.ts). Reached from Portland by the long walk out the Banfield freeway.
 
+import { GORGE_STORY_QUESTS } from "./storyline";
 import type { Template } from "../../engine/content";
 import type { CharacterDef } from "../../engine/dialog";
 import type { QuestDef } from "../../engine/quests";
@@ -355,7 +356,7 @@ export const GORGE_AREAS: AreaDef[] = [
     ],
     spawns: [{ template: "gorge_dam_keeper", max: 1, respawnMinutes: 30 }],
     scenery: [
-      sc("the dam", ["dam", "spillway", "gates", "concrete"], "A wall of concrete across the river, spillway gates along its top. Water thunders out of some; others are shut."),
+      sc("the dam", ["dam", "spillway", "gates", "gate", "ninth gate", "concrete"], "A wall of concrete across the river, spillway gates along its top. Water thunders out of some; others are shut."),
       sc("the lit windows", ["windows", "lights", "powerhouse"], "Lights in the powerhouse windows, steady. Electricity, here. People walk a long way to see it."),
     ],
     finds: { easy: ["scrap", "wire"], medium: ["copper_coil", "battery_cells"], hard: ["led_module"] },
@@ -637,6 +638,7 @@ export const GORGE_TEMPLATES: Record<string, Template> = {
       temper: "defensive", role: "guard", attack: { damage: "1d8", verb: "clubs with the shotgun stock at", styles: ["bash"] },
       talk: ["\"Two dollars to cross. Same for everybody. Fair's fair.\"", "\"We keep the bridge up, we keep the raiders off it. That costs.\"", "\"Boats across at night? Don't know anything about that.\""],
     },
+    attrs: { quests: ["gorge_second_opinion"] },
   },
   gorge_orchardist: {
     kind: "npc", name: "the orchard keeper", keywords: ["orchard keeper", "keeper", "orchardist", "farmer"],
@@ -651,6 +653,7 @@ export const GORGE_TEMPLATES: Record<string, Template> = {
 };
 
 export const GORGE_QUESTS: Record<string, QuestDef> = {
+  ...GORGE_STORY_QUESTS,
   gorge_word_up_the_river: {
     id: "gorge_word_up_the_river", title: "Word Up the River", giver: "gorge_lodge_keeper",
     returnTo: "Talk to the lodge keeper at Multnomah Falls Lodge ('talk keeper').",
@@ -725,7 +728,7 @@ export const GORGE_CHARACTERS: Record<string, CharacterDef> = Object.fromEntries
       past: ["Was a mechanic in the powerhouse for twenty years.", "Stayed when the crew went home, because if nobody watched the gates the river would decide for itself.", "Taught themselves the control room from manuals, one dial at a time."],
       wants: ["copper", "help they can trust", "the fish ladder kept clear"],
       fears: ["a flood they can't spill", "someone who thinks they can run the dam better"],
-      secrets: [{ text: "\"I don't know how long she's got. One of the big gates is cracked. I've told nobody. If it goes, the Locks go under.\"", trust: 5 }],
+      secrets: [{ text: "\"I don't know how long she's got. One of the big gates is cracked. I've told nobody. If it goes, so does everything between here and Portland.\"", trust: 5 }],
       ties: [{ who: "the lodge keeper", how: "old friends" }, { who: "the toll boss", how: "doesn't trust them" }],
     },
     hello: ["The dam keeper doesn't look up from the gauge. \"Yeah?\"", "\"Mind your feet. What do you want?\""],
@@ -780,7 +783,7 @@ export const GORGE_CHARACTERS: Record<string, CharacterDef> = Object.fromEntries
     secretAsk: "Where does the toll money go?",
     secretTrust: 4,
     chat: [["What's across the bridge?", "\"Stevenson. Washington. Apples and hay and folk who think boats are cheaper than me.\""]],
-    quests: [],
+    quests: [quest("gorge_second_opinion", "What do you make of the dam?", "\"I don't. I hold a bridge. But I can hear it from here, and I don't like the note.\"", "\"Powerhouse, lock, ladder. In that order or any other.\"", "The toll boss puts the cash box down, which you've never seen happen.", "I've had a look at the dam.")],
     topics: [{ keywords: ["toll", "money", "bridge"], says: ["\"Two dollars. Same for everybody. Fair's fair.\""] }],
   }),
   person({
