@@ -36,6 +36,11 @@ export function coldProtection(s: AreaState, e: Entity): number {
   return Math.min(0.9, worn.reduce((n, i) => n + Math.max(0, Number(i.attrs?.insulation ?? 0)) * 0.15, 0));
 }
 
+/** What worn things add up to: "shade" from a hat, "stealth" from soft shoes, "search" from good gloves. */
+export function gearBonus(s: AreaState, e: Entity, what: "shade" | "stealth" | "search"): number {
+  return wornGear(s, e).reduce((n, g) => n + (g.attrs?.outdoorsOnly && !s.area.outdoor ? 0 : Number(g.attrs?.[what] ?? 0)), 0);
+}
+
 /** Everything at hand: what you hold, plus what's in the gear you wear. */
 export function atHand(s: AreaState, e: Entity): Entity[] {
   return s.held(e.id);

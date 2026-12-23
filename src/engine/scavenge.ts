@@ -12,6 +12,7 @@
  * against easy 6 / medium 13 / hard 18. Dark places need a light (or take -4).
  */
 import { spotCaches } from "./bases";
+import { gearBonus } from "./carry";
 import { HOUR } from "./config";
 import { CLOTHING, BODY_ARMOR, COMPONENTS } from "./expedition-gear";
 import { TEMPLATES } from "./content";
@@ -37,22 +38,22 @@ export const DC: Record<Tier, number> = { easy: 6, medium: 13, hard: 18 };
 export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" | "hard">>> = {
   clothing: { easy: ["flannel_shirt", "cargo_trousers", "wool_scarf"], medium: Object.keys(CLOTHING), hard: ["winter_parka", "insulated_boots", "motorcycle_jacket"] },
   armor: { easy: ["fabric_patch", "leather_strip"], medium: ["padded_vest", "denim_jacket"], hard: Object.keys(BODY_ARMOR) },
-  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "crackers", "trail_mix", "matches", "duct_tape", "nails", "lighter", "flannel_shirt", "wool_beanie", "cargo_trousers"], hard: ["lighter", "flashlight", "backpack", "satchel", "zippo_lighter", "frs_radio", "knife_sharpener", ...Object.keys(CLOTHING)] },
+  general: { easy: ["rag", "scrap", "paper", "dollars"], medium: ["water_bottle", "crackers", "trail_mix", "matches", "duct_tape", "nails", "lighter", "flannel_shirt", "wool_beanie", "cargo_trousers", "canteen", "wool_blanket", "sun_hat", "work_gloves"], hard: ["harmonica", "soft_shoes", "binoculars", "lighter", "flashlight", "backpack", "satchel", "zippo_lighter", "frs_radio", "knife_sharpener", ...Object.keys(CLOTHING)] },
   scrap: { easy: ["scrap", "wire", "nails", ...Object.keys(COMPONENTS)], medium: ["pipe", "glass_shard", "duct_tape"], hard: ["crowbar", "shovel"] },
-  tools: { easy: ["nails", "wire", "scrap", "fish_hook"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch", "paracord", "lighter_fluid", "whetstone", "gun_oil"], hard: ["crowbar", "lockpick", "shovel", "tool_belt", "zippo_lighter", "sewing_kit", "repair_kit", "oil_lantern", "lamp_oil", "jar_lamp", "snare_kit"] },
-  supplies: { easy: ["rag", "paper", "canned_food", "canned_soup", "crackers", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack", "canned_sardines"], hard: ["hiking_pack", "flashlight", "ration_pack"] },
-  medical: { easy: ["rag", "paper", "aspirin", "calcium_carbonate"], medium: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine"], hard: ["bandage", ...MEDICINES] },
+  tools: { easy: ["nails", "wire", "scrap", "fish_hook"], medium: ["rope", "pipe", "oil_can", "duct_tape", "belt_pouch", "paracord", "lighter_fluid", "whetstone", "gun_oil"], hard: ["claw_hammer", "hatchet", "multitool", "bolt_cutters", "grappling_hook", "crowbar", "lockpick", "shovel", "tool_belt", "zippo_lighter", "sewing_kit", "repair_kit", "oil_lantern", "lamp_oil", "jar_lamp", "snare_kit"] },
+  supplies: { easy: ["rag", "paper", "canned_food", "canned_soup", "crackers", "school_bag"], medium: ["water_bottle", "bandage", "tarp", "matches", "backpack", "canned_sardines", "canteen", "cooking_pot", "purification_tablets", "road_flare"], hard: ["sleeping_bag", "tent", "camp_stove", "respirator", "hiking_pack", "flashlight", "ration_pack"] },
+  medical: { easy: ["rag", "paper", "aspirin", "calcium_carbonate"], medium: ["bandage", "medicinal_herbs", "acetaminophen", "ibuprofen", "loratadine", "charcoal_tablets"], hard: ["first_aid_kit", "bandage", ...MEDICINES] },
   drinks: { easy: SOFT_DRINKS, medium: ["canned_coffee", "canned_latte", "instant_coffee", "sports_drink"], hard: ["cold_brew", "energy_drink"] },
   coffee: { easy: ["ground_coffee", "black_tea", "herbal_tea"], medium: COFFEE_STOCK, hard: ["coffee_beans", "cold_brew", "green_tea"] },
   alcohol: { easy: BEERS, medium: WINES, hard: SPIRITS },
-  food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat"], hard: ["peanut_butter", "ration_pack"] },
-  electronics: { easy: ["wire", "scrap", "radio_battery", "battery_cells"], medium: ["filter_cartridge", "duct_tape", "frs_radio", "weather_radio"], hard: ["flashlight", "gmrs_radio", "ham_handheld", "ham_field_radio", "cb_radio", "led_flashlight", "headlamp", "electric_lantern"] },
-  weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier", "gun_oil", "whetstone", "bowstring_wax"], hard: ["crowbar", "ammo_9mm", "gun_cleaning_kit", "chest_rig", "military_rucksack", ...FIREARM_IDS, ...Object.keys(BODY_ARMOR), "caltrops", "noise_trap"] },
-  water: { easy: ["murky_water", "fish_hook"], medium: ["water_bottle", "fishing_line", "paracord"], hard: ["fishing_line", "weather_radio"] },
-  wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs"], hard: ["flint"] },
+  food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat", "tomato_seeds", "corn_seeds", "potato_seeds", "cooking_pot"], hard: ["peanut_butter", "ration_pack"] },
+  electronics: { easy: ["wire", "scrap", "radio_battery", "battery_cells"], medium: ["filter_cartridge", "duct_tape", "frs_radio", "weather_radio"], hard: ["solar_charger", "flashlight", "gmrs_radio", "ham_handheld", "ham_field_radio", "cb_radio", "led_flashlight", "headlamp", "electric_lantern"] },
+  weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier", "gun_oil", "whetstone", "bowstring_wax"], hard: ["crowbar", "ammo_9mm", "gun_cleaning_kit", "chest_rig", "military_rucksack", ...FIREARM_IDS, ...Object.keys(BODY_ARMOR), "caltrops", "noise_trap", "pepper_spray", "smoke_canister", "ghillie_cloak"] },
+  water: { easy: ["murky_water", "fish_hook"], medium: ["water_bottle", "fishing_line", "paracord"], hard: ["fishing_rod", "fish_trap", "fishing_line", "weather_radio"] },
+  wild: { easy: ["firewood", "wild_greens"], medium: ["bone", "feather", "medicinal_herbs", "yarrow_seeds"], hard: ["flint", "game_call"] },
   fuel: { easy: ["firewood", "scrap"], medium: ["oil_can", "cooking_fat"], hard: ["fuel_can"] },
   knowledge: { easy: ["paper", "charcoal"], medium: ["marker"], hard: ["spray_paint"] },
-  curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches"], hard: ["lighter"] },
+  curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches", "firecrackers"], hard: ["harmonica", "lighter"] },
 };
 
 /** Resources: what you get, and how hard each is to come by when you look for it. */
@@ -182,7 +183,7 @@ function bump(s: AreaState, me: Entity): void {
 
 function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
   const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
-  return s.rng.die(20) + experience + skillBonus(s, me, "survival") + statusMod(me, "search", now) + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s, now) ? 0 : -4);
+  return s.rng.die(20) + experience + skillBonus(s, me, "survival") + statusMod(me, "search", now) + gearBonus(s, me, "search") + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s, now) ? 0 : -4);
 }
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {

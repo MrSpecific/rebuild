@@ -583,6 +583,8 @@ data, licensing, and how to import a region from OpenStreetMap.
 The [expedition gear guide](docs/EXPEDITION-GEAR.md) covers layered clothing,
 armor, new crafting components, rechargeable/refillable lights, and deployable
 traps, including their commands and game effects.
+The [useful gear guide](docs/USEFUL-GEAR.md) covers water, growing food, camping,
+fishing, and getaways.
 
 The [NPC catalog guide](docs/NPC-CATALOG.md) lists specialist traders, travelers,
 guards, enemies, and wildlife, with their locations and encounter behavior.

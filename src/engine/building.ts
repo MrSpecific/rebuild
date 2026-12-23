@@ -17,6 +17,7 @@
  * - 'dismantle <structure>' (builder or their party) takes it down for some materials back.
  */
 import { baseShelter, basePass, baseStructureRule, cacheHiddenFrom, lockCache } from "./bases";
+import { gearNote } from "./gear-uses";
 import { HOUR } from "./config";
 import { makeCorpse } from "./combat";
 import { TEMPLATES } from "./content";
@@ -40,7 +41,7 @@ export function structuresHere(s: AreaState): Entity[] {
   return s.here().filter(isStructure);
 }
 export function shelterHere(s: AreaState): boolean {
-  return s.here().some((e) => e.template === "lean_to") || baseShelter(s);
+  return s.here().some((e) => e.template === "lean_to" || e.template === "pitched_tent") || baseShelter(s);
 }
 export function workbenchHere(s: AreaState): boolean {
   return s.here().some((e) => e.template === "workbench");
@@ -226,6 +227,8 @@ export function structureLines(s: AreaState, viewer?: Entity): string[] {
       const c = s.contents(e.id)[0];
       return `${capitalize(e.name)}${by}${c ? `: ${c.name} is caught in it!` : " is set here."}`;
     }
+    const note = gearNote(s, e);
+    if (note) return note;
     if (e.attrs?.cache) return `${capitalize(e.name)}${by} is tucked away here.`;
     return `${capitalize(e.name)}${by} stands here.`;
   });

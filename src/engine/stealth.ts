@@ -1,4 +1,5 @@
 /** Concealment is observer-specific. Detection rolls are remembered, not rerolled by 'look'. */
+import { gearBonus } from "./carry";
 import { MINUTE } from "./config";
 import { lightHere } from "./interact";
 import { practice, skillLevel } from "./progression";
@@ -31,7 +32,7 @@ export function beginConcealment(s: AreaState, e: Entity, mode: "hiding" | "snea
   const cover = s.area.tags?.some((x) => x === "wild" || x === "shelter") || !!s.area.scenery?.some((x) => !x.talk);
   const bonus = mode === "hiding" ? (cover ? 4 : 1) : 0;
   e.concealment = { mode, area: s.area.id, until: now + s.config.stealth.durationMinutes * MINUTE,
-    score: s.rng.die(20) + mod((e.stats?.agi ?? 10) + statusMod(e, "agi", now)) + skillLevel(s, e, "stealth") + bonus - bulk - burden,
+    score: s.rng.die(20) + mod((e.stats?.agi ?? 10) + statusMod(e, "agi", now)) + skillLevel(s, e, "stealth") + gearBonus(s, e, "stealth") + bonus - bulk - burden,
     observers: {} };
   e.stealthAttemptAt = now;
   if (e.conditions?.resting) delete e.conditions.resting;

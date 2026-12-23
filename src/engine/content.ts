@@ -6,6 +6,7 @@ import type { Entity } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
+import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
@@ -708,7 +709,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...EXPEDITION_STOCK] },
+    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...EXPEDITION_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -731,6 +732,8 @@ export const TEMPLATES: Record<string, Template> = {
   ...FIREARMS,
   ...AMMUNITION,
   ...EXPEDITION_GEAR,
+  ...USEFUL_GEAR,
+  ...PLACED_GEAR,
 };
 
 export const RECIPES: Recipe[] = [
@@ -816,6 +819,8 @@ export const RECIPES: Recipe[] = [
     uses: ["water_bottle", "rag", "scrap"], people: 2,
     desc: "Two people can pack a filter cartridge from a bottle, a rag and scrap.",
   },
+  // Last, so a word they share with an older recipe still means that one.
+  ...USEFUL_RECIPES,
 ];
 
 /** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */

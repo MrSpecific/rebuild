@@ -17,6 +17,7 @@ import { varyLine } from "./narration";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { FIELD_STOCK } from "./field-gear";
+import { USEFUL_STOCK } from "./useful-gear";
 import { FIREARM_STOCK } from "./firearms";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
@@ -41,7 +42,7 @@ export const STARTER_STOCK = [
   "bandage", "aspirin", "knife", "ammo_9mm", "whetstone",
   "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
   "rope", "paracord", "fishing_line", "fish_hook", "firewood", "lighter", "sewing_kit", "led_flashlight", "battery_cells",
-  "frs_radio", "radio_battery",
+  "frs_radio", "radio_battery", "canteen", "purification_tablets", "tomato_seeds",
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -52,7 +53,7 @@ export function settleWares(s: AreaState, trader: Entity): void {
   const extra = ((attrs.sells as string[] | undefined) ?? []).filter((id) => !usual.has(id));
   attrs.sells = [...new Set([...STARTER_STOCK, ...extra])];
   // The older one-time additions below must not put the rest back.
-  attrs.starterStockV1 = attrs.pantryStockV1 = attrs.refreshmentStockV1 = attrs.fieldStockV1 = attrs.firearmsStockV1 = attrs.expeditionStockV1 = true;
+  attrs.starterStockV1 = attrs.pantryStockV1 = attrs.refreshmentStockV1 = attrs.fieldStockV1 = attrs.firearmsStockV1 = attrs.expeditionStockV1 = attrs.usefulStockV1 = true;
   s.touch(trader);
 }
 
@@ -85,6 +86,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.expeditionStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...EXPEDITION_STOCK])];
     attrs.expeditionStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.usefulStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...USEFUL_STOCK])];
+    attrs.usefulStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

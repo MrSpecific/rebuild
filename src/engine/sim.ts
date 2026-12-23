@@ -14,7 +14,8 @@ import type { Entity } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
 import { advanceFire, campfireHere } from "./fire";
 import { advanceStructures, shelterHere } from "./building";
-import { coldProtection } from "./carry";
+import { advanceGear } from "./gear-uses";
+import { coldProtection, gearBonus } from "./carry";
 import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince } from "./idle";
@@ -53,7 +54,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     const w = state.weather;
     if (w && state.area.outdoor) {
       if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= 1 + (cfg.weather.coldHungerMult - 1) * (1 - coldProtection(state, e));
-      if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= cfg.weather.hotThirstMult;
+      if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= 1 + (cfg.weather.hotThirstMult - 1) * (1 - Math.min(0.9, gearBonus(state, e, "shade")));
     }
     const before = { ...e.needs };
     // Time spent idle comes at the end of the stretch, and is easier on the body.
@@ -294,6 +295,7 @@ export function advance(state: AreaState, now: number): Out {
   }
   advanceFire(state, now, out);
   advanceStructures(state, now, out);
+  advanceGear(state, now, out);
   respawn(state, now, out);
   return out;
 }

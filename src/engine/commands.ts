@@ -28,6 +28,7 @@ import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
 import { affordance } from "./affordances";
+import { useGear } from "./gear-uses";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
@@ -42,7 +43,7 @@ import { CHARACTERS } from "./characters";
 import { characterFor, discuss, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
 import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
-import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
+import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
 import { around, clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
@@ -782,8 +783,10 @@ const inspect: Handler = (s, me, args, ctx) => {
   const q = args.trim().replace(/^(?:is|are)\s+/i, "").replace(/[?!\.]+$/, "").replace(/^(?:the|a|an)\s+/i, "").trim();
   if (!q) return say("Inspect what? Try 'what is cetirizine?' or 'inspect knife'.", me);
   const nearby = s.find(q, [...carriedBy(s, me), ...visible(s, me)]);
-  if (nearby?.lamp && matchTier(nearby, q) >= 3 && carriedBy(s, me).includes(nearby) && !lightHere(s, ctx.now)) return say(`${capitalize(nearby.name)}\n${lampDetails(nearby)}`, me);
-  if (nearby && matchTier(nearby, q) >= 3) return look(s, me, q, ctx, "look");
+  // The pack panel names a thing by its id.
+  const meant = !!nearby && (q.startsWith("#") || matchTier(nearby, q) >= 3);
+  if (nearby?.lamp && meant && carriedBy(s, me).includes(nearby) && !lightHere(s, ctx.now)) return say(`${capitalize(nearby.name)}\n${lampDetails(nearby)}`, me);
+  if (meant) return look(s, me, q, ctx, "look");
   const scene = findScenery(s, q);
   if (scene && matchTier(scene, q) >= 3) return lookScenery(s, me, scene);
   const hits = Object.entries(TEMPLATES).filter(([, item]) => item.kind === "item")
@@ -1133,7 +1136,7 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
     const available = live.filter(({ i }) => wildlifeSlots(s, i, now) > 0);
     if (!available.length) return out.to(me.id, "You find signs, but the animals are out of reach or already nearby. Try 'tracks', 'scan', or following a trail to another area.");
     const help = s.groupmatesHere(me).length;
-    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help < s.config.hunting.trackDc) {
+    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help + Math.max(0, ...carriedBy(s, me).map((i) => Number(i.attrs?.huntBonus ?? 0))) < s.config.hunting.trackDc) {
       practice(s, me, "survival", now, out, false);
       return out.to(me.id, `You follow tracks for a while${help ? " with your group" : ""}, but lose them. Try again.`);
     }
@@ -1364,9 +1367,9 @@ const fish: Handler = (s, me, _a, { now }) => {
   fished[s.area.id] = now;
   const out = new Out();
   spendEnergy(s, me, cfg.energyCost, out);
-  const line = !!findWith(carriedBy(s, me), "fishing");
+  const line = findWith(carriedBy(s, me), "fishing");
   out.room(`${me.name} casts a line into the water.`, me.id);
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? 5 : 0) < cfg.dc) {
+  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) < cfg.dc) {
     practice(s, me, "survival", now, out, false);
     return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
   }
@@ -1395,7 +1398,7 @@ const use: Handler = (s, me, args, ctx) => {
   if (i.wearable) return wield(s, me, args, ctx, "wear");
   if (i.radio) return radioCommand(s, me, `#${i.id}`, ctx.now, ctx.realNow);
   if (i.medicine) return useMedicine(s, me, i, ctx.now);
-  if (i.template === "bandage") return bandageWith(s, me, "", ctx, i);
+  if (i.template === "bandage" || i.template === "first_aid_kit") return bandageWith(s, me, "", ctx, i);
   if (i.food) return eat(s, me, args, ctx, i.food.drink || !i.food.nutrition ? "drink" : "eat");
   if (i.weapon) return wield(s, me, args, ctx, "wield");
   if (i.armor) return wield(s, me, args, ctx, "wear");
@@ -1885,6 +1888,8 @@ const eat: Handler = (s, me, args, { now }, verb) => {
   const energyText = overate ? ` You were already full; overeating leaves you sluggish. Energy -${-energyChange}.`
     : energy ? ` Energy +${energyChange}${n.energy === 100 ? " (fully restored)" : ""}.` : "";
   s.touch(me);
+  // Read before the last mouthful: an emptied canteen forgets what was in it.
+  const effects = (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? [];
   consumePortions(s, i);
   const v = i.food.drink || verb === "drink" ? "drink" : "eat";
   const finish = varyLine(s, me, v, v === "drink"
@@ -1892,7 +1897,7 @@ const eat: Handler = (s, me, args, { now }, verb) => {
     : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
   const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
-  for (const fx of (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? []) {
+  for (const fx of effects) {
     if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);
   }
   if (i.food.caffeine) {
@@ -2086,7 +2091,8 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
     b = lying;
   }
   if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: 'craft bandage'.`, me);
-  s.consumeItem(me.id, b);
+  if (b.portions) consumePortions(s, b);
+  else s.consumeItem(me.id, b);
   const injured = target.stats.hp < target.stats.maxHp || !!target.conditions?.bleeding;
   let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2")) + skillBonus(s, me, "medicine");
   const helping = target.id !== me.id;
@@ -3827,9 +3833,10 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|\d)[\s\S]*)?$/i.test(input)
     || !!me.player?.lootOffer && /^(?:take|get)\s+(?:all|none)$/i.test(input);
   // Ordinary scenery does what you'd expect (affordances.ts); authored actions come first there.
-  const does = pickupChoice ? undefined : affordance(s, me, input, ctx.now, ctx.realNow, {
-    blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l) => runCommand(s, me, l, ctx),
-  });
+  const hooks = {
+    blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
+  };
+  const does = pickupChoice ? undefined : useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) return does;
   const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {

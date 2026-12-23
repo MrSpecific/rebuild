@@ -209,6 +209,7 @@ export function blockedBy(e: Entity, action: StatusBlock, now: number): StatusDe
 export function addStatus(state: AreaState, e: Entity, id: string, now: number, out?: Out, opts: { minutes?: number; quiet?: boolean } = {}): boolean {
   const def = STATUSES[id];
   if (!def) return false;
+  if (id === "smoke" && Object.values(e.equipment?.gear ?? {}).some((g) => state.get(g)?.attrs?.filtersAir)) return false;
   const all = (e.statuses ??= {});
   for (const r of def.replaces ?? []) delete all[r];
   const len = (opts.minutes ?? def.minutes) * MINUTE;

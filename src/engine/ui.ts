@@ -3,6 +3,7 @@
  * inventory panel. Pure functions of the area state, so a future SSH front end can reuse them.
  */
 import { shortName } from "./naming";
+import { gearActions } from "./gear-uses";
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
 import { dayCycle } from "./daylight";
@@ -97,9 +98,10 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   }
   if (i.trap || i.template === "snare_kit") out.unshift({ label: "Set trap", cmd: `set ${key}` });
   if (i.medicine && portionCount(i)) out.unshift({ label: "Use", cmd: `use ${key}` });
+  out.unshift(...gearActions(i, key));
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
-  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: i.template === "bandage" ? `use ${key}` : "bandage" });
+  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: i.template === "bandage" || i.template === "first_aid_kit" ? `use ${key}` : "bandage" });
   const care = careKind(i);
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });

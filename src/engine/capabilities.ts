@@ -13,13 +13,26 @@ export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
-  | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap";
+  | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap"
+  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "charger" | "lure" | "deterrent" | "signal" | "music";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
   clothing: { label: "clothing", doesWhat: "can be worn in a body slot; insulating layers reduce extra hunger from cold" },
+  antidote: { label: "an antidote", doesWhat: "settles poison" },
+  purify: { label: "a water treatment", doesWhat: "makes dirty water safe" },
+  cookware: { label: "camp cookware", doesWhat: "boils and cooks" },
+  seed: { label: "something to plant", doesWhat: "grows, given earth and water" },
+  bedding: { label: "bedding", doesWhat: "makes for better sleep, most of all outdoors" },
+  shelter: { label: "a shelter", doesWhat: "keeps the weather off" },
+  scope: { label: "something to see far with", doesWhat: "brings the distance closer" },
+  charger: { label: "a charger", doesWhat: "charges radios and battery lights" },
+  lure: { label: "a lure", doesWhat: "brings animals in" },
+  deterrent: { label: "a way out of trouble", doesWhat: "gives something that's after you second thoughts" },
+  signal: { label: "a signal", doesWhat: "burns bright enough to be seen from far off" },
+  music: { label: "an instrument", doesWhat: "makes music" },
   trap: { label: "a field trap", doesWhat: "can be deployed with 'set <trap>' and recovered before triggering with 'disarm <trap>'" },
   radio: { label: "a radio", doesWhat: "receives broadcasts and, on transmitting sets, sends messages on shared channels" },
   blade: { label: "a blade", doesWhat: "cuts: skin and butcher carcasses, slash and stab" },

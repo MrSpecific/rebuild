@@ -23,8 +23,10 @@ export function consumePortions(s: AreaState, item: Entity, count = 1): boolean 
     p.remaining -= count;
     if (item.item) {
       item.item.weight = Math.round((p.emptyWeight + (item.item.weight - p.emptyWeight) * p.remaining / before) * 10_000) / 10_000;
-      item.item.value = Math.round(item.item.value * p.remaining / before * 10_000) / 10_000;
+      // A vessel is worth having empty.
+      if (!item.attrs?.vessel) item.item.value = Math.round(item.item.value * p.remaining / before * 10_000) / 10_000;
     }
+    if (!p.remaining && item.attrs?.vessel) { delete item.attrs.effects; item.name = item.name.replace(/ of cloudy water$/, ""); }
     if (p.remaining || p.keepEmpty) { s.touch(item); return true; }
   } else if ((item.item?.qty ?? 1) > count) {
     item.item!.qty! -= count;

@@ -287,6 +287,11 @@ export const affordanceTools = {
   bestScenery, hash, kinds: (sc: Scenery, q: string) => kindsOf(sc, q),
   isBikes: (sc: Scenery) => (kindsOf(sc, "").includes("bikes") || sc.name === "the bicycle shop") && !sc.talk?.length,
   isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
+  /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */
+  waterHere(s: AreaState): "clean" | "raw" | undefined {
+    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc));
+    return wet.some((sc) => clean({ s, sc, word: "" } as Act)) ? "clean" : wet.length ? "raw" : undefined;
+  },
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
   /** Anyone who lives here sees it, and says so. */
   minded(s: AreaState, me: Entity, out: Out, what: string, now: number): boolean {
@@ -760,6 +765,7 @@ export function seenFromAfar(s: AreaState, now: number): string | undefined {
   if (people) bits.push(people === 1 ? "someone moving about" : people < 4 ? "a few people" : "a crowd");
   if (animals) bits.push(animals === 1 ? "an animal" : "animals");
   if (campfireHere(s)) bits.push("a thread of smoke");
+  if (s.area.outdoor && [...s.entities.values()].some((e) => e.template === "road_flare" && e.attrs?.lit)) bits.push("a hard red light");
   return bits.length ? bits.join(", ") : undefined;
 }
 
