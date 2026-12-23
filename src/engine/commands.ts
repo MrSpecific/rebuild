@@ -6,7 +6,7 @@ import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } 
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
-import { bookmarkCommands } from "./bookmarks";
+import { bookmarkCommands, lookupArea } from "./bookmarks";
 import { freeCraft } from "./freecraft";
 import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
@@ -24,7 +24,7 @@ import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillsText } from "./progression";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
-import { dayCycle } from "./daylight";
+import { dayCycle, wildHere } from "./daylight";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
@@ -180,7 +180,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const fresh = (what: string, text: string) => { sky[what] = text; return read?.[what] !== text; };
   const lit = lightHere(s, now);
   const lines = [mk("title", a.name), lit ? mk("desc", a.desc) : mk("desc", "It's dark. You can make out the ways out, and not much else. A light would help.")];
-  if (a.outdoor && fresh("light", dayCycle(now).text)) lines.push(dayCycle(now).text);
+  const daylight = dayCycle(now, wildHere(a, s.zones)).text;
+  if (a.outdoor && fresh("light", daylight)) lines.push(daylight);
   if (lit) {
     for (const sc of a.scenery ?? []) {
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
@@ -298,8 +299,8 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
     x.needsPeople ? `needs ${x.needsPeople} people` : "",
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
-    x.overland ? `${x.overland.hours}h on foot` : "",
-    x.kind === "climb" ? "climb" : x.kind === "boat" ? "ferry" : "",
+    x.overland ? `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
+    x.kind === "climb" ? "climb" : x.kind === "boat" && !x.overland ? "ferry" : "",
     barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
   ].filter(Boolean).join(", ");
 }
@@ -450,11 +451,15 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     if (exit.overland && p.needs) {
       const o = s.config.overland;
-      const h = roadHours(s, p, exit);
-      spendEnergy(s, p, o.energyPerHour * h, out);
+      // Afloat, the boat does the work: a third of the tiredness of walking it.
+      const afloat = exit.kind === "boat";
+      const h = afloat ? exit.overland.hours : roadHours(s, p, exit);
+      const tired = Math.round(o.energyPerHour * h / (afloat ? 3 : 1));
+      spendEnergy(s, p, tired, out);
       p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
       p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
-      out.to(p.id, mk("sys", `You ${ridesTo(s, p, exit) ? "ride" : "walk"} for about ${hoursText(h)}. (Energy -${Math.round(o.energyPerHour * h)}, and you're hungrier and thirstier.)`));
+      const how = afloat ? `The trip takes about ${hoursText(h)}.` : `You ${ridesTo(s, p, exit) ? "ride" : "walk"} for about ${hoursText(h)}.`;
+      out.to(p.id, mk("sys", `${how} (Energy -${tired}, and you're hungrier and thirstier.)`));
     }
     if (farePay && !("error" in farePay) && p === me) {
       pay(s, me, farePay);
@@ -463,12 +468,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
       s.consume(me.id, fareDue.template, fareDue.qty);
       out.to(me.id, `You pay the fare: ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}.`);
     } else if (exit.fare && p === me) {
-      out.to(me.id, "The ferryman waves you aboard for free.");
+      out.to(me.id, exit.kind === "boat" ? exit.overland ? "You're waved aboard for free." : "The ferryman waves you aboard for free." : "You're waved through for free.");
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
     out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
     if (exit.kind && p === me) out.to(me.id, `You ${EXIT_VERB[exit.kind][0]} ${dir}${exit.desc ? `, ${exit.desc}` : ""}.`);
     bikeStep(s, p, exit, now, out);
+    if (exit.hidden && p.kind === "player") learnWayBack(s, p, exit);
     out.transfers.push({ entity: p.id, to: exit.to, dir });
     out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${dir}`, data: { to: exit.to } });
     practice(s, p, "athletics", now, out);
@@ -544,6 +550,16 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     out.to(e.id, describeRoom(s, e, now, true));
   }
   return out;
+}
+
+/** Whoever takes a hidden way knows it, and knows the way back along it from the far end. */
+function learnWayBack(s: AreaState, p: Entity, exit: Exit): void {
+  const found = ((p.attrs ??= {}).foundExits as string[] | undefined) ?? [];
+  const back = lookupArea(exit.to)?.exits.find((x) => x.to === s.area.id && x.hidden);
+  const keys = [`${s.area.id}:${exit.dir}`, ...(back ? [`${exit.to}:${back.dir}`] : [])].filter((k) => !found.includes(k));
+  if (!keys.length) return;
+  p.attrs.foundExits = [...found, ...keys];
+  s.touch(p);
 }
 
 const flee: Handler = (s, me, _a, ctx) => {

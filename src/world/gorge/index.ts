@@ -26,6 +26,8 @@ function g(zone: string, lat: number, lon: number, a: Omit<AreaDef, "zone" | "re
 const stats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 const sc = (name: string, keywords: string[], desc: string) => ({ name, keywords, desc });
 
+/** The Gorge's towns: built up, unlike the falls and forest round them. */
+const TOWN_ENV = { buildingDensity: 0.35, treeCover: 0.3 };
 const WILD = { easy: ["firewood", "wild_greens"], medium: ["medicinal_herbs", "feather"], hard: ["pale_mushrooms"] };
 const TOWN = { easy: ["rag", "paper", "scrap"], medium: ["canned_food", "matches", "rope"], hard: ["bandage"] };
 
@@ -49,7 +51,7 @@ const trail = (dir: Exit["dir"], to: string, desc: string): Exit => ({ dir, to, 
 export const GORGE_AREAS: AreaDef[] = [
   // ---------------- West ----------------
   g(W, 45.5393, -122.3871, {
-    id: "gorge_troutdale", name: "Troutdale", outdoor: true,
+    id: "gorge_troutdale", name: "Troutdale", outdoor: true, environment: TOWN_ENV,
     desc: "The last town before the Gorge: a short old main street of brick and wood, an outlet mall's car park full of tents, and the Sandy River running fast and green under its bridge. People here trade with travellers going east and warn them about it.",
     exits: [
       road("west", "pdx_x_ne_47th_halsey", "back west along the Banfield freeway to Portland, a long walk", 5),
@@ -105,7 +107,7 @@ export const GORGE_AREAS: AreaDef[] = [
     finds: { easy: ["firewood", "feather"], medium: ["fish", "fish_hook"], hard: ["fishing_line"] },
   }),
   g(W, 45.5306, -122.2920, {
-    id: "gorge_corbett", name: "Corbett", outdoor: true,
+    id: "gorge_corbett", name: "Corbett", outdoor: true, environment: TOWN_ENV,
     desc: "A hilltop farming town on the bluff above the Gorge: a grange hall, a school, a market under a pole barn, and fields of hay and berries that people still work. Corbett's people kept their heads down and their fields planted, and it shows.",
     exits: [
       road("west", "gorge_sandy_bridge", "down the Historic Highway to the Sandy River"),
@@ -188,7 +190,7 @@ export const GORGE_AREAS: AreaDef[] = [
     finds: WILD,
   }),
   g(W, 45.5541, -122.1806, {
-    id: "gorge_bridal_veil", name: "Bridal Veil", outdoor: true,
+    id: "gorge_bridal_veil", name: "Bridal Veil", outdoor: true, environment: TOWN_ENV,
     desc: "An old mill town that died before the end, never mind after: a white post office, a cemetery on the hill, the concrete ruins of the lumber mill by the river, and a falls dropping in two steps behind the trees. Somebody has started the mill race running again.",
     exits: [
       road("west", "gorge_latourell", "back along the Highway to Latourell"),
@@ -280,7 +282,7 @@ export const GORGE_AREAS: AreaDef[] = [
     exits: [
       road("west", "gorge_multnomah", "west along the Highway to Multnomah Falls"),
       road("east", "gorge_horsetail", "a quarter mile east to Horsetail Falls"),
-      { dir: "in", to: "gorge_oneonta_slot", desc: "over the logjam and into the canyon, wading" },
+      { dir: "in", to: "gorge_oneonta_slot", desc: "over the logjam and into the canyon, wading", kind: "trail" },
     ],
     scenery: [
       sc("the logjam", ["logjam", "logs", "jam"], "A tangle of huge logs jammed in the canyon mouth by floods. Climbable, slick, and good to hide behind."),
@@ -292,7 +294,7 @@ export const GORGE_AREAS: AreaDef[] = [
     id: "gorge_oneonta_slot", name: "Inside Oneonta Gorge", outdoor: true,
     desc: "Waist-deep in cold green water between walls that nearly meet overhead, the light coming down soft and green. At the end, a waterfall pours into a round pool. It's very quiet but for the water. Above the falls, someone has bolted a ladder into the rock.",
     exits: [
-      { dir: "out", to: "gorge_oneonta", desc: "wade back out over the logjam" },
+      { dir: "out", to: "gorge_oneonta", desc: "wade back out over the logjam", kind: "trail" },
       { dir: "up", to: "gorge_triple_falls", desc: "up the bolted ladder beside the falls", kind: "climb", hidden: { dc: 12 } },
     ],
     scenery: [
@@ -317,11 +319,12 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5903, -122.0687, {
     id: "gorge_horsetail", name: "Horsetail Falls", outdoor: true,
-    desc: "A falls that swings out from the cliff like a horse's tail, right beside the Highway, into a pool with a rock wall round it. Beyond it the old road runs on east, and the freeway beside the river is choked with dead trucks.",
+    desc: "A falls that swings out from the cliff like a horse's tail, right beside the Highway, into a pool with a rock wall round it. Beyond it the old road runs on east into the jammed freeway at Dodson, and a footpath, the Gorge Trail, climbs off into the woods to go the long way round.",
     exits: [
       road("west", "gorge_oneonta", "back west to Oneonta Gorge"),
       road("east", "gorge_dodson", "east to Dodson, where the freeway is jammed", 1),
       { dir: "up", to: "gorge_triple_falls", desc: "a faint trail up the ridge behind the falls", kind: "trail", hidden: { dc: 11 } },
+      { dir: "northeast", to: "gorge_bonneville", desc: "the Gorge Trail through the woods above the freeway, the long way round Dodson to the dam", kind: "trail", overland: { hours: 4 } },
     ],
     scenery: [
       sc("the horsetail", ["falls", "horsetail", "pool", "water"], "A falls that flares out wide at the bottom, splashing into a walled pool by the road."),
@@ -349,6 +352,7 @@ export const GORGE_AREAS: AreaDef[] = [
     desc: "The great dam spans the Columbia here, concrete and steel from shore to island to shore, the river backed up into a lake above it and roaring out below. Powerhouses, spillway gates, fish ladders, a navigation lock. Lights burn in some of its windows. Nobody agrees on what it's doing now.",
     exits: [
       road("west", "gorge_dodson", "west toward the Dodson jam", 2),
+      { dir: "southwest", to: "gorge_horsetail", desc: "the Gorge Trail through the woods, the long way round Dodson to Horsetail Falls", kind: "trail", overland: { hours: 4 } },
       road("east", "gorge_eagle_creek", "east to Eagle Creek"),
       { dir: "north", to: "gorge_fish_ladder", desc: "across to Bradford Island and the fish ladder", kind: "road" },
       { dir: "in", to: "gorge_powerhouse", desc: "into the powerhouse", kind: "door" },
@@ -440,7 +444,7 @@ export const GORGE_AREAS: AreaDef[] = [
     finds: { easy: ["firewood"], medium: ["canned_food", "pdx_arrow"], hard: ["pdx_arrow"] },
   }),
   g(E, 45.6697, -121.8907, {
-    id: "gorge_cascade_locks", name: "Cascade Locks", outdoor: true, safe: true,
+    id: "gorge_cascade_locks", name: "Cascade Locks", outdoor: true, safe: true, environment: TOWN_ENV,
     desc: "A river town on a strip of flat land under the cliffs, its one long main street of cafés and motels alive again with people who make their living off the river. The Bridge of the Gods arches over the river to the west. Everyone here knows the river, and everyone here knows the toll.",
     exits: [
       road("west", "gorge_eagle_creek", "west to Eagle Creek"),
@@ -460,6 +464,7 @@ export const GORGE_AREAS: AreaDef[] = [
     id: "gorge_cascade_cafe", name: "Cascade Locks café", outdoor: false, safe: true,
     desc: "A diner with red booths and a long counter, a woodstove where the grill was, smelling of fish and coffee substitute. River people sit here between boats and swap news. A board of who's going where, and who needs a hand, hangs by the door.",
     exits: [{ dir: "out", to: "gorge_cascade_locks", desc: "back out to the street", kind: "door" }],
+    spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     environment: { treeCover: 0, building: { kind: "commercial", material: "wood", condition: "intact", floors: 1 } },
     scenery: [
       sc("the booths", ["booths", "counter", "river people"], "Red vinyl booths, a long counter of stools. Everyone's talking about water levels."),
@@ -484,8 +489,11 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6676, -121.8850, {
     id: "gorge_sternwheeler", name: "The sternwheeler Columbia Gorge", outdoor: false, safe: true,
-    desc: "A three-deck white sternwheeler, her big red paddlewheel at the back, her boiler fed with wood. She carries people and goods up and down the river between the dam and Hood River when there's wood to burn and water to float her. The captain runs her from the wheelhouse.",
-    exits: [{ dir: "out", to: "gorge_marine_park", desc: "down the gangway to the dock", kind: "door" }],
+    desc: "A three-deck white sternwheeler, her big red paddlewheel at the back, her boiler fed with wood. She carries people and goods up the river to Hood River when there's wood to burn and water to float her, three dollars a head. The captain runs her from the wheelhouse.",
+    exits: [
+      { dir: "out", to: "gorge_marine_park", desc: "down the gangway to the dock", kind: "door" },
+      { dir: "east", to: "gorge_hood_waterfront", desc: "up the river to Hood River on the sternwheeler, when she sails", kind: "boat", overland: { hours: 2 }, fare: { template: "dollars", qty: 3, waivedBy: "gorge_free_passage" }, oneWay: true },
+    ],
     environment: { treeCover: 0, building: { kind: "vehicle", material: "metal", condition: "intact", floors: 3 } },
     spawns: [{ template: "gorge_captain", max: 1, respawnMinutes: 30 }],
     scenery: [
@@ -502,7 +510,7 @@ export const GORGE_AREAS: AreaDef[] = [
       road("northeast", "gorge_cascade_locks", "back into Cascade Locks"),
       { dir: "north", to: "gorge_stevenson", desc: "across the bridge to Washington, paying the toll", kind: "road", fare: { template: "dollars", qty: 2 } },
     ],
-    spawns: [{ template: "gorge_toll_boss", max: 1, respawnMinutes: 30 }, { template: "raider", max: 1, respawnMinutes: 120 }],
+    spawns: [{ template: "gorge_toll_boss", max: 1, respawnMinutes: 30 }, { template: "gorge_toll_hand", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the toll booth", ["booth", "toll booth", "barrier", "cars"], "An old toll booth, still in use, behind a barrier of cars pushed end to end. Good steel to stand behind."),
       sc("the steel span", ["span", "bridge", "steel", "deck"], "A green steel truss high over the river, its deck a grid you can see the water through."),
@@ -511,7 +519,7 @@ export const GORGE_AREAS: AreaDef[] = [
     finds: { easy: ["scrap", "rag"], medium: ["dollars", "wire"], hard: ["ammo_22lr"] },
   }),
   g(E, 45.6957, -121.8845, {
-    id: "gorge_stevenson", name: "Stevenson, Washington", outdoor: true,
+    id: "gorge_stevenson", name: "Stevenson, Washington", outdoor: true, environment: TOWN_ENV,
     desc: "A small Washington town on the north shore: a main street, a lodge up the hill, a waterfront park. Stevenson's people run boats across to the Oregon side to avoid the toll, quietly, and grow apples and hay on the slopes.",
     exits: [
       { dir: "south", to: "gorge_bridge_of_gods", desc: "back across the Bridge of the Gods, paying the toll", kind: "road", fare: { template: "dollars", qty: 2 } },
@@ -525,7 +533,7 @@ export const GORGE_AREAS: AreaDef[] = [
     finds: TOWN,
   }),
   g(E, 45.7054, -121.5215, {
-    id: "gorge_hood_river", name: "Hood River", outdoor: true,
+    id: "gorge_hood_river", name: "Hood River", outdoor: true, environment: TOWN_ENV,
     desc: "A town of steep streets above the river, where the Gorge's wind blows hardest. The old windsurfers' and kiteboarders' beach is a boatyard now, and the valley behind the town is all orchards: apples, pears, cherries. Mount Hood stands right over it, huge and white.",
     exits: [
       road("west", "gorge_cascade_locks", "the long road back west to Cascade Locks", 5),
@@ -640,6 +648,15 @@ export const GORGE_TEMPLATES: Record<string, Template> = {
     },
     attrs: { quests: ["gorge_second_opinion"] },
   },
+  gorge_toll_hand: {
+    kind: "npc", name: "a toll hand", keywords: ["toll hand", "hand", "crew", "toll crew", "guard"],
+    desc: "One of the toll crew: hi-vis vest over layers of wool, a club or a rifle, cold hands round a tin mug. They watch the road and the river and leave the talking to the boss.",
+    stats: stats(14, 12, 11, 12, 10),
+    npc: {
+      temper: "defensive", role: "guard", attack: { damage: "1d6", verb: "swings a club at", styles: ["bash"] },
+      talk: ["\"Talk to the boss.\"", "\"Two dollars. Boss's rules.\"", "\"Quiet on the river tonight. Too quiet.\""],
+    },
+  },
   gorge_orchardist: {
     kind: "npc", name: "the orchard keeper", keywords: ["orchard keeper", "keeper", "orchardist", "farmer"],
     desc: "Sun-dark, wiry, a pruning saw in a belt holster, a smell of apples. Four generations of their family have kept this valley's trees. Try 'talk orchard keeper'.",
@@ -657,7 +674,7 @@ export const GORGE_QUESTS: Record<string, QuestDef> = {
   gorge_word_up_the_river: {
     id: "gorge_word_up_the_river", title: "Word Up the River", giver: "gorge_lodge_keeper",
     returnTo: "Talk to the lodge keeper at Multnomah Falls Lodge ('talk keeper').",
-    offer: "The lodge keeper wipes their hands on the apron. \"I keep a bed for anyone from up the river, and lately nobody's come down. Go up to Cascade Locks and on to Hood River, see if they're all right, and come back and tell me. The road's long. Stop at the dam, the keeper will feed you.\"",
+    offer: "The lodge keeper wipes their hands on the apron. \"I keep a bed for anyone from up the river, and lately nobody's come down. Go up to Cascade Locks and on to Hood River, see if they're all right, and come back and tell me. The road's long. Say hello to the dam keeper on the way, they could use the company.\"",
     reminder: "\"Cascade Locks, then Hood River. Then back down to me.\"",
     complete: "The lodge keeper listens to it all by the fire, and lets out a breath. \"Good. Good. Your bed here's free, any night. And take this for the road.\"",
     objectives: [
@@ -716,7 +733,7 @@ export const GORGE_CHARACTERS: Record<string, CharacterDef> = Object.fromEntries
     past: "\"The freeway jammed the first week, and people came walking up from it wet through. What else was I going to do, lock the doors?\"",
     secretAsk: "Why is the Perdition trail closed?",
     secretTrust: 4,
-    chat: [["What's up the river?", "\"The dam, the Locks, the bridge with its toll, and Hood River's apples. All a long walk. All worth it.\""], ["Is the Gorge safe?", "\"Safer than the city. Except Dodson. Go round Dodson if you can.\""]],
+    chat: [["What's up the river?", "\"The dam, the Locks, the bridge with its toll, and Hood River's apples. All a long walk. All worth it.\""], ["Is the Gorge safe?", "\"Safer than the city. Except Dodson. Raiders hold the jam. Take the Gorge Trail from Horsetail Falls and go round, it's longer but you'll get there.\""]],
     quests: [quest("gorge_word_up_the_river", "Anything I can do for you?", "\"You could be my eyes up the river.\"", "\"The Locks, then Hood River. Then back here and tell me.\"", "The lodge keeper sets down the ladle.", "I've been up the river.")],
     topics: [{ keywords: ["perdition", "trail"], says: ["\"Closed. Don't ask me again, love.\""] }],
   }),
@@ -760,7 +777,7 @@ export const GORGE_CHARACTERS: Record<string, CharacterDef> = Object.fromEntries
     past: "\"Swapped her oil burner for a firebox the second spring. She doesn't care what she burns as long as it's hot.\"",
     secretAsk: "How do people cross without paying the toll?",
     secretTrust: 3,
-    chat: [["Where does she go?", "\"Bonneville to Hood River and back, when there's wood and water. Wind does half the work going up.\""]],
+    chat: [["Where does she go?", "\"Up to Hood River, when there's wood and water. Three dollars, or free if you've fed her boiler. Coming back, the kite barges are quicker.\""]],
     quests: [quest("gorge_wood_for_the_wheel", "Need a hand aboard?", "\"Always. Mostly I need wood.\"", "\"Six bundles of dry wood.\"", "The captain is already opening the firebox.", "Six bundles of firewood.")],
     topics: [{ keywords: ["toll", "bridge"], says: ["\"Bridge of the Gods. Named for a stone bridge the gods built and then knocked down. The toll boss is no god.\""] }],
   }),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { findRoute, setWorldLookup } from "../src/engine/bookmarks";
+import { HOUR, withConfig } from "../src/engine/config";
+import { dayCycle, wildHere } from "../src/engine/daylight";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { plain } from "../src/engine/markup";
+import { mulberry32 } from "../src/engine/rng";
+import { AreaState } from "../src/engine/state";
 import { CHARACTERS } from "../src/engine/characters";
 import { TEMPLATES } from "../src/engine/content";
 import { QUESTS } from "../src/engine/quests";
@@ -9,6 +15,7 @@ import { validateWorld } from "../src/world/validate";
 import { ZONES, allAreas, getArea } from "../src/world/world";
 
 setWorldLookup(getArea);
+const T0 = 1_000 * HOUR;
 const gorge = allAreas().filter((a) => a.id.startsWith("gorge_"));
 
 describe("the Columbia River Gorge", () => {
@@ -39,8 +46,8 @@ describe("the Columbia River Gorge", () => {
   });
 
   it("has people who stay put, each with a character and their quests registered", () => {
-    for (const id of Object.keys(GORGE_TEMPLATES)) {
-      expect(TEMPLATES[id], id).toBeDefined();
+    for (const id of Object.keys(GORGE_TEMPLATES)) expect(TEMPLATES[id], id).toBeDefined();
+    for (const id of Object.keys(GORGE_CHARACTERS)) {
       expect(CHARACTERS[id], id).toBe(GORGE_CHARACTERS[id]);
       const homes = gorge.filter((a) => a.spawns?.some((s) => s.template === id));
       expect(homes.length, id).toBe(1);
@@ -83,5 +90,40 @@ describe("hidden lanes in Portland", () => {
       expect(there.exits.find((y) => y.to === a.id)?.hidden, `${a.id} → ${x.to}`).toBeDefined();
       expect(a.exits.filter((y) => !y.hidden).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("playing the Gorge", () => {
+  const at = (id: string) => {
+    const s = new AreaState(getArea(id)!, withConfig({}), mulberry32(5));
+    s.zones = ZONES;
+    initArea(s, T0);
+    const p = newPlayer(s, "Ana", T0);
+    login(s, p.id, T0);
+    p.attrs = { ...(p.attrs ?? {}), noob: false };
+    return { s, p };
+  };
+  const seen = (o: { messages: { to: unknown; text: string }[] }, id: string) => o.messages.filter((m) => Array.isArray(m.to) && m.to.includes(id)).map((m) => plain(m.text)).join("\n");
+
+  it("whoever takes a hidden trail knows the way back along it", () => {
+    const { s, p } = at("gorge_multnomah_top");
+    p.attrs!.foundExits = ["gorge_multnomah_top:west"];
+    const o = handle(s, p.id, "west", { now: T0, realNow: T0 });
+    expect(o.transfers[0]).toMatchObject({ to: "gorge_wahkeena" });
+    expect(p.attrs!.foundExits).toContain("gorge_wahkeena:up");
+  });
+
+  it("goes round the Dodson raiders by the Gorge Trail, and up the river by boat", () => {
+    expect(getArea("gorge_horsetail")!.exits.find((x) => x.to === "gorge_bonneville" && x.kind === "trail")).toBeDefined();
+    const { s, p } = at("gorge_sternwheeler");
+    p.attrs!.flags = ["gorge_free_passage"];
+    const out = seen(handle(s, p.id, "east", { now: T0, realNow: T0 }), p.id);
+    expect(out).toContain("The trip takes about 2 hours");
+    expect(out).toContain("waved aboard for free");
+  });
+
+  it("speaks of the land, not the streets, out in the wild", () => {
+    expect(dayCycle(12 * HOUR, wildHere(getArea("gorge_latourell")!, ZONES)).text).not.toMatch(/streets|ruins/);
+    expect(wildHere(getArea("gorge_cascade_locks")!, ZONES)).toBe(false);
   });
 });
