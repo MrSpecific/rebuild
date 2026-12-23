@@ -28,10 +28,12 @@ export class RadioControls {
   }
 }
 
-export function mountRadioControls(root, send) {
+/** The controls take no room until the button on the command line opens them (remembered). */
+export function mountRadioControls(root, send, opener) {
   const state = new RadioControls();
   const el = (tag, text) => { const node = document.createElement(tag); if (text) node.textContent = text; return node; };
-  const summary = el("summary", "Radio"), body = el("div"); body.className = "radio-body";
+  const summary = el("p", "Radio"), body = el("div"); summary.className = "radio-head"; body.className = "radio-body";
+  let open = localStorage.getItem("rebuild.radioOpen") === "1";
   const radios = el("select"), channels = el("select"), power = el("select");
   radios.setAttribute("aria-label", "Selected radio"); channels.setAttribute("aria-label", "Radio channel"); power.setAttribute("aria-label", "Transmitter power");
   const label = (title, control) => { const row = el("label", title); row.append(control); return row; };
@@ -44,7 +46,8 @@ export function mountRadioControls(root, send) {
   const form = el("form"), message = el("textarea"), transmit = el("button", "Transmit"), hint = el("p");
   message.rows = 2; message.maxLength = 280; message.placeholder = "Message on this channel…"; message.setAttribute("aria-label", "Radio message");
   transmit.type = "submit"; form.append(message, transmit);
-  body.append(label("Radio", radios), stats, settings, buttons, form, hint); root.append(summary, body);
+  const setLabel = label("Radio", radios);
+  body.append(setLabel, stats, settings, buttons, form, hint); root.append(summary, body);
   let radioKey = "", channelKey = "";
   const options = (select, rows) => {
     select.replaceChildren();
@@ -53,10 +56,16 @@ export function mountRadioControls(root, send) {
   options(power, [["low", "Low"], ["high", "High"]]);
   const render = () => {
     const view = state.view, r = state.selected();
-    root.hidden = !view?.sets.length;
+    opener.hidden = !view?.sets.length;
+    root.hidden = opener.hidden || !open;
+    opener.setAttribute("aria-expanded", String(open));
+    opener.classList.toggle("ready", !!r?.on);
+    opener.title = `${open ? "Hide" : "Show"} radio${r ? ` (${r.band} ${r.channel}, ${r.on ? "on" : "off"})` : ""}`;
+    opener.setAttribute("aria-label", opener.title);
     if (root.hidden) return;
     const key = JSON.stringify(view.sets.map(r => [r.id, r.name]));
     if (key !== radioKey) { radioKey = key; options(radios, [["", "Choose a set"], ...view.sets.map(r => [r.id, r.name])]); }
+    setLabel.hidden = !!r && view.sets.length === 1; // nothing to choose between
     radios.value = r?.id ?? ""; radios.disabled = state.blocked();
     summary.textContent = r ? `Radio · ${r.band} ${r.channel} · ${r.on ? "On" : "Off"} · ${r.charge}%` : "Radio · Choose a set";
     stats.textContent = r ? `${r.name} · ${r.canTransmit ? `${r.watts} W · about ${r.rangeKm} km in open country` : "Receive only"}. Terrain and weather affect reception.` : "Select a radio to use its controls.";
@@ -81,6 +90,9 @@ export function mountRadioControls(root, send) {
     const request = state.command(action, value); render();
     if (request && !send(request.line, request.label)) { state.busy = false; render(); }
   };
+  opener.addEventListener("click", () => {
+    open = !open; localStorage.setItem("rebuild.radioOpen", open ? "1" : "0"); render();
+  });
   radios.addEventListener("change", () => act("select", radios.value));
   channels.addEventListener("change", () => act("tune", channels.value));
   power.addEventListener("change", () => act("power", power.value));

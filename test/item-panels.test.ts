@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TEMPLATES } from "../src/engine/content";
+import { wareIcon, wareKind } from "../src/engine/listing";
 import { panelView } from "../src/engine/ui";
 import { tradeView } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
@@ -8,7 +11,7 @@ import { applyQuality } from "../src/engine/quality";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 // @ts-expect-error browser module
-import { PanelGate, inventoryMatches, checkoutCommand } from "../public/item-panels.js";
+import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, mainActions } from "../public/item-panels.js";
 const NOW = 1020 * HOUR;
 function setup() {
   const s = new AreaState({ id: "test", name: "Test", desc: "A shop.", outdoor: false, region: "r", exits: [], safe: true }, withConfig({ money: { dailyDrift: 0 } }));
@@ -131,5 +134,53 @@ describe("panel request gate", () => {
     gate.update(); expect(gate.run(send, "stow all")).toBe(true); expect(gate.run(send, "stow all")).toBe(false);
     gate.update(); gate.connection(false); gate.connection(true); expect(gate.run(send, "stow all")).toBe(false);
     gate.update(); expect(gate.run(send, "stow all")).toBe(true); expect(sent).toHaveLength(2);
+  });
+});
+
+describe("kinds of item", () => {
+  it("sorts the pack by kind, with an icon for each and a count per kind", () => {
+    const { run, give, view, item } = setup();
+    const knife = give("knife"), gun = give("pistol"), jacket = give("leather_jacket"), scarf = give("wool_scarf"), pills = give("aspirin");
+    expect([knife, gun, jacket, scarf, pills].map((i) => item(i.id).kind)).toEqual(["weapons", "weapons", "armor", "clothing", "medicine"]);
+    expect(item(gun.id).icon).not.toBe(item(knife.id).icon);
+    expect(view().kinds.map((k) => [k.id, k.count])).toEqual([["weapons", 2], ["armor", 1], ["clothing", 1], ["medicine", 1]]);
+    expect(inventoryMatches(item(knife.id), "all", "", "weapons")).toBe(true);
+    expect(inventoryMatches(item(scarf.id), "all", "", "weapons")).toBe(false);
+    run(`wield #${knife.id}`);
+    expect(inventoryMatches(item(knife.id), "all", "", "equipped")).toBe(true);
+    expect(inventoryMatches(item(gun.id), "all", "", "equipped")).toBe(false);
+  });
+
+  it("gives every item a kind and an icon the page can draw, and lets a template choose its own", () => {
+    const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    for (const [id, tpl] of Object.entries(TEMPLATES).filter(([, t]) => t.kind === "item"))
+      expect(page.includes(`id="i-${wareIcon(id)}"`), `${id} (${tpl.name}): ${wareIcon(id)}`).toBe(true);
+    expect(wareKind("ammo_9mm")).toBe("ammo");
+    expect(wareKind("rag")).toBe("materials");
+    expect(wareKind("sleeping_bag")).toBe("outdoors");
+    expect(wareKind("new_thing", { name: "a thing", weapon: { damage: "1d4" }, attrs: { category: "tools" } })).toBe("tools");
+    // Things made up during play have only their own data to go on.
+    expect(wareKind(undefined, { name: "a sharpened spoon", weapon: { damage: "1d3" } })).toBe("weapons");
+  });
+
+  it("lists one kind, or a word, from the text command, bags included", () => {
+    const { run, text, give } = setup();
+    const pack = give("backpack"), knife = give("knife"); give("aspirin"); run(`wear #${pack.id}`); run(`put #${knife.id} in #${pack.id}`);
+    expect(text("inventory weapons")).toMatch(/Weapons\n {2}.*knife.* \(in .*backpack\)/);
+    expect(text("i meds")).not.toContain("knife");
+    expect(text("i radios")).toContain("no radios");
+    expect(text("i knife")).toContain("knife");
+    expect(text("inventory")).toMatch(/Medicine +\S/);
+  });
+
+  it("puts copies on one row and keeps what differs apart", () => {
+    const { run, view, give } = setup();
+    give("water_bottle"); give("water_bottle"); const a = give("knife"); give("knife"); run(`wield #${a.id}`);
+    const rows = stackCopies(view().items);
+    expect(rows.filter((r: any) => r.kind === "drinks").map((r: any) => r.count)).toEqual([2]);
+    expect(rows.filter((r: any) => r.kind === "weapons")).toHaveLength(2);
+    const labels = (list: string[]) => mainActions(list.map((label) => ({ label }))).map((x: any) => x.label);
+    expect(labels(["Bandage", "Inspect", "Stow", "Drop", "Value"])).toEqual(["Bandage", "Stow"]);
+    expect(labels(["Inspect", "Drop", "Value"])).toEqual([]);
   });
 });

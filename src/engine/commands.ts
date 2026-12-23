@@ -16,7 +16,7 @@ import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, curre
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
-import { recipeBook, wareKind, wareList } from "./listing";
+import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from "./listing";
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
@@ -718,16 +718,27 @@ const look: Handler = (s, me, args, ctx) => {
   return say(lines.filter(Boolean).join("\n"), me);
 };
 
-const inventory: Handler = (s, me) => {
+const inventory: Handler = (s, me, args) => {
   const items = s.contents(me.id);
   if (!items.length) return say("You're carrying nothing.", me);
   const eq = me.equipment ?? {};
+  // 'inventory weapons', 'inventory knife': just those, wherever they are.
+  const asked = args.trim().toLowerCase();
+  if (asked && asked !== "all") {
+    const kind = kindNamed(asked);
+    const everything = [...items, ...items.filter((i) => i.container).flatMap((b) => s.contents(b.id))].filter((i) => i.kind === "item" && !currencyOfTemplate(i.template));
+    const hits = everything.filter((i) => (kind ? wareKind(i.template, i) === kind.id : matchTier(i, asked) > 0));
+    if (!hits.length) return say(kind ? `You have nothing like that: no ${kind.id === "other" ? "odds and ends" : kind.id}.` : `You aren't carrying any "${asked}".`, me);
+    const where = (i: Entity) => (i.loc.in !== me.id ? ` (in ${s.get(i.loc.in!)!.name})` : i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor || isWorn(me, i) ? " (worn)" : "");
+    return say([mk("head", kind ? capitalize(kind.id) : `Matching "${asked}"`), ...stackLabels(hits.map((i) => `${itemLabel(i)}${where(i)}`)).map((l) => `  ${l}`)].join("\n"), me);
+  }
   const gear = wornGear(s, me);
   const loose = items.filter((i) => !isWorn(me, i));
-  const lines = stackLabels(loose.map((i) => {
-    const tag = i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor ? " (worn)" : "";
-    return `${itemLabel(i)}${tag}`;
-  })).map((l) => `  ${l}`);
+  const label = (i: Entity) => `${itemLabel(i)}${i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor ? " (worn)" : ""}`;
+  const kinds = WARE_KINDS.map((k) => ({ id: k.id as string, of: loose.filter((i) => !currencyOfTemplate(i.template) && wareKind(i.template, i) === k.id) }));
+  const rows = [{ id: "money", of: loose.filter((i) => currencyOfTemplate(i.template)) }, ...kinds].filter((k) => k.of.length);
+  const width = Math.max(0, ...rows.map((k) => k.id.length));
+  const lines = rows.map((k) => `  ${mk("sys", capitalize(k.id))}${" ".repeat(width - k.id.length)}  ${stackLabels(k.of.map(label)).join(", ")}`);
   const gearLines = gear.flatMap((g) => {
     const inside = s.contents(g.id);
     if (!g.container) return [`  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (worn${g.attrs?.insulation ? `; insulation ${g.attrs.insulation}` : ""})`];
@@ -3111,8 +3122,9 @@ export interface NpcTradeView {
   money: { id: string; name: string; have: string; buy: string; sell: string }[];
   buyCount: number;
   sellCount: number;
-  stock: { id: string; name: string; kind: string; price: string; left: number; inCart: number }[];
-  yours: { id: string; name: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
+  kinds: { id: string; icon: string }[];
+  stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number }[];
+  yours: { id: string; name: string; kind: string; icon: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
   total: string;
   wallet: string;
   takes: string;
@@ -3123,15 +3135,16 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   if (!c) return playerTradeView(s, me, realNow);
   const { cart, t } = c;
   const sells = t.attrs!.sells as string[];
-  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), price: priceText(s, priceFor(s, t, id, "buy"), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
+  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy"), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
   const yours = carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length)
-    .map((i) => ({ id: i.id, name: itemLabel(i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get"), inCart: cart.sell.includes(i.id),
+    .map((i) => ({ id: i.id, name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get"), inCart: cart.sell.includes(i.id),
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1 }));
   const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
     buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
     sell: fmt(id, cart.sell.reduce((sum, key) => { const item = s.get(key); return sum + (item ? amountFor(s, priceFor(s, t, item.template ?? "", "sell", item), id, now, "get", t) : 0); }, 0)),
   }));
-  return { kind: "npc", with: t.name, npc: t.id, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length, stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
+  return { kind: "npc", with: t.name, npc: t.id, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
+    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
 }
 
 function cartTotal(s: AreaState, me: Entity, cart: NpcCart, t: Entity, now: number): string {

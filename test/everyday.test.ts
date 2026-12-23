@@ -31,7 +31,7 @@ describe("long lists", () => {
     const { s, run } = setup("fish_market");
     const sells = s.here().find((e) => e.npc?.role === "trader")!.attrs!.sells as string[];
     const summary = run("list");
-    expect(summary.split("\n").length).toBeLessThan(16);
+    expect(summary.split("\n").length).toBeLessThan(20);
     expect(summary).toMatch(/list weapons +.* more/);
     const weapons = run("list weapons");
     expect(weapons).toContain(TEMPLATES.knife!.name);

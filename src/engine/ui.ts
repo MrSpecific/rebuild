@@ -26,6 +26,7 @@ import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
 import { TEMPLATES } from "./content";
+import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
 
 export interface InvItem {
   id: string;
@@ -40,6 +41,9 @@ export interface InvItem {
   wielded?: boolean;
   worn?: boolean;
   weight: number;
+  /** What kind of thing it is (see WARE_KINDS in listing.ts) and the icon that stands for it. */
+  kind: WareKind;
+  icon: string;
   /** What it can be used as ("a blade", "food"). */
   tags: string[];
   /** Uses left, for gear that wears out. */
@@ -75,6 +79,8 @@ export interface PanelView {
   clock: string;
   weather?: string;
   items: InvItem[];
+  /** The kinds of thing you're carrying, in the order to show them. */
+  kinds: { id: WareKind; icon: string; count: number }[];
   shop?: { name: string; cmd: string };
   /** Buffs, debuffs and conditions, for the status bar. */
   statuses: StatusChip[];
@@ -147,6 +153,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
+      kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
       weight: (i.item?.weight ?? 0) * count,
       tags: [
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
@@ -177,6 +184,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
     items,
+    kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))
       .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
     statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],

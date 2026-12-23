@@ -1,3 +1,4 @@
+import { icon } from "./item-panels.js";
 /** Selection is local; the server owns item identity, location, capacity and pickup. */
 export class LootSelection {
   constructor() { this.view = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.busy = false; }
@@ -52,7 +53,7 @@ export function mountLootPicker(root, send) {
         checks.push(check);
         const text = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
         name.textContent = item.name; detail.textContent = `${item.source} · ${item.weight} weight — ${item.description}`;
-        text.append(name, detail); label.append(check, text); list.append(label);
+        text.append(name, detail); label.append(check, icon(item.icon), text); list.append(label);
       }
       root.append(list);
       summary = document.createElement("p"); summary.setAttribute("aria-live", "polite"); root.append(summary);

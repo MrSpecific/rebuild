@@ -80,7 +80,7 @@
   @media (prefers-reduced-motion: reduce) { .ring .fill { transition: none; } .ring.tick svg { animation: none; } }
   #status .money b { color: var(--c-item); font-weight: bold; }
   #status .money small { color: var(--fg); }
-  #inv { padding: 0 .8rem .6rem; font-size: .85rem; max-height: 40vh; overflow-y: auto; }
+  #inv { padding: 0 .8rem .6rem; font-size: .85rem; max-height: 56vh; overflow-y: auto; }
   #inv .invhead { color: var(--c-item); margin-bottom: .3rem; }
   #inv .invempty { color: var(--dim); }
   #inv .invitem { border-bottom: 1px solid var(--line); padding: .2rem 0; }
@@ -235,7 +235,7 @@
   /* Header: name, connection and buttons on top; the status line gets a row of its own. */
   header { align-items: center; row-gap: .35rem; }
   header #status { order: 10; flex-basis: 100%; row-gap: .25rem; }
-  #inv .invname .i, #inv .invhead .i { color: var(--c-item); margin-right: .15rem; }
+  #inv .invhead .i { color: var(--c-item); margin-right: .15rem; }
   #inv .invitem.equipped .invname .i { color: var(--c-good); }
   #inv .invacts button, .maptools button, #admin button { display: inline-flex; align-items: center; gap: .3rem; }
   #side h3 .i { margin-right: .35rem; }
@@ -350,7 +350,7 @@
   #interactionPanels { flex: 0 1 auto; min-height: 0; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
   #out { min-height: min(120px, 20dvh); }
   #radioControls { background: var(--panel); border-top: 1px solid var(--line); }
-  #radioControls summary { min-height: 44px; padding: .65rem; cursor: pointer; font-size: .85rem; }
+  #radioControls .radio-head { margin: 0; padding: .55rem .65rem .4rem; font-size: .85rem; }
   .radio-body { padding: 0 .65rem .65rem; }
   .radio-body label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; min-width: 0; }
   .radio-body [hidden] { display: none !important; }
@@ -382,6 +382,12 @@
     .quick button { min-height: 30px; min-width: 0; padding: 0 .6rem; font-size: .85rem; cursor: pointer; }
     .quick .touch { display: none; }
   }
+  /* On a phone the bar is one slim row of letters: the text above it names where each way leads. */
+  @media (pointer: coarse), (max-width: 800px) {
+    .quick { padding: .2rem .5rem; gap: .3rem; }
+    .quick button { min-height: 38px; min-width: 42px; padding: 0 .55rem; font-size: .85rem; }
+    .quick button.dir small { display: none; }
+  }
   .quick button:active { border-color: var(--accent); color: var(--accent); }
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
@@ -410,18 +416,19 @@
   #repeatDrawer > .repeatClip { min-height: 0; overflow: hidden; }
   #repeatDrawer .repeatInner { padding: .4rem 0; opacity: 0; transform: translateY(40%); transition: transform .22s ease, opacity .18s ease; }
   #repeatDrawer.open .repeatInner { opacity: 1; transform: none; }
-  #actionsToggle { position: relative; align-self: center; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  .linebtn { position: relative; align-self: center; flex: none; display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; margin-right: .4rem; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--dim);
     cursor: pointer; touch-action: manipulation; }
-  #actionsToggle:hover, #actionsToggle:focus-visible { color: var(--accent); border-color: var(--accent); }
-  #actionsToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  #actionsToggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); background: var(--bg); }
+  .linebtn[hidden] { display: none; }
+  .linebtn:hover, .linebtn:focus-visible { color: var(--accent); border-color: var(--accent); }
+  .linebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .linebtn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); background: var(--bg); }
   #actionsToggle .i { transition: transform .22s ease; }
   #actionsToggle[aria-expanded="true"] .i { transform: rotate(180deg); }
-  /* A dot says there's something to repeat while the menu is folded. */
-  #actionsToggle .badge { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: none; }
-  #actionsToggle.ready[aria-expanded="false"] .badge { display: block; }
-  @media (pointer: coarse) { #actionsToggle { width: 44px; height: 44px; } }
+  /* A dot says there's something to repeat while the menu is folded, or that your radio is on. */
+  .linebtn .badge { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: none; }
+  .linebtn.ready[aria-expanded="false"] .badge { display: block; }
+  @media (pointer: coarse) { .linebtn { width: 44px; height: 44px; } }
   #actions .actionrow { display: flex; gap: .4rem; align-items: center; min-width: 0; }
   #actions button, #actions select { min-height: 44px; min-width: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .85rem; padding: .4rem .65rem; touch-action: manipulation; }
   #actions button:disabled, #actions select:disabled { opacity: .5; cursor: default; }
@@ -441,8 +448,11 @@
 
   /* ---------- Touch ---------- */
   @media (pointer: coarse) {
-    main .t-dir { min-height: 36px; padding: 0 .7rem; }
-    main .t-dir:disabled { min-height: 0; padding: 0; }
+    /* Drawn no taller than the line it's in; the room to tap reaches past the edges. */
+    main .t-dir { position: relative; min-height: 0; padding: 0 .4rem; line-height: 1.35; }
+    main .t-dir::after { content: ""; position: absolute; inset: -.4rem -.25rem; }
+    main .t-dir:disabled { padding: 0; }
+    main .t-dir:disabled::after { content: none; }
     /* Menu options become tall tap rows that wrap beside their indent. */
     main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
     main .t-opt:active:not(:disabled) { background: var(--line); }
@@ -522,7 +532,6 @@
     #status .vlbl { display: none; } #status .bar { width: 30px; }
     header button.toggle { min-height: 36px; }
     .quick { padding: .25rem .6rem; }
-    .quick button { min-height: 40px; }
     #side { height: 92%; }
     main { padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
   }
@@ -608,6 +617,17 @@
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
+  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8.5 3.5 3 7l2.2 4L7 10v10.5h10V10l1.8 1L21 7l-5.5-3.5a3.5 3.5 0 0 1-7 0z"/></symbol>
+  <symbol id="i-bottle" viewBox="0 0 24 24"><path d="M10 2.5h4V8c0 1.5 2.5 2.5 2.5 5v8.5h-9V13c0-2.5 2.5-3.5 2.5-5zM7.5 13.5h9M7.5 18h9"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><path d="M7 8V2.5"/><rect x="5" y="8" width="14" height="13" rx="1.5"/><path d="M8.5 11.5h7M8.5 14h7"/><circle cx="12" cy="17.7" r="1"/></symbol>
+  <symbol id="i-tent" viewBox="0 0 24 24"><path d="M10.5 3 12 5.5 2.5 20.5h19L12 5.5 13.5 3M12 12l-4 8.5M12 12l4 8.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m12 3 7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-gun" viewBox="0 0 24 24"><path d="M2.5 6.5h18V11h-8.5l-1 3H8.5L7 19.5H3L5 11H2.5zM18 6.5V5"/></symbol>
+  <symbol id="i-bow" viewBox="0 0 24 24"><path d="M6 3c8 1 14 7 15 15M6 3l15 15M3 21 16 8M16 12V8h-4M3 17.5V21h3.5"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M12 21v-9M12 13c0-4-3-6.5-8-6.5 0 5 3 7.5 8 7.5zM12 10.5c0-4 3-6.5 8-6.5 0 5-3 7.5-8 7.5z"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3.8"/><circle cx="18.5" cy="16" r="3.8"/><path d="M5.5 16 9 8.5h6.5l3 7.5M9.5 9.5 12 16l4-6M7.5 8.5h3M15.5 8.5 15 6h2.5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="3"/><path d="M5 12.5l4.5-2h5l4.5 2M9.5 10.5V21M14.5 10.5V21M9.5 15.5h5"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4.5"/></symbol>
 </svg>
 <header>
@@ -631,7 +651,7 @@
     </div></main>
     <div id="interactionPanels">
       <section id="lootPicker" hidden aria-labelledby="lootTitle"></section>
-      <details id="radioControls" hidden></details>
+      <section id="radioControls" hidden aria-label="Radio"></section>
     </div>
     <section id="actions" class="hidden" aria-label="Repeat and combat actions">
       <div id="combatDrawer" aria-hidden="true" inert><div class="combatClip"><div id="combatRow" class="actionrow">
@@ -654,7 +674,8 @@
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
       <span id="coolText" aria-live="off"></span>
-      <button type="button" id="actionsToggle" class="hidden" aria-expanded="false" aria-controls="repeatDrawer" title="Show repeat actions"><svg class="i"><use href="#i-repeat"/></svg><i class="badge" aria-hidden="true"></i></button>
+      <button type="button" id="radioToggle" class="linebtn" hidden aria-expanded="false" aria-controls="radioControls"><svg class="i"><use href="#i-radio"/></svg><i class="badge" aria-hidden="true"></i></button>
+      <button type="button" id="actionsToggle" class="linebtn hidden" aria-expanded="false" aria-controls="repeatDrawer" title="Show repeat actions"><svg class="i"><use href="#i-repeat"/></svg><i class="badge" aria-hidden="true"></i></button>
       <div id="cool" aria-hidden="true"></div>
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
@@ -778,21 +799,6 @@
     return /storm|thunder/.test(t) ? "storm" : /snow|sleet/.test(t) ? "snow" : /rain|drizzle|shower/.test(t) ? "rain"
       : /fog|mist|haze/.test(t) ? "fog" : /cloud|overcast/.test(t) ? "cloud" : "sun";
   }
-  // An inventory item's "use as" tags to an icon; the first match wins.
-  const ITEM_ICONS = [
-    [/ranged|weapon|blade/, "sword"], [/armor/, "shield"], [/medical/, "med"], [/drink/, "drop"], [/food/, "food"],
-    [/ammunition/, "ammo"], [/fire|ignite|fuel|flammable/, "flame"], [/light/, "bulb"], [/fishing/, "fish"],
-    [/open locks/, "key"], [/tie with/, "rope"], [/dig/, "shovel"], [/hammer|prying|repair/, "hammer"],
-    [/power/, "plug"], [/container/, "bag"], [/write/, "note"],
-  ];
-  const ACTION_ICONS = { Eat: "food", Drink: "drop", Bandage: "med", Wield: "sword", "Put away": "sword", Wear: "shield",
-    "Take off": "shield", Light: "flame", Read: "note", "Look inside": "bag", Look: "eye", Drop: "down", Value: "coin" };
-  function itemIcon(it) {
-    const t = it.tags.join(" ");
-    for (const [re, name] of ITEM_ICONS) if (re.test(t)) return name;
-    return /note|letter|map|book|paper/i.test(it.name) ? "note" : "box";
-  }
-
   // Unread lines while the tab is in the background show in the title.
   let unread = 0;
   const baseTitle = document.title;
@@ -1217,10 +1223,10 @@
     if (latestTrade) drawTrade(latestTrade);
   });
   import("/radio-controls.js").then(({ mountRadioControls }) => {
-    radioControls = mountRadioControls($("radioControls"), send);
+    radioControls = mountRadioControls($("radioControls"), send, $("radioToggle"));
     radioControls.connection(!!online() && $("conn").classList.contains("online"));
     if (latestActionStatus) radioControls.update(latestActionStatus.panel?.radio);
-    setInterval(() => { if ($("radioControls").open) radioControls.refresh(); }, 250);
+    setInterval(() => { if (!$("radioControls").hidden) radioControls.refresh(); }, 250);
   });
   import("/loot-picker.js").then(({ mountLootPicker }) => {
     lootPicker = mountLootPicker($("lootPicker"), send);

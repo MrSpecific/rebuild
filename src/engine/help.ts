@@ -61,7 +61,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "score", does: "your stats, vitals and what's affecting you" },
       { usage: "skills", does: "skill levels, practice progress, benefits, and which stats your actions train" },
       { usage: "effects", does: "buffs and debuffs, explained" },
-      { usage: "inventory / i", does: "what you're carrying and wearing" },
+      { usage: "inventory / i [kind]", does: "what you're carrying and wearing, e.g. 'i weapons'" },
       { usage: "quests", does: "jobs you've taken on" },
       { usage: "weather, time, news", does: "the sky, the clock, what's happening in the world" },
     ],

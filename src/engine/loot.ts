@@ -1,5 +1,6 @@
 /** Pending pickup choices refer to real items, never copies or promises of new loot. */
 import { atHand } from "./carry";
+import { wareIcon } from "./listing";
 import { t as mk } from "./markup";
 import { displayItem } from "./portions";
 import { canSee } from "./stealth";
@@ -14,7 +15,7 @@ export interface LootView {
   canTake: boolean;
   weight: number;
   capacity: number;
-  items: { id: string; number: number; name: string; description: string; source: string; weight: number }[];
+  items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string }[];
 }
 
 /** Check the original location as well as identity: a moved item is no longer offered. */
@@ -38,7 +39,7 @@ export function lootView(s: AreaState, me: Entity): LootView | undefined {
     if (!item) return [];
     return [{ id: item.id, number: i + 1, name: `${(item.item?.qty ?? 1) > 1 ? `${item.item!.qty} × ` : ""}${displayItem(item)}`,
       description: item.desc, source: choice.from ? s.get(choice.from)!.name : "On the ground",
-      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100 }];
+      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item) }];
   });
   if (!items.length) return;
   return { id: offer.id, title: offer.title, items, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,
