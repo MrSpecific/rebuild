@@ -9,7 +9,7 @@ import { GOALS, describeMind, feel, moodWord, setGoal } from "./minds";
 import type { GoalKind } from "./types";
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
-import { advance } from "./sim";
+import { catchUp } from "./gm";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity } from "./types";
 import { eraseWritings, readWritings } from "./writing";
@@ -54,6 +54,7 @@ export function advanceArea(s: AreaState, hours: number): void {
     e.updatedAt -= dt;
     if (e.decay) e.decay.startedAt -= dt;
     if (e.conditions?.unconsciousUntil !== undefined) e.conditions.unconsciousUntil -= dt;
+    if (e.conditions?.boundAt !== undefined) e.conditions.boundAt -= dt;
     if (e.npc?.produces?.lastAt !== undefined) e.npc.produces.lastAt -= dt;
     const m = e.npc?.mind;
     if (m) {
@@ -64,6 +65,8 @@ export function advanceArea(s: AreaState, hours: number): void {
     s.touch(e);
   }
   for (const k of Object.keys(s.spawnClock)) s.spawnClock[k] = s.spawnClock[k]! - dt;
+  for (const x of s.gmPending) x.at -= dt;
+  for (const x of Object.values(s.efforts)) { x.at -= dt; for (const who of Object.keys(x.by)) x.by[who] = x.by[who]! - dt; }
   if (s.wildlifeAt !== undefined) s.wildlifeAt -= dt;
 }
 
@@ -139,7 +142,7 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       const h = Number(rest[0]);
       if (!Number.isFinite(h) || h <= 0 || h > 24 * 90) return reply("Usage: @advance <hours> (up to 2160)");
       advanceArea(s, h);
-      out.merge(advance(s, ctx.now));
+      out.merge(catchUp(s, ctx.now));
       log(`advanced time ${h}h`);
       return reply(`${h} game hour(s) pass here in the blink of an eye.`);
     }

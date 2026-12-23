@@ -407,6 +407,21 @@ export interface GameConfig {
     maxBuilds: number;
     /** Consequences waiting per area. */
     maxPending: number;
+    /** Changes to one place the GM keeps at a time, and the longest one lasts (game days). */
+    maxPlaceChanges: number;
+    maxChangeDays: number;
+    /** Strength of a way blocked with whatever was to hand (a built barricade is building.barricadeHp). */
+    blockHp: number;
+    /** Work that takes several goes: how many per place, the most steps, and what each go costs. */
+    maxEfforts: number;
+    maxEffort: number;
+    effortEnergy: number;
+    /** Game minutes before the same person can put in another go. */
+    effortRestMinutes: number;
+    /** Game hours before the same person's improvising counts toward a shared effort again. */
+    aidHours: number;
+    /** Statuses the GM may put on the actor or an NPC. */
+    statuses: string[];
     /** World moments: when someone arrives somewhere empty this many game hours, this chance of a GM scene. */
     beatEmptyHours: number;
     beatChance: number;
@@ -563,6 +578,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     maxSpawnedHere: 4,
     maxBuilds: 1,
     maxPending: 3,
+    maxPlaceChanges: 5,
+    maxChangeDays: 60,
+    blockHp: 15,
+    maxEfforts: 3,
+    maxEffort: 8,
+    effortEnergy: 8,
+    effortRestMinutes: 20,
+    aidHours: 2,
+    statuses: ["off_balance", "knocked_down", "sick", "smoke", "burned", "soothed", "heartened", "encouraged", "lucky", "unlucky"],
     beatEmptyHours: 12,
     beatChance: 0.25,
   },

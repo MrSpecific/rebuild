@@ -842,7 +842,6 @@ flags, which conversations and exits read.
 - NPCs think every 15 s only while players are present; minimum stay 20 game minutes before wandering on.
 - Lockers stay separate objects (each claimable by a group), listed as "(x2)".
 - Trust runs -10 to 10.
-- The game master can steer NPCs only through `npc_goal` and `npc_mood`; it is still not built.
 
 ### Talking to anyone (src/engine/conversation.ts, src/engine/voices.ts)
 
@@ -911,13 +910,19 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
 
 The engine is a complete game without the GM. Anything the parser does not
 recognise becomes a `{type: "gm", player, text}` host request, and the AreaDO
-hands it to a `GameMaster` (`src/engine/gm.ts`). Today that is
-`NullGameMaster`, which narrates that nothing happens. An LLM implementation
-plugs in behind the same interface.
+hands it to a `GameMaster` (`src/engine/gm.ts`): `ClaudeGameMaster` when a key is
+set and the budget allows, otherwise `NullGameMaster`, which narrates that
+nothing happens.
+
+**Not yet tried against the real API.** Everything here is tested with simulated
+replies, including through `wrangler dev` against a stand-in API that enforces
+the published schema limits.
 
 ### 12.1 When to invoke
 
 - The verb is unknown or needs judgement ("climb the wall with the rope", "convince the trader to lower prices", "interrogate the tied-up raider").
+- Lines that begin like a command but say more than it covers ("dig out the old cellar", "tie a rope across the path to trip people"). `src/engine/beyond.ts` looks at what the command answered: if it only failed to match the words, and the line is elaborate, the whole line goes to the GM, with the command's own refusal as the fallback. Real refusals (no fire, no rope, not safe), typos and simple misses ("take lamp") stay with the engine and cost nothing.
+- Captives: tying someone up asks once, quietly ("(left bound)"), whether anything will come of leaving them there.
 - World moments: when a player arrives alone at a place that has been empty of people for `gm.beatEmptyHours` (12), there is a `gm.beatChance` (25%) chance of a `{type: "gm", beat: true}` request whose text starts "(world moment)". The GM sets a small scene. Beats are silent when there is no key, no budget, or the call fails; they count against the same budget.
 - Later: explicit `do <text>` and `gm <question>` commands, and beats on plot stage changes.
 - Never for anything the rules handle: moving, looking, talking, items, combat rounds, trading.
@@ -934,15 +939,21 @@ about 3-5K tokens:
 - `context.weather`: current condition.
 - `text`: the player's request, treated as untrusted.
 
-Planned additions: carried items and their ids, other players present, world
-plot stages and flags, and a summary of older area history. The fixed system
+Also in it: what the actor carries, scenery that can be acted on, changes people
+have made here, notes the GM left on people and things, efforts under way, what
+is already set to happen (`coming`), what has happened here in the past
+(`history`: ties, deaths, fires, deals and the GM's own rulings, kept far longer
+than other events), the time of day, and the world plots as they stand around
+here (`going_on`, `tracks`). The fixed system
 prompt (role, setting and tone, rules summary, effect schema, injection rules)
 is cached with prompt caching.
 
 ### 12.3 Output: structured effects only
 
 `GmResponse` is `{effects: GmEffect[]}`, validated against a schema. The model
-never writes state directly. The allowed effects:
+never writes state directly. Every field in the schema is required and left blank
+when it doesn't apply (`BLANKABLE` in `gm-prompt.ts`), because the API refuses
+schemas with more than 24 optional fields; `test/gm-schema.test.ts` holds the line. The allowed effects:
 
 | Effect | Parameters |
 |---|---|
@@ -952,10 +963,18 @@ never writes state directly. The allowed effects:
 | `move_item` | `item`, `to` (an entity or this area) |
 | `create_item` | `template` (from the content catalog), `to` |
 | `destroy_item` | `item` |
-| `set_attr` | `target`, `key`, `value` (string, number or boolean; allow-listed keys) |
+| `set_attr` | `target`, `key`, `value`, optional `seen` (what others notice when they look). A note the GM reads back later; an empty value clears it, six per entity |
+| `change_place` | `key`, `text` (one sentence everyone reads here), optional `scenery`, `days` (up to `gm.maxChangeDays`). Same key replaces, empty text undoes; `gm.maxPlaceChanges` per place |
+| `block_way` | `dir`, `what`: a weak barricade (`gm.blockHp`) with nothing to salvage |
+| `status` | `target`, `status` (from `gm.statuses`) |
+| `npc_opinion` | `npc`, `delta` (up to 20 either way), `why`: lasting, unlike mood |
+| `npc_leave` | `npc`: walks off by an ordinary way; not if bound, owned or keeping a post |
+| `deed` | `kind`, `text`, `size` 1 to 6: feeds reputation, one per 6 hours |
+| `aid` | `track`: one point toward a local plot's shared effort, every `gm.aidHours` |
+| `effort` | `name`, `total` (2 to 8), `progress`, `look`, `effects` when done |
 | `spawn_npc` | `template` (from `gm.spawnTemplates`), optional `hostile` (comes for the actor), `note` |
 | `roll` | `ability`, optional `skill`, `dc`, `success` and `failure` lists of the effects above |
-| `schedule` | `hours` (0.25 to 48), `note`, `effects` (a list of the simple effects above) |
+| `schedule` | `hours` (0.25 to 48), `note`, `effects`, optional `only_if` and `aftermath` |
 | `advance_plot` | `plot`, `to` (a stage that exists) |
 
 `spawn_npc` is capped at `gm.maxSpawns` (2) per answer and `gm.maxSpawnedHere`
@@ -966,7 +985,26 @@ followed, a debt comes due). One per answer, at most `gm.maxPending` (3) per
 area, kept in the area's meta (`gmPending`) so it survives restarts. The area's
 tick applies due items through the same validator, with no "something changes"
 filler; the player who caused it is the actor only if they are still here and
-online, otherwise effects go to the room and can't target players.
+online, otherwise effects go to the room and can't target players. `only_if`
+(`bound`, `alive`, `free`, `unconscious`, `here`) is checked when it comes due, so
+nobody rescues a captive who was already freed. When a place has been empty, what
+was due is played at the time it was due, before hunger and thirst are worked out,
+so friends who come at six hours beat starvation at four days. Nobody is told what
+they weren't there to see; `aftermath` is what they find instead.
+
+An `effort` (`src/engine/lasting.ts`) is work too big for one go: each go costs
+`gm.effortEnergy`, the same person must rest `gm.effortRestMinutes` between goes,
+a groupmate at your side adds a step, and anyone can carry on with it. The
+half-done work shows in the room; the finishing effects are fixed at the start and
+lapse after 21 days without a go.
+
+### Captives (src/engine/captives.ts)
+
+Anyone tied up hungers and thirsts from then on, whatever kind of person they are,
+at half a player's rate, and dies of it in a few days. `tie <name> to <something>`,
+`feed <name> <food>`, giving food or water, and `untie` all work on them. A body
+found still tied remembers who did it: when that player comes back it becomes a
+violent deed that people hear about.
 
 ### 12.4 Validation and application
 
@@ -975,7 +1013,7 @@ model's answer is re-checked against the state as it is when the answer arrives.
 A `roll` effect (ability, optional skill, difficulty, success and failure
 branches) lets the GM set the odds while the engine rolls the dice.
 `advance_plot` is refused for now (plots move through their own triggers), and
-`set_attr` keys always get a `gm_` prefix so they can't touch engine state. The rules:
+`set_attr` keys always get a `gm_` prefix, and the few such keys the engine uses itself are refused. The rules:
 
 - Every id must exist in the area or the actor's inventory. No cross-area effects except plot changes.
 - Permissions: no taking other players' items or opening other groups' lockers, no effects on other players beyond capped damage and allowed conditions, and PvP rules still apply.
@@ -987,6 +1025,9 @@ branches) lets the GM set the odds while the engine rolls the dice.
 - **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`) at low effort, with structured outputs (a JSON schema) and the system prompt cached. Key: the `ANTHROPIC_API_KEY` Worker secret. Budget: $5 a month, kept in the WorldDO (`gmAllow` before a call, `gmCharge` after, from reported usage); each area keeps its last 200 calls in `gm_log` for review.
 - **Rate limits:** per player (for example 1 call per 10 s, 100 a day) and a global monthly spend cap kept in the WorldDO; past the cap, canned answers.
 - **Caching:** prompt caching for the fixed prompt; reuse identical requests in an unchanged area state for a short time.
+- **If the API refuses the schema** (a 400), the same question is asked once more in words, and if that works the area stops sending the schema. Two timeouts in a row do the same.
+- **Timeouts** report no usage but may be billed, so the most they could have cost is counted against the budget.
+- **When something is wrong,** `@gm` shows the last problem.
 - **Fallback:** the game never blocks on the LLM; on error or over budget it falls back to `NullGameMaster`.
 - **Latency:** say "You attempt to ..." at once; the result follows in 1-3 s.
 - **Prompt injection:** player text (and names and say lines that come back through the event log) is untrusted data, wrapped in delimiters. The model can only emit the effect schema and the engine enforces every rule, so a successful injection at worst produces a capped, validated effect. Every call is logged with input and output for review.

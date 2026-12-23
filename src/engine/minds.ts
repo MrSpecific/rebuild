@@ -462,6 +462,18 @@ export function fleeThreat(state: AreaState, npc: Entity, now: number, realNow: 
   return out;
 }
 
+/** Send an NPC off by an ordinary way (this one, if they can take it). No transfer if there's none. */
+export function sendAway(state: AreaState, npc: Entity, now: number, dir?: string): Out {
+  const open = exitsFor(state, npc).filter((x) => {
+    const bar = barrierOn(state, x);
+    return !bar || mayPass(state, npc, bar.b);
+  });
+  const exit = open.find((x) => x.dir === dir) ?? state.rng.pick(open);
+  if (!exit) return new Out();
+  if (npc.attrs) delete npc.attrs.target;
+  return moveNpc(state, npc, exit, now, "leaves");
+}
+
 /** Move an NPC (and anyone following it) through an exit. */
 export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, verb: string): Out {
   const out = new Out();

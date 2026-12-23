@@ -302,6 +302,10 @@ export interface Conditions {
   /** Bound entities cannot move, fight, eat or drink. Stays until someone frees them. */
   bound?: boolean;
   boundBy?: string;
+  /** Game time they were tied up. */
+  boundAt?: number;
+  /** What they're tied to ("a tree"). */
+  boundTo?: string;
   dead?: boolean;
   diedAt?: number;
   /** Bleeding loses HP over time until it stops or is bandaged. */
@@ -699,7 +703,7 @@ export type HostRequest =
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
-  | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
+  | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** Something they're trying to do, rather than something they said to someone. */ attempt?: boolean; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
   /** Admin: the game master's monthly spend, from the World object. */
   | { type: "gmstatus"; player: string }
   /** Add to the world for everyone (a place or room beside this one): checked and stored by the World object (src/world/builder.ts). */

@@ -42,6 +42,8 @@ import { panelView } from "../engine/ui";
 
 const BUILDS_REFRESH_MS = 30_000;
 const EVENT_KEEP = 500;
+/** Event types the game master is reminded of long after (SQL list). */
+const MEMORABLE = "'gm', 'bind', 'free', 'death', 'starve', 'deal', 'fire'";
 /** Keep the last 200 game master calls per area for review. */
 const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_log) - 200";
 const WEATHER_REFRESH_MS = 30 * 60_000;
@@ -180,7 +182,9 @@ export class AreaDO extends DurableObject<Env> {
         );
       }
       if (events.length) {
-        this.sql.exec("DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", EVENT_KEEP);
+        // What people did here is kept far longer than who wandered through.
+        this.sql.exec(`DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ? AND type NOT IN (${MEMORABLE})`, EVENT_KEEP);
+        this.sql.exec("DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", EVENT_KEEP * 10);
       }
     });
     s.dirty.clear();
@@ -189,8 +193,16 @@ export class AreaDO extends DurableObject<Env> {
 
   private recentEvents(n = 20): GameEvent[] {
     return this.sql.exec<{ at: number; type: string; actor: string | null; target: string | null; text: string }>(
-      "SELECT at, type, actor, target, text FROM events ORDER BY seq DESC LIMIT ?", n,
+      "SELECT at, type, actor, target, text FROM events WHERE type NOT IN ('goal', 'mood', 'login', 'logout') ORDER BY seq DESC LIMIT ?", n,
     ).toArray().reverse().map((r) => ({ at: r.at, type: r.type as GameEvent["type"], actor: r.actor ?? undefined, target: r.target ?? undefined, text: r.text }));
+  }
+
+  /** Older things that mattered here and have scrolled out of the recent events, oldest first. */
+  private history(n = 8): GameEvent[] {
+    const from = this.recentEvents()[0]?.at ?? Infinity;
+    return this.sql.exec<{ at: number; type: string; text: string }>(
+      `SELECT at, type, text FROM events WHERE type IN (${MEMORABLE}) AND at < ? ORDER BY seq DESC LIMIT ?`, Number.isFinite(from) ? from : 0, n,
+    ).toArray().reverse().map((r) => ({ at: r.at, type: r.type as GameEvent["type"], text: r.text }));
   }
 
   // ---------- Sockets ----------
@@ -356,12 +368,12 @@ export class AreaDO extends DurableObject<Env> {
       case "gmstatus": {
         const b = await world.gmStatus();
         const key = this.env.ANTHROPIC_API_KEY ? "API key set" : "no API key, offline fallback only";
-        reply(r.player, `Game master (${s.config.gm.model}, ${s.config.gm.enabled ? "on" : "off"}, ${key}): ${b.month} spent $${b.spentUsd.toFixed(3)} of $${b.capUsd}; ${b.calls} calls, ${b.overBudget} refused over budget.`);
+        reply(r.player, `Game master (${s.config.gm.model}, ${s.config.gm.enabled ? "on" : "off"}, ${key}): ${b.month} spent $${b.spentUsd.toFixed(3)} of $${b.capUsd}; ${b.calls} calls, ${b.overBudget} refused over budget.${b.trouble ? ` Last problem (${new Date(b.trouble.at).toISOString().slice(0, 16).replace("T", " ")} UTC): ${b.trouble.why}` : ""}`);
         break;
       }
       case "gm":
         // Don't hold up the command: the answer follows when the model replies.
-        this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback, r.beat));
+        this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback, r.beat, r.attempt));
         break;
     }
   }
@@ -373,7 +385,7 @@ export class AreaDO extends DurableObject<Env> {
    * is set and the month's budget allows; otherwise the offline fallback),
    * then validate and apply its effects like any other outcome.
    */
-  private async runGm(player: string, text: string, fallbackLine?: string, beat = false): Promise<void> {
+  private async runGm(player: string, text: string, fallbackLine?: string, beat = false, attempt = !fallbackLine): Promise<void> {
     const s = this.state!;
     const actor = s.playerByName(player);
     if (!actor) return;
@@ -387,14 +399,14 @@ export class AreaDO extends DurableObject<Env> {
     // A world moment only happens when the model can set it; otherwise nothing at all.
     if (beat && why) return;
     if (!why && key) {
-      const allow = await worldStub(this.env).gmAllow(player);
+      const allow = await worldStub(this.env).gmAllow(beat ? `${player} (quiet)` : player);
       if (allow.ok) {
         gm = this.claude ??= new ClaudeGameMaster(cfg, key);
         // A question to someone is answered by them; anything else, the player is attempting.
-        if (!fallbackLine && !beat) tell(t("note", "You give it a try..."));
+        if (attempt && !beat) tell(t("note", "You give it a try..."));
       } else if (beat) {
         return;
-      } else if (fallbackLine) {
+      } else if (fallbackLine && !(attempt && allow.why === "cooldown")) {
         tell(fallbackLine);
         return;
       } else if (allow.why === "cooldown") {
@@ -409,7 +421,7 @@ export class AreaDO extends DurableObject<Env> {
       tell(fallbackLine);
       return;
     }
-    const res = await gm.decide(gmContext(s, actor, text, this.recentEvents(), gameNow(s.config)));
+    const res = await gm.decide(gmContext(s, actor, text, this.recentEvents(), gameNow(s.config), this.history()));
     let usd = 0;
     if (res.usage) {
       usd = gmCost(res.usage, cfg);
@@ -417,6 +429,7 @@ export class AreaDO extends DurableObject<Env> {
       console.log(`gm ${player}: $${usd.toFixed(5)} (${res.usage.inputTokens} in, ${res.usage.cacheReadTokens} cached, ${res.usage.outputTokens} out); ${book.month} $${book.spentUsd.toFixed(3)} of $${book.capUsd}`);
     }
     if (res.fallback ?? why) console.warn("gm fallback:", res.fallback ?? why);
+    if (res.fallback && !why) await worldStub(this.env).gmTrouble(res.fallback);
     if (res.fallback && fallbackLine) {
       tell(fallbackLine);
       return;

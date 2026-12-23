@@ -30,6 +30,8 @@ import { varyLine } from "./narration";
 import { affordance } from "./affordances";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { traceNotes } from "./traces";
+import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
+import { seenNotes } from "./lasting";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
 import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
 import { environmentText } from "./environment";
@@ -149,7 +151,7 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
   const bits: string[] = [];
   if (e.conditions?.dead) bits.push("dead");
   else if (!isAwake(e, now)) bits.push("unconscious");
-  if (e.conditions?.bound) bits.push("tied up");
+  if (e.conditions?.bound) bits.push(e.conditions.boundTo ? `tied to ${e.conditions.boundTo}` : "tied up");
   if (e.npc?.owner && !e.name.startsWith(`${e.npc.owner}'s `)) bits.push(`belongs to ${e.npc.owner}`);
   if (e.stats && isAlive(e) && isAwake(e, now)) {
     const pct = e.stats.hp / e.stats.maxHp;
@@ -708,6 +710,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (w) lines.push(mk("sys", `Worn: ${w}.`));
     if (t.attrs?.text) lines.push(`Written on it: "${t.attrs.text}"`);
   }
+  lines.push(...seenNotes(t));
   if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t), wildlifeDetails(t, now));
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
@@ -1731,7 +1734,7 @@ const give: Handler = (s, me, args, { now, realNow }) => {
   if (!i) return say("You aren't carrying that.", me);
   if (!isAlive(t) || !isAwake(t, now)) return say(`${capitalize(t.name)} isn't able to accept a gift.`, me);
   if (qty !== undefined && (!Number.isInteger(qty) || qty < 1 || qty > (i.item?.qty ?? 1))) return say("Choose a positive quantity you actually carry in that stack.", me);
-  if (t.npc && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses your gift; they still remember your attack or are fighting you.`, me);
+  if (t.npc && !(t.conditions?.bound && i.food) && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses your gift; they still remember your attack or are fighting you.`, me);
   // Feeding an animal you could tame is 'tame'.
   if (t.npc?.tameWith && i.template === t.npc.tameWith) return tame(s, me, t.keywords[0]!, { now, realNow: 0 }, "tame");
   // Another player gets to say yes or no.
@@ -1757,7 +1760,8 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` })
     .merge(receiveGift(s, t, me, i, now))
     .merge(giftMood(s, me, t, i, now))
-    .merge(storyGift(s, me, t, i, qty ?? i.item?.qty ?? 1, now));
+    .merge(storyGift(s, me, t, i, qty ?? i.item?.qty ?? 1, now))
+    .merge(feedCaptive(s, t, i, me));
 };
 
 /** NPCs warm to gifts, food most of all. */
@@ -2037,7 +2041,8 @@ const stance: Handler = (s, me, args) => {
 };
 
 const bind: Handler = (s, me, args, { now }) => {
-  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
+  const [who, post] = tiedTo(args);
+  const t = s.find(who, visible(s, me).filter((e) => e.kind !== "item"));
   if (!t) return ask(me, "tie", "Tie up whom?", args);
   if (t.conditions?.bound) return say(`${capitalize(t.name)} is already tied up.`, me);
   if (isAwake(t, now) && isAlive(t)) return say(`${capitalize(t.name)} won't hold still for that. Knock them out first ('subdue').`, me);
@@ -2046,21 +2051,21 @@ const bind: Handler = (s, me, args, { now }) => {
   const rope = findWith(carriedBy(s, me), "binding");
   if (!rope) return say(needMessage("binding", "tie anyone up"), me);
   s.remove(rope.id);
-  t.conditions = { ...t.conditions, bound: true, boundBy: me.name };
-  s.touch(t);
-  return new Out()
-    .to(me.id, `You tie ${t.name} up tight with ${rope.name}.`)
-    .room(`${me.name} ties ${t.name} up with ${rope.name}.`, me.id)
-    .event({ type: "bind", at: now, actor: me.id, target: t.id, text: `${me.name} tied up ${t.name} with rope; they are left bound here` });
+  tieUp(s, t, me.name, now, post);
+  const at = post ? ` to ${post}` : "";
+  const out = new Out()
+    .to(me.id, `You tie ${t.name} up tight${at} with ${rope.name}.`)
+    .room(`${me.name} ties ${t.name} up${at} with ${rope.name}.`, me.id)
+    .event({ type: "bind", at: now, actor: me.id, target: t.id, text: `${me.name} tied up ${t.name}${at} with rope; they are left bound here` });
+  askFate(s, t, me, now, out);
+  return out;
 };
 
 const free: Handler = (s, me, args, { now }) => {
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
   if (!t?.conditions?.bound) return say("Nobody like that is tied up here.", me);
-  delete t.conditions.bound;
-  delete t.conditions.boundBy;
+  untie(s, t);
   s.give(me, "rope", now);
-  s.touch(t);
   const out = new Out().to(me.id, `You untie ${t.name} and coil up the rope.`).room(`${me.name} unties ${t.name}.`, me.id)
     .event({ type: "free", at: now, actor: me.id, target: t.id, text: `${me.name} freed ${t.name}` });
   if (t.attrs?.target === me.id) delete t.attrs.target;
@@ -2782,8 +2787,11 @@ const wallet: Handler = (s, me, _a, { now }) => {
   return say(`Your money:\n${rows.join("\n")}\nAround here they take ${takes}. Earn more with 'work' at a camp, quests, or selling.`, me);
 };
 
-const tame: Handler = (s, me, args, { now }) => {
+const tame: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
+  const held = feedingWords(s, me, args);
+  if (held) return give(s, me, held, ctx, "give");
   if (!t?.npc?.tameWith) return say("You can't tame that.", me);
   if (t.npc.owner) return say(`${capitalize(t.name)} already belongs to ${t.npc.owner}.`, me);
   const food = TEMPLATES[t.npc.tameWith]!;

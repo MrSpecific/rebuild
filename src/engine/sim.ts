@@ -16,6 +16,7 @@ import { advanceFire, campfireHere } from "./fire";
 import { advanceStructures, shelterHere } from "./building";
 import { coldProtection } from "./carry";
 import { advanceLamp } from "./portable-gear";
+import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince } from "./idle";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
@@ -38,6 +39,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   if (!isAlive(e)) return;
 
   // ----- Needs -----
+  // Most NPCs look after themselves and have no needs of their own, until someone ties them up.
+  if (e.kind === "npc" && e.conditions?.bound) e.needs ??= { hunger: 20, thirst: 20 };
   if (e.needs && e.stats) {
     let hungerRate = cfg.needs.hungerPerHour;
     let thirstRate = cfg.needs.thirstPerHour;
@@ -84,6 +87,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
           for (const ev of o.events) ev.type = ev.type === "death" ? "starve" : ev.type;
           out.merge(o);
           const corpse = state.get(`c${e.id}`);
+          if (corpse) blame(state, e, corpse);
           if (corpse) advanceDecay(state, corpse, now, out);
         } else {
           e.stats.hp = 1; // Players are never starved to death by default config; clamp.

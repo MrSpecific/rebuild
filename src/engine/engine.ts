@@ -2,11 +2,13 @@
 // local server). All functions are synchronous and deterministic given the
 // AreaState's RNG.
 
+import { beyond } from "./beyond";
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
 import { followUp } from "./deals";
-import { runGmPending } from "./gm";
+import { catchUp } from "./gm";
+import { reckon } from "./captives";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
@@ -119,6 +121,8 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   p.updatedAt = now;
   p.player.activeAt = now;
   state.touch(p);
+  out.merge(catchUp(state, now));
+  out.merge(reckon(state, p, now));
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
   const rested = awaySummary(state, p);
@@ -135,7 +139,7 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
   const p = state.get(playerId);
   if (!p?.player) return out;
   // Settle needs up to now, then freeze them.
-  advance(state, now);
+  out.merge(catchUp(state, now));
   p.player.online = false;
   p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);
@@ -146,14 +150,15 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
 
 /** Run one line of input from a player. */
 export function handle(state: AreaState, playerId: string, line: string, ctx: Ctx): Outcome {
-  const out = advance(state, ctx.now);
+  const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
   if (me.player) me.player.activeAt = ctx.now;
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
-  out.merge(runCommand(state, me, line, ctx));
+  const asked = !!me.attrs?.pending;
+  out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out);
 }
@@ -189,8 +194,7 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
 }
 
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
-  const out = advance(state, now);
-  out.merge(runGmPending(state, now));
+  const out = catchUp(state, now);
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   if (!state.onlinePlayers().length) return postprocess(state, out);
   // People who are owed something speak up when it's due.
@@ -229,9 +233,10 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 
 /** After the host places a transferred entity in this area. */
 export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown", by?: string): Outcome {
-  const out = advance(state, now);
+  const out = catchUp(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);
+  if (who?.player) out.merge(reckon(state, who, now));
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));

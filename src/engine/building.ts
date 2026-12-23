@@ -133,7 +133,7 @@ export function structureProblem(s: AreaState, tpl: string, dir: Direction | und
 }
 
 /** Put a structure up (materials already paid). */
-export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direction | undefined, now: number, out: Out): Entity {
+export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direction | undefined, now: number, out: Out, strength?: number): Entity {
   const made = s.spawn(tpl, { area: s.area.id }, now);
   Object.assign((made.attrs ??= {}), { by: me.name, group: me.player?.group });
   if (tpl === "snare") made.attrs!.setAt = now;
@@ -142,7 +142,7 @@ export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direc
     Object.assign(made.attrs!, { exit: dir, to: exit.to });
     const door = tpl === "door";
     made.name = door ? `a heavy plank door in the way ${dir}` : `a plank barricade across the way ${dir}`;
-    const hp = door ? s.config.building.doorHp : s.config.building.barricadeHp;
+    const hp = strength ?? (door ? s.config.building.doorHp : s.config.building.barricadeHp);
     const base = door ? (s.worldFlags[`base:room:${s.area.id}`] as string | undefined) : undefined;
     writeFlag(s, out, flagKey(s.area.id, exit.to), { by: me.name, group: me.player?.group, hp, max: hp, ...(door ? { door: true, base } : {}) }, [exit.to]);
   }
@@ -177,7 +177,7 @@ export function dismantle(s: AreaState, me: Entity, args: string, now: number): 
   }
   for (const inner of s.contents(it.id)) { inner.loc = { area: s.area.id }; s.touch(inner); }
   s.remove(it.id);
-  const back = s.config.building.salvage[it.template ?? ""] ?? [];
+  const back = it.attrs?.improvised ? [] : s.config.building.salvage[it.template ?? ""] ?? [];
   for (const b of back) s.give(me, b, now);
   return out.to(me.id, `You take down ${it.name}${back.length ? ` and keep ${back.map((b) => TEMPLATES[b]?.name ?? b).join(", ")}` : ""}.`)
     .room(`${me.name} takes down ${it.name}.`, me.id);

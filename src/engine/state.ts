@@ -6,6 +6,7 @@ import { generateBackstory } from "./dialog";
 import type { PartyBook } from "./parties";
 import type { Gift, PlayerTrade } from "./trade";
 import type { GmPending } from "./gm";
+import type { Effort } from "./lasting";
 import type { Writing } from "./writing";
 import type { Trace } from "./traces";
 import type { WildlifeSign } from "./wildlife";
@@ -84,6 +85,8 @@ export class AreaState {
   gifts: Gift[] = [];
   /** Game master consequences waiting to happen here (see gm.ts), and when a player was last here (game time). */
   gmPending: GmPending[] = [];
+  /** Work under way here that takes more than one go (see lasting.ts). */
+  efforts: Record<string, Effort> = {};
   lastOccupiedAt?: number;
 
   /** Small per-area bookkeeping the host persists alongside entities. */
@@ -98,7 +101,7 @@ export class AreaState {
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
     pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"]; trades?: Record<string, PlayerTrade>; gifts?: Gift[];
-    gmPending?: GmPending[]; lastOccupiedAt?: number;
+    gmPending?: GmPending[]; efforts?: Record<string, Effort>; lastOccupiedAt?: number;
   } {
     return {
       wildlifeSigns: this.wildlifeSigns,
@@ -108,7 +111,7 @@ export class AreaState {
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
       scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
       writings: this.writings, ambient: this.ambient, trades: this.trades, gifts: this.gifts,
-      gmPending: this.gmPending, lastOccupiedAt: this.lastOccupiedAt,
+      gmPending: this.gmPending, efforts: this.efforts, lastOccupiedAt: this.lastOccupiedAt,
     };
   }
 
@@ -134,6 +137,7 @@ export class AreaState {
     this.trades = m.trades ?? {};
     this.gifts = m.gifts ?? [];
     this.gmPending = m.gmPending ?? [];
+    this.efforts = m.efforts ?? {};
     this.lastOccupiedAt = m.lastOccupiedAt;
   }
 

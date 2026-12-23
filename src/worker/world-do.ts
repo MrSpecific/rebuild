@@ -447,9 +447,16 @@ export class WorldDO extends DurableObject<Env> {
     return { month: book.month, spentUsd: book.spentUsd, capUsd: this.cfg().gm.monthlyUsd };
   }
 
-  gmStatus(): { month: string; spentUsd: number; capUsd: number; calls: number; overBudget: number } {
+  /** Remember what went wrong with a call, so @gm can show it. */
+  gmTrouble(why: string): void {
+    const book = this.gmBook();
+    book.trouble = { at: Date.now(), why: why.slice(0, 300) };
+    this.saveGmBook(book);
+  }
+
+  gmStatus(): { month: string; spentUsd: number; capUsd: number; calls: number; overBudget: number; trouble?: { at: number; why: string } } {
     const b = this.gmBook();
-    return { month: b.month, spentUsd: b.spentUsd, capUsd: this.cfg().gm.monthlyUsd, calls: b.calls, overBudget: b.overBudget };
+    return { month: b.month, spentUsd: b.spentUsd, capUsd: this.cfg().gm.monthlyUsd, calls: b.calls, overBudget: b.overBudget, trouble: b.trouble };
   }
 
   async plotEvent(ev: GameEvent): Promise<void> {

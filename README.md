@@ -459,6 +459,9 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   quests.ts              local quests and world plots (data-driven state machines)
   gm.ts                  game master contract: effects, context bundle, validation and application
   gm-prompt.ts           game master prompt, output schema, cost and budget rules
+  beyond.ts              hands lines a command has no room for to the game master
+  lasting.ts             what the game master leaves behind: notes, changed places, long efforts
+  captives.ts            people left tied up: hunger, feeding, blame
   engine.ts              public API for hosts: handle, tick, login, logout, arrive, initArea
   rng.ts                 seeded RNG and dice
   minds.ts               NPC personality, mood, drives and goals; autonomous movement and actions

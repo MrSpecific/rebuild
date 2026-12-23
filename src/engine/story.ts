@@ -63,6 +63,11 @@ export function openTracks(s: AreaState): Set<string> {
   return new Set(stagesNow(s.worldFlags).flatMap(({ stage }) => stage.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []))));
 }
 
+/** The open ones that belong to this part of the world. */
+export function localTracks(s: AreaState): string[] {
+  return [...new Set(local(s).flatMap((stage) => stage.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []))))];
+}
+
 /** Count some help toward a shared effort. Returns false if nobody needs it now. */
 export function aid(s: AreaState, me: Entity, track: string, points: number, out: Out, now: number, together = false): boolean {
   if (!me.player || points <= 0 || !openTracks(s).has(track)) return false;
