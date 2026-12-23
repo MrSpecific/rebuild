@@ -11,7 +11,7 @@ import { applyQuality } from "../src/engine/quality";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 // @ts-expect-error browser module
-import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions } from "../public/item-panels.js";
+import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions, listName, rowFacts } from "../public/item-panels.js";
 const NOW = 1020 * HOUR;
 function setup() {
   const s = new AreaState({ id: "test", name: "Test", desc: "A shop.", outdoor: false, region: "r", exits: [], safe: true }, withConfig({ money: { dailyDrift: 0 } }));
@@ -228,5 +228,24 @@ describe("kinds of item", () => {
     expect(row()).toMatchObject({ count: 2, inCart: 0 });
     run(`trade sell #${row().copies[0].id}`);
     expect(row()).toMatchObject({ count: 2, inCart: 1 });
+  });
+});
+
+describe("what a row says", () => {
+  it("names things without the article, and leaves out what goes without saying", () => {
+    expect(listName("a pair of wool gloves")).toBe("Pair of wool gloves");
+    const { give, item } = setup();
+    const gun = give("pistol"), canteen = give("canteen");
+    expect(rowFacts(item(gun.id))).toEqual(["1.5 weight", "ranged weapon"]);
+    gun.attrs = { ...gun.attrs, worn: 10 };
+    expect(rowFacts(item(gun.id))[0]).toMatch(/uses left$/);
+    expect(rowFacts(item(canteen.id), item(canteen.id).stack.note).join()).not.toContain("servings");
+  });
+  it("lets you inspect what you're holding in the dark, but not the room", () => {
+    const { s, text, give } = setup();
+    s.area.tags = []; s.area.outdoor = false; s.area.dark = true;
+    const knife = give("knife");
+    expect(text(`inspect #${knife.id}`)).toContain("kitchen knife");
+    expect(text("inspect scavenger")).toContain("too dark");
   });
 });

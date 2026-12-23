@@ -42,6 +42,17 @@ export function whereabouts(row) {
   const where = names.length > 1 ? "bags" : names[0];
   return bagged.length === row.copies.length ? where : `${total(bagged, i => i.count)} in ${where}`;
 }
+/** A name as a list shows it: "a wool beanie" is "Wool beanie". */
+export function listName(name) {
+  const bare = name.replace(/^(a|an|the|some) /i, "");
+  return bare[0].toUpperCase() + bare.slice(1);
+}
+/** What's worth reading about a row once it's open: not that it's as good as new, nor the same thing twice. */
+export function rowFacts(item, shown = "") {
+  const wear = /^(\d+)\/(\d+) /.exec(item.wear ?? "");
+  const tags = item.tags.filter((t, n, all) => !shown.includes(t) && !all.some((other, m) => m !== n && (other.endsWith(` ${t}`) || other === t && m < n)));
+  return [wear && wear[1] !== wear[2] && !shown.includes("uses left") ? item.wear : "", `${Math.round(item.weight * 100) / 100} weight`, ...tags].filter(Boolean);
+}
 /** What you'd sell, with copies that fetch the same price on one row. */
 export function stackSales(yours) {
   const rows = new Map();
@@ -99,14 +110,20 @@ export function mainActions(actions) {
 
 export function mountInventory(root, send) {
   const gate = new PanelGate(); let view, key = "", buttons = [], kind = "all";
+  const small = window.matchMedia("(max-width: 800px), (max-width: 950px) and (max-height: 500px)");
   const head = el("div", null, "invhead"), tools = el("div", null, "item-tools"), query = search("Find an item"), order = el("select");
   order.setAttribute("aria-label", "Order of items"); order.append(option("By kind", "kind"), option("By place", "place"), option("By name", "name"), option("Heaviest first", "weight"));
   const kinds = kindPicker("Kinds of item", id => { kind = kind === id ? "all" : id; render(); });
+  const summary = el("span", null, "invsum"), finder = button("", () => { // on a phone, finding and sorting wait behind this
+    const open = tools.classList.toggle("open"); finder.setAttribute("aria-expanded", String(open));
+    if (open) query.focus(); else if (query.value || order.value !== "kind") { query.value = ""; order.value = "kind"; render(); }
+  }, "invfind");
+  finder.append(icon("search")); finder.setAttribute("aria-label", "Find and sort"); finder.setAttribute("aria-expanded", "false");
   const bulk = button("Stow loose items", () => execute("stow all", "Stow loose items"));
   const shop = button("Shop", () => view?.shop && execute(view.shop.cmd, `Shop with ${view.shop.name}`));
   const list = el("div", null, "inventory-list"), notice = el("p", "", "item-note"); notice.setAttribute("role", "status");
-  tools.append(query, order); const errands = el("div", null, "inv-errands"); errands.append(bulk, shop);
-  root.replaceChildren(head, errands, kinds.root, tools, notice, list);
+  tools.append(query, order, bulk); head.append(summary, shop, finder);
+  root.replaceChildren(head, tools, kinds.root, notice, list);
   function controls() { for (const b of buttons) b.disabled = gate.blocked(); bulk.disabled = gate.blocked(); shop.disabled = gate.blocked(); }
   function execute(cmd, label) { gate.run(send, cmd, label); controls(); }
   function render() {
@@ -134,81 +151,116 @@ export function mountInventory(root, send) {
       if (!members.length) continue;
       if (group) list.append(kindHeading(group, art));
       for (const item of members) {
-        const card = el("article", null, "inventory-card"), details = el("details", null, "invitem"), summary = el("summary");
+        const card = el("article", null, "inventory-card"), details = el("details", null, "invitem"), line = el("summary");
         const rowId = item.slot ? item.id : item.stack.key; // stays the same row when the front copy is used up
         details.dataset.id = rowId; details.open = open.has(rowId);
-        const name = el("span", item.count > 1 ? `${item.count} × ${item.name.replace(/^(a|an|the|some) /, "")}` : item.name, "invname");
-        summary.append(icon(item.icon), name);
-        if (item.slot) summary.append(el("span", item.slot, "invtag"));
-        const at = item.slot || order.value === "place" ? "" : whereabouts(item);
-        if (at) { const where = el("span", null, "invwhere"); where.append(icon("bag"), at); name.append(where); }
-        if (item.storage) { const room = el("span", `${item.storage.used}/${item.storage.capacity}`, "invroom"); room.title = "Weight stored"; summary.append(room); }
-        details.append(summary);
-        const primary = el("div", null, "invacts"), main = mainActions(item.actions), parts = stackParts(item);
+        const main = mainActions(item.actions), parts = stackParts(item), bagged = !item.slot && order.value !== "place" ? whereabouts(item) : "";
+        const name = el("span", null, "invname"), note = parts.length > 1 ? "" : item.stack.note.replace(/^full; /, "");
+        name.append(listName(item.storage ? item.name : item.stack.name));
+        if (item.count > 1) name.append(" ", el("b", `×${item.count}`));
+        // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
+        const under = el("small", null, "invunder");
+        if (item.slot) under.append(el("span", item.slot, "invtag"));
+        if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
+        if (note) under.append(el("span", note));
+        if (/\(burning\)$/.test(item.name)) under.append(el("span", "burning"));
+        if (bagged) { const where = el("span", null, "invwhere"); where.append(icon("bag"), bagged); under.append(where); }
+        if (under.childNodes.length) name.append(under);
+        line.append(icon(item.icon), name); details.append(line);
+        const primary = el("div", null, "invacts quick-acts");
         const act = (from, a, id) => {
-          const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.title = a.cmd; b.dataset.focus = `${id}:${a.label}`;
+          const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.dataset.focus = `${id}:${a.label}`;
           buttons.push(b); return b;
         };
-        // The row's own buttons use the copy at the front of the stack.
-        for (const a of main) primary.append(act(item, a, rowId));
-        if (parts.length > 1) card.classList.add("split"); // opened up, each part has its own buttons
+        // The row's own buttons use the copy at the front of the stack; opened up, they join the rest below.
+        for (const a of main) { const b = act(item, a, rowId); if (main.length > 1 && /^(Stow|Retrieve|Open bag)$/.test(a.label)) b.classList.add("spare"); primary.append(b); }
         for (const part of parts) {
           const about = parts.length > 1
             ? [`${part.count} ${part.location.name === "Loose items" ? "loose" : `in ${part.location.name}`}`, part.stack.note]
-            : [...new Set([item.copies.length > 1 ? part.stack.note : item.wear, `${Math.round(item.weight * 100) / 100} weight`, ...item.tags])];
-          const more = el("div", null, "invacts");
-          for (const a of part.actions) if (parts.length > 1 || !main.includes(a)) more.append(act(part, a, part.id));
-          if (part.destinations.length) {
+            : rowFacts(item, note);
+          const more = el("div", null, "invacts"), own = mainActions(part.actions);
+          for (const a of [...own, ...part.actions.filter(a => !own.includes(a))]) more.append(act(part, a, part.id));
+          // With a single bag to go to, Stow says it all.
+          if (part.destinations.length > 1 || part.destinations.length && !part.actions.some(a => a.label === "Stow")) {
             const move = el("select"); move.setAttribute("aria-label", `Move ${part.name} to a bag`); move.dataset.focus = `${part.id}:move`;
-            move.append(option("Move to…", "")); for (const d of part.destinations) move.append(option(d.label, d.cmd));
+            move.append(option("Move to…", "")); for (const d of part.destinations) move.append(option(listName(d.label), d.cmd));
             move.addEventListener("change", () => { if (move.value) execute(move.value, `Move ${part.name}`); move.value = ""; });
             buttons.push(move); more.append(move);
           }
           details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);
         }
+        // On a phone one row is open at a time, and all of it is in view.
+        line.addEventListener("click", () => {
+          if (!small.matches || details.open) return;
+          for (const d of list.querySelectorAll("details[open]")) d.open = false;
+          requestAnimationFrame(() => card.scrollIntoView({ block: "nearest" }));
+        });
         card.prepend(details); card.append(primary); list.append(card);
       }
     }
     controls(); root.scrollTop = scroll;
     if (focus) [...list.querySelectorAll("[data-focus]")].find(n => n.dataset.focus === focus)?.focus({ preventScroll: true });
   }
-  query.addEventListener("input", render); order.addEventListener("change", render);
+  query.addEventListener("input", () => { if (query.value) kind = "all"; render(); }); order.addEventListener("change", render); // look everywhere for it
   return {
     update(p) {
       gate.update(); view = p;
       if (!p) { list.replaceChildren(); controls(); return; }
-      head.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
+      summary.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
       bulk.hidden = !p.items.some(i => i.actions.some(a => a.label === "Stow")); shop.hidden = !p.shop;
       const next = JSON.stringify(p.items);
       if (next !== key) {
         key = next; render();
       } else controls();
-      tools.hidden = p.items.length <= 10 && !query.value && order.value === "kind"; // nothing to sift through yet
+      const few = p.items.length <= 10 && !query.value && order.value === "kind"; // nothing to sift through yet
+      query.hidden = order.hidden = few; tools.hidden = few && bulk.hidden; finder.hidden = tools.hidden;
     },
     pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
   };
 }
 
 export function mountShop(root, send) {
-  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], kind = "all", payment = "", payout = "";
-  const head = el("header"), heading = el("b"), close = button("Close", () => execute("trade close", "Close shop")); head.append(heading, close);
-  const tools = el("div", null, "shop-tools"), tabs = el("div", null, "shop-tabs"), query = search("Find shop items");
-  const tabButtons = ["buy", "sell", "cart"].map(value => { const b = button(title(value), () => { tab = value; render(); }); tabs.append(b); return b; });
+  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], kind = "all", payment = "", payout = "", telling = false, noteTimer;
+  const head = el("header"), heading = el("b"), wallet = el("small", null, "shop-wallet"), titles = el("div", null, "shop-title");
+  const close = button("", () => execute("trade close", "Close shop"), "shop-close"); close.append(icon("plus")); close.setAttribute("aria-label", "Close shop");
+  titles.append(heading, wallet); head.append(titles, close);
+  const tools = el("div", null, "shop-tools"), tabs = el("div", null, "shop-tabs"), query = search("Find something");
+  const go = value => { tab = value; tell(""); body.scrollTop = 0; render(); };
+  const tabButtons = ["buy", "sell", "cart"].map(value => { const b = button(title(value), () => go(value)); tabs.append(b); return b; });
+  const finder = button("", () => {
+    const open = tools.classList.toggle("open"); finder.setAttribute("aria-expanded", String(open));
+    if (open) query.focus(); else if (query.value) { query.value = ""; render(); }
+  }, "shop-search");
+  finder.append(icon("search")); finder.setAttribute("aria-label", "Find something"); finder.setAttribute("aria-expanded", "false"); tabs.append(finder);
   const kinds = kindPicker("Kinds of goods", id => { kind = kind === id ? "all" : id; body.scrollTop = 0; render(); });
   const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, find, kinds.root);
-  const body = el("div", null, "tw-body"), foot = el("footer"), wallet = el("p", "", "item-note"), totals = el("p", "", "item-note");
-  const payLabel = el("label", "Pay with"), pay = el("select"), receiveLabel = el("label", "Receive in"), receive = el("select");
-  payLabel.append(pay); receiveLabel.append(receive);
-  const confirm = button("Confirm cart", () => { const cmd = checkoutCommand(view, payment, payout); if (cmd) execute(cmd, "Confirm shop cart"); }, "go");
-  const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart"));
-  foot.append(wallet, payLabel, receiveLabel, totals, confirm, clear); root.replaceChildren(head, tools, body, foot);
-  function execute(cmd, label) { gate.run(send, cmd, label); controls(); }
+  const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), sum = el("span");
+  const toCart = button("Check out", () => go("cart"), "go"); bar.append(sum, toCart);
+  // One tap picks the money, and each choice says what it comes to.
+  const choice = (label, pick) => { const box = el("div", null, "shop-money"), row = el("div"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label); box.append(el("span", label), row);
+    return { box, show(options, chosen) { row.replaceChildren(...options.map(([id, text]) => { const b = button(text, () => { pick(id); pay(); controls(); }); b.setAttribute("aria-pressed", String(id === chosen)); return b; })); } }; };
+  const paying = choice("Pay with", id => { payment = id; }), getting = choice("Get paid in", id => { payout = id; });
+  const confirm = button("Confirm", () => { const cmd = checkoutCommand(view, payment, payout); if (cmd) { telling = true; execute(cmd, "Confirm shop cart"); } }, "go");
+  const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
+  foot.append(bar, paying.box, getting.box, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
+  function tell(text) {
+    clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
+    if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
+  }
+  function execute(cmd, label) { tell(""); gate.run(send, cmd, label); controls(); }
+  function pay() {
+    const m = view.money;
+    paying.show([...m.map(x => [x.id, x.buy]), ...(m.length > 1 ? [["auto", "A mix"]] : [])], payment);
+    getting.show(m.map(x => [x.id, x.sell]), payout);
+  }
   function controls() {
     for (const b of buttons) b.disabled = gate.blocked() || b.dataset.unavailable === "true";
-    close.disabled = gate.blocked(); clear.disabled = gate.blocked() || !view || !view.buyCount && !view.sellCount;
+    const any = !!view && !!(view.buyCount || view.sellCount);
+    close.disabled = gate.blocked(); clear.disabled = gate.blocked() || !any;
     confirm.disabled = gate.blocked() || !checkoutCommand(view, payment, payout);
-    const buy = view?.money.find(m => m.id === payment), sale = view?.money.find(m => m.id === payout);
-    totals.textContent = [view?.buyCount ? payment === "auto" ? "Payment may combine currencies." : buy ? `Estimated cost: ${buy.buy}.` : "Choose how to pay." : "", view?.sellCount ? sale ? `Estimated proceeds: ${sale.sell}.` : "Choose how to receive payment." : ""].filter(Boolean).join(" ");
+    foot.hidden = !any; bar.hidden = tab === "cart"; finish.hidden = tab !== "cart";
+    paying.box.hidden = tab !== "cart" || !view?.buyCount; getting.box.hidden = tab !== "cart" || !view?.sellCount;
+    sum.textContent = [view?.buyCount ? `Buying ${view.buyCount}` : "", view?.sellCount ? `${view?.buyCount ? "selling" : "Selling"} ${view.sellCount}` : ""].filter(Boolean).join(", ");
   }
   function render() {
     const scroll = body.scrollTop, focus = document.activeElement?.dataset?.focus; body.replaceChildren(); buttons = [];
@@ -218,49 +270,53 @@ export function mountShop(root, send) {
     const present = view.kinds.map(k => ({ ...k, count: offered.filter(i => i.kind === k.id).length })).filter(k => k.count);
     const only = present.some(k => k.id === kind) ? kind : "all"; // this side of the counter may have none
     kinds.show([{ id: "all", icon: "box", count: offered.length }, ...present], only);
-    const matches = i => (only === "all" || i.kind === only) && i.name.toLowerCase().includes(query.value.trim().toLowerCase());
+    const wanted = tab === "cart" ? "" : query.value.trim().toLowerCase();
+    const matches = i => (only === "all" || i.kind === only) && i.name.toLowerCase().includes(wanted);
     const rows = [...(tab !== "sell" ? view.stock.filter(i => matches(i) && (tab !== "cart" || i.inCart)).map(i => ({ ...i, buying: true })) : []),
       ...(tab !== "buy" ? stackSales(view.yours).filter(i => matches(i) && (tab !== "cart" || i.inCart)).map(i => ({ ...i, buying: false })) : [])];
     if (!rows.length) body.append(el("p", tab === "cart" ? "Your cart is empty." : "No matching items.", "item-note"));
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
     let last = "";
+    const group = (name, art) => { if (name !== last) { last = name; body.append(kindHeading(name, art)); } };
     for (const item of rows) {
-      if (tab !== "cart" && only === "all" && present.length > 1 && item.kind !== last) { last = item.kind; body.append(kindHeading(last, view.kinds[rank(item)]?.icon)); }
+      if (tab === "cart") group(item.buying ? "buying" : "selling", item.buying ? "bag" : "coin");
+      else if (only === "all" && present.length > 1) group(item.kind, view.kinds[rank(item)]?.icon);
       const card = el("article", null, "shop-card" + (item.inCart ? " selected" : ""));
-      const name = el("strong"); name.append(icon(item.icon), item.name);
-      card.append(name, el("p", item.buying ? item.price : `${item.offer} per item`, "shop-price"));
-      card.append(el("p", item.buying ? `${item.left} in stock${item.inCart ? ` · ${item.inCart} in cart` : ""}` : `${item.equipped ? "Equipped · " : ""}${item.count} owned${item.inCart ? ` · Selling ${item.inCart}` : ""}`, "item-note"));
+      const about = button("", () => { telling = true; execute(`inspect ${item.buying ? item.name : `#${item.id}`}`, `Inspect ${item.name}`); }, "shop-item");
+      about.setAttribute("aria-label", `Inspect ${item.name}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
+      const name = el("span", listName(item.name)), under = el("small");
+      under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${item.equipped ? "equipped" : `you have ${item.count}`}`));
+      name.append(under); about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions");
-      const add = (label, cmd, disabled = false) => { const b = button(label, () => execute(cmd, `${label}: ${item.name}`)); b.dataset.unavailable = String(disabled); b.dataset.focus = `${item.id}:${label}`; buttons.push(b); actions.append(b); };
-      if (item.buying) { add(item.inCart ? "Add one" : "Add", `trade buy #${item.id}`, item.inCart >= item.left); if (item.inCart) add("Remove", `trade remove #${item.id}`); }
-      else {
-        const next = item.copies.find(i => !i.inCart), back = item.copies.findLast(i => i.inCart);
-        if (next) add(item.inCart ? "Sell another" : "Sell one", `trade sell #${next.id}`);
-        if (back) add("Keep", `trade remove #${back.id}`);
-      }
-      add("Inspect", `inspect ${item.buying ? item.name : `#${item.id}`}`);
-      card.append(actions); body.append(card);
+      const add = (text, says, cmd, disabled = false) => { const b = button(text, () => execute(cmd, `${says}: ${item.name}`)); b.setAttribute("aria-label", `${says} ${item.name}`); b.dataset.unavailable = String(disabled); b.dataset.focus = `${item.id}:${says}`; buttons.push(b); actions.append(b); };
+      const next = item.buying ? undefined : item.copies.find(i => !i.inCart), back = item.buying ? undefined : item.copies.findLast(i => i.inCart);
+      const more = item.buying ? `trade buy #${item.id}` : `trade sell #${next?.id}`, full = item.buying ? item.inCart >= item.left : !next;
+      if (!item.inCart) add(item.buying ? "Add" : "Sell", item.buying ? "Add" : "Sell", more, full);
+      else { add("−", "One fewer", `trade remove #${item.buying ? item.id : back.id}`); actions.append(el("b", String(item.inCart))); add("+", "One more", more, full); }
+      card.append(about, actions); body.append(card);
     }
-    controls(); body.scrollTop = scroll;
+    pay(); controls(); body.scrollTop = scroll;
     if (focus) [...body.querySelectorAll("[data-focus]")].find(n => n.dataset.focus === focus)?.focus({ preventScroll: true });
   }
-  query.addEventListener("input", render); pay.addEventListener("change", () => { payment = pay.value; controls(); }); receive.addEventListener("change", () => { payout = receive.value; controls(); });
+  query.addEventListener("input", () => { if (query.value) { kind = "all"; if (tab === "cart") tab = "buy"; } render(); });
   return {
     update(v) {
       gate.update(); const changedTrader = view?.npc !== v?.npc; view = v; root.hidden = !v;
       if (!v) { key = ""; return; }
       if (changedTrader) {
-        payment = payout = ""; tab = "buy"; query.value = ""; kind = "all";
+        payment = payout = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
+        tools.classList.remove("open"); finder.setAttribute("aria-expanded", "false");
       }
       heading.textContent = `Shop · ${v.with}`; wallet.textContent = `You have ${v.wallet}`;
       if (v.money.length === 1) payment = payout = v.money[0].id;
       if (payment !== "auto" && !v.money.some(m => m.id === payment)) payment = "";
       if (!v.money.some(m => m.id === payout)) payout = "";
-      pay.replaceChildren(option("Choose payment…", ""), ...v.money.map(m => option(`${m.name} (${m.have})`, m.id)), option("Automatic / mixed", "auto")); pay.value = payment;
-      receive.replaceChildren(option("Choose currency…", ""), ...v.money.map(m => option(m.name, m.id))); receive.value = payout;
-      payLabel.hidden = !v.buyCount; receiveLabel.hidden = !v.sellCount;
+      if (tab === "cart" && !v.buyCount && !v.sellCount) tab = "buy"; // all done, or cleared
       const next = JSON.stringify(v); if (next !== key || changedTrader) { key = next; render(); } else controls();
-    }, pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
+    },
+    /** The answer to 'inspect' or a checkout, which is written behind this window. */
+    reply(text) { if (telling) { telling = false; tell(text); } },
+    pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
   };
 }

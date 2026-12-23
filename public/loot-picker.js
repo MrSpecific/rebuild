@@ -55,7 +55,8 @@ export function mountLootPicker(root, send) {
         check.addEventListener("change", () => { state.toggle(item.id, check.checked); renderControls(); });
         checks.push(check);
         const text = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
-        name.textContent = item.name; detail.textContent = `${item.source} · ${item.weight} weight — ${item.description}`;
+        name.textContent = item.name.replace(/^(a|an|the|some) /i, "").replace(/^./, c => c.toUpperCase());
+        detail.textContent = `${item.source === "On the ground" ? "" : `${item.source} · `}${item.weight} weight · ${item.description}`;
         text.append(name, detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
       }
       root.append(list);

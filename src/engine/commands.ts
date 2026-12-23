@@ -714,7 +714,8 @@ const look: Handler = (s, me, args, ctx) => {
   if (/^(snow|ice|puddles?|mud|flood|floodwater|high water)$/.test(bare) && groundLine(s) && !s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) && !findScenery(s, bare)) return say(groundLine(s)!, me);
   if (/^(ground|floor|dirt|earth|feet|my feet)$/.test(bare)) return say(lookGround(s, me), me);
   if (/^(me|myself|self)$/.test(bare)) return COMMANDS.score!(s, me, "", ctx, "score");
-  if (!lightHere(s)) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
+  // What's in your own hands you know by feel, even in the dark.
+  if (!lightHere(s) && !(s.find(bare, carriedBy(s, me)) && !s.find(bare, visible(s, me)) && !findScenery(s, bare))) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
   const t = s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) ?? s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
   const sc = findScenery(s, bare);
   if (sc && (!t || matchTier(sc, bare) > matchTier(t, bare))) return lookScenery(s, me, sc);
@@ -2080,9 +2081,9 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
   n.energy = Math.max(0, Math.min(100, energyBefore + (overate ? -Math.max(5, Math.ceil(energy / 2)) : energy)));
-  const energyChange = n.energy - energyBefore;
+  const energyChange = Math.round((n.energy - energyBefore) * 10) / 10;
   const energyText = overate ? ` You were already full; overeating leaves you sluggish. Energy -${-energyChange}.`
-    : energy ? ` Energy +${energyChange}${n.energy === 100 ? " (fully restored)" : ""}.` : "";
+    : energy && energyChange > 0 ? ` Energy +${energyChange}${n.energy === 100 ? " (fully restored)" : ""}.` : "";
   s.touch(me);
   // Read before the last mouthful: an emptied canteen forgets what was in it.
   const effects = (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? [];

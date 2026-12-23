@@ -1,6 +1,8 @@
 /* Inventory and shop cards share touch-sized controls and flexible text columns. */
 #inv { overflow-x: hidden; }
-#inv .invhead { line-height: 1.5; overflow-wrap: anywhere; }
+#inv .invhead { display: flex; align-items: center; gap: .5rem; line-height: 1.5; margin: 0; }
+#inv .invsum { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#inv .invfind { display: none; }
 #inv .item-tools { display: grid; grid-template-columns: 1.2fr 1fr; gap: .4rem; margin: .5rem 0; }
 #inv input, #inv select, #inv button, #trade input, #trade select, #trade button {
   font: inherit; font-size: 1rem; min-height: 44px; min-width: 0; max-width: 100%;
@@ -21,38 +23,41 @@
   #inv .kinds { display: flex; overflow-x: auto; scrollbar-width: none; }
   #inv .kinds .kind { flex: 0 0 4.7rem; min-height: 52px; }
 }
-#trade .kinds { display: flex; overflow-x: auto; margin: .4rem 0 0; padding-bottom: .1rem; scrollbar-width: thin; }
+#trade .kinds { display: flex; overflow-x: auto; margin: .4rem -.7rem 0; padding: 0 .7rem; padding-bottom: .1rem; scrollbar-width: thin; }
 #trade .kinds .kind { flex: 0 0 4.6rem; }
-.inv-errands { flex: none; display: flex; gap: .4rem; }
-.inv-errands button { flex: 0 1 auto; }
 #inv :disabled, #trade :disabled { opacity: .45; cursor: default; }
+/* A tap is usually answered at once: only a slow answer dims the buttons, so the list doesn't blink. */
+#inv .inventory-list :disabled, #trade .shop-actions :disabled:not([data-unavailable="true"]) { opacity: 1; animation: waiting .2s .5s forwards; }
+@keyframes waiting { to { opacity: .45; } }
 #inv :focus-visible, #trade :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .item-note { font-size: .8rem; color: var(--dim); line-height: 1.45; margin: .35rem 0; overflow-wrap: anywhere; }
 .item-note:empty { display: none; }
 #inv .inventory-group { text-transform: none; letter-spacing: 0; margin: .7rem 0 .2rem; font-size: .9rem; overflow-wrap: anywhere; color: var(--dim); }
 .inventory-group .i { margin-right: .4rem; }
 #trade .tw-body .inventory-group { text-transform: none; letter-spacing: 0; opacity: 1; font-size: .85rem; }
-/* One line per item: name on the left, its main action on the right. Opening it takes the full width. */
-#inv .inventory-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; border-bottom: 1px solid var(--line); padding: .15rem 0; min-width: 0; }
-#inv .inventory-card > details { flex: 1 1 9rem; min-width: 0; }
-#inv .inventory-card > details[open] { flex-basis: 100%; }
-#inv .inventory-card > .invacts { flex: none; margin: 0; order: 1; }
-#inv .inventory-card.split > details[open] ~ .invacts { display: none; }
+/* One row per item: icon, name with a quiet line under it, and what it's for on the right. Opening it takes the full width. */
+#inv .inventory-card { display: flex; align-items: center; gap: .6rem; border-bottom: 1px solid var(--line); padding: .2rem 0; min-width: 0; }
+#inv .inventory-card > details { flex: 1 1 0; min-width: 0; }
+#inv .inventory-card:has(> details[open]) { display: block; }
+#inv .inventory-card > details[open] ~ .invacts { display: none; }
 #inv .invitem { border: 0; padding: 0; }
-#inv summary { min-height: 44px; align-items: center; flex-wrap: wrap; gap: .35rem; }
-#inv .invname { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
-#inv summary > .i { flex: none; width: 1.25rem; height: 1.25rem; color: var(--c-item); }
-#inv .invroom { flex: none; font-size: .75rem; color: var(--dim); }
-#inv .invwhere { display: block; font-size: .75rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inv summary { min-height: 48px; align-items: center; gap: .65rem; }
+#inv summary::before, #inv details[open] summary::before { content: none; }
+#inv summary > .i { flex: none; width: 1.35rem; height: 1.35rem; color: var(--c-item); }
+#inv .invname { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+#inv .invname b { color: var(--accent); font-weight: bold; white-space: nowrap; }
+#inv .invunder { display: flex; flex-wrap: wrap; gap: 0 .6rem; font-size: .75rem; line-height: 1.4; color: var(--dim); }
 #inv .invwhere .i { margin-right: .25rem; }
-.loot-item > .i { flex: none; width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--c-item); }
-#trade .shop-card strong .i { margin-right: .45rem; width: 1.2rem; height: 1.2rem; color: var(--c-item); }
-#inv .invtag { flex: none; max-width: 100%; border-radius: 4px; text-transform: capitalize; }
-#inv .invinfo { margin: .35rem 0; overflow-wrap: anywhere; line-height: 1.5; }
-#inv .invacts { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+#inv .invtag { border: 0; padding: 0; font-size: inherit; text-transform: capitalize; }
+#inv .invinfo { margin: .1rem 0 .5rem; overflow-wrap: anywhere; line-height: 1.5; }
+#inv .invacts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); gap: .4rem; }
 #inv .invacts:empty { display: none; }
-#inv .invacts button, #inv .invacts select { flex: 1 1 auto; font-size: .85rem; min-height: 44px; padding: .45rem .6rem; white-space: normal; }
-#inv .invacts select { width: 100%; }
+#inv .invacts + .invinfo { margin-top: .8rem; }
+#inv details[open] > .invacts:last-child { margin-bottom: .7rem; }
+#inv .invacts button, #inv .invacts select { width: 100%; font-size: .85rem; min-height: 44px; padding: .3rem .4rem; text-align: center; justify-content: center; }
+#inv .quick-acts { flex: none; display: flex; gap: .4rem; }
+#inv .quick-acts button { position: relative; width: auto; min-width: 4.4rem; padding: .3rem .65rem; }
+.loot-item > .i { flex: none; width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--c-item); }
 #trade { width: min(36rem, calc(100vw - 2rem)); max-height: min(85dvh, 54rem); overflow: hidden; }
 /* The shop keeps its size while you go from kind to kind, so the buttons stay put. */
 #trade:has(.shop-tabs) { height: min(85dvh, 54rem); }
@@ -65,21 +70,39 @@
 #trade .shop-tabs button { flex: 1; }
 #trade .shop-tabs [aria-pressed="true"] { background: var(--bg); border-color: var(--accent); color: var(--accent); }
 #trade .tw-body { min-height: 0; overscroll-behavior: contain; padding: .3rem .7rem; }
-/* Name over price and stock on the left, buttons on the right. */
-#trade .shop-card { display: grid; grid-template-columns: auto 1fr auto; column-gap: .7rem; align-items: center; border-bottom: 1px solid var(--line); padding: .35rem .2rem; }
-#trade .shop-card strong { grid-column: 1 / 3; }
-#trade .shop-card .shop-actions { grid-column: 3; grid-row: 1 / 3; margin: 0; flex-wrap: nowrap; }
+/* As in the pack: icon, name over a quiet line, and one thing to press. Tapping the name inspects it. */
+#trade .shop-card { display: flex; align-items: center; gap: .6rem; border-bottom: 1px solid var(--line); padding: .2rem 0; }
 #trade .shop-card.selected { box-shadow: inset 3px 0 var(--accent); padding-left: .6rem; }
-#trade .shop-card strong { display: block; font-size: .95rem; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
-#trade .shop-price, #trade .shop-card .item-note { font-size: .82rem; line-height: 1.4; margin: 0; }
-#trade .shop-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
-#trade .shop-actions button { flex: 1 1 auto; font-size: .85rem; white-space: normal; }
-#trade footer { flex: none; gap: .4rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
-#trade footer > p { flex: 1 1 100%; margin: 0; }
-#trade footer > label { flex: 1 1 140px; min-width: 0; font-size: .8rem; }
-#trade footer > label select { display: block; width: 100%; margin-top: .2rem; }
+#trade .shop-item { flex: 1; display: flex; align-items: center; gap: .65rem; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; font-size: .92rem; line-height: 1.35; }
+#trade .shop-item > .i { flex: none; width: 1.35rem; height: 1.35rem; color: var(--c-item); }
+#trade .shop-item > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#trade .shop-item small { display: flex; flex-wrap: wrap; gap: 0 .7rem; font-size: .78rem; line-height: 1.4; color: var(--dim); }
+#trade .shop-price { color: var(--fg); }
+#trade .shop-item:hover { color: var(--accent); }
+#trade .shop-actions { flex: none; display: flex; align-items: center; gap: .35rem; }
+#trade .shop-actions b { min-width: 1.3rem; text-align: center; }
+#trade .shop-actions button { min-width: 40px; font-size: .85rem; }
+#trade .shop-title { flex: 1; min-width: 0; }
+#trade .shop-title b, #trade .shop-title small { display: block; }
+#trade .shop-wallet { font-size: .78rem; color: var(--c-item); overflow-wrap: anywhere; }
+#trade .shop-close, #trade .shop-search { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; color: var(--dim); }
+#trade .shop-close { border: 0; background: none; }
+#trade .shop-close .i { transform: rotate(45deg); width: 1.4rem; height: 1.4rem; }
+#trade .shop-tabs .shop-search { flex: none; }
+#trade .shop-search[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+#trade .shop-tools:not(.open) .shop-find { display: none; }
+#trade .shop-said { flex: none; max-height: 30%; overflow-y: auto; border: 0; border-top: 1px solid var(--accent); border-radius: 0; padding: .6rem .9rem; font-size: .85rem; line-height: 1.4; text-align: left; white-space: pre-line; }
+#trade footer { flex: none; gap: .6rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
+#trade footer > div { flex: 1 1 100%; }
+#trade .shop-bar, #trade .shop-finish { display: flex; align-items: center; gap: .5rem; }
+#trade .shop-bar span { flex: 1; font-size: .9rem; }
+#trade .shop-bar button, #trade .shop-finish button, #trade .shop-money button { font-size: .9rem; }
+#trade .shop-finish button { flex: 1; }
+#trade .shop-money > span { font-size: .8rem; color: var(--dim); }
+#trade .shop-money > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
+#trade .shop-money button { flex: 1 1 5rem; }
+#trade .shop-money [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
 #trade [hidden], #inv [hidden] { display: none !important; }
-#trade footer > button { flex: 1; }
 /* Player-to-player trades also allow prices and names to wrap without squeezing buttons. */
 #trade .tw-row { flex-wrap: wrap; padding: .4rem 0; }
 #trade .tw-row .n { flex-basis: 100%; overflow-wrap: anywhere; }
@@ -89,15 +112,30 @@
 }
 /* With a mouse, the pack can be denser than the 44px touch targets. */
 @media (min-width: 801px) and (not (pointer: coarse)) {
-  #inv input, #inv select, .inv-errands button { font-size: .85rem; min-height: 32px; padding: .2rem .5rem; }
-  #inv summary { min-height: 30px; }
+  #inv input, #inv select, .item-tools button, #inv .invhead button { font-size: .85rem; min-height: 32px; padding: .2rem .5rem; }
+  #inv summary { min-height: 34px; }
   #inv .kinds .kind { min-height: 42px; font-size: .62rem; padding: .25rem .1rem .15rem; }
+  #trade .shop-item { min-height: 38px; }
   #trade .shop-find input, #trade .shop-tabs button, #trade .shop-actions button { font-size: .85rem; min-height: 32px; padding: .2rem .6rem; }
+  #inv .invacts { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
   #inv .invacts button, #inv .invacts select { font-size: .8rem; min-height: 26px; padding: .1rem .5rem; }
+  #inv .quick-acts button { min-width: 0; }
 }
-@media (max-width: 480px) {
-  #trade .shop-card { grid-template-columns: 1fr auto; }
-  #trade .shop-card strong { grid-column: 1 / 3; }
-  #trade .shop-card .shop-price, #trade .shop-card .item-note { grid-column: 1; }
-  #trade .shop-card .shop-actions { grid-column: 2; grid-row: 2 / 4; }
+/* In the phone's sheet: the list gets the room. Finding and sorting fold away, and the kinds stay in reach as you scroll. */
+@media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
+  #inv { padding: 0 .9rem 1rem; }
+  #inv .invhead { min-height: 52px; }
+  #inv .invhead button { font-size: .85rem; }
+  #inv .invfind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; color: var(--dim); }
+  #inv .invfind[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  #inv .invfind .i { width: 1.2rem; height: 1.2rem; }
+  #inv .item-tools:not(.open) { display: none; }
+  #inv .item-tools { grid-template-columns: 1fr 1fr; margin: 0 0 .5rem; }
+  #inv .item-tools input { grid-column: 1 / -1; font-size: 16px; }
+  #inv .item-tools select, #inv .item-tools button { font-size: .85rem; }
+  #inv .kinds { position: sticky; top: 0; z-index: 1; margin: 0 -.9rem; padding: .35rem .9rem .5rem; background: var(--panel); }
+  #inv .quick-acts .spare { display: none; }
+  /* Drawn lighter than it's tapped: the room to tap reaches past the edges. */
+  #inv .quick-acts button { min-height: 36px; }
+  #inv .quick-acts button::after { content: ""; position: absolute; inset: -.45rem -.3rem; }
 }
