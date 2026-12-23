@@ -115,6 +115,28 @@ function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, d
   }
 }
 
+/** They know this player stole from them (or tried): they'll remember, and so will anyone who saw. */
+export function caughtStealing(s: AreaState, npc: Entity, by: Entity, now: number, worth: number): void {
+  if (!npc.npc) return;
+  const owed = heldAgainst(npc, by, now) ?? 0;
+  const entry = remember(s, npc, by, now, "theft", `${by.name} stole from me`, -25);
+  entry.stole = { at: now, worth: Math.max(owed, worth) };
+  if (moralsOf(npc) === "ruthless") return; // Nobody else minds a thief robbed.
+  recordDeed(s, by, "theft", `were caught stealing from ${npc.name}`, -8, now);
+  witnessed(s, by, npc, "theft", -10, `saw ${by.name} steal from ${npc.name}`, now);
+}
+
+/** What they'd want before dealing with this thief again, while they still hold it against them. */
+export function heldAgainst(npc: Entity, by: Entity, now: number): number | undefined {
+  const stole = relationship(npc, by)?.stole;
+  return stole && now - stole.at < SOCIAL_RULES.grudgeTime ? stole.worth : undefined;
+}
+
+export function forgiveTheft(s: AreaState, npc: Entity, by: Entity, now: number): void {
+  const entry = remember(s, npc, by, now, "theft", `${by.name} made good what they stole`, 15);
+  delete entry.stole;
+}
+
 /** A death at a player's hands: the story goes around, and those who saw it remember. */
 export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number): void {
   if (by.kind !== "player" || !victim.npc) return;

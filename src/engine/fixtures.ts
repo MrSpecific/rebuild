@@ -8,7 +8,9 @@ import { barrierOn } from "./building";
 import { HOUR } from "./config";
 import { fireHere } from "./interact";
 import { lightHere, shortName, toolsFor, wear } from "./interact";
+import { practice } from "./progression";
 import { isAlive, isAwake, type Out } from "./state";
+import { recordDeed } from "./reputation";
 import { addStatus } from "./statuses";
 import { lookAbroad, sightRange } from "./vantage";
 
@@ -189,9 +191,13 @@ export function payRespects(a: Act): Out {
 
 export function robOfferings(a: Act): Out {
   if (had(a, "robbed")) return tell(a, "Only wax and ribbon left.");
-  if (minded(a, "stealing from the offerings", ['says quietly, "Put it back."', "watches you do it, and will remember your face."], -15)) return a.out;
+  if (minded(a, "stealing from the offerings", ['says quietly, "Put it back."', "watches you do it, and will remember your face."], -15)) {
+    recordDeed(a.s, a.me, "theft", "tried to steal offerings", -6, a.now);
+    return a.out;
+  }
   trace(a, "robbed", FIXTURES.offeringDays * 24, { look: "There are clean circles in the dust where things used to stand." });
   tell(a, "Nobody's looking. You help yourself. It feels exactly like you thought it would.");
+  practice(a.s, a.me, "sleight", a.now, a.out);
   did(a, `robbed ${a.key}`);
   found(a, [["dollars", 2 + a.s.rng.die(4)], ["matches", 1]], "From the offerings");
   addStatus(a.s, a.me, "unlucky", a.now, a.out);

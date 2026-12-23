@@ -14,6 +14,8 @@ export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }>
   cooking: { name: "Cooking", stat: "wits", use: "Cooking and brewing; improves the food and energy in your results." },
   medicine: { name: "Medicine", stat: "wits", use: "Treating injuries; improves bandage healing." },
   stealth: { name: "Stealth", stat: "agi", use: "Hiding and sneaking past observers; improves concealment." },
+  sleight: { name: "Sleight of Hand", stat: "agi", use: "Picking pockets and lifting things unnoticed." },
+  lockpicking: { name: "Lockpicking", stat: "agi", use: "Opening locks quietly with picks." },
   perception: { name: "Perception", stat: "wits", use: "Scanning and observing; improves visual detection and noticing useful items." },
   hearing: { name: "Hearing", stat: "wits", use: "Listening for concealed people; improves detection by sound." },
 };

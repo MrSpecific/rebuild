@@ -6,7 +6,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { consumePortions, portionCount } from "./portions";
 import { improveMade, skillBonus } from "./progression";
 import { qualityRank } from "./quality";
-import { attitudeOf, opinionOf, refusingGifts } from "./relationships";
+import { attitudeOf, heldAgainst, opinionOf, refusingGifts } from "./relationships";
 import { canSee } from "./stealth";
 import { AreaState, Out, capitalize, isAlive, isAwake, matchTier, newId } from "./state";
 import type { Entity } from "./types";
@@ -40,7 +40,7 @@ function providerProblem(s: AreaState, me: Entity, npc: Entity, now: number): st
   if (!s.here().includes(npc) || !canSee(s, me, npc, now)) return "That specialist is no longer available here.";
   if (!isAlive(npc) || (npc.stats?.hp ?? 1) <= 0 || !isAwake(npc, now) || npc.conditions?.bound || npc.conditions?.resting === "sleep"
     || (npc.conditions?.stunnedUntil ?? 0) > now) return `${capitalize(npc.name)} can't work right now.`;
-  if (attitudeOf(npc, me, now) === "hostile" || refusingGifts(npc, me, now)) return `${capitalize(npc.name)} refuses to work for you.`;
+  if (attitudeOf(npc, me, now) === "hostile" || refusingGifts(npc, me, now) || heldAgainst(npc, me, now) !== undefined) return `${capitalize(npc.name)} refuses to work for you.`;
   if (fighting(s, me, now) || fighting(s, npc, now)) return "Finish the fighting before asking for services.";
 }
 export function serviceProviders(s: AreaState, me: Entity, now: number): Entity[] {

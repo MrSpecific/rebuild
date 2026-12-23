@@ -94,14 +94,14 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
 
 type Verb = "smash" | "kick" | "climb" | "drink" | "fill" | "wash" | "shake" | "pick" | "honk" | "siphon" | "strip" | "light" | "play"
   | "douse" | "knock" | "touch" | "read" | "sit" | "sleep" | "search" | "breakup" | "feed" | "pry"
-  | "peer" | "listen" | "balance" | "swing" | "slide" | "pray" | "warm" | "lift" | "add";
+  | "peer" | "listen" | "balance" | "swing" | "slide" | "unlock" | "pray" | "warm" | "lift" | "add";
 
 const VERB_WORDS: Record<string, Verb[]> = {
   smash: ["smash", "breakup"], break: ["smash", "breakup"], shatter: ["smash"], bash: ["smash", "breakup"], hit: ["kick", "smash"], kick: ["kick", "smash"], thump: ["kick"], punch: ["kick"],
   climb: ["climb"], scale: ["climb"], scramble: ["climb"],
   drink: ["drink"], sip: ["drink"], fill: ["fill"],
   wash: ["wash"], bathe: ["wash"], swim: ["wash"], splash: ["wash"], wade: ["wash"], rinse: ["wash"],
-  shake: ["shake", "kick"], rattle: ["shake", "kick"], pick: ["pick"], take: ["pick"], get: ["pick"], grab: ["pick"], gather: ["pick"], harvest: ["pick"], steal: ["pick"], pluck: ["pick"],
+  shake: ["shake", "kick"], rattle: ["shake", "kick"], pick: ["pick"], take: ["pick"], get: ["pick"], grab: ["pick"], gather: ["pick"], harvest: ["pick"], steal: ["pick"], unlock: ["unlock"], pluck: ["pick"],
   honk: ["honk"], beep: ["honk"], siphon: ["siphon"], drain: ["siphon"],
   strip: ["strip"], salvage: ["strip"], scavenge: ["strip", "search"], dismantle: ["strip", "breakup"], scrap: ["strip"],
   douse: ["douse"], snuff: ["douse"], extinguish: ["douse"],
@@ -127,7 +127,7 @@ export interface Hooks {
 }
 
 const ACTS: Partial<Record<Kind, Partial<Record<Verb, (a: Act) => Out | undefined>>>> = {
-  vehicle: { smash: smashGlass, kick: kickCar, pry: openCar, search: searchCar, honk, siphon, climb, sit: sitDown, sleep: sleepIn, strip: stripWorks },
+  vehicle: { unlock: pickCarLock, smash: smashGlass, kick: kickCar, pry: openCar, search: searchCar, honk, siphon, climb, sit: sitDown, sleep: sleepIn, strip: stripWorks },
   dumpster: { search: searchDumpster, kick: rattleBins, climb: rattleBins },
   water: { drink, fill, wash, search: searchWater, pick: takeCoins },
   fruit: { pick: pickCrop, shake: shakeTree, climb },
@@ -204,6 +204,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
     .replace(/^(?:put out|blow out|snuff out|turn off|switch off)\b/, "douse").replace(/^(?:turn on|switch on)\b/, "light")
     .replace(/^(?:look|peer|lean|gaze|stare) (?:out over|out from|out of|out|over|off|down from|down)\b/, "peer").replace(/^(?:put|press) (?:my |your |an )?ear (?:to|against|on)\b/, "listen")
     .replace(/^pay (?:my )?respects (?:to|at)\b/, "pray").replace(/^warm (?:my hands|my feet|up|myself)(?: (?:at|by|on|over|near|with))?\b/, "warm").replace(/^(?:tear|bring|pull|cut) down\b/, "smash")
+    .replace(/^pick (?:the )?lock (?:on|of|to) (?:the )?/, "unlock ").replace(/^pick (?:the )?(.+?)(?:'s)? lock\b/, "unlock $1")
     .replace(/^add (?:a |one |another |my )?(?:mark|tally|line|stroke)(?: (?:to|on|with))?\b/, "add").split(/\s+/);
   const w = words[0]!;
   let rest = words.slice(1).join(" ");
@@ -465,6 +466,7 @@ function openCar(a: Act): Out {
   if (!locked(a)) return searchCar(a);
   const tool = a.tool ?? toolsFor(a.s, a.me, "pry")[0] ?? toolsFor(a.s, a.me, "unlock")[0];
   if (!tool) return tell(a, "Not with your fingernails.");
+  if (tool.template === "lockpick") return pickCarLock(a);
   if (!effort(a, AFFORDANCES.workEnergy)) return a.out;
   wear(a.s, a.me, tool, a.out);
   if (!check(a, "str", "crafting", 11)) return tell(a, "The door bends, groans, and stays shut.");
@@ -472,6 +474,22 @@ function openCar(a: Act): Out {
   tell(a, "The lock gives with a dull pop. Hardly a sound.");
   room(a, `${a.me.name} works a car door open.`);
   did(a, `pried open ${a.key}`);
+  return a.out;
+}
+
+/** Quietly, with picks: no broken glass and nothing bent. */
+function pickCarLock(a: Act): Out {
+  if (keptUp(a)) return a.out;
+  if (!locked(a)) return tell(a, "It isn't locked.");
+  const picks = a.tool ?? toolsFor(a.s, a.me, "unlock").find((x) => x.template === "lockpick");
+  if (picks?.template !== "lockpick") return tell(a, "Not with your fingernails.");
+  if (dark(a) || !effort(a, 2)) return a.out;
+  wear(a.s, a.me, picks, a.out);
+  if (!check(a, "agi", "lockpicking", 11)) return tell(a, pickLine(a, "car:pick", ["Three pins set. The fourth drops them all.", "The wrench slips. You start again from the beginning, later."]));
+  trace(a, "opened", AFFORDANCES.smashDays * 24, { look: "One door isn't quite shut." });
+  tell(a, "The last pin sets, and the lock turns over as if you had the key.");
+  room(a, `${a.me.name} opens a car door.`);
+  did(a, `picked the lock of ${a.key}`);
   return a.out;
 }
 

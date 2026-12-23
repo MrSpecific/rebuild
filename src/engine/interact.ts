@@ -305,7 +305,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
   const check: SceneryAction["check"] = a.check ?? (q < 3 && a.needs && isCapability(a.needs.item) ? { stat: "str" as const, dc: q === 1 ? 12 : 8, fail: `You work at ${the} with your ${tool ? shortName(tool) : "hands"}, but it won't give.` } : undefined);
   if (check) {
     const help = s.groupmatesHere(me).length;
-    const skill: Skill = check.skill ?? (check.stat === "str" ? "crafting" : check.stat === "agi" ? "athletics" : "survival");
+    const skill: Skill = check.skill ?? (tool?.template === "lockpick" ? "lockpicking" : check.stat === "str" ? "crafting" : check.stat === "agi" ? "athletics" : "survival");
     const roll = s.rng.die(20) + mod(me.stats?.[check.stat] ?? 10) + skillBonus(s, me, skill) + help + (a.needs ? toolBonus(q) : 0);
     practice(s, me, skill, now, out, roll >= check.dc);
     if (roll < check.dc) {

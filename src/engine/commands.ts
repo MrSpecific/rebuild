@@ -23,10 +23,11 @@ import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillsText } from "./progression";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
 import { dayCycle } from "./daylight";
-import { attitudeOf, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
+import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
+import { distract, makeAmends, pickPocket, recognised, shoplift } from "./theft";
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
@@ -1626,6 +1627,40 @@ const take: Handler = (s, me, args, ctx, verb) => {
   return out;
 };
 
+/** 'steal from raider', 'steal knife from raider', 'pickpocket raider'; at a stall, 'steal rope'. Loose things are just taken. */
+const steal: Handler = (s, me, args, ctx, verb) => {
+  const a = args.trim().replace(/[.!?]+$/, "");
+  const people = visible(s, me).filter((e) => e.kind !== "item");
+  const m = /^(?:(.+?)\s+)?(?:from|off)\s+(.+)$/i.exec(a) ?? /^(.+?)'s?\s+(.+)$/i.exec(a);
+  const owned = !!m && !/\b(?:from|off)\s/i.test(a);
+  const what = ((m ? (owned ? m[2] : m[1]) : "") ?? "").replace(/^(?:the|a|an|some|something|anything|his|her|their)\b\s*/i, "").replace(/^(?:pockets?|pack|bag)$/i, "");
+  const who = m ? (owned ? m[1]! : m[2]!) : a;
+  const mark = who ? s.find(who, people) : undefined;
+  const trader = traderHere(s, me) ?? people.find((e) => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, ctx.now));
+  if (mark && (m || matchTier(mark, who) >= 3 || verb === "pickpocket")) {
+    if (mark.kind === "npc" && isAlive(mark) && (!isAwake(mark, ctx.now) || mark.conditions?.bound)) return take(s, me, `${what || "all"} from ${who}`, ctx, "take");
+    const ware = what && mark === trader && !s.find(what, s.contents(mark.id)) ? wareOf(mark, what) : undefined;
+    return ware ? shoplift(s, me, mark, ware, ctx.now) : pickPocket(s, me, mark, what, ctx.now);
+  }
+  if (m) {
+    const box = s.find(who, visible(s, me).filter((e) => e.kind === "item"));
+    if (box) return take(s, me, `${what || "all"} from ${who}`, ctx, "take");
+    const sc = findScenery(s, who);
+    return say(sc?.talk?.length ? `${capitalize(sc.name)} never quite looks away.` : `You don't see "${who}" here.`, me);
+  }
+  if (!a || verb === "pickpocket") return ask(me, "steal from", "Steal from whom?", a, namesOf(people.filter((e) => e.kind === "npc" && isAlive(e) && isPerson(e))));
+  const loose = s.find(a, visible(s, me).filter((e) => e.kind === "item" && !e.fixed));
+  const ware = trader && (!loose || matchTier(loose, a) < 3) ? wareOf(trader, a.replace(/^(?:the|a|an|some)\s+/i, "")) : undefined;
+  return ware ? shoplift(s, me, trader!, ware, ctx.now) : take(s, me, a, ctx, "take");
+};
+
+const distractCmd: Handler = (s, me, args, { now }) => {
+  const people = visible(s, me).filter((e) => e.kind === "npc" && isAlive(e));
+  const mark = s.find(args, people);
+  if (!mark) return ask(me, "distract", "Distract whom?", args, namesOf(people.filter(isPerson)));
+  return distract(s, me, mark, now);
+};
+
 /** Stable batch and item IDs prevent an old tap from taking a new or similarly named item. */
 const collect: Handler = (s, me, args, ctx) => {
   const token = /^@(\S+)\s+(.*)$/.exec(args.trim());
@@ -1812,6 +1847,7 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     if (qty !== undefined && (i.item?.qty ?? 1) < qty) return say("You don't have that many.", me);
     return offerGift(s, me, t, i, qty, realNow);
   }
+  const amends = makeAmends(s, me, t, i, qty ?? i.item?.qty ?? 1, now);
   s.unequipIfNeeded(me.id, i.id);
   if (qty !== undefined && i.item?.qty !== undefined && qty < i.item.qty) {
     const portion = structuredClone(i);
@@ -1830,6 +1866,7 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     .to(t.id, `${me.name} gives you ${label}.`)
     .room(`${me.name} gives ${label} to ${t.name}.`, me.id, t.id)
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} gave ${label} to ${t.name}` })
+    .merge(amends)
     .merge(receiveGift(s, t, me, i, now, given))
     .merge(giftMood(s, me, t, i, now))
     .merge(storyGift(s, me, t, i, given, now))
@@ -2573,9 +2610,14 @@ const quests: Handler = (s, me, _args, { now }) => {
 };
 
 function traderHere(s: AreaState, me: Entity): Entity | undefined {
-  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
+  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
   if (t) settleWares(s, t);
   return t;
+}
+
+function noTrade(s: AreaState, me: Entity): Out {
+  const wronged = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && heldAgainst(e, me, s.now) !== undefined);
+  return say(wronged ? `${capitalize(wronged.name)} won't deal with a thief.` : "There's nobody here to trade with.", me);
 }
 
 const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, args, ctx, verb === "services");
@@ -2585,7 +2627,7 @@ const list: Handler = (s, me, args, { now }) => {
   if (t && !tradeOf(s, me) && (me.attrs?.cart as NpcCart | undefined)?.npc !== t.id) {
     (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart; s.touch(me);
   }
-  if (!t) return say("There's nobody here to trade with.", me);
+  if (!t) return noTrade(s, me);
   restock(s, t, now);
   // "trade with tom" arrives here as 'list tom': the trader's own name isn't something to look for.
   const asked = args.trim() && matchTier(t, args) < 3 ? args : "";
@@ -2667,7 +2709,7 @@ function tradeItem(s: AreaState, me: Entity, query: string): Entity | undefined 
 
 const buy: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
-  if (!t) return say("There's nobody here to trade with.", me);
+  if (!t) return noTrade(s, me);
   restock(s, t, now);
   const { rest, currency } = splitCurrency(args, "with");
   // Calibers such as '12 gauge shells' can start with a number, too.
@@ -2708,7 +2750,7 @@ const buy: Handler = (s, me, args, { now }) => {
 
 const sell: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
-  if (!t) return say("There's nobody here to trade with.", me);
+  if (!t) return noTrade(s, me);
   restock(s, t, now);
   const { rest, currency } = splitCurrency(args, "for");
   const i = tradeItem(s, me, rest);
@@ -2718,6 +2760,8 @@ const sell: Handler = (s, me, args, { now }) => {
     return say(`You aren't carrying "${rest}".`, me);
   }
   if (s.contents(i.id).length) return say("Empty it first.", me);
+  const known = recognised(s, me, t, i, now);
+  if (known) return known;
   // A weak match ("sell fish" finding a fishing line): check before selling.
   if (matchTier(i, rest) < 3 && !/^\d+\./.test(rest) && !rest.startsWith("#")) {
     const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get");
@@ -3423,7 +3467,7 @@ export const COMMANDS: Record<string, Handler> = {
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
   radio, transmit, terrain, environment: terrain, refill,
-  get: take, take, pick: take, collect, drop, put, give,
+  get: take, take, pick: take, steal, pickpocket: steal, distract: distractCmd, collect, drop, put, give,
   stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
@@ -3480,7 +3524,7 @@ export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions"
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
   [pet, "animals"], [tracks, "wildlifeSigns"],
-  [talk, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
+  [talk, "people"], [steal, "people"], [distractCmd, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],

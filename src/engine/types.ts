@@ -278,7 +278,7 @@ export interface Stats {
 }
 
 export type Ability = "str" | "agi" | "end" | "wits";
-export type Skill = "melee" | "marksmanship" | "athletics" | "survival" | "crafting" | "cooking" | "medicine" | "stealth" | "perception" | "hearing";
+export type Skill = "melee" | "marksmanship" | "athletics" | "survival" | "crafting" | "cooking" | "medicine" | "stealth" | "sleight" | "lockpicking" | "perception" | "hearing";
 export interface SkillProgress { xp: number; practicedAt?: number }
 export interface Concealment {
   mode: "hiding" | "sneaking";
@@ -528,12 +528,14 @@ export interface Relationship {
   /** They were already hostile when the other first struck: self-defence, not violence. */
   theyStarted?: boolean;
   lastGiftAt?: number;
+  /** Caught stealing from them: when, and what it would take to make good (item value). */
+  stole?: { at: number; worth: number };
   /** Conversations (conversation.ts): how many, when, what they've told them, and the place they last sent them to. */
   talk?: { times: number; last: number; told: string[]; sentTo?: { id: AreaId; name: string } };
   /** Talked out of attacking until this game time, and when that was last tried. */
   truceUntil?: number;
   parleyAt?: number;
-  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw" | "deal"; text: string; delta: number }[];
+  memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw" | "deal" | "theft"; text: string; delta: number }[];
 }
 
 export interface RememberedAction {

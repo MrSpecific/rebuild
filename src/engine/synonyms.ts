@@ -105,6 +105,7 @@ export const VERBS: Record<string, string> = {
   heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "revive",
   run: "flee", escape: "flee", retreat: "flee",
   // Items
+  swipe: "steal", filch: "steal", pilfer: "steal", nick: "steal", shoplift: "steal", pinch: "steal",
   grab: "take", collect: "take", gather: "take", acquire: "take", snag: "take", pocket: "take",
   discard: "drop", ditch: "drop",
   store: "put", stash: "put", place: "put", stow: "put",

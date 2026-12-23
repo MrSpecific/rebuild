@@ -378,8 +378,8 @@ shows their principles, relationships, and remembered events.
 
 ### Stats, skills, and concealment
 
-`skills` shows ten proficiencies: melee, marksmanship, athletics, survival,
-crafting, cooking, medicine, stealth, perception, and hearing. Meaningful actions
+`skills` shows twelve proficiencies: melee, marksmanship, athletics, survival,
+crafting, cooking, medicine, stealth, sleight of hand, lockpicking, perception, and hearing. Meaningful actions
 earn three practice points on success or one on failure, at most once per skill
 per 30 game seconds. Empty searches, invalid commands, hiding alone, and attacking
 helpless targets do not train the relevant skills. Skills range from 0–10;

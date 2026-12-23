@@ -10,6 +10,7 @@ import { lightHere, sceneKey, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { varyLine } from "./narration";
 import { practice, skillBonus } from "./progression";
+import { recordDeed } from "./reputation";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, matchTier } from "./state";
 import { concealed, reveal } from "./stealth";
@@ -198,7 +199,8 @@ function takeBike(t: Try, sc: Scenery): Out | undefined {
   const bike = spawnHere(t, "bicycle");
   setFlat(t.s, bike, true);
   const out = new Out().to(t.me.id, "The good ones are chained. You lift down one from the back, and find out why nobody chained it: the tyre's flat.").room(`${t.me.name} lifts down a bike.`, t.me.id);
-  affordanceTools.minded(t.s, t.me, out, "take a bike", t.now);
+  practice(t.s, t.me, "sleight", t.now, out);
+  if (affordanceTools.minded(t.s, t.me, out, "take a bike", t.now)) recordDeed(t.s, t.me, "theft", "walked off with a bike", -5, t.now);
   return log(t, out, "took a bike from the shop", sceneKey(sc));
 }
 
