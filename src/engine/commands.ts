@@ -17,6 +17,7 @@ import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, curre
 import { HOUR, MINUTE } from "./config";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
+import { packOrder, stackKey, stackedNames } from "./stacks";
 import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from "./listing";
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
@@ -746,20 +747,20 @@ const inventory: Handler = (s, me, args) => {
     const hits = everything.filter((i) => (kind ? wareKind(i.template, i) === kind.id : matchTier(i, asked) > 0));
     if (!hits.length) return say(kind ? `You have nothing like that: no ${kind.id === "other" ? "odds and ends" : kind.id}.` : `You aren't carrying any "${asked}".`, me);
     const where = (i: Entity) => (i.loc.in !== me.id ? ` (in ${s.get(i.loc.in!)!.name})` : i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor || isWorn(me, i) ? " (worn)" : "");
-    return say([mk("head", kind ? capitalize(kind.id) : `Matching "${asked}"`), ...stackLabels(hits.map((i) => `${itemLabel(i)}${where(i)}`)).map((l) => `  ${l}`)].join("\n"), me);
+    return say([mk("head", kind ? capitalize(kind.id) : `Matching "${asked}"`), ...stackedNames(hits, itemLabel, where).map((l) => `  ${l}`)].join("\n"), me);
   }
   const gear = wornGear(s, me);
   const loose = items.filter((i) => !isWorn(me, i));
-  const label = (i: Entity) => `${itemLabel(i)}${i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor ? " (worn)" : ""}`;
+  const use = (i: Entity) => (i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor ? " (worn)" : "");
   const kinds = WARE_KINDS.map((k) => ({ id: k.id as string, of: loose.filter((i) => !currencyOfTemplate(i.template) && wareKind(i.template, i) === k.id) }));
   const rows = [{ id: "money", of: loose.filter((i) => currencyOfTemplate(i.template)) }, ...kinds].filter((k) => k.of.length);
   const width = Math.max(0, ...rows.map((k) => k.id.length));
-  const lines = rows.map((k) => `  ${mk("sys", capitalize(k.id))}${" ".repeat(width - k.id.length)}  ${stackLabels(k.of.map(label)).join(", ")}`);
+  const lines = rows.map((k) => `  ${mk("sys", capitalize(k.id))}${" ".repeat(width - k.id.length)}  ${stackedNames(k.of, itemLabel, use).join(", ")}`);
   const gearLines = gear.flatMap((g) => {
     const inside = s.contents(g.id);
     if (!g.container) return [`  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (worn${g.attrs?.insulation ? `; insulation ${g.attrs.insulation}` : ""})`];
     const head = `  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (+${g.wearable!.carry} carry; ${s.carried(g.id).toFixed(1)}/${g.container?.capacity ?? 0} inside${g.wearable!.quick ? ", quick to reach" : ""}):`;
-    return [head, ...(inside.length ? stackLabels(inside.map((i) => itemLabel(i))).map((l) => `      ${l}`) : ["      (empty)"])];
+    return [head, ...(inside.length ? stackedNames(inside, itemLabel).map((l) => `      ${l}`) : ["      (empty)"])];
   });
   const w = s.carried(me.id).toFixed(1);
   return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines].join("\n")}`, me);
@@ -1592,7 +1593,13 @@ const take: Handler = (s, me, args, ctx, verb) => {
   const tactical = TACTICS.intercept(verb ?? "take", s, me, args, ctx);
   if (tactical) return tactical;
   if (me.player?.lootOffer?.area === s.area.id && /^(all|none)$/i.test(args.trim())
-    && (args.trim().toLowerCase() === "none" || me.player.lootOffer.choices.some(c => offeredItem(s, me, c)))) return collect(s, me, args, ctx, "collect");
+    && (args.trim().toLowerCase() === "none" || me.player.lootOffer.choices.some(c => offeredItem(s, me, c)))) {
+    // 'take all' means the finds you're choosing from and whatever else is lying here.
+    const offered = new Set(me.player.lootOffer.choices.map((c) => c.id));
+    const out = collect(s, me, args, ctx, "collect");
+    if (args.trim().toLowerCase() === "all") for (const i of visible(s, me).filter((e) => e.kind === "item" && !e.fixed && !offered.has(e.id))) takeOne(s, me, i, undefined, out, ctx.now);
+    return out;
+  }
   const { now } = ctx;
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
@@ -1619,11 +1626,11 @@ const take: Handler = (s, me, args, ctx, verb) => {
   if (what === "all" || allOf) {
     const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed);
     if (!items.length) return say("There's nothing to take.", me);
-    const taken = from && items.length > 1 ? [] as string[] : undefined;
+    const taken = items.length > 1 ? [] as string[] : undefined;
     for (const i of items) takeOne(s, me, i, from, out, now, taken);
     if (taken?.length) return new Out()
-      .to(me.id, `From ${from!.name}, you find and take:\n${taken.map((label) => `- ${label}`).join("\n")}`)
-      .room(`${me.name} takes ${taken.join(", ")} from ${from!.name}.`, me.id)
+      .to(me.id, `${from ? `From ${from.name}, you find and take:` : "You take:"}\n${stackLabels(taken).map((label) => `- ${label}`).join("\n")}`)
+      .room(`${me.name} takes ${stackLabels(taken).join(", ")}${from ? ` from ${from.name}` : ""}.`, me.id)
       .merge(out);
     return out;
   }
@@ -1693,7 +1700,7 @@ const collect: Handler = (s, me, args, ctx) => {
   const out = new Out(), groups = new Map<string, { source?: Entity; taken: string[] }>();
   for (const choice of new Set(choices)) {
     const item = offeredItem(s, me, choice!);
-    if (!item) { out.to(me.id, "One of those items is no longer available."); continue; }
+    if (!item) { if (q !== "all") out.to(me.id, "One of those items is no longer available."); continue; }
     const source = choice!.from ? s.get(choice!.from) : undefined;
     const group = groups.get(source?.id ?? "") ?? { source, taken: [] };
     groups.set(source?.id ?? "", group);
@@ -1703,8 +1710,8 @@ const collect: Handler = (s, me, args, ctx) => {
     }
   }
   for (const { source, taken } of groups.values()) if (taken.length) {
-    out.to(me.id, `${source ? `From ${source.name}, you find and take:` : "You take:"}\n${taken.map(name => `- ${name}`).join("\n")}`);
-    out.room(`${me.name} takes ${taken.join(", ")}${source ? ` from ${source.name}` : ""}.`, me.id);
+    out.to(me.id, `${source ? `From ${source.name}, you find and take:` : "You take:"}\n${stackLabels(taken).map(name => `- ${name}`).join("\n")}`);
+    out.room(`${me.name} takes ${stackLabels(taken).join(", ")}${source ? ` from ${source.name}` : ""}.`, me.id);
   }
   // Keep original numbering for any remaining items. Capacity failures can be retried after making room.
   if (!offer.choices.some(c => offeredItem(s, me, c))) delete me.player!.lootOffer;
@@ -3245,7 +3252,7 @@ export interface NpcTradeView {
   sellCount: number;
   kinds: { id: string; icon: string }[];
   stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number }[];
-  yours: { id: string; name: string; kind: string; icon: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
+  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
   total: string;
   wallet: string;
   takes: string;
@@ -3257,8 +3264,8 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const { cart, t } = c;
   const sells = t.attrs!.sells as string[];
   const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy"), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
-  const yours = carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length)
-    .map((i) => ({ id: i.id, name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get"), inCart: cart.sell.includes(i.id),
+  const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
+    .map((i) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get"), inCart: cart.sell.includes(i.id),
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1 }));
   const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
     buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),

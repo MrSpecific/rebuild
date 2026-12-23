@@ -25,6 +25,7 @@ import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
 
@@ -44,6 +45,8 @@ export interface InvItem {
   /** What kind of thing it is (see WARE_KINDS in listing.ts) and the icon that stands for it. */
   kind: WareKind;
   icon: string;
+  /** Items with the same key are one row: what they're called together, and what sets this copy apart (see stacks.ts). */
+  stack: { key: string; name: string; note: string };
   /** What it can be used as ("a blade", "food"). */
   tags: string[];
   /** Uses left, for gear that wears out. */
@@ -136,7 +139,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     .map((m) => ({ ...m, text: fmt(m.id, m.amount) }));
   const eq = me.equipment ?? {};
   const rows: InvItem[] = [];
-  for (const i of carried) {
+  for (const i of packOrder(carried)) {
     const bag = bags.find(b => b.id === i.loc.in);
     if (currencyOfTemplate(i.template) && !bag) continue;
     const wielded = eq.weapon === i.id || eq.offhand === i.id, worn = eq.armor === i.id || isWorn(me, i);
@@ -153,7 +156,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
-      kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
+      kind: wareKind(i.template, i), icon: wareIcon(i.template, i), stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
       weight: (i.item?.weight ?? 0) * count,
       tags: [
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
@@ -172,7 +175,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       ],
     });
   }
-  const items = rows.sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn) || a.name.localeCompare(b.name));
+  const items = rows.sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn)); // the rest is in pack order already
   const w = s.weather;
   return {
     fight: fightView(s, me, now),

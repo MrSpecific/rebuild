@@ -11,7 +11,7 @@ import { applyQuality } from "../src/engine/quality";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 // @ts-expect-error browser module
-import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, mainActions } from "../public/item-panels.js";
+import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions } from "../public/item-panels.js";
 const NOW = 1020 * HOUR;
 function setup() {
   const s = new AreaState({ id: "test", name: "Test", desc: "A shop.", outdoor: false, region: "r", exits: [], safe: true }, withConfig({ money: { dailyDrift: 0 } }));
@@ -182,5 +182,51 @@ describe("kinds of item", () => {
     const labels = (list: string[]) => mainActions(list.map((label) => ({ label }))).map((x: any) => x.label);
     expect(labels(["Bandage", "Inspect", "Stow", "Drop", "Value"])).toEqual(["Bandage", "Stow"]);
     expect(labels(["Inspect", "Drop", "Value"])).toEqual([]);
+  });
+
+  it("stacks copies that differ in grade, how full they are, or where they are, and can still tell them apart", () => {
+    const { run, view, give, text } = setup();
+    const pack = give("backpack"); run(`wear #${pack.id}`);
+    const [a, b, c] = [give("canned_food"), give("canned_food"), give("canned_food")];
+    applyQuality(b, "fine", 1, "search"); run(`put #${c.id} in #${pack.id}`);
+    const row = stackCopies(view().items).find((r: any) => r.kind === "food");
+    expect(row).toMatchObject({ id: a.id, count: 3, name: TEMPLATES.canned_food!.name });
+    expect(whereabouts(row)).toBe("1 in canvas backpack");
+    expect(stackParts(row).map((p: any) => [p.count, p.stack.note])).toEqual([[1, ""], [1, ""], [1, "Fine"]]);
+    expect(stackCopies(view().items, (i: any) => i.location.id).filter((r: any) => r.kind === "food")).toHaveLength(2);
+    expect(text("inventory")).toContain(`${TEMPLATES.canned_food!.name} (x2)`);
+  });
+
+  it("adds up bundles kept in different places", () => {
+    const { run, view, give } = setup();
+    const pack = give("backpack"); run(`wear #${pack.id}`);
+    const nails = give("fasteners", 3); run(`put #${nails.id} in #${pack.id}`); give("fasteners", 2);
+    expect(stackCopies(view().items).find((r: any) => r.kind === "materials")).toMatchObject({ count: 5 });
+  });
+
+  it("uses what's already open first, and keeps a finer weapon apart from a plain one", () => {
+    const { view, give } = setup();
+    const full = give("canteen"), open = give("canteen"); full.portions!.remaining = full.portions!.total; open.portions!.remaining = 1;
+    expect(stackCopies(view().items).find((r: any) => r.kind === "drinks").id).toBe(open.id);
+    give("knife"); applyQuality(give("knife"), "superb", 1, "search");
+    const knives = stackCopies(view().items).filter((r: any) => r.kind === "weapons");
+    expect(knives).toHaveLength(2);
+    expect(knives[0].name).toContain("superb"); // the better one first
+  });
+
+  it("lays the pack out by kind, the most useful first, and not by 'a', 'an' or 'the'", () => {
+    const { view, give } = setup();
+    for (const id of ["scrap_armor", "wool_scarf", "aspirin", "knife", "ibuprofen", "pistol", "hide_vest", "bandage", "wool_beanie", "crowbar"]) give(id);
+    const ids = view().items.map((i) => i.stack.key.split("|")[0]);
+    expect(ids).toEqual(["pistol", "crowbar", "knife", "scrap_armor", "hide_vest", "wool_beanie", "wool_scarf", "bandage", "ibuprofen", "aspirin"]);
+  });
+
+  it("sells from a stack one at a time", () => {
+    const { run, give, shop } = setup();
+    give("knife"); give("knife"); run("trade");
+    const row = () => stackSales(shop().yours).find((r: any) => r.kind === "weapons");
+    expect(row()).toMatchObject({ count: 2, inCart: 0 });
+    run(`trade sell #${row().copies[0].id}`);
+    expect(row()).toMatchObject({ count: 2, inCart: 1 });
   });
 });

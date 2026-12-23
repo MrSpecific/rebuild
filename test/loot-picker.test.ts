@@ -112,6 +112,14 @@ describe("choosing discovered items", () => {
 });
 
 describe("finishing up", () => {
+  it("take all picks up the finds on offer and anything that landed here since", () => {
+    const { s, me, run, view, ground } = setup();
+    ground("knife"); const gone = ground("rag"); run("get"); s.remove(gone.id); ground("bandage");
+    const text = run("take all").messages.map((m) => plain(m.text)).join("\n");
+    expect(s.held(me.id).map((i) => i.template).sort()).toEqual(["bandage", "knife"]);
+    expect(text).not.toContain("no longer available"); expect(view()).toBeUndefined();
+  });
+
   it("offers Take none until something is taken, then Done, and starts over with the next find", () => {
     const { run, view, ground } = setup();
     ground("knife"); ground("rag"); ground("bandage"); run("get");

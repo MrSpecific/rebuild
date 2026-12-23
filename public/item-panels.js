@@ -12,13 +12,43 @@ export function inventoryMatches(item, filter, query, kind = "all") {
   const selected = filter === "all" || filter === "equipped" && !!item.slot || filter === "loose" && !item.slot && item.location.name === "Loose items" || item.location.id === filter;
   return selected && `${item.name} ${item.slot || ""} ${item.location.name} ${item.kind || ""} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase());
 }
-/** Copies that differ in nothing you can see share a row; its buttons act on the first of them. */
-export function stackCopies(items) {
+const total = (items, of) => items.reduce((n, i) => n + of(i), 0);
+/** One row per thing, however many copies and wherever they are. What you wear or wield keeps its own row. */
+export function stackCopies(items, apart = () => "") {
   const rows = new Map();
   for (const item of items) {
-    const same = item.slot || item.storage || item.count > 1 ? item.id : JSON.stringify([item.name, item.location.id, item.weight, item.wear, item.tags]);
-    const row = rows.get(same);
-    if (row) { row.count++; row.copies++; } else rows.set(same, { ...item, copies: 1 });
+    const key = item.slot ? item.id : `${item.stack.key}|${apart(item)}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(item);
+  }
+  return [...rows.values()].map(copies => ({ ...copies[0], copies, count: total(copies, i => i.count), weight: total(copies, i => i.weight),
+    name: copies.length > 1 ? copies[0].stack.name : copies[0].name }));
+}
+/** A stack split into copies there's nothing to tell between: the opened one, the two in your backpack. */
+export function stackParts(row) {
+  const parts = new Map();
+  for (const item of row.copies) {
+    const key = JSON.stringify([item.stack.note, item.location.id]);
+    if (!parts.has(key)) parts.set(key, { ...item, count: 0, weight: 0 });
+    const part = parts.get(key); part.count += item.count; part.weight += item.weight;
+  }
+  return [...parts.values()];
+}
+/** Where a row's things are, when that isn't simply loose in your pack. */
+export function whereabouts(row) {
+  const bagged = row.copies.filter(i => i.location.name !== "Loose items");
+  if (!bagged.length) return "";
+  const names = [...new Set(bagged.map(i => i.location.name.replace(/^(a|an|the|some) /, "")))];
+  const where = names.length > 1 ? "bags" : names[0];
+  return bagged.length === row.copies.length ? where : `${total(bagged, i => i.count)} in ${where}`;
+}
+/** What you'd sell, with copies that fetch the same price on one row. */
+export function stackSales(yours) {
+  const rows = new Map();
+  for (const item of yours) {
+    const key = JSON.stringify([item.stack, item.offer, item.equipped]), row = rows.get(key);
+    if (row) { row.copies.push(item); row.count += item.count; row.inCart += Number(item.inCart); }
+    else rows.set(key, { ...item, copies: [item], inCart: Number(item.inCart) });
   }
   return [...rows.values()];
 }
@@ -87,7 +117,7 @@ export function mountInventory(root, send) {
     const worn = view.items.filter(i => i.slot).length;
     if (kind !== "all" && !(kind === "equipped" ? worn : view.kinds.some(k => k.id === kind))) kind = "all"; // the last of them is gone
     kinds.show([{ id: "all", icon: "pack", count: view.items.length }, ...(worn ? [{ id: "equipped", icon: "person", count: worn }] : []), ...view.kinds], kind);
-    const items = stackCopies(view.items.filter(i => inventoryMatches(i, "all", query.value, kind)));
+    const items = stackCopies(view.items.filter(i => inventoryMatches(i, "all", query.value, kind)), order.value === "place" ? i => i.location.id : undefined);
     notice.textContent = items.length ? "" : view.items.length ? "No matching items." : "Your pack is empty.";
     const groups = [], places = new Map();
     if (order.value === "place") {
@@ -99,33 +129,44 @@ export function mountInventory(root, send) {
       for (const k of view.kinds) groups.push([k.id, items.filter(i => !i.slot && i.kind === k.id), k.icon]);
     }
     if (order.value === "name") items.sort((a, b) => a.name.replace(/^(a|an|the|some) /, "").localeCompare(b.name.replace(/^(a|an|the|some) /, "")));
-    if (order.value === "weight") items.sort((a, b) => b.weight * b.copies - a.weight * a.copies);
+    if (order.value === "weight") items.sort((a, b) => b.weight - a.weight);
     for (const [group, members, art] of groups) {
       if (!members.length) continue;
       if (group) list.append(kindHeading(group, art));
       for (const item of members) {
         const card = el("article", null, "inventory-card"), details = el("details", null, "invitem"), summary = el("summary");
-        details.dataset.id = item.id; details.open = open.has(item.id);
-        summary.append(icon(item.icon), el("span", `${item.count > 1 ? `${item.count} × ` : ""}${item.name}`, "invname"));
+        const rowId = item.slot ? item.id : item.stack.key; // stays the same row when the front copy is used up
+        details.dataset.id = rowId; details.open = open.has(rowId);
+        const name = el("span", item.count > 1 ? `${item.count} × ${item.name.replace(/^(a|an|the|some) /, "")}` : item.name, "invname");
+        summary.append(icon(item.icon), name);
         if (item.slot) summary.append(el("span", item.slot, "invtag"));
-        else if (item.location.name !== "Loose items") { const where = el("span", null, "invwhere"); where.append(icon("bag"), item.location.name.replace(/^(a|an|the|some) /, "")); summary.append(where); }
-        if (item.storage) { const room = el("span", `${item.storage.used}/${item.storage.capacity}`, "invwhere"); room.title = "Weight stored"; summary.append(room); }
+        const at = item.slot || order.value === "place" ? "" : whereabouts(item);
+        if (at) { const where = el("span", null, "invwhere"); where.append(icon("bag"), at); name.append(where); }
+        if (item.storage) { const room = el("span", `${item.storage.used}/${item.storage.capacity}`, "invroom"); room.title = "Weight stored"; summary.append(room); }
         details.append(summary);
-        details.append(el("p", [item.wear, `${Math.round(item.weight * item.copies * 100) / 100} weight`, ...item.tags].filter(Boolean).join(" · "), "invinfo"));
-        const primary = el("div", null, "invacts"), more = el("div", null, "invacts");
-        const main = mainActions(item.actions);
-        for (const a of item.actions) {
-          const b = button(a.label, () => execute(a.cmd, `${a.label} ${item.name}`)); b.title = a.cmd; b.dataset.focus = `${item.id}:${a.label}`;
-          buttons.push(b);
-          (main.includes(a) ? primary : more).append(b);
+        const primary = el("div", null, "invacts"), main = mainActions(item.actions), parts = stackParts(item);
+        const act = (from, a, id) => {
+          const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.title = a.cmd; b.dataset.focus = `${id}:${a.label}`;
+          buttons.push(b); return b;
+        };
+        // The row's own buttons use the copy at the front of the stack.
+        for (const a of main) primary.append(act(item, a, rowId));
+        if (parts.length > 1) card.classList.add("split"); // opened up, each part has its own buttons
+        for (const part of parts) {
+          const about = parts.length > 1
+            ? [`${part.count} ${part.location.name === "Loose items" ? "loose" : `in ${part.location.name}`}`, part.stack.note]
+            : [...new Set([item.copies.length > 1 ? part.stack.note : item.wear, `${Math.round(item.weight * 100) / 100} weight`, ...item.tags])];
+          const more = el("div", null, "invacts");
+          for (const a of part.actions) if (parts.length > 1 || !main.includes(a)) more.append(act(part, a, part.id));
+          if (part.destinations.length) {
+            const move = el("select"); move.setAttribute("aria-label", `Move ${part.name} to a bag`); move.dataset.focus = `${part.id}:move`;
+            move.append(option("Move to…", "")); for (const d of part.destinations) move.append(option(d.label, d.cmd));
+            move.addEventListener("change", () => { if (move.value) execute(move.value, `Move ${part.name}`); move.value = ""; });
+            buttons.push(move); more.append(move);
+          }
+          details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);
         }
-        if (item.destinations.length) {
-          const move = el("select"); move.setAttribute("aria-label", `Move ${item.name} to a bag`); move.dataset.focus = `${item.id}:move`;
-          move.append(option("Move to…", "")); for (const d of item.destinations) move.append(option(d.label, d.cmd));
-          move.addEventListener("change", () => { if (move.value) execute(move.value, `Move ${item.name}`); move.value = ""; });
-          buttons.push(move); more.append(move);
-        }
-        details.append(more); card.prepend(details); card.append(primary); list.append(card);
+        card.prepend(details); card.append(primary); list.append(card);
       }
     }
     controls(); root.scrollTop = scroll;
@@ -179,7 +220,7 @@ export function mountShop(root, send) {
     kinds.show([{ id: "all", icon: "box", count: offered.length }, ...present], only);
     const matches = i => (only === "all" || i.kind === only) && i.name.toLowerCase().includes(query.value.trim().toLowerCase());
     const rows = [...(tab !== "sell" ? view.stock.filter(i => matches(i) && (tab !== "cart" || i.inCart)).map(i => ({ ...i, buying: true })) : []),
-      ...(tab !== "buy" ? view.yours.filter(i => matches(i) && (tab !== "cart" || i.inCart)).map(i => ({ ...i, buying: false })) : [])];
+      ...(tab !== "buy" ? stackSales(view.yours).filter(i => matches(i) && (tab !== "cart" || i.inCart)).map(i => ({ ...i, buying: false })) : [])];
     if (!rows.length) body.append(el("p", tab === "cart" ? "Your cart is empty." : "No matching items.", "item-note"));
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
@@ -189,11 +230,15 @@ export function mountShop(root, send) {
       const card = el("article", null, "shop-card" + (item.inCart ? " selected" : ""));
       const name = el("strong"); name.append(icon(item.icon), item.name);
       card.append(name, el("p", item.buying ? item.price : `${item.offer} per item`, "shop-price"));
-      card.append(el("p", item.buying ? `${item.left} in stock${item.inCart ? ` · ${item.inCart} in cart` : ""}` : `${item.equipped ? "Equipped · " : ""}${item.count} owned${item.inCart ? " · Selling one" : ""}`, "item-note"));
+      card.append(el("p", item.buying ? `${item.left} in stock${item.inCart ? ` · ${item.inCart} in cart` : ""}` : `${item.equipped ? "Equipped · " : ""}${item.count} owned${item.inCart ? ` · Selling ${item.inCart}` : ""}`, "item-note"));
       const actions = el("div", null, "shop-actions");
       const add = (label, cmd, disabled = false) => { const b = button(label, () => execute(cmd, `${label}: ${item.name}`)); b.dataset.unavailable = String(disabled); b.dataset.focus = `${item.id}:${label}`; buttons.push(b); actions.append(b); };
       if (item.buying) { add(item.inCart ? "Add one" : "Add", `trade buy #${item.id}`, item.inCart >= item.left); if (item.inCart) add("Remove", `trade remove #${item.id}`); }
-      else add(item.inCart ? "Keep" : "Sell one", `trade ${item.inCart ? "remove" : "sell"} #${item.id}`);
+      else {
+        const next = item.copies.find(i => !i.inCart), back = item.copies.findLast(i => i.inCart);
+        if (next) add(item.inCart ? "Sell another" : "Sell one", `trade sell #${next.id}`);
+        if (back) add("Keep", `trade remove #${back.id}`);
+      }
       add("Inspect", `inspect ${item.buying ? item.name : `#${item.id}`}`);
       card.append(actions); body.append(card);
     }

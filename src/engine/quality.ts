@@ -50,7 +50,7 @@ function addToDice(expr: string, extra: number): string {
   const bonus = d.bonus + extra;
   return d.count ? `${d.count}d${d.sides}${bonus ? `${bonus > 0 ? "+" : ""}${bonus}` : ""}` : String(bonus);
 }
-function average(expr: string): number {
+export function averageRoll(expr: string): number {
   const d = parseDice(expr);
   return d.count * (d.sides + 1) / 2 + d.bonus;
 }
@@ -101,9 +101,9 @@ export function gradeDiscovery(s: AreaState, e: Entity, level: number, source: "
 export function itemRatings(e: Entity) {
   return {
     tier: e.quality?.tier ?? "common", rank: qualityRank(e),
-    damage: e.weapon ? average(e.weapon.damage) : 0,
+    damage: e.weapon ? averageRoll(e.weapon.damage) : 0,
     protection: e.armor?.soak ?? 0,
-    healing: e.attrs?.heals ? average(String(e.attrs.heals)) : 0,
+    healing: e.attrs?.heals ? averageRoll(String(e.attrs.heals)) : 0,
     nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: foodEnergy(e),
     durability: e.durability, value: e.item?.value ?? 0,
     effects: ((e.attrs?.effects ?? []) as { status: string; chance?: number }[]).map((fx) => ({
