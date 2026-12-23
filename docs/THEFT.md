@@ -7,7 +7,7 @@ Code: `src/engine/theft.ts` (rules and numbers, in `THEFT`), `relationships.ts` 
   hand. People get a few dollars and one small thing in their pockets every two game days.
 - **Stalls:** `steal rope` at a trader. Takes real stock. Dearer and heavier things are harder; over 3 kg can't be done.
 - **The roll:** d20 + agility + Sleight of Hand, against 10 + wits + Perception + how wary they've become.
-  Hidden +5, dark +3, asleep +6, distracted by somebody else +5. Miss by 4 or less and nobody knows.
+  Hidden +5, darkness and bad weather up to +8 (`conditions.ts`), asleep +6, distracted by somebody else +5. Miss by 4 or less and nobody knows.
 - **Together:** `distract trader` holds someone's attention for 8 game minutes. It never helps the person doing it.
 - **Caught:** the mark's opinion drops, word gets round, and they won't trade or work for you for a game day, unless
   you `give` back what you took or something worth as much. Off safe ground the bolder ones attack.

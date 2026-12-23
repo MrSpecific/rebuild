@@ -11,6 +11,9 @@
  * - 'douse' puts out a torch or a campfire, or knocks back a burning area if there's water to hand.
  * - 'warm up' at a campfire (or rest by one) leaves you warm: the cold doesn't bite.
  *
+ * - Indoors, an open fire on the floor, a dropped torch or something set alight can catch the room.
+ *   Fire in a building grows and spreads until it's put out, and can bring it down (ruins.ts).
+ *
  * Everything is lazy: elapsed game time is worked out when the area next runs (see sim.advance).
  */
 import { HOUR, MINUTE } from "./config";
@@ -20,6 +23,10 @@ import { destroyBarricade, isStructure, shelterHere } from "./building";
 import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
 import { addStatus } from "./statuses";
 import type { Entity } from "./types";
+import { tooWetToBurn } from "./ground";
+import { leaveTrace } from "./traces";
+import { recordDeed } from "./reputation";
+import { buildingHere, burnedOut, isGutted, owned, ruinOf, takeHold, tinder } from "./ruins";
 
 const WET = new Set(["drizzle", "rain", "storm", "snow"]);
 
@@ -49,6 +56,8 @@ export function flammability(s: AreaState, now: number): number {
   const a = s.area;
   if (s.burntAt !== undefined && now - s.burntAt < s.config.fire.burntDays * 24 * HOUR) return 0;
   const tg = new Set(a.tags ?? []);
+  const b = buildingHere(s);
+  if (b && (ruinOf(s.worldFlags, b) || isGutted(s.worldFlags, a.id, now))) return 0;
   let n = tg.has("wild") ? 3 : !a.outdoor || tg.has("shelter") || [...tg].some((x) => x.startsWith("loot:")) ? 2 : 1;
   if (tg.has("water")) n -= 1;
   if (a.safe) n = 0;
@@ -111,7 +120,7 @@ function holderOf(s: AreaState, e: Entity): Entity | undefined {
 
 /** 'burn plank': feed a campfire, or burn the thing up. */
 export function burnItem(s: AreaState, me: Entity, it: Entity, now: number): Out {
-  const out = new Out();
+  const out = new Out(), after = new Out();
   if (it.kind !== "item") return out.to(me.id, "You can't burn that.");
   if (it.attrs?.torch) return lightTorch(s, me, it, now);
   if (!flammable(it)) return out.to(me.id, `${capitalize(shortName(it))} won't burn.`);
@@ -135,9 +144,11 @@ export function burnItem(s: AreaState, me: Entity, it: Entity, now: number): Out
   const name = shortName(it);
   const big = !!(it.decay && it.attrs?.yields);
   useUp(s, it);
+  const b = s.config.fire.building;
+  strike(s, now, big ? b.bigBurnSpark : b.burnSpark, "It doesn't stop at that. The floor has caught.", me.name, after);
   if (big) s.spawn("charcoal", { area: s.area.id }, now);
   return out.to(me.id, `You set ${name} alight. It burns down to ash${big ? " and a few lumps of charcoal" : ""}.`)
-    .room(`${me.name} burns ${name}.`, me.id);
+    .room(`${me.name} burns ${name}.`, me.id).merge(after);
 }
 
 function useUp(s: AreaState, it: Entity): void {
@@ -156,7 +167,7 @@ export function burnArea(s: AreaState, me: Entity, now: number, realNow: number)
   if (areaBurning(s, now)) return out.to(me.id, "It's already burning!");
   const n = flammability(s, now);
   if (!n) return out.to(me.id, s.burntAt !== undefined ? "There's nothing left here to burn." : "There's nothing here that would catch.");
-  if (wetHere(s)) return out.to(me.id, "Everything's soaked. It won't catch in this weather.");
+  if (wetHere(s) || tooWetToBurn(s)) return out.to(me.id, "Everything's soaked. It won't catch in this weather.");
   const src = igniter(s, me);
   if (!src) return out.to(me.id, needText(s, me, "ignite", "start a fire"));
   const warned = me.attrs?.burnWarned as { area: string; at: number } | undefined;
@@ -170,19 +181,37 @@ export function burnArea(s: AreaState, me: Entity, now: number, realNow: number)
   out.to(me.id, t("bad", "You touch the flame to dry tinder. It catches, and runs."));
   out.merge(startAreaFire(s, now, n, me.name));
   out.event({ type: "fire", at: now, actor: me.id, text: `${me.name} set ${s.area.name} on fire` });
+  const b = buildingHere(s);
+  if (b) recordDeed(s, me, "violence", `set fire to ${b.name}`, s.config.fire.building.arsonDeed, now);
   return out;
 }
 
 /** Light the area itself (a player did it, or it spread from next door). */
-export function startAreaFire(s: AreaState, now: number, level: number, by?: string): Out {
+export function startAreaFire(s: AreaState, now: number, level: number, by?: string, hops?: number): Out {
   const out = new Out();
   const lv = Math.max(1, Math.min(3, Math.min(level, flammability(s, now))));
-  if (!flammability(s, now) || areaBurning(s, now) || wetHere(s)) return out;
-  s.fire = { until: now + s.config.fire.areaHours[lv]! * HOUR, level: lv, at: now, by, spread: 0 };
+  if (!flammability(s, now) || areaBurning(s, now) || wetHere(s) || tooWetToBurn(s)) return out;
+  s.fire = { until: now + s.config.fire.areaHours[lv]! * HOUR, level: lv, at: now, by, spread: 0, peak: lv, hops };
   out.room(t("bad", lv >= 3 ? "Flames roar up all around! The whole place is on fire!" : lv === 2 ? "Fire spreads through the place, smoke rolling everywhere!" : "Small fires flicker up here and there, smoke curling."));
   const near = (s.area.exits ?? []).map((x) => x.to);
   if (near.length) out.host.push({ type: "fire", areas: near, level: 0, from: s.area.name });
   return out;
+}
+
+/** A stray flame indoors, and maybe the building goes with it. Returns whether it caught. */
+export function strike(s: AreaState, at: number, chance: number, line: string, by: string | undefined, out: Out): boolean {
+  if (s.area.outdoor || !buildingHere(s) || !flammability(s, at) || areaBurning(s, at) || s.rng.next() >= chance * tinder(s)) return false;
+  out.room(t("bad", line));
+  const lit = startAreaFire(s, at, 1, by);
+  out.host.push(...lit.host);
+  out.event({ type: "fire", at, text: `${s.area.name} caught fire${by ? ` (${by})` : ""}` });
+  return true;
+}
+
+/** Smoke from next door: people here smell it, and it hangs about for anyone who comes by after. */
+export function smokeFrom(s: AreaState, from: string, now: number): Out {
+  leaveTrace(s, "smoke", from, { at: now, until: now + 1.5 * HOUR, note: `Smoke is coming from ${from.replace(/^(The|A|An) /, (x) => x.toLowerCase())}.` });
+  return new Out().room(`You smell smoke. Something is burning over toward ${from}.`);
 }
 
 /** 'douse': a torch, a campfire, or a burning area (with water). */
@@ -196,7 +225,12 @@ export function douse(s: AreaState, me: Entity, args: string, now: number): Out 
   }
   if (areaBurning(s, now) && (!q || /fire|flames|blaze|area|place|it/.test(q))) {
     const water = s.held(me.id).find((e) => /water/.test(e.template ?? ""));
-    const source = water ? shortName(water) : s.area.tags?.includes("water") ? "water from nearby" : undefined;
+    const source = water ? shortName(water) : s.area.tags?.includes("water") ? "water from nearby" : (s.ground?.snowCm ?? 0) >= 3 ? "armfuls of snow" : undefined;
+    if (!source && s.fire!.level === 1 && buildingHere(s)) {
+      if (s.rng.next() >= s.config.fire.building.beatOutChance) return out.to(me.id, "You stamp and beat at it. It goes down in one place and comes up in another.").room(`${me.name} beats at the flames.`, me.id);
+      out.merge(endAreaFire(s, now, true));
+      return out.to(me.id, "You beat the last of it out with your coat. Your hands smart.").room(`${me.name} beats the fire out.`, me.id);
+    }
     if (!source) return out.to(me.id, "You beat at the flames, but it's too big for that. You need water: a bottle, or somewhere with water nearby.");
     if (water) useUp(s, water);
     s.fire!.level -= 1;
@@ -230,10 +264,12 @@ export function warmUp(s: AreaState, me: Entity, now: number): Out {
 
 function endAreaFire(s: AreaState, now: number, putOut = false): Out {
   const out = new Out();
+  const f = s.fire;
   s.fire = undefined;
   s.burntAt = now;
   s.spawn("charcoal", { area: s.area.id }, now).item!.qty = 2;
   out.room(putOut ? "Steam and smoke hang over the blackened ground." : "The fire burns itself out, leaving blackened, smoking ruins.");
+  if (!putOut && (f?.peak ?? 0) >= 3) burnedOut(s, now, f?.by, out);
   return out;
 }
 
@@ -243,7 +279,7 @@ export function fireNote(s: AreaState, now: number): string | undefined {
     const lv = s.fire!.level;
     return t("bad", lv >= 3 ? "The whole place is ablaze! Heat and smoke everywhere. Get out!" : lv === 2 ? "Fire is burning through here. Smoke stings your eyes." : "Small fires smoulder here and there, and smoke hangs in the air.");
   }
-  if (s.burntAt !== undefined && now - s.burntAt < s.config.fire.burntDays * 24 * HOUR) return "Everything here is scorched black from a recent fire.";
+  if (s.burntAt !== undefined && now - s.burntAt < s.config.fire.burntDays * 24 * HOUR && !s.ruined && !isGutted(s.worldFlags, s.area.id, now)) return "Everything here is scorched black from a recent fire.";
   return undefined;
 }
 
@@ -263,24 +299,51 @@ export function advanceFire(s: AreaState, now: number, out: Out): void {
     s.remove(e.id);
     s.spawn("charcoal", where, now);
     if (holder?.kind === "player") out.to(holder.id, "Your torch gutters and goes out, leaving a charred stick of charcoal.");
-    else if (e.loc.area === s.area.id) out.room("A dropped torch burns out.");
+    else if (where.area === s.area.id) {
+      out.room("A dropped torch burns out.");
+      strike(s, now, cfg.building.torchSpark, "It wasn't quite out. The floor around it is burning.", undefined, out);
+    }
   }
   // People resting by a campfire warm up.
   if (campfireHere(s)) {
     for (const p of s.onlinePlayers()) if (p.conditions?.resting && !p.statuses?.warm) addStatus(s, p, "warm", now, out);
   }
-  // The area itself.
-  const f = s.fire;
-  if (!f) return;
-  const from = f.at;
-  const to = Math.min(now, f.until);
+  openFires(s, now, out);
+  // The area itself. In a building it's played through a quarter hour at a time, since it grows.
+  const step = buildingHere(s) && !s.area.outdoor ? 15 * MINUTE : Infinity;
+  while (s.fire) {
+    const f = s.fire, from = f.at;
+    burnFor(s, f, from, Math.min(now, f.until, from + step), out);
+    if (f.at > from && step !== Infinity) takeHold(s, f.at, f.at - from, out);
+    if (f.at >= f.until) out.merge(endAreaFire(s, f.until));
+    else if (f.at >= now || f.at <= from) return;
+  }
+}
+
+/** Campfires on somebody's floor. A proper hearth is what hearths are for. */
+function openFires(s: AreaState, now: number, out: Out): void {
+  if (s.area.outdoor) return;
+  const fire = s.here().find((e) => e.template === "campfire" && e.attrs?.fire && !/^a fire in /.test(e.name));
+  if (!fire) return;
+  const a = fire.attrs!, since = (a.sparkAt as number | undefined) ?? now;
+  if (a.sparkAt !== undefined && now - since < MINUTE) return;
+  a.sparkAt = now;
+  s.touch(fire);
+  const watched = s.onlinePlayers().some((p) => isAwake(p, now) && !p.conditions?.resting);
+  const cfg = s.config.fire.building;
+  const p = watched ? cfg.sparkPerHour : cfg.sparkUnwatchedPerHour;
+  strike(s, now, 1 - (1 - p) ** ((now - since) / HOUR), "A spark from the fire has got into the floorboards. The room is catching.", undefined, out);
+}
+
+function burnFor(s: AreaState, f: NonNullable<AreaState["fire"]>, from: number, to: number, out: Out): void {
+  const cfg = s.config.fire, now = to;
   if (to > from) {
     const hours = (to - from) / HOUR;
     if (wetHere(s)) f.until -= (to - from) * (cfg.rainBurnMult - 1);
     const dmg = cfg.damagePerHour[f.level]! * hours;
     for (const e of s.here()) {
       if (e.kind === "item") {
-        if ((!e.fixed || isStructure(e)) && e.template !== "campfire" && flammable(e) && s.rng.next() < 1 - (1 - cfg.itemBurnChancePerHour) ** hours) {
+        if (!owned(e) && (!e.fixed || isStructure(e)) && e.template !== "campfire" && flammable(e) && s.rng.next() < 1 - (1 - cfg.itemBurnChancePerHour) ** hours) {
           out.room(`${capitalize(e.name)} goes up in flames.`);
           if (e.template === "barricade") { destroyBarricade(s, e, out); continue; }
           for (const inner of s.contents(e.id)) { inner.loc = { area: s.area.id }; s.touch(inner); }
@@ -308,18 +371,18 @@ export function advanceFire(s: AreaState, now: number, out: Out): void {
       }
     }
     // Spread next door.
-    if (f.level >= 2 && (f.spread ?? 0) < cfg.maxSpreads && !wetHere(s)) {
+    const b = buildingHere(s);
+    if (f.level >= 2 && !(b && f.hops) && (f.spread ?? 0) < cfg.maxSpreads && !wetHere(s)) {
       const p = 1 - (1 - cfg.spreadChancePerHour) ** hours;
-      const exits = (s.area.exits ?? []).filter((x) => !x.hidden);
+      const exits = (s.area.exits ?? []).filter((x) => !x.hidden && !b?.burns.includes(x.to) && (b || !x.water));
       if (exits.length && s.rng.next() < p) {
         const x = s.rng.pick(exits)!;
         f.spread = (f.spread ?? 0) + 1;
         out.room(t("warn", `Sparks and burning debris blow ${x.dir}. The fire is spreading!`));
-        out.host.push({ type: "fire", areas: [x.to], level: f.level - 1, from: s.area.name, by: f.by });
+        out.host.push({ type: "fire", areas: [x.to], level: f.level - 1, from: s.area.name, by: f.by, hops: (f.hops ?? 0) + (b ? 1 : 0) });
       }
     }
     f.at = to;
   }
-  if (now >= f.until) out.merge(endAreaFire(s, f.until));
 }
 

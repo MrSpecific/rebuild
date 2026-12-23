@@ -18,7 +18,7 @@ import { currencyOfTemplate, fmt } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { onBought, onSold, stockOf } from "./economy";
-import { lightHere } from "./interact";
+import { conditions } from "./conditions";
 import { t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
@@ -37,7 +37,7 @@ export const THEFT = {
   /** What it takes to settle a picked pocket (item value; a dollar is 0.2). Wares cost what they're worth. */
   amends: 5,
   /** Help for the thief. */
-  unseen: 5, dark: 3, distracted: 5, asleep: 6,
+  unseen: 5, distracted: 5, asleep: 6,
   /** Going for one particular thing, rather than whatever comes to hand. */
   particular: 2,
   /** Missing by more than this is being caught. */
@@ -127,7 +127,7 @@ interface Roll { total: number; dc: number; helper?: Entity }
 function rollFor(s: AreaState, me: Entity, mark: Entity, now: number, extra: number): Roll {
   const helper = distractedBy(s, mark, me, now);
   const total = s.rng.die(20) + mod((me.stats?.agi ?? 10) + statusMod(me, "agi", now)) + skillLevel(s, me, "sleight")
-    + (canSee(s, mark, me, now) ? 0 : THEFT.unseen) + (lightHere(s, now) ? 0 : THEFT.dark)
+    + (canSee(s, mark, me, now) ? 0 : THEFT.unseen) - conditions(s, now).sight
     + (helper ? THEFT.distracted : 0) + (mark.conditions?.resting === "sleep" ? THEFT.asleep : 0);
   const company = mark.kind === "player" ? s.groupmatesHere(mark).length * THEFT.company : 0;
   const dc = THEFT.base + mod((mark.stats?.wits ?? 10) + statusMod(mark, "wits", now)) + skillLevel(s, mark, "perception")

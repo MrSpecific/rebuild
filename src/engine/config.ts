@@ -11,6 +11,8 @@ export interface GameConfig {
     durationMinutes: number; retrySeconds: number; detectionSeconds: number;
     hideEnergy: number; sneakEnergy: number; rushEnergy: number; surpriseBonus: number;
   };
+  /** What the hour and the weather add to a d20, by name (conditions.ts). Names ending in Moving count only against somebody sneaking. */
+  conditions: Record<string, { sight?: number; sound?: number; search?: number; track?: number; shot?: number; fish?: number }>;
   loot: {
     levelCap: number;
     searchBonusPerLevel: number;
@@ -120,6 +122,33 @@ export interface GameConfig {
     burntDays: number;
     /** Game hours one piece of fuel adds to a campfire, per point of fuel. */
     fuelHours: number;
+    /** Fires in buildings (ruins.ts). */
+    building: {
+      /** Chance an hour that an open fire on a floor catches the room, with somebody there and without. */
+      sparkPerHour: number;
+      sparkUnwatchedPerHour: number;
+      /** Chance a dropped torch, a thing set alight, or something big set alight does. */
+      torchSpark: number;
+      burnSpark: number;
+      bigBurnSpark: number;
+      /** Chance a try at beating out a small fire works, with no water. */
+      beatOutChance: number;
+      /** How readily it catches, by what it's built of (multiplies the chances above). */
+      tinder: Record<"wood" | "masonry" | "concrete" | "metal", number>;
+      /** Chance a quarter hour that it grows a step, and that it gets into each next room (a third of that going down). */
+      growChance: Record<"wood" | "masonry" | "concrete" | "metal", number>;
+      spreadChance: number;
+      /** Game days a burned-out room stays that way. */
+      guttedDays: number;
+      /** Share of its rooms that must be gutted before it can fall, and the chance it then does. */
+      fallShare: number;
+      fallChance: Record<"wood" | "masonry" | "concrete" | "metal", number>;
+      /** Share of full health lost by a player inside when it falls (never the last point). */
+      fallHurt: number;
+      /** At most this share of an area's buildings can ever be lost. */
+      maxLostShare: number;
+      arsonDeed: number;
+    };
   };
   building: {
     /** How much bashing a barricade takes (each bash: 1d6 + strength bonus, +2 with a hammer or pry bar). */
@@ -367,6 +396,30 @@ export interface GameConfig {
     /** A tamed animal that isn't fed for this many game hours goes wild again (0 = never). */
     tameKeepsHours: number;
   };
+  /** What weather leaves behind (ground.ts). Hours are real hours, like the weather. */
+  ground: {
+    snowCmPerMm: number;
+    /** Snow lost per hour for each degree above freezing, and for each millimetre of rain on it. */
+    meltCmPerDegreeHour: number;
+    rainMeltCmPerMm: number;
+    /** Lying snow packs down, faster the deeper it is. */
+    settlePerHour: number;
+    /** From here on, walking in it is hard work. */
+    deepSnowCm: number;
+    puddleMm: number;
+    puddleMaxMm: number;
+    puddleHalfLifeHours: number;
+    /** How fast water drains away, and how much has to be running to flood. */
+    streamHalfLifeHours: number;
+    streamFloodMm: number;
+    riverHalfLifeHours: number;
+    riverFloodMm: number;
+    /** Share of a flood at which the water is noticeably high. */
+    high: number;
+    trendHours: number;
+    /** Energy to get across a flooded way that's the only way back. */
+    fordEnergy: number;
+  };
   weather: {
     coldBelowC: number;
     hotAboveC: number;
@@ -431,6 +484,29 @@ export interface GameConfig {
 export const DEFAULT_CONFIG: GameConfig = {
   progression: { skillCap: 10, skillXpStep: 10, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, characterXpPerSkillLevel: 10, statCap: 30 },
   stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3 },
+  conditions: {
+    dark: { sight: -5, search: -4, track: -4, shot: -3 },
+    // Night, but somebody has a light going. Sound carries at night either way.
+    lamplight: { sight: -2, search: -1, shot: -1 },
+    quiet: { sound: 2 },
+    twilight: { sight: -2, fish: 2 },
+    bright: { search: 1 },
+    brightMoving: { sight: 1 },
+    fog: { sight: -4, search: -2, shot: -3 },
+    drizzle: { sound: -1, fish: 1 },
+    rain: { sight: -1, sound: -3, search: -2, track: -3, shot: -1, fish: 2 },
+    // A storm's effect on shooting is weather.stormRangedPenalty.
+    storm: { sight: -2, sound: -6, search: -3, track: -5, fish: -3 },
+    snow: { sight: -3, sound: -1, search: -2, track: -1, shot: -1 },
+    wind: { sound: -2, shot: -1 },
+    lying: { search: -2, track: 5 },
+    lyingMoving: { sight: 1, sound: 2 },
+    deep: { search: -4, track: 6 },
+    deepMoving: { sight: 2, sound: 1 },
+    mud: { track: 3 },
+    roofRain: { sound: -2 },
+    ownLight: { sight: 5 },
+  },
   loot: {
     levelCap: 20, searchBonusPerLevel: 0.25, maxSearchBonus: 5,
     start: { fine: 0.10, superior: 0.02, exceptional: 0, superb: 0, legendary: 0 },
@@ -470,6 +546,13 @@ export const DEFAULT_CONFIG: GameConfig = {
   fire: {
     torchHours: 2, rainBurnMult: 3, areaHours: [0, 1, 2, 3], damagePerHour: [0, 20, 40, 60],
     spreadChancePerHour: 0.3, maxSpreads: 2, itemBurnChancePerHour: 0.6, burntDays: 7, fuelHours: 1,
+    building: {
+      sparkPerHour: 0.02, sparkUnwatchedPerHour: 0.06, torchSpark: 0.15, burnSpark: 0.06, bigBurnSpark: 0.15, beatOutChance: 0.5,
+      tinder: { wood: 1.5, masonry: 1, metal: 0.6, concrete: 0.4 },
+      growChance: { wood: 0.35, masonry: 0.2, metal: 0.12, concrete: 0.1 },
+      spreadChance: 0.12, guttedDays: 30, fallShare: 0.6, fallChance: { wood: 0.8, masonry: 0.5, metal: 0.2, concrete: 0.1 },
+      fallHurt: 0.35, maxLostShare: 0.25, arsonDeed: -12,
+    },
   },
   building: {
     barricadeHp: 30, doorHp: 60, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
@@ -557,6 +640,12 @@ export const DEFAULT_CONFIG: GameConfig = {
   carry: { base: 60, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },
+  ground: {
+    snowCmPerMm: 1, meltCmPerDegreeHour: 0.12, rainMeltCmPerMm: 0.3, settlePerHour: 0.004, deepSnowCm: 15,
+    puddleMm: 1.5, puddleMaxMm: 12, puddleHalfLifeHours: 4,
+    streamHalfLifeHours: 8, streamFloodMm: 34, riverHalfLifeHours: 40, riverFloodMm: 110,
+    high: 0.65, trendHours: 6, fordEnergy: 12,
+  },
   weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
   gm: {
     enabled: true,

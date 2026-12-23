@@ -1,4 +1,5 @@
 /** A playable radio prototype: shared channels, charge and deterministic endpoint signal loss. */
+import { groundWords } from "./ground";
 import { environmentOf } from "./environment";
 import { showMenu } from "./menus";
 import { AreaState, Out, isAlive, isAwake } from "./state";
@@ -138,7 +139,7 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
   if (!r.on || r.charge <= 0) return out.to(me.id, "Switch on a charged radio first: 'radio on'.");
   if (lower === "listen" || lower === "scan") {
     if (r.band === "weather") return out.to(me.id, s.weather
-      ? `Weather bulletin: ${s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.`
+      ? `Weather bulletin: ${s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.${groundWords(s.ground).length ? ` Travellers are warned of ${groundWords(s.ground).join(", ")}.` : ""}`
       : "The weather channel hisses. No local bulletin is available yet.");
     const probe: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather, text: "" };
     const estimate = radioLink(probe, s.area, { ...s.area, outdoor: true, environment: { ...environmentOf(s.area), treeCover: 0, buildingDensity: 0, building: undefined, terrain: "plains" } }, 0);

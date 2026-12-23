@@ -10,7 +10,7 @@ import { coverHere, coverOf, rangeBetween, setRange, weaponTraits } from "../src
 import type { Entity } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
 
-const T0 = 1_000 * HOUR + 12 * HOUR;
+const T0 = 1_000 * HOUR + 16 * HOUR; // broad daylight: the dark has its own say in shooting
 let clock = 1_000_000;
 function setup(areaId = "main_street", seed = 7) {
   const s = new AreaState(getArea(areaId)!, withConfig({ minds: { enabled: false } } as never), mulberry32(seed));

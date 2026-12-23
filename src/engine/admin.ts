@@ -3,6 +3,8 @@
 // deployed game has no admins unless you add one). Every use is logged as an
 // "admin" event in the area's log.
 
+import { buildingHere, buildingsHere, guttedKey, ruinKey, ruinOf } from "./ruins";
+import { PRETEND, skyFlag } from "./ground";
 import { CHARACTERS } from "./characters";
 import { characterFor, type Backstory } from "./dialog";
 import { GOALS, describeMind, feel, moodWord, setGoal } from "./minds";
@@ -30,6 +32,8 @@ export const ADMIN_HELP = `Admin commands:
   @spawn <template>          create an NPC or item here
   @goto <area id>            teleport
   @advance <hours>           let time pass in this area (needs, decay, wildlife, respawns)
+  @weather <snow|rain|storm|clear> [hours]   this region's weather, as if it had been at it that long ('@weather real' to stop)
+  @restore                   put this building back up after a fire
   @reset                     clear NPCs and items here (players and their gear stay) and respawn
   @mind <npc>                show an NPC's mood, drives, goal and memories
   @goal <npc> <goal> [hours] set an NPC's goal (idle wander patrol scavenge eat rest flee hunt trade socialize follow go_home)
@@ -68,6 +72,9 @@ export function advanceArea(s: AreaState, hours: number): void {
   for (const x of s.gmPending) x.at -= dt;
   for (const x of Object.values(s.efforts)) { x.at -= dt; for (const who of Object.keys(x.by)) x.by[who] = x.by[who]! - dt; }
   if (s.wildlifeAt !== undefined) s.wildlifeAt -= dt;
+  if (s.fire) { s.fire.at -= dt; s.fire.until -= dt; }
+  if (s.burntAt !== undefined) s.burntAt -= dt;
+  for (const e of s.entities.values()) for (const k of ["litAt", "sparkAt"]) if (typeof e.attrs?.[k] === "number") e.attrs[k] = (e.attrs[k] as number) - dt;
 }
 
 export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx): Out {
@@ -145,6 +152,27 @@ export function runAdmin(s: AreaState, me: Entity, line: string, ctx: AdminCtx):
       out.merge(catchUp(s, ctx.now));
       log(`advanced time ${h}h`);
       return reply(`${h} game hour(s) pass here in the blink of an eye.`);
+    }
+    case "restore": {
+      const b = [buildingHere(s), ...buildingsHere(s)].find((x) => x && (ruinOf(s.worldFlags, x) || x.burns.some((r) => s.worldFlags[guttedKey(r)])));
+      if (!b) return reply("Nothing here has burned.");
+      const areas = [...b.ground, ...b.gone, ...b.outside];
+      for (const key of [ruinKey(b.id), ...b.burns.map(guttedKey)]) if (s.worldFlags[key]) out.host.push({ type: "flag", key, value: "", areas });
+      log(`restored ${b.name}`);
+      return reply(`${b.name} is as it was.`);
+    }
+    case "weather": {
+      const [kind, n] = [rest[0]?.toLowerCase() ?? "", rest[1] ?? "12"];
+      const areas = [s.area.id, ...s.area.exits.map((x) => x.to)];
+      if (kind === "real") {
+        out.host.push({ type: "flag", key: skyFlag(s.area.region), value: "", areas });
+        log("weather back to real");
+        return reply("Back to the real weather.");
+      }
+      if (!(kind in PRETEND)) return reply("Usage: @weather <snow|rain|storm|clear> [hours], or @weather real");
+      out.host.push({ type: "flag", key: skyFlag(s.area.region), value: `${kind} ${Number(n) || 12}`, areas });
+      log(`weather ${kind} ${n}`);
+      return reply(`${kind}, as if for ${Number(n) || 12} hours. Here and next door now, the rest of the region within ten minutes.`);
     }
     case "reset": {
       const keep = new Set<string>();

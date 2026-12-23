@@ -8,6 +8,7 @@ import { TEMPLATES } from "./content";
 import { dayCycle } from "./daylight";
 import { practice, skillBonus } from "./progression";
 import { hasFlag } from "./dialog";
+import { floodShut, floodText } from "./ground";
 import { t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
 import { offerLoot } from "./loot";
@@ -162,7 +163,7 @@ export function holds(s: AreaState, me: Entity | undefined, cond: string | undef
 }
 
 export function exitOpen(s: AreaState, x: Exit, me?: Entity): boolean {
-  return holds(s, me, x.opensWhen);
+  return !floodShut(s, x) && holds(s, me, x.opensWhen);
 }
 
 /** The scenery's description for its current state. */
@@ -387,6 +388,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
  */
 export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
   const out = new Out();
+  if (floodShut(s, x)) return out.to(me.id, floodText(s, x));
   const msg = x.closedMsg ?? `The way ${x.dir} is shut.`;
   const want = (x.opensWhen ?? "").split(",").map((c) => c.trim()).filter((c) => c && !c.startsWith("!"));
   const openers: MenuOption[] = [];

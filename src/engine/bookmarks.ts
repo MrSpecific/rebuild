@@ -16,6 +16,8 @@
  * Routes need the whole world's map; the host supplies it with setWorldLookup (the engine never
  * imports world data directly).
  */
+import { isGone } from "./ruins";
+import { floodShut } from "./ground";
 import { around, t as mk } from "./markup";
 import { AreaState, Out } from "./state";
 import type { AreaDef, Direction, Entity, Exit } from "./types";
@@ -72,7 +74,7 @@ export function headingHint(s: AreaState, me: Entity): string | undefined {
     s.touch(me);
     return mk("good", `You've arrived at ${h.label}.`);
   }
-  const r = findRoute(s.area.id, h.area, knownHidden(me));
+  const r = routeNow(s, me, h.area);
   if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here.`);
   const next = r[0]!;
   const to = lookupArea(next.to)?.name ?? next.to;
@@ -122,7 +124,7 @@ function stepCost(x: Exit): number {
  * The cheapest way from one area to another, as a list of steps. Skips hidden ways (unless the
  * player found them: `known`), exits that need a crowd, and exits closed by a puzzle.
  */
-export function findRoute(from: string, to: string, known: Set<string> = new Set()): RouteStep[] | undefined {
+export function findRoute(from: string, to: string, known: Set<string> = new Set(), shut?: (x: Exit) => boolean): RouteStep[] | undefined {
   if (!lookup) return undefined;
   if (from === to) return [];
   const dist = new Map<string, number>([[from, 0]]);
@@ -142,7 +144,7 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
     const a = lookup(cur);
     if (!a) continue;
     for (const x of a.exits) {
-      if (x.needsPeople || x.opensWhen) continue;
+      if (x.needsPeople || x.opensWhen || shut?.(x)) continue;
       if (x.hidden && !known.has(`${cur}:${x.dir}`)) continue;
       if (!lookup(x.to) || done.has(x.to)) continue;
       const d = best + stepCost(x);
@@ -161,6 +163,11 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
     id = p.from;
   }
   return steps;
+}
+
+/** The way there from here as things stand: round a flood if there's a way round, else the usual way, to wait at the water. */
+function routeNow(s: AreaState, me: Entity, to: string): RouteStep[] | undefined {
+  return findRoute(s.area.id, to, knownHidden(me), (x) => floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(s.area.id, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
 }
 
 /** Hidden exits this player has found (search reveals them per player). */
@@ -255,7 +262,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const b = findPlace(me, args);
     if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
     if (b.area === s.area.id) return say(`You're at ${b.label} now.`, me);
-    const r = findRoute(s.area.id, b.area, knownHidden(me));
+    const r = routeNow(s, me, b.area);
     if (!r) return say(`You don't know a way from here to ${b.label}.`, me);
     return say(`To ${mk("item", b.label)}: ${describeRoute(r)}`, me);
   };
@@ -265,7 +272,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const b = findPlace(me, args);
     if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
     if (b.area === s.area.id) return say(`You're already at ${b.label}.`, me);
-    const r = findRoute(s.area.id, b.area, knownHidden(me));
+    const r = routeNow(s, me, b.area);
     if (!r?.length) return say(`You don't know a way from here to ${b.label}.`, me);
     const next = r[0]!;
     const left = r.length - 1;
@@ -293,7 +300,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const room = b ? lookupArea(b.area) : lookupArea(a);
     if (!room) return say(`You don't know anywhere called "${a}".`, me);
     if (room.id === s.area.id) return say(`You're at ${room.name} now.`, me);
-    const r = findRoute(s.area.id, room.id, knownHidden(me));
+    const r = routeNow(s, me, room.id);
     if (!r?.length) return say(`You don't know a way from here to ${room.name}.`, me);
     (me.attrs ??= {}).heading = { area: room.id, label: b?.label ?? room.name } satisfies Heading;
     s.touch(me);

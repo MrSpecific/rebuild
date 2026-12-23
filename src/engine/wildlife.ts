@@ -63,7 +63,9 @@ export function wildlifeSlots(s: AreaState, index: number, now: number): number 
 
 function signHours(s: AreaState): number {
   const weather = s.weather?.condition;
-  return weather === "storm" ? 0.5 : weather === "rain" ? 1 : weather === "snow" ? 2 : WILDLIFE_RULES.signHours;
+  return weather === "storm" ? 0.5 : weather === "rain" ? 1 : weather === "snow" ? 2
+    // Tracks in lying snow or mud last, until the next fall or shower.
+    : s.area.outdoor && ((s.ground?.snowCm ?? 0) >= 2 || (s.ground?.wetMm ?? 0) >= 4) ? WILDLIFE_RULES.signHours * 3 : WILDLIFE_RULES.signHours;
 }
 export function pruneWildlifeSigns(s: AreaState, now: number): void {
   s.wildlifeSigns = s.wildlifeSigns.filter(sign => now - sign.at <= signHours(s) * HOUR && sign.at <= now).slice(-WILDLIFE_RULES.maxSigns);

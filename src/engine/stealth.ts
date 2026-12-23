@@ -1,7 +1,7 @@
 /** Concealment is observer-specific. Detection rolls are remembered, not rerolled by 'look'. */
 import { gearBonus } from "./carry";
 import { MINUTE } from "./config";
-import { lightHere } from "./interact";
+import { conditions, exposure } from "./conditions";
 import { practice, skillLevel } from "./progression";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
@@ -39,7 +39,7 @@ export function beginConcealment(s: AreaState, e: Entity, mode: "hiding" | "snea
   s.touch(e);
 }
 
-/** Sight and hearing both oppose stealth. Darkness only hinders sight, not hearing. */
+/** Sight and hearing both oppose stealth. The hour and the weather hinder one, the other or both (conditions.ts). */
 export function detect(s: AreaState, observer: Entity, target: Entity, now: number, out: Out, sense?: "perception" | "hearing"): boolean {
   if (!concealed(s, target, now) || observer.id === target.id) return true;
   if (!isAwake(observer, now) || observer.conditions?.resting === "sleep" || observer.conditions?.bound || observer.loc.area !== s.area.id) return false;
@@ -49,8 +49,9 @@ export function detect(s: AreaState, observer: Entity, target: Entity, now: numb
   if (previous && now - previous.at < s.config.stealth.detectionSeconds * 1000) return false;
   const wits = mod((observer.stats?.wits ?? 10) + statusMod(observer, "wits", now));
   const alert = observer.attrs?.target === target.id ? 5 : 0;
-  const sight = sense === "hearing" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "perception") + alert - (lightHere(s, now) ? 0 : 5);
-  const sound = sense === "perception" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "hearing") + alert - (c.mode === "hiding" ? 3 : 0);
+  const seen = exposure(s, target, c.mode, now);
+  const sight = sense === "hearing" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "perception") + alert + seen.sight;
+  const sound = sense === "perception" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "hearing") + alert - (c.mode === "hiding" ? 3 : 0) + seen.sound;
   const spotted = Math.max(sight, sound) >= c.score;
   // Bound per-attempt memory even in crowded areas; existing detections are retained preferentially.
   if (Object.keys(c.observers).length >= 64 && !previous) {
@@ -78,5 +79,6 @@ export function checkObservers(s: AreaState, actor: Entity, now: number, out: Ou
     }
   }
   if (observers.length) practice(s, actor, "stealth", now, out, hiddenFromAny);
-  out.to(actor.id, observers.length ? hiddenFromAny ? "You remain concealed from some nearby observers. Stay quiet." : "The nearby observers know where you are." : "You settle into concealment. Nobody nearby is watching.");
+  const cover = observers.length && hiddenFromAny ? conditions(s, now).cover : undefined;
+  out.to(actor.id, observers.length ? hiddenFromAny ? `${cover ? `${cover} ` : ""}You remain concealed from some nearby observers. Stay quiet.` : "The nearby observers know where you are." : "You settle into concealment. Nobody nearby is watching.");
 }

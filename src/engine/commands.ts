@@ -1,6 +1,7 @@
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
+import { conditions } from "./conditions";
 import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
@@ -60,6 +61,7 @@ import { storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
 import { baseCommand, cacheHiddenFrom, claimStash, forceStash, stashLine, stashLock, unclaimStash } from "./bases";
+import { floodShut, floodText, flooded, footing, groundLine } from "./ground";
 import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
@@ -180,8 +182,10 @@ export function describeRoom(s: AreaState, me: Entity, now: number): string {
     if (burning) lines.push(burning.startsWith("⟦") ? burning : mk("desc", burning));
     const written = writingNote(s);
     if (written) lines.push(mk("desc", written));
-  }
+  } else for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note)); // no light needed for that
   if (a.outdoor && s.weather) lines.push(mk("weather", weatherLine(s)));
+  const lying = groundLine(s);
+  if (lying) lines.push(mk("weather", lying));
   const exits = knownExits(s, me).map((x) => {
     const where = s.neighbourNames[x.to];
     const notes = exitNotes(s, me, x);
@@ -280,7 +284,7 @@ function waysTo(s: AreaState, me: Entity, command: string): string {
 /** What the player should know about a way out before taking it. */
 function exitNotes(s: AreaState, me: Entity, x: Exit): string {
   return [
-    x.opensWhen && !exitOpen(s, x, me) ? "shut" : "",
+    floodShut(s, x) ? "flooded" : x.opensWhen && !exitOpen(s, x, me) ? "shut" : flooded(s, x) ? "under water" : "",
     x.needsPeople ? `needs ${x.needsPeople} people` : "",
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
@@ -358,7 +362,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   const dir = exit.dir;
   const down = blockedBy(me, "move", now);
   if (down) return say(`You can't go anywhere while ${down.name}. ${down.endedBy?.length ? `('${down.endedBy[0]}' first)` : ""}`.trim(), me);
-  if (exit.opensWhen && !exitOpen(s, exit, me)) return closedExit(s, me, exit);
+  if (!exitOpen(s, exit, me)) return closedExit(s, me, exit);
   const bar = barrierOn(s, exit);
   if (bar && !mayPass(s, me, bar.b)) {
     if (inFight(s, me, now)) return say(`${bar.b.door ? "A locked door" : "A barricade"} blocks the way ${dir}. No time to break it down now!`, me);
@@ -430,6 +434,10 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     if (p !== me) reveal(s, p);
     spendEnergy(s, p, stepEnergy(s, p, exit), out);
+    if (flooded(s, exit)) {
+      out.to(p.id, `There's no other way back, so you go through it: chest-deep, holding on to anything that's holding on. ${capitalize(exit.water!.name)} lets go of you on the far side.`);
+      if (p.statuses?.warm) delete p.statuses.warm;
+    }
     if (exit.overland && p.needs) {
       const o = s.config.overland;
       const h = roadHours(s, p, exit);
@@ -460,7 +468,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
 
 /** What one step costs, on foot or by bike. */
 function stepEnergy(s: AreaState, p: Entity, x: Exit): number {
-  return (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * (ridesTo(s, p, x) ? BIKES.effort : 1);
+  return (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * (ridesTo(s, p, x) ? BIKES.effort : 1) * footing(s) + (flooded(s, x) ? s.config.ground.fordEnergy : 0);
 }
 /** Hours on a long road, on foot or by bike. */
 function roadHours(s: AreaState, p: Entity, x: Exit): number {
@@ -492,7 +500,7 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
 }
 
 /** Called by the host after a player (or NPC) has been placed in this area. */
-export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown", by?: string): Out {
+export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string): Out {
   const out = new Out();
   const e = s.get(id);
   if (!e) return out;
@@ -503,6 +511,11 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     checkObservers(s, e, now, out);
   } else reveal(s, e);
   const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
+  if (how === "fallen") {
+    // Down with the floor they were on. Things land without comment: there's enough to look at.
+    if (e.kind !== "item" && isAlive(e) && !(e.kind === "player" && !e.player?.online)) out.room(`${capitalize(e.name)} comes down with the floor from upstairs.`, e.id);
+    return out;
+  }
   if (how === "thrown") {
     out.room(`${capitalize(e.name)} comes flying in${from} and clatters to the ground.`);
     return out;
@@ -526,7 +539,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
 const flee: Handler = (s, me, _a, ctx) => {
   const down = blockedBy(me, "flee", ctx.now);
   if (down) return say(`You can't run while ${down.name}! ${down.endedBy?.length ? `'${down.endedBy[0]}' first.` : ""}`.trim(), me);
-  const exits = s.area.exits.filter((x) => !x.needsPeople);
+  const exits = s.area.exits.filter((x) => !x.needsPeople && !floodShut(s, x));
   const exit = s.rng.pick(exits);
   if (!exit) return say("There's nowhere to run!", me);
   const d20 = s.rng.die(20);
@@ -607,7 +620,7 @@ function lookDir(s: AreaState, me: Entity, d: Direction): string {
   const lines: string[] = [];
   const view = v[d] ?? (where ? v[where.toLowerCase()] ?? v[where.toLowerCase().replace(/^the /, "")] : undefined);
   if (view) lines.push(view);
-  if (x) lines.push(`${mk("dir", capitalize(d))}: ${where ?? "somewhere"}${x.desc ? `, ${x.desc}` : ""}.${x.opensWhen && !exitOpen(s, x, me) ? ` ${x.closedMsg ?? "It's shut."}` : ""}`);
+  if (x) lines.push(`${mk("dir", capitalize(d))}: ${where ?? "somewhere"}${x.desc ? `, ${x.desc}` : ""}.${floodShut(s, x) ? ` ${floodText(s, x)}` : x.opensWhen && !exitOpen(s, x, me) ? ` ${x.closedMsg ?? "It's shut."}` : ""}`);
   if (!lines.length) {
     if (d === "up") return s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "A ceiling. Nothing much up there.";
     if (d === "down") return lookGround(s, me);
@@ -619,7 +632,7 @@ function lookDir(s: AreaState, me: Entity, d: Direction): string {
 function lookGround(s: AreaState, me: Entity): string {
   const items = visible(s, me).filter((e) => e.kind === "item");
   const v = s.area.views?.ground;
-  return [v ?? (s.area.outdoor ? "Cracked ground, weeds and grit." : "A floor that hasn't seen a broom in years."),
+  return [groundLine(s) ?? v ?? (s.area.outdoor ? "Cracked ground, weeds and grit." : "A floor that hasn't seen a broom in years."),
     items.length ? `On the ground: ${stackLabels(items.map(itemLabel)).join(", ")}.` : ""].filter(Boolean).join("\n");
 }
 
@@ -667,6 +680,7 @@ const look: Handler = (s, me, args, ctx) => {
   if (/^(sky|clouds?|weather|heavens|stars|sun|moon)$/.test(bare)) {
     return say(s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "You're indoors: a ceiling, and the weather muffled beyond it.", me);
   }
+  if (/^(snow|ice|puddles?|mud|flood|floodwater|high water)$/.test(bare) && groundLine(s) && !s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) && !findScenery(s, bare)) return say(groundLine(s)!, me);
   if (/^(ground|floor|dirt|earth|feet|my feet)$/.test(bare)) return say(lookGround(s, me), me);
   if (/^(me|myself|self)$/.test(bare)) return COMMANDS.score!(s, me, "", ctx, "score");
   if (!lightHere(s)) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
@@ -1149,7 +1163,7 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
     const available = live.filter(({ i }) => wildlifeSlots(s, i, now) > 0);
     if (!available.length) return out.to(me.id, "You find signs, but the animals are out of reach or already nearby. Try 'tracks', 'scan', or following a trail to another area.");
     const help = s.groupmatesHere(me).length;
-    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help + Math.max(0, ...carriedBy(s, me).map((i) => Number(i.attrs?.huntBonus ?? 0))) < s.config.hunting.trackDc) {
+    if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + help + Math.max(0, ...carriedBy(s, me).map((i) => Number(i.attrs?.huntBonus ?? 0))) + conditions(s, now).track < s.config.hunting.trackDc) {
       practice(s, me, "survival", now, out, false);
       return out.to(me.id, `You follow tracks for a while${help ? " with your group" : ""}, but lose them. Try again.`);
     }
@@ -1382,7 +1396,7 @@ const fish: Handler = (s, me, _a, { now }) => {
   spendEnergy(s, me, cfg.energyCost, out);
   const line = findWith(carriedBy(s, me), "fishing");
   out.room(`${me.name} casts a line into the water.`, me.id);
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) < cfg.dc) {
+  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
     practice(s, me, "survival", now, out, false);
     return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
   }
@@ -3082,7 +3096,7 @@ const craft: Handler = (s, me, args, { now }) => {
 const weather: Handler = (s, me) => {
   if (!s.area.outdoor) return say("You're indoors. Through the cracks you can hear the weather outside.", me);
   if (!s.weather) return say("Hard to tell what the sky is doing.", me);
-  return say(`${weatherLine(s)}\n(source: ${s.weather.source === "open-meteo" ? "real-world weather by Open-Meteo.com" : "procedural"})`, me);
+  return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}\n(source: ${s.weather.source === "open-meteo" ? "real-world weather by Open-Meteo.com" : "procedural"})`, me);
 };
 
 const time: Handler = (s, me, _a, { now }) => {

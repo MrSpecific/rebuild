@@ -9,8 +9,9 @@
  * - 'search for wood', 'find water', 'chop wood', 'look for a lighter': aim at one thing.
  *
  * The roll: d20 + wits + 1 per groupmate here + familiarity with the place (up to +3) + bonuses,
- * against easy 6 / medium 13 / hard 18. Dark places need a light (or take -4).
+ * against easy 6 / medium 13 / hard 18. Darkness, weather and lying snow count against it (conditions.ts).
  */
+import { conditions } from "./conditions";
 import { spotCaches } from "./bases";
 import { gearBonus } from "./carry";
 import { HOUR } from "./config";
@@ -183,7 +184,7 @@ function bump(s: AreaState, me: Entity): void {
 
 function roll(s: AreaState, me: Entity, bonus: number, now: number): number {
   const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
-  return s.rng.die(20) + experience + skillBonus(s, me, "survival") + statusMod(me, "search", now) + gearBonus(s, me, "search") + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + (lightHere(s, now) ? 0 : -4);
+  return s.rng.die(20) + experience + skillBonus(s, me, "survival") + statusMod(me, "search", now) + gearBonus(s, me, "search") + mod(me.stats?.wits ?? 10) + s.groupmatesHere(me).length + familiarity(me, s.area.id) + bonus + conditions(s, now).search;
 }
 
 function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out, how: string): Entity {
@@ -202,7 +203,7 @@ export function spotFind(s: AreaState, me: Entity, now: number): Entity | undefi
   if (!lightHere(s, now)) return;
   const tables = findsOf(s.area);
   const experience = Math.min(s.config.loot.maxSearchBonus, Math.max(0, playerLevel(s, me) - 1) * s.config.loot.searchBonusPerLevel);
-  const result = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "perception") + experience;
+  const result = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "perception") + experience + conditions(s, now).search;
   const tier = TIERS.find(t => result >= DC[t] && tables[t].length && left(s, `tier:${t}`, now) >= 1);
   if (!tier) return;
   const template = s.rng.pick(tables[tier])!;
@@ -221,7 +222,8 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
   const a = s.area;
   const help = s.groupmatesHere(me).length;
   bump(s, me);
-  const dark = !lightHere(s, now) ? " (It's dark: a light would help.)" : "";
+  const why = conditions(s, now).why;
+  const dark = why ? ` ${why}` : "";
   const careful = opts.careful ? 5 : 0;
   const rolls = opts.careful ? 2 : 1;
 
@@ -254,8 +256,10 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     }
     // Hardest first: a good roll gets the better thing.
     const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
+    // Water's easy to come by when it's falling out of the sky, or lying about frozen.
+    const wetFind = opts.target.kind === "resource" && opts.target.id === "water" && a.outdoor && (/rain|storm|drizzle|snow/.test(s.weather?.condition ?? "") || (s.ground?.snowCm ?? 0) >= 3 || (s.ground?.wetMm ?? 0) >= 4);
     let best = -99;
-    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB, now));
+    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB + (wetFind ? 6 : 0), now));
     let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
     if (hit && opts.target.kind === "resource" && (opts.target.id === "food" || opts.target.id === "medicine")) {
       const tier = hit.tier;

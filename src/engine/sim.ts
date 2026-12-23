@@ -5,6 +5,7 @@
 // week is resolved in one step: hunger climbs, starvation sets in, it dies,
 // its corpse rots to bones.
 
+import { settleRuin } from "./ruins";
 import { t } from "./markup";
 import { dayCycle } from "./daylight";
 import { HOUR, MINUTE } from "./config";
@@ -240,6 +241,7 @@ function spawnedFrom(state: AreaState, key: string): Entity[] {
 }
 
 export function respawn(state: AreaState, now: number, out: Out): void {
+  if (state.fire) return; // nobody walks into that
   const spawns = state.area.spawns ?? [];
   spawns.forEach((s, i) => {
     const key = `${state.area.id}:${i}`;
@@ -294,6 +296,7 @@ export function advance(state: AreaState, now: number): Out {
     advanceEntity(state, e, now, out);
   }
   advanceFire(state, now, out);
+  settleRuin(state, now, out);
   advanceStructures(state, now, out);
   advanceGear(state, now, out);
   respawn(state, now, out);

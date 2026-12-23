@@ -12,6 +12,7 @@
  *
  * Aggressive people can be talked down: explain yourself, pay, or stare them out (PARLEY).
  */
+import { ruinsNear } from "./ruins";
 import { HOUR, MINUTE } from "./config";
 import { CHARACTERS } from "./characters";
 import { TEMPLATES, wouldDo } from "./content";
@@ -144,6 +145,8 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
   }
   if (s.fire && s.fire.until > now) out.push("Have you not noticed? The place is on fire.");
   else if (s.burntAt !== undefined && now - s.burntAt < 7 * 24 * HOUR) out.push("There was a fire through here not long ago. You can still smell it.");
+  const lost = ruinsNear(s)[0];
+  if (lost) out.push(`${capitalize(lost.b.name)}${lost.b.at ? ` over at ${lost.b.at}` : ""} burned right down. ${lost.ruin.by ? `They're saying it was ${lost.ruin.by}.` : "Nobody knows who left a fire going."}`);
   if (s.worldFlags.camp_pump_oiled) out.push("Someone oiled the pump over at Camp Square. You can hear it running from the road.");
   if (s.worldFlags.chapel_bell_repaired) out.push("The chapel bell's ringing again. I stood and listened to the whole thing.");
   (s.area.spawns ?? []).forEach((sp, i) => {
@@ -153,6 +156,8 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
   out.push(...rumours(s));
   const trouble = troubleNear(s);
   if (trouble) out.push(`Word is there's trouble at ${trouble}.`);
+  if ((s.ground?.stream ?? 0) >= 1) out.push("The creeks are up. If your way crosses water, find another, or wait.");
+  if ((s.ground?.snowCm ?? 0) >= s.config.ground.deepSnowCm) out.push("You feel every mile in this snow. I'm going nowhere till it thaws.");
   if (/storm|thunder|snow/i.test(s.weather?.condition ?? "")) out.push("Only this weather. It'll keep the sensible ones indoors.");
   return out;
 }

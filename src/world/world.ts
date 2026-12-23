@@ -2,6 +2,7 @@
 // live here and in the adjacent world modules. Regions generated from real map
 // data (npm run world:import) can be added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
 
+import { withCrossings } from "./crossings";
 import { CEDAR_VALE_AREAS, CEDAR_VALE_ZONE, CEDAR_VALE_PLACES, withCedarValeEntrance } from "./cedar-vale";
 import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-encounters";
 import { additionalNpcSpawns } from "../engine/npc-expansion";
@@ -892,6 +893,7 @@ for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE,
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 
+withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 // The hub of each region is where new players land.

@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { conditions } from "./conditions";
 import { grantXp, practice, skillBonus } from "./progression";
 import { canSee, concealed, detect, reveal } from "./stealth";
 export { grantXp, levelFor } from "./progression";
@@ -229,8 +230,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const assisters = assistersOf(state, target, attacker, now);
   const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
-  let rangedPenalty = 0;
-  if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty = cfg.weather.stormRangedPenalty;
+  // You can't hit what you can hardly see, unless it's right in front of you.
+  let rangedPenalty = ranged && band !== "close" ? -conditions(state, now).shot : 0;
+  if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty += cfg.weather.stormRangedPenalty;
 
   const d20 = state.rng.die(20);
   const surprise = concealed(state, attacker, now) && !canSee(state, target, attacker, now) ? cfg.stealth.surpriseBonus : 0;
@@ -521,7 +523,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
       // Mood matters: a cheerful raider might let you pass; a furious one won't.
       const mood = npc.npc.mind?.mood ?? 0;
       const need = cfg.combat.npcAggroRoll + (mood > 40 ? 4 : mood < -40 ? -3 : 0);
-      if (players.length && state.rng.die(20) >= need) target = state.rng.pick(players);
+      if (players.length && state.rng.die(20) + Math.min(0, conditions(state, now).sight) / 2 >= need) target = state.rng.pick(players);
     }
   }
   if (!target) return out;

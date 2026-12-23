@@ -21,6 +21,7 @@
  *   base:room:<room>     which base a room belongs to
  *   base:of:<name>       a player's own base;  base:group:<party id>  a party's base
  */
+import { conditions } from "./conditions";
 import { MAX_BOOKMARKS, bookmarksOf } from "./bookmarks";
 import { TEMPLATES } from "./content";
 import { toolsFor } from "./interact";
@@ -154,7 +155,7 @@ export function cacheHiddenFrom(_s: AreaState, viewer: Entity, e: Entity): boole
 export function spotCaches(s: AreaState, me: Entity, careful: boolean): Out {
   const out = new Out();
   for (const c of s.here().filter((e) => cacheHiddenFrom(s, me, e))) {
-    const roll = s.rng.die(20) + mod(me.stats?.wits ?? 10) + (careful ? 5 : 0);
+    const roll = s.rng.die(20) + mod(me.stats?.wits ?? 10) + (careful ? 5 : 0) + conditions(s, s.now).search;
     if (roll < BASES.cacheDc) continue;
     ((c.attrs!.foundBy ??= []) as string[]).push(me.name.toLowerCase());
     s.touch(c);

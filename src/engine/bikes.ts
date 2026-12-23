@@ -4,6 +4,7 @@
  * outside, where anybody can ride off on it. Tyres go flat, sooner on broken glass, and a flat
  * bike is just something heavy until someone fits a new inner tube.
  */
+import { flooded } from "./ground";
 import type { AreaState, Out } from "./state";
 import type { Entity, Exit } from "./types";
 
@@ -32,6 +33,8 @@ export function bikeGoes(x: Exit): boolean {
 
 /** Rides this way: a sound bike, a way it can go, and out of doors. */
 export function ridesTo(s: AreaState, p: Entity, x: Exit): boolean {
+  // Nobody rides through deep snow, or a river.
+  if ((s.ground?.snowCm ?? 0) >= s.config.ground.deepSnowCm || flooded(s, x)) return false;
   return s.area.outdoor && bikeGoes(x) && !!soundBike(s, p);
 }
 

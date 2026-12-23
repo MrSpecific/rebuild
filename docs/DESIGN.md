@@ -919,6 +919,9 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
   a cold look if hostile), at most once per 45 game minutes each. `say hello/thanks/bye/how are you` gets
   an answer from whoever you name, or the friendliest person here.
 
+Lasting weather, floods, fires that take buildings, and what weather and the hour do to
+searching and hiding: docs/WEATHER-AND-FIRE.md.
+
 ## 12. The game master contract
 
 The engine is a complete game without the GM. Anything the parser does not

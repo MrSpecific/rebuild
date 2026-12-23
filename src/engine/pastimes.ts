@@ -46,10 +46,12 @@ export function pastime(s: AreaState, me: Entity, raw: string, now: number, real
   if (/^(?:skip|skim|skip some|skim some) (?:a |some )?(?:stones?|rocks?|pebbles?)(?:\s+(?:on|across|over|in)\s+.+)?$/i.test(line)) return go(() => skipStone(s, me, now));
   if (!s.area.outdoor) return undefined;
   const sky = s.weather?.condition;
+  // Lying snow does as well as falling snow.
+  const snowy = (s.ground?.snowCm ?? 0) >= 3 ? "snow" : sky;
   if (/^(?:catch|collect|gather) (?:some |the )?(?:rain|rain ?water)$/i.test(line)) return go(() => catchRain(s, me, now, sky));
   const ball = /^(?:throw|chuck|lob|hurl) (?:a )?snowballs?(?: at)?\s+(.+)$/i.exec(line);
-  if (ball) return go(() => snowball(s, me, ball[1]!, now, sky));
-  if (/^(?:build|make) (?:a )?snow ?(?:man|woman|person)$/i.test(line)) return go(() => snowman(s, me, now, sky));
+  if (ball) return go(() => snowball(s, me, ball[1]!, now, snowy));
+  if (/^(?:build|make) (?:a )?snow ?(?:man|woman|person)$/i.test(line)) return go(() => snowman(s, me, now, snowy));
   if (/^(?:kick|smash|destroy|knock over|knock down) (?:the )?snow ?(?:man|woman|person)$/i.test(line)) {
     if (!traceOf(s, "snow", "man", now)) return undefined;
     return go(() => {

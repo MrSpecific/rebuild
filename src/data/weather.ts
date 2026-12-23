@@ -12,9 +12,11 @@
 //   (https://open-meteo.com/) somewhere players can see it (e.g. a `credits` command).
 // - Endpoint: GET https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..
 //   &current=temperature_2m,weather_code,wind_speed_10m
+//   &hourly=temperature_2m,precipitation,snowfall&past_days=13 (what the ground remembers)
 //   Response: { current: { time, interval, temperature_2m (°C), weather_code (WMO),
 //   wind_speed_10m (km/h by default) } }.
 
+import type { SkyHour } from "../engine/ground";
 import type { Coordinates, WeatherReport } from "../engine/types";
 
 export const OPEN_METEO_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)";
@@ -78,6 +80,9 @@ function regionLat(region: string): number | undefined {
 
 // ---------- procedural weather ----------
 
+/** Places whose weather isn't what their latitude would suggest. Portland's winters are wet and mild. */
+const CLIMATE: Record<string, { mean: number; swing: number }> = { pdx: { mean: 12, swing: 8.5 } };
+
 /**
  * Deterministic weather for a region at a real-world time. Values change smoothly
  * from hour to hour, temperatures follow the season (northern hemisphere unless the
@@ -93,8 +98,8 @@ export function proceduralWeather(region: string, realMs: number): WeatherReport
   let season = -Math.cos((2 * Math.PI * (dayOfYear - 15)) / 365.25); // -1 winter .. 1 summer
   if (southern) season = -season;
   const absLat = lat === undefined ? 45 : Math.abs(lat);
-  const meanTemp = 26 - absLat * 0.35; // ~10 °C at 45°, ~26 °C at the equator
-  const swing = Math.min(18, 2 + absLat * 0.25); // seasonal amplitude
+  const meanTemp = CLIMATE[region]?.mean ?? 26 - absLat * 0.35; // ~10 °C at 45°, ~26 °C at the equator
+  const swing = CLIMATE[region]?.swing ?? Math.min(18, 2 + absLat * 0.25); // seasonal amplitude
 
   const hours = realMs / HOUR_MS;
   const hourOfDay = date.getUTCHours() + date.getUTCMinutes() / 60;
@@ -104,7 +109,9 @@ export function proceduralWeather(region: string, realMs: number): WeatherReport
   const diurnal = -Math.cos((2 * Math.PI * (localHour - 3)) / 24); // coldest ~3am, warmest ~3pm
 
   const tempNoise = (smoothNoise(`${region}:t`, hours / 3) - 0.5) * 8; // ±4 °C, 3-hour scale
-  const wet = smoothNoise(`${region}:w`, hours / 6); // 0..1, 6-hour scale
+  // Showers come and go over hours, inside wet and dry spells that last for days.
+  const spell = (smoothNoise(`${region}:s`, hours / 72) - 0.6) * 0.6;
+  const wet = Math.max(0, Math.min(1, smoothNoise(`${region}:w`, hours / 6) + spell)); // 0..1, 6-hour scale
   const windBase = smoothNoise(`${region}:v`, hours / 2);
 
   let tempC = meanTemp + swing * season + 4 * diurnal + tempNoise;
@@ -128,7 +135,29 @@ export function proceduralWeather(region: string, realMs: number): WeatherReport
   if (condition === "fog") windKph = Math.min(windKph, 6);
   if (tempC >= 35) condition = "heatwave";
 
-  return { condition, tempC, windKph: Math.round(windKph), source: "procedural" };
+  // From a spit of drizzle to a downpour.
+  const mm = wet < 0.64 ? 0 : Math.round((0.2 + 8 * ((wet - 0.64) / 0.36) ** 1.5) * 10) / 10;
+  return { condition, tempC, windKph: Math.round(windKph), mm, source: "procedural" };
+}
+
+/** How far back the ground remembers. */
+export const HISTORY_DAYS = 14;
+
+let made = new Map<string, SkyHour[]>();
+/** The last two weeks' weather, hour by hour, oldest first: the same for every room under this sky. */
+export function proceduralHistory(region: string, realMs: number, days = HISTORY_DAYS): SkyHour[] {
+  const end = Math.floor(realMs / HOUR_MS);
+  const key = `${region}|${end}|${days}`;
+  const have = made.get(key);
+  if (have) return have;
+  const out: SkyHour[] = [];
+  for (let h = end - days * 24 + 1; h <= end; h++) {
+    const w = proceduralWeather(region, h * HOUR_MS);
+    out.push({ tempC: w.tempC, mm: w.mm ?? 0, snow: w.condition === "snow" });
+  }
+  if (made.size > 20) made = new Map();
+  made.set(key, out);
+  return out;
 }
 
 // ---------- Open-Meteo ----------
@@ -161,6 +190,8 @@ interface CacheEntry {
   at: number;
   /** Last good real-world report, if any. */
   report?: WeatherReport;
+  /** The hours before it, oldest first. */
+  hours?: SkyHour[];
   /** When `report` was fetched. */
   reportAt?: number;
   /** Set when the last fetch failed; we wait `failTtlMs` before trying again. */
@@ -202,8 +233,13 @@ export class OpenMeteoWeather {
 
   /** Current weather for a region. Never throws: falls back to procedural weather. */
   async get(region: string, coords: Coordinates | undefined, realMs: number): Promise<WeatherReport> {
+    return (await this.sky(region, coords, realMs)).report;
+  }
+
+  /** The weather now and the hours that led up to it. Without real history, there is none to go on. */
+  async sky(region: string, coords: Coordinates | undefined, realMs: number): Promise<{ report: WeatherReport; hours?: SkyHour[] }> {
     if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) {
-      return proceduralWeather(region, realMs);
+      return this.madeUp(region, realMs);
     }
     // Rounded to ~1 km: better cache hits, and no precise positions leave the server.
     const lat = coords.lat.toFixed(2);
@@ -220,21 +256,22 @@ export class OpenMeteoWeather {
     if (entry) {
       const age = realMs - entry.at;
       if (age >= 0) {
-        if (!entry.failed && entry.report && age < this.ttlMs) return entry.report;
+        if (!entry.failed && entry.report && age < this.ttlMs) return { report: entry.report, hours: entry.hours };
         if (entry.failed && age < this.failTtlMs) return this.staleOr(entry, region, realMs);
       }
     }
 
     try {
-      const report = await this.fetchReport(lat, lon);
-      await this.safePut(key, { at: realMs, report, reportAt: realMs });
-      return report;
+      const { report, hours } = await this.fetchReport(lat, lon, realMs);
+      await this.safePut(key, { at: realMs, report, hours, reportAt: realMs });
+      return { report, hours };
     } catch {
       // Remember the failure so we do not hammer the API (or wait on timeouts) every call.
       const failed: CacheEntry = {
         at: realMs,
         failed: true,
         report: entry?.report,
+        hours: entry?.hours,
         reportAt: entry?.report ? (entry.reportAt ?? entry.at) : undefined,
       };
       await this.safePut(key, failed);
@@ -243,11 +280,15 @@ export class OpenMeteoWeather {
   }
 
   /** Recent real data if we have it, otherwise procedural. */
-  private staleOr(entry: CacheEntry, region: string, realMs: number): WeatherReport {
+  private staleOr(entry: CacheEntry, region: string, realMs: number): { report: WeatherReport; hours?: SkyHour[] } {
     if (entry.report && entry.reportAt !== undefined && realMs - entry.reportAt < this.maxStaleMs) {
-      return entry.report;
+      return { report: entry.report, hours: entry.hours };
     }
-    return proceduralWeather(region, realMs);
+    return this.madeUp(region, realMs);
+  }
+
+  private madeUp(region: string, realMs: number): { report: WeatherReport; hours: SkyHour[] } {
+    return { report: proceduralWeather(region, realMs), hours: proceduralHistory(region, realMs) };
   }
 
   private async safePut(key: string, entry: CacheEntry): Promise<void> {
@@ -258,10 +299,11 @@ export class OpenMeteoWeather {
     }
   }
 
-  private async fetchReport(lat: string, lon: string): Promise<WeatherReport> {
+  private async fetchReport(lat: string, lon: string, realMs: number): Promise<{ report: WeatherReport; hours?: SkyHour[] }> {
     const url =
       `${this.endpoint}?latitude=${lat}&longitude=${lon}` +
-      `&current=temperature_2m,weather_code,wind_speed_10m`;
+      `&current=temperature_2m,weather_code,wind_speed_10m` +
+      `&hourly=temperature_2m,precipitation,snowfall&past_days=${HISTORY_DAYS - 1}&forecast_days=1&timeformat=unixtime`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -269,18 +311,26 @@ export class OpenMeteoWeather {
       if (!res.ok) throw new Error(`open-meteo HTTP ${res.status}`);
       const body = (await res.json()) as {
         current?: { temperature_2m?: unknown; weather_code?: unknown; wind_speed_10m?: unknown };
+        hourly?: { time?: unknown[]; temperature_2m?: unknown[]; precipitation?: unknown[]; snowfall?: unknown[] };
       };
       const cur = body?.current;
       const tempC = Number(cur?.temperature_2m);
       const code = Number(cur?.weather_code);
       const wind = Number(cur?.wind_speed_10m);
       if (!Number.isFinite(tempC) || !Number.isFinite(code)) throw new Error("open-meteo: bad response");
-      return {
+      const report: WeatherReport = {
         condition: wmoToCondition(code, tempC),
         tempC: Math.round(tempC * 10) / 10,
         windKph: Number.isFinite(wind) ? Math.round(wind) : 0,
         source: "open-meteo",
       };
+      const past = body.hourly;
+      const hours = past?.time?.flatMap((at, i): SkyHour[] => {
+        const temp = past.temperature_2m?.[i];
+        if (Number(at) * 1000 > realMs || typeof temp !== "number") return [];
+        return [{ tempC: temp, mm: Number(past.precipitation?.[i] ?? 0) || 0, snow: Number(past.snowfall?.[i] ?? 0) > 0 }];
+      });
+      return { report, hours: hours?.length ? hours : undefined };
     } finally {
       clearTimeout(timer);
     }

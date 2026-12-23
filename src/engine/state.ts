@@ -33,6 +33,8 @@ export class AreaState {
   readonly dirty = new Set<EntityId>();
   readonly removed = new Set<EntityId>();
   weather?: WeatherReport;
+  /** What the weather has left lying: snow, puddles, floods (ground.ts). Worked out by the host along with the weather, never saved. */
+  ground?: import("./ground").Ground;
   /** Current game time, supplied by the host/engine, never wall-clock time. */
   now = 12 * 3_600_000;
   dayPhase?: string;
@@ -79,9 +81,13 @@ export class AreaState {
   pools: Record<string, number> = {};
   poolsAt?: number;
   /** A fire burning through the area itself (not a campfire): until when, and how fierce (1-3). */
-  fire?: { until: number; level: number; at: number; by?: string; spread?: number };
+  fire?: { until: number; level: number; at: number; by?: string; spread?: number; /** Fiercest it has been, rooms of the building it has reached from here, and buildings it has jumped between. */ peak?: number; lit?: string[]; hops?: number };
   /** When a fire through this area burned itself out (game time): it looks scorched, and can't burn again for a while. */
   burntAt?: number;
+  /** This room's building has fallen, and what was in it has been seen to (ruins.ts). */
+  ruined?: boolean;
+  /** When that was last done. Not saved. */
+  fellAt?: number;
   /** Trades between players here, and gifts held out waiting for an answer. */
   trades: Record<string, PlayerTrade> = {};
   gifts: Gift[] = [];
@@ -102,7 +108,7 @@ export class AreaState {
     dayPhase?: string;
     spawnClock: Record<string, number>; populations: Record<string, number>; wildlifeAt?: number; initialized: boolean;
     away: Record<string, { key: string; at: number }>; scene: Record<string, string>; sceneDone: Record<string, number>;
-    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; writings?: Writing[]; ambient?: AreaState["ambient"]; trades?: Record<string, PlayerTrade>; gifts?: Gift[];
+    pools: Record<string, number>; poolsAt?: number; fire?: AreaState["fire"]; burntAt?: number; ruined?: boolean; writings?: Writing[]; ambient?: AreaState["ambient"]; trades?: Record<string, PlayerTrade>; gifts?: Gift[];
     gmPending?: GmPending[]; efforts?: Record<string, Effort>; lastOccupiedAt?: number;
   } {
     return {
@@ -111,7 +117,7 @@ export class AreaState {
       interactionClock: this.interactionClock,
       dayPhase: this.dayPhase,
       spawnClock: this.spawnClock, populations: this.populations, wildlifeAt: this.wildlifeAt, initialized: this.initialized, away: this.away,
-      scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt,
+      scene: this.scene, sceneDone: this.sceneDone, pools: this.pools, poolsAt: this.poolsAt, fire: this.fire, burntAt: this.burntAt, ruined: this.ruined,
       writings: this.writings, ambient: this.ambient, trades: this.trades, gifts: this.gifts,
       gmPending: this.gmPending, efforts: this.efforts, lastOccupiedAt: this.lastOccupiedAt,
     };
@@ -134,6 +140,7 @@ export class AreaState {
     this.poolsAt = m.poolsAt;
     this.fire = m.fire;
     this.burntAt = m.burntAt;
+    this.ruined = m.ruined;
     this.writings = m.writings ?? [];
     this.ambient = (m.ambient ?? []).slice(-8);
     this.trades = m.trades ?? {};

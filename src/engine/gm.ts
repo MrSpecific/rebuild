@@ -3,6 +3,7 @@
 // proposes structured effects; this file validates them against the rules and
 // applies the valid ones as ordinary events. The LLM never writes state directly.
 
+import { groundWords } from "./ground";
 import { traceNotes } from "./traces";
 import type { AreaState } from "./state";
 import { Out, capitalize, isAlive, isAwake } from "./state";
@@ -251,7 +252,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
       }),
       recent: recent.slice(-20),
       history: history.length ? history.map((e) => `${ago(now - e.at)}: ${e.text}`) : undefined,
-      weather: state.weather?.condition,
+      weather: [state.weather?.condition, ...groundWords(state.ground)].filter(Boolean).join(", ") || undefined,
       time: dayCycle(now).phase,
     },
   };

@@ -47,6 +47,8 @@ export interface Exit {
   opensWhen?: string;
   /** Said when someone tries a closed exit. */
   closedMsg?: string;
+  /** Crosses water that can flood and close it (src/world/crossings.ts, ground.ts). lastWay: the only way back, so it never quite closes. */
+  water?: { kind: "stream" | "river"; name: string; lastWay?: boolean };
 }
 
 export interface Spawner {
@@ -676,8 +678,10 @@ export interface Transfer {
   to: AreaId;
   dir?: Direction;
   /** How a non-player arrives: dragged in by someone, or thrown. */
-  how?: "dragged" | "thrown";
+  how?: "dragged" | "thrown" | "fallen";
   by?: string;
+  /** A player who isn't connected: they wake up there, rather than being online there now. */
+  asleep?: boolean;
 }
 
 /**
@@ -697,9 +701,9 @@ export type HostRequest =
   | { type: "flag"; key: string; value: string | number | boolean; areas: AreaId[] }
   | { type: "news"; player: string }
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
-  | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string }
+  | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string; /** Buildings it has jumped between already. */ hops?: number }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse"; from: AreaId; areas: AreaId[] }
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
@@ -724,6 +728,8 @@ export interface WeatherReport {
   condition: "clear" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow" | "heatwave";
   tempC: number;
   windKph: number;
+  /** Rain or snow falling, in millimetres of water an hour, when known. */
+  mm?: number;
   /** Where the data came from: "procedural" or "open-meteo". */
   source: string;
 }

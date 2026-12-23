@@ -5,9 +5,10 @@
 
 import { lookoutReport, spottedAreas } from "../engine/vantage";
 import { DurableObject } from "cloudflare:workers";
-import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
+import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
+import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, visitedAreas, welcome } from "../engine/engine";
-import { startAreaFire } from "../engine/fire";
+import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
@@ -18,7 +19,7 @@ import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
 import { AreaState, minutesUntilWake } from "../engine/state";
-import type { Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
+import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
 import { heardFromAfar, seenFromAfar } from "../engine/affordances";
 import { hearNoise } from "../engine/noise";
@@ -28,9 +29,12 @@ import { isBuildCommand, parseBuild } from "../world/build-commands";
 import type { BuildOp } from "../world/builder";
 import { PLACE_KINDS, placeOf } from "../world/atlas";
 import { setPlaceInfo } from "../engine/bases";
+import { asItIs, isGone, setBuildings } from "../engine/ruins";
+import { allBuildings, buildingOf, buildingsBeside } from "../world/burnable";
 
 // Routes to bookmarks need the whole map; bases need to know how big their place may grow.
 setWorldLookup(getArea);
+setBuildings(buildingOf, buildingsBeside, allBuildings);
 setPlaceInfo((room) => {
   const place = placeOf(room);
   return place ? { rooms: place.rooms.length, maxRooms: PLACE_KINDS[place.kind].maxRooms, label: PLACE_KINDS[place.kind].label } : undefined;
@@ -125,9 +129,20 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const def = getArea(s.area.id);
     if (!def) return;
-    s.area = dressed(def, s.worldFlags);
-    s.neighbourNames = neighbourNames(def);
+    s.area = this.asNow(def);
+    s.neighbourNames = this.neighbours();
     s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
+  }
+
+  /** A room as world plots and fires have left it. */
+  private asNow(def: AreaDef): AreaDef {
+    const s = this.state!;
+    return dressed(asItIs(def, s.worldFlags, gameNow(s.config)), s.worldFlags);
+  }
+
+  private neighbours(): Record<string, string> {
+    const s = this.state!;
+    return Object.fromEntries(s.area.exits.flatMap((x) => { const n = getArea(x.to); return n ? [[x.to, asItIs(n, s.worldFlags, gameNow(s.config)).name]] : []; }));
   }
 
   /** Another area built something that touches this room: reload now. */
@@ -141,15 +156,6 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const now = Date.now();
     await this.syncBuilds(force);
-    if (force || now - this.weatherAt > WEATHER_REFRESH_MS) {
-      this.weatherAt = now;
-      if (this.env.WEATHER === "open-meteo" && s.area.coords) {
-        weatherSource ??= new OpenMeteoWeather({ fetch: (u, i) => fetch(u, i) });
-        s.weather = await weatherSource.get(s.area.region, s.area.coords, now);
-      } else {
-        s.weather = proceduralWeather(s.area.region, now);
-      }
-    }
     if (force || now - this.flagsAt > FLAGS_REFRESH_MS) {
       this.flagsAt = now;
       try {
@@ -158,14 +164,42 @@ export class AreaDO extends DurableObject<Env> {
         console.warn("world flags unavailable", err);
       }
     }
+    if (force || now - this.weatherAt > WEATHER_REFRESH_MS) {
+      this.weatherAt = now;
+      await this.newWeather(now);
+    }
+  }
+
+  /** The sky as it is now, and what the last two weeks of it have left on the ground (src/engine/ground.ts). */
+  private async newWeather(now: number): Promise<void> {
+    const s = this.state!;
+    let report: AreaState["weather"], hours: SkyHour[] | undefined;
+    const pretend = pretendSky(s.worldFlags, s.area.region);
+    if (pretend) {
+      report = PRETEND[pretend.kind].report;
+      hours = [...proceduralHistory(s.area.region, now), ...Array<SkyHour>(pretend.hours).fill(PRETEND[pretend.kind].hour)];
+    } else if (this.env.WEATHER === "open-meteo" && s.area.coords) {
+      weatherSource ??= new OpenMeteoWeather({ fetch: (u, i) => fetch(u, i) });
+      ({ report, hours } = await weatherSource.sky(s.area.region, s.area.coords, now));
+    } else {
+      report = proceduralWeather(s.area.region, now);
+      hours = proceduralHistory(s.area.region, now);
+    }
+    const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
+    const socks = this.sockets();
+    for (const m of news.messages) for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
   }
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */
   private setFlags(flags: AreaState["worldFlags"]): void {
     const s = this.state!;
+    const sky = skyFlag(s.area.region);
+    if (s.worldFlags[sky] !== flags[sky]) this.weatherAt = 0;
     s.worldFlags = flags;
     const def = getArea(s.area.id);
-    if (def) s.area = dressed(def, flags);
+    if (!def) return;
+    s.area = this.asNow(def);
+    s.neighbourNames = this.neighbours();
   }
 
   private save(events: GameEvent[] = []): void {
@@ -251,7 +285,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const zone = ZONES.find((z) => z.id === s.area.zone);
     if (!zone) return;
-    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)), spottedAreas(s.get(playerId)));
+    const view = mapView(allAreas().filter((a) => a.zone === zone.id && !isGone(s.worldFlags, a.id)).map((a) => asItIs(a, s.worldFlags, gameNow(s.config))), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)), spottedAreas(s.get(playerId)));
     view.heading = headingOf(s.get(playerId))?.area;
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
@@ -284,7 +318,7 @@ export class AreaDO extends DurableObject<Env> {
       const bundle = s.extract(t.entity);
       const name = e.player ? e.name.toLowerCase() : undefined;
       try {
-        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by);
+        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep);
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
@@ -293,7 +327,7 @@ export class AreaDO extends DurableObject<Env> {
         continue;
       }
       if (name) {
-        await worldStub(this.env).setLocation(name, t.to, true);
+        await worldStub(this.env).setLocation(name, t.to, !t.asleep);
         for (const ws of socks.get(t.entity) ?? []) {
           this.send(ws, { type: "moved" });
           ws.close(4000, "moved");
@@ -337,7 +371,7 @@ export class AreaDO extends DurableObject<Env> {
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
       case "fire":
-        await Promise.all(r.areas.map((a) => areaStub(this.env, a).ignite(a, r.level, r.from, r.by)));
+        await Promise.all(r.areas.map((a) => areaStub(this.env, a).ignite(a, r.level, r.from, r.by, r.hops)));
         break;
       case "build": {
         const res = await world.build(r.op as unknown as BuildOp, r.by === "gm" ? `gm (${r.player})` : r.by);
@@ -362,6 +396,7 @@ export class AreaDO extends DurableObject<Env> {
       }
       case "flag":
         await world.setFlag(r.key, r.value);
+        if (r.key.startsWith("ruin:") || r.key.startsWith("gutted:")) this.setFlags({ ...s.worldFlags, [r.key]: r.value });
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).setFlag(a, r.key, r.value)));
         break;
       case "mail":
@@ -457,10 +492,14 @@ export class AreaDO extends DurableObject<Env> {
   /** Keep ticking while anyone is here; sleep (and cost nothing) when empty. */
   private async schedule(): Promise<void> {
     const s = this.state!;
-    const someone = s.onlinePlayers().length > 0;
+    // A fire indoors carries on with nobody watching, only not as closely.
+    const every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
+      : s.fire && !s.area.outdoor ? 60_000
+      : !s.area.outdoor && !s.area.safe && buildingOf(s.area.id) && campfireHere(s) ? 5 * 60_000
+      : undefined;
     const current = await this.ctx.storage.getAlarm();
-    if (someone && !current) await this.ctx.storage.setAlarm(Date.now() + s.config.time.tickMs);
-    if (!someone && current) await this.ctx.storage.deleteAlarm();
+    if (every && (!current || current > Date.now() + every)) await this.ctx.storage.setAlarm(Date.now() + every);
+    if (!every && current) await this.ctx.storage.deleteAlarm();
   }
 
   // ---------- Entry points ----------
@@ -654,11 +693,11 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- RPC from other areas and the world ----------
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown", by?: string): Promise<void> {
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string, asleep?: boolean): Promise<void> {
     const s = await this.load(areaId);
     const root = s.receive(bundle);
     if (!root) return;
-    if (root.player) {
+    if (root.player && !asleep) {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
     }
@@ -710,7 +749,9 @@ export class AreaDO extends DurableObject<Env> {
   /** A world flag changed elsewhere (a puzzle next door): take it now rather than at the next refresh. */
   async setFlag(areaId: string, key: string, value: string | number | boolean): Promise<void> {
     const s = await this.load(areaId);
-    s.worldFlags[key] = value;
+    this.setFlags({ ...s.worldFlags, [key]: value });
+    // A building came down with this room in it: see to who and what was here.
+    if (key.startsWith("ruin:")) await this.process(advance(s, gameNow(s.config)));
   }
 
   /** A world plot moved on: every flag, as it stands now. */
@@ -728,16 +769,15 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Fire next door: smoke on the wind (level 0), or sparks that set this place alight. */
-  async ignite(areaId: string, level: number, from: string, by?: string): Promise<void> {
+  async ignite(areaId: string, level: number, from: string, by?: string, hops?: number): Promise<void> {
     const s = await this.load(areaId);
     const now = gameNow(s.config);
     if (level <= 0) {
-      const socks = this.sockets();
-      for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: `You smell smoke. Something is burning over toward ${from}.` });
+      await this.process(smokeFrom(s, from, now));
       return;
     }
     await this.process(advance(s, now));
-    await this.process(startAreaFire(s, now, level, by));
+    await this.process(startAreaFire(s, now, level, by, hops));
   }
 
   /** What someone who has climbed up next door can make out here. */
