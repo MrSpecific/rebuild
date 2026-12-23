@@ -2,6 +2,7 @@
  * What the web client's panels show: money, carrying, clock and weather for the top bar, and the
  * inventory panel. Pure functions of the area state, so a future SSH front end can reuse them.
  */
+import { shortName } from "./naming";
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
 import { dayCycle } from "./daylight";
@@ -220,7 +221,7 @@ export function fightView(s: AreaState, me: Entity, now: number): FightView | un
   const mine = coverOf(s, me);
   if (!foes.length && !mine) return undefined;
   const view: FightView = {
-    foes: foes.map((f) => ({ name: f.name, range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
+    foes: foes.map((f) => ({ name: shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
     cover: mine?.name,
   };
   if (!mine) view.coverHere = coverHere(s)?.name;

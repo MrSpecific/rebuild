@@ -10,6 +10,7 @@ import { startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
 import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
+import { personal } from "../engine/naming";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
 import { creditStory, dressed } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
@@ -262,12 +263,14 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const socks = this.sockets();
     const touched = new Set<string>(actor ? [actor] : []);
+    const now = gameNow(s.config);
     for (const m of out.messages) {
       const ids = m.to === "room"
         ? s.onlinePlayers().map((p) => p.id).filter((id) => !m.except?.includes(id))
         : m.to;
       for (const id of ids) {
-        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text: m.text, reply: id === actor || undefined });
+        const text = personal(s, id, m.text, now);
+        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text, reply: id === actor || undefined });
         touched.add(id);
       }
     }
@@ -390,7 +393,8 @@ export class AreaDO extends DurableObject<Env> {
     const actor = s.playerByName(player);
     if (!actor) return;
     const cfg = s.config.gm;
-    const tell = (line: string) => {
+    const tell = (raw: string) => {
+      const line = personal(s, actor.id, raw, gameNow(s.config));
       for (const ws of this.sockets().get(actor.id) ?? []) this.send(ws, { type: "out", text: line, reply: true });
     };
     const key = this.env.ANTHROPIC_API_KEY;

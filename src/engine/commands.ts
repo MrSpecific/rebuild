@@ -2793,7 +2793,7 @@ const tame: Handler = (s, me, args, ctx) => {
   const held = feedingWords(s, me, args);
   if (held) return give(s, me, held, ctx, "give");
   if (!t?.npc?.tameWith) return say("You can't tame that.", me);
-  if (t.npc.owner) return say(`${capitalize(t.name)} already belongs to ${t.npc.owner}.`, me);
+  if (t.npc.owner) return say(t.npc.owner === me.name ? `${capitalize(t.name)} is already yours.` : `${capitalize(t.name)} already belongs to ${t.npc.owner}.`, me);
   const food = TEMPLATES[t.npc.tameWith]!;
   if (!s.consume(me.id, t.npc.tameWith, 1)) return say(`${capitalize(t.name)} eyes you warily. Maybe if you had ${food.name}...`, me);
   t.npc.owner = me.name;

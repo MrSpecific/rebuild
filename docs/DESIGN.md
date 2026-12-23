@@ -843,6 +843,12 @@ flags, which conversations and exits read.
 - Lockers stay separate objects (each claimable by a group), listed as "(x2)".
 - Trust runs -10 to 10.
 
+### What NPCs are called (src/engine/naming.ts)
+
+Engine code always writes an NPC's full name ("a gaunt, sunburnt raider"). As text goes out to each
+player, `personal()` keeps that for the first mention, for rooms and for looking at someone, and
+otherwise uses "the raider", or "the gaunt raider" when several are present. Panels use `shortName()`.
+
 ### Talking to anyone (src/engine/conversation.ts, src/engine/voices.ts)
 
 People without an authored tree get a conversation built from what's true about them: their history

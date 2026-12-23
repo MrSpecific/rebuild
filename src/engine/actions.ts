@@ -1,3 +1,4 @@
+import { shortName } from "./naming";
 import { attitudeOf } from "./relationships";
 import { canSee } from "./stealth";
 import { repeatApplicable } from "./commands";
@@ -31,7 +32,7 @@ export function rememberRecent(s: AreaState, me: Entity): void {
 
 export function actionView(s: AreaState, me: Entity, now: number): ActionView {
   const targets = combatTargets(s, me, now).map((e) => ({
-    id: e.id, name: e.name, hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
+    id: e.id, name: shortName(s, me, e, now), hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
     hostile: e.attrs?.target === me.id || (e.npc ? attitudeOf(e, me) === "hostile" : !!me.player?.recentAttackers?.some(a => a.id === e.id && a.area === s.area.id)),
     friendly: !!e.npc && e.attrs?.target !== me.id && (attitudeOf(e, me) === "friendly"
       // Ordinary folk and farm animals minding their own business don't call for a fight bar.
@@ -40,14 +41,18 @@ export function actionView(s: AreaState, me: Entity, now: number): ActionView {
   const selected = me.player?.combatTarget;
   const repeat = me.player?.repeatAction;
   const canAct = isAlive(me) && isAwake(me, now) && !me.conditions?.bound;
+  const label = (a: { label: string; target?: string }) => {
+    const t = s.get(a.target);
+    return t ? a.label.replace(t.name, () => shortName(s, me, t, now)) : a.label;
+  };
   return {
     area: s.area.id, canAct, targets,
     selected: selected?.area === s.area.id ? selected.id : undefined,
-    repeat: repeat?.area === s.area.id ? { line: repeat.line, label: repeat.label, combat: !!repeat.target, target: repeat.target,
+    repeat: repeat?.area === s.area.id ? { line: repeat.line, label: label(repeat), combat: !!repeat.target, target: repeat.target,
       available: canAct && repeatApplicable(s, me, repeat, now) } : undefined,
     recent: (me.player?.recentActions ?? (repeat ? [repeat] : []))
       .filter(a => repeatApplicable(s, me, a, now))
-      .map(a => ({ line: a.line, label: a.label, combat: !!a.target, target: a.target, available: true })),
+      .map(a => ({ line: a.line, label: label(a), combat: !!a.target, target: a.target, available: true })),
   };
 }
 

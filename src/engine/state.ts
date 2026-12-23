@@ -66,6 +66,8 @@ export class AreaState {
   writings: Writing[] = [];
   /** What people have done to the scenery: broken windows, coins in the fountain (see traces.ts). */
   traces: Record<string, Trace> = {};
+  /** Who each player has met lately, so text can use short names (naming.ts). Not saved. */
+  familiar = new Map<EntityId, Map<EntityId, import("./naming").Familiar>>();
   /** Recent spontaneous room messages (real time), for duplicate and chatter suppression. */
   ambient: { at: number; text: string }[] = [];
 
