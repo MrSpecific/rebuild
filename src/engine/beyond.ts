@@ -12,7 +12,7 @@ import { AreaState, Out, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
 
 /** Answers that only mean "I couldn't match those words to anything". */
-const NOT_UNDERSTOOD = /^(You don't see |You aren't carrying|You don't have "|You're not sure what "|Nobody like that|There's no \w+ here to |There's nobody here to |You find no readable |You can't tame that|You're already up|You can make now|One thing short|Nothing you can make)/;
+const NOT_UNDERSTOOD = /^(You don't see |You aren't carrying|You don't have "|You're not sure what "|Nobody like that|There's no \w+ here to |There's nobody here to |You find no readable |You can't tame that|You're already up|You don't know how to (?:make|build) |You can make now|One thing short|Nothing you can make)/;
 
 /** Verbs that are never a typo for a command, though they look like one ("bury" / "buy"). */
 const REAL_VERBS = new Set(("bury pray trick clear hang beg bait blind bluff bribe carve chain chase choke clog coax collect comfort cover crack " +

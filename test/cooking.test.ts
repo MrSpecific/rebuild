@@ -105,10 +105,10 @@ describe("cooking meals", () => {
     const water = s.spawn("water_bottle", { area: s.area.id }, NOW);
     const inventory = s.contents(a.id).map((e) => e.id);
     const menu = run("cook recipes");
-    expect(menu).toContain("cook bean stew — 2 servings");
-    expect(menu).toContain("1 × dented can of beans + 1 × garden potato + 1 × bottle of filtered water");
-    expect(menu).toContain("Ingredients ready.");
-    expect(menu).toContain("Missing:");
+    expect(menu).toContain("cook bean stew (2 servings)");
+    expect(menu).toContain("✓ dented can of beans, ✓ garden potato, ✓ bottle of filtered water");
+    expect(menu).toContain("You can cook now");
+    expect(menu).toContain("You also know");
     expect(menu).toContain("need a fire");
     expect(run("recipes cooking")).toBe(menu);
     expect(run("recipes")).toContain("cook recipes");

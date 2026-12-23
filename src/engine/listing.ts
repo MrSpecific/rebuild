@@ -148,14 +148,14 @@ export function recipeWord(r: Recipe): string {
 }
 
 /** The recipe book: what you can make right now, what's one thing short, and the rest by name. */
-export function recipeBook(missing: (r: Recipe) => string[], all: boolean): string {
+export function recipeBook(missing: (r: Recipe) => string[], all: boolean, only: (r: Recipe) => boolean = () => true): string {
   const rows = (list: Recipe[], text: (r: Recipe) => string) => {
     const width = Math.max(...list.map((r) => recipeWord(r).length));
     return list.map((r) => `  ${mk("cmd", `craft ${recipeWord(r)}`)}${" ".repeat(width - recipeWord(r).length)}  ${text(r)}`);
   };
   if (all) return [mk("head", "Everything you know how to make"), ...rows(RECIPES, (r) => r.desc)].join("\n");
   const ready: Recipe[] = [], close: { r: Recipe; needs: string }[] = [], rest: Recipe[] = [];
-  for (const r of RECIPES) {
+  for (const r of RECIPES.filter(only)) {
     const m = missing(r);
     if (!m.length) ready.push(r);
     else if (m.length === 1 && r.uses.length + (r.tools?.length ?? 0) > 1) close.push({ r, needs: m[0]! });
@@ -165,6 +165,6 @@ export function recipeBook(missing: (r: Recipe) => string[], all: boolean): stri
   if (ready.length) lines.push(mk("head", "You can make now"), ...rows(ready, (r) => r.desc));
   if (close.length) lines.push(mk("head", "One thing short"), ...rows(close.map((c) => c.r), (r) => `needs ${close.find((c) => c.r === r)!.needs}`));
   if (rest.length) lines.push(mk("head", ready.length || close.length ? "You also know" : "You know how to make"), `  ${rest.map(recipeWord).join(", ")}`);
-  lines.push(`Meals are in ${mk("cmd", "cook recipes")}.`);
+  if (only(RECIPES.find((r) => !r.place)!)) lines.push(`Meals are in ${mk("cmd", "cook recipes")}.`);
   return lines.join("\n");
 }

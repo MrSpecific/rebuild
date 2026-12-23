@@ -71,6 +71,9 @@ export const PHRASES: Record<string, string> = {
   "start a fire": "build fire",
   "make a fire": "build fire",
   "make camp": "build fire",
+  "abandon base": "base abandon",
+  "leave base": "base abandon",
+  "go home": "goto home",
   "go fishing": "fish",
   "go hunting": "hunt",
   "look for": "search",
@@ -98,6 +101,7 @@ export const STYLE_VERBS: Record<string, AttackStyle> = {
 };
 
 export const VERBS: Record<string, string> = {
+  barricade: "build barricade", campfire: "light fire", home: "goto home",
   // Fighting
   strike: "attack", fight: "attack", swing: "attack",
   murder: "attack", slay: "attack", assault: "attack", beat: "attack",

@@ -66,4 +66,40 @@ describe("a new player's first hour", () => {
     expect(run("missions")).toContain("no jobs on");
     expect(run("climb tree")).toBe("There's no tree here to climb.");
   });
+
+  it("sells from a list, and several of a thing at once", () => {
+    const { s, me, run } = setup();
+    s.spawn("scavenger", { area: s.area.id }, NOW);
+    expect(run("sell")).toBe("You have nothing loose to sell.");
+    for (let n = 0; n < 4; n++) s.give(me, "rag", NOW);
+    s.give(me, "water_bottle", NOW);
+    expect(run("sell")).toMatch(/^Sell what\?\n {2}1\) .*\n {2}2\) /);
+    expect(run("sell")).toMatch(/a torn rag \(you have 4\)/);
+    run("sell 2 rags"); run("1");
+    expect(s.countOf(me.id, "rag")).toBe(2);
+    run("sell all rags"); run("1");
+    expect(s.countOf(me.id, "rag")).toBe(0);
+    expect(s.countOf(me.id, "water_bottle")).toBe(1);
+    expect(run("buy")).toMatch(/has for sale:/);
+  });
+
+  it("works a campfire in plain words", () => {
+    const { s, me, run } = setup();
+    expect(run("fire")).toBe("You have nothing to shoot with.");
+    for (let n = 0; n < 3; n++) s.give(me, "firewood", NOW);
+    expect(run("campfire")).toContain("campfire");
+    expect(run("light fire")).toBe("The fire's already burning.");
+    expect(run("put wood on the fire")).toContain("to the fire");
+    expect(run("cook")).toBe("You have nothing raw to cook. Meals are in cook recipes.");
+    expect(run("build shelf")).toBe("You don't know how to build a shelf.");
+    expect(run("build")).not.toContain("bandage");
+  });
+
+  it("picks up every plank for 'take planks', and drops a stack in one line", () => {
+    const { s, me, run } = setup();
+    for (let n = 0; n < 3; n++) s.spawn("plank", { area: s.area.id }, NOW);
+    run("take planks");
+    expect(s.countOf(me.id, "plank")).toBe(3);
+    expect(run("drop all")).toBe("You drop a wooden plank (x3).");
+  });
 });

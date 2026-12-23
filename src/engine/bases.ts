@@ -309,7 +309,7 @@ function homeBookmark(s: AreaState, me: Entity, out: Out): void {
   marks.push({ name: "home", area: s.area.id, label: s.area.name, zone: s.area.zone });
   (me.attrs ??= {}).bookmarks = marks;
   s.touch(me);
-  out.to(me.id, mk("sys", "Bookmarked as \"home\": 'goto home' or 'navigate home' brings you back."));
+  out.to(me.id, mk("sys", "Bookmarked as \"home\"."));
 }
 
 function claimBase(s: AreaState, me: Entity, rest: string, now: number): Out {
@@ -322,7 +322,7 @@ function claimBase(s: AreaState, me: Entity, rest: string, now: number): Out {
   const claim: BaseClaim = { id: s.area.id, name, owner: me.name, group: forParty ? me.player!.group : undefined, since: now, rooms: [s.area.id], allow: [] };
   writeClaim(s, out, claim, claim.id, { [roomKey(s.area.id)]: claim.id, [forParty ? groupKey(claim.group!) : ownerKey(me.name)]: claim.id });
   out.to(me.id, mk("good", `You claim ${s.area.name} as ${forParty ? "your party's base" : "your base"}: ${name}.`) +
-    `\nIt counts as shelter. 'build door <way>' to keep others out, 'build crate' or 'build cache' for stashes, 'base build <way> <room name>' to add a room. 'base' shows it all.`);
+    "");
   homeBookmark(s, me, out);
   out.room(`${me.name} looks around with a proprietary eye and claims this place.`, me.id);
   out.event({ type: "group", at: now, actor: me.id, text: `${me.name} claimed ${s.area.name} as a base`, data: { base: claim.id } });
@@ -345,7 +345,7 @@ function info(s: AreaState, me: Entity): Out {
   for (const b of mine) lines.push(`${b.group ? "Your party's base" : "Your base"}: ${b.name}.`);
   if (!lines.length) {
     lines.push("You have no base. Find a room indoors that nobody lives in and 'base claim [name]' (or 'base claim for party').",
-      "A base counts as shelter; doors ('build door <way>') keep others out; 'claim crate' locks a stash to you.");
+      );
   }
   return out.to(me.id, lines.join("\n"));
 }
@@ -360,6 +360,12 @@ function mustBeMember(s: AreaState, me: Entity): BaseClaim | string {
 
 function update(s: AreaState, out: Out, claim: BaseClaim, extra: Record<string, string> = {}): void {
   writeClaim(s, out, claim, claim.id, extra);
+}
+
+/** "4 planks", "2 more handfuls of nails". */
+function counted(id: string, n: number, more = ""): string {
+  const name = (TEMPLATES[id]?.name ?? id).replace(/^(?:a|an) (?:wooden )?/, "");
+  return `${n}${more} ${n === 1 ? name : /^\S+ of /.test(name) ? name.replace(/^(\S+) of /, "$1s of ") : `${name}s`}`;
 }
 
 function buildRoom(s: AreaState, me: Entity, rest: string, now: number): Out {
@@ -379,8 +385,8 @@ function buildRoom(s: AreaState, me: Entity, rest: string, now: number): Out {
   if (!toolsFor(s, me, "hammer").length) return out.to(me.id, "You need a hammer to build a room.");
   const need = new Map<string, number>();
   for (const id of BASES.roomCost) need.set(id, (need.get(id) ?? 0) + 1);
-  const short = [...need].filter(([id, n]) => s.countOf(me.id, id) < n).map(([id, n]) => `${n - s.countOf(me.id, id)} more ${TEMPLATES[id]?.keywords[0] ?? id}`);
-  if (short.length) return out.to(me.id, `A new room takes ${[...need].map(([id, n]) => `${n} ${TEMPLATES[id]?.keywords[0] ?? id}`).join(" and ")}. You need ${short.join(" and ")}.`);
+  const short = [...need].filter(([id, n]) => s.countOf(me.id, id) < n).map(([id, n]) => `${counted(id, n - s.countOf(me.id, id), " more")}`);
+  if (short.length) return out.to(me.id, `A new room takes ${[...need].map(([id, n]) => counted(id, n)).join(" and ")}. You need ${short.join(" and ")}.`);
   for (const [id, n] of need) s.consume(me.id, id, n);
   const name = rawName.replace(/[^\p{L}\p{N} '\-.]/gu, "").slice(0, 40);
   const desc = (rawDesc && rawDesc.length >= 20 ? rawDesc : `${name}: rough walls of salvaged planks, nailed up by ${me.name}${claim.group ? " and friends" : ""} as part of ${claim.name}. It smells of sawdust and old rain.`).slice(0, 400);

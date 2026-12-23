@@ -110,7 +110,7 @@ describe("bases", () => {
     run(s, ana, "base claim");
     expect(run(s, ana, "base build up Lookout").text).toMatch(/need a hammer/);
     give(s, ana, "crowbar");
-    expect(run(s, ana, "base build up Lookout").text).toMatch(/A new room takes 4 plank and 2 nails/);
+    expect(run(s, ana, "base build up Lookout").text).toMatch(/A new room takes 4 planks and 2 handfuls of nails/);
     for (const x of BASES.roomCost) give(s, ana, x);
     const r = run(s, ana, "base build up Lookout : a plank platform on the roof, with a view up the street");
     expect(r.text).toMatch(/new room up/);

@@ -64,7 +64,7 @@ import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, structureLines, structureProblem } from "./building";
 import { baseCommand, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, footing, groundLine } from "./ground";
-import { burnArea, burnItem, douse, fireNote, lightTorch, warmUp } from "./fire";
+import { burnArea, burnItem, campfireHere, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, newId, stackLabels } from "./state";
@@ -570,15 +570,20 @@ const flee: Handler = (s, me, _a, ctx) => {
 
 const regions: Handler = (s, me) => {
   const lines = ["Regions of the world:"];
-  for (const z of s.zones) lines.push(`  ${z.id === s.area.zone ? `${z.name}  <- you are here` : `${mk("dir", `travel ${z.id}`)} ${z.name}`}\n      ${z.desc}`);
+  for (const z of s.zones) lines.push(`  ${z.id === s.area.zone ? `${z.name}  <- you are here` : mk("dir", `travel ${z.name.toLowerCase()}`)}\n      ${z.desc}`);
   return say(lines.join("\n"), me);
 };
 
 const travel: Handler = (s, me, args, { now, realNow }) => {
   const q = args.trim().toLowerCase();
   if (!q) return regions(s, me, "", { now, realNow }, "regions");
-  const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase().includes(q));
-  if (!zone) return say(`No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => mk("dir", `travel ${z.id}`)).join(" ")}`, me);
+  const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase() === q) ?? s.zones.find((z) => z.name.toLowerCase().includes(q));
+  if (!zone) {
+    // Not a region, but maybe somewhere you've been: set off for it on foot.
+    const route = COMMANDS.navigate!(s, me, args, { now, realNow }, "navigate");
+    if (!route.messages.some((m) => m.text.startsWith("You don't know anywhere called"))) return route;
+    return say(`No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => `  ${mk("dir", `travel ${z.name.toLowerCase()}`)}`).join("\n")}`, me);
+  }
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
   const cfg = s.config.travel;
   const last = me.player?.lastTravelAt;
@@ -1215,7 +1220,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
     return ask(me, v, `${capitalize(v)} what?`, args);
   }
   const blade = hasBlade(s, me);
-  if (!blade) return say(`${needMessage("blade", `${v} anything`)} You can also 'craft knife' from a bone and a rag.`, me);
+  if (!blade) return say(needMessage("blade", `${v} anything`), me);
   const y = t.attrs!.yields as Record<string, number>;
   const fresh = !t.decay || now - t.decay.startedAt < s.config.decay.corpseFreshHours * HOUR;
   const kinds = v === "skin" ? ["hide", "feather"] : Object.keys(y);
@@ -1309,20 +1314,29 @@ function mealFromIngredients(q: string): { matches: CookingRecipe[]; problem?: s
 }
 
 function cookingRecipes(s: AreaState, me: Entity): string {
-  return "Cooking recipes (each batch makes separate servings you can eat or share):\n" + COOKING_RECIPES.map((r) => {
+  const bare = (id: string, qty: number) => `${qty > 1 ? `${qty}× ` : ""}${TEMPLATES[id]!.name.replace(/^(a|an|the) /, "")}`;
+  const lines = COOKING_RECIPES.map((r) => {
     const ingredients = mealIngredients(s, me, r);
-    const missing = ingredients.filter((i) => i.have < i.qty);
-    const status = missing.length ? `Missing: ${missing.map((i) => ingredientName(i.id, i.qty - i.have)).join(", ")}.` : "Ingredients ready.";
-    return `  cook ${r.keywords[0]} — ${r.servings} servings\n    ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(" + ")}\n    ${r.desc} ${status}`;
-  }).join("\n") + `\n${hasFire(s) ? "There is a cooking fire here." : "You'll need a fire to cook; camp cookfires work too."}` +
-    "\nIngredients come from your inventory, worn bags, then loose supplies here. Each command makes one batch.\nYou can name ingredients too: 'cook beans and potatoes' makes bean stew, using filtered water as well.\n'cook meat', 'cook fish', 'cook potato', or 'cook all' still cook individual raw foods.";
+    const ready = ingredients.every((i) => i.have >= i.qty);
+    const parts = ingredients.map((i) => i.have >= i.qty ? mk("good", `✓ ${bare(i.id, i.qty)}`) : bare(i.id, i.qty));
+    return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${r.servings} servings): ${parts.join(", ")}` };
+  });
+  const block = (title: string, list: { text: string }[]) => list.length ? [mk("head", title), ...list.map((l) => l.text)] : [];
+  return [...block("You can cook now", lines.filter((l) => l.ready)), ...block(lines.some((l) => l.ready) ? "You also know" : "Meals you know", lines.filter((l) => !l.ready)),
+    ...(hasFire(s) ? [] : ["You need a fire to cook on."])].join("\n");
+}
+
+/** "cook rabbit" with the whole rabbit lying there. */
+function rawBody(s: AreaState, me: Entity, q: string): string | undefined {
+  const body = q ? s.find(q, [...carriedBy(s, me), ...visible(s, me)].filter((e) => e.kind === "item" && e.attrs?.yields)) : undefined;
+  return body && `${capitalize(body.name)} needs butchering first.`;
 }
 
 const cook: Handler = (s, me, args, { now }) => {
   const q = args.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
   if (["recipes", "list", "menu", "help"].includes(q)) return say(cookingRecipes(s, me), me);
   if (!hasFire(s)) {
-    return say("You need a fire. 'build fire' with two armfuls of firewood (search outdoors to find some), or cook at a camp's cookfires. 'cook recipes' shows meals and ingredients.", me);
+    return say("You need a fire to cook on.", me);
   }
   let recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
   const combination = recipe ? undefined : mealFromIngredients(q);
@@ -1349,9 +1363,9 @@ const cook: Handler = (s, me, args, { now }) => {
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
   const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
-  if (!raw.length) return say("You have no raw meat, fish, or potatoes to cook individually. Try 'cook recipes' for meals you can make from several ingredients. Tinned food and trail snacks can also be eaten as they are.", me);
+  if (!raw.length) return say(rawBody(s, me, q) ?? `You have nothing raw to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
   const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
-  if (!items.length) return say("You don't have that to cook. Try 'cook recipes' for meal names and ingredients.", me);
+  if (!items.length) return say(rawBody(s, me, q) ?? `You don't have that to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
   const out = new Out();
   const made: string[] = [];
   for (const i of items) {
@@ -1636,7 +1650,10 @@ const take: Handler = (s, me, args, ctx, verb) => {
   } else {
     pool = visible(s, me).filter((e) => e.kind === "item");
   }
-  const allOf = /^all\s+(.+)$/.exec(what);
+  // "take planks" with several planks about means all of them; "take nails" is one handful.
+  const plural = /[^s]s$/.test(what) && !/\s/.test(what) ? what.slice(0, -1) : "";
+  const several = plural && pool.some((e) => e.keywords.includes(plural)) && !pool.some((e) => e.keywords.includes(what) || e.name.toLowerCase().split(/\s+/).includes(what));
+  const allOf = /^all\s+(.+)$/.exec(several ? `all ${plural}` : what);
   if (what === "all" || allOf) {
     const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed && (allOf || !isRemains(e)));
     if (!items.length) return say("There's nothing to take.", me);
@@ -1756,17 +1773,21 @@ const drop: Handler = (s, me, args, { now }) => {
     i.loc = { area: s.area.id };
     i.updatedAt = now;
     s.touch(i);
-    out.to(me.id, `You drop ${itemLabel(i)}.`).room(`${me.name} drops ${itemLabel(i)}.`, me.id);
     out.event({ type: "drop", at: now, actor: me.id, target: i.id, text: `${me.name} dropped ${i.name}` });
   }
-  return out;
+  const dropped = stackLabels(items.map(itemLabel)).join(", ");
+  return out.to(me.id, `You drop ${dropped}.`).room(`${me.name} drops ${dropped}.`, me.id);
 };
 
-const put: Handler = (s, me, args, { now }) => {
+const put: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
+  const fuel = /^(.+?)\s+(?:on|onto|in|into)\s+(?:the\s+)?(?:fire|campfire|flames)$/i.exec(args.trim());
+  if (fuel && campfireHere(s)) return burnCmd(s, me, fuel[1]!, ctx, "burn");
   const m = /^(.+?)\s+(?:in|into|inside)\s+(.+)$/.exec(args.trim());
   if (!m) return say("Put what where? 'put <item> in <container>'", me);
   const c = s.find(m[2]!, [...carriedBy(s, me), ...visible(s, me)]);
-  if (!c?.container) return say("You can't put things in that.", me);
+  if (!c) return say(`You don't see "${m[2]!.replace(/^(?:the|a|an|my)\s+/i, "")}" here to put things in.`, me);
+  if (!c.container) return say(`You can't put things in ${c.name}.`, me);
   if (c.loc.in && c.loc.in !== me.id && gearHolding(s, me, c)) return say(`${capitalize(c.name)} is inside your gear; take it out first.`, me);
   if (c.container.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
   if (stashLock(c, me)) return say(stashLock(c, me)!, me);
@@ -2085,6 +2106,7 @@ function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
 
 const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const { now, realNow } = ctx;
+  if (STYLE_VERBS[verb] === "shoot" && !carriedBy(s, me).some((i) => i.weapon?.ranged)) return say("You have nothing to shoot with.", me);
   const foes = visible(s, me).filter((e) => e.kind !== "item");
   const q = args.trim();
   const remembered = me.player?.combatTarget;
@@ -2727,7 +2749,7 @@ function wareMiss(s: AreaState, me: Entity, t: Entity, q: string, verb: string, 
   const hits = waresMatching(t, q);
   const pool = hits.length ? hits.map((h) => h.id) : (t.attrs!.sells as string[]);
   const opts = pool.slice(0, 8).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, cmd: `${verb} #${id}${currency ? ` with ${currency}` : ""}` }));
-  const head = hits.length
+  const head = !q ? `${capitalize(t.name)} has for sale:` : hits.length
     ? `${capitalize(t.name)} doesn't have "${q}" as such. Did you mean:`
     : `${capitalize(t.name)} doesn't sell "${q}". For sale:`;
   return new Out().to(me.id, showMenu(me, { title: head, options: opts }));
@@ -2821,12 +2843,47 @@ const buy: Handler = (s, me, args, { now }) => {
   return out;
 };
 
+/** What you could sell: not money, and nothing with things still in it. */
+function sellable(s: AreaState, me: Entity): Entity[] {
+  return carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length);
+}
+
+/** Quote each copy as the trader's stock fills up, without changing the real trader. */
+function salePrices(s: AreaState, trader: Entity, lot: Entity[]): number[] {
+  const quote = { ...trader, attrs: { ...trader.attrs, stock: { ...(trader.attrs?.stock as Record<string, number> | undefined) } } };
+  return lot.map((x) => {
+    const price = priceFor(s, quote, x.template ?? "", "sell", x);
+    onSold(s, quote, x.template ?? "");
+    return price;
+  });
+}
+
+/** A bare 'sell': the loose things in your pack, with what you'd get for one. */
+function sellMenu(s: AreaState, me: Entity, t: Entity, now: number): Out {
+  const e = me.equipment;
+  const stacks = new Map<string, { item: Entity; n: number }>();
+  for (const i of packOrder(sellable(s, me).filter((x) => !isWorn(me, x) && ![e?.weapon, e?.armor, e?.offhand].includes(x.id)))) {
+    const had = stacks.get(stackKey(i));
+    if (had) had.n += i.item!.qty ?? 1; else stacks.set(stackKey(i), { item: i, n: i.item!.qty ?? 1 });
+  }
+  if (!stacks.size) return say("You have nothing loose to sell.", me);
+  const options = [...stacks.values()].slice(0, 9).map(({ item, n }) => ({
+    label: `${item.name}${n > 1 ? ` (you have ${n})` : ""}, ${priceText(s, priceFor(s, t, item.template ?? "", "sell", item), now, t, "get")}`, cmd: `sell #${item.id}`,
+  }));
+  return new Out().to(me.id, showMenu(me, { title: "Sell what?", options }));
+}
+
 const sell: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (!t) return noTrade(s, me);
   restock(s, t, now);
-  const { rest, currency } = splitCurrency(args, "for");
-  const i = tradeItem(s, me, rest);
+  const { rest: asked, currency } = splitCurrency(args, "for");
+  // Nothing named: offer what you have, one row per stack.
+  if (!asked.trim() || /^(?:all|everything|stuff|things|something|anything)$/i.test(asked.trim())) return sellMenu(s, me, t, now);
+  // "sell 2 water", "sell all rags": that many copies of the same thing. A name can start with a number too.
+  const many = tradeItem(s, me, asked) ? null : /^(?:x\s*)?(\d+|all)(?:\s*x)?\s+(?:of\s+)?(.+)$/i.exec(asked);
+  const rest = many ? many[2]! : asked;
+  const i = tradeItem(s, me, rest) ?? (many ? tradeItem(s, me, rest.replace(/s$/i, "")) : undefined);
   if (!i?.item) {
     if (rest.startsWith("#")) return say("The item you selected is no longer in your inventory.", me);
     if (currencyOfTemplate(s.find(rest, carriedBy(s, me))?.template)) return say("That's money. To change it, 'exchange <n> <money> for <money>'.", me);
@@ -2840,16 +2897,24 @@ const sell: Handler = (s, me, args, { now }) => {
     const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell", i), now, t, "get");
     return new Out().to(me.id, showMenu(me, { title: `Did you mean ${i.name}? ${capitalize(t.name)} would give ${offer}.`, options: [{ label: `Sell ${i.name}`, cmd: `sell #${i.id}${currency ? ` for ${currency}` : ""}` }], hint: "" }));
   }
-  if (!currency && accepted(s, t).length > 1) return tradeMoneyMenu(s, me, t, now, `sell #${i.id}`, `Sell ${i.name}: which payment would you like?`, [priceFor(s, t, i.template ?? "", "sell", i)], "get");
+  const want = !many ? 1 : many[1]!.toLowerCase() === "all" ? Infinity : Math.max(1, Number(many[1]));
+  const lot = sellable(s, me).filter((x) => x === i || stackKey(x) === stackKey(i)).sort((a, b) => Number(b === i) - Number(a === i))
+    .flatMap((x) => Array.from({ length: x.item!.qty ?? 1 }, () => x)).slice(0, Math.min(want, 20));
+  if (!lot.length) lot.push(i);
+  const what = lot.length > 1 ? stackLabels(lot.map((x) => x.name)).join(", ") : i.name;
+  if (!currency && accepted(s, t).length > 1) return tradeMoneyMenu(s, me, t, now, `sell ${lot.length > 1 ? `${lot.length} ` : ""}#${i.id}`, `Sell ${what}: which payment would you like?`, salePrices(s, t, lot), "get");
   if (currency && !accepted(s, t).some(([id]) => id === currency)) return say(`${capitalize(t.name)} doesn't deal in ${CURRENCIES[currency]!.plural}.`, me);
   const cur = payoutCurrency(s, t, currency);
-  const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell", i), cur, now, "get", t);
-  s.unequipIfNeeded(me.id, i.id);
-  s.consumeItem(me.id, i);
+  let got = 0;
+  for (const x of lot) {
+    got += amountFor(s, priceFor(s, t, x.template ?? "", "sell", x), cur, now, "get", t);
+    s.unequipIfNeeded(me.id, x.id);
+    s.consumeItem(me.id, x);
+    onSold(s, t, x.template ?? "");
+  }
   receive(s, me, cur, got, now);
-  onSold(s, t, i.template ?? "");
-  return new Out().to(me.id, `You sell ${i.name} for ${fmt(cur, got)}.`).room(`${me.name} trades with ${t.name}.`, me.id)
-    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${i.name} to ${t.name} for ${fmt(cur, got)}`, data: { trade: "sell", template: i.template, currency: cur, amount: got } });
+  return new Out().to(me.id, `You sell ${what} for ${fmt(cur, got)}.`).room(`${me.name} trades with ${t.name}.`, me.id)
+    .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${what} to ${t.name} for ${fmt(cur, got)}`, data: { trade: "sell", template: i.template, currency: cur, amount: got } });
 };
 
 /** What a trader here would pay for something you carry (or what it's worth in general). */
@@ -3069,7 +3134,7 @@ function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[
   return missing;
 }
 
-const craft: Handler = (s, me, args, { now }) => {
+const craft: Handler = (s, me, args, { now }, verb) => {
   const q = args.trim().toLowerCase();
   let r = findRecipe(q);
   // "barricade north", "barricade across the east way"
@@ -3091,10 +3156,12 @@ const craft: Handler = (s, me, args, { now }) => {
       }
       return free.out;
     }
+    if (q) return say(`You don't know how to ${verb === "build" ? "build" : "make"} ${/^(?:a|an|the|some|my)\s/.test(q) || /s$/.test(q) ? q : `${/^[aeiou]/.test(q) ? "an" : "a"} ${q}`}.`, me);
+    if (verb === "build") return say(recipeBook((x) => missingFor(s, me, x, true), false, (x) => !!x.place), me);
     return recipes(s, me, "", { now, realNow: 0 }, "recipes");
   }
   if (r.station && !s.here().some((e) => e.template === r!.station)) {
-    return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that. ('build ${r.station}': ${RECIPES.find((x) => x.makes === r!.station)?.desc ?? ""})`, me);
+    return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that.`, me);
   }
   const problem = structureProblem(s, r.makes, dir, me);
   if (problem) return say(problem, me);
@@ -3207,6 +3274,7 @@ const lightCmd: Handler = (s, me, args, ctx, verb) => {
       const torch = carriedBy(s, me).find((e) => e.attrs?.torch && !e.attrs.lit);
       if (torch) return lightTorch(s, me, torch, ctx.now);
     }
+    if (campfireHere(s)) return say("The fire's already burning.", me);
     return craft(s, me, "fire", ctx, verb);
   }
   if (AREA_WORDS.test(q)) return burnArea(s, me, ctx.now, ctx.realNow);
