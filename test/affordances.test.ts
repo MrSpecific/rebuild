@@ -158,7 +158,7 @@ describe("ordinary scenery does what you'd expect", () => {
   it("from up high you make out people and animals, not names", () => {
     const { s } = place([], { outdoor: true });
     s.spawn("deer", { area: "spot" }, NOW);
-    expect(seenFromAfar(s, NOW)).toBe("someone moving about, an animal");
+    expect(seenFromAfar(s, NOW)).toBe("someone moving about; an animal");
   });
 
   it("music lifts everyone in the room, once in a while", () => {

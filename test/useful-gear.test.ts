@@ -251,7 +251,7 @@ describe("tools", () => {
     const g = place();
     g.give("binoculars");
     g.run("look through binoculars");
-    expect(g.host()).toContainEqual({ type: "lookout", player: "Ana", areas: [{ id: "next", dir: "north" }] });
+    expect(g.host()).toContainEqual({ type: "lookout", player: "Ana", areas: [{ id: "next", dir: "north" }], glass: true });
     g.s.weather = { ...g.s.weather!, condition: "fog" };
     expect(g.run("use binoculars")).toBe("Fog, but closer.");
     expect(g.host().some((h) => h.type === "lookout")).toBe(false);

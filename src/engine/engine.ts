@@ -2,6 +2,7 @@
 // local server). All functions are synchronous and deterministic given the
 // AreaState's RNG.
 
+import { firstView } from "./vantage";
 import { beyond } from "./beyond";
 import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
@@ -175,12 +176,13 @@ export function runNext(state: AreaState, next: { player: string; line: string; 
 /** Periodic tick while players are present: simulation plus NPC turns. */
 /**
  * A player has just come into the room (logged in, or arrived from next door): people who know
- * them react, and an area left empty a long time may get a game master scene.
+ * them react, somewhere high shows itself off, and an area left empty a long time may get a game master scene.
  */
 export function welcome(state: AreaState, id: string, now: number): Outcome {
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
+  out.merge(firstView(state, p, now));
   out.merge(greetArrival(state, p, now));
   const cfg = state.config.gm;
   const last = state.lastOccupiedAt;

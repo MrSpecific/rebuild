@@ -140,6 +140,8 @@ export interface MapNode {
   steps?: number;
   /** The player's bookmark name(s) for this place. */
   bookmark?: string;
+  /** Seen from somewhere high, but never visited. */
+  spotted?: boolean;
 }
 
 export interface MapEdge {
@@ -169,6 +171,7 @@ export function mapView(
   current: string,
   visited: Iterable<string>,
   bookmarks: Record<string, string> = {},
+  spotted: Iterable<string> = [],
 ): MapView {
   const geo = geoLayout(zoneAreas, zone.hub);
   const pos = geo ?? layoutZone(zoneAreas, zone.hub);
@@ -192,6 +195,19 @@ export function mapView(
       if (!seen.has(ex.to)) unknown.add(ex.to);
     }
   }
+  // Places made out from up high: named, joined to whatever else is known, but giving away no more.
+  const sighted = new Set([...spotted].filter((id) => byId.has(id) && !seen.has(id)));
+  for (const id of sighted) {
+    unknown.delete(id);
+    const a = byId.get(id)!, p = pos[id] ?? { x: 0, y: 0 };
+    nodes.push({ id, name: a.name, x: p.x, y: p.y, spotted: true, safe: a.safe || undefined, hub: id === zone.hub || undefined, bookmark: bookmarks[id] });
+    for (const ex of a.exits) {
+      const k = [id, ex.to].sort().join("|");
+      if (ex.hidden || edgeKeys.has(k) || !(sighted.has(ex.to) || seen.has(ex.to))) continue;
+      edgeKeys.add(k);
+      edges.push({ from: id, to: ex.to, dir: ex.dir, locked: ex.needsPeople || ex.requires ? true : undefined });
+    }
+  }
   for (const id of unknown) {
     const p = pos[id];
     if (!p) continue; // exit to another zone
@@ -204,7 +220,7 @@ export function mapView(
   while (queue.length) {
     const id = queue.shift()!;
     const a = byId.get(id);
-    if (!a || !seen.has(id)) continue;
+    if (!a || !(seen.has(id) || sighted.has(id))) continue;
     for (const ex of a.exits) {
       if (first.has(ex.to) || !byId.has(ex.to) || (ex.hidden && !seen.has(ex.to))) continue;
       const prev = first.get(id)!;

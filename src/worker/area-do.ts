@@ -3,6 +3,7 @@
 // runs the engine on each command, and talks to neighbouring areas and the
 // World object for anything that crosses area lines.
 
+import { lookoutReport, spottedAreas } from "../engine/vantage";
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, visitedAreas, welcome } from "../engine/engine";
@@ -250,7 +251,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const zone = ZONES.find((z) => z.id === s.area.zone);
     if (!zone) return;
-    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)));
+    const view = mapView(allAreas().filter((a) => a.zone === zone.id), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)), spottedAreas(s.get(playerId)));
     view.heading = headingOf(s.get(playerId))?.area;
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
@@ -353,9 +354,10 @@ export class AreaDO extends DurableObject<Env> {
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).noise(a, r.from, r.kind)));
         break;
       case "lookout": {
-        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, what: await areaStub(this.env, a.id).seen(a.id, r.how) })));
-        const lines = seen.filter((x) => x.what).map((x) => `To the ${t("dir", x.dir)}: ${x.what}.`);
-        reply(r.player, lines.length ? lines.join(" ") : r.how === "listen" ? "Nothing. Your own blood." : "Nothing moves out there. Not that you can see.");
+        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, far: a.far, near: a.near, what: await areaStub(this.env, a.id).seen(a.id, r.how, { far: !!a.far, glass: r.glass, faint: a.faint }) })));
+        reply(r.player, lookoutReport(seen, r.how));
+        const looker = r.mapped ? s.onlinePlayers().find((p) => p.name === r.player) : undefined;
+        if (looker) this.sendMap(looker.id);
         break;
       }
       case "flag":
@@ -739,11 +741,11 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** What someone who has climbed up next door can make out here. */
-  async seen(areaId: string, how?: "listen"): Promise<string | undefined> {
+  async seen(areaId: string, how?: "listen", sight: { far?: boolean; glass?: boolean; faint?: boolean } = {}): Promise<string | undefined> {
     const s = await this.load(areaId);
     s.now = gameNow(s.config);
     await this.refresh();
-    return how === "listen" ? heardFromAfar(s, s.now) : seenFromAfar(s, s.now);
+    return how === "listen" ? heardFromAfar(s, s.now) : seenFromAfar(s, s.now, sight);
   }
 
   /** A loud noise next door: players hear it, animals bolt, and some raiders come looking. */

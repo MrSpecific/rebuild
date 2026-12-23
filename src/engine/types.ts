@@ -175,6 +175,8 @@ export interface AreaDef {
   finds?: Finds;
   /** Too dark to read or search well without a light (a torch, a fire). */
   dark?: boolean;
+  /** Storeys above the street, for how far you can see (vantage.ts). Unset: read from the name. */
+  height?: number;
   /** Burns: dry grass, wooden shacks. Fire can spread through it. */
   flammable?: boolean;
 }
@@ -699,7 +701,7 @@ export type HostRequest =
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
-  | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction }[]; how?: "listen" }
+  | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction; far?: string; near?: string; faint?: boolean }[]; how?: "listen"; glass?: boolean; mapped?: boolean }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */

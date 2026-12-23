@@ -98,7 +98,7 @@ export function findPlace(me: Entity, q: string): Bookmark | undefined {
   if (mark) return mark;
   const want = q.trim().toLowerCase().replace(/^(to|the|my)\s+/, "").trim();
   if (want.length < 3) return undefined;
-  const rooms = ((me.attrs?.visited as string[] | undefined) ?? []).flatMap((id) => lookupArea(id) ?? []);
+  const rooms = [...((me.attrs?.visited as string[] | undefined) ?? []), ...((me.attrs?.spotted as string[] | undefined) ?? [])].flatMap((id) => lookupArea(id) ?? []);
   const name = (r: AreaDef) => r.name.toLowerCase().replace(/^the /, "");
   const words = want.split(/\s+/);
   const room = rooms.find((r) => name(r) === want)

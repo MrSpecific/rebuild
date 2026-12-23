@@ -73,3 +73,19 @@ Safe places can't be wrecked.
 ask the same back within 5 minutes; a different stake is a new offer. NPCs who aren't hostile play
 for up to $5, once a day, and only with what they have on them. Skipping stones (the best is
 scratched up for everyone to see), snowballs and snowmen in snow, and catching rain when it rains.
+
+## High places
+
+`vantage.ts`. A room's height in storeys is read from its name ("fourteenth floor", "roof", "summit",
+"Top of ...") or set with `AreaDef.height`. Indoor rooms need a window, view, balcony or skybridge in
+their scenery. Climbing something adds to it.
+
+- Sight is 160 m from one storey up and 110 m more for each storey after, up to 6.5 km. Rain, snow
+  and storms halve it, fog ends it, binoculars double it (and see down a street from the ground).
+- Taking in the view (on its own, once per building and once on its roof, from four storeys up, or by looking out)
+  puts up to 3 landmarks and 12 street corners on the player's map as places seen but not visited
+  (`attrs.spotted`): they can be named in `route` and `navigate`. Looking again shows more after 6 hours.
+  At night only lit and safe places can be made out.
+- It also asks up to 10 areas who's there, those with spawns first: people within 1.3 km (further with
+  binoculars), smoke and fire at any distance. Trouble is reported first. At night, only lights.
+- From 4 storeys, a hidden compass-direction exit within 350 m gives itself away.

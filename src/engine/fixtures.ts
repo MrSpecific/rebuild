@@ -10,6 +10,7 @@ import { fireHere } from "./interact";
 import { lightHere, shortName, toolsFor, wear } from "./interact";
 import { isAlive, isAwake, type Out } from "./state";
 import { addStatus } from "./statuses";
+import { lookAbroad, sightRange } from "./vantage";
 
 export const FIXTURES = {
   dockDays: 10, rackDays: 3, counterDays: 6, cartDays: 4, stationDays: 8, chestDays: 7, signDays: 30, crystalDays: 45,
@@ -85,10 +86,12 @@ function askNextDoor(a: Act, how: "look" | "listen"): void {
 
 export function leanOver(a: Act): Out {
   if (a.s.weather?.condition === "fog") return tell(a, "Fog. It could be a mile down, or a foot.");
-  if (!lightHere(a.s, a.now) && a.s.area.outdoor) return tell(a, "You lean out over a great deal of darkness.");
+  const high = sightRange(a.s, a.me) > 0;
+  if (!high && !lightHere(a.s, a.now) && a.s.area.outdoor) return tell(a, "You lean out over a great deal of darkness.");
   tell(a, pickLine(a, "lean", ["You lean out as far as you dare, and a bit further.", "You look for a while. The city goes on being there.", a.kind === "glass" ? "You put your forehead against the glass and look out." : "The wind has a good try at your hat."]));
   room(a, `${a.me.name} looks out from ${a.the}.`);
-  askNextDoor(a, "look");
+  if (high) a.out.merge(lookAbroad(a.s, a.me, a.now));
+  else askNextDoor(a, "look");
   return a.out;
 }
 

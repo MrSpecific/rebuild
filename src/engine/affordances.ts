@@ -14,6 +14,9 @@ import { HOUR, MINUTE } from "./config";
 import { BOOKS, borrowBook, discover } from "./discoveries";
 import { addMark, bang, bringDown, drinkTap, leanOver, listenAt, openDock, payRespects, robOfferings, searchCart, searchChest, searchCounter, searchRack, searchStation, slideDown, swingOn, takeRecord, takeSign, walkRail, warmHands } from "./fixtures";
 import { pastime } from "./pastimes";
+import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
+import { dayCycle } from "./daylight";
+import { can } from "./capabilities";
 import { campfireHere, wetHere } from "./fire";
 import { actionsOf, fireHere, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
@@ -204,6 +207,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
     .replace(/^add (?:a |one |another |my )?(?:mark|tally|line|stroke)(?: (?:to|on|with))?\b/, "add").split(/\s+/);
   const w = words[0]!;
   let rest = words.slice(1).join(" ");
+  const plainLine = line.trim().toLowerCase().replace(/[.!?]+$/, "");
   const wish = /^(?:throw|toss|drop|flip|put|chuck)\s+(?:a |one |my )?(?:coins?|dollars?|bucks?|penny|bills?|money)\s+(?:in|into|at|to)\s+(?:the\s+)?(.+)$/.exec(words.join(" "));
   if (wish) {
     const sc = bestScenery(s, me, wish[1]!);
@@ -225,6 +229,15 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
       const k = x.talk?.length || authored(s, me, x, bare) ? undefined : kindsOf(x, "").find((n) => ACTS[n]?.[bare] && n !== "hearth");
       if (k) return begin(s, me, hooks, () => ACTS[k]![bare]!(act(s, me, x, k, now, realNow, "", hooks)) ?? new Out());
     }
+  }
+  // From somewhere high, looking out needs nothing to look over.
+  if (/^(?:look|peer|gaze|stare) (?:out|over|across|down (?:at|on|over)|out (?:at|over|across|from)|over the edge|(?:out )?(?:at|over|across|into|to) (?:the )?(?:view|horizon|distance|city|streets|street|rooftops|edge|town|skyline))(?: here)?$/.test(plainLine)
+    || /^(?:scan|watch|survey|study) (?:the )?(?:horizon|view|distance|city|streets|rooftops|skyline)$|^(?:enjoy|admire|take in) the view$|^look for (?:smoke|fires|raiders|enemies|trouble|landmarks)$/.test(plainLine)) {
+    if (canLookOut(s.area) && (sightRange(s, me) > 0 || heightOf(s.area) > 0 && s.weather?.condition === "fog")) return begin(s, me, hooks, () => {
+      const v = s.area.views;
+      const out = new Out().to(me.id, s.weather?.condition === "fog" ? "Fog. It could be a mile down, or a foot." : v?.view ?? v?.around ?? varyLine(s, me, "vantage", ["You take your time, and look at all of it.", "You shade your eyes and go round the whole horizon, bit by bit."]));
+      return out.room(`${me.name} looks out over the city.`, me.id).merge(lookAbroad(s, me, now));
+    });
   }
   const verbs = into && /^(?:get|hop|jump|crawl)$/.test(w) ? VERB_WORDS.climb : Object.hasOwn(VERB_WORDS, w) ? VERB_WORDS[w] : undefined;
   if (!verbs || !rest) return undefined;
@@ -740,7 +753,7 @@ function climb(a: Act): Out {
   }
   room(a, `${a.me.name} climbs up onto ${a.the} and looks around.`);
   did(a, `climbed ${a.key}`);
-  if (a.s.area.outdoor && (a.s.weather?.condition === "fog" || !lightHere(a.s, a.now))) return tell(a, a.s.weather?.condition === "fog" ? "You climb up into the fog, and see fog." : "You climb up and look out over a great deal of darkness.");
+  if (a.s.area.outdoor && a.s.weather?.condition === "fog") return tell(a, "You climb up into the fog, and see fog.");
   tell(a, pickLine(a, "climb", ["You haul yourself up and take a long look round.", "Up you go. The wind's stronger here, and you can see a good way.", "You find a perch and get your breath back."]));
   const spots = a.s.area.exits.filter((x) => a.s.area.outdoor && x.dir !== "up" && x.dir !== "down" && x.dir !== "in");
   const known = ((a.me.attrs ??= {}).foundExits as string[] | undefined) ?? [];
@@ -750,23 +763,39 @@ function climb(a: Act): Out {
     a.s.touch(a.me);
     tell(a, around("good", `From here you can see a way ${mk("dir", hidden.dir)} that you'd never spot from the ground.`));
   }
-  const open = spots.filter((x) => !x.hidden || x === hidden || known.includes(`${a.s.area.id}:${x.dir}`));
-  if (open.length) a.out.host.push({ type: "lookout", player: a.me.name, areas: open.map((x) => ({ id: x.to, dir: x.dir })) });
+  const open = spots.filter((x) => !x.hidden || x === hidden);
+  // How far up that is depends on what you climbed, on top of where you already were.
+  if (a.s.area.outdoor && open.length + spots.length + heightOf(a.s.area) > 0) a.out.merge(lookAbroad(a.s, a.me, a.now, /crane|tower|billboard/.test(a.sc.name) ? 5 : big ? 3 : 1));
   return a.out;
 }
 
-/** What someone up high next door can make out here. */
-export function seenFromAfar(s: AreaState, now: number): string | undefined {
+/** What someone up high can make out here. From further off, or with a glass, it's more about who's worth avoiding. */
+export function seenFromAfar(s: AreaState, now: number, how: { far?: boolean; glass?: boolean; faint?: boolean } = {}): string | undefined {
   if (s.fire && s.fire.until > now) return "smoke and flame";
-  const out = s.area.outdoor ? s.here().filter((e) => (e.kind === "player" ? e.player?.online : e.kind === "npc") && isAlive(e) && !e.concealment) : [];
-  const people = out.filter((e) => e.kind === "player" || !["prey", "predator", "livestock"].includes(e.npc?.role ?? "")).length;
-  const animals = out.length - people;
+  const flare = s.area.outdoor && [...s.entities.values()].some((e) => e.template === "road_flare" && e.attrs?.lit);
+  if (flare && (how.faint || dayCycle(now).dark)) return "a hard red light";
+  if (how.faint) return campfireHere(s) ? (dayCycle(now).dark ? "a point of firelight" : "a thread of smoke") : undefined;
+  const here = s.here();
+  // In the dark there's only what's lit.
+  if (s.area.outdoor && dayCycle(now).dark && !s.area.tags?.includes("lit")) {
+    if (campfireHere(s)) return "a point of firelight";
+    return here.some((e) => e.kind === "player" && e.player?.online && !e.concealment && s.held(e.id).some((i) => can(i, "light") && (i.attrs?.lit || i.lamp?.on))) ? "a light, moving" : undefined;
+  }
+  const out = s.area.outdoor ? here.filter((e) => (e.kind === "player" ? e.player?.online : e.kind === "npc") && isAlive(e) && !e.concealment) : [];
+  const beasts = (e: Entity) => e.kind === "npc" && ["prey", "predator", "livestock"].includes(e.npc?.role ?? "");
+  const people = out.filter((e) => !beasts(e));
+  const animals = out.filter(beasts);
   const bits: string[] = [];
-  if (people) bits.push(people === 1 ? "someone moving about" : people < 4 ? "a few people" : "a crowd");
-  if (animals) bits.push(animals === 1 ? "an animal" : "animals");
+  if (people.length) {
+    const n = people.length;
+    const count = how.glass ? (n === 1 ? "one person" : `${n} people`) : n === 1 ? "someone moving about" : n < 4 ? "a few people" : "a crowd";
+    const bad = people.filter((e) => e.kind === "npc" && e.npc?.temper === "aggressive").length;
+    bits.push(bad && (how.far || how.glass) ? `${count}, ${how.glass ? "raiders by the look of them" : "with weapons out"}` : count);
+  }
+  if (animals.length) bits.push(how.glass ? animals.map((e) => e.name).slice(0, 3).join(" and ") : animals.length === 1 ? "an animal" : "animals");
   if (campfireHere(s)) bits.push("a thread of smoke");
-  if (s.area.outdoor && [...s.entities.values()].some((e) => e.template === "road_flare" && e.attrs?.lit)) bits.push("a hard red light");
-  return bits.length ? bits.join(", ") : undefined;
+  if (flare) bits.push("a hard red light");
+  return bits.length ? bits.join("; ") : undefined;
 }
 
 /** What carries through a door or along a rail: anybody not taking care to be quiet. */
