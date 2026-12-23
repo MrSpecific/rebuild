@@ -18,6 +18,7 @@
 import { atHand } from "./carry";
 import { MINUTE } from "./config";
 import { t as mk } from "./markup";
+import { queueNext } from "./combat";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AttackStyle, Entity, Weapon } from "./types";
 
@@ -226,10 +227,11 @@ export function opponents(s: AreaState, me: Entity, now: number): Entity[] {
     (e.attrs?.target === me.id || me.player?.combatTarget?.id === e.id && me.player.combatTarget.area === s.area.id || engaged(s, me, e, now)));
 }
 
-function spendTurn(s: AreaState, me: Entity, realNow: number, cooldownMs: number): string | undefined {
+/** Take a turn, or (still recovering) line the move up as the next one. */
+function spendTurn(s: AreaState, me: Entity, realNow: number, cooldownMs: number, line: string, doing: string, target?: Entity): Out | undefined {
   const last = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
   const wait = cooldownMs - (realNow - last);
-  if (wait > 0) return `You're still recovering (${(wait / 1000).toFixed(1)}s).`;
+  if (wait > 0) return queueNext(me, wait, line.trim(), doing, target);
   (me.attrs ??= {}).lastAttackAt = realNow;
   s.touch(me);
   return undefined;
@@ -241,8 +243,8 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const spot = coverHere(s, args);
     if (!spot) return say(args.trim() ? `There's no ${args.trim().replace(/^(behind|under)\s+/, "")} here solid enough to hide behind.` : "There's nothing here solid enough to take cover behind. Open ground.", me);
     if (current && current.name === spot.name) return say(`You're already behind ${spot.name}.`, me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs);
-    if (busy) return say(busy, me);
+    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `cover ${args}`, `get behind ${spot.name}`);
+    if (busy) return busy;
     enterCover(s, me, spot);
     for (const o of opponents(s, me, now)) if (rangeBetween(s, me, o, now) === "close" && o.attrs?.target === me.id) setRange(s, me, o, "close", now);
     return new Out().to(me.id, `You duck behind ${spot.name}. ${mk("sys", "(Cover: much harder to hit from range. Charging or moving leaves it.)")}`)
@@ -254,8 +256,8 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const t = args.trim() ? s.find(args.replace(/^(on|toward|towards|at)\s+/, ""), s.here().filter((e) => e.stats && e.id !== me.id)) : foes.find((f) => f.id === me.player?.combatTarget?.id) ?? foes[0];
     if (!t) return say("Close in on whom?", me);
     if (rangeBetween(s, me, t, now) === "close") return say(`You're already right on ${t.name}.`, me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs);
-    if (busy) return say(busy, me);
+    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `advance #${t.id}`, `close in on ${t.name}`, t);
+    if (busy) return busy;
     const left = leaveCover(s, me);
     setRange(s, me, t, "close", now);
     if (me.player) me.player.combatTarget = { id: t.id, area: s.area.id };
@@ -265,8 +267,8 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
   const retreat: Handler = (s, me, _args, { now, realNow }) => {
     const foes = opponents(s, me, now);
     if (!foes.length) return say("Nobody's on you. You can just walk away.", me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs);
-    if (busy) return say(busy, me);
+    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, "retreat", "back off");
+    if (busy) return busy;
     const out = new Out();
     // Getting away from someone who's swinging at you takes a quick step: agility against theirs.
     const close = foes.filter((f) => rangeBetween(s, me, f, now) === "close");
@@ -295,8 +297,8 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
       if (!have) { results.push(`You have nothing to load into ${g.name}.`); continue; }
       if (before >= Math.min(mag, have)) { results.push(`${capitalize(g.name)} is already loaded (${before}/${mag}).`); continue; }
       if (!any) {
-        const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs);
-        if (busy) return say(busy, me);
+        const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `reload ${args}`, `reload ${g.name}`);
+        if (busy) return busy;
       }
       const n = reloadGun(s, me, g, g.weapon!);
       any = true;

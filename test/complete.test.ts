@@ -5,6 +5,7 @@ import { applySuggestion, complete, suggestionFrom } from "../public/complete.js
 describe("tab completion", () => {
   it("reads the game's suggestion and fills it in, keeping the target", () => {
     expect(suggestionFrom("I don't know 'stbb'. Did you mean 'stab'? (Type 'help' for all commands.)")).toBe("stab");
+    expect(suggestionFrom("I don't know 'stbb'. Did you mean '⟦cmd|stab old tom's dog⟧'?")).toBe("stab");
     expect(suggestionFrom("You see nothing.")).toBeNull();
     expect(applySuggestion("stbb tall raider", "stab")).toBe("stab tall raider");
     expect(applySuggestion("lok", "look")).toBe("look");

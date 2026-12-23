@@ -14,7 +14,7 @@ import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type 
 import { SCENE_VERBS, sceneAttemptBlocked, sceneActionLabel, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
-import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn } from "./combat";
+import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
 import { recipeBook, wareKind, wareList } from "./listing";
 import { SOCIALS, social } from "./socials";
@@ -38,7 +38,7 @@ import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, discuss, hasFlag, questReward, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
 import { aloud, askPerson, chooseReply, hear, talkWith } from "./conversation";
-import { jobFor, onBought, onSold, priceFor, restock, stockOf } from "./economy";
+import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
 import { clean, t as mk, type Tag } from "./markup";
@@ -1029,7 +1029,7 @@ const throwCmd: Handler = (s, me, args, ctx) => {
   const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
   if (realNow - lastAt < s.config.combat.attackCooldownMs) {
     item.loc = { in: me.id };
-    return say("You're still recovering from your last swing.", me);
+    return queueNext(me, s.config.combat.attackCooldownMs - (realNow - lastAt), `throw #${item.id} at #${t.id}`, `throw ${item.name} at ${t.name}`, t);
   }
   (me.attrs ??= {}).lastAttackAt = realNow;
   out.merge(attack(s, me, t, now, { thrown: item }));
@@ -1943,7 +1943,10 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   if (isStunned(me, now)) return say("You're still reeling and can't fight back yet.", me);
   const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
   const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
-  if (wait > 0) return say(`You're still recovering from your last swing (${(wait / 1000).toFixed(1)}s).`, me);
+  if (wait > 0) {
+    const move = verb === "hunt" ? "attack" : verb;
+    return queueNext(me, wait, `${move} #${t.id}`, `${["k", "hit", "kill", "fight"].includes(move) ? "attack" : move === "knock" ? "subdue" : move} ${t.name}`, t);
+  }
   const rushing = verb === "rush";
   if (rushing && (me.needs?.energy ?? 100) < s.config.stealth.rushEnergy) return say("You're too exhausted to rush. Rest first.", me);
   me.player!.combatTarget = { id: t.id, area: s.area.id };
@@ -2082,7 +2085,7 @@ const trip: Handler = (s, me, args, { now, realNow }) => {
   if (hasStatus(me, "knocked_down", now)) return say("Hard to trip anyone from the ground. 'stand' first.", me);
   const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
   const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
-  if (wait > 0) return say(`You're still recovering from your last move (${(wait / 1000).toFixed(1)}s).`, me);
+  if (wait > 0) return queueNext(me, wait, `trip #${t.id}`, `trip ${t.name}`, t);
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const big = Number(t.attrs?.weight ?? 0) > 120 ? 3 : 0;
@@ -2458,7 +2461,9 @@ const quests: Handler = (s, me) => {
 };
 
 function traderHere(s: AreaState, me: Entity): Entity | undefined {
-  return visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
+  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
+  if (t) settleWares(s, t);
+  return t;
 }
 
 const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, args, ctx, verb === "services");
@@ -3841,7 +3846,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (gesture) { reveal(s, me); return gesture; }
   // A likely typo of a real command?
   const near = Object.hasOwn(SOCIALS, verb) ? undefined : closestCommand(verb);
-  if (near) return say(mk("sys", `I don't know '${verb}'. Did you mean '${near}'?`), me);
+  if (near) return say(`I don't know '${verb}'. Did you mean '${mk("cmd", args ? `${near} ${args}` : near)}'?`, me);
   // Not a built-in action: the game master decides.
   const out = new Out();
   out.host.push({ type: "gm", player: me.name, text: input });

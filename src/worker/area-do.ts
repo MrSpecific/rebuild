@@ -5,7 +5,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralWeather } from "../data/weather";
-import { advance, arrive, handle, initArea, login, logout, newPlayer, tick, visitedAreas, welcome } from "../engine/engine";
+import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, visitedAreas, welcome } from "../engine/engine";
 import { startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, tradeView, pickerTargets, verbTargets } from "../engine/commands";
 import { mapView } from "../world/map";
@@ -494,7 +494,7 @@ export class AreaDO extends DurableObject<Env> {
     const hint = headingHint(s, p);
     if (hint) out.messages.push({ to: [id], text: hint });
     const unread = await worldStub(this.env).unreadCount(name);
-    if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('mail')` });
+    if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')` });
     await this.process(out, id);
     this.sendMap(id);
     if (isAdmin(this.env, name)) {
@@ -521,6 +521,7 @@ export class AreaDO extends DurableObject<Env> {
     }
     line = line.slice(0, 500);
     const id = `p:${a.name}`;
+    this.holdNext(id); // whatever they do now replaces a move still waiting its turn
     if (!s.get(id)) {
       this.send(ws, { type: "error", text: "You're not here. Reconnecting..." });
       ws.close(4002, "not here");
@@ -532,8 +533,33 @@ export class AreaDO extends DurableObject<Env> {
     }
     const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id), check: () => validateWorld(allAreas(), ZONES) } : undefined;
     const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin });
+    this.lineUp(out, id);
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     await this.process(out, id);
+  }
+
+  /**
+   * Moves made during recovery run by themselves when it's over. One per player, and only until
+   * their next command. In memory only: it's a second or so, and a pending timer keeps us awake.
+   */
+  private upNext = new Map<string, ReturnType<typeof setTimeout>>();
+
+  private holdNext(id: string): void {
+    clearTimeout(this.upNext.get(id));
+    this.upNext.delete(id);
+  }
+
+  private lineUp(out: Outcome, id: string): void {
+    const next = out.host.find((r) => r.type === "next");
+    if (!next || next.player !== id) return;
+    this.holdNext(id);
+    this.upNext.set(id, setTimeout(() => {
+      this.upNext.delete(id);
+      const s = this.state!;
+      const done = runNext(s, next, { now: gameNow(s.config), realNow: Date.now() });
+      this.lineUp(done, id);
+      this.process(done, id).catch((err) => console.error("queued move failed", err));
+    }, next.ms + 20));
   }
 
   /** '@build' and friends: checked and stored by the World object, for everyone. */

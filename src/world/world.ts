@@ -894,6 +894,11 @@ for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE,
 
 seedPlaces(CEDAR_VALE_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
+// The hub of each region is where new players land.
+for (const z of ZONES) {
+  const hub = AREAS.get(z.hub);
+  if (hub) AREAS.set(z.hub, { ...hub, starter: true });
+}
 
 // ---------- Building while the game runs (builder.ts) ----------
 

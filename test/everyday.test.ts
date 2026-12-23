@@ -28,7 +28,7 @@ function setup(id: string) {
 
 describe("long lists", () => {
   it("sums up a big stall by kind, and opens one kind, one word, or everything", () => {
-    const { s, run } = setup("camp_square");
+    const { s, run } = setup("fish_market");
     const sells = s.here().find((e) => e.npc?.role === "trader")!.attrs!.sells as string[];
     const summary = run("list");
     expect(summary.split("\n").length).toBeLessThan(16);

@@ -2,7 +2,7 @@
 
 /** The command the game suggested ("Did you mean 'stab'?"), or null. */
 export function suggestionFrom(text) {
-  const m = /Did you mean '([^']+)'\?/.exec(text);
+  const m = /Did you mean '(?:⟦cmd\|)?([^'⟧\s]+)[^⟧]*?⟧?'\?/.exec(text);
   return m ? m[1] : null;
 }
 

@@ -16,6 +16,7 @@ function setup() {
   const me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW);
   const trader = s.here().find((e) => e.npc?.role === "trader")!;
   trader.attrs!.accepts = { usd: 1, ammo: 1, scrap: 1 };
+  trader.attrs!.starterStockV1 = true; // this one sells just what we say
   trader.attrs!.sells = ["belt_pouch", "tool_belt", "rag", "rope", "knife"];
   trader.attrs!.pantryStockV1 = true; trader.attrs!.refreshmentStockV1 = true;
   const run = (command: string) => {

@@ -178,7 +178,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
       p.invites[key(who)] = { at: now, by: actor };
       res.changed = true;
       me(`You invite ${who} to "${p.name}".${world.online(who) ? "" : " They're not around; they'll see it when they log in."}${theirs ? ` (They're in "${theirs.name}" now; they'd have to leave it.)` : ""}`);
-      res.notes.push({ to: [who], text: `${actor} invites you to their party, "${p.name}". Type 'party accept' to join, or 'party decline'.` });
+      res.notes.push({ to: [who], text: `${actor} invites you to their party, "${p.name}". ${t("cmd", "party accept")} or ${t("cmd", "party decline")}.` });
       all(p, `${actor} invited ${who} to the party.`, actor);
       return res;
     }

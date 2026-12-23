@@ -11,9 +11,9 @@ export type Tag =
   | "npc" | "hostile" | "friendly" | "player" | "item"
   | "dmg" | "heal" | "crit" | "miss"
   | "say" | "tell" | "mail" | "sys" | "warn" | "good" | "bad" | "xp"
-  // Menus and help: a numbered option (clickable: sends its number), a command (clickable: fills
-  // the input), an argument placeholder, and a heading.
-  | "opt" | "cmd" | "arg" | "head" | "note" | "fire";
+  // Menus and help: a numbered option (clickable: sends its number), a command (clickable: runs
+  // it), a command word in the help pages (clickable: fills the input), an argument placeholder, and a heading.
+  | "opt" | "cmd" | "verb" | "arg" | "head" | "note" | "fire";
 
 const OPEN = "⟦";
 const CLOSE = "⟧";
@@ -52,7 +52,7 @@ const ANSI: Partial<Record<Tag, string>> = {
   npc: "37", hostile: "1;31", friendly: "32", player: "1;35", item: "33",
   dmg: "31", heal: "32", crit: "1;31", miss: "2",
   say: "1;37", tell: "35", mail: "35", sys: "2", warn: "33", good: "32", bad: "31", xp: "1;32",
-  opt: "1;36", cmd: "1;37", arg: "3;36", head: "1;33", note: "3;37", fire: "1;31",
+  opt: "1;36", cmd: "1;37", verb: "1;37", arg: "3;36", head: "1;33", note: "3;37", fire: "1;31",
 };
 
 /** ANSI-colored text, for an SSH or terminal front end. */

@@ -158,6 +158,15 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   return postprocess(state, out);
 }
 
+/** A move queued during recovery comes due. Dropped quietly if the fight has moved on without it. */
+export function runNext(state: AreaState, next: { player: string; line: string; target?: string }, ctx: Ctx): Outcome {
+  const me = state.get(next.player);
+  const target = next.target === undefined ? undefined : state.get(next.target);
+  const gone = next.target !== undefined && (!target || !isAlive(target) || target.loc.area !== state.area.id);
+  if (!me?.player?.online || !isAlive(me) || !isAwake(me, ctx.now) || gone) return new Out();
+  return handle(state, next.player, next.line, ctx);
+}
+
 /** Periodic tick while players are present: simulation plus NPC turns. */
 /**
  * A player has just come into the room (logged in, or arrived from next door): people who know

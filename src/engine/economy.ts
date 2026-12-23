@@ -35,8 +35,30 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
   s.touch(trader);
 }
 
+/** What the trader where new players land carries: food, drink, clothes and tools for a first week. */
+export const STARTER_STOCK = [
+  ...PANTRY_FOODS, "water_bottle", "grain", "cola", "root_beer", "ground_coffee", "herbal_tea", "lager",
+  "bandage", "aspirin", "knife", "ammo_9mm", "whetstone",
+  "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
+  "rope", "paracord", "fishing_line", "fish_hook", "firewood", "lighter", "sewing_kit", "led_flashlight", "battery_cells",
+  "frs_radio", "radio_battery",
+];
+
+/** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
+export function settleWares(s: AreaState, trader: Entity): void {
+  const attrs = (trader.attrs ??= {});
+  if (!s.area.starter || trader.template !== "scavenger" || attrs.starterStockV1) return;
+  const usual = new Set(TEMPLATES.scavenger!.attrs!.sells as string[]);
+  const extra = ((attrs.sells as string[] | undefined) ?? []).filter((id) => !usual.has(id));
+  attrs.sells = [...new Set([...STARTER_STOCK, ...extra])];
+  // The older one-time additions below must not put the rest back.
+  attrs.starterStockV1 = attrs.pantryStockV1 = attrs.refreshmentStockV1 = attrs.fieldStockV1 = attrs.firearmsStockV1 = attrs.expeditionStockV1 = true;
+  s.touch(trader);
+}
+
 /** Bring stock back toward the target for the time that's passed. */
 export function restock(s: AreaState, trader: Entity, now: number): void {
+  settleWares(s, trader);
   const attrs = (trader.attrs ??= {});
   // Existing wandering traders keep their saved wares across deploys. Add the food expansion
   // once, retaining their stock counts and any extra wares they already sell.

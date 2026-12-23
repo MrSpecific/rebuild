@@ -130,8 +130,8 @@
   .t-opt:hover:not(:disabled) { border-color: var(--accent); }
   .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .t-opt:disabled { opacity: .6; cursor: default; }
-  .t-cmd { color: var(--c-title); font-weight: bold; cursor: pointer; }
-  .t-cmd:hover { text-decoration: underline; }
+  .t-cmd, .t-verb { color: var(--c-title); font-weight: bold; cursor: pointer; }
+  .t-cmd:hover, .t-verb:hover { text-decoration: underline; }
   .t-arg { color: var(--c-exits); font-style: italic; }
   .t-head { color: var(--c-title); font-weight: bold; text-transform: uppercase; letter-spacing: .05em; }
   .t-note { color: var(--c-sys); font-style: italic; }
@@ -427,7 +427,7 @@
     /* Menu options become tall tap rows that wrap beside their indent. */
     main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
     main .t-opt:active:not(:disabled) { background: var(--line); }
-    main .t-cmd { display: inline-block; padding: .3rem 0; }
+    main .t-cmd, main .t-verb { display: inline-block; padding: .3rem 0; }
     #inv summary { min-height: 44px; align-items: center; }
     #inv .invacts button, .maptools button, #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
     .maptools label { min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
@@ -800,12 +800,14 @@
       const span = document.createElement(option ? "button" : "span");
       span.className = `t-${m[1]}`;
       span.textContent = m[2];
-      // Menu options send their number; command names fill the input.
+      // Menu options send their number, suggested commands run, and help's command words fill the input.
       if (option) {
         span.type = "button";
         span.addEventListener("click", () => { if (!span.disabled) send(option[1]); });
       } else if (m[1] === "cmd") {
-        span.addEventListener("click", () => { input.value = m[2].replace(/\s*<.*$/, "") + " "; input.focus(); });
+        span.addEventListener("click", () => send(m[2]));
+      } else if (m[1] === "verb") {
+        span.addEventListener("click", () => { input.value = m[2] + " "; input.focus(); });
       }
       div.append(span);
       last = m.index + m[0].length;

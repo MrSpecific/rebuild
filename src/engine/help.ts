@@ -291,10 +291,10 @@ export function entryWords(e: HelpEntry): string[] {
 }
 
 function usageText(u: string): string {
-  // Commands clickable, <placeholders> marked.
+  // Command words clickable (they fill the input, since most need more), <placeholders> marked.
   return u.split(/(,\s*|\s+\/\s+|\s*\|\s*)/).map((part) => {
     if (/^(,\s*|\s+\/\s+|\s*\|\s*)$/.test(part)) return part;
-    return part.replace(/<[^>]+>/g, (m) => t("arg", m)).replace(/^([a-z][a-z'-]*)/, (m) => t("cmd", m));
+    return part.replace(/<[^>]+>/g, (m) => t("arg", m)).replace(/^([a-z][a-z'-]*)/, (m) => t("verb", m));
   }).join("");
 }
 

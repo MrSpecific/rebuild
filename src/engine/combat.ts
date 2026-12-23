@@ -122,6 +122,13 @@ export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: n
   return { ms: 0, total: 0, why: "" };
 }
 
+/** A move made before the last one is finished: it waits its turn (the host runs it when they've recovered). */
+export function queueNext(me: Entity, wait: number, line: string, doing: string, target?: Entity): Out {
+  const out = new Out().to(me.id, `You're still recovering (${(wait / 1000).toFixed(1)}s), then you'll ${doing}.`);
+  out.host.push({ type: "next", player: me.id, line, ms: wait, target: target?.id });
+  return out;
+}
+
 export function isStunned(e: Entity, now: number): boolean {
   return (e.conditions?.stunnedUntil ?? 0) > now;
 }

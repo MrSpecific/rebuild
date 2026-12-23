@@ -157,6 +157,8 @@ export interface AreaDef {
   fixtures?: string[];
   /** Safe areas forbid all combat. */
   safe?: boolean;
+  /** Where new arrivals land: the wandering trader here carries everyday goods only (economy.ts). */
+  starter?: boolean;
   tags?: string[];
   /**
    * Things the description mentions that aren't entities: the ferryman, the nets, the bridge.
@@ -688,6 +690,8 @@ export type HostRequest =
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
   | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn"; from: AreaId; areas: AreaId[] }
+  /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
+  | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
   | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction }[] }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
