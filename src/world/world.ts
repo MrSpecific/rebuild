@@ -8,6 +8,10 @@ import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-en
 import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
+import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
+import { TEMPLATES } from "../engine/content";
+import { QUESTS } from "../engine/quests";
+import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
@@ -882,19 +886,30 @@ export const ZONES: Zone[] = [
 ];
 // Portland, Oregon: real places (src/world/portland).
 ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE);
+// The Columbia River Gorge, east of Portland (src/world/gorge), with its people and quests.
+ZONES.push(...GORGE_ZONES);
+for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
+for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
+for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...GORGE_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withCedarValeEntrance(withEnvironmentalEncounters(a)), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 
+// Roads out of Portland into the Gorge: the Portland end of each.
+for (const [from, exit] of GORGE_LINKS) {
+  const a = AREAS.get(from);
+  if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
+}
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
+seedPlaces(GORGE_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 // The hub of each region is where new players land.
 for (const z of ZONES) {

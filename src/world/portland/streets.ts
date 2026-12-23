@@ -10,7 +10,7 @@
 // lines picked by a stable hash of its id, so the same corner always reads the same.
 
 import { bearing, distanceM } from "../../data/places";
-import type { AreaDef, Direction, Finds, Scenery } from "../../engine/types";
+import type { AreaDef, Direction, Exit, Finds, Scenery } from "../../engine/types";
 import { seedPlaces, type PlaceKind } from "../atlas";
 import { BACKS, INTERIORS, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
 import { PDX_REGION } from "./util";
@@ -636,7 +636,7 @@ function dirsFor(deg: number): Direction[] {
 }
 
 /** Link a to b two ways, choosing a free compass direction close to the real bearing. */
-function link(a: AreaDef, b: AreaDef, descAB: string, descBA: string): boolean {
+function link(a: AreaDef, b: AreaDef, descAB: string, descBA: string, extra: Partial<Exit> = {}): boolean {
   if (a.exits.some((x) => x.to === b.id) || b.exits.some((x) => x.to === a.id)) return false;
   const deg = bearing(a.coords!, b.coords!);
   // Within a block, which way the door faces is a matter of taste; further off, stay near the real bearing.
@@ -645,8 +645,8 @@ function link(a: AreaDef, b: AreaDef, descAB: string, descBA: string): boolean {
   for (const d of order) {
     const back = OPP[d]!;
     if (a.exits.some((x) => x.dir === d) || b.exits.some((x) => x.dir === back)) continue;
-    a.exits.push({ dir: d, to: b.id, desc: descAB });
-    b.exits.push({ dir: back, to: a.id, desc: descBA });
+    a.exits.push({ dir: d, to: b.id, desc: descAB, ...extra });
+    b.exits.push({ dir: back, to: a.id, desc: descBA, ...extra });
     return true;
   }
   return false;
@@ -733,6 +733,7 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   seedPlaces(defs.map((d) => ({ id: d.id, name: d.name, kind: "corner" })));
   const buildings = buildBuildings(corners);
   for (const lm of landmarks) if (entrance(lm)) join(lm);
+  hiddenLanes(corners, buildings);
   return [...defs, ...buildings];
 }
 
@@ -819,6 +820,39 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
   }
   seedPlaces(seeds);
   return out;
+}
+
+/** About one back yard in this many has a hidden lane out of it. */
+const LANE_ODDS = 7;
+const LANES = [
+  ["a gap behind the dumpsters, along a fence, out", "a gap in the fence, behind the dumpsters"],
+  ["a cut through a collapsed garage, out", "a cut through a fallen-in garage"],
+  ["over a low wall and down a weedy passage, out", "a weedy passage, and over a low wall"],
+  ["a plank across the rooftops of the sheds, down", "a plank over the shed roofs"],
+  ["a crawl under a fallen billboard and on", "a crawl under a fallen billboard"],
+  ["a path worn through somebody's old garden, on", "a path through an old garden"],
+];
+
+/**
+ * A few back yards have a second way out that nobody uses: a gap in a fence, a cut through a
+ * garage, a plank over the sheds. Hidden, so found by searching or by looking down from up high.
+ * Runs after everything else on the grid and only adds, so no room or way that exists moves.
+ */
+function hiddenLanes(corners: Corner[], rooms: AreaDef[]): void {
+  for (const r of rooms) {
+    if (!r.id.endsWith("_back") || !r.outdoor) continue;
+    const h = hash(`lane:${r.id}`);
+    if (h % LANE_ODDS !== 0) continue;
+    const near = corners
+      .filter((o) => !r.exits.some((x) => x.to === o.def.id) && o.def.id !== r.place?.replace(/_(ne|nw|se|sw)$/, ""))
+      .map((o) => ({ o, d: distanceM(r.coords!, o.def.coords!) }))
+      .filter((x) => x.d < 400)
+      .sort((p, q) => p.d - q.d);
+    const [there, here] = LANES[(h >>> 5) % LANES.length]!;
+    for (const { o } of near) {
+      if (link(r, o.def, `${there} to ${o.def.name}`, `${here}, to ${r.name}`, { kind: "trail", hidden: { dc: 12 + ((h >>> 9) % 3) } })) break;
+    }
+  }
 }
 
 type MakeRoom = (suffix: string, spec: RoomSpec, outdoor: boolean, coords: { lat: number; lon: number }, extra?: Partial<AreaDef>) => AreaDef;

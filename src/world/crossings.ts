@@ -24,6 +24,10 @@ const CROSSINGS: [string, string, Water["kind"], string][] = [
   ["river_landing", "marsh_jetty", "river", "the river"],
   ["under_bridge", "reeds", "stream", "the marsh"],
   ["marsh_jetty", "drowned_mall", "stream", "the marsh"],
+  // The Columbia Gorge
+  ["gorge_oneonta", "gorge_oneonta_slot", "stream", "Oneonta Creek"],
+  ["gorge_eagle_creek", "gorge_punch_bowl", "stream", "Eagle Creek"],
+  ["gorge_sandy_bridge", "gorge_sandy_beach", "river", "the Sandy River"],
   // Cedar Vale
   ["cv_weir", "cv_reservoir", "stream", "the spillway"],
   ["cv_weir", "cv_millpond", "stream", "the millpond"],
