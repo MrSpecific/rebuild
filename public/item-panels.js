@@ -78,6 +78,13 @@ export function icon(name, cls = "") {
   svg.setAttribute("class", `i ${cls}`.trim()); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `#i-${name || "box"}`); svg.append(use);
   return svg;
 }
+/** Better or worse than what you have: an arrow and the difference that matters most. The whole of it is read out, and in the opened row. */
+export function mark(vs) {
+  const node = el("span", null, `vs ${vs.verdict}`), sign = el("span", { better: "▲", worse: "▼", mixed: "◆", same: "=" }[vs.verdict]);
+  sign.setAttribute("aria-hidden", "true"); node.append(sign, ` ${vs.text || "same as yours"}`); node.title = vs.line;
+  node.append(el("span", `. ${vs.line}`, "vs-more"));
+  return node;
+}
 const title = word => word[0].toUpperCase() + word.slice(1);
 /** A row of kinds to pick from: icon, name and how many. */
 function kindPicker(label, pick) {
@@ -163,6 +170,7 @@ export function mountInventory(root, send) {
         if (item.slot) under.append(el("span", item.slot, "invtag"));
         if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
         if (note) under.append(el("span", note));
+        if (item.vs) under.append(mark(item.vs));
         if (/\(burning\)$/.test(item.name)) under.append(el("span", "burning"));
         if (bagged) { const where = el("span", null, "invwhere"); where.append(icon("bag"), bagged); under.append(where); }
         if (under.childNodes.length) name.append(under);
@@ -187,6 +195,7 @@ export function mountInventory(root, send) {
             move.addEventListener("change", () => { if (move.value) execute(move.value, `Move ${part.name}`); move.value = ""; });
             buttons.push(move); more.append(move);
           }
+          if (part.vs && (part === parts[0] || part.vs.line !== parts[0].vs?.line)) details.append(el("p", part.vs.line, `invinfo vs-line ${part.vs.verdict}`));
           details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);
         }
         // On a phone one row is open at a time, and all of it is in view.
@@ -284,11 +293,12 @@ export function mountShop(root, send) {
       if (tab === "cart") group(item.buying ? "buying" : "selling", item.buying ? "bag" : "coin");
       else if (only === "all" && present.length > 1) group(item.kind, view.kinds[rank(item)]?.icon);
       const card = el("article", null, "shop-card" + (item.inCart ? " selected" : ""));
-      const about = button("", () => { telling = true; execute(`inspect ${item.buying ? item.name : `#${item.id}`}`, `Inspect ${item.name}`); }, "shop-item");
-      about.setAttribute("aria-label", `Inspect ${item.name}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
+      const about = button("", () => { telling = true; execute(`inspect #${item.buying ? "catalog:" : ""}${item.id}`, `Inspect ${item.name}`); }, "shop-item");
+      about.setAttribute("aria-label", `Inspect ${item.name}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
       under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${dear ? "more than they have" : item.equipped ? "equipped" : `you have ${item.count}`}`));
+      if (item.vs) under.append(mark(item.vs));
       name.append(under); about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions");
       const add = (text, says, cmd, disabled = false) => { const b = button(text, () => execute(cmd, `${says}: ${item.name}`)); b.setAttribute("aria-label", `${says} ${item.name}`); b.dataset.unavailable = String(disabled); b.dataset.focus = `${item.id}:${says}`; buttons.push(b); actions.append(b); };
@@ -366,9 +376,9 @@ export function mountTrade(root, send) {
   function side(box, label, things, money, agreed, own) {
     const title = el("h4", label); if (agreed) title.prepend(icon("check"));
     box.className = agreed ? "agreed" : ""; box.replaceChildren(title);
-    const line = (art, name, note, cmd, isNew, says) => {
+    const line = (art, name, note, cmd, isNew, says, vs) => {
       const row = cmd ? button("", () => execute(cmd, says), "deal-thing") : el("div", null, "deal-thing");
-      const text = el("span", name); if (note) text.append(el("small", note));
+      const text = el("span", name); if (note) text.append(el("small", note)); if (vs) { const small = el("small"); small.append(mark(vs)); text.append(small); }
       row.append(icon(art), text);
       if (cmd) { row.append(icon("plus", "off")); row.setAttribute("aria-label", says); buttons.push(row); }
       if (isNew) row.classList.add("new");
@@ -379,7 +389,7 @@ export function mountTrade(root, send) {
     for (const i of things) { const k = `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]); }
     for (const of of rows.values()) {
       const n = total(of, i => i.count), last = of.at(-1), name = listName(last.stack.name);
-      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`);
+      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`, own ? undefined : last.vs);
     }
     if (!things.length && !money.length) box.append(el("p", "Nothing yet", "item-note"));
   }
@@ -418,9 +428,9 @@ export function mountTrade(root, send) {
       if (item.kind !== last) { last = item.kind; group(last, view.kinds.find(k => k.id === last)?.icon); }
       const card = el("article", null, "shop-card");
       const about = button("", () => { telling = true; execute(`inspect #${item.id}`, `Inspect ${item.name}`); }, "shop-item");
-      about.setAttribute("aria-label", `Inspect ${item.name}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
+      about.setAttribute("aria-label", `Inspect ${item.name}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
       const name = el("span", listName(item.stack.name)); if (n > 1) name.append(" ", el("b", `×${n}`));
-      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note) name.append(el("small", note));
+      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs) { const small = el("small", note); if (item.vs) small.append(mark(item.vs)); name.append(small); }
       about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions"), b = button("Offer", () => execute(`trade offer #${item.id}`, `Offer ${item.name}`));
       b.setAttribute("aria-label", `Offer ${item.name}`); b.dataset.focus = `${id}:Offer`; buttons.push(b); actions.append(b);

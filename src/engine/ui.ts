@@ -26,6 +26,7 @@ import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
 import { weaponChoices, type WeaponChoice } from "./switching";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
+import { comparer, markOf, type Mark } from "./compare";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
 
@@ -47,6 +48,8 @@ export interface InvItem {
   icon: string;
   /** Items with the same key are one row: what they're called together, and what sets this copy apart (see stacks.ts). */
   stack: { key: string; name: string; note: string };
+  /** Better or worse than what you're using (see compare.ts). */
+  vs?: Mark;
   /** What it can be used as ("a blade", "food"). */
   tags: string[];
   /** Uses left, for gear that wears out. */
@@ -147,7 +150,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     .filter((m) => m.amount > 0 || m.id === "usd")
     .map((m) => ({ ...m, text: fmt(m.id, m.amount) }));
   const eq = me.equipment ?? {};
-  const rows: InvItem[] = [];
+  const rows: InvItem[] = [], against = comparer(s, me);
   for (const i of packOrder(carried)) {
     const bag = bags.find(b => b.id === i.loc.in);
     if (currencyOfTemplate(i.template) && !bag) continue;
@@ -166,6 +169,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
       kind: wareKind(i.template, i), icon: wareIcon(i.template, i), stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
+      vs: markOf(against(i)),
       weight: (i.item?.weight ?? 0) * count,
       tags: [
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),

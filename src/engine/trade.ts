@@ -13,6 +13,7 @@
  */
 import { regained } from "./theft";
 import { CURRENCIES, balance, currencyFromWord, currencyOfTemplate, fmt } from "./currencies";
+import { comparer, markOf, type Mark } from "./compare";
 import { WARE_KINDS, wareIcon, wareKind } from "./listing";
 import { t } from "./markup";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
@@ -43,6 +44,8 @@ export interface TradeThing {
   equipped: boolean;
   /** Copies with the same key are one row; the note says what sets this one apart ("3/12 uses left"). */
   stack: { key: string; name: string; note: string };
+  /** Better or worse than what you have. */
+  vs?: Mark;
 }
 
 export interface TradeMoney { id: string; name: string; text: string }
@@ -234,11 +237,12 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
   if (!tr?.open) return undefined;
   const other = partnerName(tr, me);
   const mine = tr.sides[key(me.name)]!, theirs = tr.sides[key(other)]!;
+  const against = comparer(s, me);
   const thing = (x: Entity): TradeThing => {
     const holder = s.get(x.loc.in ?? ""), eq = holder?.equipment, inside = s.contents(x.id).length;
     return { id: x.id, name: x.name, count: x.item?.qty ?? 1, kind: wareKind(x.template, x), icon: wareIcon(x.template, x),
       equipped: !!eq && [eq.weapon, eq.offhand, eq.armor, ...Object.values(eq.gear ?? {})].includes(x.id),
-      stack: { key: stackKey(x), name: stackName(x), note: [copyNote(x), inside ? `${inside} ${inside === 1 ? "thing" : "things"} inside` : ""].filter(Boolean).join(" · ") } };
+      stack: { key: stackKey(x), name: stackName(x), note: [copyNote(x), inside ? `${inside} ${inside === 1 ? "thing" : "things"} inside` : ""].filter(Boolean).join(" · ") }, vs: markOf(against(x)) };
   };
   const named = (ids: string[]) => ids.map((id) => s.get(id)).filter((x): x is Entity => !!x).map(thing);
   const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => ({ id: c, name: CURRENCIES[c]!.plural, text: fmt(c, n) }));

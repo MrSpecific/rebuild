@@ -25,7 +25,7 @@ const PHYSICAL = new Set("dig drag push pull build make burn hide set light clim
 /** Here "to", "from" and "with" are only grammar: "give beans to Kit". */
 const EXCHANGE = new Set("give hand offer take get grab put drop buy sell trade talk speak tell attack hit kill shoot stab fight steal pick eat drink wear wield unlock show".split(" "));
 /** Looking at something that isn't there is only ever a miss. */
-const SENSES = new Set("look l examine x inspect read describe help go goto walk mail".split(" "));
+const SENSES = new Set("look l examine x inspect compare read describe help go goto walk mail".split(" "));
 
 const ARTICLES = new Set(["a", "an", "the", "some", "my", "their", "his", "her", "its"]);
 /** Words that join an action to a purpose, a place or a condition no command has room for. */

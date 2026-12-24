@@ -32,6 +32,7 @@ import { calm, demand, threaten } from "./coercion";
 import { haggle, mannerOf, traded } from "./haggle";
 import { hack } from "./hacking";
 import { FIRST_AID, diagnose, tended } from "./firstaid";
+import { compareTwo, comparer, markOf, wareEntity, type Mark } from "./compare";
 import { itemNotes, placeNotes, sizeUp } from "./inspecting";
 import { describeSelf, lookAtSelf, needsWords } from "./self";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
@@ -1013,8 +1014,9 @@ const inspect: Handler = (s, me, args, ctx) => {
   }
   const scene = findScenery(s, q);
   if (scene && matchTier(scene, q) >= 3) return lookScenery(s, me, scene);
+  // The shop names what's for sale by its catalog id, so you never get told about your own instead.
   const hits = Object.entries(TEMPLATES).filter(([, item]) => item.kind === "item")
-    .map(([id, item]) => ({ id, item, rank: matchTier(item, q) })).filter((x) => x.rank > 0).sort((a, b) => b.rank - a.rank);
+    .map(([id, item]) => ({ id, item, rank: q === `#catalog:${id}` ? 9 : matchTier(item, q) })).filter((x) => x.rank > 0).sort((a, b) => b.rank - a.rank);
   const best = hits[0];
   if (!best) {
     const view = pitchDark(s) ? undefined : findView(s, q);
@@ -1029,6 +1031,27 @@ const inspect: Handler = (s, me, args, ctx) => {
   const action = item.lamp ? `light ${item.keywords[0]}` : item.trap ? `set ${item.keywords[0]}` : item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
   return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces extra cold hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+};
+
+/** 'compare hatchet with knife', or just 'compare hatchet' against what you have. */
+const compare: Handler = (s, me, args) => {
+  const [first, second] = args.trim().split(/\s+(?:with|to|and|against|versus|vs\.?|or)\s+/i).map((x) => x.replace(/^(?:the|my|your)\s+/i, "").trim());
+  const offered = (me.player?.lootOffer?.choices ?? []).map((c) => offeredItem(s, me, c)).filter((e): e is Entity => !!e);
+  const trader = traderHere(s, me), wares = ((trader?.attrs?.sells ?? []) as string[]).map((id) => wareEntity(s, id));
+  const near = [...offered, ...visible(s, me)].filter((e) => e.kind === "item"), mine = carriedBy(s, me);
+  if (!first) return ask(me, "compare", "Compare what?", args, namesOf([...mine, ...offered].filter((e) => e.weapon || e.armor || e.wearable)));
+  // Alone, it's likely the new thing you're asking about; next to another, the second is likely yours.
+  const a = s.find(first, near) ?? s.find(first, mine) ?? s.find(first, wares);
+  if (!a) return say(`You don't see "${first}" here to compare.`, me);
+  if (!second) {
+    const v = comparer(s, me)(a);
+    return say(v ? `${capitalize(a.name)}: ${v.line.replace(/^./, (c) => c.toLowerCase())}` : isWorn(me, a) || Object.values(me.equipment ?? {}).includes(a.id) ? `You're using ${a.name} now. Compare it with what?` : `You have nothing like ${a.name}.`, me);
+  }
+  const others = (list: Entity[]) => list.filter((e) => e.id !== a.id);
+  const b = s.find(second, others(mine)) ?? s.find(second, others(near)) ?? s.find(second, others(wares));
+  if (!b) return say(`You don't see "${second}" here to compare.`, me);
+  const v = compareTwo(s, me, a, b);
+  return say(v ? `${capitalize(a.name)}: ${v.line.replace(/^./, (c) => c.toLowerCase())}` : `${capitalize(a.name)} and ${b.name} aren't for the same thing.`, me);
 };
 
 const hide: Handler = (s, me, args, { now }, verb) => {
@@ -3735,8 +3758,8 @@ export interface NpcTradeView {
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
-  stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number }[];
-  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: boolean; equipped: boolean; count: number }[];
+  stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number; vs?: Mark }[];
+  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: boolean; equipped: boolean; count: number; vs?: Mark }[];
   total: string;
   wallet: string;
   takes: string;
@@ -3749,13 +3772,13 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const c = cartOf(s, me);
   if (!c) return playerTradeView(s, me, realNow);
   const { cart, t } = c;
-  const sells = t.attrs!.sells as string[];
-  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
+  const sells = t.attrs!.sells as string[], against = comparer(s, me);
+  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
     .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
     .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.includes(i.id),
-      equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1 }));
+      equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
   const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
     buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
     sell: fmt(id, cartSales(s, me, t, cart).reduce((sum, x) => sum + amountFor(s, x.price, id, now, "get", t), 0)),
@@ -4040,7 +4063,7 @@ export const COMMANDS: Record<string, Handler> = {
   go: move, walk: move, flee,
   again, repeat: again, target: targetCmd,
   sneak, creep: sneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
-  reputation, rep: reputation, skills, inspect, what: inspect, whatis: inspect,
+  reputation, rep: reputation, skills, compare, inspect, what: inspect, whatis: inspect,
   observe, watch: observe, pet, pat: pet, stroke: pet,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
   regions, travel, visit, friend, friends: friend,
@@ -4109,7 +4132,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [pet, "animals"], [tracks, "wildlifeSigns"],
   [talk, "people"], [steal, "people"], [distractCmd, "people"], [threatenCmd, "people"], [calmCmd, "people"], [diagnoseCmd, "anyone"], [accuse, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
   [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
-  [sneak, "exits"], [rush, "foes"], [inspect, "things"],
+  [sneak, "exits"], [rush, "foes"], [inspect, "things"], [compare, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
   [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [distillCmd, "distilling"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"], [tradeCmd, "people"],
@@ -4352,7 +4375,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 

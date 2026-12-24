@@ -25,6 +25,22 @@ Retrieving your own item does not increase your total carried weight. Retrieving
 a stack cannot silently merge it back into another bag. Items that look identical
 stay separate unless they are already an actual stack in the game.
 
+## Better or worse
+
+Gear in the pack, the shop, a player trade and the pick-up list carries a mark:
+▲ better, ▼ worse, ◆ a toss-up, = the same, with the one or two differences that
+matter most. The opened row and `inspect` give all of them, and `compare <item>
+[with <item>]` answers for any two things. The rules are in `src/engine/compare.ts`:
+
+- Things are only weighed against others that do the same job (melee, ranged,
+  armor, each clothing slot, lamps, radios, and tools by what they're for).
+- Something you carry is weighed against what you're using. Anything else is
+  weighed against the best you own.
+- The numbers are the ones fights roll with, so grime, grades and skill count.
+- When it's better in one way and worse in another, expected damage (or overall
+  protection) decides; within 10% it's a toss-up.
+- Food and medicine get no mark, but `compare` works on them.
+
 ## Shops
 
 Use `list`, `shop`, or `trade`, or tap **Shop** in the Pack panel when an available

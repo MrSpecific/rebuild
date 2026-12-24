@@ -47,6 +47,12 @@
 #inv .invname { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 #inv .invname b { color: var(--accent); font-weight: bold; white-space: nowrap; }
 #inv .invunder { display: flex; flex-wrap: wrap; gap: 0 .6rem; font-size: .75rem; line-height: 1.4; color: var(--dim); }
+/* Better, worse, or neither: the sign says it too, so it never rests on color alone. */
+.vs { position: relative; }
+.vs.better { color: var(--c-good); }
+.vs.worse { color: var(--c-bad); }
+.vs.mixed { color: var(--c-warn); }
+.vs-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #inv .invwhere .i { margin-right: .25rem; }
 #inv .invtag { border: 0; padding: 0; font-size: inherit; text-transform: capitalize; }
 #inv .invinfo { margin: .1rem 0 .5rem; overflow-wrap: anywhere; line-height: 1.5; }

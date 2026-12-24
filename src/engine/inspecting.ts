@@ -5,6 +5,7 @@
  * on your eye (Perception), and on whether they're a friend.
  */
 import { CURRENCIES, priceText } from "./currencies";
+import { comparer } from "./compare";
 import { COOKING_RECIPES, RECIPES, TEMPLATES } from "./content";
 import { priceFor } from "./economy";
 import { fireHere, lightHere } from "./interact";
@@ -18,7 +19,7 @@ import { bareName, describe, wordList, woundWords } from "./self";
 import { placeOf } from "./shelter";
 import { capitalize, isAlive, isAwake, type AreaState } from "./state";
 import { statusView } from "./statuses";
-import type { Entity, Skill, Weapon } from "./types";
+import type { Entity, Skill } from "./types";
 
 const PEOPLE = ["raider", "survivor", "trader", "guard"];
 /** What an NPC has to be good at before it shows. */
@@ -59,30 +60,12 @@ const average = (dice: string): number => {
   const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice);
   return m ? Number(m[1]) * (Number(m[2]) + 1) / 2 + Number(m[3] ?? 0) : Number(dice) || 0;
 };
-const plain = (name: string) => name.replace(/^(a|an|the|some|my) /i, "");
 
-/** Next to what you're using now, and what it could go into. */
+/** Next to what you've already got, and what it could go into. */
 export function itemNotes(s: AreaState, me: Entity, item: Entity, now: number): string[] {
   const lines: string[] = [];
-  const eq = me.equipment ?? {};
-  const inUse = [eq.weapon, eq.offhand, eq.armor, ...Object.values(eq.gear ?? {})].includes(item.id);
-  const using = (id: string | undefined) => { const e = s.get(id); return e && e.loc.in === me.id && e.id !== item.id ? e : undefined; };
-  const versus = (a: number, b: number, other: Entity, better: string, worse: string, same: string) =>
-    lines.push(`${a > b ? better : a < b ? worse : same} than your ${plain(other.name)}.`.replace("About the same than", "About the same as"));
-  if (!inUse && item.weapon) {
-    const w = using(eq.weapon);
-    const dmg = (x: Entity) => average(({ ...TEMPLATES[x.template ?? ""]?.weapon, ...x.weapon } as Weapon).damage);
-    if (w?.weapon) versus(dmg(item), dmg(w), w, "It would hit harder", "It wouldn't hit as hard", "About the same");
-  }
-  if (!inUse && item.armor) {
-    const w = using(eq.armor);
-    if (w?.armor) versus(item.armor.soak, w.armor.soak, w, "It would stop more", "It would stop less", "About the same");
-  } else if (!inUse && item.wearable) {
-    const w = using(eq.gear?.[item.wearable.slot]);
-    const warm = (x: Entity) => Number(x.attrs?.insulation ?? 0);
-    if (w && (item.wearable.carry || w.wearable?.carry)) versus(item.wearable.carry, w.wearable?.carry ?? 0, w, "It would carry more", "It would carry less", "About the same");
-    else if (w && warm(item) + warm(w)) versus(warm(item), warm(w), w, "Warmer", "Not as warm", "About the same");
-  }
+  const versus = comparer(s, me)(item);
+  if (versus) lines.push(versus.line);
   const id = item.template ?? "";
   const makes = [...new Set([...RECIPES, ...COOKING_RECIPES].filter((r) => r.uses.includes(id)).map((r) => bareName(r.makes)))];
   if (makes.length) lines.push(`You could make something of it: ${makes.slice(0, 4).join(", ")}${makes.length > 4 ? ", and more" : ""}.`);

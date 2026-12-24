@@ -52,6 +52,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "look / l", does: "the place you're in" },
       { usage: "look <thing>", does: "a closer look at something or someone" },
       { usage: "inspect self | here | <person, thing or direction>, what is <item>?, whatis <item>", does: "a longer look: what you're like, what a place has to offer, how somebody carries themselves, what a thing is good for" },
+      { usage: "compare <item> [with <item>]", does: "which is better, and how" },
       { usage: "scan, listen", does: "look or listen for concealed people; repeated checks against the same person wait 30 game seconds" },
       { usage: "observe / watch [around]", does: "watch quietly; perception can reveal concealed people or an interesting item, and someone may approach. Costs 2 energy; wait 5 game minutes between attempts" },
       { usage: "terrain / environment", does: "inspect terrain, biome, tree cover, building density, elevation, and building construction" },

@@ -1,4 +1,4 @@
-import { icon } from "./item-panels.js";
+import { icon, mark } from "./item-panels.js";
 /** Selection is local; the server owns item identity, location, capacity and pickup. */
 export class LootSelection {
   constructor() { this.view = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.busy = false; }
@@ -57,7 +57,7 @@ export function mountLootPicker(root, send) {
         const text = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
         name.textContent = item.name.replace(/^(a|an|the|some) /i, "").replace(/^./, c => c.toUpperCase());
         detail.textContent = `${item.source === "On the ground" ? "" : `${item.source} · `}${item.weight} weight · ${item.description}`;
-        text.append(name, detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
+        text.append(name); if (item.vs) { const vs = document.createElement("small"); vs.append(mark(item.vs)); text.append(vs); } text.append(detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
       }
       root.append(list);
       summary = undefined;
