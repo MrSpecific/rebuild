@@ -18,6 +18,7 @@ import { gearBonus } from "./carry";
 import { HOUR } from "./config";
 import { CLOTHING, BODY_ARMOR, COMPONENTS } from "./expedition-gear";
 import { EVERYDAY_BAGS, EVERYDAY_CLOTHING, EVERYDAY_TOOLS, PANTRY_ADDITIONS } from "./everyday-catalog";
+import { CAMP_BEDDING, CAMP_COOKWARE, GARDEN_SEEDS, WRITING_TOOLS } from "./homestead-catalog";
 import { TEMPLATES } from "./content";
 import { AMMO_IDS, FIREARM_IDS } from "./firearms";
 import { practice, skillBonus } from "./progression";
@@ -67,6 +68,12 @@ FIND_TABLES.supplies!.medium.push(...Object.keys(EVERYDAY_BAGS));
 FIND_TABLES.tools!.medium.push(...Object.keys(EVERYDAY_TOOLS));
 FIND_TABLES.medical!.hard.push("medical_roll");
 FIND_TABLES.water!.hard.push("forager_satchel");
+FIND_TABLES.food!.medium.push(...Object.keys(GARDEN_SEEDS));
+FIND_TABLES.supplies!.medium.push(...Object.keys(CAMP_COOKWARE));
+FIND_TABLES.supplies!.hard.push(...Object.keys(CAMP_BEDDING));
+FIND_TABLES.knowledge!.medium.push(...Object.keys(WRITING_TOOLS));
+FIND_TABLES.tools!.medium.push("carpenters_pencil");
+FIND_TABLES.clothing!.easy.push("tailors_chalk");
 
 /** Resources: what you get, and how hard each is to come by when you look for it. */
 export const RESOURCES: Record<string, { words: string[]; label: string; finds: { template: string; tier: Tier }[] }> = {

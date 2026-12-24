@@ -3,6 +3,7 @@
 
 import { EXPEDITION_GEAR, EXPEDITION_STOCK, EXPEDITION_RECIPES } from "./expedition-gear";
 import { CANNED_ADDITIONS, EVERYDAY_ITEMS, EVERYDAY_MEALS, EVERYDAY_RECIPES, EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STOCK, PANTRY_ADDITIONS } from "./everyday-catalog";
+import { GARDEN_MEALS, HOMESTEAD_ITEMS, HOMESTEAD_RECIPES, HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import type { Entity } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
@@ -734,17 +735,21 @@ export const TEMPLATES: Record<string, Template> = {
   ...AMMUNITION,
   ...EXPEDITION_GEAR,
   ...EVERYDAY_ITEMS,
+  ...HOMESTEAD_ITEMS,
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const [id, wares] of Object.entries({ scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK })) {
-  const trader = TEMPLATES[id]!;
-  TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
+for (const stock of [{ scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+  for (const [id, wares] of Object.entries(stock)) {
+    const trader = TEMPLATES[id]!;
+    TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
+  }
 }
 
 export const RECIPES: Recipe[] = [
+  ...HOMESTEAD_RECIPES,
   ...EVERYDAY_RECIPES,
   ...EXPEDITION_RECIPES,
   {
@@ -854,6 +859,7 @@ export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "c
 
 /** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
+  ...GARDEN_MEALS,
   ...EVERYDAY_MEALS,
   { id: "bean_stew", keywords: ["bean stew", "stew"], makes: "bean_stew", uses: ["canned_food", "potato", "water_bottle"], servings: 2,
     desc: "Simmer beans and diced potato into a thick stew." },

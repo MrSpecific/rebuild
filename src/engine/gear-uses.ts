@@ -192,7 +192,7 @@ function purify(t: Try): Out | undefined {
   if (what && !target && raw.length) return say(t, "That isn't something you'd want to do that to.");
   if (!target || !raw.includes(target)) return say(t, raw.length || target ? "That water's clean already." : "You've no dirty water to treat.");
   const tablets = own(t, "purification_tablets");
-  if (!tablets) return cookingFire(t.s) && own(t, "cooking_pot") ? boilUp(t) : say(t, "You've nothing to treat it with.");
+  if (!tablets) return cookingFire(t.s) && boilingVessel(t) ? boilUp(t) : say(t, "You've nothing to treat it with.");
   consumePortions(t.s, tablets);
   if (target.template === "canteen") setCanteen(t.s, target, portionCount(target), false);
   else { t.s.consumeItem(t.me.id, target); t.s.give(t.me, "water_bottle", t.now); }
@@ -203,8 +203,11 @@ function boil(t: Try): Out | undefined {
   if (!/^(?:boil|cook|heat)\s+(?:(?:the|my|some|up|murky|dirty|cloudy)\s+)*(?:water|canteen)$/.test(t.line)) return undefined;
   return busy(t) ?? boilUp(t);
 }
+function boilingVessel(t: Try): boolean {
+  return [...held(t), ...t.s.here()].some(e => e.template === "cooking_pot" || e.attrs?.boilsWater === true);
+}
 function boilUp(t: Try): Out {
-  if (![...held(t), ...t.s.here()].some((e) => e.template === "cooking_pot")) return say(t, "You've nothing to boil it in.");
+  if (!boilingVessel(t)) return say(t, "You've nothing to boil it in.");
   if (!cookingFire(t.s)) return say(t, "You've no fire to boil it over.");
   let n = 0;
   for (const e of held(t)) {

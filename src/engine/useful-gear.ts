@@ -3,6 +3,7 @@
  * tools that beat improvising. This file is the data; what each thing does is in gear-uses.ts.
  */
 import type { Recipe, Template } from "./content";
+import { GARDEN_CROPS } from "./homestead-catalog";
 
 type Attrs = Record<string, unknown>;
 
@@ -22,6 +23,7 @@ const structure = (name: string, keywords: string[], desc: string, weight: numbe
 
 /** What each packet of seeds grows into. */
 export const CROPS: Record<string, { template: string; plant: string; words: string[] }> = {
+  ...GARDEN_CROPS,
   tomato_seeds: { template: "tomato", plant: "tomatoes", words: ["tomato", "tomatoes"] },
   corn_seeds: { template: "corn", plant: "corn", words: ["corn"] },
   potato_seeds: { template: "potato", plant: "potatoes", words: ["potato", "potatoes"] },
