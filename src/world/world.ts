@@ -21,6 +21,7 @@ import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
 import { withEnclosures } from "./enclosures";
+import { registerPeople, withPeople } from "./people";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
 import { check as checkBuild, expand as expandBuild, type BuildOp, type BuildRecord } from "./builder";
@@ -907,6 +908,8 @@ for (const [id, q] of Object.entries(NORTH_QUESTS)) QUESTS[id] ??= q;
 for (const [id, c] of Object.entries(NORTH_CHARACTERS)) CHARACTERS[id] ??= c;
 // The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
 registerFactions();
+// People with their own names and days, and the trades you pass in the street: src/world/people.
+registerPeople();
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
@@ -944,6 +947,9 @@ for (const z of ZONES) {
   const hub = AREAS.get(z.hub);
   if (hub) AREAS.set(z.hub, { ...hub, starter: true });
 }
+// People come last, once the ground they stand on is settled.
+/** Hand-written people whose room has gone. */
+export const MISSING_PEOPLE = withPeople(AREAS);
 
 // ---------- Building while the game runs (builder.ts) ----------
 

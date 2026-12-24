@@ -52,6 +52,7 @@ import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
 import { seenNotes } from "./lasting";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
+import { pastime } from "./routines";
 import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
 import { environmentText } from "./environment";
 import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
@@ -237,15 +238,15 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const npcs = things.filter((e) => e.kind === "npc");
   const items = things.filter((e) => e.kind === "item" && !isStructure(e));
   if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
-  const npcLines = new Map<string, { kind: Tag; n: number }>();
+  const npcLines = new Map<string, { kind: Tag; n: number; doing?: string }>();
   for (const n of npcs) {
     const name = nameFor(n, me);
     const label = `${capitalize(name)}${/^[A-Z][^,]*, /.test(name) ? "," : ""}${describeEntityState(s, n, now)}`;
     const prev = npcLines.get(label);
     if (prev) prev.n++;
-    else npcLines.set(label, { kind: disposition(n, me), n: 1 });
+    else npcLines.set(label, { kind: disposition(n, me), n: 1, doing: lit ? pastime(s, n, now) : undefined });
   }
-  for (const [label, { kind, n }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : "is here"}.`);
+  for (const [label, { kind, n, doing }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : `is here${doing ? `, ${doing}` : ""}`}.`);
   for (const p of people) lines.push(`${mk("player", p.name)} is here${describeEntityState(s, p, now)}.`);
   if (pitch) {
     const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !things.includes(e));

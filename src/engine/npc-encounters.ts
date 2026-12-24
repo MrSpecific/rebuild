@@ -3,6 +3,7 @@ import { TEMPLATES } from "./content";
 import { environmentOf } from "./environment";
 import { NEW_NPCS, NPC_HOMES, type EncounterHabitat } from "./npc-expansion";
 import { isAlive, type AreaState } from "./state";
+import { STREET_PEOPLE } from "./street-people";
 
 export function encounterHabitats(s: AreaState): Set<EncounterHabitat> {
   const a = s.area, tags = new Set(a.tags ?? []);
@@ -33,7 +34,13 @@ export function encounterPool(s: AreaState, noisy: boolean): string[] {
     if (noisy && npc.temper !== "aggressive" || s.area.safe && npc.temper === "aggressive") return false;
     return !(hasTrader && npc.role === "trader");
   });
-  return [...new Set([...base, ...additions])].filter(id => TEMPLATES[id]?.npc
+  const street = Object.entries(STREET_PEOPLE).filter(([, p]) => {
+    const npc = p.template.npc!;
+    if (!p.where.some(h => habitats.has(h)) || p.zones && !p.zones.test(s.area.zone ?? "")) return false;
+    if (noisy && npc.temper !== "aggressive" || s.area.safe && npc.temper === "aggressive") return false;
+    return !(hasTrader && npc.role === "trader");
+  }).map(([id]) => id);
+  return [...new Set([...base, ...additions, ...street])].filter(id => TEMPLATES[id]?.npc
     && Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0
     && !present.some(npc => npc.template === id));
 }

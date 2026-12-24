@@ -107,6 +107,14 @@ The [wildlife behavior guide](WILDLIFE.md) describes species diets, activity
 periods, tracks, feeding, territorial warnings, and herd flight. Use `tracks` to
 read signs without attacking and `inspect <animal>` to learn its behavior.
 
+## People with names, and people on the street
+
+`src/world/people` holds hand-written people, one short record each (`Soul`, in `soul.ts`): a look, a day, a past, something they want, something they only tell a friend, and sometimes an errand. `soul()` turns a record into a template, a character and a quest; `withPeople()` puts everybody in their rooms.
+
+`src/engine/street-people.ts` holds the trades and types you pass: rag pickers, lamplighters, deserters, census takers, muggers. Each individual gets looks, perhaps a name, one telling detail (`VarietyTable.details`), a past, and its own answers to its trade's questions (`asks`). `passerBy()` in `src/world/people/index.ts` puts them on about one street corner in four, one building room in nine and one country room in three, wherever nobody lives already. The choice comes from the room's id, so it is the same every time, and spawns are only ever added at the end of a room's list, because saved worlds know them by position. New areas get people without being asked. They can also wander in as incidental encounters.
+
+`npc.day` is a routine: parts of the day, each with one or more things to be doing, shown after the person's name in a room ("Adelaide Firth is here, stamping an envelope with great ceremony."). Cover all 24 hours. `pastime()` in `src/engine/routines.ts` picks one, and says nothing when they are hurt, tied, frightened, fighting, or away from home.
+
 ## Incidental encounters and saved worlds
 
 Observing may bring a new person into view. Shouting may attract hostile people.

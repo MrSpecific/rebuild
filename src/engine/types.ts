@@ -477,8 +477,18 @@ export interface NpcBrain {
   baseOpinion?: number;
   /** Ambient lines it may emote when idle ("hums to herself"). */
   idle?: string[];
+  /** What it's doing through the day, shown after its name (routines.ts). */
+  day?: RoutinePart[];
   /** Its inner state: mood, drives and current goal. Created on first thought. */
   mind?: Mind;
+}
+
+/** Part of an NPC's day, in hours (21 to 5 runs through midnight). */
+export interface RoutinePart {
+  from: number;
+  to: number;
+  /** Finishes "Mara is here, ...". One is picked for each person each day. */
+  doing: string[];
 }
 
 export type GoalKind =

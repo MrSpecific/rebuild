@@ -16,6 +16,8 @@ export interface VarietyTable {
   /** Chance (0..1) the NPC has a name, and the names to pick from. */
   namedChance?: number;
   names?: string[];
+  /** One telling thing about this particular one, added to the description. Whole sentences. */
+  details?: string[];
 }
 
 const BUILD = ["tall", "short", "stocky", "wiry", "gaunt", "burly", "lanky", "hulking", "scrawny", "broad-shouldered", "slight"];
@@ -93,6 +95,7 @@ export function applyVariety(e: Entity, taken: Set<string>): void {
     attrs.title = `${v.given}, ${v.title}`;
   }
   if (v.words.length) e.desc = `${e.desc} This one is ${v.words.join(" and ")}.`;
+  if (table.details?.length) e.desc = `${e.desc} ${table.details[hash(`${e.id}:detail`) % table.details.length]}`;
 }
 
 /** How an NPC appears in a room listing: "Sledge, a burly raider" or "a tall, scarred raider". */
