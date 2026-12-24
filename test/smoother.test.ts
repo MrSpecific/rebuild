@@ -94,3 +94,14 @@ describe("the first trader", () => {
     expect(trader.attrs!.stock).toEqual({ rope: 1 });
   });
 });
+
+describe("the words for setting out", () => {
+  it("says a way out once, and the hours after the setting off", () => {
+    const air = setup("pdx_airport_terminal");
+    for (const e of air.s.here()) if (e.kind === "npc") air.s.remove(e.id);
+    expect(air.run("out")).not.toMatch(/out, out/);
+    const road = setup("pdx_airport");
+    for (const e of road.s.here()) if (e.kind === "npc") road.s.remove(e.id);
+    expect(road.run("northeast")).toMatch(/You set off on the long road east to the I-205 bridge over the Columbia\.\nYou walk for about an hour/);
+  });
+});

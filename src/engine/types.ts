@@ -457,6 +457,8 @@ export interface NpcBrain {
   skittish?: boolean;
   /** Lines said by 'talk' when there is no quest to offer. */
   talk?: string[];
+  /** Lines only somebody in these zones would say. */
+  talkIn?: Record<string, string[]>;
   /** Food template that can tame this animal. */
   tameWith?: string;
   /** Owner (player name) of a tamed animal. */

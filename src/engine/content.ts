@@ -61,6 +61,14 @@ const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp,
 /** Shelf-stable foods stocked by wandering traders and found in old stores. */
 export const PANTRY_FOODS = ["canned_food", "canned_soup", "canned_peaches", "canned_sardines", "crackers", "peanut_butter", "trail_mix", "dried_apples", "ration_pack", ...Object.keys(PANTRY_ADDITIONS)];
 
+/** What people around the pump house and the rail yard know. */
+const OLD_TOWN_TALK = [
+  "\"The rats under the pump house are getting worse. Mara could use help.\"",
+  "\"Rust Gang hangs around the overpass. Never go there alone.\"",
+  "\"I saw deer out past the rail yard. Don't hunt them all, or there'll be none next month.\"",
+  "\"Some lockers here still lock. Claim one with your crew and keep your stuff safe.\"",
+];
+
 export const TEMPLATES: Record<string, Template> = {
   // ---------- Items ----------
   scrap: {
@@ -679,11 +687,14 @@ export const TEMPLATES: Record<string, Template> = {
     npc: {
       temper: "passive", role: "survivor", moralCode: "pragmatic", threatResponse: "flee",
       talk: [
-        "\"The rats under the pump house are getting worse. Mara could use help.\"",
-        "\"Rust Gang hangs around the overpass. Never go there alone.\"",
-        "\"I saw deer out past the rail yard. Don't hunt them all, or there'll be none next month.\"",
-        "\"Some lockers here still lock. Claim one with your crew and keep your stuff safe.\"",
+        "\"I had a dream about a supermarket. That's it. That's the whole dream. It was lovely.\"",
+        "\"I count people. When I wake up, and before I sleep. You're nine.\"",
+        "\"If you see deer, don't take them all, or there'll be none next month.\"",
+        "\"A door that shuts is worth more than anything you'd put behind it.\"",
+        "\"Go round the loud places. Loud means somebody's winning, and it won't be you.\"",
+        "\"Boil it. Whatever it is. I don't care how clear it looks.\"",
       ],
+      talkIn: { oldtown: OLD_TOWN_TALK, riverside: OLD_TOWN_TALK },
     },
   },
 

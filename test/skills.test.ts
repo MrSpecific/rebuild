@@ -152,6 +152,20 @@ describe("bartering", () => {
 });
 
 describe("hacking", () => {
+  it("runs on radio batteries too, and says so plainly when there's nothing here to hack", () => {
+    const f = setup({ scenery: [{ name: "a ticket machine", keywords: ["ticket machine", "machine"], desc: "Dead." }] }, 20);
+    f.s.give(f.ana, "radio_battery", T0);
+    expect(f.as(f.ana, "hack ticket machine")).toContain("cash box");
+    const g = setup();
+    expect(g.as(g.ana, "hack")).toContain("nothing here to get into");
+  });
+
+  it("needs light to find the plug", () => {
+    const f = setup({ tags: ["dark"], dark: true, scenery: [{ name: "a ticket machine", keywords: ["ticket machine", "machine"], desc: "Dead." }] } as Partial<AreaDef>, 20);
+    f.s.give(f.ana, "battery_cells", T0);
+    expect(f.as(f.ana, "hack ticket machine")).toContain("too dark");
+  });
+
   const machine = { name: "the ticket machine", keywords: ["ticket machine", "machine"], desc: "It took money once." };
   const computer = { name: "the dispatch computer", keywords: ["computer", "dispatch"], desc: "Dead." };
 

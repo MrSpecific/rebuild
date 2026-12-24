@@ -77,6 +77,7 @@ import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, questLog, questStatus } from "./quests";
+import { zoneOf } from "./reputation";
 import { questHeld, takeQuest } from "./missions";
 import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
@@ -365,6 +366,12 @@ const EXIT_VERB: Record<NonNullable<Exit["kind"]>, [string, string]> = {
   overland: ["set off on the long road", "sets off on the long road"],
 };
 
+/** "You climb up, by the hatch.", but not "You go through the door out, out to the runways." */
+function wayLine(x: Exit): string {
+  const leads = !!x.desc && (x.desc.startsWith(`${x.dir} `) || /^(?:north|south|east|west|out|in|up|down)(?:east|west)? /.test(x.desc));
+  return `You ${EXIT_VERB[x.kind!][0]} ${leads ? "" : x.dir}${x.desc ? `${leads ? "" : ", "}${x.desc}` : ""}.`;
+}
+
 /**
  * Which exit a movement command means. Understands directions, the names of where exits lead
  * ("go to River Landing", "enter Barge Hall"), and context words: leave/exit/outside → out (or the
@@ -502,6 +509,9 @@ const move: Handler = (s, me, args, ctx, verb) => {
       continue;
     }
     if (p !== me) reveal(s, p);
+    // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
+    const startsRoad = !!exit.overland && !!exit.kind && !exit.fare && p === me;
+    if (startsRoad) out.to(me.id, wayLine(exit));
     spendEnergy(s, p, stepEnergy(s, p, exit), out);
     if (flooded(s, exit)) {
       out.to(p.id, `There's no other way back, so you go through it: chest-deep, holding on to anything that's holding on. ${capitalize(exit.water!.name)} lets go of you on the far side.`);
@@ -513,11 +523,11 @@ const move: Handler = (s, me, args, ctx, verb) => {
       const afloat = exit.kind === "boat";
       const h = afloat ? exit.overland.hours : roadHours(s, p, exit);
       const tired = Math.round(o.energyPerHour * h / (afloat ? 3 : 1));
-      spendEnergy(s, p, tired, out);
       p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
       p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
       const how = afloat ? `The trip takes about ${hoursText(h)}.` : `You ${ridesTo(s, p, exit) ? "ride" : "walk"} for about ${hoursText(h)}.`;
       out.to(p.id, mk("sys", `${how} (Energy -${tired}, and you're hungrier and thirstier.)`));
+      spendEnergy(s, p, tired, out);
     }
     if (farePay && !("error" in farePay) && p === me) {
       pay(s, me, farePay);
@@ -530,7 +540,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
     out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
-    if (exit.kind && p === me) out.to(me.id, `You ${EXIT_VERB[exit.kind][0]} ${dir}${exit.desc ? `, ${exit.desc}` : ""}.`);
+    if (exit.kind && p === me && !startsRoad) out.to(me.id, wayLine(exit));
     bikeStep(s, p, exit, now, out);
     if (exit.hidden && p.kind === "player") learnWayBack(s, p, exit);
     out.transfers.push({ entity: p.id, to: exit.to, dir });
@@ -674,7 +684,7 @@ function setOff(s: AreaState, me: Entity, to: string, toward: string, now: numbe
   n.thirst = Math.min(100, n.thirst + ec.travelHunger);
   me.player!.lastTravelAt = realNow;
   s.touch(me);
-  const out = say(`You shoulder your pack and set off for ${toward}. Hours of road pass in a blur...`, me);
+  const out = say(`You shoulder your pack and set off for ${toward}. ${zoneOf(to) === s.area.zone ? "It isn't far, but it takes a while." : "Hours of road pass in a blur..."}`, me);
   spendEnergy(s, me, ec.travelCost, out);
   out.transfers.push({ entity: me.id, to });
   return out;
@@ -3540,6 +3550,7 @@ const lightCmd: Handler = (s, me, args, ctx, verb) => {
   const it = s.find(q, [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item")]);
   if (!it) return say(`You don't have "${q}" to light.`, me);
   if (it.lamp) return switchLamp(s, me, it, true, ctx.now);
+  if (!it.attrs?.torch && can(it, "light")) return say(`${capitalize(shortName(it))} is already going. It only wants a crank now and then.`, me);
   return it.attrs?.torch ? lightTorch(s, me, it, ctx.now) : burnItem(s, me, it, ctx.now);
 };
 
@@ -3615,8 +3626,10 @@ const calmCmd: Handler = (s, me, args, ctx, verb) => {
   return isAnimal(t) ? petAnimal(s, me, t, ctx.now, ctx.realNow) : calm(s, me, t, ctx.now);
 };
 
-const haggleCmd: Handler = (s, me, _args, { now }) => {
+const haggleCmd: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
+  const who = args.trim() ? someoneHere(s, me, args.replace(/^with\s+/i, "").trim(), now) : undefined;
+  if (who?.npc && who.npc.role !== "trader") return say(`${capitalize(who.name)} isn't selling anything.`, me);
   if (!t) return noTrade(s, me);
   return inFight(s, me, now) ? say("Not now!", me) : haggle(s, me, t, now);
 };

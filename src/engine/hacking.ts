@@ -14,6 +14,7 @@ import { HOUR } from "./config";
 import { GEAR } from "./gear-uses";
 import { knowsOf, learnPlaces, placeAt, regionPlaces } from "./hearsay";
 import { t as mk } from "./markup";
+import { lightNow } from "./light";
 import { varyLine } from "./narration";
 import { practice, skillLevel } from "./progression";
 import { mod } from "./rng";
@@ -56,12 +57,14 @@ export function hack(s: AreaState, me: Entity, line: string, now: number, realNo
   const laptop = q ? laptops.find((e) => e.id === q.slice(1) || matchTier(e, q) >= 3 || (q === "computer" && !machines.length)) : machines.length ? undefined : laptops.find((e) => !e.attrs?.unlocked);
   const sc = laptop ? undefined : q ? machines.map((x) => ({ x, tier: matchTier(x, q) })).filter((x) => x.tier >= 2).sort((a, b) => b.tier - a.tier)[0]?.x : machines.length === 1 ? machines[0] : undefined;
   if (!laptop && !sc) {
+    if (/^hack$/i.test(line.trim())) return new Out().to(me.id, machines.length ? `Hack which: ${machines.map((x) => x.name).join(", ")}?` : "There's nothing here to get into.");
     // Other things get hacked too, with an axe.
     const any = affordanceTools.bestScenery(s, me, q);
     return m[1] === "hack" && any === undefined && (MACHINES.some(([, re]) => re.test(q)) || q === "laptop") ? new Out().to(me.id, "There's nothing like that here to get into.") : undefined;
   }
   const no = hooks.blocked() ?? (hooks.fighting() ? "Not now!" : undefined);
   if (no) return new Out().to(me.id, no);
+  if (sc && lightNow(s, now).level === "dark") return new Out().to(me.id, "It's too dark to find where anything plugs in.");
   return laptop ? openLaptop(s, me, laptop, now) : machine(affordanceTools.act(s, me, sc!, "machine", now, realNow, q, hooks), sortOf(sc!)!);
 }
 
@@ -80,7 +83,7 @@ function power(s: AreaState, me: Entity, now: number, out: Out): boolean {
     out.to(me.id, "You clip the solar leads on.");
     return true;
   }
-  const cells = atHand(s, me).find((e) => e.template === "battery_cells");
+  const cells = atHand(s, me).find((e) => e.template === "battery_cells" || e.template === "radio_battery");
   if (!cells) { out.to(me.id, "Dead. It would need a battery pack, or something else to run on."); return false; }
   s.consumeItem(cells.loc.in ?? me.id, cells);
   out.to(me.id, "You wire a battery pack in where the mains used to be.");

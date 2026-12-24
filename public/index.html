@@ -65,7 +65,7 @@
   /* Progress rings: vitals coming back while resting, sleeping or eating. */
   #rings { display: flex; gap: .6rem; align-items: center; }
   #rings:empty { display: none; }
-  .ring { position: relative; width: 38px; height: 38px; transition: opacity .4s; }
+  .ring { position: relative; width: 46px; height: 46px; transition: opacity .4s; }
   .ring.gone { opacity: 0; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 3.5; }
@@ -136,7 +136,7 @@
   .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .t-opt:disabled { opacity: .6; cursor: default; }
   /* A menu you've answered folds up to what you were asked and what you picked. */
-  main .menu.spent .t-opt, main .menu.spent .t-note { display: none; } /* the echo below says which was picked */
+  main .menu.spent .t-opt, main .menu.spent .t-opt ~ .t-note, main .menu.spent .lead { display: none; } /* the echo below says which was picked */
   .t-cmd, .t-verb { color: var(--c-title); font-weight: bold; cursor: pointer; }
   .t-thing { color: var(--c-item); cursor: pointer; }
   .t-cmd:hover, .t-verb:hover, .t-thing:hover { text-decoration: underline; }
@@ -473,8 +473,7 @@
     #status > .money { order: 2; }
     #status .bar { width: 34px; margin-left: .15rem; }
     #status .vlbl { display: none; }
-    #rings { order: 11; }
-    .ring { width: 32px; height: 32px; }
+    #rings { display: none; } /* the bars above say the same, and there's no room to say it twice */
     main { padding: .6rem max(.7rem, env(safe-area-inset-right)) .6rem max(.7rem, env(safe-area-inset-left)); font-size: .92rem; overflow-wrap: anywhere; }
     main .echo { margin: 0 -.3rem .25rem; }
     form#cmd { padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
@@ -797,7 +796,7 @@
     menu.classList.add("spent");
     // "You could:" with nothing left under it.
     const lead = menu.querySelector(".t-opt")?.previousElementSibling;
-    if (lead?.classList.contains("t-sys") && lead.textContent.endsWith(":")) lead.classList.add("t-note");
+    if (lead?.classList.contains("t-sys") && lead.textContent.endsWith(":")) lead.classList.add("lead");
     // The line breaks between folded options would leave gaps.
     for (const node of [...menu.childNodes]) {
       if (node.nodeType !== 3) continue;

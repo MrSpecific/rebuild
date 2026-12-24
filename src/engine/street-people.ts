@@ -489,7 +489,9 @@ export const EVERYDAY: Record<string, RoutinePart[]> = Object.fromEntries(Object
     [10, 15, "mending a strap with wire", "turning over a heap of rubble for something useful", "peeling a potato in one long strip"],
     [15, 20, "sitting on an upturned bucket, watching who goes by", "carrying a bundle of sticks", "sorting a handful of screws by size"],
     [20, 24, "holding out both hands to a very small fire", "eating straight from the can, slowly, to make it last"],
-    [0, 6, "sitting up in a blanket, wide awake", "keeping watch and trying not to nod"],
+    [0, 6, "sitting up in a blanket, wide awake", "keeping watch and trying not to nod", "rolled up in a coat, with one eye open",
+      "poking a dead fire in case it isn't", "humming something, very low, to stay awake", "sitting back to back with a rolled-up tent",
+      "looking up at where the plane lights used to be", "folding and unfolding a map with nothing left on it"],
   ],
   drifter: [
     [6, 13, "rolling up a bedroll", "looking at two roads, one after the other"],
@@ -500,6 +502,7 @@ export const EVERYDAY: Record<string, RoutinePart[]> = Object.fromEntries(Object
     [6, 12, "unloading a shopping cart and laying things out on a blanket", "polishing a kettle with a sleeve"],
     [12, 19, "haggling with somebody over a single boot", "oiling the bad wheel of a shopping cart"],
     [19, 24, "packing up the blanket, best things last", "counting the day's takings into a sock"],
-    [0, 6, "sitting with one foot on the shopping cart, just in case"],
+    [0, 6, "sitting with one foot on the shopping cart, just in case", "sorting buttons by feel", "asleep in all but name, both arms round a sack",
+      "taking a clock apart by touch"],
   ],
 } satisfies Record<string, [number, number, ...string[]][]>).map(([id, parts]) => [id, parts.map(([from, to, ...doing]) => ({ from, to, doing: doing as string[] }))]));
