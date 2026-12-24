@@ -1,0 +1,65 @@
+import type { Template } from "./content";
+import type { EncounterHabitat } from "./npc-expansion";
+import type { Backstory } from "./dialog";
+import { DEFAULT_CONFIG } from "./config";
+import { ORCHARD_FRUIT, ORCHARD_MEALS, ORCHARD_PRESERVES } from "./orchard-catalog";
+
+const skills = (skill: string, level: number) => ({ [skill]: { xp: DEFAULT_CONFIG.progression.skillXpStep * level * (level + 1) / 2 } });
+const history = (summary: string, past: string, want: string, fear: string): Backstory => ({ summary, past: [past], wants: [want], fears: [fear] });
+
+export const ORCHARD_NPCS: Record<string, Template> = {
+  orchard_keeper: {
+    kind: "npc", name: "an orchard keeper", keywords: ["orchard keeper", "keeper", "fruit seller"],
+    desc: "Fruit stains their fingertips, and a small notebook records every tree that survived the hard winter. They trade the harvest without promising more than the orchard can spare.",
+    stats: { hp: 18, maxHp: 18, str: 11, agi: 12, end: 13, wits: 15 }, skills: skills("survival", 6),
+    npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 20,
+      personality: { bravery: 0.3, greed: 0.2, sociability: 0.85 },
+      talk: ['"List shows the fruit I can spare. The kitchen turns it into something that travels."', '"Cedar Vale is west along the orchard lane. The towpath reaches the rail siding south of here."', '"Take the windfalls from the collection basket. Leave the green fruit on the branches."'],
+      idle: ["turns a bruised apple over in one hand", "checks a tree number in a pocket notebook", "reties a folded paper fruit bag"] },
+    inventory: ["pruning_knife", "orchard_apron", "orchard_apple"],
+    attrs: { faction: "independent", sells: [...Object.keys(ORCHARD_FRUIT), "gathering_basket", "pruning_knife", "honey"],
+      backstory: history("A former orchard hand keeping a shared harvest honest.", "I knew these rows when the fruit went away in refrigerated trucks. Now I know the people who eat it.", "I want enough trees established that one bad spring cannot empty our stores.", "A late frost after the blossoms open. There is no bargaining with that.") },
+  },
+  preserves_cook: {
+    kind: "npc", name: "a preserves cook", keywords: ["preserves cook", "preserver", "cook"],
+    desc: "A clean apron, a long wooden spoon, and a habit of counting empty jars before starting work. The communal kitchen is their place to make a little fruit feed more people.",
+    stats: { hp: 19, maxHp: 19, str: 11, agi: 12, end: 12, wits: 14 }, skills: skills("cooking", 7),
+    npc: { role: "trader", temper: "defensive", moralCode: "honorable", threatResponse: "guard", roams: false, baseOpinion: 20,
+      personality: { bravery: 0.6, greed: 0.2, sociability: 0.9 },
+      talk: ['"Cook recipes lists the preserves. A finished jar holds four servings; you do not have to eat it all."', '"Bring your ingredients for services cook, or use the range yourself."', '"Beds are upstairs. The lane west goes to Cedar Vale, and the brewhouse is beyond the cooperage."'],
+      idle: ["counts clean jars along a shelf", "scrapes a wooden spoon against the pot rim", "folds a cloth around a cooling jar"] },
+    inventory: ["orchard_apron", "cooking_pot", "apple_butter"],
+    attrs: { services: ["cook"], faction: "independent", sells: [...Object.keys(ORCHARD_PRESERVES), ...Object.keys(ORCHARD_MEALS), "glass_jar", "grain", "honey", "water_bottle", "egg", "oat_biscuits", "cooking_fat", "roasted_peanuts"],
+      backstory: history("A school kitchen worker rebuilding the rhythm of shared meals.", "I cooked for a school before the kitchens closed. I still count portions in rows of desks.", "I want a shelf full enough that everyone stops asking whether supper will happen.", "Finding that I have promised one more meal than I can make.") },
+  },
+  orchard_cooper: {
+    kind: "npc", name: "an orchard cooper", keywords: ["orchard cooper", "cooper", "barrel maker"],
+    desc: "A patient craftsperson working among shaped staves and circles of salvaged metal. They sell containers and tools, and mend equipment between batches of orchard work.",
+    stats: { hp: 23, maxHp: 23, str: 14, agi: 10, end: 14, wits: 13 }, skills: skills("crafting", 7),
+    npc: { role: "trader", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, baseOpinion: 10,
+      personality: { bravery: 0.65, greed: 0.4, sociability: 0.5 },
+      talk: ['"List has containers and working tools. Services repair puts tired equipment back to work."', '"Willow rods from the creek, cloth, thread, and a blade: that is your gathering basket."', '"The packing shed south has a broken sorting frame. Two packets of fasteners and a plank would put it right."'],
+      idle: ["tests a hoop with a light hammer tap", "sights along the edge of a stave", "shaves a curl from a scrap of wood"] },
+    wield: "pruning_knife", inventory: ["claw_hammer", "fasteners", "repair_kit"],
+    attrs: { services: ["repair"], faction: "independent", sells: ["willow_rods", "gathering_basket", "pruning_knife", "orchard_apron", "waxed_cape", "fermentation_crock", "camp_still", "glass_jar", "claw_hammer", "fasteners", "plank", "sewing_thread", "rag"],
+      backstory: history("A furniture repairer who learned to build the containers a settlement needs.", "I used to repair chairs. The first barrel I made leaked onto my boots for a week.", "I want an apprentice who notices a crooked joint before I point at it.", "Wood that looks sound until someone puts their weight on it.") },
+  },
+  cellar_brewer: {
+    kind: "npc", name: "a cellar brewer", keywords: ["cellar brewer", "brewer"],
+    desc: "Chalk marks cover a slate beside their bench. Every batch has a date, a fruit, and a circle that remains open until collection day.",
+    stats: { hp: 18, maxHp: 18, str: 10, agi: 12, end: 12, wits: 16 }, skills: skills("cooking", 6),
+    npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 15,
+      personality: { bravery: 0.25, greed: 0.35, sociability: 0.7 },
+      talk: ['"Brew recipes includes pear perry and plum wine. One crock holds one batch; brew status checks it."', '"The still needs a fire. Distill pear spirit uses four servings of finished perry."', '"You can carry a working crock away. The batch keeps its own time. Do not buy another just because you are impatient."'],
+      idle: ["adds a careful date to the batch slate", "checks an empty crock for cracks", "counts bottles without moving their lips"] },
+    inventory: ["brewer_culture", "pear_perry", "water_bottle"],
+    attrs: { faction: "independent", sells: ["orchard_pear", "orchard_plums", "brewer_culture", "malt", "honey", "water_bottle", "fermentation_crock", "camp_still", "pear_perry", "plum_wine", "pear_spirit"],
+      backstory: history("A former lab assistant keeping the settlement's batches organized.", "I kept samples and notebooks in a laboratory. Most of the notebooks are useful for starting fires now, but I still label everything.", "I want the next person at this bench to understand what I left them.", "A missing label and someone too proud to admit they cannot remember.") },
+  },
+};
+export const ORCHARD_HOMES: Record<string, { area: string; habitats: EncounterHabitat[] }> = {
+  orchard_keeper: { area: "bh_market", habitats: ["settlement", "wild"] },
+  preserves_cook: { area: "bh_kitchen", habitats: ["settlement"] },
+  orchard_cooper: { area: "bh_cooperage", habitats: ["settlement", "industrial"] },
+  cellar_brewer: { area: "bh_brewhouse", habitats: ["settlement"] },
+};
