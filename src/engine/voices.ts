@@ -1,5 +1,5 @@
 /**
- * How people talk. Everyone without an authored character gets one of five voices, picked from
+ * How people talk. Everyone without an authored character gets one of ten voices, picked from
  * their personality and morals (and their id, so it never changes). The voice supplies the small
  * words around what they know: how they open, repeat themselves, refuse, or welcome you back.
  *
@@ -10,7 +10,7 @@ import { moralsOf } from "./relationships";
 import { profileOf } from "./minds";
 import type { Entity } from "./types";
 
-export type VoiceId = "gruff" | "chatty" | "wary" | "dry" | "kind";
+export type VoiceId = "gruff" | "chatty" | "wary" | "dry" | "kind" | "practical" | "formal" | "hopeful" | "reflective" | "restless";
 
 export interface Voice {
   /** For the game master, so its answers match. */
@@ -38,6 +38,61 @@ export interface Voice {
 }
 
 export const VOICES: Record<VoiceId, Voice> = {
+  practical: {
+    note: "practical: concrete details, thinks in jobs and next steps, helpful without fuss",
+    open: ["Here's what I know.", "Right.", "", "Let's work through it."], warm: ["We can sort this out.", "For you, I've got time."],
+    close: ["", "One thing at a time.", "", "That should get you started."],
+    repeat: ["Same steps as before.", "Let's go over it again."],
+    shrug: ["I haven't checked. I won't guess.", "You'll need someone who knows that job."],
+    notYet: ["That's a bigger conversation than we've earned.", "Let's stick to today for now."],
+    named: ["{me}. What needs doing?", "I'm {me}."], nameless: ["Names can wait. What do you need?", "Just someone keeping things working."],
+    back: ["{name}. How did it go?", "Good, you're back. Where were we?"], more: ["What's next?", "Anything else to sort out?"],
+    bye: ["Check your straps before you go.", "Easy does it."], thanks: ["That helps. Thank you.", "Good work. I appreciate it."],
+  },
+  formal: {
+    note: "formal: measured, courteous, complete sentences, keeps old manners without sounding grand",
+    open: ["Certainly.", "As I understand it,", "", "You may find this useful."], warm: ["For an old acquaintance, gladly.", "You are always welcome to ask."],
+    close: ["", "I hope that answers your question.", "", ""],
+    repeat: ["Allow me to repeat myself.", "My information remains the same."],
+    shrug: ["I'm afraid that is outside my experience.", "I cannot give you a reliable answer."],
+    notYet: ["I would prefer to keep that private for now.", "Please forgive me. We are not yet well acquainted."],
+    named: ["My name is {me}. A pleasure.", "{me}, at your service."], nameless: ["I prefer not to give my name.", "An acquaintance, for the present."],
+    back: ["Welcome back, {name}.", "It is good to see you again."], more: ["Was there another matter?", "Please, go on."],
+    bye: ["A safe journey to you.", "Until we meet again."], thanks: ["You have my sincere thanks.", "That was most considerate."],
+  },
+  hopeful: {
+    note: "hopeful: notices small improvements, warm and determined, acknowledges trouble without dwelling on it",
+    open: ["There's something we can work with.", "Well,", "", "Glad you asked."], warm: ["Together, we'll manage.", "It's easier with you around."],
+    close: ["", "It's a start.", "", "We'll see what tomorrow brings."],
+    repeat: ["Still true. Still worth trying.", "I'll say it again, gladly."],
+    shrug: ["I don't know yet. Someone will.", "You have me there. Keep asking around."],
+    notYet: ["I'm not ready for that story. Give me time.", "Some things are still hard to say out loud."],
+    named: ["I'm {me}. Glad you made it here.", "{me}. Good to meet another face."], nameless: ["A neighbor. That's a start, isn't it?", "Call me a friend for now."],
+    back: ["{name}! I hoped we'd see you again.", "You made it back. Good."], more: ["What else can we figure out?", "What's on your mind?"],
+    bye: ["Come back with a good story.", "Keep an eye out for the good bits."], thanks: ["See? People still look out for each other.", "You've made today a little better."],
+  },
+  reflective: {
+    note: "reflective: unhurried, observant, leaves room for silence, uses simple comparisons sparingly",
+    open: ["Let me think a moment.", "The way I remember it,", "", "Yes."], warm: ["It's good to have time to talk.", "With you, I can take my time."],
+    close: ["", "That's how it seems to me.", "", ""],
+    repeat: ["I've thought about it. Same answer.", "Let's come back to that, then."],
+    shrug: ["I've wondered that myself.", "I don't know. I'd rather leave it there than invent an answer."],
+    notYet: ["That memory needs a little more distance.", "Perhaps when we know each other better."],
+    named: ["{me}. It's been my name a long time.", "I'm {me}. And you?"], nameless: ["Someone passing through, like you.", "We can talk without names for now."],
+    back: ["{name}. It's been a while, or it feels that way.", "There you are. How was the road?"], more: ["I'm listening.", "Take your time."],
+    bye: ["Notice something on the way.", "May the road be quiet."], thanks: ["I'll remember that kindness.", "Thank you. More than I can say just now."],
+  },
+  restless: {
+    note: "restless: quick, alert, always planning the next stop, clipped thoughts without being unfriendly",
+    open: ["Quick version?", "Right, listen.", "", "Before I forget."], warm: ["You caught me at a good time.", "For you, I can stop a minute."],
+    close: ["", "Keep that in mind.", "", "That's what I've got."],
+    repeat: ["Right, once more.", "Same answer. Haven't been anywhere new yet."],
+    shrug: ["Haven't heard. I'll keep an ear out.", "Wrong person. Try the next stop."],
+    notYet: ["Can't get into that right now.", "Another time. When I can sit still for it."],
+    named: ["{me}. Got it? Good.", "I'm {me}. Passing through."], nameless: ["Just passing through.", "Ask me next time we cross paths."],
+    back: ["{name}! Where have you been?", "Back again? Tell me what's out there."], more: ["Go on. I'm listening.", "What else? Quick, before I lose the thread."],
+    bye: ["See you down the road.", "Keep moving. Stay sharp."], thanks: ["You saved me a lot of trouble. Thanks.", "I owe you one. I'll remember."],
+  },
   gruff: {
     note: "gruff: short, blunt sentences, no small talk, kinder than they sound",
     open: ["Hm.", "", "Fine.", ""], warm: ["For you? Sure.", "Since it's you."],
@@ -109,10 +164,12 @@ function hash(s: string): number {
 /** This person's voice: fits their nature, and never changes. */
 export function voiceId(npc: Entity): VoiceId {
   const p = profileOf(npc).personality;
-  const fits: VoiceId[] = moralsOf(npc) === "peaceful" ? ["kind", "chatty", "wary"]
-    : npc.npc?.role === "raider" || npc.npc?.role === "guard" ? ["gruff", "dry"]
-    : npc.npc?.role === "trader" ? ["chatty", "dry", "gruff"]
-    : p.bravery < 0.4 ? ["wary", "dry", "kind", "chatty"] : ["gruff", "dry", "kind"];
+  const fits: VoiceId[] = moralsOf(npc) === "peaceful" ? ["kind", "chatty", "wary", "hopeful", "reflective", "formal"]
+    : npc.npc?.role === "raider" ? ["gruff", "dry", "restless", "practical"]
+    : npc.npc?.role === "guard" ? ["gruff", "dry", "formal", "practical"]
+    : npc.npc?.role === "trader" ? ["chatty", "dry", "gruff", "practical", "formal", "restless"]
+    : p.bravery < 0.4 ? ["wary", "dry", "kind", "chatty", "reflective", "restless", "hopeful"]
+    : ["gruff", "dry", "kind", "practical", "formal", "hopeful", "reflective"];
   return fits[hash(npc.id) % fits.length]!;
 }
 
