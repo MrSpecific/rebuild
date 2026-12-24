@@ -331,6 +331,11 @@ export interface GameConfig {
     restockPerHour: number;
     /** Best mood (100) takes this fraction off prices; worst adds it. */
     moodDiscount: number;
+    /**
+     * What a trader usually has to spend, in value units (a dollar is 0.2): the base, plus a share of the dearest
+     * thing they sell, varying by person, times `fence` for fences. It takes refillHours to go from nothing to that.
+     */
+    purse: { base: number; perDearest: number; varies: number; fence: number; refillHours: number };
   };
   money: {
     /**
@@ -674,7 +679,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
   pvp: { hostileMinutes: 30 },
-  trade: { markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1 },
+  trade: { markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1,
+    purse: { base: 30, perDearest: 0.4, varies: 0.25, fence: 1.5, refillHours: 24 } },
   money: {
     accepted: {
       "": { usd: 1, scrap: 1 },

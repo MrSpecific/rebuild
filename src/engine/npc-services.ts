@@ -3,6 +3,7 @@ import { cookingYield } from "./cooking-yield";
 import { COOKING_RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { accepted, amountFor, balance, choosePayment, fmt, paidText, pay, priceText, splitCurrency } from "./currencies";
 import { dealFactor } from "./economy";
+import { changePurse } from "./trader-tastes";
 import { maxDurability, wearText } from "./interact";
 import { showMenu, type MenuOption } from "./menus";
 import { consumePortions, portionCount } from "./portions";
@@ -116,7 +117,7 @@ function plan(s: AreaState, me: Entity, npc: Entity, request: Request, now: numb
     }
   }
   // Personal opinion, rather than a shared mood: trusted customers pay up to 25% less.
-  const multiplier = (1 - Math.max(-50, Math.min(50, opinionOf(npc, me, now))) * 0.005) * dealFactor(s, npc, me, "buy", now);
+  const multiplier = (1 - Math.max(-50, Math.min(50, opinionOf(npc, me, now))) * 0.005) * dealFactor(s, npc, me, "buy", now, false);
   return { ...request, ...result, description, value: Math.round(base * multiplier * 100) / 100 };
 }
 
@@ -170,6 +171,7 @@ function finish(s: AreaState, me: Entity, npc: Entity, p: Plan, currency: string
     }
   }
   pay(s, me, payment);
+  changePurse(s, npc, p.value, now);
   delete (me.attrs ??= {}).serviceQuote;
   if (p.service === "repair") (p.item!.attrs ??= {}).worn = 0;
   if (p.service === "reinforce") {

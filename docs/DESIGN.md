@@ -903,6 +903,22 @@ A trader sells at value x 1.5 and buys at x 0.5. Each unit below the trader's no
 above takes 10% off, within 0.7 to 1.6; stock refills slowly. A happy trader gives up to 10% off, a sour one
 charges up to 10% more. `economy:prices` and `price:<item>` scale prices.
 
+**Traders differ** (`trader-tastes.ts`). A specialist's own line is any kind making up a fifth of their wares: they sell
+it for 5% less and pay 20% more for it. They also pay 20% more for what their work needs (`INTERESTS`, or
+`attrs.interests`, a list of ware kinds) and for a soft spot of their own that goes by name, charge 5% more for
+their sidelines, and pay 25% less for things they've no use for. General dealers have two soft spots and one kind they don't care for.
+
+**Traders have limited money**: a purse in value units (`attrs.purse`), down when they buy and up when they sell,
+do paid work or are repaid. The usual amount is 30 plus 0.4 of the dearest thing they sell, a quarter more or less by
+person, half as much again for fences (`trade.purse`; `attrs.purseUsual` sets one person's). It drifts back to that
+within 24 game hours, from either side. They won't buy, make change or lend beyond it. In the shop
+window, what you buy at the same time counts toward what they can pay.
+
+**Who's asking** (`dealFactor`): bartering, any haggle, the trader's opinion of you (up to 10% either way), and the
+better of persuasion (sociable traders who don't dislike you) and coercion (timid ones, half in safe places). Together
+at most 28% off, or 25% on. A trader never pays more than 85% of what they'd charge the same player for the same
+thing, so nothing can be bought and sold straight back at a profit (`test/trader-money.test.ts`).
+
 Paying: the currency you name (`buy rope with scrap`), else the first local currency you have enough of, else a
 mix (favourite first). Being paid: the local favourite, or the one you name (`sell hide for scrap`). `exchange 20
 dollars for scrap` changes money at a trader, who keeps 10%. `wallet` shows each currency and what it is worth

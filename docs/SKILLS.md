@@ -32,8 +32,8 @@ and NPCs stop improving by practice at level 30.
 | Melee, Marksmanship, Archery | Hitting things. Bows and crossbows are Archery; other ranged weapons are Marksmanship | `combat.ts` |
 | Athletics, Stealth, Perception, Hearing | Moving, hiding, noticing | `stealth.ts` |
 | Sleight of Hand, Lockpicking | Stealing and locks (docs/THEFT.md) | `theft.ts` |
-| Coercion | `threaten <person> [for money, for <item>, to leave]`; also talking down an attacker with a threat | `coercion.ts` |
-| Persuasion | `calm <person>`, `distract`, talking your way past an attacker | `coercion.ts`, `conversation.ts` |
+| Coercion | `threaten <person> [for money, for <item>, to leave]`; also talking down an attacker with a threat, `haggle hard`, and slightly better prices from timid traders | `coercion.ts` |
+| Persuasion | `calm <person>`, `distract`, talking your way past an attacker, `haggle nicely`, and slightly better prices from sociable traders | `coercion.ts`, `conversation.ts` |
 | Bartering | Every price, both ways (1% a point of power, half that past 10), and `haggle` | `economy.ts`, `haggle.ts` |
 | First Aid | Bandages heal more; from level 9 they ease poison, sickness and burns; better `revive`; `diagnose` | `firstaid.ts` |
 | Hacking | `hack <machine>` on computers, ticket machines, cameras, transmitters and laptops. Needs a battery pack or a charged solar panel | `hacking.ts` |
@@ -51,7 +51,8 @@ player has half the broader skill's progress in it and an NPC has all of it (`PA
 
 Coercion works on NPCs only, once a day each. It costs their good opinion, they won't deal with you for a day unless
 you make good, and word gets round. Failing with somebody who'd fight starts a fight, except in safe places.
-Robbing somebody ruthless costs no reputation. A failed haggle can put prices up for an hour.
+Robbing somebody ruthless costs no reputation. A failed haggle can put prices up for an hour, and
+`haggle hard` costs some of the trader's good opinion whether it works or not.
 
 The best bartering, haggle and mood still leave a trader's buying price above their selling price, fences included
 (there's a test).

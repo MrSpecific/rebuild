@@ -277,6 +277,7 @@ export function mountShop(root, send) {
     if (!rows.length) body.append(el("p", tab === "cart" ? "Your cart is empty." : "No matching items.", "item-note"));
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
+    if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.`, "item-note"));
     let last = "";
     const group = (name, art) => { if (name !== last) { last = name; body.append(kindHeading(name, art)); } };
     for (const item of rows) {
@@ -285,13 +286,14 @@ export function mountShop(root, send) {
       const card = el("article", null, "shop-card" + (item.inCart ? " selected" : ""));
       const about = button("", () => { telling = true; execute(`inspect ${item.buying ? item.name : `#${item.id}`}`, `Inspect ${item.name}`); }, "shop-item");
       about.setAttribute("aria-label", `Inspect ${item.name}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
+      const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
-      under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${item.equipped ? "equipped" : `you have ${item.count}`}`));
+      under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${dear ? "more than they have" : item.equipped ? "equipped" : `you have ${item.count}`}`));
       name.append(under); about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions");
       const add = (text, says, cmd, disabled = false) => { const b = button(text, () => execute(cmd, `${says}: ${item.name}`)); b.setAttribute("aria-label", `${says} ${item.name}`); b.dataset.unavailable = String(disabled); b.dataset.focus = `${item.id}:${says}`; buttons.push(b); actions.append(b); };
       const next = item.buying ? undefined : item.copies.find(i => !i.inCart), back = item.buying ? undefined : item.copies.findLast(i => i.inCart);
-      const more = item.buying ? `trade buy #${item.id}` : `trade sell #${next?.id}`, full = item.buying ? item.inCart >= item.left : !next;
+      const more = item.buying ? `trade buy #${item.id}` : `trade sell #${next?.id}`, full = item.buying ? item.inCart >= item.left : !next || dear;
       if (!item.inCart) add(item.buying ? "Add" : "Sell", item.buying ? "Add" : "Sell", more, full);
       else { add("−", "One fewer", `trade remove #${item.buying ? item.id : back.id}`); actions.append(el("b", String(item.inCart))); add("+", "One more", more, full); }
       card.append(about, actions); body.append(card);

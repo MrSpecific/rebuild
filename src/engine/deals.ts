@@ -17,6 +17,7 @@ import { ensureMind, feel } from "./minds";
 import { commonName } from "./naming";
 import { recordDeed } from "./reputation";
 import { AreaState, Out, capitalize, isAlive, isAwake, newId } from "./state";
+import { changePurse, covers } from "./trader-tastes";
 import type { Entity } from "./types";
 
 export type DealKind = "promise" | "debt" | "favour";
@@ -73,9 +74,11 @@ export const DEALS = {
 };
 
 /** Hooks into relationships.ts, set there (avoids an import cycle). */
-let adjust: (s: AreaState, npc: Entity, p: Entity, delta: number, text: string, now: number) => void = () => {};
-export function setOpinionHook(fn: typeof adjust): void {
-  adjust = fn;
+// A var with no starting value: import order can have relationships.ts set this before this file's own body has run.
+// eslint-disable-next-line no-var
+var adjustOpinion: ((s: AreaState, npc: Entity, p: Entity, delta: number, text: string, now: number) => void) | undefined;
+export function setOpinionHook(fn: NonNullable<typeof adjustOpinion>): void {
+  adjustOpinion = fn;
 }
 
 export function dealsOf(npc: Entity): Deal[] {
@@ -200,6 +203,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   for (const deal of dealsWith(npc, p)) {
     if (deal.kind === "favour" || !deal.template || !wouldDo(deal.template).includes(template) || !deal.qty) continue;
     deal.got = (deal.got ?? 0) + qty;
+    if (deal.kind === "debt") changePurse(s, npc, qty * (TEMPLATES[template]?.item?.value ?? 0), now);
     s.touch(npc);
     if (deal.got < deal.qty) {
       noteDeal(s, npc, p, deal);
@@ -208,7 +212,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
     }
     close(s, npc, deal);
     const late = deal.due !== undefined && now > deal.due;
-    adjust(s, npc, p, late ? Math.round(DEALS.keptOpinion / 2) : DEALS.keptOpinion, `${p.name} ${deal.kind === "debt" ? "paid back what they owed" : "kept their word"}`, now);
+    adjustOpinion?.(s, npc, p, late ? Math.round(DEALS.keptOpinion / 2) : DEALS.keptOpinion, `${p.name} ${deal.kind === "debt" ? "paid back what they owed" : "kept their word"}`, now);
     feel(s, npc, 8, `${p.name} came through`, now);
     recordDeed(s, p, "word", `kept their word to ${commonName(npc)}`, late ? 3 : 6, now);
     out.to(p.id, line(npc, deal.kind === "debt" ? (late ? "Late, but paid. We're square." : "Paid in full. We're square, and I'll remember you're good for it.") : (late ? "Took you long enough. Still, you came through." : "You came through. I won't forget that.")));
@@ -222,7 +226,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   });
   if (!rel || !broken) return out;
   rel.memories = rel.memories.filter((m) => m !== broken);
-  adjust(s, npc, p, DEALS.mendedOpinion, `${p.name} came through late`, now);
+  adjustOpinion?.(s, npc, p, DEALS.mendedOpinion, `${p.name} came through late`, now);
   feel(s, npc, 6, `${p.name} came through late`, now);
   recordDeed(s, p, "word", `made good on a late promise to ${commonName(npc)}`, 4, now);
   return out.to(p.id, line(npc, "I'd given up on you. I shouldn't have. Thank you."));
@@ -253,7 +257,7 @@ export function followUp(s: AreaState, npc: Entity, p: Entity, now: number, opts
     if (now > deal.due) {
       close(s, npc, deal);
       const debt = deal.kind === "debt";
-      adjust(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${deal.template}`}`, now);
+      adjustOpinion?.(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${deal.template}`}`, now);
       feel(s, npc, -10, `${p.name} let me down`, now);
       recordDeed(s, p, "word", debt ? `skipped out on a debt to ${commonName(npc)}` : `broke their word to ${commonName(npc)}`, debt ? -12 : -8, now);
       const ruthless = npc.npc.moralCode === "ruthless" || npc.npc.temper === "aggressive";
@@ -294,7 +298,7 @@ function repayFavour(s: AreaState, npc: Entity, p: Entity, deal: Deal, now: numb
     out.to(p.id, line(npc, `I owe you for that time you ${deal.text.replace(/^helped me/, "helped me out")}. Here, take this.`) + `\n${capitalize(npc.name)} gives you ${gift.name}.`);
     out.event({ type: "give", at: now, actor: npc.id, target: p.id, text: `${npc.name} repaid a favour to ${p.name} with ${gift.name}` });
   } else {
-    adjust(s, npc, p, 5, `owe ${p.name} a favour`, now);
+    adjustOpinion?.(s, npc, p, 5, `owe ${p.name} a favour`, now);
     out.to(p.id, line(npc, "I still owe you, and I haven't got much. Ask me anything, I'll tell you straight."));
   }
   return out;
@@ -316,11 +320,14 @@ export function askLoan(s: AreaState, npc: Entity, p: Entity, friendly: boolean,
   if (!sells || !currency) return out.to(p.id, line(npc, "I'm no bank. Try a trader."));
   if (dealsWith(npc, p).some((d) => d.kind === "debt")) return out.to(p.id, line(npc, "Pay back what you owe me first."));
   if (!friendly) return out.to(p.id, line(npc, "Lend to you? I don't know you well enough."));
+  const lent = DEALS.loan * (TEMPLATES[currency]?.item?.value ?? 0);
+  if (!covers(s, npc, lent, now)) return out.to(p.id, line(npc, "I would, but I'm short myself. Ask me another day."));
   const owe = Math.round(DEALS.loan * (1 + DEALS.loanInterest));
   const tpl = currency;
   const deal = makeDeal(s, npc, p, { kind: "debt", template: tpl, qty: owe, hours: DEALS.loanHours, text: `pay me back ${qtyName(tpl, owe)}` }, now);
   if (typeof deal === "string") return out.to(p.id, line(npc, "Not right now."));
   s.give(p, tpl, now, DEALS.loan);
+  changePurse(s, npc, -lent, now);
   out.to(p.id, line(npc, `All right. ${qtyName(tpl, DEALS.loan)} now, ${qtyName(tpl, owe)} back within two days. Don't make me come looking.`) + `\n${mk("sys", `(You owe ${npc.name} ${qtyName(tpl, owe)}. 'give ${owe} ${TEMPLATES[tpl]?.keywords[0] ?? tpl} to ${npc.keywords[0]}' to pay it back.)`)}`);
   out.event({ type: "give", at: now, actor: npc.id, target: p.id, text: `${npc.name} lent ${p.name} ${qtyName(tpl, DEALS.loan)}` });
   return out;

@@ -40,7 +40,9 @@ marked. Filled containers must be emptied before selling them.
 
 The cart uses the selected item's grade and condition when quoting and selling.
 It rechecks ownership and contents at checkout. Sales happen before purchases,
-so the proceeds can fund your purchases. Checkout can complete partially when
+so the proceeds can fund your purchases, and what you spend can fund more sales. Traders
+have limited money: the **Sell** tab says how much and what they pay best for, and rows they
+can't cover say so. Copies of the same thing are reported on one line. Checkout can complete partially when
 stock or funds run out: unfulfilled purchases remain in the cart and the game
 reports what happened. Displayed totals are estimates; current stock prices apply
 at confirmation.

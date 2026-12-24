@@ -4,19 +4,25 @@ import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
  * Trade. Prices are worked out here in value units; currencies.ts turns them into
  * dollars, scrap or rounds, depending on what's taken locally.
  *
- * A price is: base value × markup (or buyback) × world price flags × local scarcity × trader mood.
+ * A price is: base value × markup (or buyback) × world price flags × local scarcity × trader mood
+ *   × what the trader deals in and is after (trader-tastes.ts) × how this player gets on with them (dealFactor).
  * - World flags come from the WorldDO (plots and later the game master set them):
  *   "economy:prices" scales everything, "price:<template>" one ware.
  * - Each trader keeps stock per ware. Buying draws it down and the price rises; selling raises it
  *   and the price falls. Stock drifts back toward the target over game time (lazily, on access).
  * - A happy trader gives a little discount; an angry one charges more.
+ * - Whatever else moves it, a trader never pays more than RESALE of what they'd charge the same player for the
+ *   same thing, so nobody can buy something and sell it straight back at a profit.
  *
  * Players earn money from quests, selling, and odd jobs ('work') at hubs.
  */
 import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { varyLine } from "./narration";
+import { profileOf } from "./minds";
 import { skillEdge } from "./progression";
+import { opinionOf, SOCIAL_RULES } from "./relationships";
+import { tasteFactor } from "./trader-tastes";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
@@ -154,12 +160,36 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
  * less past 10 points, 10% at level 30 and 13.5% at 100, because with a haggle on top any more than that
  * would let a master buy a thing and sell it straight back for a profit.
  */
-const DEAL = { early: 0.01, late: 0.005 };
-/** What this player's prices are multiplied by with this trader. */
-export function dealFactor(s: AreaState, trader: Entity | undefined, me: Entity | undefined, side: "buy" | "sell", now = s.now): number {
+const DEAL = {
+  early: 0.01, late: 0.005,
+  /** What they think of you, a point of opinion: 10% either way at the ends. */
+  opinion: 0.001,
+  /** Persuasion with someone who'll listen, or coercion with someone who scares: a point of power, before their nature. */
+  leverage: 0.005,
+  /** All of it together, haggling included. */
+  best: 0.28, worst: 0.25,
+};
+/** The most a trader pays for a thing, against what they'd charge the same player for it. */
+const RESALE = 0.85;
+
+/**
+ * What charm or menace is worth with this trader, whichever does more. Charm works on sociable people who don't
+ * dislike you; menace works on timid ones, and half as well where somebody keeps order.
+ */
+function leverage(s: AreaState, trader: Entity, me: Entity, opinion: number): number {
+  const p = profileOf(trader).personality;
+  const charm = opinion > SOCIAL_RULES.hostileAt ? skillEdge(s, me, "persuasion") * (0.5 + p.sociability / 2) : 0;
+  const menace = skillEdge(s, me, "coercion") * (1 - p.bravery) * (s.area.safe ? 0.5 : 1);
+  return Math.max(charm, menace) * DEAL.leverage;
+}
+/** What this player's prices are multiplied by with this trader: their skills, any haggle, and (unless it's counted elsewhere) the trader's opinion of them. */
+export function dealFactor(s: AreaState, trader: Entity | undefined, me: Entity | undefined, side: "buy" | "sell", now = s.now, withOpinion = true): number {
   if (!me?.player) return 1;
   const h = trader?.npc?.mind?.relationships?.[me.id]?.haggle, power = skillEdge(s, me, "bartering");
-  const edge = Math.min(10, power) * DEAL.early + Math.max(0, power - 10) * DEAL.late + (h && h.until > now ? h.off : 0);
+  const opinion = trader?.npc ? opinionOf(trader, me, now) : 0;
+  const sum = Math.min(10, power) * DEAL.early + Math.max(0, power - 10) * DEAL.late + (h && h.until > now ? h.off : 0)
+    + (withOpinion ? opinion * DEAL.opinion : 0) + (trader?.npc ? leverage(s, trader, me, opinion) : 0);
+  const edge = Math.max(-DEAL.worst, Math.min(DEAL.best, sum));
   return side === "buy" ? 1 - edge : 1 + edge;
 }
 
@@ -183,9 +213,11 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
     const m = trader.npc?.mind?.mood ?? 0;
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
-  const deal = dealFactor(s, trader, me, side);
-  const r = (n: number) => Math.round(n * deal * 100) / 100;
-  if (side === "buy") return r(base * cfg.markup * flags * scarcity * mood);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const charge = base * cfg.markup * flags * scarcity * mood * (trader ? tasteFactor(trader, id, "buy", instance) : 1) * dealFactor(s, trader, me, "buy");
+  if (side === "buy") return round(charge);
+  const deal = dealFactor(s, trader, me, "sell") * (trader ? tasteFactor(trader, id, "sell", instance) : 1);
+  const r = (n: number) => round(Math.min(n * deal, charge * RESALE));
   // Fences pay over the odds for things with a history.
   if (trader?.attrs?.fence && instance?.attrs?.stolen) return r(base * cfg.buyback * FENCE_PREMIUM * flags * scarcity * (2 - mood));
   // When selling, a trader short of something pays more; mood works the other way round.

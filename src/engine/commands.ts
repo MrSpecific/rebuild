@@ -29,7 +29,7 @@ import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillPower, skillsText, skillEdge } from "./progression";
 import { calm, demand, threaten } from "./coercion";
-import { haggle, traded } from "./haggle";
+import { haggle, mannerOf, traded } from "./haggle";
 import { hack } from "./hacking";
 import { FIRST_AID, diagnose, tended } from "./firstaid";
 import { itemNotes, placeNotes, sizeUp } from "./inspecting";
@@ -68,6 +68,7 @@ import { aloud, askPerson, chooseReply, hear, partnerOf, talkWith } from "./conv
 import { owedNow, promisesOf, qtyName } from "./deals";
 import { jot } from "./journal";
 import { journalText } from "./journal-view";
+import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "./trader-tastes";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
@@ -2984,9 +2985,10 @@ const list: Handler = (s, me, args, { now }) => {
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
   const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
+  const light = purseOf(s, t, now) < usualPurse(s, t) * 0.4 ? " Their cash tin looks light." : "";
   const known = ownGoods(s, me, t, now).map((g) => `  ${mk("item", g.taken.name)}, ${priceText(s, g.price, now, t)}`);
   const yours = known.length ? `And from under the counter, without a word, something you know:\n${known.join("\n")}` : "";
-  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, yours, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}.${moodNote}`, serviceHint(t)].filter(Boolean).join("\n"), me);
+  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, yours, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}. Pays best for ${wantsText(t)}.${light}${moodNote}`, serviceHint(t)].filter(Boolean).join("\n"), me);
 };
 
 /** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
@@ -3070,6 +3072,7 @@ const buy: Handler = (s, me, args, { now }) => {
     if (s.carried(me.id) + (TEMPLATES[own.taken.template]!.item?.weight ?? 0) > s.capacity(me)) return say("You've nowhere to put it.", me);
     pay(s, me, p);
     boughtBack(s, me, own, now);
+    changePurse(s, t, own.price, now);
     return new Out().to(me.id, `You buy back ${own.taken.name} for ${spentText(Object.fromEntries(p.parts.map((x) => [x.id, x.amount])))}. ${capitalize(t.name)} doesn't ask how you lost it.`).room(`${me.name} trades with ${t.name}.`, me.id);
   }
   // Calibers such as '12 gauge shells' can start with a number, too.
@@ -3090,7 +3093,8 @@ const buy: Handler = (s, me, args, { now }) => {
   const spent: Record<string, number> = {};
   for (let k = 0; k < qty; k++) {
     if (stockOf(s, t, id) < 1) { out.to(me.id, `${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`); break; }
-    const p = choosePayment(s, me, priceFor(s, t, id, "buy", undefined, me), now, t, currency);
+    const price = priceFor(s, t, id, "buy", undefined, me);
+    const p = choosePayment(s, me, price, now, t, currency);
     if ("error" in p) {
       out.to(me.id, `${bought ? "That's all you can afford. " : ""}${capitalize(TEMPLATES[id]!.name)}: ${p.error}`);
       break;
@@ -3098,6 +3102,7 @@ const buy: Handler = (s, me, args, { now }) => {
     pay(s, me, p);
     s.give(me, id, now);
     onBought(s, t, id);
+    changePurse(s, t, price, now);
     bought++;
     for (const x of p.parts) spent[x.id] = (spent[x.id] ?? 0) + x.amount;
   }
@@ -3122,6 +3127,18 @@ function salePrices(s: AreaState, me: Entity, trader: Entity, lot: Entity[]): nu
     onSold(s, quote, x.template ?? "");
     return price;
   });
+}
+
+/** How many of these, in order, the trader has the money for. */
+function affordable(s: AreaState, trader: Entity, prices: number[], now: number): number {
+  let sum = 0;
+  const n = prices.findIndex((p) => !covers(s, trader, sum += p, now));
+  return n < 0 ? prices.length : n;
+}
+
+/** The trader can't pay that much. */
+function cantPay(s: AreaState, me: Entity, t: Entity, now: number): string {
+  return `${capitalize(t.name)} ${varyLine(s, me, "trader-short", ["counts what's in the tin, and shakes their head.", "turns the thing over, wants it, and puts it back in your hands.", "blows out their cheeks. \"Not today. Not with what I've got.\""])} They have ${purseText(s, t, now)} to spend.`;
 }
 
 /** A bare 'sell': the loose things in your pack, with what you'd get for one. */
@@ -3167,13 +3184,18 @@ const sell: Handler = (s, me, args, { now }) => {
   const lot = sellable(s, me).filter((x) => x === i || stackKey(x) === stackKey(i)).sort((a, b) => Number(b === i) - Number(a === i))
     .flatMap((x) => Array.from({ length: x.item!.qty ?? 1 }, () => x)).slice(0, Math.min(want, 20));
   if (!lot.length) lot.push(i);
+  const can = affordable(s, t, salePrices(s, me, t, lot), now), short = can < lot.length;
+  if (!can) return say(cantPay(s, me, t, now), me);
+  lot.length = can;
   const what = lot.length > 1 ? stackLabels(lot.map((x) => x.name)).join(", ") : i.name;
-  if (!currency && accepted(s, t).length > 1) return tradeMoneyMenu(s, me, t, now, `sell ${lot.length > 1 ? `${lot.length} ` : ""}#${i.id}`, `Sell ${what}: which payment would you like?`, salePrices(s, me, t, lot), "get");
+  if (!currency && accepted(s, t).length > 1) return tradeMoneyMenu(s, me, t, now, `sell ${lot.length > 1 ? `${lot.length} ` : ""}#${i.id}`, `Sell ${what}${short ? ` (as many as ${t.name} can pay for)` : ""}: which payment would you like?`, salePrices(s, me, t, lot), "get");
   if (currency && !accepted(s, t).some(([id]) => id === currency)) return say(`${capitalize(t.name)} doesn't deal in ${CURRENCIES[currency]!.plural}.`, me);
   const cur = payoutCurrency(s, t, currency);
   let got = 0;
   for (const x of lot) {
-    got += amountFor(s, priceFor(s, t, x.template ?? "", "sell", x, me), cur, now, "get", t);
+    const price = priceFor(s, t, x.template ?? "", "sell", x, me);
+    got += amountFor(s, price, cur, now, "get", t);
+    changePurse(s, t, -price, now);
     s.unequipIfNeeded(me.id, x.id);
     s.consumeItem(me.id, x);
     onSold(s, t, x.template ?? "");
@@ -3181,7 +3203,7 @@ const sell: Handler = (s, me, args, { now }) => {
   receive(s, me, cur, got, now);
   const sold = new Out();
   traded(s, me, lot.reduce((n, x) => n + (x.item?.value ?? 0), 0), now, sold);
-  return sold.to(me.id, `You sell ${what} for ${fmt(cur, got)}.`).room(`${me.name} trades with ${t.name}.`, me.id)
+  return sold.to(me.id, `You sell ${what} for ${fmt(cur, got)}.${short ? ` That's all ${t.name} can pay for.` : ""}`).room(`${me.name} trades with ${t.name}.`, me.id)
     .event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} sold ${what} to ${t.name} for ${fmt(cur, got)}`, data: { trade: "sell", template: i.template, currency: cur, amount: got } });
 };
 
@@ -3197,7 +3219,7 @@ const appraise: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (t) restock(s, t, now);
   const v = priceFor(s, t, i.template ?? "", "sell", i, me);
-  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
+  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}${covers(s, t, v, now) ? "" : `, if they had it. They have ${purseText(s, t, now)} to spend`}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
 };
 
 /** Swap something of yours for something of theirs, settling the difference in money. */
@@ -3218,6 +3240,7 @@ const barter: Handler = (s, me, args, { now }) => {
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
   const give = priceFor(s, t, mine.template ?? "", "sell", mine, me);
   const want = priceFor(s, t, id, "buy", undefined, me);
+  if (give > want && !covers(s, t, give - want, now)) return say(`${capitalize(t.name)} can't make the change. They have ${purseText(s, t, now)} to spend.`, me);
   if (!currency && accepted(s, t).length > 1 && (want > give || give - want >= 0.5)) {
     return tradeMoneyMenu(s, me, t, now, `barter #${mine.id} for #${id}`, `Trade ${mine.name} for ${TEMPLATES[id]!.name}: ${want > give ? "how will you pay the difference?" : "how would you like your change?"}`, [Math.abs(want - give)], want > give ? "pay" : "get");
   }
@@ -3239,6 +3262,7 @@ const barter: Handler = (s, me, args, { now }) => {
   s.give(me, id, now);
   onSold(s, t, mine.template ?? "");
   onBought(s, t, id);
+  if (want > give || give - want >= 0.5) changePurse(s, t, want - give, now);
   const done = new Out();
   traded(s, me, mine.item.value ?? 0, now, done);
   return done
@@ -3264,8 +3288,10 @@ const exchange: Handler = (s, me, args, { now }) => {
   if (!wFrom || !wTo) return say(`${capitalize(t.name)} won't deal in ${!wFrom ? from.plural : to.plural}.`, me);
   const got = Math.floor((n * wFrom * (1 - s.config.money.exchangeSpread)) / wTo);
   if (got < 1) return say(`${capitalize(fmt(from.id, n))} isn't enough to get a single ${to.name}.`, me);
+  if (!covers(s, t, got * wTo, now)) return say(`${capitalize(t.name)} hasn't got that much to change. They have ${purseText(s, t, now)}.`, me);
   s.consume(me.id, from.template, n);
   receive(s, me, to.id, got, now);
+  changePurse(s, t, n * wFrom - got * wTo, now);
   return new Out().to(me.id, `${capitalize(t.name)} takes ${fmt(from.id, n)} and counts out ${fmt(to.id, got)}.`).room(`${me.name} changes money with ${t.name}.`, me.id);
 };
 
@@ -3642,10 +3668,11 @@ const calmCmd: Handler = (s, me, args, ctx, verb) => {
 
 const haggleCmd: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
-  const who = args.trim() ? someoneHere(s, me, args.replace(/^with\s+/i, "").trim(), now) : undefined;
+  const { manner, who: named } = mannerOf(args);
+  const who = named ? someoneHere(s, me, named, now) : undefined;
   if (who?.npc && who.npc.role !== "trader") return say(`${capitalize(who.name)} isn't selling anything.`, me);
   if (!t) return noTrade(s, me);
-  return inFight(s, me, now) ? say("Not now!", me) : haggle(s, me, t, now);
+  return inFight(s, me, now) ? say("Not now!", me) : haggle(s, me, t, now, manner);
 };
 
 const diagnoseCmd: Handler = (s, me, args, { now }) => {
@@ -3709,10 +3736,13 @@ export interface NpcTradeView {
   sellCount: number;
   kinds: { id: string; icon: string }[];
   stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number }[];
-  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; inCart: boolean; equipped: boolean; count: number }[];
+  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: boolean; equipped: boolean; count: number }[];
   total: string;
   wallet: string;
   takes: string;
+  /** What the trader has to spend, and what they pay best for. */
+  purse: string;
+  wants: string;
 }
 
 export function tradeView(s: AreaState, me: Entity, now: number, realNow: number): NpcTradeView | TradeView | undefined {
@@ -3721,20 +3751,33 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const { cart, t } = c;
   const sells = t.attrs!.sells as string[];
   const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0 }));
+  const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
-    .map((i) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, priceFor(s, t, i.template ?? "", "sell", i, me), now, t, "get"), inCart: cart.sell.includes(i.id),
+    .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
+    .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.includes(i.id),
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1 }));
   const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
     buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
-    sell: fmt(id, cart.sell.reduce((sum, key) => { const item = s.get(key); return sum + (item ? amountFor(s, priceFor(s, t, item.template ?? "", "sell", item, me), id, now, "get", t) : 0); }, 0)),
+    sell: fmt(id, cartSales(s, me, t, cart).reduce((sum, x) => sum + amountFor(s, x.price, id, now, "get", t), 0)),
   }));
   return { kind: "npc", with: t.name, npc: t.id, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
-    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ") };
+    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
+}
+
+/** What's in the cart to sell, with what each would fetch as the trader's stock fills up. */
+function cartSales(s: AreaState, me: Entity, t: Entity, cart: NpcCart): { item: Entity; price: number }[] {
+  const items = cart.sell.map((id) => s.get(id)).filter((x): x is Entity => !!x);
+  const prices = salePrices(s, me, t, items);
+  return items.map((item, n) => ({ item, price: prices[n]! }));
+}
+/** What everything in the cart to buy comes to. */
+function cartBuys(s: AreaState, me: Entity, t: Entity, cart: NpcCart): number {
+  return Object.entries(cart.buy).reduce((n, [id, k]) => n + purchasePrices(s, me, t, id, k).reduce((a, b) => a + b, 0), 0);
 }
 
 function cartTotal(s: AreaState, me: Entity, cart: NpcCart, t: Entity, now: number): string {
-  const payV = Object.entries(cart.buy).reduce((n, [id, k]) => n + priceFor(s, t, id, "buy", undefined, me) * k, 0);
-  const getV = cart.sell.map((id) => s.get(id)).filter((x): x is Entity => !!x).reduce((n, i) => n + priceFor(s, t, i.template ?? "", "sell", i, me), 0);
+  const payV = cartBuys(s, me, t, cart);
+  const getV = cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0);
   if (!payV && !getV) return "Nothing chosen yet.";
   const parts = [payV ? `you pay ${priceText(s, payV, now, t)}` : "", getV ? `you get ${priceText(s, getV, now, t, "get")}` : ""].filter(Boolean);
   return capitalize(parts.join(", ")) + ".";
@@ -3807,6 +3850,10 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     }
     if (s.contents(i.id).length) return say("Empty it first.", me);
     cart.sell.push(i.id);
+    if (cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) > purseOf(s, t, now) + cartBuys(s, me, t, cart) + 0.05) {
+      cart.sell.pop();
+      return say(cantPay(s, me, t, now), me);
+    }
     return done(`You'll sell ${i.name}.`);
   }
   if (sub === "remove" || sub === "withdraw" || sub === "back" || sub === "takeback") {
@@ -3836,38 +3883,70 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
       if (!item || !s.held(me.id).includes(item) || s.contents(id).length) return say("An item selected for sale has moved or is no longer empty. Clear or update your cart first.", me);
     }
     const out = new Out();
-    const lines: string[] = [];
     let worth = 0;
-    // Sell first: the money from it can pay for what you buy.
-    for (const id of cart.sell) {
-      const i = s.get(id);
-      if (!i || !s.held(me.id).includes(i)) continue;
-      const cur = payoutCurrency(s, t, payout);
-      const got = amountFor(s, priceFor(s, t, i.template ?? "", "sell", i, me), cur, now, "get", t);
-      s.unequipIfNeeded(me.id, i.id);
-      s.consumeItem(me.id, i);
-      receive(s, me, cur, got, now);
-      onSold(s, t, i.template ?? "");
-      worth += i.item?.value ?? 0;
-      lines.push(`Sold ${i.name} for ${fmt(cur, got)}.`);
-    }
-    for (const [id, n] of Object.entries(cart.buy)) {
-      let k = 0;
-      const spent: Record<string, number> = {};
-      for (; k < n; k++) {
-        if (!(t.attrs!.sells as string[]).includes(id) || stockOf(s, t, id) < 1) { lines.push(`${TEMPLATES[id]?.name ?? id} is unavailable; it remains in your cart.`); break; }
-        const p = choosePayment(s, me, priceFor(s, t, id, "buy", undefined, me), now, t, payment);
-        if ("error" in p) { lines.push(`Couldn't afford ${n - k > 1 ? `${n - k} more ` : ""}${TEMPLATES[id]!.name}: ${p.error}`); break; }
-        pay(s, me, p);
-        s.give(me, id, now);
-        onBought(s, t, id);
-        worth += TEMPLATES[id]!.item?.value ?? 0;
-        for (const x of p.parts) spent[x.id] = (spent[x.id] ?? 0) + x.amount;
+    // Bought and sold in passes: what you sell can pay for what you buy, and what you pay goes in their purse
+    // to buy more of yours. If both sides can settle the whole cart, only the difference has to change hands.
+    const cur = payoutCurrency(s, t, payout), sales = cartSales(s, me, t, cart), buys = cartBuys(s, me, t, cart);
+    const sum = (values: number[], side: "pay" | "get") => values.reduce((n, v) => n + amountFor(s, v, cur, now, side, t), 0);
+    const quoted = Object.entries(cart.buy).map(([id, n]) => ({ n, prices: purchasePrices(s, me, t, id, n) }));
+    const settles = (payment ?? cur) === cur && quoted.every((q) => q.prices.length === q.n)
+      && covers(s, t, sales.reduce((n, x) => n + x.price, 0) - buys, now)
+      && balance(s, me, cur) + sum(sales.map((x) => x.price), "get") >= sum(quoted.flatMap((q) => q.prices), "pay");
+    const sold = new Map<string, { names: string[]; got: number }>(), bought = new Map<string, { n: number; spent: Record<string, number> }>();
+    const failed = new Map<string, string>();
+    let owed = 0; // what they've promised beyond what's in the purse, until you've paid for your side
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const id of [...cart.sell]) {
+        const i = s.get(id)!;
+        const price = priceFor(s, t, i.template ?? "", "sell", i, me);
+        if (!settles && !covers(s, t, price, now)) continue;
+        const got = amountFor(s, price, cur, now, "get", t);
+        s.unequipIfNeeded(me.id, i.id);
+        s.consumeItem(me.id, i);
+        receive(s, me, cur, got, now);
+        onSold(s, t, i.template ?? "");
+        const has = purseOf(s, t, now);
+        owed += Math.max(0, price - has);
+        changePurse(s, t, -Math.min(price, has), now);
+        worth += i.item?.value ?? 0;
+        const row = sold.get(i.name) ?? { names: [], got: 0 };
+        row.names.push(i.name); row.got += got;
+        sold.set(i.name, row);
+        cart.sell = cart.sell.filter((x) => x !== id);
+        moved = true;
       }
-      if (k === n) delete cart.buy[id]; else cart.buy[id] = n - k;
-      if (k) lines.push(`Bought ${k > 1 ? `${k} x ` : ""}${TEMPLATES[id]!.name} for ${spentText(spent)}.`);
+      for (const [id, n] of Object.entries(cart.buy)) {
+        let k = 0;
+        failed.delete(id);
+        for (; k < n; k++) {
+          if (!(t.attrs!.sells as string[]).includes(id) || stockOf(s, t, id) < 1) { failed.set(id, `${TEMPLATES[id]?.name ?? id} is unavailable; it remains in your cart.`); break; }
+          const price = priceFor(s, t, id, "buy", undefined, me);
+          const p = choosePayment(s, me, price, now, t, payment);
+          if ("error" in p) { failed.set(id, `Couldn't afford ${n - k > 1 ? `${n - k} more ` : ""}${TEMPLATES[id]!.name}: ${p.error}`); break; }
+          pay(s, me, p);
+          s.give(me, id, now);
+          onBought(s, t, id);
+          const settled = Math.min(owed, price);
+          owed -= settled;
+          changePurse(s, t, price - settled, now);
+          worth += TEMPLATES[id]!.item?.value ?? 0;
+          const row = bought.get(id) ?? { n: 0, spent: {} };
+          row.n++;
+          for (const x of p.parts) row.spent[x.id] = (row.spent[x.id] ?? 0) + x.amount;
+          bought.set(id, row);
+          moved = true;
+        }
+        if (k === n) delete cart.buy[id]; else cart.buy[id] = n - k;
+      }
     }
-    cart.sell = [];
+    // One line for each kind of thing, however many changed hands.
+    const lines = [
+      ...[...sold.values()].map((x) => `Sold ${stackLabels(x.names).join(", ")} for ${fmt(cur, x.got)}.`),
+      ...[...bought].map(([id, x]) => `Bought ${x.n > 1 ? `${x.n} x ` : ""}${TEMPLATES[id]!.name} for ${spentText(x.spent)}.`),
+      ...failed.values(),
+      ...(cart.sell.length ? [`${cantPay(s, me, t, now)} You keep ${stackLabels(cart.sell.map((id) => s.get(id)!.name)).join(", ")}.`] : []),
+    ];
     s.touch(me);
     traded(s, me, worth, now, out);
     if (!lines.length) return say("Nothing to trade yet. Pick something to buy or sell first.", me);

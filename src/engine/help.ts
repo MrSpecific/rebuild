@@ -191,7 +191,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "sell <item> [for <money>]", does: "choose your payment, or name a currency to sell directly" },
       { usage: "value <item>", does: "what it's worth here" },
       { usage: "barter <yours> for <theirs> [with <money>]", does: "swap goods and choose how to settle the difference" },
-      { usage: "haggle", does: "try for a better deal, for a while" },
+      { usage: "haggle [nicely|hard]", does: "try for a better deal, for a while" },
       { usage: "exchange <n> <money> for <money>", does: "change money (for a cut)" },
       { usage: "work", does: "odd jobs at camps, for pay" },
     ],
