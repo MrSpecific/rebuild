@@ -269,6 +269,11 @@ tools. Try `cook lentil potage`, `craft hand trowel`, or `wear forager satchel`.
 Six cooking and twelve crafting recipes make the additions usable with existing
 supplies; shops and search tables provide them throughout the world.
 
+The [homestead catalog](docs/HOMESTEAD-CATALOG.md) adds six growable crops and
+their harvests, six garden meals, three cooking vessels, three bedding choices,
+and three writing tools. Try `plant carrot seeds`, `cook squash lentil stew`,
+`boil water` with a mess tin, or `write meet at the garden` with a pencil.
+
 The consumables catalog adds 58 drinks, brewing supplies, and medicines:
 
 | Kind | Examples |

@@ -18,7 +18,7 @@ accepted currency). These traders keep specialized stock through restocking.
 | Traveling herbalist | `church` | Dressings, medicines, herbs, tea | Guards |
 | Radio tinker | `signal_box` | Radios, batteries, lights, electronic parts | Flees |
 | River outfitter | `marsh_jetty` | Fishing rods, hooks, line, traps, cord, water containers | Retaliates |
-| Seed keeper | `feed_store` | Four crop seeds, grain, shovels, canteens | Flees |
+| Seed keeper | `feed_store` | Ten crop seeds, garden vegetables, grain, shovels, canteens | Flees |
 | Toolsmith | `cv_mill_yard` | Hand tools, sharpening and repair supplies, hardware | Retaliates |
 | Traveling stationer | `camp_bunker` | Paper, markers, books, satchels, school bags | Flees |
 
@@ -34,6 +34,8 @@ remain unambiguous.
 The [everyday catalog](EVERYDAY-CATALOG.md) expands these shops with pantry
 foods, prepared meals, lighter clothing, specialized bags, and hand tools.
 Saved specialists gain their new wares without resetting depleted stock.
+The [homestead catalog](HOMESTEAD-CATALOG.md) adds garden produce and meals,
+cookware, bedding, and writing tools to the relevant specialist shops.
 
 ## Travelers and defenders
 

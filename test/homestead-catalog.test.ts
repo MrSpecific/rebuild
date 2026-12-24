@@ -3,7 +3,7 @@ import { HOUR, withConfig } from "../src/engine/config";
 import { COOKING_RECIPES, RECIPES, TEMPLATES } from "../src/engine/content";
 import { restock, stockOf } from "../src/engine/economy";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
-import { CAMP_BEDDING, CAMP_COOKWARE, GARDEN_CROPS, GARDEN_MEALS, GARDEN_PRODUCE, GARDEN_SEEDS, HOMESTEAD_ITEMS, HOMESTEAD_RECIPES, HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK, WRITING_TOOLS } from "../src/engine/homestead-catalog";
+import { CAMP_BEDDING, CAMP_COOKWARE, GARDEN_CROPS, GARDEN_MEALS, HOMESTEAD_ITEMS, HOMESTEAD_RECIPES, HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK, WRITING_TOOLS } from "../src/engine/homestead-catalog";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { FIND_TABLES } from "../src/engine/scavenge";
@@ -41,6 +41,15 @@ function setup() {
 }
 
 describe("garden crops", () => {
+  it("puts seeds into the specified planter while keeping storage commands separate", () => {
+    const g = setup();
+    const first = g.s.spawn("planter", { area: g.s.area.id }, NOW);
+    const second = g.s.spawn("planter", { area: g.s.area.id }, NOW);
+    g.give("carrot_seeds");
+    expect(g.run(`put carrot seeds in #${second.id}`)).toContain("knuckle deep");
+    expect(first.attrs!.crop).toBeUndefined();
+    expect(second.attrs!.crop).toMatchObject({ seed: "carrot_seeds" });
+  });
   it.each(Object.entries(GARDEN_CROPS))("grows %s through watering, saving, harvesting, eating, and replanting", (seed, crop) => {
     const g = setup();
     const box = g.s.spawn("planter", { area: g.s.area.id }, NOW);

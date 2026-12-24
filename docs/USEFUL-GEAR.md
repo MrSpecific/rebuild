@@ -13,8 +13,10 @@ new stock once (`usefulStockV1`).
 - **Water.** A canteen holds several drinks and remembers whether they're clean.
   Tablets clean murky water, as does a cooking pot over a fire. A rain barrel
   fills while it rains.
-- **Growing.** A planter takes one crop at a time: tomatoes, corn, potatoes or
-  yarrow. Rain or a watering doubles the pace for a while.
+- **Growing.** A planter takes one crop at a time: tomatoes, corn, potatoes,
+  yarrow, carrots, beets, onions, cabbages, peas, or winter squash. Rain or a
+  watering doubles the pace for a while. The [homestead catalog](HOMESTEAD-CATALOG.md)
+  adds six crops plus more cookware, bedding, and writing tools.
 - **Camping.** Sleeping bags and blankets are bedding, a tent is a roof you can
   carry, and a camp stove is a fire that lights in any weather.
 - **Food.** A fishing rod beats bare hands, a fish trap works while you're away,

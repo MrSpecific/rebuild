@@ -249,6 +249,9 @@ function plant(t: Try): Out | undefined {
   const m = /^(?:plant|sow)\s+(.+?)(?:\s+(?:in|into)\s+(.+))?$/.exec(t.line) ?? /^(?:use|put)\s+(.+?seed.*?)(?:\s+(?:in|into)\s+(.+))?$/.exec(t.line);
   const byId = m ? undefined : /^plant$/.test(t.line);
   if (!m && !byId) return undefined;
+  const destination = m?.[2] ? t.s.find(article(m[2]), [...held(t), ...t.s.here()]) : undefined;
+  // Putting seeds in a bag is storage, not planting in the nearest empty bed.
+  if (m?.[2] && /^(?:use|put)\b/.test(t.line) && destination?.template !== "planter") return undefined;
   const pool = held(t).filter((e) => CROPS[e.template ?? ""]);
   const q = m ? article(m[1]!) : "";
   const seed = !m || q === "seeds" || q === "seed" ? pool[0]
@@ -256,7 +259,7 @@ function plant(t: Try): Out | undefined {
   if (!seed) return pool.length || placed(t.s, "planter").length ? say(t, "You've no seeds like that.") : undefined;
   const no = busy(t);
   if (no) return no;
-  const boxes = placed(t.s, "planter");
+  const boxes = placed(t.s, "planter").filter(b => !m?.[2] || b.id === destination?.id);
   if (!boxes.length) return say(t, "The ground here is all rubble and roots. They'd need a proper bed of earth.");
   const box = boxes.find((b) => !cropIn(b));
   if (!box) return say(t, "Something's growing there already.");
