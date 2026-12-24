@@ -1,3 +1,4 @@
+import { REEDBANK_NPCS, REEDBANK_HOMES } from "./reedbank-npcs";
 import { ORCHARD_NPCS, ORCHARD_HOMES } from "./orchard-npcs";
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
 import type { Template } from "./content";
@@ -217,6 +218,7 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   ...FRONTIER_NPCS,
   ...ORCHARD_NPCS,
+  ...REEDBANK_NPCS,
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
@@ -248,6 +250,7 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   great_horned_owl: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 2 },
   ...FRONTIER_HOMES,
   ...ORCHARD_HOMES,
+  ...REEDBANK_HOMES,
 };
 
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */

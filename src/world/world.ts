@@ -1,3 +1,4 @@
+import { REEDBANK_AREAS, REEDBANK_ZONE, REEDBANK_PLACES, withReedbankEntrance } from "./reedbank";
 import { BRAMBLE_HOLLOW_AREAS, BRAMBLE_HOLLOW_ZONE, BRAMBLE_HOLLOW_PLACES, withBrambleHollowEntrance } from "./bramble-hollow";
 // The world: regions (zones) and their areas. Hand-built Heartland districts
 // live here and in the adjacent world modules. Regions generated from real map
@@ -891,7 +892,7 @@ export const ZONES: Zone[] = [
   },
 ];
 // Portland, Oregon: real places (src/world/portland).
-ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE);
+ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE, REEDBANK_ZONE);
 // The Columbia River Gorge, east of Portland (src/world/gorge), with its people and quests.
 ZONES.push(...GORGE_ZONES);
 for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
@@ -907,9 +908,9 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 registerHeartland();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...GORGE_AREAS, ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
-  const local = { ...withHeartlandPeople({ ...withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+  const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
 
@@ -925,6 +926,7 @@ withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(BRAMBLE_HOLLOW_PLACES);
+seedPlaces(REEDBANK_PLACES);
 seedPlaces(GORGE_PLACES);
 seedPlaces(FACTION_PLACES);
 buildAtlas([...AREAS.values()], ZONES);

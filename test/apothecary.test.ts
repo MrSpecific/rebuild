@@ -190,7 +190,7 @@ describe("catalog availability and guidance", () => {
     expect(trader.attrs!.sells).toEqual(expect.arrayContaining(additions));
     trader.attrs = { sells: ["rope", "book"], stock: { rope: 0 }, stockAt: NOW,
       pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true,
-      expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true, homesteadStockV1: true, orchardStockV1: true };
+      expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true, homesteadStockV1: true, orchardStockV1: true, reedbankStockV1: true };
     restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual(["rope", "book", ...additions]);
     expect(trader.attrs.stock).toEqual({ rope: 0 });

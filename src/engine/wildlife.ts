@@ -28,6 +28,16 @@ interface Species {
 }
 /** Authored game behavior, rather than a biological simulation. */
 export const WILDLIFE: Record<string, Species> = {
+  muskrat: {
+    prints: "small webbed hind prints crossed by a narrow tail drag", diet: "grazer", active: "twilight", territorial: 0, warning: "slips toward cover with its whiskers forward",
+    forage: ["turns a green stem between its forepaws", "noses among the reed roots", "nibbles quietly, pausing at each movement"],
+    rest: ["curls into a sheltered hollow beside the roots", "grooms its face with both forepaws", "rests with its tail tucked along its flank"],
+  },
+  belted_kingfisher: {
+    prints: "tiny bird prints beneath a low waterside perch", diet: "fish", active: "day", territorial: 0, warning: "raises its crest and flits away from the approach",
+    forage: ["leans forward to watch the shallows", "tilts its bill toward a flicker beneath the surface", "shifts along a branch, never taking its eyes off the water"],
+    rest: ["fluffs its feathers and settles on a sheltered perch", "tucks its bill briefly beneath a wing", "rests with its crest lowered"],
+  },
   rabbit: { prints: "paired small pawprints", diet: "grazer", active: "twilight", territorial: 0, warning: "freezes with its ears raised" },
   deer: { prints: "narrow split hoofprints", diet: "grazer", active: "twilight", herd: true, territorial: 0, warning: "stamps and snorts" },
   elk: { prints: "large split hoofprints", diet: "grazer", active: "twilight", herd: true, territorial: 0.15, warning: "stamps hard and lowers its head" },
@@ -127,9 +137,9 @@ export function recordWildlifeSign(s: AreaState, animal: Entity, now: number, ki
   s.wildlifeSigns = s.wildlifeSigns.slice(-WILDLIFE_RULES.maxSigns);
 }
 
-const PLANTS = new Set(["grain", "potato", "baked_potato", "dried_apples"]);
-const MEAT = new Set(["raw_meat", "cooked_meat", "fish", "cooked_fish", "jerky", "egg"]);
-const FISH = new Set(["fish", "cooked_fish"]);
+const PLANTS = new Set(["grain", "potato", "baked_potato", "dried_apples", "watercress"]);
+const MEAT = new Set(["raw_meat", "cooked_meat", "fish", "cooked_fish", "jerky", "egg", "reed_smoked_fish"]);
+const FISH = new Set(["fish", "cooked_fish", "reed_smoked_fish"]);
 /** Only accessible food: never packaged cans, medicine, drinks, bags, or someone else's inventory. */
 function edible(item: Entity, species: Species): boolean {
   return item.kind === "item" && !item.fixed && !item.container && !item.medicine && !item.food?.drink && portionCount(item) > 0

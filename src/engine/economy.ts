@@ -1,3 +1,4 @@
+import { REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
 import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
 /**
  * Trade. Prices are worked out here in value units; currencies.ts turns them into
@@ -125,6 +126,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (orchard && !attrs.orchardStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...orchard])];
     attrs.orchardStockV1 = true;
+    s.touch(trader);
+  }
+  const reedbank = trader.template === "scavenger" ? (s.area.starter ? [] : REEDBANK_STOCK)
+    : REEDBANK_SPECIALIST_STOCK[trader.template ?? ""];
+  if (reedbank && !attrs.reedbankStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...reedbank])];
+    attrs.reedbankStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

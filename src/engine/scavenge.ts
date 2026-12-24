@@ -1,3 +1,4 @@
+import { REEDBANK_INGREDIENTS, REEDBANK_MEALS } from "./reedbank-catalog";
 import { ORCHARD_FRUIT, ORCHARD_PRESERVES } from "./orchard-catalog";
 import { CRAFTED_MEDICINES } from "./apothecary-catalog";
 /**
@@ -74,6 +75,15 @@ FIND_TABLES.wild!.medium.push("willow_rods", "blackberries", "orchard_apple");
 FIND_TABLES.tools!.medium.push("pruning_knife");
 FIND_TABLES.supplies!.medium.push("gathering_basket");
 FIND_TABLES.clothing!.medium.push("orchard_apron", "waxed_cape");
+
+FIND_TABLES.food!.medium.push(...Object.keys(REEDBANK_INGREDIENTS));
+FIND_TABLES.food!.hard.push(...Object.keys(REEDBANK_MEALS));
+FIND_TABLES.water!.easy.push("cork_float", "reed_bundle");
+FIND_TABLES.water!.medium.push("bank_handline", "watercress");
+FIND_TABLES.water!.hard.push("fishing_creel", "river_lantern");
+FIND_TABLES.tools!.medium.push("marlinspike", "net_mending_roll");
+FIND_TABLES.supplies!.medium.push("reed_sleeping_mat");
+FIND_TABLES.clothing!.medium.push("oilskin_smock", "wool_watchcap");
 
 // Broader catalogs still use the existing tier pools and depletion budgets.
 FIND_TABLES.food!.easy.push(...Object.keys(PANTRY_ADDITIONS));

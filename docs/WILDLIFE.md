@@ -1,15 +1,18 @@
 # Wildlife behavior
 
-All eighteen authored animal types have species profiles for food, daily activity,
+All twenty authored animal types have species profiles for food, daily activity,
 tracks, and territorial behavior. These include rabbits, deer, elk, chickens,
 feral dogs, coyotes, foxes, raccoons, boars, rats, beavers, black bears, herons,
-river otters, crows, gray squirrels, Canada geese, and great horned owls.
+river otters, crows, gray squirrels, Canada geese, great horned owls, muskrats,
+and belted kingfishers.
 They act during occupied-area ticks, with saved timers that survive reloads.
 
 Find crows in the School Yard, squirrels in Ditchside Orchard, geese in the Reeds,
 and an owl at the Foot of the Water Tower. Each new spawner allows one animal at
 a time and uses the existing population recovery rules. Existing Portland bears,
 beavers, herons, and otters gain their behavior profiles without a respawn.
+Reedbank Reach adds muskrats in its reed beds and kingfishers at the sheltered
+fishing bank, with the same population and tracking rules.
 
 ## Watching and tracking
 
@@ -44,10 +47,10 @@ game minutes; another observer or a reload does not reset the timer.
 
 | Diet | Examples | Suitable loose food |
 | --- | --- | --- |
-| Plant food | Rabbits, deer, elk, chickens, beavers, squirrels, geese | Grain, potatoes, baked potatoes, dried apples |
+| Plant food | Rabbits, deer, elk, chickens, beavers, squirrels, geese, muskrats | Grain, potatoes, baked potatoes, dried apples, watercress |
 | Meat | Feral dogs, coyotes, owls | Raw/cooked meat, fish, cooked fish, jerky, eggs |
 | Mixed | Foxes, raccoons, boars, rats, bears, crows | Both groups above |
-| Fish | Herons, river otters | Fish, cooked fish |
+| Fish | Herons, river otters, kingfishers | Fish, cooked fish, reed-smoked fish |
 
 These are authored game rules. Animals cannot open packaged cans, steal from
 player inventories or bags, or consume drinks and medicine through this system.
@@ -87,7 +90,7 @@ show distress. Owned animals and animals friendly toward the shouter are exclude
 Surviving skittish animals hit or struck by thrown items also use this escape
 system, leaving travel signs rather than silently disappearing.
 
-The eight expanded profiles have separate species-specific foraging and resting
+The expanded profiles have separate species-specific foraging and resting
 actions: beavers strip bark, otters groom their coats, herons wait motionless,
 and owls listen for rustling prey. Ambient actions use the existing repetition limits. Wildlife does not feed or
 make autonomous territorial decisions while nobody is online in the area.

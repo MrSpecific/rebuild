@@ -626,7 +626,7 @@ The [wildlife guide](docs/WILDLIFE.md) covers tracking, food distractions,
 scavenging, territorial warnings, daily activity, and herd flight.
 Generated conversations now draw on ten voices and a broader set of personal
 histories. Look for crows in the School Yard, squirrels in Ditchside Orchard,
-geese in the Reeds, and an owl at the Foot of the Water Tower. All eighteen animal
+geese in the Reeds, and an owl at the Foot of the Water Tower. All twenty animal
 types have behavior profiles; `inspect` describes their habits and `track` reads
 their signs. Herons and otters take fish, while owls hunt small wild prey at night.
 The [environmental encounter guide](docs/ENVIRONMENTAL-ENCOUNTERS.md) covers
@@ -641,6 +641,10 @@ kitchen gardens or north from Riverside's East Siding. Gather fruit and willow,
 cook four-serving preserves, repair the packing shed, and brew pear perry or
 plum wine. The new gear includes a gathering basket, pruning knife, work apron,
 and waxed cape.
+Explore [Reedbank Reach](docs/REEDBANK.md), a 14-room river district with four
+specialists, muskrats and kingfishers, 20 items, and 15 recipes. Enter east from
+Riverside's Fish Market or southeast from Stilt Village. Fish with a handline,
+weave a creel, cook riverside meals, and repair the quay's pump and supply hoist.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and
