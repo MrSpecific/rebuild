@@ -10,7 +10,7 @@ import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
-import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
+import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
 import { headingHint, setWorldLookup } from "../engine/bookmarks";
@@ -49,6 +49,7 @@ import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
+import type { FriendsView } from "../engine/friends";
 
 const BUILDS_REFRESH_MS = 30_000;
 const EVENT_KEEP = 500;
@@ -291,7 +292,7 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
@@ -407,7 +408,7 @@ export class AreaDO extends DurableObject<Env> {
         break;
       }
       case "who":
-        reply(r.player, await world.who());
+        reply(r.player, await world.who(r.player));
         break;
       case "news":
         reply(r.player, await world.news(this.state!.area.id));
@@ -415,6 +416,18 @@ export class AreaDO extends DurableObject<Env> {
       case "party":
         await world.party(r.player, r.args);
         break;
+      case "friend":
+        this.answer(r.player, await world.friend(r.player.slice(2), r.args));
+        break;
+      case "visit": {
+        const found = await world.findFriend(r.player.slice(2), r.to);
+        if (!found.ok) { this.answer(r.player, found.stranger && r.miss ? r.miss : found.error); break; }
+        this.setFlags(await world.flags(s.area.id)); // whose base they may be in
+        const p = s.get(r.player);
+        if (!p?.player?.online) break;
+        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now() }), p.id);
+        break;
+      }
       case "plot":
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
@@ -464,6 +477,11 @@ export class AreaDO extends DurableObject<Env> {
         this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback, r.beat, r.attempt));
         break;
     }
+  }
+
+  /** Part of the answer to this player's own command. */
+  private answer(playerId: string, text: string): void {
+    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, { type: "out", text, reply: true });
   }
 
   // ---------- Game master ----------
@@ -615,6 +633,14 @@ export class AreaDO extends DurableObject<Env> {
     if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')` });
     await this.process(out, id);
     this.sendMap(id);
+    // Not worth failing to connect over.
+    try {
+      const view = await worldStub(this.env).friendsOf(name);
+      this.send(server, { type: "friends", view });
+      if (!arriving) for (const n of view.asking) this.send(server, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
+    } catch (err) {
+      console.warn("friends unavailable", err);
+    }
     if (isAdmin(this.env, name)) {
       this.send(server, {
         type: "admin",
@@ -774,6 +800,12 @@ export class AreaDO extends DurableObject<Env> {
       const p = s.playerByName(n);
       if (p?.player) await this.process(toldFromAfar(s, p, told.rooms, told.by));
     }
+  }
+
+  /** Someone's friends came, went or moved: send them the list as it is now. Accounts to views. */
+  async friendsChanged(views: Record<string, FriendsView>): Promise<void> {
+    const socks = this.sockets();
+    for (const [account, view] of Object.entries(views)) for (const ws of socks.get(`p:${account}`) ?? []) this.send(ws, { type: "friends", view });
   }
 
   /** A player's party changed (the world says so): update the copy they carry. */

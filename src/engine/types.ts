@@ -740,6 +740,10 @@ export type HostRequest =
   | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction; far?: string; near?: string; faint?: boolean }[]; how?: "listen"; glass?: boolean; mapped?: boolean }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
+  /** A friend command ('friend Bo'), run by the World object where friendships live (friends.ts). */
+  | { type: "friend"; player: EntityId; args: string }
+  /** Set out for a friend or party member, if they are one and they're online. `miss` is said when they aren't one. */
+  | { type: "visit"; player: EntityId; to: string; miss?: string }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
   | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** Something they're trying to do, rather than something they said to someone. */ attempt?: boolean; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
   /** Admin: the game master's monthly spend, from the World object. */

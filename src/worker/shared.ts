@@ -7,6 +7,7 @@ import type { PanelView } from "../engine/ui";
 import type { ActionView } from "../engine/actions";
 import type { ExitView, NpcTradeView } from "../engine/commands";
 import type { TradeView } from "../engine/trade";
+import type { FriendsView } from "../engine/friends";
 
 export interface Env {
   AREA: DurableObjectNamespace<AreaDO>;
@@ -64,8 +65,10 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
+  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; /** Until they can make another long journey. */ journeyMs: number; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
+  /** Their friends and party, whenever one of them comes, goes or moves. */
+  | { type: "friends"; view: FriendsView }
   /** What they know of one place on it, when they ask ({ type: "place", id }). */
   | { type: "place"; card: PlaceCard }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }

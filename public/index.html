@@ -531,6 +531,7 @@
 </style>
 <link rel="stylesheet" href="/item-panels.css">
 <link rel="stylesheet" href="/map.css">
+<link rel="stylesheet" href="/friends.css">
 </head>
 <body>
 <!-- Icon sprite: 24px line icons, drawn for this game. Use with <svg class="i"><use href="#i-name"/></svg>. -->
@@ -649,11 +650,12 @@
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
   </div>
-  <aside id="side" aria-label="Pack, map and admin">
+  <aside id="side" aria-label="Pack, map, friends and admin">
     <div class="sheethead">
       <div class="tabs" role="tablist" aria-label="Panels">
         <button type="button" role="tab" data-tab="pack" aria-selected="true"><svg class="i"><use href="#i-pack"/></svg>Pack</button>
         <button type="button" role="tab" data-tab="map" aria-selected="false"><svg class="i"><use href="#i-map"/></svg>Map</button>
+        <button type="button" role="tab" data-tab="friends" aria-selected="false"><svg class="i"><use href="#i-users"/></svg>Friends</button>
         <button type="button" role="tab" data-tab="admin" aria-selected="false" id="tabAdmin" class="hidden"><svg class="i"><use href="#i-wrench"/></svg>Admin</button>
       </div>
       <button type="button" class="sheetclose" id="closeSide" aria-label="Close panel"><svg class="i"><use href="#i-plus"/></svg></button>
@@ -668,6 +670,10 @@
       <div class="pbody" id="mapBody">
       <div class="loading" id="mapWrap"></div>
       </div>
+    </section>
+    <section class="pane" data-pane="friends" id="paneFriends">
+      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="friends"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-users"/></svg>FRIENDS<span class="count" id="friendCount"></span></button></h3>
+      <div class="pbody" id="friends"><span class="skel" style="width:60%"></span></div>
     </section>
     <section class="pane hidden" data-pane="admin" id="admin">
       <h3><button type="button" class="phead" aria-expanded="false" aria-controls="adminBody"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-wrench"/></svg>ADMIN</button></h3>
@@ -869,7 +875,7 @@
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
-      `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button>` +
+      `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button><button type="button" class="mates" hidden></button>` +
       (s.downMinutes ? `<span class="down">${icon("skull")}UNCONSCIOUS ~${s.downMinutes} min</span>` : "") +
       bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp", recovering.has("hp")) + bar("Food", s.hunger, 100, true, "food", "food") +
       bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy", recovering.has("energy")) +
@@ -877,6 +883,8 @@
         `<span title="Game time">${icon("clock")}${esc(s.panel.clock)}</span>` +
         (s.panel.weather ? `<span title="Weather here">${icon(weatherIcon(s.panel.weather))}${esc(s.panel.weather)}</span>` : "") : "") +
       (s.panel && s.panel.statuses && s.panel.statuses.length ? `<span class="chips">${s.panel.statuses.map(chip).join("")}</span>` : "");
+    drawMates();
+    friendsPanel?.journey(s.journeyMs);
     if (s.panel) { drawInventory(s.panel); drawFight(s.panel.fight); }
     rings(s);
   }
@@ -992,6 +1000,42 @@
     });
     if (lastMap) mapPanel.update(lastMap);
   });
+
+  // Friends: the panel draws itself (friends.js); the status line counts who's online.
+  let friendsPanel, friendsModule, lastFriends;
+  import("/friends.js").then((mod) => {
+    friendsModule = mod;
+    friendsPanel = mod.mountFriends($("friends"), send, {
+      write: (text) => { if (narrow.matches) sheet(false); input.value = text; input.focus(); input.setSelectionRange(text.length, text.length); },
+      leaving: () => { if (narrow.matches) sheet(false); },
+    });
+    friendsPanel.connection(!!online() && $("conn").classList.contains("online"));
+    if (latestActionStatus) friendsPanel.journey(latestActionStatus.journeyMs);
+    if (lastFriends) drawFriends(lastFriends);
+  });
+  function drawFriends(view) {
+    lastFriends = view;
+    friendsPanel?.update(view);
+    drawMates();
+  }
+  function drawMates() {
+    const b = $("status").querySelector(".mates");
+    if (!b || !friendsModule || !lastFriends) return;
+    const { online: on, asking, title } = friendsModule.summary(lastFriends);
+    $("friendCount").textContent = on ? `(${on} online)` : "";
+    b.hidden = !on && !asking;
+    b.classList.toggle("asked", !!asking);
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.replaceChildren(iconEl("users"), [on || "", asking ? `${asking} new` : ""].filter(Boolean).join(" · "));
+  }
+  function openPane(name) {
+    showTab(name);
+    sheet(true);
+    const pane = document.querySelector(`#side .pane[data-pane="${name}"]`);
+    if (pane.classList.contains("collapsed")) pane.querySelector(".phead").click();
+    if (!narrow.matches) pane.scrollIntoView({ block: "nearest" });
+  }
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
   let lootPicker, radioControls;
@@ -1137,7 +1181,7 @@
   }
   $("combatTarget").addEventListener("change", (e) => selectCombatTarget(e.target.value));
   $("combatTarget").addEventListener("blur", renderActions);
-  $("status").addEventListener("click", (e) => { if (e.target.closest(".you")) send("inspect self"); });
+  $("status").addEventListener("click", (e) => { if (e.target.closest(".you")) send("inspect self"); else if (e.target.closest(".mates")) openPane("friends"); });
   $("nextTarget").addEventListener("click", () => {
     if (actionControls?.blocked(false)) return;
     const target = actionControls?.next();
@@ -1270,7 +1314,8 @@
   $("closeSide").addEventListener("click", () => sheet(false));
   $("scrim").addEventListener("click", () => sheet(false));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches && !$("side").classList.contains("hidden")) sheet(false); });
-  showTab(localStorage.getItem("rebuild.tab") === "map" ? "map" : "pack");
+  const savedTab = localStorage.getItem("rebuild.tab");
+  showTab(document.querySelector(`#side .tabs [data-tab="${CSS.escape(savedTab || "")}"]:not(.hidden)`) ? savedTab : "pack");
   if (narrow.matches) sheet(false);
   narrow.addEventListener("change", () => { $("scrim").classList.toggle("hidden", !narrow.matches || $("side").classList.contains("hidden")); });
   let noteTimer;
@@ -1355,6 +1400,7 @@
     lootPicker?.connection(state === "online");
     radioControls?.connection(state === "online");
     actionControls?.connection(state === "online");
+    friendsPanel?.connection(state === "online");
     renderActionButtons();
     const c = $("conn");
     c.className = `conn ${state}`;
@@ -1434,6 +1480,7 @@
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
+      else if (m.type === "friends") drawFriends(m.view);
       else if (m.type === "place") mapPanel?.describe(m.card);
       else if (m.type === "admin") setupAdmin(m);
     };

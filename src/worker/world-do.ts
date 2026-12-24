@@ -7,10 +7,12 @@ import { DurableObject } from "cloudflare:workers";
 import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
+import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsView } from "../engine/friends";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
 import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
 import { areaStub, gameNow, setup, type Env } from "./shared";
+import { t } from "../engine/markup";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 import { CHARACTER_NAME_HELP, CHARACTER_NAME_RULE, nameDirectory, normalizeCharacterName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
 
@@ -78,6 +80,8 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, asker TEXT, at INTEGER, state TEXT, PRIMARY KEY (a, b));
+      CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
       CREATE TABLE IF NOT EXISTS gm (key TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS builds (seq INTEGER PRIMARY KEY AUTOINCREMENT, by TEXT, at INTEGER, op TEXT);
       CREATE TABLE IF NOT EXISTS build_meta (key TEXT PRIMARY KEY, value INTEGER);
@@ -148,7 +152,7 @@ export class WorldDO extends DurableObject<Env> {
     const display = normalizeCharacterName(requested), key = display.toLowerCase();
     const reserved = (this.env.ADMINS ?? "").split(",").map(n => n.trim().toLowerCase());
     if (reserved.includes(key) && key !== account) return { ok: false, error: "That name is reserved." };
-    return this.ctx.storage.transactionSync(() => {
+    const renamed = this.ctx.storage.transactionSync(() => {
       const owner = this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", key).toArray()[0];
       if (owner && owner.account !== account) return { ok: false, error: "That name is already taken." };
       this.sql.exec("INSERT OR IGNORE INTO character_names VALUES (?, ?)", key, account);
@@ -167,6 +171,8 @@ export class WorldDO extends DurableObject<Env> {
       }
       return { ok: true, name: display };
     });
+    if (renamed.ok) this.showFriends(this.knownBy(account));
+    return renamed;
   }
 
   /** Active players per region, for the region picker. */
@@ -227,10 +233,113 @@ export class WorldDO extends DurableObject<Env> {
 
   setLocation(name: string, area: string, online: boolean): void {
     const zone = getArea(area)?.zone ?? "";
+    const account = this.accountKey(name);
+    const was = this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", account).toArray()[0];
     this.sql.exec(
-      "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = excluded.updated",
-      this.accountKey(name), area, zone, online ? 1 : 0, Date.now(),
+      "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = CASE WHEN online = 0 AND excluded.online = 0 THEN updated ELSE excluded.updated END",
+      account, area, zone, online ? 1 : 0, Date.now(),
     );
+    if (was && !!was.online === online && (!online || was.area === area)) return;
+    this.showFriends(this.knownBy(account));
+    // Say so when a friend turns up, but not each time their connection drops.
+    if (online && !was?.online && Date.now() - (was?.updated ?? 0) > BACK_AFTER_MS) {
+      const line = t("note", `${this.displayName(account)} is online, at ${getArea(area)?.name ?? "somewhere"}.`);
+      this.later(this.linksOf(account).filter((l) => l.state === "friends").map((l) => this.tellAccount(l.a === account ? l.b : l.a, line)));
+    }
+  }
+
+  // ---------- Friends ----------
+  // Who has agreed to be friends (friends.ts has the rules). Only friends and party members are
+  // told where someone is.
+
+  private linksOf(account: string): FriendLink[] {
+    return this.sql.exec<{ a: string; b: string; asker: string; at: number; state: string }>("SELECT a, b, asker, at, state FROM friends WHERE a = ? OR b = ?", account, account)
+      .toArray().map((r) => ({ a: r.a, b: r.b, by: r.asker, at: r.at, state: r.state as FriendLink["state"] }));
+  }
+
+  /** Accounts that may know where this one is: friends, and their party. */
+  private knownBy(account: string): Set<string> {
+    const out = new Set(this.linksOf(account).filter((l) => l.state === "friends").map((l) => (l.a === account ? l.b : l.a)));
+    for (const m of partyOf(this.partyBook(), this.displayName(account))?.members ?? []) out.add(this.accountKey(m));
+    out.delete(account);
+    return out;
+  }
+
+  /** What one player's Friends panel shows. */
+  friendsOf(name: string): FriendsView {
+    const me = this.accountKey(name);
+    const links = this.linksOf(me);
+    const friends = new Set(links.filter((l) => l.state === "friends").map((l) => (l.a === me ? l.b : l.a)));
+    const party = new Set((partyOf(this.partyBook(), this.displayName(me))?.members ?? []).map((m) => this.accountKey(m)));
+    const row = (id: string) => this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", id).toArray()[0];
+    const mine = row(me)?.area;
+    const people = [...new Set([...friends, ...party])].filter((id) => id !== me).map((id) => {
+      const l = row(id);
+      const area = l?.online ? getArea(l.area) : undefined;
+      return {
+        name: this.displayName(id), online: !!l?.online,
+        ...(area ? { place: area.name, region: ZONES.find((z) => z.id === area.zone)?.name, here: area.id === mine || undefined } : {}),
+        ...(l && !l.online ? { since: l.updated } : {}),
+        party: party.has(id) || undefined, partyOnly: !friends.has(id) || undefined,
+      };
+    }).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+    const names = (list: FriendLink[]) => list.map((l) => this.displayName(l.a === me ? l.b : l.a)).sort();
+    return {
+      people,
+      asking: names(links.filter((l) => l.state === "asked" && l.by !== me)),
+      asked: names(links.filter((l) => (l.state === "asked" || l.state === "declined") && l.by === me)),
+    };
+  }
+
+  /** Send these accounts their Friends panel as it stands, where they're online. */
+  private showFriends(accounts: Iterable<string>): void {
+    const byArea = new Map<string, Record<string, FriendsView>>();
+    for (const id of accounts) {
+      const l = this.loc(id);
+      if (!l?.online || !l.area) continue;
+      byArea.set(l.area, { ...byArea.get(l.area), [id]: this.friendsOf(id) });
+    }
+    this.later([...byArea].map(([area, views]) => areaStub(this.env, area).friendsChanged(views)));
+  }
+
+  private async tellAccount(account: string, text: string): Promise<void> {
+    const l = this.loc(account);
+    if (l?.online && l.area) await areaStub(this.env, l.area).deliver([l.display], text);
+  }
+
+  /** News for other areas that nothing here waits for (they may be waiting on us). */
+  private later(work: Promise<unknown>[]): void {
+    if (work.length) this.ctx.waitUntil(Promise.allSettled(work).then((all) => { for (const r of all) if (r.status === "rejected") console.warn("friends not told", r.reason); }));
+  }
+
+  /** A 'friend' command from a player, by account. Returns the answer. */
+  friend(account: string, args: string): string {
+    const res = friendCommand(this.linksOf(account), account, args, Date.now(), {
+      account: (n) => { const id = this.accountKey(n); return this.loc(id) ? { id, name: this.displayName(id) } : undefined; },
+      name: (id) => this.displayName(id),
+      view: (id) => this.friendsOf(id),
+    });
+    const link = res.save ?? res.drop;
+    if (res.drop) this.sql.exec("DELETE FROM friends WHERE a = ? AND b = ?", res.drop.a, res.drop.b);
+    if (res.save) {
+      const l = res.save;
+      this.sql.exec("INSERT INTO friends VALUES (?, ?, ?, ?, ?) ON CONFLICT(a, b) DO UPDATE SET asker = excluded.asker, at = excluded.at, state = excluded.state", l.a, l.b, l.by, l.at, l.state);
+    }
+    if (link) this.showFriends([link.a, link.b]);
+    if (res.note) this.later([this.tellAccount(res.note.to, res.note.text)]);
+    return res.reply;
+  }
+
+  /** Where a friend or party member is, for going to them. `stranger` when they're neither. */
+  findFriend(account: string, name: string): { ok: true; name: string; area: string; place: string } | { ok: false; error: string; stranger?: boolean } {
+    const id = this.accountKey(name);
+    const l = this.loc(id);
+    if (id === account) return { ok: false, error: "You're already with yourself.", stranger: true };
+    if (!l) return { ok: false, error: `There's no survivor called ${name}.`, stranger: true };
+    if (!this.knownBy(account).has(id)) return { ok: false, error: `You and ${l.display} aren't friends. ${t("cmd", `friend ${l.display}`)} to ask.`, stranger: true };
+    const area = l.area ? getArea(l.area) : undefined;
+    if (!l.online || !area) return { ok: false, error: `${l.display} isn't online.` };
+    return { ok: true, name: l.display, area: area.id, place: area.name };
   }
 
   // ---------- Parties ----------
@@ -264,6 +373,7 @@ export class WorldDO extends DurableObject<Env> {
   async party(player: string, args: string): Promise<void> {
     player = this.displayName(player);
     const book = this.partyBook();
+    const before = [...(partyOf(book, player)?.members ?? [])];
     const res = partyCommand(book, player, args, Date.now(), {
       account: (n) => this.loc(n)?.display,
       online: (n) => !!this.loc(n)?.online,
@@ -287,6 +397,10 @@ export class WorldDO extends DurableObject<Env> {
       const l = this.loc(name);
       if (l?.area) await areaStub(this.env, l.area).setGroup(l.area, name, g);
     }));
+    if (Object.keys(res.groups).length) {
+      const party = [...before, ...(partyOf(book, player)?.members ?? []), ...Object.keys(res.groups)];
+      this.showFriends(new Set(party.map((n) => this.accountKey(n))));
+    }
   }
 
   private partyLogin(name: string): PartyLogin | undefined {
@@ -325,12 +439,14 @@ export class WorldDO extends DurableObject<Env> {
 
   // ---------- Messaging ----------
 
-  who(): string {
-    const rows = this.sql.exec<{ display: string; area: string }>(
-      "SELECT a.display AS display, l.area AS area FROM locations l JOIN accounts a ON a.name = l.name WHERE l.online = 1 ORDER BY a.display",
+  /** Who's online. Where they are is only for their friends and party. */
+  who(asker: string): string {
+    const me = this.accountKey(asker), known = this.knownBy(me);
+    const rows = this.sql.exec<{ name: string; display: string; area: string }>(
+      "SELECT a.name AS name, a.display AS display, l.area AS area FROM locations l JOIN accounts a ON a.name = l.name WHERE l.online = 1 ORDER BY a.display",
     ).toArray();
     if (!rows.length) return "Nobody else is around.";
-    const lines = rows.map((r) => `  ${r.display.padEnd(16)} ${getArea(r.area)?.name ?? "somewhere"}`);
+    const lines = rows.map((r) => (r.name === me || known.has(r.name) ? `  ${r.display.padEnd(16)} ${getArea(r.area)?.name ?? "somewhere"}` : `  ${r.display}`));
     return `Survivors online (${rows.length}):\n${lines.join("\n")}`;
   }
 

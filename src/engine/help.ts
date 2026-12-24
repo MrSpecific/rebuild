@@ -81,7 +81,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "radio say <message>, transmit <message>", does: "broadcast to awake, online listeners with powered radios on the same band and channel; distance, terrain, walls and weather affect reception. Speaking reveals concealment" },
       { usage: "pet / pat / stroke <animal>", does: "try a gentle approach; a way with animals and the animal's trust, mood and fear affect whether it warms to you, flees or bites. Friendship doesn't make it your property" },
       { usage: "tell <name> <message>", does: "send a direct message anywhere; separate from physical radio channels" },
-      { usage: "who", does: "who's online and where" },
+      { usage: "who", does: "who's online, and where your friends and party are" },
       { usage: "mail, mail send <name> <subject>: <message>, mail read <n>", does: "letters that wait for people offline" },
       { usage: "talk <person>", does: "strike up a conversation; pick a reply or say it in your own words. Some trouble can be talked down" },
       { usage: "ask <person> about <topic>", does: "ask about the area, a place, a person or themselves. Friends tell you more" },
@@ -155,6 +155,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "together", title: "Together", blurb: "parties, following, helping each other",
     entries: [
+      { usage: "friend <name>", does: "ask someone to be friends. Friends can see when the other is online and where they are" },
+      { usage: "friends", does: "your friends, and anyone who's asked ('friend accept', 'friend decline', 'friend remove <name>')" },
+      { usage: "visit <name>", does: "travel to a friend or party member, wherever they are. Counts as a long journey, like 'travel'" },
       { usage: "party", does: "your party and where everyone is ('party help' for all party commands)" },
       { usage: "party invite <name>", does: "invite anyone, even offline; they 'party accept'" },
       { usage: "psay <message>", does: "talk to your whole party, wherever they are" },

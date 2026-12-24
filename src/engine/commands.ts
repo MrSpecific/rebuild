@@ -77,7 +77,7 @@ import { questHeld, takeQuest } from "./missions";
 import { storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structureProblem } from "./building";
-import { baseCommand, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
+import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, footing, groundLine } from "./ground";
 import { burnArea, burnItem, campfireHere, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
@@ -642,6 +642,38 @@ const regions: Handler = (s, me) => {
   return say(lines.join("\n"), me);
 };
 
+/** Real ms until this player can make another long journey ('travel', 'visit'). */
+export function journeyWait(s: AreaState, me: Entity, realNow: number): number {
+  const last = me.player?.lastTravelAt;
+  return last === undefined ? 0 : Math.max(0, last + s.config.travel.cooldownMinutes * MINUTE - realNow);
+}
+
+/** Why they can't set off on a long journey now, if they can't. */
+function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number): string | undefined {
+  const wait = journeyWait(s, me, realNow);
+  if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
+  if (s.config.travel.blockedInCombat && inFight(s, me, now)) return "You can't set off on a long journey in the middle of a fight!";
+  const ec = s.config.energy;
+  const n = me.needs!;
+  if ((n.energy ?? 100) < ec.travelCost) return `A journey that long needs ${ec.travelCost} energy; you have ${Math.round(n.energy ?? 100)}. Rest or sleep first.`;
+  if (n.hunger + ec.travelHunger >= ec.tooHungryToMove) return "You'd never make it on an empty stomach. Eat first.";
+  return undefined;
+}
+
+/** Set off on a long journey, and pay for it. */
+function setOff(s: AreaState, me: Entity, to: string, toward: string, now: number, realNow: number): Out {
+  const ec = s.config.energy;
+  const n = me.needs!;
+  n.hunger = Math.min(100, n.hunger + ec.travelHunger);
+  n.thirst = Math.min(100, n.thirst + ec.travelHunger);
+  me.player!.lastTravelAt = realNow;
+  s.touch(me);
+  const out = say(`You shoulder your pack and set off for ${toward}. Hours of road pass in a blur...`, me);
+  spendEnergy(s, me, ec.travelCost, out);
+  out.transfers.push({ entity: me.id, to });
+  return out;
+}
+
 const travel: Handler = (s, me, args, { now, realNow }) => {
   const q = args.trim().toLowerCase();
   if (!q) return regions(s, me, "", { now, realNow }, "regions");
@@ -650,29 +682,52 @@ const travel: Handler = (s, me, args, { now, realNow }) => {
     // Not a region, but maybe somewhere you've been: set off for it on foot.
     const route = COMMANDS.navigate!(s, me, args, { now, realNow }, "navigate");
     if (!route.messages.some((m) => m.text.startsWith("You don't know anywhere called"))) return route;
-    return say(`No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => `  ${mk("dir", `travel ${z.name.toLowerCase()}`)}`).join("\n")}`, me);
+    const miss = `No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => `  ${mk("dir", `travel ${z.name.toLowerCase()}`)}`).join("\n")}`;
+    // Or a friend: only the World object knows.
+    const name = q.replace(/^to\s+/, "");
+    if (!CHARACTER_NAME_RULE.test(name)) return say(miss, me);
+    const out = new Out();
+    out.host.push({ type: "visit", player: me.id, to: name, miss });
+    return out;
   }
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
-  const cfg = s.config.travel;
-  const last = me.player?.lastTravelAt;
-  const wait = last === undefined ? 0 : last + cfg.cooldownMinutes * MINUTE - realNow;
-  if (wait > 0) return say(`You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`, me);
-  if (cfg.blockedInCombat && inFight(s, me, now)) return say("You can't set off on a long journey in the middle of a fight!", me);
-  const ec = s.config.energy;
-  const n = me.needs!;
-  if ((n.energy ?? 100) < ec.travelCost) return say(`A journey that long needs ${ec.travelCost} energy; you have ${Math.round(n.energy ?? 100)}. Rest or sleep first.`, me);
-  if (n.hunger + ec.travelHunger >= ec.tooHungryToMove) return say("You'd never make it on an empty stomach. Eat first.", me);
-  n.hunger = Math.min(100, n.hunger + ec.travelHunger);
-  n.thirst = Math.min(100, n.thirst + ec.travelHunger);
-  me.player!.lastTravelAt = realNow;
-  s.touch(me);
-  const out = say(`You shoulder your pack and set off for ${zone.name}. Hours of road pass in a blur...`, me);
-  spendEnergy(s, me, ec.travelCost, out);
+  const problem = journeyProblem(s, me, now, realNow);
+  if (problem) return say(problem, me);
+  const out = setOff(s, me, zone.hub, zone.name, now, realNow);
   out.room(`${me.name} sets off on a long journey toward ${zone.name}.`, me.id);
-  out.transfers.push({ entity: me.id, to: zone.hub });
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} fast-travelled to ${zone.name}`, data: { to: zone.hub, travel: true } });
   return out;
 };
+
+// ---------- Friends ----------
+
+const friend: Handler = (_s, me, args) => {
+  const out = new Out();
+  out.host.push({ type: "friend", player: me.id, args: args.trim() });
+  return out;
+};
+
+const visit: Handler = (s, me, args, ctx) => {
+  const to = args.trim().replace(/^(?:to|with)\s+/i, "");
+  if (!to) return friend(s, me, "", ctx, "friends");
+  const out = new Out();
+  out.host.push({ type: "visit", player: me.id, to });
+  return out;
+};
+
+/** The World says where a friend is: go to them, by the same rules as any long journey. */
+export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, { now, realNow }: Ctx): Out {
+  if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
+  const problem = canAct(s, me, now) ?? journeyProblem(s, me, now, realNow);
+  if (problem) return say(problem, me);
+  const base = baseHere(s, them.area);
+  if (base && !basePass(s, me, base.id)) return say(`${them.name} is inside ${base.owner}'s base, and you'd need to be let in.`, me);
+  const out = setOff(s, me, them.area, `${them.place}, to find ${them.name}`, now, realNow);
+  // Where they're going is between friends: the room only sees them leave.
+  out.room(`${me.name} sets off on a long journey.`, me.id);
+  out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} set off on a long journey`, data: { to: them.area, travel: true } });
+  return out;
+}
 
 // ---------- Perception ----------
 
@@ -3859,7 +3914,7 @@ export const COMMANDS: Record<string, Handler> = {
   reputation, rep: reputation, skills, inspect, what: inspect, whatis: inspect,
   observe, watch: observe, pet, pat: pet, stroke: pet,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
-  regions, travel,
+  regions, travel, visit, friend, friends: friend,
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
   radio, transmit, terrain, environment: terrain, refill,
@@ -4168,7 +4223,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 

@@ -30,12 +30,12 @@ function setup() {
       return { toArray: () => rows, one: () => { if (rows.length !== 1) throw new Error("Expected one row"); return rows[0]; }, rowsWritten, [Symbol.iterator]: () => rows[Symbol.iterator]() };
     },
   };
-  const ctx = { storage: { sql, transactionSync: <T>(fn: () => T): T => {
+  const ctx = { waitUntil: vi.fn(), storage: { sql, transactionSync: <T>(fn: () => T): T => {
     db.exec("SAVEPOINT test_transaction");
     try { const result = fn(); db.exec("RELEASE test_transaction"); return result; }
     catch (e) { db.exec("ROLLBACK TO test_transaction; RELEASE test_transaction"); throw e; }
   } } } as unknown as DurableObjectState;
-  const area = { deliver: vi.fn(), setGroup: vi.fn(), relocate: vi.fn(async () => true) };
+  const area = { deliver: vi.fn(), setGroup: vi.fn(), friendsChanged: vi.fn(), relocate: vi.fn(async () => true) };
   const env = { ADMINS: "Admin", AREA: { idFromName: (n: string) => n, get: () => area } } as unknown as Env;
   const world = new WorldDO(ctx, env);
   return { world, db, ctx, env, area };

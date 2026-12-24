@@ -944,6 +944,11 @@ you attack; failure starts the fight. Tuning is in `PARLEY` and `TALK_RULES`.
 
 All of these are pure engine modules with tests; tunables are in `config.ts` under the named key.
 
+- **Friends** (`friends.ts`, kept by the World object; `friend`, `friends`, `visit`): both players have to
+  agree. Only friends and party members see whether someone is online and where (`who` names everyone but places
+  only them). `visit <name>` goes to the room they're in and is a long journey like `travel`: the same energy and
+  food, and one cooldown shared by both (`travel` in `config.ts`). It won't take you into a base you couldn't
+  enter. A refusal isn't announced, and the same person can't ask again for a week.
 - **Following and parties** (`commands.ts` follow handlers, `parties.ts`, `party`): follow a player or an NPC
   and move with them; `lose`/`nofollow` to shake followers; owned animals `heel`/`stay`. Parties live in the
   WorldDO (`parties` table), persist across areas and logins, and offer "join <member>" at login (`/api/join`).
