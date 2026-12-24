@@ -22,7 +22,7 @@ import { conditions } from "./conditions";
 import { around, t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower } from "./progression";
 import { caughtStealing, forgiveTheft, heldAgainst, moralsOf, responseOf } from "./relationships";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
@@ -152,11 +152,11 @@ interface Roll { total: number; dc: number; helper?: Entity }
 
 function rollFor(s: AreaState, me: Entity, mark: Entity, now: number, extra: number): Roll {
   const helper = distractedBy(s, mark, me, now);
-  const total = s.rng.die(20) + mod((me.stats?.agi ?? 10) + statusMod(me, "agi", now)) + skillLevel(s, me, "sleight")
+  const total = s.rng.die(20) + mod((me.stats?.agi ?? 10) + statusMod(me, "agi", now)) + skillPower(s, me, "sleight")
     + (canSee(s, mark, me, now) ? 0 : THEFT.unseen) - conditions(s, now).sight
     + (helper ? THEFT.distracted : 0) + (mark.conditions?.resting === "sleep" ? THEFT.asleep : 0);
   const company = mark.kind === "player" ? s.groupmatesHere(mark).length * THEFT.company : 0;
-  const dc = THEFT.base + mod((mark.stats?.wits ?? 10) + statusMod(mark, "wits", now)) + skillLevel(s, mark, "perception")
+  const dc = THEFT.base + mod((mark.stats?.wits ?? 10) + statusMod(mark, "wits", now)) + skillPower(s, mark, "perception")
     + (mark.npc ? wariness(mark, now) * THEFT.wary : 0) + company + extra;
   return { total, dc, helper };
 }
@@ -168,7 +168,7 @@ function witnesses(s: AreaState, me: Entity, mark: Entity, roll: Roll, what: str
     if (w.id === me.id || w.id === mark.id || w.id === roll.helper?.id || !w.stats || !isAlive(w) || !isAwake(w, now) || w.conditions?.resting === "sleep" || !canSee(s, w, me, now)) continue;
     if (w.kind === "player" ? !w.player?.online : !mindedPerson(w) || distractedBy(s, w, me, now)) continue;
     const friend = w.kind === "player" && !!me.player?.group && w.player?.group === me.player.group;
-    const saw = friend || s.rng.die(20) + mod(w.stats.wits) + skillLevel(s, w, "perception") >= roll.total + THEFT.witness;
+    const saw = friend || s.rng.die(20) + mod(w.stats.wits) + skillPower(s, w, "perception") >= roll.total + THEFT.witness;
     if (!saw) continue;
     if (w.kind === "player") out.to(w.id, `You see ${me.name} lift ${what} from ${mark.name}.`);
     else if (!told && mark.npc && ["peaceful", "honorable"].includes(moralsOf(w)) && moralsOf(mark) !== "ruthless" && w.attrs?.target !== me.id) {
@@ -326,7 +326,7 @@ export function distract(s: AreaState, me: Entity, mark: Entity, now: number): O
   s.touch(me);
   reveal(s, me);
   const out = new Out();
-  const held = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillLevel(s, me, "persuasion") >= 7 + mod(mark.stats?.wits ?? 10) + wariness(mark, now);
+  const held = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillPower(s, me, "persuasion") >= 7 + mod(mark.stats?.wits ?? 10) + wariness(mark, now);
   practice(s, me, "persuasion", now, out, held);
   if (!held) {
     return out.to(me.id, `${capitalize(mark.name)} ${varyLine(s, mark, "distract-no", ["nods along, and keeps looking past you.", "says, \"Uh-huh,\" and goes on watching everything."])}`)

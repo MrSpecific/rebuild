@@ -22,7 +22,7 @@ import { idleSince } from "./idle";
 import { exitsFor, feel, sendAway } from "./minds";
 import { t as mk } from "./markup";
 import { varyLine } from "./narration";
-import { levelFor, practice, skillLevel } from "./progression";
+import { levelFor, practice, skillPower } from "./progression";
 import { questLog } from "./quests";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
@@ -132,8 +132,8 @@ function lift(s: AreaState, npc: Entity, p: Entity, now: number): Out {
   const out = new Out();
   (p.attrs ??= {}).pickedAt = now;
   s.touch(p);
-  const total = s.rng.die(20) + mod((npc.stats?.agi ?? 10) + statusMod(npc, "agi", now)) + skillLevel(s, npc, "sleight") - conditions(s, now).sight;
-  const dc = THIEVES.base + mod((p.stats?.wits ?? 10) + statusMod(p, "wits", now)) + skillLevel(s, p, "perception") + s.groupmatesHere(p).length * THIEVES.company;
+  const total = s.rng.die(20) + mod((npc.stats?.agi ?? 10) + statusMod(npc, "agi", now)) + skillPower(s, npc, "sleight") - conditions(s, now).sight;
+  const dc = THIEVES.base + mod((p.stats?.wits ?? 10) + statusMod(p, "wits", now)) + skillPower(s, p, "perception") + s.groupmatesHere(p).length * THIEVES.company;
   const noticed = total < dc;
   practice(s, p, "perception", now, out, noticed);
   if (noticed) {

@@ -25,7 +25,7 @@ import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from 
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
-import { improveMade, practice, skillBonus, skillLevel, skillsText } from "./progression";
+import { improveMade, practice, skillBonus, skillPower, skillsText, skillEdge } from "./progression";
 import { calm, demand, threaten } from "./coercion";
 import { haggle, traded } from "./haggle";
 import { hack } from "./hacking";
@@ -1526,7 +1526,7 @@ const IMPROVISE_AT = 2;
 
 /** 'cook beans and jerky' with no recipe for it: a practised cook makes a stew of whatever there is. */
 function improvise(s: AreaState, me: Entity, named: { ids: string[]; qty: number }[], now: number): Out | undefined {
-  if (skillLevel(s, me, "cooking") < IMPROVISE_AT || named.length < 2) return undefined;
+  if (skillPower(s, me, "cooking") < IMPROVISE_AT || named.length < 2) return undefined;
   const needs = named.map(({ ids, qty }) => ({ id: ids.find((id) => ingredientCount(s, me, id) >= qty) ?? ids[0]!, qty }));
   if (new Set(needs.map((n) => n.id)).size < needs.length) return undefined;
   const edible = (id: string) => { const f = TEMPLATES[id]!.food; return (!!f && f.nutrition > 0 && !f.drink && !f.alcohol) || !!COOKS[id]; };
@@ -1578,7 +1578,7 @@ const cook: Handler = (s, me, args, { now }) => {
     consumeIngredients(s, me, ingredients);
     let meal!: Entity;
     // A good cook stretches it now and then.
-    const extra = skillLevel(s, me, "cooking") > 0 && s.rng.next() < skillLevel(s, me, "cooking") * 0.05 ? 1 : 0;
+    const extra = skillPower(s, me, "cooking") > 0 && s.rng.next() < skillEdge(s, me, "cooking") * 0.05 ? 1 : 0;
     const servings = recipe.servings + extra;
     for (let n = 0; n < servings; n++) { meal = s.give(me, recipe.makes, now); improveMade(s, me, meal, "cooking"); }
     const out = new Out();
@@ -2513,7 +2513,7 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
   if (b.portions) consumePortions(s, b);
   else s.consumeItem(me.id, b);
   const injured = target.stats.hp < target.stats.maxHp || !!target.conditions?.bleeding;
-  let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2")) + skillLevel(s, me, "medicine");
+  let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2")) + skillPower(s, me, "medicine");
   const helping = target.id !== me.id;
   if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
   target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + heal);
@@ -2602,7 +2602,7 @@ const revive: Handler = (s, me, args, { now }) => {
   if (!t) return ask(me, "revive", "Revive whom?", args);
   if (isAwake(t, now)) return say(`${t.name} is awake already.`, me);
   delete t.conditions!.unconsciousUntil;
-  t.stats!.hp = Math.max(t.stats!.hp, Math.ceil(t.stats!.maxHp * Math.min(1, s.config.knockout.reviveFraction + skillLevel(s, me, "medicine") * FIRST_AID.revivePerLevel)));
+  t.stats!.hp = Math.max(t.stats!.hp, Math.ceil(t.stats!.maxHp * Math.min(1, s.config.knockout.reviveFraction + skillEdge(s, me, "medicine") * FIRST_AID.revivePerLevel)));
   s.touch(t);
   const learned = new Out();
   practice(s, me, "medicine", now, learned);
@@ -3312,7 +3312,7 @@ const tame: Handler = (s, me, args, ctx) => {
   if (!s.countOf(me.id, t.npc.tameWith)) return say(`${capitalize(t.name)} eyes you warily. Maybe if you had ${food.name}...`, me);
   const out = new Out();
   // A practised hand sometimes doesn't need the food at all.
-  if (s.rng.next() >= skillLevel(s, me, "animals") * 0.05) s.consume(me.id, t.npc.tameWith, 1);
+  if (s.rng.next() >= skillEdge(s, me, "animals") * 0.05) s.consume(me.id, t.npc.tameWith, 1);
   practice(s, me, "animals", now, out);
   t.npc.owner = me.name;
   t.npc.skittish = false;
@@ -3657,7 +3657,7 @@ const repairCmd: Handler = (s, me, args, ctx) => {
   const fix = toolsFor(s, me, "repair").filter((x) => x !== it).sort((a, b) => toolQuality(b, "repair") - toolQuality(a, "repair"))[0];
   if (!fix) return say(needText(s, me, "repair", `fix ${shortName(it)}`), me);
   const bench = s.here().some((e) => e.template === "workbench");
-  const back = bench ? used : Math.min(used, Math.ceil(max * 0.15 * toolQuality(fix, "repair") * (1 + skillLevel(s, me, "mechanics") * 0.08)));
+  const back = bench ? used : Math.min(used, Math.ceil(max * 0.15 * toolQuality(fix, "repair") * (1 + skillEdge(s, me, "mechanics") * 0.08)));
   it.attrs!.worn = used - back;
   s.touch(it);
   const out = new Out();

@@ -10,7 +10,7 @@ import { ensureMind, exitsFor, fleeThreat, moveNpc, updateDrives } from "./minds
 import { t as mk } from "./markup";
 import { ambientAction } from "./narration";
 import { consumePortions, portionCount } from "./portions";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower } from "./progression";
 import { attitudeOf, refusingGifts } from "./relationships";
 import { canSee, concealed, detect } from "./stealth";
 import { Out, capitalize, isAlive, isAwake, matchTier, type AreaState } from "./state";
@@ -293,7 +293,7 @@ export function trackWildlife(s: AreaState, me: Entity, query: string, now: numb
   if (me.needs) me.needs.energy = Math.max(0, (me.needs.energy ?? 100) - 1);
   s.touch(me);
   if (!matching.length) return out.to(me.id, q ? `You find no readable ${q} tracks here.` : "You find no readable wildlife tracks here.");
-  const level = skillLevel(s, me, "survival");
+  const level = skillPower(s, me, "survival");
   const lines = matching.slice(-8).reverse().map(sign => {
     const p = WILDLIFE[sign.species]!, fresh = now - sign.at < HOUR;
     return `${fresh ? "Fresh" : "Older"} ${p.prints}${level >= 2 ? ` (${TEMPLATES[sign.species]!.keywords[0]})` : ""}${sign.kind === "feeding" ? ", with signs of feeding" : ""}${sign.direction && level >= 3 ? ` ${sign.kind === "arriving" ? "coming from" : "heading"} ${mk("dir", sign.direction)}` : ""}.`;

@@ -9,7 +9,7 @@ import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { encounterPool } from "./npc-encounters";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
-import { practice, skillBonus, skillLevel } from "./progression";
+import { practice, skillBonus, skillPower } from "./progression";
 import { attitudeOf, refusingGifts, rememberPet } from "./relationships";
 import { mod } from "./rng";
 import { spotFind } from "./scavenge";
@@ -131,7 +131,7 @@ export function reactToNoise(s: AreaState, me: Entity, now: number, realNow: num
         out.merge(wildlifeProfile(npc) ? scatterWildlife(s, npc, now, realNow, me) : fleeThreat(s, npc, now, realNow));
       } else if (attitudeOf(npc, me) === "hostile") alarm(s, npc, me, now, realNow, out, sound);
     } else if (attitudeOf(npc, me) === "hostile") {
-      const hearing = 0.25 + skillLevel(s, npc, "hearing") * 0.06 + profileOf(npc).personality.aggression * 0.3;
+      const hearing = 0.25 + skillPower(s, npc, "hearing") * 0.06 + profileOf(npc).personality.aggression * 0.3;
       if (s.rng.next() < Math.min(0.95, hearing)) alarm(s, npc, me, now, realNow, out, sound);
     }
   }

@@ -46,34 +46,66 @@ function npcDefault(e: Entity, skill: Skill): number {
   if (skill === "bartering") return role === "trader" ? 4 : 0;
   return 0;
 }
-export function skillThreshold(s: AreaState, level: number): number {
-  return s.config.progression.skillXpStep * level * (level + 1) / 2;
+/**
+ * Two scales. A skill's *level* is what the player sees: 0 to 100, each one costing more practice than the last.
+ * Its *power* is what the dice see: a point every 3 levels up to 30, then one every 10, so mastery counts for
+ * something but never makes a d20 pointless. Levels are read off saved practice, so changing either changes nobody's save.
+ */
+const tables = new Map<string, number[]>();
+/** Practice needed for each level, 0 to the cap. */
+function thresholds(s: AreaState): number[] {
+  const c = s.config.progression;
+  const key = [c.skillCap, c.skillXpStep, c.earlyLevels, c.levelsPerPower, c.lateGrowth].join();
+  const known = tables.get(key);
+  if (known) return known;
+  const table = [0];
+  let total = 0;
+  for (let level = 1; level <= c.skillCap; level++) {
+    const early = Math.min(level, c.earlyLevels);
+    total += c.skillXpStep * Math.ceil(early / c.levelsPerPower) / c.levelsPerPower * c.lateGrowth ** Math.max(0, level - c.earlyLevels);
+    table.push(Math.ceil(total - 1e-6));
+  }
+  tables.set(key, table);
+  return table;
+}
+export function skillThreshold(s: AreaState, level: number): number { return thresholds(s)[Math.max(0, Math.min(level, s.config.progression.skillCap))]!; }
+/** Practice that gives this much power (NPCs' skills are written as power). */
+export function powerThreshold(s: AreaState, power: number): number {
+  const c = s.config.progression, early = c.earlyLevels / c.levelsPerPower;
+  return skillThreshold(s, power <= early ? power * c.levelsPerPower : c.earlyLevels + (power - early) * c.lateLevelsPerPower);
 }
 export function skillXp(s: AreaState, e: Entity, skill: Skill): number {
   const own = e.skills?.[skill]?.xp ?? TEMPLATES[e.template ?? ""]?.skills?.[skill]?.xp;
   if (own !== undefined) return own;
   const whole = PART_OF[skill];
   if (whole) return e.npc ? skillXp(s, e, whole) : Math.floor(skillXp(s, e, whole) / 2);
-  return skillThreshold(s, npcDefault(e, skill));
+  return powerThreshold(s, npcDefault(e, skill));
 }
 export function skillLevel(s: AreaState, e: Entity, skill: Skill): number {
-  const xp = skillXp(s, e, skill);
+  const xp = skillXp(s, e, skill), table = thresholds(s);
   let level = 0;
-  while (level < s.config.progression.skillCap && xp >= skillThreshold(s, level + 1)) level++;
+  while (level < table.length - 1 && xp >= table[level + 1]!) level++;
   return level;
 }
-export function skillBonus(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillLevel(s, e, skill) / 2); }
+/** Power with its fraction, for prices, chances and percentages, so every level is worth a little. */
+export function skillEdge(s: AreaState, e: Entity, skill: Skill): number {
+  const c = s.config.progression, level = skillLevel(s, e, skill);
+  return Math.min(level, c.earlyLevels) / c.levelsPerPower + Math.max(0, level - c.earlyLevels) / c.lateLevelsPerPower;
+}
+/** Power in whole points, for rolls: 0 to 10 over the first 30 levels, 17 at 100. */
+export function skillPower(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillEdge(s, e, skill) + 1e-9); }
+export function skillBonus(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillPower(s, e, skill) / 2); }
 
 export function levelFor(s: AreaState, xp: number): number { return 1 + Math.floor(xp / s.config.xp.perLevel); }
 
 /** Each new character level grows the most-practiced eligible stat; no-history saves grow endurance. */
-export function grantXp(s: AreaState, p: Entity, gain: number, note = ""): Out {
+export function grantXp(s: AreaState, p: Entity, gain: number, note: string | undefined = ""): Out {
   const out = new Out();
   if (!p.player || !Number.isFinite(gain) || gain <= 0) return out;
   const before = levelFor(s, p.player.xp);
   p.player.xp += gain;
   const after = levelFor(s, p.player.xp);
-  out.to(p.id, t("xp", `You gain ${gain} XP${note}.`));
+  if (note !== undefined) out.to(p.id, t("xp", `You gain ${gain} XP${note}.`));
   if (after > before && p.stats) {
     const evidence = { str: 0, agi: 0, end: 0, wits: 0, ...p.statPractice };
     const total = Object.values(evidence).reduce((a, b) => a + b, 0);
@@ -107,13 +139,15 @@ export function practice(s: AreaState, e: Entity, skill: Skill, now: number, out
   const old = e.skills?.[skill];
   if (old?.practicedAt !== undefined && now - old.practicedAt < cfg.practiceCooldownSeconds * 1000) return;
   const before = skillLevel(s, e, skill);
+  // The people of the world get better at things too, but only so far.
+  const most = Math.max(skillXp(s, e, skill), skillThreshold(s, e.player ? cfg.skillCap : cfg.earlyLevels));
   const gain = success ? cfg.successXp : cfg.failureXp;
-  (e.skills ??= {})[skill] = { xp: Math.min(skillThreshold(s, cfg.skillCap), skillXp(s, e, skill) + gain), practicedAt: now };
+  (e.skills ??= {})[skill] = { xp: Math.min(most, skillXp(s, e, skill) + gain), practicedAt: now };
   if (e.player) (e.statPractice ??= {})[SKILLS[skill].stat] = Math.min(10_000, (e.statPractice?.[SKILLS[skill].stat] ?? 0) + gain);
   const after = skillLevel(s, e, skill);
   if (after > before && e.player) {
-    out.to(e.id, `Your ${SKILLS[skill].name} improves to ${after}/${cfg.skillCap}.`);
-    out.merge(grantXp(s, e, cfg.characterXpPerSkillLevel * (after - before), " for developing your skills"));
+    out.to(e.id, `Your ${SKILLS[skill].name} improves to ${after}.`);
+    out.merge(grantXp(s, e, Math.max(cfg.characterXpPerSkillLevel, Math.round(after / 10)) * (after - before), undefined));
   }
   s.touch(e);
 }

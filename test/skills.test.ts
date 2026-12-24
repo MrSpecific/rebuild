@@ -6,7 +6,7 @@ import { priceFor } from "../src/engine/economy";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { setGazetteer } from "../src/engine/hearsay";
 import { plain } from "../src/engine/markup";
-import { SKILLS, skillLevel, skillThreshold, skillXp } from "../src/engine/progression";
+import { SKILLS, skillLevel, powerThreshold, skillXp } from "../src/engine/progression";
 import { heldAgainst, opinionOf, relationship } from "../src/engine/relationships";
 import { deedsOf } from "../src/engine/reputation";
 import { scripted } from "../src/engine/rng";
@@ -31,7 +31,7 @@ function setup(area: Partial<AreaDef> = {}, roll = 10) {
     .filter((m) => (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id))).map((m) => plain(m.text)).join("\n");
   const npc = (tpl: string) => s.spawn(tpl, { area: s.area.id }, T0);
   const dice = (...n: number[]) => { s.rng = scripted(n); };
-  const level = (p: Entity, skill: Skill, n: number) => { (p.skills ??= {})[skill] = { xp: skillThreshold(s, n) }; };
+  const level = (p: Entity, skill: Skill, n: number) => { (p.skills ??= {})[skill] = { xp: powerThreshold(s, n) }; };
   return { s, ana, join, as, out, npc, dice, level };
 }
 
@@ -113,7 +113,7 @@ describe("bartering", () => {
     const { s, ana, join, npc, level } = setup();
     const ben = join("Ben"), t = npc("scavenger");
     const plainBuy = priceFor(s, t, "rope", "buy"), plainSell = priceFor(s, t, "rope", "sell");
-    level(ana, "bartering", 10);
+    level(ana, "bartering", 17);
     expect(priceFor(s, t, "rope", "buy", undefined, ana)).toBeLessThan(plainBuy);
     expect(priceFor(s, t, "rope", "sell", undefined, ana)).toBeGreaterThan(plainSell);
     expect(priceFor(s, t, "rope", "buy", undefined, ben)).toBe(plainBuy);
@@ -276,7 +276,7 @@ describe("building, cooking and the rest", () => {
     as(ana, "repair barricade", T0 + MINUTE);
     expect(barrierOn(s, exit)!.b.hp).toBe(27);
     expect(s.countOf(ana.id, "plank")).toBe(0);
-    expect(skillXp(s, ana, "building")).toBeGreaterThan(skillThreshold(s, 5));
+    expect(skillXp(s, ana, "building")).toBeGreaterThan(powerThreshold(s, 5));
   });
 
   it("a cook with some practice makes a stew of whatever there is, dangerous mushrooms and all", () => {
@@ -316,6 +316,8 @@ describe("describing yourself, and inspecting", () => {
     expect(text).not.toMatch(/STR|\d+\/\d+/);
     for (const line of ["look me", "inspect me", "inspect myself", "who am i", "inspect Ana", "examine self"]) expect(as(ana, line)).toContain("good with bartering");
     expect(as(ana, "score")).toContain("good with bartering");
+    level(ana, "bartering", 17); level(ana, "archery", 12); level(ana, "stealth", 14);
+    expect(as(ana, "inspect self")).toContain("You're legendary with bartering, superb with archery, fit, muscled, and remarkably stealthy.");
     expect(as(ana, "score")).not.toMatch(/STR|AGI/);
   });
 

@@ -27,7 +27,7 @@ import { plain, t as mk } from "./markup";
 import { doingLine, feel, moodWord, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { servicesOf } from "./npc-services";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower } from "./progression";
 import { canSee } from "./stealth";
 import { canOffer, objectivesMet, questLog, questStatus } from "./quests";
 import { finishQuest, questHeld } from "./missions";
@@ -568,8 +568,8 @@ export function parley(s: AreaState, p: Entity, npc: Entity, how: "passing" | "t
   // Words work better on someone in a good mood; threats work better on cowards, and when the odds are bad for them.
   const friends = s.groupmatesHere(p).length;
   const [bonus, dc] = how === "passing"
-    ? [mod(stats.wits) + skillLevel(s, p, "persuasion"), PARLEY.talkDc + Math.round(nature.aggression * 5) - Math.round(mood / 20)]
-    : [mod(stats.str) + skillLevel(s, p, "coercion") + friends * 2, PARLEY.threatDc + Math.round(nature.bravery * 9)];
+    ? [mod(stats.wits) + skillPower(s, p, "persuasion"), PARLEY.talkDc + Math.round(nature.aggression * 5) - Math.round(mood / 20)]
+    : [mod(stats.str) + skillPower(s, p, "coercion") + friends * 2, PARLEY.threatDc + Math.round(nature.bravery * 9)];
   const ok = s.rng.die(20) + bonus >= dc;
   practice(s, p, how === "passing" ? "persuasion" : "coercion", now, out, ok);
   if (ok) {

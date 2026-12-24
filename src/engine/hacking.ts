@@ -16,7 +16,7 @@ import { knowsOf, learnPlaces, placeAt, regionPlaces } from "./hearsay";
 import { t as mk } from "./markup";
 import { lightNow } from "./light";
 import { varyLine } from "./narration";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower, skillEdge } from "./progression";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
 import { AreaState, Out, capitalize, matchTier } from "./state";
@@ -92,7 +92,7 @@ function power(s: AreaState, me: Entity, now: number, out: Out): boolean {
 
 function roll(s: AreaState, me: Entity, now: number, sort: Sort): number {
   const helped = sort !== "laptop" && atHand(s, me).some((e) => e.template === "laptop" && e.attrs?.unlocked);
-  return s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillLevel(s, me, "hacking") + (helped ? HACKING.laptop : 0)
+  return s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillPower(s, me, "hacking") + (helped ? HACKING.laptop : 0)
     + Math.min(2, s.groupmatesHere(me).length) * HACKING.helper - HACKING.dc[sort];
 }
 
@@ -145,7 +145,7 @@ function machine(a: Act, sort: Sort): Out {
   room(a, `${me.name} gets ${a.the} working. Nobody asked it to, for a long time.`);
   did(a, `hacked ${a.the}`);
   if (sort === "money") {
-    const n = 6 + s.rng.die(8) + skillLevel(s, me, "hacking");
+    const n = 6 + s.rng.die(8) + skillPower(s, me, "hacking");
     s.give(me, "dollars", now, n);
     return tell(a, mk("good", `The service menu asks if you'd like to empty the cash box. You would. $${n}.`));
   }
@@ -161,7 +161,7 @@ function machine(a: Act, sort: Sort): Out {
 }
 
 function stick(s: AreaState, me: Entity, now: number, out: Out): void {
-  if (s.rng.next() >= HACKING.stickChance + skillLevel(s, me, "hacking") * 0.03) return;
+  if (s.rng.next() >= HACKING.stickChance + skillEdge(s, me, "hacking") * 0.03) return;
   out.to(me.id, `Some of it looks worth something to someone. You copy it onto ${s.give(me, "data_stick", now).name}.`);
 }
 

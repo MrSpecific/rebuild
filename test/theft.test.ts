@@ -4,7 +4,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { stockOf } from "../src/engine/economy";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
-import { skillThreshold, skillXp } from "../src/engine/progression";
+import { powerThreshold, skillXp } from "../src/engine/progression";
 import { heldAgainst, opinionOf } from "../src/engine/relationships";
 import { deedsOf } from "../src/engine/reputation";
 import { scripted } from "../src/engine/rng";
@@ -29,7 +29,7 @@ function setup(area: Partial<AreaDef> = {}, roll = 10) {
     .filter((m) => (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id))).map((m) => plain(m.text)).join("\n");
   const npc = (tpl: string) => s.spawn(tpl, { area: s.area.id }, T0);
   const dice = (n: number) => { s.rng = scripted([n]); };
-  const level = (p: Entity, skill: Skill, n: number) => { (p.skills ??= {})[skill] = { xp: skillThreshold(s, n) }; };
+  const level = (p: Entity, skill: Skill, n: number) => { (p.skills ??= {})[skill] = { xp: powerThreshold(s, n) }; };
   return { s, ana, join, as, npc, dice, level };
 }
 

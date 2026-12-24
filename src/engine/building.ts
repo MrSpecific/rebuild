@@ -23,7 +23,7 @@ import { makeCorpse } from "./combat";
 import { TEMPLATES } from "./content";
 import { toolsFor } from "./interact";
 import { t } from "./markup";
-import { practice, skillLevel } from "./progression";
+import { practice, skillEdge } from "./progression";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
 import type { Direction, Entity, Exit } from "./types";
@@ -115,7 +115,7 @@ export function bash(s: AreaState, me: Entity, exit: Exit, bar: NonNullable<Retu
 
 /** How strong a barricade or door this person puts up. */
 export function buildStrength(s: AreaState, me: Entity, tpl: string): number {
-  return Math.round((tpl === "door" ? s.config.building.doorHp : s.config.building.barricadeHp) * (1 + skillLevel(s, me, "building") * 0.08));
+  return Math.round((tpl === "door" ? s.config.building.doorHp : s.config.building.barricadeHp) * (1 + skillEdge(s, me, "building") * 0.08));
 }
 
 /** 'reinforce barricade [way]': a plank and some hammering, up to the best this person could build. */
@@ -133,7 +133,7 @@ export function reinforce(s: AreaState, me: Entity, exit: Exit, bar: NonNullable
   if (plank.loc.in) s.consumeItem(plank.loc.in, plank);
   else if ((plank.item?.qty ?? 1) > 1) { plank.item!.qty! -= 1; s.touch(plank); }
   else s.remove(plank.id);
-  const hp = Math.min(max, bar.b.hp + 12 + 2 * skillLevel(s, me, "building"));
+  const hp = Math.min(max, bar.b.hp + 12 + Math.round(2 * skillEdge(s, me, "building")));
   writeFlag(s, out, bar.key, { ...bar.b, hp, max }, [exit.to]);
   practice(s, me, "building", now, out);
   return out.to(me.id, `You nail another plank across the ${what} ${exit.dir}. ${hp >= max ? "It isn't going anywhere." : "Better. It could use more."}`)
@@ -209,7 +209,7 @@ export function dismantle(s: AreaState, me: Entity, args: string, now: number): 
   s.remove(it.id);
   const back = it.attrs?.improvised ? [] : [...(s.config.building.salvage[it.template ?? ""] ?? [])];
   // A practised hand gets more of it back in one piece.
-  if (back.length && s.rng.next() < skillLevel(s, me, "building") * 0.08) back.push(back[0]!);
+  if (back.length && s.rng.next() < Math.min(0.8, skillEdge(s, me, "building") * 0.08)) back.push(back[0]!);
   if (back.length) practice(s, me, "building", now, out);
   for (const b of back) s.give(me, b, now);
   return out.to(me.id, `You take down ${it.name}${back.length ? ` and keep ${back.map((b) => TEMPLATES[b]?.name ?? b).join(", ")}` : ""}.`)

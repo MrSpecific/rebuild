@@ -9,7 +9,7 @@ import { HOUR } from "./config";
 import { t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
-import { practice, skillBonus, skillLevel } from "./progression";
+import { practice, skillBonus, skillPower } from "./progression";
 import { opinionOf, relationship, remember } from "./relationships";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
@@ -37,7 +37,7 @@ export function haggle(s: AreaState, me: Entity, trader: Entity, now: number): O
   if (last && last.until > now && last.off > 0) return new Out().to(me.id, `${name} has already come down for you. Don't push it.`);
   if (last && now - last.at < BARTER.retryHours * HOUR) return new Out().to(me.id, `${name}: "${varyLine(s, me, "haggle-again", ["We've done this dance today.", "The price is the price. Ask me tomorrow.", "No. And I liked you better before you asked twice."])}"`);
   const out = new Out();
-  const roll = s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillLevel(s, me, "bartering");
+  const roll = s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillPower(s, me, "bartering");
   const dc = BARTER.dc + skillBonus(s, trader, "bartering") + mod(trader.stats?.wits ?? 10) - Math.round(opinionOf(trader, me, now) / 20);
   const won = roll >= dc, insulted = roll < dc - BARTER.fumble;
   practice(s, me, "bartering", now, out, won);

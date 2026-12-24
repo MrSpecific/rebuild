@@ -20,7 +20,7 @@ import { t as mk } from "./markup";
 import { feel, profileOf, sendAway } from "./minds";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower } from "./progression";
 import { heldAgainst, moralsOf, relationship, remember, responseOf, witnessed } from "./relationships";
 import { deedsOf, recordDeed } from "./reputation";
 import { mod } from "./rng";
@@ -56,7 +56,7 @@ function fear(s: AreaState, me: Entity, npc: Entity, now: number): { bonus: numb
   const feared = deedsOf(me).some((d) => d.kind === "violence" && !d.unseen && d.delta <= -10);
   const company = s.here().filter((e) => e.id !== npc.id && e.npc && isAlive(e) && isAwake(e, now) && PEOPLE.includes(e.npc.role ?? "") && !e.npc.owner && moralsOf(e) === moralsOf(npc)).length;
   return {
-    bonus: stat + skillLevel(s, me, "coercion") + s.groupmatesHere(me).length * COERCION.friend + (s.get(me.equipment?.weapon) ? COERCION.armed : 0) + (feared ? COERCION.feared : 0),
+    bonus: stat + skillPower(s, me, "coercion") + s.groupmatesHere(me).length * COERCION.friend + (s.get(me.equipment?.weapon) ? COERCION.armed : 0) + (feared ? COERCION.feared : 0),
     dc: COERCION.dc + Math.round(profileOf(npc).personality.bravery * COERCION.bravery) + mod(npc.stats?.str ?? 10) + Math.min(3, company) * COERCION.company + (s.area.safe ? COERCION.safe : 0),
   };
 }
@@ -158,7 +158,7 @@ export function calm(s: AreaState, me: Entity, npc: Entity, now: number): Out {
   const last = relationship(npc, me)?.calmedAt;
   if (last !== undefined && now - last < CALM.everyHours * HOUR) return say(me, `${name} has heard what you have to say. Give it time.`);
   const out = new Out();
-  const ok = s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillLevel(s, me, "persuasion") >= CALM.dc + (heldAgainst(npc, me, now) !== undefined ? 6 : 0);
+  const ok = s.rng.die(20) + mod((me.stats?.wits ?? 10) + statusMod(me, "wits", now)) + skillPower(s, me, "persuasion") >= CALM.dc + (heldAgainst(npc, me, now) !== undefined ? 6 : 0);
   practice(s, me, "persuasion", now, out, ok);
   remember(s, npc, me, now, "conversation", `talked with ${me.name}`, ok ? CALM.opinion : 0).calmedAt = now;
   if (!ok) return out.to(me.id, `${name} ${varyLine(s, me, "calm-no", ["doesn't want to hear it.", "turns away. Not now."])}`);

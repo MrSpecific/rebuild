@@ -10,7 +10,7 @@ import { priceFor } from "./economy";
 import { fireHere, lightHere } from "./interact";
 import { around, t as mk } from "./markup";
 import { moodWord } from "./minds";
-import { SKILLS, skillLevel } from "./progression";
+import { SKILLS, skillPower } from "./progression";
 import { mod } from "./rng";
 import { RESOURCES, resourcesOf, scarcityNote } from "./scavenge";
 import { attitudeOf } from "./relationships";
@@ -26,7 +26,7 @@ const SHOWS = 2;
 
 function might(s: AreaState, e: Entity): number {
   const w = s.get(e.equipment?.weapon)?.weapon ?? e.npc?.attack;
-  return (e.stats?.hp ?? 1) * (3 + (w ? average(w.damage) : 2) + mod(e.stats?.str ?? 10) + skillLevel(s, e, "melee") / 2);
+  return (e.stats?.hp ?? 1) * (3 + (w ? average(w.damage) : 2) + mod(e.stats?.str ?? 10) + skillPower(s, e, "melee") / 2);
 }
 
 export function sizeUp(s: AreaState, me: Entity, t: Entity, now: number): string[] {
@@ -34,9 +34,9 @@ export function sizeUp(s: AreaState, me: Entity, t: Entity, now: number): string
   const lines: string[] = [];
   const person = t.kind === "player" || PEOPLE.includes(t.npc?.role ?? "") || !!t.npc?.talk?.length;
   const friend = t.kind === "player" && !!me.player?.group && t.player?.group === me.player.group;
-  const eye = skillLevel(s, me, "perception") + Math.max(0, mod(me.stats?.wits ?? 10));
+  const eye = skillPower(s, me, "perception") + Math.max(0, mod(me.stats?.wits ?? 10));
   if (person) {
-    const best = (Object.keys(SKILLS) as Skill[]).map((k) => ({ k, n: skillLevel(s, t, k) })).filter((x) => x.n >= SHOWS).sort((a, b) => b.n - a.n)
+    const best = (Object.keys(SKILLS) as Skill[]).map((k) => ({ k, n: skillPower(s, t, k) })).filter((x) => x.n >= SHOWS).sort((a, b) => b.n - a.n)
       .slice(0, friend ? undefined : Math.floor(eye / 2)).map((x) => x.k);
     const like = describe(s, t, false, best);
     if (like) lines.push(like);
@@ -51,7 +51,7 @@ export function sizeUp(s: AreaState, me: Entity, t: Entity, now: number): string
     const odds = might(s, t) / Math.max(1, might(s, me));
     lines.push(odds > 1.8 ? "You wouldn't bet on yourself." : odds > 0.8 ? "It would be a close thing, if it came to that." : "You could take them, if it came to that.".replace("them", person ? "them" : "it"));
   }
-  if (t.npc?.tameWith && !t.npc.owner && skillLevel(s, me, "animals") >= 1) lines.push(`It might come round for ${TEMPLATES[t.npc.tameWith]?.name ?? "something to eat"}.`);
+  if (t.npc?.tameWith && !t.npc.owner && skillPower(s, me, "animals") >= 1) lines.push(`It might come round for ${TEMPLATES[t.npc.tameWith]?.name ?? "something to eat"}.`);
   return lines;
 }
 
@@ -87,7 +87,7 @@ export function itemNotes(s: AreaState, me: Entity, item: Entity, now: number): 
   const makes = [...new Set([...RECIPES, ...COOKING_RECIPES].filter((r) => r.uses.includes(id)).map((r) => bareName(r.makes)))];
   if (makes.length) lines.push(`You could make something of it: ${makes.slice(0, 4).join(", ")}${makes.length > 4 ? ", and more" : ""}.`);
   // An eye for what things fetch comes with the haggling.
-  if (skillLevel(s, me, "bartering") >= 1 && item.item?.value && !Object.values(CURRENCIES).some((c) => c.template === id)) {
+  if (skillPower(s, me, "bartering") >= 1 && item.item?.value && !Object.values(CURRENCIES).some((c) => c.template === id)) {
     lines.push(`You'd expect about ${priceText(s, priceFor(s, undefined, id, "sell", item), now, undefined, "get")} for it.`);
   }
   return lines;

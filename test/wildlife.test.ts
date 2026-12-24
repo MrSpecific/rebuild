@@ -6,7 +6,7 @@ import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { ensureMind, moveNpc } from "../src/engine/minds";
-import { skillThreshold } from "../src/engine/progression";
+import { powerThreshold } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Outcome } from "../src/engine/types";
@@ -310,7 +310,7 @@ describe("herd alarms and tracks", () => {
     expect(text(first)).toContain("hoofprints"); expect(blows(first)).toEqual([]);
     expect(s.entities.size).toBe(before); expect(animal.stats!.hp).toBe(hp);
     expect(text(run("tracks"))).toContain("already examined");
-    me.skills = { survival: { xp: skillThreshold(s, 3) } };
+    me.skills = { survival: { xp: powerThreshold(s, 3) } };
     moveNpc(s, animal, s.area.exits[0]!, NOW, "wanders"); s.extract(animal.id);
     const loaded = reload(s), player = loaded.get(me.id)!;
     const found = trackWildlife(loaded, player, "deer", NOW + 6 * MINUTE);

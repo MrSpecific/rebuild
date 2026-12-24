@@ -29,8 +29,12 @@ const WITH: Partial<Record<Skill, string>> = {
   melee: "fists and blades", marksmanship: "guns", archery: "archery", survival: "living off the land", crafting: "making things", cooking: "cooking",
   medicine: "patching people up", lockpicking: "locks", building: "building things", mechanics: "machines", animals: "animals", hacking: "computers", bartering: "bartering",
 };
-/** Level at which it's worth mentioning, and at which it's worth more than that. */
-const GOOD = 2, GREAT = 6;
+/** How well, by skill level. Below the last of these it isn't worth mentioning, only learning. */
+const HOW: [number, string, string][] = [
+  [85, "legendary", "famously "], [60, "masterful", "remarkably "], [36, "superb", "remarkably "], [18, "very good", "very "], [6, "good", ""],
+];
+const GOOD = 6, LEARNING = 3;
+const how = (n: number) => HOW.find(([at]) => n >= at)!;
 
 const list = (x: string[], and = "and") => (x.length < 3 ? x.join(` ${and} `) : `${x.slice(0, -1).join(", ")}, ${and} ${x.at(-1)}`);
 const theirs = (text: string, you: boolean) => (you ? text : text.replace(/\byour\b/g, "their"));
@@ -43,20 +47,21 @@ export function buildWords(e: Entity): string[] {
 export function describe(s: AreaState, e: Entity, you: boolean, skills?: Skill[]): string | undefined {
   const known = (skills ?? (Object.keys(SKILLS) as Skill[])).map((k) => ({ k, n: skillLevel(s, e, k) })).filter((x) => x.n >= GOOD).sort((a, b) => b.n - a.n);
   const withs = known.filter((x) => WITH[x.k]);
-  const great = withs.filter((x) => x.n >= GREAT).slice(0, 3), good = withs.filter((x) => x.n < GREAT).slice(0, Math.max(0, 4 - great.length));
   const words = (xs: typeof withs) => list(xs.map((x) => theirs(WITH[x.k]!, you)));
   const parts = [
-    ...(great.length ? [`very good with ${words(great)}`] : []),
-    ...(good.length ? [`good with ${words(good)}`] : []),
+    ...HOW.flatMap(([, word]) => {
+      const xs = withs.slice(0, 4).filter((x) => how(x.n)[1] === word);
+      return xs.length ? [`${word} with ${words(xs)}`] : [];
+    }),
     ...buildWords(e),
-    ...known.filter((x) => ARE[x.k]).slice(0, 4).map((x) => theirs(ARE[x.k]!, you)),
+    ...known.filter((x) => ARE[x.k]).slice(0, 4).map((x) => how(x.n)[2] + theirs(ARE[x.k]!, you)),
   ];
   return parts.length ? `${you ? "You're" : "They're"} ${list(parts)}.` : undefined;
 }
 
 /** You, as you'd put it yourself. */
 export function describeSelf(s: AreaState, me: Entity): string {
-  const learning = (Object.keys(SKILLS) as Skill[]).filter((k) => skillLevel(s, me, k) === 1).slice(0, 3).map((k) => SKILLS[k].name.toLowerCase());
+  const learning = (Object.keys(SKILLS) as Skill[]).filter((k) => { const n = skillLevel(s, me, k); return n >= LEARNING && n < GOOD; }).slice(0, 3).map((k) => SKILLS[k].name.toLowerCase());
   const known = describe(s, me, true);
   const getting = learning.length ? `You're getting the hang of ${list(learning)}.` : "";
   return [known ?? (getting ? "" : "Nothing much sets you apart yet, except that you're still here."), getting].filter(Boolean).join(" ");

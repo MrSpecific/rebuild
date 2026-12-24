@@ -6,7 +6,7 @@ import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { fleeThreat } from "../src/engine/minds";
-import { skillThreshold } from "../src/engine/progression";
+import { powerThreshold } from "../src/engine/progression";
 import { attitudeOf, onAssault, relationship } from "../src/engine/relationships";
 import type { Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
@@ -85,7 +85,7 @@ describe("gentle animal contact", () => {
   it("a way with animals improves a wary animal's acceptance chance", () => {
     for (const skilled of [false, true]) {
       const { s, me, spawn, run } = setup(); const dog = spawn("feral_dog");
-      if (skilled) me.skills = { animals: { xp: skillThreshold(s, 10) } };
+      if (skilled) me.skills = { animals: { xp: powerThreshold(s, 10) } };
       s.rng = rng([0.4, 0.99]); const result = run("pet dog");
       expect(text(result).includes("It now trusts you")).toBe(skilled);
     }
@@ -117,7 +117,7 @@ describe("noise reactions", () => {
   it("hearing helps enemies notice the shout, with a warning before they attack", () => {
     for (const skilled of [false, true]) {
       const { s, me, spawn, run } = setup(); const enemy = spawn("raider");
-      enemy.npc!.personality = { aggression: 0 }; enemy.skills = { hearing: { xp: skillThreshold(s, skilled ? 10 : 0) } };
+      enemy.npc!.personality = { aggression: 0 }; enemy.skills = { hearing: { xp: powerThreshold(s, skilled ? 10 : 0) } };
       s.interactionClock.encounter = NOW; s.rng = rng([0.6]);
       const result = run("shout"); expect(attacks(result)).toEqual([]);
       expect(enemy.attrs?.target === me.id).toBe(skilled);

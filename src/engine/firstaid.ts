@@ -11,7 +11,7 @@ import { HOUR } from "./config";
 import { t as mk } from "./markup";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
-import { skillLevel } from "./progression";
+import { skillPower } from "./progression";
 import { moralsOf, relationship, remember } from "./relationships";
 import { recordDeed } from "./reputation";
 import { woundWords } from "./self";
@@ -24,7 +24,7 @@ const EASED = ["poisoned", "sick", "burned"];
 
 /** After a dressing: ease what ails them, and let an NPC be grateful. */
 export function tended(s: AreaState, me: Entity, target: Entity, injured: boolean, now: number, out: Out): void {
-  if (skillLevel(s, me, "medicine") >= FIRST_AID.eases) {
+  if (skillPower(s, me, "medicine") >= FIRST_AID.eases) {
     for (const id of EASED) {
       const st = target.statuses?.[id];
       if (!st || st.until <= now) continue;
@@ -50,7 +50,7 @@ export function diagnose(s: AreaState, me: Entity, target: Entity, now: number):
   const who = you ? "You" : capitalize(target.name);
   if (!target.stats) return `${who} doesn't need a doctor.`;
   if (!isAlive(target)) return `${who}: past helping.`;
-  const skill = skillLevel(s, me, "medicine");
+  const skill = skillPower(s, me, "medicine");
   const ails = statusView(s, target, now).filter((c) => c.kind === "debuff");
   const lines = [`${you ? "" : `${who}. `}${woundWords(target, you)}`];
   if (ails.length) lines.push(`${capitalize(ails.map((c) => (skill >= FIRST_AID.eases ? `${c.name} (${c.secondsLeft === undefined ? "until someone sees to it" : c.secondsLeft >= 90 ? `another ${Math.round(c.secondsLeft / 60)} minutes or so` : "nearly over"})` : c.name)).join(", "))}.`);

@@ -1,7 +1,31 @@
 # Skills
 
-Twenty skills, 0 to 10, learned by doing (`src/engine/progression.ts`). A success teaches 3, a failure 1,
+Twenty skills, 0 to 100, learned by doing (`src/engine/progression.ts`). A success teaches 3, a failure 1,
 at most once every 30 seconds. Nothing is chosen or spent.
+
+## Levels and power
+
+Players see a **level**, 0 to 100. The dice see **power**: a point every 3 levels up to 30, then one every 10, so
+17 at level 100. Use `skillPower` in rolls, `skillEdge` (the same with its fraction) for percentages, `skillBonus`
+(half) for attack-like rolls, and `skillLevel` only for showing or describing.
+
+| Level | Practice | Power |
+| --- | --- | --- |
+| 3 | 10 | 1 |
+| 10 | 74 | 3 |
+| 20 | 257 | 6 |
+| 30 | 550 | 10 |
+| 40 | 944 | 11 |
+| 50 | 1,473 | 12 |
+| 60 | 2,184 | 13 |
+| 80 | 4,423 | 15 |
+| 100 | 8,468 | 17 |
+
+Only practice is saved, so the curve (`progression` in config.ts) can change without touching anybody's save. Power up
+to 10 takes exactly what it did when 10 was the most there was. NPCs' skills are written as power (`powerThreshold`),
+and NPCs stop improving by practice at level 30.
+
+## The skills
 
 | Skill | What it does | Where |
 | --- | --- | --- |
@@ -10,13 +34,13 @@ at most once every 30 seconds. Nothing is chosen or spent.
 | Sleight of Hand, Lockpicking | Stealing and locks (docs/THEFT.md) | `theft.ts` |
 | Coercion | `threaten <person> [for money, for <item>, to leave]`; also talking down an attacker with a threat | `coercion.ts` |
 | Persuasion | `calm <person>`, `distract`, talking your way past an attacker | `coercion.ts`, `conversation.ts` |
-| Bartering | Every price, both ways (1% a level), and `haggle` | `economy.ts`, `haggle.ts` |
-| First Aid | Bandages heal more; from level 3 they ease poison, sickness and burns; better `revive`; `diagnose` | `firstaid.ts` |
+| Bartering | Every price, both ways (1% a point of power, half that past 10), and `haggle` | `economy.ts`, `haggle.ts` |
+| First Aid | Bandages heal more; from level 9 they ease poison, sickness and burns; better `revive`; `diagnose` | `firstaid.ts` |
 | Hacking | `hack <machine>` on computers, ticket machines, cameras, transmitters and laptops. Needs a battery pack or a charged solar panel | `hacking.ts` |
-| Building | Stronger barricades and doors (8% a level), `reinforce barricade`, more back when dismantling | `building.ts` |
+| Building | Stronger barricades and doors (8% a point of power), `reinforce barricade`, more back when dismantling | `building.ts` |
 | Mechanics | Repairs, looking after weapons, stripping machines | `upkeep.ts`, `affordances.ts` |
 | Crafting | Longer-lasting crafted gear | `commands.ts` |
-| Cooking | Better meals, sometimes an extra serving; from level 2, a stew out of any foods (`cook jerky and beans`) | `commands.ts` |
+| Cooking | Better meals, sometimes an extra serving; from level 6, a stew out of any foods (`cook jerky and beans`) | `commands.ts` |
 | Animal Handling | Petting and taming | `world-actions.ts` |
 | Survival | Searching, tracking, fishing, hunting | `scavenge.ts` |
 
@@ -35,7 +59,7 @@ The best bartering, haggle and mood still leave a trader's buying price above th
 ## Describing people
 
 `self.ts` turns stats and skills into a sentence: "You're good with bartering and archery, fit, muscled, and
-stealthy." It's in `inspect self` and `score`. Stats show from 14, skills from level 2. Numbers are only in `skills`.
+stealthy." It's in `inspect self` and `score`. Stats show from 14, skills from level 6 ("good", then "very good" at 18, "superb" at 36, "masterful" at 60, "legendary" at 85). Numbers are only in `skills`.
 Others see somebody's build, and what they're good at depending on the observer's Perception.
 
 `inspecting.ts` adds to a look: people (odds, mood, ailments), things (against what you're using, what they could

@@ -4,7 +4,7 @@ import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { exitOpen, sceneMenuOptions, toolsFor } from "../src/engine/interact";
 import { plain } from "../src/engine/markup";
-import { skillThreshold } from "../src/engine/progression";
+import { powerThreshold } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity, RememberedAction } from "../src/engine/types";
@@ -106,7 +106,7 @@ describe("environmental encounters", () => {
   it("uses perception rather than the default survival skill for examining the cache", () => {
     const novice = setup("under_bridge"), expert = setup("under_bridge");
     for (const f of [novice, expert]) { f.s.rng = scripted([7]); f.a.stats!.wits = 10; }
-    expert.a.skills = { perception: { xp: skillThreshold(expert.s, 6) } };
+    expert.a.skills = { perception: { xp: powerThreshold(expert.s, 6) } };
     novice.run("survey cache"); expert.run("survey cache");
     expect(novice.s.scene.enc_cache_survey).toBeUndefined();
     expect(expert.s.scene.enc_cache_survey).toBe("done");

@@ -4,7 +4,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { arrive, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { ensureMind, setGoal, think } from "../src/engine/minds";
-import { practice, skillLevel, skillThreshold, skillXp } from "../src/engine/progression";
+import { practice, powerThreshold, skillLevel, skillPower, skillThreshold, skillXp } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
 import { beginConcealment, canSee, checkObservers, concealed, detect } from "../src/engine/stealth";
@@ -21,7 +21,7 @@ function setup(area: AreaDef = camp) {
   const a = newPlayer(s, "Ana", NOW); login(s, a.id, NOW);
   a.needs = { hunger: 40, thirst: 30, energy: 100 };
   const run = (line: string, now = NOW) => handle(s, a.id, line, { now, realNow: now });
-  const level = (who: Entity, skill: Skill, value: number) => { (who.skills ??= {})[skill] = { xp: skillThreshold(s, value) }; };
+  const level = (who: Entity, skill: Skill, value: number) => { (who.skills ??= {})[skill] = { xp: powerThreshold(s, value) }; };
   return { s, a, run, level };
 }
 
@@ -34,13 +34,37 @@ describe("use-based skills and stat growth", () => {
     practice(s, a, "stealth", NOW + MINUTE, out, false);
     expect(skillXp(s, a, "stealth")).toBe(4);
     for (let i = 2; i < 6; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
-    expect(skillLevel(s, a, "stealth")).toBe(1);
-    expect(a.player!.xp).toBe(10);
+    expect(skillLevel(s, a, "stealth")).toBe(3);
+    expect(a.player!.xp).toBe(9);
     expect(text(out)).toContain("Stealth improves");
     expect(a.statPractice!.agi).toBe(16);
     for (let i = 6; i < 300; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
-    expect(skillLevel(s, a, "stealth")).toBe(10);
-    expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 10));
+    expect(skillLevel(s, a, "stealth")).toBeGreaterThan(30);
+    expect(skillLevel(s, a, "stealth")).toBeLessThan(45);
+    for (let i = 300; i < 6000; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
+    expect(skillLevel(s, a, "stealth")).toBe(100);
+    expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 100));
+  });
+
+  it("gives everybody the same power for the practice they already had, and more to come", () => {
+    const { s, a } = setup();
+    // The old scale: level n took 5n(n+1) practice, up to 10.
+    for (let xp = 0; xp <= 550; xp++) {
+      let old = 0; while (old < 10 && xp >= 5 * (old + 1) * (old + 2)) old++;
+      a.skills = { melee: { xp } };
+      expect(skillPower(s, a, "melee"), `${xp}`).toBe(old);
+    }
+    expect(skillLevel(s, a, "melee")).toBe(30);
+    for (let l = 1; l <= 100; l++) expect(skillThreshold(s, l)).toBeGreaterThan(skillThreshold(s, l - 1));
+    a.skills = { melee: { xp: skillThreshold(s, 100) } };
+    expect(skillPower(s, a, "melee")).toBe(17);
+    expect(powerThreshold(s, 17)).toBe(skillThreshold(s, 100));
+  });
+
+  it("lets the people of the world learn, but only so far", () => {
+    const { s } = setup(); const raider = s.spawn("raider", { area: s.area.id }, NOW);
+    for (let i = 0; i < 1000; i++) practice(s, raider, "melee", NOW + i * MINUTE, new Out());
+    expect(skillLevel(s, raider, "melee")).toBe(30);
   });
 
   it("raises practiced stats on level-up, handles multi-level rewards, and preserves capped stats", () => {
@@ -69,7 +93,7 @@ describe("use-based skills and stat growth", () => {
     const dog = s.spawn("feral_dog", { area: s.area.id }, NOW);
     const raider = s.spawn("raider", { area: s.area.id }, NOW);
     expect(skillLevel(s, dog, "hearing")).toBeGreaterThan(skillLevel(s, raider, "hearing"));
-    expect(skillLevel(s, raider, "perception")).toBe(3);
+    expect(skillPower(s, raider, "perception")).toBe(3);
   });
 
   it("trains actual actions and leaves failed commands and empty searches alone", () => {
@@ -81,7 +105,7 @@ describe("use-based skills and stat growth", () => {
     s.pools["tier:hard"] = 0;
     run("find knife", NOW + MINUTE); expect(skillXp(s, a, "survival")).toBe(3);
     run("north", NOW + MINUTE); expect(skillXp(s, a, "athletics")).toBe(3);
-    expect(text(run("skills"))).toContain("Survival: 0/10 (3/10");
+    expect(text(run("skills"))).toContain("Survival: 0/100 (3/4");
     expect(a.statPractice?.wits).toBe(3);
     expect(text(run("stats"))).not.toMatch(/STR|WITS/);
   });

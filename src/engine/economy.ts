@@ -16,7 +16,7 @@ import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
 import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { varyLine } from "./narration";
-import { skillLevel } from "./progression";
+import { skillEdge } from "./progression";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
@@ -148,13 +148,17 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   s.touch(trader);
 }
 
-/** Bartering moves prices this much a level: off what you pay, onto what you're paid. */
-export const DEAL_PER_LEVEL = 0.01;
+/**
+ * What bartering moves prices by, a point of power (progression.ts): off what you pay, onto what you're paid. It's
+ * less past 10 points, 10% at level 30 and 13.5% at 100, because with a haggle on top any more than that
+ * would let a master buy a thing and sell it straight back for a profit.
+ */
+const DEAL = { early: 0.01, late: 0.005 };
 /** What this player's prices are multiplied by with this trader. */
 export function dealFactor(s: AreaState, trader: Entity | undefined, me: Entity | undefined, side: "buy" | "sell", now = s.now): number {
   if (!me?.player) return 1;
-  const h = trader?.npc?.mind?.relationships?.[me.id]?.haggle;
-  const edge = skillLevel(s, me, "bartering") * DEAL_PER_LEVEL + (h && h.until > now ? h.off : 0);
+  const h = trader?.npc?.mind?.relationships?.[me.id]?.haggle, power = skillEdge(s, me, "bartering");
+  const edge = Math.min(10, power) * DEAL.early + Math.max(0, power - 10) * DEAL.late + (h && h.until > now ? h.off : 0);
   return side === "buy" ? 1 - edge : 1 + edge;
 }
 

@@ -7,7 +7,7 @@ import { balance, CURRENCIES } from "../src/engine/currencies";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { serviceProviders } from "../src/engine/npc-services";
-import { skillThreshold } from "../src/engine/progression";
+import { powerThreshold } from "../src/engine/progression";
 import { applyQuality } from "../src/engine/quality";
 import { onAssault } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
@@ -218,7 +218,7 @@ describe("specialist results", () => {
 
   it.each(["field_medic", "herbalist"])("%s treats injuries, stops bleeding, and leaves unrelated conditions alone", template => {
     const { s, me, npc, run, wallet } = setup(template);
-    npc.skills = { medicine: { xp: skillThreshold(s, 6) } };
+    npc.skills = { medicine: { xp: powerThreshold(s, 6) } };
     me.stats!.hp = 1; me.conditions = { bleeding: { since: NOW, until: NOW + HOUR, perMinute: 1 } };
     addStatus(s, me, "sick", NOW); addStatus(s, me, "poisoned", NOW);
     expect(run("service treat with cash")).toContain("Restore 18 HP and stop bleeding");

@@ -11,7 +11,7 @@ import { atHand } from "./carry";
 import { TEMPLATES } from "./content";
 import { maxDurability, shortName, wear, wearText } from "./interact";
 import { t as mk } from "./markup";
-import { practice, skillLevel } from "./progression";
+import { practice, skillEdge } from "./progression";
 import { AreaState, Out, capitalize } from "./state";
 import { rangedKind } from "./tactics";
 import type { Entity, Weapon } from "./types";
@@ -157,7 +157,7 @@ export function maintain(s: AreaState, me: Entity, args: string, verb: string, i
   const { tool, q: quality } = found;
   const a = (item.attrs ??= {});
   a.grime = 0;
-  a.keen = Math.round(UPKEEP.keenPerQuality * quality * (1 + skillLevel(s, me, "mechanics") * 0.05));
+  a.keen = Math.round(UPKEEP.keenPerQuality * quality * (1 + skillEdge(s, me, "mechanics") * 0.05));
   const mended = Math.min(worn, Math.ceil(max * UPKEEP.mendPerQuality * quality));
   if (mended) a.worn = worn - mended;
   s.touch(item);

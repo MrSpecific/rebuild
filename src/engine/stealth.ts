@@ -2,7 +2,7 @@
 import { gearBonus } from "./carry";
 import { MINUTE } from "./config";
 import { conditions, exposure } from "./conditions";
-import { practice, skillLevel } from "./progression";
+import { practice, skillPower } from "./progression";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
 import { capitalize, isAwake, type AreaState, type Out } from "./state";
@@ -32,7 +32,7 @@ export function beginConcealment(s: AreaState, e: Entity, mode: "hiding" | "snea
   const cover = s.area.tags?.some((x) => x === "wild" || x === "shelter") || !!s.area.scenery?.some((x) => !x.talk);
   const bonus = mode === "hiding" ? (cover ? 4 : 1) : 0;
   e.concealment = { mode, area: s.area.id, until: now + s.config.stealth.durationMinutes * MINUTE,
-    score: s.rng.die(20) + mod((e.stats?.agi ?? 10) + statusMod(e, "agi", now)) + skillLevel(s, e, "stealth") + gearBonus(s, e, "stealth") + bonus - bulk - burden,
+    score: s.rng.die(20) + mod((e.stats?.agi ?? 10) + statusMod(e, "agi", now)) + skillPower(s, e, "stealth") + gearBonus(s, e, "stealth") + bonus - bulk - burden,
     observers: {} };
   e.stealthAttemptAt = now;
   if (e.conditions?.resting) delete e.conditions.resting;
@@ -50,8 +50,8 @@ export function detect(s: AreaState, observer: Entity, target: Entity, now: numb
   const wits = mod((observer.stats?.wits ?? 10) + statusMod(observer, "wits", now));
   const alert = observer.attrs?.target === target.id ? 5 : 0;
   const seen = exposure(s, target, c.mode, now);
-  const sight = sense === "hearing" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "perception") + alert + seen.sight;
-  const sound = sense === "perception" ? -Infinity : s.rng.die(20) + wits + skillLevel(s, observer, "hearing") + alert - (c.mode === "hiding" ? 3 : 0) + seen.sound;
+  const sight = sense === "hearing" ? -Infinity : s.rng.die(20) + wits + skillPower(s, observer, "perception") + alert + seen.sight;
+  const sound = sense === "perception" ? -Infinity : s.rng.die(20) + wits + skillPower(s, observer, "hearing") + alert - (c.mode === "hiding" ? 3 : 0) + seen.sound;
   const spotted = Math.max(sight, sound) >= c.score;
   // Bound per-attempt memory even in crowded areas; existing detections are retained preferentially.
   if (Object.keys(c.observers).length >= 64 && !previous) {
