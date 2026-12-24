@@ -9,9 +9,11 @@ import { FACTIONS } from "../src/engine/factions";
 import { plain } from "../src/engine/markup";
 import { ensureMind } from "../src/engine/minds";
 import { relationship } from "../src/engine/relationships";
+import { CHARACTERS } from "../src/engine/characters";
+import { onAssault } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
-import { TALK_POOL, answer, code, fresh, momentPoints, ownPoints, theirs } from "../src/engine/talk";
+import { TALK_POOL, answer, code, fresh, momentPoints, ownPoints, repeatable, theirs, willTrade } from "../src/engine/talk";
 import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, TRADE_TALK, WANT_TALK } from "../src/engine/talk-lives";
 import { ASK_ABOUT, COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS } from "../src/engine/talk-moments";
 import type { Entity } from "../src/engine/types";
@@ -234,5 +236,75 @@ describe("people with a written character", () => {
     expect(check(s, me, c, npc, { feels: "friendly" })).toBe(true);
     like(npc, -30);
     expect(check(s, me, c, npc, { feels: "cool" })).toBe(true);
+  });
+});
+
+describe("things you'd say more than once", () => {
+  it("are never ticked with anybody", () => {
+    for (const x of ["Thanks.", "Goodbye.", "I'm sorry.", "I'll do it.", "Back to business.", "Let's trade.", "About that job...", "Not today."]) expect(repeatable(x), x).toBe(true);
+    for (const x of ["Who are you?", "Thinking of leaving?", "How did you get here?", "You're up late.", "Tell me about the submarine."]) expect(repeatable(x), x).toBe(false);
+    const { npc, run, raw, choices, like } = setup();
+    like(npc, -40);
+    run(`talk #${npc.id}`);
+    const sorry = () => choices().findIndex((c) => c.intent === "sorry");
+    if (sorry() >= 0) {
+      raw(String(sorry() + 1));
+      expect(choices()[sorry()]?.asked).toBeFalsy();
+    }
+  });
+
+  it("don't get ticked with written characters, but the question that led there does", () => {
+    const c = Object.values(CHARACTERS).find((x) => x.appliesTo.templates?.includes("pdx_steward"))!;
+    const { npc, me, run, raw } = setup("pdx_steward");
+    run(`talk #${npc.id}`);
+    const at = () => me.attrs!.dialog as DialogState;
+    const i = at().options!.findIndex((o) => c.nodes.hello!.options[o]!.to?.startsWith("chat"));
+    const text = c.nodes.hello!.options[at().options![i]!]!.text;
+    expect(raw(String(i + 1))).toContain("⟦opt|1) Thanks.⟧");
+    expect(raw("1")).toContain(`⟦asked|${i + 1}) ${text} ✓⟧`);
+    expect(raw(String(i + 1))).toContain("⟦opt|1) Thanks.⟧");
+  });
+});
+
+describe("trading, in conversation", () => {
+  const TRADE = /(\d+)\) (?:Let's trade\.|Want to trade\?|What have you got to trade\?|Can we trade\?)/;
+
+  it("is offered by everyone who trades, written characters included, and opens the trade", () => {
+    for (const [id, t] of Object.entries(TEMPLATES)) {
+      if (t.npc?.role !== "trader" || !Array.isArray(t.attrs?.sells)) continue;
+      const { npc, me, run, raw } = setup(id);
+      const n = TRADE.exec(run(`talk #${npc.id}`))?.[1];
+      expect(n, id).toBeDefined();
+      expect(run(n!), id).toContain("You open a trade with");
+      expect((me.attrs!.cart as { npc: string }).npc).toBe(npc.id);
+      run("trade close");
+      expect(raw(`talk #${npc.id}`), id).toMatch(new RegExp(`⟦opt\\|${TRADE.source}`));
+    }
+  });
+
+  it("goes to the one you're talking to, when there are two", () => {
+    const { npcs, me, run } = setup("scavenger", 2);
+    for (const npc of npcs) {
+      run(TRADE.exec(run(`talk #${npc.id}`))![1]!);
+      expect((me.attrs!.cart as { npc: string }).npc).toBe(npc.id);
+      run("trade close");
+    }
+  });
+
+  it("isn't offered by people who don't trade, or won't with you", () => {
+    const other = setup("survivor");
+    expect(other.run(`talk #${other.npc.id}`)).not.toMatch(TRADE);
+    const { s, me, npc, run } = setup("scavenger");
+    expect(willTrade(npc, me, T0)).toBe(true);
+    onAssault(s, npc, me, T0);
+    expect(willTrade(npc, me, T0)).toBe(false);
+    expect(run(`talk #${npc.id}`)).not.toMatch(TRADE);
+    expect(run(`trade #${npc.id}`)).not.toContain("You open a trade");
+  });
+
+  it("can be asked for in words", () => {
+    const { npc, run } = setup("pdx_smith");
+    run(`talk #${npc.id}`);
+    expect(run("what are you selling?")).toContain("You open a trade with");
   });
 });

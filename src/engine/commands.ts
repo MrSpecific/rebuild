@@ -1,3 +1,4 @@
+import { willTrade } from "./talk";
 import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
@@ -3751,6 +3752,7 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
     if (!who) return say(`There's nobody called "${args.trim()}" here to trade with.`, me);
     if (who.kind === "player") return playerTrade(s, me, "", "", realNow, who);
     if (who.npc?.role !== "trader" || !Array.isArray(who.attrs?.sells)) return say(`${capitalize(who.name)} isn't trading.`, me);
+    if (!willTrade(who, me, now)) return noTrade(s, me);
     return openCart(s, me, who, now, realNow);
   }
   if (c) return cartCommand(s, me, c.cart, c.t, sub, rest, ctx, verb);

@@ -28,7 +28,7 @@ import { fits, moment } from "./scenes";
 import { askLoan, describeDeals } from "./deals";
 import { CURRENCIES, payoutCurrency } from "./currencies";
 import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
-import { answer, askedOf, code, momentPoints, noteAsked, ownPoints, TALK_POOL } from "./talk";
+import { answer, askedOf, code, momentPoints, noteAsked, ownPoints, repeatable, TALK_POOL, tradeOffer } from "./talk";
 import { firstPerson } from "./voices";
 import type { Entity, Scenery } from "./types";
 
@@ -295,10 +295,14 @@ export function optionLine(n: number, text: string, asked = false): string {
 
 const pickedOf = (p: Entity, c: CharacterDef): string[] => (p.attrs?.picked as Record<string, string[]> | undefined)?.[c.id] ?? [];
 /** Going back to where the conversation started isn't a thing to have asked. */
-const goesBack = (c: CharacterDef, o: DialogOption) => o.to === c.start && !o.answer && !o.do?.length;
+const goesBack = (c: CharacterDef, o: DialogOption) => o.to === c.start && !o.answer && !o.do?.some((fx) => !("trust" in fx) && !("mood" in fx));
+/** Agreeing, handing over, taking on: something done, which can come up again. */
+const isDeed = (o: DialogOption) => !!o.do?.some((fx) => !("trust" in fx) && !("mood" in fx) && !("reveal" in fx) && !("flag" in fx));
+/** Only things you'd find out by asking are ever used up: not manners, deeds, or ways out and back. */
+const canUseUp = (c: CharacterDef, o: DialogOption) => !repeatable(o.text) && !goesBack(c, o) && !isDeed(o) && !!(o.to || o.answer);
 
 function notePicked(p: Entity, c: CharacterDef, o: DialogOption): void {
-  if (goesBack(c, o)) return;
+  if (!canUseUp(c, o)) return;
   const all = ((p.attrs ??= {}).picked as Record<string, string[]> | undefined) ?? {};
   p.attrs.picked = { ...all, [c.id]: [...pickedOf(p, c).filter((x) => x !== code(o.text)), code(o.text)] };
 }
@@ -306,15 +310,17 @@ function notePicked(p: Entity, c: CharacterDef, o: DialogOption): void {
 /** Asked already, and there's nothing new to say on the other side of it. */
 function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, o: DialogOption): boolean {
   const picked = pickedOf(p, c);
-  if (!picked.includes(code(o.text))) return false;
+  if (!canUseUp(c, o) || !picked.includes(code(o.text))) return false;
   if (!o.to || o.to === c.start) return true;
-  return (c.nodes[o.to]?.options ?? []).every((x) => goesBack(c, x) || picked.includes(code(x.text)) || !check(s, p, c, npc, x.when));
+  return (c.nodes[o.to]?.options ?? []).every((x) => (!isDeed(x) && !canUseUp(c, x)) || picked.includes(code(x.text)) || !check(s, p, c, npc, x.when));
 }
 
 /** What else you could say to a written character, because of the hour, the weather, or how things are between you. */
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
-  return momentPoints(s, p, npc, now).filter((x) => !askedOf(npc, p, x.intent, now)).sort((a, b) => b.weight - a.weight).slice(0, 2).map(({ text, intent }) => ({ text, intent }));
+  const trade = tradeOffer(npc, p, now);
+  const about = momentPoints(s, p, npc, now).filter((x) => !askedOf(npc, p, x.intent, now)).sort((a, b) => b.weight - a.weight).slice(0, 2).map(({ text, intent }) => ({ text, intent }));
+  return trade ? [trade, ...about] : about;
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */

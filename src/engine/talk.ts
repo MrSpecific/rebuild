@@ -14,10 +14,10 @@
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import type { Backstory } from "./dialog";
-import { FACTIONS, STANDING, factionOf, regionHere, standingOf } from "./factions";
-import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship } from "./relationships";
+import { FACTIONS, STANDING, factionOf, regionHere, shuns, standingOf } from "./factions";
+import { attitudeOf, heldAgainst, moralsOf, opinionOf, refusingGifts, relationship } from "./relationships";
 import { fits, moment } from "./scenes";
-import { AreaState } from "./state";
+import { AreaState, isAlive, isAwake } from "./state";
 import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, TRADE_TALK, WANT_TALK, type QA } from "./talk-lives";
 import { COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS, type Moment } from "./talk-moments";
 import type { Entity } from "./types";
@@ -94,7 +94,22 @@ export function core(npc: Entity, id: keyof typeof CORE_ASKS, who = ""): string 
   return wording(npc, id, asks).replace("{who}", who);
 }
 
+/** Somebody who buys and sells, and would with this player. */
+export function willTrade(npc: Entity, p: Entity, now: number): boolean {
+  return npc.npc?.role === "trader" && Array.isArray(npc.attrs?.sells) && isAlive(npc) && isAwake(npc, now)
+    && !refusingGifts(npc, p, now) && heldAgainst(npc, p, now) === undefined && !shuns(npc, p, now);
+}
+
+/** The way into trading with this person, the same for everyone who trades. */
+export function tradeOffer(npc: Entity, p: Entity, now: number): { text: string; intent: `cmd:${string}` } | undefined {
+  return willTrade(npc, p, now) ? { text: core(npc, "sells"), intent: `cmd:trade #${npc.id}` } : undefined;
+}
+
 // ---------- What's been asked ----------
+
+/** Things you'd say to somebody any number of times: manners, leave-taking, getting down to business. */
+const MANNERS = /^(?:thanks|thank you|many thanks|cheers|much obliged|(?:i'm |i am )?(?:so |very )?sorry\b|(?:good)?bye|goodbye|farewell|see you|take care|good luck|be well|hello|hi\b|good (?:morning|evening|day|night)|never mind|(?:all right|ok|okay|yes|no)\b|not (?:now|today|yet)|maybe (?:later|another)|just (?:looking|passing)|i(?:'ll| will| should| have to| need to| must)\b|i want to\b|leave it\b|put me down\b|here\b|about (?:that|the|your) \w+\W*$|back to\b|let's (?:trade|go|get)|something else|anything else)/i;
+export const repeatable = (text: string) => MANNERS.test(text.trim());
 
 /** Things that can be asked again later, because the answer moves on. */
 const RENEWS = /^(?:news|need|doing|how|me|pt:now:.*)$/;

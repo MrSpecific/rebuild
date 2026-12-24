@@ -992,7 +992,10 @@ starting with what's wrong, which they answer from what they actually hold again
 - Used replies: `Relationship.talk.asked` for generated people, `attrs.picked` on the player (by the
   words, not the number) for written ones. They print with the `asked` tag and a tick. News, needs and
   the weather come round again after six game hours. A written reply is only ticked once nothing unread
-  is left behind it, and "go back" replies never are.
+  is left behind it. Manners, leave-taking, business and anything that does something ("Thanks.", "I'll do
+  it.", "Let's trade.") are never ticked: see `repeatable()` and `canUseUp()`.
+- Anyone who would trade with this player (`willTrade()`) says so in conversation, written characters
+  included. Business sits on top of the usual number of questions.
 - Written characters also get up to two questions about now at their first node (`DialogState.extras`),
   and their options can use `when: { now: "night !fog" }` and `when: { feels: "friendly" | "cool" }`.
 - Lines shared by everybody shouldn't name real places (a named place goes on the listener's map), claim

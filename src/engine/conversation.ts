@@ -38,7 +38,7 @@ import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Relationship } from "./types";
 import { ASK_ABOUT } from "./talk-moments";
-import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, shuffled, theirs, unheard, wording, hash, TALK_POOL } from "./talk";
+import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, repeatable, shuffled, theirs, unheard, wording, hash, TALK_POOL, tradeOffer } from "./talk";
 import { listName } from "./variety";
 import { firstPerson, voiceOf, type Voice } from "./voices";
 
@@ -220,18 +220,19 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
     first.push({ text: x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, intent: `cmd:${x.run}` });
   }
   const moments = momentPoints(s, p, npc, now);
+  // They might not like you, and still like your money.
+  const trade = tradeOffer(npc, p, now), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];
   if (attitude === "hostile") {
     // Someone this set against you isn't going to chat.
     return [...first, ...offer(npc, p, now, [
-      ...moments.filter((x) => x.intent === "pt:now:wrong"),
+      ...dealing, ...moments.filter((x) => x.intent === "pt:now:wrong"),
       { text: wording(npc, "sorry", ["I'm sorry.", "I was wrong. I'm sorry.", "I shouldn't have done it."]), intent: "sorry", weight: 70 },
       { text: core(npc, "news"), intent: "news", weight: 20 },
     ], TALK_RULES.freshCool)];
   }
   const cool = opinionOf(npc, p, now) <= TALK_POOL.cool;
-  const pool: Offer[] = [...moments];
+  const pool: Offer[] = [...dealing, ...moments];
   const add = (text: string, intent: Intent, weight: number) => { pool.push({ text, intent, weight }); };
-  if (Array.isArray(npc.attrs?.sells)) add(core(npc, "sells"), "cmd:list", 120);
   if (servicesOf(npc).length) add(core(npc, "services"), `cmd:services ${kw}`, 112);
   // What the player looks like they need.
   const needs = p.needs;
@@ -274,8 +275,10 @@ type Offer = Choice & { weight: number };
 function offer(npc: Entity, p: Entity, now: number, pool: Offer[], most: number): Choice[] {
   const seen = new Set<string>();
   const all = pool.filter((x) => !seen.has(x.intent) && !!seen.add(x.intent))
-    .map((x) => ({ ...x, asked: !COMMAND.test(x.intent) && askedOf(npc, p, x.intent, now), weight: x.weight + hash(`${npc.id}:${x.intent}`) % 16 }));
-  const news = all.filter((x) => !x.asked).sort((a, b) => b.weight - a.weight).slice(0, most);
+    .map((x) => ({ ...x, asked: !COMMAND.test(x.intent) && !repeatable(x.text) && x.intent !== "sorry" && askedOf(npc, p, x.intent, now), weight: x.weight + hash(`${npc.id}:${x.intent}`) % 16 }));
+  // Business doesn't use up the questions.
+  const business = all.filter((x) => COMMAND.test(x.intent)).sort((a, b) => b.weight - a.weight);
+  const news = [...business, ...all.filter((x) => !x.asked && !COMMAND.test(x.intent)).sort((a, b) => b.weight - a.weight).slice(0, most)];
   const when = relationship(npc, p)?.talk?.asked ?? {};
   const old = all.filter((x) => x.asked).sort((a, b) => (when[b.intent] ?? 0) - (when[a.intent] ?? 0)).slice(0, Math.max(0, TALK_RULES.maxOptions - news.length));
   return [...news, ...old].map(({ text, intent, asked }) => (asked ? { text, intent, asked } : { text, intent }));
@@ -600,10 +603,18 @@ export function partnerOf(s: AreaState, p: Entity, now: number): { npc?: Entity;
   return { npc, char, state };
 }
 
+/** Business picked from the end of a written character's replies ("Let's trade."). */
+function dealt(s: AreaState, p: Entity, state: DialogState, n: number): Run | undefined {
+  const intent = state.extras?.[n - 1 - (state.options?.length ?? 0)]?.intent;
+  if (!intent || !COMMAND.test(intent)) return undefined;
+  endDialog(s, p);
+  return { run: intent.slice(4) };
+}
+
 /** A number in a conversation. */
 export function chooseReply(s: AreaState, p: Entity, n: number, now: number): Out | Run {
   const state = p.attrs?.dialog as DialogState | undefined;
-  if (!state?.choices) return choose(s, p, CHARACTERS, n, now);
+  if (!state?.choices) return (state && partnerOf(s, p, now) && dealt(s, p, state, n)) ?? choose(s, p, CHARACTERS, n, now);
   const partner = partnerOf(s, p, now);
   if (!partner?.npc || !isAlive(p) || !isAwake(p, now)) {
     endDialog(s, p);
@@ -721,17 +732,22 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 }
 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
-function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out {
+function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
   const meaning = meaningOf(text);
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
   const n = matchingOption(s, p, c, npc, state, text);
-  if (n) return choose(s, p, CHARACTERS, n, now);
+  if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
+  const trade = meaning === "cmd:list" && npc ? tradeOffer(npc, p, now) : undefined;
+  if (trade) {
+    endDialog(s, p);
+    return { run: trade.intent.slice(4) };
+  }
   if (state.node !== c.start) {
     // Something from the start of the conversation, asked in the middle of it.
     const was = { ...state };
     showNode(s, p, c, npc, c.start, true);
     const m = matchingOption(s, p, c, npc, p.attrs!.dialog as DialogState, text);
-    if (m) return choose(s, p, CHARACTERS, m, now);
+    if (m) return dealt(s, p, p.attrs!.dialog as DialogState, m) ?? choose(s, p, CHARACTERS, m, now);
     p.attrs!.dialog = was;
   }
   const helping = meaning === "need" ? (state.options ?? []).findIndex((i) => /\b(help|need|hand|trouble|problem)\b/i.test(c.nodes[state.node]?.options[i]?.text ?? "")) : -1;
@@ -771,7 +787,7 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     if (promised) return promised.merge(reply(s, p, partner.npc!, now, undefined));
     // Close to one of the replies on offer: that one, unless it plainly means something else.
     const offered = closest(said, (partner.state.choices ?? []).map((c) => c.text));
-    if (offered !== undefined && (!meaning || /^pt:/.test(partner.state.choices![offered]!.intent))) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);
+    if (offered !== undefined && (!meaning || /^(?:pt:|cmd:trade)/.test(partner.state.choices![offered]!.intent))) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);
     return act(s, p, partner.npc!, (meaning ?? `ask:${said}`) as Intent, now, undefined, said);
   }
   // Not talking to anyone yet: a clear question is put to the person named, or the only one here.
