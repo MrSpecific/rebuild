@@ -328,9 +328,17 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
 }
 
 /** The ways out of here, for the client's direction buttons. */
-export interface ExitView { dir: Direction; to?: string; note?: string }
+export interface ExitView { dir: Direction; to?: string; note?: string; back?: true }
 export function exitsView(s: AreaState, me: Entity): ExitView[] {
-  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined }));
+  const back = wayBack(s, me);
+  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}) }));
+}
+
+/** The exit that leads where you just were, if one does: ways don't always run straight, and some only run one way. */
+function wayBack(s: AreaState, me: Entity): Exit | undefined {
+  const from = me.attrs?.cameFrom, dir = me.attrs?.backDir;
+  const ways = knownExits(s, me).filter((x) => (from ? x.to === from : x.dir === dir));
+  return ways.find((x) => x.dir === dir) ?? ways[0];
 }
 
 const EXIT_VERB: Record<NonNullable<Exit["kind"]>, [string, string]> = {
@@ -359,7 +367,7 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
   if (q) {
     if (["outside", "out", "away"].includes(q)) return byDir("out") ?? (exits.length === 1 ? exits[0]! : `There's no way out from here; try ${exitList(s, me)}.`);
     if (["inside", "in"].includes(q)) return byDir("in") ?? `There's no way in here. Exits: ${exitList(s, me)}.`;
-    if (q === "back") return byDir(me.attrs?.backDir as Direction | undefined) ?? "You're not sure which way is back.";
+    if (q === "back") return wayBack(s, me) ?? "You're not sure which way is back.";
     const d = byDir(DIRS[q]);
     if (d) return d;
     if (DIRS[q]) return `You can't go ${DIRS[q]} from here. Exits: ${exitList(s, me)}.`;
@@ -375,7 +383,7 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
     case "descend":
       return byDir("down") ?? "There's no way down here.";
     case "back": case "return":
-      return byDir(me.attrs?.backDir as Direction | undefined) ?? "You're not sure which way is back.";
+      return wayBack(s, me) ?? "You're not sure which way is back.";
   }
   return `Go where? Exits: ${exitList(s, me)}.`;
 }

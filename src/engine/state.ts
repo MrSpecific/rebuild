@@ -427,6 +427,7 @@ export class AreaState {
   receive(bundle: Entity[]): Entity | undefined {
     const [root, ...rest] = bundle;
     if (!root) return undefined;
+    if (root.player && root.loc.area && root.loc.area !== this.area.id) (root.attrs ??= {}).cameFrom = root.loc.area;
     root.loc = { area: this.area.id };
     this.add(root);
     for (const e of rest) this.add(e);

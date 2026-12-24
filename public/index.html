@@ -375,6 +375,7 @@
   .quick button.dir { color: var(--c-dir); font-weight: bold; }
   .quick button.dir small { color: var(--c-sys); font-weight: normal; }
   .quick button.dir.barred { border-style: dashed; }
+  .quick button.dir.back > .i { width: .8rem; height: .8rem; color: var(--dim); }
   .quick button:hover:not(:disabled) { border-color: var(--accent); }
   .quick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .quick button:disabled { opacity: .5; }
@@ -586,6 +587,7 @@
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.2v13.8l6-2.2 6 2.2 6-2.2V4l-6 2.2zM9 4v13.8M15 6.2V20"/></symbol>
   <symbol id="i-pack" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0 1 12 0v10.5H6zM9.5 4.8V3h5v1.8M9 14h6M9 14v3"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l-5 5 5 5M4 10h10a6 6 0 0 1 0 12h-3"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -1579,9 +1581,10 @@
     for (const x of ways) {
       const b = add(["up", "down", "in", "out"].includes(x.dir) ? x.dir[0].toUpperCase() + x.dir.slice(1) : SHORT[x.dir].toUpperCase(), x.dir, null, "dir");
       if (x.to) { const to = document.createElement("small"); to.textContent = x.to; b.append(to); }
-      b.title = `Go ${x.dir}${x.to ? ` to ${x.to}` : ""}${x.note ? ` (${x.note})` : ""}`;
+      b.title = `Go ${x.dir}${x.to ? ` to ${x.to}` : ""}${x.note ? ` (${x.note})` : ""}${x.back ? ", the way you came" : ""}`;
       b.setAttribute("aria-label", b.title);
       if (/shut|locked|barricaded|needs/.test(x.note || "")) b.classList.add("barred");
+      if (x.back) { b.classList.add("back"); b.append(iconEl("back")); }
     }
     if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; bar.appendChild(sep); }
     for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");

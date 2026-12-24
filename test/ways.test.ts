@@ -59,6 +59,15 @@ describe("ways to go are buttons", () => {
     expect(exitsView(s, a).find((x) => x.dir === "north")!.to).toBeTruthy();
   });
 
+  it("marks the way you came, by where it leads and not by its compass point", () => {
+    const { s, a } = setup("camp_square");
+    expect(exitsView(s, a).some((x) => x.back)).toBe(false);
+    const from = getArea("camp_square")!.exits.find((x) => !x.hidden && x.dir !== "south")!;
+    const arrivesFrom = (area: string) => { const bundle = s.extract(a.id); bundle[0]!.loc = { area }; bundle[0]!.attrs = { ...bundle[0]!.attrs, backDir: "south" }; return s.receive(bundle)!; };
+    expect(exitsView(s, arrivesFrom(from.to)).filter((x) => x.back).map((x) => x.dir)).toEqual([from.dir]);
+    expect(exitsView(s, arrivesFrom("somewhere_far_off")).some((x) => x.back)).toBe(false);
+  });
+
   it("keeps a button whole inside coloured text", () => {
     const text = around("sys", `next, ${t("dir", "east")} to town`);
     expect(text).toBe("⟦sys|next, ⟧⟦dir|east⟧⟦sys| to town⟧");
