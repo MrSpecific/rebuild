@@ -48,6 +48,7 @@ export const WILDLIFE: Record<string, Species> = {
   raccoon: { prints: "small hand-shaped prints", diet: "mixed", active: "night", territorial: 0.1, warning: "hisses and draws itself up" },
   wild_boar: { prints: "broad hoofprints beside churned earth", diet: "mixed", active: "twilight", herd: true, territorial: 0.35, warning: "scrapes the ground and clacks its tusks" },
   rat_swarm: { prints: "tiny prints crossed by tail marks", diet: "mixed", active: "night", territorial: 0, warning: "squeals and scatters" },
+  or_sea_lion: { prints: "broad flipper drags and a smooth belly trail in the sand", diet: "fish", active: "any", herd: true, territorial: 0.3, warning: "rears up, roaring, and swings its heavy neck" },
   beaver: {
     prints: "webbed hind footprints with a broad tail drag", diet: "grazer", active: "twilight", territorial: 0, warning: "slaps its tail and backs away",
     forage: ["turns a twig in its forepaws and strips the bark", "sniffs along the ground for a suitable branch", "gnaws steadily, pausing to listen"],
