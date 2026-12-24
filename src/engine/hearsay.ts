@@ -91,6 +91,9 @@ export function placeAt(room: string): NamedPlace | undefined {
   return index().byRoom.get(room);
 }
 
+/** Every named place in one part of the world. */
+export const regionPlaces = (region: string): NamedPlace[] => [...new Set(index().byRoom.values())].filter((p) => p.region === region);
+
 // ---------- What a player knows ----------
 
 const list = (p: Entity | undefined, key: string) => (p?.attrs?.[key] as string[] | undefined) ?? [];

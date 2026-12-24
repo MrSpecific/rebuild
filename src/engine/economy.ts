@@ -14,6 +14,7 @@
 import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { varyLine } from "./narration";
+import { skillLevel } from "./progression";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
@@ -123,14 +124,24 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   s.touch(trader);
 }
 
+/** Bartering moves prices this much a level: off what you pay, onto what you're paid. */
+export const DEAL_PER_LEVEL = 0.01;
+/** What this player's prices are multiplied by with this trader. */
+export function dealFactor(s: AreaState, trader: Entity | undefined, me: Entity | undefined, side: "buy" | "sell", now = s.now): number {
+  if (!me?.player) return 1;
+  const h = trader?.npc?.mind?.relationships?.[me.id]?.haggle;
+  const edge = skillLevel(s, me, "bartering") * DEAL_PER_LEVEL + (h && h.until > now ? h.off : 0);
+  return side === "buy" ? 1 - edge : 1 + edge;
+}
+
 /** What a fence pays for stolen goods, against what anyone else would. Below cost, so nothing can be bought to sell. */
 export const FENCE_PREMIUM = 1.5;
 
 /**
- * What one of a template costs (side "buy") or fetches (side "sell"), in value units.
+ * What one of a template costs `me` (side "buy") or fetches (side "sell"), in value units.
  * currencies.ts turns a value into dollars, scrap or rounds at local rates.
  */
-export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity): number {
+export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity): number {
   const cfg = s.config.trade;
   const base = instance?.item?.value ?? TEMPLATES[id]?.item?.value ?? 0;
   if (base <= 0) return 0;
@@ -143,7 +154,8 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
     const m = trader.npc?.mind?.mood ?? 0;
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
-  const r = (n: number) => Math.round(n * 100) / 100;
+  const deal = dealFactor(s, trader, me, side);
+  const r = (n: number) => Math.round(n * deal * 100) / 100;
   if (side === "buy") return r(base * cfg.markup * flags * scarcity * mood);
   // Fences pay over the odds for things with a history.
   if (trader?.attrs?.fence && instance?.attrs?.stolen) return r(base * cfg.buyback * FENCE_PREMIUM * flags * scarcity * (2 - mood));

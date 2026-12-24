@@ -201,6 +201,8 @@
     stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .i.sm { width: .9em; height: .9em; vertical-align: -.1em; }
   .i.lg { width: 1.6em; height: 1.6em; }
+  #status > .you { display: inline-flex; align-items: center; gap: .3rem; font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; min-height: 0; }
+  #status > .you:hover { color: var(--fg); }
   #status > span { display: inline-flex; align-items: center; gap: .3rem; }
   #status .i { color: var(--dim); }
   #status .hp .i { color: var(--c-dmg); } #status .food .i { color: var(--c-item); }
@@ -447,7 +449,7 @@
     /* The status line becomes one swipeable strip with short labels. */
     header #status { flex-wrap: nowrap; overflow-x: auto; gap: .8rem; font-size: .8rem; scrollbar-width: none; padding-bottom: .1rem; }
     header #status::-webkit-scrollbar { display: none; }
-    #status > span { flex: none; order: 5; }
+    #status > span, #status > .you { flex: none; order: 5; }
     #status > .hp, #status > .food, #status > .water, #status > .energy { order: 1; }
     #status > .down { order: 0; }
     #status > .money { order: 2; }
@@ -862,7 +864,7 @@
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
-      `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><span title="Level">${icon("star")}Lv ${s.level}</span>` +
+      `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button>` +
       (s.downMinutes ? `<span class="down">${icon("skull")}UNCONSCIOUS ~${s.downMinutes} min</span>` : "") +
       bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp", recovering.has("hp")) + bar("Food", s.hunger, 100, true, "food", "food") +
       bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy", recovering.has("energy")) +
@@ -1130,6 +1132,7 @@
   }
   $("combatTarget").addEventListener("change", (e) => selectCombatTarget(e.target.value));
   $("combatTarget").addEventListener("blur", renderActions);
+  $("status").addEventListener("click", (e) => { if (e.target.closest(".you")) send("inspect self"); });
   $("nextTarget").addEventListener("click", () => {
     if (actionControls?.blocked(false)) return;
     const target = actionControls?.next();

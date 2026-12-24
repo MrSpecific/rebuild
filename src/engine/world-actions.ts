@@ -54,11 +54,11 @@ export function petAnimal(s: AreaState, me: Entity, animal: Entity, now: number,
   const mind = ensureMind(s, animal, now), personality = profileOf(animal).personality;
   const friendly = attitudeOf(animal, me) === "friendly";
   const angry = refusingGifts(animal, me, now) || !!animal.attrs.target;
-  const chance = clamp(0.4 + skillBonus(s, me, "survival") * 0.05 + personality.sociability * 0.25
+  const chance = clamp(0.4 + skillBonus(s, me, "animals") * 0.05 + personality.sociability * 0.25
     + mind.mood / 400 - mind.fear / 200 - (animal.npc!.temper === "aggressive" ? 0.2 : 0), 0.08, 0.9);
   const accepts = !angry && (friendly || s.rng.next() < chance);
   rememberPet(s, animal, me, now, accepts);
-  if (!friendly) practice(s, me, "survival", now, out, accepts);
+  if (!friendly) practice(s, me, "animals", now, out, accepts);
   if (accepts) {
     mind.fear = Math.max(0, mind.fear - 15);
     const response = varyLine(s, me, "pet:accepted", ["relaxes under your hand", "leans into the gentle touch", "sniffs your hand and lets you stroke it"]);

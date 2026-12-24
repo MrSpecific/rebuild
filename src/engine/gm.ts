@@ -35,7 +35,8 @@ import { retell } from "./word";
 import { addStatus } from "./statuses";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
-export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing"];
+export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing",
+  "archery", "building", "mechanics", "animals", "hacking", "bartering", "persuasion", "coercion"];
 
 /** Effects that can stand alone or sit inside a roll's outcome. */
 export type GmSimpleEffect =

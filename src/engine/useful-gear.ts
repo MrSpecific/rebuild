@@ -54,6 +54,10 @@ export const USEFUL_GEAR: Record<string, Template> = {
   charcoal_tablets: thing("a tin of activated charcoal", ["activated charcoal", "charcoal tablets", "antidote"], "Black tablets that turn your teeth black too. For when something you ate is winning.", 0.1, 14, uses(4, 0.04, ["antidote"])),
   first_aid_kit: thing("a first aid kit", ["first aid kit", "aid kit", "medkit"], "A red zip pouch: gauze, tape, proper scissors, and a folded card of instructions gone soft with reading.", 0.8, 32, uses(5, 0.2, ["medical:3"], { heals: "2d6+3" })),
 
+  // ---------- Electronics ----------
+  laptop: thing("a scuffed laptop", ["laptop", "notebook computer"], "Stickers from places that aren't there any more, one hinge held with tape. It wants a password.", 1.6, 34, tool(["interface"])),
+  data_stick: thing("a data stick", ["data stick", "memory stick", "stick"], "A thumb-sized slab of plastic with somebody's whole working life on it. Collectors pay for these.", 0.02, 16, tool(["data"])),
+
   // ---------- Things to wear ----------
   sun_hat: thing("a wide-brimmed hat", ["wide-brimmed hat", "sun hat", "hat"], "Straw, with a brim you could shelter a cat under.", 0.2, 9, { wearable: { slot: "head", carry: 0 }, attrs: { shade: 0.6 } }),
   respirator: thing("a rubber respirator", ["respirator", "gas mask"], "Twin filters and a perished strap. Everyone sounds like bad news through it.", 0.6, 26, { wearable: { slot: "neck", carry: 0 }, attrs: { filtersAir: true } }),

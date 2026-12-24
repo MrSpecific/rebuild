@@ -124,7 +124,7 @@ export function pickable(s: AreaState, mark: Entity): Entity[] {
 }
 
 /** Now and then there's something new in people's pockets. */
-function fillPockets(s: AreaState, npc: Entity, now: number): void {
+export function fillPockets(s: AreaState, npc: Entity, now: number): void {
   const at = npc.attrs?.pocketsAt as number | undefined;
   if (at !== undefined && now - at < THEFT.pocketHours * HOUR) return;
   (npc.attrs ??= {}).pocketsAt = now;
@@ -326,7 +326,9 @@ export function distract(s: AreaState, me: Entity, mark: Entity, now: number): O
   s.touch(me);
   reveal(s, me);
   const out = new Out();
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) < 7 + mod(mark.stats?.wits ?? 10) + wariness(mark, now)) {
+  const held = s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillLevel(s, me, "persuasion") >= 7 + mod(mark.stats?.wits ?? 10) + wariness(mark, now);
+  practice(s, me, "persuasion", now, out, held);
+  if (!held) {
     return out.to(me.id, `${capitalize(mark.name)} ${varyLine(s, mark, "distract-no", ["nods along, and keeps looking past you.", "says, \"Uh-huh,\" and goes on watching everything."])}`)
       .room(`${me.name} tries to get ${mark.name} talking.`, me.id);
   }

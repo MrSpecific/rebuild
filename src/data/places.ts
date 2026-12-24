@@ -524,6 +524,7 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
       { name: "the gurneys", keywords: ["gurneys", "gurney", "corridor", "tags"], desc: "Gurneys end to end down the corridor, some still strapped closed. Triage tags in four colours litter the floor." },
       { name: "the quarantine notices", keywords: ["notices", "notice", "quarantine"], desc: "Layer upon layer of printed notices.", read: "The top one: ALL NON-CRITICAL PATIENTS TO BE TRANSFERRED. Under it, in pen: we stayed." },
       { name: "the supply closets", keywords: ["closets", "closet", "cage", "pharmacy", "shelves"], desc: "Most hang open and empty. Not all." },
+      { name: "the nurses' station computer", keywords: ["computer", "terminal", "station", "nurses"], desc: "A squat grey computer behind the nurses' station, its screen dead, its keyboard full of dust." },
     ],
     finds: { easy: ["rag", "paper"], medium: ["bandage", "medicinal_herbs"], hard: ["bandage", "flashlight"] },
   },
@@ -543,12 +544,14 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
     scenery: [
       { name: "the lockers", keywords: ["lockers", "hallways", "desks", "cots"], desc: "Rows of lockers, most forced open, and desks dragged into the gym to hold up cots." },
       { name: "the drawings", keywords: ["drawings", "pictures", "walls", "playground"], desc: "Children's drawings curling on the walls, sun-bleached to ghosts." },
+      { name: "the computer lab", keywords: ["computer lab", "computers", "computer", "lab"], desc: "Two rows of beige computers under plastic dust covers, waiting for a class." },
     ],
   },
   police: {
     scenery: [
       { name: "the armory", keywords: ["armory", "armoury", "cells", "door"], desc: "The armory door hangs off one hinge; the racks inside are bare. The holding cells at the back stand open." },
       { name: "the riot shields", keywords: ["shields", "files", "sandbags", "radio", "desk"], desc: "Scorched riot shields, sandbags, paper files, and a smashed radio on the desk." },
+      { name: "the dispatch computer", keywords: ["dispatch", "computer", "terminal"], desc: "The dispatcher's computer, a headset still hung over the dark screen." },
     ],
   },
   fire_station: {
@@ -568,6 +571,7 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
     scenery: [
       { name: "the shelves", keywords: ["shelves", "books", "returns", "tables"], desc: "Shelves still mostly full, and tables pushed together under the windows." },
       { name: "the map board", keywords: ["maps", "map", "board"], desc: "Maps of the old city pinned to a board, annotated in pencil with what's safe and what isn't." },
+      { name: "the catalogue terminal", keywords: ["terminal", "computer", "catalogue"], desc: "A terminal for looking up books, on a stand by the door. Dead, like the rest, for want of a plug." },
     ],
   },
   restaurant: { scenery: [{ name: "the kitchen", keywords: ["kitchen", "booths", "counter", "cooler", "bar", "menus", "list", "sign", "chairs", "grease"], desc: "Slashed booths, a scarred counter, an empty walk-in cooler, old grease on every surface, and water-stained menus with a price list nobody can pay." }] },
@@ -611,6 +615,7 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
     scenery: [
       { name: "the train", keywords: ["train", "carriages", "platforms", "canopy", "rails"], desc: "A train stopped at the platform, its carriages a warren of curtains and cookfires." },
       { name: "the departure boards", keywords: ["boards", "board", "pillar", "graffiti", "hall"], desc: "Dead departure boards, and graffiti on a pillar marking which lines are clear." },
+      { name: "the ticket machine", keywords: ["ticket machine", "machine", "tickets"], desc: "A ticket machine with a cracked touchscreen. It still has its cash box, going by the scratches around the lock." },
     ],
   },
   bridge: {
@@ -625,7 +630,7 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
   industrial: {
     scenery: [{ name: "the containers", keywords: ["containers", "warehouses", "forklifts", "machinery", "fences", "doors"], desc: "Rusting shipping containers, silent machinery and warehouses with their doors rolled half open." }],
   },
-  substation: { scenery: [{ name: "the transformers", keywords: ["transformers", "fence", "signs", "copper"], desc: "Squat transformers behind a fence of faded DANGER signs. There's copper in there." }] },
+  substation: { scenery: [{ name: "the transformers", keywords: ["transformers", "fence", "signs", "copper"], desc: "Squat transformers behind a fence of faded DANGER signs. There's copper in there." }, { name: "the control panel", keywords: ["control panel", "panel", "switches"], desc: "A steel cabinet of switches and a little dark screen, behind a door somebody has already jimmied." }] },
   zoo: {
     scenery: [
       { name: "the enclosures", keywords: ["enclosures", "enclosure", "cages", "cage", "gates"], desc: "Open gates, empty moats, and a bear grotto you'd rather not look into for long." },
@@ -657,7 +662,7 @@ const EXTRAS: Record<string, Pick<Profile, "scenery" | "views" | "finds">> = {
     finds: { easy: ["rope", "scrap", "murky_water"], medium: ["fishing_line", "tarp", "oil_can"], hard: ["fuel_can"] },
   },
   stadium: { scenery: [{ name: "the stands", keywords: ["stands", "seats", "pitch", "concourse", "cots", "crates", "banners", "gates"], desc: "Tiers of empty seats, and on the concourse, the cots and crates of an old evacuation centre." }] },
-  mall: { scenery: [{ name: "the shops", keywords: ["shops", "kiosks", "escalators", "fountain", "skylights", "stores"], desc: "Shuttered shops, frozen escalators and a dry fountain full of coins nobody wants." }] },
+  mall: { scenery: [{ name: "the shops", keywords: ["shops", "kiosks", "escalators", "fountain", "skylights", "stores"], desc: "Shuttered shops, frozen escalators and a dry fountain full of coins nobody wants." }, { name: "the security cameras", keywords: ["security cameras", "cameras", "monitors"], desc: "A row of cameras under the ceiling, and behind a half-open door, the screens they used to feed." }] },
   university: { scenery: [{ name: "the chalkboards", keywords: ["chalkboards", "chalkboard", "halls", "labs", "quad", "libraries"], desc: "Lecture halls with half-finished equations on the boards, and labs stripped bare." }] },
   theatre: { scenery: [{ name: "the stage", keywords: ["stage", "curtain", "seats", "balconies", "pit", "rooms"], desc: "Velvet seats, peeling gilt and a stage curtain still raised on nothing." }] },
   ferry_terminal: { scenery: [{ name: "the ticket window", keywords: ["window", "ramp", "chairs", "booth", "ferries"], desc: "A ticket window turned toll booth, and a ramp down to the water where small boats tie up." }] },

@@ -984,7 +984,7 @@ function stripWorks(a: Act): Out {
   if (!tool) return tell(a, "Bolts, clips, seized screws. Your bare hands aren't going to do it.");
   if (!effort(a, AFFORDANCES.workEnergy * 2)) return a.out;
   wear(a.s, a.me, tool, a.out);
-  if (!check(a, "wits", "crafting", 10)) return tell(a, "You get one screw out. It was the only thing holding the panel you were holding.");
+  if (!check(a, "wits", "mechanics", 10)) return tell(a, "You get one screw out. It was the only thing holding the panel you were holding.");
   trace(a, "stripped", AFFORDANCES.strippedDays * 24, { look: "It's been stripped: panels off, wires cut short." });
   tell(a, "Panels off, guts out. You sort the useful bits from the rest.");
   room(a, `${a.me.name} takes ${a.the} to pieces.`);

@@ -29,7 +29,7 @@ export const DISCOVERIES = {
 export const BOOKS: { name: string; words: string[]; skill: Skill; text: string }[] = [
   { name: "a field guide", words: ["guide", "field guide"], skill: "survival", text: "Half the plates are cut out. Somebody has pencilled ATE THIS. FINE. beside a mushroom, and beside another, in different handwriting, HE WAS NOT." },
   { name: "a scouting manual", words: ["manual", "scouting"], skill: "survival", text: "How to find north by a tree. How to find a tree." },
-  { name: "a car repair manual", words: ["manual", "repair manual"], skill: "crafting", text: "For a car nobody makes. The chapter on patience turns out to be about gaskets." },
+  { name: "a car repair manual", words: ["manual", "repair manual"], skill: "mechanics", text: "For a car nobody makes. The chapter on patience turns out to be about gaskets." },
   { name: "a book of knots", words: ["knots"], skill: "crafting", text: "There's a bit of string still tied through the spine, for practice." },
   { name: "a detective novel", words: ["novel", "detective"], skill: "perception", text: "The last page is torn out. You go back over the clues, and this time you see it." },
   { name: "a birdwatcher's diary", words: ["diary", "birdwatcher"], skill: "perception", text: "Fourteen years of the same window. The entries get better and better." },

@@ -235,11 +235,12 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let rangedPenalty = ranged && band !== "close" ? -conditions(state, now).shot : 0;
   if (ranged && !roofed(state) && state.weather?.condition === "storm") rangedPenalty += cfg.weather.stormRangedPenalty;
 
+  const skill = !ranged ? "melee" : traits.draw ? "archery" : "marksmanship";
   const d20 = state.rng.die(20);
   const surprise = concealed(state, attacker, now) && !canSee(state, target, attacker, now) ? cfg.stealth.surpriseBonus : 0;
   reveal(state, attacker);
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
-    + skillBonus(state, attacker, ranged ? "marksmanship" : "melee") + surprise
+    + skillBonus(state, attacker, skill) + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
     + rangeMod + (style === "shoot" ? upkeepAccuracy(item) : 0) - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
   const def = defenseOf(state, target, now) + (tCover?.defense ?? 0);
@@ -247,7 +248,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
   if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
   if (isAwake(target, now) && !target.conditions?.bound && target.npc?.owner !== attacker.name) {
-    practice(state, attacker, ranged ? "marksmanship" : "melee", now, out, hit);
+    practice(state, attacker, skill, now, out, hit);
     practice(state, target, "athletics", now, out, !hit);
   }
 

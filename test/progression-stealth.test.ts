@@ -82,12 +82,14 @@ describe("use-based skills and stat growth", () => {
     run("find knife", NOW + MINUTE); expect(skillXp(s, a, "survival")).toBe(3);
     run("north", NOW + MINUTE); expect(skillXp(s, a, "athletics")).toBe(3);
     expect(text(run("skills"))).toContain("Survival: 0/10 (3/10");
-    expect(text(run("stats"))).toContain("WITS 3");
+    expect(a.statPractice?.wits).toBe(3);
+    expect(text(run("stats"))).not.toMatch(/STR|WITS/);
   });
 
   it("applies cooking bonuses to every serving and preserves practice across transfers", () => {
     const { s, a, run, level } = setup();
     level(a, "cooking", 10);
+    s.rng = scripted([20]); // No extra serving this time.
     s.give(a, "potato", NOW);
     run("cook bean stew");
     const meals = s.held(a.id).filter((e) => e.template === "bean_stew");

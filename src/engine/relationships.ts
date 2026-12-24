@@ -110,7 +110,7 @@ function deedKindFor(victim: Entity, wasHostile: boolean): DeedKind | undefined 
 }
 
 /** Everyone awake here sees it, and judges it by their own code; the victim's friends take it personally. */
-function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
+export function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
   for (const w of s.here()) {
     if (w.kind !== "npc" || !w.npc || w.id === victim.id || !isAwake(w, now) || (w.stats && w.stats.hp <= 0) || w.attrs?.target === doer.id) continue;
     const code = moralsOf(w);

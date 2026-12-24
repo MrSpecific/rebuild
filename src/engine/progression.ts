@@ -7,18 +7,32 @@ import type { Ability, Entity, Skill } from "./types";
 
 export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }> = {
   melee: { name: "Melee", stat: "str", use: "Close combat; improves attack accuracy." },
-  marksmanship: { name: "Marksmanship", stat: "agi", use: "Shooting and throwing; improves ranged accuracy." },
+  marksmanship: { name: "Marksmanship", stat: "agi", use: "Guns and throwing; improves ranged accuracy." },
   athletics: { name: "Athletics", stat: "end", use: "Travel, fleeing and rushing; improves defense and escape rolls." },
   survival: { name: "Survival", stat: "wits", use: "Searching, tracking, fishing, butchering and approaching animals; improves searches, tracking and gentle animal contact." },
   crafting: { name: "Crafting", stat: "str", use: "Making equipment; improves the durability of crafted gear." },
   cooking: { name: "Cooking", stat: "wits", use: "Cooking and brewing; improves the food and energy in your results." },
-  medicine: { name: "Medicine", stat: "wits", use: "Treating injuries; improves bandage healing." },
+  medicine: { name: "First Aid", stat: "wits", use: "Bandaging, reviving and nursing people through sickness." },
   stealth: { name: "Stealth", stat: "agi", use: "Hiding and sneaking past observers; improves concealment." },
   sleight: { name: "Sleight of Hand", stat: "agi", use: "Picking pockets and lifting things unnoticed." },
   lockpicking: { name: "Lockpicking", stat: "agi", use: "Opening locks quietly with picks." },
   perception: { name: "Perception", stat: "wits", use: "Scanning and observing; improves visual detection and noticing useful items." },
   hearing: { name: "Hearing", stat: "wits", use: "Listening for concealed people; improves detection by sound." },
+  archery: { name: "Archery", stat: "agi", use: "Shooting with bows and crossbows." },
+  building: { name: "Building", stat: "str", use: "Putting up barricades, doors and shelters; they stand up to more." },
+  mechanics: { name: "Mechanics", stat: "wits", use: "Repairs, weapon care and stripping machines for parts." },
+  animals: { name: "Animal Handling", stat: "wits", use: "Gentling and taming animals." },
+  hacking: { name: "Hacking", stat: "wits", use: "Getting old machines and computers to talk." },
+  bartering: { name: "Bartering", stat: "wits", use: "Better prices, both ways, and haggling." },
+  persuasion: { name: "Persuasion", stat: "wits", use: "Calming people down and holding their attention." },
+  coercion: { name: "Coercion", stat: "str", use: "Frightening people into giving way." },
 };
+
+/**
+ * Skills that used to be part of a broader one. Until it's practised itself, one of these starts from
+ * half of what the broader skill has (all of it for NPCs, whose templates were written before the split).
+ */
+const PART_OF: Partial<Record<Skill, Skill>> = { archery: "marksmanship", building: "crafting", mechanics: "crafting", animals: "survival" };
 const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
 
 /** Defaults also apply to saved NPCs that predate skills; an explicit component overrides them. */
@@ -28,13 +42,18 @@ function npcDefault(e: Entity, skill: Skill): number {
   if (skill === "perception") return role === "guard" ? 5 : role === "raider" || role === "prey" ? 3 : 1;
   if (skill === "hearing") return role === "predator" ? 6 : role === "prey" ? 4 : role === "guard" ? 3 : 1;
   if (skill === "stealth") return role === "predator" ? 4 : role === "raider" ? 2 : 0;
+  if (skill === "bartering") return role === "trader" ? 4 : 0;
   return 0;
 }
 export function skillThreshold(s: AreaState, level: number): number {
   return s.config.progression.skillXpStep * level * (level + 1) / 2;
 }
 export function skillXp(s: AreaState, e: Entity, skill: Skill): number {
-  return e.skills?.[skill]?.xp ?? TEMPLATES[e.template ?? ""]?.skills?.[skill]?.xp ?? skillThreshold(s, npcDefault(e, skill));
+  const own = e.skills?.[skill]?.xp ?? TEMPLATES[e.template ?? ""]?.skills?.[skill]?.xp;
+  if (own !== undefined) return own;
+  const whole = PART_OF[skill];
+  if (whole) return e.npc ? skillXp(s, e, whole) : Math.floor(skillXp(s, e, whole) / 2);
+  return skillThreshold(s, npcDefault(e, skill));
 }
 export function skillLevel(s: AreaState, e: Entity, skill: Skill): number {
   const xp = skillXp(s, e, skill);
@@ -97,11 +116,18 @@ export function practice(s: AreaState, e: Entity, skill: Skill, now: number, out
   s.touch(e);
 }
 
+/** What you've worked at, best first, then what you haven't. */
 export function skillsText(s: AreaState, e: Entity): string {
-  return Object.entries(SKILLS).map(([key, def]) => {
-    const skill = key as Skill, level = skillLevel(s, e, skill), capped = level >= s.config.progression.skillCap;
-    return `${def.name}: ${level}/${s.config.progression.skillCap}${capped ? " (mastered)" : ` (${skillXp(s, e, skill) - skillThreshold(s, level)}/${skillThreshold(s, level + 1) - skillThreshold(s, level)} practice to next)`} — ${def.use} Trains ${def.stat.toUpperCase()}.`;
-  }).join("\n");
+  const cap = s.config.progression.skillCap;
+  const all = (Object.keys(SKILLS) as Skill[]).map((skill) => ({ skill, xp: skillXp(s, e, skill), level: skillLevel(s, e, skill) }));
+  const worked = all.filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp);
+  const fresh = all.filter((x) => x.xp <= 0).map((x) => SKILLS[x.skill].name);
+  const st = e.stats;
+  return [
+    ...worked.map(({ skill, xp, level }) => `${SKILLS[skill].name}: ${level}/${cap}${level >= cap ? " (mastered)" : ` (${xp - skillThreshold(s, level)}/${skillThreshold(s, level + 1) - skillThreshold(s, level)} to next)`}`),
+    ...(fresh.length ? [`${worked.length ? "Not yet tried" : "Nothing practised yet"}: ${fresh.join(", ")}.`] : []),
+    ...(st ? [`STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`] : []),
+  ].join("\n");
 }
 
 export function improveMade(s: AreaState, maker: Entity, item: Entity, skill: "cooking" | "crafting"): void {

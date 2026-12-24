@@ -46,8 +46,8 @@ describe("gentle animal contact", () => {
     expect(relationship(dog, me)?.memories.at(-1)?.kind).toBe("pet");
     expect(attacks(npcTurn(s, dog, NOW, NOW))).toEqual([]); expect(dog.attrs?.target).toBeUndefined();
     const other = newPlayer(s, "Bo", NOW); expect(attitudeOf(dog, other)).toBe("hostile");
-    const xp = me.skills!.survival!.xp, memories = relationship(dog, me)!.memories.length;
-    run("stroke dog"); expect(me.skills!.survival!.xp).toBe(xp); expect(relationship(dog, me)!.memories).toHaveLength(memories);
+    const xp = me.skills!.animals!.xp, memories = relationship(dog, me)!.memories.length;
+    run("stroke dog"); expect(me.skills!.animals!.xp).toBe(xp); expect(relationship(dog, me)!.memories).toHaveLength(memories);
     const loaded = reload(s);
     expect(attitudeOf(loaded.get(dog.id)!, loaded.get(me.id)!)).toBe("friendly");
     expect(loaded.get(dog.id)!.attrs!.pettedAt).toBe(NOW);
@@ -82,10 +82,10 @@ describe("gentle animal contact", () => {
     expect(relationship(dog, me)!.opinion).toBeLessThan(0);
   });
 
-  it("survival skill improves a wary animal's acceptance chance", () => {
+  it("a way with animals improves a wary animal's acceptance chance", () => {
     for (const skilled of [false, true]) {
       const { s, me, spawn, run } = setup(); const dog = spawn("feral_dog");
-      if (skilled) me.skills = { survival: { xp: skillThreshold(s, 10) } };
+      if (skilled) me.skills = { animals: { xp: skillThreshold(s, 10) } };
       s.rng = rng([0.4, 0.99]); const result = run("pet dog");
       expect(text(result).includes("It now trusts you")).toBe(skilled);
     }

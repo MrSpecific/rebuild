@@ -163,6 +163,11 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "A blackened skin around a soft, steaming middle. Simple campfire food.",
     item: { weight: 0.3, value: 3 }, food: { nutrition: 30, water: 5, energy: 10 },
   },
+  improvised_stew: {
+    kind: "item", name: "a bowl of stew", keywords: ["stew", "bowl of stew", "food"],
+    desc: "Whatever there was, cooked until it agreed with itself.",
+    item: { weight: 0.6, value: 6 }, food: { nutrition: 30, water: 10, energy: 12 },
+  },
   bean_stew: {
     kind: "item", name: "a bowl of bean stew", keywords: ["bean stew", "stew", "food"],
     desc: "Beans and tender potato in a thick broth. A small tin stretched into a proper shared meal.",
