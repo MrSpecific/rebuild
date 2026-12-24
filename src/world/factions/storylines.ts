@@ -12,7 +12,7 @@ const DAY = 24;
 
 type Work = Pick<SceneryAction, "verbs" | "label" | "text" | "room" | "repeatText">;
 /** A turn of work anyone can do every few hours toward one side. */
-const work = (track: string, w: Work, energy = 10, xp = 6): SceneryAction => ({ ...w, energy, once: "player", every: 5, xp, aid: { track, points: 1 } });
+export const work = (track: string, w: Work, energy = 10, xp = 6): SceneryAction => ({ ...w, energy, once: "player", every: 5, xp, aid: { track, points: 1 } });
 
 const FOOD = { canned_food: 2, canned_soup: 2, canned_lentils: 2, canned_chickpeas: 2, grain: 3, potato: 1, corn: 1, fish: 1, ration_pack: 2 };
 const PAPER = { paper: 2, marker: 2, book: 1, battery_cells: 2, ration_pack: 2 };

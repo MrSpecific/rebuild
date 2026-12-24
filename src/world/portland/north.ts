@@ -138,7 +138,7 @@ export const NORTH: AreaDef[] = [
     ],
     tags: ["water", "loot:scrap", "loot:tools", "loot:fuel", "dangerous"],
     scenery: [
-      { name: "the cranes", keywords: ["cranes", "crane", "gantry"], desc: "Red gantry cranes over the docks, one with its hook still holding a steel plate in mid-air." },
+      { name: "the cranes", keywords: ["cranes", "gantry"], desc: "Red gantry cranes over the docks, one with its hook still holding a steel plate in mid-air." },
       { name: "the steel sheds", keywords: ["sheds", "shed", "steel", "plates"], desc: "Long sheds full of steel plate and pipe. Most of it is too heavy to carry; some isn't." },
     ],
     views: { view: "The river and the rail yards, and the bluff rising behind them." },

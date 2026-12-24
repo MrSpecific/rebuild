@@ -19,9 +19,9 @@ const COMMON = [
   "say hello", "shout hello", "whisper", "mail", "follow", "group", "flee", "up", "xyzzy",
 ];
 
-export function playtest(): string[] {
+export function playtest(part = 0, parts = 1): string[] {
   const problems: string[] = [];
-  for (const def of allAreas()) {
+  for (const def of allAreas().filter((_, i) => i % parts === part)) {
     const cmds = [...COMMON];
     const sceneryCommands = new Set<string>();
     for (const sc of def.scenery ?? []) {

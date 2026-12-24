@@ -537,6 +537,19 @@ everyone down, then calls them up; it can end in a flood of false cards, a gener
 order), and The Column, in the Heartland (a Mexican relief column, a hungry road, and a depot full of fuel; it can feed the road, stand off, go home or be turned back). `PlotDef.sides`
 says whose side each track is on. Every ending helps somebody and costs somebody.
 
+Four more, each about one faction finding out what it means by what it says, are in `src/world/factions/arcs.ts`, and the
+six people and four jobs that came with them are in `neighbours.ts`:
+
+| Plot | Where | What decides it |
+|---|---|---|
+| Thirty-Two | the Redoubt | forty sick people at the gate: build cabins and nurse them, or string wire and hunt for whoever fed them |
+| The Long Meeting | the Commons | the seventeen-year-old who burned the kitchen has come back: rebuild beside him, vote him out, or split in two |
+| The Six O'Clock Train | the shipyard | a railway before the frost at fourteen hours a shift, or a slow one; after the accident, the truth or a culprit |
+| Nine O'Clock | Kelley Point | an order comes at last: trade eleven deserters for vaccine, row them over the river, or find out who sent it |
+
+Words that are commands in their own right (look, write, ask, help) mustn't be an action's `verbs`: the thing would answer
+to them in place of the command.
+
 In the Gorge, The Ninth Gate (`src/world/gorge/storyline.ts`): a cracked gate in Bonneville Dam. People either
 brace it and keep the lights, or let the lake down and are safe in the dark. If nobody does either, it breaks.
 

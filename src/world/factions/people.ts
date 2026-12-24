@@ -11,8 +11,8 @@ const stats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, ma
 const RIFLES = { chance: 0.75, guns: ["ruger_mini14", "ruger_american"], rounds: [5, 12] as [number, number] };
 
 type Npc = NonNullable<Template["npc"]>;
-const body = (name: string, keywords: string[], desc: string, st: ReturnType<typeof stats>, npc: Npc, more: Partial<Template> = {}): Template =>
-  ({ kind: "npc", name, keywords, desc, stats: st, npc, ...more });
+export const npc = (name: string, keywords: string[], desc: string, st: ReturnType<typeof stats>, is: Npc, more: Partial<Template> = {}): Template =>
+  ({ kind: "npc", name, keywords, desc, stats: st, npc: is, ...more });
 
 export const FACTION_TEMPLATES: Record<string, Template> = {
   // ---------------- Things ----------------
@@ -28,38 +28,38 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
   },
 
   // ---------------- The Continuity ----------------
-  cont_regular: body("a Continuity soldier", ["continuity", "soldier", "regular", "guard"],
+  cont_regular: npc("a Continuity soldier", ["continuity", "soldier", "regular", "guard"],
     "A pressed uniform, three sizes of mend in it, and boots you could shave in. A name tape, a flag, and a face that hasn't been asked a question in a long time.",
     stats(18, 13, 11, 13, 10),
     { temper: "defensive", role: "guard", moralCode: "honorable", attack: { damage: "1d8", verb: "drives a rifle butt into", styles: ["bash"] },
       talk: ["\"Card? No? Then it's sunrise to noon, same as everybody.\"", "\"My oath hasn't got an end date on it. I looked.\"", "\"Two meals and a cot, and my kids learn to read. You tell me where else.\"", "\"We don't take anybody who won't be better off. That's what they tell us.\""],
       loot: ["ration_pack", "bandage"] },
     { wear: "ballistic_vest", sidearm: RIFLES, inventory: ["ration_pack"], attrs: { faction: "continuity", weight: 80 } }),
-  cont_family: body("a soldier's family", ["family", "families", "parent", "kids"],
+  cont_family: npc("a soldier's family", ["family", "families", "parent", "kids"],
     "A tired parent with a child on one hip and another holding on behind. They have clean collars. They look at the hangar door each time it opens.",
     stats(8, 9, 10, 9, 11),
     { temper: "passive", role: "survivor", moralCode: "peaceful", threatResponse: "flee",
       talk: ["\"We're not supposed to say it's cold. So I'll say it's bracing.\"", "\"He writes the letters. For the ones who don't come back. He asks me if they sound real.\"", "\"Out there my eldest had a cough for a year. In here it was gone in a week. I don't ask about the fence.\""] },
     { attrs: { faction: "continuity", weight: 60 } }),
-  cont_clerk: body("the registrar", ["registrar", "clerk"],
+  cont_clerk: npc("the registrar", ["registrar", "clerk"],
     "Sleeve garters, two pairs of glasses, and ink to the second knuckle. They look up at every person as if this might be the one who fills it in properly.",
     stats(9, 8, 10, 9, 14),
     { temper: "passive", role: "survivor", moralCode: "honorable", roams: false,
       talk: ["\"Name, date of birth, trade, next of kin. Leave the last one if you need to. People do.\"", "\"Forty-one thousand, two hundred and six. That's everyone I've written down who was alive when I did it.\""] },
     { attrs: { faction: "continuity", quests: ["fac_blank_cards"], weight: 65 } }),
-  cont_quartermaster: body("the quartermaster", ["quartermaster", "stores"],
+  cont_quartermaster: npc("the quartermaster", ["quartermaster", "stores"],
     "Shirtsleeves, reading glasses on a cord, a ring of keys and a pencil worn to a stub. They have the permanent wince of somebody doing subtraction.",
     stats(13, 11, 9, 11, 14),
     { temper: "defensive", role: "trader", moralCode: "honorable", roams: false,
       talk: ["\"I can tell you what's in there to the gram. I can tell you who isn't getting it, too, by name. That's the job.\"", "\"Everything's for somebody. That's what a store is.\""] },
     { attrs: { faction: "continuity", quests: ["fac_cold_box"], weight: 75, sells: ["ration_pack", "canned_soup", "water_bottle", "bandage", "first_aid_kit", "wool_blanket", "sleeping_bag", "canteen", "battery_cells", "led_flashlight", "ammo_556", "ammo_9mm", "military_rucksack", "ballistic_vest"] } }),
-  cont_administrator: body("Administrator Voss", ["administrator", "voss"],
+  cont_administrator: npc("Administrator Voss", ["administrator", "voss"],
     "A small neat person in a suit that's been turned at the cuffs. A flag pin. The hand that isn't writing is holding on to the edge of the desk.",
     stats(11, 8, 9, 10, 16),
     { temper: "passive", role: "survivor", moralCode: "honorable", roams: false,
       talk: ["\"History will be very hard on me. I'm trying to make sure there's somebody left to write it.\"", "\"I was fourth deputy for grants. There were nineteen people ahead of me. I kept waiting for one of them to come in.\""] },
     { attrs: { faction: "continuity", weight: 62 } }),
-  cont_warrant: body("the warrant officer", ["warrant officer", "warrant", "officer"],
+  cont_warrant: npc("the warrant officer", ["warrant officer", "warrant", "officer"],
     "Grey crew cut, slippers with a uniform, a mug that says WORLD'S OKAYEST GRANDPARENT. They've been in charge of Depot Nine for two years, and have beaten themselves at chess about six hundred times.",
     stats(15, 12, 9, 12, 14),
     { temper: "defensive", role: "guard", moralCode: "honorable", roams: false, attack: { damage: "1d6", verb: "swings a ledger at", styles: ["bash"] },
@@ -67,19 +67,19 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     { attrs: { faction: "continuity", weight: 85 } }),
 
   // ---------------- The Canadians ----------------
-  can_sailor: body("a Canadian sailor", ["canadian", "sailor", "guard"],
+  can_sailor: npc("a Canadian sailor", ["canadian", "sailor", "guard"],
     "Blue coveralls, a red leaf at the shoulder, a wool hat somebody knitted, and a rifle slung so far round the back it'd take a week to reach.",
     stats(16, 12, 12, 12, 11),
     { temper: "defensive", role: "guard", moralCode: "peaceful", attack: { damage: "1d6", verb: "shoves a rifle stock at", styles: ["bash"] },
       talk: ["\"If you've got a weapon, could you pop it on a peg? Thanks. It's not you. It's everybody.\"", "\"We can't get involved. I say it in my sleep. My bunkmate's asked me to stop.\"", "\"Two years, seven months. It was meant to be six weeks. My cat'll have a new family.\""] },
     { sidearm: { chance: 0.6, guns: ["ruger_american"], rounds: [5, 10] as [number, number] }, attrs: { faction: "canada", weight: 75 } }),
-  can_surgeon: body("the ship's surgeon", ["surgeon", "doctor", "medic"],
+  can_surgeon: npc("the ship's surgeon", ["surgeon", "doctor", "medic"],
     "Rolled sleeves, a paper hat, clogs. They're holding a clipboard in their teeth so as to have both hands for somebody else's elbow.",
     stats(12, 10, 13, 11, 16),
     { temper: "passive", role: "survivor", moralCode: "peaceful", roams: false,
       talk: ["\"Sit. Not there, he's infectious. Not there either. There.\"", "\"I've got needles, hands and two hundred cots' worth of patience. What I haven't got is anything to put in the needles.\""] },
     { attrs: { faction: "canada", weight: 65 } }),
-  can_commander: body("Lieutenant-Commander Osei", ["commander", "osei", "lieutenant"],
+  can_commander: npc("Lieutenant-Commander Osei", ["commander", "osei", "lieutenant"],
     "A navy sweater out at the elbows and a very straight back. They listen with their whole face, and write down what you say as if somebody were going to read it.",
     stats(15, 11, 11, 12, 15),
     { temper: "defensive", role: "guard", moralCode: "peaceful", roams: false, attack: { damage: "1d4", verb: "shoves" },
@@ -87,19 +87,19 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     { attrs: { faction: "canada", quests: ["fac_quiet_river"], weight: 72 } }),
 
   // ---------------- The Workers' Council ----------------
-  council_picket: body("a shipyard picket", ["picket", "shipyard", "docker", "guard"],
+  council_picket: npc("a shipyard picket", ["picket", "shipyard", "docker", "guard"],
     "A donkey jacket, a red armband, a pipe wrench carried like an umbrella. Arms from forty years of lifting things that other people owned.",
     stats(17, 14, 10, 14, 11),
     { temper: "defensive", role: "guard", moralCode: "honorable", attack: { damage: "1d8", verb: "swings a pipe wrench at", styles: ["bash"] },
       talk: ["\"You looking for work? You don't look like you're looking for work.\"", "\"I had the night shift, then a meeting, then a meeting about the meeting. Morning.\"", "\"Nobody's hungry here. You know what that took? Arithmetic. Nobody writes songs about arithmetic. Well. One.\""], loot: ["bent_bar", "bandage"] },
     { wield: "pipe", wear: "canvas_coat", attrs: { faction: "council", weight: 88 } }),
-  council_chair: body("Dolores Quill", ["quill", "dolores", "chair"],
+  council_chair: npc("Dolores Quill", ["quill", "dolores", "chair"],
     "Seventy if they're a day, five feet tall, a welder's burns up both forearms and a gavel made from a bollard pin. Whoever's chair this week, it always seems to be Quill.",
     stats(12, 11, 9, 13, 16),
     { temper: "defensive", role: "guard", moralCode: "honorable", roams: false, attack: { damage: "1d6", verb: "brings a gavel down on", styles: ["bash"] },
       talk: ["\"Through the chair, please. I'm the chair. Go on.\"", "\"They call us communists. I've been called worse by better. I've been called worse by my sister.\""] },
     { attrs: { faction: "council", quests: ["fac_night_shift_flour"], weight: 58 } }),
-  council_storekeeper: body("the mess steward", ["mess steward", "steward"],
+  council_storekeeper: npc("the mess steward", ["mess steward", "steward"],
     "An apron with a slide rule in the pocket. They fill every plate to the same line without looking, and have been known to stop a queue over a bean.",
     stats(14, 12, 10, 12, 14),
     { temper: "defensive", role: "trader", moralCode: "honorable", roams: false,
@@ -107,19 +107,19 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     { attrs: { faction: "council", weight: 80, sells: ["claw_hammer", "hatchet", "bolt_cutters", "multitool", "crowbar", "repair_kit", "fasteners", "metal_plate", "nails", "work_gloves", "hiking_boots", "pdx_welding_leathers", "pdx_rivet_hammer", "rope", "canned_lentils", "oat_biscuits"] } }),
 
   // ---------------- The Commons ----------------
-  commons_hand: body("somebody from the Commons", ["commons", "volunteer", "sweeper"],
+  commons_hand: npc("somebody from the Commons", ["commons", "volunteer", "sweeper"],
     "Patched black jeans, an apron, a broom held at the balance point. It could be for sweeping. It has been, mostly.",
     stats(14, 11, 13, 12, 12),
     { temper: "defensive", role: "guard", moralCode: "peaceful", attack: { damage: "1d6", verb: "swings a broom handle at", styles: ["bash"] },
       talk: ["\"I'm not on the door. There's nobody on the door. I just happen to be standing by it.\"", "\"Eat first. Then you can tell us what's wrong with us.\"", "\"We don't have a leader. We've got a rota, and nobody follows that either.\""] },
     { wield: "makeshift_club", attrs: { faction: "commons", weight: 68 } }),
-  commons_cook: body("Biscuit", ["biscuit", "cook"],
+  commons_cook: npc("Biscuit", ["biscuit", "cook"],
     "Huge, unhurried, a tattoo of a whisk on one forearm and NO GODS on the other, with a line through something underneath. They taste, frown, and put the salt further away from everybody.",
     stats(17, 14, 9, 13, 13),
     { temper: "defensive", role: "survivor", moralCode: "peaceful", roams: false, attack: { damage: "1d6", verb: "swings a skillet at", styles: ["bash"] },
       talk: ["\"Nobody's in charge of this kitchen. Put that spoon down.\"", "\"Four hundred bowls yesterday. I don't count them. I just happened to notice.\""] },
     { attrs: { faction: "commons", weight: 110 } }),
-  commons_printer: body("the printer", ["printer", "forger"],
+  commons_printer: npc("the printer", ["printer", "forger"],
     "Thin, inky, a jeweller's loupe pushed up into their hair. They look at your face the way other people look at a banknote.",
     stats(10, 9, 14, 9, 15),
     { temper: "passive", role: "survivor", moralCode: "pragmatic", roams: false,
@@ -127,25 +127,25 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     { attrs: { faction: "commons", weight: 58 } }),
 
   // ---------------- The Redoubt ----------------
-  redoubt_rifle: body("a Redoubt rifle", ["redoubt", "rifle", "guard", "sentry"],
+  redoubt_rifle: npc("a Redoubt rifle", ["redoubt", "rifle", "guard", "sentry"],
     "Hand-loomed camouflage, a good scope, a bad cough. They've got you placed, measured and allowed for the wind before you've said hello.",
     stats(16, 12, 12, 13, 12),
     { temper: "defensive", role: "guard", moralCode: "honorable", attack: { damage: "1d8", verb: "clubs with a rifle stock at", styles: ["bash"] },
       talk: ["\"Salt, seed, shot, tools. Anything else, we're not home.\"", "\"You people laughed. Fine. I'm not laughing. I'm just saying, you did.\"", "\"I've turned away folk I'd have had to supper. You think I like it? Keep walking.\""], loot: ["jerky", "ammo_308"] },
     { sidearm: { chance: 0.9, guns: ["winchester_94", "ruger_american"], rounds: [6, 14] as [number, number] }, inventory: ["jerky"], attrs: { faction: "redoubt", weight: 78 } }),
-  redoubt_marshal: body("Marshal Tate", ["marshal", "tate"],
+  redoubt_marshal: npc("Marshal Tate", ["marshal", "tate"],
     "Long, grey, slow to sit down and slower to speak. A Bible in one coat pocket and seed packets in the other. They're looking past you, at the white fence.",
     stats(18, 13, 11, 14, 14),
     { temper: "defensive", role: "guard", moralCode: "honorable", roams: false, attack: { damage: "1d8", verb: "clubs with a rifle stock at", styles: ["bash"] },
       talk: ["\"I'm not a cruel person. I've been a kind one, and I've got the row of crosses to show for it.\"", "\"Some of them say things about who belongs here. I let them. A man'll dig a better ditch if he's angry. I'm not proud of that.\""] },
     { sidearm: { chance: 1, guns: ["winchester_94"], rounds: [8, 14] as [number, number] }, attrs: { faction: "redoubt", quests: ["fac_thin_the_road"], weight: 82 } }),
-  redoubt_storekeeper: body("the keeper of the cellar", ["cellar keeper", "storekeeper", "keeper"],
+  redoubt_storekeeper: npc("the keeper of the cellar", ["cellar keeper", "storekeeper", "keeper"],
     "Cardigan, fingerless gloves, a lamp on a headband. They touch the shelves in passing, the way you'd touch a horse.",
     stats(11, 9, 10, 11, 15),
     { temper: "defensive", role: "trader", moralCode: "honorable", roams: false,
       talk: ["\"First in, first out. Label facing you. That's religion, that is.\"", "\"I can sell what's over the line on the wall. Not a jar under it. Not to my own mother, and she's asked.\""] },
     { attrs: { faction: "redoubt", weight: 66, sells: ["canned_peaches", "canned_food", "jerky", "grain", "tomato_seeds", "corn_seeds", "potato_seeds", "nails", "oil_lantern", "lamp_oil", "ammo_308", "ammo_3030", "ammo_12g", "winchester_94", "insulated_boots", "wool_sweater", "snare_kit", "fish_trap", "cooking_pot"] } }),
-  redoubt_grandmother: body("Nan Okafor", ["nan", "okafor", "grandmother"],
+  redoubt_grandmother: npc("Nan Okafor", ["nan", "okafor", "grandmother"],
     "An old woman on a suitcase, very upright, with a small boy asleep against her and his sister drawing in the dirt with a stick. She's wearing her good coat. She put it on to be turned away in.",
     stats(8, 7, 8, 9, 14),
     { temper: "passive", role: "survivor", moralCode: "peaceful", threatResponse: "flee", roams: false,
@@ -153,19 +153,19 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     { attrs: { quests: ["fac_sponsor"], weight: 55 } }),
 
   // ---------------- The Mexican column ----------------
-  mex_soldier: body("a Mexican soldier", ["mexican", "soldier", "sentry", "guard"],
+  mex_soldier: npc("a Mexican soldier", ["mexican", "soldier", "sentry", "guard"],
     "Dusty green, sleeves rolled, a yellow DN-III-E armband and a potato peeler in the breast pocket. The rifle is clean. The peeler is sharper.",
     stats(17, 12, 12, 13, 11),
     { temper: "defensive", role: "guard", moralCode: "peaceful", attack: { damage: "1d8", verb: "drives a rifle butt into", styles: ["bash"] },
       talk: ["\"You've eaten? No, but today, you've eaten?\"", "\"I'm from Oaxaca. I'd never seen a potato this ugly. Now I dream about them.\"", "\"My uncle picked apples up here for eleven years. We found the orchard. We found the apples.\""], loot: ["corn", "bandage"] },
     { sidearm: { chance: 0.6, guns: ["ruger_mini14"], rounds: [5, 10] as [number, number] }, attrs: { faction: "mexico", weight: 74 } }),
-  mex_captain: body("Captain Reyes", ["captain", "reyes"],
+  mex_captain: npc("Captain Reyes", ["captain", "reyes"],
     "Dust in the creases, a map case, a child's drawing of a truck folded into their hatband. They talk to you and count the trucks at the same time.",
     stats(18, 12, 12, 14, 15),
     { temper: "defensive", role: "guard", moralCode: "peaceful", roams: false, attack: { damage: "1d8", verb: "drives a rifle butt into", styles: ["bash"] },
       talk: ["\"My orders are one sentence long. Bring them home. It doesn't say what to do about everybody else.\"", "\"I've taken things and given a receipt. I tell myself there's a difference. The receipts are very detailed.\""] },
     { attrs: { faction: "mexico", quests: ["fac_receipts"], weight: 78 } }),
-  mex_cook: body("Doña Chela", ["chela", "cook"],
+  mex_cook: npc("Doña Chela", ["chela", "cook"],
     "A sergeant's stripes on an apron, forearms like a wrestler's, a rosary and a meat thermometer on the same string. Two soldiers with rifles are waiting to be told what to chop.",
     stats(14, 13, 10, 13, 14),
     { temper: "defensive", role: "trader", moralCode: "peaceful", roams: false, attack: { damage: "1d6", verb: "swings a ladle at", styles: ["bash"] },
@@ -291,10 +291,10 @@ export const FACTION_QUESTS: Record<string, QuestDef> = {
   },
 };
 
-const lines = (ask: string, pitch: string, status: string, ready: string, handIn: string): QuestLines => ({ ask, pitch, status, ready, handIn });
+export const lines = (ask: string, pitch: string, status: string, ready: string, handIn: string): QuestLines => ({ ask, pitch, status, ready, handIn });
 
 /** A person, with more to say than person() allows for. */
-function cast(p: Person, options: DialogOption[] = [], nodes: Record<string, DialogNode> = {}): CharacterDef {
+export function cast(p: Person, options: DialogOption[] = [], nodes: Record<string, DialogNode> = {}): CharacterDef {
   const c = person(p);
   c.nodes.hello!.options.unshift(...options);
   Object.assign(c.nodes, nodes);
@@ -302,7 +302,7 @@ function cast(p: Person, options: DialogOption[] = [], nodes: Record<string, Dia
 }
 
 /** The same job, finished here instead, or finished differently. */
-const instead = (quest: string, ending: string, text: string, answer: string): DialogOption =>
+export const instead = (quest: string, ending: string, text: string, answer: string): DialogOption =>
   ({ text, answer, to: "hello", when: { quest_ready: quest }, do: [{ turn_in: quest, ending }, { trust: 2 }, { mood: 15 }] });
 
 const CAST: CharacterDef[] = [

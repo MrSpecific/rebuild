@@ -6,6 +6,7 @@ import { HOUR, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { FACTIONS, STANDING, defends, factionOf, guardAt, judgeDeed, manhunt, moveOn, shiftStanding, shuns, standingLines, standingOf, wants } from "../src/engine/factions";
+import { storyView } from "../src/engine/journal-view";
 import { plain } from "../src/engine/markup";
 import { PLOTS, QUESTS, advancePlot, questLog, stageFlag, startPlot, startQuest } from "../src/engine/quests";
 import { opinionOf } from "../src/engine/relationships";
@@ -16,17 +17,20 @@ import { aid, dressed } from "../src/engine/story";
 import { noticeStranger } from "../src/engine/word";
 import type { Entity } from "../src/engine/types";
 import { FACTION_AREAS } from "../src/world/factions";
+import { ARCS } from "../src/world/factions/arcs";
+import { NEIGHBOUR_QUESTS, NEIGHBOUR_TEMPLATES } from "../src/world/factions/neighbours";
 import { FACTION_CHARACTERS, FACTION_QUESTS, FACTION_TEMPLATES } from "../src/world/factions/people";
 import { HEARTLAND_PLOTS, NORTHWEST_PLOTS } from "../src/world/factions/storylines";
-import { MISSING_FACTION_WAYS, ZONES, getArea, regionOf } from "../src/world/world";
+import { MISSING_FACTION_WAYS, ZONES, allAreas, getArea, regionOf } from "../src/world/world";
 
 setWorldLookup(getArea);
 // Noon, so there's light to see and be seen by.
 const T0 = 1_008 * HOUR + 12 * HOUR;
 const DAY = 24 * HOUR;
 
-function setup(id: string, seed = 3) {
-  const s = new AreaState(getArea(id)!, withConfig(), mulberry32(seed));
+function setup(id: string, seed = 3, flags: Record<string, string> = {}) {
+  const s = new AreaState(dressed(getArea(id)!, flags), withConfig(), mulberry32(seed));
+  s.worldFlags = { ...s.worldFlags, ...flags };
   s.zones = ZONES;
   s.quests = QUESTS;
   initArea(s, T0);
@@ -264,8 +268,8 @@ describe("jobs with a choice in them", () => {
   });
 });
 
-describe("the two stories", () => {
-  const plots = { ...NORTHWEST_PLOTS, ...HEARTLAND_PLOTS };
+describe("the factions' stories", () => {
+  const plots = { ...NORTHWEST_PLOTS, ...HEARTLAND_PLOTS, ...ARCS };
 
   it("are each told where they happen", () => {
     expect(PLOTS.fac_the_count!.region).toBe("pacific_northwest");
@@ -360,5 +364,67 @@ describe("the factions' ground", () => {
     put(p, "commons", 40);
     const text = noticeStranger(s, who("commons_hand"), p, T0) ?? "";
     expect(FACTIONS.commons!.notices.good.some((l) => text.includes(l)), text).toBe(true);
+  });
+});
+
+describe("the four later stories", () => {
+  const stages = Object.values(ARCS).flatMap((def) => Object.values(def.stages).map((st) => ({ def, st })));
+
+  it("anything put in a room for a while can be looked at and worked on", () => {
+    for (const { def, st } of stages) for (const [room, props] of Object.entries(st.props ?? {})) {
+      for (const prop of props) for (const act of prop.actions ?? []) {
+        const { p, run } = setup(room, 3, { [stageFlag(def.id)]: st.id });
+        p.stats!.hp = p.stats!.maxHp;
+        const name = prop.name.replace(/^the /, "");
+        expect(run(`look at ${name}`), `${def.id}/${st.id}: ${name}`).toContain(prop.desc.slice(0, 40));
+        const said = run(`${act.verbs[0]} ${name}`);
+        expect(said, `${def.id}/${st.id}: ${act.verbs[0]} ${name}\n${said}`).toContain(act.text.slice(0, 40));
+      }
+    }
+  });
+
+  it("no two things in one room answer to the same name", () => {
+    for (const { def, st } of stages) for (const [room, props] of Object.entries(st.props ?? {})) {
+      const others = stages.filter((o) => o.def !== def).flatMap((o) => o.st.props?.[room] ?? []);
+      const taken = new Set([...getArea(room)!.scenery ?? [], ...others].flatMap((x) => [x.name, ...x.keywords]));
+      for (const prop of props) expect(prop.keywords.filter((k) => taken.has(k)), `${st.id} in ${room}: ${prop.name}`).toEqual([]);
+    }
+  });
+
+  it("everyone with something on their mind exists, and everything collected does too", () => {
+    for (const { def, st } of stages) {
+      for (const id of [...Object.keys(st.asks ?? {}), ...(st.takes ?? []).flatMap((t) => [...t.to, ...Object.keys(t.items)]), ...(st.credit?.items ?? [])]) expect(TEMPLATES[id], `${def.id}/${st.id}: ${id}`).toBeDefined();
+      const tracks = st.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []));
+      for (const t of tracks) expect(def.sides?.[t], `${def.id}/${st.id}: ${t}`).toBeDefined();
+    }
+  });
+
+  it("show in the journal while they're going on, with how far along they are", () => {
+    for (const { def, st } of stages) {
+      const v = storyView(def, { ...startPlot(def, 0), stage: st.id } as ReturnType<typeof startPlot>, []);
+      if (!st.text) { expect(v, `${def.id}/${st.id}`).toBeUndefined(); continue; }
+      expect(v!.title).toBe(def.title);
+      if (st.next.some((n) => n.when.type === "aid")) expect(st.measure, `${def.id}/${st.id}`).toBeDefined();
+    }
+  });
+
+  it("the new people all live somewhere, and their jobs are known", () => {
+    for (const [id, t] of Object.entries(NEIGHBOUR_TEMPLATES)) if (t.kind === "npc") expect(allAreas().some((a) => a.spawns?.some((x) => x.template === id)), id).toBe(true);
+    for (const id of Object.keys(NEIGHBOUR_QUESTS)) expect(QUESTS[id]).toBe(NEIGHBOUR_QUESTS[id]);
+  });
+
+  it("Lowell's letter can go to a mother or to an office, and they aren't the same thing", () => {
+    for (const [template, node, room] of [["cont_clerk", "mother", "pdx_guard_yard"], ["cont_administrator", "office", "pdx_guard_office"]] as const) {
+      const { s, p, run } = setup(room);
+      put(p, "continuity", 40);
+      startQuest(QUESTS.fac_letter_home!, p);
+      s.give(p, "lowell_letter", T0);
+      const char = CHARACTERS[template]!, line = char.nodes.hello!.options.find((o) => o.do?.some((fx) => "turn_in" in fx && fx.ending === node))!;
+      const shown = run(`talk ${TEMPLATES[template]!.keywords[0]}`);
+      expect(shown).toContain(line.text);
+      const n = new RegExp(`(\\d+)[.)\\]]*\\s*${line.text.slice(0, 20).replace(/[?.]/g, "\\$&")}`).exec(shown)?.[1];
+      expect(run(n ?? line.text)).toContain(QUESTS.fac_letter_home!.endings![node]!.complete!.slice(0, 30));
+      expect(standingOf(p, "canada") > 0).toBe(node === "mother");
+    }
   });
 });
