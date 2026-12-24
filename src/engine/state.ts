@@ -269,7 +269,7 @@ export class AreaState {
   spawn(templateId: string, loc: Entity["loc"], now: number, extra: Partial<Entity> = {}): Entity {
     const t = TEMPLATES[templateId];
     if (!t) throw new Error(`Unknown template ${templateId}`);
-    const { inventory, wield, wear, sidearm, ...rest } = structuredClone(t);
+    const { inventory, wield, wear, sidearm, asks: _asks, ...rest } = structuredClone(t);
     const e: Entity = {
       ...rest,
       id: newId(t.kind === "npc" ? "n" : "i"),

@@ -940,6 +940,27 @@ Aggressive people can be talked down before or during an unprovoked attack: expl
 threaten (strength, friends help) or pay a toll. Success is an hour's truce (game time), broken if
 you attack; failure starts the fight. Tuning is in `PARLEY` and `TALK_RULES`.
 
+**What's on offer** (src/engine/talk.ts). Everyone has a pool of things to be asked: their history (with
+follow-ups once they've told you that part), trade, faction, four small subjects of their own, local
+knowledge, and whatever the moment adds. Each has a weight, nudged by the person's id; the top few that
+haven't been asked are offered, then the last few that have. How a question is worded also belongs to the
+person. People who like you can be asked more personal things; people who've cooled offer three replies,
+starting with what's wrong, which they answer from what they actually hold against you.
+
+- The words are in `talk-lives.ts` (history, trade, faction, small talk) and `talk-moments.ts` (hour,
+  weather, place, feelings, openers). `Template.asks` gives one kind of person their own questions.
+  `when` uses the tags of `moment()` in scenes.ts.
+- `fresh()` picks a line this player hasn't heard from anyone (the last 160 are remembered as short codes
+  in `attrs.heardLines`). `theirs()` settles an answer about themselves the first time and keeps it.
+- Used replies: `Relationship.talk.asked` for generated people, `attrs.picked` on the player (by the
+  words, not the number) for written ones. They print with the `asked` tag and a tick. News, needs and
+  the weather come round again after six game hours. A written reply is only ticked once nothing unread
+  is left behind it, and "go back" replies never are.
+- Written characters also get up to two questions about now at their first node (`DialogState.extras`),
+  and their options can use `when: { now: "night !fog" }` and `when: { feels: "friendly" | "cool" }`.
+- Lines shared by everybody shouldn't name real places (a named place goes on the listener's map), claim
+  things the game doesn't do, or describe the speaker's past.
+
 ## 12e. Living in the world: following, parties, bags, writing, fire, building, wear, trading
 
 All of these are pure engine modules with tests; tunables are in `config.ts` under the named key.

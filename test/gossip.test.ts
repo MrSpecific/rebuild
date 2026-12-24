@@ -38,8 +38,8 @@ describe("local knowledge", () => {
   it("gives true directions to water, from the map", () => {
     const { run, ana, word } = setup();
     const t = mine(run(`ask ${word} about water`), ana.id);
-    const directions = /try (.+?), ([a-z, ]+)\./i.exec(t);
-    expect(directions).not.toBeNull();
+    const directions = /(?:[Tt]ry|bet's|go to|[Tt]here's) ([A-Z][^.,]*?)(?:, myself)?(?:, |\. (?:It|That)'s )([A-Za-z, ]+)\./.exec(t);
+    expect(directions, t).not.toBeNull();
     let destination = getArea("fields")!;
     for (const direction of directions![2]!.replace(/^just /i, "").replace(/ of here$/i, "").split(/,\s*(?:then\s+)?/)) {
       const exit = destination.exits.find(x => x.dir === direction);
@@ -68,7 +68,7 @@ describe("local knowledge", () => {
     const n = mine(neutral.run(`ask ${neutral.word} about trade`), neutral.ana.id);
     expect(n).toContain("Farm & Feed Store");
     expect(n).not.toContain("Main Street");
-    expect(n).toContain("don't know you that well");
+    expect(n).toMatch(/don't know you that well|keep that one to myself|tell people about/);
 
     const enemy = setup();
     opinion(enemy.s, enemy.npc, enemy.ana, -60);

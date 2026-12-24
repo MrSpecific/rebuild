@@ -289,7 +289,7 @@ export function standingOf(p: Entity, id: string, now?: number): number {
   return round(Math.min(STANDING.coolsTo, st.n + Math.max(0, now - st.at) / (24 * HOUR) * STANDING.coolsPerDay));
 }
 
-function regionHere(s: AreaState): string | undefined {
+export function regionHere(s: AreaState): string | undefined {
   const zone = s.area.zone ?? lookupArea(s.area.id)?.zone;
   return s.zones.find((z) => z.id === zone)?.region;
 }

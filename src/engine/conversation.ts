@@ -18,7 +18,7 @@ import { CHARACTERS } from "./characters";
 import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { COMMON_NEEDS, DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
-import { check, choose, discuss, handIn, logTalk, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { check, choose, discuss, handIn, logTalk, optionLine, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
 import { hearsay, remark } from "./word";
@@ -31,17 +31,23 @@ import { practice, skillLevel } from "./progression";
 import { canSee } from "./stealth";
 import { canOffer, objectivesMet, questLog, questStatus } from "./quests";
 import { finishQuest, questHeld } from "./missions";
+import { factionOf } from "./factions";
 import { rumours, storyAsk } from "./story";
-import { SOCIAL_RULES, attitudeOf, moralsOf, relationship, rememberConversation } from "./relationships";
+import { SOCIAL_RULES, attitudeOf, moralsOf, opinionOf, relationship, rememberConversation } from "./relationships";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Relationship } from "./types";
+import { ASK_ABOUT } from "./talk-moments";
+import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, shuffled, theirs, unheard, wording, hash, TALK_POOL } from "./talk";
 import { listName } from "./variety";
 import { firstPerson, voiceOf, type Voice } from "./voices";
 
 export const TALK_RULES = {
-  /** Most replies offered at once (besides goodbye). */
-  maxOptions: 6,
+  /** Most replies offered at once (besides goodbye), and how many of those can be new ones. */
+  maxOptions: 7,
+  fresh: 5,
+  /** With somebody who's gone cool on you. */
+  freshCool: 3,
   /** Game time before someone greets you afresh instead of carrying on. */
   freshAfter: 45 * MINUTE,
   /** Goodwill for showing an interest, and the most that talk alone can earn. */
@@ -68,11 +74,13 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `bring:${string}` | `ask:${string}` | `cmd:${string}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}`;
 
 export interface Choice {
   text: string;
   intent: string;
+  /** This player has asked this person that already. */
+  asked?: boolean;
 }
 
 const COMMAND = /^cmd:/;
@@ -104,12 +112,6 @@ function speech(...parts: (string | undefined)[]): string {
   return [text ? `"${text}"` : "", tail].filter(Boolean).join(" ");
 }
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return (h ^ (h >>> 15)) >>> 0;
-}
-
 // ---------- What they know and need ----------
 
 /** Something they could really use now: food if hungry, a bandage if hurt, else a small thing that changes each day. */
@@ -117,16 +119,17 @@ export function needOf(npc: Entity, now: number): { template: string; why: strin
   if ((npc.npc?.mind?.hunger ?? 0) >= TALK_RULES.hungryAt) return { template: "canned_food", why: "I haven't eaten properly in a while." };
   if (npc.stats && npc.stats.hp < npc.stats.maxHp * 0.8) return { template: "bandage", why: "I'm hurt. It's not as bad as it looks, but it's not good." };
   const template = COMMON_NEEDS[(hash(npc.id) + Math.floor(now / (24 * HOUR))) % COMMON_NEEDS.length]!;
-  const why: Record<string, string> = {
-    firewood: "Nights are cold, and I've burned everything that burns.",
-    rag: "You'd be amazed how fast you run out of clean cloth.",
-    water_bottle: "Clean water. It always comes back to clean water.",
-    rope: "Half of what I own is held up with string.",
-    duct_tape: "Everything I've got is coming apart at the seams.",
-    matches: "I'm down to my last match, and it's damp.",
-    bandage: "I've nothing to patch myself up with if it goes wrong.",
+  const why: Record<string, string[]> = {
+    firewood: ["Nights are cold, and I've burned everything that burns.", "I'm down to breaking up furniture, and I liked the furniture.", "The wood's all wet or all spoken for."],
+    rag: ["You'd be amazed how fast you run out of clean cloth.", "Everything I own is either dirty or holding something shut."],
+    water_bottle: ["Clean water. It always comes back to clean water.", "I've been boiling the same pot all week, and I'm sick of standing over it."],
+    rope: ["Half of what I own is held up with string.", "I had a good rope. Somebody else has a good rope now."],
+    duct_tape: ["Everything I've got is coming apart at the seams.", "I've a boot, a bucket and a window that all need the same thing."],
+    matches: ["I'm down to my last match, and it's damp.", "I spent an hour on a fire last night with two stones and some language."],
+    bandage: ["I've nothing to patch myself up with if it goes wrong.", "I used my last clean dressing on somebody I'd never met. I'd do it again, but I'd like another."],
   };
-  return { template, why: why[template]! };
+  const whys = why[template] ?? ["I could use one, that's all."];
+  return { template, why: whys[hash(`${npc.id}:why`) % whys.length]! };
 }
 
 /** News, all of it true: what they've been through, who crossed them, and the state of the place. */
@@ -182,7 +185,7 @@ function endDialog(s: AreaState, p: Entity): void {
 }
 
 function listChoices(choices: Choice[]): string {
-  return [...choices.map((c, i) => `  ${mk("opt", `${i + 1}) ${c.text}`)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
+  return [...choices.map((c, i) => `  ${optionLine(i + 1, c.text, c.asked)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
 }
 
 /** The replies that make sense now. */
@@ -192,7 +195,12 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   const told = rel?.talk?.told ?? [];
   const attitude = attitudeOf(npc, p, now);
   if (npc.npc?.temper === "aggressive" && attitude === "hostile") {
-    if ((rel?.truceUntil ?? 0) > now) return [{ text: "Who are you, anyway?", intent: "who" }, { text: "What do you want?", intent: "want" }];
+    if ((rel?.truceUntil ?? 0) > now) {
+      return offer(npc, p, now, [
+        { text: core(npc, "who"), intent: "who", weight: 90 }, { text: core(npc, "want"), intent: "want", weight: 60 },
+        ...ownPoints(npc, p),
+      ], 4);
+    }
     if (rel?.parleyAt !== undefined && now - rel.parleyAt < PARLEY.retry) return [];
     const toll = tollFor(s, p, npc);
     return [
@@ -201,41 +209,76 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
       { text: "Walk away, or you'll regret it.", intent: "threat" },
     ];
   }
-  const out: Choice[] = [];
-  const add = (text: string, intent: Intent) => { if (!out.some((c) => c.intent === intent)) out.push({ text, intent }); };
+  // Business between the two of you comes first, whatever else there is.
+  const first: Choice[] = [];
   if (rel?.talk?.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rel.talk.sentTo.id)) {
-    add(`I found ${rel.talk.sentTo.name}. Thanks.`, "found");
-    add(`${rel.talk.sentTo.name} was a bust.`, "notfound");
+    first.push({ text: `I found ${rel.talk.sentTo.name}. Thanks.`, intent: "found" }, { text: `${rel.talk.sentTo.name} was a bust.`, intent: "notfound" });
   }
   // You said you'd bring something, and here it is.
   for (const x of owedNow(s, npc, p)) {
     const what = x.qty > 1 ? qtyName(x.items[0]!.template!, x.qty) : x.items[0]!.name;
-    add(x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, `cmd:${x.run}`);
+    first.push({ text: x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, intent: `cmd:${x.run}` });
   }
-  if (Array.isArray(npc.attrs?.sells) && attitude !== "hostile") add("What are you selling?", "cmd:list");
-  if (servicesOf(npc).length && attitude !== "hostile") add("What work do you do?", `cmd:services ${kw}`);
-  // What the player looks like they need comes first.
+  const moments = momentPoints(s, p, npc, now);
+  if (attitude === "hostile") {
+    // Someone this set against you isn't going to chat.
+    return [...first, ...offer(npc, p, now, [
+      ...moments.filter((x) => x.intent === "pt:now:wrong"),
+      { text: wording(npc, "sorry", ["I'm sorry.", "I was wrong. I'm sorry.", "I shouldn't have done it."]), intent: "sorry", weight: 70 },
+      { text: core(npc, "news"), intent: "news", weight: 20 },
+    ], TALK_RULES.freshCool)];
+  }
+  const cool = opinionOf(npc, p, now) <= TALK_POOL.cool;
+  const pool: Offer[] = [...moments];
+  const add = (text: string, intent: Intent, weight: number) => { pool.push({ text, intent, weight }); };
+  if (Array.isArray(npc.attrs?.sells)) add(core(npc, "sells"), "cmd:list", 120);
+  if (servicesOf(npc).length) add(core(npc, "services"), `cmd:services ${kw}`, 112);
+  // What the player looks like they need.
   const needs = p.needs;
-  if (needs && needs.thirst >= 50) add("Where can I get water?", "ask:water");
-  if (needs && needs.hunger >= 50) add("Where can I find food?", "ask:food");
-  if (p.stats && p.stats.hp < p.stats.maxHp * 0.6) add("I'm hurt. Is there any medicine around?", "ask:medicine");
-  if (needs && (needs.energy ?? 100) <= 30) add("Is there anywhere safe to sleep?", "ask:shelter");
-  // Getting to know them, a step at a time.
-  const close = attitude === "friendly" || (rel?.talk?.times ?? 0) >= TALK_RULES.closeTimes;
-  if (!told.includes("who")) add("Who are you?", "who");
-  else if (!told.includes("story")) add("What did you do, before?", "story");
-  else if (!told.includes("want")) add("What are you after, these days?", "want");
-  else if (close && !told.includes("loss")) add("What happened to you?", "loss");
-  else if (close && !told.includes("fear")) add("What are you afraid of?", "fear");
-  if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add("Do you need anything?", "need");
-  add("Heard any news?", "news");
-  for (const [topic, text] of [["danger", "Anywhere I should stay away from?"], ["salvage", "Where's good for salvage?"], ["trade", "Is there anyone trading near here?"], ["shelter", "Is there anywhere safe to sleep?"], ["hunting", "Any game around here?"]] as const) {
-    if (out.length >= TALK_RULES.maxOptions - 1) break;
-    if (!told.includes(topic)) add(text, `ask:${topic}`);
+  if (needs && needs.thirst >= 50) add("Where can I get water?", "ask:water", 118);
+  if (needs && needs.hunger >= 50) add("Where can I find food?", "ask:food", 116);
+  if (p.stats && p.stats.hp < p.stats.maxHp * 0.6) add("I'm hurt. Is there any medicine around?", "ask:medicine", 119);
+  if (needs && (needs.energy ?? 100) <= 30) add("Is there anywhere safe to sleep?", "ask:shelter", 117);
+  add(core(npc, "who"), "who", 100);
+  add(core(npc, "news"), "news", 58);
+  // Which way round people ask about the place depends on who they're asking.
+  shuffled(ASK_ABOUT, npc.id, ([topic]) => topic).slice(0, cool ? 1 : 3).forEach(([topic, asks], i) => {
+    if (!pool.some((x) => x.intent === `ask:${topic}`)) add(wording(npc, topic, asks), `ask:${topic}`, 56 - i * 14);
+  });
+  const own = ownPoints(npc, p);
+  if (cool) pool.push(...own.filter((x) => x.intent.startsWith("pt:trade:")).slice(0, 1));
+  else {
+    // Getting to know them, a step at a time.
+    const close = attitude === "friendly" || (rel?.talk?.times ?? 0) >= TALK_RULES.closeTimes;
+    if (told.includes("who")) {
+      add(core(npc, "story"), "story", 78);
+      if (told.includes("story")) add(core(npc, "want"), "want", 66);
+      if (close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
+      if (close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
+    }
+    pool.push(...own);
+    if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add(core(npc, attitude === "friendly" ? "needfriend" : "need"), "need", 62);
+    const side = factionPoint(s, npc);
+    if (side) add(side.text, side.intent as Intent, factionOf(npc) ? 68 : 46);
+    if (npc.npc?.mind?.goal) add(core(npc, "doing"), "doing", 36);
+    if (p.player?.deeds?.length) add(core(npc, "me"), "me", 44);
+    const other = s.here().find((e) => e.id !== npc.id && e.id !== p.id && isTalker(e) && isAlive(e) && canSee(s, p, e, now));
+    if (other) add(core(npc, "other", other.name), `ask:${other.name}`, 48);
   }
-  const other = s.here().find((e) => e.id !== npc.id && e.id !== p.id && isTalker(e) && isAlive(e) && canSee(s, p, e, now) && !told.includes(`person:${e.id}`));
-  if (other) add(`What do you make of ${other.name}?`, `ask:${other.name}`);
-  return out.slice(0, TALK_RULES.maxOptions);
+  return [...first, ...offer(npc, p, now, pool, cool ? TALK_RULES.freshCool : TALK_RULES.fresh)].slice(0, TALK_RULES.maxOptions);
+}
+
+type Offer = Choice & { weight: number };
+
+/** The few that come to mind with this person: what hasn't been asked, then the last things that were. */
+function offer(npc: Entity, p: Entity, now: number, pool: Offer[], most: number): Choice[] {
+  const seen = new Set<string>();
+  const all = pool.filter((x) => !seen.has(x.intent) && !!seen.add(x.intent))
+    .map((x) => ({ ...x, asked: !COMMAND.test(x.intent) && askedOf(npc, p, x.intent, now), weight: x.weight + hash(`${npc.id}:${x.intent}`) % 16 }));
+  const news = all.filter((x) => !x.asked).sort((a, b) => b.weight - a.weight).slice(0, most);
+  const when = relationship(npc, p)?.talk?.asked ?? {};
+  const old = all.filter((x) => x.asked).sort((a, b) => (when[b.intent] ?? 0) - (when[a.intent] ?? 0)).slice(0, Math.max(0, TALK_RULES.maxOptions - news.length));
+  return [...news, ...old].map(({ text, intent, asked }) => (asked ? { text, intent, asked } : { text, intent }));
 }
 
 /** Say something and offer the next replies. */
@@ -254,12 +297,12 @@ function reply(s: AreaState, p: Entity, npc: Entity, now: number, line: string |
 export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out {
   const before = relationship(npc, p)?.talk;
   const known = !!before && before.times > 0;
-  const fresh = !before || now - before.last >= TALK_RULES.freshAfter;
+  const lately = !before || now - before.last >= TALK_RULES.freshAfter;
   rememberConversation(s, npc, p, now);
   const rec = record(npc, p)!;
-  if (fresh) rec.times++;
+  if (lately) rec.times++;
   rec.last = now;
-  if (fresh && npc.npc?.mind) feel(s, npc, s.config.minds.moodChat, `talked with ${p.name}`, now);
+  if (lately && npc.npc?.mind) feel(s, npc, s.config.minds.moodChat, `talked with ${p.name}`, now);
   s.touch(npc);
 
   const out = quests(s, p, npc, now);
@@ -267,14 +310,14 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const voice = voiceOf(npc);
   const own = [...new Set([...(npc.npc?.talk ?? []), ...(TEMPLATES[npc.template ?? ""]?.npc?.talk ?? [])])];
   const hostile = attitudeOf(npc, p, now) === "hostile";
-  const welcome = known && fresh && !hostile ? varyLine(s, p, `back:${npc.id}`, voice.back).replace(/\{name\}/g, p.name) : undefined;
+  const welcome = known && lately && !hostile ? fresh(s, p, npc, voice.back).replace(/\{name\}/g, p.name) : undefined;
   const asked = rec.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rec.sentTo.id) ? `Did you find ${rec.sentTo.name} all right?` : undefined;
   const heard = remark(s, npc, p, now);
-  const line = heard || (asked && fresh) ? undefined : (fresh ? storyAsk(s, p, npc) : undefined) ?? varyLine(s, p, `talk:${npc.id}`, own);
-  const more = !line && !asked && !heard ? varyLine(s, p, `more:${npc.id}`, voice.more) : undefined;
+  const line = heard || (asked && lately) ? undefined : (lately ? storyAsk(s, p, npc) : undefined) ?? opening(s, p, npc, own, now);
+  const more = !line && !asked && !heard ? fresh(s, p, npc, voice.more) : undefined;
   // Someone new gets a look before the first words.
   const intro = !known ? `${firstLook(npc)}\n` : "";
-  const res = reply(s, p, npc, now, speech(welcome, heard, asked && fresh ? asked : undefined, line, more));
+  const res = reply(s, p, npc, now, speech(welcome, heard, asked && lately ? asked : undefined, line, more));
   if (intro) res.messages[0]!.text = intro + res.messages[0]!.text;
   return res;
 }
@@ -315,13 +358,18 @@ function quests(s: AreaState, p: Entity, npc: Entity, now: number): Out | undefi
 /** Things about themselves worth goodwill the first time you ask. */
 const PERSONAL = ["who", "story", "loss", "want", "fear"];
 
+/** Taking an interest in somebody is worth a little, up to a point. */
+function interested(npc: Entity, p: Entity, by: number): void {
+  const rel = relationship(npc, p);
+  if (rel && rel.opinion < TALK_RULES.interestCap) rel.opinion = Math.min(TALK_RULES.interestCap, rel.opinion + by);
+}
+
 function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
   const rec = record(npc, p);
   if (!rec) return false;
   const again = rec.told.includes(key);
   rec.told = [...rec.told.filter((x) => x !== key), key].slice(-TALK_RULES.maxTold);
-  const rel = relationship(npc, p)!;
-  if (!again && PERSONAL.includes(key) && rel.opinion < TALK_RULES.interestCap) rel.opinion = Math.min(TALK_RULES.interestCap, rel.opinion + TALK_RULES.interest);
+  if (!again && PERSONAL.includes(key)) interested(npc, p, TALK_RULES.interest);
   s.touch(npc);
   return again;
 }
@@ -331,8 +379,17 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   const attitude = attitudeOf(npc, p, now);
   const story = npc.attrs?.backstory as Backstory | undefined;
   const say = (...parts: (string | undefined)[]) => reply(s, p, npc, now, speech(...parts));
-  const v = (key: keyof Omit<typeof voice, "note">) => varyLine(s, p, `${key}:${npc.id}`, voice[key]).replace(/\{name\}/g, p.name);
+  const v = (key: keyof Omit<typeof voice, "note">) => fresh(s, p, npc, voice[key]).replace(/\{name\}/g, p.name);
   const aggressive = npc.npc?.temper === "aggressive" && attitude === "hostile";
+  const askedAlready = askedOf(npc, p, intent, now);
+  const point = intent.startsWith("pt:") ? [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === intent) : undefined;
+  const line = point && answer(s, p, npc, point);
+  if (!intent.startsWith("bring:")) noteAsked(s, npc, p, intent, now);
+  if (intent.startsWith("pt:")) {
+    if (!line) return say(v("more")); // The moment's gone.
+    if (!askedAlready && !point!.now) interested(npc, p, 1);
+    return say(askedAlready && !point!.now ? v("repeat") : undefined, line);
+  }
 
   if (intent === "passing" || intent === "threat" || intent === "pay") {
     if (aggressive) return parley(s, p, npc, intent, now);
@@ -360,12 +417,20 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     case "how": {
       const mood = npc.npc?.mind?.mood ?? 0;
       const hungry = (npc.npc?.mind?.hunger ?? 0) >= 60;
-      return say(hungry ? "Hungry. Otherwise, still breathing." : mood < -20 ? "Seen better days. Seen better years." : mood < 15 ? "Getting by. Same as everyone." : "Good, as it happens. Don't tell anyone, it'll stop.",
+      return say(fresh(s, p, npc, hungry ? ["Hungry. Otherwise, still breathing.", "I've been thinking about bread for an hour."]
+        : mood < -20 ? ["Seen better days. Seen better years.", "Don't. I'll only tell you.", "I'm upright. Let's call that a win."]
+        : mood < 15 ? ["Getting by. Same as everyone.", "Nothing's on fire. I checked.", "Ask me tomorrow, and be glad if I answer.", "Oh, you know. Damp."]
+        : ["Good, as it happens. Don't tell anyone, it'll stop.", "Better than I've any right to be.", "I woke up and nothing hurt. I'm suspicious."]),
         attitude === "friendly" ? "How are you holding up?" : undefined);
     }
     case "doing": return say(doingLine(s, npc, now) ?? "This. Talking to you.");
-    case "thanks": return say(attitude === "hostile" ? "Hm." : varyLine(s, p, `welcome:${npc.id}`, ["Sure.", "Any time.", "It's nothing."]));
-    case "sorry": return say(attitude === "hostile" ? "Sorry's cheap." : "It's done with. Don't worry about it.");
+    case "thanks": return say(attitude === "hostile" ? "Hm." : fresh(s, p, npc, ["Sure.", "Any time.", "It's nothing.", "Pass it on."]));
+    case "sorry": {
+      // Meaning it counts for something, once.
+      if (!askedAlready && opinionOf(npc, p, now) < 0) relationship(npc, p)!.opinion += TALK_POOL.startOver;
+      return say(attitude === "hostile" ? fresh(s, p, npc, ["Sorry's cheap.", "Are you? Good. Be sorry over there.", "I heard you. That's all you're getting."])
+        : fresh(s, p, npc, ["It's done with. Don't worry about it.", "All right. I've done worse and said less.", "Said and heard."]));
+    }
     case "me": return say(aboutYou(s, npc, p, now));
     case "yes":
       if (p.attrs?.offered) return respond(s, p, npc, "cmd:accept", now);
@@ -387,8 +452,10 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     case "news": {
       if (attitude === "hostile") return say("News? You're the news. Move along.");
       const heard = news(s, npc, p, now);
-      const line = varyLine(s, p, `news:${npc.id}`, heard.length ? heard : ["Nothing worth repeating.", "Quiet, lately. I don't trust it."]);
-      return say(line);
+      const left = unheard(p, heard);
+      return say(fresh(s, p, npc, left.length ? left : heard.length
+        ? ["Nothing you won't have heard already.", "Same as everyone's saying. You've been round, you'll know.", "You're ahead of me. I'd be asking you."]
+        : ["Nothing worth repeating.", "Quiet, lately. I don't trust it.", "Not a word. That's news in itself."]));
     }
     case "need": {
       if (attitude === "hostile") return say("From you? No.");
@@ -403,14 +470,14 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
         ...(have ? [{ text: `Here, take ${item.name}.`, intent: `cmd:give 1 #${s.held(p.id).find((e) => e.template === need.template)!.id} to #${npc.id}` }] : []),
         { text: `I'll bring you ${item.name}.`, intent: `bring:${need.template}` },
       ];
-      return reply(s, p, npc, now, speech(need.why, `If you come across ${item.name}, think of me.`), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
+      return reply(s, p, npc, now, speech(need.why, fresh(s, p, npc, ["If you come across {it}, think of me.", "I'd be glad of {it}, if you see one going.", "Find me {it} and I won't forget it.", "{it}. That's all I'm asking. It's a lot, I know."]).replace(/^\{it\}/, capitalize(item.name)).replace("{it}", item.name)), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
     }
   }
   if (intent.startsWith("bring:")) {
     const template = intent.slice(6);
     const deal = makeDeal(s, npc, p, { kind: "promise", template, qty: 1, hours: DEALS.errandHours }, now);
     if (typeof deal === "string") return say(deal === "already agreed" ? "You already said. I'm still waiting." : "You've promised me enough. One thing at a time.");
-    const out = say(v("thanks"), "I'll be counting on you. Inside the week, say?");
+    const out = say(v("thanks"), fresh(s, p, npc, ["I'll be counting on you. Inside the week, say?", "By the end of the week? I'll keep an eye out.", "A week, then. I'll try not to stand at the door."]));
     return out.event({ type: "deal", at: now, actor: p.id, target: npc.id, text: `${p.name} promised to ${deal.text.replace(/\bme\b/, npc.name)}` });
   }
   // A question about something.
@@ -420,9 +487,15 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
 
 function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
   // attrs.title is set only for people with a name of their own ("Harper, a weary survivor").
-  const named = npc.attrs?.title ? varyLine(s, p, `named:${npc.id}`, voice.named).replace(/\{me\}/g, npc.name) : /^(a|an|the|some)\b/i.test(npc.name) ? varyLine(s, p, `nameless:${npc.id}`, voice.nameless) : `${npc.name}.`;
-  const role: Record<string, string> = { trader: "I buy and sell. It's that or starve.", guard: "I keep watch, so other people can sleep.", raider: "I take what's going. Remember that.", survivor: "Just getting from one day to the next." };
-  return `${named} ${role[npc.npc?.role ?? ""] ?? ""}`.trim();
+  const named = npc.attrs?.title ? theirs(s, p, npc, "named", voice.named).replace(/\{me\}/g, npc.name) : /^(a|an|the|some)\b/i.test(npc.name) ? theirs(s, p, npc, "nameless", voice.nameless) : `${npc.name}.`;
+  const roles: Record<string, string[]> = {
+    trader: ["I buy and sell. It's that or starve.", "If you've got it, I might want it. If you want it, I might have it.", "I move things from people who don't need them to people who do.", "I've got a good bag, bad knees, and fair prices."],
+    guard: ["I keep watch, so other people can sleep.", "I stand here. If I'm doing it right, that's all I do.", "I'm the one who looks when there's a noise.", "I get between things."],
+    raider: ["I take what's going. Remember that.", "I'm the reason people lock up.", "You know what I am. You were looking at my hands."],
+    survivor: ["Just getting from one day to the next.", "Nobody special. There's a lot of us about.", "I used to have a better answer to that.", "Still here. That's the main thing about me.", "Passing through, for about two years now."],
+  };
+  const role = roles[npc.npc?.role ?? ""];
+  return `${named} ${role ? theirs(s, p, npc, "role", role) : ""}`.trim();
 }
 
 /** Local knowledge, then the game master (with an in-character shrug if it can't answer). */
@@ -433,13 +506,13 @@ function askAbout(s: AreaState, p: Entity, npc: Entity, topic: string, now: numb
     const again = key ? tell(s, npc, p, key) : false;
     const rec = record(npc, p);
     if (known.sentTo && rec) { rec.sentTo = known.sentTo; s.touch(npc); }
-    if (again) known.messages[0]!.text = known.messages[0]!.text.replace(/: "/, () => `: "${varyLine(s, p, `repeat:${npc.id}`, voiceOf(npc).repeat)} `);
+    if (again) known.messages[0]!.text = known.messages[0]!.text.replace(/: "/, () => `: "${fresh(s, p, npc, voiceOf(npc).repeat)} `);
     logTalk(p, plain(known.messages[0]!.text));
     return known.merge(reply(s, p, npc, now, undefined));
   }
   const out = new Out();
   setDialog(s, p, npc, currentChoices(p)?.length ? currentChoices(p)! : choicesFor(s, p, npc, now));
-  out.host.push({ type: "gm", player: p.name, text: `say to ${npc.name} (${npc.id}): ${raw}`, fallback: `${speaker(npc, p)}: ${speech(varyLine(s, p, `shrug:${npc.id}`, voiceOf(npc).shrug))}` });
+  out.host.push({ type: "gm", player: p.name, text: `say to ${npc.name} (${npc.id}): ${raw}`, fallback: `${speaker(npc, p)}: ${speech(fresh(s, p, npc, voiceOf(npc).shrug))}` });
   return out;
 }
 
@@ -620,20 +693,27 @@ function handsOver(s: AreaState, p: Entity, said: string, partner: ReturnType<ty
   return undefined;
 }
 
-/** The authored reply closest to what was typed, if it's close enough to be sure. */
-function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string): number | undefined {
+/** Which of these is closest to what was typed, if one is close enough to be sure. */
+function closest(text: string, options: (string | undefined)[]): number | undefined {
   const small = new Set(["the", "a", "an", "to", "is", "are", "was", "do", "did", "does", "you", "your", "i", "ill", "im", "me", "my", "of", "and", "it", "that", "this", "with", "what", "whats", "who", "whos", "how", "where", "for", "in", "on", "about", "any", "there", "can", "s"]);
   const content = (x: string) => x.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && !small.has(w));
   const said = content(text);
   if (!said.length) return undefined;
-  const scored = (state.options ?? []).map((index, i) => {
-    const o = c.nodes[state.node]?.options[index];
-    if (!o || !check(s, p, c, npc, o.when)) return { i, score: 0 };
-    const words = content(o.text);
+  const scored = options.map((o, i) => {
+    const words = o ? content(o) : [];
     const hits = said.filter((w) => words.includes(w)).length;
     return { i, score: words.length ? hits / Math.max(said.length, Math.min(words.length, 2)) : 0 };
   }).sort((a, b) => b.score - a.score);
-  return scored[0] && scored[0].score >= 0.6 && scored[0].score > (scored[1]?.score ?? 0) ? scored[0].i + 1 : undefined;
+  return scored[0] && scored[0].score >= 0.6 && scored[0].score > (scored[1]?.score ?? 0) ? scored[0].i : undefined;
+}
+
+/** The authored reply they typed, by its number. */
+function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string): number | undefined {
+  const n = closest(text, [...(state.options ?? []).map((index) => {
+    const o = c.nodes[state.node]?.options[index];
+    return o && check(s, p, c, npc, o.when) ? o.text : undefined;
+  }), ...(state.extras ?? []).map((x) => x.text)]);
+  return n === undefined ? undefined : n + 1;
 }
 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
@@ -674,6 +754,10 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
   const handed = handsOver(s, p, said, partner, now);
   if (handed) return handed;
   if (partner) {
+    // Word for word what's on offer, however it's punctuated.
+    const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const exact = (partner.state.choices ?? []).find((c) => !COMMAND.test(c.intent) && bare(c.text) === bare(said));
+    if (exact && partner.npc && !partner.char) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
     if (!spoken && !question && !(SPOKEN.test(said) && (meaning || said.split(/\s+/).length > 2))) return undefined;
     // 'what is a crowbar' is still the inspect command.
     const thing = /^what(?:'s| is| are)\s+(?:an?\s+|my\s+|this\s+|the\s+)?(.+?)\??$/i.exec(said)?.[1];
@@ -681,6 +765,9 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     if (partner.char) return toCharacter(s, p, partner.char, partner.npc, partner.state, said, now);
     const promised = promiseFromSay(s, partner.npc!, p, said, now);
     if (promised) return promised.merge(reply(s, p, partner.npc!, now, undefined));
+    // Close to one of the replies on offer: that one, unless it plainly means something else.
+    const offered = closest(said, (partner.state.choices ?? []).map((c) => c.text));
+    if (offered !== undefined && (!meaning || /^pt:/.test(partner.state.choices![offered]!.intent))) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);
     return act(s, p, partner.npc!, (meaning ?? `ask:${said}`) as Intent, now, undefined, said);
   }
   // Not talking to anyone yet: a clear question is put to the person named, or the only one here.

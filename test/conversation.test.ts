@@ -11,7 +11,7 @@ import { ensureMind } from "../src/engine/minds";
 import { relationship } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
-import type { Outcome } from "../src/engine/types";
+import type { Entity, Outcome } from "../src/engine/types";
 import { FIRST_PERSON, VOICES, firstPerson, voiceId } from "../src/engine/voices";
 import { getArea } from "../src/world/world";
 
@@ -37,15 +37,27 @@ function setup(template = "survivor", rolls = [20], areaId = "fields") {
   return { s, me, npc, raw, run, pick, word: npc.keywords[0]! };
 }
 
+/** What's on offer about this, and picking it: how it's worded depends on who's being asked. */
+const offered = (me: Entity, intent: string) => (me.attrs?.dialog as DialogState | undefined)?.choices?.find((c) => c.intent === intent);
+const choose = (run: (line: string, now?: number) => string, me: Entity, intent: string, now = T0) => {
+  const n = (me.attrs!.dialog as DialogState).choices!.findIndex((c) => c.intent === intent);
+  expect(n, `no "${intent}" in ${JSON.stringify((me.attrs!.dialog as DialogState).choices)}`).toBeGreaterThanOrEqual(0);
+  return run(String(n + 1), now);
+};
+
 describe("talking to anyone", () => {
   it("is a conversation: replies change as you get to know them", () => {
-    const { run, pick, word } = setup();
-    let t = run(`talk to ${word}`);
-    expect(t).toMatch(/\d\) Who are you\?/);
-    t = pick(t, "Who are you");
-    expect(t).not.toMatch(/\d\) Who are you\?/);
-    t = pick(t, "What did you do, before");
-    expect(t).toMatch(/\d\) What are you after/);
+    const { me, run, word } = setup();
+    run(`talk to ${word}`);
+    expect(offered(me, "who")).toMatchObject({ intent: "who" });
+    expect(offered(me, "story")).toBeUndefined();
+    let t = choose(run, me, "who");
+    // Asked and answered: still there, but ticked.
+    expect(offered(me, "who")).toMatchObject({ asked: true });
+    expect(t).toContain(`) ${offered(me, "who")!.text} ✓`);
+    t = choose(run, me, "story");
+    expect(t).toContain(`) ${offered(me, "story")!.text} ✓`);
+    expect((me.attrs!.dialog as DialogState).choices!.some((c) => /^pt:|^want$/.test(c.intent))).toBe(true);
     expect(run("bye")).not.toMatch(/\d\)/);
     expect(run("1")).toContain("not talking to anyone");
   });
@@ -146,9 +158,10 @@ describe("plain speech", () => {
 
   it("answers questions typed in the open, with or without 'say'", () => {
     const { run } = setup();
-    expect(run("where can I find water?")).toMatch(/try .+/i);
+    expect(run("where can I find water?")).toMatch(/(north|south|east|west|just)/i);
     const again = setup();
-    expect(again.run("say who are you?")).toMatch(/\d\) What did you do/);
+    again.run("say who are you?");
+    expect(offered(again.me, "story")).toBeDefined();
   });
 
   it("leaves commands alone in the middle of a conversation", () => {
@@ -198,8 +211,8 @@ describe("plain speech", () => {
 describe("talking raiders down", () => {
   it("a good word buys time, until you break it", () => {
     const { s, me, npc, run, pick, word } = setup("raider", [20]);
-    const t = pick(run(`talk ${word}`), "passing through");
-    expect(t).toMatch(/\d\) Who are you, anyway/);
+    pick(run(`talk ${word}`), "passing through");
+    expect(offered(me, "who")).toBeDefined();
     npcTurn(s, npc, T0 + MINUTE);
     expect(npc.attrs?.target).toBeUndefined();
     npcTurn(s, npc, T0 + PARLEY.truce + MINUTE);

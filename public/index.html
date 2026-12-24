@@ -132,6 +132,7 @@
   .t-opt { display: inline-flex; align-items: center; max-width: calc(100% - 4ch); background: var(--panel); color: var(--c-dir);
     border: 1px solid var(--line); border-radius: 6px; font: inherit; line-height: 1.35; text-align: left; white-space: normal;
     padding: .3rem .6rem; margin: .15rem 0; cursor: pointer; vertical-align: middle; touch-action: manipulation; }
+  .t-asked:not(.picked) { color: var(--dim); background: none; border-style: dashed; }
   .t-opt:hover:not(:disabled) { border-color: var(--accent); }
   .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .t-opt:disabled { opacity: .6; cursor: default; }
@@ -794,14 +795,14 @@
     let last = 0;
     for (const m of text.matchAll(TAG_RE)) {
       if (m.index > last) div.append(text.slice(last, m.index));
-      const option = m[1] === "opt" ? /^\s*(\d+)\)/.exec(m[2]) : null;
+      const option = m[1] === "opt" || m[1] === "asked" ? /^\s*(\d+)\)/.exec(m[2]) : null;
       const span = document.createElement(option || m[1] === "dir" ? "button" : "span");
-      span.className = `t-${m[1]}`;
+      span.className = m[1] === "asked" ? "t-opt t-asked" : `t-${m[1]}`;
       span.textContent = m[2];
       // Menu options send their number, suggested commands run, and help's command words fill the input.
       if (option) {
         span.type = "button";
-        span.addEventListener("click", () => { if (!span.disabled) { span.classList.add("picked"); send(option[1], m[2].replace(/^\s*\d+\)\s*/, "")); } });
+        span.addEventListener("click", () => { if (!span.disabled) { span.classList.add("picked"); send(option[1], m[2].replace(/^\s*\d+\)\s*| ✓$/g, "")); } });
       } else if (m[1] === "dir") {
         span.type = "button";
         span.addEventListener("click", () => { if (!span.disabled) send(m[2].toLowerCase()); });

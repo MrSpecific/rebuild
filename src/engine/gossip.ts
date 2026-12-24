@@ -21,7 +21,8 @@ import { followUp, promiseFromSay } from "./deals";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
 import { factionTalk } from "./factions";
 import { hearsay, knows, noticeStranger } from "./word";
-import { voiceOf } from "./voices";
+import { fresh } from "./talk";
+import { voiceId, voiceOf } from "./voices";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
 
@@ -110,8 +111,8 @@ function placeNotes(a: AreaDef): string[] {
 
 function speak(s: AreaState, npc: Entity, p: Entity, body: string): string {
   const voice = voiceOf(npc);
-  const open = maybeLine(s, p, `gossip-open:${npc.id}`, attitudeOf(npc, p) === "friendly" ? voice.warm : voice.open);
-  const close = maybeLine(s, p, `gossip-close:${npc.id}`, voice.close);
+  const open = maybeLine(s, p, `gossip-open:${voiceId(npc)}`, attitudeOf(npc, p) === "friendly" ? voice.warm : voice.open);
+  const close = maybeLine(s, p, `gossip-close:${voiceId(npc)}`, voice.close);
   const text = /[^.!?]$/.test(open) && !/^I\b/.test(body) && /^(You|Try|Stay|Around|There|Right|Can't|It's|Don't|Honestly|Good|Keep)\b/.test(body) ? `${open} ${body[0]!.toLowerCase()}${body.slice(1)}` : [open.replace(/,$/, "."), body].filter(Boolean).join(" ");
   return `${mk(attitudeOf(npc, p) === "hostile" ? "hostile" : "friendly", capitalize(npc.name))}: "${[text, close].filter(Boolean).join(" ")}"`;
 }
@@ -183,16 +184,18 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   const here = lookupArea(s.area.id);
   const found = near.filter((n) => subject.has(n.area));
   const lines: string[] = [];
+  const put = (ways: string[], n: Nearby) => fresh(s, p, npc, ways).replace("{place}", n.area.name).replace("{way}", way(n.steps));
   if (here && subject.has(here)) lines.push(subject.id === "danger" ? "Right here, if you're not careful." : `There's ${subject.what} right here.`);
   const share = attitude === "friendly" ? 2 : 1;
   for (const n of found.slice(0, share)) {
     lines.push(subject.id === "danger"
-      ? `Stay out of ${n.area.name} (${way(n.steps)}) unless you're looking for a fight.`
-      : `Try ${n.area.name}, ${way(n.steps)}.`);
+      ? put(["Stay out of {place} ({way}) unless you're looking for a fight.", "I don't go near {place}. That's {way}. Nor should you.", "{place}, {way}. People go in louder than they come out."], n)
+      : put(["Try {place}, {way}.", "Your best bet's {place}. It's {way}.", "I'd go to {place}, myself. That's {way}.", "There's {place}, {way}."], n));
   }
-  if (!lines.length) lines.push(subject.id === "danger" ? "It's been quiet, near as I can tell. Doesn't last." : `Can't think of anywhere close for ${subject.label}. You'll have to look further out.`);
+  if (!lines.length) lines.push(subject.id === "danger" ? fresh(s, p, npc, ["It's been quiet, near as I can tell. Doesn't last.", "Nowhere close. Everywhere else.", "Not round here. Touch wood."])
+    : fresh(s, p, npc, ["Can't think of anywhere close for {it}. You'll have to look further out.", "For {it}? Not near here. I'd have been there already.", "If I knew where to get {it}, I wouldn't be standing here."]).replace("{it}", subject.label));
   // Said once, not after every answer.
-  if (attitude === "neutral" && found.length > share && !relationship(npc, p)?.talk?.told.some((x) => SUBJECTS.some((y) => y.id === x))) lines.push("There's more, but I don't know you that well.");
+  if (attitude === "neutral" && found.length > share && !relationship(npc, p)?.talk?.told.some((x) => SUBJECTS.some((y) => y.id === x))) lines.push(fresh(s, p, npc, ["There's more, but I don't know you that well.", "I know another place. I'll keep that one to myself for now.", "That's the one I tell people about."]));
   return tell(subject.id, lines.join(" "), subject.id === "danger" ? undefined : found[0]?.area);
 }
 

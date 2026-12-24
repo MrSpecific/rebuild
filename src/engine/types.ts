@@ -547,7 +547,7 @@ export interface Relationship {
   /** Caught stealing from them: when, and what it would take to make good (item value). */
   stole?: { at: number; worth: number };
   /** Conversations (conversation.ts): how many, when, what they've told them, and the place they last sent them to. */
-  talk?: { times: number; last: number; told: string[]; sentTo?: { id: AreaId; name: string } };
+  talk?: { times: number; last: number; told: string[]; /** What they've been asked, and when (talk.ts). */ asked?: Record<string, number>; sentTo?: { id: AreaId; name: string } };
   /** Stories about them this person has already brought up (word.ts), by when each began. */
   raised?: number[];
   /** Talked out of attacking until this game time, and when that was last tried. */
@@ -615,6 +615,8 @@ export interface Decay {
 }
 
 export interface Entity {
+  /** Templates only: things to ask this kind of person, and their possible answers. Each of them settles on one (talk.ts). */
+  asks?: [ask: string, says: string, ...more: string[]][];
   id: EntityId;
   kind: Kind;
   /** Display name, e.g. "a rusted crowbar". */
