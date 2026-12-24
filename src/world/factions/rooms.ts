@@ -341,7 +341,7 @@ export const FACTION_AREAS: AreaDef[] = [
   {
     id: "i_column", zone: "interstate", region: "riverside", outdoor: true, name: "The Column",
     desc: "Army trucks in two straight lines on the hard shoulder, green, dusty, with an eagle on each door and PLAN DN-III-E under it. Awnings join them into a street. " +
-      "Somebody's playing a guitar badly and being encouraged. The smell of hot corn reaches you a good while before the sentries do, and there's a queue, and it's moving.",
+      "A scout compares route notes with a driver while passengers wait beside their luggage. Under the kitchen awning, volunteers hand meals along a serving counter.",
     exits: [
       { dir: "south", to: "i_offramp", kind: "road", desc: "down the shoulder to the off-ramp" },
       { dir: "east", to: "rail_yard", kind: "road", desc: "along the frontage road to the rail yard" },
@@ -351,7 +351,7 @@ export const FACTION_AREAS: AreaDef[] = [
     scenery: [
       sc("the trucks", ["trucks", "truck", "lines", "eagle"], "Forty when they crossed the river, painted on the first tailgate. Thirty-one now. Between the seats somebody has a goldfish."),
       sc("the passenger list", ["passenger list", "list", "names", "tailgate"], "Pinned to a tailgate under plastic: names, villages, how many children. Four hundred and six people who've been told they're going home. A few have been crossed out, and the ones above them have been told, you can see, because there are flowers."),
-      sc("the awnings", ["awnings", "awning", "guitar", "queue"], "Tarpaulin and flour sacks. It's shady, there are chairs for the old people, and somebody has put up a swing."),
+      sc("the awnings", ["awnings", "awning", "queue", "counter"], "Tarpaulins cover the serving line and a row of seats. A volunteer leaves room in the queue for someone who needs to sit while waiting."),
     ],
     finds: YARD,
   },
@@ -363,9 +363,9 @@ export const FACTION_AREAS: AreaDef[] = [
     spawns: [one("mex_cook")],
     tags: ["shelter", "fire"],
     scenery: [
-      sc("the tortilla machine", ["tortilla machine", "machine", "tortillas", "maize"], "It has a name, Lupita, and a saint's medal wired to the guard. If it stops, soldiers come running from all over the camp."),
-      sc("the griddle", ["griddle", "bowls", "bowl", "beans"], "Beans, eggs when there are eggs, something green, something very hot in a jar with a skull on it. The skull is smiling."),
-      sc("the peelings", ["peelings", "potatoes", "buckets", "peeling"], "A sergeant, two children and a grandfather round one bucket. The children are quickest."),
+      sc("the tortilla machine", ["tortilla machine", "machine", "tortillas", "maize", "Lupita"], "The crew calls it Lupita. A repair date and cleaning instructions are taped to its housing. Its steady output frees the cooks to work on the rest of the meal."),
+      sc("the griddle", ["griddle", "bowls", "bowl", "beans"], "Beans, vegetables, and eggs when supplies allow. Condiments are kept to one side so people can choose their own. The crew can tell you what went into each dish."),
+      sc("the peelings", ["peelings", "potatoes", "buckets", "peeling"], "Kitchen volunteers sort vegetables into wash bowls. A sergeant demonstrates the job to a new arrival, then makes room at the table."),
     ],
     finds: LARDER,
   },

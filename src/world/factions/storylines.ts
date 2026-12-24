@@ -289,7 +289,7 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         id: "arrived",
         text: "The rest of the Mexican column has come in off the high plain and parked at the Riverside off-ramp. They're feeding everyone who walks up. They're also nearly out of fuel, and Depot Nine has twenty thousand gallons and a sign.",
         measure: { track: "bread", lines: ["The kitchen's cooking for six hundred on what it brought.", "There are sacks coming up the ramp on people's shoulders.", "There's a bean pot going in every town on the road."] },
-        announce: "Dust on the Interstate, and then trucks out of it, green ones, a long line, with an eagle on each door. The first one has its sides down before it's stopped rolling. You can smell hot corn from here.",
+        announce: "A line of green relief trucks turns off the Interstate. Drivers park along the shoulder while the kitchen crew begins setting up a serving area.",
         flags: { "price:canned_food": 0.85 },
         signs: {
           i_column: "New trucks have come in, and the two lines are four. Two small girls who've never met are already fighting over the swing.",
@@ -303,21 +303,21 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
             desc: "Dry corn to be rubbed off the cob, rinsed, boiled and ground, and a pile of cobs as high as your chest. There's a bucket to sit on.",
             actions: [work("bread", {
               verbs: ["shell", "grind", "rub", "help", "peel"], label: "Shell corn for the kitchen",
-              text: "It takes the skin off your thumbs. The private next to you is singing something with forty verses, and by the ninth you're doing the chorus. Lupita eats everything you've shelled in under a minute.",
+              text: "A kitchen volunteer shows you how to sort and shell the corn. You work through a bucket together, then carry it over for the next stage of preparation. Chela records the batch and thanks you for the shift.",
               room: "{name} takes a bucket and starts on the corn.",
-              repeatText: "Chela turns your hands over, tuts, and puts a plate in them instead.",
+              repeatText: "Chela checks the work already recorded beside your name. \"That batch is done. Take a break while we catch up.\"",
             })],
           }],
           i_depot_gate: [turnBack],
         },
         asks: {
-          mex_captain: ["\"I can feed this road, or I can drive down it,\" says Reyes. \"I've enough for one. I've been to look at the passenger list, to see which. That was a mistake.\""],
-          mex_cook: ["\"They keep coming, the skinny ones. Good! But I need corn, and I need hands, and I need that boy to stop singing.\""],
+          mex_captain: ["\"Every extra stop uses fuel reserved for the return journey,\" says Reyes. \"The need here is real. So is the promise we made to our passengers.\"", "\"I need current figures from the kitchen and the drivers before I can set a departure date.\""],
+          mex_cook: ["\"We can take more volunteers,\" says Chela. \"Ask before starting so I can put you with someone who knows the job.\"", "\"Corn helps, but we also need people for washing and storage. A delivery isn't finished when it reaches the awning.\""],
           cont_warrant: ["\"It's a foreign army on a federal highway.\" The warrant officer lowers the binoculars. \"With a swing,\" they add."],
-          old_tom: ["\"I've had worse from people who spoke English,\" says Tom, round a mouthful."],
+          old_tom: ["\"They asked which households couldn't get up to the camp,\" says Tom. \"I helped them make a delivery list.\""],
         },
         talk: ["They gave my dad a plate, and then they gave him another plate. He didn't know what to do. He saluted.", "It's soldiers, though, isn't it? You feed people, and then one day you've got people.", "One of them's got a photo of an apple picker. She's asking everybody. I wish I'd seen her."],
-        takes: [{ to: ["mex_cook", "mex_captain"], track: "bread", thanks: "shouts for a bigger pot.", items: FOOD }],
+        takes: [{ to: ["mex_cook", "mex_captain"], track: "bread", thanks: "records the delivery and thanks you for bringing it.", items: FOOD }],
         next: [
           { to: "fed", when: { type: "aid", track: "bread", need: 14 } },
           { to: "standoff", when: { type: "aid", track: "roadblock", need: 12 } },
@@ -338,9 +338,9 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         },
         props: { i_depot_gate: [turnBack], i_column: [parley] },
         asks: {
-          mex_captain: ["\"I've soldiers who could take that depot in ten minutes,\" says Reyes. \"They know it too. Last night they asked me to hide the keys.\""],
+          mex_captain: ["\"An armed confrontation would put the passengers and depot staff at risk,\" says Reyes. \"We need a fuel agreement both sides can keep.\"", "\"The depot has other obligations. I need them to put those figures on the table with ours.\""],
           cont_warrant: ["\"I've rung for orders,\" says the warrant officer. \"It says to hold.\" They look at the telephone. \"It always says to hold.\""],
-          mex_cook: ["\"I sent them soup, over the wire. They sent the pot back washed! What kind of enemy is that?\""],
+          mex_cook: ["\"Their shift still needs meals,\" says Chela. \"We've kept the serving line open while the officers talk.\"", "\"I want a decision soon. Waiting uses the supplies we're arguing over.\""],
         },
         talk: ["Somebody's going to cough at the wrong moment. That's how these things start.", "There's oxygen runs off that depot. My sister's boy. So don't tell me it's simple.", "Two chairs, and nobody will sit down first. My parents had a kitchen like that."],
         next: [
@@ -352,12 +352,12 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
       fed: {
         id: "fed",
         text: "The column stayed to cook. There are kitchens in Old Town, Riverside and down in the marsh, corn planted along the median, and food is cheap. The trucks haven't moved in a while. The list on the tailgate is still four hundred and six.",
-        measure: { track: "talk", lines: ["Nobody has asked Depot Nine again.", "Somebody in slippers has been seen eating a taco.", "There's a figure on the table, and nobody's laughed at it."] },
-        announce: "There's a field kitchen in every town on the Interstate tonight, and a green truck beside each one, and somebody shouting at you to sit down.",
+        measure: { track: "talk", lines: ["Nobody has asked Depot Nine again.", "The depot staff have agreed to another meeting.", "Both sides are checking a proposed fuel allocation."] },
+        announce: "Field kitchens are serving along the Interstate tonight. Local volunteers and column crews are sharing the work.",
         flags: { "economy:prices": 0.85, "price:canned_food": 0.6, "price:grain": 0.7 },
         credit: {
           track: "bread", from: "Doña Chela", xp: 80, deed: "worked in the Mexican column's kitchen",
-          line: "Your apron's on the hook, the clean one, with your name. I spelled it how it sounds. You're still too thin. This is not a compliment.", items: ["bean_stew", "tequila"],
+          line: "You helped us keep the kitchen running. There's a clean apron here if you want another shift. Either way, these supplies are yours, with our thanks.", items: ["bean_stew", "tequila"],
         },
         signs: {
           i_column: "Seedlings stand in ration tins along every bumper. The grass is growing up through the wheels.",
@@ -367,10 +367,10 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         props: { i_column: [parley] },
         asks: {
           mex_captain: ["\"There's an old man in truck nine,\" says Reyes. \"Every morning he asks me if it's today. He's stopped asking. I liked it better when he asked.\""],
-          mex_cook: ["\"Three thousand plates!\" She's radiant, and then she isn't. \"The captain doesn't sleep. You talk to them. They don't listen to me, they only do what I say.\""],
+          mex_cook: ["\"Three thousand meals,\" says Chela, checking the totals. \"The local crews did a lot of that. Now we need enough stores for their next week and our journey.\"", "\"I'd like to know when we're leaving. People are making plans around this kitchen. They deserve some notice.\""],
           cont_warrant: ["\"They sent me lunch.\" The warrant officer has a napkin tucked in their collar. \"I've written to ask if that's allowed.\""],
         },
-        talk: ["My kid says please in Spanish and nothing at all in English.", "They ought to go home. I'd want to. Don't tell them I said so, I'd miss the beans.", "First fat dog I've seen in three years."],
+        talk: ["I take the washing shift on Tuesdays. They're teaching us the stock records too.", "They ought to be able to go home. We need to work out how to keep this running when they do.", "The kitchen volunteers asked what supplies we can get locally. First time someone asked us before making a plan."],
         next: [
           { to: "leaving", when: { type: "aid", track: "talk", need: 12 } },
           { to: "leaving", when: { type: "time", hours: 14 * DAY } },
@@ -393,7 +393,7 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         asks: {
           mex_captain: ["\"I stayed with the trucks,\" says Reyes. \"It's the rule. My lieutenant has the list. She's twenty-four. She'll get them there.\" They count the trucks again."],
           cont_warrant: ["\"Nobody fired. I've put that in the book. It's true, nobody fired.\" The game on the board hasn't been touched."],
-          mex_cook: ["\"There's plenty,\" says Chela, too loudly. \"Look how much! Sit. Somebody sit.\""],
+          mex_cook: ["\"I've reduced the next batch,\" says Chela. \"We need to pack what will keep for the people walking south.\"", "\"Some of the crew went with the passengers. Those of us staying need to sort out the next shift.\""],
         },
         talk: ["Road's open. I should be pleased. I drove past them walking.", "We've lights on tonight. You try not to do the sum.", "One of them had left a pot on our step. Clean. With a receipt in it."],
         next: [{ to: "dust", when: { type: "time", hours: 12 * DAY } }],
@@ -415,9 +415,9 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         asks: {
           mex_captain: ["\"I see them off, and I come back up with the next lot of empty trucks. There are more farms.\" Reyes touches their hatband. \"Truck nine left first. He'd been sitting in it since four.\""],
           cont_warrant: ["\"Evaporation,\" says the warrant officer firmly. \"It's been a very hot winter.\""],
-          mex_cook: ["\"Somebody has to stay and feed you all,\" says Chela, and blows her nose on a flag. \"Look at you.\""],
+          mex_cook: ["\"I'm staying through the handover,\" says Chela. \"The volunteers can run the kitchen. I want to be here for their first supply delivery.\"", "\"It's strange seeing the trucks leave. I'm glad they're moving, but I'll miss working with that crew.\""],
         },
-        talk: ["I waved till my arm hurt. I didn't know a single one of them.", "The boy from truck four stayed. Says he's from here. I suppose he is.", "It's very quiet without the guitar. He was terrible. It's very quiet."],
+        talk: ["I waved till my arm hurt. After all those shifts together, it felt odd just watching them go.", "One of the passengers from truck four stayed. He has family here. They helped him carry his bags down.", "We copied the kitchen's stock list before they left. Tomorrow we do the count ourselves."],
         next: [{ to: "dust", when: { type: "time", hours: 10 * DAY } }],
       },
     },
