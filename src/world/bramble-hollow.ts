@@ -1,0 +1,146 @@
+/** Fictional Heartland orchard district; geography and travel times are authored game values. */
+import type { AreaDef, Exit, Scenery, Zone } from "../engine/types";
+import type { PlaceSeed } from "./atlas";
+
+export const BRAMBLE_HOLLOW_ZONE: Zone = {
+  id: "bramble_hollow", name: "Bramble Hollow", region: "heartland", hub: "bh_market",
+  desc: "An orchard cooperative between Cedar Vale and the river railway, with a preserving kitchen, a working cooperage, and a brewhouse above a willow creek.",
+  environment: { terrain: "hills", biome: "temperate_forest", treeCover: 0.55, buildingDensity: 0.06, waterCover: 0.04, elevationM: 80 },
+};
+export const BRAMBLE_HOLLOW_PLACES: PlaceSeed[] = [
+  { id: "bh_commons", name: "Bramble Hollow Cooperative", kind: "plaza" },
+  { id: "bh_growing", name: "Bramble Hollow Orchards", kind: "farm" },
+  { id: "bh_works", name: "Orchard Workshops", kind: "industrial" },
+  { id: "bh_water", name: "Willow Creek Walk", kind: "wetland" },
+];
+const room = (id: string, name: string, desc: string, outdoor: boolean, rest: Omit<AreaDef, "id" | "name" | "desc" | "outdoor" | "zone" | "region">): AreaDef => ({
+  id, name, desc, outdoor, zone: "bramble_hollow", region: "oldtown", ...rest,
+});
+const indoors = { treeCover: 0, waterCover: 0, building: { kind: "industrial" as const, material: "wood" as const, condition: "damaged" as const, floors: 1 } };
+const donation = (key: string, desc: string, give: { template: string; qty?: number }[], text: string): Scenery => ({
+  name: `the ${key}`, keywords: [key], desc,
+  states: [{ when: `${key}=empty`, desc: "The usable contents have already been recovered." }],
+  actions: [{ verbs: ["search", "open"], label: `Search the ${key}`, when: `!${key}=empty`, once: "area", light: true, set: { [key]: "empty" }, give, text }],
+});
+
+export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
+  room("bh_lane", "Bramble Lane", "Wind-bent apple trees shelter a cart lane. Cedar Vale lies west beyond the fields. The cooperative market is east, fruit rows north, and a shaded path descends south to the creek. A route sign is nailed to a fence post.", true, {
+    pos: { x: -2, y: 0 }, tags: ["wild"],
+    exits: [{ dir: "west", to: "cv_gardens", kind: "overland", overland: { hours: 1 }, distanceKm: 4 }, { dir: "east", to: "bh_market", kind: "road" }, { dir: "north", to: "bh_orchard", kind: "trail" }, { dir: "south", to: "bh_creek", kind: "trail" }],
+    scenery: [{ name: "the route sign", keywords: ["sign", "route sign", "post", "fence"], desc: "A weathered board carries three clear arrows.", read: "CEDAR VALE west: one hour. BRAMBLE MARKET east: kitchen, beds, fruit and tools. RIVERSIDE RAIL SIDING: follow the creek loop east, then take the towpath south. Bring drinking water." }],
+    finds: { easy: ["firewood", "rag"], medium: ["orchard_apple", "blackberries"], hard: ["pruning_knife"] },
+  }),
+  room("bh_market", "Bramble Hollow Market", "A covered courtyard smells of apples and woodsmoke. An orchard keeper arranges the day's harvest. The kitchen opens off the courtyard; the cooperage is east, the hive path north, and Bramble Lane west. A noticeboard carries the day's work.", true, {
+    place: "bh_commons", pos: { x: 0, y: 0 }, safe: true, tags: ["hub", "lit", "shelter"],
+    environment: { terrain: "urban", treeCover: 0.2, buildingDensity: 0.45 },
+    exits: [{ dir: "west", to: "bh_lane", kind: "road" }, { dir: "east", to: "bh_cooperage", kind: "door" }, { dir: "north", to: "bh_apiary", kind: "trail" }, { dir: "in", to: "bh_kitchen", kind: "door" }],
+    scenery: [{ name: "the work noticeboard", keywords: ["noticeboard", "notice", "work", "courtyard"], desc: "Practical notes pinned beneath an old roof tile.", read: "KITCHEN: cook recipes includes preserves; finished jars contain four servings. COOPERAGE: tools and repairs. BREWHOUSE: brew recipes and distill recipes. PACKING SHED south of the cooperage: repair the sorting frame with two fasteners and a plank, then recover its supply bundle. The cellar hatch can be freed with a prying tool." }],
+  }),
+  room("bh_kitchen", "Preserving Kitchen", "Copper-colored light from the range falls over scrubbed tables. A preserves cook tends the communal kitchen. The market is outside and the sleeping loft above. Clean jars wait on a shelf beside a recipe card.", false, {
+    place: "bh_commons", pos: { x: 0, y: 1 }, safe: true, tags: ["fire", "lit", "shelter"], environment: indoors,
+    exits: [{ dir: "out", to: "bh_market", kind: "door" }, { dir: "up", to: "bh_loft", kind: "climb" }],
+    scenery: [{ name: "the recipe card", keywords: ["recipe card", "card", "range", "tables", "jars", "shelf"], desc: "A handwritten card lists the kitchen's favorite preserves.", read: "Apple butter, pear compote, plum jam, blackberry jam: cook recipes gives the ingredients. Bring two fruit portions, honey, filtered water and empty glass jars. Use the range yourself, or services cook for paid help." }],
+  }),
+  room("bh_loft", "Orchard Sleeping Loft", "Dry quilts cover narrow bunks beneath the roof. The smell of cooking rises through the floorboards. Stairs return to the kitchen; a visitor hamper sits beside the lowest beam.", false, {
+    place: "bh_commons", pos: { x: 0, y: 2 }, safe: true, tags: ["lit", "shelter"], environment: { ...indoors, building: { kind: "house", material: "wood", condition: "intact", floors: 2 } },
+    exits: [{ dir: "down", to: "bh_kitchen", kind: "climb" }],
+    scenery: [donation("visitor hamper", "Donated food and a dry work layer for travelers who need them.", [{ template: "orchard_apron" }, { template: "apple_butter" }], "You recover a work apron and a jar of apple butter from the visitor hamper."),
+      { name: "the bunks", keywords: ["bunks", "quilts", "beds", "beam"], desc: "A dry, sheltered place to rest. Leave enough space for the next arrival." }],
+  }),
+  room("bh_cooperage", "Orchard Cooperage", "Curved wooden staves lie in neat ranks beside an orchard cooper's bench. Shaped hoops hang from the rafters. The market is west, the brewhouse east, the glasshouse north, and the packing shed south.", false, {
+    place: "bh_works", pos: { x: 2, y: 0 }, safe: true, tags: ["lit", "shelter", "loot:tools"], environment: indoors,
+    exits: [{ dir: "west", to: "bh_market", kind: "door" }, { dir: "east", to: "bh_brewhouse", kind: "door" }, { dir: "north", to: "bh_glasshouse", kind: "door" }, { dir: "south", to: "bh_packing", kind: "door" }],
+    scenery: [{ name: "the cooper's bench", keywords: ["bench", "staves", "hoops", "rafters"], desc: "The cooper's working stock is for sale. List cooper shows supplies; services cooper offers repairs." }],
+    finds: { easy: ["scrap", "firewood"], medium: ["fasteners", "willow_rods", "glass_jar"], hard: ["claw_hammer"] },
+  }),
+  room("bh_brewhouse", "Orchard Brewhouse", "A cellar brewer tends a warm stove beside a row of dated batches. A hatch descends into the old cellar. The cooperage is west, a drying shed north, and the towpath south. A batch slate explains how visitors can brew here.", false, {
+    place: "bh_works", pos: { x: 4, y: 0 }, safe: true, tags: ["lit", "fire", "shelter"], environment: indoors,
+    exits: [{ dir: "west", to: "bh_cooperage", kind: "door" }, { dir: "north", to: "bh_drying_shed", kind: "door" }, { dir: "south", to: "bh_towpath", kind: "door" }, { dir: "down", to: "bh_cellar", kind: "door", opensWhen: "bh_hatch=open", closedMsg: "The swollen hatch is stuck. Inspect hatch; a prying tool can free it. Bring a light." }],
+    scenery: [{ name: "the batch slate", keywords: ["batch slate", "slate", "stove", "batches"], desc: "Batch dates written in an unusually neat hand.", read: "Use your own fermentation crock: brew pear perry or brew plum wine. Brew status checks the clock; brew collect bottles finished batches. A camp still works beside this stove. Distill recipes lists the inputs, including pear spirit." },
+      { name: "the cellar hatch", keywords: ["hatch", "cellar hatch"], entrance: "down", desc: "The wooden hatch has swollen in its frame. A prying tool can ease it up.",
+        states: [{ when: "bh_hatch=open", desc: "The hatch is open above a clear ladder.", note: "The cellar hatch stands open." }],
+        actions: [{ verbs: ["pry", "open"], label: "Ease open the hatch", when: "!bh_hatch=open", needs: { item: "pry" }, energy: 4, light: true, set: { bh_hatch: "open" }, text: "You ease the swollen hatch open. The ladder below is sound, but the cellar is dark." }] }],
+  }),
+  room("bh_cellar", "Cool Orchard Cellar", "Stone shelves line the cool underground room. A sealed supply trunk has stayed above the damp floor. The ladder leads straight back up into the brewhouse.", false, {
+    place: "bh_works", pos: { x: 4, y: 1 }, dark: true, tags: ["shelter", "loot:food"],
+    environment: { ...indoors, terrain: "underground", elevationM: 72, building: { kind: "industrial", material: "masonry", condition: "damaged", floors: 1 } },
+    exits: [{ dir: "up", to: "bh_brewhouse", kind: "climb" }],
+    scenery: [donation("supply trunk", "A dry trunk with a broken lock, full of forgotten brewing supplies.", [{ template: "brewer_culture" }, { template: "fermentation_crock" }, { template: "glass_jar", qty: 2 }], "The trunk yields brewing culture, an intact crock, and empty glass jars.")],
+    finds: { easy: ["glass_jar", "rag"], medium: ["malt", "honey"], hard: ["plum_wine"] },
+  }),
+  room("bh_orchard", "Old Fruit Rows", "Low apple and pear trees follow the curve of a grassy slope. A windfall basket stands at the end of the rows. The hive path runs east; Bramble Lane lies south.", true, {
+    place: "bh_growing", pos: { x: -2, y: -2 }, tags: ["wild", "loot:food"],
+    exits: [{ dir: "south", to: "bh_lane", kind: "trail" }, { dir: "east", to: "bh_apiary", kind: "trail" }],
+    spawns: [{ template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
+    scenery: [donation("windfall basket", "Sound windfalls set aside for passing travelers.", [{ template: "orchard_apple", qty: 2 }, { template: "orchard_pear", qty: 2 }], "You sort two apples and two pears from the windfall basket.")],
+    finds: { easy: ["firewood", "orchard_apple"], medium: ["orchard_pear", "orchard_plums"], hard: ["blackberries"], resources: { plants: ["orchard_apple", "orchard_pear", "orchard_plums"], wood: ["firewood"] } },
+  }),
+  room("bh_apiary", "Clover Hive Walk", "A clover strip runs between the orchard and the glasshouse. Bees work above weathered hive boxes. A donation tin rests well away from the entrances. The market lies south, the fruit rows west, and the glasshouse east.", true, {
+    place: "bh_growing", pos: { x: 0, y: -2 }, safe: true, tags: ["wild"],
+    exits: [{ dir: "west", to: "bh_orchard", kind: "trail" }, { dir: "east", to: "bh_glasshouse", kind: "trail" }, { dir: "south", to: "bh_market", kind: "trail" }],
+    scenery: [donation("donation tin", "Spare sealed honey packets, left for visitors. The working hives are best left alone.", [{ template: "honey" }], "You take a sealed packet of honey from the donation tin."),
+      { name: "the hive boxes", keywords: ["hives", "hive boxes", "bees", "clover"], desc: "The hive entrances are busy. The cooperative puts surplus honey in the donation tin rather than inviting visitors to disturb the colonies." }],
+    finds: { easy: ["firewood"], medium: ["blackberries", "dawnleaf"], hard: ["honey"] },
+  }),
+  room("bh_glasshouse", "Patched Glasshouse", "Mismatched panes shelter fragrant herb trays. The hive walk is west, the drying shed east, and the cooperage south. A propagation cabinet stands at the cooler end.", false, {
+    place: "bh_growing", pos: { x: 2, y: -2 }, safe: true, tags: ["lit", "shelter", "loot:medical"], environment: { ...indoors, building: { kind: "industrial", material: "mixed", condition: "damaged", floors: 1 } },
+    exits: [{ dir: "west", to: "bh_apiary", kind: "door" }, { dir: "east", to: "bh_drying_shed", kind: "door" }, { dir: "south", to: "bh_cooperage", kind: "door" }],
+    scenery: [donation("propagation cabinet", "Labeled surplus herbs and a compact mixing kit.", [{ template: "dawnleaf" }, { template: "silvermoss" }, { template: "apothecary_kit" }], "The cabinet holds dawnleaf, silvermoss, and an apothecary kit. Recipes medicine lists their uses.")],
+    finds: { easy: ["rag", "paper"], medium: ["dawnleaf", "duskroot", "silvermoss"], hard: ["medicinal_herbs"] },
+  }),
+  room("bh_drying_shed", "Orchard Drying Shed", "Slatted walls let air pass across empty drying racks. A weatherproof hamper contains the last packed fruit. The glasshouse is west and the brewhouse south.", false, {
+    place: "bh_growing", pos: { x: 4, y: -2 }, tags: ["shelter", "loot:food"], environment: indoors,
+    exits: [{ dir: "west", to: "bh_glasshouse", kind: "door" }, { dir: "south", to: "bh_brewhouse", kind: "door" }],
+    spawns: [{ template: "raccoon", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } }],
+    scenery: [donation("weatherproof hamper", "A covered hamper containing packed fruit, protected from damp.", [{ template: "dried_apples", qty: 2 }, { template: "dried_apricots" }, { template: "plum_jam" }], "You recover dried apples, apricots, and a jar of plum jam.")],
+    finds: { easy: ["rag", "glass_jar"], medium: ["dried_apples", "orchard_plums"], hard: ["waxed_cape"] },
+  }),
+  room("bh_creek", "Willow Creek Bend", "Clear-looking water runs over dark mud beneath the willows. Fallen branches collect against a gravel bar. Bramble Lane climbs north; the creek walk continues east into a stand of cut willow.", true, {
+    place: "bh_water", pos: { x: -2, y: 3 }, tags: ["wild", "water"], environment: { terrain: "wetlands", biome: "wetland", waterCover: 0.55, treeCover: 0.75, elevationM: 62 },
+    exits: [{ dir: "north", to: "bh_lane", kind: "trail" }, { dir: "east", to: "bh_willows", kind: "trail" }],
+    spawns: [{ template: "red_fox", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } }],
+    scenery: [{ name: "the creek water", keywords: ["water", "creek", "bar", "branches"], desc: "The water still needs treatment. Find water here, then boil it with cookware at the kitchen or brewhouse." }],
+    finds: { easy: ["murky_water", "firewood"], medium: ["fish", "willow_rods"], hard: ["fishing_line"], resources: { water: ["murky_water"], wood: ["firewood"], plants: ["blackberries", "willow_rods"] } },
+  }),
+  room("bh_willows", "Basket Willow Stand", "New green rods rise from old cut stools. A marked cutting bed offers the season's spare basket material. The creek bend is west and the packing shed east.", true, {
+    place: "bh_water", pos: { x: 0, y: 3 }, tags: ["wild", "water"], environment: { terrain: "wetlands", biome: "wetland", waterCover: 0.25, treeCover: 0.8, elevationM: 65 },
+    exits: [{ dir: "west", to: "bh_creek", kind: "trail" }, { dir: "east", to: "bh_packing", kind: "trail" }],
+    scenery: [{ name: "the marked cutting bed", keywords: ["cutting bed", "willow bed", "rods", "stools"], desc: "Three bundles of suitable rods remain. A blade can trim them cleanly.",
+      states: [{ when: "bh_rods=cut", desc: "This marked bed has been cut for the season." }],
+      actions: [{ verbs: ["cut", "harvest"], label: "Cut spare basket rods", when: "!bh_rods=cut", once: "area", needs: { item: "blade" }, energy: 3, light: true, set: { bh_rods: "cut" }, give: [{ template: "willow_rods", qty: 3 }], text: "You trim three bundles of flexible willow rods. Craft gathering basket shows the other materials." }] }],
+    finds: { easy: ["firewood", "willow_rods"], medium: ["blackberries"], hard: ["silvermoss"], resources: { plants: ["willow_rods", "blackberries"], wood: ["firewood"], water: ["murky_water"] } },
+  }),
+  room("bh_packing", "Abandoned Packing Shed", "Light falls between missing roof boards onto a broken sorting frame. A supply bundle hangs beyond its jammed rollers. The cooperage is north, willow walk west, and towpath east.", false, {
+    place: "bh_works", pos: { x: 2, y: 3 }, tags: ["loot:tools"], environment: indoors,
+    exits: [{ dir: "north", to: "bh_cooperage", kind: "door" }, { dir: "west", to: "bh_willows", kind: "door" }, { dir: "east", to: "bh_towpath", kind: "door" }],
+    scenery: [{ name: "the sorting frame", keywords: ["sorting frame", "frame", "rollers", "bundle", "boards"], desc: "Two packets of fasteners and a plank would brace the frame. Then its rollers could bring the supply bundle within reach.",
+      states: [{ when: "bh_bundle=taken", desc: "The sorting frame is repaired and its supply bundle has been recovered." }, { when: "bh_frame=fixed", desc: "The repaired frame supports its rollers. The bundle can be lowered." }],
+      actions: [
+        { verbs: ["repair", "fix"], label: "Brace the sorting frame", when: "!bh_frame=fixed", materials: [{ template: "fasteners", qty: 2 }, { template: "plank", qty: 1 }], energy: 4, light: true, set: { bh_frame: "fixed" }, text: "You brace the sorting frame. The rollers turn freely now." },
+        { verbs: ["lower", "turn", "pull"], label: "Recover the supply bundle", when: "bh_frame=fixed,!bh_bundle=taken", notYet: "Repair the sorting frame first.", once: "area", light: true, set: { bh_bundle: "taken" }, give: [{ template: "gathering_basket" }, { template: "waxed_cape" }, { template: "sewing_thread", qty: 2 }], text: "The rollers lower the bundle. Inside are a gathering basket, a waxed cape, and spare thread." },
+      ] }],
+    finds: { easy: ["rag", "scrap"], medium: ["fasteners", "plank", "glass_jar"], hard: ["pruning_knife"] },
+  }),
+  room("bh_towpath", "Orchard Towpath", "An old freight path follows the creek toward the railway. The brewhouse stands north and the packing shed west. A short track climbs east onto a sunny ridge; south, the path reaches Riverside's rail siding. A distance marker leans beside the track.", true, {
+    place: "bh_water", pos: { x: 4, y: 3 }, tags: ["wild"], environment: { terrain: "plains", treeCover: 0.3, elevationM: 65 },
+    exits: [{ dir: "north", to: "bh_brewhouse", kind: "door" }, { dir: "west", to: "bh_packing", kind: "door" }, { dir: "east", to: "bh_lookout", kind: "trail" }, { dir: "south", to: "siding", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3 }],
+    scenery: [{ name: "the distance marker", keywords: ["marker", "distance marker", "track"], desc: "A stone marked with a rail-wheel symbol.", read: "RIVERSIDE EAST SIDING south: three-quarters of an hour. BRAMBLE HOLLOW market: through the cooperage northwest. CEDAR VALE: west through the hollow, then along Bramble Lane." }],
+    finds: { easy: ["firewood", "rag"], medium: ["blackberries", "paracord"], hard: ["pruning_knife"] },
+  }),
+  room("bh_lookout", "Sunlit Orchard Ridge", "The orchard rows, patched roofs, and silver bend of the creek lie below. Railway embankments show through the trees to the south. The path west is the way back down. A weathered bench faces the afternoon light.", true, {
+    place: "bh_water", pos: { x: 6, y: 3 }, tags: ["wild"], environment: { terrain: "hills", treeCover: 0.1, elevationM: 135 },
+    exits: [{ dir: "west", to: "bh_towpath", kind: "trail" }],
+    spawns: [{ template: "great_horned_owl", max: 1, respawnMinutes: 180, wildlife: { capacity: 2 } }],
+    scenery: [{ name: "the ridge bench", keywords: ["bench", "ridge", "view"], desc: "A sheltered side of the bench holds a carved route reminder.", read: "Two ways home: west to Cedar Vale, south to the river railway. Neither needs a toll or a key." }],
+    views: { west: "The creek loop and cooperative roofs sit below the fruit rows.", south: "Rails catch the light between trees toward Riverside." },
+  }),
+];
+
+const ENTRANCES: Record<string, { exit: Exit; text: string }> = {
+  cv_gardens: { exit: { dir: "east", to: "bh_lane", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "Bramble Lane to the orchard cooperative" }, text: "Bramble Lane runs east to Bramble Hollow, an orchard cooperative one hour away." },
+  siding: { exit: { dir: "north", to: "bh_towpath", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3, desc: "the freight path to Bramble Hollow" }, text: "A freight path runs north toward Bramble Hollow's orchards, three-quarters of an hour away." },
+};
+export function withBrambleHollowEntrance(area: AreaDef): AreaDef {
+  const link = ENTRANCES[area.id];
+  return link ? { ...area, exits: [...area.exits, link.exit], desc: `${area.desc} ${link.text}` } : area;
+}
