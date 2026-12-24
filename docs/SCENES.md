@@ -25,6 +25,21 @@ where `a|b` is either and `!a` is not.
 
 To add one: write the line, and make sure it's true of everything its `HAS` pattern matches.
 
+The scene pools include variations for glass, streets, trees, grass, gardens, water,
+awnings, brickwork, metal, windows, corridors, leaks, porches, and rails. Keep details
+concrete and brief. A new line should not invent a person, animal, working appliance,
+or piece of furniture just to make a place livelier.
+
+## Daylight
+
+`src/engine/daylight.ts` has 100 descriptions across dawn, morning, afternoon,
+evening, and night, with separate pools for built-up areas and open country.
+Wording rotates by game day and stays consistent within each period, including
+overnight across midnight. It uses no gameplay randomness or extra saved state.
+These lines describe the available daylight; scene details supply weather,
+materials, and surroundings. Keep the daylight wording suitable for cloudy skies
+as well as clear ones.
+
 ## What people did (`recordMarks`, `markNotes`)
 
 | Mark | From | Lasts (game days) |

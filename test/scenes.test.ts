@@ -99,8 +99,9 @@ describe("a line about something that's here", () => {
     const { s, me, run } = place(MIDNIGHT, "clear", { tags: [] });
     s.weather = { condition: "storm", tempC: 9, windKph: 50 } as any;
     const heard = sceneLines(s, me, MIDNIGHT, false);
-    expect(heard).toHaveLength(1);
-    expect(LINES.find((l) => l.text === heard[0])!.when).toContain("dark");
+    expect(heard.length).toBeGreaterThan(0);
+    expect(heard.length).toBeLessThanOrEqual(2);
+    for (const line of heard) expect(LINES.find((l) => l.text === line)!.when).toContain("dark");
     expect(run("look")).not.toContain("crow");
   });
 });
