@@ -113,7 +113,7 @@ export const OAKS: AreaDef[] = [
         actions: [{ verbs: ["use", "push"], label: "Pump the bellows so the organ can play", text: "You heave the bellows pump, the organist's hands come down, and a waltz booms out across the floating floor. People get up and skate.", room: "{name} pumps the bellows, and the Wurlitzer fills the rink with a waltz.", shout: "Somewhere nearby, a pipe organ is playing a waltz.", check: { stat: "end", dc: 9, fail: "You pump until your arms burn, but there's not enough wind for more than a wheeze." }, xp: 5 }] },
       { name: "the floor", keywords: ["floor", "maple", "floats", "rink"], desc: "Polished maple, worn by a century of skates. It flexes under your feet, just slightly." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["canned_soup", "dried_apples", "matches", "cooking_fat"], hard: ["backpack"] },
+    finds: { easy: ["rag", "paper"], medium: ["canned_soup", "dried_apples", "matches", "cooking_fat"], hard: ["backpack", "concertina", "banjo"] },
   }),
   pdx(Z, 45.4720, -122.6618, {
     id: "pdx_ferris_wheel", name: "Top of the Ferris Wheel", outdoor: true,
@@ -155,7 +155,7 @@ export const OAKS: AreaDef[] = [
     scenery: [
       { name: "the antiques", keywords: ["antiques", "lamps", "furniture", "pans", "tools", "churns"], desc: "Oil lamps, a treadle sewing machine, hand drills and saws with wooden handles, a wall of cast-iron pans. Grandparent technology. It works without power." },
     ],
-    finds: { easy: ["scrap", "nails", "rag"], medium: ["oil_can", "knife", "rope"], hard: ["lighter", "shovel", "crowbar"] },
+    finds: { easy: ["scrap", "nails", "rag"], medium: ["oil_can", "knife", "rope", "tin_whistle"], hard: ["lighter", "shovel", "crowbar", "fiddle", "mandolin", "concertina"] },
   }),
   pdx(Z, 45.4880, -122.6650, {
     id: "pdx_ross_island", name: "Ross Island", outdoor: true,

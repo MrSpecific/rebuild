@@ -23,6 +23,7 @@ import { CLOTHING, BODY_ARMOR, COMPONENTS } from "./expedition-gear";
 import { EVERYDAY_BAGS, EVERYDAY_CLOTHING, EVERYDAY_TOOLS, PANTRY_ADDITIONS } from "./everyday-catalog";
 import { CAMP_BEDDING, CAMP_COOKWARE, GARDEN_SEEDS, WRITING_TOOLS } from "./homestead-catalog";
 import { TEMPLATES } from "./content";
+import { INSTRUMENT_STOCK } from "./instruments";
 import { AMMO_IDS, FIREARM_IDS } from "./firearms";
 import { practice, skillBonus } from "./progression";
 import { gradeDiscovery, playerLevel } from "./quality";
@@ -64,6 +65,8 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
 };
 
 FIND_TABLES.wild!.medium.push("dawnleaf", "duskroot", "silvermoss");
+FIND_TABLES.curios!.hard.push(...INSTRUMENT_STOCK);
+FIND_TABLES.general!.hard.push("tin_whistle", "tambourine", "acoustic_guitar");
 FIND_TABLES.medical!.medium.push("dawnleaf", "duskroot", "silvermoss");
 FIND_TABLES.medical!.hard.push("apothecary_kit", ...Object.keys(CRAFTED_MEDICINES));
 FIND_TABLES.food!.medium.push("honey", "malt", "brewer_culture");

@@ -19,7 +19,7 @@ import { TEMPLATES } from "./content";
 import { roofed } from "./shelter";
 import { fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
 import { fleeThreat, onHurt } from "./minds";
-import { playHarmonica } from "./music";
+import { playInstrument, PLAYABLE_INSTRUMENTS, PLAYABLE_INSTRUMENT_IDS } from "./music";
 import { consumePortions, portionCount } from "./portions";
 import { advanceLamp } from "./portable-gear";
 import { practice } from "./progression";
@@ -582,14 +582,16 @@ function flare(t: Try): Out | undefined {
 // ---------- Company ----------
 
 function play(t: Try): Out | undefined {
-  const m = /^(?:play|use|blow)\s+(?:(?:a )?(?:tune|song|something|music)\s+on\s+)?(.+)$/.exec(t.line);
-  const harp = m ? named(t, m[1]!, ["harmonica"]) : undefined;
-  if (!harp) return undefined;
+  const m = /^(play|use|blow|strum|pluck|bow|squeeze|shake|tap|beat)\s+(?:(?:(?:a|some) )?(?:tune|song|rhythm|something|music)\s+on\s+)?(.+)$/.exec(t.line);
+  const item = m ? named(t, m[2]!, PLAYABLE_INSTRUMENT_IDS) : undefined;
+  if (!item) return undefined;
+  const instrument = PLAYABLE_INSTRUMENTS[item.template!]!;
+  if (!["play", "use", ...instrument.verbs].includes(m![1]!)) return say(t, `Try 'play ${instrument.label}'.`);
   const no = busy(t);
   if (no) return no;
   const { s, me, now } = t;
-  const out = playHarmonica(s, me, now, GEAR.tuneHours);
-  return did(t, out, "played the harmonica");
+  const out = playInstrument(s, me, item.template!, now, GEAR.tuneHours);
+  return did(t, out, `played the ${instrument.label}`, item);
 }
 
 // ---------- Time passing ----------
@@ -672,13 +674,13 @@ export function gearNote(s: AreaState, e: Entity): string | undefined {
 
 /** Buttons for the pack panel. */
 export function gearActions(i: Entity, key: string): { label: string; cmd: string }[] {
+  if (PLAYABLE_INSTRUMENTS[i.template ?? ""]) return [{ label: "Play", cmd: `play ${key}` }];
   switch (i.template) {
     case "canteen": return portionCount(i) < i.portions!.total ? [{ label: "Fill", cmd: `fill ${key}` }] : [];
     case "tent": return [{ label: "Pitch", cmd: `pitch ${key}` }];
     case "camp_stove": return [{ label: "Light", cmd: `light ${key}` }];
     case "fish_trap": return [{ label: "Set", cmd: `set ${key}` }];
     case "road_flare": return i.attrs?.lit ? [] : [{ label: "Light", cmd: `light ${key}` }];
-    case "harmonica": return [{ label: "Play", cmd: `play ${key}` }];
     case "purification_tablets": case "charcoal_tablets": case "binoculars": case "solar_charger": case "game_call":
     case "smoke_canister": case "firecrackers": case "pepper_spray": return [{ label: "Use", cmd: `use ${key}` }];
     default: return CROPS[i.template ?? ""] ? [{ label: "Plant", cmd: `plant ${key}` }] : [];

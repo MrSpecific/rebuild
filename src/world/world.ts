@@ -487,13 +487,19 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "school_gym", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "School Gym",
-    desc: "Bleachers, a collapsed basketball hoop and a sea of old camp beds. A fire ladder runs up to the roof hatch.",
+    desc: "Bleachers, a collapsed basketball hoop and a sea of old camp beds. A lidded basket is pushed beneath the lowest seats. A fire ladder runs up to the roof hatch.",
     exits: [
       { dir: "out", to: "school_yard" },
       { dir: "up", to: "school_roof", kind: "climb", desc: "the fire ladder" },
     ],
     spawns: [{ template: "rat_swarm", max: 1, respawnMinutes: 60 }, { template: "field_medic", max: 1, respawnMinutes: 120 }],
     tags: ["loot:supplies", "shelter"],
+    scenery: [{ name: "the music basket", keywords: ["basket", "music basket", "lidded basket", "lid"],
+      desc: "A lidded basket marked MUSIC SUPPLIES. A whistle, tambourine, and small drum have stayed dry inside.",
+      states: [{ when: "school_music=taken", desc: "The music basket stands open, with only its cloth lining left inside." }],
+      actions: [{ verbs: ["search", "open"], label: "Open the music basket", once: "area", when: "!school_music=taken", set: { school_music: "taken" },
+        give: [{ template: "tin_whistle" }, { template: "tambourine" }, { template: "hand_drum" }],
+        text: "You lift out a tin whistle, a wooden tambourine, and a small hand drum. The basket's cloth lining has kept them dry.", room: "{name} opens the old music basket." }] }],
   },
   {
     id: "school_roof", zone: "oldtown", region: "oldtown", outdoor: true,

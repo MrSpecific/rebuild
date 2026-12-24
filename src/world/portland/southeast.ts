@@ -45,7 +45,7 @@ export const SOUTHEAST: AreaDef[] = [
         actions: [{ verbs: ["use", "push"], label: "Pedal the projector bikes", check: { stat: "end", dc: 10, fail: "You pedal until your legs burn, but the lamp only flickers." }, text: "You pedal hard. The lamp flares, the reel turns, and an old film flickers across the screen. Everybody in the house cheers.", room: "{name} pedals the projector bikes, and the screen lights up.", shout: "From the Bagdad Theater, laughter and the crackle of an old film soundtrack.", xp: 5 }] },
       { name: "the balcony", keywords: ["balcony", "arches", "tiles"], desc: "Moorish arches and painted tiles, faded, and a balcony full of sleeping bags." },
     ],
-    finds: { easy: ["rag", "paper"], medium: ["matches", "crackers", "trail_mix"], hard: ["flashlight"] },
+    finds: { easy: ["rag", "paper"], medium: ["matches", "crackers", "trail_mix", "tambourine"], hard: ["flashlight", "acoustic_guitar", "fiddle"] },
   }),
   pdx(Z, 45.5080, -122.6500, {
     id: "pdx_ladds", name: "Ladd's Addition", outdoor: true,

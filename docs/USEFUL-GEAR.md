@@ -1,12 +1,13 @@
 # Useful gear
 
-33 carried items, 4 things that stand in a room and 7 recipes, each tied to a
+43 carried items, 4 things that stand in a room and 7 recipes, each tied to a
 system the game already had. The catalog is `src/engine/useful-gear.ts` (data);
 what the items do is `src/engine/gear-uses.ts`, with its tuning in `GEAR`.
 
 They turn up in the search tables and with scavenger traders. The starter trader
 carries canteens, purification tablets and tomato seeds. Saved traders get the
-new stock once (`usefulStockV1`).
+new stock once (`usefulStockV1`); existing non-starter traders receive the eight
+additional instruments through `instrumentStockV1`, preserving existing counts.
 
 ## What they're for
 
@@ -28,7 +29,8 @@ new stock once (`usefulStockV1`).
   stops one attacker, and a flare gives light that can be seen from far off.
 - **Tools.** Hatchet, claw hammer, bolt cutters, multitool, grappling hook and
   work gloves carry the tool tags other systems already ask for.
-- **Company.** A harmonica has twelve paired performer/listener descriptions.
+- **Company.** The harmonica has twelve paired performer/listener descriptions;
+  eight more [portable instruments](INSTRUMENTS.md) each have six pairs.
   Live music can cheer an NPC, pass without much interest, or prompt a request
   for quiet. Taste varies by individual and sociability; mood and friendship
   also affect the response. Templates can set `npc.musicTaste` to `enjoys`,
@@ -37,7 +39,7 @@ new stock once (`usefulStockV1`).
   Stationary NPCs, followers, people keeping promises, and active combatants
   keep their commitments. Departures respect ordinary exits, barricades, and
   roaming limits. Both performers and NPC listeners have a three-game-hour
-  effect cooldown, saved across reloads. Playing still varies during cooldown;
+  effect cooldown shared across instruments and saved across reloads. Playing still varies during cooldown;
   awake online players retain the existing heartened benefit.
 - **The rest.** Binoculars and a solar charger.
 

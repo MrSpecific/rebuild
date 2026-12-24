@@ -28,6 +28,7 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
       { dir: "northwest", to: "pdx_sellwood_bridge", kind: "road", ...walk(0.5), desc: "via SE 17th and Tacoma Street to the Sellwood Bridge" },
       { dir: "north", to: "pdx_crystal_springs", kind: "road", ...walk(0.75), desc: "through Sellwood and Eastmoreland to Crystal Springs" },
       { dir: "south", to: "lw_milwaukie_main", kind: "road", ...walk(0.35), desc: "SE 17th toward downtown Milwaukie" },
+      { dir: "southwest", to: "lw_bay_park", kind: "road", ...walk(0.4), desc: "via McLoughlin Boulevard to the riverfront park" },
     ],
     tags: ["loot:scrap"], finds: streetFinds,
     scenery: [
@@ -54,7 +55,7 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
   room(45.4415, -122.6427, {
     id: "lw_bay_park", name: "Milwaukie Bay Park", outdoor: true,
     desc: "A riverside path curves past open lawn toward the boat ramp. The Willamette moves beyond the pilings, carrying small branches downstream. Rope loops mark the working boats; the empty stretch of bank is left for fishing.",
-    exits: [{ dir: "northeast", to: "lw_milwaukie_main", kind: "road", desc: "back across the boulevard to Main Street" }, { dir: "southeast", to: "lw_kellogg_bridge", kind: "trail", desc: "the riverside path to Kellogg Creek" }],
+    exits: [{ dir: "northeast", to: "lw_milwaukie_main", kind: "road", desc: "back across the boulevard to Main Street" }, { dir: "southeast", to: "lw_kellogg_bridge", kind: "trail", desc: "the riverside path to Kellogg Creek" }, { dir: "north", to: "lw_se_17th", kind: "road", ...walk(0.4), desc: "McLoughlin Boulevard back to the SE 17th approach" }],
     tags: ["water", "wild"], environment: river, finds: bankFinds,
     spawns: [{ template: "heron", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } }],
     scenery: [
@@ -75,7 +76,7 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
   room(45.4168, -122.6390, {
     id: "lw_oak_grove", name: "Historic Downtown Oak Grove", outdoor: true, safe: true,
     desc: "The Trolley Trail meets a short row of shops along Oak Grove Boulevard. A mechanic works beside the public bicycle stand, sorting usable parts from a heap of bent mudguards. A tin of patches sits under the workbench, just out of the rain.",
-    exits: [{ dir: "north", to: "lw_kellogg_bridge", kind: "trail", ...walk(0.75), desc: "the Trolley Trail toward Milwaukie" }, { dir: "southeast", to: "lw_stringfield", kind: "trail", ...walk(0.5), desc: "the Trolley Trail toward Stringfield Family Park" }],
+    exits: [{ dir: "north", to: "lw_kellogg_bridge", kind: "trail", ...walk(0.75), desc: "the Trolley Trail toward Milwaukie" }, { dir: "southeast", to: "lw_stringfield", kind: "trail", ...walk(0.5), desc: "the Trolley Trail toward Stringfield Family Park" }, { dir: "south", to: "lw_jennings", kind: "road", ...walk(1), desc: "River Road south, then Jennings Avenue back to the trail" }],
     spawns: [{ template: "salvage_mechanic", max: 1, respawnMinutes: 60 }],
     tags: ["loot:tools"], finds: streetFinds,
     scenery: [
@@ -97,7 +98,7 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
   room(45.3923, -122.6167, {
     id: "lw_jennings", name: "Trolley Trail: Jennings Lodge", outdoor: true,
     desc: "The old right-of-way threads between fences and quiet side streets. Blackberry canes lean across the trail's edge without quite closing it. A direction board has fallen face down in the grass, its post still planted beside the path.",
-    exits: [{ dir: "north", to: "lw_stringfield", kind: "trail", ...walk(0.4), desc: "the Trolley Trail toward Stringfield Family Park" }, { dir: "southeast", to: "lw_gladstone", kind: "trail", ...walk(0.75), desc: "the end of the Trolley Trail and local streets into Gladstone" }],
+    exits: [{ dir: "north", to: "lw_stringfield", kind: "trail", ...walk(0.4), desc: "the Trolley Trail toward Stringfield Family Park" }, { dir: "southeast", to: "lw_gladstone", kind: "trail", ...walk(0.75), desc: "the end of the Trolley Trail and local streets into Gladstone" }, { dir: "northwest", to: "lw_oak_grove", kind: "road", ...walk(1), desc: "Jennings Avenue to River Road, then north to Oak Grove Boulevard" }],
     tags: ["wild", "loot:general"], environment: { treeCover: 0.5, buildingDensity: 0.2 }, finds: parkFinds,
     scenery: [
       { name: "the direction board", keywords: ["board", "direction board", "sign", "post"], desc: "A fallen route board. Its lettering is still readable when you lift one edge.", read: "TROLLEY TRAIL. MILWAUKIE NORTH. GLADSTONE SOUTHEAST. Below, in fresh paint: OREGON CITY VIA THE MCLOUGHLIN BRIDGE." },
@@ -139,7 +140,7 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
   room(45.3588, -122.6067, {
     id: "lw_oc_main", name: "Oregon City Main Street", outdoor: true, safe: true,
     desc: "Brick storefronts stand in the narrow strip between the river and the bluff. Trading tables occupy the sheltered doorways. Around Seventh Street, a passage leads toward the municipal elevator; farther south, a street-level route reaches the river viewpoint and the public stairs.",
-    exits: [{ dir: "north", to: "lw_clackamette", kind: "road", ...walk(0.5), desc: "north through town to Clackamette Park" }, { dir: "southeast", to: "lw_elevator_tunnel", kind: "door", desc: "Seventh Street and Railroad Avenue to the elevator passage" }, { dir: "southwest", to: "lw_falls_view", kind: "road", desc: "south along the lower town to the river viewpoint" }],
+    exits: [{ dir: "north", to: "lw_clackamette", kind: "road", ...walk(0.5), desc: "north through town to Clackamette Park" }, { dir: "southeast", to: "lw_elevator_tunnel", kind: "door", desc: "Seventh Street and Railroad Avenue to the elevator passage" }, { dir: "southwest", to: "lw_falls_view", kind: "road", desc: "south along the lower town to the river viewpoint" }, { dir: "east", to: "lw_library", kind: "road", ...walk(0.25), desc: "around via Singer Hill Road and Seventh Street to Library Park" }],
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 60 }, { template: "survivor", max: 1, respawnMinutes: 60 }],
     tags: ["loot:general", "jobs"], finds: streetFinds,
     scenery: [
@@ -186,8 +187,8 @@ export const LOWER_WILLAMETTE_AREAS: AreaDef[] = [
   }),
   room(45.3574, -122.6021, {
     id: "lw_library", name: "Carnegie Library and Library Park", outdoor: true, safe: true,
-    desc: "The Carnegie library faces a small park on John Adams Street. Books are aired beneath the entrance canopy on dry days and carried inside at the first sign of rain. A reading bench stands beside a covered exchange shelf, its boards worn pale at the front edge.",
-    exits: [{ dir: "west", to: "lw_elevator_deck", kind: "road", desc: "Seventh Street toward the elevator landing" }, { dir: "southwest", to: "lw_promenade", kind: "road", desc: "the residential streets back to the bluff walk" }],
+    desc: "The Carnegie library faces a small park on John Adams Street. Books are aired beneath the entrance canopy on dry days and carried inside when rain begins. A reading bench stands beside a covered exchange shelf, its boards worn pale at the front edge.",
+    exits: [{ dir: "west", to: "lw_elevator_deck", kind: "road", desc: "Seventh Street toward the elevator landing" }, { dir: "southwest", to: "lw_promenade", kind: "road", desc: "the residential streets back to the bluff walk" }, { dir: "northwest", to: "lw_oc_main", kind: "road", ...walk(0.25), desc: "Seventh Street and Singer Hill Road back down to Main Street" }],
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     tags: ["loot:general"], environment: { treeCover: 0.5, buildingDensity: 0.3, elevationM: 60 }, finds: { easy: ["paper", "rag"], medium: ["pencil", "notebook"], hard: ["pdx_field_guide"] },
     scenery: [

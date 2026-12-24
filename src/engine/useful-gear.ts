@@ -4,6 +4,7 @@
  */
 import type { Recipe, Template } from "./content";
 import { GARDEN_CROPS } from "./homestead-catalog";
+import { INSTRUMENT_ITEMS } from "./instruments";
 
 type Attrs = Record<string, unknown>;
 
@@ -105,6 +106,7 @@ export const CROP_DETAILS: Record<string, { sprouting: string; growing: string; 
 };
 
 export const USEFUL_GEAR: Record<string, Template> = {
+  ...INSTRUMENT_ITEMS,
   // ---------- Water ----------
   canteen: thing("a steel canteen", ["canteen", "flask"], "Dented steel in a canvas cover, with somebody's initials scratched out and somebody else's scratched in.", 1.8, 14, {
     food: { nutrition: 0, water: 40, drink: true }, portions: { remaining: 3, total: 3, emptyWeight: 0.3, keepEmpty: true }, attrs: { vessel: true },

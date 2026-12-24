@@ -57,7 +57,7 @@ export const NORTH: AreaDef[] = [
       { name: "the posters", keywords: ["posters", "poster", "walls", "bands"], desc: "Layers of gig posters, decades deep.", read: "The newest, hand-lettered: FRIDAY. THE FLOODWATERS + DR. SALVAGE. BRING SOMETHING TO TRADE OR SOMETHING TO SING." },
       { name: "the stage", keywords: ["stage", "amps", "drums"], desc: "A low stage with a drum kit missing half its drums and an amp run off a car battery." },
     ],
-    finds: { easy: ["pdx_record", "rag", "paper"], medium: ["matches", "crackers", "dried_apples"], hard: ["lighter"] },
+    finds: { easy: ["pdx_record", "rag", "paper"], medium: ["matches", "crackers", "dried_apples", "tambourine", "hand_drum"], hard: ["lighter", "acoustic_guitar", "banjo", "mandolin"] },
   }),
   pdx(Z, 45.5590, -122.6450, {
     id: "pdx_alberta", name: "Alberta Street", outdoor: true,

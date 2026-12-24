@@ -611,6 +611,10 @@ armor, new crafting components, rechargeable/refillable lights, and deployable
 traps, including their commands and game effects.
 The [useful gear guide](docs/USEFUL-GEAR.md) covers water, growing food, camping,
 fishing, and getaways.
+The [instrument guide](docs/INSTRUMENTS.md) covers eight new portable instruments,
+where to find them, and how to play them. Start with the music basket in the
+School Gym, or search the Old Music Hall and Sellwood Antique Row. Each instrument
+has varied performance descriptions and can influence nearby NPCs.
 
 The [NPC catalog guide](docs/NPC-CATALOG.md) lists specialist traders, travelers,
 guards, enemies, and wildlife, with their locations and encounter behavior.
@@ -645,6 +649,12 @@ Explore [Reedbank Reach](docs/REEDBANK.md), a 14-room river district with four
 specialists, muskrats and kingfishers, 20 items, and 15 recipes. Enter east from
 Riverside's Fish Market or southeast from Stilt Village. Fish with a handline,
 weave a creel, cook riverside meals, and repair the quay's pump and supply hoist.
+
+Head south into [the Lower Willamette](docs/LOWER-WILLAMETTE.md): 16 rooms based
+on real places from Milwaukie through the Trolley Trail, Oak Grove, and Gladstone
+to Oregon City. Enter southeast from the Sellwood Bridge or south from Crystal
+Springs. Fish at the river parks, visit repair and supply stops, and restore the
+Municipal Elevator while keeping the public stairs as an alternative route.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and

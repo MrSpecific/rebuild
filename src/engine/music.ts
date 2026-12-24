@@ -1,9 +1,10 @@
-/** Harmonica narration and listener reactions. */
+/** Instrument performances and listener reactions. */
 import { HOUR, MINUTE } from "./config";
 import { barrierOn, mayPass } from "./building";
 import { waiting } from "./deals";
 import { ensureMind, exitsFor, feel, moveNpc, profileOf } from "./minds";
 import { varyLine } from "./narration";
+import { INSTRUMENT_PERFORMANCES, type InstrumentPerformance } from "./instruments";
 import { attitudeOf, regard } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { canSee } from "./stealth";
@@ -26,31 +27,37 @@ export const HARMONICA_LINES = [
   ["You play with a firm, even breath. For once, the worn reed stays with the rest.", "{name} plays a clear, steady tune on a battered harmonica."],
 ] as const;
 
+export const PLAYABLE_INSTRUMENTS: Record<string, InstrumentPerformance> = {
+  harmonica: { label: "harmonica", verbs: ["blow"], lines: HARMONICA_LINES },
+  ...INSTRUMENT_PERFORMANCES,
+};
+export const PLAYABLE_INSTRUMENT_IDS = Object.keys(PLAYABLE_INSTRUMENTS);
+
 const REACTIONS = {
   enjoys: [
-    "taps a finger in time with the tune.",
+    "taps a finger in time with the music.",
     "listens through to the end, then gives {player} a small nod.",
-    "smiles as the harmonica starts up.",
+    "smiles as the {instrument} starts up.",
     'says, "That was good to hear. Thank you."',
     "relaxes a little while {player} plays.",
     "keeps time with one foot, almost without noticing.",
   ],
   indifferent: [
-    "glances at the harmonica, then turns back to what they were doing.",
+    "glances at the {instrument}, then turns back to what they were doing.",
     "listens for a moment without much reaction.",
-    "seems content to let the tune pass by.",
+    "seems content to let the music pass by.",
     "gives {player} a brief nod and leaves it at that.",
   ],
   quiet: [
     'says, "A little quieter, please."',
-    "rubs their forehead as the tune carries on.",
+    "rubs their forehead as the music carries on.",
     'says, "I could use some quiet just now."',
     "waits for a pause, then asks {player} to keep it down.",
   ],
   leaving: [
     "looks for somewhere quieter to spend a while.",
     'says, "I think I\'ll find a quieter spot."',
-    "glances toward the way out as the harmonica starts up.",
+    "glances toward the way out as the {instrument} starts up.",
     "decides to put a little distance between themselves and the music.",
   ],
 } as const;
@@ -65,8 +72,14 @@ export function musicTaste(npc: Entity): NonNullable<NpcBrain["musicTaste"]> {
 }
 
 export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHours: number): Out {
-  const line = varyLine(s, me, "gear:harmonica", HARMONICA_LINES.map(([self]) => self));
-  const pair = HARMONICA_LINES.find(([self]) => self === line)!;
+  return playInstrument(s, me, "harmonica", now, cooldownHours);
+}
+
+export function playInstrument(s: AreaState, me: Entity, id: string, now: number, cooldownHours: number): Out {
+  const instrument = PLAYABLE_INSTRUMENTS[id];
+  if (!instrument) return new Out();
+  const line = varyLine(s, me, `gear:${id}`, instrument.lines.map(([self]) => self));
+  const pair = instrument.lines.find(([self]) => self === line)!;
   const out = new Out().to(me.id, line).room(pair[1].replace("{name}", () => me.name), me.id);
   const last = me.attrs?.playedAt as number | undefined;
   if (last !== undefined && now - last < cooldownHours * HOUR) return out;
@@ -95,8 +108,8 @@ export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHou
     const reaction = taste === "quiet" || mind.mood < -35 ? "quiet"
       : taste === "enjoys" || attitudeOf(listener, me, now) === "friendly" ? "enjoys" : "indifferent";
     if (reaction === "enjoys") {
-      feel(s, listener, 8, `${me.name} played a welcome tune`, now);
-      regard(s, listener, me, `enjoyed ${me.name}'s harmonica playing`, 3, now);
+      feel(s, listener, 8, `${me.name} played some welcome music`, now);
+      regard(s, listener, me, `enjoyed ${me.name}'s ${instrument.label} playing`, 3, now);
     } else if (reaction === "quiet") feel(s, listener, -3, `wanted quiet while ${me.name} played`, now);
 
     const goal = mind.goal;
@@ -111,7 +124,7 @@ export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHou
     }) : [];
     const exit = exits.length ? s.rng.pick(exits) : undefined;
     const response = varyLine(s, listener, `music:${exit ? "leaving" : reaction}`, REACTIONS[exit ? "leaving" : reaction]);
-    out.room(`${capitalize(listener.name)} ${response.replaceAll("{player}", () => me.name)}`);
+    out.room(`${capitalize(listener.name)} ${response.replaceAll("{player}", () => me.name).replaceAll("{instrument}", () => instrument.label)}`);
     if (exit) out.merge(moveNpc(s, listener, exit, now, "leaves"));
   }
   return out;
