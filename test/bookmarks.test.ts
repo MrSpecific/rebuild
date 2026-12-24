@@ -67,7 +67,7 @@ describe("bookmarks", () => {
     // Overland roads count as long: Old Town to the tunnels needs the hidden trapdoor or the market hatch, both hidden.
     expect(findRoute("pdx_old_town", "pdx_tunnels")).toBeUndefined();
     expect(findRoute("pdx_old_town", "pdx_tunnels", new Set(["pdx_old_town:down"]))!.map((x) => x.dir)).toEqual(["down"]);
-    expect(describeRoute(findRoute("pdx_omsi", "pdx_oaks_park")!)).toMatch(/hour/);
+    expect(describeRoute(findRoute("pdx_sauvie_lake", "pdx_sauvie_bridge")!)).toMatch(/hour/);
   });
 
   it("goto walks one normal step at a time toward the bookmark, never teleports", () => {

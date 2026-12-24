@@ -56,6 +56,7 @@ export const GORGE_AREAS: AreaDef[] = [
     exits: [
       road("west", "pdx_x_ne_47th_halsey", "back west along the Banfield freeway to Portland, a long walk", 5),
       road("east", "gorge_sandy_bridge", "down to the Sandy River bridge"),
+      road("northeast", "gorge_rooster_rock", "out along the freeway by the river to Rooster Rock", 2),
       { dir: "in", to: "gorge_troutdale_store", desc: "into the general store", kind: "door" },
     ],
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
@@ -105,6 +106,25 @@ export const GORGE_AREAS: AreaDef[] = [
       sc("the driftwood", ["driftwood", "logs", "fire ring"], "Bleached logs piled by floods, a fire ring among them. Good shelter from the wind."),
     ],
     finds: { easy: ["firewood", "feather"], medium: ["fish", "fish_hook"], hard: ["fishing_line"] },
+  }),
+  g(W, 45.5466, -122.2386, {
+    id: "gorge_rooster_rock", name: "Rooster Rock", outdoor: true,
+    desc: "Down on the freeway by the river, under the cliffs of Crown Point: a pillar of basalt standing alone by the water, a sandy beach and a picnic ground, and the lanes of I-84 running on east and west, empty but for the odd burned-out car. It's the quick, flat way along the Gorge, and the exposed one.",
+    exits: [
+      road("southwest", "gorge_troutdale", "back along the freeway to Troutdale", 2),
+      road("east", "gorge_multnomah", "east along the freeway to Multnomah Falls", 2),
+    ],
+    spawns: [{ template: "heron", max: 1, respawnMinutes: 180 }, { template: "scavenger", max: 1, respawnMinutes: 120 }],
+    scenery: [
+      sc("Rooster Rock", ["rock", "rooster rock", "pillar", "basalt"], "A lone column of basalt by the river, two hundred feet high, the cliffs of Crown Point towering behind it."),
+      sc("the freeway", ["freeway", "i-84", "lanes", "cars", "road"], "Four lanes of cracked concrete along the river, a burned-out car here and there, the median grown up in blackberry."),
+      {
+        name: "the river", keywords: ["river", "beach", "water", "sand"], desc: "A sandy beach on the Columbia, the water wide and cold.",
+        actions: [{ verbs: ["drink"], label: "Drink from the river", text: "Cold, and good enough.", thirst: 30 }],
+      },
+    ],
+    views: { up: "Crown Point's cliffs straight overhead, and the Vista House a tiny dome on top." },
+    finds: { easy: ["scrap", "firewood"], medium: ["fish", "fuel_can"], hard: ["oil_can"] },
   }),
   g(W, 45.5306, -122.2920, {
     id: "gorge_corbett", name: "Corbett", outdoor: true, environment: TOWN_ENV,
@@ -223,6 +243,8 @@ export const GORGE_AREAS: AreaDef[] = [
       road("west", "gorge_wahkeena", "west along the Highway to Wahkeena"),
       road("east", "gorge_oneonta", "east along the Highway to Oneonta Gorge"),
       { dir: "in", to: "gorge_multnomah_lodge", desc: "into the stone lodge", kind: "door" },
+      road("northwest", "gorge_rooster_rock", "down to the freeway and west along the river to Rooster Rock", 2),
+      road("northeast", "gorge_dodson", "down to the freeway and east along the river to the Dodson jam", 2),
       trail("up", "gorge_benson_bridge", "up the switchback path to the bridge"),
     ],
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
@@ -337,6 +359,7 @@ export const GORGE_AREAS: AreaDef[] = [
     exits: [
       road("west", "gorge_horsetail", "back west to Horsetail Falls", 1),
       road("east", "gorge_bonneville", "on east to Bonneville Dam", 2),
+      road("northwest", "gorge_multnomah", "west along the freeway by the river to Multnomah Falls", 2),
     ],
     spawns: [{ template: "raider", max: 2, respawnMinutes: 120 }, { template: "pdx_rust_gunner", max: 1, respawnMinutes: 240 }],
     scenery: [
@@ -396,6 +419,7 @@ export const GORGE_AREAS: AreaDef[] = [
     exits: [
       { dir: "southwest", to: "gorge_bonneville", desc: "back along the shore to the dam", kind: "road" },
       { dir: "west", to: "gorge_fish_ladder", desc: "along the island walkway to the fish ladder", kind: "road" },
+      road("east", "gorge_cascade_locks", "along the river shore on the old portage road to Cascade Locks", 1),
     ],
     scenery: [
       sc("the lock gates", ["gates", "lock", "steel"], "Gates of riveted steel as tall as a building. When they move, the ground shakes."),
@@ -449,6 +473,7 @@ export const GORGE_AREAS: AreaDef[] = [
     exits: [
       road("west", "gorge_eagle_creek", "west to Eagle Creek"),
       road("southwest", "gorge_bridge_of_gods", "to the Bridge of the Gods"),
+      road("northwest", "gorge_navigation_lock", "down the old portage road along the river to the dam's navigation lock", 1),
       road("north", "gorge_marine_park", "down to the marine park and the sternwheeler"),
       road("east", "gorge_hood_river", "the long road east to Hood River", 5),
       { dir: "in", to: "gorge_cascade_cafe", desc: "into the café", kind: "door" },

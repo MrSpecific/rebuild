@@ -734,6 +734,7 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   const buildings = buildBuildings(corners);
   for (const lm of landmarks) if (entrance(lm)) join(lm);
   hiddenLanes(corners, buildings);
+  backWays(corners, buildings);
   return [...defs, ...buildings];
 }
 
@@ -851,6 +852,28 @@ function hiddenLanes(corners: Corner[], rooms: AreaDef[]): void {
     const [there, here] = LANES[(h >>> 5) % LANES.length]!;
     for (const { o } of near) {
       if (link(r, o.def, `${there} to ${o.def.name}`, `${here}, to ${r.name}`, { kind: "trail", hidden: { dc: 12 + ((h >>> 9) % 3) } })) break;
+    }
+  }
+}
+
+/** How far a back yard at the edge of the grid will reach for a corner, when none was close. */
+const BACK_WAY_M = 900;
+
+/**
+ * A back yard at the edge of the grid that found no corner close enough to lead on to: give it
+ * the nearest one further off, so going through a building never means coming back out the front.
+ * Runs last and only adds.
+ */
+function backWays(corners: Corner[], rooms: AreaDef[]): void {
+  for (const r of rooms) {
+    if (!r.id.endsWith("_back") || r.exits.some((x) => !x.hidden && x.to.startsWith("pdx_x_") && !x.to.startsWith(r.place ?? "-"))) continue;
+    const near = corners
+      .filter((o) => !r.exits.some((x) => x.to === o.def.id))
+      .map((o) => ({ o, d: distanceM(r.coords!, o.def.coords!) }))
+      .filter((x) => x.d < BACK_WAY_M)
+      .sort((p, q) => p.d - q.d);
+    for (const { o } of near) {
+      if (link(r, o.def, `on through the yards to ${o.def.name}`, `through the yards to ${r.name}`)) break;
     }
   }
 }

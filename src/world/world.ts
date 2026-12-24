@@ -9,6 +9,7 @@ import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
 import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
+import { withMoreWays } from "./ways";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
 import { GORGE_PLOTS } from "./gorge/storyline";
@@ -913,6 +914,8 @@ for (const [from, exit] of GORGE_LINKS) {
   const a = AREAS.get(from);
   if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
 }
+// Second ways in and out of places that only had one (src/world/ways.ts).
+export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
 withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
