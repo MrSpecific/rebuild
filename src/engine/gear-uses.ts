@@ -544,8 +544,8 @@ function spray(t: Try): Out | undefined {
   if (foe.kind === "player" && (!t.me.player?.pvp || !foe.player?.pvp || (!!t.me.player.group && t.me.player.group === foe.player.group))) return say(t, `You think better of it. ${foe.name} hasn't agreed to a fight.`);
   if (isStunned(t.me, t.now)) return say(t, "You're still reeling.");
   if (rangeBetween(t.s, t.me, foe, t.now) !== "close") return say(t, "They're too far off. It would only blow back at you.");
-  const wait = t.s.config.combat.attackCooldownMs - (t.realNow - Number(t.me.attrs?.lastAttackAt ?? 0));
-  if (wait > 0) return queueNext(t.me, wait, `use #${can.id} on #${foe.id}`, `spray ${foe.name}`, foe);
+  const early = queueNext(t.s, t.me, t.realNow, `use #${can.id} on #${foe.id}`, `spray ${foe.name}`, foe);
+  if (early) return early;
   (t.me.attrs ??= {}).lastAttackAt = t.realNow;
   consumePortions(t.s, can);
   foe.conditions = { ...foe.conditions, stunnedUntil: t.now + GEAR.sprayMinutes * MINUTE };

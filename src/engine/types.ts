@@ -347,6 +347,9 @@ export interface ItemProps {
 export type DamageType = "slash" | "pierce" | "blunt" | "ballistic";
 export type AttackStyle = "stab" | "slash" | "bash" | "shoot" | "throw" | "unarmed";
 
+/** How a weapon handles, for how long it takes to put away and get ready (switching.ts). */
+export type Handling = "light" | "onehand" | "heavy" | "sidearm" | "longgun" | "bow";
+
 export interface Weapon {
   /** Dice expression, e.g. "1d6", "2d4+1". */
   damage: string;

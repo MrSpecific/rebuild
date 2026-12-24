@@ -1297,10 +1297,10 @@ const throwCmd: Handler = (s, me, args, ctx) => {
     item.loc = { in: me.id };
     return say(block, me);
   }
-  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
-  if (realNow - lastAt < s.config.combat.attackCooldownMs) {
+  const busy = queueNext(s, me, realNow, `throw #${item.id} at #${t.id}`, `throw ${item.name} at ${t.name}`, t);
+  if (busy) {
     item.loc = { in: me.id };
-    return queueNext(me, s.config.combat.attackCooldownMs - (realNow - lastAt), `throw #${item.id} at #${t.id}`, `throw ${item.name} at ${t.name}`, t);
+    return busy;
   }
   (me.attrs ??= {}).lastAttackAt = realNow;
   out.merge(attack(s, me, t, now, { thrown: item }));
@@ -2193,8 +2193,11 @@ const wieldBase: Handler = (s, me, args, { now, realNow }, verb) => {
       i.loc = { in: me.id };
       s.touch(i);
       if (!bag.wearable?.quick && inFight(s, me, now)) {
-        (me.attrs ??= {}).lastAttackAt = realNow;
-        s.touch(me);
+        // Armor costs the turn; a weapon's wait is worked out in switching.ts.
+        if (slot === "armor") {
+          (me.attrs ??= {}).lastAttackAt = realNow;
+          s.touch(me);
+        }
         dug = `You dig ${i.name} out of ${bag.name}. `;
       }
     }
@@ -2401,12 +2404,9 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
     // Attacking a trader is allowed but costs: other traders will hear of it (future reputation).
   }
   if (isStunned(me, now)) return say("You're still reeling and can't fight back yet.", me);
-  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
-  const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
-  if (wait > 0) {
-    const move = verb === "hunt" ? "attack" : verb;
-    return queueNext(me, wait, `${move} #${t.id}`, `${["k", "hit", "kill", "fight"].includes(move) ? "attack" : move === "knock" ? "subdue" : move} ${t.name}`, t);
-  }
+  const move = verb === "hunt" ? "attack" : verb;
+  const busy = queueNext(s, me, realNow, `${move} #${t.id}`, `${["k", "hit", "kill", "fight"].includes(move) ? "attack" : move === "knock" ? "subdue" : move} ${t.name}`, t);
+  if (busy) return busy;
   const rushing = verb === "rush";
   if (rushing && (me.needs?.energy ?? 100) < s.config.stealth.rushEnergy) return say("You're too exhausted to rush. Rest first.", me);
   me.player!.combatTarget = { id: t.id, area: s.area.id };
@@ -2547,9 +2547,8 @@ const trip: Handler = (s, me, args, { now, realNow }) => {
   if (block) return say(block, me);
   if (isStunned(me, now)) return say("You're still reeling.", me);
   if (hasStatus(me, "knocked_down", now)) return say("Hard to trip anyone from the ground. 'stand' first.", me);
-  const lastAt = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
-  const wait = s.config.combat.attackCooldownMs - (realNow - lastAt);
-  if (wait > 0) return queueNext(me, wait, `trip #${t.id}`, `trip ${t.name}`, t);
+  const busy = queueNext(s, me, realNow, `trip #${t.id}`, `trip ${t.name}`, t);
+  if (busy) return busy;
   (me.attrs ??= {}).lastAttackAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   const big = Number(t.attrs?.weight ?? 0) > 120 ? 3 : 0;

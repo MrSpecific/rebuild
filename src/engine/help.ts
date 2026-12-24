@@ -141,7 +141,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "advance [target], charge (or: close in)", does: "close the distance. Melee only lands up close; swinging at someone further off closes in instead" },
       { usage: "retreat, fallback (or: back off)", does: "open distance from everyone you're fighting (close to near, near to far). Getting away from someone up close takes an agility check" },
       { usage: "reload [gun]", does: "refill a gun's magazine from the rounds you carry; it takes a turn. An empty gun reloads instead of firing" },
-      { usage: "switch", does: "go back to the weapon you held before. Changing weapons mid-fight costs half a turn" },
+      { usage: "switch", does: "go back to the weapon you held before. Changing weapons mid-fight takes a moment, less with practice" },
       { usage: "wield <weapon> in off hand, dual wield <weapon>", does: "hold a light one-handed weapon in your other hand for an extra, weaker strike each attack, but no parrying. 'unwield off hand' stops" },
       { usage: "trip <target>", does: "knock them down: they fight badly until they stand" },
       { usage: "stance defensive | normal | aggressive", does: "trade defense for attack" },

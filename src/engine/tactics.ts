@@ -15,10 +15,11 @@
  * Bows add the archer's strength and arrows can often be picked up again.
  * A light weapon in the off hand gives an extra, weaker strike.
  */
-import { atHand } from "./carry";
+import { atHand, gearHolding } from "./carry";
 import { MINUTE } from "./config";
 import { t as mk } from "./markup";
-import { queueNext } from "./combat";
+import { isStunned, queueNext } from "./combat";
+import { beginSwitch, drawMs, fighting, stowMs, switchMs } from "./switching";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AttackStyle, Entity, Weapon } from "./types";
 
@@ -228,10 +229,9 @@ export function opponents(s: AreaState, me: Entity, now: number): Entity[] {
 }
 
 /** Take a turn, or (still recovering) line the move up as the next one. */
-function spendTurn(s: AreaState, me: Entity, realNow: number, cooldownMs: number, line: string, doing: string, target?: Entity): Out | undefined {
-  const last = (me.attrs?.lastAttackAt as number | undefined) ?? 0;
-  const wait = cooldownMs - (realNow - last);
-  if (wait > 0) return queueNext(me, wait, line.trim(), doing, target);
+function spendTurn(s: AreaState, me: Entity, realNow: number, line: string, doing: string, target?: Entity): Out | undefined {
+  const busy = queueNext(s, me, realNow, line.trim(), doing, target);
+  if (busy) return busy;
   (me.attrs ??= {}).lastAttackAt = realNow;
   s.touch(me);
   return undefined;
@@ -243,7 +243,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const spot = coverHere(s, args);
     if (!spot) return say(args.trim() ? `There's no ${args.trim().replace(/^(behind|under)\s+/, "")} here solid enough to hide behind.` : "There's nothing here solid enough to take cover behind. Open ground.", me);
     if (current && current.name === spot.name) return say(`You're already behind ${spot.name}.`, me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `cover ${args}`, `get behind ${spot.name}`);
+    const busy = spendTurn(s, me, realNow, `cover ${args}`, `get behind ${spot.name}`);
     if (busy) return busy;
     enterCover(s, me, spot);
     for (const o of opponents(s, me, now)) if (rangeBetween(s, me, o, now) === "close" && o.attrs?.target === me.id) setRange(s, me, o, "close", now);
@@ -256,7 +256,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const t = args.trim() ? s.find(args.replace(/^(on|toward|towards|at)\s+/, ""), s.here().filter((e) => e.stats && e.id !== me.id)) : foes.find((f) => f.id === me.player?.combatTarget?.id) ?? foes[0];
     if (!t) return say("Close in on whom?", me);
     if (rangeBetween(s, me, t, now) === "close") return say(`You're already right on ${t.name}.`, me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `advance #${t.id}`, `close in on ${t.name}`, t);
+    const busy = spendTurn(s, me, realNow, `advance #${t.id}`, `close in on ${t.name}`, t);
     if (busy) return busy;
     const left = leaveCover(s, me);
     setRange(s, me, t, "close", now);
@@ -267,7 +267,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
   const retreat: Handler = (s, me, _args, { now, realNow }) => {
     const foes = opponents(s, me, now);
     if (!foes.length) return say("Nobody's on you. You can just walk away.", me);
-    const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, "retreat", "back off");
+    const busy = spendTurn(s, me, realNow, "retreat", "back off");
     if (busy) return busy;
     const out = new Out();
     // Getting away from someone who's swinging at you takes a quick step: agility against theirs.
@@ -297,7 +297,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
       if (!have) { results.push(`You have nothing to load into ${g.name}.`); continue; }
       if (before >= Math.min(mag, have)) { results.push(`${capitalize(g.name)} is already loaded (${before}/${mag}).`); continue; }
       if (!any) {
-        const busy = spendTurn(s, me, realNow, s.config.combat.attackCooldownMs, `reload ${args}`, `reload ${g.name}`);
+        const busy = spendTurn(s, me, realNow, `reload ${args}`, `reload ${g.name}`);
         if (busy) return busy;
       }
       const n = reloadGun(s, me, g, g.weapon!);
@@ -320,11 +320,14 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
   const wieldWrapped: Handler = (s, me, args, ctx, verb) => {
     // "wield knife in off hand", "wield pistol left", "dual wield knives"
     const m = /^(.+?)\s+(?:in\s+(?:my\s+|your\s+)?)?(?:off[\s-]?hand|left(?:\s+hand)?|other\s+hand|second\s+hand)$/i.exec(args.trim());
+    const wanted = s.find((m ? m[1]! : args).trim(), atHand(s, me));
+    if (wanted?.weapon && isStunned(me, ctx.now) && fighting(s, me, ctx.now)) return say("You're still reeling.", me);
     if (m || verb === "dual") return wieldOffhand(s, me, (m ? m[1]! : args.replace(/^wield\s+/i, "")).trim(), ctx);
     const query = args.trim().startsWith("#") ? args.trim().slice(1) : undefined;
     const before = me.equipment?.weapon;
-    const inFight = opponents(s, me, ctx.now).some((o) => o.attrs?.target === me.id);
-    const lastBefore = me.attrs?.lastAttackAt as number | undefined;
+    const old = s.get(before);
+    const holding = old && old.loc.in === me.id ? old : undefined;
+    const bags = new Map(atHand(s, me).map((e) => [e.id, gearHolding(s, me, e)]));
     let out: Out;
     if (query) {
       const item = s.get(query);
@@ -335,15 +338,14 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
       if (before) (me.attrs ??= {}).prevWeapon = before;
       const main = s.get(after);
       const off = offhandOf(s, me);
+      let ms = switchMs(s, me, holding, main, bags.get(after));
       if (off && (off.id === after || (main?.weapon && weaponTraits(main.weapon, main).twoHanded))) {
         delete me.equipment!.offhand;
+        if (off.id !== after) ms += stowMs(s, me, off);
         out.to(me.id, `You put away ${off.id === after ? "your off-hand grip" : off.name}: ${main?.name ?? "it"} takes both hands.`);
       }
-      // In a fight, changing weapons costs half a turn (digging one out of a pack already cost a full one).
-      if (inFight && me.attrs?.lastAttackAt === lastBefore) {
-        const half = ctx.realNow - s.config.combat.attackCooldownMs / 2;
-        me.attrs!.lastAttackAt = Math.max(lastBefore ?? 0, half);
-      }
+      // With empty hands, wait out whatever was being put away first.
+      if (fighting(s, me, ctx.now)) beginSwitch(s, me, ms, after, ctx.realNow, !holding);
       s.touch(me);
     }
     return out;
@@ -356,11 +358,11 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const main = s.get(me.equipment?.weapon);
     const why = cannotPair(s, main && main.loc.in === me.id ? main : undefined, off);
     if (why) return say(why, me);
+    const bag = gearHolding(s, me, off);
     if (off.loc.in !== me.id) { off.loc = { in: me.id }; s.touch(off); }
     me.equipment = { ...me.equipment, offhand: off.id };
     s.touch(me);
-    const inFight = opponents(s, me, ctx.now).some((o) => o.attrs?.target === me.id);
-    if (inFight) (me.attrs ??= {}).lastAttackAt = Math.max((me.attrs?.lastAttackAt as number | undefined) ?? 0, ctx.realNow - s.config.combat.attackCooldownMs / 2);
+    if (fighting(s, me, ctx.now)) beginSwitch(s, me, drawMs(s, me, off, bag), off.id, ctx.realNow, true);
     return new Out().to(me.id, `You take ${off.name} in your off hand. ${mk("sys", `(Dual-wielding: an extra, weaker strike each attack, but no parrying.${main ? "" : " Wield a main weapon too."})`)}`)
       .room(`${me.name} takes ${off.name} in their other hand.`, me.id);
   };
@@ -373,7 +375,10 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
       s.touch(me);
       return say(`You stop holding ${off.name} in your off hand.`, me);
     }
-    return base.unwield(s, me, args, ctx, verb);
+    const held = s.get(me.equipment?.weapon);
+    const out = base.unwield(s, me, args, ctx, verb);
+    if (held?.weapon && held.loc.in === me.id && !me.equipment?.weapon && fighting(s, me, ctx.now)) beginSwitch(s, me, stowMs(s, me, held), "", ctx.realNow);
+    return out;
   };
 
   return {

@@ -153,6 +153,7 @@
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
   #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--c-warn); }
   #cool.stunned { background: var(--bad); }
+  #cool.switching { background: var(--accent); }
   #cool.searching { background: var(--c-exits); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
@@ -286,7 +287,12 @@
   #fight { margin: .5rem .6rem .2rem; padding: .5rem .6rem; border: 1px solid var(--bad); border-radius: 6px; font-size: .85rem; }
   #fight[hidden] { display: none; }
   #fight .ftitle { font-size: .75rem; letter-spacing: .2em; color: var(--bad); margin-bottom: .3rem; }
-  #fight .foe { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: baseline; padding: .2rem 0; border-bottom: 1px solid var(--line); }
+  #fight .foe { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: baseline; width: 100%; min-height: 32px; padding: .3rem .4rem; border: 0; border-left: 2px solid transparent;
+    border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+  #fight .foe[aria-pressed="true"] { border-left-color: var(--bad); background: var(--bg); }
+  #fight .foe:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #fight .foe .hurt { flex: 1 0 100%; height: 3px; border-radius: 2px; background: var(--line); }
+  #fight .foe .hurt i { display: block; height: 100%; border-radius: 2px; background: var(--bad); transition: width .25s ease; }
   #fight .foe b { font-weight: normal; overflow-wrap: anywhere; }
   #fight .band { font-size: .72rem; padding: 0 .4rem; border-radius: 9px; border: 1px solid var(--line); }
   #fight .band.close { border-color: var(--bad); color: var(--bad); }
@@ -295,9 +301,6 @@
   #fight small { color: var(--dim); }
   #fight .me { margin-top: .35rem; color: var(--dim); }
   #fight .me b { color: var(--fg); font-weight: normal; }
-  #fight .fbtns { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
-  #fight .fbtns button { flex: 1 1 80px; min-height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .8rem; touch-action: manipulation; }
-  #fight .fbtns button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* ---------- Side panels ---------- */
   /* Each panel folds away from its heading; the column scrolls, and no panel is squeezed to nothing. */
@@ -379,6 +382,35 @@
     .quick button.dir small { display: none; }
   }
   .quick button:active { border-color: var(--accent); color: var(--accent); }
+  .quick button.move { border-color: var(--c-bad); }
+  /* Weapon menu: opens over the text, so it takes no room of its own. */
+  #attackAgain.waiting { opacity: 1 !important; }
+  #nextTarget { flex: none; }
+  #nextTarget .i { display: none; }
+  @media (max-width: 480px) {
+    #actions #attackAgain { min-width: 84px !important; }
+    #nextTarget .lbl { display: none; }
+    #nextTarget .i { display: block; margin: auto; }
+    #combatTarget { padding: .4rem .3rem .4rem .5rem !important; }
+  }
+  #weaponToggle { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+  #weaponToggle[hidden] { display: none; }
+  #weaponToggle.none .i { opacity: .5; }
+  #weaponToggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  #weaponToggle .low, #weaponMenu .low { color: var(--c-bad); }
+  #weaponMenu { position: absolute; z-index: 6; right: .6rem; bottom: calc(100% + .35rem); width: min(22rem, calc(100% - 1.2rem)); max-height: min(45dvh, 21rem); overflow-y: auto;
+    overscroll-behavior: contain; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
+  #weaponMenu[hidden] { display: none; }
+  #actions #weaponMenu button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 46px; padding: .35rem .7rem; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+  #actions #weaponMenu button:last-child { border-bottom: 0; }
+  #actions #weaponMenu button:hover, #actions #weaponMenu button[aria-checked="true"] { background: var(--bg); }
+  #actions #weaponMenu button:focus-visible { outline-offset: -2px; }
+  #weaponMenu .i { flex: none; }
+  #weaponMenu .wname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #weaponMenu .wname::first-letter { text-transform: uppercase; }
+  #weaponMenu .wname small { display: block; color: var(--dim); font-size: .75rem; }
+  #weaponMenu .rounds, #weaponMenu .wait { flex: none; font-variant-numeric: tabular-nums; }
+  #weaponMenu .wait { min-width: 2.4rem; text-align: right; color: var(--dim); }
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
   #lootPicker { flex: none; padding: .6rem; border-top: 1px solid var(--accent); background: var(--panel); }
@@ -396,7 +428,7 @@
   .loot-actions button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .85rem; touch-action: manipulation; }
   .loot-actions button:disabled { opacity: .5; }
   #lootPicker :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #actions { flex: none; padding: 0 .6rem; border-top: 1px solid var(--line); background: var(--panel); }
+  #actions { position: relative; flex: none; padding: 0 .6rem; border-top: 1px solid var(--line); background: var(--panel); }
   /* Nothing open (no fight, repeat menu folded): no strip at all. */
   #actions:not(:has(.open)) { border-top-color: transparent; }
   #combatDrawer.open > .combatClip { padding-top: .4rem; }
@@ -429,7 +461,9 @@
   #combatRow { padding-bottom: .35rem; opacity: 0; transform: translateY(100%); transition: transform .22s ease, opacity .18s ease; }
   #combatDrawer.open #combatRow { opacity: 1; transform: translateY(0); }
   #combatTarget { flex: 1; width: 0; text-overflow: ellipsis; font-size: 16px !important; }
-  #attackAgain { min-width: 100px !important; background: var(--c-bad) !important; color: var(--bg) !important; font-weight: bold !important; }
+  /* The button refills as you recover, or as the new weapon comes to hand. */
+  #attackAgain { flex: none; min-width: 124px !important; font-variant-numeric: tabular-nums;
+    background: linear-gradient(to right, var(--c-bad) calc(var(--ready, 1) * 100%), color-mix(in srgb, var(--c-bad) 70%, var(--bg)) 0) !important; color: var(--bg) !important; font-weight: bold !important; }
   #repeatAction { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   #actionHint { color: var(--dim); font-size: .75rem; margin: .25rem 0 0; }
   #actionHint:empty { display: none; }
@@ -643,9 +677,11 @@
     <section id="actions" class="hidden" aria-label="Repeat and combat actions">
       <div id="combatDrawer" aria-hidden="true" inert><div class="combatClip"><div id="combatRow" class="actionrow">
         <select id="combatTarget" aria-label="Combat target"><option value="">Choose a target</option></select>
-        <button id="nextTarget" type="button" title="Switch to the next target without attacking">Next</button>
+        <button id="nextTarget" type="button" title="Switch to the next target without attacking" aria-label="Next target"><span class="lbl">Next</span><svg class="i"><use href="#i-chev"/></svg></button>
+        <button id="weaponToggle" type="button" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="weaponMenu"></button>
         <button id="attackAgain" type="button" disabled>Attack</button>
       </div></div></div>
+      <div id="weaponMenu" role="menu" aria-label="Weapons" hidden></div>
       <div id="repeatDrawer"><div class="repeatClip"><div class="repeatInner">
         <div class="actionrow">
           <button id="repeatAction" type="button" disabled>Repeat an action</button>
@@ -895,9 +931,9 @@
       return;
     }
     form.classList.add("cooling");
-    bar.className = coolWhy === "stunned" ? "stunned" : coolWhy === "searching" ? "searching" : "";
+    bar.className = coolWhy === "stunned" ? "stunned" : ["searching", "switching"].includes(coolWhy) ? coolWhy : "";
     bar.style.width = `${Math.min(100, (left / coolTotal) * 100)}%`;
-    text.textContent = `${coolWhy === "stunned" ? "dazed" : coolWhy === "searching" ? "searching" : "recovering"} ${(left / 1000).toFixed(1)}s`;
+    text.textContent = `${coolWhy === "stunned" ? "dazed" : ["searching", "switching"].includes(coolWhy) ? coolWhy : "recovering"} ${(left / 1000).toFixed(1)}s`;
     coolRaf = requestAnimationFrame(drawCool);
   }
 
@@ -981,7 +1017,8 @@
       `<b>${esc(first ? first.text : "$0")}</b>${rest.length ? ` <small>+ ${esc(rest.map((m) => m.text).join(", "))}</small>` : ""}</span>`;
   }
   // ---------- Inventory panel ----------
-  // Range bands, cover and your weapon while a fight is on. Built with textContent: names can come from players.
+  // Range bands, health and cover while a fight is on. Built with textContent: names can come from players.
+  const HEALTH = { unhurt: 100, hurt: 70, "badly hurt": 40, "barely standing": 15 };
   function drawFight(f) {
     const box = $("fight");
     if (!f) { box.hidden = true; box.textContent = ""; return; }
@@ -990,11 +1027,15 @@
     const add = (parent, tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
     add(box, "div", "ftitle", f.foes.length ? "FIGHT" : "IN COVER");
     for (const foe of f.foes) {
-      const row = add(box, "div", "foe");
+      const row = add(box, "button", "foe");
+      row.type = "button";
+      row.setAttribute("aria-pressed", String(foe.id === actionControls?.selected));
+      row.addEventListener("click", () => selectCombatTarget(foe.id));
       add(row, "b", "", foe.name);
       add(row, "span", `band ${["close", "near", "far"].includes(foe.range) ? foe.range : ""}`, foe.range);
       if (foe.cover) add(row, "small", "", `behind ${foe.cover}`);
       if (foe.health) add(row, "small", "", foe.health);
+      add(add(row, "span", "hurt"), "i").style.width = `${HEALTH[foe.health] ?? 100}%`;
     }
     const me = add(box, "div", "me");
     const bits = [];
@@ -1002,14 +1043,16 @@
     if (f.offhand) bits.push(["off hand ", f.offhand]);
     bits.push(f.cover ? ["behind ", f.cover] : ["", "in the open"]);
     bits.forEach(([label, value], i) => { me.append((i ? " · " : "") + label); add(me, "b", "", value); });
-    const btns = add(box, "div", "fbtns");
-    const btn = (label, cmd) => { const b = add(btns, "button", "", label); b.type = "button"; b.title = cmd; b.addEventListener("click", () => send(cmd)); };
-    if (!f.cover && f.coverHere) btn("Take cover", "cover");
-    if (f.foes.length) {
-      if (f.foes.some((x) => x.range !== "close")) btn("Advance", "advance");
-      btn("Back off", "retreat");
-    }
-    if (f.canReload) btn("Reload", "reload");
+  }
+  /** What you can do in this fight besides hit someone. */
+  function fightMoves(f) {
+    if (!f) return [];
+    return [
+      f.canReload && ["Reload", "reload"],
+      !f.cover && f.coverHere && ["Take cover", "cover"],
+      f.foes.some((x) => x.range !== "close") && ["Advance", "advance"],
+      f.foes.length && ["Back off", "retreat"],
+    ].filter(Boolean);
   }
 
   let inventoryPanel, shopPanel, tradeKind, itemPanelsModule, latestInventory, latestTrade;
@@ -1153,8 +1196,11 @@
     drawer.classList.toggle("open", showCombat);
     drawer.inert = !showCombat;
     drawer.setAttribute("aria-hidden", String(!showCombat));
+    if (!showCombat) weaponMenu?.close();
+    weaponMenu?.update(latestActionStatus?.panel?.weapons);
     const select = $("combatTarget");
-    const key = JSON.stringify(c.targets.map((t) => [t.id, t.name, t.hostile]));
+    const foes = new Map((latestActionStatus?.panel?.fight?.foes ?? []).map((f) => [f.id, ` · ${f.range} · ${f.health}`]));
+    const key = JSON.stringify(c.targets.map((t) => [t.id, t.name, t.hostile, foes.get(t.id)]));
     // Don't replace an open native mobile picker while a status update arrives.
     if (key !== targetOptionsKey && document.activeElement !== select) {
       targetOptionsKey = key;
@@ -1163,7 +1209,7 @@
       for (const t of c.targets) {
         const n = (seen.get(t.name) || 0) + 1; seen.set(t.name, n);
         const duplicate = c.targets.filter((other) => other.name === t.name).length > 1;
-        select.add(new Option(`${t.name}${duplicate ? ` (${n})` : ""}${t.hostile ? " · hostile" : ""}`, t.id));
+        select.add(new Option(`${t.name.replace(/^the /, "")}${duplicate ? ` (${n})` : ""}${foes.get(t.id) ?? (t.hostile ? " · hostile" : "")}`, t.id));
       }
     }
     select.value = c.selected;
@@ -1191,7 +1237,13 @@
     const left = c.remaining();
     const waiting = left > 0 ? ` (${(left / 1000).toFixed(1)}s)` : "";
     $("attackAgain").disabled = !target || c.blocked(true);
-    $("attackAgain").textContent = `Attack${waiting}`;
+    const readying = !!target && left > 0;
+    $("attackAgain").textContent = readying ? `${(left / 1000).toFixed(1)}s` : "Attack";
+    $("attackAgain").setAttribute("aria-label", "Attack");
+    $("attackAgain").classList.toggle("waiting", readying);
+    $("nextTarget").hidden = c.targets.length < 2;
+    $("attackAgain").style.setProperty("--ready", left > 0 ? String(1 - Math.min(1, left / coolTotal)) : "1");
+    weaponMenu?.blocked(c.blocked(false));
     $("attackAgain").title = target ? `Attack ${target.name}` : "Choose a target first";
     $("combatTarget").disabled = c.blocked(false) || !c.targets.length;
     $("nextTarget").disabled = c.blocked(false) || !c.targets.length;
@@ -1206,7 +1258,7 @@
     });
     $("actionHint").textContent = !c.connected ? "Reconnect to use actions." : !c.fresh ? "Waiting for current actions…" : c.busy ? "Waiting for your action…"
       : !c.canAct ? "Actions unavailable while incapacitated or bound."
-      : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
+      : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : c.readyWhy === "switching" ? "Switching" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
       : target ? `${target.name} · HP ${target.hp}/${target.maxHp}`
       : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
   }
@@ -1255,6 +1307,14 @@
     const hidden = $("recentActions").classList.toggle("hidden");
     $("recentToggle").setAttribute("aria-expanded", String(!hidden));
   });
+  let weaponMenu;
+  import("/weapon-menu.js").then(({ mountWeapons }) => {
+    weaponMenu = mountWeapons($("weaponToggle"), $("weaponMenu"), {
+      icon: (name) => iconEl(name),
+      pick: (w) => { if (!send(w.cmd, `Wield ${w.name}`)) actionControls?.connection(false); renderActionButtons(); },
+    });
+    renderActions();
+  }).catch(() => {});
   import("/action-controls.js").then(({ ActionControls }) => {
     actionControls = new ActionControls();
     actionControls.connection(!!online() && $("conn").classList.contains("online"));
@@ -1388,8 +1448,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = []) {
-    const key = JSON.stringify(exits);
+  function drawQuick(exits = [], fight) {
+    const moves = fightMoves(fight);
+    const key = JSON.stringify([exits, moves]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1405,6 +1466,8 @@
       bar.appendChild(b);
       return b;
     };
+    for (const [label, cmd] of moves) add(label, cmd, null, "move");
+    if (moves.length) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); bar.scrollLeft = 0; }
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
     const ways = [...exits].sort((a, b) => ORDER.indexOf(a.dir) - ORDER.indexOf(b.dir));
     for (const x of ways) {
@@ -1508,7 +1571,7 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits);
+        drawQuick(m.exits, m.panel?.fight);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

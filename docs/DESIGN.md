@@ -326,8 +326,11 @@ blunt hit knocks someone down (double stun).
   neither weapon two-handed). Every attack adds an off-hand strike at -`combat.offhandPenalty` (one less with melee
   skill), with no strength bonus; a dual-wielder can't parry. Two-handed: bows, slings, shotguns, rifles, and
   anything weighing 3 or more, unless the weapon says otherwise.
-- **Switching**: changing weapons in a fight costs half a turn (digging one out of a pack, a full turn); `switch`
-  goes back to the previous weapon.
+- **Switching**: changing weapons in a fight delays your next move (switching.ts, tuned in `combat.switching`):
+  time to put the old one away plus time to ready the new one, by how each handles (light, one-handed, heavy,
+  sidearm, long gun, bow). Each point of power in the skill for that weapon (`skillEdge`) takes 4% off: 40% at level 30, 68% at 100. A
+  holster or sheath is quicker, a backpack slower. It follows what's left of the last swing. `switch` goes back to
+  the previous weapon. The client's weapon menu is `weaponChoices`.
 - **Gunshots carry**: the first shot in a minute sends a `noise` host request to every neighbouring area
   (noise.ts). Players there hear which way it came from, prey and livestock bolt away from it, and aggressive
   people who roam may head toward it (35%).
@@ -335,8 +338,8 @@ blunt hit knocks someone down (double stun).
   few rounds; their usual weapon stays in the pack. Out of rounds, they put the gun away and fight with that.
   Raiders 15%, highway bandits 25%, Rust enforcers 35%, mercenaries 50%, rogue sentries 60%, bridge militia 80%.
 - **Fight panel**: while a fight is on (or you're behind cover) the Pack pane shows each opponent's range band,
-  cover and rough health, your weapon with rounds ready and condition, and buttons for cover, advance, back off and
-  reload (`fightView` in ui.ts).
+  cover and rough health, and your weapon with rounds ready and condition (`fightView` in ui.ts). Buttons for
+  cover, advance, back off and reload lead the quick bar over the command line.
 
 #### Weapon upkeep (src/engine/upkeep.ts)
 - Weapons last longer: a weapon's set `durability` counts three times over (`DURABILITY.weaponLife`), the default

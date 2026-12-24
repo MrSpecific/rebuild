@@ -1,3 +1,4 @@
+import { recoveryLeft } from "./switching";
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import { fireHere, toolsFor, wear } from "./interact";
@@ -74,8 +75,7 @@ export function setFieldTrap(s: AreaState, me: Entity, query: string, now: numbe
   }
   if (s.area.safe) return out.to(me.id, "You can't set combat traps in a safe area.");
   if (s.here().some(i => i.trap?.armed && i.trap.owner === me.id)) return out.to(me.id, "You already have a trap armed here. Disarm it first.");
-  const last = Number(me.attrs?.lastAttackAt ?? 0);
-  if (realNow - last < s.config.combat.attackCooldownMs && realNow >= last) return out.to(me.id, "You're still recovering. Wait before setting a trap.");
+  if (recoveryLeft(s, me, realNow) > 0) return out.to(me.id, "You're still recovering. Wait before setting a trap.");
   if ((me.needs?.energy ?? 100) < 5) return out.to(me.id, "You're too tired to set a trap. Rest first.");
   s.unequipIfNeeded(me.id, item.id);
   item.loc = { area: s.area.id };

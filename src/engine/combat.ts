@@ -23,6 +23,7 @@ import { deadKeywords, deadName } from "./variety";
 import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
+import { recoveryLeft, switchingLeft } from "./switching";
 import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
 import type { AttackStyle, DamageType, Entity, Weapon } from "./types";
@@ -113,21 +114,27 @@ function needsPenalty(state: AreaState, e: Entity): number {
 }
 
 /** Real ms until a player can attack again, and why (for the web UI's cooldown bar). */
-export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "stunned" | "searching" } {
+export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" } {
   const cc = state.config.combat;
   const searching = e.attrs?.searching as { until: number; total: number } | undefined;
   if (searching && searching.until > realNow) return { ms: searching.until - realNow, total: searching.total, why: "searching" };
   const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;
   const swing = Math.max(0, cc.attackCooldownMs - (realNow - last));
   const stun = Math.max(0, ((e.conditions?.stunnedUntil ?? 0) - gameNow) / state.config.time.scale);
-  if (stun > swing) return { ms: Math.ceil(stun), total: Math.max(Math.ceil(stun), cc.stunSeconds * 1000), why: "stunned" };
+  const change = switchingLeft(e, realNow);
+  if (stun > Math.max(swing, change?.ms ?? 0)) return { ms: Math.ceil(stun), total: Math.max(Math.ceil(stun), cc.stunSeconds * 1000), why: "stunned" };
+  if (change && change.ms >= swing) return { ms: change.ms, total: change.total, why: "switching" };
   if (swing > 0) return { ms: swing, total: cc.attackCooldownMs, why: "recovering" };
   return { ms: 0, total: 0, why: "" };
 }
 
-/** A move made before the last one is finished: it waits its turn (the host runs it when they've recovered). */
-export function queueNext(me: Entity, wait: number, line: string, doing: string, target?: Entity): Out {
-  const out = new Out().to(me.id, `You're still recovering (${(wait / 1000).toFixed(1)}s), then you'll ${doing}.`);
+/** A move made before the last one is finished waits its turn (the host runs it when they've recovered). Undefined if they're ready now. */
+export function queueNext(state: AreaState, me: Entity, realNow: number, line: string, doing: string, target?: Entity): Out | undefined {
+  const wait = recoveryLeft(state, me, realNow);
+  if (wait <= 0) return undefined;
+  const change = switchingLeft(me, realNow);
+  const readying = change && change.ms >= wait ? state.get(change.to)?.name : undefined;
+  const out = new Out().to(me.id, `You're still ${readying ? `getting ${readying} ready` : "recovering"} (${(wait / 1000).toFixed(1)}s), then you'll ${doing}.`);
   out.host.push({ type: "next", player: me.id, line, ms: wait, target: target?.id });
   return out;
 }

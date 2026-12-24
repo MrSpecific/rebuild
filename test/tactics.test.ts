@@ -183,7 +183,7 @@ describe("switching and two weapons", () => {
     expect(s.get(ana.equipment!.weapon)!.template).toBe("knife");
   });
 
-  it("changing weapons mid-fight costs half a turn", () => {
+  it("changing weapons mid-fight takes a moment", () => {
     const { s, ana, foe } = setup();
     const raider = foe();
     raider.attrs = { ...raider.attrs, target: ana.id };
@@ -193,7 +193,7 @@ describe("switching and two weapons", () => {
     const swapped = handle(s, ana.id, "wield pipe", { now: T0, realNow: 20_000_000 });
     expect(plain(swapped.messages.map((m) => m.text).join(" "))).toMatch(/wield/);
     const tooSoon = handle(s, ana.id, "attack raider", { now: T0, realNow: 20_000_000 + 100 });
-    expect(plain(tooSoon.messages.map((m) => m.text).join(" "))).toMatch(/still recovering/);
+    expect(plain(tooSoon.messages.map((m) => m.text).join(" "))).toMatch(/still getting a length of steel pipe ready/);
   });
 
   it("dual-wields two light weapons for an extra strike, but not a two-hander", () => {

@@ -24,6 +24,7 @@ import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { weaponChoices, type WeaponChoice } from "./switching";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
@@ -56,7 +57,7 @@ export interface InvItem {
 
 /** The fight you're in: who, how far, who's behind cover, and what's in your hands. */
 export interface FightView {
-  foes: { name: string; range: "close" | "near" | "far"; cover?: string; health: string }[];
+  foes: { id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string }[];
   /** What you're crouched behind. */
   cover?: string;
   /** Cover you could take here ('cover'), when you aren't in it. */
@@ -73,6 +74,8 @@ export interface FightView {
 
 export interface PanelView {
   fight?: FightView;
+  /** Weapons at hand, to change to. */
+  weapons: WeaponChoice[];
   radio?: RadioView;
   loot?: LootView;
   money: { id: string; text: string; amount: number }[];
@@ -183,6 +186,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const w = s.weather;
   return {
     fight: fightView(s, me, now),
+    weapons: weaponChoices(s, me, now),
     loot: lootView(s, me),
     radio: radioView(s, me, now),
     money,
@@ -238,7 +242,7 @@ export function fightView(s: AreaState, me: Entity, now: number): FightView | un
   const mine = coverOf(s, me);
   if (!foes.length && !mine) return undefined;
   const view: FightView = {
-    foes: foes.map((f) => ({ name: shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
+    foes: foes.map((f) => ({ id: f.id, name: shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
     cover: mine?.name,
   };
   if (!mine) view.coverHere = coverHere(s)?.name;

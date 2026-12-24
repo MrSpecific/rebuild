@@ -2,6 +2,8 @@
 // generous: Rebuild is about exploring and adventuring together, not about
 // hardcore survival. Hosts can override any value with `withConfig()`.
 
+import type { Handling } from "./types";
+
 export interface GameConfig {
   progression: {
     skillCap: number; skillXpStep: number; earlyLevels: number; levelsPerPower: number; lateLevelsPerPower: number; lateGrowth: number; practiceCooldownSeconds: number;
@@ -226,6 +228,18 @@ export interface GameConfig {
   combat: {
     /** Real ms between a player's attacks. */
     attackCooldownMs: number;
+    /** Changing weapons in a fight (switching.ts), in real ms for someone unskilled. */
+    switching: {
+      stowMs: Record<Handling, number>;
+      drawMs: Record<Handling, number>;
+      /** Extra to dig it out of a backpack or other slow gear. */
+      digMs: number;
+      /** From a holster, sheath or belt, drawing takes this share of the time. */
+      quickGearMult: number;
+      /** Share of the time each point of the weapon's skill takes off, and the least it can come down to. */
+      cutPerSkill: number;
+      bestShare: number;
+    };
     /** Defense = base + agility modifier + armor bulk penalty. */
     baseDefense: number;
     /** Attack roll bonus per ally who also hit the same target recently. */
@@ -606,6 +620,14 @@ export const DEFAULT_CONFIG: GameConfig = {
   health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
   combat: {
     attackCooldownMs: 1500,
+    switching: {
+      stowMs: { light: 300, onehand: 400, heavy: 700, sidearm: 400, longgun: 700, bow: 600 },
+      drawMs: { light: 500, onehand: 700, heavy: 1200, sidearm: 800, longgun: 1500, bow: 1600 },
+      digMs: 1200,
+      quickGearMult: 0.6,
+      cutPerSkill: 0.04,
+      bestShare: 0.3,
+    },
     baseDefense: 10,
     assistBonus: 2,
     assistCap: 6,
