@@ -211,7 +211,8 @@ export class AreaState {
     if (!q) return undefined;
     let seen = 0;
     // Exact name first ("Tin Jaw" even though "tin" is also a synonym for can).
-    for (const e of candidates) {
+    // A player comes before a survivor who happens to share their name.
+    for (const e of candidates.some((c) => c.kind === "player") ? [...candidates].sort((a, b) => Number(b.kind === "player") - Number(a.kind === "player")) : candidates) {
       if ((e.name.toLowerCase() === raw || e.name.toLowerCase().replace(/^(a|an|the|some)\s+/, "") === raw || (e.kind === "npc" && listName(e).toLowerCase() === raw)) && ++seen === nth) return e;
     }
     // A specific keyword ('beans') beats incidental words in another name ('coffee beans').

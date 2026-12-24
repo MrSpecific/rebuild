@@ -13,7 +13,9 @@
  */
 import { regained } from "./theft";
 import { CURRENCIES, balance, currencyFromWord, currencyOfTemplate, fmt } from "./currencies";
+import { WARE_KINDS, wareIcon, wareKind } from "./listing";
 import { t } from "./markup";
+import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { AreaState, Out } from "./state";
 import type { Entity } from "./types";
 
@@ -31,15 +33,31 @@ export interface PlayerTrade {
 }
 export interface Gift { id: string; from: string; to: string; item: string; qty?: number; at: number }
 
+export interface TradeThing {
+  id: string;
+  name: string;
+  count: number;
+  kind: string;
+  icon: string;
+  /** In use by the one offering it: worn or in hand. */
+  equipped: boolean;
+  /** Copies with the same key are one row; the note says what sets this one apart ("3/12 uses left"). */
+  stack: { key: string; name: string; note: string };
+}
+
+export interface TradeMoney { id: string; name: string; text: string }
+
 export interface TradeView {
   kind: "player";
   with: string;
-  mine: { id: string; name: string }[];
-  theirs: { id: string; name: string }[];
-  myMoney: string;
-  theirMoney: string;
+  mine: TradeThing[];
+  theirs: TradeThing[];
+  myMoney: TradeMoney[];
+  theirMoney: TradeMoney[];
   /** What you could still add. */
-  pack: { id: string; name: string }[];
+  pack: TradeThing[];
+  /** The kinds of thing there are, in the order to show them. */
+  kinds: { id: string; icon: string }[];
   wallet: { id: string; name: string; have: number }[];
   youAccepted: boolean;
   theyAccepted: boolean;
@@ -88,8 +106,9 @@ export function playerTrade(s: AreaState, me: Entity, sub: string, rest: string,
     if (theirs && theirs !== tr) return out.to(me.id, `${target.name} is busy trading with someone else.`);
     if (tr && key(tr.b) === key(me.name) && !tr.open) {
       tr.open = true;
+      for (const p of [me, target]) if (p.attrs?.cart) { delete p.attrs.cart; s.touch(p); } // a shop left open would hide this window
       tr.at = realNow;
-      return out.to(me.id, `You open a trade with ${target.name}. ${HOWTO}`).to(target.id, `${me.name} agrees to trade. ${HOWTO}`);
+      return out.to(me.id, `You open a trade with ${target.name}.`).to(target.id, `${me.name} agrees to trade.`);
     }
     if (tr) return out.to(me.id, tr.open ? viewText(s, tr, me) : `You've asked ${target.name} to trade. Waiting for them to say yes.`);
     const id = `t${realNow.toString(36)}${s.rng.die(1296).toString(36)}`;
@@ -111,6 +130,7 @@ export function playerTrade(s: AreaState, me: Entity, sub: string, rest: string,
     return out.to(me.id, `${partnerName(tr, me)} has gone. The trade is off.`);
   }
   const mine = tr.sides[key(me.name)]!;
+  const unaccept = Object.keys(tr.ok).length ? " (Any acceptance is cleared.)" : "";
   const changed = () => {
     tr!.ok = {};
     tr!.at = realNow;
@@ -154,7 +174,6 @@ export function playerTrade(s: AreaState, me: Entity, sub: string, rest: string,
   return out.to(me.id, viewText(s, tr, me));
 }
 
-const unaccept = " (Any acceptance is cleared.)";
 const HOWTO = "'trade offer <item>' or 'trade offer 20 dollars', 'trade remove <item>', 'trade accept', 'trade cancel'.";
 
 function viewText(s: AreaState, tr: PlayerTrade, me: Entity): string {
@@ -215,8 +234,14 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
   if (!tr?.open) return undefined;
   const other = partnerName(tr, me);
   const mine = tr.sides[key(me.name)]!, theirs = tr.sides[key(other)]!;
-  const named = (ids: string[]) => ids.map((id) => s.get(id)).filter((x): x is Entity => !!x).map((x) => ({ id: x.id, name: x.name }));
-  const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => fmt(c, n)).join(", ");
+  const thing = (x: Entity): TradeThing => {
+    const holder = s.get(x.loc.in ?? ""), eq = holder?.equipment, inside = s.contents(x.id).length;
+    return { id: x.id, name: x.name, count: x.item?.qty ?? 1, kind: wareKind(x.template, x), icon: wareIcon(x.template, x),
+      equipped: !!eq && [eq.weapon, eq.offhand, eq.armor, ...Object.values(eq.gear ?? {})].includes(x.id),
+      stack: { key: stackKey(x), name: stackName(x), note: [copyNote(x), inside ? `${inside} ${inside === 1 ? "thing" : "things"} inside` : ""].filter(Boolean).join(" · ") } };
+  };
+  const named = (ids: string[]) => ids.map((id) => s.get(id)).filter((x): x is Entity => !!x).map(thing);
+  const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => ({ id: c, name: CURRENCIES[c]!.plural, text: fmt(c, n) }));
   return {
     kind: "player",
     with: other,
@@ -224,7 +249,8 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
     theirs: named(theirs.items),
     myMoney: money(mine),
     theirMoney: money(theirs),
-    pack: s.held(me.id).filter((x) => !currencyOfTemplate(x.template) && !mine.items.includes(x.id)).slice(0, 40).map((x) => ({ id: x.id, name: x.name })),
+    pack: packOrder(s.held(me.id).filter((x) => !currencyOfTemplate(x.template) && !mine.items.includes(x.id))).map(thing),
+    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })),
     wallet: Object.values(CURRENCIES).map((c) => ({ id: c.id, name: c.plural, have: balance(s, me, c.id) - (mine.money[c.id] ?? 0) })).filter((w) => w.have > 0),
     youAccepted: !!tr.ok[key(me.name)],
     theyAccepted: !!tr.ok[key(other)],

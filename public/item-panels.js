@@ -320,3 +320,131 @@ export function mountShop(root, send) {
     pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
   };
 }
+
+/** What's on one side of the table that wasn't a moment ago. */
+export function added(before, now) {
+  const had = new Set(before.map(i => i.id));
+  return now.filter(i => !had.has(i.id));
+}
+const sparing = note => note.replace(/^full; \d+\/\d+ \w+( · )?/, ""); // full goes without saying
+const SETTLE_MS = 1500;
+/** A trade with another player: what each of you gives, then your pack to add from. */
+export function mountTrade(root, send) {
+  const gate = new PanelGate(); let view, key = "", buttons = [], kind = "all", telling = false, noteTimer, settled = 0, settleTimer;
+  const amounts = new Map(), fresh = new Set();
+  const head = el("header"), titles = el("div", null, "shop-title"), heading = el("b"); titles.append(heading);
+  const close = button("", () => execute("trade cancel", "Call off the trade"), "shop-close"); close.append(icon("plus")); close.setAttribute("aria-label", "Call off the trade");
+  const query = search("Find something"), finder = button("", () => {
+    const open = tools.classList.toggle("open"); finder.setAttribute("aria-expanded", String(open));
+    if (open) query.focus(); else if (query.value) { query.value = ""; render(); }
+  }, "shop-search");
+  finder.append(icon("search")); finder.setAttribute("aria-label", "Find something"); finder.setAttribute("aria-expanded", "false"); head.append(titles, finder, close);
+  const deal = el("div", null, "deal"), mine = el("div"), theirs = el("div"); deal.append(mine, theirs);
+  const kinds = kindPicker("Kinds of item", id => { kind = kind === id ? "all" : id; body.scrollTop = 0; render(); });
+  const tools = el("div", null, "shop-tools"), find = el("div", null, "shop-find"); find.append(query); tools.append(find, kinds.root);
+  const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), state = el("span");
+  state.setAttribute("role", "status");
+  const accept = button("Accept", () => { telling = true; execute("trade accept", "Accept the trade"); }, "go"); bar.append(state, accept); foot.append(bar);
+  root.replaceChildren(head, deal, tools, body, said, foot); said.hidden = true;
+  function tell(text) {
+    clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
+    if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
+  }
+  function execute(cmd, label) { tell(""); gate.run(send, cmd, label); controls(); }
+  function controls() {
+    for (const b of buttons) b.disabled = gate.blocked();
+    close.disabled = gate.blocked();
+    const any = !!view && !!(view.mine.length || view.theirs.length || view.myMoney.length || view.theirMoney.length);
+    // Their side has only just changed: a tap meant for the old offer shouldn't take the new one.
+    accept.disabled = gate.blocked() || !any || view.youAccepted || Date.now() < settled;
+    accept.textContent = view?.youAccepted ? "Accepted" : "Accept";
+    state.textContent = !any ? "" : view.youAccepted ? `Waiting for ${view.with}` : view.theyAccepted ? `${view.with} accepts` : "";
+  }
+  /** One side of the table. Your own things go back with a tap. */
+  function side(box, label, things, money, agreed, own) {
+    const title = el("h4", label); if (agreed) title.prepend(icon("check"));
+    box.className = agreed ? "agreed" : ""; box.replaceChildren(title);
+    const line = (art, name, note, cmd, isNew, says) => {
+      const row = cmd ? button("", () => execute(cmd, says), "deal-thing") : el("div", null, "deal-thing");
+      const text = el("span", name); if (note) text.append(el("small", note));
+      row.append(icon(art), text);
+      if (cmd) { row.append(icon("plus", "off")); row.setAttribute("aria-label", says); buttons.push(row); }
+      if (isNew) row.classList.add("new");
+      box.append(row);
+    };
+    for (const m of money) line("coin", m.text, "", own ? `trade remove ${m.name}` : "", !own && fresh.has(m.text), `Take back ${m.text}`);
+    const rows = new Map();
+    for (const i of things) { const k = `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]); }
+    for (const of of rows.values()) {
+      const n = total(of, i => i.count), last = of.at(-1), name = listName(last.stack.name);
+      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`);
+    }
+    if (!things.length && !money.length) box.append(el("p", "Nothing yet", "item-note"));
+  }
+  function render() {
+    const scroll = body.scrollTop, at = document.activeElement, focus = at?.dataset?.focus, caret = at?.tagName === "INPUT"; body.replaceChildren(); buttons = [];
+    if (!view) return;
+    side(mine, "You give", view.mine, view.myMoney, view.youAccepted, true);
+    side(theirs, `${view.with} gives`, view.theirs, view.theirMoney, view.theyAccepted, false);
+    const present = view.kinds.map(k => ({ ...k, count: view.pack.filter(i => i.kind === k.id).length })).filter(k => k.count);
+    if (view.wallet.length) present.unshift({ id: "money", icon: "coin" });
+    const only = present.some(k => k.id === kind) ? kind : "all";
+    kinds.show([{ id: "all", icon: "pack", count: view.pack.length }, ...present], only);
+    const wanted = query.value.trim().toLowerCase();
+    const group = (name, art) => { if (only === "all") body.append(kindHeading(name, art)); };
+    const purse = view.wallet.filter(w => (only === "all" || only === "money") && w.name.includes(wanted));
+    if (purse.length) group("money", "coin");
+    for (const w of purse) {
+      const card = el("article", null, "shop-card"), about = el("div", null, "shop-item"), name = el("span", title(w.name)), actions = el("div", null, "shop-actions");
+      name.append(el("small", `you have ${w.have}`)); about.append(icon("coin"), name);
+      const amount = el("input"); amount.type = "text"; amount.inputMode = "numeric"; amount.enterKeyHint = "done"; amount.placeholder = "0"; amount.value = amounts.get(w.id) ?? "";
+      amount.setAttribute("aria-label", `How many ${w.name}`); amount.dataset.focus = `${w.id}:amount`;
+      const offer = () => { const n = Math.min(w.have, Number(amounts.get(w.id) || 0)); if (n > 0 && !gate.blocked()) { amounts.delete(w.id); amount.value = ""; execute(`trade offer ${n} ${w.name}`, `Offer ${n} ${w.name}`); } };
+      amount.addEventListener("input", () => { amount.value = amount.value.replace(/\D/g, ""); if (Number(amount.value) > w.have) amount.value = String(w.have); amounts.set(w.id, amount.value); });
+      amount.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); offer(); amount.blur(); } });
+      const b = button("Offer", offer); b.setAttribute("aria-label", `Offer ${w.name}`); b.dataset.focus = `${w.id}:Offer`; buttons.push(b);
+      actions.append(amount, b); card.append(about, actions); body.append(card);
+    }
+    const rows = new Map();
+    for (const i of view.pack) {
+      if (only !== "all" && i.kind !== only || !i.name.toLowerCase().includes(wanted)) continue;
+      const k = i.equipped ? i.id : `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]);
+    }
+    let last = "";
+    for (const [id, copies] of rows) {
+      const item = copies[0], n = total(copies, i => i.count);
+      if (item.kind !== last) { last = item.kind; group(last, view.kinds.find(k => k.id === last)?.icon); }
+      const card = el("article", null, "shop-card");
+      const about = button("", () => { telling = true; execute(`inspect #${item.id}`, `Inspect ${item.name}`); }, "shop-item");
+      about.setAttribute("aria-label", `Inspect ${item.name}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
+      const name = el("span", listName(item.stack.name)); if (n > 1) name.append(" ", el("b", `×${n}`));
+      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note) name.append(el("small", note));
+      about.append(icon(item.icon), name);
+      const actions = el("div", null, "shop-actions"), b = button("Offer", () => execute(`trade offer #${item.id}`, `Offer ${item.name}`));
+      b.setAttribute("aria-label", `Offer ${item.name}`); b.dataset.focus = `${id}:Offer`; buttons.push(b); actions.append(b);
+      card.append(about, actions); body.append(card);
+    }
+    if (!purse.length && !rows.size) body.append(el("p", view.pack.length ? "No matching items." : "You have nothing else to offer.", "item-note"));
+    controls(); body.scrollTop = scroll;
+    if (focus) { const n = [...body.querySelectorAll("[data-focus]")].find(n => n.dataset.focus === focus); n?.focus({ preventScroll: true }); if (caret) n?.setSelectionRange(n.value.length, n.value.length); }
+  }
+  query.addEventListener("input", () => { if (query.value) kind = "all"; render(); });
+  return {
+    update(v) {
+      gate.update(); const before = view?.with === v?.with ? view : undefined; view = v; root.hidden = !v; root.classList.toggle("swap", !!v);
+      if (!v) { key = ""; return; }
+      if (!before) { query.value = ""; kind = "all"; amounts.clear(); tell(""); body.scrollTop = 0; tools.classList.remove("open"); finder.setAttribute("aria-expanded", "false"); }
+      const next = JSON.stringify(v); if (next === key) { controls(); return; }
+      key = next; fresh.clear();
+      if (before && JSON.stringify([before.theirs, before.theirMoney]) !== JSON.stringify([v.theirs, v.theirMoney])) {
+        for (const i of added(before.theirs, v.theirs)) fresh.add(i.id);
+        for (const m of added(before.theirMoney.map(m => ({ id: m.text })), v.theirMoney.map(m => ({ id: m.text })))) fresh.add(m.id);
+        settled = Date.now() + SETTLE_MS; clearTimeout(settleTimer); settleTimer = setTimeout(controls, SETTLE_MS + 20);
+      }
+      heading.textContent = `Trading with ${v.with}`; render();
+    },
+    /** The answer to 'inspect', or why a deal fell through. */
+    reply(text) { if (telling) { telling = false; if (!/^You accept\b/.test(text)) tell(text); } },
+    pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
+  };
+}

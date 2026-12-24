@@ -57,7 +57,9 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
 
 export function selectedRadio(s: AreaState, me: Entity): Entity | undefined {
   const all = radiosHeld(s, me);
-  return me.attrs?.selectedRadio ? all.find(e => e.id === me.attrs!.selectedRadio) : all.length === 1 ? all[0] : undefined;
+  if (me.attrs?.selectedRadio) return all.find(e => e.id === me.attrs!.selectedRadio);
+  const on = all.filter(e => e.radio!.on); // picking up a second set doesn't put the one you're using aside
+  return all.length === 1 ? all[0] : on.length === 1 ? on[0] : undefined;
 }
 export interface RadioView {
   selected?: string;
