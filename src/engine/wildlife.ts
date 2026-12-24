@@ -41,6 +41,7 @@ export const WILDLIFE: Record<string, Species> = {
   rabbit: { prints: "paired small pawprints", diet: "grazer", active: "twilight", territorial: 0, warning: "freezes with its ears raised" },
   deer: { prints: "narrow split hoofprints", diet: "grazer", active: "twilight", herd: true, territorial: 0, warning: "stamps and snorts" },
   elk: { prints: "large split hoofprints", diet: "grazer", active: "twilight", herd: true, territorial: 0.15, warning: "stamps hard and lowers its head" },
+  ride_horse: { prints: "round hoofprints, some of them shod", diet: "grazer", active: "day", territorial: 0, warning: "throws its head up and snorts" },
   feral_chicken: { prints: "three-toed scratches", diet: "grazer", active: "day", herd: true, territorial: 0, warning: "flaps and gives an alarm call" },
   feral_dog: { prints: "blunt-clawed pawprints", diet: "meat", active: "any", territorial: 0.4, warning: "stiffens and bares its teeth with a low growl" },
   coyote: { prints: "small, narrow canine prints", diet: "meat", active: "twilight", territorial: 0.25, warning: "raises its hackles and gives a sharp warning bark" },

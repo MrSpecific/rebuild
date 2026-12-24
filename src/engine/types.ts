@@ -19,9 +19,17 @@ export type Direction =
   | "northeast" | "northwest" | "southeast" | "southwest"
   | "up" | "down" | "in" | "out";
 
+/** What can be ridden, rowed or driven (ride-catalog.ts). */
+export type Rideable = "canoe" | "rowboat" | "skiff" | "horse" | "motorbike" | "car" | "pickup" | "van";
+
+/** Something to ride that belongs in this room: for sale if it has a price, and lacking what it `needs`. */
+export interface RideSpot { ride: Rideable; price?: number; needs?: string[] }
+
 export interface Exit {
   dir: Direction;
   to: AreaId;
+  /** By water, for anyone here with a boat of their own (AreaDef.water). */
+  afloat?: true;
   /** Authored separation in kilometres, used when map coordinates are unavailable. */
   distanceKm?: number;
   /** Shown instead of the default when listing exits, e.g. "a collapsed stairwell". */
@@ -158,6 +166,10 @@ export interface AreaDef {
   /** Where the area came from, for attribution (e.g. "osm:way/123"). */
   source?: string;
   exits: Exit[];
+  /** Ways by water from this landing, for people in a boat (src/world/transport.ts). */
+  water?: Exit[];
+  /** Horses, boats and vehicles found here. When one has been gone a good while, another turns up. */
+  rides?: RideSpot[];
   spawns?: Spawner[];
   /** Templates placed once when the area is first created (lockers, a generator...). */
   fixtures?: string[];
@@ -730,7 +742,7 @@ export interface Transfer {
   to: AreaId;
   dir?: Direction;
   /** How a non-player arrives: dragged in by someone, or thrown. */
-  how?: "dragged" | "thrown" | "fallen";
+  how?: "dragged" | "thrown" | "fallen" | "ridden";
   by?: string;
   /** A player who isn't connected: they wake up there, rather than being online there now. */
   asleep?: boolean;
@@ -762,7 +774,7 @@ export type HostRequest =
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string; /** Buildings it has jumped between already. */ hops?: number }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse" | "engine"; from: AreaId; areas: AreaId[] }
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */

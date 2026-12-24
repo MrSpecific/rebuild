@@ -8,6 +8,7 @@
  * the new moon; an ordinary room is black most nights. Fires, lamps and people who live there make
  * their own light. Numbers are in `config.light`.
  */
+import { headlights } from "./transport";
 import { can } from "./capabilities";
 import { HOUR } from "./config";
 import { dayCycle } from "./daylight";
@@ -97,6 +98,7 @@ function madeLight(s: AreaState, now: number): LightSource | undefined {
   if (keptLit(a) || litTrace(s, now)) return "lamp";
   if (here.some((i) => i.kind === "item" && can(i, "light"))) return "lamp";
   if (here.some((p) => p.kind === "player" && p.player?.online && s.held(p.id).some((i) => can(i, "light")))) return "carried";
+  if (headlights(s)) return "carried";
   // People who mean no harm don't sit about in the dark. The ones who do mean harm might.
   if (!a.outdoor && !a.dark && here.some((e) => e.npc && !ANIMALS.includes(e.npc.role ?? "") && e.npc.temper !== "aggressive" && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && !e.concealment)) return "lamp";
   return undefined;

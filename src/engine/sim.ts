@@ -5,6 +5,7 @@
 // week is resolved in one step: hunger climbs, starvation sets in, it dies,
 // its corpse rots to bones.
 
+import { advanceRides } from "./transport";
 import { settleRuin } from "./ruins";
 import { t } from "./markup";
 import { dayCycle, wildHere } from "./daylight";
@@ -304,6 +305,7 @@ export function advance(state: AreaState, now: number): Out {
   advanceStructures(state, now, out);
   advanceGear(state, now, out);
   respawn(state, now, out);
+  advanceRides(state, now, out);
   return out;
 }
 

@@ -162,7 +162,7 @@ export class AreaDO extends DurableObject<Env> {
 
   private neighbours(): Record<string, string> {
     const s = this.state!;
-    return Object.fromEntries(s.area.exits.flatMap((x) => { const n = getArea(x.to); return n ? [[x.to, asItIs(n, s.worldFlags, gameNow(s.config)).name]] : []; }));
+    return Object.fromEntries([...s.area.exits, ...(s.area.water ?? [])].flatMap((x) => { const n = getArea(x.to); return n ? [[x.to, asItIs(n, s.worldFlags, gameNow(s.config)).name]] : []; }));
   }
 
   /** Another area built something that touches this room: reload now. */
@@ -811,7 +811,7 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- RPC from other areas and the world ----------
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string, asleep?: boolean): Promise<void> {
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string, asleep?: boolean): Promise<void> {
     const s = await this.load(areaId);
     const directory = nameDirectory(this.characterNames);
     for (const entity of bundle) updateEntityNames(entity, this.characterNames, directory);

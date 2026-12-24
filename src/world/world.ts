@@ -17,12 +17,13 @@ import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from ".
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
 import { GORGE_PLOTS } from "./gorge/storyline";
-import { COAST_AREAS, COAST_CHARACTERS, COAST_PLACES, COAST_QUESTS, COAST_TEMPLATES, COAST_ZONES, SAUVIE_MORE, withCoastPlace, withCoastWays } from "./coast";
+import { COAST_AREAS, COAST_CHARACTERS, COAST_PLACES, COAST_QUESTS, COAST_RIDES, COAST_TEMPLATES, COAST_WATERS, COAST_ZONES, SAUVIE_MORE, withCoastPlace, withCoastWays } from "./coast";
 import { NORTH_AREAS, NORTH_CHARACTERS, NORTH_PLACES, NORTH_QUESTS, NORTH_TEMPLATES, NORTH_ZONES, withNorthWays, withPlaces as withNorthPlace } from "./north";
 import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
 import { withEnclosures } from "./enclosures";
+import { withTransport } from "./transport";
 import { registerPeople, withPeople } from "./people";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
@@ -957,6 +958,8 @@ for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
 }
 withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
+/** Landings and rides whose room has gone. */
+export const MISSING_TRANSPORT = withTransport(AREAS, { waters: COAST_WATERS, rides: COAST_RIDES });
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(BRAMBLE_HOLLOW_PLACES);
 seedPlaces(REEDBANK_PLACES);
@@ -1060,7 +1063,7 @@ export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
 
 export function neighbourNames(a: AreaDef): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const x of a.exits) {
+  for (const x of [...a.exits, ...(a.water ?? [])]) {
     const n = AREAS.get(x.to);
     if (n) out[x.to] = n.name;
   }

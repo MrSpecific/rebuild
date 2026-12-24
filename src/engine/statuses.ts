@@ -9,6 +9,7 @@
  * unconscious, tied up, hungry...). `statusView` folds those in for display, so the
  * status bar shows one list.
  */
+import { rideChip } from "./transport";
 import { HOUR, MINUTE } from "./config";
 import { t } from "./markup";
 import type { AreaState, Out } from "./state";
@@ -345,6 +346,8 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
   if (c.bound) chips.push({ id: "bound", name: "tied up", kind: "debuff", note: "Tied up: can't move or fight. Someone has to free you." });
   if (c.bleeding && c.bleeding.until > now) chips.push({ id: "bleeding", name: "bleeding", kind: "debuff", note: "Losing health slowly. A bandage stops it.", secondsLeft: secs(c.bleeding.until) });
   if (c.stunnedUntil && c.stunnedUntil > now) chips.push({ id: "stunned", name: "dazed", kind: "debuff", note: "Dazed: can't attack for a moment.", secondsLeft: secs(c.stunnedUntil) });
+  const ride = rideChip(state, e);
+  if (ride) chips.push({ ...ride, kind: "status" });
   if (c.resting) chips.push({ id: c.resting === "sleep" ? "sleeping" : "resting", name: c.resting === "sleep" ? "asleep" : "resting", kind: "status", note: c.resting === "sleep" ? "Asleep: energy and health come back. 'wake' to get up." : "Resting: energy comes back. 'stand' to get going." });
   for (const [id, st, def] of live(e, now)) {
     chips.push({ id, name: def.name, kind: def.kind, note: def.note, stacks: st.stacks > 1 ? st.stacks : undefined, secondsLeft: secs(st.until) });

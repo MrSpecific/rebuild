@@ -269,7 +269,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 }
 
 /** After the host places a transferred entity in this area. */
-export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string): Outcome {
+export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string): Outcome {
   const out = catchUp(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);

@@ -20,15 +20,15 @@ export const COAST_WATERS: { water: string; stops: string[] }[] = [
 ];
 
 export const COAST_RIDES: { area: string; ride: RideKind; price?: number; needs?: string[] }[] = [
-  { area: "pdx_sauvie_stables", ride: "horse", price: 60 },
-  { area: "pdx_sauvie_houseboats", ride: "canoe", price: 15 },
-  { area: "pdx_sauvie_walton", ride: "car", needs: ["battery_cells", "fuel_can"] },
-  { area: "or_westport", ride: "rowboat", price: 20 },
-  { area: "wa_ilwaco", ride: "skiff", price: 80 },
-  { area: "or_warrenton", ride: "motorbike", needs: ["wire"] },
-  { area: "or_gearhart", ride: "horse", price: 50 },
-  { area: "or_wheeler", ride: "canoe", price: 15 },
-  { area: "or_tillamook", ride: "pickup", needs: ["battery_cells"] },
-  { area: "or_pacific_city", ride: "skiff", price: 70 },
-  { area: "or_dunes", ride: "motorbike", needs: ["fuel_can", "duct_tape"] },
+  { area: "pdx_sauvie_stables", ride: "horse", price: 80 },
+  { area: "pdx_sauvie_houseboats", ride: "canoe", price: 25 },
+  { area: "pdx_sauvie_walton", ride: "car", needs: ["car_battery", "fan_belt"] },
+  { area: "or_westport", ride: "rowboat", price: 35 },
+  { area: "wa_ilwaco", ride: "skiff", price: 120 },
+  { area: "or_warrenton", ride: "motorbike", needs: ["pdx_spark_plugs"] },
+  { area: "or_gearhart", ride: "horse", price: 80 },
+  { area: "or_wheeler", ride: "canoe", price: 25 },
+  { area: "or_tillamook", ride: "pickup", needs: ["car_battery"] },
+  { area: "or_pacific_city", ride: "skiff", price: 120 },
+  { area: "or_dunes", ride: "motorbike", needs: ["drive_chain"] },
 ];

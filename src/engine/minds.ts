@@ -430,7 +430,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
         out.room("Something shifts among the nearby cover.");
         return out;
       }
-      const lines = [...(npc.npc?.idle ?? []), ...(IDLE[npc.npc?.role ?? ""] ?? [])];
+      const lines = [...(npc.npc?.idle ?? []), ...(npc.attrs?.ride ? [] : IDLE[npc.npc?.role ?? ""] ?? [])];
       const line = ambientAction(state, npc, lines, realNow);
       if (line) out.room(t("npc", line));
       return out;

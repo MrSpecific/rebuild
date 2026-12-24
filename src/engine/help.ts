@@ -199,6 +199,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["Dollars are the main money; scrap and 9mm rounds work too, at rates that vary by region.", "When several currencies are accepted, a numbered menu lets you choose before anything changes hands. 'with auto' lets a purchase or barter combine available currencies; 'cancel' leaves the menu."],
   },
   {
+    id: "transport", title: "Horses, boats and vehicles", blurb: "riding, rowing, driving, fuel",
+    entries: [
+      { usage: "ride / drive / row <thing> [direction]", does: "get on or in, and go ('get in truck', 'drive north', 'ride to <region>')" },
+      { usage: "get out, dismount", does: "leave it where it is. Anyone can find it there" },
+      { usage: "ride with <name>", does: "take a seat with someone; followers find one by themselves" },
+      { usage: "load <someone> into <thing>", does: "bring along somebody who can't walk" },
+      { usage: "refuel <vehicle>, siphon <vehicle>", does: "fuel in, or out" },
+      { usage: "feed <horse>", does: "win a stray over, or give a tired one its wind back" },
+      { usage: "fix <vehicle>, strip <vehicle>", does: "fit the parts it lacks, or take it to pieces" },
+      { usage: "buy <horse, boat or vehicle>", does: "when there's a price on it" },
+      { usage: "name <thing> <name>", does: "call it something" },
+      { usage: "where's my <thing>", does: "where you last left it" },
+    ],
+  },
+  {
     id: "survival", title: "Survival", blurb: "searching, food, rest, hunting, crafting",
     entries: [
       { usage: "search", does: "a menu: a quick look, a careful search (takes time, finds better), or a specific resource" },

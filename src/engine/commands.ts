@@ -49,6 +49,7 @@ import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
+import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
@@ -239,9 +240,11 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   });
   lines.push(`${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`);
   const things = pitch ? apparent(s, me) : visible(s, me);
-  const people = things.filter((e) => e.kind === "player");
-  const npcs = things.filter((e) => e.kind === "npc");
-  const items = things.filter((e) => e.kind === "item" && !isStructure(e));
+  // Whoever's in or on something is told of along with it.
+  const seated = (e: Entity) => !pitch && !!rideOf(s, e);
+  const people = things.filter((e) => e.kind === "player" && !seated(e));
+  const npcs = things.filter((e) => e.kind === "npc" && !isRide(e) && !seated(e));
+  const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
   if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
   const npcLines = new Map<string, { kind: Tag; n: number; doing?: string }>();
   for (const n of npcs) {
@@ -257,6 +260,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
     const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !things.includes(e));
     if (others.length) lines.push(others.some((e) => e.kind === "player" || isPerson(e)) ? "Somebody is in here with you. You can hear them breathing." : "Something is moving about in here.");
   }
+  if (!pitch) lines.push(...rideLines(s, me));
   if (items.length) {
     lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).map((l) => mk("item", l)).join(", ")}.`);
   }
@@ -322,7 +326,10 @@ function canAct(s: AreaState, me: Entity, now: number): string | undefined {
 /** Exits this player knows about: hidden ones only once found. */
 export function knownExits(s: AreaState, me: Entity): Exit[] {
   const found = (me.attrs?.foundExits as string[] | undefined) ?? [];
-  return s.area.exits.filter((x) => !x.hidden || found.includes(`${s.area.id}:${x.dir}`));
+  const byLand = s.area.exits.filter((x) => !x.hidden || found.includes(`${s.area.id}:${x.dir}`));
+  // From a boat it's the water that has ways out; what the bank offers is what's left of the compass.
+  const byWater = boatWays(s, me);
+  return byWater.length ? [...byWater, ...byLand.filter((x) => !byWater.some((w) => w.dir === x.dir || w.to === x.to))] : byLand;
 }
 
 /** Exits shown as "north (The Old Bridge)". */
@@ -338,14 +345,15 @@ function waysTo(s: AreaState, me: Entity, command: string): string {
 
 /** What the player should know about a way out before taking it. */
 function exitNotes(s: AreaState, me: Entity, x: Exit): string {
+  const riding = rideHours(s, me, x);
   return [
     floodShut(s, x) ? "flooded" : x.opensWhen && !exitOpen(s, x, me) ? "shut" : flooded(s, x) ? "under water" : "",
     x.needsPeople ? `needs ${x.needsPeople} people` : "",
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
-    x.overland ? `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
+    x.overland ? riding ? `${shortHours(riding.hours)} by ${riding.noun}` : `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
     guardAt(s, me, x, s.now) ? "guarded" : "",
-    x.kind === "climb" ? "climb" : x.kind === "boat" && !x.overland ? "ferry" : "",
+    x.kind === "climb" ? "climb" : x.kind === "boat" && !x.overland && !x.afloat ? "ferry" : "",
     barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
   ].filter(Boolean).join(", ");
 }
@@ -356,7 +364,8 @@ export interface ExitView { dir: Direction; to?: string; note?: string; back?: t
   next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir"> }
 export function exitsView(s: AreaState, me: Entity): ExitView[] {
   const back = wayBack(s, me);
-  const marks = wayMarks(s, me);
+  // The way to somewhere is worked out over land.
+  const marks = boatWays(s, me).length ? {} : wayMarks(s, me);
   const mark = (key: "next" | "lead", dir: Direction) => {
     const { dir: way, ...about } = marks[key] ?? {};
     return way === dir ? { [key]: about } : {};
@@ -445,6 +454,8 @@ const move: Handler = (s, me, args, ctx, verb) => {
     if (inFight(s, me, now)) return say(`${bar.b.door ? "A locked door" : "A barricade"} blocks the way ${dir}. No time to break it down now!`, me);
     return bash(s, me, exit, bar, now);
   }
+  const going = setOffWith(s, me, exit, verb === "sneak");
+  if (going.no) return say(going.no, me);
   if (me.attrs?.searching) {
     delete me.attrs.searching;
     s.touch(me);
@@ -464,13 +475,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   if (exit.overland) {
     const o = s.config.overland;
-    const cost = o.energyPerHour * roadHours(s, me, exit);
+    const cost = o.energyPerHour * (going.ride ? exit.overland.hours * pace(s, going.ride).effort : roadHours(s, me, exit));
     const energy = me.needs?.energy ?? 100;
     if (energy - cost < s.config.energy.minToMove) {
-      return say(`That's a long way (about ${hoursText(roadHours(s, me, exit))}${ridesTo(s, me, exit) ? "" : " on foot"}). You'd need ${Math.ceil(cost + s.config.energy.minToMove)} energy and have ${Math.round(energy)}. Rest or sleep first, and bring food and water.`, me);
+      return say(`That's a long way (about ${hoursText(roadHours(s, me, exit))}${going.ride || ridesTo(s, me, exit) ? "" : " on foot"}). You'd need ${Math.ceil(cost + s.config.energy.minToMove)} energy and have ${Math.round(energy)}. Rest or sleep first, and bring food and water.`, me);
     }
   }
-  const tired = travelBlock(s, me);
+  const tired = going.ride && going.ride.attrs?.ride !== "canoe" && going.ride.attrs?.ride !== "rowboat" ? undefined : travelBlock(s, me);
   if (tired) return say(tired, me);
   const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
@@ -502,9 +513,18 @@ const move: Handler = (s, me, args, ctx, verb) => {
     reveal(s, me);
     if (verb === "rush") { addStatus(s, me, "exposed", now, out); out.to(me.id, `You rush ${dir}, making no attempt to stay quiet.`); }
   }
+  if (!going.ride) leaveBehind(s, me, now, out);
   // Followers use their own visibility, not the leader's stealth result.
-  const party = [me, ...followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online))];
+  const followers = followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online));
+  const { rides, behind } = convoy(s, me, going.ride, exit, followers, out);
+  const party = [...new Set([me, ...followers, ...rides.flatMap((r) => ridersOf(s, r))])].filter((p) => !behind.has(p.id) && (p.kind === "player" || !p.attrs?.riding));
+  // What they're riding goes first, so it's there to be sitting in when they arrive.
+  for (const r of rides) rollOut(s, r, exit, now, out);
   for (const p of party) {
+    if (rides.includes(rideOf(s, p)!)) {
+      rideAlong(s, p, exit, now, out);
+      continue;
+    }
     if (p !== me && p.kind === "npc") {
       // An animal at your heel.
       out.room(`${capitalize(p.name)} follows ${me.name} ${dir}.`, ...party.map((x) => x.id));
@@ -519,7 +539,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
       out.to(p.id, `${me.name} boards, but you'd need your own fare. You stay behind.`);
       continue;
     }
-    if (p !== me) reveal(s, p);
+    if (p !== me) { reveal(s, p); leaveBehind(s, p, now, out); }
     // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
     const startsRoad = !!exit.overland && !!exit.kind && !exit.fare && p === me;
     if (startsRoad) out.to(me.id, wayLine(exit));
@@ -561,16 +581,44 @@ const move: Handler = (s, me, args, ctx, verb) => {
   return out;
 };
 
+/** Somebody going this way in or on something: what it costs them, which isn't much. */
+function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out): void {
+  reveal(s, p);
+  let tired = stepEnergy(s, p, exit);
+  if (exit.overland && p.needs) {
+    const o = s.config.overland, h = roadHours(s, p, exit);
+    const cost = o.energyPerHour * exit.overland.hours * pace(s, rideOf(s, p)!).effort;
+    p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
+    p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
+    out.to(p.id, mk("sys", `It takes about ${hoursText(h)}.${Math.round(cost) ? ` (Energy -${Math.round(cost)}.)` : ""}`));
+    tired += cost;
+  }
+  spendEnergy(s, p, tired, out);
+  if (exit.hidden) learnWayBack(s, p, exit);
+  out.transfers.push({ entity: p.id, to: exit.to, dir: exit.dir });
+  out.event({ type: "leave", at: now, actor: p.id, text: `${p.name} left ${exit.dir}`, data: { to: exit.to } });
+}
+
 /** What one step costs, on foot or by bike. */
 function stepEnergy(s: AreaState, p: Entity, x: Exit): number {
+  const ride = carrying(s, p, x);
+  if (ride) return (s.config.energy.perMove + s.config.energy.outdoorExtra) * pace(s, ride).effort;
   return (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * (ridesTo(s, p, x) ? BIKES.effort : 1) * footing(s) + (flooded(s, x) ? s.config.ground.fordEnergy : 0);
 }
 /** Hours on a long road, on foot or by bike. */
 function roadHours(s: AreaState, p: Entity, x: Exit): number {
+  const ride = carrying(s, p, x);
+  if (ride) return x.overland ? x.overland.hours * pace(s, ride).hours : 0;
   return (x.overland?.hours ?? 0) * (ridesTo(s, p, x) ? BIKES.hours : 1);
 }
 
-const hoursText = (h: number) => h === 0.5 ? "half an hour" : h === 1 ? "an hour" : `${h} hours`;
+/** What they're in or on, if it's going their way. */
+function carrying(s: AreaState, p: Entity, x: Exit): Entity | undefined {
+  return rideHours(s, p, { ...x, overland: x.overland ?? { hours: 0 } }) ? rideOf(s, p) : undefined;
+}
+
+const shortHours = (h: number) => (h < 0.95 ? `${Math.max(5, Math.round(h * 12) * 5)}min` : `${Math.round(h * 2) / 2}h`);
+const hoursText = (h: number): string => h !== 0.5 && h < 0.95 ? `${Math.max(5, Math.round(h * 12) * 5)} minutes` : h !== Math.round(h * 2) / 2 ? hoursText(Math.round(h * 2) / 2) : h === 0.5 ? "half an hour" : h === 1 ? "an hour" : `${h} hours`;
 
 /** Why this player can't walk on right now (needs a stop), or undefined. */
 export function travelBlock(s: AreaState, p: Entity): string | undefined {
@@ -595,10 +643,12 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
 }
 
 /** Called by the host after a player (or NPC) has been placed in this area. */
-export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string): Out {
+export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string): Out {
   const out = new Out();
   const e = s.get(id);
   if (!e) return out;
+  // Whoever's driving says so.
+  if (how === "ridden") return out;
   if (!how && e.concealment?.mode === "sneaking" && e.concealment.until > now) {
     e.concealment.area = s.area.id;
     e.concealment.observers = {};
@@ -619,7 +669,9 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? `p:${by.toLowerCase()}` : undefined);
     return out;
   }
-  out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id, ...s.onlinePlayers().filter((x) => !canSee(s, x, e, now)).map((x) => x.id));
+  const ridden = ridesIn(s, e, from);
+  if (ridden) out.room(ridden, e.id);
+  else if (ridden === undefined) out.room(fromDir && OPPOSITE[fromDir] !== "in" && OPPOSITE[fromDir] !== "out" ? `${e.name} arrives${from}.` : `${e.name} arrives.`, e.id, ...s.onlinePlayers().filter((x) => !canSee(s, x, e, now)).map((x) => x.id));
   out.event({ type: "enter", at: now, actor: e.id, text: `${e.name} arrived${from}` });
   if (e.kind === "player") {
     if (fromDir) {
@@ -644,12 +696,14 @@ function learnWayBack(s: AreaState, p: Entity, exit: Exit): void {
 const flee: Handler = (s, me, _a, ctx) => {
   const down = blockedBy(me, "flee", ctx.now);
   if (down) return say(`You can't run while ${down.name}! ${down.endedBy?.length ? `'${down.endedBy[0]}' first.` : ""}`.trim(), me);
-  const exits = s.area.exits.filter((x) => !x.needsPeople && !floodShut(s, x));
-  const exit = s.rng.pick(exits);
+  const mounted = rideOf(s, me);
+  const exits = (mounted ? knownExits(s, me) : s.area.exits).filter((x) => !x.needsPeople && !floodShut(s, x));
+  const byRide = mounted ? exits.filter((x) => exitOpen(s, x, me) && !barrierOn(s, x) && setOffWith(s, me, x).ride) : [];
+  const exit = s.rng.pick(byRide.length ? byRide : exits);
   if (!exit) return say("There's nowhere to run!", me);
   const d20 = s.rng.die(20);
   reveal(s, me);
-  if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") + (s.area.outdoor && soundBike(s, me) ? BIKES.fleeBonus : 0) < s.config.combat.fleeDc) {
+  if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") + (byRide.length ? kindOfRide(mounted!).flee : s.area.outdoor && soundBike(s, me) ? BIKES.fleeBonus : 0) < s.config.combat.fleeDc) {
     const out = say("You try to flee but can't get away!", me).room(`${me.name} tries to run, but stumbles.`, me.id);
     practice(s, me, "athletics", ctx.now, out, false);
     for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now, ctx.realNow));
@@ -657,7 +711,15 @@ const flee: Handler = (s, me, _a, ctx) => {
   }
   const out = say(`You flee ${exit.dir}!`, me).room(`${me.name} flees ${exit.dir}!`, me.id);
   practice(s, me, "athletics", ctx.now, out);
-  bikeStep(s, me, exit, ctx.now, out);
+  if (byRide.length) {
+    mounted!.attrs!.driver = me.id;
+    const aboard = ridersOf(s, mounted!).filter((p) => p !== me && p.kind === "player");
+    rollOut(s, mounted!, exit, ctx.now, out);
+    for (const p of aboard) out.transfers.push({ entity: p.id, to: exit.to, dir: exit.dir });
+  } else {
+    dismount(s, me, ctx.now);
+    bikeStep(s, me, exit, ctx.now, out);
+  }
   out.transfers.push({ entity: me.id, to: exit.to, dir: exit.dir });
   out.event({ type: "leave", at: ctx.now, actor: me.id, text: `${me.name} fled ${exit.dir}` });
   return out;
@@ -676,26 +738,37 @@ export function journeyWait(s: AreaState, me: Entity, realNow: number): number {
 }
 
 /** Why they can't set off on a long journey now, if they can't. */
-function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number): string | undefined {
+function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, effort = 1): string | undefined {
   const wait = journeyWait(s, me, realNow);
   if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
   if (s.config.travel.blockedInCombat && inFight(s, me, now)) return "You can't set off on a long journey in the middle of a fight!";
   const ec = s.config.energy;
   const n = me.needs!;
-  if ((n.energy ?? 100) < ec.travelCost) return `A journey that long needs ${ec.travelCost} energy; you have ${Math.round(n.energy ?? 100)}. Rest or sleep first.`;
+  const cost = Math.ceil(ec.travelCost * effort);
+  if ((n.energy ?? 100) < cost) return `A journey that long needs ${cost} energy; you have ${Math.round(n.energy ?? 100)}. Rest or sleep first.`;
   if (n.hunger + ec.travelHunger >= ec.tooHungryToMove) return "You'd never make it on an empty stomach. Eat first.";
   return undefined;
 }
 
 /** Set off on a long journey, and pay for it. */
-function setOff(s: AreaState, me: Entity, to: string, toward: string, now: number, realNow: number): Out {
+function setOff(s: AreaState, me: Entity, to: string, toward: string, now: number, realNow: number, trek?: Trek): Out {
   const ec = s.config.energy;
   const n = me.needs!;
-  n.hunger = Math.min(100, n.hunger + ec.travelHunger);
-  n.thirst = Math.min(100, n.thirst + ec.travelHunger);
-  me.player!.lastTravelAt = realNow;
+  // Sitting down for it is easier, and you're ready to go again sooner.
+  const share = trek ? Math.max(0.4, trek.effort) : 1;
+  n.hunger = Math.min(100, n.hunger + ec.travelHunger * share);
+  n.thirst = Math.min(100, n.thirst + ec.travelHunger * share);
+  me.player!.lastTravelAt = realNow - (trek ? (1 - trek.wait) * s.config.travel.cooldownMinutes * MINUTE : 0);
   s.touch(me);
-  const out = say(`You shoulder your pack and set off for ${toward}. ${zoneOf(to) === s.area.zone ? "It isn't far, but it takes a while." : "Hours of road pass in a blur..."}`, me);
+  const out = new Out();
+  if (trek) {
+    setOffTrek(s, me, trek, to, toward, now, out);
+    spendEnergy(s, me, ec.travelCost * trek.effort, out);
+    out.transfers.push({ entity: me.id, to });
+    return out;
+  }
+  leaveBehind(s, me, now, out);
+  out.to(me.id, `You shoulder your pack and set off for ${toward}. ${zoneOf(to) === s.area.zone ? "It isn't far, but it takes a while." : "Hours of road pass in a blur..."}`);
   spendEnergy(s, me, ec.travelCost, out);
   out.transfers.push({ entity: me.id, to });
   return out;
@@ -718,9 +791,10 @@ const travel: Handler = (s, me, args, { now, realNow }) => {
     return out;
   }
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
-  const problem = journeyProblem(s, me, now, realNow);
+  const { trek, no } = trekWith(s, me, zone.hub);
+  const problem = no ?? journeyProblem(s, me, now, realNow, trek?.effort);
   if (problem) return say(problem, me);
-  const out = setOff(s, me, zone.hub, zone.name, now, realNow);
+  const out = setOff(s, me, zone.hub, zone.name, now, realNow, trek);
   out.room(`${me.name} sets off on a long journey toward ${zone.name}.`, me.id);
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} fast-travelled to ${zone.name}`, data: { to: zone.hub, travel: true } });
   return out;
@@ -745,11 +819,12 @@ const visit: Handler = (s, me, args, ctx) => {
 /** The World says where a friend is: go to them, by the same rules as any long journey. */
 export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, { now, realNow }: Ctx): Out {
   if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
-  const problem = canAct(s, me, now) ?? journeyProblem(s, me, now, realNow);
+  const { trek, no } = trekWith(s, me, them.area);
+  const problem = canAct(s, me, now) ?? no ?? journeyProblem(s, me, now, realNow, trek?.effort);
   if (problem) return say(problem, me);
   const base = baseHere(s, them.area);
   if (base && !basePass(s, me, base.id)) return say(`${them.name} is inside ${base.owner}'s base, and you'd need to be let in.`, me);
-  const out = setOff(s, me, them.area, `${them.place}, to find ${them.name}`, now, realNow);
+  const out = setOff(s, me, them.area, `${them.place}, to find ${them.name}`, now, realNow, trek);
   // Where they're going is between friends: the room only sees them leave.
   out.room(`${me.name} sets off on a long journey.`, me.id);
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} set off on a long journey`, data: { to: them.area, travel: true } });
@@ -885,6 +960,7 @@ const look: Handler = (s, me, args, ctx) => {
     return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
   const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
+  if (isRide(t)) return say([...lines, rideDetails(s, me, t).join(" ")].join("\n"), me);
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
     const w = s.get(t.equipment.weapon);
     const ar = s.get(t.equipment.armor);
@@ -4569,7 +4645,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
-  const does = pickupChoice ? undefined : hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
+  const does = pickupChoice ? undefined : transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) return does;
   const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {
