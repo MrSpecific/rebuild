@@ -360,7 +360,7 @@ export const MEMBER_TALK: Record<string, QA[]> = {
   ],
   canada: [
     ["Do you want to go home?", "Every day at about four in the afternoon. Then it's supper, and somebody's stitches need doing.", "My mum's got my room just how I left it. Which is a mess. She writes to complain."],
-    ["Why not just take over?", "We'd be very bad at it. We'd apologize to the traffic.", "That's what everyone who ever took over was asked, eh? Why not."],
+    ["Why not just take over?", "We're here to provide relief. Running somebody else's town isn't part of that assignment.", "People here already make decisions about their lives. Having a ship doesn't give us the right to make those decisions for them."],
   ],
   mexico: [
     ["Who are you taking home?", "People who asked for passage south. We check where they want to go and who they're traveling with. Nobody has to leave with us.", "Some passengers have relatives waiting. Others need help finding somewhere to go. That takes more work than putting a name on a list."],

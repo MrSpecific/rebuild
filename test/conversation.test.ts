@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { setWorldLookup } from "../src/engine/bookmarks";
 import { npcTurn } from "../src/engine/combat";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
+import { TEMPLATES } from "../src/engine/content";
 import { PARLEY, TALK_RULES, meaningOf } from "../src/engine/conversation";
 import { FEARS, LOSSES, ORIGINS, RAIDER_ORIGINS, RAIDER_WANTS, WANTS, type DialogState } from "../src/engine/dialog";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -121,6 +122,28 @@ describe("talking to anyone", () => {
     const seen = new Set(Array.from({ length: 40 }, () => voiceId(s.spawn("survivor", { area: s.area.id }, T0))));
     expect(seen.size).toBeGreaterThan(2);
     for (const v of Object.values(VOICES)) for (const lines of Object.values(v)) expect(lines.length).toBeGreaterThan(0);
+  });
+
+  it.each(["mex_soldier", "st_column_scout"])("uses revised catalog dialogue for a saved %s", template => {
+    const { s, me, npc, run, word } = setup(template);
+    // An older save has copied dialogue but none of the new template metadata.
+    npc.npc!.talk = ['"A retired line from the old catalog."'];
+    delete npc.attrs!.catalogTalk;
+    const restored = JSON.parse(JSON.stringify(npc)) as Entity;
+    s.add(restored);
+    const before = JSON.stringify(restored.npc!.talk);
+    const heard = Array.from({ length: 20 }, () => run(`talk ${word}`)).join("\n");
+    expect(heard).not.toContain("A retired line from the old catalog.");
+    expect(TEMPLATES[template]!.npc!.talk!.some(line => heard.includes(line.replace(/^"|"$/g, "")))).toBe(true);
+    expect(JSON.stringify(restored.npc!.talk)).toBe(before);
+    expect(s.get(me.id)).toBe(me);
+  });
+
+  it("keeps individual dialogue for NPCs without the catalog override", () => {
+    const { npc, run, word } = setup();
+    npc.npc!.talk = ['"I promised to meet someone beside the east gate."'];
+    const heard = Array.from({ length: 20 }, () => run(`talk ${word}`)).join("\n");
+    expect(heard).toContain("I promised to meet someone beside the east gate.");
   });
 
   it("makes every voice reachable and keeps it steady through mood changes and serialization", () => {

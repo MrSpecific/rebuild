@@ -308,8 +308,11 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const out = quests(s, p, npc, now);
   if (out) return out;
   const voice = voiceOf(npc);
-  const base = TEMPLATES[npc.template ?? ""]?.npc;
-  const own = [...new Set([...(base?.talkIn?.[s.area.zone ?? ""] ?? []), ...(npc.npc?.talk ?? []), ...(base?.talk ?? [])])];
+  const template = TEMPLATES[npc.template ?? ""], base = template?.npc;
+  // Opted-in authored catalogs supersede lines copied into old saves. Other NPCs
+  // retain their individual dialogue, including custom or generated lines.
+  const saved = template?.attrs?.catalogTalk ? [] : npc.npc?.talk ?? [];
+  const own = [...new Set([...(base?.talkIn?.[s.area.zone ?? ""] ?? []), ...saved, ...(base?.talk ?? [])])];
   const hostile = attitudeOf(npc, p, now) === "hostile";
   const welcome = known && lately && !hostile ? fresh(s, p, npc, voice.back).replace(/\{name\}/g, p.name) : undefined;
   const asked = rec.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rec.sentTo.id) ? `Did you find ${rec.sentTo.name} all right?` : undefined;

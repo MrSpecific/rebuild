@@ -158,7 +158,7 @@ export const FACTION_TEMPLATES: Record<string, Template> = {
     stats(17, 12, 12, 13, 11),
     { temper: "defensive", role: "guard", moralCode: "peaceful", attack: { damage: "1d8", verb: "drives a rifle butt into", styles: ["bash"] },
       talk: ["\"The kitchen is under the awning. If you're looking for a passenger, ask at the list by the trucks.\"", "\"Please leave this lane clear. We need room to turn the vehicles.\"", "\"If you've come from the south, the scouts would like to hear about the road.\"", "\"I'm waiting for the next shift. There's a book in my pack I'd like to finish.\"", "\"We check the passenger names at every stop. People change trucks to sit with friends, then forget to tell us.\"", "\"I can answer a few questions. The departure schedule has to come from Captain Reyes.\""], loot: ["corn", "bandage"] },
-    { sidearm: { chance: 0.6, guns: ["ruger_mini14"], rounds: [5, 10] as [number, number] }, attrs: { faction: "mexico", weight: 74 } }),
+    { sidearm: { chance: 0.6, guns: ["ruger_mini14"], rounds: [5, 10] as [number, number] }, attrs: { faction: "mexico", catalogTalk: true, weight: 74 } }),
   mex_captain: npc("Captain Reyes", ["captain", "reyes"],
     "Dust in the creases, a map case, a child's drawing of a truck folded into their hatband. They talk to you and count the trucks at the same time.",
     stats(18, 12, 12, 14, 15),
