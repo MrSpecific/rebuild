@@ -1,3 +1,4 @@
+import { ORCHARD_NPCS, ORCHARD_HOMES } from "./orchard-npcs";
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
 import type { Template } from "./content";
 import { DEFAULT_CONFIG } from "./config";
@@ -215,6 +216,7 @@ export const NEW_NPCS: Record<string, Template> = {
     attrs: { yields: { raw_meat: 1, feather: 3 }, weight: 2 },
   },
   ...FRONTIER_NPCS,
+  ...ORCHARD_NPCS,
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
@@ -245,6 +247,7 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   canada_goose: { area: "reeds", habitats: ["water"], wildlife: 4 },
   great_horned_owl: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 2 },
   ...FRONTIER_HOMES,
+  ...ORCHARD_HOMES,
 };
 
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */

@@ -185,7 +185,7 @@ describe("specialist results", () => {
       for (const id of recipe.uses) give(id).loc = { in: pack.id };
       const skill = JSON.stringify(me.skills), npcFood = s.countOf(npc.id, "bean_stew"), before = wallet();
       expect(run(`service cook ${recipe.keywords[0]}`)).toContain("nothing spent yet"); expect(wallet()).toEqual(before);
-      expect(run(`service cook ${recipe.keywords[0]} with cash`)).toContain(`${recipe.servings} servings`);
+      expect(run(`service cook ${recipe.keywords[0]} with cash`)).toContain(`${recipe.servings * (TEMPLATES[recipe.makes]!.portions?.total ?? 1)} servings`);
       expect(s.countOf(me.id, recipe.makes)).toBe(recipe.servings);
       expect(s.held(me.id).find(i => i.template === recipe.makes)!.food!.nutrition).toBeGreaterThan(TEMPLATES[recipe.makes]!.food!.nutrition);
       expect(JSON.stringify(me.skills)).toBe(skill); expect(s.countOf(npc.id, "bean_stew")).toBe(npcFood);

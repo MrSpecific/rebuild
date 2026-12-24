@@ -1,7 +1,8 @@
+import { ingredientCount } from "../src/engine/portions";
 import { describe, expect, it } from "vitest";
 import { completionWords, pickerTargets, verbTargets } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
-import { COOKING_RECIPES } from "../src/engine/content";
+import { COOKING_RECIPES, TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
@@ -89,10 +90,11 @@ describe("cooking meals", () => {
   it.each(COOKING_RECIPES)("cooks one batch of $id and leaves unrelated food alone", (recipe) => {
     const { s, a, run } = setup();
     for (const id of recipe.uses) s.give(a, id, NOW);
+    const before = new Map([...new Set(recipe.uses)].map(id => [id, ingredientCount(s, a, id)]));
     const peaches = s.give(a, "canned_peaches", NOW);
-    expect(run(`cook ${recipe.keywords[0]}`)).toContain(`${recipe.servings} servings`);
+    expect(run(`cook ${recipe.keywords[0]}`)).toContain(`${recipe.servings * (TEMPLATES[recipe.makes]!.portions?.total ?? 1)} servings`);
     expect(s.countOf(a.id, recipe.makes)).toBe(recipe.servings);
-    for (const id of recipe.uses) expect(s.countOf(a.id, id)).toBe(0);
+    for (const [id, count] of before) expect(ingredientCount(s, a, id)).toBe(count - recipe.uses.filter(x => x === id).length);
     expect(s.get(peaches.id)).toBe(peaches);
     expect(run(`cook ${recipe.keywords[0]}`)).toContain("No ingredients used");
     expect(s.countOf(a.id, recipe.makes)).toBe(recipe.servings);
@@ -223,7 +225,7 @@ describe("cooking meals", () => {
     for (const recipe of COOKING_RECIPES) {
       expect(completionWords(s, a)).toContain(recipe.keywords[0]);
       const target = targets.find((t) => t.fill === recipe.keywords[0])!;
-      expect(target.label).toContain(`${recipe.servings} servings`);
+      expect(target.label).toContain(`${recipe.servings * (TEMPLATES[recipe.makes]!.portions?.total ?? 1)} servings`);
       expect(run(`cook ${target.fill}`)).toContain("No ingredients used");
     }
     expect(s.countOf(a.id, "fish")).toBe(1);

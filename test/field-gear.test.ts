@@ -57,7 +57,7 @@ describe("field gear", () => {
 
   it("adds new gear to existing traders once while preserving depleted stock", () => {
     const { s } = setup(); const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
-    trader.attrs = { sells: ["rope"], stock: { rope: 0 }, stockAt: NOW, pantryStockV1: true, refreshmentStockV1: true, expeditionStockV1: true, firearmsStockV1: true, usefulStockV1: true, everydayStockV1: true, homesteadStockV1: true, apothecaryStockV1: true };
+    trader.attrs = { sells: ["rope"], stock: { rope: 0 }, stockAt: NOW, pantryStockV1: true, refreshmentStockV1: true, expeditionStockV1: true, firearmsStockV1: true, usefulStockV1: true, everydayStockV1: true, homesteadStockV1: true, apothecaryStockV1: true, orchardStockV1: true };
     restock(s, trader, NOW); restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual(["rope", ...FIELD_STOCK]); expect(trader.attrs.stock).toEqual({ rope: 0 });
     const finds = Object.values(FIND_TABLES).flatMap(table => [...table.easy, ...table.medium, ...table.hard]);

@@ -1,3 +1,4 @@
+import { ORCHARD_ITEMS, ORCHARD_RECIPES, ORCHARD_COOKING, ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
 // The content catalog: item and NPC templates, crafting recipes. Pure data, so
 // it can later move to JSON files or a world-builder tool without code changes.
 
@@ -746,13 +747,14 @@ export const TEMPLATES: Record<string, Template> = {
   ...EXPEDITION_GEAR,
   ...EVERYDAY_ITEMS,
   ...HOMESTEAD_ITEMS,
+  ...ORCHARD_ITEMS,
   ...APOTHECARY_ITEMS,
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
@@ -761,6 +763,7 @@ for (const stock of [{ scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STO
 
 export const RECIPES: Recipe[] = [
   ...HOMESTEAD_RECIPES,
+  ...ORCHARD_RECIPES,
   ...APOTHECARY_RECIPES,
   ...EVERYDAY_RECIPES,
   ...EXPEDITION_RECIPES,
@@ -872,6 +875,7 @@ export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "c
 /** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
   ...GARDEN_MEALS,
+  ...ORCHARD_COOKING,
   ...EVERYDAY_MEALS,
   { id: "bean_stew", keywords: ["bean stew", "stew"], makes: "bean_stew", uses: ["canned_food", "potato", "water_bottle"], servings: 2,
     desc: "Simmer beans and diced potato into a thick stew." },

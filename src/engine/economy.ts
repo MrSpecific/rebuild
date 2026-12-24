@@ -1,3 +1,4 @@
+import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
 /**
  * Trade. Prices are worked out here in value units; currencies.ts turns them into
  * dollars, scrap or rounds, depending on what's taken locally.
@@ -117,6 +118,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (apothecary && !attrs.apothecaryStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...apothecary])];
     attrs.apothecaryStockV1 = true;
+    s.touch(trader);
+  }
+  const orchard = trader.template === "scavenger" ? (s.area.starter ? [] : ORCHARD_STOCK)
+    : ORCHARD_SPECIALIST_STOCK[trader.template ?? ""];
+  if (orchard && !attrs.orchardStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...orchard])];
+    attrs.orchardStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

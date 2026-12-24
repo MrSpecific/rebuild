@@ -1,3 +1,4 @@
+import { cookingYield } from "./cooking-yield";
 /** Paid NPC work. Every selection is revalidated before money or materials change hands. */
 import { COOKING_RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { accepted, amountFor, balance, choosePayment, fmt, paidText, pay, priceText, splitCurrency } from "./currencies";
@@ -96,7 +97,7 @@ function plan(s: AreaState, me: Entity, npc: Entity, request: Request, now: numb
     const needs = ingredients(recipe), missing = needs.filter(i => heldCount(s, me, i.id) < i.qty);
     if (missing.length) return `Bring the missing ingredients in your inventory or worn bags: ${missing.map(i => ingredientName({ ...i, qty: i.qty - heldCount(s, me, i.id) })).join(", ")}. Nothing spent.`;
     result.recipe = recipe; result.needs = needs;
-    description = `Prepare ${recipe.servings} servings of ${recipe.keywords[0]}, using ${needs.map(ingredientName).join(" + ")}`;
+    description = `Prepare ${cookingYield(recipe)} of ${recipe.keywords[0]}, using ${needs.map(ingredientName).join(" + ")}`;
     base = 2 + recipe.servings;
   } else {
     const item = s.held(me.id).find(e => e.id === target);
@@ -132,7 +133,7 @@ function menu(s: AreaState, me: Entity, title: string, options: MenuOption[], pa
 
 function choices(s: AreaState, me: Entity, npc: Entity, service: Service, now: number): { label: string; target: string; words: string }[] {
   if (service === "treat") return typeof plan(s, me, npc, { provider: npc.id, service, target: "" }, now) === "string" ? [] : [{ label: "Your wounds", target: "", words: "" }];
-  if (service === "cook") return COOKING_RECIPES.map(r => ({ label: `${r.keywords[0]} (${r.servings} servings; ${ingredients(r).map(i => `${ingredientName(i)} [${heldCount(s, me, i.id)}/${i.qty}]`).join(", ")})`, target: r.id, words: r.keywords[0]! }));
+  if (service === "cook") return COOKING_RECIPES.map(r => ({ label: `${r.keywords[0]} (${cookingYield(r)}; ${ingredients(r).map(i => `${ingredientName(i)} [${heldCount(s, me, i.id)}/${i.qty}]`).join(", ")})`, target: r.id, words: r.keywords[0]! }));
   return s.held(me.id).filter(e => eligible(npc, service, e)).map(e => ({ label: e.name + (service === "repair" ? ` (${wearText(e)})` : ""), target: e.id, words: e.name.replace(/^(a|an|the) /, "") }));
 }
 

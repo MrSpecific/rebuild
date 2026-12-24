@@ -1,3 +1,4 @@
+import { ORCHARD_FRUIT, ORCHARD_PRESERVES } from "./orchard-catalog";
 import { CRAFTED_MEDICINES } from "./apothecary-catalog";
 /**
  * Searching. Every area has things that are easy, medium and hard to find (its own `finds`, or
@@ -66,6 +67,13 @@ FIND_TABLES.medical!.medium.push("dawnleaf", "duskroot", "silvermoss");
 FIND_TABLES.medical!.hard.push("apothecary_kit", ...Object.keys(CRAFTED_MEDICINES));
 FIND_TABLES.food!.medium.push("honey", "malt", "brewer_culture");
 FIND_TABLES.tools!.hard.push("camp_still", "fermentation_crock");
+
+FIND_TABLES.food!.medium.push(...Object.keys(ORCHARD_FRUIT));
+FIND_TABLES.food!.hard.push(...Object.keys(ORCHARD_PRESERVES));
+FIND_TABLES.wild!.medium.push("willow_rods", "blackberries", "orchard_apple");
+FIND_TABLES.tools!.medium.push("pruning_knife");
+FIND_TABLES.supplies!.medium.push("gathering_basket");
+FIND_TABLES.clothing!.medium.push("orchard_apron", "waxed_cape");
 
 // Broader catalogs still use the existing tier pools and depletion budgets.
 FIND_TABLES.food!.easy.push(...Object.keys(PANTRY_ADDITIONS));

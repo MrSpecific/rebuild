@@ -42,7 +42,7 @@ export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
     scenery: [{ name: "the recipe card", keywords: ["recipe card", "card", "range", "tables", "jars", "shelf"], desc: "A handwritten card lists the kitchen's favorite preserves.", read: "Apple butter, pear compote, plum jam, blackberry jam: cook recipes gives the ingredients. Bring two fruit portions, honey, filtered water and empty glass jars. Use the range yourself, or services cook for paid help." }],
   }),
   room("bh_loft", "Orchard Sleeping Loft", "Dry quilts cover narrow bunks beneath the roof. The smell of cooking rises through the floorboards. Stairs return to the kitchen; a visitor hamper sits beside the lowest beam.", false, {
-    place: "bh_commons", pos: { x: 0, y: 2 }, safe: true, tags: ["lit", "shelter"], environment: { ...indoors, building: { kind: "house", material: "wood", condition: "intact", floors: 2 } },
+    place: "bh_commons", pos: { x: 0, y: 2 }, safe: true, tags: ["lit", "shelter"], environment: { ...indoors, building: { kind: "residential", material: "wood", condition: "intact", floors: 2 } },
     exits: [{ dir: "down", to: "bh_kitchen", kind: "climb" }],
     scenery: [donation("visitor hamper", "Donated food and a dry work layer for travelers who need them.", [{ template: "orchard_apron" }, { template: "apple_butter" }], "You recover a work apron and a jar of apple butter from the visitor hamper."),
       { name: "the bunks", keywords: ["bunks", "quilts", "beds", "beam"], desc: "A dry, sheltered place to rest. Leave enough space for the next arrival." }],
@@ -83,7 +83,7 @@ export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
     finds: { easy: ["firewood"], medium: ["blackberries", "dawnleaf"], hard: ["honey"] },
   }),
   room("bh_glasshouse", "Patched Glasshouse", "Mismatched panes shelter fragrant herb trays. The hive walk is west, the drying shed east, and the cooperage south. A propagation cabinet stands at the cooler end.", false, {
-    place: "bh_growing", pos: { x: 2, y: -2 }, safe: true, tags: ["lit", "shelter", "loot:medical"], environment: { ...indoors, building: { kind: "industrial", material: "mixed", condition: "damaged", floors: 1 } },
+    place: "bh_growing", pos: { x: 2, y: -2 }, safe: true, tags: ["lit", "shelter", "loot:medical"], environment: { ...indoors, building: { kind: "industrial", material: "metal", condition: "damaged", floors: 1 } },
     exits: [{ dir: "west", to: "bh_apiary", kind: "door" }, { dir: "east", to: "bh_drying_shed", kind: "door" }, { dir: "south", to: "bh_cooperage", kind: "door" }],
     scenery: [donation("propagation cabinet", "Labeled surplus herbs and a compact mixing kit.", [{ template: "dawnleaf" }, { template: "silvermoss" }, { template: "apothecary_kit" }], "The cabinet holds dawnleaf, silvermoss, and an apothecary kit. Recipes medicine lists their uses.")],
     finds: { easy: ["rag", "paper"], medium: ["dawnleaf", "duskroot", "silvermoss"], hard: ["medicinal_herbs"] },
@@ -121,15 +121,15 @@ export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
       ] }],
     finds: { easy: ["rag", "scrap"], medium: ["fasteners", "plank", "glass_jar"], hard: ["pruning_knife"] },
   }),
-  room("bh_towpath", "Orchard Towpath", "An old freight path follows the creek toward the railway. The brewhouse stands north and the packing shed west. A short track climbs east onto a sunny ridge; south, the path reaches Riverside's rail siding. A distance marker leans beside the track.", true, {
+  room("bh_towpath", "Orchard Towpath", "An old freight path follows the creek toward the railway. The brewhouse stands north and the packing shed west. A short track climbs up onto a sunny ridge; south, the path reaches Riverside's rail siding. A distance marker leans beside the track.", true, {
     place: "bh_water", pos: { x: 4, y: 3 }, tags: ["wild"], environment: { terrain: "plains", treeCover: 0.3, elevationM: 65 },
-    exits: [{ dir: "north", to: "bh_brewhouse", kind: "door" }, { dir: "west", to: "bh_packing", kind: "door" }, { dir: "east", to: "bh_lookout", kind: "trail" }, { dir: "south", to: "siding", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3 }],
+    exits: [{ dir: "north", to: "bh_brewhouse", kind: "door" }, { dir: "west", to: "bh_packing", kind: "door" }, { dir: "up", to: "bh_lookout", kind: "trail" }, { dir: "south", to: "siding", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3 }],
     scenery: [{ name: "the distance marker", keywords: ["marker", "distance marker", "track"], desc: "A stone marked with a rail-wheel symbol.", read: "RIVERSIDE EAST SIDING south: three-quarters of an hour. BRAMBLE HOLLOW market: through the cooperage northwest. CEDAR VALE: west through the hollow, then along Bramble Lane." }],
     finds: { easy: ["firewood", "rag"], medium: ["blackberries", "paracord"], hard: ["pruning_knife"] },
   }),
-  room("bh_lookout", "Sunlit Orchard Ridge", "The orchard rows, patched roofs, and silver bend of the creek lie below. Railway embankments show through the trees to the south. The path west is the way back down. A weathered bench faces the afternoon light.", true, {
+  room("bh_lookout", "Sunlit Orchard Ridge", "The orchard rows, patched roofs, and silver bend of the creek lie below. Railway embankments show through the trees to the south. The path down returns to the towpath. A weathered bench faces the afternoon light.", true, {
     place: "bh_water", pos: { x: 6, y: 3 }, tags: ["wild"], environment: { terrain: "hills", treeCover: 0.1, elevationM: 135 },
-    exits: [{ dir: "west", to: "bh_towpath", kind: "trail" }],
+    exits: [{ dir: "down", to: "bh_towpath", kind: "trail" }],
     spawns: [{ template: "great_horned_owl", max: 1, respawnMinutes: 180, wildlife: { capacity: 2 } }],
     scenery: [{ name: "the ridge bench", keywords: ["bench", "ridge", "view"], desc: "A sheltered side of the bench holds a carved route reminder.", read: "Two ways home: west to Cedar Vale, south to the river railway. Neither needs a toll or a key." }],
     views: { west: "The creek loop and cooperative roofs sit below the fruit rows.", south: "Rails catch the light between trees toward Riverside." },

@@ -1,3 +1,4 @@
+import { ORCHARD_FERMENTATIONS, ORCHARD_DISTILLATIONS } from "./orchard-catalog";
 /** Fictional remedies and abstract production recipes; quantities and times are game balance. */
 import type { Recipe, Template } from "./content";
 
@@ -86,12 +87,14 @@ export const APOTHECARY_RECIPES: Recipe[] = [
 ];
 export interface ProductionRecipe { id: string; makes: string; uses: string[]; hours?: number }
 export const FERMENTATIONS: ProductionRecipe[] = [
+  ...ORCHARD_FERMENTATIONS,
   { id: "camp ale", makes: "camp_ale", uses: ["malt", "brewer_culture", "water_bottle"], hours: 6 },
   { id: "orchard cider", makes: "orchard_cider", uses: ["dried_apples", "brewer_culture", "water_bottle"], hours: 8 },
   { id: "honey mead", makes: "honey_mead", uses: ["honey", "brewer_culture", "water_bottle"], hours: 10 },
   { id: "root beer", makes: "camp_root_beer", uses: ["duskroot", "honey", "brewer_culture", "water_bottle"], hours: 4 },
 ];
 export const DISTILLATIONS: ProductionRecipe[] = [
+  ...ORCHARD_DISTILLATIONS,
   { id: "camp spirit", makes: "camp_spirit", uses: ["camp_ale", "camp_ale", "camp_ale", "camp_ale"] },
   { id: "orchard spirit", makes: "orchard_spirit", uses: ["orchard_cider", "orchard_cider", "orchard_cider", "orchard_cider"] },
   { id: "herbal essence", makes: "herbal_essence", uses: ["dawnleaf", "silvermoss", "water_bottle"] },

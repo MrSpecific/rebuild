@@ -22,7 +22,7 @@ export const ORCHARD_PRESERVES: Record<string, Template> = {
   blackberry_jam: preserve("blackberry jam", "A seed-speckled preserve the color of midnight. Four game servings in a jar."),
 };
 export const ORCHARD_MEALS: Record<string, Template> = {
-  apple_porridge: food("a bowl of apple porridge", "apple porridge", "Soft grain and diced apple, warmed with a little honey.", 32, 20, 14, 0.5, 6),
+  fresh_apple_porridge: food("a bowl of fresh apple porridge", "fresh apple porridge", "Soft grain and diced apple, warmed with a little honey.", 32, 20, 14, 0.5, 6),
   pear_grain_bowl: food("a pear grain bowl", "pear grain bowl", "Tender grain folded through warm pear and roasted peanuts.", 36, 12, 16, 0.5, 7),
   plum_crumble: food("a serving of plum crumble", "plum crumble", "Tart plums beneath toasted oat-biscuit crumbs, rich with a little cooking fat.", 32, 6, 15, 0.35, 7),
   berry_oatcakes: food("a serving of berry oatcakes", "berry oatcakes", "Small oat cakes dotted with blackberries and toasted at the edge of the fire.", 30, 4, 14, 0.3, 6),
@@ -46,12 +46,12 @@ export const ORCHARD_GEAR: Record<string, Template> = {
   orchard_apron: {
     kind: "item", name: "an orchard apron", keywords: ["orchard apron", "apron"],
     desc: "A tough cloth apron with a doubled front. A light torso layer for work around the orchard.",
-    item: { weight: 0.4, value: 8 }, wearable: { slot: "torso" }, attrs: { insulation: 0.5 },
+    item: { weight: 0.4, value: 8 }, wearable: { slot: "torso", carry: 0 }, attrs: { insulation: 0.5 },
   },
   waxed_cape: {
     kind: "item", name: "a waxed orchard cape", keywords: ["waxed cape", "orchard cape"],
     desc: "A broad, patched outer layer with a waxed finish. Provides modest warmth while leaving the shoulder free for a basket.",
-    item: { weight: 0.9, value: 16 }, wearable: { slot: "outer" }, attrs: { insulation: 1.5 },
+    item: { weight: 0.9, value: 16 }, wearable: { slot: "outer", carry: 0 }, attrs: { insulation: 1.5 },
   },
 };
 const brew = (key: string, alcohol: number, portions: number): Template => ({
@@ -69,7 +69,7 @@ export const ORCHARD_DRINKS: Record<string, Template> = {
 export const ORCHARD_ITEMS = { ...ORCHARD_FRUIT, ...ORCHARD_PRESERVES, ...ORCHARD_MEALS, ...ORCHARD_GEAR, ...ORCHARD_DRINKS };
 export const ORCHARD_STOCK = Object.keys(ORCHARD_ITEMS);
 export const ORCHARD_SPECIALIST_STOCK: Record<string, string[]> = {
-  camp_cook: [...Object.keys(ORCHARD_FRUIT), ...Object.keys(ORCHARD_PRESERVES), ...Object.keys(ORCHARD_MEALS)],
+  camp_cook: [...Object.keys(ORCHARD_FRUIT), ...Object.keys(ORCHARD_PRESERVES), ...Object.keys(ORCHARD_MEALS), ...Object.keys(ORCHARD_DRINKS)],
   river_outfitter: ["gathering_basket", "pruning_knife", "waxed_cape"],
   itinerant_tailor: ["orchard_apron", "waxed_cape"],
 };
@@ -84,7 +84,7 @@ export const ORCHARD_COOKING: CookingRecipe[] = [
     id: makes!, keywords: [makes!.replace(/_/g, " ")], makes: makes!, uses: [fruit!, fruit!, "honey", "water_bottle", "glass_jar"], servings: 1,
     desc: "Cook two portions of fruit with honey and filtered water; uses empty glass jars and yields one jar containing four servings.",
   })),
-  { id: "apple_porridge", keywords: ["apple porridge"], makes: "apple_porridge", uses: ["orchard_apple", "grain", "honey", "water_bottle"], servings: 2, desc: "Simmer grain with apple and honey." },
+  { id: "fresh_apple_porridge", keywords: ["fresh apple porridge"], makes: "fresh_apple_porridge", uses: ["orchard_apple", "grain", "honey", "water_bottle"], servings: 2, desc: "Simmer grain with apple and honey." },
   { id: "pear_grain_bowl", keywords: ["pear grain bowl"], makes: "pear_grain_bowl", uses: ["orchard_pear", "grain", "roasted_peanuts", "water_bottle"], servings: 2, desc: "Fold pear and peanuts through tender grain." },
   { id: "plum_crumble", keywords: ["plum crumble"], makes: "plum_crumble", uses: ["orchard_plums", "oat_biscuits", "cooking_fat"], servings: 2, desc: "Warm plums beneath a toasted biscuit topping." },
   { id: "berry_oatcakes", keywords: ["berry oatcakes"], makes: "berry_oatcakes", uses: ["blackberries", "oat_biscuits", "egg", "cooking_fat"], servings: 2, desc: "Bind oat crumbs with egg and berries and toast small cakes." },

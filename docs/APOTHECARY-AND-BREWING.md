@@ -29,7 +29,7 @@ benefits and penalties, which expire normally and survive saves and travel.
 ## Brewing
 
 Coffee and tea still use the existing fire-based recipes. `brew recipes` also
-lists four fermentation recipes. Craft or buy a **fermentation crock**, and keep
+lists six fermentation recipes. Craft or buy a **fermentation crock**, and keep
 it carried or loose nearby. No fire is needed for fermentation.
 
 | Command | Ingredient servings | Time | Yield |
@@ -38,6 +38,8 @@ it carried or loose nearby. No fire is needed for fermentation.
 | `brew orchard cider` | Dried apples, brewer culture, filtered water | 8 hours | 4 servings |
 | `brew honey mead` | Honey, brewer culture, filtered water | 10 hours | 4 servings |
 | `brew root beer` | Duskroot, honey, brewer culture, filtered water | 4 hours | 4 servings |
+| `brew pear perry` | 2 orchard pears, brewer culture, filtered water | 8 hours | 4 servings |
+| `brew plum wine` | 2 portions of orchard plums, honey, brewer culture, filtered water | 10 hours | 4 servings |
 
 Each crock holds one batch. `brew status` shows progress; `look crock` shows its
 batch and collection command. `brew collect` bottles a finished batch and frees
@@ -62,6 +64,7 @@ then use `distill recipes`. Each recipe finishes immediately, like cooking.
 | `distill camp spirit` | 4 camp ale | 2 camp spirit |
 | `distill orchard spirit` | 4 orchard cider | 2 orchard spirit |
 | `distill herbal essence` | Dawnleaf, silvermoss, filtered water | 2 herbal essence |
+| `distill pear spirit` | 4 pear perry | 2 pear spirit |
 
 Spirits add two intoxication stacks per serving, capped by the existing three-stack
 limit, and increase thirst. Herbal essence is a crafting ingredient for focus

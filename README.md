@@ -635,6 +635,12 @@ Start with `inspect footbridge` in the Overgrown Fields.
 Explore [Cedar Vale](docs/CEDAR-VALE.md), an 18-room Heartland district with a
 settlement, mill, reservoir, and wooded ridge. Enter south from the Overgrown
 Fields or west from the Starlite Motel.
+Continue to [Bramble Hollow](docs/BRAMBLE-HOLLOW.md), a 16-room orchard district
+with four new specialists, 20 items, and 15 recipes. Enter east from Cedar Vale's
+kitchen gardens or north from Riverside's East Siding. Gather fruit and willow,
+cook four-serving preserves, repair the packing shed, and brew pear perry or
+plum wine. The new gear includes a gathering basket, pruning knife, work apron,
+and waxed cape.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for goals, architecture, the data model,
 mechanics, quests and plots, the game master contract, costs, the roadmap and

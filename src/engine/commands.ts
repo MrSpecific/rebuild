@@ -1,3 +1,4 @@
+import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
@@ -1427,7 +1428,7 @@ function cookingRecipes(s: AreaState, me: Entity): string {
     const ingredients = mealIngredients(s, me, r);
     const ready = ingredients.every((i) => i.have >= i.qty);
     const parts = ingredients.map((i) => i.have >= i.qty ? mk("good", `✓ ${bare(i.id, i.qty)}`) : bare(i.id, i.qty));
-    return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${r.servings} servings): ${parts.join(", ")}` };
+    return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${cookingYield(r)}): ${parts.join(", ")}` };
   });
   const block = (title: string, list: { text: string }[]) => list.length ? [mk("head", title), ...list.map((l) => l.text)] : [];
   return [...block("You can cook now", lines.filter((l) => l.ready)), ...block(lines.some((l) => l.ready) ? "You also know" : "Meals you know", lines.filter((l) => !l.ready)),
@@ -1502,10 +1503,10 @@ const cook: Handler = (s, me, args, { now }) => {
     for (let n = 0; n < servings; n++) { meal = s.give(me, recipe.makes, now); improveMade(s, me, meal, "cooking"); }
     const out = new Out();
     practice(s, me, "cooking", now, out);
-    return out.to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${servings} servings to eat or share.${extra ? " You got one more out of it than anyone had a right to." : ""} ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
+    return out.to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${cookingYield(recipe, servings)} to eat or share.${extra ? " You got one more out of it than anyone had a right to." : ""} ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
       (combination ? ` Ingredients used: ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(", ")}.` : ""))
       .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
-      .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${recipe.servings} servings of ${recipe.keywords[0]}` });
+      .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${cookingYield(recipe, servings)} of ${recipe.keywords[0]}` });
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
   const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
@@ -4050,7 +4051,7 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     recipes,
     cooking: [
       { label: "Cooking recipes and ingredients", fill: "recipes" },
-      ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${r.servings} servings)`, fill: r.keywords[0]! })),
+      ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${cookingYield(r)})`, fill: r.keywords[0]! })),
       ...handles([...carriedBy(s, me), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]), (e) => itemLabel(e)),
     ],
     brewing: [{ label: "Brewing recipes", fill: "recipes" }, { label: "Batch status", fill: "status" }, { label: "Collect a finished batch", fill: "collect" }, ...[...BREWS, ...FERMENTATIONS].map((r) => ({ label: r.id, fill: r.id }))],
