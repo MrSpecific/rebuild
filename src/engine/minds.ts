@@ -79,21 +79,21 @@ const IDLE: Record<string, string[]> = {
 const SOCIAL_PLAYER = ["nods to {other}", "raises a hand in greeting to {other}", "gives {other} a brief, tired smile", "asks {other} how the road has been", "remarks to {other} that it's good to have company", "offers {other} a few words of encouragement"];
 const SOCIAL_NPC = ["swaps news with {other}", "shares a quiet joke with {other}", "asks {other} about the nearby roads", "listens while {other} talks", "compares the day's troubles with {other}", "greets {other} with a familiar nod"];
 const TRADE_CALLS = [
-  "calls out, \"Trading! Hides, scrap, the good stuff. 'list' to see.\"",
-  "says, \"Have a look before you move on. 'list' shows what I've got.\"",
+  "calls out, \"I've got supplies to trade. Come and have a look.\"",
+  "says, \"You're welcome to look through the stock before you move on.\"",
   "calls out, \"Buying salvage. Selling supplies. We can work something out.\"",
   "waves toward the stock. \"Something useful for the road?\"",
 ];
 
 const GOAL_SAYS: Partial<Record<GoalKind, string[]>> = {
-  patrol: ["\"Just walking the beat. Keep your hands where I can see them.\"", "\"Keeping an eye on things. Somebody has to.\""],
+  patrol: ["\"Making my rounds. I can talk for a moment.\"", "\"Keeping an eye on the approaches. It's my turn on watch.\"", "\"Checking whether anything has changed since I last came through.\""],
   scavenge: ["\"Looking for anything worth keeping.\"", "\"Someone always misses something on the first pass.\""],
-  wander: ["\"Thinking of moving on. Nothing keeps a person in one place for long.\"", "\"Might see what the next road has to offer.\""],
-  trade: ["\"Buying and selling. Take a look, 'list'.\"", "\"Let's see what you need. 'list' shows my stock.\""],
-  rest: ["\"Need to sit a while. Still sore.\"", "\"Just getting my breath back.\""],
+  wander: ["\"Thinking of moving on. I haven't settled on a direction yet.\"", "\"Taking a walk to see what's nearby.\"", "\"I've been here a while. I'd like a change of scene.\""],
+  trade: ["\"Trading supplies. You're welcome to look through the stock.\"", "\"Looking for buyers, and anything useful I can trade for.\"", "\"Selling what I've brought. Did you have something in mind?\""],
+  rest: ["\"Taking a break before I do anything else.\"", "\"Just getting my breath back.\"", "\"Resting for a little while. I needed a quiet moment.\""],
   eat: ["\"Could use something to eat.\"", "\"Let me get a mouthful first.\""],
-  go_home: ["\"Heading back to my patch before dark.\"", "\"Time I made my way back.\""],
-  socialize: ["\"Good to see a face that isn't trying to kill me.\"", "\"Always easier with someone to talk to.\"", "\"How are you holding up?\""],
+  go_home: ["\"Heading back to where I'm staying.\"", "\"Time I made my way back.\"", "\"I've been away long enough. I'm ready to go home.\""],
+  socialize: ["\"I felt like some company. It's good to stop and talk.\"", "\"Catching up with people while I have the chance.\"", "\"Taking a little time to talk. How are you holding up?\""],
   flee: ["\"Not now! Not here!\"", "\"We need to get away from this.\""],
 };
 

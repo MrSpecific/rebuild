@@ -58,9 +58,14 @@ export const NPC_CATALOG: Record<string, Template> = {
     stats: stats(22, 10, 15, 12, 16),
     npc: { role: "survivor", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", baseOpinion: 25, roams: false,
       personality: { bravery: 0.8, sociability: 0.85, aggression: 0 },
-      talk: ['"Everyone gets a chance to walk away. Even the ones who hurt me."', '"Clean bandages and food. Those are always useful."'],
+      talk: [
+        '"Hello. Do you need treatment, or did you want to talk?"',
+        '"I can always use clean dressings. Keeping enough in the bag takes some doing."',
+        '"I check the satchel before I put it away. It saves searching for things when someone needs help."',
+        '"Some people come back just to tell me they are feeling better. I appreciate that."',
+      ],
       idle: ["folds a clean dressing", "checks the clasps on a medical satchel"] },
-    wield: "pipe", inventory: ["bandage", "bandage", "acetaminophen", "water_bottle"], attrs: { services: ["treat"] },
+    wield: "pipe", inventory: ["bandage", "bandage", "acetaminophen", "water_bottle"], attrs: { catalogTalk: true, services: ["treat"] },
   },
   drifter: {
     kind: "npc", name: "a wary drifter", keywords: ["drifter", "traveller", "wanderer"],
