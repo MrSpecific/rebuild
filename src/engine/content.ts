@@ -732,9 +732,9 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
     desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see their wares.",
     stats: npcStats(12, 10, 10, 10, 13),
-    npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Buying hides and scrap, selling the good stuff. 'list' to see.\"", "\"Travel light, but don't travel empty. 'list' if you need supplies.\"", "\"Got something worth trading? 'value' it, or 'list' to see what I've got.\""] },
+    npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Hello. Looking to trade? You're welcome to look through what I've brought.\"", "\"I buy hides and scrap as well as selling supplies. We might be able to work something out.\"", "\"The cart's easier than carrying everything. Until I reach a set of steps, anyway.\"", "\"I sort things as I go. Otherwise I forget what's under the last load.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...EXPEDITION_STOCK] },
+    attrs: { catalogTalk: true, radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...EXPEDITION_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],

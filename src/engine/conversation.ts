@@ -424,25 +424,25 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     case "how": {
       const mood = npc.npc?.mind?.mood ?? 0;
       const hungry = (npc.npc?.mind?.hunger ?? 0) >= 60;
-      return say(fresh(s, p, npc, hungry ? ["Hungry. Otherwise, still breathing.", "I've been thinking about bread for an hour."]
-        : mood < -20 ? ["Seen better days. Seen better years.", "Don't. I'll only tell you.", "I'm upright. Let's call that a win."]
-        : mood < 15 ? ["Getting by. Same as everyone.", "Nothing's on fire. I checked.", "Ask me tomorrow, and be glad if I answer.", "Oh, you know. Damp."]
-        : ["Good, as it happens. Don't tell anyone, it'll stop.", "Better than I've any right to be.", "I woke up and nothing hurt. I'm suspicious."]),
+      return say(fresh(s, p, npc, hungry ? ["Hungry, mostly. I need to find something to eat.", "I could use a meal. It's hard to think about much else.", "I'll feel better once I've eaten."]
+        : mood < -20 ? ["Not very well today. I'd rather not get into it.", "It's been difficult lately. I'm trying to get through the day.", "I'm having a rough time. Thanks for asking."]
+        : mood < 15 ? ["Getting by. Nothing much to report.", "All right. Just taking things as they come.", "I've had better days, but I'm managing.", "I'm doing okay. It's nice to stop and talk."]
+        : ["Good, actually. I'm glad you asked.", "I'm in a better mood today.", "Pretty well. It's good to have a day like this."]),
         attitude === "friendly" ? "How are you holding up?" : undefined);
     }
-    case "doing": return say(doingLine(s, npc, now) ?? "This. Talking to you.");
-    case "thanks": return say(attitude === "hostile" ? "Hm." : fresh(s, p, npc, ["Sure.", "Any time.", "It's nothing.", "Pass it on."]));
+    case "doing": return say(doingLine(s, npc, now) ?? "Nothing urgent. I've got time to talk.");
+    case "thanks": return say(attitude === "hostile" ? "Hm." : fresh(s, p, npc, ["You're welcome.", "Any time.", "Glad I could help.", "No trouble."]));
     case "sorry": {
       // Meaning it counts for something, once.
       if (!askedAlready && opinionOf(npc, p, now) < 0) relationship(npc, p)!.opinion += TALK_POOL.startOver;
-      return say(attitude === "hostile" ? fresh(s, p, npc, ["Sorry's cheap.", "Are you? Good. Be sorry over there.", "I heard you. That's all you're getting."])
-        : fresh(s, p, npc, ["It's done with. Don't worry about it.", "All right. I've done worse and said less.", "Said and heard."]));
+      return say(attitude === "hostile" ? fresh(s, p, npc, ["It'll take more than an apology.", "I don't want to talk about it right now.", "I've heard you. I still need some distance."])
+        : fresh(s, p, npc, ["All right. Thank you for saying so.", "I appreciate the apology.", "Let's leave it there for now."]));
     }
     case "me": return say(aboutYou(s, npc, p, now));
     case "yes":
       if (p.attrs?.offered) return respond(s, p, npc, "cmd:accept", now);
       return say("Good.", v("more"));
-    case "no": return say("Suit yourself.", v("more"));
+    case "no": return say("All right.", v("more"));
     case "found": case "notfound": {
       const rec = record(npc, p);
       const place = rec?.sentTo?.name;
@@ -454,15 +454,15 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
         rel.opinion = Math.min(100, rel.opinion + 3);
         return say(v("thanks"));
       }
-      return say(`Sorry to hear it. ${place} used to be better. Everywhere did.`);
+      return say(`I'm sorry the directions to ${place} didn't help.`);
     }
     case "news": {
       if (attitude === "hostile") return say("News? You're the news. Move along.");
       const heard = news(s, npc, p, now);
       const left = unheard(p, heard);
       return say(fresh(s, p, npc, left.length ? left : heard.length
-        ? ["Nothing you won't have heard already.", "Same as everyone's saying. You've been round, you'll know.", "You're ahead of me. I'd be asking you."]
-        : ["Nothing worth repeating.", "Quiet, lately. I don't trust it.", "Not a word. That's news in itself."]));
+        ? ["I don't have anything new to add.", "Only what we've already talked about.", "You know as much as I do at the moment."]
+        : ["I haven't heard anything lately.", "It's been quiet. I don't have much to tell you.", "No news from me, I'm afraid."]));
     }
     case "need": {
       if (attitude === "hostile") return say("From you? No.");
@@ -477,14 +477,14 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
         ...(have ? [{ text: `Here, take ${item.name}.`, intent: `cmd:give 1 #${s.held(p.id).find((e) => e.template === need.template)!.id} to #${npc.id}` }] : []),
         { text: `I'll bring you ${item.name}.`, intent: `bring:${need.template}` },
       ];
-      return reply(s, p, npc, now, speech(need.why, fresh(s, p, npc, ["If you come across {it}, think of me.", "I'd be glad of {it}, if you see one going.", "Find me {it} and I won't forget it.", "{it}. That's all I'm asking. It's a lot, I know."]).replace(/^\{it\}/, capitalize(item.name)).replace("{it}", item.name)), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
+      return reply(s, p, npc, now, speech(need.why, fresh(s, p, npc, ["If you come across {it}, I'd appreciate it.", "I could use {it}, if you find any.", "Could you bring me {it}?", "{it} would help."]).replace(/^\{it\}/, capitalize(item.name)).replace("{it}", item.name)), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
     }
   }
   if (intent.startsWith("bring:")) {
     const template = intent.slice(6);
     const deal = makeDeal(s, npc, p, { kind: "promise", template, qty: 1, hours: DEALS.errandHours }, now);
-    if (typeof deal === "string") return say(deal === "already agreed" ? "You already said. I'm still waiting." : "You've promised me enough. One thing at a time.");
-    const out = say(v("thanks"), fresh(s, p, npc, ["I'll be counting on you. Inside the week, say?", "By the end of the week? I'll keep an eye out.", "A week, then. I'll try not to stand at the door."]));
+    if (typeof deal === "string") return say(deal === "already agreed" ? "You already offered. I'll keep an eye out for you." : "Let's finish what we agreed on first.");
+    const out = say(v("thanks"), fresh(s, p, npc, ["Could you bring it within the week?", "By the end of the week? I'll look out for you.", "I'll need it within a week, if you can manage that."]));
     return out.event({ type: "deal", at: now, actor: p.id, target: npc.id, text: `${p.name} promised to ${deal.text.replace(/\bme\b/, npc.name)}` });
   }
   // A question about something.
@@ -496,10 +496,10 @@ function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
   // attrs.title is set only for people with a name of their own ("Harper, a weary survivor").
   const named = npc.attrs?.title ? theirs(s, p, npc, "named", voice.named).replace(/\{me\}/g, npc.name) : /^(a|an|the|some)\b/i.test(npc.name) ? theirs(s, p, npc, "nameless", voice.nameless) : `${npc.name}.`;
   const roles: Record<string, string[]> = {
-    trader: ["I buy and sell. It's that or starve.", "If you've got it, I might want it. If you want it, I might have it.", "I move things from people who don't need them to people who do.", "I've got a good bag, bad knees, and fair prices."],
-    guard: ["I keep watch, so other people can sleep.", "I stand here. If I'm doing it right, that's all I do.", "I'm the one who looks when there's a noise.", "I get between things."],
-    raider: ["I take what's going. Remember that.", "I'm the reason people lock up.", "You know what I am. You were looking at my hands."],
-    survivor: ["Just getting from one day to the next.", "Nobody special. There's a lot of us about.", "I used to have a better answer to that.", "Still here. That's the main thing about me.", "Passing through, for about two years now."],
+    trader: ["I make my living trading supplies.", "I buy and sell what I can find.", "I trade with people who come through. You're welcome to look at the stock.", "Most of my time goes into finding things people need."],
+    guard: ["I keep watch, so other people can sleep.", "I work as a guard. Mostly watching who comes and goes.", "I help keep people safe when I can.", "Guard work, mostly. I've been doing it for a while."],
+    raider: ["I take what I need. People don't always have a choice about it.", "I live off what other people carry. I'm not going to pretend otherwise.", "I've robbed people. That's probably what you've heard."],
+    survivor: ["I'm just trying to get from one day to the next.", "I help out where I can and look after myself.", "I've done a bit of whatever needed doing.", "I'm still working out what comes next.", "I get by. Some days more comfortably than others."],
   };
   const role = roles[npc.npc?.role ?? ""];
   return `${named} ${role ? theirs(s, p, npc, "role", role) : ""}`.trim();

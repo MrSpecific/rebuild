@@ -124,7 +124,7 @@ describe("talking to anyone", () => {
     for (const v of Object.values(VOICES)) for (const lines of Object.values(v)) expect(lines.length).toBeGreaterThan(0);
   });
 
-  it.each(["mex_soldier", "st_column_scout"])("uses revised catalog dialogue for a saved %s", template => {
+  it.each(["mex_soldier", "st_column_scout", "scavenger", "salvage_mechanic", "itinerant_tailor", "camp_cook", "herbalist", "radio_tinker", "caravan_guard", "trail_ranger", "traveling_courier", "homesteader", "scrap_prospector", "drifter", "freelance_mercenary"])("uses revised catalog dialogue for a saved %s", template => {
     const { s, me, npc, run, word } = setup(template);
     // An older save has copied dialogue but none of the new template metadata.
     npc.npc!.talk = ['"A retired line from the old catalog."'];

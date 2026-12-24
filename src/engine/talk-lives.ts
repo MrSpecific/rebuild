@@ -12,54 +12,54 @@ export type QA = [ask: string, says: string, ...more: string[]];
 export const ORIGIN_TALK: Record<string, QA[]> = {
   "a bus driver": [
     ["Who do you remember from the bus?", "Woman at the hospital stop, every night, ten past eleven. Never sat down. I'd wait for her if she was late. I don't think she ever knew."],
-    ["Could you still drive one?", "Air brakes, forty feet, blind on the right side. In my sleep. Find me one with a battery and I'll prove it."],
+    ["Could you still drive one?", "I think so. I'd want time to check it over first. It's been a while, but I knew that bus well."],
   ],
   "a nurse": [
     ["Do you still look after people?", "I tell them I've stopped. Then somebody holds out an arm, and I'm already looking for clean water."],
-    ["What was a good night?", "One where nobody learned my name. If they knew my name, it had been a long night."],
+    ["What was a good night?", "When everyone was settled by the end of the shift and I could give the next nurse an easy handover."],
   ],
   "a schoolteacher": [
-    ["Did you ever see any of them again?", "One. Taller than me, with a rifle. Still couldn't look me in the eye about a book report."],
-    ["What would you teach now?", "Long division. Everyone laughs. Then they try to split nine cans between seven people for a month."],
+    ["Did you ever see any of them again?", "One former student, years later. Taller than me by then. We talked for a while, but neither of us knew where the others had gone."],
+    ["What would you teach now?", "Reading and arithmetic, to start. I'd like the children to have books they could choose for themselves, too."],
   ],
   "a line cook": [
-    ["What did you cook best?", "Eggs. Anyone can do a steak. Eggs tell on you."],
-    ["Do you still cook?", "I heat things. There's a difference, and I feel it every time."],
+    ["What did you cook best?", "Eggs. I worked a lot of breakfasts. I liked getting a whole table's orders ready at the same time."],
+    ["Do you still cook?", "When I can. I miss having ingredients to choose from, but I still like making a meal for people."],
   ],
   "a roofer": [
-    ["What goes first on a roof?", "The flashing. It's always the flashing. People look at the big hole and the water's coming in a yard away."],
-    ["Aren't you afraid of heights?", "I'm afraid of whoever was up there before me. Heights are honest."],
+    ["What goes first on a roof?", "I'd check the flashing around the edges and openings. Water can travel quite a way before it drips through."],
+    ["Aren't you afraid of heights?", "Sometimes. Knowing the work helped, but I never got casual about being up there."],
   ],
   "a bank teller": [
     ["What happened to the bank?", "The last day, we opened on time. Nine o'clock. Four of us behind the glass and nobody came in. I balanced my drawer."],
     ["Did you take any of it?", "One roll of quarters. For the laundry. That's how sure I was it would all be over by the weekend."],
   ],
   "a college student": [
-    ["What were you studying?", "Marketing. I know. I could still tell you what color to paint the end of the world."],
-    ["Would you ever finish?", "I kept the student card. If anyone opens a library, I'm asking for the discount."],
+    ["What were you studying?", "Marketing. I liked the research part, finding out why people chose one thing over another."],
+    ["Would you ever finish?", "I'd like to keep studying, even if there's no degree at the end of it. I still look for textbooks."],
   ],
   "a long-haul trucker": [
-    ["What was the best stretch of road?", "High desert, four in the morning, nothing on the radio. You could see the curve of the thing. I used to turn the lights off for a second, just to look."],
-    ["What were you hauling, at the end?", "Garden gnomes. Eleven pallets. They're still sitting in a lot somewhere, all of them smiling."],
+    ["What was the best stretch of road?", "The high desert before dawn. I'd stop for coffee and watch the light come up. I liked having that time to myself."],
+    ["What were you hauling, at the end?", "Garden supplies. Eleven pallets, and I'd already called ahead about the delivery. I never made it to the warehouse."],
   ],
   "a vet tech": [
-    ["What did animals teach you?", "Watch the ears, not the teeth. Works on people too, near enough."],
+    ["What did animals teach you?", "To slow down. I got better at noticing when an animal was frightened before I tried to do anything."],
     ["Did you have any of your own?", "Three cats nobody else would take. I left the window open for them. That's what I tell people. I left it open."],
   ],
   "an electrician": [
     ["Do you miss the lights?", "I miss the hum. You never noticed it. Then it stopped, all over town, and dogs started barking."],
-    ["Can you get anything running?", "Small things. Give me a panel, a battery that isn't swollen, and somebody who won't touch the ends."],
+    ["Can you get anything running?", "Small things, sometimes. It depends on what parts are left and how badly they're damaged."],
   ],
   "a preacher's kid": [
     ["Do you still pray?", "I complain. My father always said that counted."],
     ["What would your father say about all this?", "That the roof fund was finally somebody else's problem. He was funnier than people knew."],
   ],
   "a mall security guard": [
-    ["What was the worst thing you ever stopped?", "Two grandmothers, one parking space. I've been shot at since. It's not the same."],
+    ["What was the worst thing you ever stopped?", "A fight in the food court. Mostly I remember trying to get everyone else out of the way until help came."],
     ["What happened to the mall?", "Folks lived in it a while. Somebody took the shoe store, somebody took the pretzel stand. I still did my rounds. They seemed to like it."],
   ],
   "a farmhand": [
-    ["What should I know about growing things?", "Start with the dirt. People start with the seed. Then they stand there in July looking hurt."],
+    ["What should I know about growing things?", "Get to know the ground you're planting in. We spent a lot of time preparing beds before anything went into them."],
     ["Do you miss it?", "My back doesn't. The rest of me goes and stands in empty fields."],
   ],
   "a librarian": [
@@ -72,14 +72,14 @@ export const ORIGIN_TALK: Record<string, QA[]> = {
   ],
   "a park ranger": [
     ["What did people always get wrong?", "Shoes. They'd have a satellite phone and sandals."],
-    ["Does the forest look different now?", "It looks relieved. I'd be offended if I didn't agree with it."],
+    ["Does the forest look different now?", "The paths are growing over. Some clearings I used to know are hard to find now. I miss seeing people out enjoying them."],
   ],
   "a seamstress": [
     ["What was the last thing you made?", "A wedding dress, for a wedding on a Saturday. They came for it anyway. Got married in my shop, with the lights out."],
     ["Do you still sew?", "Every coat you see on me is four other coats. Look at the seams. Go on, I'm proud of them."],
   ],
   "a water plant operator": [
-    ["Is any of the old water safe?", "If it's moving, boil it. If it's still, boil it. If it's in a sealed bottle, check the seal and boil it."],
+    ["Is any of the old water safe?", "I wouldn't trust it just because it looks clear. Without knowing the source or what's happened to the pipes, I couldn't tell you."],
     ["How long did you keep it going?", "Nineteen days past when they told us to go home. I counted, because every morning I wrote the date on the pressure log."],
   ],
   "a night janitor": [
@@ -87,15 +87,15 @@ export const ORIGIN_TALK: Record<string, QA[]> = {
     ["Did you like the quiet?", "I used to. You could hear the building settle, like it was glad to be rid of them. Now it's all like that."],
   ],
   "a bicycle mechanic": [
-    ["What kills a bike?", "Rain and pride. Oil the chain, and don't carry your cousin on the handlebars."],
-    ["Do you still ride?", "Downhill. Uphill I walk it and tell people I'm saving the tires."],
+    ["What kills a bike?", "Neglect, usually. A small problem gets left until it wears out something else. I saw plenty of bikes that only needed attention sooner."],
+    ["Do you still ride?", "When I have one in working order. I don't mind walking it up a steep hill anymore."],
   ],
   "a debt collector": [["Did anyone ever thank you?", "One. Paid me off, shook my hand, and asked if I was eating all right. I think about that more than I'd like."]],
-  "a bouncer": [["How do you tell who's trouble?", "The loud one's never the one. It's his friend who's taken off his watch."]],
+  "a bouncer": [["How do you tell who's trouble?", "You can't always tell. I watched how people treated the staff and tried to speak to them before things got heated."]],
   "a prison guard": [["What did you do with the keys?", "Opened every door and went and sat in my car. Then I drove off. Then I drove back, in case one stuck."]],
-  "a car thief": [["What was the best one?", "A little yellow thing, seats like a hug. Had it for forty minutes. The owner had left a birthday cake in the back. I took it back. I kept the cake."]],
-  "a soldier who stopped taking orders": [["What was the order?", "Nope. You get the part where I walked. That's the part I can say."]],
-  "nobody in particular": [["Everybody was somebody.", "You'd think. I had a job, an apartment, and a plant. Nobody ever asked about me at all until I started taking things."]],
+  "a car thief": [["What was the best one?", "A little yellow car with very comfortable seats. There was a child's coat in the back. I remember that more clearly than the car now."]],
+  "a soldier who stopped taking orders": [["What was the order?", "I'd rather not describe it. Leaving was the only part of it I felt sure about."]],
+  "nobody in particular": [["Everybody was somebody.", "I suppose. I had a job, an apartment, a few people I nodded to. I didn't feel very close to anyone."]],
 };
 
 /** After they've told you what happened to them. Keys match LOSSES. */
@@ -109,8 +109,8 @@ export const LOSS_TALK: Record<string, QA[]> = {
     ["Would you ever go back?", "To see what, the shape of it? No. I dream it better than it is."],
   ],
   "spent two years alone in a cabin": [
-    ["What made you come out?", "I laughed at something, out loud, and it frightened me. I was packed by noon."],
-    ["Didn't you go mad?", "I named the axe. You tell me."],
+    ["What made you leave the cabin?", "I'd started thinking about leaving every morning. Eventually I packed enough for a few days and went looking for people."],
+    ["How did you manage on your own?", "I kept to a routine. Chores, meals, a walk if the weather allowed. Some days I found the quiet very hard."],
   ],
   "was with a convoy that the Rust Gang took apart": [
     ["Did anyone else get away?", "A girl, eight or so. We walked two days without saying a word. She's with a family now. She doesn't wave, and I don't blame her."],
@@ -125,7 +125,7 @@ export const LOSS_TALK: Record<string, QA[]> = {
     ["Does anyone know?", "One person. We don't talk either. We just sit on the same side of the fire."],
   ],
   "kept a neighborhood kitchen running through the shortages": [
-    ["What was in the soup?", "Water, salt, optimism. On Sundays, an onion. People would come early for the onion."],
+    ["What was in the soup?", "Whatever people could spare. Beans, potatoes, a little salt. An onion made a real difference when we had one."],
     ["Why did it stop?", "We ran out of block before we ran out of soup. People left, one door at a time. I locked up with a full pot."],
   ],
   "crossed the mountains with a broken bicycle": [
@@ -146,36 +146,36 @@ export const LOSS_TALK: Record<string, QA[]> = {
 export const WANT_TALK: Record<string, QA[]> = {
   "a safe place to sleep": [["What would safe look like?", "A door that opens inward and somebody I know on the other side of it. I used to have a list. It's shorter now."]],
   "to find a sibling who went north": [["How will you know her?", "She whistles when she's scared. Same four notes. I listen for it more than I look."]],
-  "enough scrap to buy a rifle": [["Do you know how to use one?", "I know which end complains. The rest I'll learn from not wanting to die."]],
+  "enough scrap to buy a rifle": [["Do you know how to use one?", "Not well enough. I'd need someone to teach me before I could rely on it."]],
   "to see the sea again": [["What's stopping you?", "Honestly? If I get there and it's only water, I won't have anything left to walk toward."]],
-  "a real bed": [["What's the worst place you've slept?", "A bathtub, in a house with no roof. It rained. I'd like that sentence to be less funny than it is."]],
+  "a real bed": [["What's the worst place you've slept?", "A bathtub in a house with part of the roof gone. It started raining in the night. I didn't get much rest."]],
   "to rebuild a radio and hear another voice": [["What would you say to them?", "I'd ask what the weather's doing. I've practiced. Everyone thinks it'll be something grand, and it'll be the weather."]],
   "revenge on the Rust Gang": [["And after that?", "People keep asking me that. I've started to hate how good a question it is."]],
   "to be left alone": [["Should I go?", "No. You asked. That puts you ahead of most."]],
-  "to plant an orchard": [["Why trees?", "You can't run from an apple tree. You plant it, and then you're somebody who lives somewhere."]],
-  "to open a repair shop": [["What would you fix first?", "The bell over the door. You can't have a shop without a bell. Then a toaster. I miss burning toast."]],
+  "to plant an orchard": [["Why trees?", "I'd like to stay somewhere long enough to see them bear fruit. I'm tired of leaving things unfinished."]],
+  "to open a repair shop": [["What would you fix first?", "My workbench. One leg needs replacing. After that, I'd start with whatever people needed most."]],
   "to carry a letter to an old friend": [["What does it say?", "Mostly sorry. It's four pages, and three and a half of them are the weather."]],
   "to teach someone their trade": [["Any takers?", "A kid followed me round for a week once, asking why. I've never been so tired. I'd give a lot for another week."]],
-  "a bigger share": [["Bigger than whose?", "Than the one I got. Doesn't matter what it is. That's how you know it's a sickness."]],
-  "to be the one giving orders": [["What would you order?", "First? Everybody shut up. Then I hadn't really thought past that."]],
-  "to get out before it gets them": [["What's keeping you?", "Who'd have me? You'd have me? No. See."]],
-  "fuel, guns and a fast car": [["Where would you go?", "Away. Fast. I've got the soundtrack picked out and everything."]],
+  "a bigger share": [["Bigger than whose?", "Bigger than what I've been getting. I carry as much as the others and come back with less."]],
+  "to be the one giving orders": [["What would you order?", "I'd want a say in where we go and what risks we take. I'm tired of hearing the plan when it's already too late to object."]],
+  "to get out before it gets them": [["What's keeping you?", "I don't know where I'd be welcome. People remember who I traveled with, and I can't blame them."]],
+  "fuel, guns and a fast car": [["Where would you go?", "I haven't picked a place. Somewhere far enough away that I could stop looking over my shoulder."]],
 };
 
 /** After they've admitted what frightens them. Keys match FEARS. */
 export const FEAR_TALK: Record<string, QA[]> = {
-  dogs: [["Did one get you?", "Calf. You can see it when I wear shorts, so nobody's seen it. It was somebody's pet. It had a little tag with a phone number."]],
+  dogs: [["Did one get you?", "On the calf. It was somebody's pet, with a tag still on its collar. I hadn't thought to keep my distance."]],
   "the dark": [["Does a light help?", "Helps me see. Helps everything see me. I've never decided which of those I'm more afraid of."]],
-  "being alone": [["You've got company now.", "I do. Look at that. Don't make a thing of it."]],
-  fever: [["Have you had it?", "Twice. The second time I had a long talk with my grandmother. She was very sensible. She told me to drink something."]],
-  "deep water": [["Can you swim?", "Like a toolbox. I've looked at the bottom of a river and I didn't care for it."]],
-  "the Rust Gang": [["Have they come after you?", "They came through. Not after me. That's worse, somehow. I wasn't even on the list."]],
-  "going hungry again": [["How bad did it get?", "I know what wallpaper paste tastes like. There's wheat in it. That's a thing I know now."]],
+  "being alone": [["You've got company now.", "Thank you. It does help having someone here for a while."]],
+  fever: [["Have you had it?", "Twice. The second time I was too weak to get up for a while. I was lucky someone stayed with me."]],
+  "deep water": [["Can you swim?", "Not well. I had a bad scare in a river once, and I've stayed out of deep water since."]],
+  "the Rust Gang": [["Have they come after you?", "They took what they wanted from the place where I was staying. I kept out of sight. I still worry they'll recognize me."]],
+  "going hungry again": [["How bad did it get?", "Bad enough that I stopped thinking beyond the next meal. I still check my supplies more often than I need to."]],
   "strangers who smile too much": [["I'll try not to smile.", "That was nearly one. I saw that."]],
   "smoke on the horizon": [["What do you do when you see it?", "Count to a hundred. If it's thicker at a hundred, I'm already walking."]],
   "forgetting familiar faces": [["Tell me about one.", "My uncle had a scar through his eyebrow, like a road through a field. There. That's one more day I've kept it."]],
   "having to leave in a hurry": [["What's in the bag?", "Socks, knife, water, matches, one stupid thing. You need one stupid thing. Mine's a harmonica. I can't play."]],
-  "bridges that creak": [["How do you cross one?", "Looking at the far side and being rude under my breath. Works so far."]],
+  "bridges that creak": [["How do you cross one?", "Sometimes I don't. I stop and look for another crossing. I'd rather take longer than force myself onto one I don't trust."]],
 };
 
 /** What people do for a living now. Keys are templates; the first few only make sense in that trade. */
@@ -361,24 +361,24 @@ export const TRADE_TALK: Record<string, QA[]> = {
 /** For whoever isn't in the table, by role. */
 export const ROLE_TALK: Record<string, QA[]> = {
   trader: [
-    ["What sells best?", "Socks. Soap. Anything that makes you feel like a person for five minutes.", "Batteries, till it rains. Then it's tarps, and everyone acts surprised."],
-    ["What would you never sell?", "My ladle. Don't ask. People have asked.", "The good knife. Everyone's got a thing they'd starve beside."],
-    ["Who's your worst customer?", "The one who tells me what it used to cost. I was there. I know what it used to cost.", "Anyone who says they're just looking, and then breathes on the glass."],
+    ["What sells best?", "Socks and soap go quickly. People are usually glad to find either.", "Batteries most days. Tarps when the rain sets in."],
+    ["What would you never sell?", "The tools I use every day. I'd have a hard time replacing them.", "A few things I keep for myself. They don't go out with the stock."],
+    ["What's difficult about trading?", "People remember what things used to cost. I do too, but getting hold of them is harder now.", "Turning someone away when they need something and we can't agree on a trade. I don't like that part."],
   ],
   guard: [
-    ["Quiet shift?", "Don't say that. Never say that. Now we'll have a goat or a war.", "Quiet's the job. When it stops being quiet, the job's already gone wrong."],
-    ["What are you guarding, really?", "Twenty people asleep. That's all it ever is, whatever they put on the sign.", "A door. You'd be amazed what people will do to a door they've been told not to open."],
-    ["What would you be doing instead?", "Sitting down.", "Sleeping. Fishing. Sleeping while fishing."],
+    ["Quiet shift?", "So far. I've had time to talk, at least.", "Nothing much to report. I'd be happy if it stayed that way."],
+    ["What does the work involve?", "Watching who comes and goes, mostly. Checking whether they need help or have business here.", "Keeping an eye out, then passing on what I've seen. The next person needs to know what to expect."],
+    ["What would you be doing instead?", "Having a proper rest, without listening for someone calling me.", "Fishing, if I could find a quiet spot and a few hours to spare."],
   ],
   survivor: [
-    ["What keeps you here?", "I stopped to tie a lace, about a year ago.", "Somebody needed a hand, and then somebody else did. Now I've got a mug with my name on."],
-    ["What's a normal day?", "Water, wood, worry. Then a bit of a sit.", "I keep waiting for one, so I can tell you."],
+    ["What keeps you going?", "Having something useful to do each day. Even a small job helps.", "The people I get to know. It helps when someone remembers me."],
+    ["What's a normal day?", "Finding water, sorting out food, checking my things. It takes up more time than you'd think.", "It depends on where I am. I try to get the necessary things done before I let myself rest."],
   ],
   raider: [
-    ["How did you end up doing this?", "I was hungry, and they had soup. You want it to be more than that. Everybody does.", "I got robbed. By them. They said I took it well.", "One bad day, and then I was good at it. That's the part nobody warns you about."],
-    ["Do you ever think about stopping?", "Every time it rains. Then it stops raining.", "And do what? Sell socks?", "I knew somebody who stopped. Nice funeral."],
-    ["What's the worst part?", "The smell. Nobody washes. I've brought it up.", "When they thank you for not hurting them. I'd rather they swore.", "Sleeping. You lie there and work out which of your friends it'll be."],
-    ["What would you do if I robbed you?", "Laugh. Then not laugh.", "Tell everyone it was six of you."],
+    ["How did you end up doing this?", "I needed food, and they offered me a place. I stayed after I understood what they expected.", "They took my supplies. Then they offered to let me come along. I didn't have much left to lose.", "I started stealing when things got bad. After a while it was how I lived."],
+    ["Do you ever think about stopping?", "Sometimes. I don't have a plan for what comes after.", "I'd need somewhere to go and a way to support myself. I haven't worked that out.", "Yes. I don't talk about it much with the others."],
+    ["What's the worst part?", "Never being sure who'll stand by you when things go wrong.", "When people thank me for not hurting them. I remember those conversations.", "Trying to sleep while I'm wondering whether my things will still be there in the morning."],
+    ["What would you do if I robbed you?", "Try to get my things back. I'd rather we didn't find out.", "That depends what you took. I'm not looking for a fight just because you asked."],
   ],
 };
 
