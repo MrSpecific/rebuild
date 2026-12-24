@@ -11,6 +11,7 @@ import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
 import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
+import { LOWER_WILLAMETTE_AREAS, LOWER_WILLAMETTE_ZONE, LOWER_WILLAMETTE_PLACES, LOWER_WILLAMETTE_ENTRANCES } from "./lower-willamette";
 import { withMoreWays } from "./ways";
 import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from "./factions";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
@@ -894,7 +895,7 @@ export const ZONES: Zone[] = [
   },
 ];
 // Portland, Oregon: real places (src/world/portland).
-ZONES.push(...PORTLAND_ZONES, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE, REEDBANK_ZONE);
+ZONES.push(...PORTLAND_ZONES, LOWER_WILLAMETTE_ZONE, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE, REEDBANK_ZONE);
 // The Columbia River Gorge, east of Portland (src/world/gorge), with its people and quests.
 ZONES.push(...GORGE_ZONES);
 for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
@@ -917,7 +918,7 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 registerHeartland();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -933,11 +934,19 @@ export const MISSING_NORTH_WAYS = withNorthWays((id) => AREAS.get(id), (a) => AR
 export const MISSING_FACTION_WAYS = withFactions(AREAS);
 // Second ways in and out of places that only had one (src/world/ways.ts).
 export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
+// South from Sellwood and Eastmoreland; never replace an existing route.
+export const MISSING_LOWER_WILLAMETTE_WAYS: string[] = [];
+for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
+  const a = AREAS.get(from);
+  if (!a || a.exits.some(x => x.dir === exit.dir)) MISSING_LOWER_WILLAMETTE_WAYS.push(`${from} -> ${exit.to}`);
+  else AREAS.set(from, { ...a, exits: [...a.exits, exit] });
+}
 withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(BRAMBLE_HOLLOW_PLACES);
 seedPlaces(REEDBANK_PLACES);
+seedPlaces(LOWER_WILLAMETTE_PLACES);
 seedPlaces(GORGE_PLACES);
 seedPlaces(NORTH_PLACES);
 seedPlaces(FACTION_PLACES);
