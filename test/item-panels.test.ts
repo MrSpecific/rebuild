@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TEMPLATES } from "../src/engine/content";
-import { wareIcon, wareKind } from "../src/engine/listing";
+import { WARE_KINDS, wareIcon, wareKind } from "../src/engine/listing";
+import "../src/world/world"; // the regions bring items of their own
 import { panelView } from "../src/engine/ui";
 import { tradeView } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
@@ -161,6 +162,27 @@ describe("kinds of item", () => {
     expect(wareKind("new_thing", { name: "a thing", weapon: { damage: "1d4" }, attrs: { category: "tools" } })).toBe("tools");
     // Things made up during play have only their own data to go on.
     expect(wareKind(undefined, { name: "a sharpened spoon", weapon: { damage: "1d3" } })).toBe("weapons");
+  });
+
+  it("tells things of the same kind apart by icon, made-up things included", () => {
+    const icons = (...ids: string[]) => ids.map((id) => wareIcon(id));
+    expect(icons("knife", "pdx_fire_axe", "spear", "crowbar", "claw_hammer", "nail_bat")).toEqual(["knife", "axe", "spear", "crowbar", "hammer", "club"]);
+    expect(icons("pistol", "sw_686", "ruger_1022", "remington_870", "pdx_compound_bow", "pdx_crossbow")).toEqual(["gun", "revolver", "rifle", "shotgun", "bow", "crossbow"]);
+    expect(icons("ammo_9mm", "ammo_12g", "pdx_arrow")).toEqual(["ammo", "shell", "arrow"]);
+    expect(icons("canned_soup", "bean_stew", "carrot", "carrot_seeds", "root_beer", "lager")).toEqual(["can", "bowl", "carrot", "leaf", "soda", "beer"]);
+    expect(wareIcon(undefined, { name: "a flint-headed hatchet", weapon: { damage: "1d4" } })).toBe("axe");
+    expect(wareIcon(undefined, { name: "a sharpened spoon", weapon: { damage: "1d3", styles: ["stab"] } })).toBe("knife");
+  });
+
+  it("only names icons the page has, each drawn once", () => {
+    const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/engine/listing.ts", import.meta.url), "utf8");
+    for (const k of WARE_KINDS) expect(page).toContain(`id="i-${k.icon}"`);
+    const drawn = [...page.matchAll(/<symbol id="i-([\w-]+)"/g)].map((m) => m[1]!);
+    expect(new Set(drawn).size).toBe(drawn.length);
+    const named = [...source.slice(source.indexOf("const ICON_WORDS")).matchAll(/\["([\w-]+)", \/|\? "([\w-]+)"/g)].map((m) => (m[1] ?? m[2])!);
+    expect(named.length).toBeGreaterThan(100);
+    expect(named.filter((n) => !drawn.includes(n))).toEqual([]);
   });
 
   it("lists one kind, or a word, from the text command, bags included", () => {

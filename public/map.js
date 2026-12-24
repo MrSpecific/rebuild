@@ -103,10 +103,16 @@ const SHAPES = {
   tent: "M12 4 3 20h18zM12 11l-4 9M12 11l4 9",
   star: "M12 3.5l2.6 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z",
   post: "M12 21V3M12 5h7l2 2.500-2 2.500h-7M12 11H6l-2 2.500L6 16h6",
-  water: "M3 8c3-3 6 3 9 0s6 3 9 0M3 14c3-3 6 3 9 0s6 3 9 0",
+  water: "M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0",
+  house: "M3 12 12 4l9 8M5.5 10v10.5h13V10M10 20.5V15h4v5.5",
+  hall: "M3 9.5 12 4l9 5.5zM3 20.5h18M6 10v10M12 10v10M18 10v10",
+  stadium: "M3 9c0-5 18-5 18 0v6c0 5-18 5-18 0zM3 9c0 5 18 5 18 0M8.5 12.5v6M15.5 12.5v6",
+  grave: "M6 20.5V10a6 6 0 0 1 12 0v10.5M3 20.5h18M12 8v7M9.5 10.5h5",
+  farm: "M3 20.5V11l3-5 6-3 6 3 3 5v9.5zM8 20.5V13h8v7.5M8 13l8 7.5M16 13l-8 7.5",
+  music: "M9 18V6l10-2.5V16M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
 };
 const SHAPE_OF = {
-  park: "tree", garden: "tree", trail: "tree", farm: "tree", cemetery: "tree", wetland: "water", shore: "water", dock: "boat", bridge: "bridge", station: "train", tunnel: "train",
+  park: "tree", garden: "tree", trail: "tree", farm: "farm", cemetery: "grave", house: "house", campus: "hall", stadium: "stadium", venue: "music", wetland: "water", shore: "water", dock: "boat", bridge: "bridge", station: "train", tunnel: "train",
   shop: "shop", mall: "shop", tower: "tower", warehouse: "works", industrial: "works", camp: "tent", landmark: "star", plaza: "star", street: "post", corner: "post",
 };
 const shapeOf = (n) => SHAPE_OF[n.kind] ?? "building";

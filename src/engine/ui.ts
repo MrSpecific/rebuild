@@ -83,6 +83,8 @@ export interface PanelView {
   capacity: number;
   clock: string;
   weather?: string;
+  /** Night, so a clear sky shows a moon. */
+  dark: boolean;
   items: InvItem[];
   /** The kinds of thing you're carrying, in the order to show them. */
   kinds: { id: WareKind; icon: string; count: number }[];
@@ -194,6 +196,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     capacity: s.capacity(me),
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
+    dark: dayCycle(now).dark,
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))

@@ -82,6 +82,68 @@ export function wareKind(id: string | undefined, thing: Thing | undefined = id ?
   return "other";
 }
 
+/**
+ * Closer icons than the kind's own, by the words in an item's name or template id: the first match in its kind wins.
+ * Going by words means things made up during play get one too. Each icon is a symbol `i-<name>` in public/index.html.
+ */
+const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
+  weapons: [
+    ["crossbow", /crossbow/], ["slingshot", /slingshot/], ["bow", /\bbow\b/], ["revolver", /revolver/], ["shotgun", /shotgun/], ["rifle", /rifle|carbine/],
+    ["spear", /spear|harpoon|pike\b|javelin/], ["axe", /\baxe|hatchet/], ["shovel", /shovel|spade/], ["chain", /chain|flail/],
+    ["crowbar", /crowbar|pry ?bar|tire iron|bent bar/], ["hammer", /hammer(?!ed)|mallet/], ["wrench", /wrench/],
+    ["club", /club|\bbat\b|stick|\bpipe\b|baton/], ["sword", /sword|sab(?:er|re)|katana/], ["knife", /knife|shiv|machete|dagger|razor/],
+  ],
+  ammo: [["shell", /\b12g|shells?\b|buckshot/], ["arrow", /arrow|\bbolts?\b/], ["shot", /steel shot|\bballs?\b/]],
+  armor: [["jacket", /jacket|leathers|rain shell|\bcoat/], ["vest", /vest|carrier/]],
+  clothing: [
+    ["mask", /respirator|\bmask/], ["cloak", /cloak|\bcape\b|hood\b|poncho/], ["apron", /apron/], ["beanie", /beanie|watch ?cap/], ["hat", /\bhat\b|\bcap\b/],
+    ["scarf", /scarf|neck wrap|bandana/], ["glove", /glove|mitten/], ["boot", /boot|shoe/], ["trousers", /trousers|overalls|jeans|pants/],
+    ["jacket", /jacket|parka|coat|smock|liner/],
+  ],
+  bags: [
+    ["holster", /holster|sheath/], ["belt", /belt(?! pouch)|bandolier|chest rig|\broll\b/], ["pouch", /pouch/], ["satchel", /satchel|sling bag/],
+    ["pack", /backpack|\bpack\b|rucksack|school bag/], ["trap", /snare|trap/], ["basket", /basket|creel/], ["box", /crate|locker|cache|\bbox\b|chest\b/],
+  ],
+  medicine: [
+    ["med", /\bkit\b|cold box/], ["bandage", /bandage|dressing/], ["herb", /yarrow|herbs/], ["vial", /draught|tonic|syrup|potion/], ["jar", /salve|balm|honey|ointment/],
+    ["pills", /blister pack|tablets?|antacid|aspirin|charcoal|pills?/],
+  ],
+  food: [
+    ["can", /\bcan(?:ned)?\b|\btins?\b/], ["jar", /butter\b|\bjam\b|compote/],
+    ["bowl", /stew|soup|chowder|porridge|potage|pilaf|\bhash\b|\bpot\b|\bbowl\b|skillet|noodles|braised|crumble\b/],
+    ["biscuit", /cracker|biscuit|cakes?\b|fritter|bread|cookie/], ["fish", /fish|salmon|trout|tuna|sardine/], ["meat", /meat|jerky|steak|venison/],
+    ["nut", /nuts?\b|trail mix/], ["berries", /berr(?:y|ies)|cherr(?:y|ies)/], ["apple", /apples?\b|pears?\b|plums?\b|\bfig|apricot|peach|tomato/],
+    ["mushroom", /mushroom/], ["egg", /\beggs?\b/], ["wheat", /grain|barley|\boats?\b|\bcorn\b|rice/], ["herb", /greens|watercress|cabbage|kale|spinach/],
+    ["carrot", /carrot|beets?\b|radish|turnip|leek|onion|potato|peas?\b|squash|vegetable/],
+  ],
+  drinks: [["canteen", /canteen/], ["cup", /coffee|\btea\b|latte|cold brew/], ["soda", /cola|soda|beer|\bale\b|energy drink|sports drink|juice/]],
+  alcohol: [["wine", /wine|perry|mead|cognac|brandy/], ["beer", /beer|\bales?\b|lager|pilsner|\bipa\b|stout|porter|cider/]],
+  tools: [
+    ["cutters", /cutters|pliers|shears/], ["binoculars", /binocular|telescope|spyglass/], ["crowbar", /pry ?bar/], ["tape", /\btape\b/], ["spray", /spray/],
+    ["pencil", /marker|pencil|\bpen\b|chalk|crayon/], ["needle", /sewing|mending|marlinspike/], ["whetstone", /whetstone|sharpener/],
+    ["oil", /\boil\b/], ["jar", /\bwax\b|grease/], ["mortar", /apothecary|mortar/], ["vial", /\bstill\b/], ["barrel", /crock|barrel/],
+    ["toolbox", /\bkit\b|toolbox/], ["battery", /batter(?:y|ies)/], ["solar", /solar/], ["lighter", /lighter/], ["match", /match(?:es)?\b/], ["wrench", /multitool/],
+  ],
+  lights: [["flashlight", /flashlight|headlamp/], ["lantern", /lantern|\blamp$|jar lamp/], ["oil", /\boil\b/], ["torch", /torch/]],
+  outdoors: [
+    ["hook", /fish(?:ing)? hook/], ["rod", /\brod\b|handline|fishing line/], ["trap", /trap|snare|caltrop/], ["bedroll", /sleep|blanket|coverlet|bedroll/],
+    ["cloth", /tarp/], ["pan", /skillet|\bpan\b/], ["pot", /\bpot\b|kettle|mess tin/], ["log", /firewood|\blogs?\b/], ["fuel", /fuel|jerry can|diesel|gasoline|lighter fluid/],
+    ["flare", /flare/], ["bomb", /firecracker|smoke|grenade/], ["spray", /spray/], ["whistle", /\bcall\b|whistle/], ["grapple", /grappl/], ["pills", /tablets?/],
+  ],
+  reading: [["map", /\bmap\b|\bchart\b/], ["letter", /letter|postcard|envelope/], ["book", /book|journal|magazine|manual|diary/]],
+  materials: [
+    ["feather", /feather/], ["bone", /\bbones?\b/], ["hide", /\bhide\b|\bpelt|leather/], ["nail", /nails|fasteners|screws/], ["plank", /plank|board|lumber/],
+    ["sign", /\bsign\b/], ["shard", /shard/], ["plate", /\bplates?\b/], ["spool", /thread|\bspool/], ["cloth", /\brag\b|fabric|cloth|rubber sheet/],
+    ["coil", /\bwire\b|coils?\b/], ["chip", /\bled\b|circuit|\bchips?\b/], ["bulb", /vacuum tube/], ["plug", /spark plug/], ["bundle", /bundle/], ["vial", /essence/],
+    ["jar", /\bjars?\b|honey|\bfat\b|culture/], ["herb", /dawnleaf|duskroot|silvermoss/], ["wheat", /barley|malt|split peas|grain/], ["fish", /float/],
+  ],
+  other: [
+    ["pencil", /pencil|chalk/], ["laptop", /laptop|computer/], ["drive", /data stick|\bdrive\b/], ["reel", /film reel/], ["record", /vinyl|\brecord\b/],
+    ["barrel", /barrel|\bkeg\b/], ["leaf", /planter/], ["bowl", /\bbowl\b/], ["log", /\blog\b/], ["plank", /barricade/], ["door", /\bdoor\b/], ["sign", /\bsign\b/],
+    ["bench", /bench|table/], ["flame", /campfire/], ["tent", /lean ?to|shelter/], ["note", /orders|paper/],
+  ],
+};
+
 /** The icon that stands for an item: its kind's, or a closer one where a glance should tell them apart. */
 export function wareIcon(id: string | undefined, thing: Thing | undefined = id ? TEMPLATES[id] : undefined): string {
   const kind = wareKind(id, thing);
@@ -91,12 +153,16 @@ export function wareIcon(id: string | undefined, thing: Thing | undefined = id ?
   const has = (c: Capability) => caps.has(c);
   if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "skull";
   if (kind !== "ammo" && has("currency")) return "coin";
+  const said = `${id ? `${id.replaceAll("_", " ")} ` : ""}${thing.name.replaceAll("-", " ")}`.toLowerCase();
+  const close = ICON_WORDS[kind]?.find(([, words]) => words.test(said));
+  if (close) return close[0];
+  // Nothing in the name to go on, so go by what it does.
   if (kind === "weapons") {
     if (thing.weapon?.ammo) return thing.weapon.ammo.startsWith("ammo_") ? "gun" : "bow";
-    return has("blade") || thing.weapon?.styles?.some((x) => x === "slash" || x === "stab") ? "sword" : "hammer";
+    return has("blade") || thing.weapon?.styles?.some((x) => x === "slash" || x === "stab") ? "knife" : "club";
   }
-  if (kind === "tools") return has("binding") ? "rope" : has("write") ? "note" : has("unlock") && !has("blade") && !has("pry") ? "key" : has("dig") ? "shovel" : has("ignite") ? "flame" : has("power") || has("charger") ? "plug" : has("scope") ? "eye" : has("hammer") ? "hammer" : base;
-  if (kind === "outdoors") return has("fishing") ? "fish" : has("fuel") || has("signal") || has("cookware") ? "flame" : has("seed") || id === "pdx_seed_packet" ? "leaf" : has("climb") ? "rope" : has("purify") ? "drop" : base;
+  if (kind === "tools") return has("binding") ? "rope" : has("write") ? "pencil" : has("unlock") && !has("blade") && !has("pry") ? "key" : has("dig") ? "shovel" : has("ignite") ? "flame" : has("power") || has("charger") ? "plug" : has("scope") ? "binoculars" : has("hammer") ? "hammer" : base;
+  if (kind === "outdoors") return has("fishing") ? "rod" : has("bedding") ? "bedroll" : has("cookware") ? "pot" : has("trap") ? "trap" : has("signal") ? "flare" : has("fuel") ? "flame" : has("seed") || id === "pdx_seed_packet" ? "leaf" : has("climb") ? "grapple" : has("purify") ? "drop" : base;
   if (kind === "materials") return has("binding") ? "rope" : base;
   if (kind === "lights") return thing.attrs?.torch || thing.lamp?.flame ? "flame" : base;
   if (kind === "other") return has("wheels") ? "bike" : has("music") ? "music" : base;
