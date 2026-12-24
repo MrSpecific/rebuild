@@ -7,6 +7,7 @@ import { TEMPLATES } from "./content";
 import { wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { STANDING, shiftAll, shiftStanding } from "./factions";
+import { jot } from "./journal";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
 import { onHelped } from "./relationships";
@@ -34,8 +35,8 @@ export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: st
 export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
   const out = new Out();
   for (const who of [p, ...s.groupmatesHere(p).filter((m) => canOffer(def, m, s.worldFlags))]) {
-    startQuest(def, who, s.worldFlags);
-    reconcileQuestProgress({ [def.id]: def }, who, s.area.id, s.worldFlags);
+    startQuest(def, who, s.worldFlags).from = s.area.id;
+    reconcileQuestProgress({ [def.id]: def }, who, s.area.id, s.worldFlags, s.now);
     s.touch(who);
   }
   for (const who of [p, ...s.groupmatesHere(p)]) {
@@ -62,6 +63,8 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
   }
   for (const who of crew) {
     questLog(who)[def.id]!.done = true;
+    const mates = crew.filter((m) => m !== who).map((m) => m.name);
+    jot(who, { at: now, kind: "job", text: def.title, more: `${def.complete}${mates.length ? ` (With ${mates.join(" and ")}.)` : ""}`, area: s.area.id, deed: jobDeed(def) || undefined });
     s.touch(who);
     out.to(who.id, def.complete);
     out.merge(questReward(s, who, def, now));
@@ -71,13 +74,20 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
   return out;
 }
 
+/** What people hear you did, once a job's done. Empty: nothing. */
+function jobDeed(def: QuestDef): string {
+  const giver = TEMPLATES[def.giver]?.name;
+  return def.rewards.deed ?? `helped ${giver ? giver.replace(/^([A-Z]\w+) (?:the|of) .*$/, "$1") : "somebody"} out`;
+}
+
 /** Pay out a quest's rewards to one player. */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
   const out = new Out();
-  const giver = TEMPLATES[def.giver]?.name, side = TEMPLATES[def.giver]?.attrs?.faction;
+  const side = TEMPLATES[def.giver]?.attrs?.faction;
   if (def.rewards.standing) shiftAll(s, me, def.rewards.standing, now);
   else if (typeof side === "string") shiftStanding(s, me, side, STANDING.job, now);
-  if (def.rewards.deed !== "") onHelped(s, me, def.rewards.deed ?? `helped ${giver ? giver.replace(/^([A-Z]\w+) (?:the|of) .*$/, "$1") : "somebody"} out`, now);
+  const deed = jobDeed(def);
+  if (deed) onHelped(s, me, deed, now);
   for (const tpl of def.rewards.items ?? []) {
     const i = s.give(me, tpl, now);
     out.to(me.id, `You receive ${i.name}.`);

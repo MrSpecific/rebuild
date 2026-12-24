@@ -152,7 +152,7 @@ export const VERBS: Record<string, string> = {
   // Trading
   purchase: "buy", shop: "list", wares: "list", browse: "list", barter: "list", trade: "list", pawn: "sell", vend: "sell",
   // Groups
-  join: "accept", team: "group", party: "group", invite: "group invite",
+  join: "accept", team: "group", party: "group", invite: "group invite", unfriend: "friend remove",
 };
 
 export const NOUNS: Record<string, string> = {

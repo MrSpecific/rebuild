@@ -22,7 +22,9 @@ import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
-import { overhear } from "./hearsay";
+import { overhear, placeAt } from "./hearsay";
+import { jot } from "./journal";
+import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
 import { manhunt, moveOn } from "./factions";
 import { sellOn, thiefTurns } from "./thieves";
@@ -38,6 +40,11 @@ export function markVisited(state: AreaState, p: Entity | undefined): void {
   const attrs = (p.attrs ??= {});
   const visited = ((attrs.visited as string[] | undefined) ??= []);
   if (!visited.includes(state.area.id)) {
+    // Another room of somewhere they know, or one more street corner, isn't worth a line.
+    const place = placeAt(state.area.id);
+    if (!place?.minor && !place?.rooms.some((r) => visited.includes(r))) {
+      jot(p, { at: state.now, kind: "place", text: place?.name ?? state.area.name, area: state.area.id, ref: place?.id ?? state.area.id });
+    }
     visited.push(state.area.id);
     state.touch(p);
   }
@@ -57,6 +64,14 @@ function postprocess(state: AreaState, out: Out): Out {
   }
   recordMarks(state, out.events, out);
   for (const ev of out.events) {
+    const p = ev.type === "knockout" ? state.get(ev.target) : undefined;
+    const by = state.get(ev.actor);
+    if (p?.player) {
+      jot(p, { at: ev.at, kind: "self", text: by && by !== p ? `Knocked out by ${by.player ? by.name : commonName(by)}` : "Knocked out", area: state.area.id });
+      state.touch(p);
+    }
+  }
+  for (const ev of out.events) {
     if ((ev.type === "death" || ev.type === "starve") && ev.data?.spawnedBy) {
       onWildlifeKilled(state, ev.data.spawnedBy as string);
     }
@@ -72,7 +87,7 @@ function postprocess(state: AreaState, out: Out): Out {
   }
   for (const p of state.onlinePlayers()) {
     rememberRecent(state, p);
-    const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
+    const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
   return overhear(state, out);
@@ -140,7 +155,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   notePvp(state, p, out);
   out.merge(welcome(state, p.id, now));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
-  const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
+  const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
   if (restored.length) out.to(p.id, restored.join("\n"));
   return out;
 }
@@ -166,7 +181,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   if (!me) return out;
   if (me.player) me.player.activeAt = ctx.now;
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
-  const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags);
+  const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags, state.now);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
   const asked = !!me.attrs?.pending;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
@@ -192,6 +207,10 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
+  for (const o of state.onlinePlayers()) if (o.id !== p.id) {
+    if (jot(p, { at: now, kind: "person", text: o.name, player: o.name, area: state.area.id, ref: o.id })) state.touch(p);
+    if (jot(o, { at: now, kind: "person", text: p.name, player: p.name, area: state.area.id, ref: p.id })) state.touch(o);
+  }
   sellOn(state, now);
   out.merge(firstView(state, p, now));
   out.merge(greetArrival(state, p, now));

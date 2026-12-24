@@ -10,6 +10,7 @@ import { practice, skillBonus } from "./progression";
 import { hasFlag } from "./dialog";
 import { floodShut, floodText } from "./ground";
 import { t as mk } from "./markup";
+import { jot } from "./journal";
 import { showMenu, type MenuOption } from "./menus";
 import { offerLoot } from "./loot";
 import { mod } from "./rng";
@@ -248,6 +249,7 @@ export function readScenery(s: AreaState, me: Entity, sc: Scenery, now: number):
   if (!lightHere(s)) return out.to(me.id, "It's too dark to read. You need a light: a torch, a fire, a flashlight.");
   out.to(me.id, `${mk("item", capitalize(sc.name))}\n${sc.read}`);
   out.room(`${me.name} reads ${sc.name.replace(/^(a|an) /, "the ")}.`, me.id);
+  if (jot(me, { at: now, kind: "read", text: `Read ${sc.name}`, more: sc.read, area: s.area.id, ref: `${s.area.id}:${sceneKey(sc)}` })) s.touch(me);
   // Reading can be an action too (a clue that sets a flag): run any 'read' action that applies.
   const act = actionsOf(s, me, sc, "read").find(({ a }) => holds(s, me, a.when));
   if (act) out.merge(doAction(s, me, sc, act.a, act.i, now, undefined, true));

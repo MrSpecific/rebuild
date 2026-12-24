@@ -10,7 +10,7 @@ import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
 import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
-import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
+import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
 import { headingHint, setWorldLookup } from "../engine/bookmarks";
@@ -49,6 +49,9 @@ import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
+import { jot } from "../engine/journal";
+import { fullJournal, jobsView } from "../engine/journal-view";
+import type { FriendsView } from "../engine/friends";
 
 const BUILDS_REFRESH_MS = 30_000;
 const EVENT_KEEP = 500;
@@ -291,10 +294,31 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
+    this.sendJobs(p);
+  }
+
+  /** What each player was last told of their jobs, so it's only sent when it changes. In memory: a repeat does no harm. */
+  private jobsSent = new Map<string, string>();
+
+  private sendJobs(p: Entity): void {
+    const s = this.state!;
+    const msg: ServerMsg = { type: "jobs", ...jobsView(s, p, gameNow(s.config)) };
+    const text = JSON.stringify(msg);
+    if (this.jobsSent.get(p.id) === text) return;
+    this.jobsSent.set(p.id, text);
+    for (const ws of this.sockets().get(p.id) ?? []) this.send(ws, msg);
+  }
+
+  /** Their journal, or how the world's stories stand round here: sent when the panel asks. */
+  private async sendPages(ws: WebSocket, playerId: string, what: "journal" | "stories"): Promise<void> {
+    const s = this.state!, p = s.get(playerId);
+    if (!p) return;
+    if (what === "journal") this.send(ws, { type: "journal", view: fullJournal(s, p) });
+    else this.send(ws, { type: "stories", stories: await worldStub(this.env).stories(s.area.id, p.name) });
   }
 
   /** The world as fires have left it, for drawing maps from. */
@@ -407,7 +431,7 @@ export class AreaDO extends DurableObject<Env> {
         break;
       }
       case "who":
-        reply(r.player, await world.who());
+        reply(r.player, await world.who(r.player));
         break;
       case "news":
         reply(r.player, await world.news(this.state!.area.id));
@@ -415,6 +439,18 @@ export class AreaDO extends DurableObject<Env> {
       case "party":
         await world.party(r.player, r.args);
         break;
+      case "friend":
+        this.answer(r.player, await world.friend(r.player.slice(2), r.args));
+        break;
+      case "visit": {
+        const found = await world.findFriend(r.player.slice(2), r.to);
+        if (!found.ok) { this.answer(r.player, found.stranger && r.miss ? r.miss : found.error); break; }
+        this.setFlags(await world.flags(s.area.id)); // whose base they may be in
+        const p = s.get(r.player);
+        if (!p?.player?.online) break;
+        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now() }), p.id);
+        break;
+      }
       case "plot":
         this.ctx.waitUntil(world.plotEvent(r.event));
         break;
@@ -464,6 +500,11 @@ export class AreaDO extends DurableObject<Env> {
         this.ctx.waitUntil(this.runGm(r.player, r.text, r.fallback, r.beat, r.attempt));
         break;
     }
+  }
+
+  /** Part of the answer to this player's own command. */
+  private answer(playerId: string, text: string): void {
+    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, { type: "out", text, reply: true });
   }
 
   // ---------- Game master ----------
@@ -563,6 +604,7 @@ export class AreaDO extends DurableObject<Env> {
     const now = gameNow(s.config);
     const id = `p:${name}`;
 
+    this.jobsSent.delete(id);
     // One connection per player: close older tabs.
     for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
 
@@ -615,6 +657,14 @@ export class AreaDO extends DurableObject<Env> {
     if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')` });
     await this.process(out, id);
     this.sendMap(id);
+    // Not worth failing to connect over.
+    try {
+      const view = await worldStub(this.env).friendsOf(name);
+      this.send(server, { type: "friends", view });
+      if (!arriving) for (const n of view.asking) this.send(server, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
+    } catch (err) {
+      console.warn("friends unavailable", err);
+    }
     if (isAdmin(this.env, name)) {
       this.send(server, {
         type: "admin",
@@ -635,6 +685,7 @@ export class AreaDO extends DurableObject<Env> {
       const m = JSON.parse(line) as { type?: string; line?: string; id?: string; region?: string };
       // Turning their map over: nothing happens in the world.
       if (m?.type === "map") return this.sendMap(`p:${a.name}`, String(m.region ?? ""));
+      if (m?.type === "journal" || m?.type === "stories") return await this.sendPages(ws, `p:${a.name}`, m.type);
       if (m?.type === "place") return this.sendPlace(ws, `p:${a.name}`, String(m.id ?? ""));
       if (m && typeof m === "object" && typeof m.line === "string") line = m.line;
     } catch {
@@ -766,14 +817,28 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Deliver a line to named players here (tells, mail notices, world news). */
-  async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }): Promise<void> {
+  async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }, news?: string): Promise<void> {
     const s = await this.load();
     const socks = this.sockets();
     for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    if (news) {
+      for (const n of names) {
+        const p = s.playerByName(n);
+        if (p && jot(p, { at: gameNow(s.config), kind: "news", text: news, area: s.area.id })) s.touch(p);
+      }
+      this.save();
+      for (const n of names) { const p = s.playerByName(n); if (p) this.sendJobs(p); }
+    }
     if (told?.rooms.length) for (const n of names) {
       const p = s.playerByName(n);
       if (p?.player) await this.process(toldFromAfar(s, p, told.rooms, told.by));
     }
+  }
+
+  /** Someone's friends came, went or moved: send them the list as it is now. Accounts to views. */
+  async friendsChanged(views: Record<string, FriendsView>): Promise<void> {
+    const socks = this.sockets();
+    for (const [account, view] of Object.entries(views)) for (const ws of socks.get(`p:${account}`) ?? []) this.send(ws, { type: "friends", view });
   }
 
   /** A player's party changed (the world says so): update the copy they carry. */

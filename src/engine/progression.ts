@@ -3,6 +3,7 @@ import type { AreaState } from "./state";
 import { Out, capitalize } from "./state";
 import { TEMPLATES } from "./content";
 import { t } from "./markup";
+import { jot } from "./journal";
 import type { Ability, Entity, Skill } from "./types";
 
 export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }> = {
@@ -92,6 +93,7 @@ export function grantXp(s: AreaState, p: Entity, gain: number, note = ""): Out {
     p.stats.hpCarry = 0;
     const growth = Object.entries(gains).map(([stat, n]) => `${stat.toUpperCase()} +${n}`).join(", ");
     out.to(p.id, t("xp", `*** You reach level ${after}! ${growth ? `Your practice pays off: ${growth}. ` : ""}Max HP ${p.stats.maxHp}. ***`));
+    jot(p, { at: s.now, kind: "self", text: `Reached level ${after}`, area: s.area.id });
     out.room(`${capitalize(p.name)} looks more confident. (Level ${after})`, p.id);
   }
   s.touch(p);
