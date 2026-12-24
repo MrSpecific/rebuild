@@ -60,6 +60,11 @@ export function dressed(def: AreaDef, flags: Flags, plots = PLOTS): AreaDef {
   return out;
 }
 
+/** What a stage has put in this room that anyone can lend a hand with. */
+export function setOut(s: AreaState): string[] {
+  return stagesNow(s.worldFlags).flatMap(({ stage }) => stage.props?.[s.area.id] ?? []).filter((x) => x.actions?.length).map((x) => x.name);
+}
+
 /** Shared efforts that could use a hand right now. */
 export function openTracks(s: AreaState): Set<string> {
   return new Set(stagesNow(s.worldFlags).flatMap(({ stage }) => stage.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []))));

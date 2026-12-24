@@ -14,8 +14,9 @@ export type Tag =
   // "dir" is a way to go: a button that sends its text ("north", "sneak north", "travel riverside").
   // Menus and help: a numbered option (clickable: sends its number), a command (clickable: runs
   // it), a command word in the help pages (clickable: fills the input), an argument placeholder, and a heading.
+  // "thing" is something here worth a look (clickable: looks at it).
   // "asked" is an option that has been picked before with this person.
-  | "opt" | "asked" | "cmd" | "verb" | "arg" | "head" | "note" | "fire";
+  | "opt" | "asked" | "thing" | "cmd" | "verb" | "arg" | "head" | "note" | "fire";
 
 const OPEN = "⟦";
 const CLOSE = "⟧";

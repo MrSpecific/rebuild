@@ -78,7 +78,7 @@ import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, s
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, questLog, questStatus } from "./quests";
 import { questHeld, takeQuest } from "./missions";
-import { storyGift } from "./story";
+import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structureProblem } from "./building";
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
@@ -255,6 +255,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   if (items.length) {
     lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).map((l) => mk("item", l)).join(", ")}.`);
   }
+  const props = lit ? setOut(s) : [];
+  if (props.length) lines.push(`Also here: ${props.map((x) => mk("thing", x)).join(", ")}.`);
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
 }
@@ -743,6 +745,14 @@ const LOOK_DIR_WORDS: Record<string, Direction> = {
   inside: "in", in: "in", outside: "out", out: "out",
 };
 
+/** Something the room's description mentions and nothing more is written about: what it says of it. */
+function mentioned(s: AreaState, what: string, now: number): string | undefined {
+  const words = what.replace(/^(the|a|an) /, "");
+  if (words.length < 3) return undefined;
+  const named = new RegExp(`\\b${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?\\b`, "i");
+  return asItReads(s, now).match(/[^.!?]+[.!?]+["']?/g)?.map((x) => x.trim()).find((x) => named.test(x));
+}
+
 /** What there is to look at here, for a miss: things, scenery, views and ways out. */
 function lookables(s: AreaState, me: Entity): string {
   const parts = [
@@ -849,6 +859,8 @@ const look: Handler = (s, me, args, ctx) => {
     if (view) return say(view, me);
     // "look out", "look over" with nothing named: the general view.
     if (/^(over|out|across|around)$/.test(a) && (s.area.views?.view || s.area.views?.around)) return say(s.area.views.view ?? s.area.views.around!, me);
+    const told = mentioned(s, bare, now);
+    if (told) return say(told, me);
     return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
   const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
@@ -4417,6 +4429,12 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
   const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|\d)[\s\S]*)?$/i.test(input)
     || !!me.player?.lootOffer && /^(?:take|get)\s+(?:all|none)$/i.test(input);
+  // An action by the name it's offered under: "sit down and take names".
+  const label = input.toLowerCase().replace(/[.!?]+$/, "");
+  for (const sc of label.includes(" ") ? s.area.scenery ?? [] : []) {
+    const act = actionsOf(s, me, sc).find(({ a }) => a.label.toLowerCase() === label);
+    if (act) { input = `${act.a.verbs[0]} ${sceneKey(sc)}`; break; }
+  }
   // Ordinary scenery does what you'd expect (affordances.ts); authored actions come first there.
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
@@ -4450,6 +4468,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);
   }
+  if (/^(factions?|standing)$/.test(verb) && !args) return reputation(s, me, "", ctx, "reputation");
   if (verb === "help" || verb === "?" || verb === "commands") return helpCmd(me, args);
   if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });

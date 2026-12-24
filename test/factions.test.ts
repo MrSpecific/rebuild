@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { actionView } from "../src/engine/actions";
 import { CHARACTERS } from "../src/engine/characters";
 import { setWorldLookup } from "../src/engine/bookmarks";
 import { HOUR, withConfig } from "../src/engine/config";
@@ -11,7 +12,7 @@ import { opinionOf } from "../src/engine/relationships";
 import { recordDeed } from "../src/engine/reputation";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
-import { aid } from "../src/engine/story";
+import { aid, dressed } from "../src/engine/story";
 import { noticeStranger } from "../src/engine/word";
 import type { Entity } from "../src/engine/types";
 import { FACTION_AREAS } from "../src/world/factions";
@@ -304,6 +305,35 @@ describe("the two stories", () => {
     const q = setup("pdx_shipyard_hall");
     aid(q.s, q.p, "strike", 5, new Out(), T0);
     expect(standingOf(q.p, "council")).toBe(0);
+  });
+});
+
+it("soldiers who've nothing against you don't bring up the fight bar", () => {
+  const { s, p } = setup("i_column");
+  const theirs = () => actionView(s, p, T0).targets.filter((t) => factionOf(s.get(t.id)!)?.id === "mexico");
+  expect(theirs().length).toBeGreaterThan(0);
+  expect(theirs().every((t) => t.friendly)).toBe(true);
+  put(p, "mexico", -90);
+  expect(theirs().some((t) => t.hostile && !t.friendly)).toBe(true);
+});
+
+describe("taking part in a story", () => {
+  const yard = () => {
+    const x = setup("pdx_guard_yard");
+    x.s.worldFlags = { ...x.s.worldFlags, [stageFlag("fac_the_count")]: "tables" };
+    x.s.area = dressed(x.s.area, x.s.worldFlags);
+    return x;
+  };
+
+  it("shows in the room what you could lend a hand with, and only while it's there", () => {
+    expect(yard().run("look")).toContain("Also here: the pencil boxes.");
+    expect(setup("pdx_guard_yard").run("look")).not.toContain("Also here");
+  });
+
+  it("can be done by the name it's offered under", () => {
+    const { run } = yard();
+    expect(run("Sit down and take names.")).toMatch(/Name, trade, next of kin|registrar|pencil/i);
+    expect(run("factions")).not.toMatch(/Nothing happens/);
   });
 });
 

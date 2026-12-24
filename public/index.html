@@ -92,9 +92,8 @@
   #inv .invtag { font-size: .75rem; color: var(--c-good); border: 1px solid var(--c-good); padding: 0 .3rem; }
   #inv .invinfo { color: var(--dim); font-size: .8rem; margin: .2rem 0 .2rem 1rem; }
   #inv .invacts { display: flex; flex-wrap: wrap; gap: .3rem; margin-left: 1rem; }
-  #inv .invacts button, #side h3 .mini { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: inherit; font-size: .78rem; padding: .05rem .45rem; cursor: pointer; }
-  #inv .invacts button:hover, #inv .invacts button:focus-visible, #side h3 .mini:hover { border-color: var(--accent); color: var(--accent); }
-  #side h3 .mini { float: right; letter-spacing: 0; }
+  #inv .invacts button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: inherit; font-size: .78rem; padding: .05rem .45rem; cursor: pointer; }
+  #inv .invacts button:hover, #inv .invacts button:focus-visible { border-color: var(--accent); color: var(--accent); }
   /* Tagged text from the engine (⟦kind|text⟧). Icons are CSS-only so plain text stays clean. */
   .t-title { color: var(--c-title); font-weight: bold; display: inline-block; margin-top: .6rem; }
   .t-title::before { content: "◆ "; }
@@ -137,10 +136,10 @@
   .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .t-opt:disabled { opacity: .6; cursor: default; }
   /* A menu you've answered folds up to what you were asked and what you picked. */
-  main .menu.spent .t-opt:not(.picked), main .menu.spent .t-note { display: none; }
-  main .menu.spent .t-opt { min-height: 0; padding: 0; border-color: transparent; background: none; }
+  main .menu.spent .t-opt, main .menu.spent .t-note { display: none; } /* the echo below says which was picked */
   .t-cmd, .t-verb { color: var(--c-title); font-weight: bold; cursor: pointer; }
-  .t-cmd:hover, .t-verb:hover { text-decoration: underline; }
+  .t-thing { color: var(--c-item); cursor: pointer; }
+  .t-cmd:hover, .t-verb:hover, .t-thing:hover { text-decoration: underline; }
   .t-arg { color: var(--c-exits); font-style: italic; }
   .t-head { color: var(--c-title); font-weight: bold; text-transform: uppercase; letter-spacing: .05em; }
   .t-note { color: var(--c-sys); font-style: italic; }
@@ -218,8 +217,6 @@
   #inv .invitem.equipped .invname .i { color: var(--c-good); }
   #inv .invacts button, #admin button { display: inline-flex; align-items: center; gap: .3rem; }
   #side h3 .i { margin-right: .35rem; }
-  #side h3 .count.ready { color: var(--good); }
-  #side h3 .count { color: var(--fg); margin-left: .4rem; letter-spacing: 0; }
   #gate .region { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .6rem; align-items: start; }
   #gate .region .i.lg { grid-row: span 2; color: var(--c-title); }
   #gate .region .n { float: none; display: inline-flex; align-items: center; gap: .3rem; }
@@ -305,7 +302,19 @@
   /* ---------- Side panels ---------- */
   /* Each panel folds away from its heading; the column scrolls, and no panel is squeezed to nothing. */
   #side > * { flex-shrink: 0; }
-  #side .sheethead { display: none; }
+  /* A tab per panel. On a wide screen the map stays put below whichever one is open. */
+  #side .sheethead { display: flex; align-items: center; gap: .4rem; padding: .4rem .5rem; border-bottom: 1px solid var(--line); position: relative; }
+  #side .tabs { display: flex; gap: .15rem; flex: 1; min-width: 0; }
+  #side .tabs button { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem 0;
+    background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--dim); font: inherit; font-size: .72rem; cursor: pointer; position: relative; }
+  #side .tabs button .i { width: 1.35em; height: 1.35em; font-size: .95rem; }
+  #side .tabs button:hover { color: var(--fg); }
+  #side .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #side .tabs button[aria-selected="true"] { background: var(--bg); border-color: var(--line); color: var(--accent); }
+  #side .tabs .count { position: absolute; top: .15rem; left: calc(50% + .85rem); font-size: .65rem; line-height: 1.2; color: var(--fg); }
+  #side .tabs .count.ready { color: var(--good); font-weight: bold; }
+  #side .pane { display: none; }
+  #side .pane.active { display: block; }
   #side h3 { margin: 0; }
   #side .phead { all: unset; box-sizing: border-box; display: flex; align-items: center; width: 100%; padding: .55rem .8rem .35rem;
     font-size: .8rem; letter-spacing: .2em; color: var(--dim); cursor: pointer; }
@@ -314,11 +323,18 @@
   #side .phead .chev { transition: transform .15s; width: .9em; height: .9em; margin-right: .3rem; }
   #side .phead[aria-expanded="true"] .chev { transform: rotate(90deg); }
   #side .pane.collapsed .pbody { display: none; }
-  #side .pane { border-bottom: 1px solid var(--line); }
   #admin { padding: 0; }
   #adminBody { padding: 0 .8rem .8rem; }
   #scrim { display: none; }
   #sheetNote { display: none; }
+  @media (min-width: 951px), (min-width: 801px) and (min-height: 501px) {
+    #side { overflow: hidden; }
+    #side .tabs [data-tab="map"], #side .sheetclose { display: none; }
+    #side .pane.active { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: .4rem; }
+    #side #paneMap { display: block; order: 1; flex: none; padding: 0; overflow: visible; border-top: 1px solid var(--line); }
+    #side #mapWrap:not(.big) { height: min(340px, 40vh); }
+    #inv { max-height: none; overflow-y: visible; }
+  }
 
   /* ---------- Quick actions (touch screens) ---------- */
   #interactionPanels { flex: 0 1 auto; min-height: 0; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
@@ -430,7 +446,7 @@
     /* Menu options become tall tap rows that wrap beside their indent. */
     main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
     main .t-opt:active:not(:disabled) { background: var(--line); }
-    main .t-cmd, main .t-verb { display: inline-block; padding: .3rem 0; }
+    main .t-cmd, main .t-verb, main .t-thing { display: inline-block; padding: .3rem 0; }
     #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
     #picker button { min-height: 44px; padding: .6rem .9rem; }
     #side .phead { min-height: 44px; }
@@ -471,19 +487,13 @@
       border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35);
       transform: translateY(0); transition: transform .25s ease-out; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; }
     #side.hidden { display: flex !important; transform: translateY(105%); visibility: hidden; transition: transform .2s ease-in, visibility 0s .2s; }
-    #side .sheethead { display: flex; align-items: center; gap: .4rem; padding: .5rem .6rem .4rem; border-bottom: 1px solid var(--line); position: relative; }
+    #side .sheethead { padding: .5rem .6rem .4rem; }
     #side .sheethead::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
-    #side .tabs { display: flex; gap: .3rem; flex: 1; margin-top: .3rem; }
-    #side .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; background: transparent;
-      border: 1px solid transparent; border-radius: 8px; color: var(--dim); font: inherit; font-size: .9rem; }
-    /* Upright, the icon sits over a small label, so five fit across. */
-    @media (max-width: 640px) { #side .tabs { gap: .15rem; } #side .tabs button { min-width: 0; flex-direction: column; gap: .1rem; padding: .25rem 0; font-size: .72rem; } #side .tabs button .i { width: 1.35em; height: 1.35em; font-size: .95rem; } }
+    #side .tabs { margin-top: .3rem; }
     @media (max-width: 360px) { #side .tabs { gap: 0; } #side .tabs button { font-size: .64rem; } #side .sheetclose { min-width: 40px; } }
-    #side .tabs button[aria-selected="true"] { background: var(--bg); border-color: var(--line); color: var(--accent); }
     #side .sheetclose { min-width: 44px; min-height: 44px; margin-top: .3rem; background: transparent; border: 0; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; }
     #side .sheetclose .i { transform: rotate(45deg); width: 1.4em; height: 1.4em; }
     #side h3 { display: none; }
-    #side .pane { display: none; border: 0; }
     #side .pane.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     #side .pane.collapsed .pbody { display: block; }
     #side .pane.active .pbody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -512,6 +522,8 @@
     #side .sheethead::before { content: none; }
     #side .tabs, #side .sheetclose { margin-top: 0; }
     #side .tabs button, #side .sheetclose { min-height: 38px; }
+    #side .tabs button { flex-direction: row; gap: .35rem; font-size: .9rem; }
+    #side .tabs .count { position: static; font-size: .75rem; }
     main { padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
   }
 
@@ -611,8 +623,8 @@
   <div id="status"></div>
   <div id="rings" role="status" aria-label="Recovering"></div>
   <button class="toggle" id="changeName" type="button" title="Change your character name"><svg class="i"><use href="#i-person"/></svg><span class="lbl" id="characterName">Change name</span></button>
-  <button class="toggle" id="toggleTheme" type="button" title="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="lbl">Theme</span></button>
-  <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide the map and inventory panel"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Map &amp; pack</span></button>
+  <button class="toggle" id="toggleTheme" type="button" style="margin-left:0" title="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="lbl">Theme</span></button>
+  <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide your pack, map, journal and friends"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Panels</span></button>
   <button class="toggle" id="logout" type="button" style="margin-left:0" title="Log out on this browser"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Log out</span></button>
 </header>
 <div id="wrap">
@@ -661,15 +673,14 @@
       <div class="tabs" role="tablist" aria-label="Panels">
         <button type="button" role="tab" data-tab="pack" aria-selected="true"><svg class="i"><use href="#i-pack"/></svg>Pack</button>
         <button type="button" role="tab" data-tab="map" aria-selected="false"><svg class="i"><use href="#i-map"/></svg>Map</button>
-        <button type="button" role="tab" data-tab="journal" aria-selected="false"><svg class="i"><use href="#i-note"/></svg>Journal</button>
-        <button type="button" role="tab" data-tab="friends" aria-selected="false"><svg class="i"><use href="#i-users"/></svg>Friends</button>
+        <button type="button" role="tab" data-tab="journal" aria-selected="false"><svg class="i"><use href="#i-note"/></svg>Journal<span class="count" id="jobCount"></span></button>
+        <button type="button" role="tab" data-tab="friends" aria-selected="false"><svg class="i"><use href="#i-users"/></svg>Friends<span class="count" id="friendCount"></span></button>
         <button type="button" role="tab" data-tab="admin" aria-selected="false" id="tabAdmin" class="hidden"><svg class="i"><use href="#i-wrench"/></svg>Admin</button>
       </div>
       <button type="button" class="sheetclose" id="closeSide" aria-label="Close panel"><svg class="i"><use href="#i-plus"/></svg></button>
     </div>
+    <div id="fight" hidden aria-live="polite" aria-label="Fight"></div>
     <section class="pane active" data-pane="pack" id="panePack">
-      <div id="fight" hidden aria-live="polite" aria-label="Fight"></div>
-      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="inv"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-pack"/></svg>INVENTORY<span class="count" id="invCount"></span></button></h3>
       <div class="pbody" id="inv"><span class="skel" style="width:70%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:55%"></span></div>
     </section>
     <section class="pane" data-pane="map" id="paneMap">
@@ -679,15 +690,12 @@
       </div>
     </section>
     <section class="pane" data-pane="journal" id="paneJournal">
-      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="journal"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-note"/></svg>JOURNAL<span class="count" id="jobCount"></span></button></h3>
       <div class="pbody" id="journal"><span class="skel" style="width:70%"></span><span class="skel" style="width:85%"></span></div>
     </section>
     <section class="pane" data-pane="friends" id="paneFriends">
-      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="friends"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-users"/></svg>FRIENDS<span class="count" id="friendCount"></span></button></h3>
       <div class="pbody" id="friends"><span class="skel" style="width:60%"></span></div>
     </section>
     <section class="pane hidden" data-pane="admin" id="admin">
-      <h3><button type="button" class="phead" aria-expanded="false" aria-controls="adminBody"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-wrench"/></svg>ADMIN</button></h3>
       <div class="pbody" id="adminBody">
       <div class="row">
         <button data-cmd="@heal"><svg class="i sm"><use href="#i-heart"/></svg>Heal me</button>
@@ -787,8 +795,15 @@
   let block = null;
   function foldMenu(menu) {
     menu.classList.add("spent");
+    // "You could:" with nothing left under it.
+    const lead = menu.querySelector(".t-opt")?.previousElementSibling;
+    if (lead?.classList.contains("t-sys") && lead.textContent.endsWith(":")) lead.classList.add("t-note");
     // The line breaks between folded options would leave gaps.
-    for (const node of [...menu.childNodes]) if (node.nodeType === 3 && node.previousSibling?.classList?.contains("t-opt")) node.data = node.data.replace(/^\s*\n\s*/, "");
+    for (const node of [...menu.childNodes]) {
+      if (node.nodeType !== 3) continue;
+      if (node.previousSibling?.classList?.contains("t-opt")) node.data = node.data.replace(/^\s*\n\s*/, "");
+      if (node.nextSibling?.classList?.contains("t-opt")) node.data = node.data.trimEnd();
+    }
   }
   function disableMenuButtons() {
     out.querySelectorAll("button.t-opt:not(:disabled)").forEach((button) => { button.disabled = true; });
@@ -800,8 +815,15 @@
     $("quick").querySelectorAll("button.dir").forEach((button) => { button.disabled = true; });
     lastWays = "";
   }
+  let picked = ""; // the option just tapped: its echo already says it, so the reply needn't
   function print(text, cls, where) {
     $("boot")?.remove();
+    if (where === "reply" && picked) {
+      const said = `⟦say|You: "${picked}"⟧`;
+      picked = "";
+      if (text === said) return;
+      if (text.startsWith(`${said}\n`)) text = text.slice(said.length + 1);
+    }
     if (document.hidden && where !== "block") { unread++; document.title = `(${unread}) ${baseTitle}`; }
     const div = document.createElement("div");
     if (cls) div.className = cls;
@@ -818,12 +840,14 @@
       // Menu options send their number, suggested commands run, and help's command words fill the input.
       if (option) {
         span.type = "button";
-        span.addEventListener("click", () => { if (!span.disabled) { span.classList.add("picked"); send(option[1], m[2].replace(/^\s*\d+\)\s*| ✓$/g, "")); } });
+        span.addEventListener("click", () => { if (!span.disabled) send(option[1]); });
       } else if (m[1] === "dir") {
         span.type = "button";
         span.addEventListener("click", () => { if (!span.disabled) send(m[2].toLowerCase()); });
       } else if (m[1] === "cmd") {
         span.addEventListener("click", () => send(m[2]));
+      } else if (m[1] === "thing") {
+        span.addEventListener("click", () => send(`look at ${m[2]}`));
       } else if (m[1] === "verb") {
         span.addEventListener("click", () => { input.value = m[2] + " "; input.focus(); });
       }
@@ -992,8 +1016,6 @@
   let inventoryPanel, shopPanel, tradeKind, itemPanelsModule, latestInventory, latestTrade;
   function drawInventory(p) {
     latestInventory = p;
-    const count = p.items.reduce((n, item) => n + item.count, 0);
-    $("invCount").textContent = count ? `(${count})` : "";
     inventoryPanel?.update(p);
   }
 
@@ -1019,7 +1041,7 @@
       ask: (q) => { if (!online()) return false; ws.send(JSON.stringify(q)); return true; },
       leave: () => { if (narrow.matches) sheet(false); },
       findOnMap: (room, name) => mapPanel?.has(room, name) && (() => { openPane("map"); mapPanel.show(room, name); }),
-      counted: (n, ready) => { $("jobCount").textContent = n ? `(${n})` : ""; $("jobCount").classList.toggle("ready", ready); },
+      counted: (n, ready) => { $("jobCount").textContent = n || ""; $("jobCount").classList.toggle("ready", ready); },
     });
     if (lastJobs) journalPanel.jobs(lastJobs);
   });
@@ -1045,7 +1067,7 @@
     const b = $("status").querySelector(".mates");
     if (!b || !friendsModule || !lastFriends) return;
     const { online: on, asking, title } = friendsModule.summary(lastFriends);
-    $("friendCount").textContent = on ? `(${on} online)` : "";
+    $("friendCount").textContent = on || "";
     b.hidden = !on && !asking;
     b.classList.toggle("asked", !!asking);
     b.title = title;
@@ -1055,9 +1077,6 @@
   function openPane(name) {
     showTab(name);
     sheet(true);
-    const pane = document.querySelector(`#side .pane[data-pane="${name}"]`);
-    if (pane.classList.contains("collapsed")) pane.querySelector(".phead").click();
-    if (!narrow.matches) pane.scrollIntoView({ block: "nearest" });
   }
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
@@ -1095,7 +1114,14 @@
       return false;
     }
     settle();
-    if (/^(?:(?:say|choose|answer)\s+)?\d+\.?$/i.test(line.trim())) disableMenuButtons();
+    // A number picks from the menu last printed: the transcript says what was picked, not the number.
+    const n = /^(?:(?:say|choose|answer)\s+)?(\d+)\.?$/i.exec(line.trim());
+    picked = "";
+    if (n) {
+      const option = [...out.querySelectorAll("button.t-opt:not(:disabled)")].map((b) => /^\s*(\d+)\)\s*(.*?)(?: ✓)?$/.exec(b.textContent)).find((m) => m?.[1] === n[1]);
+      if (option) label = picked = option[2];
+      disableMenuButtons();
+    }
     print(label, "me echo", "block");
     ws.send(JSON.stringify({ type: "cmd", line }));
     const historyLine = / #/.test(line) ? label : line;
@@ -1301,26 +1327,20 @@
     localStorage.setItem("rebuild.theme", next);
   });
   // ---------- Side panels ----------
-  // Wide screens: a column of panels, each folding away from its heading (remembered).
-  // Small screens: a bottom sheet with a tab per panel, opened from the header.
+  // A tab per panel. Wide screens: a column, with the map always below unless it's folded away (remembered).
+  // Small screens: a bottom sheet, opened from the header, where the map is a tab like the rest.
   const narrow = window.matchMedia("(max-width: 800px), (max-width: 950px) and (max-height: 500px)");
-  const folded = JSON.parse(localStorage.getItem("rebuild.folded") || '{"admin":true}');
-  document.querySelectorAll("#side .pane").forEach((pane) => {
-    const key = pane.dataset.pane, btn = pane.querySelector(".phead");
-    const set = (closed) => {
-      pane.classList.toggle("collapsed", closed);
-      btn.setAttribute("aria-expanded", String(!closed));
-      btn.title = closed ? "Show" : "Hide";
-    };
-    set(!!folded[key]);
-    btn.addEventListener("click", () => {
-      const closed = !pane.classList.contains("collapsed");
-      set(closed);
-      folded[key] = closed;
-      localStorage.setItem("rebuild.folded", JSON.stringify(folded));
-    });
-  });
+  const mapPane = $("paneMap"), mapHead = mapPane.querySelector(".phead");
+  function foldMap(closed) {
+    mapPane.classList.toggle("collapsed", closed);
+    mapHead.setAttribute("aria-expanded", String(!closed));
+    mapHead.title = closed ? "Show" : "Hide";
+    localStorage.setItem("rebuild.mapFolded", closed ? "1" : "");
+  }
+  foldMap(!!localStorage.getItem("rebuild.mapFolded"));
+  mapHead.addEventListener("click", () => foldMap(!mapPane.classList.contains("collapsed")));
   function showTab(name) {
+    if (name === "map" && !narrow.matches) return foldMap(false);
     document.querySelectorAll("#side .tabs [data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
     document.querySelectorAll("#side .pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === name));
     $("sheetNote").hidden = true;
@@ -1338,9 +1358,9 @@
   $("scrim").addEventListener("click", () => sheet(false));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches && !$("side").classList.contains("hidden")) sheet(false); });
   const savedTab = localStorage.getItem("rebuild.tab");
-  showTab(document.querySelector(`#side .tabs [data-tab="${CSS.escape(savedTab || "")}"]:not(.hidden)`) ? savedTab : "pack");
+  showTab(document.querySelector(`#side .tabs [data-tab="${CSS.escape(savedTab || "")}"]:not(.hidden)`) && (savedTab !== "map" || narrow.matches) ? savedTab : "pack");
   if (narrow.matches) sheet(false);
-  narrow.addEventListener("change", () => { $("scrim").classList.toggle("hidden", !narrow.matches || $("side").classList.contains("hidden")); });
+  narrow.addEventListener("change", () => { if (!narrow.matches && mapPane.classList.contains("active")) showTab("pack"); $("scrim").classList.toggle("hidden", !narrow.matches || $("side").classList.contains("hidden")); });
   let noteTimer;
   /** Show a reply over the open sheet; it goes by itself, or with a tap. */
   function sheetNote(text) {

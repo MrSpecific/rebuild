@@ -1,3 +1,4 @@
+import { factionOf } from "./factions";
 import { shortName } from "./naming";
 import { attitudeOf } from "./relationships";
 import { voiceInDark } from "./light";
@@ -36,8 +37,8 @@ export function actionView(s: AreaState, me: Entity, now: number): ActionView {
     id: e.id, name: voiceInDark(s, me, e, now) ?? shortName(s, me, e, now), hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
     hostile: e.attrs?.target === me.id || (e.npc ? attitudeOf(e, me) === "hostile" : !!me.player?.recentAttackers?.some(a => a.id === e.id && a.area === s.area.id)),
     friendly: !!e.npc && e.attrs?.target !== me.id && (attitudeOf(e, me) === "friendly"
-      // Ordinary folk and farm animals minding their own business don't call for a fight bar.
-      || ["trader", "survivor", "livestock"].includes(e.npc.role ?? "") && attitudeOf(e, me) === "neutral"),
+      // Ordinary folk, farm animals and a faction's own soldiers on duty don't call for a fight bar.
+      || (["trader", "survivor", "livestock"].includes(e.npc.role ?? "") || !!factionOf(e)) && attitudeOf(e, me) === "neutral"),
   })).sort((a, b) => Number(b.hostile) - Number(a.hostile));
   const selected = me.player?.combatTarget;
   const repeat = me.player?.repeatAction;

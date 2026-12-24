@@ -7,7 +7,7 @@ import { ensureMind, setGoal, think } from "../src/engine/minds";
 import { practice, skillLevel, skillThreshold, skillXp } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
-import { beginConcealment, canSee, concealed, detect } from "../src/engine/stealth";
+import { beginConcealment, canSee, checkObservers, concealed, detect } from "../src/engine/stealth";
 import { hasStatus } from "../src/engine/statuses";
 import { panelView } from "../src/engine/ui";
 import type { AreaDef, Entity, Outcome, Skill } from "../src/engine/types";
@@ -240,6 +240,17 @@ describe("concealment and opposing senses", () => {
     expect(traveller.concealment!.area).toBe("road");
     expect(traveller.concealment!.observers[enemy.id]!.detected).toBe(false);
     expect(canSee(dest, enemy, traveller, NOW)).toBe(false);
+  });
+
+  it("says who noticed you in one line, however many they are", () => {
+    const { s, a } = setup();
+    for (let i = 0; i < 3; i++) s.spawn("raider", { area: s.area.id }, NOW);
+    beginConcealment(s, a, "hiding", NOW);
+    a.concealment!.observers = {};
+    a.concealment!.score = -50;
+    const out = new Out();
+    checkObservers(s, a, NOW, out);
+    expect(text(out).split("\n").filter((l) => /you\./.test(l))).toEqual([expect.stringMatching(/^[A-Z].* have noticed you\.$/)]);
   });
 
   it("scan and listen reveal concealed NPCs without free repeated training", () => {

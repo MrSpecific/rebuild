@@ -85,7 +85,8 @@ export function mountFriends(box, run, { write, leaving }) {
       const more = el("div", "frmore");
       more.append(button("Message", () => write(p.online ? `tell ${p.name} ` : `mail send ${p.name} hello: `)));
       if (!p.party) more.append(button("Invite to party", () => run(`party invite ${p.name}`)));
-      if (p.partyOnly) more.append(button("Add friend", () => run(`friend add ${p.name}`)));
+      if (p.partyOnly && view.asked.includes(p.name)) more.append(button("Cancel friend request", () => run(`friend cancel ${p.name}`)));
+      else if (p.partyOnly) more.append(button("Add friend", () => run(`friend add ${p.name}`)));
       else more.append(button(removing === p.name ? "Really remove?" : "Remove", () => {
         if (removing !== p.name) { removing = p.name; draw(true); return; }
         removing = open = null;
@@ -112,7 +113,7 @@ export function mountFriends(box, run, { write, leaving }) {
       list.append(row);
     }
     for (const p of view.people) list.append(person(p));
-    for (const n of view.asked) {
+    for (const n of view.asked.filter((n) => !view.people.some((p) => p.name === n))) {
       const row = el("div", "fr"), top = el("div", "frtop"), words = el("span", "frwords");
       words.append(el("b", "", n), el("small", "", "Asked"));
       top.append(words, button("Cancel", () => run(`friend cancel ${n}`)));
