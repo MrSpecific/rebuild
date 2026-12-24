@@ -1,6 +1,6 @@
 # NPC catalog
 
-The catalog adds 21 types of people and wildlife to the existing roster. Each
+The catalog adds 37 types of people and wildlife to the existing roster. Each
 has a regular world spawn, varied appearance and ambient actions, and an authored
 personality, moral code, threat response, and skill profile. People also have
 distinct dialogue, possessions, and faction affiliations.
@@ -17,12 +17,23 @@ accepted currency). These traders keep specialized stock through restocking.
 | Caravan cook | `barge_hall` | Meals, ingredients, coffee, water | Guards |
 | Traveling herbalist | `church` | Dressings, medicines, herbs, tea | Guards |
 | Radio tinker | `signal_box` | Radios, batteries, lights, electronic parts | Flees |
+| River outfitter | `marsh_jetty` | Fishing rods, hooks, line, traps, cord, water containers | Retaliates |
+| Seed keeper | `feed_store` | Four crop seeds, grain, shovels, canteens | Flees |
+| Toolsmith | `cv_mill_yard` | Hand tools, sharpening and repair supplies, hardware | Retaliates |
+| Traveling stationer | `camp_bunker` | Paper, markers, books, satchels, school bags | Flees |
 
 Specialists also offer [paid services](NPC-SERVICES.md): repairs, clothing padding,
 meal preparation, wound treatment, and battery recharging. Use `services` for a
 numbered, tappable menu with prices and payment choices. Field medics offer wound
 treatment as well. The radio tinker also participates in existing radio
 conversations on personal channel 1.
+The mill-yard toolsmith also repairs equipment through `services toolsmith`.
+Each new trader's regular location has just one trader, so `list` and `buy`
+remain unambiguous.
+
+The [everyday catalog](EVERYDAY-CATALOG.md) expands these shops with pantry
+foods, prepared meals, lighter clothing, specialized bags, and hand tools.
+Saved specialists gain their new wares without resetting depleted stock.
 
 ## Travelers and defenders
 
@@ -33,11 +44,17 @@ conversations on personal channel 1.
 | Traveling courier | `i_motel` | Fast, quiet traveler who escapes danger |
 | Displaced homesteader | `pump_yard` | Peaceful survivor who guards against attacks |
 | Scrap prospector | `siding` | Skilled salvager who fights back if threatened |
+| Bridge engineer | `old_bridge` | Surveys crossings; strong crafting and perception; carries a crowbar |
+| Schoolteacher | `school_gym` | Peaceful resident rebuilding a classroom beside the field medic |
+| Night watchkeeper | `bell_tower` | Strong hearing and perception; operates a GMRS radio on personal channel 1 |
+| Marsh guide | `reeds` | Skilled at survival, stealth, and reading the surroundings; roams and flees danger |
 
 They use the existing persistent relationship system. Gifts can improve their
 opinion; attacks create personal grudges. Memories distinguish individual players
 and NPCs and survive area transfers. Moral codes influence how they judge what
-they witness. The courier and prospector can roam using the existing mind system.
+they witness. The courier, prospector, and marsh guide can roam using the existing
+mind system. Guides and teachers offer conversation and local advice through the
+normal dialogue system; these roles do not add paid escorts or skill-training menus.
 
 ## Enemies
 
@@ -50,10 +67,21 @@ they witness. The courier and prospector can roam using the existing mind system
 | Depot looter | `rail_yard` | Lightly armed thief who runs from retaliation |
 | Chatty traveller | `main_street` | Pickpocket who never fights; see [THEFT.md](THEFT.md) |
 | Ash Circle preacher | `crypt` | Determined, ruthless melee enemy |
+| Rust Gang breaker | `cv_saw_hall` | Strong armored melee opponent stripping the mill; fights lethally |
+| Road marksman | `i_truck_wreck` | Rifle robber with four .30-30 rounds; flees retaliation |
+| Marsh ambusher | `drowned_mall` | Quick spear fighter with strong stealth and survival; retaliates |
+| Tunnel scavenger | `mall_service_alcove` | Lightly armed opportunist with sharp hearing; flees retaliation |
 
 Their equipment and bonus loot use the item catalog, including the new clothing,
 components, lights, traps, and weapon supplies. Equipment is carried as real items;
 combat and loot use the existing engine rules.
+
+The twelve new human types have authored personal histories, ambitions, and
+fears. Talk to them, then ask about their history or plans. Hostile people keep
+personal answers to themselves until you negotiate a truce; sensitive subjects
+still use the ordinary familiarity rules. Their identity, history, and memories
+survive saves and area transfers. Ambient chatter and generated voices retain
+the existing repetition limits.
 
 ## Wildlife
 
@@ -63,10 +91,14 @@ combat and loot use the existing engine rules.
 | Red fox | `water_tower` | Skittish, quiet prey with sharp hearing | 3 |
 | Raccoon | `school_roof` | Defensive scavenger; flees danger | 4 |
 | Elk | `fields` | Large, skittish prey with a dangerous kick | 2 |
+| Crow | `school_yard` | Daytime scavenger; flock alarms | 5 |
+| Gray squirrel | `ditch_orchard` | Skittish daytime forager | 5 |
+| Canada goose | `reeds` | Grazes by day; warns before defending its ground; flock alarms | 4 |
+| Great horned owl | `water_tower` | Hunts small wild prey at night; rests by day | 2 |
 
 Each spawner allows one living animal at a time, backed by its area's population.
 Hunting reduces that population; ordinary wildlife recovery replenishes it over
-time. Carcasses yield meat, hide, and bone. These species are not added to incidental
+time. Carcasses yield meat and species-appropriate hides, bones, or feathers. These species are not added to incidental
 visitor pools, so observing and shouting cannot bypass their population limits.
 
 The [wildlife behavior guide](WILDLIFE.md) describes species diets, activity
@@ -88,6 +120,8 @@ respawn keys retain their indices, and the new entries initialize when the area
 next advances. Appearance, skills, possessions, and relationships remain stored on
 NPC instances.
 
-Definitions and placements live in `src/engine/npc-expansion.ts`; incidental
+The original definitions and placements live in `src/engine/npc-expansion.ts`;
+the twelve additional human types live in `src/engine/npc-frontier.ts` and are
+registered by the same catalog. Incidental
 selection lives in `src/engine/npc-encounters.ts`. The catalog, appearance tables,
 world assembly, and observation/shouting actions register those definitions.

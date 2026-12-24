@@ -2,6 +2,7 @@
 // it can later move to JSON files or a world-builder tool without code changes.
 
 import { EXPEDITION_GEAR, EXPEDITION_STOCK, EXPEDITION_RECIPES } from "./expedition-gear";
+import { CANNED_ADDITIONS, EVERYDAY_ITEMS, EVERYDAY_MEALS, EVERYDAY_RECIPES, EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STOCK, PANTRY_ADDITIONS } from "./everyday-catalog";
 import type { Entity } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
@@ -50,7 +51,7 @@ export interface CookingRecipe {
 const npcStats = (hp: number, str = 10, agi = 10, end = 10, wits = 10) => ({ hp, maxHp: hp, str, agi, end, wits });
 
 /** Shelf-stable foods stocked by wandering traders and found in old stores. */
-export const PANTRY_FOODS = ["canned_food", "canned_soup", "canned_peaches", "canned_sardines", "crackers", "peanut_butter", "trail_mix", "dried_apples", "ration_pack"];
+export const PANTRY_FOODS = ["canned_food", "canned_soup", "canned_peaches", "canned_sardines", "crackers", "peanut_butter", "trail_mix", "dried_apples", "ration_pack", ...Object.keys(PANTRY_ADDITIONS)];
 
 export const TEMPLATES: Record<string, Template> = {
   // ---------- Items ----------
@@ -732,11 +733,19 @@ export const TEMPLATES: Record<string, Template> = {
   ...FIREARMS,
   ...AMMUNITION,
   ...EXPEDITION_GEAR,
+  ...EVERYDAY_ITEMS,
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
 };
 
+// New spawns get the same additions that economy.ts adds to saved merchants.
+for (const [id, wares] of Object.entries({ scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK })) {
+  const trader = TEMPLATES[id]!;
+  TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
+}
+
 export const RECIPES: Recipe[] = [
+  ...EVERYDAY_RECIPES,
   ...EXPEDITION_RECIPES,
   {
     id: "fish_hook", keywords: ["fish hook", "fish hooks", "hook", "hooks"], makes: "fish_hook", uses: ["wire"], tools: ["blade"],
@@ -845,6 +854,7 @@ export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "c
 
 /** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
+  ...EVERYDAY_MEALS,
   { id: "bean_stew", keywords: ["bean stew", "stew"], makes: "bean_stew", uses: ["canned_food", "potato", "water_bottle"], servings: 2,
     desc: "Simmer beans and diced potato into a thick stew." },
   { id: "fish_chowder", keywords: ["fish chowder", "chowder"], makes: "fish_chowder", uses: ["fish", "potato", "water_bottle"], servings: 2,
@@ -859,7 +869,7 @@ export const COOKING_RECIPES: CookingRecipe[] = [
 
 /** Things as good as what was asked for: a can of food is a can of food, whatever's in it. */
 const AS_GOOD: Record<string, string[]> = {
-  canned_food: ["canned_soup", "canned_peaches", "canned_sardines"],
+  canned_food: ["canned_soup", "canned_peaches", "canned_sardines", ...CANNED_ADDITIONS],
 };
 
 /** The item asked for, then anything that would do as well. */

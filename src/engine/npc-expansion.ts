@@ -1,6 +1,7 @@
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
 import type { Template } from "./content";
 import { DEFAULT_CONFIG } from "./config";
+import { FRONTIER_HOMES, FRONTIER_NPCS } from "./npc-frontier";
 import type { Skill, Spawner } from "./types";
 import type { VarietyTable } from "./variety";
 
@@ -177,6 +178,43 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "prey", temper: "passive", moralCode: "feral", threatResponse: "flee", skittish: true, personality: { bravery: 0.3, sociability: 0.2 }, attack: { damage: "1d8", verb: "kicks", styles: ["bash"] }, idle: ["turns one ear toward a distant sound", "strips leaves from a low branch", "stamps once and watches the treeline"] },
     attrs: { yields: { raw_meat: 7, hide: 3, bone: 3 }, weight: 230 },
   },
+  crow: {
+    kind: "npc", name: "a crow", keywords: ["crow", "crows", "black bird"],
+    desc: "A glossy black crow studies the ground, then you, as though comparing the chances of finding a meal.",
+    stats: stats(3, 3, 16, 6, 9), skills: skills({ perception: 5, hearing: 4 }),
+    npc: { role: "prey", temper: "passive", moralCode: "feral", threatResponse: "flee", skittish: true,
+      personality: { bravery: 0.15, sociability: 0.7 }, attack: { damage: "1d2", verb: "pecks", styles: ["stab"] },
+      idle: ["tilts its head to study a loose scrap", "hops twice and spreads its wings", "wipes its beak against the ground"] },
+    attrs: { yields: { raw_meat: 1, feather: 2 }, weight: 0.5 },
+  },
+  gray_squirrel: {
+    kind: "npc", name: "a gray squirrel", keywords: ["squirrel", "gray squirrel", "grey squirrel"],
+    desc: "A gray squirrel with a ragged, extravagant tail pauses over a half-dug cache. Its front paws are dusted with earth.",
+    stats: stats(2, 2, 18, 5, 5), skills: skills({ stealth: 5, athletics: 5, hearing: 4 }),
+    npc: { role: "prey", temper: "passive", moralCode: "feral", threatResponse: "flee", skittish: true,
+      personality: { bravery: 0.05 }, attack: { damage: "1d2", verb: "nips", styles: ["stab"] },
+      idle: ["flicks its tail and freezes", "tests the ground with its nose", "rubs its forepaws across its whiskers"] },
+    attrs: { yields: { raw_meat: 1, hide: 1 }, weight: 0.5 },
+  },
+  canada_goose: {
+    kind: "npc", name: "a Canada goose", keywords: ["goose", "geese", "canada goose"],
+    desc: "A broad brown goose with a black neck and white chin strap. It watches the path with the confidence of something that considers it private property.",
+    stats: stats(7, 7, 11, 9, 4), skills: skills({ perception: 3, hearing: 3 }),
+    npc: { role: "prey", temper: "defensive", moralCode: "feral", threatResponse: "retaliate", skittish: true,
+      personality: { bravery: 0.45, sociability: 0.8 }, attack: { damage: "1d3", verb: "buffets", styles: ["bash"] },
+      idle: ["pulls at a tuft of grass", "stretches one wing and folds it", "watches the path with its neck held high"] },
+    attrs: { yields: { raw_meat: 2, feather: 3 }, weight: 5 },
+  },
+  great_horned_owl: {
+    kind: "npc", name: "a great horned owl", keywords: ["owl", "great horned owl", "horned owl"],
+    desc: "A heavy mottled owl with raised ear tufts and yellow eyes. Even its smallest movement seems carefully measured.",
+    stats: stats(5, 6, 17, 7, 7), skills: skills({ hearing: 7, perception: 6, stealth: 6 }),
+    npc: { role: "predator", temper: "defensive", moralCode: "feral", threatResponse: "flee", skittish: true,
+      personality: { bravery: 0.2, sociability: 0.1 }, attack: { damage: "1d3", verb: "rakes with its talons", styles: ["slash"] },
+      idle: ["turns its head toward a distant rustle", "draws its feathers tight", "opens its yellow eyes and watches"] },
+    attrs: { yields: { raw_meat: 1, feather: 3 }, weight: 2 },
+  },
+  ...FRONTIER_NPCS,
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
@@ -202,6 +240,11 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   red_fox: { area: "water_tower", habitats: ["wild"], wildlife: 3 },
   raccoon: { area: "school_roof", habitats: ["ruins", "water"], wildlife: 4 },
   elk: { area: "fields", habitats: ["wild"], wildlife: 2 },
+  crow: { area: "school_yard", habitats: ["ruins", "wild"], wildlife: 5 },
+  gray_squirrel: { area: "ditch_orchard", habitats: ["wild"], wildlife: 5 },
+  canada_goose: { area: "reeds", habitats: ["water"], wildlife: 4 },
+  great_horned_owl: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 2 },
+  ...FRONTIER_HOMES,
 };
 
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */

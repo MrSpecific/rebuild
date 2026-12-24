@@ -180,6 +180,12 @@ export function voiceOf(npc: Entity): Voice {
 /** The generated history, as they'd tell it. Keys match the tables in dialog.ts (a test checks). */
 export const FIRST_PERSON: Record<string, string> = {
   // Who they were
+  "a postal carrier": "I carried the mail. After a while you know who needs a knock on the door instead of a letter through the slot.",
+  "a park ranger": "I was a park ranger. Mostly lost hikers and overflowing bins. I miss both.",
+  "a seamstress": "I made alterations. Wedding dresses, school uniforms. People used to apologize for bringing me torn things.",
+  "a water plant operator": "I worked at the water plant. Nobody thought about us when the taps worked. That meant we'd done our job.",
+  "a night janitor": "I cleaned buildings at night. I knew which doors stuck and where everyone hid the spare keys.",
+  "a bicycle mechanic": "I fixed bicycles. People would bring in a wheel shaped like an egg and ask if they could ride it home.",
   "a bus driver": "I drove a bus. Same route, eleven years. I still know every stop.",
   "a nurse": "I was a nurse. Nights, mostly. You learn to stay calm when nobody else is.",
   "a schoolteacher": "I taught school. Fourth grade. I think about them, all those kids.",
@@ -201,6 +207,10 @@ export const FIRST_PERSON: Record<string, string> = {
   "a soldier who stopped taking orders": "I was a soldier. Then the orders got worse, and I stopped listening.",
   "nobody in particular": "Nobody. And nobody misses me. Keep it that way.",
   // What happened
+  "kept a neighborhood kitchen running through the shortages": "We kept a kitchen going for the block. Some days the soup was mostly water, but everybody got a bowl.",
+  "crossed the mountains with a broken bicycle": "I crossed the mountains pushing a bicycle. Broken chain. I couldn't bear to leave the bags behind.",
+  "spent a winter keeping watch at a makeshift clinic": "I kept watch at a clinic one winter. No training, just a chair by the door and a kettle I kept boiling.",
+  "lost their home to the spring floods": "The spring floods took my house. I watched the porch go past with my chair still on it.",
   "lost their family in the first winter": "I had a family. The first winter took them, one after another. I don't know why it left me.",
   "walked out of a burning city with nothing": "I walked out of the city while it burned. I had one shoe and somebody else's coat.",
   "spent two years alone in a cabin": "I spent two years alone in a cabin. I talked to the stove. Some days it answered.",
@@ -208,6 +218,10 @@ export const FIRST_PERSON: Record<string, string> = {
   "buried their partner by the river": "I buried my partner by the river. I go and sit there, when it's safe to.",
   "has never talked about the first year": "The first year? No. Nobody who was there wants to hear it, and nobody who wasn't would believe it.",
   // What they want
+  "to plant an orchard": "I want to plant fruit trees. Something that takes longer than a season. I'd like a reason to stay.",
+  "to open a repair shop": "A repair shop. A dry bench, a door that locks, and enough tools to stop borrowing them.",
+  "to carry a letter to an old friend": "I've got a letter for an old friend. I don't even know if they're still there. I'd like to find out.",
+  "to teach someone their trade": "I'd like to teach someone what I know. Seems a waste to let a whole trade stop with me.",
   "a safe place to sleep": "One night where I don't sleep with my boots on. That's all.",
   "to find a sibling who went north": "My sister went north, the second spring. I'm going to find her. I just need to stop needing things first.",
   "enough scrap to buy a rifle": "A rifle. I'm tired of running from things a rifle would discourage.",
@@ -221,6 +235,10 @@ export const FIRST_PERSON: Record<string, string> = {
   "to get out before it gets them": "Out. Before this life gets me like it got the others. You didn't hear that.",
   "fuel, guns and a fast car": "Fuel, guns, a fast car. I'm a simple person.",
   // What they fear
+  "smoke on the horizon": "Smoke on the horizon. A cooking fire is one thing. That long dark line is another.",
+  "forgetting familiar faces": "I'm starting to forget faces. I remember the voices better. I wish I'd kept more photographs.",
+  "having to leave in a hurry": "Having to run again. I keep everything packed, even when people tell me it's safe.",
+  "bridges that creak": "A bridge that creaks underfoot. I know wood makes noise. My knees don't care what I know.",
   "dogs": "Dogs. They remember when we fed them.",
   "the dark": "The dark. I know, I know. But things do come out of it now.",
   "being alone": "Being alone. I talk to strangers, don't I? You worked that out already.",
@@ -237,6 +255,8 @@ export function firstPerson(text: string): string {
   const known = FIRST_PERSON[key] ?? FIRST_PERSON[key.charAt(0).toLowerCase() + key.slice(1)]
     ?? FIRST_PERSON[/^Was (.+) before the Collapse$/i.exec(key)?.[1] ?? ""];
   if (known) return known;
+  // Authored speech may mention other people. Do not turn their pronouns into the speaker's.
+  if (/^(?:I|we|my|our)\b/i.test(key)) return /[.!?]$/.test(key) ? key : `${key}.`;
   const turned = key.replace(/\btheir\b/g, "my").replace(/\bthemselves\b/g, "myself").replace(/\bthem\b/g, "me").replace(/^Has\b/, "Have");
   return `${/^[A-Z]?[a-z]*(ed|ent|ept|ost|as|ook|ade|an)\b/.test(turned) ? `I ${turned.charAt(0).toLowerCase()}${turned.slice(1)}` : turned.charAt(0).toUpperCase() + turned.slice(1)}.`;
 }

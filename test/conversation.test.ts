@@ -110,9 +110,34 @@ describe("talking to anyone", () => {
     expect(seen.size).toBeGreaterThan(2);
     for (const v of Object.values(VOICES)) for (const lines of Object.values(v)) expect(lines.length).toBeGreaterThan(0);
   });
+
+  it("makes every voice reachable and keeps it steady through mood changes and serialization", () => {
+    const { s } = setup();
+    const seen = new Set<string>();
+    for (const template of ["survivor", "scavenger", "raider", "caravan_guard", "field_medic"]) {
+      for (let i = 0; i < 80; i++) {
+        const npc = s.spawn(template, { area: s.area.id }, T0);
+        const voice = voiceId(npc); seen.add(voice);
+        const mind = ensureMind(s, npc, T0);
+        mind.mood = -90; mind.fear = 100; mind.hunger = 90;
+        npc.name = "a renamed traveller";
+        expect(voiceId(JSON.parse(JSON.stringify(npc)))).toBe(voice);
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(VOICES).sort());
+  });
 });
 
 describe("plain speech", () => {
+  it.each([
+    "I taught adults. They fell asleep over their notebooks.",
+    "I'm keeping their letters until someone comes for them.",
+    "We helped them carry their supplies.",
+    "My neighbors brought their children.",
+    "I still wonder where they went?",
+  ])("preserves already authored first-person speech: %s", line => {
+    expect(firstPerson(line)).toBe(line);
+  });
   it.each([
     ["who are you?", "who"], ["what's your name", "who"], ["where are you from?", "story"], ["do you need any help?", "need"],
     ["I'm looking for work", "need"], ["heard any news?", "news"], ["what are you selling?", "cmd:list"], ["I don't want any trouble", "passing"],

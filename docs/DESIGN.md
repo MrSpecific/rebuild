@@ -881,10 +881,19 @@ otherwise uses "the raider", or "the gaunt raider" when several are present. Pan
 ### Talking to anyone (src/engine/conversation.ts, src/engine/voices.ts)
 
 People without an authored tree get a conversation built from what's true about them: their history
-in the first person, one of five steady voices, what they need today (`bring` makes a real promise
+in the first person, one of ten steady voices, what they need today (`bring` makes a real promise
 in deals.ts), and news from their own memories, the area and the nearby map. Replies change as you
 talk. `Relationship.talk` keeps what they've told you and where they last sent you, so they notice
 repeats and ask how it went. Harder subjects wait until they know you.
+
+The generated voices are gruff, chatty, wary, dry, kind, practical, formal, hopeful,
+reflective, and restless. Role, morals, bravery, and a deterministic hash of the
+NPC's ID choose a fitting voice; changing mood, renaming, and reloads do not reroll
+it. Each voice supplies greetings, friendly welcomes, refusals, repeat answers,
+introductions, farewells, and thanks, plus matching guidance for the game master.
+Generated histories include twenty civilian occupations, ten experiences, twelve
+civilian ambitions, and twelve fears, with first-person versions for each. Saved
+backstories remain intact; new spawns draw from the expanded tables.
 
 Players can type instead of picking a number: `hear()` maps plain questions to a meaning
 (`MEANINGS`), an authored reply, or local knowledge. The rest goes to the game master with the last

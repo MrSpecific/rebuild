@@ -74,7 +74,8 @@ describe("the first trader", () => {
     run("list");
     const trader = s.here().find((e) => e.template === "scavenger")!;
     expect(trader.attrs!.sells).toEqual(STARTER_STOCK);
-    expect(STARTER_STOCK.length).toBeLessThan(45);
+    expect(STARTER_STOCK.length).toBeLessThan(60);
+    expect(new Set(STARTER_STOCK).size).toBe(STARTER_STOCK.length);
     for (const id of STARTER_STOCK) expect(TEMPLATES[id], id).toBeDefined();
     expect(run("buy plate carrier")).not.toContain("You buy");
     const far = setup("fish_market");

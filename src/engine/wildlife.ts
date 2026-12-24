@@ -18,11 +18,13 @@ import type { Direction, Entity } from "./types";
 
 interface Species {
   prints: string;
-  diet: "grazer" | "meat" | "mixed";
+  diet: "grazer" | "meat" | "mixed" | "fish";
   active: "day" | "night" | "twilight" | "any";
   herd?: boolean;
   territorial: number;
   warning: string;
+  forage?: string[];
+  rest?: string[];
 }
 /** Authored game behavior, rather than a biological simulation. */
 export const WILDLIFE: Record<string, Species> = {
@@ -36,6 +38,46 @@ export const WILDLIFE: Record<string, Species> = {
   raccoon: { prints: "small hand-shaped prints", diet: "mixed", active: "night", territorial: 0.1, warning: "hisses and draws itself up" },
   wild_boar: { prints: "broad hoofprints beside churned earth", diet: "mixed", active: "twilight", herd: true, territorial: 0.35, warning: "scrapes the ground and clacks its tusks" },
   rat_swarm: { prints: "tiny prints crossed by tail marks", diet: "mixed", active: "night", territorial: 0, warning: "squeals and scatters" },
+  beaver: {
+    prints: "webbed hind footprints with a broad tail drag", diet: "grazer", active: "twilight", territorial: 0, warning: "slaps its tail and backs away",
+    forage: ["turns a twig in its forepaws and strips the bark", "sniffs along the ground for a suitable branch", "gnaws steadily, pausing to listen"],
+    rest: ["curls up with its broad tail tucked close", "grooms its thick coat with both forepaws", "rests with its nose tucked into its fur"],
+  },
+  black_bear: {
+    prints: "broad five-toed prints with claw marks", diet: "mixed", active: "twilight", territorial: 0.2, warning: "huffs, lowers its head, and paws the ground",
+    forage: ["turns over a fallen branch with one heavy paw", "lifts its muzzle and tests the breeze", "noses through leaf litter, stopping at every new scent"],
+    rest: ["settles its heavy body into a sheltered hollow", "rests with one ear turned toward the approaches", "scratches its shoulder, then lies still"],
+  },
+  heron: {
+    prints: "long, widely spread bird toes", diet: "fish", active: "day", territorial: 0, warning: "spreads its wings and draws its head back",
+    forage: ["stands motionless, watching for a flicker of movement", "takes one deliberate step and waits", "tilts its long bill toward a small movement nearby"],
+    rest: ["folds its neck and settles on one leg", "works its bill carefully through its wing feathers", "rests with its head tucked back"],
+  },
+  pdx_otter: {
+    prints: "rounded webbed pawprints beside a belly slide", diet: "fish", active: "twilight", territorial: 0, warning: "snorts and retreats with its whiskers forward",
+    forage: ["sniffs the ground with twitching whiskers", "turns a small stone between its forepaws", "raises its head to watch, then resumes searching"],
+    rest: ["rolls onto its side and grooms its sleek coat", "rests nose to tail in a sheltered spot", "rubs its whiskered face with both paws"],
+  },
+  crow: {
+    prints: "three forward toes and a narrow rear claw", diet: "mixed", active: "day", herd: true, territorial: 0, warning: "raises its feathers and gives a harsh alarm call",
+    forage: ["flips a loose scrap with its beak and peers beneath it", "hops sideways to inspect something with one bright eye", "pins a morsel under one foot and picks at it"],
+    rest: ["tucks its beak into its shoulder feathers", "shuffles its feet and settles its wings", "watches quietly with its feathers fluffed"],
+  },
+  gray_squirrel: {
+    prints: "paired hind prints ahead of tiny forepaw marks", diet: "grazer", active: "day", territorial: 0, warning: "flicks its tail and chatters",
+    forage: ["digs briefly, sniffs the hollow, and pats it closed", "sits upright to nibble with both forepaws", "searches the ground with its tail curved over its back"],
+    rest: ["curls beneath its bushy tail", "rests in cover with one eye on the approaches", "grooms its face, then settles out of the way"],
+  },
+  canada_goose: {
+    prints: "broad three-toed webbed bird tracks", diet: "grazer", active: "day", herd: true, territorial: 0.15, warning: "stretches its neck, hisses, and spreads its wings",
+    forage: ["crops a patch of short grass, then looks up", "tugs at a tough stem with its bill", "takes a few waddling steps and searches for seeds"],
+    rest: ["tucks its black neck beneath one wing", "settles low with its feet hidden under its feathers", "rests with one eye open"],
+  },
+  great_horned_owl: {
+    prints: "deep talon punctures around small feather impressions", diet: "meat", active: "night", territorial: 0, warning: "snaps its bill and flares its wings",
+    forage: ["turns its head toward a faint rustle", "holds utterly still, eyes fixed on the ground", "shifts its talons and scans the shadows"],
+    rest: ["closes its eyes to narrow slits beneath raised ear tufts", "settles its mottled feathers and remains still", "preens a wing, then folds it tightly"],
+  },
 };
 export const WILDLIFE_RULES = { thinkMs: 8_000, warningMs: 10_000, feedingMinutes: 10, alertMinutes: 20, trackMinutes: 5, maxSigns: 24, signHours: 8 };
 export interface WildlifeSign { species: string; at: number; kind: "prints" | "feeding" | "leaving" | "arriving"; direction?: Direction }
@@ -87,15 +129,17 @@ export function recordWildlifeSign(s: AreaState, animal: Entity, now: number, ki
 
 const PLANTS = new Set(["grain", "potato", "baked_potato", "dried_apples"]);
 const MEAT = new Set(["raw_meat", "cooked_meat", "fish", "cooked_fish", "jerky", "egg"]);
+const FISH = new Set(["fish", "cooked_fish"]);
 /** Only accessible food: never packaged cans, medicine, drinks, bags, or someone else's inventory. */
 function edible(item: Entity, species: Species): boolean {
   return item.kind === "item" && !item.fixed && !item.container && !item.medicine && !item.food?.drink && portionCount(item) > 0
-    && (species.diet !== "meat" && PLANTS.has(item.template ?? "") || species.diet !== "grazer" && MEAT.has(item.template ?? ""));
+    && (species.diet === "fish" ? FISH.has(item.template ?? "")
+      : species.diet !== "meat" && PLANTS.has(item.template ?? "") || species.diet !== "grazer" && MEAT.has(item.template ?? ""));
 }
 function meal(s: AreaState, animal: Entity, species: Species, now: number): { item: Entity; carcass: boolean } | undefined {
   const food = [...s.here(), ...s.contents(animal.id)].find(i => edible(i, species));
   if (food) return { item: food, carcass: false };
-  if (species.diet === "grazer") return;
+  if (species.diet === "grazer" || species.diet === "fish") return;
   const corpse = s.here().find(i => i.attrs?.was && WILDLIFE[String(i.attrs.was)] && !i.fixed && i.decay
     && now - i.decay.startedAt < s.config.decay.corpseFreshHours * HOUR && Number((i.attrs.yields as Record<string, number> | undefined)?.raw_meat ?? 0) > 0);
   return corpse ? { item: corpse, carcass: true } : undefined;
@@ -194,14 +238,14 @@ export function wildlifeTurn(s: AreaState, animal: Entity, now: number, realNow:
   }
   // Hungry predators still hunt actual small prey, never owned livestock or invisible animals.
   if (active && profile.diet === "meat" && mind.hunger >= 60 && !s.area.safe) {
-    const prey = s.here().find(e => e.npc?.role === "prey" && !e.npc.owner && ready(e, now) && canSee(s, animal, e, now)
+    const prey = s.here().find(e => e.id !== animal.id && e.template !== animal.template && e.npc?.role === "prey" && !e.npc.owner && ready(e, now) && canSee(s, animal, e, now)
       && (e.stats?.maxHp ?? Infinity) <= (animal.stats?.maxHp ?? 1) && attitudeOf(animal, e) !== "friendly");
     if (prey) return out.merge(attack(s, animal, prey, now));
   }
-  const lines = active ? profile.diet === "grazer" && s.area.outdoor
+  const lines = active ? profile.forage ?? (profile.diet === "grazer" && s.area.outdoor
     ? ["grazes briefly, then lifts its head to listen", "nibbles at low growth while watching the approaches", "searches the ground for tender shoots"]
-    : ["tests the air for food", "investigates a scent along the ground", "pauses to listen before moving again"]
-    : ["settles in shelter, alert to nearby sounds", "rests in a quiet patch of cover", "stays still and watches the surroundings"];
+    : ["tests the air for food", "investigates a scent along the ground", "pauses to listen before moving again"])
+    : profile.rest ?? ["settles in shelter, alert to nearby sounds", "rests in a quiet patch of cover", "stays still and watches the surroundings"];
   state.activity = active ? "watching" : "resting";
   if (active && profile.diet === "grazer" && s.area.outdoor && mind.hunger > 40) {
     mind.hunger = Math.max(0, mind.hunger - 30); state.activity = "feeding";
@@ -219,7 +263,7 @@ export function wildlifeDetails(animal: Entity, now: number): string {
   if (!profile) return "";
   const state = animal.attrs?.wildlife as AnimalState | undefined;
   const activity = { any: "active throughout the day", day: "most active during daylight", night: "most active at night", twilight: "most active around dawn and dusk" }[profile.active];
-  return `Wildlife: ${activity}; ${profile.diet === "grazer" ? "eats loose plant food" : profile.diet === "meat" ? "eats loose meat or fish" : "eats loose plant food, meat, or fish"}.${profile.herd ? " Startles can spread through its herd." : ""}${state?.warning ? " It is warning someone away." : (state?.feedingUntil ?? 0) > now ? " It is occupied with feeding." : state?.activity === "resting" ? " It is resting in cover." : ""}`;
+  return `Wildlife: ${activity}; ${profile.diet === "grazer" ? "eats loose plant food" : profile.diet === "fish" ? "eats loose fish" : profile.diet === "meat" ? "eats loose meat or fish" : "eats loose plant food, meat, or fish"}.${profile.herd ? " Startles can spread through its herd." : ""}${state?.warning ? " It is warning someone away." : (state?.feedingUntil ?? 0) > now ? " It is occupied with feeding." : state?.activity === "resting" ? " It is resting in cover." : ""}`;
 }
 
 /** Tracking reads evidence without attacking, moving, revealing a hidden animal, or spawning replacements. */

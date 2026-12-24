@@ -10,7 +10,7 @@ suggests available specialists and eligible work.
 
 | Specialist | Service | Result |
 | --- | --- | --- |
-| Salvage mechanic | `service repair` | Restore damaged weapons, armor, or durable apparel to full durability |
+| Salvage mechanic or toolsmith | `service repair` | Restore damaged weapons, armor, or durable apparel to full durability |
 | Itinerant tailor | `service repair` | Repair damaged apparel and armor |
 | Itinerant tailor | `service reinforce` | Add padding: +1 insulation, plus +1 damage absorption on body armor, once per item |
 | Caravan cook | `service cook` | Prepare an existing multi-ingredient recipe using your ingredients and the cook's cooking skill |

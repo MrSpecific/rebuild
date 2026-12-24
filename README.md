@@ -263,6 +263,12 @@ a fire and checks the whole recipe before using anything; ingredients come from
 your inventory, worn bags, then loose supplies on the ground. `cook all` still
 cooks individual raw foods, leaving meal combinations for you to choose.
 
+The [everyday catalog](docs/EVERYDAY-CATALOG.md) adds eight pantry foods, six
+prepared meals, six clothing layers, three specialized bags, and three hand
+tools. Try `cook lentil potage`, `craft hand trowel`, or `wear forager satchel`.
+Six cooking and twelve crafting recipes make the additions usable with existing
+supplies; shops and search tables provide them throughout the world.
+
 The consumables catalog adds 58 drinks, brewing supplies, and medicines:
 
 | Kind | Examples |
@@ -588,10 +594,21 @@ fishing, and getaways.
 
 The [NPC catalog guide](docs/NPC-CATALOG.md) lists specialist traders, travelers,
 guards, enemies, and wildlife, with their locations and encounter behavior.
+New residents include a seed keeper at the Farm & Feed Store, a stationer in the
+Bunker, a river outfitter at Marsh Jetty, and a toolsmith in Cedar Vale Mill Yard.
+An engineer, teacher, watchkeeper, and marsh guide bring their own histories;
+four new adversaries occupy the saw hall, truck wreck, drowned mall, and service
+alcove. Try `talk seed keeper`, `ask teacher about history`, or
+`services toolsmith` when you meet them.
 Use `services` for [specialist work](docs/NPC-SERVICES.md): repairs, clothing
 padding, meal preparation, wound treatment, and battery recharging.
 The [wildlife guide](docs/WILDLIFE.md) covers tracking, food distractions,
 scavenging, territorial warnings, daily activity, and herd flight.
+Generated conversations now draw on ten voices and a broader set of personal
+histories. Look for crows in the School Yard, squirrels in Ditchside Orchard,
+geese in the Reeds, and an owl at the Foot of the Water Tower. All eighteen animal
+types have behavior profiles; `inspect` describes their habits and `track` reads
+their signs. Herons and otters take fish, while owls hunt small wild prey at night.
 The [environmental encounter guide](docs/ENVIRONMENTAL-ENCOUNTERS.md) covers
 repairable crossings, flooded passages, suspicious caches, and salvage choices.
 Start with `inspect footbridge` in the Overgrown Fields.

@@ -1,8 +1,15 @@
 # Wildlife behavior
 
-Rabbits, deer, elk, chickens, feral dogs, coyotes, foxes, raccoons, boars, and rats
-have species profiles for food, daily activity, tracks, and territorial behavior.
+All eighteen authored animal types have species profiles for food, daily activity,
+tracks, and territorial behavior. These include rabbits, deer, elk, chickens,
+feral dogs, coyotes, foxes, raccoons, boars, rats, beavers, black bears, herons,
+river otters, crows, gray squirrels, Canada geese, and great horned owls.
 They act during occupied-area ticks, with saved timers that survive reloads.
+
+Find crows in the School Yard, squirrels in Ditchside Orchard, geese in the Reeds,
+and an owl at the Foot of the Water Tower. Each new spawner allows one animal at
+a time and uses the existing population recovery rules. Existing Portland bears,
+beavers, herons, and otters gain their behavior profiles without a respawn.
 
 ## Watching and tracking
 
@@ -37,9 +44,10 @@ game minutes; another observer or a reload does not reset the timer.
 
 | Diet | Examples | Suitable loose food |
 | --- | --- | --- |
-| Plant food | Rabbits, deer, elk, chickens | Grain, potatoes, baked potatoes, dried apples |
-| Meat | Feral dogs, coyotes | Raw/cooked meat, fish, cooked fish, jerky, eggs |
-| Mixed | Foxes, raccoons, boars, rats | Both groups above |
+| Plant food | Rabbits, deer, elk, chickens, beavers, squirrels, geese | Grain, potatoes, baked potatoes, dried apples |
+| Meat | Feral dogs, coyotes, owls | Raw/cooked meat, fish, cooked fish, jerky, eggs |
+| Mixed | Foxes, raccoons, boars, rats, bears, crows | Both groups above |
+| Fish | Herons, river otters | Fish, cooked fish |
 
 These are authored game rules. Animals cannot open packaged cans, steal from
 player inventories or bags, or consume drinks and medicine through this system.
@@ -50,6 +58,9 @@ Meat-eating and mixed-diet animals can scavenge fresh animal carcasses. Each
 mouthful removes one unit from the carcass's remaining meat yield. Hides, bones,
 and belongings stay in place. Human corpses and spoiled carcasses are excluded.
 Hungry active predators can still hunt actual small prey, excluding owned animals.
+Owls hunt at night and leave larger animals alone. Fish-preferring animals do not
+hunt land animals or consume their carcasses. Foraging narration does not create
+fish, food items, or additional animals.
 
 Food can distract a territorial animal, but does not tame it or automatically
 improve its opinion. Feeding cannot erase a recent assault or replace an active
@@ -58,7 +69,7 @@ rules.
 
 ## Warnings, activity, and herd flight
 
-Dogs, coyotes, boars, elk, and raccoons may warn a visible stranger away. A warning
+Dogs, coyotes, boars, elk, raccoons, bears, and geese may warn a visible stranger away. A warning
 gives at least ten real seconds before a charge, and attacks still use the normal
 combat cooldown. Leaving, successfully hiding, or distracting the animal with
 suitable food can end the warning. Safe areas do not start territorial fights.
@@ -69,14 +80,16 @@ are more active around dawn and dusk. Inactive animals remain responsive, and
 injuring or provoking them still uses the ordinary combat rules. Owned animals
 and explicitly imposed NPC goals retain the existing mind system.
 
-Shouts can startle nearby animals. Deer, elk, chickens, and boars can spread that
-alarm through a same-species herd. Members flee through the same legal exit,
+Shouts can startle nearby animals. Deer, elk, chickens, boars, crows, and geese can
+spread that alarm through a same-species herd or flock. Members flee through the same legal exit,
 respecting closed routes and barricades; blocked animals remain present and
 show distress. Owned animals and animals friendly toward the shouter are excluded.
 Surviving skittish animals hit or struck by thrown items also use this escape
 system, leaving travel signs rather than silently disappearing.
 
-Ambient actions use the existing repetition limits. Wildlife does not feed or
+The eight expanded profiles have separate species-specific foraging and resting
+actions: beavers strip bark, otters groom their coats, herons wait motionless,
+and owls listen for rustling prey. Ambient actions use the existing repetition limits. Wildlife does not feed or
 make autonomous territorial decisions while nobody is online in the area.
 
 ## Implementation

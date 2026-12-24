@@ -6,6 +6,9 @@ import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { encounterPool } from "../src/engine/npc-encounters";
 import { NEW_NPCS, NPC_HOMES } from "../src/engine/npc-expansion";
+import { FRONTIER_NPCS } from "../src/engine/npc-frontier";
+import type { Backstory } from "../src/engine/dialog";
+import { balance } from "../src/engine/currencies";
 import { skillLevel } from "../src/engine/progression";
 import { prepareRadioOperators } from "../src/engine/radio-encounters";
 import { attitudeOf, onAssault, relationship } from "../src/engine/relationships";
@@ -58,13 +61,14 @@ describe("authored NPC expansion", () => {
     expect(trader.attrs!.sells).toEqual(wares);
   });
 
-  it.each(["itinerant_tailor", "camp_cook", "caravan_guard", "road_marauder"])("%s retains its personal response and memory after transfer", id => {
+  it.each(["itinerant_tailor", "camp_cook", "caravan_guard", "road_marauder", ...Object.keys(FRONTIER_NPCS)])("%s retains its personal response and memory after transfer", id => {
     const s = room(NPC_HOMES[id]!.area), npc = s.here().find(e => e.template === id)!;
     const me = newPlayer(s, "Ash", NOW);
     onAssault(s, npc, me, NOW);
     const memory = structuredClone(relationship(npc, me));
     const dest = room("fields"), loaded = dest.receive(JSON.parse(JSON.stringify(s.extract(npc.id))))!;
     expect(loaded.name).toBe(npc.name); expect(loaded.keywords).toEqual(npc.keywords);
+    expect(loaded.attrs!.backstory).toEqual(npc.attrs!.backstory);
     expect(relationship(loaded, me)).toEqual(memory);
     expect(attitudeOf(loaded, me)).toBe("hostile");
     expect(loaded.npc!.mind!.reaction).toMatchObject({ target: me.id, kind: NEW_NPCS[id]!.npc!.threatResponse });
@@ -113,6 +117,84 @@ describe("authored NPC expansion", () => {
   });
 });
 
+describe("workers, specialists, and frontier adversaries", () => {
+  it.each(Object.keys(FRONTIER_NPCS))("%s speaks from its authored history without needing the GM", id => {
+    const s = room(NPC_HOMES[id]!.area), npc = s.here().find(e => e.template === id)!;
+    const me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW);
+    const story = FRONTIER_NPCS[id]!.attrs!.backstory as Backstory;
+    expect(npc.attrs!.backstory).toEqual(story);
+    const talk = handle(s, me.id, `talk #${npc.id}`, { now: NOW, realNow: NOW });
+    expect(talk.host.some(h => h.type === "gm")).toBe(false);
+    const spoken = talk.messages.map(m => plain(m.text)).join("\n");
+    expect(npc.npc!.talk!.some(line => spoken.includes(line.replace(/^"|"$/g, "")))).toBe(true);
+    if (npc.npc!.temper === "aggressive") {
+      const refusal = handle(s, me.id, `ask #${npc.id} about history`, { now: NOW, realNow: NOW });
+      expect(refusal.messages.map(m => plain(m.text)).join("\n")).toContain("nothing to say");
+      me.stats!.wits = 18;
+      handle(s, me.id, "I'm only passing through", { now: NOW, realNow: NOW });
+      expect(relationship(npc, me)!.truceUntil).toBeGreaterThan(NOW);
+    }
+    const ask = handle(s, me.id, `ask #${npc.id} about history`, { now: NOW, realNow: NOW });
+    expect(ask.host.some(h => h.type === "gm")).toBe(false);
+    expect(ask.messages.map(m => plain(m.text)).join("\n")).toContain(story.past[0]);
+  });
+
+  it("keeps each new shop unambiguous and hostiles outside safe areas", () => {
+    for (const [id, template] of Object.entries(FRONTIER_NPCS)) {
+      const s = room(NPC_HOMES[id]!.area);
+      if (template.npc!.role === "trader") expect(s.here().filter(e => e.npc?.role === "trader"), id).toHaveLength(1);
+      if (template.npc!.temper === "aggressive") expect(s.area.safe, id).not.toBe(true);
+    }
+  });
+
+  it("lets the mill toolsmith repair worn equipment through a paid service", () => {
+    const s = room("cv_mill_yard"), me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW);
+    s.give(me, "dollars", NOW, 1000);
+    const pipe = s.give(me, "pipe", NOW); (pipe.attrs ??= {}).worn = 12;
+    const before = balance(s, me, "usd");
+    const result = handle(s, me.id, "service repair pipe at toolsmith with cash", { now: NOW, realNow: NOW });
+    expect(result.messages.map(m => plain(m.text)).join("\n")).toContain("completes the work");
+    expect(pipe.attrs!.worn).toBe(0); expect(balance(s, me, "usd")).toBeLessThan(before);
+  });
+
+  it("equips the road marksman with ammunition for the actual rifle", () => {
+    const s = room("i_truck_wreck"), npc = s.here().find(e => e.template === "road_marksman")!;
+    const gun = s.get(npc.equipment!.weapon!)!;
+    expect(gun.weapon!.ammo).toBe("ammo_3030");
+    expect(s.countOf(npc.id, gun.weapon!.ammo!)).toBe(4);
+  });
+
+  it("gives the watchkeeper one working radio that is not replaced if lost", () => {
+    const s = room("bell_tower"), npc = s.here().find(e => e.template === "night_watch")!;
+    prepareRadioOperators(s);
+    const radio = s.contents(npc.id).find(e => e.radio)!;
+    expect(radio.radio).toMatchObject({ on: true, channel: 1 });
+    s.remove(radio.id); prepareRadioOperators(s);
+    expect(s.contents(npc.id).some(e => e.radio)).toBe(false);
+  });
+
+  it.each([
+    ["old_bridge", ["feral_dog", "deer"], "bridge_engineer"],
+    ["school_gym", ["rat_swarm", "field_medic"], "schoolteacher"],
+    ["reeds", ["wild_boar", "rabbit", "deer", "canada_goose"], "marsh_guide"],
+    ["cv_mill_yard", ["scrap_prospector"], "toolsmith"],
+    ["cv_saw_hall", ["depot_looter"], "rust_breaker"],
+  ] as const)("adds residents to saved %s without resetting earlier spawners", (area, previous, added) => {
+    const s = new AreaState(structuredClone(getArea(area)!), withConfig(), scripted([20]));
+    expect(s.area.spawns!.slice(0, previous.length).map(sp => sp.template)).toEqual(previous);
+    const clocks = Object.fromEntries(previous.map((_, i) => [i, NOW]));
+    const populations = Object.fromEntries(previous.map((_, i) => [i, 0]));
+    s.loadMeta({ initialized: true, populations, spawnClock: clocks, wildlifeAt: NOW });
+    advanceWildlife(s, NOW); respawn(s, NOW, new Out());
+    for (let i = 0; i < previous.length; i++) {
+      expect(s.spawnClock[i]).toBe(NOW);
+      expect(s.populations[i]).toBe(0);
+    }
+    expect(s.here().some(e => e.template === added)).toBe(true);
+    expect(s.here().some(e => previous.some(id => e.template === id))).toBe(false);
+  });
+});
+
 describe("location-appropriate visitors", () => {
   function emptyRoom(id: string) {
     const s = room(id);
@@ -145,6 +227,20 @@ describe("location-appropriate visitors", () => {
     const pool = encounterPool(s, false);
     expect(pool).not.toContain("traveling_courier"); expect(pool).not.toContain("road_marauder");
     expect(pool.some(id => TEMPLATES[id]!.npc!.role === "trader")).toBe(false);
+  });
+
+  it("draws new specialists and threats from their habitats while keeping settlements safe", () => {
+    const water = emptyRoom("marsh_jetty"), road = emptyRoom("i_onramp"), workshop = emptyRoom("cv_mill_yard"), safe = emptyRoom("camp_bunker");
+    expect(encounterPool(water, false)).toEqual(expect.arrayContaining(["river_outfitter", "marsh_guide"]));
+    expect(encounterPool(water, true)).toContain("marsh_ambusher");
+    expect(encounterPool(road, true)).toContain("road_marksman");
+    expect(encounterPool(road, true)).not.toContain("marsh_ambusher");
+    expect(encounterPool(workshop, false)).toContain("toolsmith");
+    expect(encounterPool(safe, false)).toEqual(expect.arrayContaining(["stationer", "schoolteacher", "night_watch"]));
+    expect(encounterPool(safe, false).every(id => TEMPLATES[id]!.npc!.temper !== "aggressive")).toBe(true);
+    expect(encounterPool(safe, true)).toEqual([]);
+    safe.spawn("stationer", { area: safe.area.id }, NOW);
+    expect(encounterPool(safe, false).some(id => TEMPLATES[id]!.npc!.role === "trader")).toBe(false);
   });
 
   it("lets observing introduce a new visitor through the existing encounter limit", () => {

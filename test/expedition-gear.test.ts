@@ -130,7 +130,7 @@ describe("expedition clothing, armor and materials", () => {
     const finds = Object.values(FIND_TABLES).flatMap(t => [...t.easy, ...t.medium, ...t.hard]);
     const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
     trader.attrs = { sells: ["rope"], stock: { rope: 0, winter_parka: 0 }, stockAt: NOW,
-      pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true, usefulStockV1: true };
+      pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true, usefulStockV1: true, everydayStockV1: true };
     restock(s, trader, NOW); restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual(["rope", ...EXPEDITION_STOCK]);
     expect(trader.attrs.stock).toEqual({ rope: 0, winter_parka: 0 });

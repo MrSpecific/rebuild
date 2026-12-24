@@ -70,7 +70,7 @@ describe("real-world firearm catalog", () => {
     const { s, me, text } = setup();
     const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
     trader.attrs = { sells: ["rope", "glock_19"], stock: { rope: 0, glock_19: 1 }, stockAt: NOW,
-      pantryStockV1: true, refreshmentStockV1: true, expeditionStockV1: true, fieldStockV1: true, usefulStockV1: true };
+      pantryStockV1: true, refreshmentStockV1: true, expeditionStockV1: true, fieldStockV1: true, usefulStockV1: true, everydayStockV1: true };
     restock(s, trader, NOW); restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual([...new Set(["rope", "glock_19", ...FIREARM_STOCK])]);
     expect(trader.attrs.stock).toEqual({ rope: 0, glock_19: 1 });

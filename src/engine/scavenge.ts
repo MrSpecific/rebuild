@@ -17,6 +17,7 @@ import { spotCaches } from "./bases";
 import { gearBonus } from "./carry";
 import { HOUR } from "./config";
 import { CLOTHING, BODY_ARMOR, COMPONENTS } from "./expedition-gear";
+import { EVERYDAY_BAGS, EVERYDAY_CLOTHING, EVERYDAY_TOOLS, PANTRY_ADDITIONS } from "./everyday-catalog";
 import { TEMPLATES } from "./content";
 import { AMMO_IDS, FIREARM_IDS } from "./firearms";
 import { practice, skillBonus } from "./progression";
@@ -57,6 +58,15 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   knowledge: { easy: ["paper", "charcoal"], medium: ["marker"], hard: ["spray_paint"] },
   curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches", "firecrackers"], hard: ["harmonica", "lighter"] },
 };
+
+// Broader catalogs still use the existing tier pools and depletion budgets.
+FIND_TABLES.food!.easy.push(...Object.keys(PANTRY_ADDITIONS));
+FIND_TABLES.clothing!.medium.push(...Object.keys(EVERYDAY_CLOTHING));
+FIND_TABLES.general!.hard.push(...Object.keys(EVERYDAY_CLOTHING));
+FIND_TABLES.supplies!.medium.push(...Object.keys(EVERYDAY_BAGS));
+FIND_TABLES.tools!.medium.push(...Object.keys(EVERYDAY_TOOLS));
+FIND_TABLES.medical!.hard.push("medical_roll");
+FIND_TABLES.water!.hard.push("forager_satchel");
 
 /** Resources: what you get, and how hard each is to come by when you look for it. */
 export const RESOURCES: Record<string, { words: string[]; label: string; finds: { template: string; tier: Tier }[] }> = {

@@ -16,6 +16,7 @@ import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { varyLine } from "./narration";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
+import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
 import { FIELD_STOCK } from "./field-gear";
 import { USEFUL_STOCK } from "./useful-gear";
 import { FIREARM_STOCK } from "./firearms";
@@ -43,6 +44,7 @@ export const STARTER_STOCK = [
   "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
   "rope", "paracord", "fishing_line", "fish_hook", "firewood", "lighter", "sewing_kit", "led_flashlight", "battery_cells",
   "frs_radio", "radio_battery", "canteen", "purification_tablets", "tomato_seeds",
+  ...EVERYDAY_STARTER_STOCK.filter(id => !PANTRY_FOODS.includes(id)),
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -91,6 +93,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.usefulStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...USEFUL_STOCK])];
     attrs.usefulStockV1 = true;
+    s.touch(trader);
+  }
+  const everyday = trader.template === "scavenger" ? (s.area.starter ? EVERYDAY_STARTER_STOCK : EVERYDAY_STOCK)
+    : EVERYDAY_SPECIALIST_STOCK[trader.template ?? ""];
+  if (everyday && !attrs.everydayStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...everyday])];
+    attrs.everydayStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

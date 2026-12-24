@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { attack, makeCorpse } from "../src/engine/combat";
 import { pickerTargets, verbTargets } from "../src/engine/commands";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
+import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { ensureMind, moveNpc } from "../src/engine/minds";
@@ -9,7 +10,8 @@ import { skillThreshold } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Outcome } from "../src/engine/types";
-import { recordWildlifeSign, scatterWildlife, trackWildlife, wildlifeDetails, wildlifeSlots, wildlifeTurn, WILDLIFE_RULES } from "../src/engine/wildlife";
+import { recordWildlifeSign, scatterWildlife, trackWildlife, wildlifeDetails, wildlifeSlots, wildlifeTurn, WILDLIFE, WILDLIFE_RULES } from "../src/engine/wildlife";
+import "../src/world/world";
 
 const NOW = 1008 * HOUR + 6 * HOUR;
 const text = (o: Outcome) => o.messages.map(m => plain(m.text)).join("\n");
@@ -32,6 +34,41 @@ function reload(s: AreaState) {
 }
 
 describe("wildlife feeding", () => {
+  it.each(["heron", "pdx_otter"])("%s eats a real fish portion and ignores meat, plants, and carcasses", template => {
+    const { s, animal, turn } = setup(template);
+    const meat = s.spawn("raw_meat", { area: s.area.id }, NOW);
+    const plant = s.spawn("grain", { area: s.area.id }, NOW);
+    const deer = s.spawn("deer", { area: s.area.id }, NOW);
+    const corpse = makeCorpse(s, deer, NOW); s.remove(deer.id);
+    const yields = structuredClone(corpse.attrs!.yields);
+    animal.npc!.mind!.hunger = 70;
+    expect(blows(turn())).toEqual([]); expect(blows(turn(9000))).toEqual([]);
+    expect(s.get(meat.id)).toBe(meat); expect(s.get(plant.id)).toBe(plant);
+    expect(corpse.attrs!.yields).toEqual(yields);
+    const fish = s.spawn("fish", { area: s.area.id }, NOW, { item: { weight: 0.5, value: 3, qty: 2 } });
+    expect(text(turn(17_000))).toContain("catches the scent");
+    expect(text(turn(25_000))).toContain("eats a portion");
+    expect(fish.item!.qty).toBe(1);
+    expect(wildlifeDetails(animal, NOW)).toContain("eats loose fish");
+    const loaded = reload(s);
+    wildlifeTurn(loaded, loaded.get(animal.id)!, NOW, 40_000);
+    expect(loaded.get(fish.id)!.item!.qty).toBe(1);
+  });
+
+  it("lets a hungry owl hunt small wild prey at night, while sparing owned and larger animals", () => {
+    const { s, me, animal } = setup("great_horned_owl");
+    const night = NOW + 16 * HOUR;
+    animal.npc!.mind!.hunger = 80;
+    const owned = s.spawn("gray_squirrel", { area: s.area.id }, NOW); owned.npc!.owner = me.name;
+    const large = s.spawn("elk", { area: s.area.id }, NOW);
+    const prey = s.spawn("rabbit", { area: s.area.id }, NOW);
+    const ownedHp = owned.stats!.hp, largeHp = large.stats!.hp;
+    expect(blows(wildlifeTurn(s, animal, NOW + 6 * HOUR, 1000)!)).toEqual([]);
+    const result = wildlifeTurn(s, animal, night, 20_000)!;
+    expect(blows(result)).toHaveLength(1);
+    expect(blows(result)[0]!.target).toBe(prey.id);
+    expect(owned.stats!.hp).toBe(ownedHp); expect(large.stats!.hp).toBe(largeHp);
+  });
   it("connects dropped food to live ticks and later pickup checks", () => {
     const { s, me, run } = setup("red_fox");
     const food = s.give(me, "raw_meat", NOW);
@@ -105,6 +142,33 @@ describe("wildlife feeding", () => {
 });
 
 describe("territorial warnings and wildlife turns", () => {
+  it.each(["black_bear", "canada_goose"])("%s warns before attacking and respects safe areas", template => {
+    const { s, me, turn } = setup(template); s.rng = scripted([1]);
+    const hp = me.stats!.hp;
+    expect(text(turn())).toContain("warning you away");
+    expect(me.stats!.hp).toBe(hp);
+    expect(blows(turn(9000))).toEqual([]);
+    s.area.safe = true;
+    expect(blows(turn(17_000))).toEqual([]);
+    expect(blows(turn(25_000))).toEqual([]);
+    expect(me.stats!.hp).toBe(hp);
+  });
+
+  it.each([
+    ["beaver", 0, /twig|branch|gnaws/, /tail|coat|fur/],
+    ["heron", 6, /motionless|step|bill/, /leg|feathers|tucked/],
+    ["pdx_otter", 0, /whiskers|stone|searching/, /coat|tail|paws/],
+    ["crow", 6, /scrap|eye|morsel/, /feathers|wings/],
+    ["gray_squirrel", 6, /hollow|nibble|tail/, /tail|cover|grooms/],
+    ["great_horned_owl", 16, /rustle|eyes|talons/, /tufts|feathers|wing/],
+  ] as const)("%s has its own active and resting narration", (template, offset, active, resting) => {
+    const { s, animal } = setup(template);
+    const activeAt = NOW + offset * HOUR;
+    animal.npc!.mind!.updatedAt = activeAt;
+    expect(text(wildlifeTurn(s, animal, activeAt, 1000)!)).toMatch(active);
+    const restAt = activeAt + (offset === 16 ? 12 : 8) * HOUR;
+    expect(text(wildlifeTurn(s, animal, restAt, 100_000)!)).toMatch(resting);
+  });
   it("warns on a real tick, allows time to retreat, then respects normal attack cooldowns", () => {
     const { s, me, animal } = setup("feral_dog");
     s.rng = scripted([1]);
@@ -183,6 +247,32 @@ describe("territorial warnings and wildlife turns", () => {
 });
 
 describe("herd alarms and tracks", () => {
+  it("covers every authored animal with readable, persistent species signs", () => {
+    const animals = Object.entries(TEMPLATES).filter(([, t]) => ["prey", "predator", "livestock"].includes(t.npc?.role ?? ""));
+    for (const [template] of animals) {
+      expect(WILDLIFE[template], template).toBeDefined();
+      const { s, me, animal } = setup(template);
+      recordWildlifeSign(s, animal, NOW, "leaving", "north");
+      s.remove(animal.id);
+      const loaded = reload(s);
+      const result = trackWildlife(loaded, loaded.get(me.id)!, TEMPLATES[template]!.keywords[0]!, NOW + MINUTE);
+      expect(text(result), template).toContain(WILDLIFE[template]!.prints);
+      expect(blows(result)).toEqual([]);
+      expect(loaded.here().some(e => e.npc)).toBe(false);
+    }
+  });
+
+  it.each(["crow", "canada_goose"])("%s flock alarms respect ownership and closed exits", template => {
+    const { s, me, animal } = setup(template);
+    const other = s.spawn(template, { area: s.area.id }, NOW);
+    const owned = s.spawn(template, { area: s.area.id }, NOW); owned.npc!.owner = me.name;
+    s.area.exits[0]!.opensWhen = "gate=open";
+    expect(scatterWildlife(s, animal, NOW, 1000, me).transfers).toEqual([]);
+    delete s.area.exits[0]!.opensWhen;
+    const result = scatterWildlife(s, animal, NOW, 9000, me);
+    expect(result.transfers.map(t => t.entity).sort()).toEqual([animal.id, other.id].sort());
+    expect(result.transfers.every(t => t.to === "woods")).toBe(true);
+  });
   it("completes only species with readable signs, without mutating world state", () => {
     const { s, me, animal } = setup();
     recordWildlifeSign(s, animal, NOW);

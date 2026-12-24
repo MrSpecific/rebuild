@@ -40,7 +40,7 @@ describe("reputation: what witnesses see", () => {
   it("attacking someone harmless turns the onlookers against you, and gets talked about", () => {
     const s = area();
     const ana = player(s, "Ana");
-    const victim = npc(s, "survivor");
+    const victim = s.spawn("survivor", { area: s.area.id }, T0, { name: "Jo" });
     const onlooker = npc(s, "scavenger");
     const before = opinionOf(onlooker, ana, T0);
     onAssault(s, victim, ana, T0);

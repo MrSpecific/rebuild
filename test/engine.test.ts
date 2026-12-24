@@ -50,6 +50,8 @@ describe("perception and talk", () => {
 
   it("announces say to others in the area but not to the speaker", () => {
     const s = area("camp_bunker");
+    // This checks player chat routing; residents can independently answer greetings.
+    for (const e of s.here()) if (e.npc) s.remove(e.id);
     const a = player(s, "Ana");
     const b = player(s, "Ben");
     const o = handle(s, a.id, "say hello there", ctx());

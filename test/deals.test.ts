@@ -5,6 +5,7 @@ import { DEALS, dealsWith, makeDeal, templateFromWords } from "../src/engine/dea
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { applyGmEffects, gmContext } from "../src/engine/gm";
 import { plain } from "../src/engine/markup";
+import { commonName } from "../src/engine/naming";
 import { opinionOf } from "../src/engine/relationships";
 import { deedsOf } from "../src/engine/reputation";
 import { mulberry32 } from "../src/engine/rng";
@@ -47,7 +48,7 @@ describe("deals: promises in plain speech", () => {
     expect(run(`give firewood to ${npc.keywords[0]}`, T0 + 2 * HOUR)).toMatch(/You came through/);
     expect(dealsWith(npc, ana)).toEqual([]);
     expect(opinionOf(npc, ana, T0 + 2 * HOUR)).toBeGreaterThan(before);
-    expect(deedsOf(ana).map((d) => d.text)).toContain(`kept their word to ${npc.name}`);
+    expect(deedsOf(ana).map((d) => d.text)).toContain(`kept their word to ${commonName(npc)}`);
   });
 
   it("reminds you near the deadline and holds a grudge when you miss it", () => {

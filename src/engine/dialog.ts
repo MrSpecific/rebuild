@@ -403,12 +403,17 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
 // Generated backstories for everyone without an authored character
 
 export const ORIGINS = ["a bus driver", "a nurse", "a schoolteacher", "a line cook", "a roofer", "a bank teller", "a college student",
-  "a long-haul trucker", "a vet tech", "an electrician", "a preacher's kid", "a mall security guard", "a farmhand", "a librarian"];
+  "a long-haul trucker", "a vet tech", "an electrician", "a preacher's kid", "a mall security guard", "a farmhand", "a librarian",
+  "a postal carrier", "a park ranger", "a seamstress", "a water plant operator", "a night janitor", "a bicycle mechanic"];
 export const LOSSES = ["lost their family in the first winter", "walked out of a burning city with nothing", "spent two years alone in a cabin",
-  "was with a convoy that the Rust Gang took apart", "buried their partner by the river", "has never talked about the first year"];
+  "was with a convoy that the Rust Gang took apart", "buried their partner by the river", "has never talked about the first year",
+  "kept a neighborhood kitchen running through the shortages", "crossed the mountains with a broken bicycle",
+  "spent a winter keeping watch at a makeshift clinic", "lost their home to the spring floods"];
 export const WANTS = ["a safe place to sleep", "to find a sibling who went north", "enough scrap to buy a rifle", "to see the sea again",
-  "a real bed", "to rebuild a radio and hear another voice", "revenge on the Rust Gang", "to be left alone"];
-export const FEARS = ["dogs", "the dark", "being alone", "fever", "deep water", "the Rust Gang", "going hungry again", "strangers who smile too much"];
+  "a real bed", "to rebuild a radio and hear another voice", "revenge on the Rust Gang", "to be left alone",
+  "to plant an orchard", "to open a repair shop", "to carry a letter to an old friend", "to teach someone their trade"];
+export const FEARS = ["dogs", "the dark", "being alone", "fever", "deep water", "the Rust Gang", "going hungry again", "strangers who smile too much",
+  "smoke on the horizon", "forgetting familiar faces", "having to leave in a hurry", "bridges that creak"];
 export const RAIDER_ORIGINS = ["a debt collector", "a bouncer", "a prison guard", "a car thief", "a soldier who stopped taking orders", "nobody in particular"];
 export const RAIDER_WANTS = ["a bigger share", "to be the one giving orders", "to get out before it gets them", "fuel, guns and a fast car"];
 
