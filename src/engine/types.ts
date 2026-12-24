@@ -476,6 +476,8 @@ export interface NpcBrain {
   roams?: boolean;
   /** Per-NPC tweaks to its role's personality. */
   personality?: Partial<Personality>;
+  /** Optional taste in live music; otherwise derived from individual identity and sociability. */
+  musicTaste?: "enjoys" | "indifferent" | "quiet";
   /** Principles and preferred response to threats; old NPCs inherit role defaults. */
   moralCode?: MoralCode;
   threatResponse?: ThreatResponse;

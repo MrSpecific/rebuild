@@ -180,21 +180,49 @@ export const FEAR_TALK: Record<string, QA[]> = {
 
 /** What people do for a living now. Keys are templates; the first few only make sense in that trade. */
 export const TRADE_TALK: Record<string, QA[]> = {
+  reedbank_chandler: [
+    ["What do people forget to pack?", "Something to mend a small break. They remember the whole outfit and forget the cord that holds it together.", "Lamp oil. People buy a light for the first night and forget there may be a second.", "A way to carry what they catch. A creel leaves your hands free for the walk back."],
+    ["How do you choose what to stock?", "I write down requests I couldn't fill. After a few days you can see what's actually missing.", "I watch what comes back worn out. That tells me more than what looks good on the counter.", "Small things first. A missing hook or fitting can stop a whole day's work."],
+    ["What do you like about the quay?", "I get to see what people make with the things they buy. That was rare at the ferry stores.", "Someone usually knows where a delivery has got to. The difficult part is finding that person.", "The view changes while the work stays familiar. I like having both."],
+  ],
+  net_mender: [
+    ["What makes a repair last?", "Find where the strain comes from before covering the hole. Otherwise the new seam is just the next thing to tear.", "Leave enough sound material around the patch. A neat little repair isn't useful if the edges pull away.", "Check the neighboring stitches. Wear rarely stops exactly where the hole does."],
+    ["What do you enjoy making?", "A cap that fits properly. People stop adjusting it and forget it's there.", "A good shoulder strap. You can see the difference when someone lifts a full basket.", "Something with a plain, even seam. Not every job needs to be a rescue."],
+    ["Would you teach someone?", "I'd start with a scrap, not their only coat. It helps to have room for mistakes.", "If they have time to practice. Watching once is useful, but their hands need a turn.", "I'd ask them to explain what they repaired. It's how I find out what I forgot to teach."],
+  ],
+  river_cook: [
+    ["What goes into the meals here?", "Fish when we have it, dry peas and barley when we need to stretch a pot, and whatever greens came in that day.", "The chowder uses sweetcorn. The barley stew has watercress. Ask before ordering if there's something you don't eat.", "Mostly things that keep until the next delivery. Fresh ingredients get their turn as they arrive."],
+    ["What changed when you left the boats?", "Nothing slides off this counter. I still leave a hand beside a bowl without thinking.", "I can plan around a garden now. On the boat I planned around the next landing.", "The people eating here stay long enough to tell me what they liked. Sometimes at considerable length."],
+    ["Do you get tired of cooking?", "Of cooking, occasionally. Of cleaning the same pot, much more often.", "I like a meal someone else has made. I try very hard not to stand behind them while they make it.", "I take a walk when the shift ends. The kitchen feels smaller if I never leave it."],
+  ],
+  pump_keeper: [
+    ["What do you check first?", "What changed since it last worked. A new sound, a loose fitting, a repair somebody forgot to mention.", "The simple things, even if I've checked them before. Especially if someone says it can't be the simple things.", "The record of the last repair. Guessing is expensive when there are few spare parts."],
+    ["Why label everything?", "The next person may be tired, hurried, or unfamiliar with the station. A clear label saves them a guess.", "Because I don't remember as much as I think I do. The labels are partly for me.", "So a part can be returned to the right place without waiting for me to come back."],
+    ["What do you do when everything works?", "Finish the notes I put off while it was broken. Then I try to leave at a sensible hour.", "Show someone else what to watch for. I would like to take a day away without the station missing me.", "Sit outside for a while. It takes a few minutes to stop listening for a fault."],
+  ],
   orchard_keeper: [
     ["Which tree's your favorite?", "The crooked one at the end of the row. It fruits out of spite.", "The oldest. Half of it's dead, and the other half hasn't been told.", "Whichever one I've just stopped worrying about."],
     ["Do people steal the fruit?", "Birds do. People mostly ask, if you look like someone who can be asked.", "Some. I leave a low branch for them. It saves the high ones.", "Hungry isn't stealing. Selling it back to me, that was stealing."],
+    ["How do you keep track of the trees?", "Each row has numbers. I note what needs attention before I forget which tree I meant.", "I keep the old notes beside the new ones. One poor harvest doesn't tell the whole story.", "A notebook and a slow walk. Mostly the slow walk."],
+    ["What makes the work worthwhile?", "Seeing a tree we nearly gave up on carry fruit again.", "When someone comes back to tell me what they cooked. I spend so long looking at fruit that I forget where it goes.", "Teaching someone a row well enough that I can leave it in their care."],
   ],
   preserves_cook: [
-    ["What's the trick to a good jar?", "Boil it longer than you want to. Then listen for the lid. That little pop's the best sound I know.", "Clean hands, hot glass, and nobody talking to me.", "Don't open it. That's what goes wrong with most of them."],
+    ["What's the trick to a good jar?", "Use the kitchen's preserve recipe and keep the batch labeled. I don't improvise the important steps.", "Clear instructions, clean equipment, and enough time to follow the recipe properly.", "Knowing what's in it and when it was made. A nice label should tell you something useful."],
     ["Do you ever get sick of fruit?", "I dream about gravy.", "By autumn I can't look at a plum. By February I'd marry one.", "I'm sick of peeling. Eating, I can manage."],
+    ["How do you organize a busy kitchen?", "Give each person a clear job and somewhere to put the finished work. Otherwise everyone ends up carrying the same bowl.", "Leave time for washing up. People plan every part except the part that gets the kitchen ready for tomorrow.", "Keep the ingredient list with the batch. Nobody should have to guess what's in a meal."],
+    ["What do you miss from the school kitchen?", "Knowing roughly how many people would arrive. Though roughly did a lot of work in that sentence.", "The notes children left with their trays. Some were complaints, but they were wonderfully specific.", "Working with the same crew. We could tell who needed a hand without a whole conversation."],
   ],
   orchard_cooper: [
     ["How do you stop a barrel leaking?", "You don't. You fill it with water and let the wood think it over.", "Patience, and then a mallet.", "Make the next one better. The first one's for nails."],
     ["Is it hard to learn?", "A week to learn it, and ten years to stop swearing.", "The hands get it before you do. Then you've to stop explaining it to them.", "Not if you like being wrong by a hair, all day long."],
+    ["Do you still make furniture?", "When I can get the wood. A chair is a nice change from another container.", "Mostly repairs. People bring me a stool they won't part with and pretend it's just any stool.", "I keep the better offcuts for it. One day they'll become something instead of taking up a corner."],
+    ["How do you decide what to repair?", "Ask what the owner needs it to do. A sound working repair matters more than making it look new.", "Check the part beside the break. I don't want them coming back tomorrow with the same problem farther along.", "Some things are worth keeping for their fittings. I explain that before taking anything apart."],
   ],
   cellar_brewer: [
-    ["What's the worst batch you ever made?", "I labeled it vinegar and it sold out.", "It took the varnish off the bench. I've kept a little. For varnish.", "It went off in the night. Bottle by bottle. We all lay there on the floor and counted."],
-    ["How do you know when it's ready?", "It goes quiet. I've spent a lot of evenings with my ear on a crock.", "I write down a day, and then I don't believe it, and then I taste it.", "When people start finding reasons to come down here."],
+    ["What's the worst batch you ever made?", "I got the label wrong and had to set the whole batch aside. A very expensive reminder to check my notes.", "I used too much of the wrong fruit. Nobody asked me to repeat it, which was merciful.", "One I forgot to record properly. Even if it had been good, I couldn't have made it again."],
+    ["How do you know when it's ready?", "I check the batch status. A quiet room isn't a reliable clock.", "The batch record tells me when it's ready to collect. Waiting is part of the work.", "Each batch has its own time. Starting another doesn't hurry the first along."],
+    ["What goes in the batch book?", "Ingredients, starting time, and anything I changed. Memory becomes very confident when it's wrong.", "Enough that someone else can follow the work. A note only I understand isn't much help.", "The failures too. Especially those. I don't need to make the same mistake twice to fill a page."],
+    ["What did the laboratory teach you?", "Label things before setting them down. The bench will not remind you what was in your hand.", "Write what happened, not what you hoped would happen.", "Ask when you aren't sure. It's less embarrassing than explaining why you pretended to know."],
   ],
   survivor: [
     ["How do you get by out here?", "Little and often. Eat something, find something, hide from something. Then it's Tuesday again.", "I look where other people have already looked, only slower.", "I'm nice to people with fires. It's got me further than you'd think."],
@@ -270,6 +298,8 @@ export const TRADE_TALK: Record<string, QA[]> = {
     ["What's the oldest seed you have?", "A bean my great-grandmother carried in her hem. It's ugly, it's tough, and it comes up in anything. It's a family likeness.", "Squash, older than me. I plant one a year and hold my breath."],
     ["Why seeds?", "Because everybody was fighting over the cans, and nobody was looking at the packets.", "It's the only thing I know of that's worth more if you bury it."],
     ["Do you ever eat them?", "Once. The second winter. I ate a whole summer that never happened. I don't recommend it.", "I've thought about it. I've sat there with the jar in my lap. Then I've gone to bed."],
+    ["What else can I grow?", "I've added radish, turnip, leek, and kale seeds. Each has a harvest you can eat or cook.", "Leeks go into the barley soup, and the turnips work with dried peas. Ask the cook for the recipes.", "Kale and radishes give you two different things to do with a small planter. Choose something you'll enjoy using."],
+    ["Do you keep notes on the harvest?", "The planting, the tending, and what came back. Next season's advice ought to come from something I actually recorded.", "I ask people to tell me how their seeds did. A packet leaving the stall isn't the end of the story.", "I keep the labels with the notes. An excellent harvest of something unnamed is frustratingly hard to repeat."],
   ],
   toolsmith: [
     ["How do I look after a blade?", "Dry it. That's nearly all of it. Folks want a ceremony. Dry it.", "Little and often, same angle, and stop before you're proud of it."],

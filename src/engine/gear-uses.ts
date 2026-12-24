@@ -20,6 +20,7 @@ import { roofed } from "./shelter";
 import { fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
 import { feel, fleeThreat, onHurt } from "./minds";
 import { varyLine } from "./narration";
+import { playHarmonica } from "./music";
 import { consumePortions, portionCount } from "./portions";
 import { advanceLamp } from "./portable-gear";
 import { practice } from "./progression";
@@ -29,7 +30,7 @@ import { beginConcealment, canSee } from "./stealth";
 import { addStatus, hasStatus, removeStatus } from "./statuses";
 import { rangeBetween } from "./tactics";
 import type { Entity } from "./types";
-import { CROPS } from "./useful-gear";
+import { CROPS, CROP_DETAILS } from "./useful-gear";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
 
 export const GEAR = {
@@ -240,7 +241,8 @@ function describePlanter(s: AreaState, box: Entity, now: number): void {
     const plant = CROPS[c.seed]!.plant, f = c.grown / GEAR.growHours;
     const stage = f >= 1 ? `The ${plant} ${plant === "corn" || plant === "yarrow" ? "is" : "are"} ready to pick.` : f > 0.6 ? `The ${plant} ${plant === "corn" || plant === "yarrow" ? "is" : "are"} coming on well.`
       : f > 0.2 ? "Green shoots stand in a crooked row." : "The earth has been turned and patted down. Nothing shows yet.";
-    box.desc = `${base} ${stage}${f < 1 ? ((c.wateredUntil ?? 0) > now ? " The soil is dark and damp." : " The soil is dry.") : ""}`;
+    const detail = f > 0.2 ? CROP_DETAILS[c.seed]?.[f >= 1 ? "ripe" : f > 0.6 ? "growing" : "sprouting"] : undefined;
+    box.desc = `${base} ${stage}${detail ? ` ${detail}` : ""}${f < 1 ? ((c.wateredUntil ?? 0) > now ? " The soil is dark and damp." : " The soil is dry.") : ""}`;
   }
   s.touch(box);
 }
@@ -587,20 +589,7 @@ function play(t: Try): Out | undefined {
   const no = busy(t);
   if (no) return no;
   const { s, me, now } = t;
-  const out = say(t, varyLine(s, me, "gear:harmonica", ["You play something slow. The bad reed turns out to be the best part.", "You play a train song, with the train in it.", "You play the only hymn you know, and then you play it faster."]))
-    .room(varyLine(s, me, "gear:harmonica:room", [`${me.name} plays a slow tune on a harmonica.`, `${me.name} plays a harmonica, tapping time with one boot.`]), me.id);
-  const last = me.attrs?.playedAt as number | undefined;
-  if (last !== undefined && now - last < GEAR.tuneHours * HOUR) return did(t, out, "played the harmonica");
-  (me.attrs ??= {}).playedAt = now;
-  s.touch(me);
-  for (const e of s.here()) {
-    if (!isAlive(e) || !isAwake(e, now)) continue;
-    if (e.kind === "player" && e.player?.online) addStatus(s, e, "heartened", now, out);
-    else if (e.npc && !ANIMALS.includes(e.npc.role ?? "") && e.npc.temper !== "aggressive") {
-      feel(s, e, 8, `${me.name} played a tune`, now);
-      regard(s, e, me, `heard ${me.name} play the harmonica`, 3, now);
-    }
-  }
+  const out = playHarmonica(s, me, now, GEAR.tuneHours);
   return did(t, out, "played the harmonica");
 }
 

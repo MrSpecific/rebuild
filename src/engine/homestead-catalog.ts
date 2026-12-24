@@ -15,6 +15,10 @@ export const GARDEN_SEEDS: Record<string, Template> = {
   cabbage_seeds: seeds("cabbage", "Round brown seeds wrapped in a page from an old planting calendar."),
   pea_seeds: seeds("pea", "Wrinkled dried peas saved from the last good harvest. These are for planting."),
   squash_seeds: seeds("squash", "Broad pale seeds in a cloth pouch, sorted and dried by hand."),
+  radish_seeds: seeds("radish", "Small brown seeds in a creased envelope with a red root sketched beside the name."),
+  turnip_seeds: seeds("turnip", "Round seeds in a paper twist, labeled in the seed keeper's compact handwriting."),
+  leek_seeds: seeds("leek", "Angular black seeds tucked into a reused tea tin. A drawing of long leaves identifies the crop."),
+  kale_seeds: seeds("kale", "A seed-swap packet folded twice at the top, with a pressed leaf marking the variety."),
 };
 
 export const GARDEN_CROPS: Record<string, { template: string; plant: string; words: string[] }> = {
@@ -24,6 +28,10 @@ export const GARDEN_CROPS: Record<string, { template: string; plant: string; wor
   cabbage_seeds: { template: "cabbage", plant: "cabbages", words: ["cabbage", "cabbages"] },
   pea_seeds: { template: "garden_peas", plant: "peas", words: ["pea", "peas", "garden peas"] },
   squash_seeds: { template: "winter_squash", plant: "squashes", words: ["squash", "squashes", "winter squash"] },
+  radish_seeds: { template: "radish", plant: "radishes", words: ["radish", "radishes"] },
+  turnip_seeds: { template: "turnip", plant: "turnips", words: ["turnip", "turnips"] },
+  leek_seeds: { template: "leek", plant: "leeks", words: ["leek", "leeks"] },
+  kale_seeds: { template: "kale", plant: "kale leaves", words: ["kale", "kale leaves"] },
 };
 
 export const GARDEN_PRODUCE: Record<string, Template> = {
@@ -33,6 +41,10 @@ export const GARDEN_PRODUCE: Record<string, Template> = {
   cabbage: food("a small cabbage", ["cabbage", "cabbages"], "A tightly folded head of green leaves. The outermost leaf has a few honest holes.", 22, 12, 6, 0.65, 3),
   garden_peas: food("a handful of garden peas", ["garden peas", "peas", "fresh peas"], "Sweet green peas shelled into a folded leaf. A small reward for a patient gardener.", 20, 5, 7, 0.2, 3),
   winter_squash: food("a small winter squash", ["winter squash", "squash", "squashes"], "A small hard-skinned squash with dense orange flesh. Best stretched into a pot of something warm.", 24, 6, 8, 0.8, 4),
+  radish: food("a garden radish", ["radish", "radishes"], "A bright red root with a pale tip and a sharp, peppery bite. A few grains of soil cling beneath the leaves.", 10, 7, 3, 0.1, 2),
+  turnip: food("a small turnip", ["turnip", "turnips"], "A firm white root with a purple shoulder. The cut stem smells faintly of cabbage.", 18, 8, 6, 0.3, 3),
+  leek: food("a garden leek", ["leek", "leeks"], "Long blue-green leaves rise from a pale, tightly wrapped stem. Mild enough to soften into a pot of soup.", 14, 6, 4, 0.25, 3),
+  kale: food("a bunch of kale", ["kale", "kale leaves"], "Dark, crinkled leaves tied with a scrap of thread. Their sturdy stems hold up well in a stew.", 16, 8, 5, 0.2, 3),
 };
 
 export const GARDEN_DISHES: Record<string, Template> = {
@@ -42,6 +54,10 @@ export const GARDEN_DISHES: Record<string, Template> = {
   pea_grain_pilaf: food("a bowl of pea grain pilaf", ["pea grain pilaf", "pea pilaf"], "Tender grain dotted with green peas and small pieces of sweet onion.", 34, 16, 15, 0.5, 6),
   squash_lentil_stew: food("a bowl of squash lentil stew", ["squash lentil stew", "squash stew"], "Lentils and orange squash cooked down into a thick, filling stew.", 40, 20, 17, 0.65, 7),
   beet_carrot_hash: food("a serving of beet carrot hash", ["beet carrot hash", "root hash"], "Diced roots fried until their edges catch, with egg folded through at the end.", 34, 4, 16, 0.4, 6),
+  leek_barley_soup: food("a bowl of leek barley soup", ["leek barley soup"], "Soft leek and barley in a savory broth. The grains have taken up enough liquid to make a spoon stand briefly upright.", 34, 24, 14, 0.6, 6),
+  turnip_pea_stew: food("a bowl of turnip pea stew", ["turnip pea stew"], "Turnip pieces and yellow peas simmered into a thick stew, with sweet onion through the broth.", 38, 20, 16, 0.6, 6),
+  kale_bean_pot: food("a bowl of kale bean pot", ["kale bean pot"], "Beans and chopped kale in a tomato broth. The leaves still have a little bite to them.", 38, 20, 16, 0.6, 7),
+  skillet_radishes: food("a serving of skillet radishes", ["skillet radishes", "cooked radishes"], "Halved radishes browned with onion. Their sharpness has mellowed, leaving a little sweetness at the edges.", 26, 8, 11, 0.35, 5),
 };
 
 const cookware = (name: string, keywords: string[], desc: string, weight: number, value: number): Template => ({
@@ -89,6 +105,10 @@ export const GARDEN_MEALS: CookingRecipe[] = [
   { id: "pea_grain_pilaf", keywords: ["pea grain pilaf", "pea pilaf"], makes: "pea_grain_pilaf", uses: ["garden_peas", "grain", "onion", "water_bottle"], servings: 2, desc: "Simmer grain, peas, and chopped onion together." },
   { id: "squash_lentil_stew", keywords: ["squash lentil stew", "squash stew"], makes: "squash_lentil_stew", uses: ["winter_squash", "canned_lentils", "water_bottle"], servings: 2, desc: "Cook squash and lentils into a thick stew." },
   { id: "beet_carrot_hash", keywords: ["beet carrot hash", "root hash"], makes: "beet_carrot_hash", uses: ["beet", "carrot", "egg", "cooking_fat"], servings: 2, desc: "Fry diced roots and fold through an egg." },
+  { id: "leek_barley_soup", keywords: ["leek barley soup"], makes: "leek_barley_soup", uses: ["leek", "barley_grits", "onion", "water_bottle"], servings: 2, desc: "Soften leek and onion, then simmer with a portion of barley." },
+  { id: "turnip_pea_stew", keywords: ["turnip pea stew"], makes: "turnip_pea_stew", uses: ["turnip", "split_peas", "onion", "water_bottle"], servings: 2, desc: "Simmer turnip and a portion of dried peas with onion." },
+  { id: "kale_bean_pot", keywords: ["kale bean pot"], makes: "kale_bean_pot", uses: ["kale", "canned_food", "canned_tomatoes", "water_bottle"], servings: 2, desc: "Cook chopped kale with beans and tomatoes into a thick pot meal." },
+  { id: "skillet_radishes", keywords: ["skillet radishes", "cooked radishes"], makes: "skillet_radishes", uses: ["radish", "onion", "cooking_fat"], servings: 2, desc: "Brown halved radishes and onion in a little fat." },
 ];
 
 export const HOMESTEAD_RECIPES: Recipe[] = [

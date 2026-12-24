@@ -1,13 +1,14 @@
 # Gardening, camp equipment, and writing supplies
 
-This expansion adds 27 items, six cooking recipes, and seven crafting recipes
+This catalog contains 39 items, ten cooking recipes, and seven crafting recipes
 in `src/engine/homestead-catalog.ts`.
 
-## Six more crops
+## Ten more crops
 
-Carrots, beets, onions, cabbages, peas, and winter squash join tomatoes, corn,
-potatoes, and yarrow. Each new crop has its own seed packet and edible harvest.
-The seed keeper sells all ten seed varieties and the six new vegetables.
+Carrots, beets, onions, cabbages, peas, winter squash, radishes, turnips, leeks,
+and kale join tomatoes, corn, potatoes, and yarrow. Each added crop has its own
+seed packet and edible harvest. The seed keeper sells all fourteen seed varieties
+and the ten added vegetables.
 Outlying wandering traders also carry the additions; food searches can find the
 new seeds. Fresh vegetables come from growing or buying them.
 
@@ -18,13 +19,17 @@ An ordinary harvest yields three items, or five after tending twice. There is
 a 75% chance of recovering a seed packet for another planting. Crops retain
 their progress, tending, and ownership across saves.
 
+All fourteen crops have distinct descriptions for shoots, developing plants, and
+harvest-ready growth. Planters still state readiness and soil moisture separately.
+The growth times and yields are game rules, shared across crops.
+
 Seeds can be stored in a forager's satchel and planted directly from the worn
 bag. `put carrot seeds in forager satchel` stores them; `put carrot seeds in
 planter` plants them. An explicit planter target selects that bed.
 
 ## Meals from the garden
 
-All six meals require a fire and make two servings. `cook recipes` lists
+All ten meals require a fire and make two servings. `cook recipes` lists
 ingredients and missing supplies. The caravan cook sells the meals and can
 prepare them through the paid cooking service using ingredients you carry.
 
@@ -36,10 +41,15 @@ prepare them through the paid cooking service using ingredients you carry.
 | Pea grain pilaf | Garden peas, grain, onion, filtered water |
 | Squash lentil stew | Winter squash, canned lentils, filtered water |
 | Beet carrot hash | Beet, carrot, egg, cooking fat |
+| Leek barley soup | Leek, barley grits, onion, filtered water |
+| Turnip pea stew | Turnip, split peas, onion, filtered water |
+| Kale bean pot | Kale, canned beans, canned tomatoes, filtered water |
+| Skillet radishes | Radish, onion, cooking fat |
 
 Try `cook root vegetable stew` or `cook squash and lentils`. Ingredient-based
 commands still require the full recipe. Ambiguous ingredient lists ask you to
 choose a meal before consuming anything.
+Barley grits and split peas use one portion from their four-portion packets.
 
 ## Cookware and bedding
 
@@ -93,6 +103,7 @@ mess tin, kettle, and canvas sleep roll. Outlying wandering traders carry all
 new seeds, produce, and equipment. Starting wandering shops keep their current
 smaller selection.
 
-Saved merchants gain the new wares once (`homesteadStockV1`). Custom wares and
+Saved merchants gain the current wares once (`homesteadStockV2`), including shops
+that already received the first homestead expansion. Custom wares and
 stock counts remain intact, including sold-out items. Normal timed restocking
 continues to replenish them.

@@ -109,9 +109,10 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   }
   const homestead = trader.template === "scavenger" ? (s.area.starter ? [] : HOMESTEAD_STOCK)
     : HOMESTEAD_SPECIALIST_STOCK[trader.template ?? ""];
-  if (homestead && !attrs.homesteadStockV1) {
+  if (homestead && !attrs.homesteadStockV2) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...homestead])];
     attrs.homesteadStockV1 = true;
+    attrs.homesteadStockV2 = true;
     s.touch(trader);
   }
   const apothecary = trader.template === "scavenger" ? (s.area.starter ? [] : APOTHECARY_STOCK)

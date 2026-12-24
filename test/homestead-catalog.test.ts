@@ -9,6 +9,7 @@ import { scripted } from "../src/engine/rng";
 import { FIND_TABLES } from "../src/engine/scavenge";
 import { advanceEntity } from "../src/engine/sim";
 import { AreaState, Out } from "../src/engine/state";
+import { CROPS, CROP_DETAILS } from "../src/engine/useful-gear";
 import { getArea } from "../src/world/world";
 
 const NOW = 1008 * HOUR + 12 * HOUR;
@@ -41,6 +42,24 @@ function setup() {
 }
 
 describe("garden crops", () => {
+  it.each(Object.keys(CROPS))("describes %s at each growth stage and retains the description through a save", seed => {
+    const g = setup(), box = g.s.spawn("planter", { area: g.s.area.id }, NOW);
+    g.give(seed); g.run(`plant ${TEMPLATES[seed]!.keywords[0]}`);
+    expect(box.desc).toContain("Nothing shows yet");
+    g.wait(14);
+    expect(box.desc).toContain(CROP_DETAILS[seed]!.sprouting);
+    expect(box.desc).toContain("The soil is dry");
+    g.wait(24);
+    expect(box.desc).toContain(CROP_DETAILS[seed]!.growing);
+    g.reload();
+    expect(g.s.get(box.id)!.desc).toContain(CROP_DETAILS[seed]!.growing);
+    g.wait(22);
+    expect(g.s.get(box.id)!.desc).toContain(CROP_DETAILS[seed]!.ripe);
+    expect(g.s.get(box.id)!.desc).toContain("ready to pick");
+    g.run(`harvest ${CROPS[seed]!.words[0]}`);
+    expect(g.s.get(box.id)!.desc).toContain("Nothing's planted");
+  });
+
   it("puts seeds into the specified planter while keeping storage commands separate", () => {
     const g = setup();
     const first = g.s.spawn("planter", { area: g.s.area.id }, NOW);
@@ -170,8 +189,9 @@ describe("homestead availability", () => {
       const ware = additions[0]!;
       trader.attrs = { ...trader.attrs, sells: ["rope", "book"], stock: { rope: 0, [ware]: 0 }, stockAt: NOW,
         pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true,
-        expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true };
+        expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true, homesteadStockV1: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true };
       restock(g.s, trader, NOW);
+      expect(trader.attrs.homesteadStockV2).toBe(true);
       expect(trader.attrs.sells).toEqual([...new Set(["rope", "book", ...additions])]);
       expect(trader.attrs.stock).toEqual({ rope: 0, [ware]: 0 });
       const before = JSON.stringify(trader.attrs);

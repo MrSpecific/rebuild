@@ -30,6 +30,80 @@ export const CROPS: Record<string, { template: string; plant: string; words: str
   yarrow_seeds: { template: "medicinal_herbs", plant: "yarrow", words: ["yarrow", "herbs"] },
 };
 
+/** Visible growth details; readiness and watering are described separately. */
+export const CROP_DETAILS: Record<string, { sprouting: string; growing: string; ripe: string }> = {
+  carrot_seeds: {
+    sprouting: "Fine green leaves rise on slender stems.",
+    growing: "Feathery tops spread above the soil, hiding the roots beneath.",
+    ripe: "Full leaf tops mark the rows, with orange shoulders showing at the soil line.",
+  },
+  beet_seeds: {
+    sprouting: "Small leaves stand on stems tinged with red.",
+    growing: "Broad leaves overlap above the darkening root crowns.",
+    ripe: "Rounded beet shoulders press up through the soil beneath the leaves.",
+  },
+  onion_seeds: {
+    sprouting: "Slender green shoots curve above the earth.",
+    growing: "Upright leaves crowd together as the bulbs swell beneath them.",
+    ripe: "The bulb tops are broad and firm, with dry tips on the outer leaves.",
+  },
+  cabbage_seeds: {
+    sprouting: "Small rounded leaves spread close to the soil.",
+    growing: "The larger outer leaves curl around compact centers.",
+    ripe: "Firm heads sit inside wide collars of outer leaves.",
+  },
+  pea_seeds: {
+    sprouting: "Pairs of small leaves open on delicate stems.",
+    growing: "Thin tendrils curl between the stems and leaves.",
+    ripe: "Filled green pods hang beneath the leaves.",
+  },
+  squash_seeds: {
+    sprouting: "Thick stems lift broad seed leaves above the soil.",
+    growing: "Large leaves spread outward, shading much of the bed.",
+    ripe: "Small, hard-skinned squashes rest beneath the sprawling leaves.",
+  },
+  radish_seeds: {
+    sprouting: "Pairs of rounded leaves stand just above the earth.",
+    growing: "Rough-edged leaves gather over brightening root crowns.",
+    ripe: "Red shoulders show beneath the leaf stalks at the soil line.",
+  },
+  turnip_seeds: {
+    sprouting: "Small green leaves open on short stems.",
+    growing: "Broad leaves spread outward while the roots thicken below.",
+    ripe: "Purple-topped roots push above the earth under their leafy crowns.",
+  },
+  leek_seeds: {
+    sprouting: "Narrow green blades stand in small upright groups.",
+    growing: "Long leaves fold around thickening pale stems.",
+    ripe: "Sturdy pale stems support fans of blue-green leaves.",
+  },
+  kale_seeds: {
+    sprouting: "Small leaves lift above the soil on wiry stems.",
+    growing: "The leaves broaden and develop crinkled edges.",
+    ripe: "Dark, deeply crinkled leaves spread from firm central stems.",
+  },
+  tomato_seeds: {
+    sprouting: "Small pointed leaves open above slender stems.",
+    growing: "Leafy stems branch around clusters of small green fruit.",
+    ripe: "Ripe tomatoes show through the leaves in bright clusters.",
+  },
+  corn_seeds: {
+    sprouting: "Folded green blades push upward through the soil.",
+    growing: "Long leaves spread from upright stalks.",
+    ripe: "Full ears sit against the stalks inside close green husks.",
+  },
+  potato_seeds: {
+    sprouting: "Stout shoots carry clusters of small leaves.",
+    growing: "Leafy stems spread over the bed, concealing the soil below.",
+    ripe: "The lower leaves are yellowing above the hidden crop of tubers.",
+  },
+  yarrow_seeds: {
+    sprouting: "Tiny divided leaves form low green tufts.",
+    growing: "Fine leaves spread around taller central stems.",
+    ripe: "Flat clusters of pale flowers rise above the fine foliage.",
+  },
+};
+
 export const USEFUL_GEAR: Record<string, Template> = {
   // ---------- Water ----------
   canteen: thing("a steel canteen", ["canteen", "flask"], "Dented steel in a canvas cover, with somebody's initials scratched out and somebody else's scratched in.", 1.8, 14, {
@@ -84,7 +158,7 @@ export const USEFUL_GEAR: Record<string, Template> = {
   road_flare: thing("a road flare", ["road flare", "flare"], "A waxed red stick with a striker cap.", 0.3, 9, tool(["signal"])),
 
   // ---------- Company ----------
-  harmonica: thing("a dented harmonica", ["harmonica", "mouth organ"], "In the key of C, apart from one reed, which is in a key of its own.", 0.1, 14, tool(["music"])),
+  harmonica: thing("a dented harmonica", ["harmonica", "mouth organ"], "A pocket harmonica in C, its metal cover worn smooth at the edges. One reed catches unless you ease your breath.", 0.1, 14, tool(["music"])),
 };
 
 /** Placed in the world, never carried or sold. */
