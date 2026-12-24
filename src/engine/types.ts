@@ -123,6 +123,8 @@ export interface RadioTransmission {
   rangeKm: number;
   weather?: WeatherReport;
   text: string;
+  /** Rooms of the places it names that the sender knows (hearsay.ts). */
+  places?: AreaId[];
 }
 
 export interface Coordinates {
@@ -701,7 +703,9 @@ export interface Transfer {
 export type HostRequest =
   | { type: "shout"; from: string; text: string; areas: AreaId[] }
   | { type: "radio"; transmission: RadioTransmission }
-  | { type: "tell"; from: string; to: string; text: string }
+  | { type: "tell"; from: string; to: string; text: string; /** Rooms of the places it names that the sender knows. */ places?: AreaId[] }
+  /** What they know of the world changed: send their map again. */
+  | { type: "map"; player: string }
   | { type: "mail"; action: "send"; from: string; to: string; subject: string; body: string }
   | { type: "mail"; action: "list" | "read" | "delete"; player: string; id?: number }
   | { type: "who"; player: string }

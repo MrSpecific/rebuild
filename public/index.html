@@ -184,33 +184,6 @@
   #term { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #side { width: 340px; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; overflow-y: auto; }
   #side h3 { margin: .6rem .8rem .3rem; font-size: .8rem; letter-spacing: .2em; color: var(--dim); font-weight: normal; }
-  #map { width: 100%; height: 320px; display: block; }
-  #map text { font-family: inherit; }
-  /* Map colours follow the theme. */
-  #map .m-edge { stroke: var(--dim); } #map .m-faint { stroke: var(--line); }
-  #map .m-dim { fill: var(--dim); }
-  #map .m-unknown { fill: var(--panel); stroke: var(--dim); }
-  #map .m-node { fill: var(--bg); stroke: var(--dim); } #map .m-safe { stroke: var(--c-safe); }
-  #map .m-here { fill: var(--accent); stroke: var(--accent); }
-  #map .m-text { fill: var(--fg); } #map .m-here-text { fill: var(--on-accent); }
-  #map .m-badge { fill: var(--c-dir); font-weight: bold; }
-  #map { cursor: grab; touch-action: none; } #map:active { cursor: grabbing; }
-  #map .m-edge-label { fill: var(--dim); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
-  #map .m-halo { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .6; }
-  #map .m-spotted { opacity: .6; } #map .m-spotted .m-node { stroke-dasharray: 3 3; }
-  #map .m-unknown { opacity: .55; } #map .m-q { opacity: .7; }
-  #map .m-go:focus-visible .m-node, #map .m-go:focus-visible .m-unknown { stroke: var(--accent); stroke-width: 3; }
-  .maptools { display: flex; gap: .3rem; align-items: center; padding: 0 .8rem .3rem; font-size: .8rem; color: var(--dim); flex-wrap: wrap; }
-  .maptools button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: inherit; padding: .1rem .5rem; cursor: pointer; }
-  .maptools button:hover, .maptools button:focus-visible { border-color: var(--accent); color: var(--accent); }
-  .maptools label { margin-left: auto; cursor: pointer; }
-  .map-place-menu { position: absolute; left: 8px; top: 8px; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--panel, #222); border: 1px solid var(--accent); border-radius: 6px; max-width: 220px; }
-  .map-place-menu button { min-height: 32px; }
-  #map .m-heading .m-node { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 2; }
-  #map .m-go { cursor: pointer; } #map .m-go:hover .m-node { stroke: var(--accent); stroke-width: 2; }
-  #map .m-rose-ring { fill: var(--panel); stroke: var(--line); }
-  #map .m-rose-needle { fill: var(--accent); }
-  #map .m-rose-n { fill: var(--accent); font-weight: bold; }
   #admin { padding: 0 .8rem .8rem; font-size: .85rem; }
   #admin .row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .4rem 0; }
   #admin button, #admin select, #admin input { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: inherit; padding: .25rem .5rem; }
@@ -240,7 +213,7 @@
   header #status { order: 10; flex-basis: 100%; row-gap: .25rem; }
   #inv .invhead .i { color: var(--c-item); margin-right: .15rem; }
   #inv .invitem.equipped .invname .i { color: var(--c-good); }
-  #inv .invacts button, .maptools button, #admin button { display: inline-flex; align-items: center; gap: .3rem; }
+  #inv .invacts button, #admin button { display: inline-flex; align-items: center; gap: .3rem; }
   #side h3 .i { margin-right: .35rem; }
   #side h3 .count { color: var(--fg); margin-left: .4rem; letter-spacing: 0; }
   #gate .region { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .6rem; align-items: start; }
@@ -281,13 +254,6 @@
   #boot { min-height: 60%; }
   #boot .lines { width: min(30rem, 90%); }
   #inv .empty { padding: .8rem .5rem; }
-  .mapwrap { position: relative; }
-  .mapwrap .empty { position: absolute; inset: 0; pointer-events: none; }
-  #map { transition: opacity .25s; }
-  .mapwrap.loading #map { opacity: .35; }
-  .mapwrap .moving { position: absolute; top: .4rem; right: .8rem; font-size: .8rem; color: var(--fg); background: var(--panel);
-    border: 1px solid var(--line); padding: .15rem .5rem; display: none; align-items: center; gap: .4rem; }
-  .mapwrap.loading .moving { display: inline-flex; }
   /* A command waiting on its answer: a spinner after the echo once it's taken a moment. */
   main .block.pending.slow .echo::after { content: ""; display: inline-block; width: .75em; height: .75em; margin-left: .6rem;
     border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -.1em; }
@@ -461,8 +427,7 @@
     main .t-opt { min-height: 44px; -webkit-tap-highlight-color: transparent; }
     main .t-opt:active:not(:disabled) { background: var(--line); }
     main .t-cmd, main .t-verb { display: inline-block; padding: .3rem 0; }
-    .maptools button, #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
-    .maptools label { min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
+    #admin button, #admin select, #admin input { min-height: 44px; padding: 0 .7rem; font-size: .9rem; }
     #picker button { min-height: 44px; padding: .6rem .9rem; }
     #side .phead { min-height: 44px; }
     #gate .region { min-height: 56px; }
@@ -516,9 +481,6 @@
     #side .pane.collapsed .pbody { display: block; }
     #side .pane.active .pbody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
     #inv { max-height: none; padding-top: .6rem; font-size: .9rem; }
-    #paneMap .maptools { padding-top: .5rem; }
-    #paneMap .mapwrap { flex: 1; min-height: 200px; }
-    #paneMap #map { height: 100%; }
     #adminBody { padding-top: .6rem; }
     /* What came of the last tap, since the text it's written in is behind the sheet. */
     #sheetNote:not([hidden]) { display: block; flex: none; max-height: 34%; overflow-y: auto; overscroll-behavior: contain; width: 100%; margin: 0; padding: .6rem .9rem; border: 0; border-top: 1px solid var(--accent);
@@ -566,6 +528,7 @@
   }
 </style>
 <link rel="stylesheet" href="/item-panels.css">
+<link rel="stylesheet" href="/map.css">
 </head>
 <body>
 <!-- Icon sprite: 24px line icons, drawn for this game. Use with <svg class="i"><use href="#i-name"/></svg>. -->
@@ -700,18 +663,7 @@
     <section class="pane" data-pane="map" id="paneMap">
       <h3><button type="button" class="phead" aria-expanded="true" aria-controls="mapBody"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-map"/></svg><span id="mapTitle">MAP</span></button></h3>
       <div class="pbody" id="mapBody">
-      <div class="maptools">
-        <button type="button" id="mapZoomIn" title="Zoom in" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
-        <button type="button" id="mapZoomOut" title="Zoom out" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
-        <button type="button" id="mapFit" title="Show everything"><svg class="i sm"><use href="#i-fit"/></svg>Fit</button>
-        <button type="button" id="mapCenter" title="Centre on where you are"><svg class="i sm"><use href="#i-locate"/></svg>Here</button>
-        <label title="Show ways you haven't explored yet"><input type="checkbox" id="mapUnknown" checked> unexplored</label>
-      </div>
-      <div class="mapwrap loading" id="mapWrap">
-        <svg id="map" role="img" aria-label="Map of areas you have visited. Drag to pan, scroll to zoom, click a place to head there."></svg>
-        <div class="empty" id="mapEmpty"><span class="spin" aria-hidden="true"></span><span>Drawing your map…</span></div>
-        <span class="moving" aria-hidden="true"><span class="spin"></span>Travelling…</span>
-      </div>
+      <div class="loading" id="mapWrap"></div>
       </div>
     </section>
     <section class="pane hidden" data-pane="admin" id="admin">
@@ -1019,211 +971,20 @@
     inventoryPanel?.update(p);
   }
 
-  const SVG = "http://www.w3.org/2000/svg";
   const SHORT = { north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw", up: "up", down: "dn", in: "in", out: "out" };
-  function el(name, attrs, text) {
-    const e = document.createElementNS(SVG, name);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
 
-  // The "easy" map: visited areas as boxes, exits as labelled lines, unexplored exits as "?".
-  // ---------- Map ----------
-  // Layout units come from the server (about one unit per exit). Here they become pixels, boxes
-  // are pushed apart until none overlap, and the view can be dragged, zoomed, fitted and centred.
-  const UX = 175, UY = 82;   // pixels per unit across and down (boxes are wide, so more across)
-  let lastMap = null;
-  let mapVB = null, mapFit = null, mapHere = null;
-  function setVB(vb) { mapVB = vb; $("map").setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
-  function separate(boxes) {
-    // Push overlapping boxes apart, a little at a time; the current area stays put.
-    for (let it = 0; it < 60; it++) {
-      let moved = false;
-      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-        const A = boxes[i], B = boxes[j];
-        const ox = (A.w + B.w) / 2 + 14 - Math.abs(A.x - B.x), oy = (A.h + B.h) / 2 + 14 - Math.abs(A.y - B.y);
-        if (ox <= 0 || oy <= 0) continue;
-        moved = true;
-        const horiz = ox < oy;
-        const d = (horiz ? ox : oy) / 2 + 1;
-        const sx = Math.sign(B.x - A.x) || 1, sy = Math.sign(B.y - A.y) || 1;
-        const wa = A.fixed ? 0 : B.fixed ? 2 : 1, wb = B.fixed ? 0 : A.fixed ? 2 : 1;
-        if (horiz) { A.x -= sx * d * wa; B.x += sx * d * wb; } else { A.y -= sy * d * wa; B.y += sy * d * wb; }
-      }
-      if (!moved) break;
-    }
-  }
-  function drawMap(view) {
-    const svg = $("map");
-    svg.textContent = "";
-    $("mapTitle").textContent = `MAP · ${view.zoneName.toUpperCase()}`;
-    $("mapWrap").classList.remove("loading");
-    const empty = $("mapEmpty");
-    empty.classList.toggle("hidden", view.nodes.length > 0);
-    if (!view.nodes.length) {
-      empty.innerHTML = `${icon("map", "lg")}<span>Nothing mapped here yet.<br>Walk somewhere and it will appear.</span>`;
-      return;
-    }
-    const showUnknown = $("mapUnknown").checked;
-    const nodes = view.nodes.filter((n) => showUnknown || !(n.unknown || n.spotted)).map((n) => {
-      const base = n.name.length > 18 ? n.name.slice(0, 17) + "…" : n.name;
-      const label = n.unknown ? "?" : n.bookmark ? "★ " + base : base;
-      return { ...n, label, x: n.x * UX, y: n.y * UY, w: n.unknown ? 16 : Math.max(56, label.length * 6.6 + 16), h: n.unknown ? 16 : 24, fixed: n.current };
+  // The map draws itself (map.js); this hands it what the server sends.
+  let mapPanel, lastMap;
+  import("/map.js").then((mod) => {
+    mapPanel = mod.mountMap($("mapWrap"), {
+      run: send,
+      ask: (q) => { if (online()) ws.send(JSON.stringify(q)); },
+      others: () => (targets.players ?? []).map((t) => t.label),
+      beforeMove: () => { if (narrow.matches) sheet(false); },
+      titled: (name) => { $("mapTitle").textContent = `MAP · ${name.toUpperCase()}`; },
     });
-    separate(nodes);
-    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
-    const edges = el("g", {}), labels = el("g", {}), boxes = el("g", {});
-    svg.append(edges, labels, boxes);
-    // Where a line from a box's centre leaves its edge, so labels sit outside boxes.
-    const exitPoint = (n, tx, ty) => {
-      const dx = tx - n.x, dy = ty - n.y;
-      const k = Math.min(Math.abs((n.w / 2 + 4) / (dx || 1e-9)), Math.abs((n.h / 2 + 4) / (dy || 1e-9)));
-      return { x: n.x + dx * Math.min(k, 1), y: n.y + dy * Math.min(k, 1) };
-    };
-    for (const e of view.edges) {
-      const a = at[e.from], b = at[e.to];
-      if (!a || !b) continue;
-      edges.appendChild(el("line", {
-        x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: b.unknown || a.unknown || b.spotted || a.spotted ? "m-edge m-faint" : "m-edge",
-        "stroke-width": 2, "stroke-dasharray": e.locked ? "6 4" : "none",
-      }));
-      // Direction label: just outside the 'from' box, nudged off the line.
-      const p = exitPoint(a, b.x, b.y);
-      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const px = p.x + ((b.x - a.x) / len) * 12 + (-(b.y - a.y) / len) * 9;
-      const py = p.y + ((b.y - a.y) / len) * 12 + ((b.x - a.x) / len) * 9 + 3;
-      labels.appendChild(el("text", { x: px, y: py, class: "m-edge-label", "font-size": 10, "text-anchor": "middle" }, SHORT[e.dir] + (e.locked ? " 🔒" : "")));
-    }
-    for (const n of nodes) {
-      const g = el("g", { tabindex: n.step ? 0 : -1, ...(n.spotted ? { class: "m-spotted" } : {}) });
-      if (n.unknown) {
-        g.appendChild(el("circle", { cx: n.x, cy: n.y, r: 7, class: "m-unknown", "stroke-dasharray": "2 2" }));
-        g.appendChild(el("text", { x: n.x, y: n.y + 3.5, class: "m-dim m-q", "font-size": 9, "text-anchor": "middle" }, "?"));
-        g.appendChild(el("title", {}, `Somewhere you haven't been${n.step ? ` (${n.steps} moves; first ${n.step})` : ""}`));
-      } else {
-        if (n.current) g.appendChild(el("rect", { x: n.x - n.w / 2 - 5, y: n.y - n.h / 2 - 5, width: n.w + 10, height: n.h + 10, rx: 7, class: "m-halo" }));
-        g.appendChild(el("rect", {
-          x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: 4,
-          class: n.current ? "m-node m-here" : n.safe ? "m-node m-safe" : "m-node",
-        }));
-        g.appendChild(el("text", { x: n.x, y: n.y + 4, class: n.current ? "m-text m-here-text" : "m-text", "font-size": 11, "text-anchor": "middle" }, n.label));
-        g.appendChild(el("title", {}, n.name + (n.current ? " (you are here)" : n.spotted ? " (seen from a distance)" : "") + (n.safe ? " · safe" : "") + (n.bookmark ? ` · bookmarked: ${n.bookmark}` : "") +
-          (n.step && !n.dir ? ` · ${n.steps} moves; first ${n.step}` : "")));
-      }
-      // Places next door get a direction badge (SW, UP, IN) above them.
-      if (n.dir) {
-        g.appendChild(el("text", { x: n.x, y: n.y - n.h / 2 - 5, class: "m-badge", "font-size": 10, "text-anchor": "middle" }, SHORT[n.dir].toUpperCase()));
-      }
-      // Clicking a place offers the move toward it, to navigate there (the next step is shown at
-      // every arrival) or to mark it with a label.
-      if (n.step || (!n.current && !n.unknown)) {
-        g.classList.add("m-go");
-        const go = () => mapPlaceMenu(n);
-        g.addEventListener("click", (ev) => { if (!mapDragged) go(); });
-        g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go(); });
-      }
-      if (view.heading && n.id === view.heading) g.classList.add("m-heading");
-      boxes.appendChild(g);
-    }
-    // Fit everything, keeping the zoom the player chose if they've zoomed.
-    const xs = nodes.flatMap((n) => [n.x - n.w / 2, n.x + n.w / 2]), ys = nodes.flatMap((n) => [n.y - n.h / 2 - 16, n.y + n.h / 2]);
-    const pad = 30;
-    mapFit = { x: Math.min(...xs) - pad - 50, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2 + 50, h: Math.max(...ys) - Math.min(...ys) + pad * 2 };
-    mapHere = at[view.current];
-    if (!mapVB || !mapZoomed) setVB(startView());
-    else if (mapHere) setVB({ ...mapVB, x: mapHere.x - mapVB.w / 2, y: mapHere.y - mapVB.h / 2 });
-    drawRose();
-  }
-  // Everything, if the labels can still be read at that size; otherwise the streets around you.
-  function startView() {
-    const { clientWidth: W, clientHeight: H } = $("map");
-    if (mapWhole || !mapHere || !W || !H || Math.min(W / mapFit.w, H / mapFit.h) >= MAP_READABLE) return { ...mapFit };
-    const w = W / MAP_READABLE, h = H / MAP_READABLE;
-    // Stay inside the map where it's smaller than the view, so there's no needless blank space.
-    const place = (here, size, from, len) => (len <= size ? from + (len - size) / 2 : Math.min(Math.max(here - size / 2, from), from + len - size));
-    return { x: place(mapHere.x, w, mapFit.x, mapFit.w), y: place(mapHere.y, h, mapFit.y, mapFit.h), w, h };
-  }
-  // The compass rose stays in the top-left corner of whatever is in view.
-  function drawRose() {
-    const svg = $("map");
-    svg.querySelector(".m-rose")?.remove();
-    if (!mapVB) return;
-    if (!svg.clientWidth) return; // hidden (folded panel or closed sheet): drawn again when shown
-    // The view box is letterboxed into the panel, so find the corner that's actually on screen.
-    const W = svg.clientWidth, H = svg.clientHeight || 1;
-    const sc = 1 / Math.min(W / mapVB.w, H / mapVB.h);
-    const x0 = mapVB.x - (W * sc - mapVB.w) / 2, y0 = mapVB.y - (H * sc - mapVB.h) / 2;
-    const cx = x0 + 30 * sc, cy = y0 + 26 * sc;
-    const rose = el("g", { class: "m-rose", transform: `translate(${cx} ${cy}) scale(${sc})` });
-    rose.appendChild(el("circle", { cx: 0, cy: 0, r: 14, class: "m-rose-ring" }));
-    rose.appendChild(el("path", { d: "M 0 -12 L 4 0 L 0 12 L -4 0 Z", class: "m-rose-needle" }));
-    for (const [t, dx, dy] of [["N", 0, -17], ["S", 0, 24], ["E", 21, 4], ["W", -21, 4]]) {
-      rose.appendChild(el("text", { x: dx, y: dy, class: t === "N" ? "m-rose-n" : "m-dim", "font-size": 9, "text-anchor": "middle" }, t));
-    }
-    rose.appendChild(el("title", {}, "North is up. Up, down, in and out are marked on the places."));
-    svg.appendChild(rose);
-  }
-  // Pan (drag) and zoom (wheel or buttons).
-  let mapZoomed = false, mapWhole = false, mapDragged = false, drag = null;
-  const MAP_READABLE = 0.9; // screen pixels per map unit below which 11-unit labels get too small
-  function zoomMap(f, cx, cy) {
-    if (!mapVB) return;
-    const w = Math.min(Math.max(mapVB.w * f, 200), (mapFit?.w ?? 1000) * 3), h = mapVB.h * (w / mapVB.w);
-    cx ??= mapVB.x + mapVB.w / 2; cy ??= mapVB.y + mapVB.h / 2;
-    setVB({ x: cx - (cx - mapVB.x) * (w / mapVB.w), y: cy - (cy - mapVB.y) * (h / mapVB.h), w, h });
-    mapZoomed = true; mapWhole = false;
-    drawRose();
-  }
-  (() => {
-    const svg = $("map");
-    const toMap = (ev) => {
-      const r = svg.getBoundingClientRect();
-      return { x: mapVB.x + ((ev.clientX - r.left) / r.width) * mapVB.w, y: mapVB.y + ((ev.clientY - r.top) / r.height) * mapVB.h };
-    };
-    svg.addEventListener("wheel", (ev) => { if (!mapVB) return; ev.preventDefault(); const p = toMap(ev); zoomMap(ev.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
-    // Two fingers on the map pinch to zoom.
-    const touches = new Map();
-    let pinch = null;
-    const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
-    svg.addEventListener("pointerdown", (ev) => {
-      if (!mapVB) return;
-      touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      if (touches.size === 2) {
-        const [a, b] = [...touches.values()];
-        pinch = { d: spread(), mid: toMap({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }) };
-        drag = null; mapDragged = true;
-        return;
-      }
-      drag = { x: ev.clientX, y: ev.clientY, vb: { ...mapVB } }; mapDragged = false;
-    });
-    const lift = (ev) => { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; };
-    window.addEventListener("pointerup", lift);
-    window.addEventListener("pointercancel", lift);
-    window.addEventListener("pointermove", (ev) => {
-      if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      if (pinch && touches.size === 2) {
-        const d = spread();
-        zoomMap(pinch.d / d, pinch.mid.x, pinch.mid.y);
-        pinch.d = d;
-        return;
-      }
-      if (!drag) return;
-      const r = svg.getBoundingClientRect();
-      const dx = ((ev.clientX - drag.x) / r.width) * drag.vb.w, dy = ((ev.clientY - drag.y) / r.height) * drag.vb.h;
-      if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4) { mapDragged = true; mapZoomed = true; }
-      if (mapDragged) { setVB({ ...drag.vb, x: drag.vb.x - dx, y: drag.vb.y - dy }); drawRose(); }
-    });
-    window.addEventListener("pointerup", () => { drag = null; setTimeout(() => { mapDragged = false; }, 0); });
-    // The panel was unfolded, or the sheet opened: only now is there a size to fit the view to.
-    new ResizeObserver(() => { if (mapFit && svg.clientWidth) { if (!mapZoomed) setVB(startView()); drawRose(); } }).observe(svg);
-    $("mapZoomIn").addEventListener("click", () => zoomMap(1 / 1.25));
-    $("mapZoomOut").addEventListener("click", () => zoomMap(1.25));
-    $("mapFit").addEventListener("click", () => { if (mapFit) { mapZoomed = false; mapWhole = true; setVB({ ...mapFit }); drawRose(); } });
-    $("mapCenter").addEventListener("click", () => { if (mapVB && mapHere) { mapZoomed = true; setVB({ ...mapVB, x: mapHere.x - mapVB.w / 2, y: mapHere.y - mapVB.h / 2 }); drawRose(); } });
-    $("mapUnknown").addEventListener("change", () => { if (lastMap) drawMap(lastMap); });
-  })();
-
+    if (lastMap) mapPanel.update(lastMap);
+  });
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
   let lootPicker, radioControls;
@@ -1446,7 +1207,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade, #mapWrap")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -1482,7 +1243,6 @@
       set(closed);
       folded[key] = closed;
       localStorage.setItem("rebuild.folded", JSON.stringify(folded));
-      if (!closed && key === "map" && lastMap) drawMap(lastMap);
     });
   });
   function showTab(name) {
@@ -1490,7 +1250,6 @@
     document.querySelectorAll("#side .pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === name));
     $("sheetNote").hidden = true;
     localStorage.setItem("rebuild.tab", name);
-    if (name === "map" && lastMap) requestAnimationFrame(() => drawMap(lastMap));
   }
   document.querySelectorAll("#side .tabs [data-tab]").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
   function sheet(open) {
@@ -1498,7 +1257,6 @@
     $("scrim").classList.toggle("hidden", !open || !narrow.matches);
     $("toggleSide").setAttribute("aria-expanded", String(open));
     if (!open) $("sheetNote").hidden = true;
-    if (open && lastMap) requestAnimationFrame(() => drawMap(lastMap));
   }
   $("toggleSide").addEventListener("click", () => sheet($("side").classList.contains("hidden")));
   $("closeSide").addEventListener("click", () => sheet(false));
@@ -1517,30 +1275,6 @@
     noteTimer = setTimeout(() => { box.hidden = true; }, 4000 + 40 * box.textContent.length); // long enough to read it
   }
   $("sheetNote").addEventListener("click", () => sheetNote(""));
-  // Fill the command line from a panel; on a phone, the sheet gets out of the way first.
-  // A small menu for a place picked on the map: navigate there, or mark it with a label.
-  function mapPlaceMenu(n) {
-    document.getElementById("mapPlaceMenu")?.remove();
-    const box = document.createElement("div");
-    box.id = "mapPlaceMenu";
-    box.className = "map-place-menu";
-    const title = document.createElement("strong");
-    title.textContent = n.unknown ? "Somewhere new" : n.name;
-    box.appendChild(title);
-    const add = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", () => { fn(); box.remove(); }); box.appendChild(b); };
-    if (n.step) add(n.dir ? `Go ${n.step}` : `Go ${n.step} (${n.steps} moves)`, () => { if (narrow.matches) sheet(false); send(n.step); });
-    if (!n.unknown) add("Navigate here", () => send(`navigate to ${n.id}`));
-    if (!n.unknown) add(n.bookmark ? "Rename mark" : "Mark it", () => {
-      const label = prompt(`Label for ${n.name}:`, n.bookmark || n.name);
-      if (label && label.trim()) send(`bookmark ${label.trim().slice(0, 40)} at ${n.id}`);
-    });
-    add("Close", () => {});
-    const host = document.getElementById("map")?.parentElement || document.body;
-    if (getComputedStyle(host).position === "static") host.style.position = "relative";
-    host.appendChild(box);
-  }
-
-
   // ---------- Trade window ----------
   // Drawn from status.trade: a trader's wares and yours, or a two-sided offer with another player (item-panels.js).
   function drawTrade(tv) {
@@ -1666,7 +1400,7 @@
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if ((m.type === "out" && m.reply) || m.type === "status" || m.type === "error" || m.type === "moved") settle();
-      if (m.type === "moved") { setConn("moving", "Travelling"); $("mapWrap").classList.add("loading"); disableOldWays(); }
+      if (m.type === "moved") { setConn("moving", "Travelling"); mapPanel?.loading(); disableOldWays(); }
       if (m.type === "out") {
         print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
         if (m.reply) { sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$2").trim()); }
@@ -1691,7 +1425,8 @@
       }
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
       else if (m.type === "error") print(m.text, "sys");
-      else if (m.type === "map") { lastMap = m.view; drawMap(m.view); }
+      else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
+      else if (m.type === "place") mapPanel?.describe(m.card);
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {
@@ -1707,7 +1442,7 @@
       // 4000 = moved to another area: reconnect at once, quietly.
       if (ev.code === 4000) {
         setConn("moving", "Travelling");
-        $("mapWrap").classList.add("loading");
+        mapPanel?.loading();
         setTimeout(connect, 0);
         return;
       }

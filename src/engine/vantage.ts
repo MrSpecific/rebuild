@@ -21,6 +21,8 @@ export const VANTAGE = {
   firstLook: 3,
   /** Far areas asked who's there; places named and quietly mapped per look; hours before looking again shows more. */
   ask: 10, people: 1300, name: 3, streets: 12, againHours: 6, maxSpotted: 600,
+  /** How many of the places seen we remember where they were seen from. */
+  maxFrom: 150,
   /** Hidden ways this hard or easier can be made out from above, this close. */
   hiddenDc: 15, hiddenM: 350, hiddenHeight: 4,
 };
@@ -154,6 +156,8 @@ export function lookAbroad(s: AreaState, me: Entity, now: number, up = 0): Out {
     const streets = fresh.filter((x) => !landmark(x.a) && x.a.exits.length > 2).slice(0, VANTAGE.streets);
     if (named.length + streets.length) {
       attrs.spotted = [...spottedAreas(me), ...[...named, ...streets].map((x) => x.a.id)].slice(-VANTAGE.maxSpotted);
+      const from = Object.entries({ ...(attrs.seenFrom as Record<string, string> | undefined), ...Object.fromEntries(named.map((x) => [x.a.id, s.area.id])) });
+      attrs.seenFrom = Object.fromEntries(from.filter(([id]) => !been.has(id) || spottedAreas(me).includes(id)).slice(-VANTAGE.maxFrom));
       mapped = true;
     }
     if (named.length) out.to(me.id, night ? "There are lights out there." : varyLine(s, me, "vantage:named", ["You start putting names to shapes.", "From up here, places you've only heard of have somewhere to be.", "You match the skyline to what you know."]));

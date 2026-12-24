@@ -1,6 +1,7 @@
 /** A playable radio prototype: shared channels, charge and deterministic endpoint signal loss. */
 import { groundWords } from "./ground";
 import { environmentOf } from "./environment";
+import { placesToTell, toldFromAfar } from "./hearsay";
 import { showMenu } from "./menus";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import { reveal } from "./stealth";
@@ -51,6 +52,7 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
     if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
     out.to(listener.id, `[${RADIO_BANDS[tx.band]} ${tx.channel}${link.quality === "scratchy" ? ", broken by static" : ""}] ${tx.from}: "${text}"`);
+    if (link.quality === "clear" && tx.places?.length) out.merge(toldFromAfar(s, listener, tx.places, tx.from));
   }
   return out;
 }
@@ -159,7 +161,7 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
   (me.attrs ??= {}).radioTransmitAt = realNow;
   if (me.conditions?.resting) delete me.conditions.resting;
   s.touch(me); s.touch(item); reveal(s, me);
-  const tx: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather && { ...s.weather }, text: message };
+  const tx: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather && { ...s.weather }, text: message, places: placesToTell(s, me, message) };
   out.to(me.id, `You transmit on ${RADIO_BANDS[r.band]} channel ${r.channel}: "${message}" (battery ${r.charge}%).`);
   out.room(`${me.name} speaks into a radio.`, me.id);
   out.merge(receiveRadio(s, tx, s.area, 0));

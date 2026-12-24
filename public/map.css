@@ -1,0 +1,70 @@
+/* The map panel (public/map.js). Colours on the map itself are in map.js; this is what sits over it. */
+#mapWrap { position: relative; height: 340px; overflow: hidden; background: var(--bg); }
+#mapWrap canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -2px; }
+#mapWrap canvas:active { cursor: grabbing; }
+#mapWrap canvas:focus-visible { outline: 2px solid var(--accent); }
+#mapWrap.big { position: fixed; inset: 2.5vh 2.5vw; height: auto; z-index: 30; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.5); }
+#mapWrap .map-top { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 6px; pointer-events: none; }
+#mapWrap .map-top > * { pointer-events: auto; }
+#mapWrap .map-grow { margin-left: auto; }
+#mapWrap .map-side { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+#mapWrap .map-btn { width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+#mapWrap .map-btn:hover, #mapWrap .map-btn:focus-visible { border-color: var(--accent); color: var(--accent); }
+#mapWrap .i.x { transform: rotate(45deg); }
+#mapWrap .map-region { min-width: 0; max-width: 70%; height: 34px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 0 .4rem; font: 600 .85rem system-ui, sans-serif; }
+
+#mapWrap .map-card { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line);
+  border-radius: 12px 12px 0 0; padding: .5rem .7rem .7rem; font-size: .85rem; line-height: 1.4; }
+#mapWrap .map-card[hidden], #mapWrap .map-list[hidden] { display: none; }
+#mapWrap .map-card header { display: flex; align-items: center; gap: .5rem; padding: 0; border: 0; background: none; flex-wrap: nowrap; }
+#mapWrap .map-card header strong { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.25; }
+#mapWrap .map-card header .map-btn { border-color: transparent; background: none; }
+#mapWrap .map-about { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+#mapWrap .map-card p { margin: 0 0 .35rem; }
+#mapWrap .map-card .what { color: var(--dim); }
+#mapWrap .map-rooms { display: flex; flex-wrap: wrap; gap: .3rem; margin: .1rem 0 .4rem; }
+#mapWrap .map-rooms button, #mapWrap .map-acts button, #mapWrap .map-kinds button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: inherit; padding: .3rem .6rem; cursor: pointer; }
+#mapWrap .map-rooms button { font-size: .8rem; padding: .2rem .5rem; text-align: left; }
+#mapWrap .map-acts { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .3rem; }
+#mapWrap .map-acts .main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: bold; }
+#mapWrap .map-rooms button:hover, #mapWrap .map-acts button:hover, #mapWrap .map-kinds button:hover { border-color: var(--accent); }
+
+#mapWrap .map-list { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--panel); }
+#mapWrap .map-find { display: flex; gap: .4rem; padding: 8px 8px .4rem; }
+#mapWrap .map-find input { flex: 1; min-width: 0; height: 34px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: .9rem; padding: 0 .6rem; }
+#mapWrap .map-kinds { display: flex; gap: .3rem; padding: 0 8px .4rem; overflow-x: auto; scrollbar-width: none; }
+#mapWrap .map-kinds button { flex: none; font-size: .78rem; padding: .2rem .55rem; border-radius: 1rem; }
+#mapWrap .map-kinds button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#mapWrap .map-rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+#mapWrap .map-rows button { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 46px; padding: .3rem .7rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); font: inherit; font-size: .88rem; text-align: left; cursor: pointer; }
+#mapWrap .map-rows button:hover, #mapWrap .map-rows button:focus-visible { background: var(--bg); }
+#mapWrap .map-rows span { flex: 1; min-width: 0; }
+#mapWrap .map-rows small { display: block; color: var(--dim); font-size: .76rem; }
+#mapWrap .map-rows i { flex: none; color: var(--dim); font-style: normal; font-size: .76rem; }
+#mapWrap .none { padding: 1rem; margin: 0; color: var(--dim); font-size: .85rem; }
+
+#mapWrap .mark { width: 24px; height: 24px; flex: none; }
+#mapWrap .mark circle { fill: var(--bg); stroke: var(--fg); stroke-width: 1.8; }
+#mapWrap .mark path { fill: none; stroke: var(--fg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#mapWrap .mark.seen circle, #mapWrap .mark.passed circle, #mapWrap .mark.heard circle { fill: none; stroke: var(--dim); stroke-width: 1.4; }
+#mapWrap .mark.seen path, #mapWrap .mark.passed path, #mapWrap .mark.heard path { stroke: var(--dim); }
+#mapWrap .mark.heard circle { stroke-dasharray: 3.2 3.2; }
+
+#mapWrap canvas { transition: opacity .25s; }
+#mapWrap.loading canvas { opacity: .45; }
+#mapWrap .map-wait { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; }
+#mapWrap.loading .map-wait { display: flex; }
+
+@media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
+  #mapWrap { flex: 1; height: auto; min-height: 200px; }
+  #mapWrap .map-grow { display: none; }
+}
+@media (pointer: coarse) {
+  #mapWrap .fine { display: none; } /* fingers pinch */
+  #mapWrap .map-btn, #mapWrap .map-region, #mapWrap .map-find input { height: 44px; }
+  #mapWrap .map-btn { width: 44px; }
+  #mapWrap .map-region, #mapWrap .map-find input { font-size: 16px; }
+  #mapWrap .map-acts button { min-height: 44px; }
+  #mapWrap .map-rooms button, #mapWrap .map-kinds button { min-height: 36px; }
+}

@@ -94,13 +94,26 @@ export function findBookmark(me: Entity, q: string): Bookmark | undefined {
     ?? list.find((b) => b.label.toLowerCase().includes(want));
 }
 
-/** Somewhere to head for by name: a bookmark first, else a place they've been. */
+/** Rooms that open off the ones a player has been in, by ways they could see: they've read the name on every exit. */
+export function passedRooms(me: Entity, find: (id: string) => AreaDef | undefined = lookupArea): string[] {
+  const been = new Set((me.attrs?.visited as string[] | undefined) ?? []), found = knownHidden(me);
+  const out = new Set<string>();
+  for (const id of been) for (const x of find(id)?.exits ?? []) if (!been.has(x.to) && (!x.hidden || found.has(`${id}:${x.dir}`))) out.add(x.to);
+  return [...out];
+}
+
+/** Rooms a player has been in, seen from up high, been told of or gone past, in that order. */
+function knownRooms(me: Entity): string[] {
+  return [...((me.attrs?.visited as string[] | undefined) ?? []), ...((me.attrs?.spotted as string[] | undefined) ?? []), ...Object.keys((me.attrs?.heard as Record<string, string> | undefined) ?? {}), ...passedRooms(me)];
+}
+
+/** Somewhere to head for by name: a bookmark first, else a place they know. */
 export function findPlace(me: Entity, q: string): Bookmark | undefined {
   const mark = findBookmark(me, q);
   if (mark) return mark;
   const want = q.trim().toLowerCase().replace(/^(to|the|my)\s+/, "").trim();
   if (want.length < 3) return undefined;
-  const rooms = [...((me.attrs?.visited as string[] | undefined) ?? []), ...((me.attrs?.spotted as string[] | undefined) ?? [])].flatMap((id) => lookupArea(id) ?? []);
+  const rooms = knownRooms(me).flatMap((id) => lookupArea(id) ?? []);
   const name = (r: AreaDef) => r.name.toLowerCase().replace(/^the /, "");
   const words = want.split(/\s+/);
   const room = rooms.find((r) => name(r) === want)
@@ -227,8 +240,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
   /** Mark a room you've been to, or one in the area you're in (picked on the map). */
   const saveAt = (s: AreaState, me: Entity, name: string, roomId: string): string => {
     const room = lookupArea(roomId);
-    const visited = ((me.attrs?.visited as string[] | undefined) ?? []).includes(roomId);
-    if (!room || (!visited && room.zone !== s.area.zone && roomId !== s.area.id)) return "You can only mark places you've been, or places on the map of the area you're in.";
+    if (!room || (!knownRooms(me).includes(roomId) && room.zone !== s.area.zone && roomId !== s.area.id)) return "You can only mark places on your map.";
     return saveRoom(s, me, name, room);
   };
 
@@ -314,13 +326,22 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     return move(s, me, args, ctx, verb);
   };
 
+  /** Bookmarks and headings are drawn on the map, so a change means sending it again. */
+  const drawn = (h: Handler): Handler => (s, me, args, ctx, verb) => {
+    const was = JSON.stringify([me.attrs?.bookmarks, me.attrs?.heading]);
+    const out = h(s, me, args, ctx, verb);
+    if (!out.transfers.length && JSON.stringify([me.attrs?.bookmarks, me.attrs?.heading]) !== was) out.host.push({ type: "map", player: me.name });
+    return out;
+  };
+  const marking = drawn(bookmark), forgetting = drawn(unbookmark), going = drawn(goto), heading = drawn(travel);
+
   return {
-    bookmark, mark: bookmark, bm: bookmark, remember: bookmark,
+    bookmark: marking, mark: marking, bm: marking, remember: marking,
     bookmarks, marks: bookmarks,
-    unbookmark, unmark: unbookmark, forget: unbookmark,
+    unbookmark: forgetting, unmark: forgetting, forget: forgetting,
     route, directions: route, way: route, path: route,
-    goto, headto: goto,
-    navigate: travel, nav: travel, heading: travel,
+    goto: going, headto: going,
+    navigate: heading, nav: heading, heading,
     go,
   };
 }

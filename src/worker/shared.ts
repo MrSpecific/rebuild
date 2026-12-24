@@ -2,7 +2,7 @@ import type { AreaDO } from "./area-do";
 import type { WorldDO } from "./world-do";
 import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
 import { setZoneCoords } from "../world/world";
-import type { MapView } from "../world/map";
+import type { MapView, PlaceCard } from "../world/map";
 import type { PanelView } from "../engine/ui";
 import type { ActionView } from "../engine/actions";
 import type { ExitView, NpcTradeView } from "../engine/commands";
@@ -66,6 +66,8 @@ export type ServerMsg =
   | { type: "out"; text: string; reply?: boolean }
   | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
+  /** What they know of one place on it, when they ask ({ type: "place", id }). */
+  | { type: "place"; card: PlaceCard }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }
   | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }
   | { type: "moved" }

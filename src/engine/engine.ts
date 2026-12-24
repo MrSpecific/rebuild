@@ -22,6 +22,7 @@ import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
+import { overhear } from "./hearsay";
 import { recordMarks } from "./scenes";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -73,7 +74,7 @@ function postprocess(state: AreaState, out: Out): Out {
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
-  return out;
+  return overhear(state, out);
 }
 
 /** First load of an area: place its fixtures and initial spawns. Safe to call every load. */
@@ -201,7 +202,7 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
     out.host.push({ type: "gm", player: p.name, text: `(world moment) ${p.name} arrives at ${state.area.name}, empty of people for ${hours} hours. Set a small scene: what changed, who or what is here, or a hint of something to do.`, beat: true });
   }
   state.lastOccupiedAt = now;
-  return out;
+  return overhear(state, out);
 }
 
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {

@@ -6,6 +6,7 @@ import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } 
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
+import { placesToTell, shareMap } from "./hearsay";
 import { bookmarkCommands, lookupArea } from "./bookmarks";
 import { freeCraft } from "./freecraft";
 import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
@@ -1597,7 +1598,7 @@ const tell: Handler = (s, me, args, ctx) => {
   const npc = s.playerByName(m[1]!) ? undefined : s.find(m[1]!, visible(s, me).filter((e) => e.npc && isPerson(e)));
   if (npc) return sayCmd(s, me, `${m[2]!}, ${npc.keywords[0]}`, ctx, "say");
   const out = new Out();
-  out.host.push({ type: "tell", from: me.name, to: m[1]!, text: m[2]! });
+  out.host.push({ type: "tell", from: me.name, to: m[1]!, text: m[2]!, places: placesToTell(s, me, m[2]!) });
   return out;
 };
 
@@ -3107,7 +3108,7 @@ const exitsCmd: Handler = (s, me) => say(`Exits: ${exitList(s, me)}.`, me);
 const leaveGame: Handler = (_s, me) => say("The world remembers everything as you go. Log out whenever you like; you'll rest while you're away.", me);
 
 const mapCmd: Handler = (s, me) =>
-  say(`The map panel shows the places you've been. From ${s.area.name}: ${exitList(s, me)}.`, me);
+  say(`The map panel shows the places you know. From ${s.area.name}: ${exitList(s, me)}.`, me);
 
 const wallet: Handler = (s, me, _a, { now }) => {
   const ok = accepted(s);
@@ -3702,7 +3703,7 @@ export const COMMANDS: Record<string, Handler> = {
   talk, ask: talk, accept, quests, quest: quests, journal: quests, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
-  map: mapCmd, exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
+  map: mapCmd, sharemap: (s, me, args) => shareMap(s, me, args), exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake, get_up: wake,

@@ -266,14 +266,14 @@ export class WorldDO extends DurableObject<Env> {
     return `Survivors online (${rows.length}):\n${lines.join("\n")}`;
   }
 
-  async tell(from: string, to: string, text: string): Promise<string> {
+  async tell(from: string, to: string, text: string, places: string[] = []): Promise<string> {
     const key = to.toLowerCase();
     const row = this.sql.exec<{ area: string; online: number; display: string }>(
       "SELECT l.area AS area, l.online AS online, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", key,
     ).toArray()[0];
     if (!row) return `Nobody called ${to} has ever been seen.`;
     if (!row.online) return `${row.display} isn't around. Send them mail instead: 'mail send ${row.display} <subject>: <message>'.`;
-    await areaStub(this.env, row.area).deliver([key], `${from} tells you, "${text}"`);
+    await areaStub(this.env, row.area).deliver([key], `${from} tells you, "${text}"`, { by: from, rooms: places });
     return `You tell ${row.display}, "${text}"`;
   }
 

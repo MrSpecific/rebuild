@@ -96,11 +96,11 @@ describe("Cedar Vale district", () => {
   it("lays out every room distinctly and only reveals visited places or adjacent stubs", () => {
     const areas = rooms(), positions = layoutZone(areas, CEDAR_VALE_ZONE.hub);
     expect(new Set(areas.map(a => `${positions[a.id]!.x},${positions[a.id]!.y}`)).size).toBe(18);
-    const initial = mapView(areas, CEDAR_VALE_ZONE, "cv_square", ["cv_square"]);
-    expect(initial.nodes.filter(n => !n.unknown).map(n => n.id)).toEqual(["cv_square"]);
-    expect(initial.nodes.some(n => n.id === "cv_cellar")).toBe(false);
-    const explored = mapView(areas, CEDAR_VALE_ZONE, "cv_square", areas.map(a => a.id));
-    expect(explored.nodes.filter(n => !n.unknown)).toHaveLength(18);
+    const world = { get: getArea, zones: ZONES, all: allAreas }, { a } = setup("cv_square");
+    const initial = mapView(world, a, "cv_square");
+    expect(initial.nodes.filter(n => !n.how).map(n => n.id)).toEqual([placeOf("cv_square")!.id]);
+    a.attrs!.visited = areas.map(x => x.id);
+    expect(mapView(world, a, "cv_square").nodes.filter(n => !n.how)).toHaveLength(new Set(areas.map(x => placeOf(x.id)!.id)).size);
   });
 
   it.each([

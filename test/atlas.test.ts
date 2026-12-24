@@ -112,7 +112,7 @@ describe("marks and navigation", () => {
   it("marks a place on your area's map without walking there, with your own label", () => {
     const { s, p } = standIn("pdx_hawthorne_blvd");
     expect(say(s, p, "bookmark movie night at pdx_bagdad")).toMatch(/Bookmarked The Bagdad Theater as "movie night"/);
-    expect(say(s, p, "bookmark nope at pdx_kelley_point")).toMatch(/only mark places you've been/);
+    expect(say(s, p, "bookmark nope at pdx_kelley_point")).toMatch(/only mark places on your map/);
   });
 
   it("navigating shows the next step at every arrival, and clears on arrival", () => {

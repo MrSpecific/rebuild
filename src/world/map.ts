@@ -1,16 +1,18 @@
-// Map layout and per-player map views (the "easy" map: a node-and-line graph).
+// A player's map: every place they know of in their part of the world, on one sheet.
 //
-// Layout is a separate step from the view so it can grow later:
-// - Grid: areas are laid out from their exits: walk outward from the hub,
-//   placing each neighbour one step in the exit's compass direction. An area
-//   can pin itself with `pos`. Used by the hand-built regions.
-// - Geo: when every area in a zone has real `coords` (Portland, OSM imports),
-//   places sit where they really are (geoLayout). mapView picks automatically.
-// - Bookmarked places carry the player's bookmark name (bookmark), for a star.
-// - A player's view only includes areas they've visited, plus "?" stubs for
-//   exits leading somewhere they haven't been yet.
+// - It shows places, not rooms (atlas.ts): a building's floors are one mark. Street corners are
+//   where the streets drawn between them cross.
+// - Known four ways: been there, seen from somewhere high (vantage.ts), heard of from someone
+//   (hearsay.ts), or passed by (its name is on an exit they've stood at). Other ways nobody has taken yet show as the start of a road and nothing more.
+// - Where a region has real coordinates (Portland, the Gorge) places sit where they really are,
+//   in metres, over the real rivers (waters.ts). Elsewhere they're laid out from their exits.
+// - The view holds only what this player knows. The client (public/map.js) does the drawing.
 
-import type { AreaDef, Direction } from "../engine/types";
+import { heardOf } from "../engine/hearsay";
+import { bookmarkedAreas, headingOf, passedRooms } from "../engine/bookmarks";
+import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
+import { guessKind, placeOf, regionOf, PLACE_KINDS, type PlaceDef, type PlaceKind } from "./atlas";
+import { WATERS } from "./waters";
 
 export interface Point {
   x: number;
@@ -26,58 +28,6 @@ export const STEP: Record<Direction, Point> = {
 };
 
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`;
-
-/**
- * Geographic layout, for zones whose areas all carry real coordinates (Portland, imported regions).
- * Places sit where they really are relative to the hub, with distance compressed (square root) so
- * a dense downtown and a far-off park both fit. Areas sharing a spot (a tower above a street, a
- * room inside) are nudged off in their exit's direction. The client spreads any overlaps.
- */
-export function geoLayout(areas: AreaDef[], hub?: string): Record<string, Point> | undefined {
-  if (areas.length < 2 || !areas.every((a) => a.coords)) return undefined;
-  const byId = new Map(areas.map((a) => [a.id, a]));
-  const centre = (hub && byId.get(hub)?.coords) || areas[0]!.coords!;
-  const metres = (c: { lat: number; lon: number }) => ({
-    x: (c.lon - centre.lon) * 111_320 * Math.cos((centre.lat * Math.PI) / 180),
-    y: -(c.lat - centre.lat) * 110_540,
-  });
-  const raw = new Map(areas.map((a) => [a.id, metres(a.coords!)]));
-  // Typical spacing: the median distance to the nearest distinct place.
-  const nearest: number[] = [];
-  for (const a of areas) {
-    const p = raw.get(a.id)!;
-    let best = Infinity;
-    for (const b of areas) {
-      const q = raw.get(b.id)!;
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
-      if (d > 30 && d < best) best = d;
-    }
-    if (best < Infinity) nearest.push(best);
-  }
-  nearest.sort((x, y) => x - y);
-  const d0 = nearest[Math.floor(nearest.length / 2)] ?? 300;
-  const pos: Record<string, Point> = {};
-  for (const a of areas) {
-    const p = raw.get(a.id)!;
-    const d = Math.hypot(p.x, p.y);
-    const k = d < 1 ? 0 : (1.6 * Math.sqrt(d / d0)) / d;
-    pos[a.id] = { x: p.x * k, y: p.y * k };
-  }
-  // Same spot as a neighbour (up a ladder, through a door): step off in the exit's direction.
-  const taken = new Set<string>();
-  const order = [...areas].sort((a, b) => (a.id === hub ? -1 : b.id === hub ? 1 : 0));
-  for (const a of order) {
-    const p = pos[a.id]!;
-    if (!taken.has(key(p))) { taken.add(key(p)); continue; }
-    const via = areas.find((b) => b.id !== a.id && b.exits.some((x) => x.to === a.id) && key(pos[b.id]!) === key(p));
-    const dir = via?.exits.find((x) => x.to === a.id)?.dir ?? "in";
-    let q = { ...p };
-    for (let i = 1; taken.has(key(q)) && i < 10; i++) q = { x: p.x + STEP[dir].x * 0.9 * i, y: p.y + STEP[dir].y * 0.9 * i };
-    pos[a.id] = q;
-    taken.add(key(q));
-  }
-  return pos;
-}
 
 /** Positions for every area of a zone, in abstract units (about 1 unit per exit step). */
 export function layoutZone(areas: AreaDef[], hub?: string): Record<string, Point> {
@@ -123,124 +73,331 @@ export function layoutZone(areas: AreaDef[], hub?: string): Record<string, Point
   return pos;
 }
 
+/** Metres to one step of a laid-out map. */
+const STEP_M = 150;
+const M_LAT = 110_540, M_LON = 111_320;
+
 export interface MapNode {
+  /** The place, and the room to head for to reach it. */
   id: string;
+  room: string;
   name: string;
+  /** Metres east and south of the middle of the map. */
   x: number;
   y: number;
-  current?: boolean;
-  /** An exit leads here but the player hasn't been yet. */
-  unknown?: boolean;
+  kind: PlaceKind;
+  /** Which of the view's zones it's in. */
+  zone: number;
+  /** How it's known, if they haven't been: seen from a height, heard about, or gone past. */
+  how?: "seen" | "heard" | "passed";
+  /** A street corner, or a building on one: the city between the places people talk about. */
+  minor?: boolean;
   safe?: boolean;
-  hub?: boolean;
-  /** The exit from the player's area that leads straight here, if any ("southwest", "up"). */
-  dir?: Direction;
+  /** The player's bookmark name(s) for this place. */
+  bookmark?: string;
   /** The first move toward it along known ways, and how many moves it is. */
   step?: Direction;
   steps?: number;
-  /** The player's bookmark name(s) for this place. */
-  bookmark?: string;
-  /** Seen from somewhere high, but never visited. */
-  spotted?: boolean;
 }
 
 export interface MapEdge {
-  from: string;
-  to: string;
-  dir: Direction;
-  /** Needs a group to pass. */
+  /** Positions in `nodes`. */
+  a: number;
+  b: number;
+  kind?: "bridge" | "boat" | "trail" | "far";
+  /** Needs a group, a tool or a key to pass. */
   locked?: boolean;
 }
 
-export interface MapView {
-  zone: string;
-  zoneName: string;
-  current: string;
-  /** Which layout produced the positions: "geo" when every area has real coordinates, else "grid". */
-  layout: "grid" | "geo";
-  nodes: MapNode[];
-  edges: MapEdge[];
-  /** Where the player is navigating to ('navigate', 'goto'), if anywhere. */
-  heading?: string;
+/** The start of a way they haven't taken: from a node, toward somewhere. */
+export interface MapStub {
+  a: number;
+  x: number;
+  y: number;
+  /** The first move of getting there. */
+  step?: Direction;
+  steps?: number;
 }
 
-/** What one player can see of their current zone. */
-export function mapView(
-  zoneAreas: AreaDef[],
-  zone: { id: string; name: string; hub: string },
-  current: string,
-  visited: Iterable<string>,
-  bookmarks: Record<string, string> = {},
-  spotted: Iterable<string> = [],
-): MapView {
-  const geo = geoLayout(zoneAreas, zone.hub);
-  const pos = geo ?? layoutZone(zoneAreas, zone.hub);
-  const byId = new Map(zoneAreas.map((a) => [a.id, a]));
-  const seen = new Set([...visited].filter((id) => byId.has(id)));
-  seen.add(current);
+export interface Water {
+  name: string;
+  /** Down the middle of the channel: metres east and south, and how wide it is there. */
+  line: [number, number, number][];
+  /** Islands in it, as outlines. */
+  islands?: [number, number][][];
+}
+
+export interface MapView {
+  region: string;
+  regionName: string;
+  zones: string[];
+  /** Real distances (there's a scale to draw), or laid out from the exits. */
+  surveyed: boolean;
+  nodes: MapNode[];
+  edges: MapEdge[];
+  stubs: MapStub[];
+  water: Water[];
+  /** The place they're in, when the map is of this part of the world. */
+  current?: string;
+  /** Where they're navigating to ('navigate', 'goto'), if anywhere. */
+  heading?: string;
+  /** Every part of the world they know anything of, to turn to. */
+  regions: { id: string; name: string }[];
+}
+
+export interface World {
+  /** A room as it is now, or undefined if it's gone. */
+  get(id: string): AreaDef | undefined;
+  zones: Zone[];
+  all(): AreaDef[];
+}
+
+export type How = "been" | "seen" | "heard" | "passed";
+const RANK: Record<How, number> = { been: 0, seen: 1, heard: 2, passed: 3 };
+
+const strings = (p: Entity, key: string) => (p.attrs?.[key] as string[] | undefined) ?? [];
+const zoneRegion = (z: Zone | undefined) => z?.region ?? z?.id ?? "";
+
+/** A room's place. Rooms made up on the spot (tests, a game master's addition) are their own. */
+function placeFor(a: AreaDef): PlaceDef {
+  return placeOf(a.id) ?? { id: a.id, name: a.name, kind: guessKind(a), zone: a.zone ?? "", rooms: [a.id], coords: a.coords };
+}
+
+/** Every place this player knows, the best way they know it, and which of its rooms. */
+export function knownPlaces(w: World, p: Entity, here: string): Map<string, { place: PlaceDef; how: How; rooms: string[] }> {
+  const out = new Map<string, { place: PlaceDef; how: How; rooms: string[] }>();
+  const add = (ids: string[], how: How) => {
+    for (const id of ids) {
+      const a = w.get(id);
+      if (!a) continue;
+      const place = placeFor(a);
+      const k = out.get(place.id);
+      if (!k) out.set(place.id, { place, how, rooms: [id] });
+      else if (RANK[k.how] === RANK[how] && !k.rooms.includes(id)) k.rooms.push(id);
+    }
+  };
+  add([here, ...strings(p, "visited")], "been");
+  add(strings(p, "spotted"), "seen");
+  add(Object.keys(heardOf(p)), "heard");
+  // One more street corner isn't somewhere to remember: the start of the street is enough.
+  add(passedRooms(p, w.get).filter((id) => !id.includes("_x_")), "passed");
+  return out;
+}
+
+/** "Portland: North" reads as "North Portland", and "Portland: The Pearl" as "The Pearl". */
+export function zoneLabel(name: string): string {
+  const [city, part] = name.split(": ");
+  return !part ? name : /^(north|south|east|west)+$/i.test(part) ? `${part} ${city!.replace(/^the /i, "")}` : part;
+}
+
+/** Where each place of a region goes, in metres from the middle, and how to place anything else on it. */
+interface Sheet {
+  surveyed: boolean;
+  at(place: PlaceDef): Point | undefined;
+  project(c: { lat: number; lon: number }): Point;
+}
+
+function sheetFor(w: World, region: string): Sheet {
+  const zones = w.zones.filter((z) => zoneRegion(z) === region);
+  const ids = new Set(zones.map((z) => z.id));
+  const rooms = w.all().filter((a) => a.zone && ids.has(a.zone));
+  // A whole zone given one point (for its weather) hasn't been surveyed.
+  const points = new Set(rooms.flatMap((a) => (a.coords ? [`${a.coords.lat},${a.coords.lon}`] : [])));
+  const surveyed = points.size > zones.length && points.size > rooms.length / 5;
+  const mid = zones.find((z) => z.coords)?.coords ?? { lat: 0, lon: 0 };
+  const project = (c: { lat: number; lon: number }): Point => ({
+    x: (c.lon - mid.lon) * M_LON * Math.cos((mid.lat * Math.PI) / 180),
+    y: -(c.lat - mid.lat) * M_LAT,
+  });
+  if (surveyed) return { surveyed, project, at: (p) => p.coords && project(p.coords) };
+  const pos = layoutRegion(zones, rooms);
+  return { surveyed, project, at: (p) => pos[p.id] && { x: pos[p.id]!.x * STEP_M, y: pos[p.id]!.y * STEP_M } };
+}
+
+/** Lay out each zone's places from their exits, then set the zones beside each other the way the roads run. */
+function layoutRegion(zones: Zone[], rooms: AreaDef[]): Record<string, Point> {
+  const byId = new Map(rooms.map((a) => [a.id, a]));
+  const places = new Map<string, AreaDef>();
+  for (const a of rooms) {
+    const p = placeFor(a);
+    const node = places.get(p.id) ?? { ...a, id: p.id, zone: p.zone, exits: [] };
+    for (const x of a.exits) {
+      const to = byId.get(x.to);
+      if (to && placeFor(to).id !== p.id) node.exits.push({ ...x, to: placeFor(to).id });
+    }
+    places.set(p.id, node);
+  }
+  const inZone = (z: Zone) => [...places.values()].filter((a) => a.zone === z.id);
+  const local = new Map(zones.map((z) => [z.id, layoutZone(inZone(z), byId.has(z.hub) ? placeFor(byId.get(z.hub)!).id : undefined)]));
+  const pos: Record<string, Point> = {};
+  const box = (ps: Point[]) => ({ x0: Math.min(...ps.map((p) => p.x)), x1: Math.max(...ps.map((p) => p.x)), y0: Math.min(...ps.map((p) => p.y)), y1: Math.max(...ps.map((p) => p.y)) });
+  const set: ReturnType<typeof box>[] = [];
+  const settle = (z: string, off: Point) => {
+    const moved = Object.entries(local.get(z)!).map(([id, p]) => [id, { x: p.x + off.x, y: p.y + off.y }] as const);
+    Object.assign(pos, Object.fromEntries(moved));
+    set.push(box(moved.map(([, p]) => p)));
+    local.delete(z);
+  };
+  while (local.size) {
+    // A road out of what's already down, into a zone that isn't; failing that, start again further south.
+    const road = [...places.values()].filter((a) => pos[a.id]).flatMap((a) => a.exits.map((x) => ({ a, x, to: places.get(x.to)! }))).find((r) => r.to.zone !== r.a.zone && local.has(r.to.zone!));
+    const z = road?.to.zone ?? [...local.keys()][0]!;
+    const mine = Object.values(local.get(z)!);
+    if (!mine.length) { local.delete(z); continue; }
+    const b = box(mine);
+    if (!road) { settle(z, { x: 0, y: set.length ? Math.max(...set.map((s) => s.y1)) + 3 - b.y0 : 0 }); continue; }
+    const from = pos[road.a.id]!, entry = local.get(z)![road.to.id]!, step = STEP[road.x.dir];
+    const clear = (o: Point) => set.every((s) => b.x1 + o.x < s.x0 - 1 || b.x0 + o.x > s.x1 + 1 || b.y1 + o.y < s.y0 - 1 || b.y0 + o.y > s.y1 + 1);
+    let off = { x: 0, y: 0 };
+    for (let k = 2; k < 40; k++) {
+      off = { x: from.x + step.x * k - entry.x, y: from.y + step.y * k - entry.y };
+      if (clear(off)) break;
+    }
+    settle(z, off);
+  }
+  return pos;
+}
+
+/** What one player knows of a part of the world: where they are, unless `region` says to look elsewhere. */
+export function mapView(w: World, p: Entity, here: string, region?: string): MapView {
+  const cache = new Map<string, AreaDef | undefined>();
+  const get = (id: string) => { if (!cache.has(id)) cache.set(id, w.get(id)); return cache.get(id); };
+  const zoneById = new Map(w.zones.map((z) => [z.id, z]));
+  const regionAt = (place: PlaceDef) => zoneRegion(zoneById.get(place.zone));
+  const homeRegion = zoneRegion(zoneById.get(get(here)?.zone ?? ""));
+  const everything = knownPlaces({ ...w, get }, p, here);
+  const regions = [...new Set([homeRegion, ...[...everything.values()].map((k) => regionAt(k.place))])];
+  const shown = region && regions.includes(region) ? region : homeRegion;
+  const sheet = sheetFor(w, shown);
+  const marks = bookmarkedAreas(p);
+  const found = new Set(strings(p, "foundExits"));
+  const nameOf = (id: string) => { const z = w.zones.find((x) => zoneRegion(x) === id); return regionOf(z)?.name ?? zoneLabel(z?.name ?? id); };
+
+  // ---- Places
+  const known = new Map([...everything].filter(([, k]) => regionAt(k.place) === shown));
+  const at = new Map<string, Point>();
+  for (const [id, k] of known) { const q = sheet.at(k.place); if (q) at.set(id, q); }
+  // Built since the survey, with no position of their own: a step from whatever they're joined to.
+  for (const [id, k] of known) {
+    if (at.has(id)) continue;
+    const via = k.rooms.flatMap((r) => get(r)?.exits ?? []).find((x) => { const a = get(x.to); return a && at.has(placeFor(a).id); });
+    const q = via ? at.get(placeFor(get(via.to)!).id)! : { x: 0, y: 0 };
+    at.set(id, { x: q.x - (via ? STEP[via.dir].x : 0) * STEP_M, y: q.y - (via ? STEP[via.dir].y : 0) * STEP_M });
+  }
+  const zoneNames: string[] = [];
   const nodes: MapNode[] = [];
+  const spot = new Map<string, number>();
+  const herePlace = placeFor(get(here)!).id;
+  for (const [id, k] of known) {
+    const { place, how } = k;
+    const entry = get(k.rooms.includes(place.rooms[0]!) ? place.rooms[0]! : k.rooms[0]!)!;
+    const label = zoneLabel(zoneById.get(place.zone)?.name ?? "");
+    if (!zoneNames.includes(label)) zoneNames.push(label);
+    const q = at.get(id)!;
+    spot.set(id, nodes.length);
+    nodes.push({
+      id, room: entry.id, name: entry.tags?.includes("ruin") ? entry.name : place.name, x: Math.round(q.x), y: Math.round(q.y), kind: place.kind, zone: zoneNames.indexOf(label),
+      ...(how === "been" ? {} : { how }),
+      ...(id.includes("_x_") ? { minor: true } : {}),
+      ...(k.rooms.some((r) => get(r)?.safe) ? { safe: true } : {}),
+      ...(() => { const names = place.rooms.flatMap((r) => (marks[r] ? [marks[r]!] : [])); return names.length ? { bookmark: names.join(", ") } : {}; })(),
+    });
+  }
+
+  // ---- Ways between them, and ways not taken
   const edges: MapEdge[] = [];
-  const edgeKeys = new Set<string>();
-  const unknown = new Set<string>();
-  for (const id of seen) {
-    const a = byId.get(id)!;
-    const p = pos[id] ?? { x: 0, y: 0 };
-    nodes.push({ id, name: a.name, x: p.x, y: p.y, current: id === current || undefined, safe: a.safe || undefined, hub: id === zone.hub || undefined, bookmark: bookmarks[id] });
-    for (const ex of a.exits) {
-      if (ex.hidden && !seen.has(ex.to)) continue; // don't give away secret ways
-      const k = [id, ex.to].sort().join("|");
-      if (edgeKeys.has(k)) continue;
-      edgeKeys.add(k);
-      edges.push({ from: id, to: ex.to, dir: ex.dir, locked: ex.needsPeople || ex.requires ? true : undefined });
-      if (!seen.has(ex.to)) unknown.add(ex.to);
+  const stubs: MapStub[] = [];
+  const ways = new Set<string>();
+  const stubTo: string[] = [];
+  for (const [id, k] of known) {
+    if (k.how === "heard" || k.how === "passed") continue; // told where it is, not what's round it
+    for (const r of k.how === "been" ? k.rooms : k.place.rooms) for (const x of get(r)?.exits ?? []) {
+      const to = get(x.to);
+      if (!to) continue;
+      const next = placeFor(to), j = spot.get(next.id);
+      if (next.id === id || regionAt(next) !== shown) continue;
+      if (x.hidden && !found.has(`${r}:${x.dir}`) && !(known.get(next.id)?.how === "been" && k.how === "been")) continue; // don't give away secret ways
+      const i = spot.get(id)!;
+      const key = [id, next.id].sort().join("|");
+      if (ways.has(key)) continue;
+      if (j === undefined) {
+        const q = k.how === "been" ? sheet.at(next) : undefined;
+        if (!q) continue;
+        ways.add(key);
+        stubs.push({ a: i, x: Math.round(q.x), y: Math.round(q.y) });
+        stubTo.push(x.to);
+        continue;
+      }
+      ways.add(key);
+      const kind = x.kind === "boat" ? "boat" : k.place.kind === "bridge" || next.kind === "bridge" ? "bridge" : x.overland ? "far" : x.kind === "trail" || x.kind === "climb" ? "trail" : undefined;
+      edges.push({ a: i, b: j, ...(kind ? { kind } : {}), ...(x.needsPeople || x.requires ? { locked: true } : {}) });
     }
   }
-  // Places made out from up high: named, joined to whatever else is known, but giving away no more.
-  const sighted = new Set([...spotted].filter((id) => byId.has(id) && !seen.has(id)));
-  for (const id of sighted) {
-    unknown.delete(id);
-    const a = byId.get(id)!, p = pos[id] ?? { x: 0, y: 0 };
-    nodes.push({ id, name: a.name, x: p.x, y: p.y, spotted: true, safe: a.safe || undefined, hub: id === zone.hub || undefined, bookmark: bookmarks[id] });
-    for (const ex of a.exits) {
-      const k = [id, ex.to].sort().join("|");
-      if (ex.hidden || edgeKeys.has(k) || !(sighted.has(ex.to) || seen.has(ex.to))) continue;
-      edgeKeys.add(k);
-      edges.push({ from: id, to: ex.to, dir: ex.dir, locked: ex.needsPeople || ex.requires ? true : undefined });
-    }
-  }
-  for (const id of unknown) {
-    const p = pos[id];
-    if (!p) continue; // exit to another zone
-    nodes.push({ id, name: "?", x: p.x, y: p.y, unknown: true });
-  }
-  // Routes from here over known ways (the client pre-fills the first move when a place is clicked).
-  const first = new Map<string, { step: Direction; steps: number }>();
-  const queue: string[] = [current];
-  first.set(current, { step: "in", steps: 0 });
-  while (queue.length) {
-    const id = queue.shift()!;
-    const a = byId.get(id);
-    if (!a || !(seen.has(id) || sighted.has(id))) continue;
-    for (const ex of a.exits) {
-      if (first.has(ex.to) || !byId.has(ex.to) || (ex.hidden && !seen.has(ex.to))) continue;
-      const prev = first.get(id)!;
-      first.set(ex.to, { step: id === current ? ex.dir : prev.step, steps: prev.steps + 1 });
-      queue.push(ex.to);
+
+  // ---- How to get to each from here, over ways they know
+  const view: MapView = {
+    region: shown, regionName: nameOf(shown), zones: zoneNames, surveyed: sheet.surveyed, nodes, edges, stubs,
+    water: sheet.surveyed ? (WATERS[shown] ?? []).map((r) => ({
+      name: r.name,
+      line: r.line.map(([lat, lon, wide]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y), wide]; }),
+      ...(r.islands ? { islands: r.islands.map((o) => o.map(([lat, lon]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y)] as [number, number]; })) } : {}),
+    })) : [],
+    regions: regions.map((id) => ({ id, name: nameOf(id) })),
+  };
+  if (shown !== homeRegion) return view;
+  view.current = herePlace;
+  const heading = headingOf(p)?.area, headed = heading ? get(heading) : undefined;
+  if (headed) view.heading = placeFor(headed).id;
+  const first = new Map<string, { step: Direction; steps: number }>([[here, { step: "in", steps: 0 }]]);
+  const reached = new Map<string, { step: Direction; steps: number }>();
+  const queue = [here];
+  for (let n = 0; n < queue.length; n++) {
+    const id = queue[n]!, a = get(id)!, prev = first.get(id)!;
+    const place = placeFor(a).id;
+    if (!reached.has(place)) reached.set(place, prev);
+    const how = everything.get(place)?.how;
+    if (!how || how === "heard" || how === "passed") continue;
+    for (const x of a.exits) {
+      if (first.has(x.to) || !get(x.to) || (x.hidden && !found.has(`${id}:${x.dir}`) && !strings(p, "visited").includes(x.to))) continue;
+      first.set(x.to, { step: id === here ? x.dir : prev.step, steps: prev.steps + 1 });
+      queue.push(x.to);
     }
   }
   for (const n of nodes) {
-    const r = first.get(n.id);
-    if (!r || n.current) continue;
-    n.step = r.step;
-    n.steps = r.steps;
-    if (r.steps === 1) n.dir = r.step;
+    const r = reached.get(n.id);
+    if (r && n.id !== herePlace) Object.assign(n, r);
   }
+  stubs.forEach((s, i) => Object.assign(s, first.get(stubTo[i]!) ?? {}));
+  return view;
+}
+
+/** Everything a player can call to mind about one place on their map. */
+export interface PlaceCard {
+  id: string;
+  name: string;
+  /** "park, in North Portland". */
+  what: string;
+  how: How;
+  /** Who told them, or where they saw it from. */
+  by?: string;
+  desc?: string;
+  /** The rooms of it they've been in, when there's more than one. */
+  rooms?: { id: string; name: string }[];
+}
+
+export function placeCard(w: World, p: Entity, here: string, id: string): PlaceCard | undefined {
+  const k = knownPlaces(w, p, here).get(id);
+  if (!k) return undefined;
+  const entry = w.get(k.rooms.includes(k.place.rooms[0]!) ? k.place.rooms[0]! : k.rooms[0]!)!;
+  const zone = w.zones.find((z) => z.id === k.place.zone);
+  const from = k.how === "seen" ? (p.attrs?.seenFrom as Record<string, string> | undefined)?.[k.rooms[0]!] : undefined;
+  const by = k.how === "heard" ? k.rooms.map((r) => heardOf(p)[r]).find(Boolean) : from && w.get(from)?.name;
+  const rooms = k.rooms.flatMap((r) => { const a = w.get(r); return a ? [{ id: r, name: a.name }] : []; });
   return {
-    zone: zone.id,
-    zoneName: zone.name,
-    current,
-    layout: geo ? "geo" : "grid",
-    nodes,
-    edges: edges.filter((e) => nodes.some((n) => n.id === e.to)),
+    id, name: entry.tags?.includes("ruin") ? entry.name : k.place.name, how: k.how,
+    what: `${PLACE_KINDS[k.place.kind].label}, ${zoneLabel(zone?.name ?? "")}`,
+    ...(by ? { by } : {}),
+    ...(k.how === "been" ? { desc: (entry.desc.match(/^.*?[.!?](?=\s|$)(?:.*?[.!?](?=\s|$))?/s)?.[0] ?? entry.desc).slice(0, 320) } : {}),
+    ...(k.how === "been" && rooms.length > 1 ? { rooms } : {}),
   };
 }

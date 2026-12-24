@@ -6,7 +6,6 @@ import { plain } from "../src/engine/markup";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity, Outcome } from "../src/engine/types";
-import { geoLayout, mapView } from "../src/world/map";
 import { ZONES, allAreas, getArea } from "../src/world/world";
 
 setWorldLookup(getArea);
@@ -93,29 +92,5 @@ describe("bookmarks", () => {
     go(s, p, "bookmark here as home");
     expect(go(s, p, "go east").transfers[0]!.to).toBe("pdx_courthouse");
     expect(go(area("pdx_pioneer_square"), player(area("pdx_pioneer_square"), "Ed"), "go to the courthouse").transfers).toBeDefined();
-  });
-});
-
-describe("map with bookmarks and real geography", () => {
-  it("Portland zones use the geographic layout, and it keeps real directions", () => {
-    const zone = ZONES.find((z) => z.id === "pdx_downtown")!;
-    const areas = allAreas().filter((a) => a.zone === zone.id);
-    const pos = geoLayout(areas, zone.hub)!;
-    expect(pos).toBeDefined();
-    // Powell's is north-west of the Square, Portlandia south of it.
-    expect(pos.pdx_powells!.x).toBeLessThan(pos.pdx_pioneer_square!.x);
-    expect(pos.pdx_powells!.y).toBeLessThan(pos.pdx_pioneer_square!.y);
-    expect(pos.pdx_portlandia!.y).toBeGreaterThan(pos.pdx_pioneer_square!.y);
-    // No two places on the same spot.
-    const keys = Object.values(pos).map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`);
-    expect(new Set(keys).size).toBe(keys.length);
-    const v = mapView(areas, zone, "pdx_pioneer_square", ["pdx_pioneer_square", "pdx_powells"], { pdx_powells: "books" });
-    expect(v.layout).toBe("geo");
-    expect(v.nodes.find((n) => n.id === "pdx_powells")!.bookmark).toBe("books");
-  });
-
-  it("hand-built regions keep the grid layout", () => {
-    const zone = ZONES.find((z) => z.id === "oldtown")!;
-    expect(mapView(allAreas().filter((a) => a.zone === "oldtown"), zone, zone.hub, []).layout).toBe("grid");
   });
 });

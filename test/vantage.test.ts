@@ -102,8 +102,8 @@ describe("high places", () => {
     const g = at("roof");
     g.enter();
     expect(g.run("route block 3")).toContain("4 steps");
-    const v = mapView(world, { id: "z", name: "Z", hub: "street0" }, "roof", ["roof"], {}, spottedAreas(g.p));
-    expect(v.nodes.find((n) => n.id === "street2")).toMatchObject({ name: "Block 2", spotted: true });
+    const v = mapView({ get: (id) => world.find((a) => a.id === id), zones: [{ id: "z", name: "Z", desc: "", hub: "street0" }], all: () => world }, g.p, "roof");
+    expect(v.nodes.find((n) => n.id === "street2")).toMatchObject({ name: "Block 2", how: "seen" });
     expect(v.nodes.find((n) => n.id === "lane")).toBeUndefined();
     expect(v.nodes.filter((n) => n.id === "street1")).toHaveLength(1);
     expect(v.nodes.find((n) => n.id === "street4")).toBeUndefined();

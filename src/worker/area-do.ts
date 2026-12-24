@@ -3,15 +3,17 @@
 // runs the engine on each command, and talks to neighbouring areas and the
 // World object for anything that crosses area lines.
 
-import { lookoutReport, spottedAreas } from "../engine/vantage";
+import { lookoutReport } from "../engine/vantage";
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
-import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, visitedAreas, welcome } from "../engine/engine";
+import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, tradeView, pickerTargets, verbTargets } from "../engine/commands";
-import { mapView } from "../world/map";
-import { bookmarkedAreas, headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
+import { mapView, placeCard, type World } from "../world/map";
+import { gazetteer } from "../world/known-as";
+import { headingHint, setWorldLookup } from "../engine/bookmarks";
+import { overhear, setGazetteer, toldFromAfar } from "../engine/hearsay";
 import { personal } from "../engine/naming";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
 import { creditStory, dressed } from "../engine/story";
@@ -34,6 +36,7 @@ import { allBuildings, buildingOf, buildingsBeside } from "../world/burnable";
 
 // Routes to bookmarks need the whole map; bases need to know how big their place may grow.
 setWorldLookup(getArea);
+setGazetteer(() => gazetteer(getArea, ZONES), buildsVersion);
 setBuildings(buildingOf, buildingsBeside, allBuildings);
 setPlaceInfo((room) => {
   const place = placeOf(room);
@@ -280,17 +283,29 @@ export class AreaDO extends DurableObject<Env> {
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
   }
 
-  /** The player's map of the zone they're in. Sent on connect (every move reconnects). */
-  private sendMap(playerId: string): void {
+  /** The world as fires have left it, for drawing maps from. */
+  private worldNow(): World {
+    const s = this.state!, now = gameNow(s.config);
+    return { zones: ZONES, all: allAreas, get: (id) => { const a = getArea(id); return a && !isGone(s.worldFlags, id) ? asItIs(a, s.worldFlags, now) : undefined; } };
+  }
+
+  /** Everything a player knows of this part of the world, or another. Sent on connect (every move reconnects). */
+  private sendMap(playerId: string, region?: string): void {
     const s = this.state!;
-    const zone = ZONES.find((z) => z.id === s.area.zone);
-    if (!zone) return;
-    const view = mapView(allAreas().filter((a) => a.zone === zone.id && !isGone(s.worldFlags, a.id)).map((a) => asItIs(a, s.worldFlags, gameNow(s.config))), zone, s.area.id, visitedAreas(s.get(playerId)), bookmarkedAreas(s.get(playerId)), spottedAreas(s.get(playerId)));
-    view.heading = headingOf(s.get(playerId))?.area;
+    const p = s.get(playerId);
+    if (!p) return;
+    const view = mapView(this.worldNow(), p, s.area.id, region);
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
       this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
     }
+  }
+
+  /** What a player knows of a place they've picked on their map. */
+  private sendPlace(ws: WebSocket, playerId: string, id: string): void {
+    const s = this.state!, p = s.get(playerId);
+    const card = p && placeCard(this.worldNow(), p, s.area.id, id);
+    if (card) this.send(ws, { type: "place", card });
   }
 
   /** Deliver an outcome: messages, then cross-area work, then save. */
@@ -356,8 +371,13 @@ export class AreaDO extends DurableObject<Env> {
         await Promise.all(r.areas.map((a) => areaStub(this.env, a).hear(a, `You hear ${r.from} shout from nearby, "${r.text}"`)));
         break;
       case "tell":
-        reply(r.from, await world.tell(r.from, r.to, r.text));
+        reply(r.from, await world.tell(r.from, r.to, r.text, r.places));
         break;
+      case "map": {
+        const p = s.onlinePlayers().find((x) => x.name === r.player);
+        if (p) this.sendMap(p.id);
+        break;
+      }
       case "who":
         reply(r.player, await world.who());
         break;
@@ -480,6 +500,7 @@ export class AreaDO extends DurableObject<Env> {
     const me = s.playerByName(player);
     if (!me) return;
     const { out, applied, refused } = applyGmEffects(s, me, text, res.effects, gameNow(s.config), { quiet: beat });
+    overhear(s, out);
     if (refused.length) console.warn("gm effects refused", JSON.stringify(refused));
     this.sql.exec(
       "INSERT INTO gm_log (at, player, request, response, applied, usd) VALUES (?, ?, ?, ?, ?, ?)",
@@ -582,7 +603,10 @@ export class AreaDO extends DurableObject<Env> {
     await this.refresh();
     let line = typeof message === "string" ? message : new TextDecoder().decode(message);
     try {
-      const m = JSON.parse(line) as { type?: string; line?: string };
+      const m = JSON.parse(line) as { type?: string; line?: string; id?: string; region?: string };
+      // Turning their map over: nothing happens in the world.
+      if (m?.type === "map") return this.sendMap(`p:${a.name}`, String(m.region ?? ""));
+      if (m?.type === "place") return this.sendPlace(ws, `p:${a.name}`, String(m.id ?? ""));
       if (m && typeof m === "object" && typeof m.line === "string") line = m.line;
     } catch {
       // Plain text is fine too (handy for an SSH bridge).
@@ -711,10 +735,14 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Deliver a line to named players here (tells, mail notices, world news). */
-  async deliver(names: string[], text: string): Promise<void> {
-    await this.load();
+  async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }): Promise<void> {
+    const s = await this.load();
     const socks = this.sockets();
     for (const n of names) for (const ws of socks.get(`p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    if (told?.rooms.length) for (const n of names) {
+      const p = s.get(`p:${n.toLowerCase()}`);
+      if (p?.player) await this.process(toldFromAfar(s, p, told.rooms, told.by));
+    }
   }
 
   /** A player's party changed (the world says so): update the copy they carry. */
