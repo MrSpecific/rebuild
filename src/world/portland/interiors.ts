@@ -45,6 +45,7 @@ export const INTERIORS: Record<string, Interior> = {
     front: "Granite steps climb to a row of glass doors under a bronze canopy. Most of the doors are gone, and leaves have drifted in across the lobby floor beyond.",
     inside: { name: "Bank tower lobby", desc: "A lobby of grey marble two storeys high, cold as a cave. Teller counters run along one wall behind thick glass. The elevator doors stand open on dark shafts, and a stairwell door is propped with a fire extinguisher.",
       scenery: [sc("the teller counters", ["counters", "teller", "glass", "windows"], "Marble counters behind bulletproof glass, the little slide-trays still in place. Someone has written PRICES HAVE CHANGED on the glass in lipstick."),
+        sc("the cash machine", ["cash machine", "atm", "machine"], "A cash machine set into the marble. People have been at it with crowbars, and it has outlasted all of them."),
         sc("the elevator shafts", ["elevators", "elevator", "shafts", "doors"], "Brushed steel doors open on black shafts. Cables hang down into the dark. A cold draught comes up from the basement.")], finds: FIND_INSIDE },
     up: { name: "Bank tower, upper offices", outdoor: false, desc: "Up the stairwell, an office floor of grey cubicles, windows out on two sides. The wind comes straight through.",
       scenery: [sc("the cubicles", ["cubicles", "desks", "partitions", "chairs"], "Grey fabric partitions in rows. Photos of somebody's children are still pinned up. Most of the chairs have gone for firewood."),

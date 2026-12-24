@@ -90,7 +90,14 @@ export const PHRASES: Record<string, string> = {
   "check inventory": "inventory",
   "what am i carrying": "inventory",
   "where am i": "look",
-  "who am i": "score",
+  "who am i": "inspect self",
+  "what am i like": "inspect self",
+  "describe me": "inspect self",
+  "describe myself": "inspect self",
+  "calm down": "calm",
+  "talk down": "calm",
+  "shake down": "extort",
+  "check over": "diagnose",
   "log out": "logout",
   "sign out": "logout",
 };
@@ -125,7 +132,7 @@ export const VERBS: Record<string, string> = {
   inv: "inventory", items: "inventory", pack: "inventory", bag: "inventory",
   // Looking
   inspect: "look", examine: "look", x: "look", check: "look", view: "look", study: "look", peek: "look", glance: "look",
-  status: "score", health: "score", me: "emote", whoami: "score", vitals: "score", stats: "score",
+  status: "score", health: "score", me: "emote", whoami: "inspect self", vitals: "score", stats: "score",
   // Talking
   speak: "say", tell: "tell", chat: "say", ask: "talk", greet: "talk", hail: "talk",
   scream: "shout", holler: "shout", call: "shout",

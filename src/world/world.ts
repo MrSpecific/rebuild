@@ -10,6 +10,7 @@ import type { AreaDef, Zone } from "../engine/types";
 import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { withMoreWays } from "./ways";
+import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from "./factions";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
 import { GORGE_PLOTS } from "./gorge/storyline";
@@ -896,6 +897,8 @@ for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
 for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
 for (const [id, p] of Object.entries(GORGE_PLOTS)) PLOTS[id] ??= p;
 for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
+// The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
+registerFactions();
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
@@ -903,7 +906,7 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 registerHeartland();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...GORGE_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...GORGE_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withCedarValeEntrance(withEnvironmentalEncounters(a)), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -914,12 +917,14 @@ for (const [from, exit] of GORGE_LINKS) {
   const a = AREAS.get(from);
   if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
 }
+export const MISSING_FACTION_WAYS = withFactions(AREAS);
 // Second ways in and out of places that only had one (src/world/ways.ts).
 export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
 withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(GORGE_PLACES);
+seedPlaces(FACTION_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 // The hub of each region is where new players land.
 for (const z of ZONES) {

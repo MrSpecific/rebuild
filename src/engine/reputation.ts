@@ -9,6 +9,7 @@
  */
 import { HOUR, MINUTE } from "./config";
 import { lookupArea } from "./bookmarks";
+import { judgeDeed } from "./factions";
 import { AreaState } from "./state";
 import type { Entity, MoralCode } from "./types";
 
@@ -64,9 +65,10 @@ export function deedsOf(p: Entity): Deed[] {
   return p.player?.deeds ?? [];
 }
 
-/** Note something a player did. Repeated small deeds in one place add up into one story. */
-export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string, delta: number, now: number, unseen = false): Deed | undefined {
+/** Note something a player did. Repeated small deeds in one place add up into one story. `about`: the faction of whoever it was done to. */
+export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string, delta: number, now: number, unseen = false, about?: string): Deed | undefined {
   if (!p.player || !delta) return undefined;
+  if (!unseen) judgeDeed(s, p, kind, delta, now, about);
   const deeds = (p.player.deeds ??= []);
   const same = deeds.find((d) => d.kind === kind && d.text === text && !!d.unseen === unseen && now - d.at < REPUTATION.mergeWindow
     && (d.area === s.area.id || (!!d.zone && d.zone === s.area.zone)));

@@ -13,6 +13,7 @@
  */
 import { lookupArea } from "./bookmarks";
 import { HOUR } from "./config";
+import { factionNotice, factionSays, standingLines } from "./factions";
 import { profileOf } from "./minds";
 import { commonName, plainly } from "./naming";
 import { varyLine } from "./narration";
@@ -32,9 +33,10 @@ export const WORD = {
   maxRaised: 8,
 };
 
-type Act = "killed" | "attacked" | "robbed" | "gave" | "helped" | "kept" | "late" | "broke" | "debt" | "other";
+type Act = "killed" | "attacked" | "robbed" | "threatened" | "patched" | "gave" | "helped" | "kept" | "late" | "broke" | "debt" | "other";
 const ACTS: [Act, RegExp][] = [
   ["killed", /^killed (.+)$/], ["attacked", /^attacked (.+)$/], ["robbed", /^were caught stealing from (.+)$/],
+  ["threatened", /^threatened (.+)$/], ["patched", /^patched up (.+)$/],
   ["gave", /^were generous to (.+)$/], ["helped", /^helped (.+) out$/], ["kept", /^kept their word to (.+)$/],
   ["late", /^made good on a late promise to (.+)$/], ["broke", /^broke their word to (.+)$/], ["debt", /^skipped out on a debt to (.+)$/],
 ];
@@ -86,6 +88,8 @@ function clause(act: Act, who: string, you: boolean): string {
     case "killed": return `killed ${who}`;
     case "attacked": return `went for ${who}`;
     case "robbed": return `got caught stealing from ${who}`;
+    case "threatened": return `leaned on ${who}`;
+    case "patched": return `patched ${who} up`;
     case "gave": return `were good to ${who}`;
     case "helped": return `helped ${who} out`;
     case "kept": return `kept ${you ? "your" : "their"} word to ${who}`;
@@ -154,10 +158,11 @@ function allusions(s: AreaState, d: Deed, how: Distance, tone: Tone, code: Moral
   if (tone === "good") {
     if (act === "killed") return [`That was you, with ${them}? Well. Somebody had to.`, `It's been quieter ${at} lately. I hear that's your doing.`, `I'm sleeping better since ${them}. I won't ask how it went.`];
     if (d.kind === "word") return [`${Teller} says you do what you say you'll do. There's not much of that about.`, "They say you're good for it. I'll remember that."];
-    if (act === "gave" || act === "helped") return [`${Teller} was telling me about you. Only good things.`, `You did right by ${them}. People notice.`, `${Teller} speaks well of you, you know.`];
+    if (act === "gave" || act === "helped" || act === "patched") return [`${Teller} was telling me about you. Only good things.`, `You did right by ${them}. People notice.`, `${Teller} speaks well of you, you know.`];
     return [`So you're the one who ${retell(d, true)}. Huh.`, `Is it true, you ${retell(d, true)}? I'd have liked to see that.`];
   }
   if (act === "killed") return [`I know what happened to ${them}. Let's keep this short.`, `People are still talking about ${them}. They stop when you come in. You'll have noticed.`, "Keep your hands where they are and we'll get along."];
+  if (act === "threatened") return [`${Teller} came by, white as a sheet. Your name came up.`, "Whatever you're about to ask for, ask nicely."];
   if (act === "attacked") return [`I saw the state ${them} came back in.`, `You and ${them}. I don't want to know whose fault it was. I just don't want it here.`];
   if (d.kind === "theft") return [`${Teller} told me to watch my pockets.`, "Looking's free. Just keep your hands where I can see them.", "I count my things twice these days. No offence."];
   if (d.kind === "word") return [`${Teller} is still waiting on you, the way I hear it.`, "With you, I'd want it up front."];
@@ -183,6 +188,8 @@ function heardAbout(npc: Entity, p: Entity, now: number, zone?: string): { d: De
 export function remark(s: AreaState, npc: Entity, p: Entity, now: number): string | undefined {
   const rel = relationship(npc, p);
   if (!rel || p.kind !== "player") return undefined;
+  const side = factionSays(s, npc, p, now);
+  if (side) return side;
   const deeds = heardAbout(npc, p, now, s.area.zone);
   if (deedsOf(p).some((d) => d.told !== undefined && now - d.told < WORD.quietFor)) return undefined;
   const needed = WORD.reserved - (WORD.reserved - WORD.chatty) * profileOf(npc).personality.sociability;
@@ -211,6 +218,13 @@ export function noticeStranger(s: AreaState, npc: Entity, p: Entity, now: number
   if (!npc.npc || p.kind !== "player" || relationship(npc, p)) return undefined;
   const last = p.attrs?.noticedAt;
   if (typeof last === "number" && now - last < WORD.noticeGap) return undefined;
+  const side = factionNotice(s, npc, p, now);
+  if (side) {
+    (p.attrs ??= {}).noticedAt = now;
+    s.touch(p);
+    remember(s, npc, p, now, "heard", `heard about ${p.name}`, 0);
+    return `${capitalize(npc.name)} ${side}`;
+  }
   const code = moralsOf(npc);
   const { score, top } = heardOf(npc, p, code, now, s.area.zone);
   if (!top || Math.abs(score) < REPUTATION.noticeAt) return undefined;
@@ -245,6 +259,7 @@ export function reputationReport(s: AreaState, p: Entity, now: number): string {
     if (far.length) lines.push(`Word has come from further off that you ${retellAll(s, far, true)}.`);
   }
   const secret = known.find((d) => d.unseen && reach(d, id, zone, now) > 0);
+  lines.push(...standingLines(p, now));
   if (secret) lines.push(`Nobody knows who killed ${many(actOf(secret).who, secret.count)}${secret.area === id ? "" : ` ${where(s, secret, "near")}`}. They wonder.`);
   return lines.join(" ");
 }

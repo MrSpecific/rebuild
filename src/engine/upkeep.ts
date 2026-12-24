@@ -11,6 +11,7 @@ import { atHand } from "./carry";
 import { TEMPLATES } from "./content";
 import { maxDurability, shortName, wear, wearText } from "./interact";
 import { t as mk } from "./markup";
+import { practice, skillLevel } from "./progression";
 import { AreaState, Out, capitalize } from "./state";
 import { rangedKind } from "./tactics";
 import type { Entity, Weapon } from "./types";
@@ -124,7 +125,7 @@ function careTool(s: AreaState, me: Entity, kind: CareKind, weapon: Entity): { t
  * 'sharpen knife', 'clean pistol', 'wax bow', 'maintain rifle': with no weapon named, whatever you
  * wield (or the first carried weapon that needs it). Not in the middle of a fight.
  */
-export function maintain(s: AreaState, me: Entity, args: string, verb: string, inFight: boolean): Out {
+export function maintain(s: AreaState, me: Entity, args: string, verb: string, inFight: boolean, now = s.now): Out {
   const out = new Out();
   const q = args.trim().replace(/^(?:my|the|your)\s+/i, "").split(/\s+(?:with|using)\s+/i)[0]!.trim();
   const mine = atHand(s, me).filter((e) => e.kind === "item" && careKind(e));
@@ -156,11 +157,12 @@ export function maintain(s: AreaState, me: Entity, args: string, verb: string, i
   const { tool, q: quality } = found;
   const a = (item.attrs ??= {});
   a.grime = 0;
-  a.keen = UPKEEP.keenPerQuality * quality;
+  a.keen = Math.round(UPKEEP.keenPerQuality * quality * (1 + skillLevel(s, me, "mechanics") * 0.05));
   const mended = Math.min(worn, Math.ceil(max * UPKEEP.mendPerQuality * quality));
   if (mended) a.worn = worn - mended;
   s.touch(item);
   wear(s, me, tool, out);
+  practice(s, me, "mechanics", now, out);
   const how = kind === "blade" ? `You work ${shortName(item)} over ${shortName(tool)} until the edge bites again`
     : kind === "gun" ? `You ${CARE.gun.did} ${shortName(item)} with ${shortName(tool)}`
     : `You ${CARE.bow.did} ${shortName(item)} with ${shortName(tool)}`;

@@ -27,7 +27,7 @@ import { plain, t as mk } from "./markup";
 import { doingLine, feel, moodWord, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { servicesOf } from "./npc-services";
-import { practice, skillBonus } from "./progression";
+import { practice, skillLevel } from "./progression";
 import { canSee } from "./stealth";
 import { canOffer, objectivesMet, questLog, questStatus } from "./quests";
 import { finishQuest, questHeld } from "./missions";
@@ -457,7 +457,7 @@ function tollFor(s: AreaState, p: Entity, npc: Entity): { currency: string; amou
   return CURRENCIES[currency] && balance(s, p, currency) >= amount ? { currency, amount } : undefined;
 }
 
-function parley(s: AreaState, p: Entity, npc: Entity, how: "passing" | "threat" | "pay", now: number): Out {
+export function parley(s: AreaState, p: Entity, npc: Entity, how: "passing" | "threat" | "pay", now: number): Out {
   rememberConversation(s, npc, p, now);
   const rel = relationship(npc, p)!;
   const name = capitalize(npc.name);
@@ -491,10 +491,11 @@ function parley(s: AreaState, p: Entity, npc: Entity, how: "passing" | "threat" 
   // Words work better on someone in a good mood; threats work better on cowards, and when the odds are bad for them.
   const friends = s.groupmatesHere(p).length;
   const [bonus, dc] = how === "passing"
-    ? [mod(stats.wits) + skillBonus(s, p, "perception"), PARLEY.talkDc + Math.round(nature.aggression * 5) - Math.round(mood / 20)]
-    : [mod(stats.str) + skillBonus(s, p, "melee") + friends * 2, PARLEY.threatDc + Math.round(nature.bravery * 9)];
-  if (s.rng.die(20) + bonus >= dc) {
-    practice(s, p, how === "passing" ? "perception" : "melee", now, out);
+    ? [mod(stats.wits) + skillLevel(s, p, "persuasion"), PARLEY.talkDc + Math.round(nature.aggression * 5) - Math.round(mood / 20)]
+    : [mod(stats.str) + skillLevel(s, p, "coercion") + friends * 2, PARLEY.threatDc + Math.round(nature.bravery * 9)];
+  const ok = s.rng.die(20) + bonus >= dc;
+  practice(s, p, how === "passing" ? "persuasion" : "coercion", now, out, ok);
+  if (ok) {
     return settle(speech(how === "passing"
       ? varyLine(s, p, "parley-ok", ["Passing through. Fine. Pass.", "You're not worth the bullets. Move.", "Quick, then. And don't come back this way."])
       : varyLine(s, p, "threat-ok", ["All right, all right. No need for that.", "Easy. Plenty of road for everyone.", "...You've got the eyes of someone who means it. Go."])));

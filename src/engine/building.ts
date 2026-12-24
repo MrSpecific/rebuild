@@ -23,6 +23,7 @@ import { makeCorpse } from "./combat";
 import { TEMPLATES } from "./content";
 import { toolsFor } from "./interact";
 import { t } from "./markup";
+import { practice, skillLevel } from "./progression";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
 import type { Direction, Entity, Exit } from "./types";
@@ -112,6 +113,34 @@ export function bash(s: AreaState, me: Entity, exit: Exit, bar: NonNullable<Retu
   return out;
 }
 
+/** How strong a barricade or door this person puts up. */
+export function buildStrength(s: AreaState, me: Entity, tpl: string): number {
+  return Math.round((tpl === "door" ? s.config.building.doorHp : s.config.building.barricadeHp) * (1 + skillLevel(s, me, "building") * 0.08));
+}
+
+/** 'reinforce barricade [way]': a plank and some hammering, up to the best this person could build. */
+export function reinforce(s: AreaState, me: Entity, exit: Exit, bar: NonNullable<ReturnType<typeof barrierOn>>, now: number): Out {
+  const out = new Out();
+  const what = bar.b.door ? "door" : "barricade";
+  if (bar.side === "there") return out.to(me.id, `The ${what} ${exit.dir} is nailed up from the other side.`);
+  if (!mayPass(s, me, bar.b)) return out.to(me.id, `That's ${bar.b.by}'s, and not yours to work on.`);
+  const max = Math.max(bar.b.max, buildStrength(s, me, what));
+  if (bar.b.hp >= max) return out.to(me.id, `You go over the ${what} board by board. It's as solid as you can make it.`);
+  const tool = toolsFor(s, me, "hammer")[0];
+  if (!tool) return out.to(me.id, "You need something to hammer with.");
+  const plank = s.held(me.id).find((e) => e.template === "plank") ?? s.here().find((e) => e.template === "plank" && !e.fixed);
+  if (!plank) return out.to(me.id, "You need another plank.");
+  if (plank.loc.in) s.consumeItem(plank.loc.in, plank);
+  else if ((plank.item?.qty ?? 1) > 1) { plank.item!.qty! -= 1; s.touch(plank); }
+  else s.remove(plank.id);
+  const hp = Math.min(max, bar.b.hp + 12 + 2 * skillLevel(s, me, "building"));
+  writeFlag(s, out, bar.key, { ...bar.b, hp, max }, [exit.to]);
+  practice(s, me, "building", now, out);
+  return out.to(me.id, `You nail another plank across the ${what} ${exit.dir}. ${hp >= max ? "It isn't going anywhere." : "Better. It could use more."}`)
+    .room(`${me.name} hammers another plank onto the ${what} ${exit.dir}.`, me.id)
+    .event({ type: "craft", at: now, actor: me.id, text: `${me.name} reinforced the ${what} ${exit.dir}` });
+}
+
 /** Why a structure can't go up here (checked before materials are used), if it can't. */
 export function structureProblem(s: AreaState, tpl: string, dir: Direction | undefined, me?: Entity): string | undefined {
   if (tpl === "door" || tpl === "cache") {
@@ -143,7 +172,7 @@ export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direc
     Object.assign(made.attrs!, { exit: dir, to: exit.to });
     const door = tpl === "door";
     made.name = door ? `a heavy plank door in the way ${dir}` : `a plank barricade across the way ${dir}`;
-    const hp = strength ?? (door ? s.config.building.doorHp : s.config.building.barricadeHp);
+    const hp = strength ?? buildStrength(s, me, tpl);
     const base = door ? (s.worldFlags[`base:room:${s.area.id}`] as string | undefined) : undefined;
     writeFlag(s, out, flagKey(s.area.id, exit.to), { by: me.name, group: me.player?.group, hp, max: hp, ...(door ? { door: true, base } : {}) }, [exit.to]);
   }
@@ -178,7 +207,10 @@ export function dismantle(s: AreaState, me: Entity, args: string, now: number): 
   }
   for (const inner of s.contents(it.id)) { inner.loc = { area: s.area.id }; s.touch(inner); }
   s.remove(it.id);
-  const back = it.attrs?.improvised ? [] : s.config.building.salvage[it.template ?? ""] ?? [];
+  const back = it.attrs?.improvised ? [] : [...(s.config.building.salvage[it.template ?? ""] ?? [])];
+  // A practised hand gets more of it back in one piece.
+  if (back.length && s.rng.next() < skillLevel(s, me, "building") * 0.08) back.push(back[0]!);
+  if (back.length) practice(s, me, "building", now, out);
   for (const b of back) s.give(me, b, now);
   return out.to(me.id, `You take down ${it.name}${back.length ? ` and keep ${back.map((b) => TEMPLATES[b]?.name ?? b).join(", ")}` : ""}.`)
     .room(`${me.name} takes down ${it.name}.`, me.id);

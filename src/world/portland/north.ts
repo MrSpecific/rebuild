@@ -199,7 +199,7 @@ export const NORTH: AreaDef[] = [
   pdx(Z, 45.6510, -122.7630, {
     id: "pdx_kelley_point", name: "Kelley Point", outdoor: true,
     desc: "At the very tip of the city, where the Willamette pours into the Columbia, a park of cottonwoods and sand " +
-      "beaches. Ships rust at anchor out in the channel. Elk come down to the beach at dawn, and nobody lives here.",
+      "beaches. Ships rust at anchor out in the channel. Elk come down to the beach at dawn. North along the sand there's a white tent, and a queue.",
     exits: [
       { dir: "south", to: "pdx_cathedral_park", kind: "overland", overland: { hours: 2 }, desc: "the long road back to St. Johns" },
       { dir: "southeast", to: "pdx_houseboats", kind: "boat", desc: "a skiff up the Columbia to the floating homes", fare: { template: "scrap", qty: 2 } },

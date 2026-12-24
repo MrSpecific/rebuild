@@ -10,6 +10,7 @@
  * for more, and so does each new pair of hands (NEW_HAND in quests.ts).
  */
 import { TEMPLATES } from "./content";
+import { shiftAll } from "./factions";
 import { grantXp } from "./progression";
 import { PLOTS, stageFlag, type PlotDef, type PlotStage } from "./quests";
 import { recordDeed } from "./reputation";
@@ -72,6 +73,9 @@ export function localTracks(s: AreaState): string[] {
 export function aid(s: AreaState, me: Entity, track: string, points: number, out: Out, now: number, together = false): boolean {
   if (!me.player || points <= 0 || !openTracks(s).has(track)) return false;
   const mates = together ? Math.min(STORY.maxMates, s.groupmatesHere(me).length) : 0;
+  for (const { def, stage } of stagesNow(s.worldFlags)) {
+    if (stage.next.some((n) => n.when.type === "aid" && n.when.track === track)) shiftAll(s, me, def.sides?.[track], now, points);
+  }
   out.event({ type: "aid", at: now, actor: me.id, text: `${me.name} helped (${track})`, data: { track, points: points + mates, name: me.name.toLowerCase() } });
   return true;
 }

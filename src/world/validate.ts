@@ -6,6 +6,7 @@ import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
 import { validateCharacters } from "../engine/dialog";
+import { FACTIONS } from "../engine/factions";
 import { PLOTS, QUESTS, stageFlag } from "../engine/quests";
 import { dressed } from "../engine/story";
 import { DISTILLATIONS, FERMENTATIONS } from "../engine/apothecary-catalog";
@@ -56,12 +57,20 @@ function needIssues(where: string, need: string): string[] {
   return some ? [] : [`${where} needs ${need}, but no item provides it`];
 }
 
+/** Names that should be factions, and aren't. */
+const strangers = (where: string, ids: Record<string, unknown> | undefined) => Object.keys(ids ?? {}).filter((id) => !FACTIONS[id]).map((id) => `${where}: unknown faction ${id}`);
+
 /** World plots: every stage reachable, able to move on by itself, and naming only real things. */
 function plotIssues(areas: Map<string, AreaDef>): string[] {
   const issues: string[] = [];
   const spawned = new Set([...areas.values()].flatMap((a) => (a.spawns ?? []).map((x) => x.template)));
   const jobAid = Object.values(QUESTS).flatMap((q) => (q.rewards.aid ? [q.rewards.aid.track] : []));
   for (const def of Object.values(PLOTS)) {
+    const open = new Set(Object.values(def.stages).flatMap((st) => st.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []))));
+    for (const [track, by] of Object.entries(def.sides ?? {})) {
+      if (!open.has(track)) issues.push(`plot ${def.id}: takes sides on ${track}, which is never open`);
+      issues.push(...strangers(`plot ${def.id}`, by));
+    }
     const seen = new Set<string>(), todo = [def.start];
     while (todo.length) {
       const id = todo.pop()!;
@@ -148,6 +157,10 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       }
       if (!x.oneWay && !to.exits.some((b) => b.to === a.id)) issues.push(`${a.id} → ${x.to}: no way back (mark oneWay if intended)`);
       if (x.requires && !isCapability(x.requires) && !TEMPLATES[x.requires]) issues.push(`${a.id}: exit ${x.dir} requires unknown "${x.requires}"`);
+      if (x.guarded) {
+        issues.push(...strangers(`${a.id}: exit ${x.dir}`, { [x.guarded.faction]: 1 }));
+        if (!(a.spawns ?? []).some((sp) => TEMPLATES[sp.template]?.attrs?.faction === x.guarded!.faction)) issues.push(`${a.id}: exit ${x.dir} is guarded by nobody`);
+      }
       if (x.fare && !TEMPLATES[x.fare.template]) issues.push(`${a.id}: exit ${x.dir} fare uses unknown ${x.fare.template}`);
     }
     for (const sp of a.spawns ?? []) {
@@ -180,6 +193,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       for (const act of sc.actions ?? []) {
         if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
         const where = `${a.id}: "${sc.name}" ${act.verbs[0]}`;
+        issues.push(...strangers(where, act.standing));
         const seenMaterials = new Set<string>();
         for (const material of act.materials ?? []) {
           if (TEMPLATES[material.template]?.kind !== "item") issues.push(`${where} uses unknown material ${material.template}`);
@@ -225,13 +239,15 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   }
 
   // Everything reachable from the hubs (by any means).
+  const into = new Map<string, { from: string; x: Exit }[]>();
+  for (const a of areas) for (const x of a.exits) into.set(x.to, [...(into.get(x.to) ?? []), { from: a.id, x }]);
   const reach = (starts: string[], ok: (x: Exit) => boolean, reverse = false) => {
     const seen = new Set(starts);
     const queue = [...starts];
     while (queue.length) {
       const id = queue.shift()!;
       const nexts = reverse
-        ? areas.filter((a) => a.exits.some((x) => x.to === id && ok(x))).map((a) => a.id)
+        ? (into.get(id) ?? []).filter(({ x }) => ok(x)).map(({ from }) => from)
         : (byId.get(id)?.exits ?? []).filter(ok).map((x) => x.to);
       for (const n of nexts) if (byId.has(n) && !seen.has(n)) { seen.add(n); queue.push(n); }
     }
@@ -308,7 +324,11 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     }
     if (!offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
     for (const r of q.requires ?? []) if (!QUESTS[r]) issues.push(`quest ${q.id}: requires unknown quest ${r}`);
-    for (const i of q.rewards.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
+    for (const r of [q.rewards, ...Object.values(q.endings ?? {}).map((e) => e.rewards)]) {
+      for (const i of r.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
+      issues.push(...strangers(`quest ${q.id}`, r.standing));
+    }
+    for (const id of Object.keys(q.endings ?? {})) if (!JSON.stringify(CHARACTERS).includes(`"turn_in":"${q.id}","ending":"${id}"`)) issues.push(`quest ${q.id}: nobody finishes it with ${id}`);
   }
   issues.push(...plotIssues(byId));
   issues.push(...validateCharacters(CHARACTERS, QUESTS, areas.flatMap((a) => (a.scenery ?? []).map((x) => x.keywords[0]!))));

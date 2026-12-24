@@ -7,6 +7,7 @@ import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { favourFromGift, onGiven, setOpinionHook } from "./deals";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
+import { factionOf, factionPull, shiftStanding, wronged } from "./factions";
 import { deedFactor, dropDeed, heardOf, recordDeed, type DeedKind } from "./reputation";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
@@ -39,7 +40,7 @@ function baseOpinion(npc: Entity): number {
 /** Personal history first; for players, what word has reached this NPC moves it (less once they've dealt with you). */
 export function opinionOf(npc: Entity, other: Entity, now?: number): number {
   const rel = relationship(npc, other);
-  const own = rel?.opinion ?? baseOpinion(npc);
+  const own = clamp((rel?.opinion ?? baseOpinion(npc)) + factionPull(npc, other, now));
   if (other.kind !== "player" || !other.player?.deeds?.length) return own;
   const heard = heardOf(npc, other, moralsOf(npc), now ?? Math.max(npc.updatedAt, other.updatedAt)).score;
   const firsthand = rel?.memories.some((m) => m.kind !== "heard" && m.kind !== "conversation");
@@ -94,7 +95,8 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   }
   if (fresh && by.kind === "player") {
     const kind = deedKindFor(npc, !!entry.theyStarted);
-    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now);
+    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now, false, factionOf(npc)?.id);
+    if (kind) wronged(s, npc, by, "struck", now, !!entry.theyStarted);
     if (kind) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${commonName(npc)}` : `saw ${by.name} stand up to ${commonName(npc)}`, now);
   }
   return out;
@@ -110,7 +112,7 @@ function deedKindFor(victim: Entity, wasHostile: boolean): DeedKind | undefined 
 }
 
 /** Everyone awake here sees it, and judges it by their own code; the victim's friends take it personally. */
-function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
+export function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
   for (const w of s.here()) {
     if (w.kind !== "npc" || !w.npc || w.id === victim.id || !isAwake(w, now) || (w.stats && w.stats.hp <= 0) || w.attrs?.target === doer.id) continue;
     const code = moralsOf(w);
@@ -129,7 +131,8 @@ export function caughtStealing(s: AreaState, npc: Entity, by: Entity, now: numbe
   const entry = remember(s, npc, by, now, "theft", `${by.name} stole from me`, -25);
   entry.stole = { at: now, worth: Math.max(owed, worth) };
   if (moralsOf(npc) === "ruthless") return; // Nobody else minds a thief robbed.
-  recordDeed(s, by, "theft", `were caught stealing from ${commonName(npc)}`, -8, now);
+  recordDeed(s, by, "theft", `were caught stealing from ${commonName(npc)}`, -8, now, false, factionOf(npc)?.id);
+  wronged(s, npc, by, "robbed", now);
   witnessed(s, by, npc, "theft", -10, `saw ${by.name} steal from ${commonName(npc)}`, now);
 }
 
@@ -154,7 +157,9 @@ export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number):
   const who = commonName(victim);
   // The killing is the story now, not the blow that started it. If nobody else was there, nobody can say who.
   if (kind === "violence") dropDeed(by, kind, `attacked ${who}`, ATTACKED, now - SOCIAL_RULES.reactionTime);
-  recordDeed(s, by, kind, `killed ${who}`, delta, now, kind === "violence" && !seenBy(s, victim, by, now));
+  const seen = seenBy(s, victim, by, now);
+  recordDeed(s, by, kind, `killed ${who}`, delta, now, kind === "violence" && !seen, factionOf(victim)?.id);
+  wronged(s, victim, by, seen ? "killed" : "killedUnseen", now, !!relationship(victim, by)?.theyStarted);
   witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${who}`, now);
 }
 
@@ -190,6 +195,8 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const entry = remember(s, npc, from, now, "gift", `${from.name} gave me ${item.name}`, delta);
   if (!cooling) entry.lastGiftAt = now;
   if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${commonName(npc)}`, Math.max(1, Math.round(delta / 3)), now);
+  const side = improves && from.kind === "player" ? factionOf(npc) : undefined;
+  if (side) shiftStanding(s, from, side.id, Math.max(1, Math.round(delta / 6)), now);
   // Count it toward anything they owe.
   const owed = onGiven(s, npc, from, item.template, Math.max(1, qty), now);
   if (owed.messages.length) out.merge(owed);

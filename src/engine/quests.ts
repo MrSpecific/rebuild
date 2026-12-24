@@ -31,7 +31,9 @@ export interface QuestDef {
   complete: string;
   objectives: Objective[];
   /** flags: player flags set on completion (e.g. a free ferry pass). aid: counts toward a world plot's shared effort. */
-  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number } };
+  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number }; /** Who thinks better or worse of you for it (factions.ts). Unset: the giver's own people, a little better. */ standing?: Record<string, number>; /** What people hear you did, instead of helping the giver out. Empty: nothing. */ deed?: string };
+  /** Other ways to finish it: somebody else to hand it to, or something else to say. Chosen by the reply that turns it in. */
+  endings?: Record<string, { complete: string; rewards: QuestDef["rewards"] }>;
   /**
    * Only offered while a world plot is in one of these stages, once each time the story comes
    * round. Reaching a stage in `over` (or a new round) ends it unfinished, with the `lapse` line.
@@ -326,6 +328,8 @@ export interface PlotDef {
   zones?: string[];
   /** The region (atlas.ts) whose news it is, and whose prices and wildlife it moves. Unset: the whole world's. */
   region?: string;
+  /** Whose side each track is on: standing with factions for every point of help on it. */
+  sides?: Record<string, Record<string, number>>;
   stages: Record<string, PlotStage>;
 }
 
