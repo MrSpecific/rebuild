@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOUR, withConfig } from "../src/engine/config";
-import { dayCycle } from "../src/engine/daylight";
+import { dayCycle, wildHere } from "../src/engine/daylight";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { lightHere } from "../src/engine/interact";
 import { plain } from "../src/engine/markup";
@@ -25,8 +25,34 @@ function setup(def = area, now = DAY) {
 }
 
 describe("a shared day and night cycle", () => {
-  it.each([[0, "night"], [5, "dawn"], [8, "day"], [17, "dusk"], [20, "night"], [29, "dawn"]] as const)("uses the game clock at hour %s", (hour, phase) => {
+  it.each([[0, "night"], [4.999, "night"], [5, "dawn"], [7.999, "dawn"], [8, "day"], [12, "day"], [16.999, "day"], [17, "dusk"], [19.999, "dusk"], [20, "night"], [29, "dawn"], [-1, "night"]] as const)("uses the game clock at hour %s", (hour, phase) => {
     expect(dayCycle(hour * HOUR).phase).toBe(phase);
+    expect(dayCycle(hour * HOUR).dark).toBe(phase === "night");
+  });
+
+  it.each([false, true])("varies the language by day while keeping each period stable (wild: %s)", wild => {
+    for (const [start, end] of [[5, 7.999], [8, 11.999], [12, 16.999], [17, 19.999], [20, 28.999]]) {
+      const lines = new Set<string>();
+      for (let day = -2; day < 10; day++) {
+        const at = (day * 24 + start!) * HOUR;
+        const cycle = dayCycle(at, wild);
+        expect(dayCycle((day * 24 + end!) * HOUR, wild).text).toBe(cycle.text);
+        expect(dayCycle(at, wild)).toEqual(cycle);
+        expect(cycle.text.length).toBeGreaterThan(0);
+        if (wild) expect(cycle.text).not.toMatch(/street|building|roof|ruins|doorway/i);
+        lines.add(cycle.text);
+      }
+      expect(lines.size).toBeGreaterThan(1);
+    }
+  });
+
+  it("distinguishes morning from afternoon without changing the daylight phase", () => {
+    for (const wild of [false, true]) {
+      const morning = dayCycle(11 * HOUR, wild), afternoon = dayCycle(12 * HOUR, wild);
+      expect(morning.part).toBe("morning"); expect(afternoon.part).toBe("afternoon");
+      expect(morning.phase).toBe(afternoon.phase);
+      expect(morning.text).not.toBe(afternoon.text);
+    }
   });
 
   it("uses the same clock in status and time commands and explains the cycle", () => {
@@ -72,12 +98,13 @@ describe("a shared day and night cycle", () => {
 
   it("announces phase changes once and remembers them across saves", () => {
     const { s, a } = setup(area, 19 * HOUR);
-    expect(text(tick(s, 20 * HOUR))).toContain("Night settles");
-    expect(text(tick(s, 20 * HOUR + 1000))).not.toContain("Night settles");
+    const night = dayCycle(20 * HOUR, wildHere(s.area, s.zones)).text;
+    expect(text(tick(s, 20 * HOUR))).toContain(night);
+    expect(text(tick(s, 20 * HOUR + 1000))).not.toContain(night);
     const saved = new AreaState(s.area, s.config, scripted([10]));
     saved.add(structuredClone(a)); saved.loadMeta(JSON.parse(JSON.stringify(s.meta())));
-    expect(text(tick(saved, 21 * HOUR))).not.toContain("Night settles");
-    expect(text(tick(saved, 29 * HOUR))).toContain("Dawn light");
+    expect(text(tick(saved, 21 * HOUR))).not.toContain(night);
+    expect(text(tick(saved, 29 * HOUR))).toContain(dayCycle(29 * HOUR, wildHere(saved.area, saved.zones)).text);
   });
 });
 
