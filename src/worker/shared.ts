@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
 import { setZoneCoords } from "../world/world";
 import type { MapView, PlaceCard } from "../world/map";
 import type { PanelView } from "../engine/ui";
+import type { JobsView, JournalView, StoryView } from "../engine/journal-view";
 import type { ActionView } from "../engine/actions";
 import type { ExitView, NpcTradeView } from "../engine/commands";
 import type { TradeView } from "../engine/trade";
@@ -73,5 +74,10 @@ export type ServerMsg =
   | { type: "place"; card: PlaceCard }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }
   | { type: "admin"; areas: { id: string; name: string; zone: string }[]; templates: { id: string; kind: string; name: string }[] }
+  /** Jobs, promises and debts they have on, whenever that changes. */
+  | ({ type: "jobs" } & JobsView)
+  /** Asked for by the Journal panel ({ type: "journal" }, { type: "stories" }). */
+  | { type: "journal"; view: JournalView }
+  | { type: "stories"; stories: StoryView[] }
   | { type: "moved" }
   | { type: "error"; text: string };

@@ -602,6 +602,8 @@ export interface PlayerProps {
   recentActions?: RememberedAction[];
   /** What this player has done that people talk about (see reputation.ts). */
   deeds?: import("./reputation").Deed[];
+  /** What they've seen and done (see journal.ts). */
+  journal?: import("./journal").Note[];
   /** Where they stand with each faction (see factions.ts). */
   standing?: import("./factions").Standings;
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */

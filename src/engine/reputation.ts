@@ -10,6 +10,7 @@
 import { HOUR, MINUTE } from "./config";
 import { lookupArea } from "./bookmarks";
 import { judgeDeed } from "./factions";
+import { jot } from "./journal";
 import { AreaState } from "./state";
 import type { Entity, MoralCode } from "./types";
 
@@ -89,7 +90,9 @@ export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string
   while (deeds.length > REPUTATION.maxDeeds) {
     let worst = 0;
     for (let i = 1; i < deeds.length; i++) if (weightOf(deeds[i]!, now) < weightOf(deeds[worst]!, now)) worst = i;
-    deeds.splice(worst, 1);
+    const [old] = deeds.splice(worst, 1);
+    // People stop telling it, but whoever did it doesn't forget.
+    if (old && !p.player.journal?.some((n) => n.deed === old.text)) jot(p, { at: old.at, kind: "deed", text: old.text, area: old.area, count: old.count, unseen: old.unseen });
   }
   s.touch(p);
   return deed;

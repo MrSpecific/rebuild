@@ -9,6 +9,7 @@
 //   descriptions, prices). A later LLM game master can author new plot
 //   definitions or nudge stages through the same interface.
 
+import { jot } from "./journal";
 import type { Entity, GameEvent, Scenery, Spawner } from "./types";
 
 export type Objective =
@@ -51,6 +52,8 @@ export interface QuestProgress {
   done?: boolean;
   /** Which round of its world plot it was taken in, for quests with `during`. */
   round?: number;
+  /** The room it was taken on in: whoever gave it is usually still there. */
+  from?: string;
 }
 
 export const QUESTS: Record<string, QuestDef> = {
@@ -191,7 +194,7 @@ function lapsed(def: QuestDef, prog: QuestProgress, flags: Flags): boolean {
 }
 
 /** Recover durable exploration and world changes; never invent kill credit or replenish collected items. */
-export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity, areaId: string, worldFlags: Record<string, number | string | boolean> = {}): string[] {
+export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity, areaId: string, worldFlags: Record<string, number | string | boolean> = {}, now?: number): string[] {
   const visited = new Set([...((p.attrs?.visited as string[] | undefined) ?? []), areaId]);
   const lines: string[] = [];
   for (const [id, prog] of Object.entries(questLog(p))) {
@@ -199,6 +202,7 @@ export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity
     if (!def || prog.done) continue;
     if (lapsed(def, prog, worldFlags)) {
       delete questLog(p)[id];
+      if (now !== undefined) jot(p, { at: now, kind: "job", text: def.title, more: def.during!.lapse, area: areaId });
       lines.push(`[${def.title}] ${def.during!.lapse}`);
       continue;
     }

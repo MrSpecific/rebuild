@@ -11,6 +11,7 @@
  */
 import { TEMPLATES } from "./content";
 import { shiftAll } from "./factions";
+import { jot } from "./journal";
 import { grantXp } from "./progression";
 import { PLOTS, stageFlag, type PlotDef, type PlotStage } from "./quests";
 import { recordDeed } from "./reputation";
@@ -119,6 +120,7 @@ export function creditStory(s: AreaState, p: Entity, how: NonNullable<PlotStage[
   out.to(p.id, how.line);
   for (const id of how.items ?? []) if (TEMPLATES[id]) out.to(p.id, `You receive ${s.give(p, id, now).name}.`);
   recordDeed(s, p, "kindness", how.deed, STORY.deed, now);
+  jot(p, { at: now, kind: "deed", text: how.deed, more: how.line, area: s.area.id, deed: how.deed });
   out.merge(grantXp(s, p, how.xp));
   s.touch(p);
   return out;

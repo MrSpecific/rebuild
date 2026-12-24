@@ -888,6 +888,20 @@ local favourite for a two-hour shift. New characters start with $60 and 5 scrap;
 dollars existed keep their scrap, which still spends everywhere it did. Money is not lost when you are
 knocked out (`money.loseWhenDowned`, default 0; players are downed, never killed).
 
+### The journal (src/engine/journal.ts, src/engine/journal-view.ts)
+
+The Journal panel (public/journal.js) has two pages. **Jobs** is worked out from what already exists
+and sent whenever it changes: quests and party missions (`attrs.quests`), promises and debts to
+people (`attrs.promises`), and below them the world's plots that reach the player's region, asked for
+when the page is on show, because WorldDO keeps them. **Journal** is sent when the page asks.
+
+Only what nothing else remembers is written down, with `jot`: the first time in a place, people met
+who have a name or a trade, how a job ended, what was read, first views from high places, world news
+heard while online, levels, knockouts, and deeds that people have stopped telling (reputation.ts keeps
+24). Notes live on the player (`player.journal`, at most 300, oldest places dropped first). Visits and
+finished jobs from before this existed are listed last, under "Before that". To record something
+new, call `jot` with a `kind` and, if it should only be written once, a `ref`.
+
 ### Small missions
 Five short local quests, all offered in conversation: the ferryman's nets (bring 2 rope, earn a free ferry pass),
 dogs on the bridge (kill 2 feral dogs), word from the marsh (Old Tom: visit the stilt village), grill supplies (the

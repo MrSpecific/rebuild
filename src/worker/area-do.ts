@@ -49,6 +49,8 @@ import { TEMPLATES } from "../engine/content";
 import { levelFor, readyIn } from "../engine/combat";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
+import { jot } from "../engine/journal";
+import { fullJournal, jobsView } from "../engine/journal-view";
 import type { FriendsView } from "../engine/friends";
 
 const BUILDS_REFRESH_MS = 30_000;
@@ -296,6 +298,27 @@ export class AreaDO extends DurableObject<Env> {
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
+    this.sendJobs(p);
+  }
+
+  /** What each player was last told of their jobs, so it's only sent when it changes. In memory: a repeat does no harm. */
+  private jobsSent = new Map<string, string>();
+
+  private sendJobs(p: Entity): void {
+    const s = this.state!;
+    const msg: ServerMsg = { type: "jobs", ...jobsView(s, p, gameNow(s.config)) };
+    const text = JSON.stringify(msg);
+    if (this.jobsSent.get(p.id) === text) return;
+    this.jobsSent.set(p.id, text);
+    for (const ws of this.sockets().get(p.id) ?? []) this.send(ws, msg);
+  }
+
+  /** Their journal, or how the world's stories stand round here: sent when the panel asks. */
+  private async sendPages(ws: WebSocket, playerId: string, what: "journal" | "stories"): Promise<void> {
+    const s = this.state!, p = s.get(playerId);
+    if (!p) return;
+    if (what === "journal") this.send(ws, { type: "journal", view: fullJournal(s, p) });
+    else this.send(ws, { type: "stories", stories: await worldStub(this.env).stories(s.area.id, p.name) });
   }
 
   /** The world as fires have left it, for drawing maps from. */
@@ -581,6 +604,7 @@ export class AreaDO extends DurableObject<Env> {
     const now = gameNow(s.config);
     const id = `p:${name}`;
 
+    this.jobsSent.delete(id);
     // One connection per player: close older tabs.
     for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
 
@@ -661,6 +685,7 @@ export class AreaDO extends DurableObject<Env> {
       const m = JSON.parse(line) as { type?: string; line?: string; id?: string; region?: string };
       // Turning their map over: nothing happens in the world.
       if (m?.type === "map") return this.sendMap(`p:${a.name}`, String(m.region ?? ""));
+      if (m?.type === "journal" || m?.type === "stories") return await this.sendPages(ws, `p:${a.name}`, m.type);
       if (m?.type === "place") return this.sendPlace(ws, `p:${a.name}`, String(m.id ?? ""));
       if (m && typeof m === "object" && typeof m.line === "string") line = m.line;
     } catch {
@@ -792,10 +817,18 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Deliver a line to named players here (tells, mail notices, world news). */
-  async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }): Promise<void> {
+  async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }, news?: string): Promise<void> {
     const s = await this.load();
     const socks = this.sockets();
     for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    if (news) {
+      for (const n of names) {
+        const p = s.playerByName(n);
+        if (p && jot(p, { at: gameNow(s.config), kind: "news", text: news, area: s.area.id })) s.touch(p);
+      }
+      this.save();
+      for (const n of names) { const p = s.playerByName(n); if (p) this.sendJobs(p); }
+    }
     if (told?.rooms.length) for (const n of names) {
       const p = s.playerByName(n);
       if (p?.player) await this.process(toldFromAfar(s, p, told.rooms, told.by));

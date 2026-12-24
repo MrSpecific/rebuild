@@ -217,6 +217,7 @@
   #inv .invitem.equipped .invname .i { color: var(--c-good); }
   #inv .invacts button, #admin button { display: inline-flex; align-items: center; gap: .3rem; }
   #side h3 .i { margin-right: .35rem; }
+  #side h3 .count.ready { color: var(--good); }
   #side h3 .count { color: var(--fg); margin-left: .4rem; letter-spacing: 0; }
   #gate .region { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .6rem; align-items: start; }
   #gate .region .i.lg { grid-row: span 2; color: var(--c-title); }
@@ -474,6 +475,9 @@
     #side .tabs { display: flex; gap: .3rem; flex: 1; margin-top: .3rem; }
     #side .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; background: transparent;
       border: 1px solid transparent; border-radius: 8px; color: var(--dim); font: inherit; font-size: .9rem; }
+    /* Upright, the icon sits over a small label, so five fit across. */
+    @media (max-width: 640px) { #side .tabs { gap: .15rem; } #side .tabs button { min-width: 0; flex-direction: column; gap: .1rem; padding: .25rem 0; font-size: .72rem; } #side .tabs button .i { width: 1.35em; height: 1.35em; font-size: .95rem; } }
+    @media (max-width: 360px) { #side .tabs { gap: 0; } #side .tabs button { font-size: .64rem; } #side .sheetclose { min-width: 40px; } }
     #side .tabs button[aria-selected="true"] { background: var(--bg); border-color: var(--line); color: var(--accent); }
     #side .sheetclose { min-width: 44px; min-height: 44px; margin-top: .3rem; background: transparent; border: 0; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; }
     #side .sheetclose .i { transform: rotate(45deg); width: 1.4em; height: 1.4em; }
@@ -531,6 +535,7 @@
 </style>
 <link rel="stylesheet" href="/item-panels.css">
 <link rel="stylesheet" href="/map.css">
+<link rel="stylesheet" href="/journal.css">
 <link rel="stylesheet" href="/friends.css">
 </head>
 <body>
@@ -650,11 +655,12 @@
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
   </div>
-  <aside id="side" aria-label="Pack, map, friends and admin">
+  <aside id="side" aria-label="Pack, map, journal, friends and admin">
     <div class="sheethead">
       <div class="tabs" role="tablist" aria-label="Panels">
         <button type="button" role="tab" data-tab="pack" aria-selected="true"><svg class="i"><use href="#i-pack"/></svg>Pack</button>
         <button type="button" role="tab" data-tab="map" aria-selected="false"><svg class="i"><use href="#i-map"/></svg>Map</button>
+        <button type="button" role="tab" data-tab="journal" aria-selected="false"><svg class="i"><use href="#i-note"/></svg>Journal</button>
         <button type="button" role="tab" data-tab="friends" aria-selected="false"><svg class="i"><use href="#i-users"/></svg>Friends</button>
         <button type="button" role="tab" data-tab="admin" aria-selected="false" id="tabAdmin" class="hidden"><svg class="i"><use href="#i-wrench"/></svg>Admin</button>
       </div>
@@ -670,6 +676,10 @@
       <div class="pbody" id="mapBody">
       <div class="loading" id="mapWrap"></div>
       </div>
+    </section>
+    <section class="pane" data-pane="journal" id="paneJournal">
+      <h3><button type="button" class="phead" aria-expanded="true" aria-controls="journal"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-note"/></svg>JOURNAL<span class="count" id="jobCount"></span></button></h3>
+      <div class="pbody" id="journal"><span class="skel" style="width:70%"></span><span class="skel" style="width:85%"></span></div>
     </section>
     <section class="pane" data-pane="friends" id="paneFriends">
       <h3><button type="button" class="phead" aria-expanded="true" aria-controls="friends"><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-users"/></svg>FRIENDS<span class="count" id="friendCount"></span></button></h3>
@@ -1001,6 +1011,18 @@
     if (lastMap) mapPanel.update(lastMap);
   });
 
+  let journalPanel, lastJobs;
+  import("/journal.js").then((mod) => {
+    journalPanel = mod.mountJournal($("journal"), {
+      run: send,
+      ask: (q) => { if (!online()) return false; ws.send(JSON.stringify(q)); return true; },
+      leave: () => { if (narrow.matches) sheet(false); },
+      findOnMap: (room, name) => mapPanel?.has(room, name) && (() => { openPane("map"); mapPanel.show(room, name); }),
+      counted: (n, ready) => { $("jobCount").textContent = n ? `(${n})` : ""; $("jobCount").classList.toggle("ready", ready); },
+    });
+    if (lastJobs) journalPanel.jobs(lastJobs);
+  });
+
   // Friends: the panel draws itself (friends.js); the status line counts who's online.
   let friendsPanel, friendsModule, lastFriends;
   import("/friends.js").then((mod) => {
@@ -1259,7 +1281,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade, #mapWrap")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade, #mapWrap, #journal")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -1482,9 +1504,13 @@
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
       else if (m.type === "friends") drawFriends(m.view);
       else if (m.type === "place") mapPanel?.describe(m.card);
+      else if (m.type === "jobs") { lastJobs = m; journalPanel?.jobs(m); }
+      else if (m.type === "stories") journalPanel?.stories(m.stories);
+      else if (m.type === "journal") journalPanel?.pages(m.view);
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {
+      journalPanel?.lost();
       if (closing) return;
       settle();
       if (ev.code === 4001) {

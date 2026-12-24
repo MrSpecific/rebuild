@@ -28,6 +28,7 @@ import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { toolsFor } from "./interact";
 import { t as mk } from "./markup";
+import { jot } from "./journal";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive } from "./state";
 import type { Direction, Entity } from "./types";
@@ -323,6 +324,8 @@ function claimBase(s: AreaState, me: Entity, rest: string, now: number): Out {
   const name = (m?.[2] ?? "").replace(/[^\p{L}\p{N} '\-.]/gu, "").trim().slice(0, 40) || (forParty ? "the party's base" : `${me.name}'s place`);
   const claim: BaseClaim = { id: s.area.id, name, owner: me.name, group: forParty ? me.player!.group : undefined, since: now, rooms: [s.area.id], allow: [] };
   writeClaim(s, out, claim, claim.id, { [roomKey(s.area.id)]: claim.id, [forParty ? groupKey(claim.group!) : ownerKey(me.name)]: claim.id });
+  jot(me, { at: now, kind: "self", text: `Claimed ${s.area.name} as ${forParty ? "a base for your party" : "a base"}: ${name}`, area: s.area.id });
+  s.touch(me);
   out.to(me.id, mk("good", `You claim ${s.area.name} as ${forParty ? "your party's base" : "your base"}: ${name}.`) +
     "");
   homeBookmark(s, me, out);

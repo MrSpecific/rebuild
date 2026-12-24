@@ -5,6 +5,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
+import { storyView, type StoryView } from "../engine/journal-view";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
 import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsView } from "../engine/friends";
@@ -659,6 +660,14 @@ export class WorldDO extends DurableObject<Env> {
     return lines.length ? `News from the wasteland:\n${lines.join("\n")}` : "No news. Out here, that's good news.";
   }
 
+  /** The same for one player's journal, with the ones they've had a hand in first. */
+  stories(area: string, name: string): StoryView[] {
+    const region = regionOf(area), who = [name.toLowerCase(), this.accountKey(name)];
+    return Object.values(PLOTS).filter((p) => plotReaches(p, region))
+      .flatMap((p) => { const st = this.plotState(p.id); return storyView(p, st, who) ?? []; })
+      .sort((a, b) => Number(!!b.helped) - Number(!!a.helped));
+  }
+
   private async runPlots(ev?: GameEvent): Promise<void> {
     const now = gameNow(this.cfg());
     for (const def of Object.values(PLOTS)) {
@@ -669,7 +678,7 @@ export class WorldDO extends DurableObject<Env> {
       if (ch.state.stage === before.stage) continue;
       await this.spreadFlags([def.stages[before.stage], def.stages[ch.state.stage]]);
       if (ch.credit) await this.thank(ch.credit);
-      if (ch.announce) await this.broadcast(`[World] ${ch.announce}`, (area) => plotReaches(def, regionOf(area)));
+      if (ch.announce) await this.broadcast(`[World] ${ch.announce}`, (area) => plotReaches(def, regionOf(area)), ch.announce);
     }
     // Time-based stages need a clock even when nothing happens.
     const next = await this.ctx.storage.getAlarm();
@@ -703,11 +712,11 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   /** Send a line to every online player (or those in some rooms), area by area. */
-  async broadcast(text: string, reaches: (area: string) => boolean = () => true): Promise<void> {
+  async broadcast(text: string, reaches: (area: string) => boolean = () => true, news?: string): Promise<void> {
     const byArea = new Map<string, string[]>();
     for (const r of this.sql.exec<{ name: string; area: string }>("SELECT name, area FROM locations WHERE online = 1")) {
       byArea.set(r.area, [...(byArea.get(r.area) ?? []), r.name]);
     }
-    await Promise.all([...byArea].filter(([area]) => reaches(area)).map(([area, names]) => areaStub(this.env, area).deliver(names, text)));
+    await Promise.all([...byArea].filter(([area]) => reaches(area)).map(([area, names]) => areaStub(this.env, area).deliver(names, text, undefined, news)));
   }
 }

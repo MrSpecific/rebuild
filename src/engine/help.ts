@@ -66,6 +66,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "effects", does: "buffs and debuffs, explained" },
       { usage: "inventory / i [kind]", does: "what you're carrying and wearing, e.g. 'i weapons'" },
       { usage: "quests", does: "jobs you've taken on" },
+      { usage: "journal", does: "where you've been, who you've met and what you've done" },
       { usage: "weather, time, news", does: "the sky, the clock, what's happening in the world" },
     ],
   },

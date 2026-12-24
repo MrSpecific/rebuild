@@ -62,6 +62,8 @@ import { CHARACTERS } from "./characters";
 import { characterFor, discuss, handIn, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
 import { aloud, askPerson, chooseReply, hear, partnerOf, talkWith } from "./conversation";
 import { owedNow, promisesOf, qtyName } from "./deals";
+import { jot } from "./journal";
+import { journalText } from "./journal-view";
 import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
@@ -2828,7 +2830,10 @@ const talk: Handler = (s, me, args, ctx) => {
     if (sc) {
       const c = characterFor(CHARACTERS, sc);
       if (topic !== undefined) return carryOn(s, me, discuss(s, me, sc, topic, c), c, undefined);
-      if (c) return showNode(s, me, c, undefined, c.start);
+      if (c) {
+        if (jot(me, { at: now, kind: "person", text: c.name, more: sc.desc, area: s.area.id, ref: `scenery:${c.id}` })) s.touch(me);
+        return showNode(s, me, c, undefined, c.start);
+      }
       delete (me.attrs ??= {}).dialog;
       s.touch(me);
       return say(`${capitalize(sc.name)} says: ${varyLine(s, me, `talk:${s.area.id}:${sc.name}`, sc.talk ?? [])}`, me);
@@ -2908,6 +2913,9 @@ const quests: Handler = (s, me, _args, { now }) => {
   if (done.length) lines.push(`[done] ${done.join(", ")}`);
   return say(lines.join("\n"), me);
 };
+
+/** Where they've been, who they've met and what they've done, newest first. */
+const diary: Handler = (s, me) => say(journalText(s, me), me);
 
 function traderHere(s: AreaState, me: Entity): Entity | undefined {
   const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now));
@@ -3931,7 +3939,7 @@ export const COMMANDS: Record<string, Handler> = {
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
-  talk, ask: talk, accept, quests, quest: quests, journal: quests, missions: quests, mission: quests, tasks: quests,
+  talk, ask: talk, accept, quests, quest: quests, journal: diary, diary, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
   map: mapCmd, sharemap: (s, me, args) => shareMap(s, me, args), exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
@@ -4223,7 +4231,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 

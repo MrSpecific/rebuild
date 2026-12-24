@@ -5,6 +5,7 @@ import { ensureMind, feel, profileOf } from "./minds";
 import { portionCount } from "./portions";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { favourFromGift, onGiven, setOpinionHook } from "./deals";
+import { jot } from "./journal";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
 import { factionOf, factionPull, shiftStanding, wronged } from "./factions";
@@ -214,6 +215,10 @@ export function rememberConversation(s: AreaState, npc: Entity, other: Entity, n
   const rel = relationship(npc, other);
   if (rel) rel.memories = rel.memories.filter((m) => m.kind !== "conversation");
   remember(s, npc, other, now, "conversation", `talked with ${other.name}`, 0);
+  // Worth writing down if they have a name, or a trade, rather than being one more scavenger.
+  const name = commonName(npc);
+  if (other.player && npc.loc.area === s.area.id && !/^an? /i.test(name)
+    && jot(other, { at: now, kind: "person", text: name, more: npc.desc, area: s.area.id, ref: npc.template && !npc.attrs?.title ? npc.template : npc.id })) s.touch(other);
 }
 
 /** Gentle contact is remembered separately from gifts or assaults. */

@@ -140,9 +140,14 @@ export function forgetPromises(s: AreaState, p: Entity, npc: string): void {
   if (notes(p).some((n) => n.npc === npc)) setNotes(s, p, notes(p).filter((n) => n.npc !== npc));
 }
 
-/** What the player has said they'd bring people, for their list of jobs. */
+/** What the player has said they'd bring people and can still make good on. */
+export function openPromises(p: Entity, now: number): PromiseNote[] {
+  return notes(p).filter((n) => n.due === undefined || now - n.due < DEALS.maxHours * HOUR);
+}
+
+/** The same in words, for their list of jobs. */
 export function promisesOf(p: Entity, now: number): string[] {
-  return notes(p).filter((n) => n.due === undefined || now - n.due < DEALS.maxHours * HOUR).map((n) => {
+  return openPromises(p, now).map((n) => {
     const what = qtyName(n.template, n.left);
     const when = n.due === undefined ? "" : now > n.due ? ", overdue" : `, ${hoursText(n.due - now)}`;
     return `${n.kind === "debt" ? "You owe" : "You promised"} ${n.name} ${what} (${n.place}${when}).`;
@@ -186,7 +191,7 @@ function close(s: AreaState, npc: Entity, deal: Deal): void {
 }
 
 const line = (npc: Entity, text: string) => `${mk("friendly", capitalize(npc.name))}: "${text}"`;
-const hoursText = (ms: number) => (ms < 90 * MINUTE ? "within the hour" : ms < 20 * HOUR ? `in about ${Math.round(ms / HOUR)} hours` : ms < 36 * HOUR ? "by tomorrow" : `in ${Math.round(ms / (24 * HOUR))} days`);
+export const hoursText = (ms: number) => (ms < 90 * MINUTE ? "within the hour" : ms < 20 * HOUR ? `in about ${Math.round(ms / HOUR)} hours` : ms < 36 * HOUR ? "by tomorrow" : `in ${Math.round(ms / (24 * HOUR))} days`);
 
 /** The player handed something over: count it toward what they owe. */
 export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string | undefined, qty: number, now: number): Out {

@@ -8,6 +8,7 @@
  */
 import { lookupArea } from "./bookmarks";
 import { HOUR } from "./config";
+import { jot } from "./journal";
 import { dayCycle } from "./daylight";
 import { around, t as mk } from "./markup";
 import { varyLine } from "./narration";
@@ -195,7 +196,11 @@ export function firstView(s: AreaState, me: Entity, now: number): Out {
   if (seen.includes(spot) || !sightRange(s, me)) return out;
   me.attrs.highPlaces = [...seen, spot].slice(-200);
   s.touch(me);
-  return out.merge(lookAbroad(s, me, now));
+  out.merge(lookAbroad(s, me, now));
+  const from = (me.attrs.seenFrom as Record<string, string> | undefined) ?? {};
+  const names = Object.keys(from).filter((id) => from[id] === s.area.id).flatMap((id) => lookupArea(id)?.name ?? []);
+  jot(me, { at: now, kind: "sight", text: `Looked out from ${s.area.name.replace(/^The\b/, "the")}`, more: names.length ? `You could see ${names.join(", ")}.` : undefined, area: s.area.id });
+  return out;
 }
 
 /** What the neighbours answered, worst news first. */

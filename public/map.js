@@ -639,5 +639,16 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
   }).observe(canvas);
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  return { update, describe, loading: () => root.classList.add("loading") };
+  /** The place with this room, for other panels: some of them only know its name. */
+  const nodeFor = (room, name) => view?.nodes.find((n) => n.room === room || n.id === room) ?? view?.nodes.find((n) => n.name === name);
+  function show(room, name) {
+    const n = nodeFor(room, name);
+    if (!n) return;
+    listing.hidden = true;
+    pick(n);
+    const at = Math.max(k, 0.12);
+    glide({ x: n.x, y: n.y + card.offsetHeight / 2 / at }, at);
+  }
+
+  return { update, describe, show, has: (room, name) => !!nodeFor(room, name), loading: () => root.classList.add("loading") };
 }

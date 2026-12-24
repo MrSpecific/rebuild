@@ -6,6 +6,7 @@
 import { affordanceTools, type Hooks } from "./affordances";
 import { bikeOf, BIKES, isFlat, setFlat } from "./bikes";
 import { HOUR } from "./config";
+import { jot } from "./journal";
 import { lightHere, sceneKey, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { varyLine } from "./narration";
@@ -226,6 +227,7 @@ function readText(t: Try, b: Entity): Out {
   const notes = marginsOf(b);
   if (notes.length) out.to(me.id, `In the margins:\n${notes.map((m) => `  "${m.text}" (${m.by})`).join("\n")}`);
   out.room(`${me.name} reads ${b.name}.`, me.id);
+  if (jot(me, { at: now, kind: "read", text: `Read ${b.name}`, more: book.text, area: s.area.id, ref: `book:${book.name}` })) s.touch(me);
   const last = me.attrs?.readAt as number | undefined;
   if (last === undefined || now - last >= DISCOVERIES.readHours * HOUR) {
     (me.attrs ??= {}).readAt = now;
