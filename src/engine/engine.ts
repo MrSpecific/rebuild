@@ -22,6 +22,7 @@ import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
+import { recordMarks } from "./scenes";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -52,6 +53,7 @@ function postprocess(state: AreaState, out: Out): Out {
     const corpse = typeof event.data?.corpse === "string" ? state.get(event.data.corpse) : undefined;
     if (actor?.player && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, state.contents(corpse.id), out, `From ${corpse.name}`);
   }
+  recordMarks(state, out.events, out);
   for (const ev of out.events) {
     if ((ev.type === "death" || ev.type === "starve") && ev.data?.spawnedBy) {
       onWildlifeKilled(state, ev.data.spawnedBy as string);

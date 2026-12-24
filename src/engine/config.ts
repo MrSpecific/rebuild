@@ -438,6 +438,25 @@ export interface GameConfig {
     stormRangedPenalty: number;
   };
   /** The game master: an LLM that handles what the rules don't (docs/DESIGN.md section 12). */
+  /** How places read as the light, the weather and people change them (scenes.ts). */
+  scenes: {
+    /** Walking through, the share of places that get a line about the light or weather there. */
+    passingChance: number;
+    /** Game hours before the same line is read again somewhere else. */
+    repeatHours: number;
+    /** Game days that what people did shows, in the dry. Somewhere safe it's cleaned up after safeDays. */
+    bloodDays: number;
+    bloodDaysIndoors: number;
+    casingDays: number;
+    brokenDays: number;
+    nameDays: number;
+    safeDays: number;
+    /** Deaths before it reads as a battle. */
+    battleDeaths: number;
+    /** Game days between asking the game master for a line about the same place, and how long one lasts. */
+    askDays: number;
+    aftermathDays: number;
+  };
   gm: {
     /** Off = always the offline fallback. Also off when no API key is set. */
     enabled: boolean;
@@ -446,6 +465,8 @@ export interface GameConfig {
     monthlyUsd: number;
     /** USD per million tokens (check current pricing if the model changes). */
     prices: { input: number; output: number; cacheRead: number; cacheWrite: number };
+    /** The share of monthlyUsd that scenes nobody asked for (world moments, aftermaths) may be asked within. */
+    quietShare: number;
     /** Thinking effort: low keeps replies quick and cheap. */
     effort: "low" | "medium" | "high";
     maxTokens: number;
@@ -665,10 +686,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     high: 0.65, trendHours: 6, fordEnergy: 12,
   },
   weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
+  scenes: {
+    passingChance: 0.6, repeatHours: 8, bloodDays: 4, bloodDaysIndoors: 10, casingDays: 5, brokenDays: 7, nameDays: 21, safeDays: 0.5,
+    battleDeaths: 3, askDays: 3, aftermathDays: 21,
+  },
   gm: {
     enabled: true,
     model: "claude-haiku-5-5",
     monthlyUsd: 5,
+    quietShare: 0.6,
     prices: { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125 },
     effort: "low",
     maxTokens: 2000,

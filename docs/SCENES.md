@@ -1,0 +1,48 @@
+# How a place reads
+
+The descriptions in the world data don't change. What people read is the description, adjusted when
+it's shown, by `src/engine/scenes.ts`. Numbers are in `src/engine/config.ts` (`scenes`).
+
+## Rewording (`SWAPS`)
+
+Phrases of the world's descriptions that depend on the hour or the weather, each with other ways to
+put it. "Rain drips from every awning." is only said when it's raining; people read on the library
+steps by day and in the dry. The first wording that fits is used, and the original if none does.
+A test fails when a phrase is no longer anywhere in the world.
+
+## A line for the light and the weather (`LINES`)
+
+Each line is about one thing (`HAS`: glass, awnings, rails, trees, a river, a stove), is used only
+where the description mentions that thing, and only when its `when` holds: words from `moment()`,
+where `a|b` is either and `!a` is not.
+
+- Walking through adds at most one line, at about 6 places in 10, and never one that person read
+  somewhere else in the last 8 game hours. So a long walk goes quiet; it doesn't repeat itself.
+- `look` gives up to two, and the same ones again if nothing has changed.
+- Weather and light come from the room's cover and glass (`shelter.ts`, `light.ts`): no rain under a
+  bridge, none of the sky in a cellar, the moon only when it's up and clear.
+- In the dark, only lines that ask for `dark`: things heard, smelled or felt.
+
+To add one: write the line, and make sure it's true of everything its `HAS` pattern matches.
+
+## What people did (`recordMarks`, `markNotes`)
+
+| Mark | From | Lasts (game days) |
+| --- | --- | --- |
+| Blood | somebody or something killed, or knocked out | 4 outdoors, 10 indoors |
+| Casings | shots fired | 5 |
+| A broken door or barricade | breaking through one | 7 |
+| A name scratched up | somebody with a name of their own killed here | 21, from 6 hours after |
+
+They're traces, saved with the area and seen by everyone. How they read is worked out when they're
+shown: blood dries and goes dark, rain washes it off a street but not a floor, and snow covers most
+things. Safe places are cleaned up within half a day.
+
+## The game master
+
+Nothing here needs it. After something people would remember (somebody with a name killed, three
+deaths in one place, a building burned down) it's asked for one sentence. The request starts
+`(aftermath:<kind>)`, and the engine takes only a `change_place` from the answer, which is shown for
+21 game days instead of the engine's own mark. The same place asks once every 3 game days at most.
+Requests nobody typed, these and world moments, stop at 60% of the month's cap (`gm.quietShare`), so
+the rest is there for players.

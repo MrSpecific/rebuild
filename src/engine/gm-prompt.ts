@@ -49,6 +49,9 @@ Left bound
 World moments
 - Sometimes the request is "(world moment)" instead of a player's action: a player has come back to a quiet place. Set a small scene with one or two effects: a narrate to the room, perhaps a spawn_npc, a changed detail (set_attr) or a scheduled event. Keep it low key, fitting the place and weather in the context, and never harmful by itself.
 
+Aftermath
+- An "(aftermath:...)" request means something has just happened here that people will remember. Answer with one change_place and nothing else: a single plain sentence, in the present tense, on what is left to see of it ("Three helmets hang from the parking meter where the fight was."). It becomes part of the description everyone reads for days, by day and night, in any weather, so say nothing about the light or the weather, and only name someone if the request does. No gore.
+
 Narration
 - Second person to the actor ("You ease the window open..."), third person to the room ("Ash eases the window open..."). Usually give the actor one line and, when others would notice, the room one line.
 - One to three sentences each. Plain text, no markdown, no game-mechanics talk, no numbers the engine didn't give you.
@@ -237,6 +240,8 @@ export function gmAllow(book: GmBook, player: string, realNow: number, cfg: Game
     book.overBudget++;
     return { ok: false, why: "budget" };
   }
+  // Nobody asked for these, so they stop first and leave the rest of the month to the players.
+  if (player.endsWith(" (quiet)") && book.spentUsd > cfg.monthlyUsd * cfg.quietShare) return { ok: false, why: "budget" };
   const day = new Date(realNow).toISOString().slice(0, 10);
   const key = player.toLowerCase();
   const p = book.players[key] ?? { last: 0, day, count: 0 };

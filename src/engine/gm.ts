@@ -6,6 +6,7 @@
 import { lightNow } from "./light";
 import { nookOf, placeOf } from "./shelter";
 import { groundWords } from "./ground";
+import { aftermathOnly, markNotes } from "./scenes";
 import { traceNotes } from "./traces";
 import type { AreaState } from "./state";
 import { Out, capitalize, isAlive, isAwake } from "./state";
@@ -230,7 +231,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
   const carried = state.contents(actor.id).slice(0, 30).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty, notes: notesOf(e) }));
   const others = state.here().filter((e) => e.id !== actor.id && (e.kind !== "player" || e.player?.online)).slice(0, MAX_ENTITIES);
   const stats = actor.stats ?? { str: 10, agi: 10, end: 10, wits: 10, hp: 0, maxHp: 0 };
-  const changes = traceNotes(state, now).slice(0, 8);
+  const changes = [...traceNotes(state, now), ...markNotes(state, now)].slice(0, 8);
   return {
     actor,
     text,
@@ -374,6 +375,7 @@ function rollEffect(s: AreaState, actor: Entity, fx: GmRoll, now: number, out: O
  */
 export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string; /** Nobody was here when it happened: no telling, only what it leaves. */ unseen?: boolean } = {}): GmApplied {
   const cfg = s.config.gm;
+  effects = aftermathOnly(s, request, effects);
   let spawns = 0;
   let builds = 0;
   let schedules = 0;

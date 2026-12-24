@@ -36,6 +36,7 @@ import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves"
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
+import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
 import { seenNotes } from "./lasting";
@@ -190,7 +191,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined, sky: Record<string, string> = {};
   const fresh = (what: string, text: string) => { sky[what] = text; return read?.[what] !== text; };
   const lit = lightHere(s, now), pitch = !lit && pitchDark(s, now);
-  const lines = [mk("title", a.name), mk("desc", lit ? a.desc : pitch ? "It's dark in here, and you can't see your own hands. You can feel your way to the ways out, and that's all." : "It's dark. You can make out the ways out, and not much else. A light would help.")];
+  const look = lit ? asItReads(s, now) : pitch ? "It's dark in here, and you can't see your own hands. You can feel your way to the ways out, and that's all." : "It's dark. You can make out the ways out, and not much else. A light would help.";
+  const lines = [mk("title", a.name), mk("desc", [look, ...sceneLines(s, me, now, arriving)].join(" "))];
   const daylight = dayCycle(now, wildHere(a, s.zones)).text;
   if (a.outdoor && fresh("light", daylight)) lines.push(daylight);
   if (lit) {
@@ -198,7 +200,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
       if (note) lines.push(mk("desc", note));
     }
-    for (const note of traceNotes(s, now)) lines.push(mk("desc", note));
+    for (const note of [...traceNotes(s, now), ...markNotes(s, now)]) lines.push(mk("desc", note));
     const burning = fireNote(s, now);
     if (burning) lines.push(burning.startsWith("⟦") ? burning : mk("desc", burning));
     const written = writingNote(s);
