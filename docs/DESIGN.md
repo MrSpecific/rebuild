@@ -695,6 +695,13 @@ Players can remember places and find their way back, without teleporting
 - Routes use the cheapest known way (overland roads cost more), skip hidden
   ways the player hasn't found, crowd-only and puzzle-closed exits. The engine
   doesn't import world data: the host calls `setWorldLookup(getArea)`.
+- The direction buttons keep the way marked for as long as it holds (`guide.ts`, tested in
+  `test/guide.test.ts`): a pin on the next step toward your destination, and a figure on the way after
+  whoever you follow. Following a friend or party member who's navigating, you get their destination on
+  your buttons, your map and each arrival line unless you have your own; the World object keeps where
+  each player is heading (`headings`) and passes it only to people who may know where they are. Left
+  behind, a friend's button leads to where they are now; an NPC's or a stranger's only shows the way
+  you saw them go.
 - The map marks bookmarked places with a star (`MapNode.bookmark`).
 
 Possible next steps: a 'follow route' mode that keeps walking until something

@@ -13,7 +13,8 @@ import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
-import { headingHint, setWorldLookup } from "../engine/bookmarks";
+import { headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
+import { guideHint, takeGuide } from "../engine/guide";
 import { overhear, setGazetteer, toldFromAfar } from "../engine/hearsay";
 import { personal } from "../engine/naming";
 import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
@@ -51,7 +52,7 @@ import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
 import { jot } from "../engine/journal";
 import { fullJournal, jobsView } from "../engine/journal-view";
-import type { FriendsView } from "../engine/friends";
+import type { FriendsNews } from "../engine/friends";
 
 const BUILDS_REFRESH_MS = 30_000;
 const EVENT_KEEP = 500;
@@ -430,6 +431,12 @@ export class AreaDO extends DurableObject<Env> {
         if (p) this.sendMap(p.id);
         break;
       }
+      case "heading":
+        await world.setHeading(r.player.slice(2), headingOf(s.get(r.player)) ?? null);
+        break;
+      case "guide":
+        await this.friendsNews(r.player, await world.friendsOf(r.player.slice(2)));
+        break;
       case "who":
         reply(r.player, await world.who(r.player));
         break;
@@ -638,7 +645,8 @@ export class AreaDO extends DurableObject<Env> {
     } else {
       out = login(s, id, now);
     }
-    await worldStub(this.env).setLocation(name, s.area.id, true);
+    const bound = headingOf(p);
+    await worldStub(this.env).setLocation(name, s.area.id, true, bound && bound.area !== s.area.id ? bound : null);
     // Party membership is kept by the world; refresh the copy on the player.
     try {
       const g = await worldStub(this.env).partyIdOf(name);
@@ -650,20 +658,25 @@ export class AreaDO extends DurableObject<Env> {
     } catch (err) {
       console.warn("party lookup failed", err);
     }
-    // Navigating somewhere ('navigate', 'goto'): the next step, after the room.
-    const hint = headingHint(s, p);
+    // Not worth failing to connect over.
+    let news: FriendsNews | undefined;
+    try {
+      news = await worldStub(this.env).friendsOf(name);
+    } catch (err) {
+      console.warn("friends unavailable", err);
+    }
+    const theirs = arriving ? p.player?.guide?.heading : undefined;
+    if (news) takeGuide(s, p, this.followed(p, news));
+    // Navigating somewhere ('navigate', 'goto'), or following someone who is: the next step, after the room.
+    const hint = headingHint(s, p) ?? guideHint(s, p, theirs);
     if (hint) out.messages.push({ to: [id], text: hint });
     const unread = await worldStub(this.env).unreadCount(name);
     if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')` });
     await this.process(out, id);
     this.sendMap(id);
-    // Not worth failing to connect over.
-    try {
-      const view = await worldStub(this.env).friendsOf(name);
-      this.send(server, { type: "friends", view });
-      if (!arriving) for (const n of view.asking) this.send(server, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
-    } catch (err) {
-      console.warn("friends unavailable", err);
+    if (news) {
+      this.sendFriends(server, news);
+      if (!arriving) for (const n of news.asking) this.send(server, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
     }
     if (isAdmin(this.env, name)) {
       this.send(server, {
@@ -836,9 +849,37 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Someone's friends came, went or moved: send them the list as it is now. Accounts to views. */
-  async friendsChanged(views: Record<string, FriendsView>): Promise<void> {
+  async friendsChanged(views: Record<string, FriendsNews>): Promise<void> {
+    await this.load();
     const socks = this.sockets();
-    for (const [account, view] of Object.entries(views)) for (const ws of socks.get(`p:${account}`) ?? []) this.send(ws, { type: "friends", view });
+    for (const [account, news] of Object.entries(views)) {
+      for (const ws of socks.get(`p:${account}`) ?? []) this.sendFriends(ws, news);
+      await this.friendsNews(`p:${account}`, news);
+    }
+  }
+
+  /** The panel's part of the news: where people are heading is for whoever follows them. */
+  private sendFriends(ws: WebSocket, { whereabouts: _, ...view }: FriendsNews): void {
+    this.send(ws, { type: "friends", view });
+  }
+
+  /** Where the friend or party member this player follows is and is heading. */
+  private followed(p: Entity, news: FriendsNews): FriendsNews["whereabouts"][string] | undefined {
+    return p.player?.following && !p.player.followingNpc ? news.whereabouts[p.player.following] : undefined;
+  }
+
+  private async friendsNews(playerId: string, news: FriendsNews): Promise<void> {
+    const s = this.state!, p = s.get(playerId);
+    if (!p?.player?.online) return;
+    s.now = gameNow(s.config);
+    const was = JSON.stringify(p.player.guide);
+    const out = takeGuide(s, p, this.followed(p, news));
+    const to = p.player.guide?.heading;
+    // They've been told where it is, so it goes on their map.
+    if (to && out.messages.length) out.merge(toldFromAfar(s, p, [to.area], p.player.following!));
+    if (JSON.stringify(p.player.guide) === was) return;
+    await this.process(out);
+    this.sendStatus(p.id);
   }
 
   /** A player's party changed (the world says so): update the copy they carry. */

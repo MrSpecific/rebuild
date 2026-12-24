@@ -10,6 +10,7 @@ import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } fr
 import { replyToSay } from "./gossip";
 import { placesToTell, shareMap } from "./hearsay";
 import { bookmarkCommands, lookupArea } from "./bookmarks";
+import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
 import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
@@ -347,10 +348,17 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
 }
 
 /** The ways out of here, for the client's direction buttons. */
-export interface ExitView { dir: Direction; to?: string; note?: string; back?: true }
+export interface ExitView { dir: Direction; to?: string; note?: string; back?: true;
+  /** The next step to where they're navigating, and the way after whoever they follow (guide.ts). */
+  next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir"> }
 export function exitsView(s: AreaState, me: Entity): ExitView[] {
   const back = wayBack(s, me);
-  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}) }));
+  const marks = wayMarks(s, me);
+  const mark = (key: "next" | "lead", dir: Direction) => {
+    const { dir: way, ...about } = marks[key] ?? {};
+    return way === dir ? { [key]: about } : {};
+  };
+  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}), ...mark("next", x.dir), ...mark("lead", x.dir) }));
 }
 
 /** The exit that leads where you just were, if one does: ways don't always run straight, and some only run one way. */
@@ -2681,11 +2689,15 @@ export function followersOf(s: AreaState, leader: Entity): Entity[] {
     (e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === leader.id)));
 }
 
-function stopFollowing(s: AreaState, me: Entity): string | undefined {
+function stopFollowing(s: AreaState, me: Entity, out: Out): string | undefined {
   const was = me.player?.following;
   if (!was) return undefined;
   delete me.player!.following;
   delete me.player!.followingNpc;
+  // Their destination comes off your map with them.
+  if (me.player!.guide?.heading) out.host.push({ type: "map", player: me.name });
+  delete me.player!.guide;
+  delete me.player!.lastSeen;
   s.touch(me);
   return was;
 }
@@ -2721,9 +2733,10 @@ const follow: Handler = (s, me, args) => {
     }
     if (t.player?.noFollow && (!p.group || p.group !== t.player.group)) return say(`${t.name} doesn't want company right now.`, me);
     if (followersOf(s, t).length >= max) return say(`${t.name} already has a crowd behind them.`, me);
-    stopFollowing(s, me);
+    stopFollowing(s, me, out);
     p.following = t.name;
     s.touch(me);
+    out.host.push({ type: "guide", player: me.id });
     return out.to(me.id, `You start following ${t.name}.`)
       .to(t.id, `${me.name} starts following you.`)
       .room(`${me.name} falls in behind ${t.name}.`, me.id, t.id);
@@ -2737,7 +2750,7 @@ const follow: Handler = (s, me, args) => {
   if (t.npc?.temper === "aggressive" || (t.npc?.mind?.mood ?? 0) <= -25) {
     return out.to(me.id, `${name} rounds on you: "Stop dogging me." You'd better not push it.`).room(`${name} glares at ${me.name}.`, me.id);
   }
-  stopFollowing(s, me);
+  stopFollowing(s, me, out);
   p.following = t.name;
   p.followingNpc = t.id;
   s.touch(me);
@@ -2747,9 +2760,10 @@ const follow: Handler = (s, me, args) => {
 };
 
 const unfollow: Handler = (s, me) => {
-  const was = stopFollowing(s, me);
+  const out = new Out();
+  const was = stopFollowing(s, me, out);
   if (!was) return say("You're not following anyone.", me);
-  const out = say(`You stop following ${was}.`, me);
+  out.to(me.id, `You stop following ${was}.`);
   const t = s.playerByName(was);
   if (t?.player?.online) out.to(t.id, `${me.name} stops following you.`);
   return out;
@@ -2765,7 +2779,7 @@ const lose: Handler = (s, me, args) => {
   const out = new Out();
   for (const f of targets) {
     if (f.kind === "player") {
-      stopFollowing(s, f);
+      stopFollowing(s, f, out);
       out.to(f.id, `${me.name} waves you off. You stop following them.`);
     } else {
       setGoal(s, f, "idle", 0, { by: "player" });
@@ -2787,7 +2801,7 @@ const nofollow: Handler = (s, me, args) => {
   const out = say("You'll turn away followers who aren't in your party.", me);
   for (const f of followersOf(s, me)) {
     if (f.kind !== "player" || (p.group && f.player?.group === p.group)) continue;
-    stopFollowing(s, f);
+    stopFollowing(s, f, out);
     out.to(f.id, `${me.name} doesn't want company. You stop following them.`);
     out.to(me.id, `${f.name} stops following you.`);
   }

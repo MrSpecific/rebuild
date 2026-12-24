@@ -8,7 +8,8 @@ import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type P
 import { storyView, type StoryView } from "../engine/journal-view";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
-import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsView } from "../engine/friends";
+import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsNews } from "../engine/friends";
+import type { Heading } from "../engine/bookmarks";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
 import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
@@ -76,6 +77,7 @@ export class WorldDO extends DurableObject<Env> {
       INSERT OR IGNORE INTO character_names SELECT LOWER(display), name FROM accounts;
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
+      CREATE TABLE IF NOT EXISTS headings (name TEXT PRIMARY KEY, area TEXT, label TEXT);
       CREATE TABLE IF NOT EXISTS mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT, subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
       CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
@@ -232,7 +234,8 @@ export class WorldDO extends DurableObject<Env> {
     return { name, display: row.display, area: getArea(row.area) ? row.area : ZONES[0]!.hub };
   }
 
-  setLocation(name: string, area: string, online: boolean): void {
+  /** Where a player is now. `heading` is where they're navigating to (null: nowhere), when the area knows. */
+  setLocation(name: string, area: string, online: boolean, heading?: Heading | null): void {
     const zone = getArea(area)?.zone ?? "";
     const account = this.accountKey(name);
     const was = this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", account).toArray()[0];
@@ -240,13 +243,32 @@ export class WorldDO extends DurableObject<Env> {
       "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = CASE WHEN online = 0 AND excluded.online = 0 THEN updated ELSE excluded.updated END",
       account, area, zone, online ? 1 : 0, Date.now(),
     );
-    if (was && !!was.online === online && (!online || was.area === area)) return;
+    const turned = heading !== undefined && this.keepHeading(account, heading);
+    if (!turned && was && !!was.online === online && (!online || was.area === area)) return;
     this.showFriends(this.knownBy(account));
     // Say so when a friend turns up, but not each time their connection drops.
     if (online && !was?.online && Date.now() - (was?.updated ?? 0) > BACK_AFTER_MS) {
       const line = t("note", `${this.displayName(account)} is online, at ${getArea(area)?.name ?? "somewhere"}.`);
       this.later(this.linksOf(account).filter((l) => l.state === "friends").map((l) => this.tellAccount(l.a === account ? l.b : l.a, line)));
     }
+  }
+
+  /** Somewhere new to navigate to, or nowhere: whoever may know where they are is told. */
+  setHeading(account: string, heading: Heading | null): void {
+    if (this.keepHeading(account, heading)) this.showFriends(this.knownBy(account));
+  }
+
+  /** True when it's news. */
+  private keepHeading(account: string, heading: Heading | null): boolean {
+    if (this.headingOf(account)?.area === heading?.area) return false;
+    if (heading) this.sql.exec("INSERT INTO headings VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, label = excluded.label", account, heading.area, heading.label);
+    else this.sql.exec("DELETE FROM headings WHERE name = ?", account);
+    return true;
+  }
+
+  private headingOf(account: string): Heading | undefined {
+    const row = this.sql.exec<{ area: string; label: string }>("SELECT area, label FROM headings WHERE name = ?", account).toArray()[0];
+    return row && { area: row.area, label: row.label };
   }
 
   // ---------- Friends ----------
@@ -266,17 +288,22 @@ export class WorldDO extends DurableObject<Env> {
     return out;
   }
 
-  /** What one player's Friends panel shows. */
-  friendsOf(name: string): FriendsView {
+  /** What one player's Friends panel shows, and where those people are and are heading. */
+  friendsOf(name: string): FriendsNews {
     const me = this.accountKey(name);
     const links = this.linksOf(me);
     const friends = new Set(links.filter((l) => l.state === "friends").map((l) => (l.a === me ? l.b : l.a)));
     const party = new Set((partyOf(this.partyBook(), this.displayName(me))?.members ?? []).map((m) => this.accountKey(m)));
     const row = (id: string) => this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", id).toArray()[0];
     const mine = row(me)?.area;
+    const whereabouts: FriendsNews["whereabouts"] = {};
     const people = [...new Set([...friends, ...party])].filter((id) => id !== me).map((id) => {
       const l = row(id);
       const area = l?.online ? getArea(l.area) : undefined;
+      if (area) {
+        const heading = this.headingOf(id);
+        whereabouts[this.displayName(id)] = { area: area.id, ...(heading ? { heading } : {}) };
+      }
       return {
         name: this.displayName(id), online: !!l?.online,
         ...(area ? { place: area.name, region: ZONES.find((z) => z.id === area.zone)?.name, here: area.id === mine || undefined } : {}),
@@ -286,7 +313,7 @@ export class WorldDO extends DurableObject<Env> {
     }).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
     const names = (list: FriendLink[]) => list.map((l) => this.displayName(l.a === me ? l.b : l.a)).sort();
     return {
-      people,
+      people, whereabouts,
       asking: names(links.filter((l) => l.state === "asked" && l.by !== me)),
       asked: names(links.filter((l) => (l.state === "asked" || l.state === "declined") && l.by === me)),
     };
@@ -294,7 +321,7 @@ export class WorldDO extends DurableObject<Env> {
 
   /** Send these accounts their Friends panel as it stands, where they're online. */
   private showFriends(accounts: Iterable<string>): void {
-    const byArea = new Map<string, Record<string, FriendsView>>();
+    const byArea = new Map<string, Record<string, FriendsNews>>();
     for (const id of accounts) {
       const l = this.loc(id);
       if (!l?.online || !l.area) continue;

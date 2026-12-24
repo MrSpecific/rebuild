@@ -41,7 +41,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "bookmarks / marks", does: "your bookmarks, and how far each one is" },
       { usage: "route / directions / way / path <place>", does: "the way to a bookmark, or anywhere you've been: steps, hours, fares" },
       { usage: "goto / headto <place>", does: "take the next step toward a bookmark or anywhere you've been ('go to camp square' works too); keep typing it to keep walking" },
-      { usage: "navigate / nav / heading <place>", does: "set a destination: the next step is shown every time you arrive ('navigate stop' to stop; pick 'Navigate here' on the map)" },
+      { usage: "navigate / nav / heading <place>", does: "set a destination: the next step is shown every time you arrive and marked on its button, and friends or party following you see it too ('navigate stop' to stop; pick 'Navigate here' on the map)" },
       { usage: "unbookmark / unmark / forget <bookmark>", does: "forget a bookmark" },
     ],
     notes: ["Some ways need a tool (a pry bar), a fare (the ferry), a puzzle solved, or hours on foot. 'search' can find hidden ways."],

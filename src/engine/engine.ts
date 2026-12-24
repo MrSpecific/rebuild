@@ -23,6 +23,7 @@ import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
 import { overhear, placeAt } from "./hearsay";
+import { seeOff } from "./guide";
 import { jot } from "./journal";
 import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
@@ -90,6 +91,7 @@ function postprocess(state: AreaState, out: Out): Out {
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
+  seeOff(state, out);
   return overhear(state, out);
 }
 

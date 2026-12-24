@@ -9,7 +9,8 @@
 // - The view holds only what this player knows. The client (public/map.js) does the drawing.
 
 import { heardOf } from "../engine/hearsay";
-import { bookmarkedAreas, headingOf, passedRooms } from "../engine/bookmarks";
+import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
+import { destinationOf } from "../engine/guide";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
 import { guessKind, placeOf, regionOf, PLACE_KINDS, type PlaceDef, type PlaceKind } from "./atlas";
 import { WATERS } from "./waters";
@@ -139,7 +140,7 @@ export interface MapView {
   water: Water[];
   /** The place they're in, when the map is of this part of the world. */
   current?: string;
-  /** Where they're navigating to ('navigate', 'goto'), if anywhere. */
+  /** Where they're navigating to ('navigate', 'goto'), or the friend they follow is, if anywhere. */
   heading?: string;
   /** Every part of the world they know anything of, to turn to. */
   regions: { id: string; name: string }[];
@@ -346,7 +347,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
   };
   if (shown !== homeRegion) return view;
   view.current = herePlace;
-  const heading = headingOf(p)?.area, headed = heading ? get(heading) : undefined;
+  const heading = destinationOf(p)?.heading.area, headed = heading ? get(heading) : undefined;
   if (headed) view.heading = placeFor(headed).id;
   const first = new Map<string, { step: Direction; steps: number }>([[here, { step: "in", steps: 0 }]]);
   const reached = new Map<string, { step: Direction; steps: number }>();

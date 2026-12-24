@@ -6,6 +6,7 @@
  * are kept by account, which never changes, so renames need nothing here.
  */
 import { HOUR, MINUTE } from "./config";
+import type { Whereabouts } from "./guide";
 import { t } from "./markup";
 
 export interface FriendLink {
@@ -52,6 +53,11 @@ export interface FriendsView {
   asking: string[];
   /** People you've asked, who haven't said yes. */
   asked: string[];
+}
+
+/** What the World object tells an area: the panel, and for its own use where everyone on it who's online is (by name). */
+export interface FriendsNews extends FriendsView {
+  whereabouts: Record<string, Whereabouts>;
 }
 
 export interface FriendWorld {

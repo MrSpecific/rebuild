@@ -602,6 +602,10 @@ export interface PlayerProps {
   following?: string;
   /** Set when following an NPC: its entity id (NPCs can share names). */
   followingNpc?: EntityId;
+  /** Following a friend or party member: where they are and where they're heading, from the World object (see guide.ts). */
+  guide?: import("./guide").Whereabouts;
+  /** The way they last saw whoever they follow go, when they couldn't go along. */
+  lastSeen?: { area: AreaId; dir: Direction };
   /** Turn away followers who aren't in your party. */
   noFollow?: boolean;
   /** Pending group invite. */
@@ -742,6 +746,10 @@ export type HostRequest =
   | { type: "tell"; from: string; to: string; text: string; /** Rooms of the places it names that the sender knows. */ places?: AreaId[] }
   /** What they know of the world changed: send their map again. */
   | { type: "map"; player: string }
+  /** They've picked somewhere to navigate to, or stopped: friends following them see it too. */
+  | { type: "heading"; player: EntityId }
+  /** They've started following another player: find out where that one is heading, if they may know. */
+  | { type: "guide"; player: EntityId }
   | { type: "mail"; action: "send"; from: string; to: string; subject: string; body: string }
   | { type: "mail"; action: "list" | "read" | "delete"; player: string; id?: number }
   | { type: "who"; player: string }

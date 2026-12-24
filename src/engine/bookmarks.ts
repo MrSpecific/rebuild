@@ -10,7 +10,8 @@
  * - 'bookmark <label> at <room>' marks somewhere you've been or can see on your map (the map's
  *   "Mark" button sends this), so you can label places without walking back to them.
  * - 'navigate <name>' (or 'navigate to <room>') sets a heading: every time you arrive anywhere, the
- *   next step is shown, until you get there or 'navigate stop'. 'goto' sets the heading too.
+ *   next step is shown, until you get there or 'navigate stop'. 'goto' sets the heading too. The
+ *   direction buttons keep it marked meanwhile (guide.ts).
  *
  * Bookmarks live on the player (attrs.bookmarks), so they travel with them between areas.
  * Routes need the whole world's map; the host supplies it with setWorldLookup (the engine never
@@ -74,11 +75,16 @@ export function headingHint(s: AreaState, me: Entity): string | undefined {
     s.touch(me);
     return mk("good", `You've arrived at ${h.label}.`);
   }
+  return stepLine(s, me, h) ?? mk("sys", `You've lost the way to ${h.label} from here.`);
+}
+
+/** "→ Main Street: next, east to Mill Road (3 steps left).", when there's a way. `who`: whose destination it is, if not theirs. */
+export function stepLine(s: AreaState, me: Entity, h: Heading, who?: string): string | undefined {
   const r = routeNow(s, me, h.area);
-  if (!r?.length) return mk("sys", `You've lost the way to ${h.label} from here.`);
-  const next = r[0]!;
-  const to = lookupArea(next.to)?.name ?? next.to;
-  return around("sys", `→ ${h.label}: next, ${mk("dir", next.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
+  if (!r?.length) return undefined;
+  const step = r[0]!;
+  const to = lookupArea(step.to)?.name ?? step.to;
+  return around("sys", `→ ${h.label}${who ? `, with ${who}` : ""}: next, ${mk("dir", step.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
 }
 
 /** Find a bookmark by number, name, name prefix, or the place's name. */
@@ -179,7 +185,7 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
 }
 
 /** The way there from here as things stand: round a flood if there's a way round, else the usual way, to wait at the water. */
-function routeNow(s: AreaState, me: Entity, to: string): RouteStep[] | undefined {
+export function routeNow(s: AreaState, me: Entity, to: string): RouteStep[] | undefined {
   return findRoute(s.area.id, to, knownHidden(me), (x) => floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(s.area.id, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
 }
 
@@ -302,7 +308,9 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const a = args.trim().replace(/^(to|towards?)\s+/i, "");
     if (!a) {
       const h = headingOf(me);
-      return say(h ? `You're heading for ${h.label}. ${headingHint(s, me) ?? ""}` : "Travel where? 'navigate <bookmark>', or pick a place on the map.", me);
+      const theirs = me.player?.guide?.heading;
+      const hint = h ? headingHint(s, me) : theirs && stepLine(s, me, theirs, me.player!.following);
+      return say(h ? `You're heading for ${h.label}. ${hint ?? ""}` : hint ?? "Travel where? 'navigate <bookmark>', or pick a place on the map.", me);
     }
     if (/^(stop|off|cancel|none|clear)$/i.test(a)) {
       if (me.attrs?.heading) { delete me.attrs.heading; s.touch(me); }
@@ -328,9 +336,11 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
 
   /** Bookmarks and headings are drawn on the map, so a change means sending it again. */
   const drawn = (h: Handler): Handler => (s, me, args, ctx, verb) => {
-    const was = JSON.stringify([me.attrs?.bookmarks, me.attrs?.heading]);
+    const was = JSON.stringify([me.attrs?.bookmarks, me.attrs?.heading]), bound = headingOf(me)?.area;
     const out = h(s, me, args, ctx, verb);
     if (!out.transfers.length && JSON.stringify([me.attrs?.bookmarks, me.attrs?.heading]) !== was) out.host.push({ type: "map", player: me.name });
+    // Friends following them see it too. (After a move, the next room passes it on.)
+    if (!out.transfers.length && headingOf(me)?.area !== bound) out.host.push({ type: "heading", player: me.id });
     return out;
   };
   const marking = drawn(bookmark), forgetting = drawn(unbookmark), going = drawn(goto), heading = drawn(travel);

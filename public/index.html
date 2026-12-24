@@ -364,7 +364,14 @@
   .quick button.dir { color: var(--c-dir); font-weight: bold; }
   .quick button.dir small { color: var(--c-sys); font-weight: normal; }
   .quick button.dir.barred { border-style: dashed; }
-  .quick button.dir.back > .i { width: .8rem; height: .8rem; color: var(--dim); }
+  .quick button.dir.back > .i.way { width: .8rem; height: .8rem; color: var(--dim); }
+  /* The way to go: filled for your destination, outlined after somebody you follow. */
+  .quick button.dir > .i.mark { width: 1rem; height: 1rem; flex: none; }
+  .quick button.dir.lead { border-color: var(--c-player); }
+  .quick button.dir > .i.who { color: var(--c-player); }
+  .quick button.dir.next { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .quick button.dir.next small, .quick button.dir.next > .i.mark, .quick button.dir.next > .i.way { color: inherit; }
+  .quick button.dir.next.lead { box-shadow: inset 0 0 0 2px var(--c-player); }
   .quick button:hover:not(:disabled) { border-color: var(--accent); }
   .quick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .quick button:disabled { opacity: .5; }
@@ -1473,14 +1480,19 @@
     for (const x of ways) {
       const b = add(["up", "down", "in", "out"].includes(x.dir) ? x.dir[0].toUpperCase() + x.dir.slice(1) : SHORT[x.dir].toUpperCase(), x.dir, null, "dir");
       if (x.to) { const to = document.createElement("small"); to.textContent = x.to; b.append(to); }
-      b.title = `Go ${x.dir}${x.to ? ` to ${x.to}` : ""}${x.note ? ` (${x.note})` : ""}${x.back ? ", the way you came" : ""}`;
+      b.title = `Go ${x.dir}${x.to ? ` to ${x.to}` : ""}${x.note ? ` (${x.note})` : ""}${x.back ? ", the way you came" : ""}${x.next ? `${x.next.to === x.to ? "" : `, toward ${x.next.to}`}${x.next.who ? ` with ${x.next.who}` : ""}` : ""}${x.lead ? x.lead.to ? `, ${x.lead.who}'s way to ${x.lead.to}` : `, after ${x.lead.who}` : ""}`;
       b.setAttribute("aria-label", b.title);
       if (/shut|locked|barricaded|needs/.test(x.note || "")) b.classList.add("barred");
-      if (x.back) { b.classList.add("back"); b.append(iconEl("back")); }
+      if (x.next) { b.classList.add("next"); b.prepend(iconEl("pin", "mark")); }
+      if (x.lead) { b.classList.add("lead"); b.prepend(iconEl("person", "mark who")); }
+      if (x.back) { b.classList.add("back"); b.append(iconEl("back", "way")); }
     }
     if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; bar.appendChild(sep); }
     for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");
     add("Help", "help", "help", "touch");
+    // More ways than fit on a phone: bring a marked one into view.
+    const marked = bar.querySelector(".next, .lead");
+    bar.scrollLeft = marked ? marked.offsetLeft + marked.offsetWidth - bar.offsetLeft - bar.clientWidth + 8 : 0;
   }
 
   drawQuick();
