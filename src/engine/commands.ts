@@ -2,6 +2,7 @@
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { conditions } from "./conditions";
+import { CHARACTER_NAME_HELP, CHARACTER_NAME_RULE, normalizeCharacterName } from "./character-names";
 import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
@@ -45,6 +46,8 @@ import { seenNotes } from "./lasting";
 import { isAnimal, observeArea, petAnimal, reactToShout } from "./world-actions";
 import { radioCommand, radioStatus, radiosHeld, selectedRadio } from "./radio";
 import { environmentText } from "./environment";
+import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
+import { distill, ferment, fermentationDetails, productionRecipes } from "./brewing";
 import { BREWS } from "./refreshments";
 import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
@@ -797,6 +800,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (t.attrs?.serviceReinforced) lines.push("Tailor padding: +1 insulation" + (t.armor ? ", +1 damage absorption" : "") + ". Already reinforced; cannot be repeated.");
     if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces extra cold hunger while worn.`);
     if (t.trap) lines.push(`Trap: ${t.trap.armed ? "armed here" : "packed; deploy with set"}.`);
+    if (t.template === "fermentation_crock") lines.push(fermentationDetails(t, now));
     if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
@@ -1455,12 +1459,16 @@ const cook: Handler = (s, me, args, { now }) => {
   return out;
 };
 
+const distillCmd: Handler = (s, me, args, { now }) => distill(s, me, args.trim().toLowerCase().replace(/[.!?]+$/, ""), now, hasFire(s));
+
 const brew: Handler = (s, me, args, { now }) => {
   const q = args.trim().toLowerCase().replace(/[.!?]+$/, "");
   if (!q || ["recipes", "list", "help"].includes(q)) return say(
     "Brewing: at a fire, use one ingredient serving and one bottle of filtered water to make two cups.\n" +
     BREWS.map((r) => `  brew ${r.id}: ${ingredientCount(s, me, r.ingredient)} ingredient servings available`).join("\n") +
-    `\nFiltered water: ${ingredientCount(s, me, "water_bottle")}. Ingredients can be carried, in worn bags, or loose here.`, me);
+    `\nFiltered water: ${ingredientCount(s, me, "water_bottle")}. Ingredients can be carried, in worn bags, or loose here.\n\n${productionRecipes(s, me)}\nFor still recipes: distill recipes.`, me);
+  const batch = ferment(s, me, q, now);
+  if (batch) return batch;
   const candidates = BREWS.filter((r) => r.id === q || r.ingredient === q.replace(/\s+/g, "_") || (q === "coffee" && r.id.includes("coffee")) || (q === "tea" && r.id.includes("tea")));
   if (!candidates.length) return say("You don't know how to brew that. Try 'brew recipes'.", me);
   const ready = candidates.filter((r) => ingredientCount(s, me, r.ingredient) > 0);
@@ -2097,10 +2105,12 @@ const unequipBase: Handler = (s, me, args) => {
 function useMedicine(s: AreaState, me: Entity, item: Entity, now: number): Out {
   const medicine = item.medicine!;
   if (!portionCount(item)) return say(`${capitalize(item.name)} is empty.`, me);
-  if (hasStatus(me, medicine.effect, now)) return say("That medicine's game effect is already active. You save the remaining supplies.", me);
+  const cures = (medicine.cures ?? []).filter(id => hasStatus(me, id, now));
+  if (hasStatus(me, medicine.effect, now) && !cures.length) return say("That medicine's game effect is already active. You save the remaining supplies.", me);
   consumePortions(s, item);
   const out = new Out().to(me.id, `You use one serving from ${item.name}.${item.portions && s.get(item.id) ? ` ${portionText(item)}.` : ""}`)
     .event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} used ${item.name}` });
+  for (const id of cures) removeStatus(s, me, id, out);
   addStatus(s, me, medicine.effect, now, out);
   if (medicine.sideEffect) addStatus(s, me, medicine.sideEffect, now, out);
   return out;
@@ -3145,7 +3155,9 @@ const tame: Handler = (s, me, args, ctx) => {
 
 const recipes: Handler = (s, me, args) => say(
   /^(cooking|cook|food|meals)$/i.test(args.trim()) ? cookingRecipes(s, me) :
-  recipeBook((r) => missingFor(s, me, r, true), /^all$/i.test(args.trim())),
+  /^(brewing|brew)$/i.test(args.trim()) ? productionRecipes(s, me) :
+  /^(distillation|distill)$/i.test(args.trim()) ? productionRecipes(s, me, true) :
+  recipeBook((r) => missingFor(s, me, r, true), /^(all|medicine|medicines|remedies)$/i.test(args.trim()), /^(medicine|medicines|remedies)$/i.test(args.trim()) ? r => r.skill === "medicine" : undefined),
   me,
 );
 
@@ -3195,7 +3207,7 @@ function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[
   const need: Record<string, number> = {};
   for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
   for (const [t, n] of Object.entries(need)) {
-    const have = materialKinds(t).reduce((sum, k) => sum + s.countOf(me.id, k) + groundCount(s, k), 0);
+    const have = r.portions ? ingredientCount(s, me, t) : materialKinds(t).reduce((sum, k) => sum + s.countOf(me.id, k) + groundCount(s, k), 0);
     if (have < n) missing.push(`${n > 1 ? `${n}× ` : ""}${TEMPLATES[t]!.name.replace(n > 1 ? /^(a|an) /i : /^$/, "")}${n > 1 || have ? ` (you have ${have})` : ""}${brief ? "" : whereToGet(t)}`);
   }
   for (const t of r.tools ?? []) {
@@ -3206,6 +3218,7 @@ function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[
       }
     } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${groundCount(s, t) ? ` (one is on the ground here)` : ""}`);
   }
+  if (r.fire && !hasFire(s)) missing.push("a fire");
   if (brief && r.station && !s.here().some((e) => e.template === r.station)) missing.push(TEMPLATES[r.station]?.name ?? r.station);
   if (brief && (r.people ?? 1) > s.groupmatesHere(me).length + 1) missing.push(`${r.people} people`);
   return missing;
@@ -3249,7 +3262,8 @@ const craft: Handler = (s, me, args, { now }, verb) => {
   // Materials count from your pack, your worn bags, and loose on the ground right here.
   const missing = missingFor(s, me, r);
   if (missing.length) return say(`To make ${TEMPLATES[r.makes]?.name ?? r.keywords[0]} you need: ${missing.join("; ")}.`, me);
-  for (const [t, total] of Object.entries(need)) {
+  if (r.portions) consumeIngredients(s, me, Object.entries(need).map(([id, qty]) => ({ id, qty })));
+  else for (const [t, total] of Object.entries(need)) {
     let n = total;
     for (const k of materialKinds(t)) {
       const fromPack = Math.min(n, s.countOf(me.id, k));
@@ -3282,7 +3296,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
   }
   improveMade(s, me, made, "crafting");
   const out = placed;
-  practice(s, me, "crafting", now, out);
+  practice(s, me, r.skill ?? "crafting", now, out);
   if (r.people && r.people > 1) {
     const names = helpers.slice(0, r.people - 1).map((h) => h.name).join(" and ");
     out.to(me.id, `Working with ${names}, you make ${made.name}.`).room(`${me.name} and ${names} work together and make ${made.name}.`, me.id);
@@ -3677,7 +3691,21 @@ const maintainCmd: Handler = (s, me, args, ctx, verb) => maintain(s, me, args, v
 
 const TACTICS = tacticsCommands({ wield: (s, me, a, c, v) => wieldBase(s, me, a, c as Ctx, v), unwield: (s, me, a, c, v) => unequipBase(s, me, a, c as Ctx, v) });
 
+const renameCharacter: Handler = (s, me, args) => {
+  const name = args.trim();
+  if (!name) return say(`Your name is ${me.name}. Use 'rename <new name>' to change it. ${CHARACTER_NAME_HELP} Your progress and possessions stay with you.`, me);
+  if (!CHARACTER_NAME_RULE.test(name)) return say(CHARACTER_NAME_HELP, me);
+  const display = normalizeCharacterName(name);
+  if (display === me.name) return say(`You're already called ${me.name}.`, me);
+  const other = s.playerByName(display);
+  if (other && other.id !== me.id) return say("That name is already taken.", me);
+  const out = new Out();
+  out.host.push({ type: "rename", player: me.id, name: display });
+  return out;
+};
+
 export const COMMANDS: Record<string, Handler> = {
+  rename: renameCharacter,
   quit: leaveGame, logout: leaveGame, save: leaveGame,
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
@@ -3718,7 +3746,7 @@ export const COMMANDS: Record<string, Handler> = {
   repair: repairCmd, fix: repairCmd, mend: repairCmd, patch: repairCmd,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
-  cook, roast: cook, grill: cook, brew,
+  cook, roast: cook, grill: cook, brew, distill: distillCmd,
   fish, angle: fish,
   loot, use,
   drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
@@ -3742,7 +3770,7 @@ for (const table of [COMMANDS, DIRS, VERBS, PHRASES]) Object.setPrototypeOf(tabl
 // What kind of thing each command acts on, so the client can offer a list after "talk to ".
 // Keyed by handler: every alias and synonym of a command gets the same picker automatically.
 
-export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "wares";
+export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "distilling" | "wares";
 
 const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [radio, "radios"], [refill, "refillable"],
@@ -3752,7 +3780,7 @@ const HANDLER_TARGETS = new Map<Handler, TargetKind>([
   [sneak, "exits"], [rush, "foes"], [inspect, "things"],
   [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
   [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"], [tradeCmd, "people"],
+  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [distillCmd, "distilling"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"], [tradeCmd, "people"],
 ]);
 HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
 
@@ -3877,7 +3905,8 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
       ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${r.servings} servings)`, fill: r.keywords[0]! })),
       ...handles([...carriedBy(s, me), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]), (e) => itemLabel(e)),
     ],
-    brewing: [{ label: "Brewing recipes", fill: "recipes" }, ...BREWS.map((r) => ({ label: r.id, fill: r.id }))],
+    brewing: [{ label: "Brewing recipes", fill: "recipes" }, { label: "Batch status", fill: "status" }, { label: "Collect a finished batch", fill: "collect" }, ...[...BREWS, ...FERMENTATIONS].map((r) => ({ label: r.id, fill: r.id }))],
+    distilling: [{ label: "Distillation recipes", fill: "recipes" }, ...DISTILLATIONS.map(r => ({ label: r.id, fill: r.id }))],
     wares: (() => {
       const t = traderHere(s, me);
       return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy"), now, t)})`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
@@ -3992,7 +4021,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 }
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
-const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
@@ -4108,10 +4137,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     }
     if (!recipe || structureProblem(s, recipe.makes, dir, me) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
     if (recipe.station && !s.here().some(e => e.template === recipe!.station)) return false;
-    const needs = new Map<string, number>();
-    for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
-    return [...needs].every(([id, count]) => [id, ...(STAND_INS[id] ?? [])].reduce((n, k) => n + s.countOf(me.id, k) + groundCount(s, k), 0) >= count)
-      && (recipe.tools ?? []).every(t => isCapability(t) ? !!findWith(held, t) : s.countOf(me.id, t) > 0);
+    return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
   if (h === work) return !!s.area.tags?.some(t => t === "hub" || t === "jobs");
@@ -4282,7 +4308,7 @@ export function completionWords(s: AreaState, me: Entity): string[] {
   }
   for (const p of s.onlinePlayers()) if (p.id !== me.id) words.add(p.name.toLowerCase());
   for (const r of COOKING_RECIPES) for (const word of r.keywords) words.add(word);
-  for (const recipe of BREWS) words.add(recipe.id);
+  for (const recipe of [...BREWS, ...FERMENTATIONS, ...DISTILLATIONS]) words.add(recipe.id);
   const trader = traderHere(s, me);
   for (const id of (trader?.attrs?.sells as string[] | undefined) ?? []) for (const word of TEMPLATES[id]?.keywords ?? []) words.add(word);
   return [...words].sort();

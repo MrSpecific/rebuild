@@ -632,8 +632,10 @@ export interface Entity {
   weapon?: Weapon;
   armor?: Armor;
   food?: Food;
-  /** Real medicine names, with explicitly fictional status effects rather than real doses. */
-  medicine?: { effect: string; sideEffect?: string };
+  /** Packaged medicines and crafted remedies; effects and servings are fictional game rules. */
+  medicine?: { effect: string; sideEffect?: string; cures?: string[] };
+  /** A single persistent production batch, travelling with its crock. */
+  fermentation?: { recipe: string; readyAt: number };
   radio?: RadioProps;
   /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };
@@ -701,6 +703,7 @@ export interface Transfer {
  * that world-scale plots listen to.
  */
 export type HostRequest =
+  | { type: "rename"; player: EntityId; name: string }
   | { type: "shout"; from: string; text: string; areas: AreaId[] }
   | { type: "radio"; transmission: RadioTransmission }
   | { type: "tell"; from: string; to: string; text: string; /** Rooms of the places it names that the sender knows. */ places?: AreaId[] }

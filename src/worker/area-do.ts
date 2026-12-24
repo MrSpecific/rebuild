@@ -4,6 +4,7 @@
 // World object for anything that crosses area lines.
 
 import { lookoutReport } from "../engine/vantage";
+import { applyCharacterNames, nameDirectory, updateEntityNames, updateNameFlags, type CharacterIdentity } from "../engine/character-names";
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
@@ -20,7 +21,7 @@ import { creditStory, dressed } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
-import { AreaState, minutesUntilWake } from "../engine/state";
+import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
 import { heardFromAfar, seenFromAfar } from "../engine/affordances";
@@ -70,6 +71,8 @@ export class AreaDO extends DurableObject<Env> {
   private state?: AreaState;
   private weatherAt = 0;
   private flagsAt = 0;
+  private characterNames: CharacterIdentity[] = [];
+  private characterNamesRevision = -1;
   private gm: GameMaster = new NullGameMaster();
   private claude?: ClaudeGameMaster;
 
@@ -87,7 +90,7 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- Loading and saving ----------
 
   private async load(areaId?: string): Promise<AreaState> {
-    if (this.state) return this.state;
+    if (this.state) { await this.syncCharacterNames(); return this.state; }
     const cfg = setup(this.env);
     const stored = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'area'").toArray()[0]?.value;
     const id = stored ?? areaId;
@@ -108,9 +111,19 @@ export class AreaDO extends DurableObject<Env> {
     s.loadMeta(meta ? JSON.parse(meta) : undefined);
     this.state = s;
     await this.refresh(true);
+    await this.syncCharacterNames();
     initArea(s, gameNow(cfg));
     this.save();
     return s;
+  }
+
+  private async syncCharacterNames(): Promise<void> {
+    const names = await worldStub(this.env).characterNames();
+    // Concurrent RPC responses may arrive out of order after another rename.
+    if (names.revision < this.characterNamesRevision) return;
+    this.characterNamesRevision = names.revision;
+    this.characterNames = names.identities;
+    if (applyCharacterNames(this.state!, this.characterNames)) this.save();
   }
 
   /** The world's additions (places and rooms built while the game runs), by version. */
@@ -195,6 +208,7 @@ export class AreaDO extends DurableObject<Env> {
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */
   private setFlags(flags: AreaState["worldFlags"]): void {
+    updateNameFlags(flags, nameDirectory(this.characterNames));
     const s = this.state!;
     const sky = skyFlag(s.area.region);
     if (s.worldFlags[sky] !== flags[sky]) this.weatherAt = 0;
@@ -270,7 +284,7 @@ export class AreaDO extends DurableObject<Env> {
     const p = s.get(playerId);
     if (!p?.stats || !p.needs || !p.player) return;
     const msg: ServerMsg = {
-      type: "status", hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
+      type: "status", name: p.name, hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
@@ -331,7 +345,7 @@ export class AreaDO extends DurableObject<Env> {
       const e = s.get(t.entity);
       if (!e) continue;
       const bundle = s.extract(t.entity);
-      const name = e.player ? e.name.toLowerCase() : undefined;
+      const name = e.player ? e.id.slice(2) : undefined;
       try {
         await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep);
       } catch (err) {
@@ -361,9 +375,23 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const world = worldStub(this.env);
     const reply = (name: string, text: string) => {
-      for (const ws of socks.get(`p:${name.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+      const id = s.playerByName(name)?.id ?? `p:${name.toLowerCase()}`;
+      for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text });
     };
     switch (r.type) {
+      case "rename": {
+        const player = s.get(r.player);
+        if (!player?.player?.online) break;
+        const before = player.name;
+        const result = await world.renameCharacter(player.id, r.name);
+        if (!result.ok) { reply(before, result.error ?? "Couldn't change your name. Try again."); break; }
+        await this.syncCharacterNames();
+        const out = new Out().to(player.id, `You are now known as ${result.name}. You can sign in with your new name or any previous name, using the same password.`)
+          .room(`${before} is now known as ${result.name}.`, player.id);
+        await this.process(out, player.id);
+        this.sendStatus(player.id);
+        break;
+      }
       case "radio":
         await world.relayRadio(r.transmission);
         break;
@@ -547,7 +575,8 @@ export class AreaDO extends DurableObject<Env> {
     let out: Outcome;
     const arriving = !!p?.player?.online; // walked in from another area, rather than logging in
     if (!p) {
-      p = newPlayer(s, display, now);
+      p = newPlayer(s, display, now, name);
+      updateEntityNames(p, this.characterNames);
       out = login(s, id, now);
       out.messages.unshift({
         to: [id],
@@ -720,6 +749,8 @@ export class AreaDO extends DurableObject<Env> {
   /** A player or NPC arrives from another area. */
   async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen", by?: string, asleep?: boolean): Promise<void> {
     const s = await this.load(areaId);
+    const directory = nameDirectory(this.characterNames);
+    for (const entity of bundle) updateEntityNames(entity, this.characterNames, directory);
     const root = s.receive(bundle);
     if (!root) return;
     if (root.player && !asleep) {
@@ -738,9 +769,9 @@ export class AreaDO extends DurableObject<Env> {
   async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }): Promise<void> {
     const s = await this.load();
     const socks = this.sockets();
-    for (const n of names) for (const ws of socks.get(`p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
     if (told?.rooms.length) for (const n of names) {
-      const p = s.get(`p:${n.toLowerCase()}`);
+      const p = s.playerByName(n);
       if (p?.player) await this.process(toldFromAfar(s, p, told.rooms, told.by));
     }
   }
@@ -748,7 +779,7 @@ export class AreaDO extends DurableObject<Env> {
   /** A player's party changed (the world says so): update the copy they carry. */
   async setGroup(areaId: string, name: string, group: string | null): Promise<void> {
     const s = await this.load(areaId);
-    const p = s.get(`p:${name.toLowerCase()}`);
+    const p = s.playerByName(name);
     if (!p?.player) return;
     if (group) p.player.group = group;
     else delete p.player.group;
@@ -760,8 +791,8 @@ export class AreaDO extends DurableObject<Env> {
   /** Move a player who isn't connected to another area (joining their party at login). */
   async relocate(areaId: string, name: string, to: string): Promise<boolean> {
     const s = await this.load(areaId);
-    const id = `p:${name.toLowerCase()}`;
-    const p = s.get(id);
+    const p = s.playerByName(name);
+    const id = p?.id ?? `p:${name.toLowerCase()}`;
     if (!p?.player || (this.sockets().get(id) ?? []).length) return false;
     const bundle = s.extract(id);
     this.save();
@@ -795,7 +826,7 @@ export class AreaDO extends DurableObject<Env> {
   /** A player here (perhaps logged out) is thanked for their part in a world plot. */
   async credit(areaId: string, name: string, how: Parameters<typeof creditStory>[2]): Promise<void> {
     const s = await this.load(areaId);
-    const p = s.get(`p:${name.toLowerCase()}`);
+    const p = s.playerByName(name);
     if (p?.player) await this.process(creditStory(s, p, how, gameNow(s.config)));
   }
 

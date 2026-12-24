@@ -17,6 +17,7 @@ import { varyLine } from "./narration";
 import { REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
+import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-catalog";
 import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import { FIELD_STOCK } from "./field-gear";
 import { USEFUL_STOCK } from "./useful-gear";
@@ -108,6 +109,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (homestead && !attrs.homesteadStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...homestead])];
     attrs.homesteadStockV1 = true;
+    s.touch(trader);
+  }
+  const apothecary = trader.template === "scavenger" ? (s.area.starter ? [] : APOTHECARY_STOCK)
+    : APOTHECARY_SPECIALIST_STOCK[trader.template ?? ""];
+  if (apothecary && !attrs.apothecaryStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...apothecary])];
+    attrs.apothecaryStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

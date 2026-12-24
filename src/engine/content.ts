@@ -4,7 +4,8 @@
 import { EXPEDITION_GEAR, EXPEDITION_STOCK, EXPEDITION_RECIPES } from "./expedition-gear";
 import { CANNED_ADDITIONS, EVERYDAY_ITEMS, EVERYDAY_MEALS, EVERYDAY_RECIPES, EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STOCK, PANTRY_ADDITIONS } from "./everyday-catalog";
 import { GARDEN_MEALS, HOMESTEAD_ITEMS, HOMESTEAD_RECIPES, HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
-import type { Entity } from "./types";
+import { APOTHECARY_ITEMS, APOTHECARY_RECIPES, APOTHECARY_STOCK, APOTHECARY_SPECIALIST_STOCK } from "./apothecary-catalog";
+import type { Entity, Skill } from "./types";
 import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
@@ -36,6 +37,10 @@ export interface Recipe {
   place?: boolean;
   /** Something that has to be here to make it (a workbench). */
   station?: string;
+  /** Consume ingredient servings instead of whole packages. */
+  portions?: boolean;
+  fire?: boolean;
+  skill?: Skill;
   desc: string;
 }
 
@@ -736,12 +741,13 @@ export const TEMPLATES: Record<string, Template> = {
   ...EXPEDITION_GEAR,
   ...EVERYDAY_ITEMS,
   ...HOMESTEAD_ITEMS,
+  ...APOTHECARY_ITEMS,
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
@@ -750,6 +756,7 @@ for (const stock of [{ scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }
 
 export const RECIPES: Recipe[] = [
   ...HOMESTEAD_RECIPES,
+  ...APOTHECARY_RECIPES,
   ...EVERYDAY_RECIPES,
   ...EXPEDITION_RECIPES,
   {

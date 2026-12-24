@@ -48,6 +48,34 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<string, StatusDef> = {
+  mending: {
+    name: "mending", kind: "buff", minutes: 120, stacking: "refresh", perHour: { hp: 2 },
+    note: "Recover 2 HP per game hour; does not stop bleeding.", start: "Your wounds feel less raw.", end: "The mending effect fades.",
+  },
+  focused: {
+    name: "focused", kind: "buff", minutes: 60, stacking: "refresh", mods: { search: 2, wits: 1 },
+    note: "+2 search and +1 wits.", start: "Small details stand out clearly.", end: "Your sharpened focus fades.",
+  },
+  enduring: {
+    name: "enduring", kind: "buff", minutes: 120, stacking: "refresh", mods: { end: 2 }, perHour: { energy: 4 },
+    note: "+2 endurance and +4 energy per game hour.", start: "You find a steadier pace.", end: "The tonic's endurance boost fades.",
+  },
+  guarded: {
+    name: "guarded", kind: "buff", minutes: 60, stacking: "refresh", mods: { defense: 2 },
+    note: "+2 defense.", start: "You brace yourself more firmly.", end: "The balm's guarding effect fades.",
+  },
+  tunnel_vision: {
+    name: "tunnel vision", kind: "debuff", minutes: 60, stacking: "refresh", mods: { defense: -1 },
+    note: "Narrow focus: -1 defense.", start: "Your attention narrows too much.", end: "Your wider awareness returns.",
+  },
+  dry_mouth: {
+    name: "dry mouth", kind: "debuff", minutes: 120, stacking: "refresh", perHour: { thirst: 6 },
+    note: "The tonic dries you out: +6 thirst per game hour.", start: "Your mouth feels dry.", end: "Your mouth no longer feels so dry.",
+  },
+  stiff: {
+    name: "stiff", kind: "debuff", minutes: 60, stacking: "refresh", mods: { agi: -1 },
+    note: "The guard balm leaves you stiff: -1 agility.", start: "Your movements become stiff.", end: "You can move freely again.",
+  },
   exposed: {
     name: "exposed after rushing", kind: "debuff", minutes: 1, stacking: "refresh", mods: { defense: -2 },
     note: "A committed rush leaves you exposed: -2 defense for one game minute.",

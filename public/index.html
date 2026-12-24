@@ -601,6 +601,7 @@
   <span id="conn" class="conn connecting" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><span>Starting</span></span>
   <div id="status"></div>
   <div id="rings" role="status" aria-label="Recovering"></div>
+  <button class="toggle" id="changeName" type="button" title="Change your character name"><svg class="i"><use href="#i-person"/></svg><span class="lbl" id="characterName">Change name</span></button>
   <button class="toggle" id="toggleTheme" type="button" title="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="lbl">Theme</span></button>
   <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide the map and inventory panel"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Map &amp; pack</span></button>
   <button class="toggle" id="logout" type="button" style="margin-left:0" title="Log out on this browser"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Log out</span></button>
@@ -859,6 +860,10 @@
   }
 
   function status(s) {
+    if (s.name) {
+      $("characterName").textContent = s.name;
+      $("changeName").setAttribute("aria-label", `Change character name (currently ${s.name})`);
+    }
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
@@ -1451,6 +1456,13 @@
       scheduleReconnect(Math.min(10000, 500 * 2 ** retry++));
     };
   }
+
+  $("changeName").addEventListener("click", () => {
+    input.value = "rename ";
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    print("Choose your new name: rename <name>. Use 2–16 letters, apostrophes or hyphens. Your progress and possessions stay with you.", "sys");
+  });
 
   function start() {
     const gate = $("gate");

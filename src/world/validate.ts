@@ -8,6 +8,7 @@ import { CHARACTERS } from "../engine/characters";
 import { validateCharacters } from "../engine/dialog";
 import { PLOTS, QUESTS, stageFlag } from "../engine/quests";
 import { dressed } from "../engine/story";
+import { DISTILLATIONS, FERMENTATIONS } from "../engine/apothecary-catalog";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
 import { environmentIssues } from "../engine/environment";
@@ -262,7 +263,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       const p = t.portions;
       if (!Number.isInteger(p.total) || !Number.isInteger(p.remaining) || p.total < 1 || p.remaining < 0 || p.remaining > p.total || p.emptyWeight < 0 || p.emptyWeight > (t.item?.weight ?? 0)) issues.push(`item ${id} has invalid portions`);
     }
-    for (const effect of [t.medicine?.effect, t.medicine?.sideEffect]) if (effect && !STATUSES[effect]) issues.push(`item ${id} has unknown medicine effect ${effect}`);
+    for (const effect of [t.medicine?.effect, t.medicine?.sideEffect, ...(t.medicine?.cures ?? [])]) if (effect && !STATUSES[effect]) issues.push(`item ${id} has unknown medicine effect ${effect}`);
     const caps = capsOf({ ...t, id, template: id } as unknown as Entity);
     if (!caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
     for (const c of caps) if (!(c in CAPABILITIES)) issues.push(`item ${id} has unknown tag "${c}"`);
@@ -275,6 +276,15 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const r of BREWS) {
     if (!TEMPLATES[r.makes]?.food?.drink) issues.push(`brew ${r.id} must make a drink`);
     if (!TEMPLATES[r.ingredient]?.portions) issues.push(`brew ${r.id} needs a portioned ingredient`);
+  }
+  for (const r of [...FERMENTATIONS, ...DISTILLATIONS]) {
+    if (!TEMPLATES[r.makes]?.portions) issues.push(`production recipe ${r.id} must make a portioned item`);
+    for (const u of r.uses) if (TEMPLATES[u]?.kind !== "item") issues.push(`production recipe ${r.id} uses unknown item ${u}`);
+    if (!r.uses.length) issues.push(`production recipe ${r.id} has no ingredients`);
+  }
+  for (const r of FERMENTATIONS) {
+    if (!Number.isFinite(r.hours) || r.hours! <= 0) issues.push(`fermentation ${r.id} has invalid duration`);
+    if (!TEMPLATES[r.makes]?.food?.drink) issues.push(`fermentation ${r.id} must make a drink`);
   }
   for (const r of COOKING_RECIPES) {
     if (!TEMPLATES[r.makes]?.food) issues.push(`cooking recipe ${r.id} must make edible food`);

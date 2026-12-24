@@ -20,7 +20,7 @@ export function stackName(i: Entity): string {
 
 /** Things with the same key are stacked. How full, how worn and where they are don't matter; a bag is always its own. */
 export function stackKey(i: Entity): string {
-  if (i.container) return i.id;
+  if (i.container || i.template === "fermentation_crock") return i.id;
   if (i.attrs?.text !== undefined) return i.id; // two notes that say different things
   return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : ""].join("|");
 }

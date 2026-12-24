@@ -85,12 +85,12 @@ export function initArea(state: AreaState, now: number): void {
   advance(state, now);
 }
 
-export function newPlayer(state: AreaState, name: string, now: number): Entity {
+export function newPlayer(state: AreaState, name: string, now: number, account = name.toLowerCase()): Entity {
   const cfg = state.config;
   const end = 12;
   const hp = cfg.health.baseHp + (end - 10) * cfg.health.hpPerEnd;
   const p = state.add({
-    id: `p:${name.toLowerCase()}`,
+    id: `p:${account}`,
     kind: "player",
     name,
     keywords: [name.toLowerCase()],

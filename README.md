@@ -63,6 +63,12 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | People and animals | `talk <npc>`, `ask <person> about <topic>`, `accept`, `list`, `buy <item>`, `sell <item>`, `tame <animal>`, `pet <animal>` / `pat <animal>` / `stroke <animal>` |
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
+Change your character's name with `rename Briar`, or tap your name in the header
+to start the command. Names use 2–16 letters, with apostrophes and hyphens allowed.
+Your progress, inventory, pets, crops, bases, relationships, mail, and party stay
+with you. Previous names remain reserved and still work for signing in (with
+the same password), tells, and mail. See [character names](docs/CHARACTER-NAMES.md).
+
 The web [Pack and shop panels](docs/INVENTORY-AND-SHOPS.md) provide direct buttons
 for equipping, stowing, retrieving, and moving items between bags. Shops have
 searchable Buy/Sell/Cart views and payment selectors. Text commands still work.
@@ -286,7 +292,7 @@ The consumables catalog adds 58 drinks, brewing supplies, and medicines:
 
 Shops stock these supplies; local search tables put drinks in shops and cafés,
 alcohol in bars and breweries, and medicine in medical locations. Raider loot
-can include cola, lager, or ibuprofen. `brew recipes` lists six recipes: one
+can include cola, lager, or ibuprofen. `brew recipes` includes six hot-drink recipes: one
 ingredient serving plus filtered water makes two cups at a fire. Ingredients
 can come from your pack, worn bags, or the ground. Try `brew coffee beans`.
 
@@ -295,7 +301,7 @@ serving while that effect is active causes jitters. Herbal tea gives gentle
 energy recovery. Medicine effects are fictional game abstractions, using game
 servings rather than real doses: temporary pain relief, allergy relief, or a
 settled stomach. Matching effects do not stack or waste supplies; diphenhydramine
-also causes drowsiness. Medicines do not repair wounds or cure poisoning.
+also causes drowsiness. These packaged medicines do not repair wounds or cure poisoning.
 Alcohol causes capped, temporary impairment and spirits increase thirst.
 
 Wine bottles have four servings and spirits eight; medicine packs have four,
@@ -304,6 +310,15 @@ Drinking one serving reduces the bottle's weight and value. Empty liquor/wine
 bottles remain but cannot be drunk; exhausted medicine and ingredient packaging
 is discarded. Contents survive dropping, trading, bags, saves, and area travel.
 Scavenged bottles have a 35% chance of being partly full; shop bottles start full.
+
+The [apothecary and brewing expansion](docs/APOTHECARY-AND-BREWING.md) adds
+24 items and 18 recipes: eight craftable remedies, six ingredients, three reusable
+tools, four fermented drinks, and three distillation products. Start with
+`recipes medicine`, `brew recipes`, or `distill recipes`. Remedies can cure selected
+statuses or grant timed benefits with side effects. Fermentation takes game time
+and persists in a crock through saving and travel; use `brew status` and
+`brew collect` to manage batches. The still requires a fire. Existing and new
+specialist merchants stock supplies, and searches can turn them up.
 
 Nourishing food restores energy too: beans +12, trail mix +14, field rations +20,
 and cooked meals +14–22 (before quality bonuses), capped at 100 energy. Old saved

@@ -12,8 +12,9 @@ import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "..
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
+import { CHARACTER_NAME_HELP, CHARACTER_NAME_RULE, nameDirectory, normalizeCharacterName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
 
-const NAME_RE = /^[A-Za-z][A-Za-z'-]{1,15}$/;
+const NAME_RE = CHARACTER_NAME_RULE;
 
 function b64(buf: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -64,6 +65,12 @@ export class WorldDO extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, display TEXT, salt TEXT, hash TEXT, created INTEGER);
+      CREATE TABLE IF NOT EXISTS character_names (alias TEXT PRIMARY KEY, account TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS character_names_account ON character_names(account);
+      CREATE TABLE IF NOT EXISTS character_name_state (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL);
+      INSERT OR IGNORE INTO character_name_state VALUES (1, 0);
+      INSERT OR IGNORE INTO character_names SELECT name, name FROM accounts;
+      INSERT OR IGNORE INTO character_names SELECT LOWER(display), name FROM accounts;
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
       CREATE TABLE IF NOT EXISTS mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT, subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
@@ -86,21 +93,80 @@ export class WorldDO extends DurableObject<Env> {
   // A login lasts SESSION_DAYS from its last use (the web client keeps it in an HttpOnly cookie).
 
   async login(name: string, password: string): Promise<LoginResult> {
-    if (!NAME_RE.test(name ?? "")) return { ok: false, error: "Names are 2-16 letters (apostrophes and hyphens allowed)." };
+    if (!NAME_RE.test(name ?? "")) return { ok: false, error: CHARACTER_NAME_HELP };
     if (!password || password.length < 4) return { ok: false, error: "Passwords need at least 4 characters." };
-    const key = name.toLowerCase();
+    const key = this.accountKey(name);
     const display = key.charAt(0).toUpperCase() + key.slice(1);
     const row = this.sql.exec<{ salt: string; hash: string; display: string }>("SELECT salt, hash, display FROM accounts WHERE name = ?", key).toArray()[0];
     if (row) {
       if ((await hashPassword(password, row.salt)) !== row.hash) return { ok: false, error: "Wrong password for that name." };
     } else {
       const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-      this.sql.exec("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", key, display, salt, await hashPassword(password, salt), Date.now());
+      const hash = await hashPassword(password, salt);
+      const created = this.ctx.storage.transactionSync(() => {
+        if (this.sql.exec("SELECT 1 FROM character_names WHERE alias = ?", key).toArray().length) return false;
+        this.sql.exec("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", key, display, salt, hash, Date.now());
+        this.sql.exec("INSERT INTO character_names VALUES (?, ?)", key, key);
+        return true;
+      });
+      if (!created) return { ok: false, error: "That name was just taken. Try signing in again." };
     }
     const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
     this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", key).toArray()[0];
-    return { ok: true, token, name: row?.display ?? display, needsRegion: !loc, regions: this.regions(), party: this.partyLogin(key) };
+    return { ok: true, token, name: this.displayName(key), needsRegion: !loc, regions: this.regions(), party: this.partyLogin(key) };
+  }
+
+  /** A name may change; the account key used by sessions, mail and entity IDs cannot. */
+  private accountKey(name: string): string {
+    const key = name.toLowerCase();
+    return this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", key).toArray()[0]?.account ?? key;
+  }
+
+  private displayName(name: string): string {
+    return this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", this.accountKey(name)).toArray()[0]?.display ?? name;
+  }
+
+  characterNames(): { revision: number; identities: CharacterIdentity[] } {
+    const identities = new Map<string, CharacterIdentity>();
+    for (const row of this.sql.exec<{ account: string; display: string; alias: string }>(
+      "SELECT a.name AS account, a.display AS display, n.alias AS alias FROM accounts a JOIN character_names n ON n.account = a.name ORDER BY a.name, n.alias")) {
+      const identity = identities.get(row.account) ?? { account: row.account, display: row.display, aliases: [] };
+      identity.aliases.push(row.alias); identities.set(row.account, identity);
+    }
+    const revision = this.sql.exec<{ revision: number }>("SELECT revision FROM character_name_state WHERE id = 1").one().revision;
+    return { revision, identities: [...identities.values()].filter(i => i.aliases.length > 1 || i.display.toLowerCase() !== i.account) };
+  }
+
+  /** Called only by an authenticated area's rename command, with its stable player ID. */
+  renameCharacter(playerId: string, requested: string): { ok: boolean; error?: string; name?: string } {
+    if (!playerId.startsWith("p:")) return { ok: false, error: "No such character." };
+    const account = playerId.slice(2);
+    const row = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", account).toArray()[0];
+    if (!row) return { ok: false, error: "No such character." };
+    if (!CHARACTER_NAME_RULE.test(requested)) return { ok: false, error: CHARACTER_NAME_HELP };
+    const display = normalizeCharacterName(requested), key = display.toLowerCase();
+    const reserved = (this.env.ADMINS ?? "").split(",").map(n => n.trim().toLowerCase());
+    if (reserved.includes(key) && key !== account) return { ok: false, error: "That name is reserved." };
+    return this.ctx.storage.transactionSync(() => {
+      const owner = this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", key).toArray()[0];
+      if (owner && owner.account !== account) return { ok: false, error: "That name is already taken." };
+      this.sql.exec("INSERT OR IGNORE INTO character_names VALUES (?, ?)", key, account);
+      this.sql.exec("UPDATE accounts SET display = ? WHERE name = ?", display, account);
+      this.sql.exec("UPDATE character_name_state SET revision = revision + 1 WHERE id = 1");
+      const directory = nameDirectory(this.characterNames().identities);
+      const book = this.partyBook();
+      if (updateNameReferences(book, directory)) {
+        for (const p of Object.values(book.parties)) this.sql.exec("UPDATE parties SET data = ? WHERE id = ?", JSON.stringify(p), p.id);
+      }
+      const flags: Record<string, string | number | boolean> = {};
+      for (const f of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) flags[f.key] = JSON.parse(f.value);
+      if (updateNameFlags(flags, directory)) {
+        this.sql.exec("DELETE FROM flags");
+        for (const [key, value] of Object.entries(flags)) this.sql.exec("INSERT INTO flags VALUES (?, ?)", key, JSON.stringify(value));
+      }
+      return { ok: true, name: display };
+    });
   }
 
   /** Active players per region, for the region picker. */
@@ -163,7 +229,7 @@ export class WorldDO extends DurableObject<Env> {
     const zone = getArea(area)?.zone ?? "";
     this.sql.exec(
       "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = excluded.updated",
-      name.toLowerCase(), area, zone, online ? 1 : 0, Date.now(),
+      this.accountKey(name), area, zone, online ? 1 : 0, Date.now(),
     );
   }
 
@@ -185,17 +251,18 @@ export class WorldDO extends DurableObject<Env> {
 
   private loc(name: string): { area: string; online: number; display: string } | undefined {
     return this.sql.exec<{ area: string; online: number; display: string }>(
-      "SELECT l.area AS area, l.online AS online, a.display AS display FROM accounts a LEFT JOIN locations l ON a.name = l.name WHERE a.name = ?", name.toLowerCase(),
+      "SELECT l.area AS area, l.online AS online, a.display AS display FROM accounts a LEFT JOIN locations l ON a.name = l.name WHERE a.name = ?", this.accountKey(name),
     ).toArray()[0];
   }
 
   /** The party id a player belongs to (areas keep it on the player, for teamwork perks). */
   partyIdOf(name: string): string | null {
-    return partyOf(this.partyBook(), name)?.id ?? null;
+    return partyOf(this.partyBook(), this.displayName(name))?.id ?? null;
   }
 
   /** A party command from a player, wherever they are. */
   async party(player: string, args: string): Promise<void> {
+    player = this.displayName(player);
     const book = this.partyBook();
     const res = partyCommand(book, player, args, Date.now(), {
       account: (n) => this.loc(n)?.display,
@@ -223,6 +290,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   private partyLogin(name: string): PartyLogin | undefined {
+    name = this.displayName(name);
     const book = this.partyBook();
     const p = partyOf(book, name);
     if (!p) return undefined;
@@ -241,8 +309,8 @@ export class WorldDO extends DurableObject<Env> {
     const name = this.sessionName(token);
     if (!name) return { ok: false, error: "Session expired. Log in again." };
     if (!this.cfg().party.joinOnLogin) return { ok: false, error: "Joining your party at login is turned off." };
-    const p = partyOf(this.partyBook(), name);
-    const mate = p?.members.find((m) => m.toLowerCase() === member.toLowerCase() && m.toLowerCase() !== name);
+    const p = partyOf(this.partyBook(), this.displayName(name));
+    const mate = p?.members.find((m) => m.toLowerCase() === this.displayName(member).toLowerCase() && m.toLowerCase() !== this.displayName(name).toLowerCase());
     if (!p || !mate) return { ok: false, error: "They're not in your party." };
     const me = this.loc(name);
     const them = this.loc(mate);
@@ -267,7 +335,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async tell(from: string, to: string, text: string, places: string[] = []): Promise<string> {
-    const key = to.toLowerCase();
+    const key = this.accountKey(to);
     const row = this.sql.exec<{ area: string; online: number; display: string }>(
       "SELECT l.area AS area, l.online AS online, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", key,
     ).toArray()[0];
@@ -297,7 +365,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async sendMail(from: string, to: string, subject: string, body: string): Promise<string> {
-    const key = to.toLowerCase();
+    const key = this.accountKey(to);
     const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", key).toArray()[0];
     if (!acct) return `There's no survivor called ${to}.`;
     this.sql.exec("INSERT INTO mail (recipient, sender, subject, body, at) VALUES (?, ?, ?, ?, ?)", key, from, subject, body, Date.now());
@@ -308,7 +376,7 @@ export class WorldDO extends DurableObject<Env> {
 
   listMail(player: string): string {
     const rows = this.sql.exec<{ id: number; sender: string; subject: string; at: number; read: number }>(
-      "SELECT id, sender, subject, at, read FROM mail WHERE recipient = ? ORDER BY id DESC LIMIT 30", player.toLowerCase(),
+      "SELECT id, sender, subject, at, read FROM mail WHERE recipient = ? ORDER BY id DESC LIMIT 30", this.accountKey(player),
     ).toArray();
     if (!rows.length) return "Your mailbox is empty.";
     const lines = rows.map((r) => `  ${String(r.id).padStart(4)} ${r.read ? " " : "*"} ${r.sender.padEnd(14)} ${r.subject}`);
@@ -317,7 +385,7 @@ export class WorldDO extends DurableObject<Env> {
 
   readMail(player: string, id: number): string {
     const r = this.sql.exec<{ sender: string; subject: string; body: string; at: number }>(
-      "SELECT sender, subject, body, at FROM mail WHERE id = ? AND recipient = ?", id, player.toLowerCase(),
+      "SELECT sender, subject, body, at FROM mail WHERE id = ? AND recipient = ?", id, this.accountKey(player),
     ).toArray()[0];
     if (!r) return "No such letter.";
     this.sql.exec("UPDATE mail SET read = 1 WHERE id = ?", id);
@@ -325,12 +393,12 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   deleteMail(player: string, id: number): string {
-    const n = this.sql.exec("DELETE FROM mail WHERE id = ? AND recipient = ?", id, player.toLowerCase()).rowsWritten;
+    const n = this.sql.exec("DELETE FROM mail WHERE id = ? AND recipient = ?", id, this.accountKey(player)).rowsWritten;
     return n ? "Deleted." : "No such letter.";
   }
 
   unreadCount(player: string): number {
-    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM mail WHERE recipient = ? AND read = 0", player.toLowerCase()).one().n;
+    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM mail WHERE recipient = ? AND read = 0", this.accountKey(player)).one().n;
   }
 
   // ---------- World plots and flags ----------
@@ -349,7 +417,9 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   setFlag(key: string, value: string | number | boolean): void {
-    this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+    const flags = { [key]: value };
+    updateNameFlags(flags, nameDirectory(this.characterNames().identities));
+    for (const [key, value] of Object.entries(flags)) this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
   }
 
   // ---------- The world's additions (src/world/builder.ts) ----------
@@ -433,7 +503,9 @@ export class WorldDO extends DurableObject<Env> {
   /** May this player use the game master now? Counts the call if so. */
   gmAllow(player: string): ReturnType<typeof gmAllow> {
     const book = this.gmBook();
-    const res = gmAllow(book, player, Date.now(), this.cfg().gm);
+    const quiet = player.endsWith(" (quiet)");
+    const account = this.accountKey(quiet ? player.slice(0, -8) : player);
+    const res = gmAllow(book, account + (quiet ? " (quiet)" : ""), Date.now(), this.cfg().gm);
     this.saveGmBook(book);
     return res;
   }
@@ -461,6 +533,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async plotEvent(ev: GameEvent): Promise<void> {
+    if (ev.type === "aid" && ev.actor?.startsWith("p:")) ev = { ...ev, data: { ...ev.data, name: ev.actor.slice(2) } };
     await this.runPlots(ev);
   }
 

@@ -1,3 +1,4 @@
+import { CRAFTED_MEDICINES } from "./apothecary-catalog";
 /**
  * Searching. Every area has things that are easy, medium and hard to find (its own `finds`, or
  * defaults from its loot tags), plus resources (wood, water, plants...) you only turn up by
@@ -59,6 +60,12 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   knowledge: { easy: ["paper", "charcoal"], medium: ["marker"], hard: ["spray_paint"] },
   curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches", "firecrackers"], hard: ["harmonica", "lighter"] },
 };
+
+FIND_TABLES.wild!.medium.push("dawnleaf", "duskroot", "silvermoss");
+FIND_TABLES.medical!.medium.push("dawnleaf", "duskroot", "silvermoss");
+FIND_TABLES.medical!.hard.push("apothecary_kit", ...Object.keys(CRAFTED_MEDICINES));
+FIND_TABLES.food!.medium.push("honey", "malt", "brewer_culture");
+FIND_TABLES.tools!.hard.push("camp_still", "fermentation_crock");
 
 // Broader catalogs still use the existing tier pools and depletion budgets.
 FIND_TABLES.food!.easy.push(...Object.keys(PANTRY_ADDITIONS));

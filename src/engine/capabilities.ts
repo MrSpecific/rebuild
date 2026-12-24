@@ -13,13 +13,16 @@ export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
-  | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap"
+  | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
   | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "charger" | "lure" | "deterrent" | "signal" | "music";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  apothecary: { label: "apothecary tools", doesWhat: "crafts remedies ('recipes medicine')" },
+  fermentation: { label: "a fermentation vessel", doesWhat: "holds a timed brewing batch ('brew recipes', 'brew status')" },
+  distillation: { label: "a still", doesWhat: "makes spirits and essence beside a fire ('distill recipes')" },
   clothing: { label: "clothing", doesWhat: "can be worn in a body slot; insulating layers reduce extra hunger from cold" },
   antidote: { label: "an antidote", doesWhat: "settles poison" },
   purify: { label: "a water treatment", doesWhat: "makes dirty water safe" },

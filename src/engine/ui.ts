@@ -105,6 +105,11 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
     if (i.lamp.charge < 100 && !(i.lamp.flame && i.lamp.on)) out.push({ label: "Refill", cmd: `refill ${key}` });
   }
   if (i.trap || i.template === "snare_kit") out.unshift({ label: "Set trap", cmd: `set ${key}` });
+  if (i.template === "apothecary_kit") out.unshift({ label: "Remedy recipes", cmd: "recipes medicine" });
+  if (i.template === "camp_still") out.unshift({ label: "Distillation recipes", cmd: "distill recipes" });
+  if (i.template === "fermentation_crock") out.unshift(...(i.fermentation
+    ? [{ label: "Batch status", cmd: `look ${key}` }, { label: "Collect batch", cmd: `brew collect #${i.id}` }]
+    : [{ label: "Brewing recipes", cmd: "brew recipes" }]));
   if (i.medicine && portionCount(i)) out.unshift({ label: "Use", cmd: `use ${key}` });
   out.unshift(...gearActions(i, key));
   const recipe = BREWS.find((r) => r.ingredient === i.template);

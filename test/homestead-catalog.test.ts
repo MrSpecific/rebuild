@@ -170,7 +170,7 @@ describe("homestead availability", () => {
       const ware = additions[0]!;
       trader.attrs = { ...trader.attrs, sells: ["rope", "book"], stock: { rope: 0, [ware]: 0 }, stockAt: NOW,
         pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true,
-        expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true };
+        expeditionStockV1: true, usefulStockV1: true, everydayStockV1: true, apothecaryStockV1: true };
       restock(g.s, trader, NOW);
       expect(trader.attrs.sells).toEqual([...new Set(["rope", "book", ...additions])]);
       expect(trader.attrs.stock).toEqual({ rope: 0, [ware]: 0 });

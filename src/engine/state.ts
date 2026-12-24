@@ -188,7 +188,7 @@ export class AreaState {
 
   playerByName(name: string): Entity | undefined {
     const n = name.toLowerCase();
-    return this.here().find((e) => e.kind === "player" && e.name.toLowerCase() === n);
+    return this.here().find((e) => e.kind === "player" && (e.name.toLowerCase() === n || e.id === `p:${n}` || e.keywords.includes(n)));
   }
 
   /** Which area entity is ultimately in (walks up containers). */

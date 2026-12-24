@@ -64,7 +64,7 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
+  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
   /** What they know of one place on it, when they ask ({ type: "place", id }). */
   | { type: "place"; card: PlaceCard }
