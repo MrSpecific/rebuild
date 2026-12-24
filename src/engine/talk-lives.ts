@@ -363,8 +363,12 @@ export const MEMBER_TALK: Record<string, QA[]> = {
     ["Why not just take over?", "We'd be very bad at it. We'd apologize to the traffic.", "That's what everyone who ever took over was asked, eh? Why not."],
   ],
   mexico: [
-    ["Who are you taking home?", "An uncle of mine, if he's where the letter said. And thirty-one other uncles, so far. They're nobody's uncles that I know of. We take them too.", "Whoever wants to come. The list is long. The trucks are full. We're bad at saying the second part."],
-    ["What do you miss most?", "My street at six in the evening. Everybody shouting, and nobody angry.", "Limes. I dream about limes, and I'm a grown soldier."],
+    ["Who are you taking home?", "People who asked for passage south. We check where they want to go and who they're traveling with. Nobody has to leave with us.", "Some passengers have relatives waiting. Others need help finding somewhere to go. That takes more work than putting a name on a list."],
+    ["What do you miss most?", "Having an evening I could make plans for. Even something small, like meeting a friend after work.", "My brother sends descriptions of what he's fixing at home. I'd like to be there arguing about how to do it.", "My books. I brought one and know it much too well now."],
+    ["What does a normal shift involve?", "A handover first. Who's away, which vehicles are ready, whether anyone needs help. After that it depends where I'm assigned.", "More waiting than people expect. We need someone available when a scout returns or a passenger has a problem."],
+    ["Does everyone want to stay?", "No. Some want to keep the kitchens running; some have family waiting south. We talk about it, usually after the work is done.", "I'm ready to leave. I can say that and still do my job here."],
+    ["How do you keep in touch with home?", "Letters travel with anyone heading the right way. I date mine carefully. An old letter arriving late can worry people.", "I ask at each radio stop. Sometimes there's a message. Most times there isn't, but I keep checking."],
+    ["What helps when you're off duty?", "Someone here plays chess. We've been using the same board for weeks. I finally won yesterday.", "A walk without carrying a report. I still notice the roads, but I don't write anything down.", "We swap books. The person who owns mine keeps asking whether I've reached the good part."],
   ],
   redoubt: [
     ["What was it like, being ready?", "We were ready for a month. It's been a good deal more than a month.", "Lonely. You sit on forty barrels of wheat and you can hear the town."],
