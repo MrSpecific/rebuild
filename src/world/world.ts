@@ -16,6 +16,7 @@ import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from ".
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
 import { GORGE_PLOTS } from "./gorge/storyline";
+import { NORTH_AREAS, NORTH_CHARACTERS, NORTH_PLACES, NORTH_QUESTS, NORTH_TEMPLATES, NORTH_ZONES, withNorthWays, withPlaces as withNorthPlace } from "./north";
 import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
@@ -899,6 +900,11 @@ for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
 for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
 for (const [id, p] of Object.entries(GORGE_PLOTS)) PLOTS[id] ??= p;
 for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
+// Washington, north to Puget Sound and the Canadian line (src/world/north).
+ZONES.push(...NORTH_ZONES);
+for (const [id, t] of Object.entries(NORTH_TEMPLATES)) TEMPLATES[id] ??= t;
+for (const [id, q] of Object.entries(NORTH_QUESTS)) QUESTS[id] ??= q;
+for (const [id, c] of Object.entries(NORTH_CHARACTERS)) CHARACTERS[id] ??= c;
 // The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
 registerFactions();
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
@@ -908,7 +914,7 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 registerHeartland();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -919,6 +925,8 @@ for (const [from, exit] of GORGE_LINKS) {
   const a = AREAS.get(from);
   if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
 }
+// The roads, rails and ferries north, and the ways in from Portland and the Gorge.
+export const MISSING_NORTH_WAYS = withNorthWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
 export const MISSING_FACTION_WAYS = withFactions(AREAS);
 // Second ways in and out of places that only had one (src/world/ways.ts).
 export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
@@ -928,6 +936,7 @@ seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(BRAMBLE_HOLLOW_PLACES);
 seedPlaces(REEDBANK_PLACES);
 seedPlaces(GORGE_PLACES);
+seedPlaces(NORTH_PLACES);
 seedPlaces(FACTION_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 // The hub of each region is where new players land.
