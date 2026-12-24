@@ -18,9 +18,8 @@ import { AreaState, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
 import { gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
-import { campfireHere } from "./fire";
+import { sheltered } from "./shelter";
 import { idleSince } from "./idle";
-import { shelterHere } from "./building";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
@@ -199,10 +198,10 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   const out: PanelView["recovering"] = [];
   if (me.conditions?.dead || !me.stats || me.stats.hp <= 0 || !me.player?.online) return out;
   const r = me.conditions?.resting;
-  const sheltered = !s.area.outdoor || !!s.area.safe || !!campfireHere(s) || shelterHere(s);
+  const dry = sheltered(s, me);
   const ec = s.config.energy;
   const idle = idleSince(s, me, now) !== undefined;
-  let energyRate = idle && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) : -ec.drainPerHour;
+  let energyRate = idle && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (dry ? ec.shelterMult : 1) : -ec.drainPerHour;
   const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
   let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0
     : s.config.health.regenPerHour + (r === "sleep" ? ec.sleepHealPerHour : 0);

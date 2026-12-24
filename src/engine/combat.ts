@@ -2,6 +2,7 @@
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
 
+import { roofed } from "./shelter";
 import { conditions } from "./conditions";
 import { grantXp, practice, skillBonus } from "./progression";
 import { canSee, concealed, detect, reveal } from "./stealth";
@@ -232,7 +233,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
   // You can't hit what you can hardly see, unless it's right in front of you.
   let rangedPenalty = ranged && band !== "close" ? -conditions(state, now).shot : 0;
-  if (ranged && state.area.outdoor && state.weather?.condition === "storm") rangedPenalty += cfg.weather.stormRangedPenalty;
+  if (ranged && !roofed(state) && state.weather?.condition === "storm") rangedPenalty += cfg.weather.stormRangedPenalty;
 
   const d20 = state.rng.die(20);
   const surprise = concealed(state, attacker, now) && !canSee(state, target, attacker, now) ? cfg.stealth.surpriseBonus : 0;

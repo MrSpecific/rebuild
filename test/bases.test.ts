@@ -136,6 +136,7 @@ describe("bases", () => {
 describe("stashes", () => {
   it("a crate can be locked to you alone, or to your party, and taken back off", () => {
     const s = area("pharmacy");
+    s.area = { ...s.area, tags: [...(s.area.tags ?? []), "lit"] };
     const ana = player(s, "Ana");
     const bo = player(s, "Bo");
     const crate = s.spawn("crate", { area: s.area.id }, T0);
@@ -197,6 +198,7 @@ describe("stashes", () => {
 
   it("a cache is hidden from everyone else until they find it by searching", () => {
     const s = area("pharmacy", scripted([20]));
+    s.area = { ...s.area, tags: [...(s.area.tags ?? []), "lit"] };
     const ana = player(s, "Ana");
     const bo = player(s, "Bo");
     give(s, ana, "plank", "shovel");

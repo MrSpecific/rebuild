@@ -11,6 +11,7 @@
  * The roll: d20 + wits + 1 per groupmate here + familiarity with the place (up to +3) + bonuses,
  * against easy 6 / medium 13 / hard 18. Darkness, weather and lying snow count against it (conditions.ts).
  */
+import { roofed } from "./shelter";
 import { conditions } from "./conditions";
 import { spotCaches } from "./bases";
 import { gearBonus } from "./carry";
@@ -257,7 +258,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     // Hardest first: a good roll gets the better thing.
     const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
     // Water's easy to come by when it's falling out of the sky, or lying about frozen.
-    const wetFind = opts.target.kind === "resource" && opts.target.id === "water" && a.outdoor && (/rain|storm|drizzle|snow/.test(s.weather?.condition ?? "") || (s.ground?.snowCm ?? 0) >= 3 || (s.ground?.wetMm ?? 0) >= 4);
+    const wetFind = opts.target.kind === "resource" && opts.target.id === "water" && !roofed(s) && (/rain|storm|drizzle|snow/.test(s.weather?.condition ?? "") || (s.ground?.snowCm ?? 0) >= 3 || (s.ground?.wetMm ?? 0) >= 4);
     let best = -99;
     for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB + (wetFind ? 6 : 0), now));
     let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);

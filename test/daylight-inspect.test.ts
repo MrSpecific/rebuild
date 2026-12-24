@@ -13,7 +13,7 @@ import { detect } from "../src/engine/stealth";
 import { clockText } from "../src/engine/ui";
 import type { AreaDef, Outcome } from "../src/engine/types";
 
-const DAY = 12 * HOUR, NIGHT = 22 * HOUR;
+const DAY = 12 * HOUR, NIGHT = (12 * 24 + 22) * HOUR; // no moon
 const area: AreaDef = { id: "test", name: "Ruins", desc: "A ruined street.", outdoor: true, region: "r", exits: [], finds: { easy: ["rag"], medium: ["bandage"], hard: ["knife"] } };
 const text = (out: Outcome) => out.messages.map((m) => plain(m.text)).join("\n");
 function setup(def = area, now = DAY) {
@@ -45,7 +45,7 @@ describe("a shared day and night cycle", () => {
     a.player!.online = false; expect(lightHere(s, NIGHT)).toBe(false);
     a.player!.online = true;
     s.remove(lamp.id); s.area.outdoor = false;
-    expect(lightHere(s, NIGHT)).toBe(true);
+    expect(lightHere(s, NIGHT)).toBe(false); expect(lightHere(s, DAY)).toBe(true);
     s.area.dark = true; expect(lightHere(s, DAY)).toBe(false);
     s.area.tags = ["fire"]; expect(lightHere(s, NIGHT)).toBe(true);
   });

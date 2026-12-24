@@ -782,8 +782,8 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
     const use = USES[(c.hash >>> 3) % USES.length]!;
     const stashKey = "stash";
     const prize = inner.stash.give[(c.hash >>> 11) % inner.stash.give.length]!;
-    const inside = room("_in", { ...inner.inside, desc: [inner.inside.desc, use.text].filter(Boolean).join(" ") }, false, frontAt);
-    if (use.scenery) inside.scenery!.push(use.scenery);
+    const inside = room("_in", { ...inner.inside, desc: [inner.inside.desc, inner.inside.outdoor ? "" : use.text].filter(Boolean).join(" ") }, !!inner.inside.outdoor, frontAt);
+    if (use.scenery && !inner.inside.outdoor) inside.scenery!.push(use.scenery);
     inside.scenery!.push({
       name: inner.stash.name, keywords: inner.stash.keywords, desc: inner.stash.desc,
       states: [{ when: `${stashKey}=empty`, desc: `${cap(inner.stash.name)}: searched already, nothing left worth having.` }],

@@ -16,6 +16,7 @@ import { dismantle, placeStructure } from "./building";
 import { isStunned, queueNext } from "./combat";
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
+import { roofed } from "./shelter";
 import { fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
 import { feel, fleeThreat, onHurt } from "./minds";
 import { varyLine } from "./narration";
@@ -601,7 +602,7 @@ function play(t: Try): Out | undefined {
 
 /** Barrels fill, crops grow, stoves burn down, fish swim into things. */
 export function advanceGear(s: AreaState, now: number, out: Out): void {
-  const raining = s.area.outdoor && !!s.weather && WET.has(s.weather.condition);
+  const raining = !roofed(s) && !!s.weather && WET.has(s.weather.condition);
   for (const e of [...s.entities.values()]) {
     if (e.template === "rain_barrel") {
       const a = (e.attrs ??= {});

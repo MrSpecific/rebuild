@@ -11,7 +11,7 @@ import { Out } from "../src/engine/state";
 import type { WeatherReport } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
 
-const NOON = 1_000 * 24 * HOUR + 12 * HOUR, NIGHT = NOON + 12 * HOUR;
+const NOON = 1_000 * 24 * HOUR + 12 * HOUR, NIGHT = NOON + (15 * 24 + 12) * HOUR; // no moon
 const ground = (g: Partial<Ground> = {}): Ground => ({ snowCm: 0, wetMm: 0, ice: false, stream: 0, river: 0, snowChange: 0, dryDays: 0, ...g });
 
 function field(sky: WeatherReport["condition"], now = NOON, g = ground(), seed = 1) {

@@ -1,5 +1,6 @@
 import { shortName } from "./naming";
 import { attitudeOf } from "./relationships";
+import { voiceInDark } from "./light";
 import { canSee } from "./stealth";
 import { repeatApplicable } from "./commands";
 import { capitalize, isAlive, isAwake, type AreaState, type Out } from "./state";
@@ -32,7 +33,7 @@ export function rememberRecent(s: AreaState, me: Entity): void {
 
 export function actionView(s: AreaState, me: Entity, now: number): ActionView {
   const targets = combatTargets(s, me, now).map((e) => ({
-    id: e.id, name: shortName(s, me, e, now), hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
+    id: e.id, name: voiceInDark(s, me, e, now) ?? shortName(s, me, e, now), hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
     hostile: e.attrs?.target === me.id || (e.npc ? attitudeOf(e, me) === "hostile" : !!me.player?.recentAttackers?.some(a => a.id === e.id && a.area === s.area.id)),
     friendly: !!e.npc && e.attrs?.target !== me.id && (attitudeOf(e, me) === "friendly"
       // Ordinary folk and farm animals minding their own business don't call for a fight bar.

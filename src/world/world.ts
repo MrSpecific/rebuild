@@ -15,6 +15,7 @@ import { GORGE_PLOTS } from "./gorge/storyline";
 import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
+import { withEnclosures } from "./enclosures";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
 import { check as checkBuild, expand as expandBuild, type BuildOp, type BuildRecord } from "./builder";
@@ -912,6 +913,7 @@ for (const [from, exit] of GORGE_LINKS) {
   const a = AREAS.get(from);
   if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
 }
+withEnclosures(AREAS);
 withCrossings(AREAS, ZONES);
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(GORGE_PLACES);

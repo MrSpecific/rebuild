@@ -20,7 +20,8 @@ export interface Interior {
   building: NonNullable<EnvironmentProfile["building"]>;
   /** The sidewalk out front. */
   front: string;
-  inside: RoomSpec;
+  /** `outdoor`: a courtyard, say. */
+  inside: RoomSpec & { outdoor?: boolean };
   /** Upstairs or the roof, for taller buildings. */
   up?: RoomSpec & { outdoor?: boolean };
   /**
@@ -305,7 +306,7 @@ export const INTERIORS: Record<string, Interior> = {
   "the courtyard": {
     kind: "house", title: "the courtyard apartments", building: { kind: "residential", material: "masonry", condition: "damaged", floors: 2 },
     front: "An archway into a courtyard of old apartments, roses and blackberries pouring out of it.",
-    inside: { name: "Courtyard garden", desc: "A U of two-storey apartments around a garden gone wild: roses, blackberries, a fig tree taller than the roof. Doors open off the paths. Several are lived in.",
+    inside: { name: "Courtyard garden", outdoor: true, desc: "A U of two-storey apartments around a garden gone wild: roses, blackberries, a fig tree taller than the roof. Doors open off the paths. Several are lived in.",
       scenery: [sc("the fig tree", ["fig", "tree", "figs"], "A fig tree taller than the roof, its figs ripe in late summer. Everybody shares."),
         sc("the apartment doors", ["doors", "apartments", "flats"], "Painted doors, numbered, each with its own pot of something growing by it.")], finds: FIND_HOME },
     stash: { name: "the laundry room", keywords: ["laundry room", "laundry", "machines"], desc: "A little laundry room in the corner, dead machines and a sink.", give: ["rag", "rag", "bandage"] },

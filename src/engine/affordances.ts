@@ -9,6 +9,7 @@
  * - Nothing here is advertised in menus or help. A refusal says what's in the way ("It's locked"),
  *   not what to type: players work out the rest.
  */
+import { nookIn, shut } from "./shelter";
 import { barrierOn } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { BOOKS, borrowBook, discover } from "./discoveries";
@@ -18,7 +19,7 @@ import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
 import { campfireHere, wetHere } from "./fire";
-import { actionsOf, fireHere, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
+import { actionsOf, fireHere, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { around, t as mk } from "./markup";
 import { feel } from "./minds";
@@ -66,7 +67,7 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
   ["blaze", /\b(cookfires?|smoking drums|smokehouses?)\b|^the fire (?:fire|fireplace)\b/],
   ["cart", /\bfood carts?\b/],
   ["chest", /\b(tool chests?|parts tins)\b/],
-  ["shelter", /\b(shelter|light-rail platform|dead train|freight car|passenger cars|tents|bandstand)\b/],
+  ["shelter", /\b(shelter|light-rail platform|dead train|freight car|passenger cars|relief cars|relief boxcar|stalled streetcar|semi-trailers?|trailers?|campers?|tents?|bandstand|overhang|cave|pavilion|sleeping hollow|pole barn|delivery van|jammed trucks)\b/, /\brails\b/],
   ["sign", /\bstreet (?:names|signs?)\b/],
   ["marks", /\bchalk marks\b/],
   ["vehicle", /\b(cars?|vans?|trucks?|semis?|semi-trailers|station wagon|bus|taxis?|jeeps?|wrecks?|traffic)\b/, /shelter|freight|passenger|street|stop|cart|coaster|ferris|traffic light|gondola|boxcar|tram|train/],
@@ -165,7 +166,7 @@ const ACTS: Partial<Record<Kind, Partial<Record<Verb, (a: Act) => Out | undefine
   blaze: { warm: warmHands, sit: warmHands },
   cart: { search: searchCart, pry: searchCart, knock, climb },
   chest: { search: searchChest, pry: searchChest },
-  shelter: { sit: sitDown, sleep: sleepIn, listen: listenAt },
+  shelter: { climb: (a) => (/car|trailer|truck|van/.test(a.sc.name) ? climb(a) : undefined), sit: sitDown, sleep: sleepIn, listen: listenAt },
   sign: { pick: takeSign, pry: takeSign, strip: takeSign, climb },
   marks: { add: addMark },
 };
@@ -277,6 +278,7 @@ export function affordance(s: AreaState, me: Entity, line: string, now: number, 
       if (v === "climb" && k !== "tree" && k !== "fruit" && k !== "vehicle" && k !== "dumpster" && k !== "statue" && s.area.exits.some((e) => e.dir === "up" || e.dir === "down")) return undefined;
       if (v === "pick" && k === "water" && !/coin|money|dollar/.test(`${part ?? ""} ${rest}`)) continue;
       if (v === "climb" && into && (k === "vehicle" || k === "dumpster")) return k === "vehicle" ? begin(s, me, hooks, () => sitDown(act(s, me, x, k, now, realNow, target, hooks)) ?? new Out().to(me.id, "You're already settled in.")) : hooks.run(`hide behind ${sceneKey(x)}`);
+      if (v === "climb" && into && k === "shelter") return begin(s, me, hooks, () => sitDown(act(s, me, x, k, now, realNow, target, hooks)) ?? new Out().to(me.id, "You're already settled in."));
       if (v === "breakup" && /barricade/.test(target) && s.area.exits.some((e) => barrierOn(s, e))) return undefined;
       const a = act(s, me, x, k, now, realNow, part ?? target, hooks, tool);
       let declined = false;
@@ -940,14 +942,23 @@ function takeBook(a: Act): Out {
 }
 
 function sitDown(a: Act): Out | undefined {
-  if (a.kind === "vehicle" && locked(a)) return tell(a, "The doors are locked.");
   if (a.me.conditions?.resting) return undefined;
-  return new Out().merge(a.run("rest"));
+  return settleIn(a, "rest");
 }
 
 function sleepIn(a: Act): Out | undefined {
+  return a.me.conditions?.resting === "sleep" ? undefined : settleIn(a, "sleep");
+}
+
+/** Lie or sit down in it: whoever's in the back of a van isn't out in the rain. */
+function settleIn(a: Act, how: "rest" | "sleep"): Out {
   if (a.kind === "vehicle" && locked(a)) return tell(a, "The doors are locked.");
-  return new Out().merge(a.run("sleep"));
+  const way = sceneEntrance(a.s, a.me, a.sc);
+  if (way) return tell(a, exitOpen(a.s, way, a.me) ? `You'd have to go ${mk("dir", way.dir)} first.` : way.closedMsg ?? "It's shut.");
+  if (a.kind === "shelter" && shut(a.sc)) return tell(a, "It's shut fast, and there's no getting in.");
+  const nook = a.kind === "vehicle" || a.kind === "shelter" ? nookIn(a.sc, a.now) : undefined;
+  if (nook) (a.me.attrs ??= {}).nook = nook;
+  return new Out().merge(a.run(how));
 }
 
 // ---------- Machines and salvage ----------

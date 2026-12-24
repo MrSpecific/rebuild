@@ -3,6 +3,7 @@
  * rain. A game with another player needs both to say so; whoever's asked plays by asking back.
  * A stake is only ever what both sides have on them.
  */
+import { roofed } from "./shelter";
 import type { Hooks } from "./affordances";
 import { HOUR } from "./config";
 import { offerLoot } from "./loot";
@@ -44,7 +45,7 @@ export function pastime(s: AreaState, me: Entity, raw: string, now: number, real
     return go(() => new Out().to(me.id, `You roll ${a} and ${b}.`).room(`${me.name} rolls two dice: ${a} and ${b}.`, me.id));
   }
   if (/^(?:skip|skim|skip some|skim some) (?:a |some )?(?:stones?|rocks?|pebbles?)(?:\s+(?:on|across|over|in)\s+.+)?$/i.test(line)) return go(() => skipStone(s, me, now));
-  if (!s.area.outdoor) return undefined;
+  if (roofed(s)) return undefined;
   const sky = s.weather?.condition;
   // Lying snow does as well as falling snow.
   const snowy = (s.ground?.snowCm ?? 0) >= 3 ? "snow" : sky;

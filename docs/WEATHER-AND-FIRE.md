@@ -19,6 +19,31 @@ Hours are real hours, like the weather itself.
   energy instead (`lastWay`, worked out, not written by hand).
 - `@weather snow 40` makes it as if it had snowed for 40 hours; `@weather real` stops.
 
+## Inside, outside, and in between (`src/engine/shelter.ts`)
+
+- `placeOf(s, who)` is the one answer to "are they indoors?": `inside`, `covered` (a roof, no
+  walls) or `open`, with words to finish "You're ...". Sleeping, rain on fires, cold, the `weather`
+  command and the game master's context all use it. `coverOf(area)` is the room alone.
+- An outdoor room with a roof has `within: "under the bridge"`. These, and rooms whose
+  descriptions mislead about light, are listed in `src/world/enclosures.ts`.
+- People can be better off than the room: lying down in a trailer, a freight car, a tent or under an
+  overhang puts you in it until you get up. Plain `sleep` in the open takes the obvious dry spot, but
+  never somebody's tent or car.
+
+## Light (`src/engine/light.ts`)
+
+- `lightNow(s, now)`: how well you can see (`clear`, `dim`, `dark`), what by, and whether it's
+  `pitch` dark. `lightHere` is the yes or no of it.
+- It starts from the sky: sun, or the moon by its phase (29.5 game days), less cloud. Each room lets
+  in a share: `open`, `skylit` (malls, glass halls), `windows`, `few`, `none`. That's read from the
+  description unless `AreaDef.light` or `dark` says. So a mall is bright under a good moon and black
+  under cloud or at the new moon, and an ordinary room is black most nights.
+- Fires, lit lamps, a light in someone's hand, safe places, and anywhere that says it keeps a lamp or
+  a stove going are lit. So is any room with someone peaceable in it.
+- In the pitch dark there's no description, no scenery and no list of what's lying about, and
+  strangers are "somebody". You can still pick up a thing you know is there, and swing at a noise.
+- New players start with an LED flashlight, switched off.
+
 ## Weather, the hour, and your chances (`src/engine/conditions.ts`)
 
 `conditions(s, now)` gives what darkness, fog, rain, wind and lying snow add to a d20 for being

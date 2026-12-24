@@ -163,7 +163,7 @@ describe("Portland's street grids", () => {
       const place = getPlace(f.id)!;
       expect(place.rooms.length).toBeLessThanOrEqual(PLACE_KINDS[place.kind].maxRooms);
       const inside = getArea(f.exits.find((x) => x.dir === "in")!.to)!;
-      expect(inside.outdoor).toBe(false);
+      expect(inside.outdoor).toBe(/^Courtyard/.test(inside.name));
       expect(inside.scenery!.some((s) => s.actions?.some((x) => x.once === "area" && x.give))).toBe(true);
       if (neighbourPlaces(f.id, getArea).length >= 2) throughs++;
     }

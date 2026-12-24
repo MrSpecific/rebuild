@@ -7,7 +7,9 @@
  * when it mattered ("The snow hides most of the ground."), and can work out the rest.
  */
 import { dayCycle } from "./daylight";
-import { can, lightHere } from "./interact";
+import { can } from "./capabilities";
+import { darkOtherwise, lightNow } from "./light";
+import { roofed } from "./shelter";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -29,6 +31,7 @@ type Effect = Partial<Record<"sight" | "sound" | "search" | "track" | "shot" | "
 
 const WHY: Record<string, { why?: string; cover?: string }> = {
   dark: { why: "It's too dark to see what you're doing.", cover: "The dark does most of the work for you." },
+  pitch: { why: "You're working by touch, and touch isn't telling you much.", cover: "Nobody could find you in this without falling over you." },
   fog: { why: "The fog keeps closing in over whatever you're looking at.", cover: "The fog shuts behind you like a door." },
   rain: { why: "The rain keeps getting in your eyes.", cover: "The rain covers any sound you make." },
   storm: { why: "You can hardly stand up in this, let alone look for things.", cover: "Nobody could hear you over this storm." },
@@ -43,14 +46,22 @@ const WHY: Record<string, { why?: string; cover?: string }> = {
 export function conditionsNow(s: AreaState, now: number): string[] {
   const out: string[] = [];
   const cycle = dayCycle(now), w = s.weather, g = s.ground;
-  if (!lightHere(s, now)) out.push("dark");
+  const light = lightNow(s, now);
+  if (light.level === "dark") out.push(light.pitch ? "pitch" : "dark");
+  if (light.level === "dim" && (cycle.dark || !s.area.outdoor)) out.push("dim");
   if (!s.area.outdoor) {
     if (w && (w.condition === "storm" || w.condition === "rain")) out.push("roofRain");
     return out;
   }
-  if (cycle.dark) { out.push("quiet"); if (!out.includes("dark")) out.push("lamplight"); }
+  if (cycle.dark) { out.push("quiet"); if (light.from && light.from !== "moon") out.push("lamplight"); }
   else if (cycle.phase !== "day") out.push("twilight");
   else if (!w || w.condition === "clear" || w.condition === "heatwave") out.push("bright");
+  if (roofed(s)) {
+    // Under a bridge you hear it and can't see through it, but nothing lands on you or your tracks.
+    if (w?.condition === "fog") out.push("fog");
+    if (w && (w.condition === "storm" || w.condition === "rain")) out.push("roofRain");
+    return out;
+  }
   if (w && w.condition in WHY || w?.condition === "drizzle") out.push(w!.condition);
   if (w && w.windKph >= 35 && w.condition !== "storm") out.push("wind");
   if (g && g.snowCm >= s.config.ground.deepSnowCm) out.push("deep");
@@ -83,6 +94,6 @@ export function exposure(s: AreaState, who: Entity, mode: "hiding" | "sneaking",
   // Snow squeaks underfoot and keeps your footprints; bright day shows anything that moves.
   if (mode === "sneaking") for (const id of now2) { const e = cfg[`${id}Moving`]; out.sight += e?.sight ?? 0; out.sound += e?.sound ?? 0; }
   // Carrying a light in the dark is no way to hide.
-  if ((dayCycle(now).dark && s.area.outdoor || s.area.dark) && s.held(who.id).some((i) => can(i, "light"))) out.sight += cfg.ownLight?.sight ?? 0;
+  if (darkOtherwise(s, now) && s.held(who.id).some((i) => can(i, "light"))) out.sight += cfg.ownLight?.sight ?? 0;
   return out;
 }

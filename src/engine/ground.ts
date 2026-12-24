@@ -14,6 +14,7 @@
  * at a price.
  */
 import { t as mk } from "./markup";
+import { roofed } from "./shelter";
 import { AreaState, Out } from "./state";
 import { traceKey } from "./traces";
 import { HOUR, type GameConfig } from "./config";
@@ -137,11 +138,13 @@ export function groundWords(g: Ground | undefined): string[] {
 export function groundLine(s: AreaState): string | undefined {
   const g = s.ground, a = s.area;
   if (!g || !a.outdoor) return undefined;
+  const under = roofed(s);
   const cfg = s.config.ground;
   const soft = !!a.tags?.includes("wild");
   const lines: string[] = [];
   const thawing = g.snowChange < -0.5 && (s.weather?.tempC ?? 0) > 0;
-  if (g.snowCm >= cfg.deepSnowCm * 2.5) lines.push(thawing ? "The drifts are sinking and dripping, still higher than your knees." : soft ? "Snow lies thigh-deep, and nothing has crossed it but birds." : "Snow lies thigh-deep, and the cars are only shapes under it.");
+  if (under) { if (g.snowCm >= 3) lines.push("Snow has blown in along the edges, and stops where the roof starts."); }
+  else if (g.snowCm >= cfg.deepSnowCm * 2.5) lines.push(thawing ? "The drifts are sinking and dripping, still higher than your knees." : soft ? "Snow lies thigh-deep, and nothing has crossed it but birds." : "Snow lies thigh-deep, and the cars are only shapes under it.");
   else if (g.snowCm >= cfg.deepSnowCm) lines.push(thawing ? "Deep snow is going to slush, and everything drips." : "Snow lies deep over everything. Walking is work.");
   else if (g.snowCm >= 3) lines.push(thawing ? "The snow has gone grey and wet, with the ground coming through." : "Snow covers the ground, squeaking underfoot.");
   else if (g.snowCm >= 1) lines.push(thawing ? "The last of the snow hangs on in the shade." : "A thin skin of snow lies over everything.");
@@ -170,6 +173,7 @@ export function takeSky(s: AreaState, weather: WeatherReport, ground: Ground | u
   const w = waterHere(s);
   if (w && before[w] < 1 && ground[w] >= 1) out.room(mk("warn", w === "river" ? "The river has come up over its edges. It's in flood." : "The water has come up fast. It's over its banks."));
   else if (w && before[w] >= 1 && ground[w] < 1) out.room("The flood has gone down, and left a tidemark of sticks and plastic.");
+  if (roofed(s)) return out;
   const deep = s.config.ground.deepSnowCm;
   if (before.snowCm < 1 && ground.snowCm >= 1) out.room("The snow has started to lie.");
   else if (before.snowCm < deep && ground.snowCm >= deep) out.room("The snow is getting deep.");
@@ -179,7 +183,7 @@ export function takeSky(s: AreaState, weather: WeatherReport, ground: Ground | u
 
 /** How much harder walking is out here: 1 on clear ground, up to 2 in deep snow. */
 export function footing(s: AreaState): number {
-  if (!s.area.outdoor || !s.ground) return 1;
+  if (roofed(s) || !s.ground) return 1;
   const cfg = s.config.ground;
   const snow = s.ground.snowCm < cfg.deepSnowCm / 2 ? 0 : Math.min(1, s.ground.snowCm / (cfg.deepSnowCm * 3));
   const mud = s.area.tags?.includes("wild") && !s.ground.ice && s.ground.wetMm >= 4 ? 0.25 : 0;
@@ -188,5 +192,5 @@ export function footing(s: AreaState): number {
 
 /** Too soaked or snowed under for the place itself to burn. */
 export function tooWetToBurn(s: AreaState): boolean {
-  return !!s.area.outdoor && !!s.ground && (s.ground.snowCm >= 2 || s.ground.wetMm >= 4);
+  return !roofed(s) && !!s.ground && (s.ground.snowCm >= 2 || s.ground.wetMm >= 4);
 }

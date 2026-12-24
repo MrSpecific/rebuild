@@ -21,6 +21,7 @@
  *   base:room:<room>     which base a room belongs to
  *   base:of:<name>       a player's own base;  base:group:<party id>  a party's base
  */
+import { coverOf } from "./shelter";
 import { conditions } from "./conditions";
 import { MAX_BOOKMARKS, bookmarksOf } from "./bookmarks";
 import { MINUTE } from "./config";
@@ -284,6 +285,7 @@ export function claimProblem(s: AreaState, me: Entity, forParty: boolean): strin
   if (a.safe || a.tags?.includes("hub")) return "This is shared ground. Nobody gets to claim it.";
   const here = baseHere(s);
   if (here) return here.owner === me.name || (here.group && here.group === me.player?.group) ? `This is already your base, ${here.name}.` : `This is ${here.owner}'s base, ${here.name}.`;
+  if (coverOf(a) === "covered" && !s.here().some((e) => e.template === "lean_to")) return "There's a roof, but no walls and no door. Put up a lean-to here first, or claim a room indoors.";
   if (a.outdoor && !s.here().some((e) => e.template === "lean_to")) return "Out in the open there's nothing to hold. Claim a room indoors, or put up a lean-to here first.";
   const resident = s.here().find((e) => e.kind === "npc" && isAlive(e) && (e.npc?.roams === false || e.attrs?.sells || e.attrs?.quests));
   if (resident) return `${capitalize(resident.name)} already lives here.`;

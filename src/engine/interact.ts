@@ -5,7 +5,7 @@
  */
 import { CAPABILITIES, allWith, can, isCapability, qualityOf, templatesWith, type Capability } from "./capabilities";
 import { TEMPLATES } from "./content";
-import { dayCycle } from "./daylight";
+import { lightNow } from "./light";
 import { practice, skillBonus } from "./progression";
 import { hasFlag } from "./dialog";
 import { floodShut, floodText } from "./ground";
@@ -15,7 +15,7 @@ import { offerLoot } from "./loot";
 import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
 import { aid } from "./story";
-import { litTrace, traceLooks } from "./traces";
+import { traceLooks } from "./traces";
 import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
 
 // ---------- Tools ----------
@@ -52,12 +52,9 @@ export function fireHere(s: AreaState): boolean {
   return !!s.area.tags?.includes("fire") || !!s.fire || s.here().some((e) => e.attrs?.fire);
 }
 
-/** Can people see here? Lit areas always; dark ones need a fire or someone carrying a light. */
+/** Can people see here, by daylight, moonlight, a fire or somebody's lamp? light.ts says how well, and by what. */
 export function lightHere(s: AreaState, now = s.now): boolean {
-  if (s.area.tags?.includes("lit")) return true;
-  if (!s.area.dark && !(s.area.outdoor && dayCycle(now).dark)) return true;
-  if (fireHere(s) || litTrace(s, now)) return true;
-  return s.here().some((p) => p.kind === "player" && p.player?.online && s.held(p.id).some((i) => can(i, "light"))) || s.here().some((i) => i.kind === "item" && can(i, "light"));
+  return lightNow(s, now).level !== "dark";
 }
 
 /**

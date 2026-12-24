@@ -13,6 +13,15 @@ export interface GameConfig {
   };
   /** What the hour and the weather add to a d20, by name (conditions.ts). Names ending in Moving count only against somebody sneaking. */
   conditions: Record<string, { sight?: number; sound?: number; search?: number; track?: number; shot?: number; fish?: number }>;
+  /** Light from the sky (0 to 1) and how much of it each kind of room lets in (light.ts). */
+  light: {
+    moon: number; stars: number; twilight: number;
+    /** From these up you can see well, and see at all. */
+    clear: number; dim: number;
+    /** What's left of moonlight through each kind of weather. */
+    cloud: Record<string, number>;
+    glazing: Record<"open" | "skylit" | "windows" | "few" | "none", number>;
+  };
   loot: {
     levelCap: number;
     searchBonusPerLevel: number;
@@ -506,6 +515,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     mud: { track: 3 },
     roofRain: { sound: -2 },
     ownLight: { sight: 5 },
+    // Shut in with no light at all.
+    pitch: { sight: -8, search: -6, track: -4, shot: -6 },
+    // Moonlight, or what little gets in through a window.
+    dim: { sight: -2, search: -1, shot: -1 },
+  },
+  light: {
+    moon: 0.28, stars: 0.02, twilight: 0.5, clear: 0.15, dim: 0.08,
+    cloud: { cloudy: 0.3, fog: 0.3, drizzle: 0.28, rain: 0.2, snow: 0.3, storm: 0.12 },
+    glazing: { open: 1, skylit: 0.8, windows: 0.4, few: 0.15, none: 0 },
   },
   loot: {
     levelCap: 20, searchBonusPerLevel: 0.25, maxSearchBonus: 5,

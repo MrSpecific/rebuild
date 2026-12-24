@@ -25,6 +25,8 @@ import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
 import { improveMade, practice, skillBonus, skillsText } from "./progression";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
 import { dayCycle, wildHere } from "./daylight";
+import { knownInDark, lightNow, moonText, skyFrom, voiceInDark } from "./light";
+import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./shelter";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
@@ -148,6 +150,15 @@ function visible(s: AreaState, me: Entity): Entity[] {
   return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now) && !cacheHiddenFrom(s, me, e));
 }
 
+/** Shut in with no light: what's here has to give itself away. */
+const pitchDark = (s: AreaState, now = s.now) => lightNow(s, now).pitch;
+
+/** What you could name if asked: everything in sight, or in the pitch dark only what's fixed in place and whoever you know is there. */
+function apparent(s: AreaState, me: Entity): Entity[] {
+  const list = visible(s, me);
+  return pitchDark(s) ? list.filter((e) => (e.kind === "item" ? !!e.fixed && !isRemains(e) : knownInDark(s, me, e))) : list;
+}
+
 /** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
 function carriedBy(s: AreaState, me: Entity): Entity[] {
   return atHand(s, me);
@@ -178,8 +189,8 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   // Walking down a street, the sky is only worth a line when it isn't the one you just read.
   const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined, sky: Record<string, string> = {};
   const fresh = (what: string, text: string) => { sky[what] = text; return read?.[what] !== text; };
-  const lit = lightHere(s, now);
-  const lines = [mk("title", a.name), lit ? mk("desc", a.desc) : mk("desc", "It's dark. You can make out the ways out, and not much else. A light would help.")];
+  const lit = lightHere(s, now), pitch = !lit && pitchDark(s, now);
+  const lines = [mk("title", a.name), mk("desc", lit ? a.desc : pitch ? "It's dark in here, and you can't see your own hands. You can feel your way to the ways out, and that's all." : "It's dark. You can make out the ways out, and not much else. A light would help.")];
   const daylight = dayCycle(now, wildHere(a, s.zones)).text;
   if (a.outdoor && fresh("light", daylight)) lines.push(daylight);
   if (lit) {
@@ -204,7 +215,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
     return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
   });
   lines.push(`${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`);
-  const things = visible(s, me);
+  const things = pitch ? apparent(s, me) : visible(s, me);
   const people = things.filter((e) => e.kind === "player");
   const npcs = things.filter((e) => e.kind === "npc");
   const items = things.filter((e) => e.kind === "item" && !isStructure(e));
@@ -219,6 +230,10 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   }
   for (const [label, { kind, n }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : "is here"}.`);
   for (const p of people) lines.push(`${mk("player", p.name)} is here${describeEntityState(s, p, now)}.`);
+  if (pitch) {
+    const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !things.includes(e));
+    if (others.length) lines.push(others.some((e) => e.kind === "player" || isPerson(e)) ? "Somebody is in here with you. You can hear them breathing." : "Something is moving about in here.");
+  }
   if (items.length) {
     lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).map((l) => mk("item", l)).join(", ")}.`);
   }
@@ -248,7 +263,11 @@ export function weatherLine(s: AreaState): string {
     drizzle: "A thin drizzle falls", rain: "Rain hammers the broken pavement", storm: "A storm howls overhead",
     snow: "Snow drifts down through the ruins", heatwave: "Heat shimmers off the asphalt",
   };
-  return `${feel[w.condition] ?? "The weather is strange"}. (${tempText(w.tempC)}, wind ${Math.round(w.windKph * 0.621)} mph)`;
+  const under: Record<string, string> = {
+    drizzle: "A thin drizzle falls, out past the edge of the roof", rain: "Rain comes down hard, out past the edge of the roof",
+    storm: "A storm howls outside, and some of it gets in", snow: "Snow drifts down, out past the edge of the roof",
+  };
+  return `${(coverOf(s.area) === "covered" ? under[w.condition] : undefined) ?? feel[w.condition] ?? "The weather is strange"}. (${tempText(w.tempC)}, wind ${Math.round(w.windKph * 0.621)} mph)`;
 }
 
 /** "28°F (-2°C)" */
@@ -635,9 +654,9 @@ const LOOK_DIR_WORDS: Record<string, Direction> = {
 /** What there is to look at here, for a miss: things, scenery, views and ways out. */
 function lookables(s: AreaState, me: Entity): string {
   const parts = [
-    ...namesOf(visible(s, me)),
-    ...(s.area.scenery ?? []).map((x) => x.name.replace(/^(a|an) /, "the ")),
-    ...Object.keys(s.area.views ?? {}).filter((k) => !LOOK_DIR_WORDS[k]).map((k) => `the ${k}`),
+    ...namesOf(apparent(s, me)),
+    ...(pitchDark(s) ? [] : s.area.scenery ?? []).map((x) => x.name.replace(/^(a|an) /, "the ")),
+    ...(pitchDark(s) ? [] : Object.keys(s.area.views ?? {})).filter((k) => !LOOK_DIR_WORDS[k]).map((k) => `the ${k}`),
   ];
   const dirs = knownExits(s, me).map((x) => x.dir);
   return mk("sys", `You can look at: ${[...new Set(parts), ...dirs].join(", ")}.`);
@@ -649,18 +668,28 @@ function lookDir(s: AreaState, me: Entity, d: Direction): string {
   const x = knownExits(s, me).find((e) => e.dir === d);
   const where = x ? s.neighbourNames[x.to] : undefined;
   const lines: string[] = [];
-  const view = v[d] ?? (where ? v[where.toLowerCase()] ?? v[where.toLowerCase().replace(/^the /, "")] : undefined);
+  const view = pitchDark(s) ? undefined : v[d] ?? (where ? v[where.toLowerCase()] ?? v[where.toLowerCase().replace(/^the /, "")] : undefined);
   if (view) lines.push(view);
   if (x) lines.push(`${mk("dir", capitalize(d))}: ${where ?? "somewhere"}${x.desc ? `, ${x.desc}` : ""}.${floodShut(s, x) ? ` ${floodText(s, x)}` : x.opensWhen && !exitOpen(s, x, me) ? ` ${x.closedMsg ?? "It's shut."}` : ""}`);
   if (!lines.length) {
-    if (d === "up") return s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "A ceiling. Nothing much up there.";
+    if (d === "up") return lookUp(s, me, s.now);
     if (d === "down") return lookGround(s, me);
     return `Nothing much that way. Ways out: ${exitList(s, me)}.`;
   }
   return lines.join("\n");
 }
 
+/** The sky, or whatever's in the way of it. */
+function lookUp(s: AreaState, me: Entity, now: number): string {
+  const p = placeOf(s, me), night = dayCycle(now).dark;
+  const sky = [s.weather ? weatherLine(s) : "Grey sky.", night && (!s.weather || ["clear", "cloudy"].includes(s.weather.condition)) ? moonText(now) : ""].filter(Boolean).join(" ");
+  if (p.cover === "open" || p.cover === "covered" && !p.spot || p.where === "by the tent") return sky;
+  if (p.spot) return `You're ${p.where}. ${p.cover === "inside" ? "There's a roof a few feet over your face." : "What you can see of the sky is past the edge of it."}`;
+  return skyFrom(s, now, sky) ?? (lightHere(s, now) ? `You're ${p.where}. A ceiling, and nothing of the sky.` : `You're ${p.where}. It's as dark up as it is down.`);
+}
+
 function lookGround(s: AreaState, me: Entity): string {
+  if (pitchDark(s)) return "There's a floor. You're standing on it.";
   const items = visible(s, me).filter((e) => e.kind === "item");
   const v = s.area.views?.ground;
   return [groundLine(s) ?? v ?? (s.area.outdoor ? "Cracked ground, weeds and grit." : "A floor that hasn't seen a broom in years."),
@@ -709,13 +738,15 @@ const look: Handler = (s, me, args, ctx) => {
   const bare = a.replace(LOOK_PREP, "");
   if (LOOK_DIR_WORDS[a]) return say(lookDir(s, me, LOOK_DIR_WORDS[a]!), me);
   if (/^(sky|clouds?|weather|heavens|stars|sun|moon)$/.test(bare)) {
-    return say(s.area.outdoor ? (s.weather ? weatherLine(s) : "Grey sky.") : "You're indoors: a ceiling, and the weather muffled beyond it.", me);
+    return say(lookUp(s, me, now), me);
   }
   if (/^(snow|ice|puddles?|mud|flood|floodwater|high water)$/.test(bare) && groundLine(s) && !s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) && !findScenery(s, bare)) return say(groundLine(s)!, me);
   if (/^(ground|floor|dirt|earth|feet|my feet)$/.test(bare)) return say(lookGround(s, me), me);
   if (/^(me|myself|self)$/.test(bare)) return COMMANDS.score!(s, me, "", ctx, "score");
   // What's in your own hands you know by feel, even in the dark.
-  if (!lightHere(s) && !(s.find(bare, carriedBy(s, me)) && !s.find(bare, visible(s, me)) && !findScenery(s, bare))) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
+  const felt = !!s.find(bare, carriedBy(s, me)) && !s.find(bare, visible(s, me)) && !findScenery(s, bare);
+  if (pitchDark(s) && !felt) return say("It's too dark to see anything at all.", me);
+  if (!lightHere(s) && !felt) return say(`It's too dark to make out much. A light would help.\n${lookables(s, me)}`, me);
   const t = s.find(bare, [...visible(s, me), ...carriedBy(s, me)]) ?? s.find(a, [...visible(s, me), ...carriedBy(s, me)]);
   const sc = findScenery(s, bare);
   if (sc && (!t || matchTier(sc, bare) > matchTier(t, bare))) return lookScenery(s, me, sc);
@@ -914,10 +945,20 @@ const rest: Handler = (s, me, _a, { now }, verb) => {
   const mode = verb === "sleep" ? "sleep" : "rest";
   reveal(s, me);
   if (me.conditions?.resting === mode) return say(mode === "sleep" ? "You're already asleep. Type 'wake' to get up." : "You're already resting. Type 'stand' when you're ready.", me);
+  // Somewhere to crawl into: named just now ("sleep in the trailer"), or the obvious dry place here.
+  const attrs = (me.attrs ??= {}), asked = attrs.nook as Nook | undefined;
+  const moved = !me.conditions?.resting;
+  if (moved && asked?.at !== now) delete attrs.nook;
+  if (moved && !attrs.nook && mode === "sleep") { const dry = dryNook(s, now); if (dry) attrs.nook = dry; }
   me.conditions = { ...me.conditions, resting: mode };
   s.touch(me);
-  const sheltered = !s.area.outdoor || s.area.safe;
-  const note = sheltered ? "" : " (Out here in the open, you won't rest as well as under a roof.)";
+  const spot = moved ? placeOf(s, me) : undefined;
+  if (spot?.spot && (attrs.nook || spot.cover === "inside")) {
+    const where = spot.where.replace(/^inside /, "into "), get = spot.cover === "inside" ? "climb" : "get";
+    const line = mode === "sleep" ? `You ${get} ${where}${spot.cover === "inside" ? ", find somewhere to stretch out," : ", out of the weather,"} and go to sleep.` : `You ${get} ${where} and sit down.`;
+    return new Out().to(me.id, line).room(`${me.name} ${get}s ${where} and ${mode === "sleep" ? "goes to sleep" : "sits down"}.`, me.id);
+  }
+  const note = sheltered(s, me) ? "" : " (Out here in the open, you won't rest as well as under a roof.)";
   return new Out()
     .to(me.id, mode === "sleep" ? `${varyLine(s, me, "sleep", ["You curl up and drift off to sleep.", "You settle in and let sleep take you.", "You lie down and close your eyes."])}${note}` : `${varyLine(s, me, "rest", ["You sit down to rest.", "You settle down and give your legs a break.", "You sit and ease the weight off your feet."])}${note}`)
     .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
@@ -1642,14 +1683,15 @@ const take: Handler = (s, me, args, ctx, verb) => {
     // 'take all' means the finds you're choosing from and whatever else is lying here.
     const offered = new Set(me.player.lootOffer.choices.map((c) => c.id));
     const out = collect(s, me, args, ctx, "collect");
-    if (args.trim().toLowerCase() === "all") for (const i of visible(s, me).filter((e) => e.kind === "item" && !e.fixed && !isRemains(e) && !offered.has(e.id))) takeOne(s, me, i, undefined, out, ctx.now);
+    if (args.trim().toLowerCase() === "all") for (const i of apparent(s, me).filter((e) => e.kind === "item" && !e.fixed && !isRemains(e) && !offered.has(e.id))) takeOne(s, me, i, undefined, out, ctx.now);
     return out;
   }
   const { now } = ctx;
   const m = /^(.+?)\s+from\s+(.+)$/.exec(args.trim());
   const what = (m ? m[1]! : args).trim();
   if (!what) {
-    const items = visible(s, me).filter(e => e.kind === "item" && !e.fixed);
+    const items = apparent(s, me).filter(e => e.kind === "item" && !e.fixed);
+    if (!items.length && pitchDark(s)) return say("You pat about on the floor. It's too dark to know what you'd be picking up.", me);
     if (!items.length) return say("There's nothing here to take.", me);
     const out = new Out(); offerLoot(s, me, items, out); return out;
   }
@@ -1671,6 +1713,7 @@ const take: Handler = (s, me, args, ctx, verb) => {
   const plural = /[^s]s$/.test(what) && !/\s/.test(what) ? what.slice(0, -1) : "";
   const several = plural && pool.some((e) => e.keywords.includes(plural)) && !pool.some((e) => e.keywords.includes(what) || e.name.toLowerCase().split(/\s+/).includes(what));
   const allOf = /^all\s+(.+)$/.exec(several ? `all ${plural}` : what);
+  if (what === "all" && !m && pitchDark(s)) return say("You pat about on the floor. It's too dark to know what you'd be picking up.", me);
   if (what === "all" || allOf) {
     const items = (allOf ? s.findAll(allOf[1]!, pool) : pool).filter((e) => e.kind === "item" && !e.fixed && (allOf || !isRemains(e)));
     if (!items.length) return say("There's nothing to take.", me);
@@ -1688,7 +1731,7 @@ const take: Handler = (s, me, args, ctx, verb) => {
     if (sc) return say(`${capitalize(sc.name)} isn't something you can take.`, me);
     // "gather wood", "get water": nothing lying here, so go and look for some.
     if (!from && resourceFromWords(what)) return search(s, me, `for ${what}`, ctx, "search");
-    const opts = namesOf(pool.filter((e) => e.kind === "item" && !e.fixed));
+    const opts = !from && pitchDark(s) ? [] : namesOf(pool.filter((e) => e.kind === "item" && !e.fixed));
     return say(`You don't see "${what}"${from ? ` in ${from.name}` : " here"}.${opts.length ? `\n${mk("sys", `You could take: ${stackLabels(opts).join(", ")}.`)}` : ""}`, me);
   }
   if (from?.equipment) s.unequipIfNeeded(from.id, item.id);
@@ -2129,6 +2172,8 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const remembered = me.player?.combatTarget;
   const exact = q.startsWith("#") ? q.slice(1) : !q && remembered?.area === s.area.id ? remembered.id : undefined;
   let t = exact ? combatTargets(s, me, now).find((e) => e.id === exact) : s.find(q, foes);
+  // You can swing at a noise.
+  if (!t && pitchDark(s, now) && /^(?:it|them|(?:the )?(?:some(?:one|body|thing)|noise|sound|breathing|dark))$/i.test(q)) t = foes.find((e) => isAlive(e) && !knownInDark(s, me, e));
   // A bare 'attack' whose target is gone (or none chosen yet) turns on whoever is after you.
   if (!t && !q && remembered?.id !== "") {
     const threats = combatTargets(s, me, now).filter((e) => e.kind === "npc" && !e.conditions?.bound);
@@ -2139,7 +2184,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
     if (exact) return say("That target is no longer available. Choose another.", me);
     const sc = args.trim() ? findScenery(s, args) : undefined;
     if (sc) return say(`${capitalize(sc.name)} is just part of the scenery here; leave them be.`, me);
-    return ask(me, verb, `${capitalize(verb === "k" || verb === "hit" ? "attack" : verb)} whom?`, args, namesOf(foes.filter((e) => e.kind === "npc" && isAlive(e))));
+    return ask(me, verb, `${capitalize(verb === "k" || verb === "hit" ? "attack" : verb)} whom?`, args, [...new Set(foes.filter((e) => e.kind === "npc" && isAlive(e)).map((e) => voiceInDark(s, me, e, now) ?? namesOf([e])[0]!))]);
   }
   return attackEntity(s, me, t, ctx, verb);
 };
@@ -3236,8 +3281,13 @@ const craft: Handler = (s, me, args, { now }, verb) => {
 
 // ---------- World ----------
 
-const weather: Handler = (s, me) => {
-  if (!s.area.outdoor) return say("You're indoors. Through the cracks you can hear the weather outside.", me);
+const weather: Handler = (s, me, _a, { now }) => {
+  const at = placeOf(s, me);
+  if (at.cover === "inside") {
+    const loud = s.weather && { rain: "Rain is drumming on something overhead.", storm: "There's a storm going on out there. You can feel it in the walls.", drizzle: "It might be raining. It's hard to be sure.", snow: "It's very quiet outside." }[s.weather.condition as string];
+    const seen = at.spot || !s.weather ? undefined : skyFrom(s, now, weatherLine(s));
+    return say(seen ?? `You're ${at.where}. ${lightNow(s, now).glazing === "none" || underground(s.area) ? "The weather could be doing anything." : loud ?? "Nothing much to hear from outside."}`, me);
+  }
   if (!s.weather) return say("Hard to tell what the sky is doing.", me);
   return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}\n(source: ${s.weather.source === "open-meteo" ? "real-world weather by Open-Meteo.com" : "procedural"})`, me);
 };
@@ -3746,7 +3796,7 @@ function handles(list: Entity[], label: (e: Entity) => string): PickOption[] {
 
 /** Everything the picker can offer this player right now, by kind. */
 export function pickerTargets(s: AreaState, me: Entity, now: number): Record<TargetKind, PickOption[]> {
-  const vis = visible(s, me);
+  const vis = apparent(s, me);
   const npcs = vis.filter((e) => e.kind === "npc");
   const living = npcs.filter((e) => isAlive(e));
   const people = handles(living.filter((e) => isAwake(e, now)), (e) => capitalize(listName(e)));
@@ -3867,6 +3917,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     if (!opts.length) return verb === "repair" ? undefined : say(`There's nothing here to ${w}.`, me);
     return new Out().to(me.id, showMenu(me, { title: `${capitalize(w)} what?`, options: opts }));
   }
+  if (/^(?:all|everything)$/i.test(rest)) return undefined; // not "the f-all-en shelves"
   const sc = findScenery(s, rest);
   if (!sc) {
     // A real thing here by that name: let the item commands handle it (open a locker, push a crate).

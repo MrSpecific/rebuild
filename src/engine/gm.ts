@@ -3,6 +3,8 @@
 // proposes structured effects; this file validates them against the rules and
 // applies the valid ones as ordinary events. The LLM never writes state directly.
 
+import { lightNow } from "./light";
+import { nookOf, placeOf } from "./shelter";
 import { groundWords } from "./ground";
 import { traceNotes } from "./traces";
 import type { AreaState } from "./state";
@@ -132,6 +134,8 @@ export interface GmRequest {
     history?: string[];
     weather?: string;
     time?: string;
+    actor_is?: string;
+    light?: string;
   };
 }
 
@@ -186,13 +190,23 @@ function storyContext(s: AreaState): { going_on?: string[]; tracks?: string[] } 
   return { ...(going.length ? { going_on: going } : {}), ...(tracks.length ? { tracks } : {}) };
 }
 
+/** Inside or out, in a few words, so nobody asleep in a trailer is told about the stars. */
+export function placeWords(s: AreaState, who: Entity): string {
+  const p = placeOf(s, who);
+  return `${p.cover === "inside" ? "inside" : p.cover === "covered" ? "under cover, open at the sides" : "outside"}: ${p.where}`;
+}
+export function lightWords(s: AreaState, now: number): string {
+  const l = lightNow(s, now);
+  return l.pitch ? "pitch dark; nobody can see anything" : l.level === "dark" ? "dark; shapes only" : `${l.level === "dim" ? "dim, " : ""}${{ sun: "daylight", moon: "moonlight", fire: "firelight", lamp: "lamplight", carried: "a light someone is carrying" }[l.from!]}`;
+}
+
 /** Short state words for the context bundle. */
 function stateWords(e: Entity, now: number): string {
   const w: string[] = [];
   if (e.conditions?.dead || (e.kind !== "item" && e.stats && e.stats.hp <= 0 && !e.conditions?.unconsciousUntil)) w.push("dead");
   if (e.conditions?.bound) w.push(captiveWords(e, now));
   if ((e.conditions?.unconsciousUntil ?? 0) > now) w.push("unconscious");
-  if (e.conditions?.resting) w.push(e.conditions.resting === "sleep" ? "asleep" : "resting");
+  if (e.conditions?.resting) w.push(`${e.conditions.resting === "sleep" ? "asleep" : "resting"}${nookOf(e) ? ` ${nookOf(e)!.where}` : ""}`);
   if (e.attrs?.target) w.push("hostile");
   if (e.stats && e.kind !== "item") w.push(`hp ${Math.round(e.stats.hp)}/${e.stats.maxHp}`);
   if (e.fixed) w.push("fixed");
@@ -254,6 +268,8 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
       history: history.length ? history.map((e) => `${ago(now - e.at)}: ${e.text}`) : undefined,
       weather: [state.weather?.condition, ...groundWords(state.ground)].filter(Boolean).join(", ") || undefined,
       time: dayCycle(now).phase,
+      actor_is: placeWords(state, actor),
+      light: lightWords(state, now),
     },
   };
 }

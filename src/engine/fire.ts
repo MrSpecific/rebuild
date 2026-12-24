@@ -24,6 +24,7 @@ import { destroyBarricade, isStructure, shelterHere } from "./building";
 import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
 import { addStatus } from "./statuses";
 import type { Entity } from "./types";
+import { roofed } from "./shelter";
 import { tooWetToBurn } from "./ground";
 import { leaveTrace } from "./traces";
 import { recordDeed } from "./reputation";
@@ -42,7 +43,7 @@ function fuelOf(e: Entity): number {
   return tag ? Number(tag.split(":")[1] ?? 1) || 1 : 0;
 }
 export function wetHere(s: AreaState): boolean {
-  return !!s.area.outdoor && !!s.weather && WET.has(s.weather.condition) && !shelterHere(s);
+  return !roofed(s) && !!s.weather && WET.has(s.weather.condition) && !shelterHere(s);
 }
 /** A burning campfire here, if any. */
 export function campfireHere(s: AreaState): Entity | undefined {

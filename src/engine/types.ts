@@ -177,6 +177,13 @@ export interface AreaDef {
   finds?: Finds;
   /** Too dark to read or search well without a light (a torch, a fire). */
   dark?: boolean;
+  /**
+   * What you're in or under, to finish "You're ...": "inside the trailer", "under the bridge". On an
+   * outdoor room it means there's a roof overhead (shelter.ts).
+   */
+  within?: string;
+  /** How much of the sky's light gets in, where the description would be misread (light.ts). */
+  light?: "open" | "skylit" | "windows" | "few" | "none";
   /** Storeys above the street, for how far you can see (vantage.ts). Unset: read from the name. */
   height?: number;
   /** Burns: dry grass, wooden shacks. Fire can spread through it. */

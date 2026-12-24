@@ -13,8 +13,10 @@ import { kill, makeCorpse } from "./combat";
 import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
-import { advanceFire, campfireHere } from "./fire";
-import { advanceStructures, shelterHere } from "./building";
+import { advanceFire } from "./fire";
+import { placeOf, sheltered } from "./shelter";
+import { lightHere } from "./interact";
+import { advanceStructures } from "./building";
 import { advanceGear } from "./gear-uses";
 import { coldProtection, gearBonus } from "./carry";
 import { advanceLamp } from "./portable-gear";
@@ -53,7 +55,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       thirstRate *= scale;
     }
     const w = state.weather;
-    if (w && state.area.outdoor) {
+    if (w && placeOf(state, e).cover !== "inside") {
       if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= 1 + (cfg.weather.coldHungerMult - 1) * (1 - coldProtection(state, e));
       if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= 1 + (cfg.weather.hotThirstMult - 1) * (1 - Math.min(0.9, gearBonus(state, e, "shade")));
     }
@@ -104,12 +106,12 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const ec = cfg.energy;
       const mode = e.conditions?.resting;
       // A roof, a safe camp, or a campfire to sleep by.
-      const sheltered = !state.area.outdoor || !!state.area.safe || !!campfireHere(state) || shelterHere(state);
+      const dry = sheltered(state, e);
       // Bedding or a warm cloak helps a little, most of all sleeping rough.
       const warmth = mode ? Math.min(3, Math.max(0, ...state.held(e.id).map((i) => typeof i.attrs?.warmth === "number" ? i.attrs.warmth : 0))) : 0;
-      const bedding = 1 + warmth * (sheltered ? 0.05 : 0.1);
-      const rate = mode === "sleep" ? ec.sleepPerHour * (sheltered ? ec.shelterMult : 1) * bedding
-        : mode === "rest" ? ec.restPerHour * (sheltered ? ec.shelterMult : 1) * bedding
+      const bedding = 1 + warmth * (dry ? 0.05 : 0.1);
+      const rate = mode === "sleep" ? ec.sleepPerHour * (dry ? ec.shelterMult : 1) * bedding
+        : mode === "rest" ? ec.restPerHour * (dry ? ec.shelterMult : 1) * bedding
         : -ec.drainPerHour;
       const enBefore = e.needs.energy ?? 100;
       const active = Math.max(0, Math.min(100, enBefore + rate * activeHours));
@@ -286,6 +288,8 @@ export function advance(state: AreaState, now: number): Out {
   state.now = now;
   const cycle = dayCycle(now);
   if (state.dayPhase && state.dayPhase !== cycle.phase && state.area.outdoor && state.onlinePlayers().length) out.room(dayCycle(now, wildHere(state.area, state.zones)).text);
+  // Indoors nobody sees the sun go down, only that they can't see.
+  else if (state.dayPhase && state.dayPhase !== cycle.phase && cycle.dark && !state.area.outdoor && !state.area.dark && state.onlinePlayers().length && !lightHere(state, now)) out.room("The last of the light goes, and the room goes with it.");
   state.dayPhase = cycle.phase;
   advanceWildlife(state, now);
   // Top-level and nested entities alike (corpses inside nothing, items in corpses).

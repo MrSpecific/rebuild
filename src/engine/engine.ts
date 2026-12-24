@@ -105,6 +105,7 @@ export function newPlayer(state: AreaState, name: string, now: number): Entity {
   state.give(p, "canned_food", now);
   state.give(p, "water_bottle", now, 2);
   state.give(p, "bandage", now);
+  state.give(p, "led_flashlight", now);
   for (const [id, n] of Object.entries(state.config.money.start)) {
     const c = CURRENCIES[id];
     if (c && n > 0) state.give(p, c.template, now, n);
