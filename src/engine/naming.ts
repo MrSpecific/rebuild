@@ -41,6 +41,25 @@ function noun(e: Entity): string {
   return name;
 }
 
+/** What people call them when they weren't there: "a raider", "Mara", "Ana's dog". No looks. */
+export function commonName(e: Entity): string {
+  if (e.kind !== "npc") return e.name;
+  // Nobody tells the story with a raider's name in it.
+  const title = e.attrs?.title as string | undefined;
+  if (title && e.npc?.temper === "aggressive") return article(noun({ ...e, name: title.replace(`${e.name}, `, "") }));
+  if (ARTICLE.test(e.name)) return article(noun(e));
+  const known = Object.values(CHARACTERS).find((c) => !!e.template && c.appliesTo.templates?.includes(e.template));
+  return known && e.name.startsWith(`${known.name} `) ? known.name : noun(e);
+}
+
+/** The same for a name written down earlier: "a gaunt, bald raider" is "a raider". */
+export function plainly(text: string): string {
+  return text.replace(/\ban? [\w-]+(?:, [\w-]+)*, [\w-]+ (?=[\w-])/gi, (m) => (/^A/.test(m) ? "A " : "a "))
+    .replace(/\ba (?=[aeiou])/gi, (m) => (m[0] === "A" ? "An " : "an "));
+}
+
+const article = (x: string) => `${/^[aeiou]/i.test(x) ? "an" : "a"} ${x}`;
+
 /** What `viewer` would call this NPC once they know who's meant. */
 export function shortName(s: AreaState, viewer: Entity, e: Entity, now: number): string {
   if (e.kind !== "npc") return e.name;

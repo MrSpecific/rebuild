@@ -746,18 +746,24 @@ Mood moves with being hurt, gifts (food counts double), eating, chatting and see
 prices and the chance of an attack. Admins: `@mind`, `@goal`, `@mood`. The game master may only set a goal or nudge
 mood (`npc_goal`, `npc_mood`), clamped.
 
-### Reputation (src/engine/reputation.ts)
+### Reputation (src/engine/reputation.ts, src/engine/word.ts)
 Players carry a short list of deeds (`player.deeds`, at most 24): `violence` (attacking or killing someone who
-meant no harm, or someone's animal), `protection` (fighting raiders or predators, or fighting back) and `kindness`
-(finished jobs, gifts that land). Hunting is neither. Repeats in one place within 6 hours add up into one story.
+meant no harm, or someone's animal), `protection` (fighting raiders or predators, or fighting back), `kindness`
+(finished jobs, gifts that land), `word` (deals kept or broken) and `theft` (being caught). Hunting is none of them.
+Repeats in one zone within 24 hours become one story with a count, and a killing replaces the attack that led to it.
 Everyone awake who sees it happen remembers it at once, judged by their moral code, and the victim's friends and
 people of the same role and code take it personally. Word then spreads: the rest of the zone hears after 30 minutes
 (at 80%), other zones hear only of big deeds (8 or more) after 12 hours (at 40%), and everything fades with a
-two-week half-life. A stranger's opinion of a player is their base opinion plus what they've heard (capped at
-plus or minus 40; half as much once they've dealt with the player themselves). Raiders read it the other way:
-they resent anyone who fights their kind and respect a hard name. A stranger who has heard enough says so on
-arrival ("Word is you killed a Rust Gang raider. Welcome."). The game master sees the top deeds as
-`actor.known_for`.
+two-week half-life. Killing someone harmless with nobody else there leaves only suspicion (20%, that zone only).
+A stranger's opinion of a player is their base opinion plus what they've heard (capped at plus or minus 40; half as
+much once they've dealt with the player themselves). Raiders read it the other way.
+
+How it comes out (`word.ts`): nobody recites deeds at you. Walking in, at most one stranger every 2 hours shows it
+(a nod, a bag moved to the other side). In conversation someone may allude to a story if it's big enough for how
+talkative they are; then nobody else brings it up for 12 hours, and that person never does again. Stories lose
+detail with distance. Asked outright ("what do people say about me?") they tell you. `reputation` sums up what is
+being said where you are. Write deeds as `verb + commonName(npc)`, in the forms `ACTS` in `word.ts` knows, or as a
+plain clause that works after "you" and "they". The game master sees the top deeds as `actor.known_for`.
 
 ### Deals: promises, debts and favours (src/engine/deals.ts)
 An NPC keeps its deals with players in its mind (at most 6, 3 open per player), so they persist and travel with

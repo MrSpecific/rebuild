@@ -3,12 +3,16 @@ import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { ensureMind, feel, profileOf } from "./minds";
 import { portionCount } from "./portions";
-import { AreaState, Out, capitalize, isAwake } from "./state";
+import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { favourFromGift, onGiven, setOpinionHook } from "./deals";
-import { deedFactor, heardLine, heardOf, recordDeed, type DeedKind } from "./reputation";
+import { commonName } from "./naming";
+import { varyLine } from "./narration";
+import { deedFactor, dropDeed, heardOf, recordDeed, type DeedKind } from "./reputation";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
 export const SOCIAL_RULES = { maxPeople: 32, maxMemories: 6, friendlyAt: 20, hostileAt: -25, giftInterval: 30 * MINUTE, grudgeTime: 24 * HOUR, reactionTime: 30 * MINUTE };
+/** What attacking someone who meant no harm does to your name. */
+const ATTACKED = -10;
 const clamp = (n: number) => Math.max(-100, Math.min(100, n));
 
 export function moralsOf(npc: Entity): MoralCode {
@@ -50,7 +54,7 @@ export function attitudeOf(npc: Entity, other: Entity, now?: number): "friendly"
   return "neutral";
 }
 
-function remember(s: AreaState, npc: Entity, other: Entity, now: number, kind: Relationship["memories"][number]["kind"], text: string, delta: number): Relationship {
+export function remember(s: AreaState, npc: Entity, other: Entity, now: number, kind: Relationship["memories"][number]["kind"], text: string, delta: number): Relationship {
   const m = ensureMind(s, npc, now);
   const people = (m.relationships ??= {});
   const entry = (people[other.id] ??= { name: other.name, kind: other.kind === "player" ? "player" : "npc", opinion: baseOpinion(npc), lastSeenAt: now, memories: [] });
@@ -90,8 +94,8 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   }
   if (fresh && by.kind === "player") {
     const kind = deedKindFor(npc, !!entry.theyStarted);
-    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${npc.name}`, -10, now);
-    if (kind) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${npc.name}` : `saw ${by.name} stand up to ${npc.name}`, now);
+    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now);
+    if (kind) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${commonName(npc)}` : `saw ${by.name} stand up to ${commonName(npc)}`, now);
   }
   return out;
 }
@@ -125,8 +129,8 @@ export function caughtStealing(s: AreaState, npc: Entity, by: Entity, now: numbe
   const entry = remember(s, npc, by, now, "theft", `${by.name} stole from me`, -25);
   entry.stole = { at: now, worth: Math.max(owed, worth) };
   if (moralsOf(npc) === "ruthless") return; // Nobody else minds a thief robbed.
-  recordDeed(s, by, "theft", `were caught stealing from ${npc.name}`, -8, now);
-  witnessed(s, by, npc, "theft", -10, `saw ${by.name} steal from ${npc.name}`, now);
+  recordDeed(s, by, "theft", `were caught stealing from ${commonName(npc)}`, -8, now);
+  witnessed(s, by, npc, "theft", -10, `saw ${by.name} steal from ${commonName(npc)}`, now);
 }
 
 /** What they'd want before dealing with this thief again, while they still hold it against them. */
@@ -147,21 +151,22 @@ export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number):
   if (!kind) return;
   const peaceful = moralsOf(victim) === "peaceful";
   const delta = kind === "violence" ? (peaceful ? -30 : -25) : moralsOf(victim) === "feral" ? 3 : 8;
-  recordDeed(s, by, kind, `killed ${victim.name}`, delta, now);
-  witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${victim.name}`, now);
+  const who = commonName(victim);
+  // The killing is the story now, not the blow that started it. If nobody else was there, nobody can say who.
+  if (kind === "violence") dropDeed(by, kind, `attacked ${who}`, ATTACKED, now - SOCIAL_RULES.reactionTime);
+  recordDeed(s, by, kind, `killed ${who}`, delta, now, kind === "violence" && !seenBy(s, victim, by, now));
+  witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${who}`, now);
+}
+
+/** Is anyone else here who'd tell? */
+function seenBy(s: AreaState, victim: Entity, by: Entity, now: number): boolean {
+  return s.here().some((w) => w.id !== victim.id && w.id !== by.id && isAlive(w) && isAwake(w, now)
+    && (w.kind === "player" || (w.kind === "npc" && moralsOf(w) !== "feral")));
 }
 
 /** Finishing a job for someone gets around. */
 export function onHelped(s: AreaState, p: Entity, what: string, now: number): void {
   recordDeed(s, p, "kindness", what, 8, now);
-}
-
-/** A stranger who has heard of the player says so, once; returns the line. */
-export function noticeStranger(s: AreaState, npc: Entity, p: Entity, now: number): string | undefined {
-  if (!npc.npc || p.kind !== "player" || relationship(npc, p)) return undefined;
-  const line = heardLine(npc, p, moralsOf(npc), now, s.area.zone);
-  if (line) remember(s, npc, p, now, "heard", `heard about ${p.name}`, 0);
-  return line;
 }
 
 export function refusingGifts(npc: Entity, from: Entity, now: number): boolean {
@@ -173,6 +178,7 @@ export function refusingGifts(npc: Entity, from: Entity, now: number): boolean {
 export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entity, now: number, qty = item.item?.qty ?? 1): Out {
   const out = new Out();
   if (!npc.npc) return out;
+  const feral = moralsOf(npc) === "feral";
   const previous = relationship(npc, from), before = attitudeOf(npc, from);
   const cooling = previous?.lastGiftAt !== undefined && now - previous.lastGiftAt < SOCIAL_RULES.giftInterval;
   const hungry = (npc.npc.mind?.hunger ?? npc.needs?.hunger ?? 20) >= 40;
@@ -183,15 +189,15 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const delta = improves ? Math.min(18, 6 + Math.floor((item.item?.value ?? 0) / 3) + (useful ? 4 : 0)) : 0;
   const entry = remember(s, npc, from, now, "gift", `${from.name} gave me ${item.name}`, delta);
   if (!cooling) entry.lastGiftAt = now;
-  if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${npc.name}`, Math.max(1, Math.round(delta / 3)), now);
+  if (improves && from.kind === "player") recordDeed(s, from, "kindness", `were generous to ${commonName(npc)}`, Math.max(1, Math.round(delta / 3)), now);
   // Count it toward anything they owe.
   const owed = onGiven(s, npc, from, item.template, Math.max(1, qty), now);
   if (owed.messages.length) out.merge(owed);
   else if (improves) {
-    out.to(from.id, `${capitalize(npc.name)} appreciates the gift and warms to you.`);
+    out.to(from.id, `${capitalize(npc.name)} ${varyLine(s, from, "gift:liked", feral ? ["takes it, and stays closer than before.", "eats out of your hand, more or less."] : ["looks at it, then at you, and smiles.", "wasn't expecting that. \"Thank you. Really.\"", "turns it over twice and tucks it somewhere safe. \"That's kind of you.\""])}`);
     favourFromGift(s, npc, from, item, now);
-  } else out.to(from.id, `${capitalize(npc.name)} accepts the gift, but their opinion of you is unchanged.`);
-  if (before !== "friendly" && attitudeOf(npc, from) === "friendly") out.to(from.id, `${capitalize(npc.name)} now considers you a friend.`);
+  } else out.to(from.id, `${capitalize(npc.name)} ${varyLine(s, from, "gift:taken", feral ? ["takes it and backs off again."] : ["takes it with a nod.", "takes it. \"All right.\"", "puts it away without much comment."])}`);
+  if (before !== "friendly" && attitudeOf(npc, from) === "friendly") out.to(from.id, feral ? `${capitalize(npc.name)} settles down beside you.` : `Something in how ${npc.name} looks at you has changed. You've made a friend.`);
   return out;
 }
 
@@ -213,13 +219,23 @@ export function regard(s: AreaState, npc: Entity, other: Entity, text: string, d
   if (npc.npc) remember(s, npc, other, now, "saw", text, delta);
 }
 
+/** What you can tell by looking: what sort they are, and how they are with you. */
 export function relationshipLine(npc: Entity, other: Entity): string {
-  const principles: Record<MoralCode, string> = {
-    peaceful: "They avoid hurting others and prefer escape or guarding themselves.",
-    honorable: "They believe in proportionate force and stopping a fight without killing.",
-    pragmatic: "They put survival first and weigh a fight against a way out.",
-    ruthless: "They are willing to kill to get their way or settle a grudge.",
-    feral: "They react through hunger, fear, and territorial instinct.",
+  const attitude = attitudeOf(npc, other), rel = relationship(npc, other), code = moralsOf(npc);
+  if (code === "feral") {
+    return { friendly: "It's easy around you.", neutral: "It's keeping an eye on you.", hostile: "It doesn't want you any closer." }[attitude];
+  }
+  const sort: Record<Exclude<MoralCode, "feral">, string> = {
+    peaceful: "Not the fighting kind, by the look of them.",
+    honorable: "They look like they'd finish a fight, but not start one.",
+    pragmatic: "They check the way out every so often, out of habit.",
+    ruthless: "They look like they've hurt people and slept fine after.",
   };
-  return `${principles[moralsOf(npc)]} They are ${attitudeOf(npc, other)} toward you.`;
+  const manner = npc.attrs?.target === other.id ? "Right now all of their attention is on you."
+    : heldAgainst(npc, other, npc.updatedAt) !== undefined ? "They're keeping their things well away from you."
+    : attitude === "friendly" ? "Their shoulders come down when they see it's you."
+    : attitude === "hostile" ? "They want you gone, and don't mind you knowing it."
+    : rel && rel.opinion <= -10 ? "They're civil with you, and no more than that."
+    : rel?.memories.some((m) => m.kind !== "heard") ? "They know your face." : "";
+  return [sort[code], manner].filter(Boolean).join(" ");
 }

@@ -59,6 +59,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "look for <thing>", does: "search for something specific" },
       { usage: "read <thing>", does: "read a sign, a logbook, a note" },
       { usage: "score", does: "your stats, vitals and what's affecting you" },
+      { usage: "reputation", does: "what people are saying about you around here" },
       { usage: "skills", does: "skill levels, practice progress, benefits, and which stats your actions train" },
       { usage: "effects", does: "buffs and debuffs, explained" },
       { usage: "inventory / i [kind]", does: "what you're carrying and wearing, e.g. 'i weapons'" },

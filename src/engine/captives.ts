@@ -6,6 +6,7 @@
 import { HOUR } from "./config";
 import { isAnimal } from "./world-actions";
 import { consumePortions, portionCount } from "./portions";
+import { plainly } from "./naming";
 import { recordDeed } from "./reputation";
 import { AreaState, Out, capitalize } from "./state";
 import type { Entity } from "./types";
@@ -96,7 +97,7 @@ export function reckon(s: AreaState, p: Entity, now: number): Out {
     delete c.attrs.leftToDieBy;
     s.touch(c);
     const was = String(c.attrs.wasName ?? "someone");
-    recordDeed(s, p, "violence", `left ${was} tied up to die`, -12, now);
+    recordDeed(s, p, "violence", `left ${plainly(was)} tied up to die`, -12, now);
     out.to(p.id, `${capitalize(was)} is where you left them. The rope is still tight.`);
     out.event({ type: "gm", at: now, actor: p.id, target: c.id, text: `${p.name} came back to find ${was} dead, still tied up` });
   }

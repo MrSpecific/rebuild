@@ -2,12 +2,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { setWorldLookup } from "../src/engine/bookmarks";
 import { kill } from "../src/engine/combat";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
-import { initArea, login, newPlayer } from "../src/engine/engine";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { gmContext } from "../src/engine/gm";
 import { greetArrival } from "../src/engine/gossip";
 import { plain } from "../src/engine/markup";
 import { attitudeOf, onAssault, onHelped, opinionOf, relationship } from "../src/engine/relationships";
-import { REPUTATION, deedsOf, heardOf, recordDeed, reputationReport } from "../src/engine/reputation";
+import { REPUTATION, deedsOf, heardOf, recordDeed } from "../src/engine/reputation";
+import { WORD, reputationReport, retell } from "../src/engine/word";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity } from "../src/engine/types";
@@ -109,7 +110,7 @@ describe("reputation: word spreads", () => {
     expect(old).toBeGreaterThan(0);
   });
 
-  it("strangers who heard say so on arrival, once, and treat you accordingly", () => {
+  it("a stranger who has heard lets it show on arrival, once, without announcing it", () => {
     const s = area();
     const ana = player(s, "Ana");
     for (let i = 0; i < 3; i++) recordDeed(s, ana, "protection", "killed a Rust Gang raider", 12, T0);
@@ -121,7 +122,8 @@ describe("reputation: word spreads", () => {
     const now = T0 + HOUR;
     expect(attitudeOf(keeper, ana, now)).toBe("friendly");
     const first = plain(greetArrival(there, ana, now).messages.map((m) => m.text).join("\n"));
-    expect(first).toMatch(/killed a Rust Gang raider/);
+    expect(first).toMatch(/nods|room for you|almost smiles/);
+    expect(first).not.toMatch(/raider|Ana|heard/);
     expect(plain(greetArrival(there, ana, now + MINUTE).messages.map((m) => m.text).join("\n"))).toBe("");
   });
 
@@ -150,5 +152,113 @@ describe("reputation: bookkeeping", () => {
     const ana = player(s, "Ana");
     recordDeed(s, ana, "protection", "killed a Rust Gang raider", 20, T0);
     expect(gmContext(s, ana, "x", [], T0).context.actor.known_for).toEqual(["killed a Rust Gang raider"]);
+  });
+});
+
+describe("word: how it comes out", () => {
+  const talkTo = (s: AreaState, p: Entity, n: Entity, now: number) => plain(handle(s, p.id, `talk #${n.id}`, { now, realNow: now }).messages.map((m) => m.text).join("\n"));
+  /** The player turns up somewhere else with their deeds. */
+  const travel = (p: Entity, id: string) => { const s = area(id); p.loc = { area: id }; delete p.attrs?.dialog; s.add(p); return s; };
+
+  it("tells several killings as one story, without what they looked like", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    for (let i = 0; i < 3; i++) {
+      const r = npc(s, "raider");
+      onAssault(s, r, ana, T0 + i * MINUTE);
+      kill(s, r, T0 + i * MINUTE, ana);
+    }
+    expect(deedsOf(ana)).toHaveLength(1);
+    expect(reputationReport(s, ana, T0 + HOUR)).toContain("They say you killed a few raiders.");
+  });
+
+  it("strips the looks from stories saved before", () => {
+    expect(retell({ at: 0, area: "fields", kind: "protection", text: "killed a ragged, wiry raider", delta: 8 })).toBe("killed a raider");
+    expect(retell({ at: 0, area: "fields", kind: "word", text: "kept their word to Mara", delta: 6 }, true)).toBe("kept your word to Mara");
+  });
+
+  it("one person brings a story up, once, and the next leaves it alone", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    recordDeed(s, ana, "protection", "killed a raider", 30, T0);
+    const there = travel(ana, "main_street");
+    const [a, b] = [npc(there, "drifter"), npc(there, "drifter")];
+    const now = T0 + 2 * HOUR;
+    talkTo(there, ana, a, now);
+    expect(deedsOf(ana)[0]!.told).toBe(now);
+    expect(relationship(a, ana)!.raised).toHaveLength(1);
+    talkTo(there, ana, b, now + MINUTE);
+    expect(relationship(b, ana)!.raised).toBeUndefined();
+    const later = now + WORD.quietFor + HOUR;
+    talkTo(there, ana, a, later);
+    expect(deedsOf(ana)[0]!.told).toBe(now); // They've said their piece.
+    talkTo(there, ana, b, later);
+    expect(deedsOf(ana)[0]!.told).toBe(later);
+  });
+
+  it("gets vaguer a zone away", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    recordDeed(s, ana, "violence", "killed a survivor", -40, T0);
+    const there = travel(ana, "river_landing");
+    const said = talkTo(there, ana, npc(there, "field_medic"), T0 + 20 * HOUR);
+    expect(said).toMatch(/Old Town/);
+    expect(said.split("\n").filter((l) => l.includes("Old Town")).join()).not.toMatch(/killed|survivor/);
+  });
+
+  it("a killing nobody saw is only a suspicion, and stays local", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    const victim = npc(s, "survivor");
+    onAssault(s, victim, ana, T0);
+    kill(s, victim, T0 + MINUTE, ana);
+    expect(deedsOf(ana)).toMatchObject([{ unseen: true, text: expect.stringMatching(/^killed /) }]);
+    expect(heardOf(npc(s, "scavenger"), ana, "pragmatic", T0 + HOUR).score).toBeGreaterThan(-10);
+    expect(heardOf(strangerIn("river_landing"), ana, "pragmatic", T0 + 20 * HOUR).score).toBe(0);
+    expect(reputationReport(s, ana, T0 + HOUR)).toMatch(/Nobody knows who killed/);
+  });
+
+  it("with a witness it's known, and the killing replaces the attack", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    const victim = npc(s, "survivor");
+    npc(s, "scavenger");
+    onAssault(s, victim, ana, T0);
+    kill(s, victim, T0 + MINUTE, ana);
+    expect(deedsOf(ana)).toHaveLength(1);
+    expect(deedsOf(ana)[0]!.unseen).toBeUndefined();
+    expect(deedsOf(ana)[0]!.delta).toBe(-25);
+  });
+
+  it("a thief is watched, not lectured", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    for (let i = 0; i < 3; i++) recordDeed(s, ana, "theft", "were caught stealing from Mara", -8, T0);
+    const there = travel(ana, "main_street");
+    npc(there, "scavenger");
+    expect(plain(greetArrival(there, ana, T0 + HOUR).messages.map((m) => m.text).join("\n"))).toMatch(/moves their bag|over their pocket/);
+  });
+
+  it("asked outright, people say what they've heard", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    recordDeed(s, ana, "protection", "killed a raider", 30, T0);
+    const there = travel(ana, "main_street");
+    const n = npc(there, "scavenger");
+    const now = T0 + 2 * HOUR;
+    talkTo(there, ana, n, now);
+    const said = plain(handle(there, ana.id, "what do people say about me?", { now, realNow: now }).messages.map((m) => m.text).join("\n"));
+    expect(said).toMatch(/They say you killed a raider over at/);
+  });
+
+  it("only having heard of you isn't knowing you", () => {
+    const s = area();
+    const ana = player(s, "Ana");
+    recordDeed(s, ana, "protection", "killed a raider", 40, T0);
+    const there = travel(ana, "main_street");
+    npc(there, "scavenger");
+    const enter = (now: number) => plain(greetArrival(there, ana, now).messages.map((m) => m.text).join("\n"));
+    expect(enter(T0 + HOUR)).not.toBe("");
+    expect(enter(T0 + 10 * HOUR)).toBe("");
   });
 });

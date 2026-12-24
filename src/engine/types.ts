@@ -541,6 +541,8 @@ export interface Relationship {
   stole?: { at: number; worth: number };
   /** Conversations (conversation.ts): how many, when, what they've told them, and the place they last sent them to. */
   talk?: { times: number; last: number; told: string[]; sentTo?: { id: AreaId; name: string } };
+  /** Stories about them this person has already brought up (word.ts), by when each began. */
+  raised?: number[];
   /** Talked out of attacking until this game time, and when that was last tried. */
   truceUntil?: number;
   parleyAt?: number;

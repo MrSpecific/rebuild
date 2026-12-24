@@ -3,6 +3,7 @@
  * one of them takes it, pool what they carry to finish it, and are all paid when one of them
  * reports back, with a little extra experience for having done it together.
  */
+import { TEMPLATES } from "./content";
 import { wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { grantXp } from "./progression";
@@ -71,7 +72,8 @@ export function finishQuest(s: AreaState, p: Entity, def: QuestDef, now: number)
 /** Pay out a quest's rewards to one player. */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
   const out = new Out();
-  onHelped(s, me, `helped out with "${def.title}"`, now);
+  const giver = TEMPLATES[def.giver]?.name;
+  onHelped(s, me, `helped ${giver ? giver.replace(/^([A-Z]\w+) (?:the|of) .*$/, "$1") : "somebody"} out`, now);
   for (const tpl of def.rewards.items ?? []) {
     const i = s.give(me, tpl, now);
     out.to(me.id, `You receive ${i.name}.`);

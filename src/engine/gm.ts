@@ -31,6 +31,7 @@ import { aid, localTracks, storyBrief } from "./story";
 import { GUARDS, blockWay, changePlace, effortsFor, guardHolds, noteKey, notesOf, setNote, work, type Guard } from "./lasting";
 import { regard } from "./relationships";
 import { recordDeed } from "./reputation";
+import { retell } from "./word";
 import { addStatus } from "./statuses";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
@@ -250,7 +251,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         conditions: stateWords(actor, now),
         carried,
         notes: notesOf(actor),
-        known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => d.text) : undefined,
+        known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => retell(d)) : undefined,
         conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,
       },
       entities: others.map((e) => {

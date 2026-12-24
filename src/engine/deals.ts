@@ -14,6 +14,7 @@ import { HOUR, MINUTE } from "./config";
 import { TEMPLATES, wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { ensureMind, feel } from "./minds";
+import { commonName } from "./naming";
 import { recordDeed } from "./reputation";
 import { AreaState, Out, capitalize, isAlive, isAwake, newId } from "./state";
 import type { Entity } from "./types";
@@ -204,7 +205,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
     const late = deal.due !== undefined && now > deal.due;
     adjust(s, npc, p, late ? Math.round(DEALS.keptOpinion / 2) : DEALS.keptOpinion, `${p.name} ${deal.kind === "debt" ? "paid back what they owed" : "kept their word"}`, now);
     feel(s, npc, 8, `${p.name} came through`, now);
-    recordDeed(s, p, "word", `kept their word to ${npc.name}`, late ? 3 : 6, now);
+    recordDeed(s, p, "word", `kept their word to ${commonName(npc)}`, late ? 3 : 6, now);
     out.to(p.id, line(npc, deal.kind === "debt" ? (late ? "Late, but paid. We're square." : "Paid in full. We're square, and I'll remember you're good for it.") : (late ? "Took you long enough. Still, you came through." : "You came through. I won't forget that.")));
     return out;
   }
@@ -218,7 +219,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   rel.memories = rel.memories.filter((m) => m !== broken);
   adjust(s, npc, p, DEALS.mendedOpinion, `${p.name} came through late`, now);
   feel(s, npc, 6, `${p.name} came through late`, now);
-  recordDeed(s, p, "word", `made good on a late promise to ${npc.name}`, 4, now);
+  recordDeed(s, p, "word", `made good on a late promise to ${commonName(npc)}`, 4, now);
   return out.to(p.id, line(npc, "I'd given up on you. I shouldn't have. Thank you."));
 }
 
@@ -249,7 +250,7 @@ export function followUp(s: AreaState, npc: Entity, p: Entity, now: number, opts
       const debt = deal.kind === "debt";
       adjust(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${deal.template}`}`, now);
       feel(s, npc, -10, `${p.name} let me down`, now);
-      recordDeed(s, p, "word", debt ? `skipped out on a debt to ${npc.name}` : `broke their word to ${npc.name}`, debt ? -12 : -8, now);
+      recordDeed(s, p, "word", debt ? `skipped out on a debt to ${commonName(npc)}` : `broke their word to ${commonName(npc)}`, debt ? -12 : -8, now);
       const ruthless = npc.npc.moralCode === "ruthless" || npc.npc.temper === "aggressive";
       if (debt && ruthless && !s.area.safe) {
         (npc.attrs ??= {}).target = p.id;

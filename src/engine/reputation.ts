@@ -5,16 +5,25 @@
  * done in this place count at once, the rest of the zone hears within the
  * hour, and other zones hear about big things after half a day. Old news fades.
  * Who you hurt and who you help matters by the listener's moral code: a raider
- * doesn't think well of someone who kills raiders.
+ * doesn't think well of someone who kills raiders. How any of it comes out in words is in word.ts.
  */
 import { HOUR, MINUTE } from "./config";
 import { lookupArea } from "./bookmarks";
-import { AreaState, capitalize } from "./state";
+import { AreaState } from "./state";
 import type { Entity, MoralCode } from "./types";
 
 export type DeedKind = "violence" | "protection" | "kindness" | "word" | "theft";
 export interface Deed {
+  /** Last time it happened. */
   at: number;
+  /** First time, when it was more than once: word has been going round since then. */
+  first?: number;
+  /** How many times, when more than one ("a few raiders"). */
+  count?: number;
+  /** Nobody saw who did it. People nearby may wonder; nobody knows. */
+  unseen?: true;
+  /** When somebody last brought it up with the player, so the next person doesn't. */
+  told?: number;
   area: string;
   zone?: string;
   kind: DeedKind;
@@ -25,19 +34,21 @@ export interface Deed {
 
 export const REPUTATION = {
   maxDeeds: 24,
-  /** Repeats of the same deed in the same place within this window add up instead of stacking entries. */
-  mergeWindow: 6 * HOUR,
+  /** Repeats of the same deed in the same zone within this window become one story. */
+  mergeWindow: 24 * HOUR,
   maxPerDeed: 40,
   zoneDelay: 30 * MINUTE,
   zoneWeight: 0.8,
   farDelay: 12 * HOUR,
   farWeight: 0.4,
+  /** Something bad happened and nobody saw who: how much suspicion falls on whoever did it, nearby only. */
+  unseenWeight: 0.2,
   /** Only deeds at least this big travel beyond their zone. */
   farMin: 8,
   halfLife: 14 * 24 * HOUR,
   cap: 40,
-  /** How much a stranger's opinion of you moves before they say what they heard. */
-  mentionAt: 10,
+  /** How much a stranger's opinion of you moves before it shows when you walk in. */
+  noticeAt: 10,
 };
 
 const BY_CODE: Record<MoralCode, Record<DeedKind, number>> = {
@@ -54,18 +65,22 @@ export function deedsOf(p: Entity): Deed[] {
 }
 
 /** Note something a player did. Repeated small deeds in one place add up into one story. */
-export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string, delta: number, now: number): Deed | undefined {
+export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string, delta: number, now: number, unseen = false): Deed | undefined {
   if (!p.player || !delta) return undefined;
   const deeds = (p.player.deeds ??= []);
-  const same = deeds.find((d) => d.kind === kind && d.text === text && d.area === s.area.id && now - d.at < REPUTATION.mergeWindow);
+  const same = deeds.find((d) => d.kind === kind && d.text === text && !!d.unseen === unseen && now - d.at < REPUTATION.mergeWindow
+    && (d.area === s.area.id || (!!d.zone && d.zone === s.area.zone)));
   const cap = (n: number) => Math.max(-REPUTATION.maxPerDeed, Math.min(REPUTATION.maxPerDeed, n));
   let deed: Deed;
   if (same) {
     same.delta = cap(same.delta + delta);
+    same.count = (same.count ?? 1) + 1;
+    same.first ??= same.at;
     same.at = now;
+    same.area = s.area.id;
     deed = same;
   } else {
-    deed = { at: now, area: s.area.id, zone: s.area.zone, kind, text, delta: cap(delta) };
+    deed = { at: now, area: s.area.id, zone: s.area.zone, kind, text, delta: cap(delta), ...(unseen ? { unseen } : {}) };
     deeds.push(deed);
   }
   // Keep the most recent; small old deeds go first.
@@ -78,20 +93,37 @@ export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string
   return deed;
 }
 
-const weightOf = (d: Deed, now: number) => Math.abs(d.delta) * Math.pow(0.5, Math.max(0, now - d.at) / REPUTATION.halfLife);
+/** Take back one of a deed: a worse version of the same story has replaced it. */
+export function dropDeed(p: Entity, kind: DeedKind, text: string, delta: number, since: number): void {
+  const deeds = deedsOf(p);
+  const d = deeds.find((x) => x.kind === kind && x.text === text && x.at >= since);
+  if (!d) return;
+  if ((d.count ?? 1) > 1) {
+    d.count!--;
+    d.delta -= delta;
+  } else deeds.splice(deeds.indexOf(d), 1);
+}
 
-function zoneOf(areaId: string | undefined): string | undefined {
+export const weightOf = (d: Deed, now: number) => Math.abs(d.delta) * Math.pow(0.5, Math.max(0, now - d.at) / REPUTATION.halfLife);
+
+export function zoneOf(areaId: string | undefined): string | undefined {
   return areaId ? lookupArea(areaId)?.zone : undefined;
 }
 
 /** How far word of a deed has reached someone in `area` (0..1). */
-function reach(d: Deed, area: string | undefined, zone: string | undefined, now: number): number {
-  const age = now - d.at;
+export function reach(d: Deed, area: string | undefined, zone: string | undefined, now: number): number {
+  const age = now - (d.first ?? d.at);
   if (age < 0) return 0;
+  if (d.unseen) return d.area === area || (!!zone && d.zone === zone && age >= REPUTATION.zoneDelay) ? REPUTATION.unseenWeight : 0;
   if (d.area === area) return 1;
   if (zone && d.zone === zone) return age >= REPUTATION.zoneDelay ? REPUTATION.zoneWeight : 0;
   if (Math.abs(d.delta) >= REPUTATION.farMin && age >= REPUTATION.farDelay) return REPUTATION.farWeight;
   return 0;
+}
+
+/** What a deed is worth to someone with this code in `area`, by how much of it has reached them. */
+export function weighs(d: Deed, area: string | undefined, zone: string | undefined, code: MoralCode, now: number): number {
+  return d.delta * reach(d, area, zone, now) * BY_CODE[code][d.kind] * Math.pow(0.5, Math.max(0, now - d.at) / REPUTATION.halfLife);
 }
 
 /** What `npc` has heard of `p`: an opinion adjustment, and the deed that weighs most. */
@@ -104,9 +136,8 @@ export function heardOf(npc: Entity, p: Entity, code: MoralCode, now: number, zo
   let top: Deed | undefined;
   let topWeight = 0;
   for (const d of deeds) {
-    const r = reach(d, area, z, now);
-    if (!r) continue;
-    const v = d.delta * r * BY_CODE[code][d.kind] * Math.pow(0.5, (now - d.at) / REPUTATION.halfLife);
+    const v = weighs(d, area, z, code, now);
+    if (!v) continue;
     score += v;
     if (Math.abs(v) > topWeight) { topWeight = Math.abs(v); top = d; }
   }
@@ -114,38 +145,7 @@ export function heardOf(npc: Entity, p: Entity, code: MoralCode, now: number, zo
   return { score, top: score ? top : undefined };
 }
 
-/** A stranger's first words when they've heard of you; undefined when they haven't (or don't care). */
-export function heardLine(npc: Entity, p: Entity, code: MoralCode, now: number, zone?: string): string | undefined {
-  const { score, top } = heardOf(npc, p, code, now, zone);
-  if (!top || Math.abs(score) < REPUTATION.mentionAt) return undefined;
-  const name = capitalize(npc.name);
-  const what = top.text;
-  if (score > 0) {
-    return code === "ruthless"
-      ? `${name} sizes you up. "You're ${p.name}. I heard you ${what}. Maybe we can do business."`
-      : `${name} looks you over. "You're ${p.name}? Word is you ${what}. Welcome."`;
-  }
-  return code === "ruthless"
-    ? `${name} spits. "${p.name}. I heard you ${what}. Watch yourself."`
-    : `${name} eyes you warily. "${p.name}... I heard you ${what}."`;
-}
-
 /** How much a listener with this code cares about a kind of deed (negative: they see it the other way). */
 export function deedFactor(code: MoralCode, kind: DeedKind): number {
   return BY_CODE[code][kind];
-}
-
-/** The player's own view: what people are saying about them, in this zone and beyond. */
-export function reputationReport(s: AreaState, p: Entity, now: number): string {
-  const deeds = deedsOf(p).filter((d) => weightOf(d, now) >= 1).sort((a, b) => b.at - a.at);
-  if (!deeds.length) return "Nobody is talking about you yet. Help people, or hurt them, and word will get around.";
-  const here = deeds.filter((d) => d.zone && d.zone === s.area.zone);
-  const lines = ["What people say about you:"];
-  for (const d of (here.length ? here : deeds).slice(0, 6)) {
-    const place = lookupArea(d.area)?.name;
-    lines.push(`- ${d.delta > 0 ? "+" : "-"} you ${d.text}${place && !d.text.includes(place) ? ` (${place})` : ""}`);
-  }
-  const elsewhere = deeds.length - (here.length || deeds.length);
-  if (here.length && elsewhere > 0) lines.push(`(and ${elsewhere} more from elsewhere)`);
-  return lines.join("\n");
 }

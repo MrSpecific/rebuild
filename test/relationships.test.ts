@@ -27,6 +27,9 @@ function setup() {
 }
 const blows = (o: Outcome, id: string) => o.events.filter((e) => e.actor === id && ["attack", "miss"].includes(e.type));
 
+/** How someone takes a gift that lands. */
+const LIKED = /at you, and smiles|expecting that|kind of you/;
+
 describe("NPC codes and personal responses", () => {
   it("a friendly medic gets angry even at a miss, guards without hitting back, and remembers who did it", () => {
     const { s, a, spawn, run } = setup(); const medic = spawn("field_medic"), b = newPlayer(s, "Bo", NOW);
@@ -44,8 +47,8 @@ describe("NPC codes and personal responses", () => {
     expect(run("look").messages.some((m) => m.text.includes(`⟦hostile|${capitalize(medic.name)}`))).toBe(true);
     expect(relationship(medic, a)?.memories.at(-1)).toMatchObject({ kind: "attack", at: NOW });
     expect(actionView(s, a, NOW).targets.find((t) => t.id === medic.id)?.hostile).toBe(true);
-    expect(text(run("look medic"))).toContain("hostile toward you");
-    expect(text(run("talk medic"))).toContain("refuses to chat");
+    expect(text(run("look medic"))).toContain("all of their attention is on you");
+    expect(text(run("talk medic"))).toContain("isn't going to talk to you");
   });
 
   it("a frightened drifter flees immediately, and cannot escape through a locked door", () => {
@@ -128,19 +131,19 @@ describe("gifts and durable relationships", () => {
     s.rng = scripted([1]);
     for (let i = 0; i < 2; i++) {
       s.give(a, "bandage", NOW);
-      expect(text(run("give bandage to mercenary", NOW + i * (SOCIAL_RULES.giftInterval + 1)))).toContain("warms to you");
+      expect(text(run("give bandage to mercenary", NOW + i * (SOCIAL_RULES.giftInterval + 1)))).toMatch(LIKED);
     }
     expect(attitudeOf(merc, a)).toBe("friendly"); expect(attitudeOf(merc, other)).toBe("neutral");
-    expect(text(run("look mercenary", NOW + HOUR))).toContain("friendly toward you");
+    expect(text(run("look mercenary", NOW + HOUR))).toContain("Their shoulders come down");
     expect(relationship(merc, a)?.memories.filter((m) => m.kind === "gift")).toHaveLength(2);
   });
 
   it("a gift can fail to improve opinion; rapid repeated gifts do not reroll", () => {
     const { s, a, spawn, run } = setup(); const merc = spawn("freelance_mercenary");
     s.give(a, "bandage", NOW); s.give(a, "bandage", NOW);
-    expect(text(run("give bandage to mercenary"))).toContain("opinion of you is unchanged");
+    expect(text(run("give bandage to mercenary"))).not.toMatch(LIKED);
     s.rng = scripted([1]);
-    expect(text(run("give bandage to mercenary", NOW + MINUTE))).toContain("opinion of you is unchanged");
+    expect(text(run("give bandage to mercenary", NOW + MINUTE))).not.toMatch(LIKED);
     expect(opinionOf(merc, a)).toBe(0);
     expect(s.countOf(merc.id, "bandage")).toBe(3);
   });
@@ -156,14 +159,14 @@ describe("gifts and durable relationships", () => {
     }
     run(`attack #${medic.id}`);
     const opinion = opinionOf(medic, a);
-    expect(text(run("give scrap to medic"))).toContain("refuses your gift");
+    expect(text(run("give scrap to medic"))).toContain("won't take anything from you");
     expect(s.countOf(a.id, "scrap")).toBe(count); expect(opinionOf(medic, a)).toBe(opinion);
   });
 
   it("does not attack a befriended player just because its template is aggressive", () => {
     const { s, a, spawn, run } = setup(); const bandit = spawn("highway_bandit");
     s.rng = scripted([1]);
-    for (let i = 0; i < 2; i++) { s.give(a, "bandage", NOW); expect(text(run("give bandage to bandit", NOW + i * HOUR))).toContain("warms to you"); }
+    for (let i = 0; i < 2; i++) { s.give(a, "bandage", NOW); expect(text(run("give bandage to bandit", NOW + i * HOUR))).toMatch(LIKED); }
     expect(attitudeOf(bandit, a)).toBe("friendly");
     s.rng = scripted([20]);
     expect(npcTurn(s, bandit, NOW + 2 * HOUR, NOW + 2 * HOUR).messages).toEqual([]);

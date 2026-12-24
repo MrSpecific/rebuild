@@ -31,6 +31,7 @@ import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relatio
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
+import { remark, reputationReport } from "./word";
 import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
@@ -867,6 +868,7 @@ const score: Handler = (s, me, _a, { now }) => {
   ].filter(Boolean).join("\n"), me);
 };
 
+const reputation: Handler = (s, me, _args, { now }) => say(reputationReport(s, me, now), me);
 const skills: Handler = (s, me) => say(`Skills improve through meaningful use; failures teach a little too. Skill improvements earn character XP. Each character level raises your most-practiced stat.\n${skillsText(s, me)}`, me);
 
 function ammunitionLine(s: AreaState, me: Entity, ammo: string): string {
@@ -1963,7 +1965,7 @@ const give: Handler = (s, me, args, { now, realNow }) => {
   const more = qty !== undefined && qty > (i.item?.qty ?? 1) && i.item?.qty === undefined && t.kind === "npc"
     ? carriedBy(s, me).filter((e) => e !== i && e.template === i.template && e.item?.qty === undefined).slice(0, qty - 1) : [];
   if (qty !== undefined && (!Number.isInteger(qty) || qty < 1 || qty > (i.item?.qty ?? 1) + more.length)) return say("Choose a positive quantity you actually carry in that stack.", me);
-  if (t.npc && !(t.conditions?.bound && i.food) && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} refuses your gift; they still remember your attack or are fighting you.`, me);
+  if (t.npc && !(t.conditions?.bound && i.food) && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} won't take anything from you. Not after what you did.`, me);
   // Something they asked you for goes toward the job.
   const job = t.npc && i.template ? handIn(s, me, CHARACTERS, t, i.template, now) : undefined;
   if (job) return job;
@@ -2699,7 +2701,7 @@ const talk: Handler = (s, me, args, ctx) => {
   if (seen) return seen;
   // Someone who turned on you unprovoked can still be talked down.
   const unprovoked = t.npc?.temper === "aggressive" && relationship(t, me)?.lastAttackedAt === undefined;
-  if (refusingGifts(t, me, now) && !unprovoked) return say(`${capitalize(t.name)} refuses to chat with you after the fighting. ${relationshipLine(t, me)}`, me);
+  if (refusingGifts(t, me, now) && !unprovoked) return say(`${capitalize(t.name)} isn't going to talk to you. Not after that.`, me);
   const character = characterFor(CHARACTERS, t);
   if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
   if (topic !== undefined && !character && !topicIsBusiness(topic)) {
@@ -2711,7 +2713,9 @@ const talk: Handler = (s, me, args, ctx) => {
   if (topic !== undefined) return carryOn(s, me, discuss(s, me, t, topic, character, now), character, t);
   if (character) {
     if (t.npc?.mind) feel(s, t, s.config.minds.moodChat, `talked with ${me.name}`, now);
-    return showNode(s, me, character, t, character.start);
+    const heard = remark(s, t, me, now);
+    const talk = showNode(s, me, character, t, character.start);
+    return heard ? talk.prepend(me.id, `${capitalize(t.name)}: "${heard}"`) : talk;
   }
   return new Out();
 };
@@ -3670,7 +3674,7 @@ export const COMMANDS: Record<string, Handler> = {
   go: move, walk: move, flee,
   again, repeat: again, target: targetCmd,
   sneak, creep: sneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
-  skills, inspect, what: inspect, whatis: inspect,
+  reputation, rep: reputation, skills, inspect, what: inspect, whatis: inspect,
   observe, watch: observe, pet, pat: pet, stroke: pet,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
   regions, travel,
@@ -3978,7 +3982,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
+const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "mail", "tell", "time", "weather", "credits", "news", "regions"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 

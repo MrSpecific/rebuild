@@ -18,7 +18,8 @@ import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
 import { maybeLine, varyLine } from "./narration";
 import { followUp, promiseFromSay } from "./deals";
-import { attitudeOf, noticeStranger, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
+import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
+import { hearsay, knows, noticeStranger } from "./word";
 import { voiceOf } from "./voices";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
@@ -145,11 +146,11 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   const person = others.find((e) => q.some((w) => e.keywords.includes(w) || e.name.toLowerCase() === w));
   if (person) {
     if (attitude === "hostile") return refuse();
-    return tell(`person:${person.id}`, opinionLine(npc, person));
+    return tell(`person:${person.id}`, [opinionLine(npc, person), hearsay(npc, person, false, now, s)].filter(Boolean).join(" "));
   }
   if (q.some((w) => ["me", "myself"].includes(w))) {
     if (attitude === "hostile") return out.to(p.id, `${name} glares at you. "I know enough."`);
-    return out.to(p.id, speak(s, npc, p, opinionLine(npc, p, true)));
+    return out.to(p.id, speak(s, npc, p, aboutYou(s, npc, p, now)));
   }
 
   const near = nearbyAreas(s.area.id);
@@ -192,13 +193,23 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   return tell(subject.id, lines.join(" "), subject.id === "danger" ? undefined : found[0]?.area);
 }
 
-/** What one person thinks of another, in their own words. */
 /** The nearest place with trouble in it, for rumours. */
 export function troubleNear(s: AreaState): string | undefined {
   const danger = SUBJECTS.find((x) => x.id === "danger")!;
   return nearbyAreas(s.area.id).find((n) => danger.has(n.area))?.area.name;
 }
 
+/** "What do you think of me?": where you stand with them, and what they've been told. */
+export function aboutYou(s: AreaState, npc: Entity, p: Entity, now: number): string {
+  const heard = hearsay(npc, p, true, now, s);
+  if (!heard && !knows(npc, p) && attitudeOf(npc, p, now) === "friendly") return "You seem all right to me.";
+  if (!heard || knows(npc, p) || npc.attrs?.target === p.id) return [opinionLine(npc, p, true), heard].filter(Boolean).join(" ");
+  // All they have to go on is what they've been told.
+  const o = opinionOf(npc, p, now);
+  return `${heard} ${o >= SOCIAL_RULES.friendlyAt ? "That's good enough for me." : o >= 0 ? "I like to make up my own mind." : o > SOCIAL_RULES.hostileAt ? "So you'll forgive me if I'm careful." : "So I'd rather you stood over there."}`;
+}
+
+/** What one person thinks of another, in their own words. */
 export function opinionLine(npc: Entity, other: Entity, self = false): string {
   const rel = relationship(npc, other);
   const o = opinionOf(npc, other);
@@ -228,10 +239,12 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
     if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.bound) continue;
     const rel = relationship(npc, p);
     if (!rel) {
-      const heard = noticeStranger(s, npc, p, now);
-      if (heard) { out.to(p.id, heard); greeted++; }
+      const noticed = noticeStranger(s, npc, p, now);
+      if (noticed) { out.to(p.id, noticed); greeted++; }
       continue;
     }
+    // Only having heard of you isn't knowing you.
+    if (!rel.memories.some((m) => m.kind !== "heard")) continue;
     if (now - rel.lastSeenAt < GREET_GAP) continue;
     const a = attitudeOf(npc, p);
     const name = capitalize(npc.name);
@@ -243,13 +256,18 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
         `"There they are," ${npc.name} says, grinning. "${p.name}."`,
       ]);
     } else if (a === "hostile" && rel.opinion <= SOCIAL_RULES.hostileAt) {
-      line = varyLine(s, p, `greet:${npc.id}`, [
+      line = varyLine(s, p, `greet:${npc.id}`, heldAgainst(npc, p, now) !== undefined ? [
+        `${name} pulls their things closer as you come in.`,
+        `${name} watches your hands, not your face.`,
+      ] : [
         `${name}'s eyes narrow as you come in.`,
         `${name} goes quiet and watches you.`,
         `${name} mutters something about you under their breath.`,
       ]);
     } else if (rel.memories.length) {
-      line = `${name} nods at you; they remember you.`;
+      line = moralsOf(npc) === "feral" ? undefined : varyLine(s, p, "greet:known", rel.opinion < 0
+        ? [`${name} glances up, sees it's you, and goes back to what they were doing.`, `${name} gives you a short nod and nothing else.`]
+        : [`${name} nods at you.`, `${name} lifts a hand when they see it's you.`, `"You again," ${npc.name} says, not unkindly.`]);
     }
     rel.lastSeenAt = now;
     s.touch(npc);

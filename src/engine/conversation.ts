@@ -19,7 +19,9 @@ import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { COMMON_NEEDS, DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
 import { check, choose, discuss, handIn, logTalk, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
-import { gossipAnswer, isTalker, opinionLine, troubleNear } from "./gossip";
+import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
+import { plainly } from "./naming";
+import { hearsay, remark } from "./word";
 import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
 import { doingLine, feel, moodWord, profileOf } from "./minds";
@@ -133,15 +135,20 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
   for (const m of npc.npc?.mind?.memories ?? []) {
     const died = /^saw (.+) die$/.exec(m.text);
     const hurt = /^hurt by (.+)$/.exec(m.text);
-    if (died) out.push(`I watched ${died[1]} die. It doesn't leave you.`);
-    if (hurt && hurt[1] !== p.name) out.push(`${capitalize(hurt[1]!)} went for me. I've still got the bruises.`);
+    if (died) out.push(`I watched ${plainly(died[1]!)} die. It doesn't leave you.`);
+    if (hurt && hurt[1] !== p.name) out.push(`${capitalize(plainly(hurt[1]!))} went for me. I've still got the bruises.`);
   }
   for (const [id, rel] of Object.entries(npc.npc?.mind?.relationships ?? {})) {
     if (id === p.id) continue;
     const m = [...rel.memories].reverse().find((x) => x.kind === "attack" || x.kind === "gift" || x.kind === "saw");
     if (m?.kind === "attack") out.push(`If you run into ${rel.name}, watch yourself. They came at me.`);
     if (m?.kind === "gift") out.push(`${capitalize(rel.name)} did me a good turn the other day. There's still some decent people.`);
-    if (m?.kind === "saw") out.push(`I ${m.text}. With my own eyes.`);
+    if (m?.kind === "saw") out.push(`I ${plainly(m.text)}. With my own eyes.`);
+  }
+  // Who else is about, and what's said of them.
+  for (const o of s.onlinePlayers()) {
+    const said = o.id !== p.id && hearsay(npc, o, false, now, s);
+    if (said) out.push(`${o.name}, over there? ${said}`);
   }
   if (s.fire && s.fire.until > now) out.push("Have you not noticed? The place is on fire.");
   else if (s.burntAt !== undefined && now - s.burntAt < 7 * 24 * HOUR) out.push("There was a fire through here not long ago. You can still smell it.");
@@ -262,11 +269,12 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const hostile = attitudeOf(npc, p, now) === "hostile";
   const welcome = known && fresh && !hostile ? varyLine(s, p, `back:${npc.id}`, voice.back).replace(/\{name\}/g, p.name) : undefined;
   const asked = rec.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rec.sentTo.id) ? `Did you find ${rec.sentTo.name} all right?` : undefined;
-  const line = asked && fresh ? undefined : (fresh ? storyAsk(s, p, npc) : undefined) ?? varyLine(s, p, `talk:${npc.id}`, own);
-  const more = !line && !asked ? varyLine(s, p, `more:${npc.id}`, voice.more) : undefined;
+  const heard = remark(s, npc, p, now);
+  const line = heard || (asked && fresh) ? undefined : (fresh ? storyAsk(s, p, npc) : undefined) ?? varyLine(s, p, `talk:${npc.id}`, own);
+  const more = !line && !asked && !heard ? varyLine(s, p, `more:${npc.id}`, voice.more) : undefined;
   // Someone new gets a look before the first words.
   const intro = !known ? `${firstLook(npc)}\n` : "";
-  const res = reply(s, p, npc, now, speech(welcome, asked && fresh ? asked : undefined, line, more));
+  const res = reply(s, p, npc, now, speech(welcome, heard, asked && fresh ? asked : undefined, line, more));
   if (intro) res.messages[0]!.text = intro + res.messages[0]!.text;
   return res;
 }
@@ -358,7 +366,7 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     case "doing": return say(doingLine(s, npc, now) ?? "This. Talking to you.");
     case "thanks": return say(attitude === "hostile" ? "Hm." : varyLine(s, p, `welcome:${npc.id}`, ["Sure.", "Any time.", "It's nothing."]));
     case "sorry": return say(attitude === "hostile" ? "Sorry's cheap." : "It's done with. Don't worry about it.");
-    case "me": return say(opinionLine(npc, p, true));
+    case "me": return say(aboutYou(s, npc, p, now));
     case "yes":
       if (p.attrs?.offered) return respond(s, p, npc, "cmd:accept", now);
       return say("Good.", v("more"));
@@ -550,7 +558,7 @@ const MEANINGS: [Intent, RegExp][] = [
   ["threat", /\b(back off|walk away|regret (it|this)|or else|get out of my way|leave me alone)\b/i],
   ["passing", /\b(passing through|no trouble|not looking for (a )?(fight|trouble)|don'?t want (any )?(trouble|a fight)|mean no harm|calm down|take it easy|easy (now|there))\b/i],
   ["pay", /\b(let me (pay|buy my way)|i'?ll pay you|take my money)\b/i],
-  ["me", /\b(think|make) of me\b|\bdo you (like|trust|hate) me\b/i],
+  ["me", /\b(think|make) of me\b|\b(say|says|saying|said|hear|heard|know|told|talk|talking)\b.*\babout me\b|\bheard of me\b|\bmy reputation\b|\bdo you (like|trust|hate) me\b/i],
   ["who", /\bwho (are|r) (you|u)\b|\b(your|ur) name\b|\bcall you\b|\bintroduce yourself\b/i],
   ["loss", /\bwho hurt you\b|\bwhat happened to you\b|\byour (family|husband|wife|partner|kids|children|people)\b|\b(did|have) you (lose|lost) (anyone|someone|anybody)\b|\bhow did you (survive|make it)\b/i],
   ["fear", /\b(afraid|scared|scares you|frightens you|your fears?|you fear)\b/i],
