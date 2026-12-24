@@ -395,7 +395,7 @@ some people get a name ("Sledge, a burly raider"). Tables live in
 nearby duplicates are avoided. The look words are keywords, so `attack tall
 raider` works; corpses keep who they were. Turn it off with `npcs.variety`.
 
-Planned: NPC movement between areas, faction reputation (attacking traders has
+Planned: NPC movement between areas (faction standing is in section 12d; attacking traders has
 consequences), raids on camps, feeding and breeding livestock, pens in bases.
 
 ### 7.4 Regions and fast travel
@@ -531,6 +531,11 @@ region still work. The Rust Gang has no region and reaches everyone.
 | Black Water | the marshes, Riverside | oil from the pump yard's old lines reaches Stilt Village |
 | The Long Haul | the Interstate, Old Town, Riverside | getting trucks moving between the towns again |
 | The Ash Circle | Cedar Vale, Old Town | the Ash Circle recruits the hungry: feed people, or guard against the fire |
+
+The factions' stories (`src/world/factions/storylines.ts`) are The Count, in the Northwest (the Continuity writes
+everyone down, then calls them up; it can end in a flood of false cards, a general strike, a brokered charter or good
+order), and The Column, in the Heartland (a Mexican relief column, a hungry road, and a depot full of fuel; it can feed the road, stand off, go home or be turned back). `PlotDef.sides`
+says whose side each track is on. Every ending helps somebody and costs somebody.
 
 In the Gorge, The Ninth Gate (`src/world/gorge/storyline.ts`): a cracked gate in Bonneville Dam. People either
 brace it and keep the lights, or let the lake down and are safe in the dark. If nobody does either, it breaks.
@@ -764,6 +769,37 @@ talkative they are; then nobody else brings it up for 12 hours, and that person 
 detail with distance. Asked outright ("what do people say about me?") they tell you. `reputation` sums up what is
 being said where you are. Write deeds as `verb + commonName(npc)`, in the forms `ACTS` in `word.ts` knows, or as a
 plain clause that works after "you" and "they". The game master sees the top deeds as `actor.known_for`.
+
+### Factions and standing (src/engine/factions.ts, src/world/factions/)
+
+There is no good or evil score. A player has a standing with each faction, -100 to 100, kept on
+`player.standing`, and what one faction thanks you for another holds against you.
+
+| Faction | Where | Wants | The cost of it |
+|---|---|---|---|
+| The Continuity (what's left of the US government and army) | Guard base by PDX; Depot Nine on the Interstate | Everyone counted, carded and working until there's a country to hand back | Levies, locked medicine; its orders are written by the Administrator |
+| The Canadians | Kelley Point, HMCS Nanoose | Rivers open, the sick treated | May not take sides, so they watch |
+| The Mexican column | The Riverside off-ramp | Feed the road, take their people home | Every town fed is fuel they needed |
+| The Redoubt (preppers) | Above Stevenson | Their own fed and left alone | Turn families away; old hatreds are comfortable there |
+| The Commons (anarchists) | Central Eastside warehouses | No locked door between a hungry person and a shelf | Nobody can promise anything; what they free was somebody's winter |
+| The Workers' Council (communists) | Swan Island | The yards running, the same plate for all who work | Hard on anyone who can't |
+| Vancouver militia, Rust Gang, Ash Circle | As before | As before | |
+
+What moves it: hurting, robbing, killing or giving to their people; jobs (`rewards.standing`, or +10 with the
+giver's faction); shared efforts (`PlotDef.sides`, per point); `{ standing }` in dialogue and `standing` on scenery
+actions. Friends and enemies of a faction hear about it (`ties`), and everyone nearby judges deeds by their own
+`values`, but hearsay alone stops at +25 and -35. Grudges cool 1.5 a game day, down to -20. Friendship keeps.
+
+How it shows (never as a number, and never announced): nods and looks from people who know the name, what they say
+in passing, traders who won't serve you, exits with `guarded` (be liked, sneak, fight, or come when nobody's there), fighters who step in beside
+you from 35, who go for you on sight at `strikesAt`, and hunting parties well below that. `reputation` adds a line for each faction with a view. The game master gets `area.factions`.
+
+**Jobs with a choice** use `QuestDef.endings`: `{ turn_in: "job", ending: "ship" }` in any character's dialogue
+finishes it that way, with its own words, rewards and standing. `rewards.deed` says what people hear you did; an empty
+one means nobody hears.
+
+Adding a faction: an entry in `FACTIONS`, people with `attrs.faction`, somewhere for them to live. Its `because`
+should make a decent person hesitate. If it can't, it's a monster and belongs in the wildlife.
 
 ### Deals: promises, debts and favours (src/engine/deals.ts)
 An NPC keeps its deals with players in its mind (at most 6, 3 open per player), so they persist and travel with

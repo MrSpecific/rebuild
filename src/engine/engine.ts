@@ -24,6 +24,7 @@ import { notePvp } from "./bases";
 import { noticeLosses } from "./theft";
 import { overhear } from "./hearsay";
 import { recordMarks } from "./scenes";
+import { manhunt, moveOn } from "./factions";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -214,6 +215,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!npc.npc?.mind?.deals?.length) continue;
     for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
   }
+  out.merge(moveOn(state, now));
   out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));
   out.merge(finishSearches(state, now, realNow));
@@ -250,7 +252,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   const out = catchUp(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);
-  if (who?.player) out.merge(reckon(state, who, now));
+  if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));

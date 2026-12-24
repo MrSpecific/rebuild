@@ -16,6 +16,7 @@ import { grantXp } from "./combat";
 import { TEMPLATES, wouldDo } from "./content";
 import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
+import { FACTIONS, shiftAll, standingOf } from "./factions";
 import { finishQuest, questHeld, takeQuest } from "./missions";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -56,6 +57,9 @@ export type Condition = {
   not_flag?: string;
   /** A shared change in the world, such as a repaired pump or bell. */
   world_flag?: string;
+  /** Standing with these factions at least this good, or below this (factions.ts). */
+  standing?: Record<string, number>;
+  standing_below?: Record<string, number>;
 };
 
 export type DialogEffect =
@@ -67,7 +71,8 @@ export type DialogEffect =
   | { charge: number }
   | { flag: string }
   | { offer_quest: string }
-  | { turn_in: string }
+  | { turn_in: string; ending?: string }
+  | { standing: Record<string, number> }
   | { reveal: number };
 
 export interface DialogOption {
@@ -170,6 +175,8 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
   if (cond.flag && !hasFlag(p, cond.flag)) return false;
   if (cond.not_flag && hasFlag(p, cond.not_flag)) return false;
   if (cond.world_flag && !s.worldFlags[cond.world_flag]) return false;
+  if (Object.entries(cond.standing ?? {}).some(([id, n]) => standingOf(p, id, s.now) < n)) return false;
+  if (Object.entries(cond.standing_below ?? {}).some(([id, n]) => standingOf(p, id, s.now) >= n)) return false;
   return true;
 }
 
@@ -259,8 +266,10 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
     const def = s.quests[fx.turn_in];
     const prog = questLog(p)[fx.turn_in];
     if (def && prog && !prog.done && objectivesMet(def, prog, questHeld(s, p, def))) {
-      out.merge(finishQuest(s, p, def, now));
+      out.merge(finishQuest(s, p, def, now, fx.ending));
     }
+  } else if ("standing" in fx) {
+    shiftAll(s, p, fx.standing, now);
   } else if ("reveal" in fx) {
     const sec = c.backstory.secrets?.[fx.reveal];
     if (sec) out.to(p.id, mk("say", sec.text));
@@ -456,6 +465,7 @@ export function validateCharacters(chars: Record<string, CharacterDef>, quests: 
       const id = cond[k];
       if (id && !quests[id]) issues.push(`${c.id}/${where}: condition ${k} names unknown quest ${id}`);
     }
+    for (const id of Object.keys({ ...cond.standing, ...cond.standing_below })) if (!FACTIONS[id]) issues.push(`${c.id}/${where}: condition names unknown faction ${id}`);
     if (cond.has_item && !TEMPLATES[cond.has_item]) issues.push(`${c.id}/${where}: has_item names unknown template ${cond.has_item}`);
   };
   for (const [key, c] of Object.entries(chars)) {
@@ -494,6 +504,8 @@ export function validateCharacters(chars: Record<string, CharacterDef>, quests: 
           if ("take" in fx && o.when?.has_item !== fx.take) issues.push(`${c.id}/${where}: takes ${fx.take} without checking has_item`);
           if ("offer_quest" in fx && !quests[fx.offer_quest]) issues.push(`${c.id}/${where}: offers unknown quest ${fx.offer_quest}`);
           if ("turn_in" in fx && !quests[fx.turn_in]) issues.push(`${c.id}/${where}: turns in unknown quest ${fx.turn_in}`);
+          if ("turn_in" in fx && fx.ending && !quests[fx.turn_in]?.endings?.[fx.ending]) issues.push(`${c.id}/${where}: unknown ending ${fx.ending} for ${fx.turn_in}`);
+          if ("standing" in fx) for (const id of Object.keys(fx.standing)) if (!FACTIONS[id]) issues.push(`${c.id}/${where}: unknown faction ${id}`);
           if ("reveal" in fx && !c.backstory.secrets?.[fx.reveal]) issues.push(`${c.id}/${where}: reveals missing secret ${fx.reveal}`);
           if ("charge" in fx && !o.when?.has_item) issues.push(`${c.id}/${where}: charges scrap without checking has_item: "scrap"`);
         }

@@ -128,7 +128,7 @@ export const PORTLAND_TEMPLATES: Record<string, Template> = {
       ],
     },
     sidearm: { chance: 0.8, guns: ["winchester_94", "ruger_american", "ruger_mini14"], rounds: [5, 12] },
-    attrs: { weight: 75 },
+    attrs: { faction: "vancouver", weight: 75 },
   },
   pdx_rust_boss: {
     kind: "npc", name: "Kingpin Rook of the Rust Gang", keywords: ["rook", "kingpin", "boss", "raider", "rust", "gang"],

@@ -27,6 +27,7 @@ import { captiveWords, tieUp, untie } from "./captives";
 import { dayCycle } from "./daylight";
 import { advance } from "./sim";
 import { isAnimal } from "./world-actions";
+import { factionBrief } from "./factions";
 import { aid, localTracks, storyBrief } from "./story";
 import { GUARDS, blockWay, changePlace, effortsFor, guardHolds, noteKey, notesOf, setNote, work, type Guard } from "./lasting";
 import { regard } from "./relationships";
@@ -129,7 +130,7 @@ export interface GmRequest {
   text: string;
   /** Compact context: the area, who and what is here, recent events. */
   context: {
-    area: { id: string; name: string; desc: string; tags: string[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[]; /** Named things here that can be acted on. */ scenery?: string[]; /** Work under way that takes several goes. */ efforts?: Record<string, unknown>[]; /** What is already set to happen. */ coming?: string[]; /** What everyone around here is caught up in. */ going_on?: string[]; /** Shared efforts an act of help can count toward. */ tracks?: string[] };
+    area: { id: string; name: string; desc: string; tags: string[]; /** Who holds sway here, what drives them, and what they make of the actor. */ factions?: { name: string; wants: string; because: string; player: string }[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[]; /** Named things here that can be acted on. */ scenery?: string[]; /** Work under way that takes several goes. */ efforts?: Record<string, unknown>[]; /** What is already set to happen. */ coming?: string[]; /** What everyone around here is caught up in. */ going_on?: string[]; /** Shared efforts an act of help can count toward. */ tracks?: string[] };
     actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number; notes?: Record<string, unknown> }[]; notes?: Record<string, unknown>; known_for?: string[]; conversation?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; notes?: Record<string, unknown>; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
@@ -188,9 +189,9 @@ function waysOut(s: AreaState, text: string): string {
 }
 
 /** World plots as they stand around here, if any. */
-function storyContext(s: AreaState): { going_on?: string[]; tracks?: string[] } {
-  const going = storyBrief(s), tracks = localTracks(s);
-  return { ...(going.length ? { going_on: going } : {}), ...(tracks.length ? { tracks } : {}) };
+function storyContext(s: AreaState, p: Entity, now: number): { going_on?: string[]; tracks?: string[]; factions?: ReturnType<typeof factionBrief> } {
+  const going = storyBrief(s), tracks = localTracks(s), factions = factionBrief(s, p, now);
+  return { ...(going.length ? { going_on: going } : {}), ...(tracks.length ? { tracks } : {}), ...(factions.length ? { factions } : {}) };
 }
 
 /** Inside or out, in a few words, so nobody asleep in a trailer is told about the stars. */
@@ -241,7 +242,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
       area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: state.area.exits.map((x) => x.dir), changes: changes.length ? changes : undefined,
         scenery: state.area.scenery?.length ? state.area.scenery.slice(0, 15).map((x) => x.name) : undefined,
         efforts: effortsFor(state, actor, now),
-        ...storyContext(state),
+        ...storyContext(state, actor, now),
         coming: state.gmPending.length ? state.gmPending.map((x) => `in ${Math.max(0, Math.round((x.at - now) / HOUR))}h: ${x.note}`) : undefined },
       actor: {
         id: actor.id,

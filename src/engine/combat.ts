@@ -15,6 +15,7 @@ import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
+import { defends, wants } from "./factions";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { t } from "./markup";
 import { varyLine } from "./narration";
@@ -526,6 +527,19 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
       const mood = npc.npc.mind?.mood ?? 0;
       const need = cfg.combat.npcAggroRoll + (mood > 40 ? 4 : mood < -40 ? -3 : 0);
       if (players.length && state.rng.die(20) + Math.min(0, conditions(state, now).sight) / 2 >= need) target = state.rng.pick(players);
+    }
+  }
+  // Factions: their fighters go for people they want, and stand by people they trust.
+  if (!target && npc.npc.temper !== "aggressive") {
+    const wanted = state.onlinePlayers().filter((p) => wants(npc, p, now) && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p) && isAwake(p, now));
+    if (wanted.length && state.rng.die(20) >= cfg.combat.npcAggroRoll) target = state.rng.pick(wanted);
+  }
+  if (!target) {
+    const stand = defends(state, npc, now);
+    if (stand && valid(stand.foe)) {
+      target = stand.foe;
+      out.room(`${capitalize(npc.name)} steps in beside ${stand.friend.name}.`, stand.friend.id);
+      out.to(stand.friend.id, `${capitalize(npc.name)} steps in beside you.`);
     }
   }
   if (!target) return out;

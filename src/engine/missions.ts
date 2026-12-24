@@ -6,6 +6,7 @@
 import { TEMPLATES } from "./content";
 import { wouldDo } from "./content";
 import { t as mk } from "./markup";
+import { STANDING, shiftAll, shiftStanding } from "./factions";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
 import { onHelped } from "./relationships";
@@ -46,8 +47,9 @@ export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
   return out;
 }
 
-/** Hand in a finished job for the whole crew. The caller has checked that it's ready. */
-export function finishQuest(s: AreaState, p: Entity, def: QuestDef, now: number): Out {
+/** Hand in a finished job for the whole crew, one way or another (`ending`). The caller has checked that it's ready. */
+export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number, ending?: string): Out {
+  const def = { ...job, ...(ending ? job.endings?.[ending] : {}) };
   const out = new Out();
   const crew = crewFor(s, p, def);
   for (const o of def.objectives) {
@@ -72,8 +74,10 @@ export function finishQuest(s: AreaState, p: Entity, def: QuestDef, now: number)
 /** Pay out a quest's rewards to one player. */
 export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
   const out = new Out();
-  const giver = TEMPLATES[def.giver]?.name;
-  onHelped(s, me, `helped ${giver ? giver.replace(/^([A-Z]\w+) (?:the|of) .*$/, "$1") : "somebody"} out`, now);
+  const giver = TEMPLATES[def.giver]?.name, side = TEMPLATES[def.giver]?.attrs?.faction;
+  if (def.rewards.standing) shiftAll(s, me, def.rewards.standing, now);
+  else if (typeof side === "string") shiftStanding(s, me, side, STANDING.job, now);
+  if (def.rewards.deed !== "") onHelped(s, me, def.rewards.deed ?? `helped ${giver ? giver.replace(/^([A-Z]\w+) (?:the|of) .*$/, "$1") : "somebody"} out`, now);
   for (const tpl of def.rewards.items ?? []) {
     const i = s.give(me, tpl, now);
     out.to(me.id, `You receive ${i.name}.`);

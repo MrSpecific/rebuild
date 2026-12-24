@@ -13,6 +13,7 @@
  */
 import { lookupArea } from "./bookmarks";
 import { HOUR } from "./config";
+import { factionNotice, factionSays, standingLines } from "./factions";
 import { profileOf } from "./minds";
 import { commonName, plainly } from "./naming";
 import { varyLine } from "./narration";
@@ -187,6 +188,8 @@ function heardAbout(npc: Entity, p: Entity, now: number, zone?: string): { d: De
 export function remark(s: AreaState, npc: Entity, p: Entity, now: number): string | undefined {
   const rel = relationship(npc, p);
   if (!rel || p.kind !== "player") return undefined;
+  const side = factionSays(s, npc, p, now);
+  if (side) return side;
   const deeds = heardAbout(npc, p, now, s.area.zone);
   if (deedsOf(p).some((d) => d.told !== undefined && now - d.told < WORD.quietFor)) return undefined;
   const needed = WORD.reserved - (WORD.reserved - WORD.chatty) * profileOf(npc).personality.sociability;
@@ -215,6 +218,13 @@ export function noticeStranger(s: AreaState, npc: Entity, p: Entity, now: number
   if (!npc.npc || p.kind !== "player" || relationship(npc, p)) return undefined;
   const last = p.attrs?.noticedAt;
   if (typeof last === "number" && now - last < WORD.noticeGap) return undefined;
+  const side = factionNotice(s, npc, p, now);
+  if (side) {
+    (p.attrs ??= {}).noticedAt = now;
+    s.touch(p);
+    remember(s, npc, p, now, "heard", `heard about ${p.name}`, 0);
+    return `${capitalize(npc.name)} ${side}`;
+  }
   const code = moralsOf(npc);
   const { score, top } = heardOf(npc, p, code, now, s.area.zone);
   if (!top || Math.abs(score) < REPUTATION.noticeAt) return undefined;
@@ -249,6 +259,7 @@ export function reputationReport(s: AreaState, p: Entity, now: number): string {
     if (far.length) lines.push(`Word has come from further off that you ${retellAll(s, far, true)}.`);
   }
   const secret = known.find((d) => d.unseen && reach(d, id, zone, now) > 0);
+  lines.push(...standingLines(p, now));
   if (secret) lines.push(`Nobody knows who killed ${many(actOf(secret).who, secret.count)}${secret.area === id ? "" : ` ${where(s, secret, "near")}`}. They wonder.`);
   return lines.join(" ");
 }

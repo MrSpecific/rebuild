@@ -6,6 +6,7 @@
  * - Patching up a stranger is remembered, and gets around. Once every half day each, so nobody
  *   can be bandaged into loving you.
  */
+import { factionOf, shiftStanding } from "./factions";
 import { HOUR } from "./config";
 import { t as mk } from "./markup";
 import { commonName } from "./naming";
@@ -38,6 +39,8 @@ export function tended(s: AreaState, me: Entity, target: Entity, injured: boolea
   remember(s, target, me, now, "care", `${me.name} patched me up`, FIRST_AID.thanks).treatedAt = now;
   if (moralsOf(target) === "feral") { out.to(me.id, `${capitalize(target.name)} holds still for it, trembling.`); return; }
   recordDeed(s, me, "kindness", `patched up ${commonName(target)}`, FIRST_AID.deed, now);
+  const side = factionOf(target);
+  if (side) shiftStanding(s, me, side.id, 3, now);
   if (isAwake(target, now)) out.to(me.id, `${capitalize(target.name)} ${varyLine(s, me, "tended", ["flexes the hand, and looks at you differently. \"Thanks.\"", "says, \"You didn't have to do that.\" They mean it as thanks.", "watches you work. \"Where'd you learn that?\""])}`);
 }
 

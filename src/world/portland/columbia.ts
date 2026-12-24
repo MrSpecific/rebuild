@@ -76,7 +76,8 @@ export const COLUMBIA: AreaDef[] = [
   pdx(Z, 45.5900, -122.6400, {
     id: "pdx_columbia_slough", name: "The Columbia Slough", outdoor: true,
     desc: "A slow green channel winding east through cottonwoods and old industrial yards, choked with lilies. Beavers have " +
-      "dammed it in three places. A canoe trail runs along it toward the airport.",
+      "dammed it in three places. A canoe trail runs along it toward the airport. " +
+      "Out past the reeds a green truck has gone in nose first.",
     exits: [
       { dir: "west", to: "pdx_vanport", kind: "trail", desc: "the levee back to the Vanport floodplain" },
       { dir: "east", to: "pdx_airport", kind: "trail", desc: "the slough trail east to the airport" },

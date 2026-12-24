@@ -10,6 +10,7 @@
  * can be leaned on once a day. Someone already coming at you is the old stand-off (conversation.ts).
  * It only works on NPCs: what players say to each other is up to them.
  */
+import { factionOf, wronged } from "./factions";
 import { currencyOfTemplate, fmt } from "./currencies";
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
@@ -93,7 +94,8 @@ export function threaten(s: AreaState, me: Entity, npc: Entity, want: ReturnType
   const entry = remember(s, npc, me, now, "threat", `${me.name} threatened me`, owed ? -3 : ok ? COERCION.opinion : COERCION.failed);
   entry.leanedAt = now;
   if (!owed && moralsOf(npc) !== "ruthless") {
-    recordDeed(s, me, "violence", `threatened ${commonName(npc)}`, COERCION.deed, now);
+    recordDeed(s, me, "violence", `threatened ${commonName(npc)}`, COERCION.deed, now, false, factionOf(npc)?.id);
+    wronged(s, npc, me, "struck", now);
     witnessed(s, me, npc, "violence", -8, `saw ${me.name} threaten ${commonName(npc)}`, now);
   }
   if (!ok) {

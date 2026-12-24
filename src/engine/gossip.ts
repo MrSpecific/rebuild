@@ -19,6 +19,7 @@ import { feel, moodWord } from "./minds";
 import { maybeLine, varyLine } from "./narration";
 import { followUp, promiseFromSay } from "./deals";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
+import { factionTalk } from "./factions";
 import { hearsay, knows, noticeStranger } from "./word";
 import { voiceOf } from "./voices";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -138,6 +139,8 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
     return out;
   };
   const attitude = attitudeOf(npc, p);
+  const side = attitude === "hostile" ? undefined : factionTalk(s, npc, p, topic);
+  if (side) return tell(side.id, side.line);
   const name = capitalize(npc.name);
   const refuse = () => out.to(p.id, `${name} ${varyLine(s, p, `gossip-refuse:${npc.id}`, ["looks away and says nothing.", "shakes their head. \"Not telling you anything.\"", "folds their arms. \"Ask someone who likes you.\""])}`);
 

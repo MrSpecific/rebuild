@@ -34,6 +34,7 @@ import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, st
 import { dayCycle, wildHere } from "./daylight";
 import { knownInDark, lightNow, moonText, skyFrom, voiceInDark } from "./light";
 import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./shelter";
+import { guardAt, shuns } from "./factions";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { offerLoot, offeredItem } from "./loot";
@@ -329,6 +330,7 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
     x.overland ? `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
+    guardAt(s, me, x, s.now) ? "guarded" : "",
     x.kind === "climb" ? "climb" : x.kind === "boat" && !x.overland ? "ferry" : "",
     barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
   ].filter(Boolean).join(", ");
@@ -446,6 +448,16 @@ const move: Handler = (s, me, args, ctx, verb) => {
   const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
   if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(`You need more energy to ${verb} that way.`, me);
+  if (exit.guarded) {
+    // Going quietly is one way past people who'd turn you back.
+    const quiet = new Out();
+    if (verb === "sneak") { beginConcealment(s, me, "sneaking", now); checkObservers(s, me, now, quiet); }
+    const guard = guardAt(s, me, exit, now);
+    if (guard) {
+      reveal(s, me);
+      return quiet.to(me.id, exit.guarded.refusal.replace(/\{guard\}/g, (_, at: number, all: string) => (/(^|[.!?]"? )$/.test(all.slice(0, at)) ? capitalize(guard.name) : guard.name)));
+    }
+  }
   const out = new Out();
   if (exit.needsPeople) {
     const helpers = s.groupmatesHere(me);
@@ -2833,13 +2845,15 @@ const quests: Handler = (s, me, _args, { now }) => {
 };
 
 function traderHere(s: AreaState, me: Entity): Entity | undefined {
-  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells));
+  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now));
   if (t) settleWares(s, t);
   return t;
 }
 
 function noTrade(s: AreaState, me: Entity): Out {
   const wronged = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && heldAgainst(e, me, s.now) !== undefined);
+  const cold = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && shuns(e, me, s.now));
+  if (cold && !wronged) return say(`${capitalize(cold.name)} looks through you. Your money's no good here.`, me);
   return say(wronged ? `${capitalize(wronged.name)} won't deal with a thief.` : "There's nobody here to trade with.", me);
 }
 

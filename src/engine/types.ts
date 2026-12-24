@@ -47,6 +47,8 @@ export interface Exit {
   opensWhen?: string;
   /** Said when someone tries a closed exit. */
   closedMsg?: string;
+  /** Watched by a faction: with one of its fighters here to see you, only people it thinks this well of (or with the flag) get by. */
+  guarded?: { faction: string; atLeast: number; flag?: string; refusal: string };
   /** Crosses water that can flood and close it (src/world/crossings.ts, ground.ts). lastWay: the only way back, so it never quite closes. */
   water?: { kind: "stream" | "river"; name: string; lastWay?: boolean };
 }
@@ -270,6 +272,8 @@ export interface SceneryAction {
   shout?: string;
   /** Work toward a shared effort in a world plot (see story.ts); party members here add to it. */
   aid?: { track: string; points: number };
+  /** Who thinks better or worse of you for doing it (factions.ts). */
+  standing?: Record<string, number>;
 }
 
 // ---------- Components ----------
@@ -598,6 +602,8 @@ export interface PlayerProps {
   recentActions?: RememberedAction[];
   /** What this player has done that people talk about (see reputation.ts). */
   deeds?: import("./reputation").Deed[];
+  /** Where they stand with each faction (see factions.ts). */
+  standing?: import("./factions").Standings;
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
   lastTravelAt?: number;
 }
