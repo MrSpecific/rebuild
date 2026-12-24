@@ -1,4 +1,4 @@
-/** Silent, text-only performances and the company they find. */
+/** Harmonica narration and listener reactions. */
 import { HOUR, MINUTE } from "./config";
 import { barrierOn, mayPass } from "./building";
 import { waiting } from "./deals";
@@ -29,23 +29,23 @@ export const HARMONICA_LINES = [
 const REACTIONS = {
   enjoys: [
     "taps a finger in time with the tune.",
-    "listens through to the end, then gives you a small nod.",
+    "listens through to the end, then gives {player} a small nod.",
     "smiles as the harmonica starts up.",
     'says, "That was good to hear. Thank you."',
-    "relaxes a little while you play.",
+    "relaxes a little while {player} plays.",
     "keeps time with one foot, almost without noticing.",
   ],
   indifferent: [
     "glances at the harmonica, then turns back to what they were doing.",
     "listens for a moment without much reaction.",
     "seems content to let the tune pass by.",
-    "gives the music a brief, thoughtful look, then looks away.",
+    "gives {player} a brief nod and leaves it at that.",
   ],
   quiet: [
     'says, "A little quieter, please."',
     "rubs their forehead as the tune carries on.",
     'says, "I could use some quiet just now."',
-    "waits for a pause, then asks you to keep it down.",
+    "waits for a pause, then asks {player} to keep it down.",
   ],
   leaving: [
     "looks for somewhere quieter to spend a while.",
@@ -67,14 +67,15 @@ export function musicTaste(npc: Entity): NonNullable<NpcBrain["musicTaste"]> {
 export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHours: number): Out {
   const line = varyLine(s, me, "gear:harmonica", HARMONICA_LINES.map(([self]) => self));
   const pair = HARMONICA_LINES.find(([self]) => self === line)!;
-  const out = new Out().to(me.id, line).room(pair[1].replace("{name}", me.name), me.id);
+  const out = new Out().to(me.id, line).room(pair[1].replace("{name}", () => me.name), me.id);
   const last = me.attrs?.playedAt as number | undefined;
   if (last !== undefined && now - last < cooldownHours * HOUR) return out;
   (me.attrs ??= {}).playedAt = now;
   s.touch(me);
   const here = s.here();
   for (const listener of here) {
-    if (!isAlive(listener) || !isAwake(listener, now) || out.transfers.some((x) => x.entity === listener.id)) continue;
+    if (!isAlive(listener) || !isAwake(listener, now) || listener.conditions?.resting === "sleep" ||
+      out.transfers.some((x) => x.entity === listener.id)) continue;
     if (listener.kind === "player") {
       if (listener.player?.online) addStatus(s, listener, "heartened", now, out);
       continue;
@@ -109,7 +110,8 @@ export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHou
         (trail.length < s.config.minds.maxTrail || exit.to === trail[trail.length - 1]);
     }) : [];
     const exit = exits.length ? s.rng.pick(exits) : undefined;
-    out.room(`${capitalize(listener.name)} ${varyLine(s, listener, `music:${exit ? "leaving" : reaction}`, REACTIONS[exit ? "leaving" : reaction])}`);
+    const response = varyLine(s, listener, `music:${exit ? "leaving" : reaction}`, REACTIONS[exit ? "leaving" : reaction]);
+    out.room(`${capitalize(listener.name)} ${response.replaceAll("{player}", () => me.name)}`);
     if (exit) out.merge(moveNpc(s, listener, exit, now, "leaves"));
   }
   return out;

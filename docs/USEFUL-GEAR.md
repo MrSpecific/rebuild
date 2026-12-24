@@ -28,7 +28,18 @@ new stock once (`usefulStockV1`).
   stops one attacker, and a flare gives light that can be seen from far off.
 - **Tools.** Hatchet, claw hammer, bolt cutters, multitool, grappling hook and
   work gloves carry the tool tags other systems already ask for.
-- **The rest.** Binoculars, a solar charger, a harmonica.
+- **Company.** A harmonica has twelve paired performer/listener descriptions.
+  Live music can cheer an NPC, pass without much interest, or prompt a request
+  for quiet. Taste varies by individual and sociability; mood and friendship
+  also affect the response. Templates can set `npc.musicTaste` to `enjoys`,
+  `indifferent`, or `quiet`. Listeners who enjoy it gain mood and regard;
+  those who want quiet lose a little mood and may move to an adjacent area.
+  Stationary NPCs, followers, people keeping promises, and active combatants
+  keep their commitments. Departures respect ordinary exits, barricades, and
+  roaming limits. Both performers and NPC listeners have a three-game-hour
+  effect cooldown, saved across reloads. Playing still varies during cooldown;
+  awake online players retain the existing heartened benefit.
+- **The rest.** Binoculars and a solar charger.
 
 ## Adding another
 
