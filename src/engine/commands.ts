@@ -91,6 +91,7 @@ import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./sy
 import { canOffer, questLog, questStatus } from "./quests";
 import { zoneOf } from "./reputation";
 import { questHeld, takeQuest } from "./missions";
+import { courier, deliver, giveCargo, isCargo, openCargo, runTimes } from "./runs";
 import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structureProblem } from "./building";
@@ -1445,6 +1446,7 @@ const openClose: Handler = (s, me, args, _ctx, verb) => {
   const opening = verb === "open" || verb === "unlock";
   const c = s.find(args.trim(), [...visible(s, me), ...carriedBy(s, me)]);
   if (!args.trim()) return ask(me, verb, `${capitalize(verb)} what?`);
+  if (c && opening && isCargo(c)) return c.loc.area && c.attrs!.runner !== me.name ? say("It's got somebody's name on it, and it isn't yours.", me) : openCargo(s, me, c, _ctx.now);
   if (!c) return say(`You don't see "${args.trim()}" here.`, me);
   if (!c.container) return say(`You can't ${verb} ${c.name}.`, me);
   if (stashLock(c, me)) return say(stashLock(c, me)!, me);
@@ -2262,6 +2264,8 @@ const give: Handler = (s, me, args, { now, realNow }) => {
     ? carriedBy(s, me).filter((e) => e !== i && e.template === i.template && e.item?.qty === undefined).slice(0, qty - 1) : [];
   if (qty !== undefined && (!Number.isInteger(qty) || qty < 1 || qty > (i.item?.qty ?? 1) + more.length)) return say("Choose a positive quantity you actually carry in that stack.", me);
   if (t.npc && !(t.conditions?.bound && i.food) && refusingGifts(t, me, now)) return say(`${capitalize(t.name)} won't take anything from you. Not after what you did.`, me);
+  const run = giveCargo(s, me, t, i, now);
+  if (run) return run;
   // Something they asked you for goes toward the job.
   const job = t.npc && i.template ? handIn(s, me, CHARACTERS, t, i.template, now) : undefined;
   if (job) return job;
@@ -3091,6 +3095,8 @@ const quests: Handler = (s, me, _args, { now }) => {
       continue;
     }
     lines.push(...questStatus(def, prog, questHeld(s, me, def)));
+    const { due, late } = runTimes(prog, now);
+    if (due || late) lines.push(late ? "It's late." : `It's wanted ${due}.`);
   }
   lines.push(...promisesOf(me, now));
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
@@ -3263,7 +3269,7 @@ const buy: Handler = (s, me, args, { now }) => {
 
 /** What you could sell: not money, and nothing with things still in it. */
 function sellable(s: AreaState, me: Entity): Entity[] {
-  return carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length);
+  return carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length && !isCargo(i));
 }
 
 /** Quote each copy as the trader's stock fills up, without changing the real trader. */
@@ -3319,6 +3325,7 @@ const sell: Handler = (s, me, args, { now }) => {
     if (currencyOfTemplate(s.find(rest, carriedBy(s, me))?.template)) return say("That's money. To change it, 'exchange <n> <money> for <money>'.", me);
     return say(`You aren't carrying "${rest}".`, me);
   }
+  if (isCargo(i)) return say(`${capitalize(shortName(i))} isn't yours to sell. It's got somebody's name on it.`, me);
   if (s.contents(i.id).length) return say("Empty it first.", me);
   const known = recognised(s, me, t, i, now);
   if (known) return known;
@@ -3378,6 +3385,7 @@ const barter: Handler = (s, me, args, { now }) => {
   if (!m) return say("Barter how? 'barter <your item> for <their item> [with scrap]'", me);
   restock(s, t, now);
   const mine = tradeItem(s, me, m[1]!);
+  if (isCargo(mine)) return say(`${capitalize(shortName(mine!))} isn't yours to trade. It's got somebody's name on it.`, me);
   if (!mine?.item && m[1]!.startsWith("#")) return say("The item you selected is no longer in your inventory.", me);
   if (!mine?.item) return say(`You aren't carrying "${m[1]}".`, me);
   if (s.contents(mine.id).length) return say("Empty it first.", me);
@@ -4187,6 +4195,10 @@ const renameCharacter: Handler = (s, me, args) => {
   return out;
 };
 
+/** 'deliver', and the 'courier ...' that the replies about carrying things stand for (runs.ts). */
+const errand: Handler = (s, me, args, ctx, verb) =>
+  verb === "courier" ? courier(s, me, args, ctx.now) : args.trim() ? give(s, me, args, ctx, "give") : deliver(s, me, ctx.now);
+
 export const COMMANDS: Record<string, Handler> = {
   rename: renameCharacter,
   quit: leaveGame, logout: leaveGame, save: leaveGame,
@@ -4216,6 +4228,7 @@ export const COMMANDS: Record<string, Handler> = {
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
+  deliver: errand, courier: errand,
   talk, ask: talk, accept, quests, quest: quests, journal: diary, diary, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
@@ -4514,7 +4527,7 @@ const QUIET_HANDLERS = new Set([
   "reputation", "skills", "quests", "journal", "recipes", "weather", "time", "credits", "effects",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
-  "group", "psay", "friend", "followers", "read", "rest", "wake", "stop",
+  "group", "psay", "friend", "followers", "read", "courier", "deliver", "rest", "wake", "stop",
   "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 

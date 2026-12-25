@@ -124,7 +124,7 @@ describe("bringing someone what you promised", () => {
   });
 });
 
-const collecting = Object.values(QUESTS).filter((q) => q.objectives.some((o) => o.type === "collect"));
+const collecting = Object.values(QUESTS).filter((q) => !q.run && q.objectives.some((o) => o.type === "collect"));
 
 /** Whoever takes this job in, and the place to find them. */
 function taker(id: string) {
@@ -148,7 +148,7 @@ describe("every job can be handed in", () => {
     return { ...r, def, who: npc?.keywords[0] ?? c.appliesTo.scenery! };
   }
 
-  it.each(Object.keys(QUESTS))("%s, by talking", (id) => {
+  it.each(Object.keys(QUESTS).filter((id) => !QUESTS[id]!.run))("%s, by talking", (id) => {
     const { me, run, who } = ready(id);
     let shown = run(`talk to ${who}`);
     // Follow whichever replies lead to handing it in.

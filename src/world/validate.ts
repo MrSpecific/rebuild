@@ -5,6 +5,7 @@
 import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
+import { CHECKPOINTS } from "../engine/runs";
 import { validateCharacters } from "../engine/dialog";
 import { FACTIONS } from "../engine/factions";
 import { PLOTS, QUESTS, stageFlag } from "../engine/quests";
@@ -281,7 +282,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     }
     for (const effect of [t.medicine?.effect, t.medicine?.sideEffect, ...(t.medicine?.cures ?? [])]) if (effect && !STATUSES[effect]) issues.push(`item ${id} has unknown medicine effect ${effect}`);
     const caps = capsOf({ ...t, id, template: id } as unknown as Entity);
-    if (!caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
+    if (!t.attrs?.cargo && !caps.size) issues.push(`item ${id} has no capabilities or tags (what is it for?)`);
     for (const c of caps) if (!(c in CAPABILITIES)) issues.push(`item ${id} has unknown tag "${c}"`);
   }
   for (const r of RECIPES) {
@@ -322,11 +323,20 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       if (o.type === "visit" && !byId.has(o.area)) issues.push(`quest ${q.id}: objective visits unknown area ${o.area}`);
       if (o.type === "world_flag" && !flagSetters.has(o.flag)) issues.push(`quest ${q.id}: objective waits on flag ${o.flag}, which nothing sets`);
     }
-    if (!offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
+    if (!q.run && !offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
     for (const r of q.requires ?? []) if (!QUESTS[r]) issues.push(`quest ${q.id}: requires unknown quest ${r}`);
     for (const r of [q.rewards, ...Object.values(q.endings ?? {}).map((e) => e.rewards)]) {
       for (const i of r.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
       issues.push(...strangers(`quest ${q.id}`, r.standing));
+    }
+    if (q.run) {
+      const run = q.run, stands = (t: string) => areas.some((a) => a.spawns?.some((x) => x.template === t));
+      for (const t of [q.giver, ...Object.values(run.others ?? {}).map((x) => x.who)]) if (!stands(t)) issues.push(`run ${q.id}: ${t} isn't anywhere`);
+      if (!byId.get(run.at)?.spawns?.some((x) => x.template === run.to)) issues.push(`run ${q.id}: ${run.to} isn't at ${run.at}`);
+      if (Object.keys(run.others ?? {}).sort().join() !== Object.keys(q.endings ?? {}).sort().join()) issues.push(`run ${q.id}: its others and its endings don't match`);
+      for (const f of run.wanted ?? []) if (!CHECKPOINTS[f]) issues.push(`run ${q.id}: nobody from ${f} stops people`);
+      for (const i of Object.keys(run.inside?.items ?? {})) if (!TEMPLATES[i]) issues.push(`run ${q.id}: has unknown ${i} inside`);
+      continue;
     }
     for (const id of Object.keys(q.endings ?? {})) if (!JSON.stringify(CHARACTERS).includes(`"turn_in":"${q.id}","ending":"${id}"`)) issues.push(`quest ${q.id}: nobody finishes it with ${id}`);
   }

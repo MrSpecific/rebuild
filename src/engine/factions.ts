@@ -21,6 +21,7 @@ import { TEMPLATES } from "./content";
 import { varyLine } from "./narration";
 import type { DeedKind } from "./reputation";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import { expected } from "./runs";
 import { canSee } from "./stealth";
 import type { Entity, Exit } from "./types";
 
@@ -400,6 +401,7 @@ export function guardAt(s: AreaState, p: Entity, x: Exit, now: number): Entity |
   const g = x.guarded;
   if (!g || standingOf(p, g.faction, now) >= g.atLeast) return undefined;
   if (g.flag && ((p.attrs?.flags as string[] | undefined) ?? []).includes(g.flag)) return undefined;
+  if (expected(s, p, g.faction)) return undefined;
   return s.here().find((e) => factionOf(e)?.id === g.faction && fights(e) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, e, p, now));
 }
 

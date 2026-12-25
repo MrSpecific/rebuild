@@ -18,6 +18,7 @@ import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
 import { FACTIONS, shiftAll, standingOf } from "./factions";
 import { finishQuest, questHeld, takeQuest } from "./missions";
+import { giveCargoKind, runReplies } from "./runs";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
@@ -320,9 +321,9 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 /** What else you could say to a written character, because of the hour, the weather, or how things are between you. */
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
-  const trade = tradeOffer(npc, p, now);
+  const trade = tradeOffer(npc, p, now), runs = runReplies(s, npc, p, now);
   const about = momentPoints(s, p, npc, now).filter((x) => !askedOf(npc, p, x.intent, now)).sort((a, b) => b.weight - a.weight).slice(0, 2).map(({ text, intent }) => ({ text, intent }));
-  return trade ? [trade, ...about] : about;
+  return [...runs, ...(trade ? [trade] : []), ...about];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
@@ -374,6 +375,8 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
  * the reply that turns it in. Undefined if they aren't waiting for this from the player.
  */
 export function handIn(s: AreaState, p: Entity, chars: Record<string, CharacterDef>, who: Entity | Scenery, template: string, now: number): Out | undefined {
+  const run = "kind" in who ? giveCargoKind(s, p, who, template, now) : undefined;
+  if (run) return run;
   const c = characterFor(chars, who);
   if (!c) return undefined;
   const npc = "kind" in who ? who : undefined;
