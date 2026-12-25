@@ -468,6 +468,7 @@ export interface FieldTrap {
 /** Stable catalog IDs, saved on the individual rather than rerolled for each conversation. */
 export interface NpcPersona {
   version: 1;
+  speech?: "terse" | "conversational" | "measured";
   likes: string[];
   dislikes: string[];
   values: string[];
