@@ -3,6 +3,25 @@
 The descriptions in the world data don't change. What people read is the description, adjusted when
 it's shown, by `src/engine/scenes.ts`. Numbers are in `src/engine/config.ts` (`scenes`).
 
+## Walking in, and looking
+
+Walking in gives the short version (`describeArrival` in `commands.ts`, `arrival.ts`). `look`, and
+logging in, give all of it (`describeRoom`).
+
+| | Walking in | `look` |
+| --- | --- | --- |
+| Description | its first sentence, on the first visit only | all of it |
+| Light, weather, ground | what has changed since they last read it, or else a scene line | all of it |
+| Marks, traces, writing, scenery notes | none (scenery notes on the first visit) | all of them |
+| Fire, smoke, flood | always | always |
+| Hostile people and animals | a line each, in full | a line each |
+| Everyone else | one line: "Charlie, two survivors and a few small animals are here." | a line each, with looks and what they're doing |
+| Things on the ground, structures, parked rides | up to three, then "and 4 other things" | all of them |
+
+People the player has dealt with, or was introduced to in the last few hours, go by name. A stranger
+with a name is "a scavenger named Ione". Anyone hurt, tied up or unconscious is always told apart.
+So a description's first sentence should be able to stand alone.
+
 ## Rewording (`SWAPS`)
 
 Phrases of the world's descriptions that depend on the hour or the weather, each with other ways to

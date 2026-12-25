@@ -46,10 +46,16 @@ export function commonName(e: Entity): string {
   if (e.kind !== "npc") return e.name;
   // Nobody tells the story with a raider's name in it.
   const title = e.attrs?.title as string | undefined;
-  if (title && e.npc?.temper === "aggressive") return article(noun({ ...e, name: title.replace(`${e.name}, `, "") }));
+  if (title && e.npc?.temper === "aggressive") return kindName(e);
   if (ARTICLE.test(e.name)) return article(noun(e));
   const known = Object.values(CHARACTERS).find((c) => !!e.template && c.appliesTo.templates?.includes(e.template));
   return known && e.name.startsWith(`${known.name} `) ? known.name : noun(e);
+}
+
+/** What somebody is, name and looks aside: "Kai, a wiry, comfortable tea seller" is "a tea seller". */
+export function kindName(e: Entity): string {
+  const title = (e.attrs?.title as string | undefined) ?? e.name;
+  return article(noun({ ...e, name: title.replace(`${e.name}, `, "") }));
 }
 
 /** The same for a name written down earlier: "a gaunt, bald raider" is "a raider". */

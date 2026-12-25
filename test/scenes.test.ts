@@ -184,12 +184,13 @@ describe("what happened here", () => {
     expect(markNotes(s, NOON + 13 * HOUR)).toEqual([]);
   });
 
-  it("shows in the room, to people who arrive later, and to the game master", () => {
+  it("shows in the room when anybody looks, however late they come, and to the game master", () => {
     const { s, me, run } = place(NOON, "clear");
     slay(s, me, "raider", NOON);
     expect(run("look", NOON + HOUR)).toContain("fresh blood");
     s.add({ ...structuredClone(me), id: "p:bo", name: "Bo", loc: { area: "x" } });
-    expect(arrive(s, "p:bo", NOON + HOUR, "south").messages.some((m) => m.text.includes("fresh blood"))).toBe(true);
+    arrive(s, "p:bo", NOON + HOUR, "south");
+    expect(handle(s, "p:bo", "look", { now: NOON + HOUR, realNow: NOON }).messages.some((m) => m.text.includes("fresh blood"))).toBe(true);
     expect(JSON.stringify(gmContext(s, me, "hum", [], NOON + HOUR).context.area)).toContain("fresh blood");
   });
 

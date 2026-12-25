@@ -44,7 +44,9 @@ export function markVisited(state: AreaState, p: Entity | undefined): void {
   if (!p?.player) return;
   const attrs = (p.attrs ??= {});
   const visited = ((attrs.visited as string[] | undefined) ??= []);
+  delete attrs.newHere;
   if (!visited.includes(state.area.id)) {
+    attrs.newHere = state.area.id; // read once, by the room they're about to be shown
     // Another room of somewhere they know, or one more street corner, isn't worth a line.
     const place = placeAt(state.area.id);
     if (!place?.minor && !place?.rooms.some((r) => visited.includes(r))) {

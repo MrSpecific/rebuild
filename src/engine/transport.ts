@@ -348,8 +348,8 @@ export function setOffTrek(s: AreaState, me: Entity, trek: Trek, to: string, tow
 const parked = (r: Entity) => (isHorse(r) ? (r.npc?.owner || r.attrs?.price ? "is tied up here" : "is grazing here") : afloat(r) ? "is pulled up here" : "is parked here");
 
 /** Rides in the room, and who's on them. */
-export function rideLines(s: AreaState, me: Entity): string[] {
-  return ridesHere(s).map((r) => {
+export function rideLines(s: AreaState, me: Entity, rides = ridesHere(s)): string[] {
+  return rides.map((r) => {
     const k = kindOfRide(r), on = ridersOf(s, r).filter((p) => p !== me), driver = driverOf(s, r);
     const name = mk(isHorse(r) ? "npc" : "item", capitalize(r.name)) + (r.attrs?.named ? `, ${r.attrs.was},` : "");
     const who = [driver && driver !== me ? `${mk("player", driver.name)} ${k.lead}` : "", ...on.filter((p) => p !== driver).map((p) => (p.kind === "player" ? mk("player", p.name) : p.name))].filter(Boolean);

@@ -56,6 +56,12 @@ function plural(noun: string): string {
   return /man$/.test(noun) ? noun.replace(/man$/, "men") : /[^aeiou]y$/.test(noun) ? noun.replace(/y$/, "ies") : /(s|x|ch|sh)$/.test(noun) ? `${noun}es` : `${noun}s`;
 }
 
+/** "a rag picker" as several of them: "rag pickers". */
+export function pluralOf(who: string): string {
+  const noun = who.replace(ARTICLE, "");
+  return /\b(?:deer|elk|sheep)$/.test(noun) ? noun : plural(noun);
+}
+
 /** "a raider", "a couple of raiders", "a lot of raiders"; a name stays a name. */
 function many(who: string, count = 1): string {
   if (count < 2 || !ARTICLE.test(who)) return who;

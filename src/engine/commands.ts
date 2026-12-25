@@ -23,6 +23,7 @@ import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
 import { duelling, loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
+import { aFew, firstSentence, whoIsHere, type Present } from "./arrival";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
 import { SCENE_VERBS, sceneAttemptBlocked, sceneActionLabel, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
@@ -58,7 +59,7 @@ import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
-import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
+import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
@@ -96,9 +97,9 @@ import { questHeld, takeQuest } from "./missions";
 import { courier, deliver, giveCargo, isCargo, openCargo, runTimes } from "./runs";
 import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
-import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structureProblem } from "./building";
+import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structuresHere, structureProblem } from "./building";
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
-import { floodShut, floodText, flooded, footing, groundLine } from "./ground";
+import { floodShut, floodText, flooded, floodLine, footing, groundLine } from "./ground";
 import { burnArea, burnItem, campfireHere, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
@@ -202,7 +203,7 @@ function nameFor(e: Entity, me: Entity): string {
   return e.npc?.owner === me.name ? listName(e).replace(`${me.name}'s `, "your ") : listName(e);
 }
 
-function describeEntityState(s: AreaState, e: Entity, now: number): string {
+function describeEntityState(s: AreaState, e: Entity, now: number, brief = false): string {
   const bits: string[] = [];
   if (e.conditions?.dead) bits.push("dead");
   else if (!isAwake(e, now)) bits.push("unconscious");
@@ -213,20 +214,18 @@ function describeEntityState(s: AreaState, e: Entity, now: number): string {
     if (pct < 0.35) bits.push("badly hurt");
     else if (pct < 0.75) bits.push("wounded");
   }
-  if (e.kind === "player" && e.player?.group) bits.push(partyLabel(e.player.group));
+  if (!brief && e.kind === "player" && e.player?.group) bits.push(partyLabel(e.player.group));
   return bits.length ? ` (${bits.join(", ")})` : "";
 }
 
 export function describeRoom(s: AreaState, me: Entity, now: number, arriving = me.attrs?.transitAt !== undefined): string {
+  if (arriving) return describeArrival(s, me, now);
   const a = s.area;
-  // Walking down a street, the sky is only worth a line when it isn't the one you just read.
-  const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined, sky: Record<string, string> = {};
-  const fresh = (what: string, text: string) => { sky[what] = text; return read?.[what] !== text; };
+  const sky = skyLines(s, me, now);
   const lit = lightHere(s, now), pitch = !lit && pitchDark(s, now);
   const look = lit ? asItReads(s, now) : pitch ? "It's dark in here, and you can't see your own hands. You can feel your way to the ways out, and that's all." : "It's dark. You can make out the ways out, and not much else. A light would help.";
-  const lines = [mk("title", a.name), mk("desc", [look, ...sceneLines(s, me, now, arriving)].join(" "))];
-  const daylight = dayCycle(now, wildHere(a, s.zones)).text;
-  if (a.outdoor && fresh("light", daylight)) lines.push(daylight);
+  const lines = [mk("title", a.name), mk("desc", [look, ...sceneLines(s, me, now, false)].join(" "))];
+  if (sky.light) lines.push(sky.light);
   if (lit) {
     for (const sc of a.scenery ?? []) {
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
@@ -238,17 +237,9 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
     const written = writingNote(s);
     if (written) lines.push(mk("desc", written));
   } else for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note)); // no light needed for that
-  if (a.outdoor && s.weather && fresh("weather", s.weather.condition)) lines.push(mk("weather", weatherLine(s)));
-  const lying = groundLine(s);
-  if (lying && fresh("ground", lying)) lines.push(mk("weather", lying));
-  if (a.outdoor) (me.attrs ??= {}).skyRead = sky;
-  const exits = knownExits(s, me).map((x) => {
-    const where = s.neighbourNames[x.to];
-    const notes = exitNotes(s, me, x);
-    const extra = notes.length ? ` [${notes}]` : "";
-    return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${extra}`;
-  });
-  lines.push(`${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`);
+  if (sky.weather) lines.push(mk("weather", sky.weather));
+  if (sky.ground) lines.push(mk("weather", sky.ground));
+  lines.push(exitsLine(s, me));
   const things = pitch ? apparent(s, me) : visible(s, me);
   // Whoever's in or on something is told of along with it.
   const seated = (e: Entity) => !pitch && !!rideOf(s, e);
@@ -258,18 +249,14 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
   const npcLines = new Map<string, { kind: Tag; n: number; doing?: string }>();
   for (const n of npcs) {
-    const name = nameFor(n, me);
-    const label = `${capitalize(name)}${/^[A-Z][^,]*, /.test(name) ? "," : ""}${describeEntityState(s, n, now)}`;
+    const label = npcLabel(s, n, me, now);
     const prev = npcLines.get(label);
     if (prev) prev.n++;
     else npcLines.set(label, { kind: disposition(n, me), n: 1, doing: lit ? pastime(s, n, now) : undefined });
   }
   for (const [label, { kind, n, doing }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : `is here${doing ? `, ${doing}` : ""}`}.`);
   for (const p of people) lines.push(`${mk("player", p.name)} is here${describeEntityState(s, p, now)}.`);
-  if (pitch) {
-    const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !things.includes(e));
-    if (others.length) lines.push(others.some((e) => e.kind === "player" || isPerson(e)) ? "Somebody is in here with you. You can hear them breathing." : "Something is moving about in here.");
-  }
+  if (pitch) lines.push(...unseen(s, me, things));
   if (!pitch) lines.push(...rideLines(s, me));
   if (items.length) {
     lines.push(`On the ground: ${stackLabels(items.map((i) => itemLabel(i) + (i.container?.closed ? " (closed)" : ""))).map((l) => mk("item", l)).join(", ")}.`);
@@ -278,6 +265,93 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   if (props.length) lines.push(`Also here: ${props.map((x) => mk("thing", x)).join(", ")}.`);
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
+}
+
+/** The light, the weather and the ground out here, as this player reads them. Walking, only what isn't as they last read it. */
+function skyLines(s: AreaState, me: Entity, now: number, arriving = false): { light?: string; weather?: string; ground?: string } {
+  if (!s.area.outdoor) return {};
+  const light = dayCycle(now, wildHere(s.area, s.zones)).text, ground = groundLine(s);
+  const sky: Record<string, string> = { light, ...(s.weather ? { weather: s.weather.condition } : {}), ...(ground ? { ground } : {}) };
+  const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined;
+  const fresh = (what: string) => sky[what] !== undefined && read?.[what] !== sky[what];
+  (me.attrs ??= {}).skyRead = sky;
+  return { light: fresh("light") ? light : undefined, weather: fresh("weather") ? weatherLine(s) : undefined, ground: fresh("ground") ? ground : undefined };
+}
+
+function exitsLine(s: AreaState, me: Entity): string {
+  const exits = knownExits(s, me).map((x) => {
+    const where = s.neighbourNames[x.to];
+    const notes = exitNotes(s, me, x);
+    return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${notes.length ? ` [${notes}]` : ""}`;
+  });
+  return `${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`;
+}
+
+/**
+ * Walking in: the conditions, the ways on, and who's here in a line. What the place looks like is a
+ * sentence the first time and `look` after that. Whatever could hurt them is told in full, every time.
+ */
+function describeArrival(s: AreaState, me: Entity, now: number): string {
+  const a = s.area, lit = lightHere(s, now), pitch = !lit && pitchDark(s, now), first = me.attrs?.newHere === a.id;
+  const lines = [mk("title", a.name)];
+  if (!lit) lines.push(mk("desc", pitch ? "It's dark in here, and you can't see your own hands." : "It's too dark to make out much."));
+  else if (first) {
+    lines.push(mk("desc", firstSentence(asItReads(s, now))));
+    // Something here can be worked on. After this they know about it.
+    for (const sc of a.scenery ?? []) {
+      const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
+      if (note) lines.push(mk("desc", note));
+    }
+  }
+  const burning = fireNote(s, now);
+  if (burning?.startsWith("⟦")) lines.push(burning);
+  for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note));
+  const sky = skyLines(s, me, now, true), flood = floodLine(s);
+  if (sky.light) lines.push(sky.light);
+  if (sky.weather) lines.push(mk("weather", sky.weather));
+  if (sky.ground ?? flood) lines.push(mk("weather", (sky.ground ?? flood)!));
+  if (!sky.light && !sky.weather && !sky.ground) for (const l of sceneLines(s, me, now, true)) lines.push(mk("desc", l));
+  lines.push(exitsLine(s, me));
+
+  const things = pitch ? apparent(s, me) : visible(s, me);
+  const seated = (e: Entity) => !pitch && !!rideOf(s, e);
+  const threats = new Map<string, number>(), others: Present[] = [];
+  for (const e of things) {
+    if (e.kind === "item" || isRide(e) || seated(e)) continue;
+    const kind = e.kind === "player" ? "player" : disposition(e, me);
+    if (kind === "hostile") { const l = npcLabel(s, e, me, now); threats.set(l, (threats.get(l) ?? 0) + 1); }
+    else others.push({ e, kind, state: describeEntityState(s, e, now, true) });
+  }
+  for (const [label, n] of threats) lines.push(`${mk("hostile", label)} is here${n > 1 ? ` (x${n})` : ""}.`);
+  const who = whoIsHere(s, me, others, now);
+  if (who) lines.push(who);
+  if (pitch) lines.push(...unseen(s, me, things));
+
+  const rides = pitch ? [] : ridesHere(s), idle = rides.filter((r) => !ridersOf(s, r).length);
+  if (rides.length > idle.length) lines.push(...rideLines(s, me, rides.filter((r) => !idle.includes(r))));
+  const standing = lit ? structuresHere(s).filter((e) => !cacheHiddenFrom(s, me, e)).map((e) => {
+    const caught = e.template === "snare" ? s.contents(e.id)[0] : undefined;
+    return caught ? `${e.name} with ${caught.name} in it` : e.name;
+  }) : [];
+  const about = [...(lit ? setOut(s) : []), ...stackLabels([...idle.map((r) => r.name), ...standing])];
+  if (about.length) lines.push(`Also here: ${aFew(about, (x) => x.replace(/^(.+?)( with .+)?$/, (_, what: string, caught = "") => mk("thing", what) + caught))}.`);
+  const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
+  if (items.length) lines.push(`On the ground: ${aFew(stackLabels(items.map(itemLabel)), (x) => mk("item", x))}.`);
+  if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
+  return lines.join("\n");
+}
+
+/** "Sledge, a burly raider (wounded)" */
+function npcLabel(s: AreaState, n: Entity, me: Entity, now: number): string {
+  const name = nameFor(n, me);
+  return `${capitalize(name)}${/^[A-Z][^,]*, /.test(name) ? "," : ""}${describeEntityState(s, n, now)}`;
+}
+
+/** Whoever else is breathing in here, in the pitch dark. */
+function unseen(s: AreaState, me: Entity, known: Entity[]): string[] {
+  const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !known.includes(e));
+  if (!others.length) return [];
+  return [others.some((e) => e.kind === "player" || isPerson(e)) ? "Somebody is in here with you. You can hear them breathing." : "Something is moving about in here."];
 }
 
 /** How an NPC reads to this player: hostile (red), friendly (green) or neutral. */

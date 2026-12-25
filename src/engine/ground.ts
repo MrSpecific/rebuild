@@ -151,10 +151,17 @@ export function groundLine(s: AreaState): string | undefined {
   else if (g.ice) lines.push(soft ? "The mud has frozen into ridges." : "The puddles have frozen, and the ground shines.");
   else if (g.wetMm >= 4) lines.push(soft ? "The ground is sodden, and sucks at your boots." : "Water stands in every low place.");
   else if (g.dryDays >= 5 && soft && (s.weather?.tempC ?? 0) >= 15) lines.push("It hasn't rained in days. The grass is like paper.");
-  const w = waterHere(s);
-  if (w && g[w] >= 1) lines.push(w === "river" ? "The river is in flood, up over its edges and full of timber." : "The water is in flood, brown and loud and far wider than it should be.");
+  const w = waterHere(s), flood = floodLine(s);
+  if (flood) lines.push(flood);
   else if (w && g[w] >= cfg.high) lines.push("The water is running high.");
   return lines.length ? lines.join(" ") : undefined;
+}
+
+/** The water's over its banks. Said every time: it's no place to be. */
+export function floodLine(s: AreaState): string | undefined {
+  const w = waterHere(s);
+  if (!w || !s.ground || s.ground[w] < 1) return undefined;
+  return w === "river" ? "The river is in flood, up over its edges and full of timber." : "The water is in flood, brown and loud and far wider than it should be.";
 }
 
 /** The sky has moved on. Tell people out in it about anything they'd notice. */
