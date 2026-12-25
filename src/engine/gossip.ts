@@ -24,6 +24,7 @@ import { hearsay, knows, noticeStranger } from "./word";
 import { canSee } from "./stealth";
 import { fresh } from "./talk";
 import { voiceId, voiceOf } from "./voices";
+import { HOSTILE_RETURN_LINES, recognitionLines, renderRecognition, THEFT_RETURN_LINES } from "./recognition";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
 
@@ -244,7 +245,7 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
   let greeted = 0;
   for (const npc of s.here()) {
     if (greeted >= 2) break;
-    if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.bound || !sees(npc)) continue;
+    if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.resting === "sleep" || npc.conditions?.bound || !sees(npc)) continue;
     const rel = relationship(npc, p);
     if (!rel) {
       const noticed = noticeStranger(s, npc, p, now);
@@ -254,28 +255,15 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
     // Only having heard of you isn't knowing you.
     if (!rel.memories.some((m) => m.kind !== "heard")) continue;
     if (now - rel.lastSeenAt < GREET_GAP) continue;
-    const a = attitudeOf(npc, p);
-    const name = capitalize(npc.name);
+    const a = attitudeOf(npc, p, now);
     let line: string | undefined;
+    const recognition = (options: readonly string[]) => renderRecognition(varyLine(s, p, `greet:${npc.id}`, options), npc, p);
     if (a === "friendly") {
-      line = varyLine(s, p, `greet:${npc.id}`, [
-        `${name} looks up and smiles. "${p.name}! Good to see you again."`,
-        `${name} waves you over. "${p.name}, you made it back."`,
-        `"There they are," ${npc.name} says, grinning. "${p.name}."`,
-      ]);
+      line = recognition(recognitionLines(npc, "friendly"));
     } else if (a === "hostile" && rel.opinion <= SOCIAL_RULES.hostileAt) {
-      line = varyLine(s, p, `greet:${npc.id}`, heldAgainst(npc, p, now) !== undefined ? [
-        `${name} pulls their things closer as you come in.`,
-        `${name} watches your hands, not your face.`,
-      ] : [
-        `${name}'s eyes narrow as you come in.`,
-        `${name} goes quiet and watches you.`,
-        `${name} mutters something about you under their breath.`,
-      ]);
+      line = recognition(heldAgainst(npc, p, now) !== undefined ? THEFT_RETURN_LINES : HOSTILE_RETURN_LINES);
     } else if (rel.memories.length) {
-      line = moralsOf(npc) === "feral" ? undefined : varyLine(s, p, "greet:known", rel.opinion < 0
-        ? [`${name} glances up, sees it's you, and goes back to what they were doing.`, `${name} gives you a short nod and nothing else.`]
-        : [`${name} nods at you.`, `${name} lifts a hand when they see it's you.`, `"You again," ${npc.name} says, not unkindly.`]);
+      line = moralsOf(npc) === "feral" ? undefined : recognition(recognitionLines(npc, rel.opinion < 0 ? "cool" : "known"));
     }
     rel.lastSeenAt = now;
     s.touch(npc);
