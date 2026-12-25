@@ -17,6 +17,7 @@ import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
+import { EMPTY_PLASTIC_BOTTLE } from "./plastic-bottles";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
@@ -219,9 +220,10 @@ export const TEMPLATES: Record<string, Template> = {
   },
   water_bottle: {
     kind: "item", name: "a bottle of filtered water", keywords: ["bottle", "water"],
-    desc: "Clear water in a scratched plastic bottle.",
+    desc: "Clear water in a scratched plastic bottle. After drinking, there's a good chance the bottle and cap are sound enough to reuse.",
     item: { weight: 1, value: 5 }, food: { nutrition: 0, water: 50 },
   },
+  empty_plastic_bottle: EMPTY_PLASTIC_BOTTLE,
   bandage: {
     kind: "item", name: "a clean bandage", keywords: ["bandage", "gauze"],
     desc: "A roll of boiled cloth. Heals more when someone else applies it.",

@@ -1,5 +1,6 @@
 /** Contents belong to a physical item, not to a merged stack. */
 import { qualityRank } from "./quality";
+import { emptyPlasticBottle } from "./plastic-bottles";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -21,6 +22,11 @@ export function consumePortions(s: AreaState, item: Entity, count = 1): boolean 
   if (p) {
     const before = p.remaining;
     p.remaining -= count;
+    if (!p.remaining && item.attrs?.plasticBottle) {
+      emptyPlasticBottle(item);
+      s.touch(item);
+      return true;
+    }
     if (item.item) {
       item.item.weight = Math.round((p.emptyWeight + (item.item.weight - p.emptyWeight) * p.remaining / before) * 10_000) / 10_000;
       // A vessel is worth having empty.
@@ -63,7 +69,7 @@ export function consumeIngredients(s: AreaState, actor: Entity, needs: { id: str
 
 /** Bottles scavenged from the world may already have been opened; shops sell full ones. */
 export function discoverPortions(s: AreaState, item: Entity): void {
-  if (item.portions?.keepEmpty && item.portions.remaining === item.portions.total && s.rng.next() < 0.35) {
+  if (item.portions?.keepEmpty && item.portions.total > 1 && item.portions.remaining === item.portions.total && s.rng.next() < 0.35) {
     consumePortions(s, item, s.rng.die(item.portions.total - 1));
   }
 }
