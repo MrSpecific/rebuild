@@ -224,7 +224,7 @@ describe("shooting into another place", () => {
     me.player!.pvp = bo.player!.pvp = true;
     const from = w.log.length;
     w.run(me, "shoot bo north");
-    expect(w.log.slice(from).filter((l) => l.area === "s1").map((l) => l.text).join("\n")).toMatch(/from the south, from high up/);
+    expect(w.log.slice(from).filter((l) => l.area === "s1").map((l) => l.text).join("\n")).toMatch(/from the south, from high up|A gun goes off somewhere/);
   });
 });
 

@@ -29,6 +29,7 @@ import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
 import { recoveryLeft, switchingLeft } from "./switching";
+import { heardLoading, hitUnseen, knowsOfShot, missedUnseen, nearMiss, seenFromBeside, unaware } from "./incoming";
 import { leavePerch, perchOf } from "./perch";
 import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
@@ -172,10 +173,14 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   cancelCompression(state, attacker, out, now);
   // Striking gives you away, unless it was done quietly enough (below).
   let unseen = false;
+  let blind: Entity[] = [];
   const finish = () => {
     // They've no idea who it was, or their answer has to wait until they get there.
     if (opts.afar) return opts.afar.seen ? out.merge(onAssault(state, target, attacker, now)) : out;
     if (!unseen) reveal(state, attacker);
+    // Now they know who.
+    const spot = blind.filter((p) => isAwake(p, now) && canSee(state, p, attacker, now)).map((p) => p.id);
+    if (spot.length) out.to(spot, t("bad", `That's when you see ${attacker.name}, up out of hiding with ${wName || "weapon"} still raised.`));
     out.merge(onAssault(state, target, attacker, now));
     // Dual-wielding: a second, weaker strike with the off-hand weapon.
     if (!unseen && !opts.offhand && !opts.thrown && attacker.equipment?.offhand && isAlive(target) && state.get(target.id) && target.loc.area === state.area.id) {
@@ -217,7 +222,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (style === "shoot" && w.ammo && item && state.rng.next() < jamChance(item) && (loadedIn(state, attacker, item, w) > 0 || !traits.magazine)) {
     // A fouled gun jams: clearing it is the turn, and no round is spent.
     out.to(attacker.id, t("bad", `${capitalize(wName)} jams! You work the action to clear it.`));
-    out.room(`${capitalize(attacker.name)}'s gun jams.`, attacker.id);
+    const heard = unaware(state, attacker, now).map((p) => p.id);
+    out.room(`${capitalize(attacker.name)}'s gun jams.`, attacker.id, ...heard);
+    if (heard.length) out.to(heard, heardLoading(true, w, item));
     soil(state, item);
     return out;
   }
@@ -227,7 +234,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       if (fireRound(state, attacker, item, w)) shotFired = true;
       else if (reloadGun(state, attacker, item, w) > 0) {
         out.to(attacker.id, `*Click.* Empty. You reload ${wName} (${loadedIn(state, attacker, item, w)}/${traits.magazine}).`);
-        out.room(`${capitalize(attacker.name)} reloads.`, attacker.id);
+        const heard = unaware(state, attacker, now).map((p) => p.id);
+        out.room(`${capitalize(attacker.name)} reloads.`, attacker.id, ...heard);
+        if (heard.length) out.to(heard, heardLoading(false, w, item));
         return out;
       }
     } else if (state.consume(attacker.id, w.ammo, 1)) shotFired = true;
@@ -290,6 +299,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const def = defenseOf(state, target, now) + (tCover?.defense ?? 0);
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
+  // Players here who can't see who's shooting are told what the shot does, not who fired it.
+  blind = shotFired ? unaware(state, attacker, now) : [];
+  const knows = blind.includes(target) ? knowsOfShot(state, target, attacker, now) : "who";
+  const besides = blind.filter((p) => p.id !== target.id).map((p) => p.id);
+  if (shotFired && target.player) (target.attrs ??= {}).shotAt = now;
   if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
   if (isAwake(target, now) && !target.conditions?.bound && target.npc?.owner !== attacker.name) {
     practice(state, attacker, skill, now, out, hit);
@@ -324,8 +338,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const animal = ["prey", "predator", "livestock"].includes(target.npc?.role ?? "");
     const dodge = tCover ? `it smacks into ${tCover.name}` : ranged ? "it goes wide" : animal ? "it darts aside" : "they dodge";
     out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${dodge}.${teamNote}`));
-    out.to(target.id, t("miss", `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but ${tCover ? `${tCover.name} takes it` : `you ${ranged ? "aren't hit" : "dodge"}`}.`));
-    out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id);
+    out.to(target.id, t("miss", knows !== "who" ? missedUnseen(state, target, knows, w, item, tCover?.name)
+      : `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but ${tCover ? `${tCover.name} takes it` : `you ${ranged ? "aren't hit" : "dodge"}`}.${shotFired && target.player && !tCover ? ` ${nearMiss(state, target, w, item)}` : ""}`));
+    out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id, ...besides);
+    if (besides.length) out.to(besides, seenFromBeside(state, tName, false, w, item));
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
     return finish();
   }
@@ -371,8 +387,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const critText = crit ? " A critical hit!" : "";
   const blockText = blocked ? ` (${tArmor.blocker!.name} takes some of it)` : "";
   out.to(attacker.id, `You ${youV} ${tName}${withW} for ${t("good", `${dmg} damage`)}.${critText ? t("crit", critText) : ""}${blockText}${teamNote}`);
-  out.to(target.id, `${aName} ${theyV} you${withW} for ${t("dmg", `${dmg} damage`)}!${critText ? t("crit", critText) : ""}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
-  out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id);
+  const hurt = t("dmg", `${dmg} damage`);
+  out.to(target.id, `${knows !== "who" ? hitUnseen(state, target, knows, hurt, w, item) : `${aName} ${theyV} you${withW} for ${hurt}!`}${critText ? t("crit", critText) : ""}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
+  out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id, ...besides);
+  if (besides.length) out.to(besides, seenFromBeside(state, tName, true, w, item));
   out.event({
     type: "attack", at: now, actor: attacker.id, target: target.id,
     text: `${attacker.name} ${theyV} ${tName} for ${dmg}`, data: { dmg, weapon: item?.template, style, type: dtype },

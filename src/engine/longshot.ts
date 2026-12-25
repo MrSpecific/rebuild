@@ -265,10 +265,15 @@ export function takeShot(s: AreaState, shot: Shot, now: number, realNow: number,
 
   const towards = OPPOSITE[shot.dir];
   const where = towards === "up" ? "above" : `the ${towards}`;
+  // Only for those who saw where it came from. The rest hear a gun, or nothing at all until it lands.
   const incoming = around("warn", `${loud ? "A shot cracks" : "Something whips in"} from ${where}${shot.height >= 1 && towards !== "up" ? ", from high up" : ""}.`);
+  const lost = witnesses.filter((e) => e.player && !saw.includes(e.id)).map((e) => e.id);
   const fight = attack(s, me, target, now, { afar: { bonus: aimBonus(shot), seen, surprise }, subdue: shot.subdue, style: "shoot" });
   const fired = rounds() < had;
-  if (fired) out.room(incoming, me.id);
+  if (fired) {
+    out.room(incoming, me.id, ...lost);
+    if (loud && lost.length) out.to(lost, around("warn", "A gun goes off somewhere, and the echo comes back from every side at once."));
+  }
   out.merge(fight);
   if (fired) { (target.attrs ??= {}).shotAt = now; settle(out); }
 
@@ -284,7 +289,13 @@ export function takeShot(s: AreaState, shot: Shot, now: number, realNow: number,
   // And they're gone again, with what they saw of it.
   const lines = out.messages.filter((m) => (m.to === "room" ? !m.except?.includes(me.id) : m.to.includes(me.id))).map((m) => m.text);
   // A gun that jammed over there says nothing over here.
-  out.messages = !fired ? [] : out.messages.flatMap((m) => (m.to === "room" ? [m] : m.to.some((id) => id !== me.id) ? [{ ...m, to: m.to.filter((id) => id !== me.id) }] : []));
+  // Players who missed where it came from don't pick up a name from what anybody else does about it.
+  const named = new RegExp(`(?<![\\w'-])${trueName.replace(/[^\w ]/g, "\\$&")}(?![\\w-])`, "g");
+  const masked = (m: (typeof out.messages)[number]) => {
+    const to = lost.filter((id) => m.to === "room" && !m.except?.includes(id));
+    return to.length && m.text.search(named) >= 0 ? [{ ...m, except: [...(m.except ?? []), ...to] }, { to, text: m.text.replace(named, (_x, at: number) => (at ? "somebody" : "Somebody")) }] : [m];
+  };
+  out.messages = !fired ? [] : out.messages.flatMap((m) => (m.to === "room" ? masked(m) : m.to.some((id) => id !== me.id) ? [{ ...m, to: m.to.filter((id) => id !== me.id) }] : []));
   delete s.threatFrom;
   const after = s.tree(me.id).map((e) => structuredClone(e));
   for (const e of after) { s.entities.delete(e.id); s.dirty.delete(e.id); s.removed.delete(e.id); }

@@ -33,7 +33,7 @@ import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { endTrip, keepsWalking } from "./trips";
-import { noteSneakEnds, sneaking, stopSneaking } from "./stealth";
+import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { chaseArrives, chasing, noneThere, onTheWay, shotLanded, takeShot, type Landed, type LongshotRequest, type Shot } from "./longshot";
@@ -82,7 +82,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
     const p = ev.type === "knockout" ? state.get(ev.target) : undefined;
     const by = state.get(ev.actor);
     if (p?.player) {
-      jot(p, { at: ev.at, kind: "self", text: by && by !== p ? `Knocked out by ${by.player ? by.name : commonName(by)}` : "Knocked out", area: state.area.id });
+      jot(p, { at: ev.at, kind: "self", text: by && by !== p ? `Knocked out by ${!canSee(state, p, by, state.now) ? "somebody you never saw" : by.player ? by.name : commonName(by)}` : "Knocked out", area: state.area.id });
       state.touch(p);
     }
   }
