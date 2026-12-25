@@ -109,15 +109,17 @@ describe("a shared day and night cycle", () => {
 });
 
 describe("item knowledge and non-destructive inspection", () => {
-  it.each(["what is cetirizine?", "whatis cetirizine", "inspect cetirizine", "what is a blister pack of cetirizine?"])("answers '%s' without needing the item or changing anything", (command) => {
+  it.each(["what is cetirizine?", "whatis cetirizine", "inspect cetirizine", "what is a blister pack of cetirizine?"])("answers '%s' without needing the item or changing items and vitals", (command) => {
     const { s, a, run } = setup();
-    const before = JSON.stringify([...s.entities.values()]);
+    // Inspection records quiet activity, but must not change inventory, vitals, or other world state.
+    const snapshot = () => JSON.stringify([...s.entities.values()], (key, value) => key === "quietAt" ? undefined : value);
+    const before = snapshot();
     const out = run(command);
     expect(text(out)).toContain("allergy relief");
     expect(text(out)).toContain("use cetirizine");
     expect(text(out)).toContain("4 game servings");
     expect(out.host).toHaveLength(0); expect(out.events).toHaveLength(0);
-    expect(JSON.stringify([...s.entities.values()])).toBe(before);
+    expect(snapshot()).toBe(before);
     expect(s.countOf(a.id, "cetirizine")).toBe(0);
   });
 

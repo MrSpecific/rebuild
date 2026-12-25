@@ -4483,6 +4483,7 @@ const QUIET_HANDLERS = new Set([
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
   "group", "psay", "friend", "followers", "read", "rest", "wake", "stop",
+  "open", "close", "eat", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);

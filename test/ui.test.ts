@@ -12,7 +12,7 @@ import { ZONES, getArea, neighbourNames } from "../src/world/world";
 const T0 = 1_008 * HOUR + 9 * HOUR;
 
 describe("panels", () => {
-  it.each(["rest", "sleep"])("shows HP and energy recovery during %s, then stops at full or on waking", (mode) => {
+  it.each(["rest", "sleep"])("shows HP and energy recovery during %s, then slows on waking and stops at full", (mode) => {
     const s = new AreaState(getArea("camp_bunker")!, withConfig());
     initArea(s, T0);
     const p = newPlayer(s, "Ana", T0); login(s, p.id, T0);
@@ -23,7 +23,7 @@ describe("panels", () => {
     expect(p.stats!.hp).toBeGreaterThan(10);
     expect(p.needs.energy).toBeGreaterThan(25);
     handle(s, p.id, "wake", { now: T0 + HOUR / 4, realNow: T0 + HOUR / 4 });
-    expect(panelView(s, p, T0 + HOUR / 4).recovering).toEqual([]);
+    expect(panelView(s, p, T0 + HOUR / 4).recovering).toEqual(["energy"]);
     p.conditions = { resting: mode as "rest" | "sleep" };
     p.stats!.hp = p.stats!.maxHp; p.needs.energy = 100;
     expect(panelView(s, p, T0 + HOUR / 4).recovering).toEqual([]);

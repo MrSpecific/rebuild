@@ -327,7 +327,15 @@ the configurable well-fed threshold) has a 40% chance of costing energy instead:
 at least 5, or half that food's energy benefit rounded up. Drinks are exempt;
 the meal that brings a hungry player to full is not penalized.
 
-While resting or sleeping, HP and energy bars shimmer and show “↑ recovering”
+Energy also returns while you manage inventory, browse shops, read, wait, or have
+conversations, including numbered replies. Quiet activities recover 30 energy per
+game hour by default, measured by elapsed time rather than clicks. After eight game
+minutes without commands, the existing idle recovery applies too. Movement, work,
+and searching interrupt quiet recovery; active combat and careful searches block
+it. Resting and sleeping remain faster. Quiet activity does not reduce hunger and
+thirst the way being idle or logged out does.
+
+While recovering, HP and energy bars shimmer and show “↑ recovering”
 when their net recovery rate is positive. Full stats and blocked healing stop
 the indication. Reduced-motion settings retain the label and outline without
 animation.
