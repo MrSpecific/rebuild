@@ -1,3 +1,4 @@
+import { weaponDamage } from "./ballistics";
 import { cancelCompression, compressWound } from "./bleeding";
 import { needsUrination, recordExtraDrink, urinate, URINATION_REMINDER } from "./urination";
 import { recordActivity } from "./idle";
@@ -986,7 +987,7 @@ const look: Handler = (s, me, args, ctx) => {
     const w = { ...TEMPLATES[t.template ?? ""]?.weapon, ...t.weapon };
     const tr = weaponTraits(w, t);
     if (tr.magazine && w.ammo) lines.push(`Magazine: ${loadedIn(s, me, t, w)}/${tr.magazine} ready.`);
-    lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ", one-handed"}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
+    lines.push(`Weapon: ${weaponDamage(w)} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ", one-handed"}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
     if (w.ammo) lines.push(ammunitionLine(s, me, w.ammo));
     const kept = upkeepLine(t);
     if (kept) lines.push(kept);

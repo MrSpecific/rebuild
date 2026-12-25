@@ -754,3 +754,18 @@ Existing herbs, antidotes and clearing draughts cure it; bandaging alone does
 not. Inspect suspect food and water for their risks. Rattlesnakes have a limited
 population near the water tower and a long respawn interval. Offline protection
 continues to use the existing `needs.pauseWhileOffline` setting.
+
+Firearms use ammunition-specific game damage and wound values. At common
+quality, an ordinary 9mm pistol averages 13 damage before armor (previously 7),
+pump shotguns average 19.5–20, and the .308 hunting rifle averages 22. Rimfire
+weapons gain a smaller boost. Firearm hits bypass some ordinary armor, while
+ballistic resistance still absorbs damage and reduces the chance of bleeding.
+Gunshot bleeding is more likely and usually faster than cuts; a heavier wound
+can worsen existing bleeding, including when a player is knocked unconscious.
+Bandages, compression and natural clotting still work normally. These are game
+balance values rather than estimates of real firearm performance.
+
+The same calculations drive combat, inspection, comparisons and item rankings,
+including saved, graded and modified guns. Ammunition use, scarcity, reloading,
+cover, accuracy and range rules are unchanged. Bows, slings, thrown objects and
+striking with an empty gun do not receive the firearm bonuses.

@@ -1,4 +1,5 @@
-import { cancelCompression } from "./bleeding";
+import { firearmBalance, weaponDamage } from "./ballistics";
+import { advanceBleeding, cancelCompression } from "./bleeding";
 // Tabletop-style combat: d20 + modifiers against defense, dice for damage,
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
@@ -197,7 +198,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     }
   }
   // Striking with a firearm does not deal its ammunition's damage.
-  let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : (w.ranged && style === "stab" && meleeOf(item)) || w.damage;
+  let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : (w.ranged && style === "stab" && meleeOf(item)) || (style === "shoot" ? weaponDamage(w) : w.damage);
   let ranged = style === "shoot" || style === "throw";
 
   const traits = weaponTraits(w, item);
@@ -226,6 +227,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       style = "bash";
     }
   }
+  const firearm = shotFired && style === "shoot" ? firearmBalance(w) : undefined;
   const dtype: DamageType = style === "throw" ? (opts.thrown?.attrs?.blade ? "pierce" : "blunt") : STYLE_TYPE[style];
   const sm = cc.styles[style] ?? { accuracy: 0, armorPen: 0, bleedChance: 0, stunChance: 0 };
 
@@ -331,7 +333,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (crit) dmg += roll(state.rng, dmgExpr);
   if (!ranged && item && !natural) dmg += upkeepDamage(item);
   const resist = tArmor.resist[dtype] ?? 0;
-  let soak = Math.max(0, tArmor.soak + resist - sm.armorPen);
+  const unarmoredDamage = Math.max(1, dmg);
+  let soak = firearm ? Math.max(0, Math.max(0, tArmor.soak - firearm.armorPen) + resist)
+    : Math.max(0, tArmor.soak + resist - sm.armorPen);
   if (dtype === "slash" && !tArmor.armor) dmg += cc.slashVsUnarmored;
   let blocked = false;
   if (melee && !helpless && tArmor.blocker && state.rng.next() < cc.blockChance) {
@@ -362,7 +366,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   // Spikes, weights and poison do their work where the weapon lands.
   const fitted = (what: "bleed" | "stun" | "poison") => (style === "throw" || (style === "shoot") !== !!w.ranged ? 0 : modSum(item, what));
-  const bleedChance = sm.bleedChance + fitted("bleed"), modStun = fitted("stun"), poison = Math.min(1, fitted("poison") + (w.poisonChance ?? 0));
+  const bleedChance = (firearm ? firearm.bleedChance * Math.min(1, dmg / unarmoredDamage) : sm.bleedChance) + fitted("bleed"), modStun = fitted("stun"), poison = Math.min(1, fitted("poison") + (w.poisonChance ?? 0));
   if (item && !natural) spendMods(state, attacker, item, out);
   if (soak > 0) for (const piece of tArmor.pieces) {
     if ((piece.armor?.soak ?? 0) + (piece.armor?.resist?.[dtype] ?? 0) > 0 || (blocked && piece.id === tArmor.blocker?.id)) wear(state, target, piece, out);
@@ -370,18 +374,30 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   if (poison > 0 && (ts.hp > 0 || target.kind === "player" || opts.subdue) && state.rng.next() < poison) addStatus(state, target, "poisoned", now, out);
 
+  // A gunshot can leave a serious wound even when the impact knocks a player out.
+  const canBleed = ts.hp > 0 || (!!firearm && (target.kind === "player" || opts.subdue));
+  if (canBleed && bleedChance > 0 && state.rng.next() < bleedChance) {
+    const rate = firearm?.bleedPerMinute ?? cc.bleedPerMinute;
+    advanceBleeding(state, target, target.updatedAt, now, out);
+    const wound = target.conditions?.bleeding;
+    if (!wound) {
+      target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: rate } };
+      out.to(target.id, t("bad", firearm ? "The shot leaves you bleeding! Use a bandage or 'compress' to hold pressure." : "You're bleeding! Use a bandage or 'compress' to hold pressure."));
+      out.room(`${capitalize(tName)} is bleeding.`, target.id);
+    } else if (firearm && rate > wound.perMinute) {
+      wound.perMinute = rate;
+      wound.until = Math.max(wound.until, now + cc.bleedMinutes * MINUTE);
+      out.to(target.id, t("bad", "The gunshot worsens your bleeding. You need to tend the wound."));
+    }
+    state.touch(target);
+  }
+
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
     else out.merge(kill(state, target, now, attacker));
     return finish();
   }
 
-  // Lingering effects.
-  if (bleedChance > 0 && state.rng.next() < bleedChance && !target.conditions?.bleeding) {
-    target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: cc.bleedPerMinute } };
-    out.to(target.id, t("bad", "You're bleeding! Use a bandage or 'compress' to hold pressure."));
-    out.room(`${capitalize(tName)} is bleeding.`, target.id);
-  }
   const stunChance = sm.stunChance + modStun + (crit && dtype === "blunt" ? 1 : 0);
   if (stunChance > 0 && state.rng.next() < stunChance) {
     const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);

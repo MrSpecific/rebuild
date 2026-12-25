@@ -37,7 +37,7 @@ export const GEAR = {
   barrelHolds: 12, barrelPerHour: 1.5,
   /** One quiet stretch only counts for so much rain: the weather an hour ago isn't known. */
   maxRainHours: 12,
-  murkySickChance: 0.3, boilsAtOnce: 4,
+  murkySickChance: 0.3, murkyPoisonChance: 0.15, boilsAtOnce: 4,
   /** Game hours for a crop to ripen; watered soil counts double, for this long. */
   growHours: 60, wateredHours: 12, harvest: 3, tendedBonus: 2, seedBackChance: 0.75,
   /** After this long ripe, whoever planted it isn't coming back. */
@@ -111,7 +111,7 @@ export function setCanteen(s: AreaState, c: Entity, drinks: number, raw: boolean
   c.item!.weight = Math.round((p.emptyWeight + (full.item!.weight - p.emptyWeight) * p.remaining / p.total) * 1000) / 1000;
   c.name = raw ? `${full.name} of cloudy water` : full.name;
   const attrs = (c.attrs ??= {});
-  if (raw) attrs.effects = [{ status: "sick", chance: GEAR.murkySickChance }];
+  if (raw) attrs.effects = [{ status: "sick", chance: GEAR.murkySickChance }, { status: "poisoned", chance: GEAR.murkyPoisonChance }];
   else delete attrs.effects;
   s.touch(c);
 }

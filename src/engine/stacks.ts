@@ -1,5 +1,6 @@
 // Which things you carry count as the same thing, and the order a pack is laid out in.
 
+import { weaponDamage } from "./ballistics";
 import { modsOf } from "./gear-mods";
 import { itemHandling } from "./item-handling";
 import { TEMPLATES } from "./content";
@@ -43,7 +44,7 @@ export function copyNote(i: Entity): string {
 
 /** The more useful of a kind come first: the hardest hitting, the best protection, the most filling. */
 function worth(i: Entity): number {
-  if (i.weapon) return averageRoll(i.weapon.damage) + (i.weapon.ranged ? 100 : 0);
+  if (i.weapon) return averageRoll(weaponDamage(i.weapon)) + (i.weapon.ranged ? 100 : 0);
   if (i.armor) return i.armor.soak;
   if (i.container) return i.container.capacity;
   if (i.wearable) return -SLOTS.indexOf(i.wearable.slot);

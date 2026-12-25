@@ -11,11 +11,12 @@
  * defense against ranged attacks, but not against someone standing over you,
  * and you leave it when you charge or move.
  *
- * Guns hold a magazine (attrs.loaded on the item); reloading takes a turn.
+ * Guns track rounds fired since reloading (attrs.spent); reloading takes a turn.
  * Bows add the archer's strength and arrows can often be picked up again.
  * A light weapon in the off hand gives an extra, weaker strike.
  */
 import { atHand, gearHolding, shieldOf } from "./carry";
+import { firearmBalance } from "./ballistics";
 import { MINUTE } from "./config";
 import { t as mk } from "./markup";
 import { isStunned, queueNext } from "./combat";
@@ -51,7 +52,9 @@ export function rangedKind(w: Weapon, item?: Entity): string | undefined {
 function kindOf(w: Weapon, item?: WeaponContext): Kind | undefined {
   if (!w.ranged) return undefined;
   const words = item ? [item.template ?? "", item.name, ...item.keywords].join(" ").toLowerCase() : "";
-  return (words && KINDS.find((k) => k.match.test(words))) || (w.ammo ? KINDS.find((k) => k.match.test(w.ammo!)) : undefined);
+  // Cartridge weapons cannot be bows or slings, even with names such as "bolt action".
+  const kinds = firearmBalance(w) ? KINDS.filter(k => k.magazine) : KINDS;
+  return (words && kinds.find((k) => k.match.test(words))) || (w.ammo ? kinds.find((k) => k.match.test(w.ammo!)) : undefined);
 }
 
 /** Everything tactics needs to know about a weapon, with defaults filled in. */

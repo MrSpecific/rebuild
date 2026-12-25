@@ -1,4 +1,5 @@
 /** Persistent item grades and the shared discovery curve. No loot is rerolled on pickup. */
+import { firearmBalance, weaponDamage } from "./ballistics";
 import type { GameConfig } from "./config";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
@@ -136,7 +137,7 @@ export function gradeDiscovery(s: AreaState, e: Entity, level: number, source: "
 export function itemRatings(e: Entity) {
   return {
     tier: e.quality?.tier ?? "common", rank: qualityRank(e),
-    damage: e.weapon ? averageRoll(e.weapon.damage) : 0,
+    damage: e.weapon ? averageRoll(weaponDamage(e.weapon)) : 0,
     protection: e.armor?.soak ?? 0,
     healing: e.attrs?.heals ? averageRoll(String(e.attrs.heals)) : e.food?.healing ?? 0,
     nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: consumableEnergy(e),
@@ -152,6 +153,8 @@ export function qualityDetails(e: Entity): string[] {
   const r = itemRatings(e);
   const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/${Object.keys(QUALITY).length}).`];
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
+  const firearm = e.weapon && firearmBalance(e.weapon);
+  if (firearm) lines.push(`Gunshot: bypasses ${firearm.armorPen} ordinary armor soak; ballistic protection still applies. ${Math.round(firearm.bleedChance * 100)}% bleeding chance before armor, losing ${firearm.bleedPerMinute} HP per game minute until treated or clotted.`);
   if (e.attrs?.heals) lines.push(`Healing: ${e.attrs.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
   if (r.energy) lines.push(`Energy: restores ${r.energy} per serving.`);

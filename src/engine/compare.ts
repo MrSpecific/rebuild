@@ -7,6 +7,7 @@
  * against the best you own. The numbers are the ones the engine rolls with, so grime, grades and
  * your own practice with that kind of weapon all count.
  */
+import { weaponDamage } from "./ballistics";
 import { qualityOf, type Capability } from "./capabilities";
 import { SLOT_NAMES } from "./carry";
 import { TEMPLATES } from "./content";
@@ -59,7 +60,7 @@ function weaponMeasure(s: AreaState, me: Entity, item: Entity): Measure {
   const traits = weaponTraits(w, item), cc = s.config.combat;
   const style = w.styles?.[0] ?? (w.ranged ? "shoot" : "bash");
   const str = mod(me.stats?.str ?? 10), agi = mod(me.stats?.agi ?? 10);
-  const damage = Math.max(1, averageRoll(w.damage) + upkeepDamage(item) + (!w.ranged ? str : traits.draw ? Math.max(0, str) : 0));
+  const damage = Math.max(1, averageRoll(weaponDamage(w)) + upkeepDamage(item) + (!w.ranged ? str : traits.draw ? Math.max(0, str) : 0));
   const accuracy = (w.accuracy ?? 0) + (cc.styles[style]?.accuracy ?? 0) + upkeepAccuracy(item)
     + skillBonus(s, me, !w.ranged ? "melee" : traits.draw ? "archery" : "marksmanship") + (w.ranged ? traits.profile.near ?? -4 : 0);
   const far = w.ranged ? traits.profile.far ?? -6 : 0;

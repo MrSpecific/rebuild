@@ -4,6 +4,7 @@ import { attack } from "../src/engine/combat";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { advance, handle, login, newPlayer } from "../src/engine/engine";
+import { setCanteen } from "../src/engine/gear-uses";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { findsOf } from "../src/engine/scavenge";
@@ -165,6 +166,29 @@ describe("poison sources and treatment", () => {
     const before = hp(p);
     advance(s, NOW + 30 * MINUTE);
     expect(hp(p)).toBeLessThan(before);
+  });
+
+  it("keeps the last contaminated canteen serving hazardous, while boiling clears the risk", () => {
+    const dirty = setup(); dirty.s.rng.next = () => 0;
+    const canteen = dirty.s.give(dirty.p, "canteen", NOW);
+    setCanteen(dirty.s, canteen, 1, true);
+    dirty.run(`drink #${canteen.id}`);
+    expect(hasStatus(dirty.p, "poisoned", NOW)).toBe(true);
+    expect(canteen.portions!.remaining).toBe(0);
+    expect(canteen.attrs!.effects).toBeUndefined();
+
+    const clean = setup(); clean.s.rng.next = () => 0;
+    const vessel = clean.s.give(clean.p, "canteen", NOW);
+    setCanteen(clean.s, vessel, 1, true);
+    clean.s.give(clean.p, "cooking_pot", NOW);
+    clean.s.give(clean.p, "murky_water", NOW);
+    clean.s.spawn("campfire", { area: clean.s.area.id }, NOW);
+    expect(text(clean.run("boil water"))).toContain("rolling boil");
+    clean.run(`drink #${vessel.id}`);
+    const bottle = clean.s.held(clean.p.id).find(e => e.template === "water_bottle")!;
+    clean.run(`drink #${bottle.id}`);
+    expect(hasStatus(clean.p, "poisoned", NOW)).toBe(false);
+    expect(hasStatus(clean.p, "sick", NOW)).toBe(false);
   });
 
   it("does not poison from clean water or sound food", () => {

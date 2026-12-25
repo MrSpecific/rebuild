@@ -225,7 +225,7 @@ export function statusMod(e: Entity, key: StatusMod, now: number): number {
   return n;
 }
 
-/** Something (poison) is stopping natural healing. */
+/** Active bleeding and effects such as poison stop passive healing. */
 export function healingStopped(e: Entity, now: number): boolean {
   return (e.conditions?.bleeding?.until ?? 0) > now || live(e, now).some(([, , d]) => d.stopsHealing);
 }

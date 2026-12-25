@@ -95,11 +95,17 @@ describe("cover", () => {
   it("makes ranged attacks miss more, and charging leaves it", () => {
     const shots = (covered: boolean) => {
       const { s, ana, foe, run } = setup("main_street", 11);
+      // Keep the accuracy-test subject conscious through all 200 shots.
+      ana.stats!.hp = ana.stats!.maxHp = 10_000;
       const raider = foe();
       wield(s, ana, "knife");
       if (covered) expect(run("take cover")).toMatch(/You duck behind the abandoned cars/);
       const shooter = foe("raider");
       const gun = wield(s, shooter, "pistol");
+      // Use the same hit rolls with and without cover, independent of wound/jam rolls.
+      let hitRoll = 0;
+      s.rng.die = sides => sides === 20 ? (hitRoll++ % 20) + 1 : Math.ceil(sides / 2);
+      s.rng.next = () => 0.99;
       let landed = 0;
       for (let i = 0; i < 200; i++) {
         gun.attrs = { ...gun.attrs, spent: 0 };

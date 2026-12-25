@@ -11,6 +11,7 @@
  * the engine allows one free step up (two with real crafting skill) and clamps
  * everything else.
  */
+import { weaponDamage } from "./ballistics";
 import { atHand } from "./carry";
 import { can, findWith, qualityOf, type Capability } from "./capabilities";
 import { makeBatch, offcuts, takeBit } from "./materials";
@@ -301,7 +302,7 @@ function applyStats(e: Entity, arch: Archetype, v: Record<string, number>, weigh
 /** "(1d6 bash, +1 to hit)", "(warmth 2)": what the thing does, in brief. */
 export function statLine(e: Entity): string[] {
   const bits: string[] = [];
-  if (e.weapon) bits.push(`${e.weapon.damage} ${(e.weapon.styles ?? ["bash"]).join("/")}${e.weapon.accuracy ? `, ${e.weapon.accuracy > 0 ? "+" : ""}${e.weapon.accuracy} to hit` : ""}`);
+  if (e.weapon) bits.push(`${weaponDamage(e.weapon)} ${(e.weapon.styles ?? ["bash"]).join("/")}${e.weapon.accuracy ? `, ${e.weapon.accuracy > 0 ? "+" : ""}${e.weapon.accuracy} to hit` : ""}`);
   if (e.armor && (e.armor.soak || !e.wearable)) bits.push(`soaks ${e.armor.soak}`);
   if (e.armor?.kind === "hard") bits.push("blocks, off hand");
   if (e.attrs?.insulation) bits.push(`insulation ${e.attrs.insulation}`);

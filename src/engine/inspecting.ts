@@ -4,6 +4,7 @@
  * place has to offer. Nothing here changes anything. How much you can tell about a person depends
  * on your eye (Perception), and on whether they're a friend.
  */
+import { weaponDamage } from "./ballistics";
 import { CURRENCIES, priceText } from "./currencies";
 import { comparer } from "./compare";
 import { COOKING_RECIPES, RECIPES, TEMPLATES } from "./content";
@@ -27,7 +28,7 @@ const SHOWS = 2;
 
 function might(s: AreaState, e: Entity): number {
   const w = s.get(e.equipment?.weapon)?.weapon ?? e.npc?.attack;
-  return (e.stats?.hp ?? 1) * (3 + (w ? average(w.damage) : 2) + mod(e.stats?.str ?? 10) + skillPower(s, e, "melee") / 2);
+  return (e.stats?.hp ?? 1) * (3 + (w ? average(weaponDamage(w)) : 2) + mod(e.stats?.str ?? 10) + skillPower(s, e, "melee") / 2);
 }
 
 export function sizeUp(s: AreaState, me: Entity, t: Entity, now: number): string[] {
