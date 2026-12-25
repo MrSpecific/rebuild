@@ -4,6 +4,7 @@ import { attitudeOf } from "./relationships";
 import { voiceInDark } from "./light";
 import { canSee } from "./stealth";
 import { repeatApplicable } from "./commands";
+import { recoveryActions } from "./recovery-actions";
 import { capitalize, isAlive, isAwake, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
@@ -17,6 +18,8 @@ export function combatTargets(s: AreaState, me: Entity, now: number): Entity[] {
 export interface ActionView {
   area: string;
   canAct: boolean;
+  /** Replaces normal quick actions while asleep, downed or otherwise unable to act. */
+  recovery?: { label: string; cmd: string }[];
   selected?: string;
   targets: { id: string; name: string; hp: number; maxHp: number; hostile: boolean; friendly?: boolean }[];
   repeat?: { line: string; label: string; combat: boolean; available: boolean; target?: string };
@@ -33,7 +36,8 @@ export function rememberRecent(s: AreaState, me: Entity): void {
 }
 
 export function actionView(s: AreaState, me: Entity, now: number): ActionView {
-  const targets = combatTargets(s, me, now).map((e) => ({
+  const recovery = recoveryActions(me, now);
+  const targets = (recovery ? [] : combatTargets(s, me, now)).map((e) => ({
     id: e.id, name: voiceInDark(s, me, e, now) ?? shortName(s, me, e, now), hp: Math.max(0, Math.round(e.stats!.hp)), maxHp: e.stats!.maxHp,
     hostile: e.attrs?.target === me.id || (e.npc ? attitudeOf(e, me) === "hostile" : !!me.player?.recentAttackers?.some(a => a.id === e.id && a.area === s.area.id)),
     friendly: !!e.npc && e.attrs?.target !== me.id && (attitudeOf(e, me) === "friendly"
@@ -42,18 +46,18 @@ export function actionView(s: AreaState, me: Entity, now: number): ActionView {
   })).sort((a, b) => Number(b.hostile) - Number(a.hostile));
   const selected = me.player?.combatTarget;
   const repeat = me.player?.repeatAction;
-  const canAct = isAlive(me) && isAwake(me, now) && !me.conditions?.bound;
+  const canAct = recovery === undefined;
   const label = (a: { label: string; target?: string }) => {
     const t = s.get(a.target);
     return t ? a.label.replace(t.name, () => shortName(s, me, t, now)) : a.label;
   };
   return {
-    area: s.area.id, canAct, targets,
-    selected: selected?.area === s.area.id ? selected.id : undefined,
-    repeat: repeat?.area === s.area.id ? { line: repeat.line, label: label(repeat), combat: !!repeat.target, target: repeat.target,
+    area: s.area.id, canAct, recovery, targets,
+    selected: canAct && selected?.area === s.area.id ? selected.id : undefined,
+    repeat: canAct && repeat?.area === s.area.id ? { line: repeat.line, label: label(repeat), combat: !!repeat.target, target: repeat.target,
       available: canAct && repeatApplicable(s, me, repeat, now) } : undefined,
     recent: (me.player?.recentActions ?? (repeat ? [repeat] : []))
-      .filter(a => repeatApplicable(s, me, a, now))
+      .filter(a => canAct && repeatApplicable(s, me, a, now))
       .map(a => ({ line: a.line, label: label(a), combat: !!a.target, target: a.target, available: true })),
   };
 }

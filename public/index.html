@@ -1314,8 +1314,8 @@
   function renderActions() {
     const c = actionControls;
     if (!c) return;
-    $("actions").classList.toggle("hidden", !c.area);
-    $("actionsToggle").classList.toggle("hidden", !c.area);
+    $("actions").classList.toggle("hidden", !c.area || c.recovery !== undefined);
+    $("actionsToggle").classList.toggle("hidden", !c.area || c.recovery !== undefined);
     const drawer = $("combatDrawer"), showCombat = c.combatVisible();
     if (!showCombat && drawer.contains(document.activeElement)) document.activeElement.blur();
     drawer.classList.toggle("open", showCombat);
@@ -1573,9 +1573,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight) {
+  function drawQuick(exits = [], fight, recovery) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves]);
+    const key = JSON.stringify([exits, moves, recovery]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1591,6 +1591,11 @@
       bar.appendChild(b);
       return b;
     };
+    if (Array.isArray(recovery)) {
+      for (const { label, cmd } of recovery) add(label, cmd);
+      bar.scrollLeft = 0;
+      return;
+    }
     for (const [label, cmd] of moves) add(label, cmd, null, "move");
     if (moves.length) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); bar.scrollLeft = 0; }
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
@@ -1701,7 +1706,7 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

@@ -154,6 +154,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     .filter((m) => m.amount > 0 || m.id === "usd")
     .map((m) => ({ ...m, text: fmt(m.id, m.amount) }));
   const eq = me.equipment ?? {};
+  const canHandleItems = isAlive(me) && isAwake(me, now) && me.conditions?.resting !== "sleep" && !me.conditions?.bound;
   const rows: InvItem[] = [], against = comparer(s, me);
   for (const i of packOrder(carried)) {
     const bag = bags.find(b => b.id === i.loc.in), handling = itemHandling(i);
@@ -163,7 +164,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       : Object.entries(eq.gear ?? {}).find(([, id]) => id === i.id)?.[0];
     const key = `#${i.id}`, count = i.item?.qty ?? 1;
     const atHand = accessible.has(i.id);
-    const destinations = !worn && !wielded && atHand ? bags.filter(b => b.id !== i.id && b.id !== bag?.id && !b.container!.closed
+    const destinations = canHandleItems && !worn && !wielded && atHand ? bags.filter(b => b.id !== i.id && b.id !== bag?.id && !b.container!.closed
       && !gearRefuses(b, i) && (!b.container!.group || b.container!.group === me.player?.group)
       && s.carried(b.id) + (i.item?.weight ?? 0) * count + s.carried(i.id) <= b.container!.capacity)
       .map(b => ({ label: bagLabel(b), cmd: `put ${key} in #${b.id}` })) : [];
@@ -188,7 +189,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
         ...[...capsOf(i)].filter((c) => c !== "material" && c !== "currency").map((c) => CAPABILITIES[c].label.replace(/^(a|an|some|something) (to )?/, "")),
       ],
       wear: wearText(i) || undefined,
-      actions: [
+      actions: !canHandleItems ? [{ label: "Inspect", cmd: `inspect ${key}` }] : [
         ...(atHand ? actionsFor(i, key, wielded, worn, !bag && !worn && !wielded && !!gearFor(s, me, i)) : []),
         ...(bag ? [{ label: bag.container!.closed ? "Open bag" : "Retrieve", cmd: bag.container!.closed ? `open #${bag.id}` : `get ${key} from #${bag.id}` }] : []),
       ],

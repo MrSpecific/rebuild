@@ -10,6 +10,7 @@ export class ActionControls {
     this.chosen = false;
     this.serverSelection = undefined;
     this.canAct = false;
+    this.recovery = undefined;
     this.readyAt = 0;
     this.readyWhy = "";
     this.repeat = undefined;
@@ -37,6 +38,7 @@ export class ActionControls {
       if (hostile) { this.selected = hostile.id; this.chosen = true; }
     }
     this.canAct = view.canAct;
+    this.recovery = view.recovery;
     this.readyAt = now + Math.max(0, readyMs);
     this.readyWhy = why;
     const changed = view.repeat && view.repeat.line !== this.repeat?.line;
@@ -64,7 +66,7 @@ export class ActionControls {
     return target;
   }
   combatVisible() {
-    return this.targets.some(t => !t.friendly || t.id === this.selected);
+    return this.recovery === undefined && this.targets.some(t => !t.friendly || t.id === this.selected);
   }
   remaining(now = Date.now()) { return Math.max(0, this.readyAt - now); }
   blocked(combat, now = Date.now()) {
