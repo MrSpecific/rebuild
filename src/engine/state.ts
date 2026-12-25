@@ -36,6 +36,10 @@ export class AreaState {
   readonly dirty = new Set<EntityId>();
   readonly removed = new Set<EntityId>();
   weather?: WeatherReport;
+  /** Hourly weather supplied by the host in game time; refreshed after loading. */
+  rainHistory?: { start: number; step: number; wet: boolean[] };
+  /** Shared, persistent work on the finite supply of standing dead timber. */
+  timber = { felled: 0, cuts: 0 };
   /** What the weather has left lying: snow, puddles, floods (ground.ts). Worked out by the host along with the weather, never saved. */
   ground?: import("./ground").Ground;
   /** Current game time, supplied by the host/engine, never wall-clock time. */
@@ -107,6 +111,7 @@ export class AreaState {
   initialized = false;
 
   meta(): {
+    timber?: AreaState["timber"];
     wildlifeSigns?: WildlifeSign[];
     traces?: Record<string, Trace>;
     interactionClock?: Record<string, number>;
@@ -117,6 +122,7 @@ export class AreaState {
     gmPending?: GmPending[]; efforts?: Record<string, Effort>; lastOccupiedAt?: number;
   } {
     return {
+      timber: this.timber,
       wildlifeSigns: this.wildlifeSigns,
       traces: this.traces,
       interactionClock: this.interactionClock,
@@ -130,6 +136,7 @@ export class AreaState {
 
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
     if (!m) return;
+    this.timber = m.timber ?? { felled: 0, cuts: 0 };
     this.wildlifeSigns = (m.wildlifeSigns ?? []).slice(-24);
     this.traces = m.traces ?? {};
     this.dayPhase = m.dayPhase;

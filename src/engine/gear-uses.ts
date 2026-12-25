@@ -10,6 +10,9 @@
  * - Trouble: smoke hides your party, firecrackers scatter animals, pepper spray stops one attacker,
  *   a flare lights the dark and lights other things.
  */
+import { CATCHMENTS, catchmentsHere, catchmentWords, isCatchment, rainHours } from "./rain-catchments";
+import { woodcutting } from "./woodcutting";
+import { recordExtraDrink } from "./urination";
 import { canLookOut, hasGlass, heightOf, lookAbroad } from "./vantage";
 import { affordanceTools, type Hooks } from "./affordances";
 import { dismantle, placeStructure } from "./building";
@@ -58,6 +61,8 @@ type Attempt = (t: Try) => Out | undefined;
 
 export function useGear(s: AreaState, me: Entity, line: string, now: number, realNow: number, hooks: Hooks): Out | undefined {
   const t: Try = { s, me, now, realNow, hooks, line: line.trim().toLowerCase().replace(/[.!?]+$/, "") };
+  const timber = woodcutting(s, me, t.line, now, hooks);
+  if (timber) return timber;
   for (const attempt of [bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
     const out = attempt(t);
     if (out) return out;
@@ -119,7 +124,7 @@ export function setCanteen(s: AreaState, c: Entity, drinks: number, raw: boolean
 const isRaw = (c: Entity) => portionCount(c) > 0 && !!c.attrs?.effects;
 
 function barrelWith(s: AreaState): Entity | undefined {
-  return placed(s, "rain_barrel").find((b) => Number(b.attrs?.water ?? 0) >= 1);
+  return catchmentsHere(s).find((b) => Number(b.attrs?.water ?? 0) >= 1);
 }
 function drawFrom(s: AreaState, barrel: Entity, n: number): number {
   const got = Math.min(n, Math.floor(Number(barrel.attrs?.water ?? 0)));
@@ -142,9 +147,9 @@ function bottleUse(t: Try): Out | undefined {
   if (portionCount(bottle)) return say(t, "That bottle is full already. Drink its contents before refilling it.");
   const sourceKey = pour ? pour[1] : fill![2];
   if (pour && !sourceKey) return say(t, "Bottle which drink? Try 'bottle brewed coffee' or 'fill bottle with brewed tea'.");
-  const available = [...held(t), ...t.s.here().filter(e => e.kind === "item" && (!e.fixed || e.template === "rain_barrel"))].filter(e => e.id !== bottle.id);
+  const available = [...held(t), ...t.s.here().filter(e => e.kind === "item" && (!e.fixed || isCatchment(e)))].filter(e => e.id !== bottle.id);
   const source = sourceKey ? t.s.find(article(sourceKey), available) : undefined;
-  if (source && source.template !== "rain_barrel") {
+  if (source && !isCatchment(source)) {
     if (!source.food || source.medicine || !(source.food.drink || !source.food.nutrition) || !portionCount(source))
       return say(t, "That doesn't contain a drink you can bottle. Nothing used.");
     const name = source.name;
@@ -154,9 +159,8 @@ function bottleUse(t: Try): Out | undefined {
     return did(t, say(t, `You pour one serving from ${name} into the plastic bottle and cap it for later.`), "bottled a drink", bottle);
   }
   if (pour) return say(t, "You don't have that drink here to bottle. Nothing used.");
-  const wantsBarrel = !sourceKey || /^(?:the |a |rain )*barrel$/.test(sourceKey) || source?.template === "rain_barrel";
-  const barrel = wantsBarrel ? (source?.template === "rain_barrel" ? source : barrelWith(t.s)) : undefined;
-  if (barrel && Number(barrel.attrs?.water ?? 0) < 1) return say(t, "The rain barrel is dry. Nothing filled.");
+  const barrel = source && isCatchment(source) ? source : !sourceKey ? barrelWith(t.s) : undefined;
+  if (barrel && Number(barrel.attrs?.water ?? 0) < 1) return say(t, "That rain catchment is dry. Nothing filled.");
   const water = barrel ? "clean" : affordanceTools.waterHere(t.s, sourceKey)
     ?? ((!sourceKey || sourceKey === "water") && t.s.area.tags?.includes("water") ? "raw" : undefined);
   if (!water) return say(t, sourceKey ? "There's no water or drink by that name here. Nothing filled." : "There's no water here to fill the bottle. You can also fill it with a drink you're carrying.");
@@ -171,19 +175,21 @@ function fillCanteen(t: Try): Out | undefined {
   const m = /^(?:re)?fill\s+(.+?)(?:\s+up)?(?:\s+(?:from|at|in|with|out of)\s+(.+))?$/.exec(t.line);
   if (!m) return undefined;
   const c = named(t, m[1]!, ["canteen"]);
-  const barrel = barrelWith(t.s);
+  const sourceKey = m[2] ? article(m[2]) : undefined;
+  const barrel = sourceKey ? t.s.find(sourceKey, catchmentsHere(t.s)) : barrelWith(t.s);
   if (!c) return undefined;
   const no = busy(t);
   if (no) return no;
   const room = c.portions!.total - portionCount(c);
   if (!room) return say(t, "It's full already.");
-  if (barrel && !(m[2] && !/barrel/.test(m[2]))) {
+  if (barrel) {
+    if (Number(barrel.attrs?.water ?? 0) < 1) return say(t, "That rain catchment is dry. Nothing filled.");
     const raw = isRaw(c);
     setCanteen(t.s, c, portionCount(c) + drawFrom(t.s, barrel, room), raw);
-    return did(t, say(t, "You hold the canteen under the spigot. Rainwater, cold and clear."), "filled a canteen from a rain barrel", c);
+    return did(t, say(t, "You fill the canteen from the collected rainwater."), "filled a canteen from collected rainwater", c);
   }
-  const water = affordanceTools.waterHere(t.s) ?? (t.s.area.tags?.includes("water") ? "raw" : undefined);
-  if (!water) return say(t, placed(t.s, "rain_barrel").length ? "The barrel's dry. A dead moth, and a tide line where the water used to be." : "There's no water here.");
+  const water = affordanceTools.waterHere(t.s, sourceKey) ?? ((!sourceKey || sourceKey === "water") && t.s.area.tags?.includes("water") ? "raw" : undefined);
+  if (!water) return say(t, sourceKey ? "There is no water source by that name here. Nothing filled." : catchmentsHere(t.s).length ? "The rain catchments are dry. Wait for rain or find another water source." : "There's no water here.");
   setCanteen(t.s, c, c.portions!.total, water === "raw" || isRaw(c));
   const out = say(t, water === "raw" ? "You push the canteen under and watch the bubbles. What goes in is the colour of weak tea." : "You fill the canteen to the neck. Clear as anything.");
   out.room(`${t.me.name} fills a canteen.`, t.me.id);
@@ -191,17 +197,22 @@ function fillCanteen(t: Try): Out | undefined {
 }
 
 function drinkBarrel(t: Try): Out | undefined {
-  if (!/^(?:drink|sip)\s+(?:water\s+)?(?:(?:from|at|out of)\s+)?(?:the |a )?(?:rain ?)?barrel$/.test(t.line) || !placed(t.s, "rain_barrel").length) return undefined;
+  const m = /^(?:drink|sip)\s+(?:water\s+)?(?:(?:from|at|out of)\s+)?(.+)$/.exec(t.line);
+  if (!m) return undefined;
+  const key = article(m[1]!);
+  const barrel = t.s.find(key, catchmentsHere(t.s));
+  if (!barrel && !catchmentWords.test(key)) return undefined;
   const no = busy(t);
   if (no) return no;
-  const barrel = barrelWith(t.s);
-  if (!barrel) return say(t, "Dry. You tip it, hopefully. Still dry.");
-  if ((t.me.needs?.thirst ?? 0) < 3) return say(t, "You're not thirsty.");
+  if (!barrel) return affordanceTools.waterHere(t.s, key) ? undefined : say(t, "There is no rain catchment by that name here.");
+  if (Number(barrel.attrs?.water ?? 0) < 1) return say(t, "There's not enough water collected for a drink yet.");
   drawFrom(t.s, barrel, 1);
-  t.me.needs!.thirst = Math.max(0, t.me.needs!.thirst - 40);
+  const before = t.me.needs?.thirst ?? 0;
+  if (t.me.needs) t.me.needs.thirst = Math.max(0, before - 40);
+  recordExtraDrink(t.s, t.me, before, t.now);
   t.s.touch(t.me);
-  const out = say(t, "You cup your hands under the spigot. It tastes of roof and sky.").room(`${t.me.name} drinks from the rain barrel.`, t.me.id);
-  return out.event({ type: "drink", at: t.now, actor: t.me.id, text: `${t.me.name} drank from a rain barrel` });
+  const out = say(t, "You scoop up a drink of the collected rainwater.").room(`${t.me.name} drinks from ${barrel.name}.`, t.me.id);
+  return out.event({ type: "drink", at: t.now, actor: t.me.id, text: `${t.me.name} drank collected rainwater` });
 }
 
 function purify(t: Try): Out | undefined {
@@ -634,12 +645,13 @@ function play(t: Try): Out | undefined {
 export function advanceGear(s: AreaState, now: number, out: Out): void {
   const raining = !roofed(s) && !!s.weather && WET.has(s.weather.condition);
   for (const e of [...s.entities.values()]) {
-    if (e.template === "rain_barrel") {
+    if (isCatchment(e)) {
       const a = (e.attrs ??= {});
       const hours = (now - Number(a.filledAt ?? now)) / HOUR;
       if (a.filledAt !== undefined && hours < 0.1) continue;
       a.filledAt = now;
-      if (raining) a.water = Math.min(GEAR.barrelHolds, Number(a.water ?? 0) + Math.min(hours, GEAR.maxRainHours) * GEAR.barrelPerHour);
+      const capacity = CATCHMENTS[e.template!]!;
+      if (e.loc.area === s.area.id) a.water = Math.min(capacity.holds, Number(a.water ?? 0) + rainHours(s, now - hours * HOUR, now) * capacity.perHour);
       s.touch(e);
     } else if (e.template === "planter" && cropIn(e)) growCrop(s, e, now, raining, out);
     else if (e.template === "camp_stove" && e.attrs?.fire) burnStove(s, e, now, out);
@@ -692,9 +704,9 @@ function catchFish(s: AreaState, trap: Entity, now: number, out: Out): void {
 /** How a placed thing reads in the room description, if it has something of its own to say. */
 export function gearNote(s: AreaState, e: Entity): string | undefined {
   const by = e.attrs?.by ? ` (${e.attrs.by}'s)` : "";
-  if (e.template === "rain_barrel") {
-    const f = Number(e.attrs?.water ?? 0) / GEAR.barrelHolds;
-    return `A rain barrel${by} stands here, ${f * GEAR.barrelHolds < 1 ? "dry" : f < 0.35 ? "with a little water in it" : f < 0.8 ? "about half full" : "nearly brimming"}.`;
+  if (isCatchment(e)) {
+    const water = Math.floor(Number(e.attrs?.water ?? 0));
+    return `${capitalize(e.name)}${by} stands here, ${water < 1 ? "dry" : `holding ${water} of ${CATCHMENTS[e.template!]!.holds} drinks of rainwater`}.`;
   }
   if (e.template === "planter") {
     const c = cropIn(e);
@@ -711,6 +723,7 @@ export function gearActions(i: Entity, key: string): { label: string; cmd: strin
   if (i.attrs?.plasticBottle && !portionCount(i)) return [{ label: "Fill", cmd: `fill ${key}` }];
   if (PLAYABLE_INSTRUMENTS[i.template ?? ""]) return [{ label: "Play", cmd: `play ${key}` }];
   switch (i.template) {
+    case "timber_log": return [{ label: "Split", cmd: `split ${key}` }, { label: "Saw", cmd: `saw ${key}` }];
     case "canteen": return portionCount(i) < i.portions!.total ? [{ label: "Fill", cmd: `fill ${key}` }] : [];
     case "tent": return [{ label: "Pitch", cmd: `pitch ${key}` }];
     case "camp_stove": return [{ label: "Light", cmd: `light ${key}` }];

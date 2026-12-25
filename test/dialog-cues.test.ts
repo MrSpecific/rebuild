@@ -26,8 +26,13 @@ describe("conversation branch cues", () => {
     expect(cues(start)).toEqual(["3 ways to respond"]);
     expect((p.attrs!.dialog as DialogState).choices).toHaveLength(4);
     const detail = personalConversation(s, p, npc, "personal:coffee:start:listen", NOW);
-    expect(cues(detail)).toEqual(["2 ways to respond"]);
-    const done = personalConversation(s, p, npc, "personal:coffee:detail:thanks", NOW);
+    expect(cues(detail)).toEqual(["4 ways to respond"]);
+    const shared = personalConversation(s, p, npc, "personal:coffee:detail:thanks", NOW);
+    expect(cues(shared)).toEqual(["2 ways to respond"]);
+    personalConversation(s, p, npc, "personal:coffee:shared:explore_cup", NOW);
+    personalConversation(s, p, npc, "personal:coffee:more_cup:leave", NOW);
+    personalConversation(s, p, npc, "personal:coffee:shared:explore_company", NOW);
+    const done = personalConversation(s, p, npc, "personal:coffee:more_company:leave", NOW);
     expect(cues(done)).toEqual([]);
     expect((p.attrs!.dialog as DialogState).choices).toHaveLength(1);
     expect(plain(text(start))).toContain("3 ways to respond");

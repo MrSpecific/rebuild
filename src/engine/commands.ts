@@ -1,3 +1,4 @@
+import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
 import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
 import { cancelCompression, compressWound } from "./bleeding";
@@ -268,6 +269,9 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   }
   const props = lit ? setOut(s) : [];
   if (props.length) lines.push(`Also here: ${props.map((x) => mk("thing", x)).join(", ")}.`);
+  if (lit && s.timber.cuts) lines.push("A small dead tree has been partly cut through. Someone could finish felling it.");
+  else if (lit && timberLeft(s)) lines.push("A few small dead trees stand among the living ones. With an axe, you could fell one for timber.");
+  else if (lit && s.timber.felled) lines.push("Cut stumps mark where the usable dead timber has already been taken.");
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
 }
@@ -342,6 +346,9 @@ function describeArrival(s: AreaState, me: Entity, now: number): string {
   if (about.length) lines.push(`Also here: ${aFew(about, (x) => x.replace(/^(.+?)( with .+)?$/, (_, what: string, caught = "") => mk("thing", what) + caught))}.`);
   const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
   if (items.length) lines.push(`On the ground: ${aFew(stackLabels(items.map(itemLabel)), (x) => mk("item", x))}.`);
+  if (lit && s.timber.cuts) lines.push("A small dead tree has been partly cut through. Someone could finish felling it.");
+  else if (lit && timberLeft(s)) lines.push("A few small dead trees stand among the living ones. With an axe, you could fell one for timber.");
+  else if (lit && s.timber.felled) lines.push("Cut stumps mark where the usable dead timber has already been taken.");
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
 }
@@ -1278,7 +1285,9 @@ const compare: Handler = (s, me, args) => {
   return say(v ? `${capitalize(a.name)}: ${v.line.replace(/^./, (c) => c.toLowerCase())}` : `${capitalize(a.name)} and ${b.name} aren't for the same thing.`, me);
 };
 
-const hide: Handler = (s, me, args, { now }, verb) => {
+const hide: Handler = (s, me, args, ctx, verb) => {
+  const { now } = ctx;
+  if (verb === "hide" && args.trim() && (/\s+(?:in|into|inside)\s+/.test(args) || s.find(args.trim(), carriedBy(s, me)))) return stash(s, me, args, ctx, "stash");
   if (verb === "unhide" && sneaking(me)) return unsneak(s, me, "", {} as Ctx, "unsneak");
   if (verb === "unhide") { const was = !!me.concealment; reveal(s, me); return say(was ? "You step out of concealment." : "You aren't hiding.", me); }
   if (!stealthReady(s, me, now)) return say("Give yourself a moment before trying to hide again.", me);
@@ -1488,7 +1497,7 @@ const stop: Handler = (s, me) => {
   return say("You aren't doing anything to stop.", me);
 };
 
-/** "chop wood", "cut down a tree", "split logs": gather wood (a blade or hammer helps). */
+/** Loose firewood gathering; explicit tree and log work is handled by woodcutting.ts. */
 const chop: Handler = (s, me, args, ctx, verb) => {
   const a = args.trim().toLowerCase().replace(/^(down|up)\s+/, "");
   const r = a ? resourceFromWords(a) : "wood";
@@ -2306,6 +2315,16 @@ const drop: Handler = (s, me, args, { now }) => {
   }
   const dropped = stackLabels(items.map(itemLabel)).join(", ");
   return out.to(me.id, `You drop ${dropped}.`).room(`${me.name} drops ${dropped}.`, me.id);
+};
+
+/** Store supplies using the same ownership, capacity and worn-item checks as ordinary put. */
+const stash: Handler = (s, me, args, ctx) => {
+  if (/\s+(?:in|into|inside)\s+/.test(args)) return put(s, me, args, ctx, "put");
+  if (!args.trim()) return say("Stash which item? Use 'stash <item>' or 'stash <item> in <container>'.", me);
+  const caches = visible(s, me).filter(e => (e.attrs?.cache || e.template === "lockbox") && !stashLock(e, me));
+  if (!caches.length) return say("You don't have a cache or lockbox here. Build one first, or name another container: 'stash <item> in <container>'.", me);
+  if (caches.length > 1) return say("You have more than one stash here. Name the one you want: 'stash <item> in <container>'.", me);
+  return put(s, me, `${args} in #${caches[0]!.id}`, ctx, "put");
 };
 
 const put: Handler = (s, me, args, ctx) => {
@@ -4388,7 +4407,7 @@ export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
   again, repeat: again, target: targetCmd,
-  sneak, creep: sneak, unsneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
+  sneak, creep: sneak, unsneak, rush, sprint: rush, hide, stash, unhide: hide, scan, listen: scan,
   reputation, rep: reputation, skills, compare, inspect, what: inspect, whatis: inspect,
   observe, watch: observe, pet, pat: pet, stroke: pet,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,

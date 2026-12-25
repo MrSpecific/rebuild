@@ -1,3 +1,5 @@
+import { isCatchment, CATCHMENTS } from "./rain-catchments";
+import { roofed } from "./shelter";
 /**
  * Building: structures players put up in an area. They're fixed items with `attrs.structure`.
  *
@@ -143,6 +145,7 @@ export function reinforce(s: AreaState, me: Entity, exit: Exit, bar: NonNullable
 
 /** Why a structure can't go up here (checked before materials are used), if it can't. */
 export function structureProblem(s: AreaState, tpl: string, dir: Direction | undefined, me?: Entity): string | undefined {
+  if (CATCHMENTS[tpl] && roofed(s)) return "Set a rain catchment outdoors where rain can reach it.";
   if (tpl === "door" || tpl === "cache") {
     const why = baseStructureRule(s, me, tpl);
     if (why) return why;
@@ -167,6 +170,8 @@ export function placeStructure(s: AreaState, me: Entity, tpl: string, dir: Direc
   const made = s.spawn(tpl, { area: s.area.id }, now);
   Object.assign((made.attrs ??= {}), { by: me.name, group: me.player?.group });
   if (tpl === "snare") made.attrs!.setAt = now;
+  if (isCatchment(made)) Object.assign(made.attrs!, { filledAt: now, water: 0 });
+  if (tpl === "lockbox") lockCache(made, me);
   if ((tpl === "barricade" || tpl === "door") && dir) {
     const exit = (s.area.exits ?? []).find((x) => x.dir === dir)!;
     Object.assign(made.attrs!, { exit: dir, to: exit.to });

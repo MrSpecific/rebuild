@@ -129,7 +129,7 @@ export const VERBS: Record<string, string> = {
   swipe: "steal", filch: "steal", pilfer: "steal", nick: "steal", shoplift: "steal", pinch: "steal",
   grab: "take", collect: "take", gather: "take", acquire: "take", snag: "take", pocket: "take",
   discard: "drop", ditch: "drop",
-  store: "put", stash: "put", place: "put", stow: "put",
+  store: "put", place: "put", stow: "put",
   hand: "give", offer: "give",
   don: "wear", wield: "wield", brandish: "wield", ready: "wield", draw: "wield",
   unequip: "remove", doff: "remove", sheathe: "remove", holster: "remove",

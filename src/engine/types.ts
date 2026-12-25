@@ -480,9 +480,11 @@ export interface NpcPersona {
 }
 
 export interface PersonalThread {
-  node: "start" | "detail" | "difference" | "closed" | "repaired" | "shared" | "done";
+  node: "start" | "detail" | "difference" | "closed" | "repaired" | "shared" | "done" | `more_${string}`;
   lastReply?: string;
   lastChoice?: string;
+  /** Follow-up paths already entered, so returning to a topic cannot replay their rewards. */
+  explored?: string[];
 }
 
 export interface NpcBrain {

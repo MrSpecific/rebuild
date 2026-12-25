@@ -143,7 +143,9 @@ export const USEFUL_GEAR: Record<string, Template> = {
 
   // ---------- Tools ----------
   claw_hammer: thing("a claw hammer", ["claw hammer", "hammer"], "Hickory handle, worn to the shape of a hand slightly bigger than yours.", 1.2, 14, { weapon: { damage: "1d6", styles: ["bash"] }, attrs: { tags: ["hammer:3", "pry:2"] } }),
-  hatchet: thing("a camp hatchet", ["hatchet", "axe"], "A small axe with a big opinion of itself.", 1.3, 18, { weapon: { damage: "1d6+1", styles: ["slash", "bash"] }, attrs: { blade: true, tags: ["blade:2", "hammer:1"] } }),
+  padlock: thing("a brass padlock", ["padlock", "lock"], "A sturdy padlock with its key tied to the shackle. Used when building a lockbox.", 0.2, 12, tool(["material"])),
+  bow_saw: thing("a bow saw", ["bow saw", "wood saw"], "A coarse-toothed blade stretched across a steel frame. Use both hands to saw logs into rough planks.", 0.8, 24, tool(["saw:3", "blade:2"])),
+  hatchet: thing("a camp hatchet", ["hatchet", "axe"], "A short-handled, one-handed axe for cutting small trees and splitting logs.", 1.3, 18, { weapon: { damage: "1d6+1", styles: ["slash", "bash"] }, attrs: { blade: true, tags: ["blade:2", "hammer:1", "chop:2"] } }),
   bolt_cutters: thing("a pair of bolt cutters", ["bolt cutters", "cutters"], "As long as your arm. Padlocks hate to see them coming.", 3, 30, tool(["unlock:3", "pry:1"])),
   multitool: thing("a folding multitool", ["multitool", "multi-tool", "pliers"], "Pliers, a blade, a file, and one attachment nobody has ever identified.", 0.25, 30, tool(["blade:1", "repair:1", "pry:1", "write:1"])),
   grappling_hook: thing("a grappling hook and line", ["grappling hook", "grapple"], "Three bent prongs on thirty feet of knotted rope.", 2.5, 24, tool(["climb:3"])),
@@ -169,6 +171,8 @@ export const USEFUL_GEAR: Record<string, Template> = {
 
 /** Placed in the world, never carried or sold. */
 export const PLACED_GEAR: Record<string, Template> = {
+  tarp_catchment: structure("a tarp rain catchment", ["tarp catchment", "rain catchment", "catchment", "rain collector"], "A clean tarp slung between stakes, with a deep fold to hold rainwater. Holds six drinks; fill a bottle or canteen to take water with you.", 3, tool(["flammable"])),
+  lockbox: structure("a bolted lockbox", ["lockbox", "lock box", "strongbox"], "A steel-lined wooden box bolted down beside a stout stake. Its lock keeps stored supplies for its owner and their party.", 8, { container: { capacity: 40 } }),
   rain_barrel: structure("a rain barrel", ["rain barrel", "barrel"], "A planked barrel under a funnel of tarp.", 20, tool(["flammable"])),
   planter: structure("a planter box", ["planter box", "planter", "crops"], "A long box of dark earth.", 25, tool(["flammable"])),
   pitched_tent: structure("a pitched tent", ["tent", "pitched tent"], "Low, taut and faded. It hums a little in the wind.", 2.5, tool(["shelter", "flammable"])),
@@ -180,6 +184,8 @@ export const USEFUL_STOCK = Object.keys(USEFUL_GEAR);
 export const QUIET_STOCK = ["silencer", "string_silencers"];
 
 export const USEFUL_RECIPES: Recipe[] = [
+  { id: "tarp_catchment", keywords: ["tarp catchment", "rain catchment", "catchment", "rain collector"], makes: "tarp_catchment", uses: ["tarp", "paracord", "plank"], tools: ["blade"], place: true, desc: "Lash a tarp to stakes and fold it into a rainwater basin. Holds six drinks outdoors." },
+  { id: "lockbox", keywords: ["lockbox", "lock box", "strongbox"], makes: "lockbox", uses: ["plank", "metal_plate", "fasteners", "padlock"], tools: ["hammer"], place: true, desc: "Line a wooden box with metal, fit a padlock, and bolt it down. Access is reserved for you and your party." },
   { id: "planter", keywords: ["planter box", "planter"], makes: "planter", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,
     desc: "Nail two planks into a box and fill it with earth. Things grow in it." },
   { id: "rain_barrel", keywords: ["rain barrel", "barrel"], makes: "rain_barrel", uses: ["plank", "plank", "tarp", "nails"], tools: ["hammer"], place: true,

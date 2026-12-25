@@ -10,7 +10,7 @@ import { TEMPLATES, type Template } from "./content";
 import type { Entity } from "./types";
 
 export type Capability =
-  | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
+  | "chop" | "saw" | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "bottle" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
@@ -20,6 +20,8 @@ export type Capability =
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  chop: { label: "a woodcutting axe", doesWhat: "fells trees and splits logs into firewood" },
+  saw: { label: "a wood saw", doesWhat: "saws logs into rough planks" },
   apothecary: { label: "apothecary tools", doesWhat: "crafts remedies ('recipes medicine')" },
   fermentation: { label: "a fermentation vessel", doesWhat: "holds a timed brewing batch ('brew recipes', 'brew status')" },
   distillation: { label: "a still", doesWhat: "makes spirits and essence beside a fire ('distill recipes')" },

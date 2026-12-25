@@ -401,6 +401,11 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "Fletching, or a hat decoration.", item: { weight: 0, value: 1 },
     attrs: { tags: ["material"] },
   },
+  timber_log: {
+    kind: "item", name: "a cut log", keywords: ["log", "logs", "cut log", "timber log"],
+    desc: "A short length of dry standing timber. Split it with an axe for firewood, or saw it into rough planks. The work leaves the wood on the ground.",
+    item: { weight: 6, value: 3 }, attrs: { tags: ["material", "flammable"] },
+  },
   firewood: {
     kind: "item", name: "an armful of firewood", keywords: ["firewood", "wood", "sticks", "kindling"],
     desc: "Dry sticks and broken pallet slats.", item: { weight: 2, value: 1 },

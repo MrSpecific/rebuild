@@ -1,6 +1,7 @@
 import { logTalk, optionLine, responseCue, type DialogState } from "./dialog";
 import { t as mk } from "./markup";
 import { ensurePersona, personaTopics, PERSONAL_VOICES } from "./npc-personalities";
+import { PERSONAL_FOLLOWUPS } from "./personal-followups";
 import { attitudeOf, opinionOf, relationship, remember } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { noteAsked } from "./talk";
@@ -24,12 +25,14 @@ export function personalHistoryOpen(npc: Entity, p: Entity, now: number): boolea
   return (relationship(npc, p)?.personalTalk?.earned ?? 0) >= 6 || opinionOf(npc, p, now) >= 20;
 }
 
+const remainingFollowups = (id: string, thread: PersonalThread) => (PERSONAL_FOLLOWUPS[id] ?? []).filter(path => !thread.explored?.includes(path.id));
+
 export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: number) {
   if (!prepare(s, npc) || attitudeOf(npc, p, now) === "hostile") return [];
   const threads = relationship(npc, p)?.personalTalk?.threads ?? {};
   return personaTopics(npc).filter(t => t.kind !== "history" || personalHistoryOpen(npc, p, now)).map(t => {
     const thread = threads[t.id];
-    const finished = thread && ["shared", "repaired", "done"].includes(thread.node);
+    const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t.id, thread).length);
     return { text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight: finished ? 25 : thread ? 88 : 70, asked: !!thread };
   });
 }
@@ -53,7 +56,10 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const say = (terse: string, conversational: string, measured: string) => style === "terse" ? terse : style === "conversational" ? conversational : measured;
   const opening = style === "measured" ? topic.opening : variant?.[style] ?? topic.opening;
   let line = thread.node === "shared" && !expected ? opening : thread.lastReply ?? opening;
-  type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string };
+  type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string; explore?: string };
+  const followups = (): Edge[] => remainingFollowups(topic.id, thread).map(path => ({
+    text: path.ask, action: `explore_${path.id}`, to: `more_${path.id}`, delta: 0, reply: path.reply[style], explore: path.id,
+  }));
   const edges = (node: PersonalThread["node"]): Edge[] => {
     switch (node) {
       case "start": return [
@@ -64,6 +70,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       case "detail": return [
         { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: say("Sure.", "Thanks for listening. I don't get to talk about that much.", "You're welcome.") },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
+        ...followups(),
       ];
       case "difference": return [
         { text: "Fair enough. We don't have to agree.", action: "accept", to: "shared", delta: 1, reply: say("No. We don't.", "That's fine by me. We can leave it there.", "Fair enough.") },
@@ -73,7 +80,16 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
         { text: "That came out badly. I'm sorry.", action: "apologize", to: "repaired", delta: 1, reply: say("All right. Leave it there.", "Thanks for saying that. I'd rather talk about something else now.", "Thank you. I'd still rather leave it for now.") },
         { text: "All right, I'll leave it alone.", action: "leave", to: "done", delta: 0, reply: say("Good.", "Thanks. Anyway, what else is on your mind?", "All right.") },
       ];
-      default: return [];
+      case "shared": return followups();
+      default: {
+        const path = (PERSONAL_FOLLOWUPS[topic.id] ?? []).find(path => node === `more_${path.id}` || node === `more_${path.id}_detail`);
+        if (!path) return [];
+        if (node === `more_${path.id}`) return [
+          { text: path.next.ask, action: "follow", to: `more_${path.id}_detail`, delta: 1, reply: path.next.reply[style] },
+          { text: "That's all I wanted to ask about that.", action: "leave", to: "shared", delta: 0, reply: say("All right.", "Sure. What else did you want to ask?", "Of course.") },
+        ];
+        return path.responses.map((response, i) => ({ text: response.text, action: `respond_${i}`, to: "shared", delta: response.delta, reply: response.reply[style] }));
+      }
     }
   };
   if (expected) {
@@ -84,6 +100,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       thread.node = edge.to;
       thread.lastChoice = edge.text;
       thread.lastReply = line = edge.reply;
+      if (edge.explore) thread.explored = [...new Set([...(thread.explored ?? []), edge.explore])];
       remember(s, npc, p, now, "conversation", `${p.name}, about ${topic.subject}: "${edge.text}"`, delta);
     }
   }

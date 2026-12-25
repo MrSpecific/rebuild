@@ -18,7 +18,7 @@ const meal = (name: string, key: string, desc: string, nutrition: number, water:
   item(name, key, desc, 0.4, 8, { food: { nutrition, water, energy } });
 
 export const WORKSHOP_WEAPONS: Record<string, Template> = {
-  framing_hatchet: weapon("a framing hatchet", "framing hatchet", "A narrow hatchet with a flat hammer face and a nick in its wooden grip. A one-handed chopping tool.", 0.9, 26, { damage: "1d6+1", styles: ["slash", "bash"], twoHanded: false }, ["blade:2", "hammer:2"]),
+  framing_hatchet: weapon("a framing hatchet", "framing hatchet", "A narrow hatchet with a flat hammer face and a nick in its wooden grip. A one-handed chopping tool.", 0.9, 26, { damage: "1d6+1", styles: ["slash", "bash"], twoHanded: false }, ["blade:2", "hammer:2", "chop:2"]),
   brush_billhook: weapon("a brush billhook", "brush billhook", "A curved blade with a heavy tip and a leather wrist loop. Held in one hand, it works as a cutting tool or close weapon.", 1, 28, { damage: "1d8", accuracy: -1, styles: ["slash"], twoHanded: false }, ["blade:3"]),
   camp_cleaver: weapon("a camp cleaver", "camp cleaver", "A square blade with a dark wooden handle. Its broad spine has seen years of kitchen work; it takes one hand to wield.", 0.65, 20, { damage: "1d6", styles: ["slash", "bash"], twoHanded: false }, ["blade:2"]),
   oak_cudgel: weapon("an oak cudgel", "oak cudgel", "A length of seasoned oak, thicker at one end and polished smooth at the grip. A simple one-handed blunt weapon.", 1.2, 12, { damage: "1d6", styles: ["bash"], twoHanded: false }),

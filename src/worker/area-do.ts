@@ -209,6 +209,12 @@ export class AreaDO extends DurableObject<Env> {
       report = proceduralWeather(s.area.region, now);
       hours = proceduralHistory(s.area.region, now);
     }
+    const hour = 3_600_000;
+    s.rainHistory = hours?.length ? {
+      start: gameNow(s.config, (Math.floor(now / hour) - hours.length + 1) * hour),
+      step: hour * s.config.time.scale,
+      wet: hours.map(h => h.mm > 0 && !h.snow && h.tempC > 0),
+    } : undefined;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
     for (const m of news.messages) for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
