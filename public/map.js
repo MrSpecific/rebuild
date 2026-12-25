@@ -84,9 +84,9 @@ export function banks(line) {
 // ---------- How it looks ----------
 
 const THEMES = {
-  light: { unknown: "#e0d9c4", land: "#f5f0e1", park: "#cfdfb4", water: "#a8cbd9", waterText: "#2f6580", casing: "#c3b795", road: "#fffefa", fade: "#c3b795", path: "#a08f66", block: "#ddd3ba", blockEdge: "#b9ac8b",
+  light: { highway: "#d9a85b", shield: "#fffdf4", unknown: "#e0d9c4", land: "#f5f0e1", park: "#cfdfb4", water: "#a8cbd9", waterText: "#2f6580", casing: "#c3b795", road: "#fffefa", fade: "#c3b795", path: "#a08f66", block: "#ddd3ba", blockEdge: "#b9ac8b",
     text: "#2d3326", quiet: "#5d5a45", halo: "#f5f0e1", disc: "#fffdf4", ink: "#4c4a35", here: "#b3400f", onHere: "#ffffff", route: "#b3400f", safe: "#33661f", zone: "#6b6448" },
-  dark: { unknown: "#0c0f0b", land: "#1b211a", park: "#22361f", water: "#17374a", waterText: "#7fb2cc", casing: "#0f130e", road: "#4b5545", fade: "#5d6a55", path: "#6c7760", block: "#2a3128", blockEdge: "#414a3b",
+  dark: { highway: "#7a6236", shield: "#1b211a", unknown: "#0c0f0b", land: "#1b211a", park: "#22361f", water: "#17374a", waterText: "#7fb2cc", casing: "#0f130e", road: "#4b5545", fade: "#5d6a55", path: "#6c7760", block: "#2a3128", blockEdge: "#414a3b",
     text: "#dfe6d3", quiet: "#a4ae95", halo: "#141812", disc: "#2b3327", ink: "#d6dcc8", here: "#e0a84a", onHere: "#111111", route: "#e0a84a", safe: "#8fbf6a", zone: "#95a084" },
 };
 
@@ -159,7 +159,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
   let view, W = 0, H = 0;
   /** What's in the middle, and pixels to the metre. */
   let cx = 0, cy = 0, k = 0.4;
-  let picked, route, rivers = [], roads = [], spacing = [], filter = "all", framed = false, theme = THEMES.dark;
+  let picked, route, rivers = [], bodies = [], works = [], roads = [], spacing = [], filter = "all", framed = false, theme = THEMES.dark;
   let hits = [];
 
   // ---------- Taking a new map ----------
@@ -170,6 +170,8 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     view = next;
     titled(view.regionName);
     rivers = view.water.map((w) => ({ name: w.name, ...banks(w.line), islands: w.islands ?? [] }));
+    bodies = view.bodies ?? [];
+    works = view.works ?? [];
     // Room round each place for its park or marsh, from how close the next one is.
     spacing = view.nodes.map((n, i) => {
       let best = 420;
@@ -287,12 +289,18 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       if (GREEN[n.kind]) patch(n, r, theme.park);
       else if (n.kind === "wetland") patch(n, r, theme.water);
     }
+    for (const b of bodies) {
+      shape(b.outline, theme.water);
+      for (const o of b.islands ?? []) shape(o, theme.land);
+    }
     for (const w of rivers) {
       shape(w.outline, theme.water);
       ctx.beginPath(); w.middle.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))));
       ctx.lineWidth = 1.5; ctx.strokeStyle = theme.water; ctx.stroke(); // still there from a long way up
       for (const o of w.islands) shape(o, theme.land);
     }
+
+    built();
 
     // Streets: the edges first, so crossings run into each other.
     const wide = Math.min(13, Math.max(1.6, 17 * k));
@@ -381,6 +389,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       rowsOf.forEach((r, i) => write(r, m.x + spotAt[0], m.y + spotAt[1] - h / 2 + 7 + i * 14, font, m.here ? theme.here : m.n.how ? theme.quiet : theme.text));
     }
     names(plain);
+    builtNames();
     edging();
     root.dataset.zoom = k.toFixed(4);
   }
@@ -415,6 +424,90 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     const s = shapeOf(n);
     ctx.stroke((paths[s] ??= new Path2D(SHAPES[s])));
     ctx.restore();
+  }
+
+  // ---------- Highways, bridges, dams, lights, ferries and peaks ----------
+
+  const workSeen = (wk, m = 40) => wk.line.some(([x, y]) => X(x) > -m && X(x) < W + m && Y(y) > -m && Y(y) < H + m) ||
+    (wk.line.length > 1 && Math.min(...wk.line.map((q) => X(q[0]))) < W && Math.max(...wk.line.map((q) => X(q[0]))) > 0 && Math.min(...wk.line.map((q) => Y(q[1]))) < H && Math.max(...wk.line.map((q) => Y(q[1]))) > 0);
+  function trace(points) {
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+  }
+  /** Drawn under the streets and the marks: in town the streets matter more, so the highways fade back. */
+  function built() {
+    const here = works.filter((wk) => workSeen(wk));
+    const roadW = Math.min(6, Math.max(1.4, 10 * k));
+    ctx.save();
+    ctx.globalAlpha = k > 0.12 ? 0.45 : 0.9;
+    ctx.lineJoin = ctx.lineCap = "round";
+    const highways = k > 0.3 ? [] : here.filter((x) => x.kind === "highway");
+    for (const wk of highways) { trace(wk.line); ctx.lineWidth = roadW + 1.5; ctx.strokeStyle = theme.casing; ctx.stroke(); }
+    for (const wk of highways) { trace(wk.line); ctx.lineWidth = roadW; ctx.strokeStyle = theme.highway; ctx.stroke(); }
+    ctx.restore();
+    for (const wk of here) {
+      if (wk.kind === "ferry") { trace(wk.line); ctx.lineWidth = 1.5; ctx.strokeStyle = theme.waterText; ctx.setLineDash([2, 5]); ctx.stroke(); ctx.setLineDash([]); }
+      else if (wk.kind === "bridge") {
+        trace(wk.line); ctx.lineCap = "butt"; ctx.lineWidth = Math.max(3, roadW + 3); ctx.strokeStyle = theme.ink; ctx.stroke();
+        ctx.lineWidth = Math.max(1.4, roadW); ctx.strokeStyle = theme.highway; ctx.stroke();
+      } else if (wk.kind === "dam") { trace(wk.line); ctx.lineCap = "butt"; ctx.lineWidth = Math.max(3.5, 14 * k); ctx.strokeStyle = theme.ink; ctx.stroke(); }
+      else if (wk.kind === "peak") {
+        const x = X(wk.line[0][0]), y = Y(wk.line[0][1]), s = 7;
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.7); ctx.lineTo(x - s, y + s * 0.7); ctx.closePath();
+        ctx.fillStyle = theme.disc; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = theme.ink; ctx.stroke();
+        boxes.push({ x0: x - s, x1: x + s, y0: y - s, y1: y + s });
+      } else if (wk.kind === "lighthouse") {
+        const x = X(wk.line[0][0]), y = Y(wk.line[0][1]);
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fillStyle = theme.here; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = theme.halo; ctx.stroke();
+      }
+    }
+  }
+  /** Their names, after the places' own: shields along the highways, a word by the rest. */
+  function builtNames() {
+    for (const b of bodies) {
+      const x = X(b.label[0]), y = Y(b.label[1]);
+      if (x < 40 || x > W - 40 || y < 20 || y > H - 20) continue;
+      if (b.kind !== "sea" && k < 0.004) continue;
+      const text = b.kind === "sea" ? b.name.toUpperCase() : b.name;
+      ctx.font = `italic ${b.kind === "sea" ? 700 : 600} ${b.kind === "sea" ? 13 : 12}px ${FONT}`;
+      const w = ctx.measureText(text).width, box = { x0: x - w / 2 - 4, x1: x + w / 2 + 4, y0: y - 9, y1: y + 9 };
+      if (clash(box)) continue;
+      boxes.push(box);
+      ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = theme.waterText; ctx.fillText(text, x, y); ctx.restore();
+    }
+    const put = [];
+    for (const wk of works) {
+      if (!workSeen(wk, 0)) continue;
+      if (wk.kind === "highway") {
+        if (k > 0.12) continue;
+        ctx.font = `700 10px ${FONT}`;
+        const w = Math.max(18, ctx.measureText(wk.short).width + 8);
+        for (const [px, py] of wk.line) {
+          const x = X(px), y = Y(py);
+          if (x < 20 || x > W - 20 || y < 20 || y > H - 50) continue;
+          if (put.some((o) => o.short === wk.short && Math.hypot(o.x - x, o.y - y) < 240)) continue;
+          const box = { x0: x - w / 2, x1: x + w / 2, y0: y - 8, y1: y + 8 };
+          if (clash(box)) continue;
+          boxes.push(box); put.push({ short: wk.short, x, y });
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(box.x0, box.y0, w, 16, 4) : ctx.rect(box.x0, box.y0, w, 16);
+          ctx.fillStyle = theme.shield; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = theme.highway; ctx.stroke();
+          ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = theme.text; ctx.fillText(wk.short, x, y + 0.5); ctx.restore();
+        }
+        continue;
+      }
+      if (wk.kind === "ferry" || (wk.kind !== "peak" && k < (wk.kind === "lighthouse" ? 0.006 : 0.012))) continue;
+      const mid = wk.line.length > 1 ? [(wk.line[0][0] + wk.line[1][0]) / 2, (wk.line[0][1] + wk.line[1][1]) / 2] : wk.line[0];
+      const x = X(mid[0]), y = Y(mid[1]);
+      const font = wk.kind === "peak" ? `700 11px ${FONT}` : `italic 600 10px ${FONT}`;
+      ctx.font = font;
+      const w = ctx.measureText(wk.name).width;
+      const spots = [[0, 16], [0, -16], [w / 2 + 10, 0], [-w / 2 - 10, 0]];
+      const box = ([ox, oy]) => ({ x0: x + ox - w / 2 - 2, x1: x + ox + w / 2 + 2, y0: y + oy - 7, y1: y + oy + 7 });
+      const spot = spots.find((o) => !clash(box(o)));
+      if (!spot) continue;
+      boxes.push(box(spot));
+      write(wk.name, x + spot[0], y + spot[1], font, wk.kind === "peak" ? theme.text : theme.quiet);
+    }
   }
 
   /** Street, river and neighbourhood names, along and among everything else. */

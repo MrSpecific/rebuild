@@ -5,7 +5,8 @@
 // - Known four ways: been there, seen from somewhere high (vantage.ts), heard of from someone
 //   (hearsay.ts), or passed by (its name is on an exit they've stood at). Other ways nobody has taken yet show as the start of a road and nothing more.
 // - Where a region has real coordinates (Portland, the Gorge) places sit where they really are,
-//   in metres, over the real rivers (waters.ts). Elsewhere they're laid out from their exits.
+//   in metres, over the real rivers, sea and lakes (waters.ts), with the highways, bridges, dams,
+//   lights and peaks (works.ts). Elsewhere they're laid out from their exits.
 // - The view holds only what this player knows. The client (public/map.js) does the drawing.
 
 import { heardOf } from "../engine/hearsay";
@@ -13,7 +14,8 @@ import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
 import { guessKind, placeOf, regionOf, PLACE_KINDS, type PlaceDef, type PlaceKind } from "./atlas";
-import { WATERS } from "./waters";
+import { BODIES, WATERS } from "./waters";
+import { ALWAYS, NEAR_M, WORKS, type WorkKind } from "./works";
 
 export interface Point {
   x: number;
@@ -128,6 +130,25 @@ export interface Water {
   islands?: [number, number][][];
 }
 
+/** Open water: the sea, a bay or a lake, as an outline. */
+export interface WaterBody {
+  name: string;
+  kind: "sea" | "bay" | "lake";
+  outline: [number, number][];
+  islands?: [number, number][][];
+  /** Where its name goes. */
+  label: [number, number];
+}
+
+/** Something built (a highway, bridge, dam, light, ferry crossing) or a peak, printed on the map. */
+export interface MapWork {
+  name: string;
+  kind: WorkKind;
+  /** Metres east and south: one point, or a line. */
+  line: [number, number][];
+  short?: string;
+}
+
 export interface MapView {
   region: string;
   regionName: string;
@@ -138,6 +159,10 @@ export interface MapView {
   edges: MapEdge[];
   stubs: MapStub[];
   water: Water[];
+  /** The sea, bays and lakes. */
+  bodies: WaterBody[];
+  /** Highways, bridges, dams, lights, ferries and peaks. */
+  works: MapWork[];
   /** The place they're in, when the map is of this part of the world. */
   current?: string;
   /** Where they're navigating to ('navigate', 'goto'), or the friend they follow is, if anywhere. */
@@ -343,8 +368,24 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
       line: r.line.map(([lat, lon, wide]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y), wide]; }),
       ...(r.islands ? { islands: r.islands.map((o) => o.map(([lat, lon]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y)] as [number, number]; })) } : {}),
     })) : [],
+    bodies: [],
+    works: [],
     regions: regions.map((id) => ({ id, name: nameOf(id) })),
   };
+  if (sheet.surveyed) {
+    const xy = ([lat, lon]: [number, number]): [number, number] => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y)]; };
+    view.bodies = (BODIES[shown] ?? []).map((b) => {
+      const outline = b.outline.map(xy);
+      const label = b.label ? xy(b.label) : ([Math.round(outline.reduce((t, q) => t + q[0], 0) / outline.length), Math.round(outline.reduce((t, q) => t + q[1], 0) / outline.length)] as [number, number]);
+      return { name: b.name, kind: b.kind, outline, label, ...(b.islands ? { islands: b.islands.map((o) => o.map(xy)) } : {}) };
+    });
+    // Built things show near what they know; highways and peaks are on everyone's map.
+    const near = (q: [number, number]) => nodes.some((n) => Math.abs(n.x - q[0]) < NEAR_M && Math.abs(n.y - q[1]) < NEAR_M);
+    view.works = (WORKS[shown] ?? []).flatMap((x) => {
+      const line = x.line.map(xy);
+      return ALWAYS.includes(x.kind) || line.some(near) ? [{ name: x.name, kind: x.kind, line, ...(x.short ? { short: x.short } : {}) }] : [];
+    });
+  }
   if (shown !== homeRegion) return view;
   view.current = herePlace;
   const heading = destinationOf(p)?.heading.area, headed = heading ? get(heading) : undefined;

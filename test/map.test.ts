@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { knownPlaces, layoutZone, mapView, placeCard, zoneLabel, type MapView, type World } from "../src/world/map";
 import { allPlaces, placeOf } from "../src/world/atlas";
-import { WATERS } from "../src/world/waters";
+import { fromWater } from "../src/world/waters";
 import { allAreas, getArea, ZONES } from "../src/world/world";
 import type { AreaDef, Entity } from "../src/engine/types";
 
@@ -73,6 +73,19 @@ describe("a player's map", () => {
     expect(v.water.map((w) => w.name)).toContain("Willamette River");
   });
 
+  it("prints the sea, the lakes, the highways and the peaks, and the bridges and lights near what you know", () => {
+    const v = mapView(world, who({ visited: ["pdx_powells", "gorge_hood_river"] }), "pdx_pioneer_square");
+    expect(v.bodies.map((b) => b.name)).toEqual(expect.arrayContaining(["Pacific Ocean", "Lake Washington", "Willapa Bay"]));
+    expect(v.water.map((w) => w.name)).toEqual(expect.arrayContaining(["Puget Sound", "Strait of Juan de Fuca", "Columbia River"]));
+    const works = v.works.map((w) => w.name);
+    expect(works).toEqual(expect.arrayContaining(["Interstate 5", "Mount Hood", "Mount Rainier", "Hood River Bridge"]));
+    expect(works).not.toContain("Cape Flattery light"); // nobody here knows that far out
+    const coast = mapView(world, who({ visited: ["wa_forks", "wa_kalaloch", "wa_ruby_beach"] }), "wa_ruby_beach");
+    expect(coast.works.map((w) => w.name)).toContain("Destruction Island light");
+    const sea = coast.bodies.find((b) => b.name === "Pacific Ocean")!, here = coast.nodes.find((n) => n.id === coast.current)!;
+    expect(Math.min(...sea.outline.map((q) => q[0]))).toBeLessThan(here.x); // the sea's to the west
+  });
+
   it("marks what's locked, and the first move to anywhere known", () => {
     const v = mapView(world, who({ visited: ["camp_square", "main_street", "pharmacy", "warehouse"] }), "overpass");
     expect(joined(v, "overpass", "warehouse")!.locked).toBe(true);
@@ -137,16 +150,11 @@ describe("a player's map", () => {
 
 describe("the rivers", () => {
   // Metres from the edge of the nearest water: negative is under it.
-  const dry = (c: { lat: number; lon: number }) => Math.min(...WATERS.pacific_northwest!.flatMap((r) => r.line.slice(1).map((q, i) => {
-    const p = r.line[i]!, k = Math.cos((c.lat * Math.PI) / 180) * 111_320;
-    const ax = (p[1] - c.lon) * k, ay = (p[0] - c.lat) * 110_540, dx = (q[1] - c.lon) * k - ax, dy = (q[0] - c.lat) * 110_540 - ay;
-    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
-    return Math.hypot(ax + dx * t, ay + dy * t) - (p[2] + (q[2] - p[2]) * t) / 2;
-  })));
+  const dry = (c: { lat: number; lon: number }) => fromWater("pacific_northwest", c);
   const placed = allPlaces().filter((p) => p.coords);
 
   it("run under the bridges", () => {
-    for (const id of ["pdx_steel_bridge", "pdx_hawthorne_bridge", "pdx_tilikum", "pdx_sellwood_bridge", "pdx_fremont_bridge", "pdx_st_johns_bridge", "pdx_sauvie_bridge", "pdx_interstate_bridge", "gorge_bridge_of_gods", "gorge_sandy_bridge"]) {
+    for (const id of ["pdx_steel_bridge", "pdx_hawthorne_bridge", "pdx_tilikum", "pdx_sellwood_bridge", "pdx_fremont_bridge", "pdx_st_johns_bridge", "pdx_sauvie_bridge", "pdx_interstate_bridge", "gorge_bridge_of_gods", "gorge_sandy_bridge", "or_megler_bridge", "wa_narrows_bridge", "wa_hood_canal_bridge"]) {
       expect(dry(placed.find((p) => p.rooms.includes(id))!.coords!), id).toBeLessThan(0);
     }
   });

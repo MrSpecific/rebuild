@@ -234,6 +234,7 @@ export const OLYMPIC_PLACES: PlaceSeed[] = [
   { id: "wa_port_angeles", name: "Port Angeles", kind: "dock" },
   { id: "wa_hurricane_ridge", name: "Hurricane Ridge", kind: "landmark" },
   { id: "wa_hoh", name: "The Hoh Rainforest", kind: "trail" },
+  { id: "wa_dungeness_spit", name: "The Dungeness Spit", kind: "shore" },
   { id: "wa_forks", name: "Forks", kind: "plaza" },
   { id: "wa_aberdeen", name: "Aberdeen", kind: "plaza" },
 ];
