@@ -118,7 +118,7 @@ export const CORE_ASKS: Record<"who" | "story" | "want" | "loss" | "fear" | "nee
   want: ["What are you after, these days?", "What do you want out of all this?", "What would you do, if you could do anything?", "What are you hoping for?"],
   loss: ["What happened to you?", "How did you end up here?", "What was it like for you, at the start?"],
   fear: ["What are you afraid of?", "What keeps you up at night?", "Does anything scare you?"],
-  need: ["Do you need anything?", "Can I help with anything?", "Is there anything you're short of?", "Anything I could bring you?"],
+  need: ["Do you need anything?", "Can I help with anything?", "Is there anything you're short of?", "Anything I could bring you?", "What are you looking for?"],
   needfriend: ["What can I do for you?", "Anything you could use?", "Is there anything I can bring next time?"],
   news: ["Heard any news?", "What's been going on?", "What are people talking about?", "Anything new?"],
   doing: ["What are you up to?", "What's that you're doing?", "Am I interrupting?"],

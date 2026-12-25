@@ -783,3 +783,13 @@ serving of an existing drink. With several bottles, use `fill #<bottle id> with
 source serving and preserves its hydration, energy, healing, caffeine, alcohol
 and other drink effects. Bottled contents persist through saving and travel.
 Empty bottles show a Fill inventory action; filled ones show Drink.
+
+Everyday NPC errands draw from 34 supplies, including repairs, shelter, medical
+supplies, gardening, fishing, lighting, food and small comforts. Firewood and
+bottled water have the highest weights, together accounting for roughly 40% of
+routine requests. Each request has several explanations in the NPC's own words.
+Requests are stable for an NPC throughout a game day and after a reload; hunger
+and injuries still take priority. Accepted promises retain their original item
+and deadline even when that NPC's next daily request changes. Asking "what are
+you looking for?" offers an errand; questions about hopes and plans still lead
+to personal conversation.

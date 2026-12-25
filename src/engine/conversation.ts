@@ -17,7 +17,8 @@ import { HOUR, MINUTE } from "./config";
 import { CHARACTERS } from "./characters";
 import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
-import { COMMON_NEEDS, DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
+import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
+import { NPC_NEEDS } from "./npc-needs";
 import { check, choose, discuss, handIn, logTalk, optionLine, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
@@ -116,22 +117,14 @@ function speech(...parts: (string | undefined)[]): string {
 
 // ---------- What they know and need ----------
 
-/** Something they could really use now: food if hungry, a bandage if hurt, else a small thing that changes each day. */
+/** Urgent needs take priority; other requests stay stable for the game day, including after reload. */
 export function needOf(npc: Entity, now: number): { template: string; why: string } {
   if ((npc.npc?.mind?.hunger ?? 0) >= TALK_RULES.hungryAt) return { template: "canned_food", why: "I haven't eaten properly in a while." };
   if (npc.stats && npc.stats.hp < npc.stats.maxHp * 0.8) return { template: "bandage", why: "I'm hurt. It's not as bad as it looks, but it's not good." };
-  const template = COMMON_NEEDS[(hash(npc.id) + Math.floor(now / (24 * HOUR))) % COMMON_NEEDS.length]!;
-  const why: Record<string, string[]> = {
-    firewood: ["Nights are cold, and I've burned everything that burns.", "I'm down to breaking up furniture, and I liked the furniture.", "The wood's all wet or all spoken for."],
-    rag: ["You'd be amazed how fast you run out of clean cloth.", "Everything I own is either dirty or holding something shut."],
-    water_bottle: ["Clean water. It always comes back to clean water.", "I've been boiling the same pot all week, and I'm sick of standing over it."],
-    rope: ["Half of what I own is held up with string.", "I had a good rope. Somebody else has a good rope now."],
-    duct_tape: ["Everything I've got is coming apart at the seams.", "I've a boot, a bucket and a window that all need the same thing."],
-    matches: ["I'm down to my last match, and it's damp.", "I spent an hour on a fire last night with two stones and some language."],
-    bandage: ["I've nothing to patch myself up with if it goes wrong.", "I used my last clean dressing on somebody I'd never met. I'd do it again, but I'd like another."],
-  };
-  const whys = why[template] ?? ["I could use one, that's all."];
-  return { template, why: whys[hash(`${npc.id}:why`) % whys.length]! };
+  const day = Math.floor(now / (24 * HOUR));
+  let roll = hash(`${npc.id}:need:${day}`) % NPC_NEEDS.reduce((total, need) => total + need.weight, 0);
+  const need = NPC_NEEDS.find(need => (roll -= need.weight) < 0)!;
+  return { template: need.template, why: need.why[hash(`${npc.id}:${need.template}:why:${day}`) % need.why.length]! };
 }
 
 /** News, all of it true: what they've been through, who crossed them, and the state of the place. */
@@ -691,7 +684,7 @@ const MEANINGS: [Intent, RegExp][] = [
   ["fear", /\b(afraid|scared|scares you|frightens you|your fears?|you fear)\b/i],
   ["doing", /\bwhat (are|r) you (doing|up to)\b/i],
   ["story", /\b(about|describe) yourself\b|\bwhat (did|do) you do\b|\byour (story|past|history|life|background)\b|\bwhere (are|r|were) you from\b|\bwho were you\b|\bwhat were you\b/i],
-  ["need", /\b(do )?you need\b|\bneed (any |some )?(help|a hand|anything)\b|\b(can|could|may) i help\b|\banything i can (do|help)\b|\b(any|have|got|looking for|need|want) (some )?(work|a job|jobs)\b/i],
+  ["need", /\bwhat are you looking for\b|\b(do )?you need\b|\bneed (any |some )?(help|a hand|anything)\b|\b(can|could|may) i help\b|\banything i can (do|help)\b|\b(any|have|got|looking for|need|want) (some )?(work|a job|jobs)\b/i],
   ["want", /\bwhat (do|are) you (want|after|looking for|hoping)\b|\byour (plans?|dreams?|goals?)\b|\blooking for (something|someone|anything|anyone)\b/i],
   ["cmd:list", /\bwhat (are|do) you (sell|selling)\b|\b(have|got) (anything |something )?(for sale|to sell|to trade)\b|\bshow me (your|the) (goods|wares|stock)\b|\bcan i (buy|trade)\b/i],
   ["news", /\b(news|rumou?rs?|gossip)\b|\bheard anything\b|\bwhat'?s (new|happening|going on)\b|\bwhat is (new|happening|going on)\b/i],

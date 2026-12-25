@@ -16,6 +16,7 @@ import { t as mk } from "./markup";
 import { ensureMind, feel } from "./minds";
 import { commonName } from "./naming";
 import { recordDeed } from "./reputation";
+import { COMMON_NEEDS } from "./npc-needs";
 import { AreaState, Out, capitalize, isAlive, isAwake, newId } from "./state";
 import { changePurse, covers } from "./trader-tastes";
 import type { Entity } from "./types";
@@ -88,8 +89,7 @@ export function dealsWith(npc: Entity, p: Entity): Deal[] {
   return dealsOf(npc).filter((d) => d.player === p.id);
 }
 
-/** Everyday things people run short of. */
-export const COMMON_NEEDS = ["firewood", "rag", "water_bottle", "rope", "duct_tape", "matches", "bandage"];
+export { COMMON_NEEDS } from "./npc-needs";
 
 export const qtyName = (template: string, qty: number) => {
   const t = TEMPLATES[template];

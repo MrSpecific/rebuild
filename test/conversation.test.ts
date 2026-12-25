@@ -180,7 +180,7 @@ describe("plain speech", () => {
   it.each([
     ["who are you?", "who"], ["what's your name", "who"], ["where are you from?", "story"], ["do you need any help?", "need"],
     ["I'm looking for work", "need"], ["heard any news?", "news"], ["what are you selling?", "cmd:list"], ["I don't want any trouble", "passing"],
-    ["how are you", "how"], ["what are you looking for?", "want"], ["where is the bridge?", undefined],
+    ["how are you", "how"], ["what are you looking for?", "need"], ["what are you hoping for?", "want"], ["where is the bridge?", undefined],
   ])("understands '%s'", (line, meaning) => expect(meaningOf(line)).toBe(meaning));
 
   it("answers questions typed in the open, with or without 'say'", () => {
