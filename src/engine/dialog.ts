@@ -1,3 +1,4 @@
+import { personalConversation, personalOptions } from "./personal-dialog";
 /**
  * Characters: back-stories and dialogue trees.
  *
@@ -323,7 +324,7 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
   if (!npc) return [];
   const trade = tradeOffer(npc, p, now), runs = runReplies(s, npc, p, now);
   const about = momentPoints(s, p, npc, now).filter((x) => !askedOf(npc, p, x.intent, now)).sort((a, b) => b.weight - a.weight).slice(0, 2).map(({ text, intent }) => ({ text, intent }));
-  return [...runs, ...(trade ? [trade] : []), ...about];
+  return [...runs, ...(trade ? [trade] : []), ...about, ...personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 2)];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
@@ -425,6 +426,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   if (!st.options) return out.to(p.id, "Let's pick up the conversation again.").merge(showNode(s, p, c, npc, st.node));
   const extra = npc && st.extras?.[n - 1 - st.options.length];
   if (extra) {
+    if (extra.intent.startsWith("personal:")) return personalConversation(s, p, npc, extra.intent, now);
     const point = [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === extra.intent);
     const line = point ? `"${answer(s, p, npc, point)}"` : `"Hm. Never mind."`;
     noteAsked(s, npc, p, extra.intent, now);

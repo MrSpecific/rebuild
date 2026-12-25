@@ -1,3 +1,5 @@
+import { describePersona } from "./npc-personalities";
+import { personalHistoryOpen } from "./personal-dialog";
 // The Game Master contract. Anything the rules engine doesn't understand goes
 // here. A GameMaster (offline stub, or the LLM in src/worker/gm-claude.ts)
 // proposes structured effects; this file validates them against the rules and
@@ -230,12 +232,15 @@ const ago = (ms: number) => (ms < 48 * HOUR ? `${Math.max(0, Math.round(ms / HOU
 const MAX_ENTITIES = 40;
 
 /** Their history and how they speak: written by hand for some, generated for the rest. */
-function whoTheyAre(e: Entity, actor: Entity): { backstory: unknown; voice?: string } {
+function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown } {
+  const profile = describePersona(e);
+  const personal = profile ? { ...profile, speech: e.npc?.persona?.speech,
+    history: personalHistoryOpen(e, actor, now) ? profile.history : undefined } : undefined;
   const c = characterFor(CHARACTERS, e);
-  if (!c) return { backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
+  if (!c) return { personal, backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
   // Secrets stay out until this player has earned them.
   const trust = ((actor.attrs?.trust as Record<string, number> | undefined) ?? {})[c.id] ?? 0;
-  return { backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
+  return { personal, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
 }
 
 export function gmContext(state: AreaState, actor: Entity, text: string, recent: GameEvent[], now = actor.updatedAt, history: GameEvent[] = []): GmRequest {
@@ -273,7 +278,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
           state: stateWords(e, now),
           holds: holds?.length ? holds : undefined,
           notes: notesOf(e),
-          mind: e.kind === "npc" && e.npc && !isAnimal(e) ? { ...describeMind(state, e, now), ...whoTheyAre(e, actor), deals_with_actor: dealsForGm(e, actor, now) } : undefined,
+          mind: e.kind === "npc" && e.npc && !isAnimal(e) ? { ...describeMind(state, e, now), ...whoTheyAre(e, actor, now), deals_with_actor: dealsForGm(e, actor, now) } : undefined,
         };
       }),
       recent: recent.slice(-20),

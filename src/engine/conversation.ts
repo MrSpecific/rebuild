@@ -1,3 +1,4 @@
+import { personalConversation, personalOptions } from "./personal-dialog";
 /**
  * Conversations with anyone, and understanding what a player says in plain words.
  *
@@ -77,7 +78,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}`;
 
 export interface Choice {
   text: string;
@@ -253,7 +254,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
       if (close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
       if (close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
     }
-    pool.push(...own);
+    pool.push(...own, ...personalOptions(s, p, npc, now));
     if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add(core(npc, attitude === "friendly" ? "needfriend" : "need"), "need", 62);
     const side = factionPoint(s, npc);
     if (side) add(side.text, side.intent as Intent, factionOf(npc) ? 68 : 46);
@@ -378,6 +379,7 @@ function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
 }
 
 function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, raw = ""): Out {
+  if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
   const story = npc.attrs?.backstory as Backstory | undefined;
@@ -699,6 +701,9 @@ const MEANINGS: [Intent, RegExp][] = [
 
 /** What someone meant, when it's something anyone would understand. */
 export function meaningOf(text: string): string | undefined {
+  if (/\bwhat (?:do you like|do you enjoy)\b/i.test(text)) return "personal:likes";
+  if (/\bwhat (?:bothers you|gets on your nerves|do you dislike)\b/i.test(text)) return "personal:dislikes";
+  if (/\bwhat (?:matters to you|do you value)\b/i.test(text)) return "personal:values";
   return MEANINGS.find(([, re]) => re.test(text))?.[0];
 }
 
@@ -765,6 +770,7 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
 function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
   const meaning = meaningOf(text);
+  if (npc && meaning?.startsWith("personal:")) return personalConversation(s, p, npc, meaning, now);
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);

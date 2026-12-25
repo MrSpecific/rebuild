@@ -1,3 +1,4 @@
+import { ensurePersona } from "./npc-personalities";
 // In-memory state of one area, plus helpers. The host loads it from storage,
 // the engine mutates it, and the host saves whatever is marked dirty.
 
@@ -252,6 +253,7 @@ export class AreaState {
   }
 
   add(e: Entity): Entity {
+    ensurePersona(e);
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
     this.entities.set(e.id, e);
     this.removed.delete(e.id);

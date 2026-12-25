@@ -478,6 +478,7 @@ export interface NpcPersona {
 export interface PersonalThread {
   node: "start" | "detail" | "difference" | "closed" | "repaired" | "shared" | "done";
   lastReply?: string;
+  lastChoice?: string;
 }
 
 export interface NpcBrain {
