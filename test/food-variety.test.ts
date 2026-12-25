@@ -74,7 +74,7 @@ describe("a varied pantry", () => {
 
   it("finds varied edible pantry goods indoors across seeded playthroughs", () => {
     const found = new Set<string>();
-    for (let seed = 1; seed <= 30; seed++) {
+    for (let seed = 1; seed <= 100; seed++) {
       const { s, a } = setup(pantry, mulberry32(seed));
       for (let n = 0; n < 10; n++) {
         doSearch(s, a, { target: { kind: "resource", id: "food" } }, NOW);

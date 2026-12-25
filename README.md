@@ -606,6 +606,8 @@ data, licensing, and how to import a region from OpenStreetMap.
 
 ## Design
 
+The [workshop and pantry guide](docs/WORKSHOP-AND-PANTRY.md) covers 48 more weapons,
+armor pieces, utility items, materials, ingredients, and meals, with 14 recipes.
 The [outfitting guide](docs/OUTFITTING.md) covers lighter inventory weights, forty
 additional items, layered protective gear, shields, and pad crafting.
 The [expedition gear guide](docs/EXPEDITION-GEAR.md) covers layered clothing,

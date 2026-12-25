@@ -29,7 +29,7 @@ export const WORKSHOP_WEAPONS: Record<string, Template> = {
 };
 
 export const WORKSHOP_ARMOR: Record<string, Template> = {
-  quilted_gambeson: armor("a quilted gambeson", "quilted gambeson", "A thick padded coat stitched into long channels. Worn as body armor, its layers soften blows but make movement cumbersome.", 2.4, 48, { soak: 1, kind: "soft", bulk: 1, resist: { blunt: 2 } }),
+  padded_gambeson: armor("a padded gambeson", "padded gambeson", "A thick padded coat stitched into long channels. Worn as body armor, its layers soften blows but make movement cumbersome.", 2.4, 48, { soak: 1, kind: "soft", bulk: 1, resist: { blunt: 2 } }),
   motorcycle_helmet: armor("a motorcycle helmet", "motorcycle helmet", "A battered full-face helmet with a missing visor. Cushioned lining gives some protection from blows; it occupies the head slot.", 1.5, 42, { soak: 0, kind: "soft", bulk: 1, resist: { blunt: 2 } }, "head"),
   welders_apron: armor("a welder's leather apron", "welders apron", "A heavy leather apron with a doubled front and repaired straps. Light body armor against glancing cuts.", 1.6, 32, { soak: 1, kind: "soft", resist: { slash: 1, ballistic: -1 } }),
   leather_elbow_guards: armor("a pair of leather elbow guards", "leather elbow guards", "Overlapping leather patches held by canvas straps. Elbow protection that can be worn alongside a jacket and body armor.", 0.35, 18, { soak: 0, kind: "soft", resist: { slash: 1 } }, "elbows"),
@@ -40,7 +40,7 @@ export const WORKSHOP_ARMOR: Record<string, Template> = {
 };
 
 export const WORKSHOP_GEAR: Record<string, Template> = {
-  canvas_tool_roll: item("a canvas tool roll", "canvas tool roll", "A row of stitched pockets that rolls closed under a buckled strap. Worn at the waist; holds repair, cutting, hammering, and prying tools.", 0.45, 18, { container: { capacity: 6 }, wearable: { slot: "waist", carry: 3, holds: ["repair", "blade", "hammer", "pry"], holdsLabel: "repair, cutting, hammering, and prying tools" } }),
+  canvas_tool_roll: item("a canvas tool roll", "canvas tool roll", "A row of stitched pockets that rolls closed under a buckled strap. Worn at the waist; holds repair, cutting, sharpening, hammering, and prying tools.", 0.45, 18, { container: { capacity: 6 }, wearable: { slot: "waist", carry: 3, holds: ["repair", "blade", "sharpen", "hammer", "pry"], holdsLabel: "repair, cutting, sharpening, hammering, and prying tools" } }),
   insulated_lunch_bag: item("an insulated lunch bag", "insulated lunch bag", "A canvas bag with a thick felt lining and shoulder strap. Holds food and drinks, with room for a few meals.", 0.5, 18, { container: { capacity: 6 }, wearable: { slot: "shoulder", carry: 3, holds: ["food", "drink"], holdsLabel: "food and drinks" } }),
   felt_bedroll: tool("a felt bedroll", "felt bedroll", "Dense felt folded inside a canvas cover. Wooden toggles keep it rolled for travel; spread out, it provides a comfortable place to sleep.", 1.4, 24, ["bedding:2"]),
   cork_float_rig: tool("a cork float fishing rig", "cork float rig", "A simple handline with a painted cork float and small hook. Fishing gear for quiet water.", 0.12, 10, ["fishing:2"]),
@@ -97,7 +97,7 @@ export const WORKSHOP_RECIPES: Recipe[] = [
   { id: "insulated_lunch_bag", keywords: ["insulated lunch bag"], makes: "insulated_lunch_bag", uses: ["canvas_panel", "felt_sheet", "canvas_webbing", "heavy_thread"], tools: ["sewing_kit"], desc: "Sew a felt-lined shoulder bag for food and drinks." },
   { id: "felt_bedroll", keywords: ["felt bedroll"], makes: "felt_bedroll", uses: ["felt_sheet", "felt_sheet", "canvas_panel", "heavy_thread", "wooden_toggle"], tools: ["sewing_kit"], desc: "Stitch a canvas cover around folded felt and add a toggle fastening." },
   { id: "cork_float_rig", keywords: ["cork float rig"], makes: "cork_float_rig", uses: ["cork_sheet", "heavy_thread", "fish_hook"], tools: ["blade"], desc: "Assemble a small cork-float handline; keep the cutting tool." },
-  { id: "quilted_gambeson", keywords: ["quilted gambeson"], makes: "quilted_gambeson", uses: ["canvas_panel", "canvas_panel", "felt_sheet", "felt_sheet", "heavy_thread"], tools: ["sewing_kit"], desc: "Quilt cloth and padding into a protective coat." },
+  { id: "padded_gambeson", keywords: ["padded gambeson"], makes: "padded_gambeson", uses: ["canvas_panel", "canvas_panel", "felt_sheet", "felt_sheet", "heavy_thread"], tools: ["sewing_kit"], desc: "Quilt cloth and padding into a protective coat." },
   { id: "leather_elbow_guards", keywords: ["leather elbow guards"], makes: "leather_elbow_guards", uses: ["leather_strip", "leather_strip", "brass_rivets", "canvas_webbing"], tools: ["hammer"], desc: "Join leather patches and straps into elbow guards." },
   { id: "padded_mittens", keywords: ["padded work mittens"], makes: "padded_mittens", uses: ["fabric_patch", "felt_sheet", "heavy_thread"], tools: ["sewing_kit"], desc: "Sew felt padding inside cloth work mittens." },
   { id: "leather_kneeguards", keywords: ["leather kneeguards"], makes: "leather_kneeguards", uses: ["leather_strip", "felt_sheet", "steel_buckle", "heavy_thread"], tools: ["sewing_kit"], desc: "Stitch felt-lined leather guards with adjustable straps." },
