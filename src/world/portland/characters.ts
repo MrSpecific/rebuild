@@ -55,8 +55,8 @@ export interface Person {
   pastAsk: string;
   secretAsk: string;
   secretTrust: number;
-  /** Extra small-talk nodes: [player line, their answer]. */
-  chat: [string, string][];
+  /** Extra small-talk nodes; optional replies form a choice remembered once per player. */
+  chat: [string, string, DialogOption[]?][];
   quests: [string, QuestLines][];
   topics: CharacterDef["topics"];
 }
@@ -64,8 +64,13 @@ export interface Person {
 export function person(p: Person): CharacterDef {
   const branches = p.quests.map(([id, lines]) => questBranch(id, lines));
   const chatNodes: Record<string, DialogNode> = {};
-  const chatOptions: DialogOption[] = p.chat.map(([ask, answer], i) => {
-    chatNodes[`chat${i}`] = { says: [answer], options: [{ text: "Thanks.", to: "hello", do: [{ trust: 1 }] }] };
+  const chatOptions: DialogOption[] = p.chat.map(([ask, answer, replies], i) => {
+    const decided = `talk_${p.id}_chat${i}`;
+    const options: DialogOption[] = replies ? [
+      ...replies.map(r => ({ ...r, when: { ...r.when, not_flag: decided }, do: [...r.do ?? [], { flag: decided }] })),
+      { text: "Let's talk about something else.", to: "hello" },
+    ] : [{ text: "Thanks.", to: "hello", do: [{ trust: 1 }] }];
+    chatNodes[`chat${i}`] = { says: [answer], options };
     return { text: ask, to: `chat${i}` };
   });
   return {

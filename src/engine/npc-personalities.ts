@@ -102,7 +102,7 @@ export const PERSONAL_TOPICS: readonly PersonalTopic[] = [
     "Someone once invited me to supper when all I had asked for was directions. They made room without making a fuss.",
     "I was embarrassed about having nothing to contribute. They handed me a knife and some vegetables to cut. That gave me something to do with my hands, at least.",
     "Did you stay for the evening?", "Yes. I felt like company, rather than a problem they had to solve.",
-    "Accepting help can be harder than offering it.", "It was for me that evening. I'm still learning."),
+    "I'd have felt awkward turning up empty-handed.", "It was for me that evening. I'm still learning."),
   topic("kept_note", "history", "a note worth keeping", "Is there a small thing you've kept for a long time?",
     "A note thanking me for a fairly ordinary favor. I almost threw it away when I first read it.",
     "I keep it folded inside a book now. On a bad day, it's useful to remember that I have made someone's life a little easier.",
@@ -110,8 +110,8 @@ export const PERSONAL_TOPICS: readonly PersonalTopic[] = [
     "You don't need a note to prove that.", "No, but I sometimes need the reminder."),
   topic("wrong_turn", "history", "a wrong turn", "Ever get yourself properly lost?",
     "I once kept walking after I realized I was probably on the wrong road. I didn't want to admit I'd misread the directions.",
-    "It took hours to get back. The person waiting for me wasn't angry about the mistake. They were worried because I hadn't left word. I try to remember that distinction.",
-    "Letting someone know matters more than looking certain.", "It does. I wish I'd understood that a little sooner.",
+    "It took hours to get back. The person waiting for me wasn't angry about the mistake. They were worried because I hadn't left word. I felt awful. They'd been out looking for me.",
+    "They must have been worried sick.", "It does. I wish I'd understood that a little sooner.",
     "It's difficult to turn back once you've gone that far.", "That's what I told myself. Every extra mile made it harder."),
 ];
 

@@ -1,3 +1,4 @@
+import { ANNEX_PEOPLE } from "./annex";
 // The people who live all over the world. The ones with names and stories are in the files beside
 // this one (how to write another is at the top of soul.ts). The trades and types you pass on the
 // street are in src/engine/street-people.ts, and are put on their corners here.
@@ -15,7 +16,7 @@ import { EASTSIDE_PEOPLE } from "./eastside";
 import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
-export const PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE];
+export const PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
 
 const SOULS = PEOPLE.map(soul);
 

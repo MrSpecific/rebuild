@@ -12,9 +12,9 @@
 //   on the listener's map.
 
 import type { Template } from "../../engine/content";
-import type { CharacterDef } from "../../engine/dialog";
+import type { CharacterDef, DialogOption } from "../../engine/dialog";
 import type { Objective, QuestDef } from "../../engine/quests";
-import type { MoralCode, RoutinePart, ThreatResponse } from "../../engine/types";
+import type { MoralCode, NpcPersona, RoutinePart, ThreatResponse } from "../../engine/types";
 import { person, type QuestLines } from "../portland/characters";
 
 export interface Errand extends QuestLines {
@@ -44,6 +44,7 @@ export interface Soul {
   morals?: MoralCode;
   threat?: ThreatResponse;
   personality?: NonNullable<Template["npc"]>["personality"];
+  persona?: NpcPersona;
   faction?: string;
   sells?: string[];
   services?: string[];
@@ -63,7 +64,7 @@ export interface Soul {
   story: [ask: string, says: string];
   /** What you ask to hear the thing they don't tell people, and that. */
   secret: [ask: string, says: string, trust?: number];
-  chat: [string, string][];
+  chat: [string, string, DialogOption[]?][];
   topics: [keywords: string[], says: string][];
   ties?: { who: string; how: string }[];
   errand?: Errand;
@@ -80,6 +81,7 @@ export function soul(p: Soul): { template: Template; character: CharacterDef; qu
       temper: p.temper ?? "passive", role: p.role ?? "survivor", roams: false, moralCode: p.morals ?? "peaceful",
       ...(p.threat ? { threatResponse: p.threat } : {}), ...(p.personality ? { personality: p.personality } : {}), ...(p.attack ? { attack: p.attack } : {}),
       talk: [...p.chat.map(([, says]) => says), ...p.topics.map(([, says]) => says)],
+      ...(p.persona ? { persona: structuredClone(p.persona) } : {}),
       idle: p.idle, day,
     },
     ...(p.carries ? { inventory: p.carries } : {}),

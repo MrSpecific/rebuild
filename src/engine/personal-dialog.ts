@@ -51,7 +51,8 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const style = profile.speech ?? "measured";
   const variant = PERSONAL_VOICES[topic.id];
   const say = (terse: string, conversational: string, measured: string) => style === "terse" ? terse : style === "conversational" ? conversational : measured;
-  let line = thread.lastReply ?? (style === "measured" ? topic.opening : variant?.[style] ?? topic.opening);
+  const opening = style === "measured" ? topic.opening : variant?.[style] ?? topic.opening;
+  let line = thread.node === "shared" && !expected ? opening : thread.lastReply ?? opening;
   type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string };
   const edges = (node: PersonalThread["node"]): Edge[] => {
     switch (node) {

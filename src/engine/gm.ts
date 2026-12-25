@@ -232,15 +232,17 @@ const ago = (ms: number) => (ms < 48 * HOUR ? `${Math.max(0, Math.round(ms / HOU
 const MAX_ENTITIES = 40;
 
 /** Their history and how they speak: written by hand for some, generated for the rest. */
-function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown } {
+function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown; relationships?: unknown } {
+  const relationships = Object.fromEntries(Object.entries(e.npc?.mind?.relationships ?? {}).map(([id, rel]) =>
+    [id, id === actor.id ? rel : { ...rel, personalTalk: undefined }]));
   const profile = describePersona(e);
   const personal = profile ? { ...profile, speech: e.npc?.persona?.speech,
     history: personalHistoryOpen(e, actor, now) ? profile.history : undefined } : undefined;
   const c = characterFor(CHARACTERS, e);
-  if (!c) return { personal, backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
+  if (!c) return { personal, relationships, backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
   // Secrets stay out until this player has earned them.
   const trust = ((actor.attrs?.trust as Record<string, number> | undefined) ?? {})[c.id] ?? 0;
-  return { personal, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
+  return { personal, relationships, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
 }
 
 export function gmContext(state: AreaState, actor: Entity, text: string, recent: GameEvent[], now = actor.updatedAt, history: GameEvent[] = []): GmRequest {

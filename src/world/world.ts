@@ -1,3 +1,4 @@
+import { SCHOOL_ANNEX_AREAS } from "./school-annex";
 import { REEDBANK_AREAS, REEDBANK_ZONE, REEDBANK_PLACES, withReedbankEntrance } from "./reedbank";
 import { BRAMBLE_HOLLOW_AREAS, BRAMBLE_HOLLOW_ZONE, BRAMBLE_HOLLOW_PLACES, withBrambleHollowEntrance } from "./bramble-hollow";
 // The world: regions (zones) and their areas. Hand-built Heartland districts
@@ -428,9 +429,10 @@ const OLD_TOWN_MORE: AreaDef[] = [
     id: "church", zone: "oldtown", region: "oldtown", outdoor: false, safe: true,
     name: "St. Brigid's Chapel",
     desc: "Pews pushed into a barricade, candles in jars, and a hand-lettered list of the missing pinned by the door. " +
-      "A narrow stair climbs to the bell tower.",
+      "A narrow stair climbs to the bell tower. A gate north opens into the school kitchen garden.",
     exits: [
       { dir: "east", to: "camp_square" },
+      { dir: "north", to: "school_courtyard", kind: "door", desc: "the garden gate" },
       { dir: "up", to: "bell_tower", kind: "climb", desc: "the bell tower stair" },
       { dir: "down", to: "crypt", hidden: { dc: 11 }, desc: "a flagstone that lifts" },
     ],
@@ -481,10 +483,11 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "school_yard", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "School Yard",
-    desc: "A playground gone to rust and nettles. The school's front doors hang open into the gym.",
+    desc: "A playground gone to rust and nettles. The school's front doors hang open into the gym. A green-painted door to the west leads into the occupied annex.",
     exits: [
       { dir: "south", to: "pump_yard" },
       { dir: "in", to: "school_gym", kind: "door" },
+      { dir: "west", to: "school_annex", kind: "door", desc: "the green-painted annex door" },
     ],
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 90 }],
     tags: ["loot:general"],
@@ -942,7 +945,7 @@ rebalanceCatalogWeights(TEMPLATES);
 registerRuns();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });

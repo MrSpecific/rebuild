@@ -254,7 +254,8 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
       if (close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
       if (close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
     }
-    pool.push(...own, ...personalOptions(s, p, npc, now));
+    pool.push(...own, ...personalOptions(s, p, npc, now)
+      .sort((a, b) => Number(a.asked) - Number(b.asked) || b.weight - a.weight).slice(0, 1));
     if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add(core(npc, attitude === "friendly" ? "needfriend" : "need"), "need", 62);
     const side = factionPoint(s, npc);
     if (side) add(side.text, side.intent as Intent, factionOf(npc) ? 68 : 46);
