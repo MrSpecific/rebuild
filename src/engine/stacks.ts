@@ -18,6 +18,7 @@ const isGear = (i: Entity) => !!(i.weapon || i.armor || i.wearable || i.lamp || 
 
 /** What copies of this are called together: the plain name, unless the grade sets it apart. */
 export function stackName(i: Entity): string {
+  if (i.attrs?.plasticBottle) return i.name;
   return i.quality && !isGear(i) ? (i.template && TEMPLATES[i.template]?.name) || i.name : i.name;
 }
 

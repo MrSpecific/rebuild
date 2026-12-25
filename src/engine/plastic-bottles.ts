@@ -9,7 +9,7 @@ export const EMPTY_PLASTIC_BOTTLE: Template = {
   desc: "A light plastic bottle with a sound screw cap. Holds one serving. 'fill bottle' draws local water; 'fill bottle with brewed coffee' or 'bottle brewed tea' saves a drink for later. Keep it, or 'drop empty bottle'.",
   item: { weight: 0.02, value: 1, weightVersion: ITEM_WEIGHT_VERSION },
   portions: { remaining: 0, total: 1, emptyWeight: 0.02, keepEmpty: true },
-  attrs: { plasticBottle: true, vessel: true },
+  attrs: { plasticBottle: true, vessel: true, tags: ["bottle"] },
 };
 
 export function emptyPlasticBottle(bottle: Entity): void {
@@ -26,17 +26,21 @@ export function fillPlasticBottle(bottle: Entity, source: Pick<Entity, "template
   const emptyWeight = EMPTY_PLASTIC_BOTTLE.item!.weight;
   const servings = liquid.portions?.remaining ?? 1;
   const contentsWeight = Math.max(0, ((liquid.item?.weight ?? 0.4) - (liquid.portions?.emptyWeight ?? 0)) / Math.max(1, servings));
+  let label = liquid.name.replace(/^(?:a|an|the)\s+/, "");
+  if (liquid.quality && label.startsWith(`${liquid.quality.tier} `)) label = label.slice(liquid.quality.tier.length + 1);
   const contents = liquid.template === "canteen" ? (liquid.attrs?.effects ? "cloudy water" : "water")
-    : liquid.name.replace(/^(?:a|an|the)\s+/, "").replace(/^(?:plastic bottle|cup|bottle|can|flask|jug|jar|mug|pot) of /, "");
+    : label.replace(/^(?:plastic bottle|cup|bottle|can|flask|jug|jar|mug|pot) of /, "");
+  const contentsValue = liquid.attrs?.vessel ? (liquid.attrs.plasticBottle ? Math.max(0, (liquid.item?.value ?? 1) - 1) : 0)
+    : (liquid.item?.value ?? 0) / Math.max(1, servings);
   bottle.template = liquid.template === "canteen" ? (liquid.attrs?.effects ? "murky_water" : "water_bottle") : liquid.template;
   bottle.name = `a plastic bottle of ${contents}`;
   bottle.keywords = [...new Set(["plastic bottle", "bottle", ...(liquid.template === "canteen" ? ["water"] : liquid.keywords)])];
   bottle.desc = `One serving of ${contents}, capped and saved for later. Drink it to leave an empty, refillable bottle.`;
   bottle.food = liquid.food;
   bottle.quality = liquid.quality;
-  bottle.item = { weight: Math.round((emptyWeight + contentsWeight) * 10000) / 10000, value: 1 + (liquid.item?.value ?? 0) / Math.max(1, servings), weightVersion: ITEM_WEIGHT_VERSION };
+  bottle.item = { weight: Math.round((emptyWeight + contentsWeight) * 10000) / 10000, value: 1 + contentsValue, weightVersion: ITEM_WEIGHT_VERSION };
   bottle.portions = { remaining: 1, total: 1, emptyWeight, keepEmpty: true };
-  bottle.attrs = { plasticBottle: true, vessel: true,
+  bottle.attrs = { plasticBottle: true, vessel: true, tags: ["bottle"],
     ...(liquid.attrs?.effects ? { effects: liquid.attrs.effects } : {}),
     ...(liquid.attrs?.cures ? { cures: liquid.attrs.cures } : {}) };
 }

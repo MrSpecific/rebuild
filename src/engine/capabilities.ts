@@ -11,7 +11,7 @@ import type { Entity } from "./types";
 
 export type Capability =
   | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
-  | "container" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
+  | "container" | "bottle" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
   | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "charger" | "lure" | "deterrent" | "signal" | "music" | "interface" | "data";
@@ -50,6 +50,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   fuel: { label: "fuel", doesWhat: "feeds a fire ('build fire')" },
   fire: { label: "a fire", doesWhat: "cooks raw food" },
   container: { label: "a container", doesWhat: "holds other things ('put X in Y')" },
+  bottle: { label: "a reusable bottle", doesWhat: "stores one serving of water or a prepared drink ('fill bottle', 'bottle <drink>')" },
   fishing: { label: "fishing gear", doesWhat: "catches fish at water ('fish')" },
   weapon: { label: "a weapon", doesWhat: "can be wielded to fight" },
   ranged: { label: "a ranged weapon", doesWhat: "shoots from a distance" },

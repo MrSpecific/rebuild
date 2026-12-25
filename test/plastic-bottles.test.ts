@@ -6,6 +6,8 @@ import { wareIcon } from "../src/engine/listing";
 import { plain } from "../src/engine/markup";
 import { consumeIngredients, ingredientCount, portionCount } from "../src/engine/portions";
 import { scripted } from "../src/engine/rng";
+import { applyQuality } from "../src/engine/quality";
+import { stackKey, stackName } from "../src/engine/stacks";
 import { AreaState } from "../src/engine/state";
 import { hasStatus } from "../src/engine/statuses";
 import type { AreaDef, Entity } from "../src/engine/types";
@@ -191,6 +193,27 @@ describe("reusable plastic bottles", () => {
     expect(bottle.template).toBe("murky_water");
     expect(bottle.name).toContain("cloudy water");
     expect(bottle.attrs!.effects).toEqual(canteen.attrs!.effects);
+  });
+
+  it("preserves graded drinks without grouping bottles with cups or inflating value on each transfer", () => {
+    const { give, run } = setup();
+    const a = give("empty_plastic_bottle"), b = give("empty_plastic_bottle"), coffee = give("brewed_coffee");
+    applyQuality(coffee, "superb", 20, "cooking");
+    const food = structuredClone(coffee.food);
+    run(`fill #${a.id} with #${coffee.id}`);
+    expect(a.food).toEqual(food);
+    expect(stackName(a)).toBe("a plastic bottle of brewed coffee");
+    expect(stackKey(a)).not.toBe(stackKey(coffee));
+    const value = a.item!.value + b.item!.value;
+    const weight = a.item!.weight + b.item!.weight;
+    for (const [from, to] of [[a, b], [b, a], [a, b]]) {
+      run(`fill #${to!.id} with #${from!.id}`);
+      expect(to!.food).toEqual(food);
+      expect(to!.quality!.tier).toBe("superb");
+      expect(from!.template).toBe("empty_plastic_bottle");
+      expect(a.item!.value + b.item!.value).toBeCloseTo(value);
+      expect(a.item!.weight + b.item!.weight).toBeCloseTo(weight);
+    }
   });
 
   it("shows a bottle icon and fill action while empty, and permits normal dropping", () => {
