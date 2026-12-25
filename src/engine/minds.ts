@@ -15,6 +15,7 @@ import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
 import { attitudeOf, moralsOf, rememberConversation } from "./relationships";
 import { exitOpen } from "./interact";
+import { setOff, stillLeaving, talkingTo } from "./leaving";
 import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
@@ -299,6 +300,13 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
   const seen = look(state, npc, now);
   const inFight = !!state.get(npc.attrs?.target as string | undefined)?.loc && state.get(npc.attrs?.target as string)!.loc.area === state.area.id;
 
+  if (m.leaving) {
+    // Trouble cuts a goodbye short.
+    const going = inFight || m.stand || seen.threatened ? undefined : stillLeaving(state, npc, now);
+    if (going) return out.merge(going);
+    delete m.leaving;
+  }
+
   // Keep an imposed goal (GM, admin) until it runs out.
   const held = m.goal && m.goal.until !== undefined && m.goal.until > now;
   if (!held) {
@@ -380,7 +388,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       const back = m.trail?.[m.trail.length - 1];
       const exit = state.area.exits.find((x) => x.to === back) ?? state.area.exits.find((x) => x.to === m.home);
       if (!exit || !seen.canMove) return out;
-      return out.merge(moveNpc(state, npc, exit, now, "heads"));
+      return out.merge(setOff(state, npc, exit, now, "heads"));
     }
     case "hunt": {
       const prey = state.get(m.goal?.target) ?? seen.prey;
@@ -451,7 +459,7 @@ function wanderStep(state: AreaState, npc: Entity, now: number, verb: string): O
   // Don't stray too far: past maxTrail, only head back.
   if ((m.trail?.length ?? 0) >= cfg.maxTrail) exits = exits.filter((x) => x.to === m.trail![m.trail!.length - 1]);
   const exit = state.rng.pick(exits);
-  return exit ? moveNpc(state, npc, exit, now, verb) : new Out();
+  return exit ? setOff(state, npc, exit, now, verb) : new Out();
 }
 
 /** A threatened NPC can abandon even a stationary post; blocked exits leave it guarding. */
@@ -493,9 +501,14 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
   const bar = barrierOn(state, exit);
   if (bar && !mayPass(state, npc, bar.b)) return out;
   const m = ensureMind(state, npc, now);
-  const movers = [npc, ...state.here().filter((e) => e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === npc.id && isAwake(e, now) && !e.conditions?.bound)];
+  const movers = [npc, ...state.here().filter((e) => e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === npc.id && isAwake(e, now) && !e.conditions?.bound && !talkingTo(state, e, now).length)];
   for (const e of movers) {
     const em = ensureMind(state, e, now);
+    delete em.leaving;
+    delete em.stayUntil;
+    delete em.heldUp;
+    // However they left, that's the end of the conversation.
+    for (const p of state.onlinePlayers()) if ((p.attrs?.dialog as { with?: string } | undefined)?.with === e.id) { delete p.attrs!.dialog; state.touch(p); }
     const trail = em.trail ?? [];
     if (trail[trail.length - 1] === exit.to) trail.pop();
     else trail.push(state.area.id);

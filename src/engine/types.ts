@@ -562,6 +562,11 @@ export interface Mind {
   /** Promises, debts and favours with players (see deals.ts). */
   deals?: import("./deals").Deal[];
   reaction?: { target: EntityId; kind: ThreatResponse; until: number };
+  /** Saying goodbye before moving on (leaving.ts): where to, and how long they'll wait for an answer. */
+  leaving?: { to: AreaId; until: number };
+  /** Talked into staying a little longer, until this game time; and only once per stop. */
+  stayUntil?: number;
+  heldUp?: boolean;
   /** What they've decided to do about somebody else's fight (bystanders.ts). */
   stand?: Stand;
 }

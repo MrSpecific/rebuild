@@ -122,7 +122,7 @@ export function skyFrom(s: AreaState, now: number, line: string): string | undef
 
 /** Somebody you can place in the pitch dark: friends, whoever you came to blows with, your own animals. */
 export function knownInDark(s: AreaState, me: Entity, e: Entity): boolean {
-  return s.groupmatesHere(me).some((p) => p.id === e.id) || e.npc?.owner === me.name || e.attrs?.target === me.id || me.attrs?.target === e.id || (me.attrs?.dialog as { npc?: string } | undefined)?.npc === e.id;
+  return s.groupmatesHere(me).some((p) => p.id === e.id) || e.npc?.owner === me.name || e.attrs?.target === me.id || me.attrs?.target === e.id || (me.attrs?.dialog as { with?: string } | undefined)?.with === e.id;
 }
 
 /** What to call somebody you can only hear. Undefined when you know who it is. */

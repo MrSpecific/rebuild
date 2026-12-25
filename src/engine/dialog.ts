@@ -118,7 +118,9 @@ export interface DialogState {
   /** NPC entity id, or "scenery:<keyword>". */
   with: string;
   area: string;
+  /** Game time of the last exchange, and of the first. */
   at: number;
+  since?: number;
   /** Original option indexes in the order actually shown, so changing conditions cannot renumber a reply. */
   options?: number[];
   /** Things anyone could be asked just now, numbered after the written replies (talk.ts). */
@@ -361,7 +363,7 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const extras = nodeId === c.start ? extrasFor(s, p, npc, s.now) : [];
   extras.forEach((x, i) => lines.push(`  ${optionLine(opts.length + i + 1, x.text)}`));
   lines.push(`  ${mk("opt", "0) Goodbye.")}`);
-  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: 0, options: indexes, ...(extras.length ? { extras } : {}), log: before?.with === partner ? before.log : undefined } satisfies DialogState;
+  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: s.now, since: before?.with === partner ? before.since : s.now, options: indexes, ...(extras.length ? { extras } : {}), log: before?.with === partner ? before.log : undefined } satisfies DialogState;
   if (!quiet) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
   return out.to(p.id, lines.join("\n"));

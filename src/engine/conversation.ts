@@ -21,6 +21,7 @@ import { COMMON_NEEDS, DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyN
 import { check, choose, discuss, handIn, logTalk, optionLine, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
+import { partWith, type Parting } from "./leaving";
 import { hearsay, remark } from "./word";
 import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
@@ -74,7 +75,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}`;
 
 export interface Choice {
   text: string;
@@ -176,7 +177,7 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
 
 function setDialog(s: AreaState, p: Entity, npc: Entity, choices: Choice[]): void {
   const before = p.attrs?.dialog as DialogState | undefined;
-  (p.attrs ??= {}).dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: 0, choices, log: before?.with === npc.id ? before.log : undefined } satisfies DialogState;
+  (p.attrs ??= {}).dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: s.now, since: before?.with === npc.id ? before.since : s.now, choices, log: before?.with === npc.id ? before.log : undefined } satisfies DialogState;
   s.touch(p);
 }
 
@@ -607,8 +608,15 @@ export function partnerOf(s: AreaState, p: Entity, now: number): { npc?: Entity;
 function dealt(s: AreaState, p: Entity, state: DialogState, n: number): Run | undefined {
   const intent = state.extras?.[n - 1 - (state.options?.length ?? 0)]?.intent;
   if (!intent || !COMMAND.test(intent)) return undefined;
+  return getDownTo(s, p, s.get(state.with), intent.slice(4));
+}
+
+/** From talk to business. They won't wander off in the middle of it (leaving.ts). */
+function getDownTo(s: AreaState, p: Entity, npc: Entity | undefined, run: string): Run {
   endDialog(s, p);
-  return { run: intent.slice(4) };
+  if (npc && /^(?:trade|list|services)\b/.test(run)) (p.attrs ??= {}).business = { with: npc.id, at: s.now };
+  s.touch(p);
+  return { run };
 }
 
 /** A number in a conversation. */
@@ -620,17 +628,45 @@ export function chooseReply(s: AreaState, p: Entity, n: number, now: number): Ou
     endDialog(s, p);
     return new Out().to(p.id, "The conversation is over.");
   }
-  if (n === 0) return respond(s, p, partner.npc, "bye", now);
+  if (n === 0) return partner.npc.npc?.mind?.leaving ? act(s, p, partner.npc, "leave:bye", now, mk("say", `You: "Goodbye."`)) : respond(s, p, partner.npc, "bye", now);
   const pick = state.choices[n - 1];
   if (!pick) return new Out().to(p.id, state.choices.length ? `Pick a number from 0 to ${state.choices.length}.` : "They're waiting for you to leave. (0 to say goodbye.)");
   return act(s, p, partner.npc, pick.intent as Intent, now, mk("say", `You: "${pick.text}"`));
 }
 
-function act(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, echo?: string, raw = ""): Out | Run {
-  if (COMMAND.test(intent)) {
-    endDialog(s, p);
-    return { run: intent.slice(4) };
+const state = (p: Entity) => p.attrs?.dialog as DialogState | undefined;
+const RUDE = /\b(get lost|good riddance|piss off|go away|clear off|beat it|bugger off|shove off|screw you|fuck (?:off|you)|don't hurry back)\b/i;
+
+/** They've said they're off (leaving.ts), and this is the answer. Anything that isn't a goodbye asks them to wait. */
+function parting(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, echo?: string, raw = ""): Out | Run {
+  const how = intent.startsWith("leave:") ? intent.slice(6) as Parting : RUDE.test(raw) ? "rude" : ["bye", "thanks", "yes", "no", "hello"].includes(intent) ? "bye" : "wait";
+  if (!npc.npc?.mind?.leaving) { // They were, and then something came up.
+    if (how === "bye" || how === "rude") return respond(s, p, npc, "bye", now);
+    return reply(s, p, npc, now, undefined);
   }
+  logTalk(p, `${p.name}: ${raw ? `"${raw}"` : plain(echo ?? "").replace(/^You: /, "")}`);
+  const { out, run, stays } = partWith(s, p, npc, how, now);
+  if (run) return { run };
+  if (out) return echo ? out.prepend(p.id, echo) : out;
+  // Staying a bit: back to where the conversation was, and on to whatever was asked.
+  const char = Object.values(CHARACTERS).find((c) => npc.template && c.appliesTo.templates?.includes(npc.template));
+  const asked = !intent.startsWith("leave:") && raw;
+  const then = new Out();
+  if (echo) then.to(p.id, echo);
+  then.to(p.id, `${speaker(npc, p)}: ${speech(stays)}`);
+  if (char) {
+    const nodes = showNode(s, p, char, npc, char.start, true);
+    if (!asked) return then.merge(nodes);
+    const more = toCharacter(s, p, char, npc, state(p)!, raw, now);
+    return "run" in more ? more : then.merge(more);
+  }
+  return then.merge(asked ? respond(s, p, npc, intent, now, raw) : reply(s, p, npc, now, undefined));
+}
+
+function act(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, echo?: string, raw = ""): Out | Run {
+  if (COMMAND.test(intent)) return getDownTo(s, p, npc, intent.slice(4));
+  const leaving = npc.npc?.mind?.leaving && state(p)?.choices?.some((c) => c.intent === "leave:bye");
+  if (leaving || intent.startsWith("leave:")) return parting(s, p, npc, intent, now, echo, raw);
   rememberConversation(s, npc, p, now);
   if (!p.attrs?.dialog) setDialog(s, p, npc, []);
   logTalk(p, `${p.name}: ${raw ? `"${raw}"` : plain(echo ?? "").replace(/^You: /, "")}`);
@@ -739,8 +775,7 @@ function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | und
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
   const trade = meaning === "cmd:list" && npc ? tradeOffer(npc, p, now) : undefined;
   if (trade) {
-    endDialog(s, p);
-    return { run: trade.intent.slice(4) };
+    return getDownTo(s, p, npc, trade.intent.slice(4));
   }
   if (state.node !== c.start) {
     // Something from the start of the conversation, asked in the middle of it.
@@ -778,6 +813,7 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
     const exact = (partner.state.choices ?? []).find((c) => !COMMAND.test(c.intent) && bare(c.text) === bare(said));
     if (exact && partner.npc && !partner.char) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
+    if (partner.npc?.npc?.mind?.leaving && RUDE.test(said)) return act(s, p, partner.npc, "leave:rude", now, undefined, said);
     if (!spoken && !question && !(SPOKEN.test(said) && (meaning || said.split(/\s+/).length > 2))) return undefined;
     // 'what is a crowbar' is still the inspect command.
     const thing = /^what(?:'s| is| are)\s+(?:an?\s+|my\s+|this\s+|the\s+)?(.+?)\??$/i.exec(said)?.[1];

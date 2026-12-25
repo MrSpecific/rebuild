@@ -1035,6 +1035,12 @@ starting with what's wrong, which they answer from what they actually hold again
   included. Business sits on top of the usual number of questions.
 - Written characters also get up to two questions about now at their first node (`DialogState.extras`),
   and their options can use `when: { now: "night !fog" }` and `when: { feels: "friendly" | "cool" }`.
+- Leaving (src/engine/leaving.ts): somebody who means to wander off, head home or go and look at something
+  while you're talking says where they're headed, and you answer: a farewell, "get lost", "one more thing"
+  (they'll stay about four more real minutes, once), or "I'll walk with you". No answer in about two real
+  minutes and they go anyway. Nobody does this in the first minute or so of a conversation, or once it's
+  gone quiet for three. Someone who's gone off you may just go. Fights, flight, noises and being sent away
+  don't wait. New ordinary movement should call `setOff()`; sudden movement, `moveNpc()`.
 - Lines shared by everybody shouldn't name real places (a named place goes on the listener's map), claim
   things the game doesn't do, or describe the speaker's past.
 
