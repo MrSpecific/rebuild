@@ -105,7 +105,7 @@ describe("do: ordinary commands for the actor", () => {
   });
 
   it("only offers commands the game has", () => {
-    const known = (v: string) => !!COMMANDS[v] || ["read", "turn", "pry", "unlock", "shoot", "subdue"].includes(v);
+    const known = (v: string) => !!COMMANDS[v] || ["read", "turn", "pry", "unlock", "shoot", "subdue", "modify", "attach", "wrap", "combine", "improve", "name"].includes(v);
     expect(withConfig().gm.commands.filter((v) => !known(v))).toEqual([]);
   });
 

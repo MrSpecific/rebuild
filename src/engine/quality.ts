@@ -45,7 +45,7 @@ export function canGrade(e: Entity): boolean {
   return e.kind === "item" && !e.fixed && !e.medicine && !e.food?.alcohol && e.item?.qty === undefined &&
     !!(e.weapon || e.armor || e.food || e.attrs?.heals || e.durability || e.wearable || e.lamp || e.radio?.maxPowerW);
 }
-function addToDice(expr: string, extra: number): string {
+export function addToDice(expr: string, extra: number): string {
   const d = parseDice(expr);
   const bonus = d.bonus + extra;
   return d.count ? `${d.count}d${d.sides}${bonus ? `${bonus > 0 ? "+" : ""}${bonus}` : ""}` : String(bonus);
@@ -89,6 +89,40 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
       return { ...fx, chance: Math.min(1, Math.max(0, (fx.chance ?? 1) * factor)) };
     });
   }
+}
+
+/**
+ * One grade up, by somebody's own work: the same steps a found item of that grade would have had.
+ * What it fetches goes up only by what went into it and a little for the work, or fine guns would
+ * be made of scrap and sold back at a profit.
+ */
+export function raiseQuality(e: Entity, level: number, parts = 0): void {
+  if (!canGrade(e)) return;
+  const tiers = Object.keys(QUALITY) as QualityTier[];
+  const from = e.quality?.tier ?? "common", to = tiers[QUALITY[from].rank + 1];
+  if (!to) return;
+  const value = Math.round(((e.item?.value ?? 0) * 1.1 + parts) * 100) / 100;
+  if (from === "common") {
+    delete e.quality;
+    applyQuality(e, to, level, "crafting");
+    if (e.item) e.item.value = value;
+    return;
+  }
+  const by = QUALITY[to].scale / QUALITY[from].scale;
+  e.quality = { tier: to, level, source: "crafting" };
+  e.name = e.name.replace(new RegExp(`^(?:an?|the|some) (?:pair of )?${from} `, "i"), (m) => m.replace(from, to).replace(/^an? /i, to === "exceptional" ? "an " : "a "));
+  e.keywords = e.keywords.map((k) => (k === from ? to : k));
+  if (e.weapon) e.weapon.damage = addToDice(e.weapon.damage, 1);
+  if (e.armor) e.armor.soak += 1;
+  if (e.durability) e.durability = Math.ceil(e.durability * by);
+  if (e.radio) e.radio.rangePerWattKm *= by;
+  if (e.wearable) {
+    e.wearable.carry = Math.ceil(e.wearable.carry * by);
+    if (e.container) e.container.capacity = Math.ceil(e.container.capacity * by);
+  }
+  if (e.lamp) e.lamp.hours = Math.round(e.lamp.hours * by * 10) / 10;
+  if (typeof e.attrs?.insulation === "number") e.attrs.insulation = Math.round(e.attrs.insulation * by * 10) / 10;
+  if (e.item) e.item.value = value;
 }
 
 export function gradeDiscovery(s: AreaState, e: Entity, level: number, source: "search" | "enemy"): void {

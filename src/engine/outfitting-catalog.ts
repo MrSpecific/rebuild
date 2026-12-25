@@ -46,8 +46,8 @@ export const OUTFIT_WEAPONS: Record<string, Template> = {
   hunting_crossbow: weapon("a hunting crossbow", ["hunting crossbow", "crossbow"], "A compact crossbow with a repaired stock. Uses field bolts and takes both hands.", 2.6, 75, { damage: "1d10", ranged: true, ammo: "field_bolt", styles: ["shoot"], twoHanded: true, draw: false, recover: 0.5, rangeMods: { close: -2, near: 1, far: 0 } }),
 };
 export const OUTFIT_AMMO: Record<string, Template> = {
-  field_arrow: item("field arrows", ["field arrows", "field arrow", "arrows"], "Matched arrows for a recurve bow. Some can be recovered after a shot.", 0.03, 2, { item: { weight: 0.03, value: 2, qty: 1 }, attrs: { tags: ["ammo"] } }),
-  field_bolt: item("field bolts", ["field bolts", "field bolt", "crossbow bolts"], "Short bolts for a hunting crossbow. Some can be recovered after a shot.", 0.025, 2, { item: { weight: 0.025, value: 2, qty: 1 }, attrs: { tags: ["ammo"] } }),
+  field_arrow: item("field arrows", ["field arrows", "field arrow", "arrows"], "Matched arrows for a recurve bow. Some can be recovered after a shot.", 0.03, 1, { item: { weight: 0.03, value: 1, qty: 1 }, attrs: { tags: ["ammo"] } }),
+  field_bolt: item("field bolts", ["field bolts", "field bolt", "crossbow bolts"], "Short bolts for a hunting crossbow. Some can be recovered after a shot.", 0.025, 1, { item: { weight: 0.025, value: 1, qty: 1 }, attrs: { tags: ["ammo"] } }),
 };
 
 export const OUTFIT_TOOLS: Record<string, Template> = {

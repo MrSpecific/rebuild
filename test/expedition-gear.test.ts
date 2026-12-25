@@ -1,3 +1,4 @@
+import { YIELDS } from "../src/engine/materials";
 import { describe, expect, it } from "vitest";
 import { can } from "../src/engine/capabilities";
 import { coldProtection, gearFor } from "../src/engine/carry";
@@ -94,7 +95,7 @@ describe("expedition clothing, armor and materials", () => {
     for (const tool of recipe.tools ?? []) give(tool === "blade" ? "knife" : tool === "hammer" ? "pipe" : tool === "repair" ? "repair_kit" : tool);
     const before = new Map(recipe.uses.map(id => [id, s.countOf(me.id, id)]));
     expect(text(`craft ${recipe.keywords[0]}`)).toContain("You make");
-    expect(s.countOf(me.id, recipe.makes)).toBe(1);
+    expect(s.countOf(me.id, recipe.makes)).toBe(YIELDS[recipe.id] ?? 1);
     for (const [id, count] of before) expect(s.countOf(me.id, id)).toBe(count - recipe.uses.filter(i => i === id).length);
     for (const tool of recipe.tools ?? []) expect(s.countOf(me.id, tool === "blade" ? "knife" : tool === "hammer" ? "pipe" : tool === "repair" ? "repair_kit" : tool)).toBeGreaterThan(0);
   });

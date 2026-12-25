@@ -50,7 +50,7 @@ describe("long lists", () => {
     const book = run("recipes");
     expect(book).toMatch(/You can make now\n(?:.*\n)*? {2}craft bandage/);
     expect(book).toContain("pipe spear");
-    expect(book.split("\n").length).toBeLessThan(25);
+    expect(book.split("\n").length).toBeLessThan(30);
     expect(run("recipes all")).toMatch(/craft salve +Work crushed herbs/);
   });
 });

@@ -1,3 +1,5 @@
+import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
+import { modLines, modifyGear } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
 import { willTrade } from "./talk";
 import { cookingYield } from "./cooking-yield";
@@ -984,7 +986,7 @@ const look: Handler = (s, me, args, ctx) => {
   if (t.kind === "item") {
     const handling = itemHandling(t);
     if (handling) lines.push(handling.description);
-    lines.push(...qualityDetails(t));
+    lines.push(...qualityDetails(t), ...modLines(t));
     if (t.radio) lines.push(radioStatus(t));
     if (t.lamp) lines.push(lampDetails(t));
     if (t.attrs?.serviceReinforced) lines.push("Tailor padding: +1 insulation" + (t.armor ? ", +1 damage absorption" : "") + ". Already reinforced; cannot be repeated.");
@@ -3488,7 +3490,11 @@ const recipes: Handler = (s, me, args) => say(
 );
 
 /** Materials that do the job of another in recipes (a plank burns as well as firewood). */
-const STAND_INS: Record<string, string[]> = { firewood: ["plank"] };
+const STAND_INS: Record<string, string[]> = {
+  firewood: ["plank"], rag: ["fabric_patch"], paracord: ["rope"], leather_strip: ["cord_length"], sewing_thread: ["cord_length"], rope: ["paracord"],
+  wire: ["copper_coil"], nails: ["fasteners"], fasteners: ["nails"], metal_plate: ["street_sign"], rubber_sheet: ["pdx_bike_tube"],
+  willow_rods: ["reed_bundle"], reed_bundle: ["willow_rods"],
+};
 const materialKinds = (t: string): string[] => [t, ...(STAND_INS[t] ?? [])];
 
 /** Loose things of a template lying here (not fixed, not inside anything). */
@@ -3530,6 +3536,7 @@ function findRecipe(raw: string) {
 /** What a recipe still lacks here: materials, tools, a workbench, hands. Brief leaves out where to find things. */
 function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[] {
   const missing: string[] = [];
+  if (isBatch(r.makes)) return batchMissing(s, me, r.makes);
   const need: Record<string, number> = {};
   for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
   for (const [t, n] of Object.entries(need)) {
@@ -3551,6 +3558,8 @@ function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[
 }
 
 const craft: Handler = (s, me, args, { now }, verb) => {
+  const batch = makeBatch(s, me, args, now);
+  if (batch) return batch;
   const q = args.trim().toLowerCase();
   let r = findRecipe(q);
   // "barricade north", "barricade across the east way"
@@ -3618,7 +3627,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
       };
     }
   } else {
-    made = s.give(me, r.makes, now);
+    made = s.give(me, r.makes, now, YIELDS[r.id]);
   }
   improveMade(s, me, made, "crafting");
   const out = placed;
@@ -3628,7 +3637,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
     out.to(me.id, `Working with ${names}, you make ${made.name}.`).room(`${me.name} and ${names} work together and make ${made.name}.`, me.id);
     for (const h of helpers.slice(0, r.people - 1)) out.merge(grantXp(s, h, 5, " for helping craft"));
   } else {
-    out.to(me.id, `You make ${made.name}.`).room(`${me.name} makes ${made.name}.`, me.id);
+    out.to(me.id, `You make ${YIELDS[r.id] ? `${YIELDS[r.id]} ` : ""}${made.name}.`).room(`${me.name} makes ${made.name}.`, me.id);
   }
   out.event({ type: "craft", at: now, actor: me.id, target: made.id, text: `${me.name} crafted ${made.name}` });
   return out;
@@ -4659,7 +4668,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
-  const does = pickupChoice ? undefined : transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
+  const does = pickupChoice ? undefined : transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) return does;
   const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {

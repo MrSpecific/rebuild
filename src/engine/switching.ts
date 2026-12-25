@@ -11,6 +11,7 @@
  */
 import { atHand, gearHolding } from "./carry";
 import { TEMPLATES } from "./content";
+import { modSum } from "./gear-mods";
 import { wareIcon } from "./listing";
 import { skillEdge } from "./progression";
 import { stackKey } from "./stacks";
@@ -51,7 +52,7 @@ export function stowMs(s: AreaState, me: Entity, item: Entity): number {
 /** `bag` is the worn gear it's coming out of, if any. */
 export function drawMs(s: AreaState, me: Entity, item: Entity, bag?: Entity): number {
   const cfg = s.config.combat.switching;
-  const draw = cfg.drawMs[handlingOf(s, item)] * practised(s, me, item);
+  const draw = cfg.drawMs[handlingOf(s, item)] * practised(s, me, item) * (1 - Math.min(0.6, modSum(item, "ready")));
   return bag?.wearable?.quick ? draw * cfg.quickGearMult : draw + (bag ? cfg.digMs : 0);
 }
 

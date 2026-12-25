@@ -3,6 +3,7 @@
  * scenery with stateful, multi-step actions (oil the levers, then pull them), and exits that open
  * when a puzzle is solved. All of it is data on the area (types.ts: Scenery, SceneryAction).
  */
+import { salvageMods } from "./gear-mods";
 import { CAPABILITIES, allWith, can, isCapability, qualityOf, templatesWith, type Capability } from "./capabilities";
 import { TEMPLATES } from "./content";
 import { lightNow } from "./light";
@@ -76,6 +77,10 @@ export function needText(s: AreaState, me: Entity, need: string, toDo: string): 
 
 /** Uses (or hits) before an item gives out. Weapons and armor wear in a fight even without a set durability. */
 export function maxDurability(item: Entity): number | undefined {
+  const max = plainDurability(item);
+  return max && max + Number(item.attrs?.extraUses ?? 0);
+}
+function plainDurability(item: Entity): number | undefined {
   const set = item.durability ?? TEMPLATES[item.template ?? ""]?.durability;
   const weapon = !!(item.weapon || TEMPLATES[item.template ?? ""]?.weapon);
   if (set) return weapon ? set * DURABILITY.weaponLife : set;
@@ -109,6 +114,7 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
     out.to(me.id, mk("warn", `Your ${shortName(item)} is empty. 'refill ${item.keywords[0]}' to use it again.`));
     return true;
   }
+  salvageMods(s, me, item, out);
   if (me.equipment?.weapon === item.id) delete me.equipment.weapon;
   if (me.equipment?.armor === item.id) delete me.equipment.armor;
   if ((item.item?.qty ?? 1) > 1) {

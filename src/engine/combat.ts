@@ -8,6 +8,7 @@ import { grantXp, practice, skillBonus } from "./progression";
 import { canSee, concealed, detect, reveal } from "./stealth";
 export { grantXp, levelFor } from "./progression";
 import { wear } from "./interact";
+import { meleeOf, modSum, spendMods } from "./gear-mods";
 import { careKind, jamChance, soil, upkeepAccuracy, upkeepDamage } from "./upkeep";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
@@ -194,7 +195,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     }
   }
   // Striking with a firearm does not deal its ammunition's damage.
-  let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : w.damage;
+  let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : (w.ranged && style === "stab" && meleeOf(item)) || w.damage;
   let ranged = style === "shoot" || style === "throw";
 
   const traits = weaponTraits(w, item);
@@ -248,7 +249,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   const rangeMod = ranged ? reach : 0;
   const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
-  if (shotFired && item) soil(state, item);
+  if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
   if (shotFired && traits.loud) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
 
@@ -312,7 +313,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const tWeapon = state.get(target.equipment?.weapon);
   const tArmor = armorOf(state, target, !helpless, dtype);
   if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id && !offhandOf(state, target)) {
-    const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
+    const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + modSum(tWeapon, "parry") + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       wear(state, target, tWeapon, out);
       out.to(attacker.id, `${capitalize(tName)} parries your ${style === "unarmed" ? "punch" : style} with ${tWeapon.name}!`);
@@ -356,6 +357,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     if (!ranged && careKind(item) === "blade") soil(state, item);
     wear(state, attacker, item, out);
   }
+  // Spikes, weights and poison do their work where the weapon lands.
+  const fitted = (what: "bleed" | "stun" | "poison") => (style === "throw" || (style === "shoot") !== !!w.ranged ? 0 : modSum(item, what));
+  const bleedChance = sm.bleedChance + fitted("bleed"), modStun = fitted("stun"), poison = fitted("poison");
+  if (item && !natural) spendMods(state, attacker, item, out);
   if (soak > 0) for (const piece of tArmor.pieces) {
     if ((piece.armor?.soak ?? 0) + (piece.armor?.resist?.[dtype] ?? 0) > 0 || (blocked && piece.id === tArmor.blocker?.id)) wear(state, target, piece, out);
   }
@@ -367,12 +372,13 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
 
   // Lingering effects.
-  if (sm.bleedChance > 0 && state.rng.next() < sm.bleedChance && !target.conditions?.bleeding) {
+  if (poison > 0 && state.rng.next() < poison) addStatus(state, target, "poisoned", now, out);
+  if (bleedChance > 0 && state.rng.next() < bleedChance && !target.conditions?.bleeding) {
     target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: cc.bleedPerMinute } };
     out.to(target.id, t("bad", "You're bleeding! A bandage would stop it."));
     out.room(`${capitalize(tName)} is bleeding.`, target.id);
   }
-  const stunChance = sm.stunChance + (crit && dtype === "blunt" ? 1 : 0);
+  const stunChance = sm.stunChance + modStun + (crit && dtype === "blunt" ? 1 : 0);
   if (stunChance > 0 && state.rng.next() < stunChance) {
     const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);
     target.conditions = { ...target.conditions, stunnedUntil: now + secs * 1000 * cfg.time.scale };

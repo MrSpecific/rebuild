@@ -70,7 +70,7 @@ export const PORTLAND_ITEMS: Record<string, Template> = {
   pdx_arrow: {
     kind: "item", name: "arrows", keywords: ["arrow", "arrows"],
     desc: "Straight hazel shafts, goose-feather fletching, broadheads cut from sheet steel.",
-    item: { weight: 0.05, value: 2, qty: 1 }, attrs: { tags: ["ammo"] },
+    item: { weight: 0.05, value: 1, qty: 1 }, attrs: { tags: ["ammo"] },
   },
   pdx_crossbow: {
     kind: "item", name: "a hunting crossbow", keywords: ["crossbow", "xbow"],
@@ -80,7 +80,7 @@ export const PORTLAND_ITEMS: Record<string, Template> = {
   pdx_bolt: {
     kind: "item", name: "crossbow bolts", keywords: ["bolt", "bolts", "quarrel", "quarrels"],
     desc: "Short, heavy crossbow bolts with steel tips. Often worth pulling back out of whatever they hit.",
-    item: { weight: 0.05, value: 2, qty: 1 }, attrs: { tags: ["ammo"] },
+    item: { weight: 0.05, value: 1, qty: 1 }, attrs: { tags: ["ammo"] },
   },
   pdx_throwing_knife: {
     kind: "item", name: "a throwing knife", keywords: ["throwing knife", "knife", "dart"],
@@ -236,12 +236,12 @@ export const PORTLAND_RECIPES: Recipe[] = [
     desc: "Cut a forked stick from firewood and tie on a strip of bike inner tube.",
   },
   {
-    id: "pdx_steel_shot", keywords: ["shot", "steel shot", "bearings"], makes: "pdx_steel_shot", uses: ["scrap"], tools: ["hammer"],
-    desc: "Hammer a piece of scrap into slingshot shot.",
+    id: "pdx_steel_shot", keywords: ["shot", "steel shot", "bearings"], makes: "pdx_steel_shot", uses: ["scrap"],
+    desc: "Snip and roll scrap, nails or plate into slingshot shot.",
   },
   {
-    id: "pdx_arrow", keywords: ["arrow", "arrows"], makes: "pdx_arrow", uses: ["firewood", "feather", "scrap"], tools: ["blade"],
-    desc: "Whittle a shaft from firewood, fletch it with a feather, and cut a head from scrap.",
+    id: "pdx_arrow", keywords: ["arrow", "arrows"], makes: "pdx_arrow", uses: ["firewood", "scrap"], tools: ["blade"],
+    desc: "Whittle a sheaf of shafts from willow, reeds, firewood or a plank, and tip them with whatever takes a point.",
   },
   {
     id: "pdx_rebar_spear", keywords: ["spear", "rebar spear", "pike"], makes: "pdx_rebar_spear", uses: ["pipe", "plank"], tools: ["binding"],
@@ -253,7 +253,7 @@ export const PORTLAND_RECIPES: Recipe[] = [
   },
   {
     id: "pdx_bolt", keywords: ["bolt", "bolts", "quarrel"], makes: "pdx_bolt", uses: ["firewood", "scrap"], tools: ["blade"],
-    desc: "Whittle a short, heavy shaft from firewood and hammer a scrap tip onto it.",
+    desc: "Whittle short, heavy shafts from firewood or a plank and tip them with metal, bone or glass.",
   },
   {
     id: "pdx_throwing_knife", keywords: ["throwing knife", "dart"], makes: "pdx_throwing_knife", uses: ["scrap", "scrap"], tools: ["hammer", "blade"],

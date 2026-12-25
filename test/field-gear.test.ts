@@ -25,9 +25,9 @@ describe("field gear", () => {
   it("crafts hooks, consumes them in paracord tackle, and keeps the original improvised line recipe", () => {
     const { s, me, text } = setup();
     const blade = s.give(me, "knife", NOW); s.give(me, "wire", NOW); s.give(me, "paracord", NOW);
-    text("craft fish hooks"); expect(s.countOf(me.id, "fish_hook")).toBe(1);
+    text("craft fish hooks"); expect(s.countOf(me.id, "fish_hook")).toBe(4);
     expect(s.countOf(me.id, "wire")).toBe(0); expect(s.get(blade.id)).toBeDefined();
-    text("craft fishing tackle"); expect(s.countOf(me.id, "fish_hook")).toBe(0); expect(s.countOf(me.id, "paracord")).toBe(0);
+    text("craft fishing tackle"); expect(s.countOf(me.id, "fish_hook")).toBe(3); expect(s.countOf(me.id, "paracord")).toBe(0);
     expect(can(s.held(me.id).find(e => e.template === "fishing_line")!, "fishing")).toBe(true);
     s.give(me, "rag", NOW); s.give(me, "scrap", NOW); text("craft line");
     expect(s.countOf(me.id, "fishing_line")).toBe(2);

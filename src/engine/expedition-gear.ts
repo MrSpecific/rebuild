@@ -24,6 +24,19 @@ export const CLOTHING: Record<string, Template> = {
   canvas_coat: clothing("a canvas work coat", ["canvas coat", "work coat"], "A tough work coat, lined with faded flannel. Warm, but not combat armor.", "outer", 1, 1.2, 15),
   cargo_trousers: clothing("a pair of cargo trousers", ["cargo trousers", "cargo pants", "trousers", "pants"], "Roomy work trousers with reinforced knees. A light layer against the cold.", "legs", 0.5, 0.7, 12),
   thermal_trousers: clothing("a pair of thermal trousers", ["thermal trousers", "thermal pants", "thermals"], "Quilted cold-weather trousers with repaired cuffs.", "legs", 1.5, 0.8, 22),
+  // Pieces: what big materials are cut into (materials.ts).
+  wood_shaft: {
+    kind: "item", name: "straight wooden shafts", keywords: ["shafts", "shaft", "wooden shafts", "sticks", "stick"], desc: "Cut to length and shaved straight. Give them points and they're arrows.",
+    item: { weight: 0.03, value: 0.2, qty: 1 }, attrs: { tags: ["material", "flammable"] },
+  },
+  arrowhead: {
+    kind: "item", name: "small sharp points", keywords: ["points", "arrowheads", "arrowhead", "point"], desc: "Chipped, snipped or filed to a tip, small enough to bind to a shaft.",
+    item: { weight: 0.01, value: 0.4, qty: 1 }, attrs: { tags: ["material"] },
+  },
+  cord_length: {
+    kind: "item", name: "lengths of cord", keywords: ["cord", "cords", "lengths of cord", "length of cord", "string"], desc: "Arm's-length pieces, good for lashing one thing to another.",
+    item: { weight: 0.02, value: 0.8, qty: 1 }, attrs: { tags: ["material", "binding:1"] },
+  },
   hiking_boots: clothing("a pair of hiking boots", ["hiking boots", "boots"], "Scuffed leather boots with intact soles and a little insulation.", "feet", 0.5, 1.1, 20),
   insulated_boots: clothing("a pair of insulated winter boots", ["winter boots", "insulated boots"], "Heavy lined boots. More weight, but warmer feet on a long watch.", "feet", 1.5, 1.6, 30),
   wool_gloves: clothing("a pair of wool gloves", ["wool gloves", "gloves", "mittens"], "Wool gloves with neatly repaired fingertips.", "hands", 1, 0.15, 8),

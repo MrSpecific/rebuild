@@ -1,5 +1,6 @@
 // Which things you carry count as the same thing, and the order a pack is laid out in.
 
+import { modsOf } from "./gear-mods";
 import { itemHandling } from "./item-handling";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareKind } from "./listing";
@@ -24,7 +25,7 @@ export function stackKey(i: Entity): string {
   if (i.container || i.template === "fermentation_crock") return i.id;
   if (i.attrs?.text !== undefined) return i.id; // two notes that say different things
   const handling = itemHandling(i);
-  return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : "", ...(handling ? [handling.label] : [])].join("|");
+  return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : "", ...(handling ? [handling.label] : []), ...modsOf(i).map((m) => m.look)].join("|");
 }
 
 /** What sets this copy apart from the others in its stack: "Fine", "half full; 2/4 servings", "12/20 uses left". */
@@ -33,6 +34,7 @@ export function copyNote(i: Entity): string {
   return [
     qualityRank(i) && !isGear(i) ? QUALITY[i.quality!.tier].label : "",
     portionText(i),
+    modsOf(i).filter((m) => !m.adj && m.slot !== "trim").map((m) => m.id).join(", "),
     i.lamp ? `${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}` : "",
     conditionWord(i),
     max && worn ? `${max - worn}/${max} uses left` : "",

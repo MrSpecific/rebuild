@@ -690,7 +690,7 @@ export interface Entity {
   updatedAt: number;
   template?: string;
   /** Rolled once at discovery; absent on older and ordinary items. Stats are stored on the item. */
-  quality?: { tier: "common" | "fine" | "superior" | "exceptional" | "superb" | "legendary"; level: number; source: "search" | "enemy" | "cooking" };
+  quality?: { tier: "common" | "fine" | "superior" | "exceptional" | "superb" | "legendary"; level: number; source: "search" | "enemy" | "cooking" | "crafting" };
   /** Bounded recent narration choices, kept across saves and area transfers. */
   narration?: Record<string, { recent: string[]; count: number }>;
 

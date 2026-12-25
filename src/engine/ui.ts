@@ -1,3 +1,4 @@
+import { changeable } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
 /**
  * What the web client's panels show: money, carrying, clock and weather for the top bar, and the
@@ -129,6 +130,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
   if (i.armor || i.wearable) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
+  if (changeable(i) && (i.weapon || i.armor || i.wearable)) out.push({ label: "Modify", cmd: `modify ${key}` });
   if (canStow) out.push({ label: "Stow", cmd: `stow ${key}` });
   if (i.attrs?.torch && !i.attrs?.lit) out.push({ label: "Light", cmd: `light ${key}` });
   if (i.template === "note") out.unshift({ label: "Read", cmd: `read ${key}` });

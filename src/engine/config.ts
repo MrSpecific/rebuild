@@ -781,7 +781,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     aidHours: 2,
     statuses: ["off_balance", "knocked_down", "sick", "smoke", "burned", "soothed", "heartened", "encouraged", "lucky", "unlucky"],
     relieves: ["off_balance", "knocked_down", "poisoned", "sick", "smoke", "burned", "stiff", "jitters", "drowsy", "tipsy", "dry_mouth", "exposed"],
-    commands: ("take get drop put wield wear remove eat drink use open close light douse burn search find chop tie untie free bandage revive cook brew craft build repair sharpen clean "
+    commands: ("take get drop put wield wear remove modify attach wrap combine improve name eat drink use open close light douse burn search find chop tie untie free bandage revive cook brew craft build repair sharpen clean "
       + "reinforce break set disarm fish hunt skin drag throw read pull push turn pry unlock hide attack subdue shoot threaten calm persuade distract steal rest wake").split(" "),
     maxCommands: 3,
     passDc: 13,
