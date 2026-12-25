@@ -1,0 +1,37 @@
+// Regions further out, pushing the map's edges: the Willamette Valley (valley.ts), and more to come.
+// Each part exports zones, rooms, ways, ways in, places, people and jobs; this file gathers them.
+
+import type { Template } from "../../engine/content";
+import type { CharacterDef } from "../../engine/dialog";
+import type { QuestDef } from "../../engine/quests";
+import type { AreaDef, Zone } from "../../engine/types";
+import type { PlaceSeed } from "../atlas";
+import { joinWay, type NorthWay } from "../north/ways";
+import * as valley from "./valley";
+
+interface Part { zones: Zone[]; areas: AreaDef[]; ways: NorthWay[]; entrances: NorthWay[]; places: PlaceSeed[]; placeOf: Record<string, string>;
+  templates: Record<string, Template>; quests: Record<string, QuestDef>; characters: Record<string, CharacterDef> }
+
+const PARTS: Part[] = [
+  { zones: valley.VALLEY_ZONES, areas: valley.VALLEY_AREAS, ways: valley.VALLEY_WAYS, entrances: valley.VALLEY_ENTRANCES, places: valley.VALLEY_PLACES, placeOf: valley.VALLEY_PLACE_OF,
+    templates: valley.VALLEY_TEMPLATES, quests: valley.VALLEY_QUESTS, characters: valley.VALLEY_CHARACTERS },
+];
+
+export const OUTWARD_ZONES = PARTS.flatMap((p) => p.zones);
+export const OUTWARD_PLACES = PARTS.flatMap((p) => p.places);
+export const OUTWARD_TEMPLATES: Record<string, Template> = Object.assign({}, ...PARTS.map((p) => p.templates));
+export const OUTWARD_QUESTS: Record<string, QuestDef> = Object.assign({}, ...PARTS.map((p) => p.quests));
+export const OUTWARD_CHARACTERS: Record<string, CharacterDef> = Object.assign({}, ...PARTS.map((p) => p.characters));
+const PLACE_OF: Record<string, string> = Object.assign({}, ...PARTS.map((p) => p.placeOf));
+const seeded = new Set(OUTWARD_PLACES.map((p) => p.id));
+export const OUTWARD_AREAS: AreaDef[] = PARTS.flatMap((p) => p.areas).map((a) => {
+  const place = PLACE_OF[a.id] ?? (seeded.has(a.id) ? a.id : undefined);
+  return place ? { ...a, place } : a;
+});
+
+/** Join every way (and the ways in). Returns the ones that wouldn't fit. */
+export function withOutwardWays(get: (id: string) => AreaDef | undefined, set: (a: AreaDef) => void): string[] {
+  const failed: string[] = [];
+  for (const way of PARTS.flatMap((p) => [...p.ways, ...p.entrances])) if (!joinWay(get, set, way)) failed.push(`${way.a} <-> ${way.b}`);
+  return failed;
+}

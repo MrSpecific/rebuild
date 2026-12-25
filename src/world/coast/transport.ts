@@ -16,6 +16,8 @@ export const COAST_WATERS: { water: string; stops: string[] }[] = [
   { water: "Tillamook Bay", stops: ["or_garibaldi", "or_cape_meares", "or_tillamook"] },
   { water: "Yaquina Bay", stops: ["or_newport_bayfront", "or_south_beach"] },
   { water: "the Siuslaw", stops: ["or_florence", "or_south_jetty"] },
+  // The Willamette above the falls at Oregon City (outward/valley.ts).
+  { water: "the upper Willamette", stops: ["or_champoeg", "or_canby", "or_salem_riverfront", "or_independence", "or_albany", "or_corvallis"] },
   { water: "the Pacific coast", stops: ["wa_ilwaco", "or_astoria_waterfront", "or_garibaldi", "or_pacific_city", "or_depoe_bay", "or_newport_bayfront", "or_florence"] },
 ];
 
@@ -31,4 +33,11 @@ export const COAST_RIDES: { area: string; ride: RideKind; price?: number; needs?
   { area: "or_tillamook", ride: "pickup", needs: ["car_battery"] },
   { area: "or_pacific_city", ride: "skiff", price: 120 },
   { area: "or_dunes", ride: "motorbike", needs: ["drive_chain"] },
+  // The Willamette Valley (outward/valley.ts).
+  { area: "or_dundee_hills", ride: "horse", price: 80 },
+  { area: "or_woodburn", ride: "van", needs: ["car_battery", "car_tire"] },
+  { area: "or_salem_riverfront", ride: "canoe", price: 25 },
+  { area: "or_albany", ride: "pickup", needs: ["fan_belt"] },
+  { area: "or_eugene", ride: "motorbike", needs: ["drive_chain", "pdx_spark_plugs"] },
+  { area: "or_independence", ride: "horse", price: 80 },
 ];

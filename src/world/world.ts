@@ -19,6 +19,7 @@ import { TEMPLATES } from "../engine/content";
 import { rebalanceCatalogWeights } from "../engine/item-weights";
 import { GORGE_PLOTS } from "./gorge/storyline";
 import { COAST_AREAS, COAST_CHARACTERS, COAST_PLACES, COAST_QUESTS, COAST_RIDES, COAST_TEMPLATES, COAST_WATERS, COAST_ZONES, SAUVIE_MORE, withCoastPlace, withCoastWays } from "./coast";
+import { OUTWARD_AREAS, OUTWARD_CHARACTERS, OUTWARD_PLACES, OUTWARD_QUESTS, OUTWARD_TEMPLATES, OUTWARD_ZONES, withOutwardWays } from "./outward";
 import { NORTH_AREAS, NORTH_CHARACTERS, NORTH_PLACES, NORTH_QUESTS, NORTH_TEMPLATES, NORTH_ZONES, withNorthWays, withPlaces as withNorthPlace } from "./north";
 import { PLOTS, QUESTS } from "../engine/quests";
 import { CHARACTERS } from "../engine/characters";
@@ -921,6 +922,11 @@ ZONES.push(...COAST_ZONES);
 for (const [id, t] of Object.entries(COAST_TEMPLATES)) TEMPLATES[id] ??= t;
 for (const [id, q] of Object.entries(COAST_QUESTS)) QUESTS[id] ??= q;
 for (const [id, c] of Object.entries(COAST_CHARACTERS)) CHARACTERS[id] ??= c;
+// Further out: the Willamette Valley and beyond (src/world/outward).
+ZONES.push(...OUTWARD_ZONES);
+for (const [id, t] of Object.entries(OUTWARD_TEMPLATES)) TEMPLATES[id] ??= t;
+for (const [id, q] of Object.entries(OUTWARD_QUESTS)) QUESTS[id] ??= q;
+for (const [id, c] of Object.entries(OUTWARD_CHARACTERS)) CHARACTERS[id] ??= c;
 // The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
 registerFactions();
 // People with their own names and days, and the trades you pass in the street: src/world/people.
@@ -933,7 +939,7 @@ registerHeartland();
 rebalanceCatalogWeights(TEMPLATES);
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -951,6 +957,7 @@ export const MISSING_FACTION_WAYS = withFactions(AREAS);
 export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
 // The roads, trails and boats west to the coast, after the second ways so those keep their directions.
 export const MISSING_COAST_WAYS = withCoastWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+export const MISSING_OUTWARD_WAYS = withOutwardWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
 // South from Sellwood and Eastmoreland; never replace an existing route.
 export const MISSING_LOWER_WILLAMETTE_WAYS: string[] = [];
 for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
@@ -969,6 +976,7 @@ seedPlaces(LOWER_WILLAMETTE_PLACES);
 seedPlaces(GORGE_PLACES);
 seedPlaces(NORTH_PLACES);
 seedPlaces(COAST_PLACES);
+seedPlaces(OUTWARD_PLACES);
 seedPlaces(FACTION_PLACES);
 buildAtlas([...AREAS.values()], ZONES);
 // The hub of each region is where new players land.
