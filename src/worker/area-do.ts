@@ -109,7 +109,7 @@ export class AreaDO extends DurableObject<Env> {
     s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
     for (const r of this.sql.exec<{ data: string }>("SELECT data FROM entities")) {
       const e = JSON.parse(r.data) as Entity;
-      s.entities.set(e.id, e);
+      s.add(e);
     }
     const meta = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'state'").toArray()[0]?.value;
     s.loadMeta(meta ? JSON.parse(meta) : undefined);

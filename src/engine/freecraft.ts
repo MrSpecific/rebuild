@@ -193,7 +193,7 @@ export function freeCraft(s: AreaState, me: Entity, raw: string, now: number, gm
 
 /** Put archetype stats onto the item. `steps` are absolute values per stat, already clamped. */
 function applyStats(e: Entity, arch: Archetype, v: Record<string, number>, weight: number, value: number): void {
-  e.item = { weight: Math.round((v.weight ?? weight) * 10) / 10, value };
+  e.item = { weight: Math.round((v.weight ?? weight) * 10) / 10, value, weightVersion: e.item?.weightVersion };
   delete e.weapon; delete e.armor; delete e.container;
   if (v.damage !== undefined) {
     e.weapon = { damage: DAMAGE_DICE[Math.max(0, Math.min(DAMAGE_DICE.length - 1, v.damage))]!, accuracy: v.accuracy ?? 0, styles: arch.styles };

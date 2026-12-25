@@ -14,6 +14,7 @@ import type { Entity, GearSlot } from "./types";
 export const SLOT_NAMES: Record<GearSlot, string> = {
   back: "on your back", shoulder: "over your shoulder", waist: "around your waist", chest: "across your chest", hip: "on your hip",
   head: "on your head", neck: "around your neck", torso: "on your torso", outer: "as your outer layer", legs: "on your legs", feet: "on your feet", hands: "on your hands",
+  knees: "over your knees", elbows: "over your elbows", shield: "on your off arm",
 };
 
 /** Gear someone is wearing. */

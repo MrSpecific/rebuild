@@ -13,6 +13,7 @@ import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
+import { rebalanceCatalogWeights } from "./item-weights";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
@@ -913,3 +914,5 @@ const AS_GOOD: Record<string, string[]> = {
 export function wouldDo(template: string): string[] {
   return [template, ...(AS_GOOD[template] ?? [])];
 }
+
+rebalanceCatalogWeights(TEMPLATES);

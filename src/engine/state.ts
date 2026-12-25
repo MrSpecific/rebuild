@@ -21,6 +21,7 @@ import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
 import { qualityRank } from "./quality";
+import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "./item-weights";
 
 let idCounter = 0;
 export function newId(prefix = "e"): EntityId {
@@ -251,6 +252,7 @@ export class AreaState {
   }
 
   add(e: Entity): Entity {
+    if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
     this.entities.set(e.id, e);
     this.removed.delete(e.id);
     this.dirty.add(e.id);
@@ -278,6 +280,8 @@ export class AreaState {
       template: templateId,
       ...extra,
     };
+    // Explicit spawn overrides already use the current weight units.
+    if (extra.item) e.item = { ...extra.item, weightVersion: ITEM_WEIGHT_VERSION };
     if (e.kind === "npc" && e.npc) e.npc.template = templateId;
     if (e.kind === "npc" && this.config.npcs.variety && !extra.name) {
       const taken = new Set(this.entities.size ? [...this.entities.values()].filter((o) => o.kind === "npc").map((o) => o.name.toLowerCase()) : []);

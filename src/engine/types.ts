@@ -348,6 +348,8 @@ export interface Conditions {
 
 export interface ItemProps {
   weight: number;
+  /** Carry-weight balance already applied; saved items without this are migrated once. */
+  weightVersion?: number;
   /** Barter value in scrap. */
   value: number;
   /** Stackable items carry a quantity (ammo, scrap). */
@@ -428,7 +430,7 @@ export interface Equipment {
   gear?: Partial<Record<GearSlot, EntityId>>;
 }
 
-export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands";
+export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands" | "knees" | "elbows" | "shield";
 
 /** Clothing or carrying gear worn in a slot. Only bags also have a container. */
 export interface Wearable {

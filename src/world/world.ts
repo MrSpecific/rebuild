@@ -16,6 +16,7 @@ import { withMoreWays } from "./ways";
 import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from "./factions";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
 import { TEMPLATES } from "../engine/content";
+import { rebalanceCatalogWeights } from "../engine/item-weights";
 import { GORGE_PLOTS } from "./gorge/storyline";
 import { COAST_AREAS, COAST_CHARACTERS, COAST_PLACES, COAST_QUESTS, COAST_RIDES, COAST_TEMPLATES, COAST_WATERS, COAST_ZONES, SAUVIE_MORE, withCoastPlace, withCoastWays } from "./coast";
 import { NORTH_AREAS, NORTH_CHARACTERS, NORTH_PLACES, NORTH_QUESTS, NORTH_TEMPLATES, NORTH_ZONES, withNorthWays, withPlaces as withNorthPlace } from "./north";
@@ -929,6 +930,7 @@ for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], 
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 registerHeartland();
+rebalanceCatalogWeights(TEMPLATES);
 
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...FACTION_AREAS]) {
