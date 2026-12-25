@@ -341,6 +341,27 @@ blunt hit knocks someone down (double stun).
   cover and rough health, and your weapon with rounds ready and condition (`fightView` in ui.ts). Buttons for
   cover, advance, back off and reload lead the quick bar over the command line.
 
+#### Bystanders (src/engine/bystanders.ts)
+Whoever sees a blow struck decides once what to do about it, and again if there's gunfire or somebody goes down. It runs
+on the events of each command and tick, so it doesn't matter how the blow was struck. Hunting doesn't count, and nothing
+happens in safe areas, where there's no fighting. All the numbers are in `BYSTANDERS`.
+- **Whose side**: friendship (with faction standing and what they've heard), same faction or pack, faction ties, and who
+  started it (`whoStarted`), weighed by moral code. A guard takes a stranger's side against a raider, and a raider's side
+  is the other raider's.
+- **Join in**: that, plus nerve (bravery, being a guard, wounds, fear, the odds) and some luck, has to reach `joinAt`. One
+  person per blow, a turn's pause before their first swing, and at most three NPCs on one opponent (two, and slower to
+  come, while a player is below level 4). Peaceful and passive people never do. Joined NPCs fight by the ordinary rules
+  (`npcTurn`), and fighting back against someone who stepped in to stop you isn't self-defence.
+- **Run or hide**: fright (timidity, gunfire, a death) over `scareAt`. People who roam leave by an ordinary way; traders and
+  people who stay put get behind cover, won't trade or talk, and come out about 45 seconds after the last blow. One may
+  shout for help, which is heard next door (`noise`, kind `cry`): raiders and brave, decent people may come and look.
+- **Watch**: everyone else, with a remark now and then. A raider who's settled to watch doesn't pick a fight meanwhile.
+- **Shouting for help** (any shout with "help" in it) makes the undecided think again, helped by wits and persuasion.
+- People knock each other down rather than kill, except the ruthless, who still spare traders and anyone with a name.
+  NPCs drop a quarrel with each other after 30 game minutes. Being outnumbered makes fighters likelier to run.
+- **Between players**, two who've traded blows in the last `pvp.fightMinutes` count as fighting for both of them: the fight
+  bar, a bare `attack`, weapon switching and fast travel.
+
 #### Weapon upkeep (src/engine/upkeep.ts)
 - Weapons last longer: a weapon's set `durability` counts three times over (`DURABILITY.weaponLife`), the default
   for weapons is 360 hits, and makeshift weapons 24.

@@ -13,7 +13,7 @@ import { placesToTell, shareMap } from "./hearsay";
 import { bookmarkCommands, lookupArea } from "./bookmarks";
 import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
-import { loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
+import { duelling, loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
 import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type SearchOpts } from "./scavenge";
@@ -42,6 +42,7 @@ import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./
 import { guardAt, shuns } from "./factions";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
+import { callForHelp, hiding } from "./bystanders";
 import { offerLoot, offeredItem } from "./loot";
 import { varyLine } from "./narration";
 import { remark, reputationReport } from "./word";
@@ -311,7 +312,7 @@ function partyLabel(id: string): string {
 
 /** Something hostile is actually attacking this player (prey you're chasing doesn't count). */
 function inFight(s: AreaState, me: Entity, now: number): boolean {
-  return s.here().some((e) => e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound &&
+  return s.here().some((e) => e.player?.online && isAwake(e, now) && !e.conditions?.bound && duelling(s, e, me, now) || e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound &&
     isAlive(e) && e.npc.temper !== "passive" && e.npc.role !== "prey" && e.npc.role !== "livestock");
 }
 
@@ -1856,6 +1857,7 @@ const shout: Handler = (s, me, args, { now, realNow }) => {
   const out = new Out().to(me.id, text ? `You shout, ${mk("say", `"${text}"`)}` : "You let out a loud shout.")
     .room(text ? `${mk("player", me.name)} shouts, ${mk("say", `"${text}"`)}` : `${mk("player", me.name)} lets out a loud shout.`, me.id);
   out.host.push({ type: "shout", from: me.name, text: text || "Hey!", areas: s.area.exits.map((x) => x.to) });
+  if (/\bhelp\b/i.test(text)) out.merge(callForHelp(s, me, now, realNow));
   out.merge(reactToShout(s, me, now, realNow));
   return out;
 };
@@ -2463,8 +2465,8 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   if (!t && pitchDark(s, now) && /^(?:it|them|(?:the )?(?:some(?:one|body|thing)|noise|sound|breathing|dark))$/i.test(q)) t = foes.find((e) => isAlive(e) && !knownInDark(s, me, e));
   // A bare 'attack' whose target is gone (or none chosen yet) turns on whoever is after you.
   if (!t && !q && remembered?.id !== "") {
-    const threats = combatTargets(s, me, now).filter((e) => e.kind === "npc" && !e.conditions?.bound);
-    t = threats.find((e) => e.attrs?.target === me.id) ?? threats.find((e) => attitudeOf(e, me) === "hostile");
+    const threats = combatTargets(s, me, now).filter((e) => (e.kind === "npc" || duelling(s, e, me, now)) && !e.conditions?.bound);
+    t = threats.find((e) => e.attrs?.target === me.id) ?? threats.find((e) => e.kind === "player") ?? threats.find((e) => e.kind === "npc" && attitudeOf(e, me) === "hostile");
   }
   if (!t) {
     if (!q && !foes.some((e) => e.kind === "npc" && isAlive(e))) return say("There's nobody here to fight.", me);
@@ -2679,6 +2681,7 @@ const trip: Handler = (s, me, args, { now, realNow }) => {
   if (t.kind === "npc") {
     out.merge(onAssault(s, t, me, now));
     onHurt(s, t, me, now);
+    out.event({ type: "miss", at: now, actor: me.id, target: t.id, text: `${me.name} went for ${t.name}'s legs`, data: { style: "trip" } });
     s.touch(t);
   } else if (t.kind === "player") {
     me.player!.hostileUntil = now + s.config.pvp.hostileMinutes * MINUTE;
@@ -2988,6 +2991,7 @@ const talk: Handler = (s, me, args, ctx) => {
       ? `${capitalize(t.name)} perks up at your voice. Try 'heel ${t.keywords[0]}' or 'stay ${t.keywords[0]}'.`
       : `${capitalize(t.name)} ${t.npc?.role === "predator" ? "watches you warily" : "pauses to listen"}, but can't answer in words.`, me);
   }
+  if (hiding(t)) return say(`${capitalize(t.name)} shakes their head at you, and stays down.`, me);
   if (knownThief(s, me, t)) return confront(s, me, t, now);
   const seen = catchEye(s, me, t, now);
   if (seen) return seen;
@@ -3056,7 +3060,7 @@ const quests: Handler = (s, me, _args, { now }) => {
 const diary: Handler = (s, me) => say(journalText(s, me), me);
 
 function traderHere(s: AreaState, me: Entity): Entity | undefined {
-  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now));
+  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now) && !hiding(e));
   if (t) settleWares(s, t);
   return t;
 }
@@ -3064,6 +3068,8 @@ function traderHere(s: AreaState, me: Entity): Entity | undefined {
 function noTrade(s: AreaState, me: Entity): Out {
   const wronged = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && heldAgainst(e, me, s.now) !== undefined);
   const cold = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && shuns(e, me, s.now));
+  const down = visible(s, me).find((e) => e.npc?.role === "trader" && hiding(e));
+  if (down) return say(`${capitalize(down.name)} isn't putting their head up to sell you anything. Not until this is over.`, me);
   if (cold && !wronged) return say(`${capitalize(cold.name)} looks through you. Your money's no good here.`, me);
   return say(wronged ? `${capitalize(wronged.name)} won't deal with a thief.` : "There's nobody here to trade with.", me);
 }

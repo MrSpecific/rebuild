@@ -79,7 +79,10 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   const fresh = m.reaction?.target !== by.id || m.reaction.until <= now;
   // Someone who's had a hand in your pocket started it.
   const robbed = [...((npc.attrs?.tried as string[] | undefined) ?? []), ...((npc.attrs?.took as { from: string }[] | undefined) ?? []).map((x) => x.from)].includes(by.id);
-  const wasHostile = attitudeOf(npc, by, now) === "hostile" || npc.attrs?.target === by.id || robbed;
+  // Someone who stepped in to stop you didn't start it, unless they'd have come for you anyway.
+  const st = m.stand, steppedIn = st?.as === "join" && st.against === by.id && st.blames === by.id && npc.npc.temper !== "aggressive";
+  if (st && st.as !== "join") { delete m.stand; delete npc.attrs?.cover; } // It's their fight now.
+  const wasHostile = !steppedIn && (attitudeOf(npc, by, now) === "hostile" || npc.attrs?.target === by.id) || robbed;
   const delta = Math.min(-45, -40 - opinionOf(npc, by)); // Even a trusted friend's betrayal makes them angry.
   const entry = remember(s, npc, by, now, "attack", `${by.name} attacked me`, delta);
   if (entry.lastAttackedAt === undefined || now - entry.lastAttackedAt > SOCIAL_RULES.grudgeTime) entry.theyStarted = wasHostile;
@@ -151,7 +154,9 @@ export function forgiveTheft(s: AreaState, npc: Entity, by: Entity, now: number)
 /** A death at a player's hands: the story goes around, and those who saw it remember. */
 export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number): void {
   if (by.kind !== "player" || !victim.npc) return;
-  const kind = deedKindFor(victim, !!relationship(victim, by)?.theyStarted);
+  // Dead at the first blow: were they coming for you?
+  const theyStarted = relationship(victim, by)?.theyStarted ?? victim.attrs?.target === by.id;
+  const kind = deedKindFor(victim, theyStarted);
   if (!kind) return;
   const peaceful = moralsOf(victim) === "peaceful";
   const delta = kind === "violence" ? (peaceful ? -30 : -25) : moralsOf(victim) === "feral" ? 3 : 8;
@@ -160,7 +165,7 @@ export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number):
   if (kind === "violence") dropDeed(by, kind, `attacked ${who}`, ATTACKED, now - SOCIAL_RULES.reactionTime);
   const seen = seenBy(s, victim, by, now);
   recordDeed(s, by, kind, `killed ${who}`, delta, now, kind === "violence" && !seen, factionOf(victim)?.id);
-  wronged(s, victim, by, seen ? "killed" : "killedUnseen", now, !!relationship(victim, by)?.theyStarted);
+  wronged(s, victim, by, seen ? "killed" : "killedUnseen", now, theyStarted);
   witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${who}`, now);
 }
 

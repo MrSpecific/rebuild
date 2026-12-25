@@ -9,6 +9,7 @@
  *
  * The game master reads describeMind() and nudges NPCs with setGoal() and feel().
  */
+import { outnumbered } from "./bystanders";
 import { waiting } from "./deals";
 import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
@@ -196,7 +197,7 @@ export function describeMind(state: AreaState, npc: Entity, now: number): Record
     fear: Math.round(m.fear), hunger: Math.round(m.hunger), boredom: Math.round(m.boredom),
     goal: m.goal ? `${m.goal.kind}${m.goal.target ? ` → ${m.goal.target}` : ""}${m.goal.by && m.goal.by !== "engine" ? ` (set by ${m.goal.by})` : ""}` : "none",
     home: m.home, trail: m.trail ?? [], personality: profileOf(npc).personality,
-    moralCode: moralsOf(npc), relationships: m.relationships ?? {}, reaction: m.reaction,
+    moralCode: moralsOf(npc), relationships: m.relationships ?? {}, reaction: m.reaction, stand: m.stand,
     memories: (m.memories ?? []).map((x) => `${x.text} (${x.delta > 0 ? "+" : ""}${x.delta})`),
   };
 }
@@ -218,6 +219,8 @@ function isPerson(npc: Entity): boolean {
 
 interface Seen {
   hpFrac: number;
+  /** How many more are after them than are with them. */
+  outnumbered: number;
   threatened: boolean;
   food?: Entity;
   loot?: Entity;
@@ -250,7 +253,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const promised = waiting(npc, now);
   const holding = !!promised && (promised.area ? promised.area === state.area.id : m.home === state.area.id);
   return {
-    hpFrac: hp, threatened, food, loot, prey, leader, company,
+    hpFrac: hp, outnumbered: outnumbered(state, npc, now), threatened, food, loot, prey, leader, company,
     playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id && canSee(state, npc, p, now)).length,
     atHome: m.home === state.area.id, trail: m.trail?.length ?? 0, promised: !!promised,
     canMove: prof.roams && !npc.npc?.owner && !holding && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
@@ -265,7 +268,8 @@ export function exitsFor(state: AreaState, npc: Entity): Exit[] {
 
 function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, maxTrail: number): number {
   switch (kind) {
-    case "flee": return (m.fear / 100) * (1.2 - p.bravery) + (s.hpFrac < 0.35 ? 0.8 - p.bravery * 0.5 : 0) + (s.threatened ? 0.2 * (1 - p.bravery) : 0);
+    case "flee": return (m.fear / 100) * (1.2 - p.bravery) + (s.hpFrac < 0.35 ? 0.8 - p.bravery * 0.5 : 0) + (s.threatened ? 0.2 * (1 - p.bravery) : 0)
+      + Math.min(2, s.outnumbered) * 0.15;
     case "rest": return s.hpFrac < 0.7 ? (1 - s.hpFrac) * 0.8 : 0.02;
     case "eat": return (s.food || ["prey", "livestock"].includes(npc.npc?.role ?? "")) && m.hunger > 40 ? m.hunger / 100 : 0;
     case "scavenge": return s.loot ? 0.3 + p.greed * 0.5 : (m.hunger > 60 && !s.food ? 0.45 : 0);
@@ -323,6 +327,8 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
   const out = new Out();
   if (concealed(state, npc, now)) return out;
   const m = npc.npc!.mind!;
+  // Nobody hums or haggles through a fight.
+  if (m.stand && goal !== "flee") return out;
   const name = capitalize(npc.name);
   const cfg = state.config.minds;
   switch (goal) {

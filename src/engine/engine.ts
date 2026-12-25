@@ -27,6 +27,7 @@ import { seeOff } from "./guide";
 import { jot } from "./journal";
 import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
+import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -56,7 +57,9 @@ export function visitedAreas(p: Entity | undefined): string[] {
 }
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
-function postprocess(state: AreaState, out: Out): Out {
+function postprocess(state: AreaState, out: Out, realNow?: number): Out {
+  // Whoever saw a fight decides what to do about it.
+  if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
   for (const event of out.events) if (event.type === "death" && event.target) {
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
@@ -188,7 +191,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const asked = !!me.attrs?.pending;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
-  return postprocess(state, out);
+  return postprocess(state, out, ctx.realNow);
 }
 
 /** A move queued during recovery comes due. Dropped quietly if the fight has moved on without it. */
@@ -265,7 +268,8 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     out.merge(npcTurn(state, npc, now, realNow));
   }
   out.merge(radioEncounters(state, now));
-  return postprocess(state, out);
+  out.merge(settleDown(state, now));
+  return postprocess(state, out, realNow);
 }
 
 /** After the host places a transferred entity in this area. */

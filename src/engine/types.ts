@@ -560,6 +560,23 @@ export interface Mind {
   /** Promises, debts and favours with players (see deals.ts). */
   deals?: import("./deals").Deal[];
   reaction?: { target: EntityId; kind: ThreatResponse; until: number };
+  /** What they've decided to do about somebody else's fight (bystanders.ts). */
+  stand?: Stand;
+}
+
+export interface Stand {
+  as: "join" | "hide" | "watch";
+  /** Joined in: beside whom, against whom, and who they think began it. */
+  with?: EntityId;
+  against?: EntityId;
+  blames?: EntityId;
+  /** Hiding: behind what. */
+  behind?: string;
+  /** They've heard shots, so more of them are no surprise. */
+  shots?: boolean;
+  /** Game time they decided, and of the last blow since. */
+  since: number;
+  at: number;
 }
 
 export type MoralCode = "peaceful" | "honorable" | "pragmatic" | "ruthless" | "feral";
@@ -774,7 +791,7 @@ export type HostRequest =
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string; /** Buildings it has jumped between already. */ hops?: number }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse" | "engine"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse" | "engine" | "cry"; from: AreaId; areas: AreaId[] }
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */

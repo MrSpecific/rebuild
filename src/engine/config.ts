@@ -317,6 +317,8 @@ export interface GameConfig {
   pvp: {
     /** Game minutes you stay flagged hostile after attacking a player. */
     hostileMinutes: number;
+    /** Game minutes after the last blow that two players still count as fighting (no fast travel, and the fight bar stays up). */
+    fightMinutes: number;
   };
   trade: {
     /** Traders sell at value * markup and buy at value * buyback. */
@@ -678,7 +680,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   death: { playerDropsInventory: false },
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
-  pvp: { hostileMinutes: 30 },
+  pvp: { hostileMinutes: 30, fightMinutes: 4 },
   trade: { markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1,
     purse: { base: 30, perDearest: 0.4, varies: 0.25, fence: 1.5, refillHours: 24 } },
   money: {

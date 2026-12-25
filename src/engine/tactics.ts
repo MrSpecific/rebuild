@@ -222,10 +222,17 @@ export function cannotPair(s: AreaState, main: Entity | undefined, off: Entity):
 type Handler = (s: AreaState, me: Entity, args: string, ctx: { now: number; realNow: number }, verb: string) => Out;
 const say = (text: string, me: Entity) => new Out().to(me.id, text);
 
+/** Two players who've traded blows here in the last little while (NPCs have a target; players only have what they last did). */
+export function duelling(s: AreaState, a: Entity, b: Entity, now: number): boolean {
+  if (!a.player || !b.player) return false;
+  const hit = (by: Entity, who: Entity) => !!who.player!.recentAttackers?.some((x) => x.id === by.id && x.area === s.area.id && now - x.at <= s.config.pvp.fightMinutes * MINUTE);
+  return hit(a, b) || hit(b, a);
+}
+
 /** Everyone in a fight with me here: they target me, I target them, or we have a live range. */
 export function opponents(s: AreaState, me: Entity, now: number): Entity[] {
   return s.here().filter((e) => e.id !== me.id && e.stats && isAlive(e) && isAwake(e, now) && !e.conditions?.bound &&
-    (e.attrs?.target === me.id || me.player?.combatTarget?.id === e.id && me.player.combatTarget.area === s.area.id || engaged(s, me, e, now)));
+    (e.attrs?.target === me.id || me.player?.combatTarget?.id === e.id && me.player.combatTarget.area === s.area.id || engaged(s, me, e, now) || duelling(s, me, e, now)));
 }
 
 /** Take a turn, or (still recovering) line the move up as the next one. */

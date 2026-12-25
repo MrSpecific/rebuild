@@ -272,7 +272,6 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     { id: attacker.id, area: state.area.id, at: now },
     ...(target.player.recentAttackers ?? []).filter(e => e.id !== attacker.id),
   ].slice(0, 8);
-  if (target.kind === "npc") attrs.target = attacker.id;
   state.touch(target);
 
   const tName = target.name;
@@ -498,6 +497,12 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
   return corpse;
 }
 
+/** Still out for whoever attacked them. Players are remembered; between themselves, people let it drop once the dust settles. */
+function grudge(npc: Entity, other: Entity, now: number): boolean {
+  const at = relationship(npc, other)?.lastAttackedAt;
+  return at !== undefined && (other.kind === "player" || now - at < SOCIAL_RULES.reactionTime);
+}
+
 /** An NPC's turn: fight whoever it is angry at, or (if aggressive) pick a victim. */
 export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: number = now): Out {
   const out = new Out();
@@ -526,9 +531,9 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (!valid(target)) {
     if (npc.attrs?.target) { delete npc.attrs.target; state.touch(npc); }
     target = undefined;
-    const remembered = state.here().filter((p) => relationship(npc, p)?.lastAttackedAt !== undefined && attitudeOf(npc, p) === "hostile" && valid(p));
+    const remembered = state.here().filter((p) => grudge(npc, p, now) && attitudeOf(npc, p) === "hostile" && valid(p));
     target = remembered[0];
-    if (!target && npc.npc.temper === "aggressive") {
+    if (!target && npc.npc.temper === "aggressive" && !npc.npc.mind?.stand) { // One already content to watch stays out of it for now.
       const players = state.onlinePlayers().filter((p) => attitudeOf(npc, p) !== "friendly" && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p) && isAwake(p, now));
       // Mood matters: a cheerful raider might let you pass; a furious one won't.
       const mood = npc.npc.mind?.mood ?? 0;
@@ -597,5 +602,8 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   }
   const trapped = triggerFieldTrap(state, npc, target, rangeBetween(state, npc, target, now) === "close", now);
   if (trapped) return out.merge(trapped);
-  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : {}));
+  // Among themselves people mostly stop at knocking each other down, and even the worst stop short with anyone the place would miss.
+  const missed = target.npc?.role === "trader" || !/^(?:an?|some) /i.test(TEMPLATES[target.template ?? ""]?.name ?? target.name);
+  const spares = target.kind === "npc" && moralsOf(target) !== "feral" && (moralsOf(npc) !== "ruthless" || missed);
+  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : { subdue: spares }));
 }

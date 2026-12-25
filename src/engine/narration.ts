@@ -39,7 +39,7 @@ export function ambientAction(s: AreaState, npc: Entity, actions: readonly strin
   const recent = s.ambient.filter((x) => realNow - x.at < Math.max(cfg.ambientRepeatMs, cfg.ambientRoomCooldownMs));
   const last = recent[recent.length - 1];
   if (last && realNow - last.at < cfg.ambientRoomCooldownMs) return undefined;
-  const render = (action: string) => `${npc.name.replace(/^./, (c) => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`;
+  const render = (action: string) => `${npc.name.replace(/^./, (c) => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
   const choices = actions.filter((action) => !recent.some((x) => realNow - x.at < cfg.ambientRepeatMs && x.text === render(action)));
   if (!choices.length) return undefined;
   const line = render(varyLine(s, npc, "ambient", choices));

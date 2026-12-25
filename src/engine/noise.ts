@@ -3,13 +3,17 @@
  * and some of the people who go looking for trouble go and look.
  */
 import { around, t as mk } from "./markup";
-import { exitsFor, fleeThreat, moveNpc } from "./minds";
+import { waiting } from "./deals";
+import { exitsFor, fleeThreat, moveNpc, profileOf } from "./minds";
+import { moralsOf } from "./relationships";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import type { AreaId } from "./types";
 
 export const NOISE = {
   /** Chance an aggressive person here heads toward a gunshot next door. */
   investigateChance: 0.35,
+  /** Chance a decent person with some nerve goes to see who's calling for help. */
+  helpChance: 0.35,
   /** Chance a prey animal or livestock here bolts. */
   boltChance: 0.6,
 };
@@ -21,6 +25,7 @@ const HEARD = {
   alarm: ["A car alarm starts whooping", "alarm"], horn: ["A car horn blares", "horn"],
   engine: ["An engine growls", "engine"],
   birds: ["A cloud of birds goes up", "commotion"],
+  cry: ["Somebody shouts for help", "shouting"],
   collapse: ["A building comes down with a long, rolling roar", "smoke"],
 } as const;
 
@@ -43,9 +48,11 @@ export function hearNoise(s: AreaState, from: AreaId, now: number, kind: keyof t
       }
       continue;
     }
-    if (ANIMALS.includes(role) || npc.npc.temper !== "aggressive" || npc.attrs?.target || npc.npc.roams === false) continue;
+    if (ANIMALS.includes(role) || npc.attrs?.target || npc.npc.roams === false) continue;
+    const helps = kind === "cry" && moralsOf(npc) === "honorable" && role !== "trader" && profileOf(npc).roams && profileOf(npc).personality.bravery >= 0.5 && !waiting(npc, now);
+    if (npc.npc.temper !== "aggressive" && !helps) continue;
     const toward = exitsFor(s, npc).find((x) => x.to === from);
-    if (toward && s.rng.next() < NOISE.investigateChance) out.merge(moveNpc(s, npc, toward, now, `heads off toward the ${HEARD[kind][1]},`));
+    if (toward && s.rng.next() < (helps ? NOISE.helpChance : NOISE.investigateChance)) out.merge(moveNpc(s, npc, toward, now, `heads off toward the ${HEARD[kind][1]},`));
   }
   return out;
 }

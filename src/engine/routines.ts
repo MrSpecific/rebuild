@@ -26,6 +26,9 @@ export function covers(part: Pick<RoutinePart, "from" | "to">, hour: number): bo
 
 /** "sorting letters by the last of the light", or nothing if their mind is elsewhere. */
 export function pastime(s: AreaState, npc: Entity, now: number): string | undefined {
+  const st = npc.npc?.mind?.stand;
+  if (st?.as === "hide" && isAlive(npc) && isAwake(npc, now)) return st.behind ? `keeping down behind ${st.behind}` : "keeping well out of it";
+  if (st) return undefined;
   const day = TEMPLATES[npc.template ?? ""]?.npc?.day;
   if (!day || !npc.npc || npc.npc.owner || !isAlive(npc) || !isAwake(npc, now)) return undefined;
   if (npc.conditions?.bound || npc.conditions?.resting || (npc.conditions?.stunnedUntil ?? 0) > now) return undefined;
