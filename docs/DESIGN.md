@@ -96,6 +96,15 @@ connected elsewhere, 4002 not in this area.
 4. The client reconnects at once with the same token. The Worker looks up the new area and routes there; the destination sees an online player arriving and shows the room.
 5. If the client never reconnects (tab closed mid-move), the destination's alarm logs the player out after a 30 second grace period.
 
+**Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
+doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off
+(`attrs.trip`), and the bar over the command line fills as `readyWhy: "travelling"`. The area object holds the
+timer (`watchTrip`) and calls `endOfTrip`, which checks the rules again, then pays and moves as above. So
+stopping on the way costs nothing. Looking, talking and checking your pack don't break step; anything else, or
+`stop`, does, and another way out changes course. Followers and passengers see the same bar. Rooms indoors, the doors
+into them, fleeing and walking out of a fight are still at once, and so is anything that runs commands
+without `ctx.trips` (tests, NPCs, the game master).
+
 Fast travel and fleeing use the same path. Offline players stay as entities in
 the area where they logged out; they are hidden from others and their needs are
 frozen.
@@ -250,6 +259,10 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `combat.npcAggroRoll` | 12 | d20 at or above this for an aggressive NPC to pick a fight on a tick |
 | `combat.assistBonus` / `assistCap` | +2 / +6 | teamwork bonus per ally on the same target |
 | `xp.groupBonusPerMember` | 0.1 | +10% kill XP per other group member credited |
+| `trips.stepMs` / `leastMs` | 800 / 300 | real ms for a step out of doors on foot, shorter by bike or ride but never under the least |
+| `trips.roadMs` + `roadHourMs` x sqrt(hours), up to `mostMs` | 1500 + 1500, 8000 | real ms for a road between places |
+| `trips.crossingMs` / `journeyMs` | 2000 / 6000 | real ms for a ferry, and for `travel` or `visit` on foot |
+| `trips.sneak` / `rush` | 1.5 / 0.6 | sneaking takes longer, rushing less |
 | `travel.cooldownMinutes` | 30 | real minutes between fast travels |
 | `energy.travelCost` / `travelHunger` | 30 / 15 | fast travel cost in energy, and hunger and thirst |
 | `wildlife.growthPerDay` / `migrationPerDay` | 0.35 / 0.25 | logistic regrowth rate, animals wandering in per game day |

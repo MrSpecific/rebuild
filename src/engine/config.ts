@@ -379,6 +379,24 @@ export interface GameConfig {
     /** Give NPCs random looks and sometimes names (tables in variety.ts). */
     variety: boolean;
   };
+  /** Real time that getting somewhere takes, shown on the bar over the command line (trips.ts). */
+  trips: {
+    /** One step out of doors, on foot. Going between rooms indoors, or through a door, is at once. */
+    stepMs: number;
+    /** The quickest a step gets, however fast the ride. */
+    leastMs: number;
+    /** A ferry or boat crossing that isn't a long one. */
+    crossingMs: number;
+    /** A road between places: this much, plus roadHourMs times the square root of its hours, up to mostMs. */
+    roadMs: number;
+    roadHourMs: number;
+    mostMs: number;
+    /** 'travel' and 'visit', on foot. */
+    journeyMs: number;
+    /** Sneaking and rushing take this many times as long. */
+    sneak: number;
+    rush: number;
+  };
   overland: {
     /** Per game hour on an overland route: energy spent, hunger and thirst gained. */
     energyPerHour: number;
@@ -748,6 +766,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   work: { wage: 6, wagePerLevel: 1, hours: 2, energy: 15, cooldownHours: 4, xp: 3 },
   npcs: { variety: true },
+  trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 1500, roadHourMs: 1500, mostMs: 8000, journeyMs: 6000, sneak: 1.5, rush: 0.6 },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {
     enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,

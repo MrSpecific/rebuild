@@ -60,6 +60,7 @@ import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves"
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
+import { endTrip, ownTrip, roadMs, startTrip, stepMs } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
@@ -113,6 +114,8 @@ export interface Ctx {
   realNow: number;
   /** Set only for admins: enables @ commands. */
   admin?: { areaIds: string[]; check?: () => string[] };
+  /** "start": getting anywhere takes a moment, so set off now. "end": they've been on their way, and arrive. Unset: go at once. */
+  trips?: "start" | "end";
 }
 
 type Handler = (s: AreaState, me: Entity, args: string, ctx: Ctx, verb: string) => Out;
@@ -571,6 +574,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
   const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
   if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(`You need more energy to ${verb} that way.`, me);
+  // Anyone who'd be turned back finds out now, not at the end of a walk.
+  const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
+  const ms = ctx.trips === "start" && !turnedBack && !inFight(s, me, now) ? wayMs(s, me, exit, verb) : 0;
+  if (ms) {
+    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow);
+    return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
+  }
   if (exit.guarded) {
     // Going quietly is one way past people who'd turn you back.
     const quiet = new Out();
@@ -627,8 +637,8 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     if (p !== me) { cancelCompression(s, p, out, now); reveal(s, p); leaveBehind(s, p, now, out); }
     // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
-    const startsRoad = !!exit.overland && !!exit.kind && !exit.fare && p === me;
-    if (startsRoad) out.to(me.id, wayLine(exit));
+    const setsOut = startsRoad(exit) && p === me;
+    if (setsOut && ctx.trips !== "end") out.to(me.id, wayLine(exit));
     spendEnergy(s, p, stepEnergy(s, p, exit), out);
     if (flooded(s, exit)) {
       out.to(p.id, `There's no other way back, so you go through it: chest-deep, holding on to anything that's holding on. ${capitalize(exit.water!.name)} lets go of you on the far side.`);
@@ -657,7 +667,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
     out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
-    if (exit.kind && p === me && !startsRoad) out.to(me.id, wayLine(exit));
+    if (exit.kind && p === me && !setsOut) out.to(me.id, wayLine(exit));
     bikeStep(s, p, exit, now, out);
     if (exit.hidden && p.kind === "player") learnWayBack(s, p, exit);
     out.transfers.push({ entity: p.id, to: exit.to, dir });
@@ -696,6 +706,19 @@ function roadHours(s: AreaState, p: Entity, x: Exit): number {
   const ride = carrying(s, p, x);
   if (ride) return x.overland ? x.overland.hours * pace(s, ride).hours : 0;
   return (x.overland?.hours ?? 0) * (ridesTo(s, p, x) ? BIKES.hours : 1);
+}
+
+/** A long road that's told as it's begun. */
+const startsRoad = (x: Exit): boolean => !!x.overland && !!x.kind && !x.fare;
+
+/** Real ms this way takes them (0: at once). Rooms indoors, and the doors into them, aren't a trip. */
+function wayMs(s: AreaState, p: Entity, x: Exit, verb: string): number {
+  const cfg = s.config.trips;
+  if (x.overland) return roadMs(cfg, roadHours(s, p, x), verb);
+  if (!s.area.outdoor || !lookupArea(x.to)?.outdoor) return 0;
+  if (x.kind === "boat") return cfg.crossingMs;
+  const ride = carrying(s, p, x);
+  return stepMs(cfg, ride ? pace(s, ride).hours : ridesTo(s, p, x) ? BIKES.hours : 1, verb);
 }
 
 /** What they're in or on, if it's going their way. */
@@ -839,8 +862,18 @@ function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, 
   return undefined;
 }
 
+const settingOff = (s: AreaState, to: string, toward: string): string =>
+  `You shoulder your pack and set off for ${toward}. ${zoneOf(to) === s.area.zone ? "It isn't far, but it takes a while." : "Hours of road pass in a blur..."}`;
+
+/** Start a long journey that will take a moment. Riding, the ride has its own words for it on arrival. */
+function startJourney(s: AreaState, me: Entity, goal: { kind: "travel" | "visit"; to: string }, to: string, toward: string, realNow: number, trek?: Trek): Out {
+  const cfg = s.config.trips;
+  const { fresh } = startTrip(s, me, goal, Math.max(cfg.leastMs, Math.round(cfg.journeyMs * (trek ? pace(s, trek.ride).hours : 1))), realNow);
+  return fresh && !trek ? say(settingOff(s, to, toward), me) : new Out();
+}
+
 /** Set off on a long journey, and pay for it. */
-function setOff(s: AreaState, me: Entity, to: string, toward: string, now: number, realNow: number, trek?: Trek): Out {
+function setOff(s: AreaState, me: Entity, to: string, toward: string, { now, realNow, trips }: Ctx, trek?: Trek): Out {
   const ec = s.config.energy;
   const n = me.needs!;
   // Sitting down for it is easier, and you're ready to go again sooner.
@@ -857,13 +890,14 @@ function setOff(s: AreaState, me: Entity, to: string, toward: string, now: numbe
     return out;
   }
   leaveBehind(s, me, now, out);
-  out.to(me.id, `You shoulder your pack and set off for ${toward}. ${zoneOf(to) === s.area.zone ? "It isn't far, but it takes a while." : "Hours of road pass in a blur..."}`);
+  if (trips !== "end") out.to(me.id, settingOff(s, to, toward));
   spendEnergy(s, me, ec.travelCost, out);
   out.transfers.push({ entity: me.id, to });
   return out;
 }
 
-const travel: Handler = (s, me, args, { now, realNow }) => {
+const travel: Handler = (s, me, args, ctx) => {
+  const { now, realNow } = ctx;
   const q = args.trim().toLowerCase();
   if (!q) return regions(s, me, "", { now, realNow }, "regions");
   const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase() === q) ?? s.zones.find((z) => z.name.toLowerCase().includes(q));
@@ -876,18 +910,30 @@ const travel: Handler = (s, me, args, { now, realNow }) => {
     const name = q.replace(/^to\s+/, "");
     if (!CHARACTER_NAME_RULE.test(name)) return say(miss, me);
     const out = new Out();
-    out.host.push({ type: "visit", player: me.id, to: name, miss });
+    out.host.push({ type: "visit", player: me.id, to: name, miss, trips: ctx.trips === "start" ? "start" : undefined });
     return out;
   }
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
   const { trek, no } = trekWith(s, me, zone.hub);
   const problem = no ?? journeyProblem(s, me, now, realNow, trek?.effort);
   if (problem) return say(problem, me);
-  const out = setOff(s, me, zone.hub, zone.name, now, realNow, trek);
+  if (ctx.trips === "start") return startJourney(s, me, { kind: "travel", to: zone.id }, zone.hub, zone.name, realNow, trek);
+  const out = setOff(s, me, zone.hub, zone.name, ctx, trek);
   out.room(`${me.name} sets off on a long journey toward ${zone.name}.`, me.id);
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} fast-travelled to ${zone.name}`, data: { to: zone.hub, travel: true } });
   return out;
 };
+
+/** They've been on their way long enough: get there, by the same rules as setting off. */
+export function finishTrip(s: AreaState, me: Entity, now: number, realNow: number): Out {
+  const trip = ownTrip(s, me);
+  endTrip(s, me);
+  if (!trip || canAct(s, me, now)) return new Out();
+  const ctx: Ctx = { now, realNow, trips: "end" };
+  const { goal } = trip;
+  if (goal.kind === "way") return move(s, me, goal.dir, ctx, goal.verb);
+  return goal.kind === "travel" ? travel(s, me, goal.to, ctx, "travel") : visit(s, me, goal.to, ctx, "visit");
+}
 
 // ---------- Friends ----------
 
@@ -901,19 +947,22 @@ const visit: Handler = (s, me, args, ctx) => {
   const to = args.trim().replace(/^(?:to|with)\s+/i, "");
   if (!to) return friend(s, me, "", ctx, "friends");
   const out = new Out();
-  out.host.push({ type: "visit", player: me.id, to });
+  out.host.push({ type: "visit", player: me.id, to, trips: ctx.trips === "start" ? "start" : undefined });
   return out;
 };
 
 /** The World says where a friend is: go to them, by the same rules as any long journey. */
-export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, { now, realNow }: Ctx): Out {
+export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, ctx: Ctx): Out {
+  const { now, realNow } = ctx;
   if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
   const { trek, no } = trekWith(s, me, them.area);
   const problem = canAct(s, me, now) ?? no ?? journeyProblem(s, me, now, realNow, trek?.effort);
   if (problem) return say(problem, me);
   const base = baseHere(s, them.area);
   if (base && !basePass(s, me, base.id)) return say(`${them.name} is inside ${base.owner}'s base, and you'd need to be let in.`, me);
-  const out = setOff(s, me, them.area, `${them.place}, to find ${them.name}`, now, realNow, trek);
+  const toward = `${them.place}, to find ${them.name}`;
+  if (ctx.trips === "start") return startJourney(s, me, { kind: "visit", to: them.name }, them.area, toward, realNow, trek);
+  const out = setOff(s, me, them.area, toward, ctx, trek);
   // Where they're going is between friends: the room only sees them leave.
   out.room(`${me.name} sets off on a long journey.`, me.id);
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} set off on a long journey`, data: { to: them.area, travel: true } });
@@ -1397,6 +1446,7 @@ const stop: Handler = (s, me) => {
     s.touch(me);
     return say("You give up the search.", me);
   }
+  if (endTrip(s, me)) return say("You stop.", me);
   if (me.conditions?.resting) return COMMANDS.wake!(s, me, "", { now: 0, realNow: 0 } as Ctx, "wake");
   return say("You aren't doing anything to stop.", me);
 };

@@ -63,7 +63,7 @@ await a.cmd(`group invite ${b.name}`);
 await b.cmd("group accept");
 await b.cmd(`follow ${a.name}`);
 m = b.log.length;
-await a.cmd("east", 1200);
+await a.cmd("east", 2200); // a step out of doors takes a moment
 check(a.since(0).includes("Main Street"), "moving shows the new area");
 check(b.since(m).includes(`You follow ${a.name}`), "followers move along");
 await b.cmd("look");
@@ -101,7 +101,7 @@ await b.cmd("unfollow");
 b.ws.onclose = null;
 b.ws.close();
 await sleep(400);
-await a.cmd("south", 600);
+await a.cmd("south", 1600);
 await a.cmd("look");
 const relog = await post("/api/login", { name: b.name, password: "test-pass" });
 const mate = relog.party && relog.party.mates.find((x) => x.name === a.name);

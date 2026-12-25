@@ -9,7 +9,7 @@ import { applyCharacterNames, nameDirectory, updateEntityNames, updateNameFlags,
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
-import { advance, arrive, gmTurn, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
+import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
@@ -23,6 +23,7 @@ import { creditStory, dressed } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
+import { ownTrip, tripOf } from "../engine/trips";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { receiveRadio } from "../engine/radio";
@@ -457,7 +458,7 @@ export class AreaDO extends DurableObject<Env> {
         this.setFlags(await world.flags(s.area.id)); // whose base they may be in
         const p = s.get(r.player);
         if (!p?.player?.online) break;
-        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now() }), p.id);
+        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now(), trips: r.trips ?? "end" }), p.id);
         break;
       }
       case "plot":
@@ -718,10 +719,32 @@ export class AreaDO extends DurableObject<Env> {
       return;
     }
     const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id), check: () => validateWorld(allAreas(), ZONES) } : undefined;
-    const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin });
+    const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin, trips: "start" });
     this.lineUp(out, id);
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     await this.process(out, id);
+    this.watchTrip(id);
+  }
+
+  /** Players on their way out of here, and when they'll be gone. In memory: the tick picks up any trip that lost its timer. */
+  private underWay = new Map<string, { until: number; timer: ReturnType<typeof setTimeout>; with: string[] }>();
+
+  private watchTrip(id: string): void {
+    const s = this.state!;
+    const trip = ownTrip(s, s.get(id)), had = this.underWay.get(id);
+    if (had?.until === trip?.until) return;
+    if (had) clearTimeout(had.timer);
+    this.underWay.delete(id);
+    const along = trip ? s.onlinePlayers().filter((p) => p.id !== id && tripOf(s, p) === trip).map((p) => p.id) : [];
+    if (trip) {
+      const timer = setTimeout(() => {
+        this.underWay.delete(id);
+        this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).catch((err) => console.error("trip failed", err));
+      }, Math.max(0, trip.until - Date.now()));
+      this.underWay.set(id, { until: trip.until, timer, with: along });
+    }
+    // Whoever's coming along sees the same bar, or sees it go.
+    for (const p of new Set([...along, ...(had?.with ?? [])])) this.sendStatus(p);
   }
 
   /**
@@ -807,6 +830,7 @@ export class AreaDO extends DurableObject<Env> {
       }
     }
     await this.process(tick(s, now, Date.now()));
+    for (const p of s.onlinePlayers()) this.watchTrip(p.id);
   }
 
   // ---------- RPC from other areas and the world ----------

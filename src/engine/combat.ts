@@ -1,3 +1,4 @@
+import { tripOf } from "./trips";
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { advanceBleeding, cancelCompression } from "./bleeding";
 // Tabletop-style combat: d20 + modifiers against defense, dice for damage,
@@ -132,8 +133,10 @@ function needsPenalty(state: AreaState, e: Entity): number {
 }
 
 /** Real ms until a player can attack again, and why (for the web UI's cooldown bar). */
-export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" } {
+export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" | "travelling" } {
   const cc = state.config.combat;
+  const trip = tripOf(state, e);
+  if (trip && trip.until > realNow) return { ms: trip.until - realNow, total: trip.total, why: "travelling" };
   const searching = e.attrs?.searching as { until: number; total: number } | undefined;
   if (searching && searching.until > realNow) return { ms: searching.until - realNow, total: searching.total, why: "searching" };
   const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;

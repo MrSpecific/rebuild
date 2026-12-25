@@ -155,6 +155,7 @@
   #cool.stunned { background: var(--bad); }
   #cool.switching { background: var(--accent); }
   #cool.searching { background: var(--c-exits); }
+  #cool.travelling { background: var(--accent); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
   #picker.open { display: block; }
@@ -1037,7 +1038,7 @@
     return `<span class="${key}" title="${label}: ${Math.round(good)}%${recovering ? " — recovering" : ""}">${icon(ic)}<span class="vlbl">${word}</span>${num ? ` ${num}` : ""} <span class="bar ${cls}${recovering ? " recovering" : ""}" role="progressbar" aria-label="${word}${recovering ? ", recovering" : ""}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(good)}"><i style="width:${good}%"></i></span>${recovering ? '<span class="recovery-label">↑ recovering</span>' : ""}</span>`;
   }
 
-  // Combat cooldown: a bar over the input that drains until you can attack again.
+  // A bar over the input: it drains until you can attack again, and fills as you travel until you get there.
   let coolUntil = 0, coolTotal = 0, coolWhy = "", coolRaf = 0;
   function cooldown(ms, total, why) {
     coolUntil = Date.now() + ms;
@@ -1046,7 +1047,9 @@
     if (!coolRaf) coolRaf = requestAnimationFrame(drawCool);
   }
   function drawCool() {
-    const left = coolUntil - Date.now();
+    const travelling = coolWhy === "travelling";
+    // At the end of a trip it stays full until the next place answers (or it's plain that it won't).
+    const left = Math.max(coolUntil - Date.now(), travelling && Date.now() - coolUntil < 3000 ? 0.001 : 0);
     const form = $("cmd"), bar = $("cool"), text = $("coolText");
     if (left <= 0) {
       coolRaf = 0;
@@ -1056,9 +1059,11 @@
       return;
     }
     form.classList.add("cooling");
-    bar.className = coolWhy === "stunned" ? "stunned" : ["searching", "switching"].includes(coolWhy) ? coolWhy : "";
-    bar.style.width = `${Math.min(100, (left / coolTotal) * 100)}%`;
-    text.textContent = `${coolWhy === "stunned" ? "dazed" : ["searching", "switching"].includes(coolWhy) ? coolWhy : "recovering"} ${(left / 1000).toFixed(1)}s`;
+    const named = ["searching", "switching", "travelling"].includes(coolWhy);
+    bar.className = coolWhy === "stunned" ? "stunned" : named ? coolWhy : "";
+    const share = Math.min(1, left / coolTotal);
+    bar.style.width = `${(travelling ? 1 - share : share) * 100}%`;
+    text.textContent = `${coolWhy === "stunned" ? "dazed" : named ? coolWhy : "recovering"} ${(left / 1000).toFixed(1)}s`;
     coolRaf = requestAnimationFrame(drawCool);
   }
 
@@ -1068,6 +1073,7 @@
       $("changeName").setAttribute("aria-label", `Change character name (currently ${s.name})`);
     }
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
+    else if (coolWhy === "travelling") coolUntil = 0, coolWhy = ""; // there, or stopped on the way
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
       `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button><button type="button" class="mates" hidden></button>` +
@@ -1387,6 +1393,8 @@
       : target ? `${target.name} · HP ${target.hp}/${target.maxHp}`
       : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
   }
+  /** What holds the action buttons back: being on your way somewhere doesn't. */
+  const holdUp = (s) => (s.readyWhy === "travelling" ? [0, ""] : [s.readyInMs, s.readyWhy]);
   function sendAction(action) {
     if (!action) return;
     if (!send(action.line, action.label)) actionControls.connection(false);
@@ -1443,7 +1451,7 @@
   import("/action-controls.js").then(({ ActionControls }) => {
     actionControls = new ActionControls();
     actionControls.connection(!!online() && $("conn").classList.contains("online"));
-    if (latestActionStatus) actionControls.update(latestActionStatus.actions, latestActionStatus.readyInMs, latestActionStatus.readyWhy);
+    if (latestActionStatus) actionControls.update(latestActionStatus.actions, ...holdUp(latestActionStatus));
     renderActions();
     setInterval(() => { if (actionControls.remaining() > 0 || !$("attackAgain").textContent.endsWith("Attack")) renderActionButtons(); }, 100);
   }).catch(() => {});
@@ -1710,7 +1718,7 @@
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);
-        actionControls?.update(m.actions, m.readyInMs, m.readyWhy);
+        actionControls?.update(m.actions, ...holdUp(m));
         renderActions();
         words = m.words || words;
         targets = m.targets || targets;
@@ -1731,6 +1739,7 @@
       journalPanel?.lost();
       if (closing) return;
       settle();
+      if (ev.code !== 4000 && coolWhy === "travelling") coolUntil = 0, coolWhy = "";
       if (ev.code === 4001) {
         setConn("offline", "Elsewhere");
         banner("You're playing in another tab or window. Take over to play here.", true);

@@ -14,7 +14,7 @@ import { applyGmEffects, catchUp, type GmApplied, type GmEffect } from "./gm";
 import { reckon } from "./captives";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
-import { arrive as arriveRaw, describeRoom, finishSearches, runCommand, type Ctx } from "./commands";
+import { arrive as arriveRaw, describeRoom, finishSearches, finishTrip, runCommand, type Ctx } from "./commands";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { advanceAway, awaySummary } from "./idle";
@@ -32,6 +32,7 @@ import { recordMarks } from "./scenes";
 import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
+import { endTrip, keepsWalking } from "./trips";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -181,6 +182,7 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
   out.merge(catchUp(state, now));
   cancelCompression(state, p, undefined, now);
   p.player.online = false;
+  endTrip(state, p);
   p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);
   out.room(`${p.name} beds down somewhere out of sight.`, p.id);
@@ -197,7 +199,10 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags, state.now);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
   const asked = !!me.attrs?.pending;
+  const trip = me.attrs?.trip;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
+  // Still the trip they were on before this (setting off always makes a new one): most things mean stopping to do them.
+  if (trip && me.attrs?.trip === trip && !keepsWalking(line)) endTrip(state, me);
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out, ctx.realNow);
 }
@@ -217,6 +222,14 @@ export function runNext(state: AreaState, next: { player: string; line: string; 
   const gone = next.target !== undefined && (!target || !isAlive(target) || target.loc.area !== state.area.id);
   if (!me?.player?.online || !isAlive(me) || !isAwake(me, ctx.now) || gone) return new Out();
   return handle(state, next.player, next.line, ctx);
+}
+
+/** A player who set off a moment ago gets where they were going (trips.ts). */
+export function endOfTrip(state: AreaState, playerId: string, ctx: Ctx): Outcome {
+  const out = catchUp(state, ctx.now);
+  const me = state.get(playerId);
+  if (!me?.player?.online) return out;
+  return postprocess(state, out.merge(finishTrip(state, me, ctx.now, ctx.realNow)), ctx.realNow);
 }
 
 /** Periodic tick while players are present: simulation plus NPC turns. */
@@ -296,6 +309,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   const who = state.get(id);
   if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
+  endTrip(state, who);
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
   if (who?.player) out.merge(settleRuns(state, who, now)).merge(checkRuns(state, who, now));
