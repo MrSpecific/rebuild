@@ -1,3 +1,4 @@
+import { noticeUrination } from "./urination";
 // Public engine API used by hosts (the Area Durable Object, tests, a future
 // local server). All functions are synchronous and deterministic given the
 // AreaState's RNG.
@@ -156,6 +157,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   out.merge(reckon(state, p, now));
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
+  noticeUrination(state, p, now, out);
   const rested = awaySummary(state, p);
   if (rested) out.to(p.id, rested);
   notePvp(state, p, out);

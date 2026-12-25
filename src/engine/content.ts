@@ -1,3 +1,4 @@
+import { ENERGY_SNACKS, ENERGY_SNACK_STOCK } from "./energy-snacks";
 import { WORKSHOP_ITEMS, WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_RECIPES, WORKSHOP_COOKING } from "./workshop-catalog";
 import { OUTFITTING_ITEMS, OUTFITTING_STOCK, OUTFITTING_SPECIALIST_STOCK, OUTFITTING_RECIPES } from "./outfitting-catalog";
 import { REEDBANK_ITEMS, REEDBANK_RECIPES, REEDBANK_COOKING, REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
@@ -769,10 +770,11 @@ export const TEMPLATES: Record<string, Template> = {
   ...PLACED_GEAR,
   ...OUTFITTING_ITEMS,
   ...WORKSHOP_ITEMS,
+  ...ENERGY_SNACKS,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };

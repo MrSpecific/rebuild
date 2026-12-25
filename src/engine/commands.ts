@@ -1,3 +1,4 @@
+import { needsUrination, recordExtraDrink, urinate, URINATION_REMINDER } from "./urination";
 import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
 import { modLines, modifyGear } from "./gear-mods";
@@ -439,6 +440,7 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
 }
 
 const move: Handler = (s, me, args, ctx, verb) => {
+  if (needsUrination(me, ctx.now)) return say(URINATION_REMINDER, me);
   const tactical = TACTICS.intercept(verb, s, me, args, ctx);
   if (tactical) return tactical;
   const { now } = ctx;
@@ -627,6 +629,7 @@ const hoursText = (h: number): string => h !== 0.5 && h < 0.95 ? `${Math.max(5, 
 
 /** Why this player can't walk on right now (needs a stop), or undefined. */
 export function travelBlock(s: AreaState, p: Entity): string | undefined {
+  if (needsUrination(p, s.now)) return URINATION_REMINDER;
   const n = p.needs;
   if (!n || p.kind !== "player") return undefined;
   const e = s.config.energy;
@@ -745,6 +748,7 @@ export function journeyWait(s: AreaState, me: Entity, realNow: number): number {
 
 /** Why they can't set off on a long journey now, if they can't. */
 function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, effort = 1): string | undefined {
+  if (needsUrination(me, now)) return URINATION_REMINDER;
   const wait = journeyWait(s, me, realNow);
   if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
   if (s.config.travel.blockedInCombat && inFight(s, me, now)) return "You can't set off on a long journey in the middle of a fight!";
@@ -2380,6 +2384,8 @@ const unequipBase: Handler = (s, me, args) => {
   return new Out().to(me.id, `You stop using ${i.name}.`);
 };
 
+const urinateCmd: Handler = (s, me, _args, { now }) => urinate(s, me, now);
+
 function useMedicine(s: AreaState, me: Entity, item: Entity, now: number): Out {
   const medicine = item.medicine!;
   if (!portionCount(item)) return say(`${capitalize(item.name)} is empty.`, me);
@@ -2426,6 +2432,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   if (!i.food) return say(`You can't ${verb} ${i.name}.${BREWS.some((r) => r.ingredient === i.template) ? " Try 'brew recipes'." : ""}`, me);
   const n = me.needs!;
   const hungerBefore = n.hunger;
+  const thirstBefore = n.thirst;
   const energyBefore = n.energy ?? 100;
   const energy = foodEnergy(i);
   const overate = !i.food.drink && i.food.nutrition > 0 && hungerBefore <= s.config.statusRules.wellFedBelow && s.rng.next() < OVEREATING_CHANCE;
@@ -2439,6 +2446,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   // Read before the last mouthful: an emptied canteen forgets what was in it.
   const effects = (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? [];
   consumePortions(s, i);
+  if (["drinks", "alcohol"].includes(wareKind(i.template, i))) recordExtraDrink(s, me, thirstBefore, now);
   const v = i.food.drink || verb === "drink" ? "drink" : "eat";
   const finish = varyLine(s, me, v, v === "drink"
     ? ["You take a few steady swallows.", "You finish with a last careful sip.", "You pause a moment after drinking.", "You swallow and take a breath."]
@@ -4190,6 +4198,7 @@ export const COMMANDS: Record<string, Handler> = {
   stow, pack: stow,
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
+  urinate: urinateCmd, pee: urinateCmd,
   ...Object.fromEntries(Object.keys(STYLE_VERBS).map((v) => [v, attackCmd])),
   stance: stance,
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
@@ -4495,7 +4504,7 @@ const QUIET_HANDLERS = new Set([
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
   "group", "psay", "friend", "followers", "read", "rest", "wake", "stop",
-  "open", "close", "eat", "haggle", "calm", "radio", "transmit",
+  "open", "close", "eat", "urinate", "pee", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);

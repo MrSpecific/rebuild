@@ -1,3 +1,4 @@
+import { needsUrination } from "./urination";
 /**
  * Buffs, debuffs and statuses: knocked down, poisoned, well fed and the like.
  *
@@ -341,6 +342,7 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
   const scale = state.config.time.scale;
   const secs = (until: number) => Math.max(1, Math.round((until - now) / 1000 / scale));
   const chips: StatusChip[] = [];
+  if (needsUrination(e, now)) chips.push({ id: "urination", name: "bathroom break", kind: "status", note: "Use 'urinate' or 'pee' before continuing travel. No stat penalties." });
   const c = e.conditions ?? {};
   if (c.unconsciousUntil && c.unconsciousUntil > now) chips.push({ id: "unconscious", name: "unconscious", kind: "debuff", note: "Out cold. Someone can 'revive' you.", secondsLeft: secs(c.unconsciousUntil) });
   if (c.bound) chips.push({ id: "bound", name: "tied up", kind: "debuff", note: "Tied up: can't move or fight. Someone has to free you." });

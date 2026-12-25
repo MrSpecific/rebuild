@@ -303,6 +303,14 @@ Protein drinks replenish hunger, thirst and energy without caffeine; mint tea
 is also caffeine-free. These supplies appear in shops and local scavenging,
 with sweet tea, green tea and chocolate protein drinks in starter trader stock.
 
+Energy snacks add honey, peanut and berry granola bars, fruit-and-nut and
+chocolate energy bars, chocolate bars, peanut butter cups, caramel chews, fruit
+gummies, peppermints, lemon drops and sour candies. Bars restore 18–32 energy;
+sweets restore 12–20, with smaller hunger benefits. These lightweight foods have
+no caffeine effects and follow the usual quality, energy cap and overeating
+rules. Find them in food searches or trader stock; starter traders carry granola
+bars, energy bars and peppermints.
+
 Caffeinated drinks and pills restore energy and briefly improve search; another caffeine
 serving while that effect is active causes jitters. Herbal tea gives gentle
 energy recovery. Medicine effects are fictional game abstractions, using game
@@ -313,6 +321,14 @@ also causes drowsiness. These packaged medicines do not repair wounds or cure po
 Alcohol generally restores 8 energy per serving, including existing saved bottles and
 craftable brews. It still causes capped, temporary impairment, and spirits
 increase thirst.
+
+Drinking while already hydrated (thirst at 10 or below) starts a hidden
+20-game-minute bathroom timer. More drinks do not reset or stack it. When due,
+a private reminder and neutral status ask for `urinate` or `pee` before ordinary
+travel continues. That single quiet action clears the need without changing
+stats or adding a cooldown. Fleeing danger remains available. The timer survives
+saves, area travel and logging out; it never adds damage or debuffs. Both the
+hydration threshold and delay are configurable under `needs`.
 
 Wine bottles have four servings and spirits eight; medicine packs have four,
 brewing supplies six. `look`, inventory, and use messages show the contents left.

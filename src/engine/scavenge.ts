@@ -1,3 +1,4 @@
+import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
 import { WORKSHOP_WEAPONS, WORKSHOP_ARMOR, WORKSHOP_GEAR, WORKSHOP_MATERIALS, WORKSHOP_INGREDIENTS, WORKSHOP_MEALS } from "./workshop-catalog";
 import { PROTECTIVE_GEAR, OUTFIT_CLOTHING, OUTFIT_WEAPONS, OUTFIT_AMMO, OUTFIT_TOOLS } from "./outfitting-catalog";
 import { REEDBANK_INGREDIENTS, REEDBANK_MEALS } from "./reedbank-catalog";
@@ -56,7 +57,7 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   drinks: { easy: SOFT_DRINKS, medium: ["canned_coffee", "canned_latte", "instant_coffee", "sports_drink"], hard: ["cold_brew", "energy_drink"] },
   coffee: { easy: ["ground_coffee", "black_tea", "herbal_tea"], medium: COFFEE_STOCK, hard: ["coffee_beans", "cold_brew", "green_tea"] },
   alcohol: { easy: BEERS, medium: WINES, hard: SPIRITS },
-  food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples"], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat", "tomato_seeds", "corn_seeds", "potato_seeds", "cooking_pot"], hard: ["peanut_butter", "ration_pack"] },
+  food: { easy: ["grain", "canned_food", "canned_soup", "crackers", "dried_apples", ...ENERGY_SNACK_STARTER_STOCK], medium: ["jerky", "canned_peaches", "canned_sardines", "trail_mix", "cooking_fat", "tomato_seeds", "corn_seeds", "potato_seeds", "cooking_pot"], hard: ["peanut_butter", "ration_pack", ...ENERGY_SNACK_STOCK.filter(id => !ENERGY_SNACK_STARTER_STOCK.includes(id))] },
   electronics: { easy: ["wire", "scrap", "radio_battery", "battery_cells"], medium: ["filter_cartridge", "duct_tape", "frs_radio", "weather_radio"], hard: ["laptop", "data_stick", "solar_charger", "flashlight", "gmrs_radio", "ham_handheld", "ham_field_radio", "cb_radio", "led_flashlight", "headlamp", "electric_lantern"] },
   weapons: { easy: ["scrap", "pipe"], medium: ["knife", ...AMMO_IDS, "holster", "bandolier", "gun_oil", "whetstone", "bowstring_wax"], hard: ["crowbar", "ammo_9mm", "gun_cleaning_kit", "chest_rig", "military_rucksack", ...FIREARM_IDS, ...Object.keys(BODY_ARMOR), "caltrops", "noise_trap", "pepper_spray", "smoke_canister", "ghillie_cloak"] },
   water: { easy: ["murky_water", "fish_hook"], medium: ["water_bottle", "fishing_line", "paracord"], hard: ["fishing_rod", "fish_trap", "fishing_line", "weather_radio"] },

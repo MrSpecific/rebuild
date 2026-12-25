@@ -629,6 +629,8 @@ export interface RememberedAction {
 }
 
 export interface PlayerProps {
+  /** Hidden game-time reminder after extra liquid; persists through saves and travel. */
+  urination?: { dueAt: number; notified?: boolean };
   /** Game time of their last command (or login): after config.idle.afterMinutes they count as idle. */
   activeAt?: number;
   /** Game time the latest quiet command began; recovery is measured from here, never per click. */

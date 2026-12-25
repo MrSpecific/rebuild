@@ -109,6 +109,8 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
     ["pills", /blister pack|tablets?|antacid|aspirin|charcoal|pills?/],
   ],
   food: [
+    ["candy", /cand(?:y|ies)|caramel chews|gummies|lemon drops|peanut butter cups/],
+    ["snack-bar", /granola bar|energy bar|chocolate bar|oat bar/],
     ["can", /\bcan(?:ned)?\b|\btins?\b/], ["jar", /butter\b|\bjam\b|compote|powdered milk/],
     ["bowl", /stew|soup|chowder|porridge|potage|pilaf|\bhash\b|\bpot\b|\bbowl\b|skillet|noodles|braised|crumble\b/],
     ["biscuit", /cracker|biscuit|cakes?\b|fritter|bread|cookie/], ["fish", /fish|salmon|trout|tuna|sardine/], ["meat", /meat|jerky|steak|venison/],

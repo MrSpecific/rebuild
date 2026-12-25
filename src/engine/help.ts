@@ -221,6 +221,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "chop wood", does: "gather firewood where there are trees" },
       { usage: "forage", does: "look for edible plants and herbs" },
       { usage: "stop", does: "give up a careful search" },
+      { usage: "urinate / pee", does: "take a brief bathroom break when prompted after drinking while already hydrated; no stat penalties" },
       { usage: "rest, sleep, wake", does: "get your energy (and health) back; a good sleep leaves you well rested" },
       { usage: "recipes [all]", does: "what you can make now, what's one thing short, and the rest; 'recipes all' describes them" },
       { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag'). Not in the recipes? Describe it: 'craft hide blanket', 'craft nail-studded club', 'craft bone charm called Lucky', 'craft 20 arrows from willow rods'" },

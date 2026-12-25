@@ -1,3 +1,4 @@
+import { needsUrination } from "./urination";
 /**
  * NPC minds: personality, drives, mood and goals, so NPCs act on their own.
  *
@@ -531,7 +532,7 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
     const n = p.needs;
     const tired = !!n && ((n.energy ?? 100) < en.minToMove || n.hunger >= en.tooHungryToMove || n.thirst >= en.tooHungryToMove);
     const down = (p.statuses?.knocked_down?.until ?? 0) > now;
-    if (!isAwake(p, now) || p.conditions?.bound || tired || down || exit.fare || exit.requires || exit.needsPeople) {
+    if (!isAwake(p, now) || p.conditions?.bound || tired || needsUrination(p, now) || down || exit.fare || exit.requires || exit.needsPeople) {
       out.to(p.id, `${capitalize(npc.name)} goes ${t("dir", exit.dir)}, but you can't follow right now.`);
       continue;
     }

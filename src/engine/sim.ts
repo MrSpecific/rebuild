@@ -1,3 +1,4 @@
+import { noticeUrination } from "./urination";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
 // area wakes up (a player arrives, or an alarm fires) the host calls
 // advance(state, now), which works out everything that would have happened
@@ -299,6 +300,8 @@ export function advance(state: AreaState, now: number): Out {
   for (const e of [...state.entities.values()]) {
     if (!state.entities.has(e.id)) continue; // removed by an earlier step (decayed away)
     if (e.lamp) advanceLamp(state, e, now, out);
+    // Reminders should not wait for the coarser needs-simulation interval.
+    noticeUrination(state, e, now, out);
     if (now - e.updatedAt < MINUTE && !e.decay) continue;
     advanceEntity(state, e, now, out);
   }

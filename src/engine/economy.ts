@@ -1,3 +1,4 @@
+import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
 import { WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK } from "./workshop-catalog";
 import { OUTFITTING_STOCK, OUTFITTING_STARTER_STOCK, OUTFITTING_SPECIALIST_STOCK } from "./outfitting-catalog";
 import { REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
@@ -61,6 +62,7 @@ export const STARTER_STOCK = [
   ...EVERYDAY_STARTER_STOCK.filter(id => !PANTRY_FOODS.includes(id)),
   ...OUTFITTING_STARTER_STOCK,
   ...ENERGY_STARTER_STOCK,
+  ...ENERGY_SNACK_STARTER_STOCK,
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -95,6 +97,12 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
     const added = s.area.starter ? ENERGY_STARTER_STOCK : ENERGY_REFRESHMENT_STOCK;
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...added])];
     attrs.energyRefreshmentStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.energySnackStockV1) {
+    const added = s.area.starter ? ENERGY_SNACK_STARTER_STOCK : ENERGY_SNACK_STOCK;
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...added])];
+    attrs.energySnackStockV1 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.fieldStockV1) {

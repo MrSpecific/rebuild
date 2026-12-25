@@ -44,6 +44,10 @@ export interface GameConfig {
     /** Hunger points gained per game hour (100 = starving). 100/72 ≈ three game days to starve. */
     hungerPerHour: number;
     thirstPerHour: number;
+    /** At or below this thirst, another drink schedules a bathroom break. */
+    urinationThirstBelow: number;
+    /** Game minutes before that need appears; no accumulating penalties. */
+    urinationDelayMinutes: number;
     /** Above this, the player gets a gentle warning and a small combat penalty. */
     warnAt: number;
     /** Combat penalty when hungry or thirsty above warnAt. */
@@ -607,6 +611,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   needs: {
     hungerPerHour: 100 / 72,
     thirstPerHour: 100 / 48,
+    urinationThirstBelow: 10,
+    urinationDelayMinutes: 20,
     warnAt: 70,
     hungryPenalty: 1,
     playerStarveDamagePerHour: 0,
