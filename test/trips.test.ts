@@ -30,7 +30,7 @@ function setup(id: string) {
 }
 const text = (o: Outcome) => plain(o.messages.map((m) => m.text).join("\n"));
 /** A plain way that anyone can take, of the sort asked for. */
-const plainWay = (x: Exit) => !x.hidden && !x.requires && !x.needsPeople && !x.fare && !x.guarded && !x.water && !x.oneWay;
+const plainWay = (x: Exit) => !x.hidden && !x.opensWhen && !x.requires && !x.needsPeople && !x.fare && !x.guarded && !x.water && !x.oneWay;
 function find(outdoor: boolean, want: (x: Exit) => boolean) {
   for (const a of allAreas()) {
     if (!!a.outdoor !== outdoor) continue;

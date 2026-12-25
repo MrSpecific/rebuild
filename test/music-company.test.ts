@@ -18,6 +18,7 @@ function setup() {
   const me = newPlayer(s, "Ana", NOW); login(s, me.id, NOW); s.give(me, "harmonica", NOW);
   const npc = s.spawn("survivor", { area: s.area.id }, NOW);
   npc.npc!.musicTaste = "enjoys";
+  npc.npc!.persona = { version: 1, likes: [], dislikes: [], values: [], history: [] };
   npc.npc!.personality = { sociability: 0.9, aggression: 0 };
   const mind = ensureMind(s, npc, NOW); Object.assign(mind, { mood: 0, fear: 0, hunger: 20, boredom: 50 });
   return { s, me, npc, mind };
@@ -152,7 +153,7 @@ describe("subtle NPC music participation", () => {
     expect(events(playInstrument(loaded, other, "harmonica", at + 2, GEAR.tuneHours))).toHaveLength(0);
     expect(loaded.get(g.npc.id)!.npc!.mind!.boredom).toBe(42);
     const savedNpc = loaded.get(g.npc.id)!;
-    const later = willingTime({ ...g, s: loaded, me: other, npc: savedNpc }, savedNpc, at + GEAR.tuneHours * HOUR);
+    const later = willingTime({ ...g, s: loaded, me: other, npc: savedNpc }, savedNpc, at + 2 + GEAR.tuneHours * HOUR);
     expect(events(playInstrument(loaded, other, "harmonica", later, GEAR.tuneHours))).toHaveLength(1);
     expect(savedNpc.npc!.mind!.boredom).toBe(34);
     expect(savedNpc.attrs!.musicHeardAt).toBe(later);

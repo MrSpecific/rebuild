@@ -51,8 +51,10 @@ export function toolQuality(e: Entity, need: string): number {
 }
 
 /** A fire here (campfire, burning area, or a lit torch someone holds) can light things. */
+export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => !!sc.cookingWhen && holds(s, undefined, sc.cookingWhen));
+
 export function fireHere(s: AreaState): boolean {
-  return !!s.area.tags?.includes("fire") || !!s.fire || s.here().some((e) => e.attrs?.fire);
+  return sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || !!s.fire || s.here().some((e) => e.attrs?.fire);
 }
 
 /** Can people see here, by daylight, moonlight, a fire or somebody's lamp? light.ts says how well, and by what. */

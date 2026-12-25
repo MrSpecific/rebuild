@@ -20,7 +20,7 @@ import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
 import { campfireHere, wetHere } from "./fire";
-import { actionsOf, fireHere, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
+import { holds, actionsOf, fireHere, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { around, t as mk } from "./markup";
 import { feel } from "./minds";
@@ -310,9 +310,9 @@ export const affordanceTools = {
   /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */
   waterHere(s: AreaState, query?: string): "clean" | "raw" | undefined {
     const q = query?.replace(/^(?:the|a|an)\s+/, "");
-    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc)
+    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && (sc.waterSource ? holds(s, undefined, sc.waterSource.when) : kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc))
       && (!q || q === "water" || sc.keywords.includes(q) || sc.name.toLowerCase().includes(q)));
-    return wet.some((sc) => clean({ s, sc, word: "" } as Act)) ? "clean" : wet.length ? "raw" : undefined;
+    return wet.some((sc) => sc.waterSource ? sc.waterSource.quality === "clean" : clean({ s, sc, word: "" } as Act)) ? "clean" : wet.length ? "raw" : undefined;
   },
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
   /** Anyone who lives here sees it, and says so. */

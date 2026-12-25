@@ -1,3 +1,4 @@
+import { PRESERVED_FOODS } from "./preservation-catalog";
 import { ENERGY_SNACKS, ENERGY_SNACK_STOCK } from "./energy-snacks";
 import { WORKSHOP_ITEMS, WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_RECIPES, WORKSHOP_COOKING } from "./workshop-catalog";
 import { OUTFITTING_ITEMS, OUTFITTING_STOCK, OUTFITTING_SPECIALIST_STOCK, OUTFITTING_RECIPES } from "./outfitting-catalog";
@@ -787,6 +788,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...APOTHECARY_ITEMS,
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
+  ...PRESERVED_FOODS,
   ...OUTFITTING_ITEMS,
   ...WORKSHOP_ITEMS,
   ...ENERGY_SNACKS,

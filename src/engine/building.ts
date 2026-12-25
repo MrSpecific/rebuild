@@ -206,6 +206,7 @@ export function dismantle(s: AreaState, me: Entity, args: string, now: number): 
   const by = it.attrs?.by as string | undefined;
   const ok = by === me.name || (!!it.attrs?.group && it.attrs.group === me.player?.group);
   if (!ok) return out.to(me.id, `That's ${by ?? "someone"}'s. ${it.template === "barricade" ? "You could break it down ('break barricade')." : "Leave it be."}`);
+  if (it.preservation) return out.to(me.id, "There is still a batch in that station. Collect it when ready, or use 'preserve discard #" + it.id + "' before dismantling.");
   if (isBarrier(it)) {
     const exit = (s.area.exits ?? []).find((x) => x.dir === it.attrs?.exit);
     if (exit) writeFlag(s, out, flagKey(s.area.id, exit.to), undefined, [exit.to]);

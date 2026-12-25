@@ -229,7 +229,7 @@ describe("environmental encounters", () => {
     expect(repeatApplicable(s, a, action, NOW)).toBe(false);
     a.needs!.energy = 100; s.scene.enc_shelf = "done";
     expect(repeatApplicable(s, a, action, NOW)).toBe(false);
-    expect(sceneMenuOptions(s, a, s.area.scenery!.at(-1)!)).toEqual([]);
+    expect(sceneMenuOptions(s, a, s.area.scenery!.find(sc => sc.keywords.includes("shelving"))!)).toEqual([]);
   });
 
   it("offers local encounter names in autocomplete", () => {

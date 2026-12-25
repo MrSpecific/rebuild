@@ -1,3 +1,4 @@
+import { PRESERVATION_BUILDS, PRESERVATION_STATIONS, PRESERVATION_SUPPLIES } from "./preservation-catalog";
 /**
  * Gear that does something: clean water, growing food, camping, getting out of trouble, and
  * tools that beat improvising. This file is the data; what each thing does is in gear-uses.ts.
@@ -106,6 +107,7 @@ export const CROP_DETAILS: Record<string, { sprouting: string; growing: string; 
 };
 
 export const USEFUL_GEAR: Record<string, Template> = {
+  ...PRESERVATION_SUPPLIES,
   ...INSTRUMENT_ITEMS,
   // ---------- Water ----------
   canteen: thing("a steel canteen", ["canteen", "flask"], "Dented steel in a canvas cover, with somebody's initials scratched out and somebody else's scratched in.", 1.8, 14, {
@@ -171,6 +173,7 @@ export const USEFUL_GEAR: Record<string, Template> = {
 
 /** Placed in the world, never carried or sold. */
 export const PLACED_GEAR: Record<string, Template> = {
+  ...PRESERVATION_STATIONS,
   tarp_catchment: structure("a tarp rain catchment", ["tarp catchment", "rain catchment", "catchment", "rain collector"], "A clean tarp slung between stakes, with a deep fold to hold rainwater. Holds six drinks; fill a bottle or canteen to take water with you.", 3, tool(["flammable"])),
   lockbox: structure("a bolted lockbox", ["lockbox", "lock box", "strongbox"], "A steel-lined wooden box bolted down beside a stout stake. Its lock keeps stored supplies for its owner and their party.", 8, { container: { capacity: 40 } }),
   rain_barrel: structure("a rain barrel", ["rain barrel", "barrel"], "A planked barrel under a funnel of tarp.", 20, tool(["flammable"])),
@@ -184,6 +187,7 @@ export const USEFUL_STOCK = Object.keys(USEFUL_GEAR);
 export const QUIET_STOCK = ["silencer", "string_silencers"];
 
 export const USEFUL_RECIPES: Recipe[] = [
+  ...PRESERVATION_BUILDS,
   { id: "tarp_catchment", keywords: ["tarp catchment", "rain catchment", "catchment", "rain collector"], makes: "tarp_catchment", uses: ["tarp", "paracord", "plank"], tools: ["blade"], place: true, desc: "Lash a tarp to stakes and fold it into a rainwater basin. Holds six drinks outdoors." },
   { id: "lockbox", keywords: ["lockbox", "lock box", "strongbox"], makes: "lockbox", uses: ["plank", "metal_plate", "fasteners", "padlock"], tools: ["hammer"], place: true, desc: "Line a wooden box with metal, fit a padlock, and bolt it down. Access is reserved for you and your party." },
   { id: "planter", keywords: ["planter box", "planter"], makes: "planter", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,

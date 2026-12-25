@@ -146,7 +146,7 @@ describe("everyday catalog availability", () => {
     const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
     trader.attrs = { sells: ["rope", "canned_lentils", "book"], stock: { rope: 0, canned_lentils: 0 }, stockAt: NOW,
       starterStockV1: starter, pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true,
-      firearmsStockV1: true, expeditionStockV1: true, usefulStockV1: true, quietStockV1: true, opticStockV1: true, instrumentStockV1: true, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true, outfittingStockV1: true, workshopStockV1: true, energyRefreshmentStockV1: true, energySnackStockV1: true };
+      firearmsStockV1: true, expeditionStockV1: true, usefulStockV1: true, preservationStockV1: true, quietStockV1: true, opticStockV1: true, instrumentStockV1: true, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true, outfittingStockV1: true, workshopStockV1: true, energyRefreshmentStockV1: true, energySnackStockV1: true };
     restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual([...new Set(["rope", "canned_lentils", "book", ...(starter ? EVERYDAY_STARTER_STOCK : EVERYDAY_STOCK)])]);
     expect(trader.attrs.stock).toEqual({ rope: 0, canned_lentils: 0 });

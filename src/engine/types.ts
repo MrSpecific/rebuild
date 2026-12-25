@@ -218,6 +218,9 @@ export interface Finds {
 }
 
 export interface Scenery {
+  /** Authored public services become available only after their shared repair state is met. */
+  waterSource?: { when?: string; quality: "clean" | "raw" };
+  cookingWhen?: string;
   name: string;
   /** Words that find it, including role synonyms (ferryman, boatman, fisherman). */
   keywords: string[];
@@ -748,6 +751,8 @@ export interface Entity {
   medicine?: { effect: string; sideEffect?: string; cures?: string[]; energy?: number };
   /** A single persistent production batch, travelling with its crock. */
   fermentation?: { recipe: string; readyAt: number };
+  /** A saved batch at a fixed preservation station. */
+  preservation?: { recipe: string; readyAt: number };
   radio?: RadioProps;
   /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };

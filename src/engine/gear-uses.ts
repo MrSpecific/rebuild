@@ -1,3 +1,4 @@
+import { preserve, preservationNote } from "./preservation";
 /**
  * What the things in useful-gear.ts do. Called before ordinary scenery and commands, and only
  * claims a line when the thing it names is really in your pack (or standing here). Nothing in
@@ -20,7 +21,7 @@ import { isStunned, queueNext } from "./combat";
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { roofed } from "./shelter";
-import { fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
+import { sceneryCookingHere, fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
 import { fleeThreat, onHurt } from "./minds";
 import { playInstrument, PLAYABLE_INSTRUMENTS, PLAYABLE_INSTRUMENT_IDS } from "./music";
 import { consumePortions, portionCount } from "./portions";
@@ -61,6 +62,8 @@ type Attempt = (t: Try) => Out | undefined;
 
 export function useGear(s: AreaState, me: Entity, line: string, now: number, realNow: number, hooks: Hooks): Out | undefined {
   const t: Try = { s, me, now, realNow, hooks, line: line.trim().toLowerCase().replace(/[.!?]+$/, "") };
+  const batch = preserve(s, me, t.line, now, hooks);
+  if (batch) return batch;
   const timber = woodcutting(s, me, t.line, now, hooks);
   if (timber) return timber;
   for (const attempt of [bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
@@ -98,7 +101,7 @@ function busy(t: Try, calm = true): Out | undefined {
 function did(t: Try, out: Out, what: string, target?: Entity): Out {
   return out.event({ type: "use", at: t.now, actor: t.me.id, target: target?.id, text: `${t.me.name} ${what}` });
 }
-const cookingFire = (s: AreaState) => !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
+const cookingFire = (s: AreaState) => sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
 const theirs = (me: Entity, e: Entity) => e.attrs?.by === me.name || (!!e.attrs?.group && e.attrs.group === me.player?.group);
 
 /** Something to strike a light with, used once. */
@@ -703,6 +706,8 @@ function catchFish(s: AreaState, trap: Entity, now: number, out: Out): void {
 
 /** How a placed thing reads in the room description, if it has something of its own to say. */
 export function gearNote(s: AreaState, e: Entity): string | undefined {
+  const batch = preservationNote(e, s.now);
+  if (batch) return batch;
   const by = e.attrs?.by ? ` (${e.attrs.by}'s)` : "";
   if (isCatchment(e)) {
     const water = Math.floor(Number(e.attrs?.water ?? 0));
@@ -720,6 +725,7 @@ export function gearNote(s: AreaState, e: Entity): string | undefined {
 
 /** Buttons for the pack panel. */
 export function gearActions(i: Entity, key: string): { label: string; cmd: string }[] {
+  if (preservationNote(i, 0)) return i.preservation ? [{ label: "Batch status", cmd: "preserve status" }, { label: "Collect batch", cmd: `preserve collect ${key}` }] : [{ label: "Preservation recipes", cmd: "preserve recipes" }];
   if (i.attrs?.plasticBottle && !portionCount(i)) return [{ label: "Fill", cmd: `fill ${key}` }];
   if (PLAYABLE_INSTRUMENTS[i.template ?? ""]) return [{ label: "Play", cmd: `play ${key}` }];
   switch (i.template) {

@@ -681,7 +681,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   building: {
     barricadeHp: 30, doorHp: 60, snareHours: 3, snareChance: 0.5, snarePrey: ["rabbit", "feral_chicken", "rat", "squirrel", "pigeon", "duck"],
-    salvage: { barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"], door: ["plank"], cache: ["plank"], planter: ["plank"], rain_barrel: ["plank", "tarp"], tarp_catchment: ["tarp"], lockbox: ["metal_plate", "padlock"], pitched_tent: ["tent"], fish_basket: ["fish_trap"] },
+    salvage: { camp_smoker: ["metal_plate", "wire"], drying_rack: ["tarp", "wire"], pickling_vat: ["glass_jar", "plank"], barricade: ["plank"], lean_to: ["tarp"], snare: ["wire"], workbench: ["plank", "plank"], crate: ["plank"], door: ["plank"], cache: ["plank"], planter: ["plank"], rain_barrel: ["plank", "tarp"], tarp_catchment: ["tarp"], lockbox: ["metal_plate", "padlock"], pitched_tent: ["tent"], fish_basket: ["fish_trap"] },
   },
   bargaining: { requestMinutes: 5, giftSeconds: 120 },
   writing: { maxLength: 200, perArea: 8, graffitiDays: 30 },

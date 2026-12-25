@@ -1,3 +1,6 @@
+import { preserve, preservationNote } from "./preservation";
+import { PRESERVATION_RECIPES } from "./preservation-catalog";
+import { sceneryCookingHere } from "./interact";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
 import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
@@ -1142,6 +1145,8 @@ const look: Handler = (s, me, args, ctx) => {
     if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces extra cold hunger while worn.`);
     if (t.trap) lines.push(`Trap: ${t.trap.armed ? "armed here" : "packed; deploy with set"}.`);
     if (t.template === "fermentation_crock") lines.push(fermentationDetails(t, now));
+    const preserved = preservationNote(t, now);
+    if (preserved) lines.push(preserved);
     if (t.portions) lines.push(`Contents: ${portionText(t)}. Each use consumes one serving. Weight: ${t.item?.weight.toFixed(2) ?? "0"}.`);
     const uses = usesLine(t);
     if (uses) lines.push(mk("sys", uses));
@@ -1644,7 +1649,7 @@ function hasBlade(s: AreaState, me: Entity): Entity | undefined {
 
 export function hasFire(s: AreaState): boolean {
   // A fire is a state, not a capability: a burnt-out campfire keeps its template but loses attrs.fire.
-  return !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
+  return sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
 }
 
 const hunt: Handler = (s, me, args, ctx, verb) => {
@@ -1914,6 +1919,10 @@ const cook: Handler = (s, me, args, { now }) => {
   practice(s, me, "cooking", now, out);
   return out;
 };
+
+const preserveCmd: Handler = (s, me, args, ctx) => preserve(s, me, `preserve ${args.trim().toLowerCase().replace(/[.!?]+$/, "")}`, ctx.now, {
+  blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: line => runCommand(s, me, line, ctx),
+})!;
 
 const distillCmd: Handler = (s, me, args, { now }) => distill(s, me, args.trim().toLowerCase().replace(/[.!?]+$/, ""), now, hasFire(s));
 
@@ -4449,7 +4458,7 @@ export const COMMANDS: Record<string, Handler> = {
   repair: repairCmd, fix: repairCmd, mend: repairCmd, patch: repairCmd,
   dismantle: dismantleCmd, deconstruct: dismantleCmd, unbuild: dismantleCmd, break: breakCmd,
   sign: signHandler, takedown, scrub, erase: scrub, read: readCmd,
-  cook, roast: cook, grill: cook, brew, distill: distillCmd,
+  cook, roast: cook, grill: cook, brew, distill: distillCmd, preserve: preserveCmd, preservation: preserveCmd,
   fish, angle: fish,
   loot, use,
   drag, haul: drag, push: drag, pull: drag, shove: drag, move: drag, nudge: drag,
@@ -5044,7 +5053,7 @@ export function completionWords(s: AreaState, me: Entity): string[] {
   }
   for (const p of s.onlinePlayers()) if (p.id !== me.id) words.add(p.name.toLowerCase());
   for (const r of COOKING_RECIPES) for (const word of r.keywords) words.add(word);
-  for (const recipe of [...BREWS, ...FERMENTATIONS, ...DISTILLATIONS]) words.add(recipe.id);
+  for (const recipe of [...BREWS, ...FERMENTATIONS, ...DISTILLATIONS, ...PRESERVATION_RECIPES]) words.add(recipe.id);
   const trader = traderHere(s, me);
   for (const id of (trader?.attrs?.sells as string[] | undefined) ?? []) for (const word of TEMPLATES[id]?.keywords ?? []) words.add(word);
   return [...words].sort();

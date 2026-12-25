@@ -70,7 +70,7 @@ export const REEDBANK_AREAS: AreaDef[] = [
     place: "rb_works", pos: { x: 4, y: -2 }, safe: true, tags: ["lit", "shelter", "loot:tools"], environment: { ...indoors, building: { kind: "industrial", material: "masonry", condition: "damaged", floors: 1 } },
     exits: [{ dir: "west", to: "rb_boatyard", kind: "door" }, { dir: "south", to: "rb_sluice", kind: "door" }, { dir: "down", to: "rb_pump_cellar", kind: "door", opensWhen: "rb_hatch=open", closedMsg: "The hatch is stuck. Inspect hatch; a prying tool can free it. The cellar needs a light." }],
     scenery: [
-      { name: "the hand pump", keywords: ["hand pump", "pump", "tap", "seals"], desc: "A rubber sheet and a coil of wire would replace the worn seal and its binding. The tap draws from a treated cistern.",
+      { name: "the hand pump", waterSource: { when: "rb_pump=fixed", quality: "clean" }, keywords: ["hand pump", "pump", "tap", "seals"], desc: "A rubber sheet and a coil of wire would replace the worn seal and its binding. The tap draws from a treated cistern.",
         states: [{ when: "rb_pump=fixed", desc: "The repaired pump draws treated water from the cistern.", note: "The public water tap is working." }],
         actions: [
           { verbs: ["repair", "fix"], label: "Replace the pump seal", when: "!rb_pump=fixed", materials: [{ template: "rubber_sheet", qty: 1 }, { template: "wire", qty: 1 }], energy: 3, light: true, set: { rb_pump: "fixed" }, text: "You replace the seal and tighten its binding. Treated water flows from the tap." },
