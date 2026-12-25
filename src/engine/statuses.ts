@@ -227,7 +227,7 @@ export function statusMod(e: Entity, key: StatusMod, now: number): number {
 
 /** Something (poison) is stopping natural healing. */
 export function healingStopped(e: Entity, now: number): boolean {
-  return live(e, now).some(([, , d]) => d.stopsHealing);
+  return (e.conditions?.bleeding?.until ?? 0) > now || live(e, now).some(([, , d]) => d.stopsHealing);
 }
 
 /** The status that stops this action, if any. */
@@ -291,6 +291,7 @@ export function curesOf(item: Entity, e: Entity, now: number): string[] {
  */
 export function advanceStatuses(state: AreaState, e: Entity, start: number, now: number, out: Out): void {
   if (!e.statuses) return;
+  const healingBlocked = healingStopped(e, start);
   for (const [id, st] of Object.entries(e.statuses)) {
     const def = STATUSES[id];
     if (!def) {
@@ -302,7 +303,7 @@ export function advanceStatuses(state: AreaState, e: Entity, start: number, now:
     if (to > from && def.perHour) {
       const h = ((to - from) / HOUR) * st.stacks;
       const p = def.perHour;
-      if (p.hp && e.stats) {
+      if (p.hp && e.stats && (p.hp < 0 || !healingBlocked)) {
         const before = e.stats.hp + (e.stats.hpCarry ?? 0);
         // Poison and sickness wear you down but never kill on their own.
         const next = Math.min(e.stats.maxHp, Math.max(Math.min(before, 1), before + p.hp * h));
@@ -346,7 +347,8 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
   const c = e.conditions ?? {};
   if (c.unconsciousUntil && c.unconsciousUntil > now) chips.push({ id: "unconscious", name: "unconscious", kind: "debuff", note: "Out cold. Someone can 'revive' you.", secondsLeft: secs(c.unconsciousUntil) });
   if (c.bound) chips.push({ id: "bound", name: "tied up", kind: "debuff", note: "Tied up: can't move or fight. Someone has to free you." });
-  if (c.bleeding && c.bleeding.until > now) chips.push({ id: "bleeding", name: "bleeding", kind: "debuff", note: "Losing health slowly. A bandage stops it.", secondsLeft: secs(c.bleeding.until) });
+  if (c.bleeding && c.bleeding.until > now) chips.push({ id: "bleeding", name: "bleeding", kind: "debuff", note: "Losing HP after combat too. A bandage stops it, or hold pressure with 'compress'. Health, food and hydration improve clotting chances." });
+  if (c.bleeding?.compression && c.bleeding.compression.until > now) chips.push({ id: "compression", name: "holding pressure", kind: "status", note: "Blood loss is suppressed while you hold pressure. Stay still; moving or fighting interrupts it.", secondsLeft: secs(c.bleeding.compression.until) });
   if (c.stunnedUntil && c.stunnedUntil > now) chips.push({ id: "stunned", name: "dazed", kind: "debuff", note: "Dazed: can't attack for a moment.", secondsLeft: secs(c.stunnedUntil) });
   const ride = rideChip(state, e);
   if (ride) chips.push({ ...ride, kind: "status" });

@@ -273,9 +273,16 @@ export interface GameConfig {
     rangeStaleMinutes: number;
     /** Slashing hits on someone with no armor do this much extra. */
     slashVsUnarmored: number;
-    /** Bleeding: game minutes it lasts and HP lost per game minute. It never takes anyone below 1 HP. */
+    /** Bleeding: maximum game minutes before clotting and HP lost per game minute. It never takes anyone below 1 HP. */
     bleedMinutes: number;
     bleedPerMinute: number;
+    clotCheckMinutes: number;
+    clotBaseChance: number;
+    clotHealthBonus: number;
+    clotFedBonus: number;
+    clotHydratedBonus: number;
+    clotWellFedBonus: number;
+    compressionMinutes: number;
     /** Stun: real seconds a stunned fighter can't attack (doubled on a critical blunt hit: knockdown). */
     stunSeconds: number;
     /** Defender reactions against melee: parry needs a weapon; block needs hard armor. */
@@ -693,8 +700,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     offhandMaxWeight: 1.5,
     rangeStaleMinutes: 15,
     slashVsUnarmored: 1,
-    bleedMinutes: 12,
+    bleedMinutes: 60,
     bleedPerMinute: 0.5,
+    clotCheckMinutes: 5,
+    clotBaseChance: 0.05,
+    clotHealthBonus: 0.15,
+    clotFedBonus: 0.1,
+    clotHydratedBonus: 0.1,
+    clotWellFedBonus: 0.1,
+    compressionMinutes: 2,
     stunSeconds: 6,
     parryChance: 0.12,
     blockChance: 0.2,

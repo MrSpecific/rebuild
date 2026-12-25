@@ -339,7 +339,7 @@ export interface Conditions {
   dead?: boolean;
   diedAt?: number;
   /** Bleeding loses HP over time until it stops or is bandaged. */
-  bleeding?: { until: number; perMinute: number; since: number };
+  bleeding?: { until: number; perMinute: number; since: number; nextClotAt?: number; processedAt?: number; compression?: { since: number; until: number } };
   /** Stunned (game time): can't attack until then. */
   stunnedUntil?: number;
   /** Resting (sitting) or asleep. Moving or fighting ends it. */
@@ -371,6 +371,8 @@ export interface Weapon {
   styles?: AttackStyle[];
   /** Added to attack rolls. */
   accuracy?: number;
+  /** Chance of poisoning on a landed hit (including natural venomous attacks). */
+  poisonChance?: number;
   ranged?: boolean;
   /** Item id template for ammo consumed per shot. */
   ammo?: string;

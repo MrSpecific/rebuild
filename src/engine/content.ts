@@ -579,9 +579,9 @@ export const TEMPLATES: Record<string, Template> = {
   },
   murky_water: {
     kind: "item", name: "a bottle of murky water", keywords: ["murky water", "water", "murky", "bottle"],
-    desc: "Not clean, but it's wet. Boil it if you can.",
+    desc: "Cloudy water with floating grit. Drinking it untreated risks sickness or poisoning. Boil it if you can.",
     item: { weight: 1, value: 1 }, food: { nutrition: 0, water: 25 },
-    attrs: { effects: [{ status: "sick", chance: 0.35 }] },
+    attrs: { effects: [{ status: "sick", chance: 0.35 }, { status: "poisoned", chance: 0.15 }] },
   },
   wild_greens: {
     kind: "item", name: "a handful of wild greens", keywords: ["greens", "plants", "herbs", "leaves", "dandelion"],
@@ -592,6 +592,12 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a bunch of yarrow", keywords: ["yarrow", "herbs", "medicine", "poultice"],
     desc: "Crushed into a wound, it slows the bleeding.",
     item: { weight: 0.1, value: 4 }, attrs: { heals: "1d4+1", tags: ["medical:1"] },
+  },
+  spoiled_rations: {
+    kind: "item", name: "a spoiled ration packet", keywords: ["spoiled rations", "spoiled ration", "spoiled food"],
+    desc: "A split packet of damp crackers and discoloured dried food. The sour smell is a warning: eating it risks sickness and poisoning.",
+    item: { weight: 0.3, value: 0.5 }, food: { nutrition: 12, water: -3, energy: 2 },
+    attrs: { effects: [{ status: "sick", chance: 0.75 }, { status: "poisoned", chance: 0.5 }] },
   },
   pale_mushrooms: {
     kind: "item", name: "a handful of pale mushrooms", keywords: ["mushrooms", "mushroom", "pale", "fungus"],

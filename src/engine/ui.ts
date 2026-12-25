@@ -232,12 +232,12 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   for (const [id, status] of Object.entries(me.statuses ?? {})) {
     if (status.until <= now) continue;
     const rates = STATUSES[id]?.perHour;
-    hpRate += (rates?.hp ?? 0) * status.stacks;
+    hpRate += ((rates?.hp ?? 0) > 0 && healingStopped(me, now) ? 0 : rates?.hp ?? 0) * status.stacks;
     energyRate += (rates?.energy ?? 0) * status.stacks;
     hpBuff ||= (rates?.hp ?? 0) > 0;
   }
   const bleeding = me.conditions?.bleeding;
-  if (bleeding && bleeding.until > now) hpRate -= bleeding.perMinute * 60;
+  if (bleeding && bleeding.until > now && !bleeding.compression) hpRate -= bleeding.perMinute * 60;
   if ((r || passive) && (me.needs?.energy ?? 100) < 100 && energyRate > 0) out.push("energy");
   if ((r || idle || hpBuff) && me.stats.hp < me.stats.maxHp && hpRate > 0) out.push("hp");
   return out;

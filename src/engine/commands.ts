@@ -1,3 +1,4 @@
+import { cancelCompression, compressWound } from "./bleeding";
 import { needsUrination, recordExtraDrink, urinate, URINATION_REMINDER } from "./urination";
 import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
@@ -511,6 +512,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
     out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} heave the way ${dir} open.`);
   }
+  cancelCompression(s, me, out, now);
   if (extra) spendEnergy(s, me, extra, out);
   if (verb === "sneak") {
     beginConcealment(s, me, "sneaking", now);
@@ -546,7 +548,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
       out.to(p.id, `${me.name} boards, but you'd need your own fare. You stay behind.`);
       continue;
     }
-    if (p !== me) { reveal(s, p); leaveBehind(s, p, now, out); }
+    if (p !== me) { cancelCompression(s, p, out, now); reveal(s, p); leaveBehind(s, p, now, out); }
     // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
     const startsRoad = !!exit.overland && !!exit.kind && !exit.fare && p === me;
     if (startsRoad) out.to(me.id, wayLine(exit));
@@ -1199,6 +1201,7 @@ const rest: Handler = (s, me, _a, { now }, verb) => {
   const moved = !me.conditions?.resting;
   if (moved && asked?.at !== now) delete attrs.nook;
   if (moved && !attrs.nook && mode === "sleep") { const dry = dryNook(s, now); if (dry) attrs.nook = dry; }
+  if (mode === "sleep") cancelCompression(s, me, undefined, now);
   me.conditions = { ...me.conditions, resting: mode };
   s.touch(me);
   const spot = moved ? placeOf(s, me) : undefined;
@@ -1310,6 +1313,8 @@ export function finishSearches(s: AreaState, now: number, realNow: number): Out 
 
 /** "stop": give up a careful search (or rest). */
 const stop: Handler = (s, me) => {
+  const pressure = new Out();
+  if (cancelCompression(s, me, pressure)) return pressure;
   if (me.attrs?.searching) {
     delete me.attrs.searching;
     s.touch(me);
@@ -2382,6 +2387,11 @@ const unequipBase: Handler = (s, me, args) => {
   if (!i || (me.equipment?.weapon !== i.id && me.equipment?.offhand !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
   s.unequipIfNeeded(me.id, i.id);
   return new Out().to(me.id, `You stop using ${i.name}.`);
+};
+
+const compress: Handler = (s, me, args, { now }) => {
+  if (!targetWords(args).self) return say("Use 'compress' to hold pressure on your own wound, or 'bandage <name>' to help someone else.", me);
+  return compressWound(s, me, now);
 };
 
 const urinateCmd: Handler = (s, me, _args, { now }) => urinate(s, me, now);
@@ -4199,6 +4209,7 @@ export const COMMANDS: Record<string, Handler> = {
   wield, wear: wield, equip: wield, hold: wield, remove: unequip, unwield: unequip,
   eat, drink: eat,
   urinate: urinateCmd, pee: urinateCmd,
+  compress, pressure: compress,
   ...Object.fromEntries(Object.keys(STYLE_VERBS).map((v) => [v, attackCmd])),
   stance: stance,
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
@@ -4504,7 +4515,7 @@ const QUIET_HANDLERS = new Set([
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
   "group", "psay", "friend", "followers", "read", "rest", "wake", "stop",
-  "open", "close", "eat", "urinate", "pee", "haggle", "calm", "radio", "transmit",
+  "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
@@ -4743,6 +4754,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
   if (h) {
+    if (!QUIET_HANDLERS.has(h)) cancelCompression(s, me, undefined, ctx.now);
     recordActivity(s, me, ctx.now, QUIET_HANDLERS.has(h));
     if (REVEALING_HANDLERS.has(h)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);

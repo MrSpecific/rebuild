@@ -10,6 +10,9 @@ import type { AttackStyle } from "./types";
 // - FILLER words are ignored when matching targets ("the", "my", "that"...).
 
 export const PHRASES: Record<string, string> = {
+  "apply compression": "compress",
+  "apply pressure": "compress",
+  "hold pressure": "compress",
   "pick up": "take",
   "set fire to": "burn",
   "set fire": "burn",

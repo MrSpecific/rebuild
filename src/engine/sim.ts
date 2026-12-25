@@ -1,3 +1,4 @@
+import { advanceBleeding } from "./bleeding";
 import { noticeUrination } from "./urination";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
 // area wakes up (a player arrives, or an alarm fires) the host calls
@@ -140,21 +141,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   // ----- Buffs, debuffs and statuses -----
   advanceStatuses(state, e, start, now, out);
 
-  // ----- Bleeding: a slow loss that a bandage stops, and never kills on its own -----
-  const bl = e.conditions?.bleeding;
-  if (bl && e.stats) {
-    const from = Math.max(start, bl.since);
-    const to = Math.min(now, bl.until);
-    if (to > from && e.stats.hp > 1) {
-      const loss = Math.min(bl.perMinute * ((to - from) / MINUTE), e.stats.hp - 1);
-      addHp(e, -loss);
-    }
-    if (now >= bl.until) {
-      delete e.conditions!.bleeding;
-      if (e.kind === "player" && e.player?.online) out.to(e.id, t("good", "Your wound has stopped bleeding."));
-    }
-    state.touch(e);
-  }
+  // Wounds keep progressing after combat, at persisted clot-check intervals.
+  advanceBleeding(state, e, start, now, out);
 
   // ----- Waking up -----
   const until = e.conditions?.unconsciousUntil;

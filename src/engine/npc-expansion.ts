@@ -13,6 +13,16 @@ const skills = (levels: Partial<Record<Skill, number>>): Template["skills"] => O
 );
 
 export const NEW_NPCS: Record<string, Template> = {
+  rattlesnake: {
+    kind: "npc", name: "a rattlesnake", keywords: ["rattlesnake", "snake", "venomous snake"],
+    desc: "A mottled snake coils beside a patch of cover, its tail giving a dry warning rattle. A bite can poison you; giving it space is easier than fighting it.",
+    stats: stats(7, 8, 15, 9, 8),
+    npc: { role: "predator", temper: "defensive", moralCode: "feral", threatResponse: "retaliate", roams: false,
+      personality: { bravery: 0.3, aggression: 0.1, sociability: 0, wanderlust: 0 },
+      attack: { damage: "1d3", verb: "bites", styles: ["stab"], poisonChance: 0.65 },
+      idle: ["rests in a loose coil", "slips partway beneath a stone", "lifts its head at a passing vibration"] },
+    attrs: { yields: { raw_meat: 1, bone: 1 }, weight: 1 },
+  },
   salvage_mechanic: {
     kind: "npc", name: "a salvage mechanic", keywords: ["salvage mechanic", "mechanic", "repairer"],
     desc: "Grease-blackened cuffs, a carefully organized tool roll, and a habit of listening to machinery before touching it. They trade parts and repair supplies.",
@@ -222,7 +232,7 @@ export const NEW_NPCS: Record<string, Template> = {
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
-export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabitat[]; wildlife?: number }> = {
+export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabitat[]; wildlife?: number; respawnMinutes?: number }> = {
   salvage_mechanic: { area: "main_street", habitats: ["industrial", "road"] },
   itinerant_tailor: { area: "school_yard", habitats: ["settlement", "road"] },
   camp_cook: { area: "barge_hall", habitats: ["settlement", "water"] },
@@ -251,12 +261,13 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   ...FRONTIER_HOMES,
   ...ORCHARD_HOMES,
   ...REEDBANK_HOMES,
+  rattlesnake: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 1, respawnMinutes: 720 },
 };
 
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */
 export function additionalNpcSpawns(area: string): Spawner[] {
   return Object.entries(NPC_HOMES).filter(([, home]) => home.area === area).map(([template, home]) => ({
-    template, max: 1, respawnMinutes: home.wildlife ? 120 : NEW_NPCS[template]!.npc!.temper === "aggressive" ? 150 : 240,
+    template, max: 1, respawnMinutes: home.respawnMinutes ?? (home.wildlife ? 120 : NEW_NPCS[template]!.npc!.temper === "aggressive" ? 150 : 240),
     ...(home.wildlife ? { wildlife: { capacity: home.wildlife } } : {}),
   }));
 }

@@ -1,3 +1,4 @@
+import { cancelCompression } from "./bleeding";
 import { needsUrination } from "./urination";
 /**
  * NPC minds: personality, drives, mood and goals, so NPCs act on their own.
@@ -536,6 +537,7 @@ export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, 
       out.to(p.id, `${capitalize(npc.name)} goes ${t("dir", exit.dir)}, but you can't follow right now.`);
       continue;
     }
+    cancelCompression(state, p, out, now);
     if (n) n.energy = Math.max(0, (n.energy ?? 100) - en.perMove);
     delete p.conditions?.resting;
     state.touch(p);

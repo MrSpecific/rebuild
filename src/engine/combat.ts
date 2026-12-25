@@ -1,3 +1,4 @@
+import { cancelCompression } from "./bleeding";
 // Tabletop-style combat: d20 + modifiers against defense, dice for damage,
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
@@ -161,6 +162,7 @@ export function isStunned(e: Entity, now: number): boolean {
 
 export function attack(state: AreaState, attacker: Entity, target: Entity, now: number, opts: AttackOptions = {}): Out {
   const out = new Out();
+  cancelCompression(state, attacker, out, now);
   const finish = () => {
     out.merge(onAssault(state, target, attacker, now));
     // Dual-wielding: a second, weaker strike with the off-hand weapon.
@@ -339,6 +341,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   dmg = Math.max(1, dmg - soak);
   const ts = target.stats!;
   ts.hp -= dmg;
+  cancelCompression(state, target, out, now);
   state.touch(target);
   if (target.kind === "npc") onHurt(state, target, attacker, now);
 
@@ -359,11 +362,13 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   // Spikes, weights and poison do their work where the weapon lands.
   const fitted = (what: "bleed" | "stun" | "poison") => (style === "throw" || (style === "shoot") !== !!w.ranged ? 0 : modSum(item, what));
-  const bleedChance = sm.bleedChance + fitted("bleed"), modStun = fitted("stun"), poison = fitted("poison");
+  const bleedChance = sm.bleedChance + fitted("bleed"), modStun = fitted("stun"), poison = Math.min(1, fitted("poison") + (w.poisonChance ?? 0));
   if (item && !natural) spendMods(state, attacker, item, out);
   if (soak > 0) for (const piece of tArmor.pieces) {
     if ((piece.armor?.soak ?? 0) + (piece.armor?.resist?.[dtype] ?? 0) > 0 || (blocked && piece.id === tArmor.blocker?.id)) wear(state, target, piece, out);
   }
+
+  if (poison > 0 && (ts.hp > 0 || target.kind === "player" || opts.subdue) && state.rng.next() < poison) addStatus(state, target, "poisoned", now, out);
 
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
@@ -372,10 +377,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
 
   // Lingering effects.
-  if (poison > 0 && state.rng.next() < poison) addStatus(state, target, "poisoned", now, out);
   if (bleedChance > 0 && state.rng.next() < bleedChance && !target.conditions?.bleeding) {
     target.conditions = { ...target.conditions, bleeding: { since: now, until: now + cc.bleedMinutes * MINUTE, perMinute: cc.bleedPerMinute } };
-    out.to(target.id, t("bad", "You're bleeding! A bandage would stop it."));
+    out.to(target.id, t("bad", "You're bleeding! Use a bandage or 'compress' to hold pressure."));
     out.room(`${capitalize(tName)} is bleeding.`, target.id);
   }
   const stunChance = sm.stunChance + modStun + (crit && dtype === "blunt" ? 1 : 0);

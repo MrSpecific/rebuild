@@ -28,6 +28,12 @@ interface Species {
 }
 /** Authored game behavior, rather than a biological simulation. */
 export const WILDLIFE: Record<string, Species> = {
+  rattlesnake: {
+    prints: "a narrow winding trail through dust", diet: "meat", active: "day", territorial: 0.05,
+    warning: "coils and rattles its tail",
+    forage: ["flicks its tongue near a small burrow", "slides quietly along the edge of cover"],
+    rest: ["lies coiled beneath a sheltered ledge", "rests motionless beside a stone"],
+  },
   muskrat: {
     prints: "small webbed hind prints crossed by a narrow tail drag", diet: "grazer", active: "twilight", territorial: 0, warning: "slips toward cover with its whiskers forward",
     forage: ["turns a green stem between its forepaws", "noses among the reed roots", "nibbles quietly, pausing at each movement"],

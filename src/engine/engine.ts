@@ -1,3 +1,4 @@
+import { cancelCompression } from "./bleeding";
 import { noticeUrination } from "./urination";
 // Public engine API used by hosts (the Area Durable Object, tests, a future
 // local server). All functions are synchronous and deterministic given the
@@ -174,6 +175,7 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
   if (!p?.player) return out;
   // Settle needs up to now, then freeze them.
   out.merge(catchUp(state, now));
+  cancelCompression(state, p, undefined, now);
   p.player.online = false;
   p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);

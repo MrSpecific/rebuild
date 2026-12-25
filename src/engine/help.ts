@@ -221,6 +221,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "chop wood", does: "gather firewood where there are trees" },
       { usage: "forage", does: "look for edible plants and herbs" },
       { usage: "stop", does: "give up a careful search" },
+      { usage: "compress / apply pressure", does: "hold pressure on your own bleeding wound for two game minutes; moving, fighting or stopping interrupts it. Bandages stop bleeding immediately" },
       { usage: "urinate / pee", does: "take a brief bathroom break when prompted after drinking while already hydrated; no stat penalties" },
       { usage: "rest, sleep, wake", does: "get your energy (and health) back; a good sleep leaves you well rested" },
       { usage: "recipes [all]", does: "what you can make now, what's one thing short, and the rest; 'recipes all' describes them" },

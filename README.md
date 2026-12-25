@@ -736,3 +736,21 @@ empty in `wrangler.jsonc`; set it only in `.dev.vars` for local testing.
 
 Playable prototype, deployed for testing. The repository has no remote. The game master runs on Claude Haiku when a key is set, accounts are name and password only,
 and SSH is not built yet.
+
+
+Bleeding persists after combat and during online downtime. A bandage stops it
+immediately; `compress` (or `apply pressure`) suppresses blood loss while you
+hold pressure for two game minutes, then stops it. Moving, fighting, taking a
+hit, sleeping or `stop` interrupts compression. Natural clotting checks occur
+every five game minutes, with better odds at higher HP and with good nutrition,
+hydration and the well-fed effect. Wounds clot within 60 game minutes at most.
+These settings live under `combat`. Passive healing does not cancel out active
+bleeding or poison; both retain the game's nonlethal damage floor of 1 HP.
+
+Poison can come from coated weapons, rare rattlesnake bites, pale mushrooms,
+spoiled ration packets and untreated murky water. It persists after combat,
+stacks up to three doses, drains HP and energy, and blocks passive healing.
+Existing herbs, antidotes and clearing draughts cure it; bandaging alone does
+not. Inspect suspect food and water for their risks. Rattlesnakes have a limited
+population near the water tower and a long respawn interval. Offline protection
+continues to use the existing `needs.pauseWhileOffline` setting.
