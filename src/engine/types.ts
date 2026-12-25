@@ -175,6 +175,8 @@ export interface AreaDef {
   fixtures?: string[];
   /** Safe areas forbid all combat. */
   safe?: boolean;
+  /** Whether a place welcomes casual music or calls for quiet; unset uses current surroundings. */
+  musicSetting?: "social" | "quiet";
   /** Where new arrivals land: the wandering trader here carries everyday goods only (economy.ts). */
   starter?: boolean;
   tags?: string[];

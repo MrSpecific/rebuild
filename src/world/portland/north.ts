@@ -46,7 +46,7 @@ export const NORTH: AreaDef[] = [
     finds: { easy: ["plank", "nails", "rag"], medium: ["pdx_coffee", "canned_peaches", "rope", "matches"], hard: ["backpack", "peanut_butter"] },
   }),
   pdx(Z, 45.5502, -122.6760, {
-    id: "pdx_music_hall", name: "The Old Music Hall", outdoor: false, safe: true,
+    id: "pdx_music_hall", name: "The Old Music Hall", outdoor: false, safe: true, musicSetting: "social",
     desc: "A narrow wooden hall with a stage at one end and a bar at the other. Bedrolls line the walls on weeknights; on " +
       "Fridays they're rolled up for the show. Posters from fifty years of bands cover every inch.",
     exits: [{ dir: "out", to: "pdx_mississippi", kind: "door", desc: "back onto Mississippi Avenue" }],

@@ -36,7 +36,7 @@ import { check as checkBuild, expand as expandBuild, type BuildOp, type BuildRec
 
 const OLD_TOWN: AreaDef[] = [
   {
-    id: "camp_square", zone: "oldtown", region: "oldtown", outdoor: true, safe: true,
+    id: "camp_square", zone: "oldtown", region: "oldtown", outdoor: true, safe: true, musicSetting: "social",
     name: "Camp Square",
     desc: "A ring of shipping containers and burnt-out buses walls off what used to be a town square. " +
       "Cookfires smoke under tarps, and a hand-painted sign reads REBUILD TOGETHER. A trader's cart is " +

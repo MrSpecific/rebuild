@@ -20,7 +20,7 @@ import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
 import { NPC_NEEDS } from "./npc-needs";
-import { check, choose, discuss, handIn, logTalk, optionLine, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { check, choose, discuss, handIn, logTalk, optionLine, responseCue, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
 import { partWith, type Parting } from "./leaving";
@@ -181,7 +181,8 @@ function endDialog(s: AreaState, p: Entity): void {
 }
 
 function listChoices(choices: Choice[]): string {
-  return [...choices.map((c, i) => `  ${optionLine(i + 1, c.text, c.asked)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
+  const cue = responseCue(choices.filter(c => ["passing", "pay", "threat"].includes(c.intent)).length);
+  return [...(cue ? [cue] : []), ...choices.map((c, i) => `  ${optionLine(i + 1, c.text, c.asked)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
 }
 
 /** The replies that make sense now. */

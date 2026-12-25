@@ -297,6 +297,11 @@ export function optionLine(n: number, text: string, asked = false): string {
   return asked ? mk("asked", `${n}) ${text} ✓`) : mk("opt", `${n}) ${text}`);
 }
 
+/** Only alternatives within the current thread, not topic lists or ways out. */
+export function responseCue(count: number): string {
+  return count >= 2 ? mk("branch", `${count} ways to respond`) : "";
+}
+
 const pickedOf = (p: Entity, c: CharacterDef): string[] => (p.attrs?.picked as Record<string, string[]> | undefined)?.[c.id] ?? [];
 /** Going back to where the conversation started isn't a thing to have asked. */
 const goesBack = (c: CharacterDef, o: DialogOption) => o.to === c.start && !o.answer && !o.do?.some((fx) => !("trust" in fx) && !("mood" in fx));
@@ -361,6 +366,8 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
       }
     }
   }
+  const cue = nodeId !== c.start ? responseCue(opts.filter(o => !goesBack(c, o) && (o.answer || o.to || o.do?.length)).length) : "";
+  if (cue) lines.push(cue);
   opts.forEach((o, i) => lines.push(`  ${optionLine(i + 1, o.text, usedUp(s, p, c, npc, o))}`));
   const extras = nodeId === c.start ? extrasFor(s, p, npc, s.now) : [];
   extras.forEach((x, i) => lines.push(`  ${optionLine(opts.length + i + 1, x.text)}`));

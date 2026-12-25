@@ -34,7 +34,7 @@ export const NORTHWEST: AreaDef[] = [
     finds: { easy: ["rag", "paper", "wild_greens"], medium: ["canned_food", "egg", "matches"], hard: ["backpack"] },
   }),
   pdx(Z, 45.5287, -122.6983, {
-    id: "pdx_nw_clinic", name: "The Street Clinic", outdoor: false, safe: true,
+    id: "pdx_nw_clinic", name: "The Street Clinic", outdoor: false, safe: true, musicSetting: "quiet",
     desc: "An old veterinary clinic, scrubbed clean: two exam tables, a wall of labelled jars, and cots behind a curtain. " +
       "It smells of soap and yarrow. The medic who runs it never seems to sleep.",
     exits: [{ dir: "out", to: "pdx_nw_23rd", kind: "door", desc: "back onto 23rd" }],

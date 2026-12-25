@@ -4,6 +4,7 @@ import { barrierOn, mayPass } from "./building";
 import { waiting } from "./deals";
 import { ensureMind, exitsFor, feel, moveNpc, profileOf } from "./minds";
 import { varyLine } from "./narration";
+import { joinMusic } from "./music-company";
 import { INSTRUMENT_PERFORMANCES, type InstrumentPerformance } from "./instruments";
 import { attitudeOf, regard } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -113,6 +114,7 @@ export function playInstrument(s: AreaState, me: Entity, id: string, now: number
   (me.attrs ??= {}).playedAt = now;
   s.touch(me);
   const here = s.here();
+  let joined = false;
   for (const listener of here) {
     if (!isAlive(listener) || !isAwake(listener, now) || listener.conditions?.resting === "sleep" ||
       out.transfers.some((x) => x.entity === listener.id)) continue;
@@ -134,10 +136,20 @@ export function playInstrument(s: AreaState, me: Entity, id: string, now: number
     const taste = musicTaste(listener);
     const reaction = taste === "quiet" || mind.mood < -35 ? "quiet"
       : taste === "enjoys" || attitudeOf(listener, me, now) === "friendly" ? "enjoys" : "indifferent";
+    const company = !joined && reaction === "enjoys" ? joinMusic(s, listener, me, now, PLAYABLE_INSTRUMENTS) : undefined;
     if (reaction === "enjoys") {
-      feel(s, listener, 8, `${me.name} played some welcome music`, now);
+      feel(s, listener, 8, company ? `joined in while ${me.name} played the ${instrument.label}` : `${me.name} played some welcome music`, now);
       regard(s, listener, me, `enjoyed ${me.name}'s ${instrument.label} playing`, 3, now);
     } else if (reaction === "quiet") feel(s, listener, -3, `wanted quiet while ${me.name} played`, now);
+    if (company) {
+      joined = true;
+      mind.boredom = Math.max(0, mind.boredom - 8);
+      const text = `${capitalize(listener.name)} ${company.text}`;
+      out.room(text);
+      out.event({ type: "emote", at: now, actor: listener.id, target: me.id, text,
+        data: { action: "join_music", mode: company.instrument ? "instrument" : "sing", instrument: company.instrument?.template } });
+      continue;
+    }
 
     const goal = mind.goal;
     const canLeave = reaction === "quiet" && profileOf(listener).roams && !npc.owner && !waiting(listener, now) &&

@@ -1,4 +1,4 @@
-import { logTalk, optionLine, type DialogState } from "./dialog";
+import { logTalk, optionLine, responseCue, type DialogState } from "./dialog";
 import { t as mk } from "./markup";
 import { ensurePersona, personaTopics, PERSONAL_VOICES } from "./npc-personalities";
 import { attitudeOf, opinionOf, relationship, remember } from "./relationships";
@@ -59,18 +59,18 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       case "start": return [
         { text: topic.support, action: "listen", to: "detail", delta: 2, reply: style === "terse" ? variant?.briefDetail ?? topic.detail : topic.detail },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
-        { text: "You're making too much of it.", action: "dismiss", to: "closed", delta: -4, reply: say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
+        { text: "I don't see why that matters.", action: "dismiss", to: "closed", delta: -4, reply: say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
       ];
       case "detail": return [
-        { text: "I'm glad you told me.", action: "thanks", to: "shared", delta: 2, reply: say("Yeah. Me too.", "Me too, actually. I don't often get asked about things like that.", "It's been nice talking about it.") },
+        { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: say("Sure.", "Thanks for listening. I don't get to talk about that much.", "You're welcome.") },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
       ];
       case "difference": return [
-        { text: "Fair enough. We don't have to agree.", action: "accept", to: "shared", delta: 1, reply: say("No. We don't.", "Good. I'd hate to have to win an argument just to have a conversation.", "I'm happy to leave it there.") },
-        { text: "No, you're wrong about this.", action: "press", to: "closed", delta: -2, reply: say("Enough.", "I heard you the first time. Can we leave it now?", "I don't want to argue about it.") },
+        { text: "Fair enough. We don't have to agree.", action: "accept", to: "shared", delta: 1, reply: say("No. We don't.", "That's fine by me. We can leave it there.", "Fair enough.") },
+        { text: "I still think you're wrong.", action: "press", to: "closed", delta: -2, reply: say("Enough.", "I heard you the first time. Can we leave it now?", "I don't want to argue about it.") },
       ];
       case "closed": return [
-        { text: "That came out badly. I'm sorry.", action: "apologize", to: "repaired", delta: 1, reply: say("All right. Leave it there.", "All right. Thanks for saying so. Let's find something else to talk about.", "Thank you. I'd still rather leave it for now.") },
+        { text: "That came out badly. I'm sorry.", action: "apologize", to: "repaired", delta: 1, reply: say("All right. Leave it there.", "Thanks for saying that. I'd rather talk about something else now.", "Thank you. I'd still rather leave it for now.") },
         { text: "All right, I'll leave it alone.", action: "leave", to: "done", delta: 0, reply: say("Good.", "Thanks. Anyway, what else is on your mind?", "All right.") },
       ];
       default: return [];
@@ -89,7 +89,9 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   }
   noteAsked(s, npc, p, `personal:${topic.id}`, now);
   s.touch(npc);
-  const choices = edges(thread.node).map(e => ({ text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}` }));
+  const replies = edges(thread.node);
+  const cue = responseCue(replies.length);
+  const choices = replies.map(e => ({ text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}` }));
   if (!choices.length && personalHistoryOpen(npc, p, now)) {
     const memory = available.find(t => t.kind === "history" && !personal.threads[t.id]);
     if (memory) choices.push({ text: memory.question, intent: `personal:${memory.id}` });
@@ -100,5 +102,5 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
     log: before?.with === npc.id ? before.log : undefined, choices } satisfies DialogState;
   logTalk(p, `${npc.name}: "${line}"`);
   s.touch(p);
-  return out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
+  return out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
 }

@@ -11,7 +11,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
     scenery: [{ name: "the annex notice", keywords: ["notice", "timetable", "hooks", "coats"], desc: "Different hands have added names and opening notes around the old timetable.", read: "Reading room: Nell. Mending: Rosa. Repairs: Dev. Garden: Kit, through the repair room. Leave muddy boots by the hooks. The spare supplies are marked; please ask before taking anyone's tools." }],
   }),
   room("school_reading", "Annex Reading Room", "Low bookshelves divide the room into narrow aisles. Nell Mercer has cleared a place at a round table beside the window. Dry books fill the inner shelves; a few damp volumes stand open on strips of scrap wood. The passage is south.", {
-    outdoor: false, safe: true, tags: ["shelter", "lit"],
+    outdoor: false, safe: true, musicSetting: "quiet", tags: ["shelter", "lit"],
     exits: [{ dir: "south", to: "school_annex", kind: "door" }],
     scenery: [
       { name: "the reading table", keywords: ["table", "round table", "window"], desc: "Two chairs face the window. A folded cloth marks the seat with the uneven leg.", actions: [{ verbs: ["sit", "rest"], label: "Sit by the reading room window", every: 2, text: "You sit by the window for a while. Someone turns a page behind the shelves." }] },
