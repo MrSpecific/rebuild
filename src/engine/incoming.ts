@@ -25,11 +25,16 @@ export function unaware(s: AreaState, shooter: Entity, now: number): Entity[] {
   return s.onlinePlayers().filter((p) => p.id !== shooter.id && p.loc.area === s.area.id && isAwake(p, now) && !canSee(s, p, shooter, now));
 }
 
-/** What it is that arrives: an arrow is there to be seen, a bullet is only what it does. */
-function missile(w: Weapon, item?: Entity): "arrow" | "bolt" | "stone" | undefined {
+/** What it is that arrives. An arrow or a knife is there to be seen; a bullet is only what it does. */
+interface Missile { kind: "arrow" | "bolt" | "stone" | "blade" | "thing"; name: string }
+function missile(w: Weapon, item?: Entity): Missile | undefined {
+  // Whatever's thrown, a gun included, comes without a gun's workings (combat.ts).
+  if (!w.ranged) return { kind: item?.attrs?.blade ? "blade" : "thing", name: item && /^an? /i.test(item.name) ? item.name : "something" };
   const kind = rangedKind(w, item);
-  return kind === "sling" ? "stone" : kind !== "bow" ? undefined : /bolt/.test(w.ammo ?? "") ? "bolt" : "arrow";
+  return kind === "sling" ? { kind: "stone", name: "a stone" } : kind !== "bow" ? undefined
+    : /bolt/.test(w.ammo ?? "") ? { kind: "bolt", name: "a crossbow bolt" } : { kind: "arrow", name: "an arrow" };
 }
+const sticks = (a: Missile) => a.kind === "arrow" || a.kind === "bolt" || a.kind === "blade";
 
 /** Things about the place, by what a shot does to them. {x} is the thing's own name, {a} the arrow, bolt or stone. */
 const HITS: { is: RegExp; stuck: string[]; struck: string[] }[] = [
@@ -61,41 +66,51 @@ const itself = (name: string) => name.toLowerCase().split(/ (?:of|in|on|at|by|be
 /** One shot hits one of them. */
 const oneOf = (name: string) => (/^the .*[^su]s$/i.test(itself(name)) ? name.replace(/^the /i, "one of the ") : name);
 
-const fill = (line: string, x: string, a: string | undefined) => line.replaceAll("{x}", x).replaceAll("{X}", capitalize(x))
-  .replaceAll("{A}", a === "arrow" ? "An arrow" : a === "bolt" ? "A crossbow bolt" : "A stone");
+const fill = (line: string, x: string, a: Missile | undefined) => line.replaceAll("{x}", x).replaceAll("{X}", capitalize(x)).replaceAll("{A}", capitalize(a?.name ?? "something"));
+
+/** What a miss does to a thing: blunt things don't stick in it, and only an arrow or a bolt hums. */
+function lines(h: { stuck: string[]; struck: string[] }, a: Missile | undefined): string[] {
+  if (!a) return h.struck;
+  if (a.kind === "arrow" || a.kind === "bolt") return h.stuck;
+  const still = h.stuck.map((l) => l.replace(", and stays there humming", "").replace("hisses past", "flies past"));
+  return sticks(a) ? still : still.map((l) => l.replace(", still quivering", "").replace("lodges in", "smacks into").replace("is suddenly standing in", "thumps into").replace("with hardly a sound", "with a splash"));
+}
 
 /** Where a shot that missed them went, in terms of what's here (or of what they're behind). */
 export function nearMiss(s: AreaState, target: Entity, w: Weapon, item?: Entity, cover?: string): string {
-  const a = missile(w, item), of = (h: { stuck: string[]; struck: string[] }) => (!a ? h.struck : a === "stone" ? h.stuck.map((l) => l.replace(/, and stays there humming|, still quivering/, "").replace("lodges in", "smacks into").replace("is suddenly standing in", "thumps into")) : h.stuck);
-  if (cover) return varyLine(s, target, `shot:cover:${a ?? "gun"}`, (a ? ["{A} smacks into {x}, on the side you're not.", "{A} glances off {x} over your head."]
+  const a = missile(w, item);
+  if (cover) return varyLine(s, target, `shot:cover:${a?.kind ?? "gun"}`, (a ? ["{A} smacks into {x}, on the side you're not.", "{A} glances off {x} over your head."]
     : ["Something smacks into {x}, on the side you're not.", "Bits fly off {x} just above your head."]).map((l) => fill(l, cover, a)));
-  const lines = (s.area.scenery ?? []).filter((x) => !x.talk?.length)
-    .flatMap((x) => { const h = HITS.find((k) => k.is.test(itself(x.name))); return h ? of(h).map((l) => fill(l, oneOf(x.name), a)) : []; });
+  const about = (s.area.scenery ?? []).filter((x) => !x.talk?.length)
+    .flatMap((x) => { const h = HITS.find((k) => k.is.test(itself(x.name))); return h ? lines(h, a).map((l) => fill(l, oneOf(x.name), a)) : []; });
   const built = !s.area.outdoor || (s.area.scenery ?? []).some((x) => BUILT.test(x.name.toLowerCase()));
-  return varyLine(s, target, `shot:miss:${a ?? "gun"}`, [...lines, ...of(built ? WALL : OPEN).map((l) => fill(l, "", a))]);
+  return varyLine(s, target, `shot:miss:${a?.kind ?? "gun"}`, [...about, ...lines(built ? WALL : OPEN, a).map((l) => fill(l, "", a))]);
 }
 
 /** A shot that missed somebody who can't see who fired it. */
 export function missedUnseen(s: AreaState, target: Entity, knows: Knows, w: Weapon, item?: Entity, cover?: string): string {
   const where = nearMiss(s, target, w, item, cover);
   if (knows !== "shots") return where;
-  return `${where} ${varyLine(s, target, "shot:still", ["You still can't see who's shooting.", "Whoever it is, they're not done.", "You look for where it came from, and there's nothing to see."])}`;
+  return `${where} ${varyLine(s, target, "shot:still", [w.ranged ? "You still can't see who's shooting." : "You still can't see who's out there.", "Whoever it is, they're not done.", "You look for where it came from, and there's nothing to see."])}`;
 }
 
 /** A shot that hit them, from nobody they can see. `dmg` is ready to print. */
 export function hitUnseen(s: AreaState, target: Entity, knows: Knows, dmg: string, w: Weapon, item?: Entity): string {
-  const a = missile(w, item);
-  const lines = a === "stone" ? ["Something small and very hard cracks into your ribs", "A stone comes out of nowhere and catches you on the shoulder"]
-    : a ? [`${a === "bolt" ? "A crossbow bolt" : "An arrow"} is suddenly standing out of your shoulder`, `Something thumps into your side, and when you look down it's ${a === "bolt" ? "a crossbow bolt" : "an arrow"}`]
-    : ["Something punches into your side, hard enough to turn you round", "Your leg goes from under you, and only then does it start to burn", "A blow in the shoulder, out of nowhere, like a swung hammer"];
-  const again = a === "stone" ? ["Another stone finds you"] : a ? [`Another ${a} comes out of nowhere, and this one's in you`] : ["The next one finds you", "You're hit, and you still can't see who's shooting"];
-  return `${varyLine(s, target, `shot:hit:${a ?? "gun"}:${knows}`, knows === "shots" ? again : lines)}: ${dmg}!`;
+  const a = missile(w, item), A = a && capitalize(a.name);
+  const first = !a ? ["Something punches into your side, hard enough to turn you round", "Your leg goes from under you, and only then does it start to burn", "A blow in the shoulder, out of nowhere, like a swung hammer"]
+    : a.kind === "stone" ? ["Something small and very hard cracks into your ribs", "A stone comes out of nowhere and catches you on the shoulder"]
+    : a.kind === "thing" ? [`${A} comes out of nowhere and catches you on the shoulder`, `${A} hits you in the back, hard`]
+    : [`${A} is suddenly standing out of your shoulder`, `Something thumps into your side, and when you look down it's ${a.name}`];
+  const again = !a ? ["The next one finds you", "You're hit, and you still can't see who's shooting"]
+    : a.kind === "stone" ? ["Another stone finds you"]
+    : a.kind === "arrow" || a.kind === "bolt" ? [`Another ${a.kind} comes out of nowhere, and this one's in you`]
+    : [`${A} comes out of nowhere, and this one finds you`];
+  return `${varyLine(s, target, `shot:hit:${a?.kind ?? "gun"}:${knows}`, knows === "shots" ? again : first)}: ${dmg}!`;
 }
 
 /** The same shot, to somebody else here who can't see who fired it either. */
 export function seenFromBeside(s: AreaState, name: string, hit: boolean, w: Weapon, item?: Entity): string {
-  const a = missile(w, item), what = a === "arrow" ? "An arrow" : a === "bolt" ? "A crossbow bolt" : a ? "A stone" : "A shot";
-  return hit ? `${what} from nowhere hits ${name}.` : `${what} from nowhere just misses ${name}.`;
+  return `${capitalize(missile(w, item)?.name ?? "a shot")} from nowhere ${hit ? "hits" : "just misses"} ${name}.`;
 }
 
 /** A hidden shooter clearing a jam or loading, to somebody who can only hear it. */

@@ -75,6 +75,40 @@ describe("a shot from hiding", () => {
   });
 });
 
+describe("something thrown from hiding", () => {
+  const thrown = (what: string, d20: number, hidden = true) => {
+    const x = setup();
+    const r = x.foe("winchester_94", hidden);
+    const item = x.s.give(r, what, NOW);
+    item.loc = { area: "street" };
+    x.roll(d20);
+    const out = attack(x.s, r, x.ash, NOW, { thrown: item });
+    return { ash: x.heard(out, x.ash).split("\n"), bo: x.heard(out, x.bo).split("\n") };
+  };
+
+  it("is only the thing arriving, until they see who threw it", () => {
+    const miss = thrown("pdx_throwing_knife", 2);
+    expect(miss.ash[0]).toMatch(/^A throwing knife (goes through a windowpane|lodges in|clatters off|is suddenly|flies past)/);
+    expect(miss.ash.at(-1)).toBe("That's when you see a gaunt raider, up out of hiding with one arm still out from the throw.");
+    expect(miss.bo[0]).toBe("A throwing knife from nowhere just misses Ash.");
+    const hit = thrown("pdx_throwing_knife", 19);
+    expect(hit.ash[0]).toMatch(/throwing knife.*: \d+ damage! .*hp\)/);
+    expect(hit.ash[0]).not.toMatch(/raider/);
+  });
+
+  it("doesn't stick in anything if it isn't sharp", () => {
+    const hit = thrown("winchester_94", 19), miss = thrown("winchester_94", 2);
+    expect(hit.ash[0]).toMatch(/comes out of nowhere|hits you in the back/);
+    expect(miss.ash[0]).not.toMatch(/lodges|standing|raider|shoot/);
+  });
+
+  it("is named when they can see who it is", () => {
+    const seen = thrown("pdx_throwing_knife", 2, false).ash.join("\n");
+    expect(seen).toMatch(/A gaunt raider .*thrown throwing knife/);
+    expect(seen).not.toMatch(/nowhere|That's when/);
+  });
+});
+
 describe("where it went", () => {
   it("goes by what's there, or by what they're behind", () => {
     const { s, ash, foe } = setup([{ name: "the maple", keywords: ["maple"], desc: "A maple." }]);

@@ -180,7 +180,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     if (!unseen) reveal(state, attacker);
     // Now they know who.
     const spot = blind.filter((p) => isAwake(p, now) && canSee(state, p, attacker, now)).map((p) => p.id);
-    if (spot.length) out.to(spot, t("bad", `That's when you see ${attacker.name}, up out of hiding with ${wName || "weapon"} still raised.`));
+    if (spot.length) out.to(spot, t("bad", `That's when you see ${attacker.name}, up out of hiding with ${style === "throw" ? "one arm still out from the throw" : `${wName || "weapon"} still raised`}.`));
     out.merge(onAssault(state, target, attacker, now));
     // Dual-wielding: a second, weaker strike with the off-hand weapon.
     if (!unseen && !opts.offhand && !opts.thrown && attacker.equipment?.offhand && isAlive(target) && state.get(target.id) && target.loc.area === state.area.id) {
@@ -300,10 +300,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
   // Players here who can't see who's shooting are told what the shot does, not who fired it.
-  blind = shotFired ? unaware(state, attacker, now) : [];
+  blind = shotFired || style === "throw" ? unaware(state, attacker, now) : [];
   const knows = blind.includes(target) ? knowsOfShot(state, target, attacker, now) : "who";
   const besides = blind.filter((p) => p.id !== target.id).map((p) => p.id);
-  if (shotFired && target.player) (target.attrs ??= {}).shotAt = now;
+  if ((shotFired || style === "throw") && target.player) (target.attrs ??= {}).shotAt = now;
   if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
   if (isAwake(target, now) && !target.conditions?.bound && target.npc?.owner !== attacker.name) {
     practice(state, attacker, skill, now, out, hit);
