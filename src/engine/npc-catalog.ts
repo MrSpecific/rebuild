@@ -1,3 +1,4 @@
+import { ENEMY_PACKS } from "./npc-inventory";
 /** Distinct encounters, with equipment, principles and personal responses to danger. */
 import { NEW_NPCS } from "./npc-expansion";
 import type { Template } from "./content";
@@ -6,6 +7,7 @@ const stats = (hp: number, str: number, agi: number, end: number, wits: number) 
 export const NPC_CATALOG: Record<string, Template> = {
   ...NEW_NPCS,
   highway_bandit: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a highway bandit", keywords: ["bandit", "highway bandit", "robber", "highwayman"],
     desc: "A road thief in a patched jacket, watching both your pack and the nearest escape route. Easy pickings interest them more than a fair fight.",
     stats: stats(16, 11, 14, 10, 12),
@@ -16,6 +18,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     sidearm: { chance: 0.25, guns: ["glock_19", "ruger_mark_iv", "sw_686"], rounds: [3, 8] },
   },
   rust_enforcer: {
+    randomInventory: ENEMY_PACKS.salvage,
     kind: "npc", name: "a Rust Gang enforcer", keywords: ["enforcer", "rust enforcer", "rust", "gang"],
     desc: "Riot plates wired over a work coat, a heavy pipe, and the patience of someone used to collecting debts by force.",
     stats: stats(28, 16, 9, 15, 10),
@@ -26,6 +29,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     sidearm: { chance: 0.35, guns: ["mossberg_500", "colt_1911"], rounds: [4, 8] },
   },
   ash_zealot: {
+    randomInventory: ENEMY_PACKS.brewing,
     kind: "npc", name: "an Ash Circle zealot", keywords: ["zealot", "ash zealot", "ash circle", "cultist"],
     desc: "Ash circles mark a weatherproof cloak. They call the old world a mistake and treat anyone crossing their claimed ground as an enemy.",
     stats: stats(20, 12, 13, 12, 10),
@@ -35,6 +39,7 @@ export const NPC_CATALOG: Record<string, Template> = {
     wield: "spear", inventory: ["lighter", "water_bottle"], attrs: { faction: "ash_circle" },
   },
   rogue_sentry: {
+    randomInventory: ENEMY_PACKS.medical,
     kind: "npc", name: "a rogue checkpoint sentry", keywords: ["sentry", "checkpoint sentry", "rogue sentry", "soldier"],
     desc: "A faded armband claims authority nobody recognizes. They enforce their checkpoint with force, but refuse to finish a helpless opponent.",
     stats: stats(22, 13, 12, 14, 13),

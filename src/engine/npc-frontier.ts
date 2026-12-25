@@ -1,3 +1,4 @@
+import { ENEMY_PACKS } from "./npc-inventory";
 /** More people making a living around the settlements, and the people preying on them. */
 import { DEFAULT_CONFIG } from "./config";
 import type { Template } from "./content";
@@ -123,6 +124,7 @@ export const FRONTIER_NPCS: Record<string, Template> = {
       "I want the safe paths marked before the next flood moves them again.", "Mist thick enough that I cannot see the end of my staff.") },
   },
   rust_breaker: {
+    randomInventory: ENEMY_PACKS.salvage,
     kind: "npc", name: "a Rust Gang breaker", keywords: ["rust breaker", "rust gang breaker", "breaker"],
     desc: "A crowbar hangs from one scarred hand. Scrap plates protect a thick coat; sawdust has lodged in the fresh dents. They are stripping the mill one load at a time.",
     stats: stats(27, 17, 8, 16, 9), skills: skills({ melee: 5, crafting: 4, athletics: 2 }),
@@ -137,6 +139,7 @@ export const FRONTIER_NPCS: Record<string, Template> = {
       "I want my share before the bosses decide the next load belongs to them too.", "A ceiling coming down before I have picked my way out.") },
   },
   road_marksman: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a road marksman", keywords: ["road marksman", "marksman", "rifle robber"],
     desc: "A patched coat blends into the wreckage. Their rifle is clean, their boots are muddy, and they watch the open ground rather than the nearest face.",
     stats: stats(18, 10, 13, 11, 15), skills: skills({ marksmanship: 5, perception: 6, stealth: 4 }),
@@ -151,6 +154,7 @@ export const FRONTIER_NPCS: Record<string, Template> = {
       "I want enough supplies to leave this road for good.", "Someone getting close enough that the rifle no longer helps.") },
   },
   marsh_ambusher: {
+    randomInventory: ENEMY_PACKS.provisions,
     kind: "npc", name: "a marsh ambusher", keywords: ["marsh ambusher", "ambusher", "reed bandit"],
     desc: "A mud-dark coat and a long spear break up their outline against the drowned storefronts. Their eyes stay on dry footing and the weight of your pack.",
     stats: stats(19, 12, 16, 11, 12), skills: skills({ stealth: 6, survival: 5, melee: 4, hearing: 4 }),
@@ -165,6 +169,7 @@ export const FRONTIER_NPCS: Record<string, Template> = {
       "I want a place on high ground that nobody can charge me to enter.", "Water rising while I am asleep.") },
   },
   tunnel_scavenger: {
+    randomInventory: ENEMY_PACKS.electronics,
     kind: "npc", name: "a tunnel scavenger", keywords: ["tunnel scavenger", "tunnel looter", "tunnel thief"],
     desc: "A headlamp is strapped over a wool cap. Their sack clinks with fittings, and a short blade stays low beside one leg. Every few seconds they check the way out.",
     stats: stats(13, 8, 15, 10, 13), skills: skills({ stealth: 5, hearing: 6, athletics: 5, perception: 4 }),

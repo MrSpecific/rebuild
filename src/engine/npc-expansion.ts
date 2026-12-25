@@ -1,3 +1,5 @@
+import { ENEMY_PACKS } from "./npc-inventory";
+import { ENEMY_HOMES, ENEMY_NPCS } from "./enemy-expansion";
 import { REEDBANK_NPCS, REEDBANK_HOMES } from "./reedbank-npcs";
 import { ORCHARD_NPCS, ORCHARD_HOMES } from "./orchard-npcs";
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
@@ -110,6 +112,7 @@ export const NEW_NPCS: Record<string, Template> = {
     wield: "crowbar", wear: "denim_jacket", inventory: ["metal_plate", "fasteners", "scrap", "repair_kit"], attrs: { catalogTalk: true, faction: "independent" },
   },
   rust_scout: {
+    randomInventory: ENEMY_PACKS.salvage,
     kind: "npc", name: "a Rust Gang scout", keywords: ["rust scout", "rust gang scout", "scout"],
     desc: "A strip of rust-colored cloth marks a light pack. They watch the road from cover, looking for someone slower and more heavily loaded.",
     stats: stats(16, 10, 16, 10, 14), skills: skills({ stealth: 6, perception: 5, hearing: 4, melee: 2 }),
@@ -118,6 +121,7 @@ export const NEW_NPCS: Record<string, Template> = {
     wield: "knife", wear: "denim_jacket", inventory: ["scrap", "crackers"], attrs: { faction: "rust_gang" },
   },
   road_marauder: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a road marauder", keywords: ["road marauder", "marauder", "road thug"],
     desc: "A patched riding jacket and a heavy club announce someone who expects every encounter to end with another person's supplies.",
     stats: stats(25, 16, 10, 14, 9), skills: skills({ melee: 5, athletics: 3, perception: 2 }),
@@ -127,6 +131,7 @@ export const NEW_NPCS: Record<string, Template> = {
     sidearm: { chance: 0.2, guns: ["colt_1911"], rounds: [3, 6] }, attrs: { faction: "road_thieves" },
   },
   bridge_extortionist: {
+    randomInventory: ENEMY_PACKS.provisions,
     kind: "npc", name: "a bridge extortionist", keywords: ["bridge extortionist", "extortionist", "toll taker"],
     desc: "A homemade checkpoint badge is pinned to a padded vest. Their demands change whenever they spot something valuable in a traveler's pack.",
     stats: stats(20, 13, 12, 12, 13), skills: skills({ melee: 3, perception: 5, hearing: 3 }),
@@ -135,6 +140,7 @@ export const NEW_NPCS: Record<string, Template> = {
     wield: "pipe", wear: "padded_vest", inventory: ["dollars", "scrap", "crackers"], attrs: { faction: "bridge_racket" },
   },
   outlaw_hunter: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "an outlaw hunter", keywords: ["outlaw hunter", "hunter", "poacher"],
     desc: "A scavenged rifle rests beside a bundle of traps. They watch people with the same patience they bring to waiting for game.",
     stats: stats(19, 11, 14, 12, 15), skills: skills({ marksmanship: 5, survival: 6, stealth: 5, perception: 6 }),
@@ -143,6 +149,7 @@ export const NEW_NPCS: Record<string, Template> = {
     wield: "ruger_1022", wear: "leather_jacket", inventory: ["knife", "ammo_22lr", "ammo_22lr", "ammo_22lr", "ammo_22lr", "snare_kit"], attrs: { faction: "outlaw_hunters" },
   },
   depot_looter: {
+    randomInventory: ENEMY_PACKS.electronics,
     kind: "npc", name: "a depot looter", keywords: ["depot looter", "looter", "warehouse thief"],
     desc: "A hurried scavenger with a bulging sack and a sharp piece of glass. They attack easy competition and run from anyone who fights back.",
     stats: stats(13, 9, 15, 9, 12), skills: skills({ stealth: 4, athletics: 5, perception: 3 }),
@@ -151,6 +158,7 @@ export const NEW_NPCS: Record<string, Template> = {
     wield: "shiv", inventory: ["rag_satchel", "scrap", "canned_food"], attrs: { faction: "independent" },
   },
   pickpocket: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a chatty traveller", keywords: ["chatty traveller", "traveller", "traveler", "pickpocket", "thief"],
     desc: "Good boots, a quick smile, and a coat with a great many pockets. They ask where you're headed, and their eyes go to your bag before you've answered.",
     stats: stats(12, 9, 15, 10, 13), skills: skills({ sleight: 3, perception: 3, stealth: 3, athletics: 4 }),
@@ -159,6 +167,7 @@ export const NEW_NPCS: Record<string, Template> = {
     inventory: ["dollars", "dollars", "crackers"], attrs: { faction: "independent", thief: true },
   },
   ash_preacher: {
+    randomInventory: ENEMY_PACKS.medical,
     kind: "npc", name: "an Ash Circle preacher", keywords: ["ash preacher", "ash circle preacher", "preacher"],
     desc: "Ash-marked cloth hangs over a padded vest. They speak softly about purification and grip a staff hard enough to whiten the knuckles.",
     stats: stats(22, 12, 11, 14, 15), skills: skills({ melee: 4, perception: 4, hearing: 5 }),
@@ -229,6 +238,7 @@ export const NEW_NPCS: Record<string, Template> = {
   ...FRONTIER_NPCS,
   ...ORCHARD_NPCS,
   ...REEDBANK_NPCS,
+  ...ENEMY_NPCS,
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
@@ -262,6 +272,7 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   ...ORCHARD_HOMES,
   ...REEDBANK_HOMES,
   rattlesnake: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 1, respawnMinutes: 720 },
+  ...ENEMY_HOMES,
 };
 
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */

@@ -1,4 +1,5 @@
 import { ensurePersona } from "./npc-personalities";
+import { rollInventory } from "./npc-inventory";
 // In-memory state of one area, plus helpers. The host loads it from storage,
 // the engine mutates it, and the host saves whatever is marked dirty.
 
@@ -275,7 +276,7 @@ export class AreaState {
   spawn(templateId: string, loc: Entity["loc"], now: number, extra: Partial<Entity> = {}): Entity {
     const t = TEMPLATES[templateId];
     if (!t) throw new Error(`Unknown template ${templateId}`);
-    const { inventory, wield, wear, sidearm, asks: _asks, ...rest } = structuredClone(t);
+    const { inventory, randomInventory, wield, wear, sidearm, asks: _asks, ...rest } = structuredClone(t);
     const e: Entity = {
       ...rest,
       id: newId(t.kind === "npc" ? "n" : "i"),
@@ -316,6 +317,7 @@ export class AreaState {
         this.give(e, ammo, now, lo + Math.floor(this.rng.next() * (hi - lo + 1)));
       }
     }
+    for (const item of rollInventory(randomInventory ?? [], this.rng)) this.give(e, item.template, now, item.qty);
     return e;
   }
 

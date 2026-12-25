@@ -274,6 +274,16 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   // Items and recipes.
   for (const [id, t] of Object.entries(TEMPLATES)) {
     for (const drop of t.npc?.loot ?? []) if (TEMPLATES[drop]?.kind !== "item") issues.push(`NPC ${id} drops unknown item ${drop}`);
+    for (const slot of t.randomInventory ?? []) {
+      const chance = slot.chance ?? 1;
+      if (!Number.isFinite(chance) || chance < 0 || chance > 1 || !slot.items.length) issues.push(`template ${id} has invalid inventory roll`);
+      for (const choice of slot.items) {
+        if (!TEMPLATES[choice.template]?.item) issues.push(`template ${id} carries unknown item ${choice.template}`);
+        const weight = choice.weight ?? 1;
+        const [lo, hi] = choice.qty ?? [1, 1];
+        if (!Number.isFinite(weight) || weight <= 0 || !Number.isInteger(lo) || !Number.isInteger(hi) || lo < 1 || hi < lo) issues.push(`template ${id} has invalid inventory choice ${choice.template}`);
+      }
+    }
     if (t.kind !== "item") continue;
     if (t.lamp) {
       const lamp = t.lamp;

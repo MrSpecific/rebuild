@@ -5,7 +5,7 @@ import { arrive, handle, initArea, login, newPlayer, tick } from "../src/engine/
 import { applyNpcEffect } from "../src/engine/gm";
 import { plain } from "../src/engine/markup";
 import { describeMind, ensureMind, feel, setGoal, think } from "../src/engine/minds";
-import { mulberry32, type Rng } from "../src/engine/rng";
+import { mulberry32, scripted, type Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity, Outcome } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
@@ -64,6 +64,8 @@ describe("NPC minds", () => {
     const s = area("main_street", mulberry32(3));
     const a = player(s, "Ana");
     const sv = s.spawn("survivor", { area: s.area.id }, T0);
+    // Exercise a hit regardless of the supplies rolled while populating the room.
+    s.rng = scripted([20, 1, 21]);
     attack(s, a, sv, T0);
     const m = sv.npc!.mind!;
     expect(m.mood).toBeLessThan(0);

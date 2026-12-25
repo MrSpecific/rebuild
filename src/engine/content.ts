@@ -19,10 +19,13 @@ import { OPTICS, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./op
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
 import { EMPTY_PLASTIC_BOTTLE } from "./plastic-bottles";
+import { ENEMY_PACKS, type InventoryRoll } from "./npc-inventory";
 
 export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "template"> {
   /** Templates created inside this one (NPC gear, container contents). */
   inventory?: string[];
+  /** Extra carried items chosen at spawn; saved and looted like ordinary inventory. */
+  randomInventory?: readonly InventoryRoll[];
   /** Templates to create and equip. */
   wield?: string;
   wear?: string;
@@ -728,6 +731,7 @@ export const TEMPLATES: Record<string, Template> = {
     npc: { temper: "defensive", role: "predator", attack: { damage: "1d3", verb: "nips", styles: ["stab"] } },
   },
   raider: {
+    randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a Rust Gang raider", keywords: ["raider", "rust", "gang", "bandit"],
     desc: "Scrap-metal armor, a grin full of broken teeth, and a club with nails in it.",
     stats: npcStats(14, 12, 11, 12, 9),

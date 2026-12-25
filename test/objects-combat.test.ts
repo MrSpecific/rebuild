@@ -156,6 +156,8 @@ describe("attack styles and defenses", () => {
     const a = player(s, "Ana");
     const dog = s.spawn("feral_dog", { area: s.area.id }, T0);
     handle(s, a.id, "wield knife", ctx());
+    dog.stats!.hp = dog.stats!.maxHp = 50; // survives both style checks
+    s.rng = scripted([15, 3, 21, 21, 21]);
     const o = handle(s, a.id, "stab dog", ctx());
     expect(seen(s, o, a.id)).toMatch(/You stab .*dog/);
     expect(o.events.find((e) => e.type === "attack")?.data?.style).toBe("stab");
@@ -181,6 +183,7 @@ describe("attack styles and defenses", () => {
     const a = player(s, "Ana");
     const b = player(s, "Ben");
     const dog = s.spawn("feral_dog", { area: s.area.id }, T0);
+    s.rng = scripted([15, 21, 1, 1]);
     const out = attack(s, dog, b, T0, { style: "slash" });
     expect(b.conditions?.bleeding).toBeDefined();
     expect(seen(s, out, b.id)).toContain("bleeding");
@@ -200,6 +203,9 @@ describe("attack styles and defenses", () => {
     const s = bare("main_street", scripted([15, 21, 1, 1]));
     const a = player(s, "Ana");
     const dog = s.spawn("raider", { area: s.area.id }, T0);
+    const pipe = s.contents(dog.id).find(e => e.template === "pipe")!;
+    dog.equipment = { ...dog.equipment, weapon: pipe.id };
+    s.rng = scripted([15, 21, 1, 1]);
     attack(s, dog, a, T0, { style: "bash" });
     expect(a.conditions?.stunnedUntil).toBeGreaterThan(T0);
     expect(seen(s, handle(s, a.id, "attack raider", ctx(T0 + 1, T0 + 1)), a.id)).toContain("reeling");
@@ -230,6 +236,7 @@ describe("attack styles and defenses", () => {
       b.equipment = { ...b.equipment, armor: vest.id };
       const before = b.stats!.hp;
       a.stats!.str = 10;
+      s.rng = scripted([15, 21, 4, 21, 21, 21]);
       attack(s, a, b, T0, { style });
       return before - b.stats!.hp;
     };

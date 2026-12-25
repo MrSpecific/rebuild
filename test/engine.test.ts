@@ -93,6 +93,8 @@ describe("follow-up questions", () => {
 
   it("treats a real command as a new command, supports cancel, and expires", () => {
     const s = area("pharmacy");
+    // Test the missing-target prompt, regardless of who now lives at the pharmacy.
+    for (const e of s.here()) if (e.npc) s.remove(e.id);
     const a = player(s, "Ana");
     handle(s, a.id, "talk", ctx());
     expect(seen(s, handle(s, a.id, "look", ctx()), a.id)).toContain("Looted Pharmacy");
