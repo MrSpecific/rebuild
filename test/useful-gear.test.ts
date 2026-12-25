@@ -109,6 +109,7 @@ describe("clean water", () => {
     g.a.needs!.thirst = 60;
     g.run("drink from the barrel");
     expect(g.a.needs!.thirst).toBeLessThan(25);
+    g.give("empty_plastic_bottle");
     g.run("fill bottle");
     expect(g.has("water_bottle")).toBe(1);
     expect(Number(g.ground("rain_barrel")!.attrs!.water)).toBeGreaterThanOrEqual(7);

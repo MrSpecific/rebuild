@@ -105,6 +105,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "wear <clothing, armor or bag>", does: "put it on; clothing layers use separate slots and insulation reduces extra hunger from cold" },
       { usage: "remove <item>", does: "take it off or put it away" },
       { usage: "eat <food>, drink <drink>", does: "restore food, water and energy; eating when already full can cost energy. Bottles show servings left" },
+      { usage: "fill <bottle> [with <drink>], bottle <drink>", does: "reuse an empty plastic bottle for local water or one serving of coffee, tea or another drink; drop it if you don't want to keep it" },
       { usage: "use <medicine>", does: "use one serving for a temporary effect; the same effect won't stack. Look at medicines for details" },
       { usage: "hack <machine>", does: "get into an old computer, a ticket machine, a laptop; they need power" },
       { usage: "steal <item> [from <name>], pickpocket <name>", does: "help yourself to what isn't yours" },

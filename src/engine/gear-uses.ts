@@ -21,6 +21,7 @@ import { fireHere, lightHere, shortName, toolsFor, wear } from "./interact";
 import { fleeThreat, onHurt } from "./minds";
 import { playInstrument, PLAYABLE_INSTRUMENTS, PLAYABLE_INSTRUMENT_IDS } from "./music";
 import { consumePortions, portionCount } from "./portions";
+import { fillPlasticBottle } from "./plastic-bottles";
 import { advanceLamp } from "./portable-gear";
 import { practice } from "./progression";
 import { onAssault } from "./relationships";
@@ -57,7 +58,7 @@ type Attempt = (t: Try) => Out | undefined;
 
 export function useGear(s: AreaState, me: Entity, line: string, now: number, realNow: number, hooks: Hooks): Out | undefined {
   const t: Try = { s, me, now, realNow, hooks, line: line.trim().toLowerCase().replace(/[.!?]+$/, "") };
-  for (const attempt of [fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
+  for (const attempt of [bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
     const out = attempt(t);
     if (out) return out;
   }
@@ -127,21 +128,51 @@ function drawFrom(s: AreaState, barrel: Entity, n: number): number {
   return got;
 }
 
+function bottleUse(t: Try): Out | undefined {
+  const pour = /^bottle(?:\s+(.+?))?(?:\s+(?:in|into)\s+(.+))?$/.exec(t.line);
+  const fill = /^(?:re)?fill\s+(.+?)(?:\s+up)?(?:\s+(?:from|at|in|with|out of)\s+(.+))?$/.exec(t.line);
+  if (!pour && !fill) return undefined;
+  const bottles = held(t).filter(e => e.attrs?.plasticBottle).sort((a, b) => portionCount(a) - portionCount(b));
+  const key = pour ? pour[2] : fill![1];
+  const bottle = key ? t.s.find(article(key), bottles) : bottles[0];
+  if (!bottle && !pour && !/^(?:(?:empty|plastic|water)\s+)*bottle$/.test(article(key!))) return undefined;
+  const no = busy(t);
+  if (no) return no;
+  if (!bottle) return say(t, "You need an empty plastic bottle. You can often keep one after finishing bottled water.");
+  if (portionCount(bottle)) return say(t, "That bottle is full already. Drink its contents before refilling it.");
+  const sourceKey = pour ? pour[1] : fill![2];
+  if (pour && !sourceKey) return say(t, "Bottle which drink? Try 'bottle brewed coffee' or 'fill bottle with brewed tea'.");
+  const available = [...held(t), ...t.s.here().filter(e => e.kind === "item" && (!e.fixed || e.template === "rain_barrel"))].filter(e => e.id !== bottle.id);
+  const source = sourceKey ? t.s.find(article(sourceKey), available) : undefined;
+  if (source && source.template !== "rain_barrel") {
+    if (!source.food || source.medicine || !(source.food.drink || !source.food.nutrition) || !portionCount(source))
+      return say(t, "That doesn't contain a drink you can bottle. Nothing used.");
+    const name = source.name;
+    fillPlasticBottle(bottle, source);
+    consumePortions(t.s, source);
+    t.s.touch(bottle);
+    return did(t, say(t, `You pour one serving from ${name} into the plastic bottle and cap it for later.`), "bottled a drink", bottle);
+  }
+  if (pour) return say(t, "You don't have that drink here to bottle. Nothing used.");
+  const wantsBarrel = !sourceKey || /^(?:the |a |rain )*barrel$/.test(sourceKey) || source?.template === "rain_barrel";
+  const barrel = wantsBarrel ? (source?.template === "rain_barrel" ? source : barrelWith(t.s)) : undefined;
+  if (barrel && Number(barrel.attrs?.water ?? 0) < 1) return say(t, "The rain barrel is dry. Nothing filled.");
+  const water = barrel ? "clean" : affordanceTools.waterHere(t.s, sourceKey)
+    ?? ((!sourceKey || sourceKey === "water") && t.s.area.tags?.includes("water") ? "raw" : undefined);
+  if (!water) return say(t, sourceKey ? "There's no water or drink by that name here. Nothing filled." : "There's no water here to fill the bottle. You can also fill it with a drink you're carrying.");
+  const id = water === "raw" ? "murky_water" : "water_bottle";
+  fillPlasticBottle(bottle, { ...TEMPLATES[id]!, template: id });
+  if (barrel) drawFrom(t.s, barrel, 1);
+  t.s.touch(bottle);
+  return did(t, say(t, water === "raw" ? "You fill the plastic bottle and screw on the cap. The water is untreated; purify or boil it before drinking." : "You fill the plastic bottle with clean water and screw on the cap."), "filled a plastic bottle", bottle);
+}
+
 function fillCanteen(t: Try): Out | undefined {
   const m = /^(?:re)?fill\s+(.+?)(?:\s+up)?(?:\s+(?:from|at|in|with|out of)\s+(.+))?$/.exec(t.line);
   if (!m) return undefined;
   const c = named(t, m[1]!, ["canteen"]);
   const barrel = barrelWith(t.s);
-  if (!c) {
-    // "fill a bottle" at the barrel.
-    if (!placed(t.s, "rain_barrel").length || !/^(?:the |my |a |an )?(?:water )?bottle$/.test(m[1]!) || (m[2] && !/barrel/.test(m[2]))) return undefined;
-    const no = busy(t);
-    if (no) return no;
-    if (!barrel) return say(t, "The barrel's dry. A dead moth, and a tide line where the water used to be.");
-    drawFrom(t.s, barrel, 1);
-    t.s.give(t.me, "water_bottle", t.now);
-    return did(t, say(t, "You find an old bottle, rinse it, and fill it at the barrel."), "drew water from a rain barrel", barrel);
-  }
+  if (!c) return undefined;
   const no = busy(t);
   if (no) return no;
   const room = c.portions!.total - portionCount(c);
@@ -195,6 +226,7 @@ function purify(t: Try): Out | undefined {
   if (!tablets) return cookingFire(t.s) && boilingVessel(t) ? boilUp(t) : say(t, "You've nothing to treat it with.");
   consumePortions(t.s, tablets);
   if (target.template === "canteen") setCanteen(t.s, target, portionCount(target), false);
+  else if (target.attrs?.plasticBottle) { fillPlasticBottle(target, { ...TEMPLATES.water_bottle!, template: "water_bottle" }); t.s.touch(target); }
   else { t.s.consumeItem(t.me.id, target); t.s.give(t.me, "water_bottle", t.now); }
   return did(t, say(t, "The tablet fizzes and sinks. You count to a hundred, twice, and the cloud goes out of the water."), "purified some water");
 }
@@ -217,8 +249,8 @@ function boilUp(t: Try): Out {
   while (n < GEAR.boilsAtOnce) {
     const e = own(t, "murky_water");
     if (!e) break;
-    t.s.consumeItem(t.me.id, e);
-    t.s.give(t.me, "water_bottle", t.now);
+    if (e.attrs?.plasticBottle) { fillPlasticBottle(e, { ...TEMPLATES.water_bottle!, template: "water_bottle" }); t.s.touch(e); }
+    else { t.s.consumeItem(t.me.id, e); t.s.give(t.me, "water_bottle", t.now); }
     n++;
   }
   if (!n) return say(t, "You've no dirty water to boil.");
@@ -674,6 +706,7 @@ export function gearNote(s: AreaState, e: Entity): string | undefined {
 
 /** Buttons for the pack panel. */
 export function gearActions(i: Entity, key: string): { label: string; cmd: string }[] {
+  if (i.attrs?.plasticBottle && !portionCount(i)) return [{ label: "Fill", cmd: `fill ${key}` }];
   if (PLAYABLE_INSTRUMENTS[i.template ?? ""]) return [{ label: "Play", cmd: `play ${key}` }];
   switch (i.template) {
     case "canteen": return portionCount(i) < i.portions!.total ? [{ label: "Fill", cmd: `fill ${key}` }] : [];

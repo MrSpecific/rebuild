@@ -769,3 +769,17 @@ The same calculations drive combat, inspection, comparisons and item rankings,
 including saved, graded and modified guns. Ammunition use, scarcity, reloading,
 cover, accuracy and range rules are unchanged. Bows, slings, thrown objects and
 striking with an empty gun do not receive the firearm bonuses.
+
+Finishing bottled water (filtered or murky) has a 75% chance of leaving a usable empty
+plastic bottle (weight 0.02). Keep it in your pack or drop it normally. Recovered
+bottles hold one serving and remain reusable after their contents are drunk or
+used in a recipe. `fill bottle` draws nearby water; `fill bottle from cistern`
+selects a source. Untreated water keeps its sickness and poison risks until
+purified with tablets or boiled in a cooking pot at a fire.
+
+Use `fill bottle with brewed coffee` or `bottle brewed black tea` to save one
+serving of an existing drink. With several bottles, use `fill #<bottle id> with
+#<drink id>` or `bottle #<drink id> in #<bottle id>`. Pouring consumes exactly one
+source serving and preserves its hydration, energy, healing, caffeine, alcohol
+and other drink effects. Bottled contents persist through saving and travel.
+Empty bottles show a Fill inventory action; filled ones show Drink.

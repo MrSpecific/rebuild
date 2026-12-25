@@ -1,4 +1,5 @@
 import { weaponDamage } from "./ballistics";
+import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
 import { cancelCompression, compressWound } from "./bleeding";
 import { needsUrination, recordExtraDrink, urinate, URINATION_REMINDER } from "./urination";
 import { recordActivity } from "./idle";
@@ -2456,31 +2457,39 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   s.touch(me);
   // Read before the last mouthful: an emptied canteen forgets what was in it.
   const effects = (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? [];
+  const serving = structuredClone(i);
   consumePortions(s, i);
-  if (["drinks", "alcohol"].includes(wareKind(i.template, i))) recordExtraDrink(s, me, thirstBefore, now);
-  const v = i.food.drink || verb === "drink" ? "drink" : "eat";
+  if (["drinks", "alcohol"].includes(wareKind(serving.template, serving))) recordExtraDrink(s, me, thirstBefore, now);
+  const v = serving.food!.drink || verb === "drink" ? "drink" : "eat";
   const finish = varyLine(s, me, v, v === "drink"
     ? ["You take a few steady swallows.", "You finish with a last careful sip.", "You pause a moment after drinking.", "You swallow and take a breath."]
     : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
-  const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
-    .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
-  if (i.food.healing && me.stats) {
+  const out = new Out().to(me.id, `You ${v} ${serving.portions ? "one serving from " : ""}${serving.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${serving.portions ? "from " : ""}${serving.name}.`, me.id)
+    .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${serving.name}` });
+  if (serving.food!.healing && me.stats) {
     const before = me.stats.hp;
-    me.stats.hp = Math.min(me.stats.maxHp, before + i.food.healing);
+    me.stats.hp = Math.min(me.stats.maxHp, before + serving.food!.healing);
     if (me.stats.hp > before) out.to(me.id, `HP +${me.stats.hp - before}.`);
   }
   for (const fx of effects) {
     if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);
   }
-  if (i.food.caffeine) {
+  if (serving.food!.caffeine) {
     if (hasStatus(me, "caffeinated", now)) addStatus(s, me, "jitters", now, out);
     addStatus(s, me, "caffeinated", now, out);
   }
-  for (let n = 0; n < (i.food.alcohol ?? 0); n++) addStatus(s, me, "tipsy", now, n === 0 ? out : undefined);
+  for (let n = 0; n < (serving.food!.alcohol ?? 0); n++) addStatus(s, me, "tipsy", now, n === 0 ? out : undefined);
   for (const c of cures) removeStatus(s, me, c, out);
   // A real meal (not a nibble) that leaves you full.
-  if (i.food.nutrition >= 15 && n.hunger <= s.config.statusRules.wellFedBelow && hungerBefore > n.hunger && !hasStatus(me, "sick", now)) {
+  if (serving.food!.nutrition >= 15 && n.hunger <= s.config.statusRules.wellFedBelow && hungerBefore > n.hunger && !hasStatus(me, "sick", now)) {
     addStatus(s, me, "well_fed", now, hasStatus(me, "well_fed", now) ? undefined : out);
+  }
+  if (["water_bottle", "murky_water"].includes(serving.template ?? "") && !serving.attrs?.plasticBottle && (!serving.portions || serving.portions.remaining === 1)
+    && s.rng.next() < BOTTLE_RECOVERY_CHANCE) {
+    const bottle = s.give(me, "empty_plastic_bottle", now);
+    out.to(me.id, `The bottle and cap are still usable. You keep an empty plastic bottle; refill it, or 'drop #${bottle.id}'.`);
+  } else if (serving.attrs?.plasticBottle && !portionCount(i)) {
+    out.to(me.id, "You screw the cap back onto the empty plastic bottle. It's ready to refill.");
   }
   return out;
 };
@@ -4374,7 +4383,7 @@ export function pickerTargets(s: AreaState, me: Entity, now: number): Record<Tar
     radioChannels: radioSet ? Array.from({ length: radioSet.channels }, (_, i) => ({ label: `Channel ${i + 1}${radioSet.channel === i + 1 ? " (current)" : ""}`, fill: String(i + 1) })) : [],
     radioPower: radioSet?.maxPowerW ? ["low", "high"].map(fill => ({ label: `${fill} power`, fill })) : [],
     radioMessages: [],
-    refillable: carriedOptions(e => !!e.lamp && e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) || !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0),
+    refillable: carriedOptions(e => !!e.lamp && e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) || !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 || !!e.attrs?.plasticBottle && !portionCount(e)),
     lamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp ? !e.lamp.on && e.lamp.charge > 0 : !!e.attrs?.torch && !e.attrs.lit; }),
     litLamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp?.on || e.attrs?.lit || e.attrs?.fire; }),
     traps: carriedOptions(e => e.template === "snare_kit" ? !!s.area.outdoor && !s.here().some(i => i.template === "snare" && i.attrs?.by === me.name)

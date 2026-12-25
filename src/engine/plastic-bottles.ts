@@ -26,10 +26,11 @@ export function fillPlasticBottle(bottle: Entity, source: Pick<Entity, "template
   const emptyWeight = EMPTY_PLASTIC_BOTTLE.item!.weight;
   const servings = liquid.portions?.remaining ?? 1;
   const contentsWeight = Math.max(0, ((liquid.item?.weight ?? 0.4) - (liquid.portions?.emptyWeight ?? 0)) / Math.max(1, servings));
-  const contents = liquid.name.replace(/^(?:a|an|the)\s+/, "").replace(/^(?:cup|bottle|can|flask|jug|jar|mug|pot) of /, "");
-  bottle.template = liquid.template;
+  const contents = liquid.template === "canteen" ? (liquid.attrs?.effects ? "cloudy water" : "water")
+    : liquid.name.replace(/^(?:a|an|the)\s+/, "").replace(/^(?:plastic bottle|cup|bottle|can|flask|jug|jar|mug|pot) of /, "");
+  bottle.template = liquid.template === "canteen" ? (liquid.attrs?.effects ? "murky_water" : "water_bottle") : liquid.template;
   bottle.name = `a plastic bottle of ${contents}`;
-  bottle.keywords = [...new Set(["plastic bottle", "bottle", ...liquid.keywords])];
+  bottle.keywords = [...new Set(["plastic bottle", "bottle", ...(liquid.template === "canteen" ? ["water"] : liquid.keywords)])];
   bottle.desc = `One serving of ${contents}, capped and saved for later. Drink it to leave an empty, refillable bottle.`;
   bottle.food = liquid.food;
   bottle.quality = liquid.quality;

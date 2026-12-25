@@ -307,8 +307,10 @@ export const affordanceTools = {
   isBikes: (sc: Scenery) => (kindsOf(sc, "").includes("bikes") || sc.name === "the bicycle shop") && !sc.talk?.length,
   isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
   /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */
-  waterHere(s: AreaState): "clean" | "raw" | undefined {
-    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc));
+  waterHere(s: AreaState, query?: string): "clean" | "raw" | undefined {
+    const q = query?.replace(/^(?:the|a|an)\s+/, "");
+    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc)
+      && (!q || q === "water" || sc.keywords.includes(q) || sc.name.toLowerCase().includes(q)));
     return wet.some((sc) => clean({ s, sc, word: "" } as Act)) ? "clean" : wet.length ? "raw" : undefined;
   },
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",

@@ -151,6 +151,7 @@ export function wareIcon(id: string | undefined, thing: Thing | undefined = id ?
   const kind = wareKind(id, thing);
   const base = WARE_KINDS.find((k) => k.id === kind)!.icon;
   if (!thing) return base;
+  if (thing.attrs?.plasticBottle) return "bottle";
   const caps = capsFor(id, thing);
   const has = (c: Capability) => caps.has(c);
   if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "skull";
