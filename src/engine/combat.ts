@@ -8,10 +8,10 @@ import { advanceBleeding, cancelCompression } from "./bleeding";
 import { roofed } from "./shelter";
 import { conditions } from "./conditions";
 import { grantXp, practice, skillBonus } from "./progression";
-import { canSee, concealed, detect, reveal } from "./stealth";
+import { canSee, concealed, detect, quietTakedown, reveal, startle } from "./stealth";
 export { grantXp, levelFor } from "./progression";
 import { wear } from "./interact";
-import { meleeOf, modSum, spendMods } from "./gear-mods";
+import { meleeOf, modSum, silenced, spendMods } from "./gear-mods";
 import { careKind, jamChance, soil, upkeepAccuracy, upkeepDamage } from "./upkeep";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
@@ -167,10 +167,13 @@ export function isStunned(e: Entity, now: number): boolean {
 export function attack(state: AreaState, attacker: Entity, target: Entity, now: number, opts: AttackOptions = {}): Out {
   const out = new Out();
   cancelCompression(state, attacker, out, now);
+  // Striking gives you away, unless it was done quietly enough (below).
+  let unseen = false;
   const finish = () => {
+    if (!unseen) reveal(state, attacker);
     out.merge(onAssault(state, target, attacker, now));
     // Dual-wielding: a second, weaker strike with the off-hand weapon.
-    if (!opts.offhand && !opts.thrown && attacker.equipment?.offhand && isAlive(target) && state.get(target.id) && target.loc.area === state.area.id) {
+    if (!unseen && !opts.offhand && !opts.thrown && attacker.equipment?.offhand && isAlive(target) && state.get(target.id) && target.loc.area === state.area.id) {
       const off = offhandOf(state, attacker);
       if (off) out.merge(attack(state, attacker, target, now, { offhand: true, subdue: opts.subdue }));
     }
@@ -238,7 +241,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const fighting = target.attrs?.target === attacker.id || attacker.attrs?.target === target.id || engaged(state, attacker, target, now);
   if (ranged && !fighting && isAwake(target, now) && !target.conditions?.bound) setRange(state, attacker, target, "near", now);
   const band = rangeBetween(state, attacker, target, now);
-  if (!ranged && band !== "close" && isAwake(target, now)) {
+  const hidden = !opts.offhand && concealed(state, attacker, now);
+  // The last moment they have to notice: a check they've made just now stands (detect).
+  const surprise = hidden && !(attacker.kind === "player" ? detect(state, target, attacker, now, out) : canSee(state, target, attacker, now)) ? cfg.stealth.surpriseBonus : 0;
+  if (!ranged && surprise) setRange(state, attacker, target, "close", now);
+  else if (!ranged && band !== "close" && isAwake(target, now)) {
     const left = leaveCover(state, attacker);
     setRange(state, attacker, target, "close", now);
     if (target.kind === "npc" && attacker.kind === "player") (target.attrs ??= {}).target ??= attacker.id;
@@ -256,6 +263,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   const rangeMod = ranged ? reach : 0;
   const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
+  const quiet = shotFired && silenced(item);
   if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
   if (shotFired && traits.loud) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
@@ -268,8 +276,6 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const skill = !ranged ? "melee" : traits.draw ? "archery" : "marksmanship";
   const d20 = state.rng.die(20);
-  const surprise = concealed(state, attacker, now) && !canSee(state, target, attacker, now) ? cfg.stealth.surpriseBonus : 0;
-  reveal(state, attacker);
   const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
     + skillBonus(state, attacker, skill) + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
@@ -287,6 +293,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     delete target.conditions.resting;
     out.to(target.id, "You're jolted awake!");
   }
+  // Nobody goes on creeping about with somebody swinging at them.
+  if (target.concealment?.mode === "sneaking") reveal(state, target);
   // Remember who hit whom, for assist bonuses and shared credit.
   const attrs = (target.attrs ??= {});
   const hitBy = ((attrs.hitBy as Record<string, number> | undefined) ??= {});
@@ -319,7 +327,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const melee = !ranged;
   const tWeapon = state.get(target.equipment?.weapon);
   const tArmor = armorOf(state, target, !helpless, dtype);
-  if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id && !offhandOf(state, target)) {
+  if (melee && !helpless && !surprise && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id && !offhandOf(state, target)) {
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + modSum(tWeapon, "parry") + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       wear(state, target, tWeapon, out);
@@ -334,6 +342,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const crit = d20 === 20;
   let dmg = roll(state.rng, dmgExpr) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
+  if (surprise && attacker.kind === "player") for (let i = 0; i < cfg.stealth.surpriseDice; i++) dmg += roll(state.rng, dmgExpr);
   if (!ranged && item && !natural) dmg += upkeepDamage(item);
   const resist = tArmor.resist[dtype] ?? 0;
   const unarmoredDamage = Math.max(1, dmg);
@@ -341,7 +350,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     : Math.max(0, tArmor.soak + resist - sm.armorPen);
   if (dtype === "slash" && !tArmor.armor) dmg += cc.slashVsUnarmored;
   let blocked = false;
-  if (melee && !helpless && tArmor.blocker && state.rng.next() < cc.blockChance) {
+  if (melee && !helpless && !surprise && tArmor.blocker && state.rng.next() < cc.blockChance) {
     soak += cc.blockReduction;
     blocked = true;
   }
@@ -395,6 +404,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     state.touch(target);
   }
 
+  if (surprise && attacker.kind === "player") {
+    unseen = quiet || (melee && ts.hp <= 0 && quietTakedown(state, attacker, target, now, out));
+    if (unseen) startle(attacker, target);
+    else reveal(state, attacker);
+  }
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
     else out.merge(kill(state, target, now, attacker));
@@ -422,6 +436,7 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   target.stats!.hp = Math.max(0, target.stats!.hp);
   target.conditions = { ...target.conditions, unconsciousUntil: now + minutes * MINUTE };
   if (target.attrs) delete target.attrs.target;
+  delete target.concealment;
   state.touch(target);
   const tName = capitalize(target.name);
   if (target.kind === "player") {

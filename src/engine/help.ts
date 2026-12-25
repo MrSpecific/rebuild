@@ -27,7 +27,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       { usage: "north / n, south, east, west, ne, nw, se, sw, up, down, in, out", does: "walk that way" },
       { usage: "go <direction or place>", does: "walk somewhere ('go to the market')" },
-      { usage: "sneak <direction>", does: "move quietly; observers contest stealth with perception and hearing. Costs extra energy" },
+      { usage: "sneak, stop sneaking / unsneak", does: "go quietly from now on, slower and at some cost in energy; observers contest your stealth with perception and hearing. Attacking, rushing, talking and most other things end it" },
+      { usage: "sneak <direction>", does: "a single quiet move" },
       { usage: "rush <direction or target>", does: "move noisily or charge an enemy with an attack bonus; costs energy and briefly lowers defense" },
       { usage: "hide [behind <scenery>], unhide", does: "try to conceal yourself in cover, or step out; observers already watching you are harder to shake" },
       { usage: "leave / exit, enter, climb, back", does: "the obvious way out, in, up, or back where you came from" },

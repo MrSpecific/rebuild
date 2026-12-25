@@ -159,6 +159,10 @@ export const USEFUL_GEAR: Record<string, Template> = {
   pepper_spray: thing("a can of pepper spray", ["pepper spray", "mace"], "It fits in a fist. The nozzle has a little arrow, for people in a hurry.", 0.1, 20, uses(3, 0.05, ["deterrent"])),
   road_flare: thing("a road flare", ["road flare", "flare"], "A waxed red stick with a striker cap.", 0.3, 9, tool(["signal"])),
 
+  // ---------- Keeping quiet ----------
+  silencer: thing("a threaded silencer", ["silencer", "suppressor", "gun silencer"], "A blackened steel tube, heavier than it looks, with a thread cut inside one end. It fits a pistol or a rifle.", 0.4, 60, { attrs: { tags: ["quiet"] } }),
+  string_silencers: thing("a pair of string silencers", ["string silencers", "bow silencers", "bow silencer"], "Two tufts of beaver fur on a loop of waxed thread. Tied into a bowstring, they soak up the twang.", 0.02, 14, { attrs: { tags: ["quiet"] } }),
+
   // ---------- Company ----------
   harmonica: thing("a dented harmonica", ["harmonica", "mouth organ"], "A pocket harmonica in C, its metal cover worn smooth at the edges. One reed catches unless you ease your breath.", 0.1, 14, tool(["music"])),
 };
@@ -172,6 +176,8 @@ export const PLACED_GEAR: Record<string, Template> = {
 };
 
 export const USEFUL_STOCK = Object.keys(USEFUL_GEAR);
+/** Newer than most traders out there: added to their stock once (economy.ts). */
+export const QUIET_STOCK = ["silencer", "string_silencers"];
 
 export const USEFUL_RECIPES: Recipe[] = [
   { id: "planter", keywords: ["planter box", "planter"], makes: "planter", uses: ["plank", "plank", "nails"], tools: ["hammer"], place: true,
@@ -186,6 +192,10 @@ export const USEFUL_RECIPES: Recipe[] = [
     desc: "Beat a pipe into prongs and tie it to a rope." },
   { id: "ghillie_cloak", keywords: ["camouflage cloak", "ghillie"], makes: "ghillie_cloak", uses: ["fabric_patch", "fabric_patch", "paracord", "wild_greens"], tools: ["sewing_kit"],
     desc: "Knot rags and greenery into a net you can wear." },
+  { id: "silencer", keywords: ["silencer", "suppressor"], makes: "silencer", uses: ["pipe", "metal_plate", "fasteners", "rag", "rag"], tools: ["hammer", "repair"], skill: "mechanics",
+    desc: "Stack plate baffles in a length of pipe and thread one end." },
+  { id: "string_silencers", keywords: ["string silencers", "bow silencers", "bow silencer"], makes: "string_silencers", uses: ["hide", "sewing_thread"], tools: ["blade"],
+    desc: "Bind strips of fur into tufts for a bowstring." },
   { id: "respirator", keywords: ["respirator"], makes: "respirator", uses: ["filter_cartridge", "rubber_sheet", "leather_strip"], tools: ["blade"],
     desc: "Cut a rubber mask around a filter cartridge." },
 ];

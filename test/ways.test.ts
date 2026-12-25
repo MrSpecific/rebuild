@@ -30,7 +30,7 @@ describe("ways to go are buttons", () => {
     expect(setup("camp_square").run(line)).toContain(north);
   });
 
-  it.each([["sneak", "sneak north"], ["rush", "rush north"], ["regions", "travel riverside"]])("'%s' offers '%s'", (line, button) => {
+  it.each([["rush", "rush north"], ["regions", "travel riverside"]])("'%s' offers '%s'", (line, button) => {
     expect(setup("camp_square").run(line)).toContain(`⟦dir|${button}⟧`);
   });
 

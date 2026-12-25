@@ -468,9 +468,18 @@ concealed independently. Concealment lasts five game minutes; retrying takes
 15 game seconds and costs energy. Detection results are remembered per observer
 for 30 game seconds, so repeated observation cannot force free rerolls.
 
-Attacking from undetected concealment grants a one-shot +3 accuracy bonus and
-reveals you. Talking, handling items, crafting, searching, ordinary movement,
-and rushing also reveal you. Idle raiders may conceal themselves; `scan` and
+`sneak` on its own starts sneaking until something ends it: every ordinary move is
+a quiet one, half again as slow, with a fresh roll in each new place. `stop
+sneaking` ends it, and so do attacking, rushing, talking, searching, handling
+items, resting, riding and long journeys.
+
+A target gets a last perception check when a hidden player strikes. If it fails,
+that one blow is a sneak attack: +3 accuracy, an extra roll of the weapon's
+damage, and no parry or block. Striking reveals you, with two exceptions: a hit
+with a silenced gun or bow, and a melee blow that kills or knocks out, if nobody
+notices (the victim may cry out, and everyone else about gets a fresh check).
+Talking, handling items, crafting, searching, ordinary movement (unless you're
+sneaking) and rushing also reveal you. Idle raiders may conceal themselves; `scan` and
 `listen` can uncover them. An unseen ambusher gives an anonymous warning before
 its first attack. `rush north` moves noisily; `rush raider` adds attack accuracy
 based on athletics. Both cost six extra energy and leave you at -2 defense for

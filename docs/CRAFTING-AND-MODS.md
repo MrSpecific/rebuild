@@ -20,6 +20,10 @@ Each change is a row in `MODS` in `src/engine/gear-mods.ts`: what it fits, what 
 - What it adds is written to the item's own stats and kept in `attrs.mods`, so it can be taken away again. For things stats have no field for (bleeding, parrying, poison), fights ask `modSum`.
 - Code that rewrites an item's own stats must do it inside `underMods`, or the changes get lost or counted twice.
 
+### Silencers
+
+`silencer` fits pistols and rifles, `string_silencers` fit bows and crossbows. Both come off whole. They're sold by wandering traders outside the starting places and by the mechanic, turn up in weapon caches, and can be crafted. The older rag-and-scrap muffler still works, lasts 12 shots and costs a point of accuracy. Anything with `quiet: true` counts (`silenced` in `gear-mods.ts`): no gunshot noise, and a sneak attack that hits doesn't end the sneaking.
+
 ## Making things
 
 `craft <anything>` finds the kind of thing (`ARCHETYPES` in `src/engine/freecraft.ts`), then materials for it (`GROUPS`). Named materials come first, then the cheapest. Good blankets, books and the like (`IF_NAMED`) are only cut up when named. Steel protects, hide and wool warm, glass cuts and breaks (`MATERIAL`). `craft club with a leather grip` fits the grip as part of the making.

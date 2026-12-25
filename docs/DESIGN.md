@@ -399,6 +399,10 @@ Old Town and the interstate. A safe service hub, multi-room mill, reservoir, and
 ridge form looping routes with distinct terrain profiles. Shared encounter state
 gates cellar access and a repair/recovery chain; finite caches use the loot picker.
 
+### Sneaking (src/engine/stealth.ts)
+
+`Concealment.steady` is the sneaking mode. It never times out, `sneakIn` rolls it afresh in each new area, and `reveal` ends it, so anything that reveals ends sneaking; `noteSneakEnds` tells the player. In a fight an attacker may stay hidden two ways, both decided in `attack`: a silenced shot that hits, or `quietTakedown` for melee. A survivor of a silenced shot gets a fresh, alerted check. For shots from another area, `shooterStealth` takes a snapshot where the shooter is and `noticesShot` rolls where the target is. Deeds nobody saw are recorded as unseen. Numbers are in `config.stealth`.
+
 ### 7.3 NPCs and animals
 
 The [NPC catalog](NPC-CATALOG.md) documents 20 additional archetypes, their

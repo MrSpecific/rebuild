@@ -9,6 +9,7 @@ import { jot } from "./journal";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
 import { factionOf, factionPull, shiftStanding, wronged } from "./factions";
+import { canSee } from "./stealth";
 import { deedFactor, dropDeed, heardOf, recordDeed, type DeedKind } from "./reputation";
 import type { Entity, MoralCode, Relationship, ThreatResponse } from "./types";
 
@@ -93,14 +94,17 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
   if (isAwake(npc, now)) (npc.attrs ??= {}).target = by.id;
   feel(s, npc, -12, `threatened by ${by.name}`, now);
   if (fresh && moralsOf(npc) !== "feral") {
+    if (!canSee(s, npc, by, now)) out.room(`${capitalize(npc.name)} looks round wildly for where that came from.`);
     const reaction = { flee: "looks for a way to escape", guard: "raises a guard, refusing to strike back", retaliate: "squares up to stop the attack", lethal: "swears to kill their attacker" }[kind];
     out.to(by.id, `${capitalize(npc.name)} turns angry with you and ${reaction.replace("their attacker", "you")}.`);
     out.room(`${capitalize(npc.name)} turns angry with ${by.name} and ${reaction}.`, by.id);
   }
   if (fresh && by.kind === "player") {
     const kind = deedKindFor(npc, !!entry.theyStarted);
-    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now, false, factionOf(npc)?.id);
-    if (kind) wronged(s, npc, by, "struck", now, !!entry.theyStarted);
+    // Struck from hiding, with nobody the wiser.
+    const unseen = !canSee(s, npc, by, now) && !seenBy(s, npc, by, now);
+    if (kind === "violence") recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now, unseen, factionOf(npc)?.id);
+    if (kind && !unseen) wronged(s, npc, by, "struck", now, !!entry.theyStarted);
     if (kind) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${commonName(npc)}` : `saw ${by.name} stand up to ${commonName(npc)}`, now);
   }
   return out;
@@ -118,7 +122,7 @@ function deedKindFor(victim: Entity, wasHostile: boolean): DeedKind | undefined 
 /** Everyone awake here sees it, and judges it by their own code; the victim's friends take it personally. */
 export function witnessed(s: AreaState, doer: Entity, victim: Entity, kind: DeedKind, delta: number, text: string, now: number): void {
   for (const w of s.here()) {
-    if (w.kind !== "npc" || !w.npc || w.id === victim.id || !isAwake(w, now) || (w.stats && w.stats.hp <= 0) || w.attrs?.target === doer.id) continue;
+    if (w.kind !== "npc" || !w.npc || w.id === victim.id || !isAwake(w, now) || (w.stats && w.stats.hp <= 0) || w.attrs?.target === doer.id || !canSee(s, w, doer, now)) continue;
     const code = moralsOf(w);
     if (code === "feral") continue;
     let d = Math.round(delta * deedFactor(code, kind));
@@ -171,7 +175,7 @@ export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number):
 
 /** Is anyone else here who'd tell? */
 function seenBy(s: AreaState, victim: Entity, by: Entity, now: number): boolean {
-  return s.here().some((w) => w.id !== victim.id && w.id !== by.id && isAlive(w) && isAwake(w, now)
+  return s.here().some((w) => w.id !== victim.id && w.id !== by.id && isAlive(w) && isAwake(w, now) && canSee(s, w, by, now)
     && (w.kind === "player" || (w.kind === "npc" && moralsOf(w) !== "feral")));
 }
 

@@ -7,7 +7,7 @@ import { varyLine } from "./narration";
 import { INSTRUMENT_PERFORMANCES, type InstrumentPerformance } from "./instruments";
 import { attitudeOf, regard } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
-import { canSee } from "./stealth";
+import { canSee, reveal } from "./stealth";
 import { addStatus } from "./statuses";
 import type { Entity, NpcBrain } from "./types";
 
@@ -78,6 +78,7 @@ export function playHarmonica(s: AreaState, me: Entity, now: number, cooldownHou
 export function playInstrument(s: AreaState, me: Entity, id: string, now: number, cooldownHours: number): Out {
   const instrument = PLAYABLE_INSTRUMENTS[id];
   if (!instrument) return new Out();
+  reveal(s, me);
   const line = varyLine(s, me, `gear:${id}`, instrument.lines.map(([self]) => self));
   const pair = instrument.lines.find(([self]) => self === line)!;
   const out = new Out().to(me.id, line).room(pair[1].replace("{name}", () => me.name), me.id);

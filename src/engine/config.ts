@@ -12,6 +12,10 @@ export interface GameConfig {
   stealth: {
     durationMinutes: number; retrySeconds: number; detectionSeconds: number;
     hideEnergy: number; sneakEnergy: number; rushEnergy: number; surpriseBonus: number;
+    /** Extra rolls of the weapon's damage when a player strikes somebody who hasn't noticed them. */
+    surpriseDice: number;
+    /** Noticing a shot from somewhere else: what a loud one adds, and what a shooter out in the open does. */
+    shotLoud: number; shotOpen: number;
   };
   /** What the hour and the weather add to a d20, by name (conditions.ts). Names ending in Moving count only against somebody sneaking. */
   conditions: Record<string, { sight?: number; sound?: number; search?: number; track?: number; shot?: number; fish?: number }>;
@@ -593,7 +597,7 @@ export interface GameConfig {
 
 export const DEFAULT_CONFIG: GameConfig = {
   progression: { skillCap: 100, skillXpStep: 10, earlyLevels: 30, levelsPerPower: 3, lateLevelsPerPower: 10, lateGrowth: 1.03, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, characterXpPerSkillLevel: 3, statCap: 30 },
-  stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3 },
+  stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3, surpriseDice: 1, shotLoud: 8, shotOpen: 5 },
   conditions: {
     dark: { sight: -5, search: -4, track: -4, shot: -3 },
     // Night, but somebody has a light going. Sound carries at night either way.

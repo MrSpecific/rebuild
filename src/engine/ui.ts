@@ -10,7 +10,7 @@ import { gearActions } from "./gear-uses";
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR } from "./config";
 import { dayCycle } from "./daylight";
-import { canSee, concealed } from "./stealth";
+import { canSee, concealed, sneaking } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { QUALITY, averageRoll, qualityRank } from "./quality";
@@ -92,6 +92,8 @@ export interface PanelView {
   capacity: number;
   clock: string;
   weather?: string;
+  /** Going about quietly, until something ends it. */
+  sneaking?: true;
   /** Night, so a clear sky shows a moon. */
   dark: boolean;
   items: InvItem[];
@@ -211,12 +213,13 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     capacity: s.capacity(me),
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
+    sneaking: concealed(s, me, now) && me.concealment!.mode === "sneaking" ? true : undefined,
     dark: dayCycle(now).dark,
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))
       .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
-    statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
+    statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: sneaking(me) ? "You move quietly wherever you go, more slowly and with more effort. Each observer may or may not notice. Attacking, rushing, talking or anything else that draws attention ends it." : "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),
   };
 }

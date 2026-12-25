@@ -44,7 +44,7 @@ import { FIRST_AID, diagnose, tended } from "./firstaid";
 import { compareTwo, comparer, markOf, wareEntity, type Mark } from "./compare";
 import { itemNotes, placeNotes, sizeUp } from "./inspecting";
 import { describeSelf, lookAtSelf, needsWords } from "./self";
-import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, stealthReady } from "./stealth";
+import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, sneakIn, sneaking, stealthReady, stopSneaking } from "./stealth";
 import { dayCycle, wildHere } from "./daylight";
 import { knownInDark, lightNow, moonText, skyFrom, voiceInDark } from "./light";
 import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./shelter";
@@ -525,8 +525,10 @@ const move: Handler = (s, me, args, ctx, verb) => {
   const tactical = TACTICS.intercept(verb, s, me, args, ctx);
   if (tactical) return tactical;
   const { now } = ctx;
+  // Once you're sneaking, any ordinary way of going is a quiet one. In a fight there's no time for that.
+  const quietly = verb === "sneak" || (sneaking(me) && verb !== "rush" && !inFight(s, me, now));
   if (verb === "sneak" && inFight(s, me, now)) return say("They are watching you too closely to sneak away. Hide successfully first, or flee.", me);
-  if (verb === "sneak" && !stealthReady(s, me, now)) return say("Give yourself a moment before trying to sneak again.", me);
+  if (verb === "sneak" && !sneaking(me) && !stealthReady(s, me, now)) return say("Give yourself a moment before trying to sneak again.", me);
   const found = resolveExit(s, me, args, verb);
   if (typeof found === "string") {
     if (!args.trim() && verb === "go") return ask(me, "go", found);
@@ -542,7 +544,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     if (inFight(s, me, now)) return say(`${bar.b.door ? "A locked door" : "A barricade"} blocks the way ${dir}. No time to break it down now!`, me);
     return bash(s, me, exit, bar, now);
   }
-  const going = setOffWith(s, me, exit, verb === "sneak");
+  const going = setOffWith(s, me, exit, quietly);
   if (going.no) return say(going.no, me);
   if (me.attrs?.searching) {
     delete me.attrs.searching;
@@ -571,12 +573,12 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   const tired = going.ride && going.ride.attrs?.ride !== "canoe" && going.ride.attrs?.ride !== "rowboat" ? undefined : travelBlock(s, me);
   if (tired) return say(tired, me);
-  const extra = verb === "sneak" ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
+  const extra = quietly ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
-  if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(`You need more energy to ${verb} that way.`, me);
+  if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
   // Anyone who'd be turned back finds out now, not at the end of a walk.
   const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
-  const ms = ctx.trips === "start" && !turnedBack && !inFight(s, me, now) ? wayMs(s, me, exit, verb) : 0;
+  const ms = ctx.trips === "start" && !turnedBack && !inFight(s, me, now) ? wayMs(s, me, exit, quietly ? "sneak" : verb) : 0;
   if (ms) {
     const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow);
     return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
@@ -584,7 +586,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   if (exit.guarded) {
     // Going quietly is one way past people who'd turn you back.
     const quiet = new Out();
-    if (verb === "sneak") { beginConcealment(s, me, "sneaking", now); checkObservers(s, me, now, quiet); }
+    if (quietly) { beginConcealment(s, me, "sneaking", now); checkObservers(s, me, now, quiet); }
     const guard = guardAt(s, me, exit, now);
     if (guard) {
       reveal(s, me);
@@ -601,7 +603,9 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   cancelCompression(s, me, out, now);
   if (extra) spendEnergy(s, me, extra, out);
-  if (verb === "sneak") {
+  if (quietly && sneaking(me)) {
+    // Whoever has noticed already sees them go; whoever is where they're going looks when they get there (arrive).
+  } else if (quietly) {
     beginConcealment(s, me, "sneaking", now);
     checkObservers(s, me, now, out);
     out.to(me.id, `You sneak ${dir}, moving carefully.`);
@@ -618,7 +622,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   for (const r of rides) rollOut(s, r, exit, now, out);
   for (const p of party) {
     if (rides.includes(rideOf(s, p)!)) {
-      rideAlong(s, p, exit, now, out);
+      rideAlong(s, p, exit, now, out, p === me && quietly);
       continue;
     }
     if (p !== me && p.kind === "npc") {
@@ -635,7 +639,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
       out.to(p.id, `${me.name} boards, but you'd need your own fare. You stay behind.`);
       continue;
     }
-    if (p !== me) { cancelCompression(s, p, out, now); reveal(s, p); leaveBehind(s, p, now, out); }
+    if (p !== me) {
+      cancelCompression(s, p, out, now);
+      // Somebody sneaking along behind goes on sneaking, if they can keep it up.
+      if (sneaking(p) && verb !== "rush" && (p.needs?.energy ?? 100) >= s.config.stealth.sneakEnergy + s.config.energy.minToMove) spendEnergy(s, p, s.config.stealth.sneakEnergy, out);
+      else reveal(s, p);
+      leaveBehind(s, p, now, out);
+    }
     // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
     const setsOut = startsRoad(exit) && p === me;
     if (setsOut && ctx.trips !== "end") out.to(me.id, wayLine(exit));
@@ -678,8 +688,8 @@ const move: Handler = (s, me, args, ctx, verb) => {
 };
 
 /** Somebody going this way in or on something: what it costs them, which isn't much. */
-function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out): void {
-  reveal(s, p);
+function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out, quietly = false): void {
+  if (!quietly) reveal(s, p);
   let tired = stepEnergy(s, p, exit);
   if (exit.overland && p.needs) {
     const o = s.config.overland, h = roadHours(s, p, exit);
@@ -760,12 +770,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
   if (!e) return out;
   // Whoever's driving says so.
   if (how === "ridden") return out;
-  if (!how && e.concealment?.mode === "sneaking" && e.concealment.until > now) {
-    e.concealment.area = s.area.id;
-    e.concealment.observers = {};
-    s.touch(e);
-    checkObservers(s, e, now, out);
-  } else reveal(s, e);
+  if (how || !sneakIn(s, e, now, out)) reveal(s, e);
   const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
   if (how === "fallen") {
     // Down with the floor they were on. Things land without comment: there's enough to look at.
@@ -878,6 +883,7 @@ function setOff(s: AreaState, me: Entity, to: string, toward: string, { now, rea
   const n = me.needs!;
   // Sitting down for it is easier, and you're ready to go again sooner.
   const share = trek ? Math.max(0.4, trek.effort) : 1;
+  reveal(s, me); // Nobody creeps the whole way.
   n.hunger = Math.min(100, n.hunger + ec.travelHunger * share);
   n.thirst = Math.min(100, n.thirst + ec.travelHunger * share);
   me.player!.lastTravelAt = realNow - (trek ? (1 - trek.wait) * s.config.travel.cooldownMinutes * MINUTE : 0);
@@ -1271,6 +1277,7 @@ const compare: Handler = (s, me, args) => {
 };
 
 const hide: Handler = (s, me, args, { now }, verb) => {
+  if (verb === "unhide" && sneaking(me)) return unsneak(s, me, "", {} as Ctx, "unsneak");
   if (verb === "unhide") { const was = !!me.concealment; reveal(s, me); return say(was ? "You step out of concealment." : "You aren't hiding.", me); }
   if (!stealthReady(s, me, now)) return say("Give yourself a moment before trying to hide again.", me);
   if (blockedBy(me, "move", now)) return say("You can't get into cover while your movement is restricted.", me);
@@ -1285,7 +1292,34 @@ const hide: Handler = (s, me, args, { now }, verb) => {
   return out;
 };
 
-const sneak: Handler = (s, me, args, ctx) => !args.trim() ? say("Sneak which way?\n" + waysTo(s, me, "sneak"), me) : move(s, me, args, ctx, "sneak");
+/** 'sneak' alone: go quietly from now on. With a way to go, one quiet move. */
+const sneak: Handler = (s, me, args, ctx) => {
+  if (args.trim() && !/^(?:around|about|quietly)$/i.test(args.trim())) return move(s, me, args, ctx, "sneak");
+  const { now } = ctx, ride = rideOf(s, me);
+  if (sneaking(me)) return say("You're already sneaking.", me);
+  if (inFight(s, me, now)) return say("They are watching you too closely. Hide successfully first, or flee.", me);
+  if (blockedBy(me, "move", now)) return say("You can't sneak anywhere while your movement is restricted.", me);
+  if (ride && kindOfRide(ride).power !== "arms") return say(`There's no sneaking anywhere ${kindOfRide(ride).at} ${shortName(ride).replace(/^(?!the )/, "the ")}.`, me);
+  // Already keeping low after a quiet move: carry on.
+  if (concealed(s, me, now) && me.concealment!.mode === "sneaking") {
+    me.concealment!.steady = true;
+    s.touch(me);
+    return say("You stay low, and go on sneaking.", me);
+  }
+  if (!stealthReady(s, me, now)) return say("Give yourself a moment before trying to sneak again.", me);
+  if ((me.needs?.energy ?? 100) < s.config.stealth.sneakEnergy) return say("You're too exhausted to sneak. Rest first.", me);
+  const out = say("You start sneaking.", me);
+  spendEnergy(s, me, s.config.stealth.sneakEnergy, out);
+  beginConcealment(s, me, "sneaking", now, true);
+  checkObservers(s, me, now, out);
+  return out;
+};
+
+const unsneak: Handler = (s, me) => {
+  if (me.concealment?.mode !== "sneaking") return say("You aren't sneaking.", me);
+  stopSneaking(s, me);
+  return say("You stop sneaking.", me);
+};
 
 const rush: Handler = (s, me, args, ctx) => {
   if (!args.trim()) return say(`Rush whom, or which way?\n${waysTo(s, me, "rush")}`, me);
@@ -1448,6 +1482,7 @@ const stop: Handler = (s, me) => {
   }
   if (endTrip(s, me)) return say("You stop.", me);
   if (me.conditions?.resting) return COMMANDS.wake!(s, me, "", { now: 0, realNow: 0 } as Ctx, "wake");
+  if (sneaking(me)) return unsneak(s, me, "", {} as Ctx, "unsneak");
   return say("You aren't doing anything to stop.", me);
 };
 
@@ -1458,6 +1493,7 @@ const chop: Handler = (s, me, args, ctx, verb) => {
   // "cut the dog", "hack at the raider": that's an attack.
   if (r !== "wood" && STYLE_VERBS[verb]) return attackCmd(s, me, args, ctx, verb);
   if (r !== "wood") return say(`You can't chop "${args.trim()}". To gather firewood: 'chop wood'.`, me);
+  reveal(s, me);
   return search(s, me, `chop:for wood${/carefully|thoroughly/.test(a) ? " carefully" : ""}`, ctx, "search");
 };
 
@@ -1525,6 +1561,9 @@ const throwCmd: Handler = (s, me, args, ctx) => {
   if (!item) return say("You aren't carrying that.", me);
   if ((item.item?.weight ?? 0) > s.capacity(me) / 3) return say(`${capitalize(item.name)} is too heavy to throw.`, me);
   const out = new Out();
+  // Throwing something at somebody is an attack, and may be a surprise; anything else gives you away.
+  const mark = at && !DIRS[at.toLowerCase()] ? s.find(at, visible(s, me).filter((e) => e.kind !== "item")) : undefined;
+  if (!mark) reveal(s, me);
   s.unequipIfNeeded(me.id, item.id);
   const dir = at ? DIRS[at.toLowerCase()] : undefined;
   if (dir) {
@@ -1543,7 +1582,7 @@ const throwCmd: Handler = (s, me, args, ctx) => {
   item.updatedAt = now;
   s.touch(item);
   if (!at) return out.to(me.id, `You toss ${item.name} aside.`).room(`${me.name} tosses ${item.name} aside.`, me.id);
-  const t = s.find(at, visible(s, me).filter((e) => e.kind !== "item"));
+  const t = mark;
   if (!t) return out.to(me.id, `You throw ${item.name} at nothing in particular. It lands nearby.`);
   const block = pvpBlock(s, me, t);
   if (block) {
@@ -4339,7 +4378,7 @@ export const COMMANDS: Record<string, Handler> = {
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
   again, repeat: again, target: targetCmd,
-  sneak, creep: sneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
+  sneak, creep: sneak, unsneak, rush, sprint: rush, hide, unhide: hide, scan, listen: scan,
   reputation, rep: reputation, skills, compare, inspect, what: inspect, whatis: inspect,
   observe, watch: observe, pet, pat: pet, stroke: pet,
   leave: move, exit: move, enter: move, climb: move, ascend: move, descend: move, back: move, return: move, outside: move, inside: move,
@@ -4666,7 +4705,8 @@ const QUIET_HANDLERS = new Set([
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
-const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
+  "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
@@ -4865,7 +4905,12 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
   const does = pickupChoice ? undefined : transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
-  if (does) return does;
+  if (does) {
+    // Up on a horse or behind a wheel there's no creeping about.
+    const ride = sneaking(me) ? rideOf(s, me) : undefined;
+    if (ride && kindOfRide(ride).power !== "arms") reveal(s, me);
+    return does;
+  }
   const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {

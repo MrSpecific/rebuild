@@ -41,7 +41,7 @@ export const MOD_RULES = {
 };
 
 /** Where on a thing a change goes. One each. */
-type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "trim" | "odd";
+type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "string" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "trim" | "odd";
 
 /** What a change adds. Everything here can be taken away again. */
 interface Added {
@@ -114,6 +114,8 @@ const edged = (e: Entity) => swung(e) && (weapon(e)!.styles ?? []).some((x) => x
 const isGun = (e: Entity) => ["pistol", "revolver", "rifle", "shotgun"].includes(kind(e) ?? "");
 const longGun = (e: Entity) => ["rifle", "shotgun"].includes(kind(e) ?? "");
 const isBow = (e: Entity) => kind(e) === "bow";
+/** Shouts, or would without whatever is on the end of it. */
+const shouts = (e: Entity) => ["pistol", "rifle"].includes(kind(e) ?? "") && (weaponTraits(weapon(e)!, e).loud || silenced(e));
 const slotOf = (e: Entity) => e.wearable?.slot;
 const garment = (e: Entity) => (!!e.wearable && !e.container && slotOf(e) !== "shield" && !e.lamp) || (!!e.armor && !e.wearable);
 const covers = (e: Entity) => garment(e) && (!e.wearable || ["outer", "torso", "legs", "head"].includes(slotOf(e)!));
@@ -180,6 +182,14 @@ export const MODS: Mod[] = [
     power: 3, skill: "mechanics", dc: 13, uses: 12,
     adj: "muffled", look: () => "a lumpy muffler on the end", done: (i) => `It's ugly, and it won't last, but ${i} should cough now instead of shouting.`,
     add: () => ({ quiet: true, accuracy: -1 }) },
+  { id: "suppressor", slot: "muzzle", words: ["silencer", "suppressor", "silenced", "quiet", "quieter"], verbs: ["silence", "suppress", "screw", "thread", "quiet"],
+    fits: shouts, needs: [{ of: ["silencer"], say: "a silencer", whole: true }], skill: "mechanics", dc: 5,
+    adj: "silenced", look: (p) => `${p} on the end of the barrel`, done: (i, p) => `You thread ${p} onto ${i} until it seats.`,
+    add: () => ({ quiet: true }) },
+  { id: "stringsilencers", slot: "string", words: ["silencers", "silencer", "silenced", "string", "puffs", "quiet", "quieter"], verbs: ["silence", "quiet", "muffle"],
+    fits: isBow, needs: [{ of: ["string_silencers"], say: "string silencers", whole: true }], dc: 5,
+    adj: "silenced", look: () => "tufts of fur tied into the string", done: (i, p) => `You tie ${p} into the string of ${i}. It thumps now, where it used to sing.`,
+    add: () => ({ quiet: true }) },
   { id: "sawnoff", slot: "barrel", words: ["sawn-off", "sawed-off", "shorter", "barrel"], verbs: ["saw", "saw off", "cut down", "shorten"],
     fits: (e) => kind(e) === "shotgun" && !already(e, /sawn|sawed/), needs: [], tool: { cap: "blade", q: 2 }, skill: "mechanics", dc: 9, forGood: true,
     adj: "sawn-off", look: () => "a barrel that ends sooner than it did", done: (i) => `It takes a long time and sets your teeth on edge, but the end of ${i} drops off and rings on the ground.`,
@@ -249,6 +259,11 @@ export function modsOf(e: Entity | undefined): Fitted[] {
 /** What a thing's changes add up to, for what weapons and armor have no field for. */
 export function modSum(e: Entity | undefined, key: "bleed" | "stun" | "parry" | "poison" | "ready"): number {
   return modsOf(e).reduce((n, m) => n + (m.add[key] ?? 0), 0);
+}
+
+/** Quiet enough to shoot from hiding and stay there: a silencer, a muffler, or tufts on a bowstring. */
+export function silenced(e: Entity | undefined): boolean {
+  return modsOf(e).some((m) => m.add.quiet);
 }
 
 /** Damage up close from something that otherwise shoots (a bayonet). */

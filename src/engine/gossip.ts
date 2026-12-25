@@ -21,6 +21,7 @@ import { followUp, promiseFromSay } from "./deals";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship, SOCIAL_RULES } from "./relationships";
 import { factionTalk } from "./factions";
 import { hearsay, knows, noticeStranger } from "./word";
+import { canSee } from "./stealth";
 import { fresh } from "./talk";
 import { voiceId, voiceOf } from "./voices";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -238,11 +239,12 @@ const GREET_GAP = 45 * MINUTE;
 export function greetArrival(s: AreaState, p: Entity, now: number): Out {
   const out = new Out();
   if (p.kind !== "player") return out;
-  for (const npc of s.here()) if (npc.npc?.mind?.deals?.length) out.merge(followUp(s, npc, p, now));
+  const sees = (npc: Entity) => canSee(s, npc, p, now);
+  for (const npc of s.here()) if (npc.npc?.mind?.deals?.length && sees(npc)) out.merge(followUp(s, npc, p, now));
   let greeted = 0;
   for (const npc of s.here()) {
     if (greeted >= 2) break;
-    if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.bound) continue;
+    if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.bound || !sees(npc)) continue;
     const rel = relationship(npc, p);
     if (!rel) {
       const noticed = noticeStranger(s, npc, p, now);

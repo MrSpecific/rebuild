@@ -33,6 +33,7 @@ import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { endTrip, keepsWalking } from "./trips";
+import { noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -100,6 +101,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
+  noteSneakEnds(state, out);
   seeOff(state, out);
   return overhear(state, out);
 }
@@ -182,6 +184,7 @@ export function logout(state: AreaState, playerId: string, now: number): Outcome
   out.merge(catchUp(state, now));
   cancelCompression(state, p, undefined, now);
   p.player.online = false;
+  if (sneaking(p)) stopSneaking(state, p);
   endTrip(state, p);
   p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);

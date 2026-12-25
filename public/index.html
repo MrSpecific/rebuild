@@ -757,6 +757,7 @@
   <symbol id="i-cloth" viewBox="0 0 24 24"><path d="M3.5 6c3-2 5.5 2 8.5 0s5.5 2 8.5 0v12c-3 2-5.5-2-8.5 0s-5.5-2-8.5 0zM3.5 10.5c3-2 5.5 2 8.5 0s5.5 2 8.5 0"/></symbol>
   <symbol id="i-bone" viewBox="0 0 24 24"><g transform="rotate(-45 12 12)"><path d="M6.5 10h11a2.5 2.5 0 1 1 4 2 2.5 2.5 0 1 1-4 2h-11a2.5 2.5 0 1 1-4-2 2.5 2.5 0 1 1 4-2z"/></g></symbol>
   <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20.5 3.5c-7 0-12.5 3-13.5 10l-.5 4 4-.5c7-1 10-6.5 10-13.5zM3.5 20.5 15 9M10.5 13.5H16"/></symbol>
+  <symbol id="i-silencer" viewBox="0 0 24 24"><path d="M3 9h13v6H3zM16 10.5h5v3h-5M7 9v6M11.5 9v6"/></symbol>
   <symbol id="i-hide" viewBox="0 0 24 24"><path d="M8 3 5.5 5.5 2.5 5v4L6 11v4l-3.5 2 1 3.5L8 19c1.5 0 2.5 1 4 2 1.5-1 2.5-2 4-2l4.5 1.5 1-3.5-3.5-2v-4l3.5-2V5l-3 .5L16 3c-2 1.5-6 1.5-8 0z"/></symbol>
   <symbol id="i-plate" viewBox="0 0 24 24"><path d="M3 7.5 17 3.5l4 13-14 4zM7.5 9.5h.01M16.5 15h.01" /><path d="M12.5 10l-1 4"/></symbol>
   <symbol id="i-spool" viewBox="0 0 24 24"><path d="M5.5 3.5h13v3h-13zM5.5 17.5h13v3h-13zM7.5 6.5v11M16.5 6.5v11M7.5 10.5l9-1.5M7.5 14.5l9-1.5"/></symbol>
@@ -1581,9 +1582,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery) {
+  function drawQuick(exits = [], fight, recovery, sneaking) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, recovery]);
+    const key = JSON.stringify([exits, moves, recovery, sneaking]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1604,8 +1605,9 @@
       bar.scrollLeft = 0;
       return;
     }
+    if (sneaking) add("Stop sneaking", "stop sneaking", "eye");
     for (const [label, cmd] of moves) add(label, cmd, null, "move");
-    if (moves.length) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); bar.scrollLeft = 0; }
+    if (moves.length || sneaking) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); bar.scrollLeft = 0; }
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
     const ways = [...exits].sort((a, b) => ORDER.indexOf(a.dir) - ORDER.indexOf(b.dir));
     for (const x of ways) {
@@ -1714,7 +1716,7 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

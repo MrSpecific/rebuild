@@ -32,7 +32,7 @@ import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } fro
 import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-catalog";
 import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import { FIELD_STOCK } from "./field-gear";
-import { USEFUL_STOCK } from "./useful-gear";
+import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
 import { INSTRUMENT_STOCK } from "./instruments";
 import { FIREARM_STOCK } from "./firearms";
 import type { AreaState } from "./state";
@@ -123,6 +123,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.usefulStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...USEFUL_STOCK])];
     attrs.usefulStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.quietStockV1) {
+    if (!s.area.starter) attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...QUIET_STOCK])];
+    attrs.quietStockV1 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.instrumentStockV1) {

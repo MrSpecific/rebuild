@@ -310,6 +310,8 @@ export type Skill = "melee" | "marksmanship" | "athletics" | "survival" | "craft
 export interface SkillProgress { xp: number; practicedAt?: number }
 export interface Concealment {
   mode: "hiding" | "sneaking";
+  /** Sneaking until something ends it, wherever they go, rather than for one move. */
+  steady?: true;
   area: AreaId;
   until: number;
   score: number;

@@ -30,7 +30,7 @@ export const NEW_NPCS: Record<string, Template> = {
     npc: { role: "trader", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.65, greed: 0.5, sociability: 0.6 },
       talk: ["\"Hello. Looking for parts, or have you got something that needs repair?\"", "\"I've got repair kits and spare fittings. You're welcome to look through the stock.\"", "\"I used to throw these little fittings away. Now I spend half my time sorting them.\"", "\"A repair's easier before the damage spreads. I can have a look if you need me to.\""], idle: ["sorts fittings into labeled tins", "checks the teeth of a battered wrench", "wipes oil from a tool roll"] },
     wield: "pipe", wear: "denim_jacket", inventory: ["repair_kit", "fasteners", "scrap"],
-    attrs: { catalogTalk: true, services: ["repair"], faction: "independent", sells: ["repair_kit", "fasteners", "metal_plate", "rubber_sheet", "duct_tape", "crowbar", "gun_oil", "whetstone"] },
+    attrs: { catalogTalk: true, services: ["repair"], faction: "independent", sells: ["repair_kit", "fasteners", "metal_plate", "rubber_sheet", "duct_tape", "crowbar", "gun_oil", "whetstone", "silencer"] },
   },
   itinerant_tailor: {
     kind: "npc", name: "an itinerant tailor", keywords: ["itinerant tailor", "tailor", "clothier"],
