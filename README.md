@@ -756,9 +756,13 @@ population near the water tower and a long respawn interval. Offline protection
 continues to use the existing `needs.pauseWhileOffline` setting.
 
 Firearms use ammunition-specific game damage and wound values. At common
-quality, an ordinary 9mm pistol averages 13 damage before armor (previously 7),
-pump shotguns average 19.5–20, and the .308 hunting rifle averages 22. Rimfire
-weapons gain a smaller boost. Firearm hits bypass some ordinary armor, while
+quality, an ordinary 9mm pistol averages 17 damage before armor,
+pump shotguns average 26.5–27, and the .308 hunting rifle averages 32. Even the
+rimfire Ruger 10/22 averages 15.5 (16.5 at Fine quality); the Mini-14 averages 25.
+Inventory weapon rows show effective average damage per shot or hit, with the
+dice and modifier details in a tooltip. Existing saved weapons receive these
+values without replacing their quality or modifications.
+Firearm hits bypass some ordinary armor, while
 ballistic resistance still absorbs damage and reduces the chance of bleeding.
 Gunshot bleeding is more likely and usually faster than cuts; a heavier wound
 can worsen existing bleeding, including when a player is knocked unconscious.

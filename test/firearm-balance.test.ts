@@ -8,11 +8,12 @@ import { handle, login, newPlayer } from "../src/engine/engine";
 import { FIREARM_IDS } from "../src/engine/firearms";
 import { plain } from "../src/engine/markup";
 import { applyQuality, averageRoll, itemRatings, qualityDetails } from "../src/engine/quality";
-import { scripted } from "../src/engine/rng";
+import { mod, scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity } from "../src/engine/types";
 import { rangedKind, setRange, weaponTraits } from "../src/engine/tactics";
 import { PORTLAND_ITEMS } from "../src/world/portland/items";
+import { panelView } from "../src/engine/ui";
 
 const NOW = 1_000 * HOUR;
 function setup(id = "pistol", armor?: string) {
@@ -52,8 +53,9 @@ describe("firearm balance", () => {
   });
 
   it.each([
-    ["pistol", 12, 13], ["ruger_mark_iv", 8, 8.5],
-    ["mossberg_500", 18, 19.5], ["remington_870", 19, 20], ["ruger_american", 21, 22],
+    ["pistol", 16, 17], ["ruger_mark_iv", 14, 14.5], ["ruger_1022", 15, 15.5],
+    ["mossberg_500", 25, 26.5], ["remington_870", 26, 27], ["ruger_american", 31, 32],
+    ["ruger_mini14", 24, 25], ["winchester_94", 25, 26], ["colt_1911", 20, 21], ["sw_686", 23, 24],
   ] as const)("%s uses the same effective damage in combat and inspection", (id, hit, average) => {
     const { s, p, gun, shoot } = setup(id);
     expect(damage(shoot())).toBe(hit);
@@ -71,11 +73,51 @@ describe("firearm balance", () => {
     gun.weapon!.damage = "2d6+6"; // Grade +4 and an existing +2 modification in a saved item.
     const saved = JSON.parse(JSON.stringify(gun)) as Entity;
     s.remove(gun.id); s.add(saved); p.equipment!.weapon = saved.id;
-    for (let n = 0; n < 3; n++) expect(itemRatings(saved).damage).toBe(19);
+    for (let n = 0; n < 3; n++) expect(itemRatings(saved).damage).toBe(23);
     expect(saved.weapon!.damage).toBe("2d6+6");
-    expect(damage(shoot())).toBe(18);
+    expect(damage(shoot())).toBe(22);
     expect(saved.quality!.tier).toBe("superb");
     expect(TEMPLATES.pistol!.weapon!.damage).toBe("2d6");
+  });
+
+  it.each([
+    ["ruger_1022", 16.5, 16], ["ruger_mini14", 26, 25], ["ruger_american", 33, 32],
+  ] as const)("a saved Fine %s out-hits Fine spears, and inventory shows the effective shot damage", (id, average, hit) => {
+    const { s, p, gun, target } = setup(id);
+    applyQuality(gun, "fine", 5, "search");
+    const base = gun.weapon!.damage;
+    const saved = JSON.parse(JSON.stringify(gun)) as Entity;
+    s.remove(gun.id); s.add(saved); p.equipment!.weapon = saved.id;
+    p.stats!.str = 18; // Spears also get the strong wielder's damage bonus.
+    const ammoBefore = s.countOf(p.id, saved.weapon!.ammo!);
+    expect(damage(attack(s, p, target, NOW, { style: "shoot" }))).toBe(hit);
+    expect(s.countOf(p.id, saved.weapon!.ammo!)).toBe(ammoBefore - 1);
+    expect(itemRatings(saved).damage).toBe(average);
+    const row = panelView(s, p, NOW).items.find(i => i.id === saved.id)!;
+    expect(row.damage).toEqual({ dice: weaponDamage(saved.weapon!), average, per: "shot" });
+    expect(saved.weapon!.damage).toBe(base);
+
+    const spears = [TEMPLATES.spear!, TEMPLATES.boar_spear!, PORTLAND_ITEMS.pdx_rebar_spear!, PORTLAND_ITEMS.pdx_harpoon!];
+    for (const [n, def] of spears.entries()) {
+      const spear = { ...structuredClone(def), id: `spear-${n}`, loc: { in: p.id }, updatedAt: NOW } as Entity;
+      applyQuality(spear, "fine", 5, "search"); s.add(spear);
+      p.equipment!.weapon = spear.id;
+      expect(average).toBeGreaterThan(itemRatings(spear).damage + mod(p.stats!.str));
+      expect(hit).toBeGreaterThan(damage(attack(s, p, target, NOW, { style: "stab" })));
+      expect(panelView(s, p, NOW).items.find(i => i.id === spear.id)!.damage).toEqual({
+        dice: spear.weapon!.damage, average: itemRatings(spear).damage, per: "hit",
+      });
+    }
+  });
+
+  it("keeps the firearm bonus out of an empty Fine Ruger's melee fallback", () => {
+    const { s, p, gun, target } = setup("ruger_1022");
+    applyQuality(gun, "fine", 5, "search");
+    s.consume(p.id, "ammo_22lr", s.countOf(p.id, "ammo_22lr"));
+    const out = attack(s, p, target, NOW, { style: "shoot" });
+    expect(out.messages.some(m => m.text.includes("empty"))).toBe(true);
+    expect(damage(out)).toBeLessThan(6);
+    expect(gun.weapon!.damage).toBe("1d8+2");
   });
 
   it("treats guns as stronger when comparing them to bows", () => {
@@ -131,7 +173,7 @@ describe("firearm balance", () => {
     s.give(target, "ammo_9mm", NOW, 10);
     target.conditions = {}; p.conditions = { bound: true }; p.equipment = {};
     p.stats!.hp = p.stats!.maxHp = 100;
-    expect(damage(attack(s, target, p, NOW, { style: "shoot" }))).toBe(12);
+    expect(damage(attack(s, target, p, NOW, { style: "shoot" }))).toBe(16);
     expect(p.conditions.bleeding!.perMinute).toBe(0.75);
   });
 
@@ -173,7 +215,7 @@ describe("firearm balance", () => {
   it("retains range accuracy penalties for powerful shotguns", () => {
     for (const band of ["near", "far"] as const) {
       const { s, p, target, gun } = setup("mossberg_500");
-      expect(FIREARM_BALANCE[gun.weapon!.ammo!]!.damageBonus).toBe(9);
+      expect(FIREARM_BALANCE[gun.weapon!.ammo!]!.damageBonus).toBe(16);
       target.conditions = {};
       target.stats!.agi = 16;
       s.rng.die = sides => sides === 20 ? 14 : Math.ceil(sides / 2);

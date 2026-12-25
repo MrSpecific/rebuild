@@ -175,6 +175,11 @@ export function mountInventory(root, send) {
         // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
         const under = el("small", null, "invunder");
         if (item.handling) under.append(handlingBadge(item.handling));
+        if (item.damage) {
+          const damage = el("span", `${item.damage.average} avg/${item.damage.per}`, "invtag");
+          damage.title = `${item.damage.dice} base damage per ${item.damage.per}, including quality and weapon modifications; before character bonuses, armor and critical hits.`;
+          under.append(damage);
+        }
         if (item.slot) under.append(el("span", item.slot, "invtag"));
         if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
         if (note) under.append(el("span", note));

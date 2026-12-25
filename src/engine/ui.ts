@@ -1,5 +1,6 @@
 import { changeable } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
+import { weaponDamage } from "./ballistics";
 /**
  * What the web client's panels show: money, carrying, clock and weather for the top bar, and the
  * inventory panel. Pure functions of the area state, so a future SSH front end can reuse them.
@@ -12,7 +13,7 @@ import { dayCycle } from "./daylight";
 import { canSee, concealed } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
-import { QUALITY, qualityRank } from "./quality";
+import { QUALITY, averageRoll, qualityRank } from "./quality";
 import { displayItem, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
 import { consumableEnergy } from "./nutrition";
@@ -49,6 +50,8 @@ export interface InvItem {
   kind: WareKind;
   icon: string;
   handling?: ItemHandling;
+  /** Effective base damage, including ammunition balance and item grade/mods. */
+  damage?: { dice: string; average: number; per: "shot" | "hit" };
   /** Items with the same key are one row: what they're called together, and what sets this copy apart (see stacks.ts). */
   stack: { key: string; name: string; note: string };
   /** Better or worse than what you're using (see compare.ts). */
@@ -174,6 +177,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
       kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling, stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
+      damage: i.weapon ? { dice: weaponDamage(i.weapon), average: averageRoll(weaponDamage(i.weapon)), per: i.weapon.ranged ? "shot" : "hit" } : undefined,
       vs: markOf(against(i)),
       weight: (i.item?.weight ?? 0) * count,
       tags: [

@@ -11,14 +11,14 @@ interface FirearmBalance {
 }
 
 export const FIREARM_BALANCE: Record<string, FirearmBalance> = {
-  ammo_22lr:  { damageBonus: 4, armorPen: 1, bleedChance: 0.45, bleedPerMinute: 0.5 },
-  ammo_9mm:   { damageBonus: 6, armorPen: 2, bleedChance: 0.65, bleedPerMinute: 0.75 },
-  ammo_45acp: { damageBonus: 6, armorPen: 2, bleedChance: 0.65, bleedPerMinute: 0.75 },
-  ammo_357:   { damageBonus: 7, armorPen: 3, bleedChance: 0.7, bleedPerMinute: 0.85 },
-  ammo_12g:   { damageBonus: 9, armorPen: 2, bleedChance: 0.8, bleedPerMinute: 1 },
-  ammo_3030:  { damageBonus: 9, armorPen: 3, bleedChance: 0.8, bleedPerMinute: 0.9 },
-  ammo_308:   { damageBonus: 10, armorPen: 4, bleedChance: 0.85, bleedPerMinute: 1 },
-  ammo_556:   { damageBonus: 8, armorPen: 3, bleedChance: 0.75, bleedPerMinute: 0.9 },
+  ammo_22lr:  { damageBonus: 10, armorPen: 1, bleedChance: 0.45, bleedPerMinute: 0.5 },
+  ammo_9mm:   { damageBonus: 10, armorPen: 2, bleedChance: 0.65, bleedPerMinute: 0.75 },
+  ammo_45acp: { damageBonus: 12, armorPen: 2, bleedChance: 0.65, bleedPerMinute: 0.75 },
+  ammo_357:   { damageBonus: 14, armorPen: 3, bleedChance: 0.7, bleedPerMinute: 0.85 },
+  ammo_12g:   { damageBonus: 16, armorPen: 2, bleedChance: 0.8, bleedPerMinute: 1 },
+  ammo_3030:  { damageBonus: 16, armorPen: 3, bleedChance: 0.8, bleedPerMinute: 0.9 },
+  ammo_308:   { damageBonus: 20, armorPen: 4, bleedChance: 0.85, bleedPerMinute: 1 },
+  ammo_556:   { damageBonus: 16, armorPen: 3, bleedChance: 0.75, bleedPerMinute: 0.9 },
 };
 
 export function firearmBalance(w: Weapon): FirearmBalance | undefined {
