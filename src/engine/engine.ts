@@ -31,6 +31,7 @@ import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
 import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
+import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Direction, Entity, Outcome } from "./types";
@@ -166,6 +167,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
   if (restored.length) out.to(p.id, restored.join("\n"));
+  out.merge(settleRuns(state, p, now));
   return out;
 }
 
@@ -252,6 +254,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
   }
   out.merge(moveOn(state, now));
+  out.merge(stopsRunOut(state, now));
   out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));
   out.merge(finishSearches(state, now, realNow));
@@ -293,6 +296,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
+  if (who?.player) out.merge(settleRuns(state, who, now)).merge(checkRuns(state, who, now));
   return postprocess(state, out);
 }
 

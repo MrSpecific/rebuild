@@ -11,6 +11,8 @@ import { jot } from "./journal";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
 import { onHelped } from "./relationships";
+import { recordDeed } from "./reputation";
+import { cargoOf, takeRun } from "./runs";
 import { AreaState, Out } from "./state";
 import { aid } from "./story";
 import type { Entity } from "./types";
@@ -28,11 +30,13 @@ export function crewFor(s: AreaState, p: Entity, def: QuestDef): Entity[] {
 
 /** How many of an item the player and their crew have between them. */
 export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: string) => number {
+  if (def.run) return () => (crewFor(s, p, def).some((who) => cargoOf(s, who, def.id)) ? 1 : 0);
   return (t) => crewFor(s, p, def).reduce((n, who) => n + wouldDo(t).reduce((m, id) => m + s.countOf(who.id, id), 0), 0);
 }
 
 /** Take a job on, for yourself and any party members here who could. */
 export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
+  if (def.run) return takeRun(s, p, def);
   const out = new Out();
   for (const who of [p, ...s.groupmatesHere(p).filter((m) => canOffer(def, m, s.worldFlags))]) {
     startQuest(def, who, s.worldFlags).from = s.area.id;
@@ -54,7 +58,7 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
   const out = new Out();
   const crew = crewFor(s, p, def);
   for (const o of def.objectives) {
-    if (o.type !== "collect") continue;
+    if (def.run || o.type !== "collect") continue;
     let left = o.count;
     for (const who of crew) for (const id of wouldDo(o.template)) {
       const n = Math.min(left, s.countOf(who.id, id));
@@ -62,12 +66,14 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
     }
   }
   for (const who of crew) {
+    const cargo = def.run && cargoOf(s, who, def.id);
+    if (cargo) s.remove(cargo.id);
     questLog(who)[def.id]!.done = true;
     const mates = crew.filter((m) => m !== who).map((m) => m.name);
     jot(who, { at: now, kind: "job", text: def.title, more: `${def.complete}${mates.length ? ` (With ${mates.join(" and ")}.)` : ""}`, area: s.area.id, deed: jobDeed(def) || undefined });
     s.touch(who);
     out.to(who.id, def.complete);
-    out.merge(questReward(s, who, def, now));
+    out.merge(questReward(s, who, def, now, crew.length));
     if (crew.length > 1) out.merge(grantXp(s, who, Math.ceil(def.rewards.xp * TOGETHER_XP), " for doing it together"));
     if (def.rewards.aid) aid(s, who, def.rewards.aid.track, def.rewards.aid.points, out, now);
   }
@@ -81,13 +87,19 @@ function jobDeed(def: QuestDef): string {
 }
 
 /** Pay out a quest's rewards to one player. */
-export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number): Out {
+export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number, shares = 1): Out {
   const out = new Out();
   const side = TEMPLATES[def.giver]?.attrs?.faction;
   if (def.rewards.standing) shiftAll(s, me, def.rewards.standing, now);
   else if (typeof side === "string") shiftStanding(s, me, side, STANDING.job, now);
   const deed = jobDeed(def);
   if (deed) onHelped(s, me, deed, now);
+  if (def.rewards.misdeed) recordDeed(s, me, "word", def.rewards.misdeed.text, def.rewards.misdeed.delta, now);
+  if (def.rewards.usd) {
+    const share = Math.max(1, Math.round(def.rewards.usd / shares));
+    s.give(me, "dollars", now, share);
+    out.to(me.id, `You're paid ${mk("item", `$${share}`)}.`);
+  }
   for (const tpl of def.rewards.items ?? []) {
     const i = s.give(me, tpl, now);
     out.to(me.id, `You receive ${i.name}.`);

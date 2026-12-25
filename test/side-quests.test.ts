@@ -177,7 +177,8 @@ const givers = {
 } as const;
 
 describe("every authored quest can be handed in", () => {
-  it.each(Object.keys(QUESTS))("%s has a reachable reward response that cannot pay twice", (id) => {
+  // Things to carry have their own way of being handed over (runs.test.ts).
+  it.each(Object.keys(QUESTS).filter((id) => !QUESTS[id]!.run))("%s has a reachable reward response that cannot pay twice", (id) => {
     const def = QUESTS[id]!, char = CHARACTERS[def.givenBy ?? def.giver];
     const [location, name] = (char && givers[char.id as keyof typeof givers])
       || [allAreas().find(a => a.spawns?.some(sp => sp.template === def.giver))!.id, TEMPLATES[def.giver]!.keywords[0]!];

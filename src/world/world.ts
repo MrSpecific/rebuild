@@ -26,6 +26,7 @@ import { CHARACTERS } from "../engine/characters";
 import { environmentOf } from "../engine/environment";
 import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
+import { registerRuns } from "./runs";
 import { registerPeople, withPeople } from "./people";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
@@ -937,6 +938,8 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 
 registerHeartland();
 rebalanceCatalogWeights(TEMPLATES);
+// Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
+registerRuns();
 
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {

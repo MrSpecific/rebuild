@@ -9,6 +9,7 @@
 //   descriptions, prices). A later LLM game master can author new plot
 //   definitions or nudge stages through the same interface.
 
+import { HOUR } from "./config";
 import { jot } from "./journal";
 import type { Entity, GameEvent, Scenery, Spawner } from "./types";
 
@@ -32,7 +33,7 @@ export interface QuestDef {
   complete: string;
   objectives: Objective[];
   /** flags: player flags set on completion (e.g. a free ferry pass). aid: counts toward a world plot's shared effort. */
-  rewards: { xp: number; scrap?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number }; /** Who thinks better or worse of you for it (factions.ts). Unset: the giver's own people, a little better. */ standing?: Record<string, number>; /** What people hear you did, instead of helping the giver out. Empty: nothing. */ deed?: string };
+  rewards: { xp: number; scrap?: number; /** Dollars, shared between those who did it. */ usd?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number }; /** Who thinks better or worse of you for it (factions.ts). Unset: the giver's own people, a little better. */ standing?: Record<string, number>; /** What people hear you did, instead of helping the giver out. Empty: nothing. */ deed?: string; /** Something people think worse of you for. */ misdeed?: { text: string; delta: number } };
   /** Other ways to finish it: somebody else to hand it to, or something else to say. Chosen by the reply that turns it in. */
   endings?: Record<string, { complete: string; rewards: QuestDef["rewards"] }>;
   /**
@@ -44,6 +45,38 @@ export interface QuestDef {
   givenBy?: string;
   /** Player-facing directions for reporting back, used by the journal and dialogue. */
   returnTo?: string;
+  /** Something to carry from the giver to somebody else (runs.ts). */
+  run?: RunTerms;
+}
+
+/** Carrying something for somebody: what it is, who it's for, and what might go wrong with it. */
+export interface RunTerms {
+  /** Whose hands it's for (a template), what to call them, and the room they're in. */
+  to: string;
+  toName: string;
+  at: string;
+  /** Game hours before it's late. It's written off after RUNS.lapse times as long. */
+  hours: number;
+  /** What you say to whoever sends it, to hear about it. */
+  ask: string;
+  /** What you say to whoever it's for. */
+  hand: string;
+  /** What they say is in it, if you ask. Not always the truth. */
+  what: string;
+  /** Closed up: what's really in it, and what that comes to for somebody who keeps it. `sealed` shows if it's been opened clumsily. */
+  inside?: { text: string; sealed?: boolean; items?: Record<string, number>; usd?: number };
+  /** Factions who'd take it off you if they looked. */
+  wanted?: string[];
+  /** Runs you need to have finished before they'd trust you with this one. */
+  proven?: number;
+  /** Game hours before there's another to take. Unset: it's a one-off. */
+  every?: number;
+  /** Somebody else who'd take it: by ending. `opened`: only once you know what's in it. */
+  others?: Record<string, { who: string; hand: string; opened?: boolean }>;
+  /** What you hear about it afterwards: by ending, "" when it went where it was meant to. */
+  after?: Record<string, { hours: number; from: string; text: string }>;
+  /** Ordinary post, offered beside whatever else they have (world/runs/post.ts). */
+  post?: boolean;
 }
 
 export interface QuestProgress {
@@ -54,6 +87,9 @@ export interface QuestProgress {
   round?: number;
   /** The room it was taken on in: whoever gave it is usually still there. */
   from?: string;
+  /** Runs: when it's late, and when it was handed over. */
+  due?: number;
+  doneAt?: number;
 }
 
 export const QUESTS: Record<string, QuestDef> = {
@@ -172,6 +208,7 @@ export const roundFlag = (plot: string) => `plot:${plot}:round`;
 export function canOffer(def: QuestDef, p: Entity, flags: Flags = {}): boolean {
   const log = questLog(p);
   const old = log[def.id];
+  if (def.run) return runOpen(def, p);
   if (def.during) {
     if (!def.during.stages.includes(String(flags[stageFlag(def.during.plot)] ?? ""))) return false;
     if (old && (!old.done || (old.round ?? 0) === Number(flags[roundFlag(def.during.plot)] ?? 0))) return false;
@@ -220,6 +257,7 @@ export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity
 /** Current objectives and a concrete next step, shared by the journal and quest givers. */
 export function questStatus(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): string[] {
   const lines = [`${def.title}:`];
+  if (def.run) return [...lines, `  [ ] ${def.objectives[0]!.label}`, objectivesMet(def, prog, countHeld) ? def.returnTo! : def.reminder];
   def.objectives.forEach((o, i) => {
     const n = o.type === "collect" ? countHeld(o.template) : prog.counts[i] ?? 0;
     const need = o.type === "visit" || o.type === "world_flag" ? 1 : o.count;
@@ -512,4 +550,19 @@ export function plotNews(def: PlotDef, st: PlotState): string | undefined {
     if (who.length) parts.push(`People speak well of ${who.length > 4 ? `${who.slice(0, 4).join(", ")} and others` : who.join(who.length === 2 ? " and " : ", ")}.`);
   }
   return `* ${def.title}: ${parts.join(" ")}`;
+}
+
+/** Runs that didn't get where they were going, and when, so whoever sent them remembers. */
+export type RunLoss = { at: number; how: "kept" | "lost" | "seized" | "late" | "returned" };
+export const lossesOf = (p: Entity): Record<string, RunLoss> => (p.attrs?.runLost as Record<string, RunLoss> | undefined) ?? {};
+/** Game hours before they'd try you again, by what happened to the last one. */
+const FORGIVES: Record<RunLoss["how"], number> = { returned: 12, seized: 60, lost: 96, late: 120, kept: 240 };
+
+/** Is this run there to be taken? Repeating ones come round again, and a lost one is forgiven in time. */
+function runOpen(def: QuestDef, p: Entity): boolean {
+  const run = def.run!, log = questLog(p), old = log[def.id], loss = lossesOf(p)[def.id];
+  if (old && !(old.done && run.every !== undefined && p.updatedAt - (old.doneAt ?? 0) >= run.every * HOUR)) return false;
+  if (loss && p.updatedAt - loss.at < FORGIVES[loss.how] * HOUR) return false;
+  if (((p.attrs?.runsDone as number | undefined) ?? 0) < (run.proven ?? 0)) return false;
+  return (def.requires ?? []).every((r) => log[r]?.done);
 }

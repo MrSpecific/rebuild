@@ -39,6 +39,7 @@ import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Relationship } from "./types";
 import { ASK_ABOUT } from "./talk-moments";
+import { runReplies } from "./runs";
 import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, repeatable, shuffled, theirs, unheard, wording, hash, TALK_POOL, tradeOffer } from "./talk";
 import { listName } from "./variety";
 import { firstPerson, voiceOf, type Voice } from "./voices";
@@ -220,6 +221,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
     const what = x.qty > 1 ? qtyName(x.items[0]!.template!, x.qty) : x.items[0]!.name;
     first.push({ text: x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, intent: `cmd:${x.run}` });
   }
+  first.push(...runReplies(s, npc, p, now));
   const moments = momentPoints(s, p, npc, now);
   // They might not like you, and still like your money.
   const trade = tradeOffer(npc, p, now), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];
@@ -614,7 +616,7 @@ function dealt(s: AreaState, p: Entity, state: DialogState, n: number): Run | un
 /** From talk to business. They won't wander off in the middle of it (leaving.ts). */
 function getDownTo(s: AreaState, p: Entity, npc: Entity | undefined, run: string): Run {
   endDialog(s, p);
-  if (npc && /^(?:trade|list|services)\b/.test(run)) (p.attrs ??= {}).business = { with: npc.id, at: s.now };
+  if (npc && /^(?:trade|list|services|courier)\b/.test(run)) (p.attrs ??= {}).business = { with: npc.id, at: s.now };
   s.touch(p);
   return { run };
 }

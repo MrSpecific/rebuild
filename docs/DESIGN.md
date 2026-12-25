@@ -587,6 +587,11 @@ brace it and keep the lights, or let the lake down and are safe in the dark. If 
 The game works all of this without the LLM. `storyBrief(s)` gives the GM the local state of things, and
 `aid()` lets an improvised act count toward an effort. Stages only move through their triggers.
 
+### Carrying things for people (src/engine/runs.ts, src/world/runs/)
+
+The post, honest loads, and loads nobody will tell you the truth about. A run is a quest with `run` terms, whose cargo
+is a real item. How it works and how to add one: `docs/DELIVERIES.md`.
+
 ## 10. Messaging
 
 | Command | Reach | How |

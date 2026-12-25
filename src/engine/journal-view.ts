@@ -13,6 +13,7 @@ import { heardOf, placeAt } from "./hearsay";
 import { notesOf, type Note, type NoteKind } from "./journal";
 import { t as mk } from "./markup";
 import { questHeld } from "./missions";
+import { runTimes } from "./runs";
 import { objectivesMet, questLog, type PlotDef, type PlotState } from "./quests";
 import { deedsOf, type Deed } from "./reputation";
 import { capitalize, type AreaState } from "./state";
@@ -70,11 +71,12 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
     });
     const ready = objectivesMet(def, prog, held);
     const mates = s.groupmatesHere(p).filter((m) => { const q = questLog(m)[id]; return q && !q.done; }).map((m) => m.name);
-    const go = goTo(ready ? [prog.from] : def.objectives.map((o, i) => (o.type === "visit" && goals[i]!.have < 1 ? o.area : undefined)));
+    const go = goTo(def.run ? [ready ? def.run.at : prog.from] : ready ? [prog.from] : def.objectives.map((o, i) => (o.type === "visit" && goals[i]!.have < 1 ? o.area : undefined)));
     jobs.push({
       id, kind: "job", title: def.title, about: def.offer, goals,
       ...(def.returnTo ? { back: plainly(def.returnTo) } : {}),
-      ...(ready ? { ready: true as const } : {}), ...(mates.length ? { with: mates } : {}), ...(go ? { go } : {}),
+      // Carrying something isn't finished until it's there.
+      ...(ready && (!def.run || def.run.at === s.area.id) ? { ready: true as const } : {}), ...runTimes(prog, now), ...(mates.length ? { with: mates } : {}), ...(go ? { go } : {}),
     });
   }
   for (const n of openPromises(p, now)) {
