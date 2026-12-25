@@ -21,7 +21,7 @@ import type { Entity } from "./types";
 import { gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { sheltered } from "./shelter";
-import { idleSince } from "./idle";
+import { passiveEnergySince } from "./idle";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
@@ -221,7 +221,7 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   const r = me.conditions?.resting;
   const dry = sheltered(s, me);
   const ec = s.config.energy;
-  const idle = idleSince(s, me, now) !== undefined;
+  const idle = passiveEnergySince(s, me, now) !== undefined;
   let energyRate = idle && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (dry ? ec.shelterMult : 1) : -ec.drainPerHour;
   const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
   let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0

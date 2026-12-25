@@ -60,7 +60,7 @@ export interface GameConfig {
   idle: {
     /** Game minutes without a command before a connected player counts as idle. */
     afterMinutes: number;
-    /** Energy recovered per game hour while idle or away. Fills faster than HP (health.regenPerHour), slower than 'rest'. */
+    /** Energy recovered per game hour while idle, away, or doing quiet activities. Slower than 'rest'. */
     energyPerHour: number;
     /** Hunger and thirst rise at this fraction of the normal rate... */
     needsMult: number;

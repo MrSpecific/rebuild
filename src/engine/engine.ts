@@ -150,6 +150,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   if (state.config.needs.pauseWhileOffline) advanceAway(state, p, now);
   p.updatedAt = now;
   p.player.activeAt = now;
+  delete p.player.quietAt;
   state.touch(p);
   out.merge(catchUp(state, now));
   out.merge(reckon(state, p, now));
@@ -184,7 +185,6 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
-  if (me.player) me.player.activeAt = ctx.now;
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags, state.now);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }

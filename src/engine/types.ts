@@ -629,6 +629,8 @@ export interface RememberedAction {
 export interface PlayerProps {
   /** Game time of their last command (or login): after config.idle.afterMinutes they count as idle. */
   activeAt?: number;
+  /** Game time the latest quiet command began; recovery is measured from here, never per click. */
+  quietAt?: number;
   /** Vitals when they logged out, to say on return what the break did for them. */
   away?: { at: number; hp: number; energy: number };
   lootOffer?: import("./loot").LootOffer;

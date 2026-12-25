@@ -6,7 +6,22 @@ import { HOUR, MINUTE } from "./config";
 import { t } from "./markup";
 import { addHp, isAlive, isAwake, type AreaState } from "./state";
 import { healingStopped } from "./statuses";
+import { duelling, engaged } from "./tactics";
 import type { Entity } from "./types";
+
+/** Quiet commands still count as attention, but let the player catch their breath. */
+export function recordActivity(s: AreaState, p: Entity, now: number, quiet = false): void {
+  if (!p.player) return;
+  p.player.activeAt = now;
+  if (quiet) p.player.quietAt = now;
+  else delete p.player.quietAt;
+  s.touch(p);
+}
+
+function busy(s: AreaState, p: Entity, now: number): boolean {
+  return !!p.attrs?.searching || s.here().some(e => e.id !== p.id && isAlive(e) && isAwake(e, now) && !e.conditions?.bound
+    && (e.npc && e.attrs?.target === p.id || duelling(s, p, e, now) || engaged(s, p, e, now)));
+}
 
 /** The game time this connected player went idle, or undefined if they're active (or being fought). */
 export function idleSince(s: AreaState, p: Entity, now: number): number | undefined {
@@ -14,8 +29,15 @@ export function idleSince(s: AreaState, p: Entity, now: number): number | undefi
   if (!p.player?.online || active === undefined) return undefined;
   const from = active + s.config.idle.afterMinutes * MINUTE;
   if (now <= from) return undefined;
-  const fought = s.here().some((e) => e.npc && e.attrs?.target === p.id && isAlive(e) && isAwake(e, now) && !e.conditions?.bound);
-  return fought ? undefined : from;
+  return busy(s, p, now) ? undefined : from;
+}
+
+/** Energy-only recovery; talking and sorting gear do not grant the other benefits of being away. */
+export function passiveEnergySince(s: AreaState, p: Entity, now: number): number | undefined {
+  if (!p.player?.online || busy(s, p, now)) return undefined;
+  const idle = idleSince(s, p, now), quiet = p.player.quietAt;
+  if (quiet === undefined || quiet > now) return idle;
+  return idle === undefined ? quiet : Math.min(quiet, idle);
 }
 
 /** Hunger or thirst after some idle hours: a slow rise that stops at the cap (and never lowers what's there). */

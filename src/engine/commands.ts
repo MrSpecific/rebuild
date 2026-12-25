@@ -1,3 +1,4 @@
+import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
 import { modLines, modifyGear } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
@@ -638,6 +639,7 @@ export function travelBlock(s: AreaState, p: Entity): string | undefined {
 export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): void {
   const n = p.needs;
   if (!n || p.kind !== "player") return;
+  if (amount > 0) recordActivity(s, p, s.now);
   const before = n.energy ?? 100;
   n.energy = Math.max(0, before - amount);
   if (p.conditions?.resting) delete p.conditions.resting;
@@ -4474,6 +4476,15 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
   return s.find(phrase, carriedBy(s, me)) ? out : undefined;
 }
 
+// These commands keep the player attentive while allowing energy recovery between inputs.
+const QUIET_HANDLERS = new Set([
+  "look", "inspect", "inventory", "score", "compare", "terrain", "map", "exits", "wallet",
+  "reputation", "skills", "quests", "journal", "recipes", "weather", "time", "credits", "effects",
+  "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
+  "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
+  "group", "psay", "friend", "followers", "read", "rest", "wake", "stop",
+].map(verb => COMMANDS[verb]).filter(Boolean));
+
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "throw", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
@@ -4602,7 +4613,9 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  recordActivity(s, me, ctx.now);
   if ((me.attrs?.menu || me.attrs?.serviceQuote) && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {
+    recordActivity(s, me, ctx.now, true);
     closeMenu(me);
     delete me.attrs!.serviceQuote;
     s.touch(me);
@@ -4619,8 +4632,10 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const m = /^(?:say\s+|choose\s+|answer\s+)?(\d+)\.?$/i.exec(input);
     const n = m ? Number(m[1]) : /^(bye|goodbye|farewell|leave conversation)$/i.test(input) ? 0 : undefined;
     if (n !== undefined) {
+      recordActivity(s, me, ctx.now, true);
       const picked = chooseReply(s, me, n, ctx.now);
       if (!("run" in picked)) return picked;
+      recordActivity(s, me, ctx.now);
       input = picked.run;
     }
   } else if (me.attrs?.menu && /^\d+\.?$/.test(input)) {
@@ -4647,7 +4662,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   }
   // Plain questions and answers go to whoever you're talking to.
   const heard = canAct(s, me, ctx.now) ? undefined : hear(s, me, input, ctx.now);
-  if (heard && !("run" in heard)) { reveal(s, me); return heard; }
+  if (heard && !("run" in heard)) { recordActivity(s, me, ctx.now, true); reveal(s, me); return heard; }
   if (heard) input = heard.run;
   if (input.startsWith("@")) {
     if (!ctx.admin) return say("You don't have admin powers.", me);
@@ -4665,6 +4680,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (act) { input = `${act.a.verbs[0]} ${sceneKey(sc)}`; break; }
   }
   // Ordinary scenery does what you'd expect (affordances.ts); authored actions come first there.
+  if (/^(look|l|examine|x|read|talk|ask|say|whisper)\b/i.test(input)) recordActivity(s, me, ctx.now, true);
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
@@ -4691,6 +4707,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "knock" && args.startsWith("out ")) args = args.slice(4);
 
   if (["wait", "wake", "stand", "z"].includes(verb) && !isAwake(me, ctx.now) && isAlive(me)) return say(downedHelp(s, me, ctx.now), me);
+  if (["wait", "z", "help", "?", "commands", "who", "news", "faction", "factions", "standing"].includes(verb)) recordActivity(s, me, ctx.now, true);
   if (verb === "wait" || verb === "z") return say(varyLine(s, me, "wait", ["You wait a moment.", "You wait, watching what happens around you.", "You pause and listen.", "You let a little time pass.", "You stay where you are and take stock."]), me);
   const dismissPickup = verb === "collect" && /^(?:@\S+\s+)?none$/i.test(args.trim());
   if (!FREE_WHEN_DOWN.has(verb) && !dismissPickup) {
@@ -4704,6 +4721,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
   const h = COMMANDS[verb];
   if (h) {
+    recordActivity(s, me, ctx.now, QUIET_HANDLERS.has(h));
     if (REVEALING_HANDLERS.has(h)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const previousRepeat = me.player?.repeatAction;

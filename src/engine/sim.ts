@@ -22,7 +22,7 @@ import { advanceGear } from "./gear-uses";
 import { coldProtection, gearBonus } from "./carry";
 import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
-import { advanceAway, idleNeed, idleSince } from "./idle";
+import { advanceAway, idleNeed, idleSince, passiveEnergySince } from "./idle";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -115,8 +115,10 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
         : mode === "rest" ? ec.restPerHour * (dry ? ec.shelterMult : 1) * bedding
         : -ec.drainPerHour;
       const enBefore = e.needs.energy ?? 100;
-      const active = Math.max(0, Math.min(100, enBefore + rate * activeHours));
-      e.needs.energy = Math.min(100, active + Math.max(rate, cfg.idle.energyPerHour) * idleHours);
+      const recoveryFrom = passiveEnergySince(state, e, now);
+      const recoveryHours = recoveryFrom === undefined ? 0 : Math.max(0, (now - Math.max(start, recoveryFrom)) / HOUR);
+      const active = Math.max(0, Math.min(100, enBefore + rate * (hours - recoveryHours)));
+      e.needs.energy = Math.min(100, active + Math.max(rate, cfg.idle.energyPerHour) * recoveryHours);
       if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start)) {
         addHp(e, ec.sleepHealPerHour * (hours - starvingHours));
       }
