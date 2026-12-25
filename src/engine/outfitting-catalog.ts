@@ -63,7 +63,7 @@ export const OUTFIT_TOOLS: Record<string, Template> = {
 
 export const OUTFIT_SUPPLIES: Record<string, Template> = {
   oat_bar: item("a wrapped oat bar", ["oat bar", "oat snack", "snack"], "Pressed oats and dried fruit in waxed paper. An easy snack to keep in a pocket.", 0.12, 3, { food: { nutrition: 22, water: -2, energy: 9 } }),
-  dried_apricots: item("a pouch of dried apricots", ["dried apricots", "apricots", "fruit"], "Tart orange fruit halves in a small resealable pouch.", 0.18, 4, { food: { nutrition: 20, water: -2, energy: 8 } }),
+  dried_mango: item("a pouch of dried mango", ["dried mango", "mango", "fruit"], "Sweet, chewy strips of golden fruit in a small resealable pouch.", 0.18, 4, { food: { nutrition: 20, water: -2, energy: 8 } }),
   canned_mackerel: item("a tin of mackerel", ["canned mackerel", "mackerel", "fish tin"], "Firm fish packed in oil under a pull-tab lid. Salty but filling.", 0.3, 5, { food: { nutrition: 35, water: -4, energy: 11 } }),
   sesame_crackers: item("a packet of sesame crackers", ["sesame crackers", "sesame biscuits"], "Thin, crisp crackers in a patched foil packet.", 0.15, 3, { food: { nutrition: 20, water: -4, energy: 7 } }),
   gauze_roll: item("a sealed gauze roll", ["gauze roll", "gauze", "dressing roll"], "A small roll of clean dressing material in an intact wrapper. Used like a bandage.", 0.12, 7, { attrs: { heals: "2d4+1", tags: ["medical:2"] } }),
@@ -72,13 +72,13 @@ export const OUTFIT_SUPPLIES: Record<string, Template> = {
 
 export const OUTFITTING_ITEMS = { ...PROTECTIVE_GEAR, ...OUTFIT_CLOTHING, ...OUTFIT_WEAPONS, ...OUTFIT_AMMO, ...OUTFIT_TOOLS, ...OUTFIT_SUPPLIES };
 export const OUTFITTING_STOCK = Object.keys(OUTFITTING_ITEMS);
-export const OUTFITTING_STARTER_STOCK = ["oat_bar", "dried_apricots", "sesame_crackers", "gauze_roll", "fingerless_gloves", "linen_shirt", "screwdriver_set"];
+export const OUTFITTING_STARTER_STOCK = ["oat_bar", "dried_mango", "sesame_crackers", "gauze_roll", "fingerless_gloves", "linen_shirt", "screwdriver_set"];
 export const OUTFITTING_SPECIALIST_STOCK: Record<string, string[]> = {
   itinerant_tailor: [...Object.keys(OUTFIT_CLOTHING), "knee_pads", "elbow_pads", "padded_knee_wraps"],
   salvage_mechanic: Object.keys(OUTFIT_TOOLS),
   toolsmith: [...Object.keys(OUTFIT_TOOLS), "patrol_baton", "brush_machete", "hunting_knife", "quarterstaff", "splitting_axe", "sledgehammer"],
   herbalist: ["gauze_roll", "field_dressing"],
-  camp_cook: ["oat_bar", "dried_apricots", "canned_mackerel", "sesame_crackers"],
+  camp_cook: ["oat_bar", "dried_mango", "canned_mackerel", "sesame_crackers"],
 };
 export const OUTFITTING_RECIPES: Recipe[] = [
   { id: "padded_knee_wraps", keywords: ["padded knee wraps", "knee wraps"], makes: "padded_knee_wraps", uses: ["fabric_patch", "fabric_patch", "sewing_thread"], tools: ["sewing_kit"], desc: "Sew padded wraps from spare cloth and thread." },

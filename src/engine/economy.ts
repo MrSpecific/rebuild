@@ -52,13 +52,13 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
 
 /** What the trader where new players land carries: food, drink, clothes and tools for a first week. */
 export const STARTER_STOCK = [
-  ...OUTFITTING_STARTER_STOCK,
   ...PANTRY_FOODS, "water_bottle", "grain", "cola", "root_beer", "ground_coffee", "herbal_tea", "lager",
   "bandage", "aspirin", "knife", "ammo_9mm", "whetstone",
   "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
   "rope", "paracord", "fishing_line", "fish_hook", "firewood", "lighter", "sewing_kit", "led_flashlight", "battery_cells",
   "frs_radio", "radio_battery", "canteen", "purification_tablets", "tomato_seeds",
   ...EVERYDAY_STARTER_STOCK.filter(id => !PANTRY_FOODS.includes(id)),
+  ...OUTFITTING_STARTER_STOCK,
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */

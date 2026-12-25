@@ -15,7 +15,7 @@
  * Bows add the archer's strength and arrows can often be picked up again.
  * A light weapon in the off hand gives an extra, weaker strike.
  */
-import { atHand, gearHolding } from "./carry";
+import { atHand, gearHolding, shieldOf } from "./carry";
 import { MINUTE } from "./config";
 import { t as mk } from "./markup";
 import { isStunned, queueNext } from "./combat";
@@ -27,6 +27,7 @@ export type Band = "close" | "near" | "far";
 export const BANDS: Band[] = ["close", "near", "far"];
 
 type Profile = Partial<Record<Band, number>>;
+type WeaponContext = Pick<Entity, "name" | "keywords" | "template" | "item">;
 interface Kind { match: RegExp; profile: Profile; magazine?: number; loud?: boolean; recover?: number; draw?: boolean; twoHanded?: boolean; label: string }
 /** Defaults by ammunition, so existing weapon data works without new fields. */
 const KINDS: Kind[] = [
@@ -47,14 +48,14 @@ export function rangedKind(w: Weapon, item?: Entity): string | undefined {
 }
 
 /** By what the weapon is called first (a .22 rifle and a .22 pistol share ammo), then by its ammo. */
-function kindOf(w: Weapon, item?: Entity): Kind | undefined {
+function kindOf(w: Weapon, item?: WeaponContext): Kind | undefined {
   if (!w.ranged) return undefined;
   const words = item ? [item.template ?? "", item.name, ...item.keywords].join(" ").toLowerCase() : "";
   return (words && KINDS.find((k) => k.match.test(words))) || (w.ammo ? KINDS.find((k) => k.match.test(w.ammo!)) : undefined);
 }
 
 /** Everything tactics needs to know about a weapon, with defaults filled in. */
-export function weaponTraits(w: Weapon, item?: Entity): { profile: Profile; magazine?: number; loud: boolean; recover: number; draw: boolean; twoHanded: boolean } {
+export function weaponTraits(w: Weapon, item?: WeaponContext): { profile: Profile; magazine?: number; loud: boolean; recover: number; draw: boolean; twoHanded: boolean } {
   const k = kindOf(w, item);
   return {
     profile: w.rangeMods ?? (w.ranged ? k?.profile ?? RANGED_DEFAULT : MELEE),
@@ -330,6 +331,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const wanted = s.find((m ? m[1]! : args).trim(), atHand(s, me));
     if (wanted?.weapon && isStunned(me, ctx.now) && fighting(s, me, ctx.now)) return say("You're still reeling.", me);
     if (m || verb === "dual") return wieldOffhand(s, me, (m ? m[1]! : args.replace(/^wield\s+/i, "")).trim(), ctx);
+    if (verb !== "wear" && wanted?.weapon && weaponTraits(wanted.weapon, wanted).twoHanded && shieldOf(s, me)) return say("Remove your shield before wielding a two-handed weapon.", me);
     const query = args.trim().startsWith("#") ? args.trim().slice(1) : undefined;
     const before = me.equipment?.weapon;
     const old = s.get(before);
@@ -359,6 +361,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
   };
 
   const wieldOffhand = (s: AreaState, me: Entity, q: string, ctx: { now: number; realNow: number }): Out => {
+    if (shieldOf(s, me)) return say("Your shield occupies your off hand. Remove it before dual-wielding.", me);
     const candidates = atHand(s, me).filter((e) => e.weapon && e.id !== me.equipment?.weapon);
     const off = s.find(q.replace(/s$/, ""), candidates) ?? s.find(q, candidates);
     if (!off) return say(`You have no second ${q} to hold in your off hand.`, me);

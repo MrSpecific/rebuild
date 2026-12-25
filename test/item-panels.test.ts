@@ -4,6 +4,8 @@ import { TEMPLATES } from "../src/engine/content";
 import { WARE_KINDS, wareIcon, wareKind } from "../src/engine/listing";
 import "../src/world/world"; // the regions bring items of their own
 import { panelView } from "../src/engine/ui";
+import { itemHandling } from "../src/engine/item-handling";
+import { lootView } from "../src/engine/loot";
 import { tradeView } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -51,7 +53,7 @@ describe("inventory management controls", () => {
     const weight = s.carried(me.id);
     me.stats!.str = -100; // already over capacity: moving within one's pack adds no weight
     run(item(knife.id).actions.find(a => a.label === "Retrieve")!.cmd);
-    expect(knife.loc.in).toBe(me.id); expect(s.carried(me.id)).toBe(weight);
+    expect(knife.loc.in).toBe(me.id); expect(s.carried(me.id)).toBeCloseTo(weight);
   });
   it("retrieving a stack merges only into loose items, not back into another bag", () => {
     const { me, run, item, give } = setup();
@@ -258,7 +260,7 @@ describe("what a row says", () => {
     expect(listName("a pair of wool gloves")).toBe("Pair of wool gloves");
     const { give, item } = setup();
     const gun = give("pistol"), canteen = give("canteen");
-    expect(rowFacts(item(gun.id))).toEqual(["1.5 weight", "ranged weapon"]);
+    expect(rowFacts(item(gun.id))).toEqual(["1.2 weight", "1-handed", "ranged weapon"]);
     gun.attrs = { ...gun.attrs, worn: 10 };
     expect(rowFacts(item(gun.id))[0]).toMatch(/uses left$/);
     expect(rowFacts(item(canteen.id), item(canteen.id).stack.note).join()).not.toContain("servings");
@@ -269,5 +271,73 @@ describe("what a row says", () => {
     const knife = give("knife");
     expect(text(`inspect #${knife.id}`)).toContain("kitchen knife");
     expect(text("inspect scavenger")).toContain("too dark");
+  });
+});
+
+
+describe("hand requirements across item displays", () => {
+  it.each([
+    ["knife", 1], ["pistol", 1], ["patrol_baton", 1], ["pipe", 2],
+    ["quarterstaff", 2], ["recurve_bow", 2], ["hunting_crossbow", 2], ["ruger_1022", 2],
+  ] as const)("shows the hand requirement for %s in the pack and descriptions", (id, hands) => {
+    const { give, item, text } = setup();
+    const gear = give(id), row = item(gear.id);
+    expect(row.handling).toMatchObject({ hands, label: `${hands}-handed`, icon: hands === 1 ? "hand-one" : "hands-two" });
+    expect(row.tags).toContain(`${hands}-handed`);
+    expect(inventoryMatches(row, "all", `${hands}-handed`)).toBe(true);
+    expect(text(`look #${gear.id}`)).toContain(row.handling!.description);
+    expect(text(`inspect #catalog:${id}`)).toContain(row.handling!.description);
+  });
+
+  it("uses actual overrides and separates otherwise identical copies with different hand requirements", () => {
+    const { give, item, view } = setup();
+    const one = give("knife"), two = give("knife");
+    one.item!.weight = 4; one.weapon!.twoHanded = false;
+    two.weapon!.twoHanded = true;
+    expect(item(one.id).handling!.hands).toBe(1);
+    expect(item(two.id).handling!.hands).toBe(2);
+    expect(stackCopies(view().items)).toHaveLength(2);
+    expect(item(give("bandage").id).handling).toBeUndefined();
+    expect(item(give("combat_helmet").id).handling).toBeUndefined();
+    expect(item(give("riot_shield").id).handling).toMatchObject({ hands: 1, label: "Off hand" });
+  });
+
+  it("shows requirements when buying, selling, and choosing ground loot", () => {
+    const { s, me, npc, give, shop, run } = setup();
+    npc.attrs!.sells = ["knife", "quarterstaff", "riot_shield"];
+    const knife = give("knife"); knife.weapon!.twoHanded = true;
+    run("trade");
+    expect(shop().stock.find(i => i.id === "knife")!.handling!.hands).toBe(1);
+    expect(shop().stock.find(i => i.id === "quarterstaff")!.handling!.hands).toBe(2);
+    expect(shop().stock.find(i => i.id === "riot_shield")!.handling!.label).toBe("Off hand");
+    expect(shop().yours.find(i => i.id === knife.id)!.handling!.hands).toBe(2);
+    run("trade close");
+    const staff = s.spawn("quarterstaff", { area: s.area.id }, NOW);
+    run("take");
+    const found = lootView(s, me)!.items.find(i => i.id === staff.id)!;
+    expect(found.handling!.hands).toBe(2);
+    expect(found.description).toContain(found.handling!.description);
+  });
+
+  it("keeps hand information on both sides of player trades", () => {
+    const { s, me, give, run } = setup();
+    const bo = newPlayer(s, "Bo", NOW); login(s, bo.id, NOW);
+    const staff = give("quarterstaff");
+    run("trade Bo"); handle(s, bo.id, "trade Ash", { now: NOW, realNow: NOW });
+    run(`trade offer #${staff.id}`);
+    const mine = tradeView(s, me, NOW, NOW), theirs = tradeView(s, bo, NOW, NOW);
+    expect(mine?.kind).toBe("player"); expect(theirs?.kind).toBe("player");
+    if (mine?.kind !== "player" || theirs?.kind !== "player") throw new Error("Missing trade");
+    expect(mine.mine.find(i => i.id === staff.id)!.handling!.hands).toBe(2);
+    expect(theirs.theirs.find(i => i.id === staff.id)!.handling!.hands).toBe(2);
+  });
+
+  it("provides drawable hand symbols for every weapon and shield in the catalog", () => {
+    const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    for (const [id, tpl] of Object.entries(TEMPLATES)) {
+      if (tpl.kind !== "item" || !tpl.weapon && tpl.wearable?.slot !== "shield") continue;
+      const handling = itemHandling({ ...tpl, template: id })!;
+      expect(page, id).toContain(`id="i-${handling.icon}"`);
+    }
   });
 });

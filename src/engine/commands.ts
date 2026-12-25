@@ -1,3 +1,4 @@
+import { itemHandling, type ItemHandling } from "./item-handling";
 import { willTrade } from "./talk";
 import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
@@ -79,7 +80,7 @@ import { around, clean, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
-import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear } from "./carry";
+import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, questLog, questStatus } from "./quests";
@@ -975,12 +976,14 @@ const look: Handler = (s, me, args, ctx) => {
     const w = { ...TEMPLATES[t.template ?? ""]?.weapon, ...t.weapon };
     const tr = weaponTraits(w, t);
     if (tr.magazine && w.ammo) lines.push(`Magazine: ${loadedIn(s, me, t, w)}/${tr.magazine} ready.`);
-    lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ""}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
+    lines.push(`Weapon: ${w.damage} damage${w.ranged ? ", ranged" : ""}${tr.twoHanded ? ", two-handed" : ", one-handed"}${w.styles?.length ? `; can ${w.styles.map((x) => (x === "unarmed" ? "punch" : x)).join(", ")}` : ""}.`);
     if (w.ammo) lines.push(ammunitionLine(s, me, w.ammo));
     const kept = upkeepLine(t);
     if (kept) lines.push(kept);
   }
   if (t.kind === "item") {
+    const handling = itemHandling(t);
+    if (handling) lines.push(handling.description);
     lines.push(...qualityDetails(t));
     if (t.radio) lines.push(radioStatus(t));
     if (t.lamp) lines.push(lampDetails(t));
@@ -1107,7 +1110,7 @@ const inspect: Handler = (s, me, args, ctx) => {
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
   const action = item.lamp ? `light ${item.keywords[0]}` : item.trap ? `set ${item.keywords[0]}` : item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces extra cold hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return say([capitalize(item.name), item.desc, itemHandling(item)?.description, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces extra cold hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
 };
 
 /** 'compare hatchet with knife', or just 'compare hatchet' against what you have. */
@@ -1794,7 +1797,7 @@ const use: Handler = (s, me, args, ctx) => {
   if (i.wearable) return wield(s, me, args, ctx, "wear");
   if (i.radio) return radioCommand(s, me, `#${i.id}`, ctx.now, ctx.realNow);
   if (i.medicine) return useMedicine(s, me, i, ctx.now);
-  if (i.template === "bandage" || i.template === "first_aid_kit") return bandageWith(s, me, "", ctx, i);
+  if (can(i, "medical")) return bandageWith(s, me, "", ctx, i);
   if (i.food) return eat(s, me, args, ctx, i.food.drink || !i.food.nutrition ? "drink" : "eat");
   if (i.weapon) return wield(s, me, args, ctx, "wield");
   if (i.armor) return wield(s, me, args, ctx, "wear");
@@ -2316,6 +2319,7 @@ const wieldBase: Handler = (s, me, args, { now, realNow }, verb) => {
   if (!slot && verb !== "wear" && i.kind === "item" && !i.wearable && !i.food && (i.item?.weight ?? 0) >= 0.3 && !currencyOfTemplate(i.template ?? "")) {
     // Anything with some heft will do in a pinch: an improvised weapon, until it falls apart.
     const wt = i.item?.weight ?? 1;
+    if (wt >= 3 && shieldOf(s, me)) return say("Remove your shield before using that as a two-handed weapon.", me);
     const tg = (i.attrs?.tags as string[] | undefined) ?? [];
     const sharp = tg.some((x) => x.startsWith("blade"));
     i.weapon = { damage: wt < 1 ? "1d3" : wt < 3 ? "1d4+1" : wt < 6 ? "1d6" : "1d6+1", accuracy: wt >= 6 ? -1 : 0, styles: sharp ? ["slash", "stab"] : ["bash"] };
@@ -2341,6 +2345,10 @@ const unequip: Handler = (s, me, args, ctx, verb) => TACTICS.unwield(s, me, args
 /** Put on a backpack, belt or holster: one per body slot. */
 function wearGear(s: AreaState, me: Entity, i: Entity, now: number): Out {
   const slot = i.wearable!.slot;
+  if (slot === "shield") {
+    const main = s.get(me.equipment?.weapon), off = s.get(me.equipment?.offhand);
+    if (off?.loc.in === me.id || (main?.loc.in === me.id && main.weapon && weaponTraits(main.weapon, main).twoHanded)) return say("A shield needs your off hand free. Put away your off-hand or two-handed weapon first.", me);
+  }
   if (isWorn(me, i)) return say(`You're already wearing ${i.name}.`, me);
   const cur = me.equipment?.gear?.[slot] ? s.get(me.equipment.gear[slot]) : undefined;
   if (cur && cur.loc.in === me.id) return say(`You're already wearing ${cur.name} ${SLOT_NAMES[slot]}. 'remove ${cur.keywords[0]}' first.`, me);
@@ -3840,8 +3848,8 @@ export interface NpcTradeView {
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
-  stock: { id: string; name: string; kind: string; icon: string; price: string; left: number; inCart: number; vs?: Mark }[];
-  yours: { id: string; stack: string; name: string; kind: string; icon: string; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: boolean; equipped: boolean; count: number; vs?: Mark }[];
+  stock: { id: string; name: string; kind: string; icon: string; handling?: ItemHandling; price: string; left: number; inCart: number; vs?: Mark }[];
+  yours: { id: string; stack: string; name: string; kind: string; icon: string; handling?: ItemHandling; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: boolean; equipped: boolean; count: number; vs?: Mark }[];
   total: string;
   wallet: string;
   takes: string;
@@ -3855,11 +3863,11 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   if (!c) return playerTradeView(s, me, realNow);
   const { cart, t } = c;
   const sells = t.attrs!.sells as string[], against = comparer(s, me);
-  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
+  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
     .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
-    .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.includes(i.id),
+    .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.includes(i.id),
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
   const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
     buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
@@ -4537,7 +4545,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     if (item.medicine) return verb !== "drink";
     if (item.food) return true;
     if (h === eat) return curesOf(item, me, now).length > 0;
-    if (item.template === "bandage") return injured(me);
+    if (can(item, "medical")) return injured(me);
     if (item.radio) return true;
     if (item.lamp) return item.lamp.on || item.lamp.charge > 0;
     if (item.wearable) return !isWorn(me, item);

@@ -1,3 +1,4 @@
+import { itemHandling, type ItemHandling } from "./item-handling";
 /**
  * Trading between players, and gifts that wait to be accepted.
  *
@@ -40,6 +41,7 @@ export interface TradeThing {
   count: number;
   kind: string;
   icon: string;
+  handling?: ItemHandling;
   /** In use by the one offering it: worn or in hand. */
   equipped: boolean;
   /** Copies with the same key are one row; the note says what sets this one apart ("3/12 uses left"). */
@@ -240,7 +242,7 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
   const against = comparer(s, me);
   const thing = (x: Entity): TradeThing => {
     const holder = s.get(x.loc.in ?? ""), eq = holder?.equipment, inside = s.contents(x.id).length;
-    return { id: x.id, name: x.name, count: x.item?.qty ?? 1, kind: wareKind(x.template, x), icon: wareIcon(x.template, x),
+    return { id: x.id, name: x.name, count: x.item?.qty ?? 1, kind: wareKind(x.template, x), icon: wareIcon(x.template, x), handling: itemHandling(x),
       equipped: !!eq && [eq.weapon, eq.offhand, eq.armor, ...Object.values(eq.gear ?? {})].includes(x.id),
       stack: { key: stackKey(x), name: stackName(x), note: [copyNote(x), inside ? `${inside} ${inside === 1 ? "thing" : "things"} inside` : ""].filter(Boolean).join(" · ") }, vs: markOf(against(x)) };
   };

@@ -67,13 +67,15 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
 
 FIND_TABLES.armor!.medium.push("knee_pads", "elbow_pads", "padded_knee_wraps");
 FIND_TABLES.armor!.hard.push(...Object.keys(PROTECTIVE_GEAR));
-FIND_TABLES.weapons!.hard.push(...Object.keys(OUTFIT_WEAPONS), "kevlar_vest", "combat_helmet", "riot_shield");
+FIND_TABLES.general!.hard.push(...Object.keys(OUTFIT_CLOTHING), "wooden_shield");
+FIND_TABLES.supplies!.hard.push("elbow_pads", "padded_knee_wraps");
+FIND_TABLES.weapons!.hard.push(...Object.keys(OUTFIT_WEAPONS), "kevlar_vest", "combat_helmet", "riot_helmet", "riot_shield");
 FIND_TABLES.weapons!.medium.push(...Object.keys(OUTFIT_AMMO), "patrol_baton");
 FIND_TABLES.clothing!.medium.push(...Object.keys(OUTFIT_CLOTHING));
 FIND_TABLES.tools!.medium.push(...Object.keys(OUTFIT_TOOLS));
 FIND_TABLES.supplies!.medium.push("gauze_roll", "knee_pads", "rain_poncho");
 FIND_TABLES.medical!.medium.push("gauze_roll", "field_dressing");
-FIND_TABLES.food!.easy.push("oat_bar", "dried_apricots", "sesame_crackers");
+FIND_TABLES.food!.easy.push("oat_bar", "dried_mango", "sesame_crackers");
 FIND_TABLES.food!.medium.push("canned_mackerel");
 
 FIND_TABLES.wild!.medium.push("dawnleaf", "duskroot", "silvermoss");

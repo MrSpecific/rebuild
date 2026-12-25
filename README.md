@@ -606,6 +606,8 @@ data, licensing, and how to import a region from OpenStreetMap.
 
 ## Design
 
+The [outfitting guide](docs/OUTFITTING.md) covers lighter inventory weights, forty
+additional items, layered protective gear, shields, and pad crafting.
 The [expedition gear guide](docs/EXPEDITION-GEAR.md) covers layered clothing,
 armor, new crafting components, rechargeable/refillable lights, and deployable
 traps, including their commands and game effects.

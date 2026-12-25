@@ -1,5 +1,6 @@
 // Which things you carry count as the same thing, and the order a pack is laid out in.
 
+import { itemHandling } from "./item-handling";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareKind } from "./listing";
 import { portionText } from "./portions";
@@ -7,7 +8,7 @@ import { averageRoll, QUALITY, qualityRank } from "./quality";
 import type { Entity, GearSlot } from "./types";
 import { conditionWord } from "./upkeep";
 
-const SLOTS: GearSlot[] = ["head", "neck", "outer", "torso", "chest", "back", "shoulder", "waist", "hip", "hands", "legs", "feet"];
+const SLOTS: GearSlot[] = ["head", "neck", "outer", "torso", "chest", "back", "shoulder", "waist", "hip", "hands", "shield", "elbows", "legs", "knees", "feet"];
 const bare = (name: string) => name.replace(/^(a|an|the|some) /i, "").toLowerCase();
 
 /** Gear you'd choose between: a fine knife is worth telling from a plain one. A fine can of beans is beans. */
@@ -22,7 +23,8 @@ export function stackName(i: Entity): string {
 export function stackKey(i: Entity): string {
   if (i.container || i.template === "fermentation_crock") return i.id;
   if (i.attrs?.text !== undefined) return i.id; // two notes that say different things
-  return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : ""].join("|");
+  const handling = itemHandling(i);
+  return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : "", ...(handling ? [handling.label] : [])].join("|");
 }
 
 /** What sets this copy apart from the others in its stack: "Fine", "half full; 2/4 servings", "12/20 uses left". */

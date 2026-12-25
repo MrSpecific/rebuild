@@ -66,7 +66,7 @@ describe("clean water", () => {
     for (let i = 0; i < 3; i++) g.run("drink canteen");
     expect(g.a.needs!.thirst).toBeLessThan(1);
     expect(c.portions!.remaining).toBe(0);
-    expect(c.item!.weight).toBeCloseTo(0.3);
+    expect(c.item!.weight).toBeCloseTo(0.24);
     expect(c.item!.value).toBe(14);
     expect(g.run("drink canteen")).toContain("empty");
   });

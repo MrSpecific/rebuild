@@ -146,7 +146,7 @@ describe("everyday catalog availability", () => {
     const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
     trader.attrs = { sells: ["rope", "canned_lentils", "book"], stock: { rope: 0, canned_lentils: 0 }, stockAt: NOW,
       starterStockV1: starter, pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true,
-      firearmsStockV1: true, expeditionStockV1: true, usefulStockV1: true, instrumentStockV1: true, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true };
+      firearmsStockV1: true, expeditionStockV1: true, usefulStockV1: true, instrumentStockV1: true, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true, outfittingStockV1: true };
     restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual([...new Set(["rope", "canned_lentils", "book", ...(starter ? EVERYDAY_STARTER_STOCK : EVERYDAY_STOCK)])]);
     expect(trader.attrs.stock).toEqual({ rope: 0, canned_lentils: 0 });
@@ -158,7 +158,7 @@ describe("everyday catalog availability", () => {
   it.each(Object.keys(EVERYDAY_SPECIALIST_STOCK))("adds wares to saved %s and sells them without resetting other stock", id => {
     const { s, me, give, run } = setup();
     const trader = s.spawn(id, { area: s.area.id }, NOW), ware = EVERYDAY_SPECIALIST_STOCK[id]![0]!;
-    trader.attrs = { ...trader.attrs, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true, sells: ["rope", "book"], stock: { rope: 0 }, stockAt: NOW };
+    trader.attrs = { ...trader.attrs, homesteadStockV1: true, homesteadStockV2: true, apothecaryStockV1: true, orchardStockV1: true, reedbankStockV1: true, outfittingStockV1: true, sells: ["rope", "book"], stock: { rope: 0 }, stockAt: NOW };
     restock(s, trader, NOW); restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual([...new Set(["rope", "book", ...EVERYDAY_SPECIALIST_STOCK[id]!])]);
     expect(trader.attrs.stock).toEqual({ rope: 0 });

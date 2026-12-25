@@ -78,6 +78,13 @@ export function icon(name, cls = "") {
   svg.setAttribute("class", `i ${cls}`.trim()); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `#i-${name || "box"}`); svg.append(use);
   return svg;
 }
+/** A visible hand count, with the full restriction available to screen readers and on hover. */
+export function handlingBadge(handling) {
+  const badge = el("span", null, "item-handling");
+  badge.title = handling.description; badge.setAttribute("aria-label", handling.description);
+  badge.append(icon(handling.icon), el("span", handling.label));
+  return badge;
+}
 /** Better or worse than what you have: an arrow and the difference that matters most. The whole of it is read out, and in the opened row. */
 export function mark(vs) {
   const node = el("span", null, `vs ${vs.verdict}`), sign = el("span", { better: "▲", worse: "▼", mixed: "◆", same: "=" }[vs.verdict]);
@@ -167,6 +174,7 @@ export function mountInventory(root, send) {
         if (item.count > 1) name.append(" ", el("b", `×${item.count}`));
         // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
         const under = el("small", null, "invunder");
+        if (item.handling) under.append(handlingBadge(item.handling));
         if (item.slot) under.append(el("span", item.slot, "invtag"));
         if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
         if (note) under.append(el("span", note));
@@ -294,10 +302,11 @@ export function mountShop(root, send) {
       else if (only === "all" && present.length > 1) group(item.kind, view.kinds[rank(item)]?.icon);
       const card = el("article", null, "shop-card" + (item.inCart ? " selected" : ""));
       const about = button("", () => { telling = true; execute(`inspect #${item.buying ? "catalog:" : ""}${item.id}`, `Inspect ${item.name}`); }, "shop-item");
-      about.setAttribute("aria-label", `Inspect ${item.name}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
+      about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
       under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${dear ? "more than they have" : item.equipped ? "equipped" : `you have ${item.count}`}`));
+      if (item.handling) under.append(handlingBadge(item.handling));
       if (item.vs) under.append(mark(item.vs));
       name.append(under); about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions");
@@ -376,11 +385,12 @@ export function mountTrade(root, send) {
   function side(box, label, things, money, agreed, own) {
     const title = el("h4", label); if (agreed) title.prepend(icon("check"));
     box.className = agreed ? "agreed" : ""; box.replaceChildren(title);
-    const line = (art, name, note, cmd, isNew, says, vs) => {
+    const line = (art, name, note, cmd, isNew, says, vs, handling) => {
       const row = cmd ? button("", () => execute(cmd, says), "deal-thing") : el("div", null, "deal-thing");
       const text = el("span", name); if (note) text.append(el("small", note)); if (vs) { const small = el("small"); small.append(mark(vs)); text.append(small); }
+      if (handling) { const small = el("small"); small.append(handlingBadge(handling)); text.append(small); }
       row.append(icon(art), text);
-      if (cmd) { row.append(icon("plus", "off")); row.setAttribute("aria-label", says); buttons.push(row); }
+      if (cmd) { row.append(icon("plus", "off")); row.setAttribute("aria-label", `${says}${handling ? `. ${handling.description}` : ""}`); buttons.push(row); }
       if (isNew) row.classList.add("new");
       box.append(row);
     };
@@ -389,7 +399,7 @@ export function mountTrade(root, send) {
     for (const i of things) { const k = `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]); }
     for (const of of rows.values()) {
       const n = total(of, i => i.count), last = of.at(-1), name = listName(last.stack.name);
-      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`, own ? undefined : last.vs);
+      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`, own ? undefined : last.vs, last.handling);
     }
     if (!things.length && !money.length) box.append(el("p", "Nothing yet", "item-note"));
   }
@@ -428,9 +438,9 @@ export function mountTrade(root, send) {
       if (item.kind !== last) { last = item.kind; group(last, view.kinds.find(k => k.id === last)?.icon); }
       const card = el("article", null, "shop-card");
       const about = button("", () => { telling = true; execute(`inspect #${item.id}`, `Inspect ${item.name}`); }, "shop-item");
-      about.setAttribute("aria-label", `Inspect ${item.name}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
+      about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
       const name = el("span", listName(item.stack.name)); if (n > 1) name.append(" ", el("b", `×${n}`));
-      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs) { const small = el("small", note); if (item.vs) small.append(mark(item.vs)); name.append(small); }
+      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs || item.handling) { const small = el("small", note); if (item.handling) small.append(handlingBadge(item.handling)); if (item.vs) small.append(mark(item.vs)); name.append(small); }
       about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions"), b = button("Offer", () => execute(`trade offer #${item.id}`, `Offer ${item.name}`));
       b.setAttribute("aria-label", `Offer ${item.name}`); b.dataset.focus = `${id}:Offer`; buttons.push(b); actions.append(b);

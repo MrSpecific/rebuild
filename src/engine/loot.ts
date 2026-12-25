@@ -1,3 +1,4 @@
+import { itemHandling, type ItemHandling } from "./item-handling";
 /** Pending pickup choices refer to real items, never copies or promises of new loot. */
 import { atHand } from "./carry";
 import { comparer, markOf, type Mark } from "./compare";
@@ -17,7 +18,7 @@ export interface LootView {
   taken: boolean;
   weight: number;
   capacity: number;
-  items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; /** Better or worse than what you have. */ vs?: Mark }[];
+  items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; handling?: ItemHandling; /** Better or worse than what you have. */ vs?: Mark }[];
 }
 
 /** Check the original location as well as identity: a moved item is no longer offered. */
@@ -41,8 +42,8 @@ export function lootView(s: AreaState, me: Entity): LootView | undefined {
     const item = offeredItem(s, me, choice);
     if (!item) return [];
     return [{ id: item.id, number: i + 1, name: `${(item.item?.qty ?? 1) > 1 ? `${item.item!.qty} × ` : ""}${displayItem(item)}`,
-      description: item.desc, source: choice.from ? s.get(choice.from)!.name : "On the ground",
-      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item), vs: markOf(against(item)) }];
+      description: [item.desc, itemHandling(item)?.description].filter(Boolean).join(" "), source: choice.from ? s.get(choice.from)!.name : "On the ground",
+      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item), handling: itemHandling(item), vs: markOf(against(item)) }];
   });
   if (!items.length) return;
   return { id: offer.id, title: offer.title, items, taken: !!offer.taken, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,

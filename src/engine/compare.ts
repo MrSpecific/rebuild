@@ -89,7 +89,7 @@ function armorMeasure(item: Entity): Measure {
   const warmth = Number(item.attrs?.insulation ?? 0);
   const resist = Object.keys(AGAINST) as DamageType[];
   return {
-    group: "armor",
+    group: item.wearable ? `wear:${item.wearable.slot}` : "armor",
     traits: [
       { id: "soak", label: "protection", value: a.soak },
       { id: "dodge", label: "dodging", value: -(a.bulk ?? 0) },
@@ -221,7 +221,7 @@ export function comparer(s: AreaState, me: Entity): (item: Entity) => Versus | u
       fists.traits = fists.traits.filter((t) => !t.minor);
       return weigh(m, fists, { said: "your bare hands" });
     }
-    const slot = item.armor ? "You have no armor" : item.wearable ? `You have nothing ${SLOT_NAMES[item.wearable.slot]}` : undefined;
+    const slot = item.wearable ? `You have nothing ${SLOT_NAMES[item.wearable.slot]}` : item.armor ? "You have no armor" : undefined;
     if (!slot) return undefined;
     m.traits = m.traits.filter((t) => !t.minor);
     const against = weigh(m, undefined, { said: slot, nothing: true });

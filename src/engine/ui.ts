@@ -1,3 +1,4 @@
+import { itemHandling, type ItemHandling } from "./item-handling";
 /**
  * What the web client's panels show: money, carrying, clock and weather for the top bar, and the
  * inventory panel. Pure functions of the area state, so a future SSH front end can reuse them.
@@ -46,6 +47,7 @@ export interface InvItem {
   /** What kind of thing it is (see WARE_KINDS in listing.ts) and the icon that stands for it. */
   kind: WareKind;
   icon: string;
+  handling?: ItemHandling;
   /** Items with the same key are one row: what they're called together, and what sets this copy apart (see stacks.ts). */
   stack: { key: string; name: string; note: string };
   /** Better or worse than what you're using (see compare.ts). */
@@ -122,7 +124,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   out.unshift(...gearActions(i, key));
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
-  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: i.template === "bandage" || i.template === "first_aid_kit" ? `use ${key}` : "bandage" });
+  if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: `use ${key}` });
   const care = careKind(i);
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
@@ -152,7 +154,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
   const eq = me.equipment ?? {};
   const rows: InvItem[] = [], against = comparer(s, me);
   for (const i of packOrder(carried)) {
-    const bag = bags.find(b => b.id === i.loc.in);
+    const bag = bags.find(b => b.id === i.loc.in), handling = itemHandling(i);
     if (currencyOfTemplate(i.template) && !bag) continue;
     const wielded = eq.weapon === i.id || eq.offhand === i.id, worn = eq.armor === i.id || isWorn(me, i);
     const slot = eq.weapon === i.id ? "Weapon" : eq.offhand === i.id ? "Offhand" : eq.armor === i.id ? "Armor"
@@ -168,10 +170,11 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
       location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity } : undefined,
       destinations, wielded: wielded || undefined, worn: worn || undefined,
-      kind: wareKind(i.template, i), icon: wareIcon(i.template, i), stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
+      kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling, stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
       vs: markOf(against(i)),
       weight: (i.item?.weight ?? 0) * count,
       tags: [
+        ...(handling ? [handling.label] : []),
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
         ...(i.attrs?.insulation ? [`insulation ${i.attrs.insulation}`] : []),
         ...(i.portions ? [portionText(i)] : []),

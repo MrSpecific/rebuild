@@ -140,7 +140,7 @@ describe("partial contents and discovery", () => {
     const bottle = s.give(a, "bourbon", NOW);
     const fullPrice = priceFor(s, undefined, "bourbon", "sell", bottle);
     for (let i = 0; i < 4; i++) run("drink bourbon");
-    expect(bottle.item!.weight).toBeCloseTo(0.775);
+    expect(bottle.item!.weight).toBeCloseTo(0.62);
     expect(bottle.item!.value).toBe(12);
     expect(priceFor(s, undefined, "bourbon", "sell", bottle)).toBeLessThan(fullPrice);
     expect(run("inventory")).toContain("half full; 4/8 servings");
@@ -163,7 +163,7 @@ describe("partial contents and discovery", () => {
     expect(full.portions!.remaining).toBe(8);
     expect(partial.portions!.remaining).toBe(3);
     consumePortions(s, partial, 3);
-    expect(partial.item!.weight).toBe(0.35); expect(partial.item!.value).toBe(0);
+    expect(partial.item!.weight).toBe(0.28); expect(partial.item!.value).toBe(0);
     const before = JSON.stringify(a.needs);
     expect(run(`drink 2.${partial.name}`)).toContain("empty");
     expect(JSON.stringify(a.needs)).toBe(before);

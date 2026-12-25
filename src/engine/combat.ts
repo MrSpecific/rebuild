@@ -11,6 +11,7 @@ import { wear } from "./interact";
 import { careKind, jamChance, soil, upkeepAccuracy, upkeepDamage } from "./upkeep";
 import { CURRENCIES, fmt } from "./currencies";
 import { TEMPLATES } from "./content";
+import { wornGear, shieldOf } from "./carry";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
@@ -73,12 +74,26 @@ export function resolveStyle(w: Weapon, requested?: AttackStyle): { style: Attac
   return { style: styles[0]!, fellBack: true };
 }
 
-function armorOf(state: AreaState, e: Entity): { soak: number; bulk: number; armor?: Entity } {
-  const a = state.get(e.equipment?.armor);
-  if (!a?.armor || a.loc.in !== e.id) return { soak: 0, bulk: 0 };
-  const tpl = TEMPLATES[a.template ?? ""]?.armor;
-  if (tpl && (!a.armor.kind || !a.armor.resist)) a.armor = { ...tpl, ...a.armor, kind: a.armor.kind ?? tpl.kind, resist: a.armor.resist ?? tpl.resist };
-  return { soak: a.armor.soak, bulk: a.armor.bulk ?? 0, armor: a };
+function armorOf(state: AreaState, e: Entity, active = true, damageType?: DamageType): { soak: number; bulk: number; resist: Partial<Record<DamageType, number>>; armor?: Entity; blocker?: Entity; pieces: Entity[] } {
+  const body = state.get(e.equipment?.armor);
+  const armor = body?.armor && !body.wearable && body.loc.in === e.id ? body : undefined;
+  const main = state.get(e.equipment?.weapon);
+  const shield = active && damageType !== "ballistic" && !offhandOf(state, e) && !(main?.loc.in === e.id && main.weapon && weaponTraits(main.weapon, main).twoHanded) ? shieldOf(state, e) : undefined;
+  const extra = wornGear(state, e).filter(g => g.armor && (g.wearable?.slot !== "shield" || g.id === shield?.id));
+  const pieces = [...new Map([...(armor ? [armor] : []), ...extra].map(g => [g.id, g])).values()];
+  for (const piece of pieces) {
+    const tpl = TEMPLATES[piece.template ?? ""]?.armor;
+    if (tpl && (!piece.armor!.kind || !piece.armor!.resist)) piece.armor = { ...tpl, ...piece.armor!, kind: piece.armor!.kind ?? tpl.kind, resist: piece.armor!.resist ?? tpl.resist };
+  }
+  const resist: Partial<Record<DamageType, number>> = {};
+  for (const type of ["slash", "pierce", "blunt", "ballistic"] as DamageType[]) {
+    resist[type] = (armor?.armor?.resist?.[type] ?? 0) + Math.min(2, extra.reduce((n, g) => n + (g.armor?.resist?.[type] ?? 0), 0));
+  }
+  return {
+    armor, pieces, resist, blocker: shield ?? (armor?.armor?.kind === "hard" ? armor : undefined),
+    soak: (armor?.armor?.soak ?? 0) + Math.min(2, extra.reduce((n, g) => n + (g.armor?.soak ?? 0), 0)),
+    bulk: pieces.reduce((n, g) => n + (g.armor?.bulk ?? 0), 0),
+  };
 }
 
 function stanceOf(state: AreaState, e: Entity) {
@@ -295,7 +310,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // Defender reactions against melee: parry with a weapon, block with hard armor.
   const melee = !ranged;
   const tWeapon = state.get(target.equipment?.weapon);
-  const tArmor = armorOf(state, target);
+  const tArmor = armorOf(state, target, !helpless, dtype);
   if (melee && !helpless && d20 !== 20 && tWeapon?.weapon && !tWeapon.weapon.ranged && tWeapon.loc.in === target.id && !offhandOf(state, target)) {
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
@@ -312,11 +327,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let dmg = roll(state.rng, dmgExpr) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
   if (!ranged && item && !natural) dmg += upkeepDamage(item);
-  const resist = tArmor.armor?.armor?.resist?.[dtype] ?? 0;
+  const resist = tArmor.resist[dtype] ?? 0;
   let soak = Math.max(0, tArmor.soak + resist - sm.armorPen);
   if (dtype === "slash" && !tArmor.armor) dmg += cc.slashVsUnarmored;
   let blocked = false;
-  if (melee && !helpless && tArmor.armor?.armor?.kind === "hard" && state.rng.next() < cc.blockChance) {
+  if (melee && !helpless && tArmor.blocker && state.rng.next() < cc.blockChance) {
     soak += cc.blockReduction;
     blocked = true;
   }
@@ -327,7 +342,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (target.kind === "npc") onHurt(state, target, attacker, now);
 
   const critText = crit ? " A critical hit!" : "";
-  const blockText = blocked ? ` (${tArmor.armor!.name} takes some of it)` : "";
+  const blockText = blocked ? ` (${tArmor.blocker!.name} takes some of it)` : "";
   out.to(attacker.id, `You ${youV} ${tName}${withW} for ${t("good", `${dmg} damage`)}.${critText ? t("crit", critText) : ""}${blockText}${teamNote}`);
   out.to(target.id, `${aName} ${theyV} you${withW} for ${t("dmg", `${dmg} damage`)}!${critText ? t("crit", critText) : ""}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
   out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id);
@@ -341,7 +356,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     if (!ranged && careKind(item) === "blade") soil(state, item);
     wear(state, attacker, item, out);
   }
-  if (tArmor.armor && soak > 0) wear(state, target, tArmor.armor, out);
+  if (soak > 0) for (const piece of tArmor.pieces) {
+    if ((piece.armor?.soak ?? 0) + (piece.armor?.resist?.[dtype] ?? 0) > 0 || (blocked && piece.id === tArmor.blocker?.id)) wear(state, target, piece, out);
+  }
 
   if (ts.hp <= 0) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));

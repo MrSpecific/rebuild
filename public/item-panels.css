@@ -191,3 +191,7 @@
   #trade.swap > footer { grid-area: 5 / 1; border-right: 1px solid var(--line); }
   body:has(#line:focus) #trade.swap > :is(.deal, footer) { grid-column: 1 / 3; }
 }
+
+/* Keep the item silhouette and its hand requirement readable together, including narrow rows. */
+.item-handling { display: inline-flex; align-items: center; gap: .2em; white-space: nowrap; vertical-align: middle; }
+.item-handling .i { flex: none; width: 1.1em; height: 1.1em; }

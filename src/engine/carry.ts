@@ -26,6 +26,12 @@ export function isWorn(e: Entity, item: Entity): boolean {
   return Object.values(e.equipment?.gear ?? {}).includes(item.id);
 }
 
+/** A shield must actually be held, not merely recorded in a stale equipment slot. */
+export function shieldOf(s: AreaState, e: Entity): Entity | undefined {
+  const shield = s.get(e.equipment?.gear?.shield);
+  return shield?.armor && shield.wearable?.slot === "shield" && shield.loc.in === e.id ? shield : undefined;
+}
+
 export function carryBonus(s: AreaState, e: Entity): number {
   return wornGear(s, e).reduce((n, g) => n + (g.wearable?.carry ?? 0), 0);
 }
