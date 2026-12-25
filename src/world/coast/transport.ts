@@ -18,6 +18,8 @@ export const COAST_WATERS: { water: string; stops: string[] }[] = [
   { water: "the Siuslaw", stops: ["or_florence", "or_south_jetty"] },
   // The Willamette above the falls at Oregon City (outward/valley.ts).
   { water: "the upper Willamette", stops: ["or_champoeg", "or_canby", "or_salem_riverfront", "or_independence", "or_albany", "or_corvallis"] },
+  // The Columbia above Hood River (outward/hood.ts).
+  { water: "the Columbia above the Gorge", stops: ["gorge_hood_waterfront", "or_mosier", "or_the_dalles", "or_dalles_dam", "wa_maryhill"] },
   { water: "the Pacific coast", stops: ["wa_ilwaco", "or_astoria_waterfront", "or_garibaldi", "or_pacific_city", "or_depoe_bay", "or_newport_bayfront", "or_florence"] },
 ];
 
@@ -40,4 +42,9 @@ export const COAST_RIDES: { area: string; ride: RideKind; price?: number; needs?
   { area: "or_albany", ride: "pickup", needs: ["fan_belt"] },
   { area: "or_eugene", ride: "motorbike", needs: ["drive_chain", "pdx_spark_plugs"] },
   { area: "or_independence", ride: "horse", price: 80 },
+  // Mount Hood and the dry side (outward/hood.ts).
+  { area: "or_parkdale", ride: "horse", price: 80 },
+  { area: "or_sandy", ride: "motorbike", needs: ["pdx_spark_plugs"] },
+  { area: "or_the_dalles", ride: "pickup", needs: ["car_tire", "fan_belt"] },
+  { area: "or_maupin", ride: "horse", price: 80 },
 ];

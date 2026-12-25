@@ -45,12 +45,17 @@ describe("the regions further out", () => {
     }
   });
 
-  it("join the Willamette Valley to Oregon City, Portland and the coast", () => {
+  it("join the valley to Oregon City, Portland and the coast, and Mount Hood and The Dalles to the Gorge", () => {
     const one = (from: string, to: string) => expect(getArea(from)?.exits.some((x) => x.to === to), `${from} -> ${to}`).toBe(true);
     one("lw_oc_main", "or_canby");
     one("pdx_multnomah_village", "or_newberg");
     one("or_van_duzer", "or_mcminnville");
     one("or_newport_bayfront", "or_toledo");
     one("or_florence", "or_mapleton");
+    one("gorge_troutdale", "or_sandy");
+    one("gorge_hood_river", "or_parkdale");
+    one("gorge_hood_river", "or_mosier");
+    one("gorge_hood_river", "wa_white_salmon");
+    one("wa_white_salmon", "gorge_stevenson");
   });
 });

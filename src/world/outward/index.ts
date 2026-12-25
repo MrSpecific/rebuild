@@ -1,4 +1,5 @@
-// Regions further out, pushing the map's edges: the Willamette Valley (valley.ts), and more to come.
+// Regions further out, pushing the map's edges: the Willamette Valley (valley.ts), Mount
+// Hood and The Dalles (hood.ts), and more to come.
 // Each part exports zones, rooms, ways, ways in, places, people and jobs; this file gathers them.
 
 import type { Template } from "../../engine/content";
@@ -7,6 +8,7 @@ import type { QuestDef } from "../../engine/quests";
 import type { AreaDef, Zone } from "../../engine/types";
 import type { PlaceSeed } from "../atlas";
 import { joinWay, type NorthWay } from "../north/ways";
+import * as hood from "./hood";
 import * as valley from "./valley";
 
 interface Part { zones: Zone[]; areas: AreaDef[]; ways: NorthWay[]; entrances: NorthWay[]; places: PlaceSeed[]; placeOf: Record<string, string>;
@@ -15,6 +17,8 @@ interface Part { zones: Zone[]; areas: AreaDef[]; ways: NorthWay[]; entrances: N
 const PARTS: Part[] = [
   { zones: valley.VALLEY_ZONES, areas: valley.VALLEY_AREAS, ways: valley.VALLEY_WAYS, entrances: valley.VALLEY_ENTRANCES, places: valley.VALLEY_PLACES, placeOf: valley.VALLEY_PLACE_OF,
     templates: valley.VALLEY_TEMPLATES, quests: valley.VALLEY_QUESTS, characters: valley.VALLEY_CHARACTERS },
+  { zones: hood.HOOD_ZONES, areas: hood.HOOD_AREAS, ways: hood.HOOD_WAYS, entrances: hood.HOOD_ENTRANCES, places: hood.HOOD_PLACES, placeOf: hood.HOOD_PLACE_OF,
+    templates: hood.HOOD_TEMPLATES, quests: hood.HOOD_QUESTS, characters: hood.HOOD_CHARACTERS },
 ];
 
 export const OUTWARD_ZONES = PARTS.flatMap((p) => p.zones);
