@@ -24,7 +24,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
     scenery: [
       { name: "the sewing table", keywords: ["table", "desks", "chairs", "cuffs", "tags"], desc: "The tags keep borrowed clothing from getting mixed up. Rosa keeps the scissors on her side of the table." },
       { name: "the spares tin", keywords: ["tin", "spares", "windowsill"], desc: "A few offcuts and a spare spool, left for anyone with a small repair to make.", states: [{ when: "annex_spares=taken", desc: "The spares tin is empty apart from a bent pin." }],
-        actions: [{ verbs: ["open", "search"], label: "Check the spares tin", once: "area", when: "!annex_spares=taken", set: { annex_spares: "taken" }, give: [{ template: "fabric_patch" }, { template: "sewing_thread" }], text: "You take a clean fabric patch and the spare spool of thread." }] },
+        actions: [{ verbs: ["open", "search"], label: "Check the spares tin", once: "area", when: "!annex_spares=taken", set: { annex_spares: "taken" }, give: [{ template: "fabric_patch" }, { template: "sewing_thread" }], text: "You find a clean fabric patch and a spare spool of thread." }] },
     ],
   }),
   room("school_repair", "Annex Repair Room", "Dev Okafor has a dismantled handcart spread across the old science benches. The parts rest in shallow trays, out of reach of passing elbows. A hand-cranked vice occupies the bench nearest the courtyard door to the west. The passage is east.", {
@@ -40,6 +40,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
     exits: [{ dir: "east", to: "school_repair", kind: "door" }, { dir: "west", to: "school_seedstore", kind: "door" }, { dir: "south", to: "church", kind: "door" }],
     scenery: [
       { name: "the vegetable beds", keywords: ["beds", "vegetables", "rows", "paving", "wheelbarrow"], desc: "Lengths of string keep the paths clear of the young plants. The crop is still growing; spare seed is kept in the store." },
+      { name: "the garden gate", keywords: ["gate", "chapel gate"], desc: "An unlatched gate opens south into the chapel grounds.", entrance: "south" },
       { name: "the garden slate", keywords: ["slate", "planting notes"], desc: "Dates, plant names, and a drawing of a slug with a cross through it.", read: "Water at the roots. The short row by the wall is an experiment: leave it alone for now. Spare seed packets in the store are for taking. Please close the door after you." },
     ],
   }),
@@ -48,7 +49,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
     exits: [{ dir: "east", to: "school_courtyard", kind: "door" }],
     scenery: [
       { name: "the seed envelopes", keywords: ["envelopes", "line", "bench"], desc: "Kit has written a date on each envelope. Several say CHECK BEFORE SHARING." },
-      { name: "the spare seed box", keywords: ["box", "seed box", "packets", "lid"], desc: "Two spare packets are marked for travelers with room to grow something.", states: [{ when: "annex_seeds=taken", desc: "The spare seed box is empty. The hanging envelopes belong to Kit." }], actions: [{ verbs: ["open", "search"], label: "Open the spare seed box", once: "area", when: "!annex_seeds=taken", set: { annex_seeds: "taken" }, give: [{ template: "carrot_seeds" }, { template: "pea_seeds" }], text: "You take a packet of carrot seed and a packet of peas, then close the box." }] },
+      { name: "the spare seed box", keywords: ["box", "seed box", "packets", "lid"], desc: "Two spare packets are marked for travelers with room to grow something.", states: [{ when: "annex_seeds=taken", desc: "The spare seed box is empty. The hanging envelopes belong to Kit." }], actions: [{ verbs: ["open", "search"], label: "Open the spare seed box", once: "area", when: "!annex_seeds=taken", set: { annex_seeds: "taken" }, give: [{ template: "carrot_seeds" }, { template: "pea_seeds" }], text: "You find a packet of carrot seed and a packet of peas in the box." }] },
     ],
   }),
 ];

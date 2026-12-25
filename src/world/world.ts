@@ -1,4 +1,5 @@
 import { SCHOOL_ANNEX_AREAS } from "./school-annex";
+import { INTERREGIONAL_AREAS, withInterregionalRoad } from "./interregional";
 import { REEDBANK_AREAS, REEDBANK_ZONE, REEDBANK_PLACES, withReedbankEntrance } from "./reedbank";
 import { BRAMBLE_HOLLOW_AREAS, BRAMBLE_HOLLOW_ZONE, BRAMBLE_HOLLOW_PLACES, withBrambleHollowEntrance } from "./bramble-hollow";
 // The world: regions (zones) and their areas. Hand-built Heartland districts
@@ -945,7 +946,7 @@ rebalanceCatalogWeights(TEMPLATES);
 registerRuns();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...ENCOUNTER_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withEnvironmentalEncounters(a)))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -972,6 +973,7 @@ for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
   else AREAS.set(from, { ...a, exits: [...a.exits, exit] });
 }
 withEnclosures(AREAS);
+export const MISSING_INTERREGIONAL_ROAD = withInterregionalRoad(AREAS);
 withCrossings(AREAS, ZONES);
 /** Landings and rides whose room has gone. */
 export const MISSING_TRANSPORT = withTransport(AREAS, { waters: COAST_WATERS, rides: COAST_RIDES });

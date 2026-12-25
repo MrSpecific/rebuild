@@ -23,6 +23,7 @@
 #mapWrap .map-about { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 #mapWrap .map-card p { margin: 0 0 .35rem; }
 #mapWrap .map-card .what { color: var(--dim); }
+#mapWrap .map-connections:not(:empty) { border-top: 1px solid var(--line); padding-top: .5rem; font-size: .85rem; }
 #mapWrap .map-rooms { display: flex; flex-wrap: wrap; gap: .3rem; margin: .1rem 0 .4rem; }
 #mapWrap .map-rooms button, #mapWrap .map-acts button, #mapWrap .map-kinds button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: inherit; padding: .3rem .6rem; cursor: pointer; }
 #mapWrap .map-rooms button { font-size: .8rem; padding: .2rem .5rem; text-align: left; }

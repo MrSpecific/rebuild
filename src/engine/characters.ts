@@ -16,9 +16,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     id: "mara",
     name: "Mara",
     appliesTo: { templates: ["mara"] },
-    voice: "Practical, dry, short sentences. Engineer's humour. Calls everyone 'friend' when she's tired.",
+    voice: "Short, practical sentences. Dry humor about the actual job, not a string of plumbing metaphors. More forthcoming with people she knows. She/her.",
     topics: [
-      { keywords: ["yourself", "history", "past", "story"], says: ["\"Twenty years at the municipal water plant. Then one winter keeping this pump alive with parts off a fire engine. That's the whole story. The rest is plumbing.\""] },
+      { keywords: ["downtime", "break", "rest"], says: ["\"I had most of yesterday afternoon. Sat down with a cup of coffee and fell asleep before I drank it.\""] },
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Twenty years at the municipal plant. This pump was supposed to be a temporary job. I've been saying that since the first winter.\""] },
       { keywords: ["jonah", "brother"], when: { flag: "heard_of_jonah" }, says: ["\"He went with the river convoy. They never found him. That's not the same as dead.\""] },
       { keywords: ["jonah", "brother"], says: ["Her hands stop moving. \"Who told you about Jonah?\""] },
       { keywords: ["tom"], says: ["\"Tom? Stubborn as a rusted valve. I'd trust him with my life. Don't tell him.\""] },
@@ -42,10 +43,15 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     },
     start: "hello",
     nodes: {
+      quiet_moment: {
+        says: ["\"I had most of yesterday afternoon. Sat down with a cup of coffee and fell asleep before I drank it.\""],
+        options: [{ text: "I should let you get back to it.", to: "hello" }],
+      },
       hello: {
-        says: ["\"Water's running. Mostly. What do you need?\"", "\"If you're here to complain about the taste, get in line.\""],
+        says: ["\"Give me a second to shut this off. Right. What do you need?\"", "\"Water's running. Watch that hose by your foot.\"", "\"Hello. If you've come about the pump, I can show you what needs doing.\""],
         moods: [{ atLeast: 40, says: ["\"Ha, look who it is. Pump's singing today. What can I do for you?\""] }, { below: -30, says: ["\"Not now. Unless you're carrying a filter cartridge.\""] }],
         options: [
+          { text: "Do you ever get a day off?", to: "quiet_moment" },
           { text: "Anything I can help with?", to: "work", when: { quest_available: "rats_in_the_pumphouse" } },
           { text: "The rats are gone.", to: "rats_done", when: { quest_ready: "rats_in_the_pumphouse" } },
           { text: "About the rats...", to: "rats_status", when: { quest_incomplete: "rats_in_the_pumphouse" } },
@@ -104,9 +110,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     id: "old_tom",
     name: "Old Tom",
     appliesTo: { templates: ["old_tom"] },
-    voice: "Gruff ex-cop. Few words, lots of spitting. Kind underneath and hates that anyone might notice.",
+    voice: "Brief, observant, direct. An older deputy who checks practical details before small talk. Familiarity shows in remembering people, not pet names or repeated spitting. He/him.",
     topics: [
-      { keywords: ["yourself", "history", "past", "story"], says: ["\"Deputy. Thirty years. Walked folks out of the county seat while it burned. Took a bullet in the hip for the trouble.\" He spits. \"Now I'm a gate.\""] },
+      { keywords: ["downtime", "break", "rest"], says: ["\"We have a rota. I used to stay when my turn was done. Mara put a stop to that. Quite loudly.\""] },
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Thirty years a deputy. Walked people out when the county seat burned. The hip hasn't been right since, so I take the gate shift. I can do most of it sitting down.\""] },
       { keywords: ["mara"], says: ["\"Mara keeps the water running, so she keeps us running. Argues like a lawyer.\" He almost smiles."] },
       { keywords: ["daughter", "stilt village"], says: ["He looks south a while before he answers. \"My girl lives out there, on the stilts. They've gone quiet.\""] },
       { keywords: ["needs", "plans"], says: ["\"The Rust Gang gone. Word from the other settlements. And a camp that outlasts me.\""] },
@@ -125,10 +132,15 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     },
     start: "hello",
     nodes: {
+      quiet_moment: {
+        says: ["\"We have a rota. I used to stay when my turn was done. Mara put a stop to that. Quite loudly.\""],
+        options: [{ text: "I should let you get back to it.", to: "hello" }],
+      },
       hello: {
-        says: ["Tom spits. \"Gate's shut at dark. What is it?\"", "\"Make it quick.\""],
+        says: ["\"You coming in or heading out?\"", "Tom shifts his chair clear of the gate. \"Go on. I'm listening.\"", "\"Hello. Seen anything on the road I should know about?\""],
         moods: [{ atLeast: 40, says: ["\"Kid.\" A rare nod. \"What do you need?\""] }],
         options: [
+          { text: "Who takes over when you need a rest?", to: "quiet_moment" },
           { text: "Heard you've got a problem with raiders.", to: "gang", when: { quest_available: "the_rust_gang" } },
           { text: "About the Rust Gang...", to: "gang_status", when: { quest_incomplete: "the_rust_gang" } },
           { text: "I've dealt with the Rust Gang raiders.", to: "gang_done", when: { quest_ready: "the_rust_gang" } },
@@ -159,7 +171,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [{ text: "They're fine. Smoke in every chimney.", do: [{ turn_in: "word_from_the_marsh" }, { trust: 2 }, { mood: 25 }] }],
       },
       past: {
-        says: ["\"Thirty years a deputy. Then there was nothing to deputy. So I stand here instead.\""],
+        says: ["\"Thirty years a deputy. I know most of the people coming through here. That helps.\""],
         options: [{ text: "Thanks for keeping us safe.", to: "hello", do: [{ mood: 10 }, { trust: 1 }] }, { text: "Right.", to: "hello" }],
       },
       rusty: {
@@ -176,9 +188,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     id: "ferryman",
     name: "the ferryman",
     appliesTo: { scenery: "ferryman" },
-    voice: "Loud, cheerful, a market crier. Talks about fish as if they were people.",
+    voice: "Carries his voice across the landing, then lowers it for a conversation. Sociable, knows his regular passengers. Serious about river conditions; no constant fish jokes. He/him.",
     topics: [
-      { keywords: ["yourself", "history", "past", "story"], says: ["\"Fishing guide! Best on the river! Took dentists out after sturgeon. The sturgeon had better manners. Now I carry people, and the fish come along for company.\""] },
+      { keywords: ["regulars", "passengers"], says: ["\"Enough that I notice when someone misses a trip. One fellow was late three mornings running. Turned out he'd found a bicycle. Could have told me.\""] },
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"I used to take people fishing. Half the job was untangling lines. I still do that, only now everyone wants to be somewhere else by noon.\""] },
       { keywords: ["needs", "plans"], says: ["\"New nets! A crew I can trust! And somebody to have a word with those dogs on the bridge.\""] },
       { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], when: { flag: "ferry_pass" }, says: ["\"For you? Free passage south to the marshes. You fixed my nets; I remember.\""] },
       { keywords: ["routes", "marsh", "marshes", "ferry", "fare"], says: ["\"South by ferry, fare worth two scrap. Or north to the bridge, down to the levee, then south on foot. Long walk, no fare.\""] },
@@ -194,9 +207,14 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     },
     start: "hello",
     nodes: {
+      quiet_moment: {
+        says: ["\"Enough that I notice when someone misses a trip. One fellow was late three mornings running. Turned out he'd found a bicycle. Could have told me.\""],
+        options: [{ text: "I should let you get back to it.", to: "hello" }],
+      },
       hello: {
-        says: ["\"Pike! Carp! Something with too many fins! What'll it be, friend?\"", "\"Ferry runs south, two scrap a head. Or are you buying fish?\""],
+        says: ["\"Ferry south!\" He turns toward you. \"Sorry. Didn't see you there. Crossing, or after fish?\"", "\"Two scrap for the crossing. There's room if you're ready.\"", "\"Mind the gap by the landing. What can I do for you?\""],
         options: [
+          { text: "Do you get many regular passengers?", to: "quiet_moment" },
           { text: "You look busy. Need a hand?", to: "nets", when: { quest_available: "ferry_nets" } },
           { text: "I brought rope for the nets.", to: "nets_done", when: { quest_ready: "ferry_nets" } },
           { text: "Any trouble around here?", to: "dogs", when: { quest_available: "bridge_dogs" } },
@@ -210,7 +228,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [{ text: "Deal.", do: [{ offer_quest: "ferry_nets" }] }, { text: "Not today.", to: "hello" }],
       },
       nets_done: {
-        says: ["\"Now THAT is rope.\""],
+        says: ["\"Good. Set it on the dry boards, would you?\""],
         options: [{ text: "All yours.", do: [{ turn_in: "ferry_nets" }, { trust: 2 }] }],
       },
       dogs: {
@@ -239,9 +257,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     id: "cook",
     name: "the cook",
     appliesTo: { scenery: "cook" },
-    voice: "Talks nonstop, mid-task, about three things at once. Generous. Swears at the grill.",
+    voice: "Talks while working, breaks off to check food, then returns to the question. Generous but busy. Specific observations, occasional irritation; not constant shouting or grill jokes.",
     topics: [
-      { keywords: ["yourself", "history", "past", "story"], says: ["\"Short-order cook, right here, same grill. Everybody ran and I had onions on. You don't leave onions. Hand me that. No, the other one.\""] },
+      { keywords: ["favorite food", "breakfast"], says: ["\"Eggs, fried tomatoes, proper toast. Nothing clever. Hang on, that pan needs moving. Where was I? Toast. I'd like a toaster that worked.\""] },
+      { keywords: ["yourself", "history", "past", "story"], says: ["\"Same job, same grill. I closed for two days when the deliveries stopped. People kept knocking, so I started using whatever they brought in.\""] },
       { keywords: ["needs", "plans"], says: ["\"Meat that isn't rat. That trailer open. A radio, so I've got someone to shout at besides this grill, the miserable, ungrateful... sorry. Hungry?\""] },
       { keywords: ["cooking", "cook", "grill", "fire"], says: ["\"Bring raw meat or fish and 'cook all' here. The grill's always hot. Out on the road, two armfuls of wood make a campfire.\""] },
       { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock if it's shut; if it's already open, just go 'in' and check the pallet cartons. Talk to me about the job, even if you've already been inside.\""] },
@@ -256,9 +275,14 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     },
     start: "hello",
     nodes: {
+      quiet_moment: {
+        says: ["\"Eggs, fried tomatoes, proper toast. Nothing clever. Hang on, that pan needs moving. Where was I? Toast. I'd like a toaster that worked.\""],
+        options: [{ text: "I should let you get back to it.", to: "hello" }],
+      },
       hello: {
-        says: ["\"Sit, sit. Grill's hot. You hungry or you working?\"", "\"Two hours north, Riverside. Two hours south, Old Town. Eat first.\""],
+        says: ["\"Pull up a chair. I'll be with you when I've turned these.\"", "\"Hungry? Or is this about the supplies? Either way, come out of the doorway.\"", "\"Hello. Watch the plate, it's hot. What do you need?\""],
         options: [
+          { text: "What would you cook if you could choose anything?", to: "quiet_moment" },
           { text: "Need anything?", to: "meat", when: { quest_available: "grill_supplies" } },
           { text: "I brought meat.", to: "meat_done", when: { quest_ready: "grill_supplies" } },
           { text: "What's with the truck east of here?", to: "trailer", when: { quest_available: "the_sealed_trailer" } },
@@ -279,7 +303,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [{ text: "I'll take a look.", do: [{ offer_quest: "the_sealed_trailer" }] }, { text: "Not now.", to: "hello" }],
       },
       trailer_done: {
-        says: ["\"Well? WELL?\""],
+        says: ["\"What did you find in there?\""],
         options: [{ text: "Water and tins. That's what the cartons were marked.", do: [{ turn_in: "the_sealed_trailer" }, { trust: 1 }] }],
       },
       rumours: {

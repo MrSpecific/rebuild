@@ -417,6 +417,10 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     ctx.strokeStyle = here ? theme.halo : n.id === picked || n.id === view.heading ? theme.route : n.safe ? theme.safe : n.how ? theme.quiet : theme.ink;
     if (n.how === "heard") ctx.setLineDash([3, 3]);
     ctx.stroke(); ctx.setLineDash([]);
+    if (view.gateways?.some(g => g.from === n.id)) {
+      ctx.save(); ctx.font = "bold 13px sans-serif"; ctx.fillStyle = theme.route;
+      ctx.textAlign = "left"; ctx.fillText("↗", x + r + 2, y - r); ctx.restore();
+    }
     if (r < 10) return;
     ctx.save();
     ctx.translate(x - r * 0.62, y - r * 0.62); ctx.scale((r * 1.24) / 24, (r * 1.24) / 24);
@@ -612,7 +616,20 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       if (label?.trim()) run(`bookmark ${label.trim().slice(0, 40)} at ${n.room}`);
     }));
     if (view.current && others().length) acts.append(button("Share", () => run(`share map at ${n.room}`)));
-    card.replaceChildren(header(n.bookmark ? `★ ${n.bookmark}` : n.name, n), about, acts);
+    const connections = document.createElement("div");
+    connections.className = "map-connections";
+    for (const g of view.gateways ?? []) {
+      if (g.from !== n.id) continue;
+      connections.append(line("what", `${g.dir}: ${g.name} — ${g.regionName}${g.hours ? ` · ${g.hours}h on foot` : ""}`));
+      const buttons = document.createElement("div"); buttons.className = "map-acts";
+      const show = button("", () => { closeCard(); ask({ type: "map", region: g.region }); });
+      show.textContent = `View ${g.regionName}`;
+      buttons.append(show);
+      if (g.step) buttons.append(button(`Go ${g.step}`, () => { closeCard(); beforeMove(); run(g.step); }, "main"));
+      else if (view.current) buttons.append(button("Head to crossing", () => { closeCard(); beforeMove(); run(`navigate to ${g.via}`); }));
+      connections.append(buttons);
+    }
+    card.replaceChildren(header(n.bookmark ? `★ ${n.bookmark}` : n.name, n), about, connections, acts);
     card.hidden = false;
     ask({ type: "place", id: n.id });
     draw();
@@ -651,7 +668,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       const b = button(badge(n), () => { listing.hidden = true; const at = Math.max(k, 0.12); pick(n); glide({ x: n.x, y: n.y + card.offsetHeight / 2 / at }, at); });
       const name = document.createElement("span"), small = document.createElement("small"), much = document.createElement("i");
       name.textContent = n.bookmark && n.bookmark !== n.name ? `★ ${n.bookmark}` : n.bookmark ? `★ ${n.name}` : n.name;
-      small.textContent = n.bookmark && n.bookmark !== n.name ? n.name : view.zones[n.zone];
+      small.textContent = (n.bookmark && n.bookmark !== n.name ? n.name : view.zones[n.zone]) + (view.gateways?.some(g => g.from === n.id) ? " · route to another region" : "");
       much.textContent = n.id === view.current ? "here" : n.steps ? moves(n) : "";
       name.append(small);
       b.append(name, much);

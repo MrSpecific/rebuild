@@ -158,6 +158,8 @@ export interface MapView {
   nodes: MapNode[];
   edges: MapEdge[];
   stubs: MapStub[];
+  /** Roads continuing onto another map sheet. Their coordinates must not be mixed. */
+  gateways?: { from: string; via: string; to: string; name: string; region: string; regionName: string; dir: Direction; hours?: number; step?: Direction }[];
   water: Water[];
   /** The sea, bays and lakes. */
   bodies: WaterBody[];
@@ -333,6 +335,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
   // ---- Ways between them, and ways not taken
   const edges: MapEdge[] = [];
   const stubs: MapStub[] = [];
+  const gateways: NonNullable<MapView["gateways"]> = [];
   const ways = new Set<string>();
   const stubTo: string[] = [];
   for (const [id, k] of known) {
@@ -341,8 +344,19 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
       const to = get(x.to);
       if (!to) continue;
       const next = placeFor(to), j = spot.get(next.id);
-      if (next.id === id || regionAt(next) !== shown) continue;
+      if (next.id === id) continue;
       if (x.hidden && !found.has(`${r}:${x.dir}`) && !(known.get(next.id)?.how === "been" && k.how === "been")) continue; // don't give away secret ways
+      if (regionAt(next) !== shown) {
+        if (k.how !== "been") continue;
+        const key = `${r}:${x.dir}:${x.to}`;
+        if (ways.has(key)) continue;
+        ways.add(key);
+        const region = regionAt(next);
+        if (!regions.includes(region)) regions.push(region);
+        gateways.push({ from: id, via: r, to: x.to, name: next.name, region, regionName: nameOf(region), dir: x.dir,
+          ...(x.overland ? { hours: x.overland.hours } : {}), ...(r === here && shown === homeRegion ? { step: x.dir } : {}) });
+        continue;
+      }
       const i = spot.get(id)!;
       const key = [id, next.id].sort().join("|");
       if (ways.has(key)) continue;
@@ -362,7 +376,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
 
   // ---- How to get to each from here, over ways they know
   const view: MapView = {
-    region: shown, regionName: nameOf(shown), zones: zoneNames, surveyed: sheet.surveyed, nodes, edges, stubs,
+    region: shown, regionName: nameOf(shown), zones: zoneNames, surveyed: sheet.surveyed, nodes, edges, stubs, gateways,
     water: sheet.surveyed ? (WATERS[shown] ?? []).map((r) => ({
       name: r.name,
       line: r.line.map(([lat, lon, wide]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y), wide]; }),

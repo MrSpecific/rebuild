@@ -128,7 +128,9 @@ describe("a player's map", () => {
     const heart = allAreas().filter((a) => ZONES.find((z) => z.id === a.zone)?.region === "heartland");
     const v = mapView(world, who({ visited: heart.map((a) => a.id) }), "camp_square");
     expect(new Set(v.nodes.map((n) => `${n.x},${n.y}`)).size).toBe(v.nodes.length);
-    expect(v.nodes).toHaveLength(knownPlaces(world, who({ visited: heart.map((a) => a.id) }), "camp_square").size);
+    const known = [...knownPlaces(world, who({ visited: heart.map((a) => a.id) }), "camp_square").values()];
+    expect(v.nodes).toHaveLength(known.filter(k => ZONES.find(z => z.id === k.place.zone)?.region === "heartland").length);
+    expect(v.gateways).toContainEqual(expect.objectContaining({ to: "or_the_dalles", region: "pacific_northwest" }));
   });
 
   it("stays quick and small for someone who has been everywhere", () => {

@@ -63,7 +63,7 @@ export const ANNEX_PEOPLE: Soul[] = [
   {
     id: "who_dev_okafor", at: "school_repair", where: "in the school annex repair room", name: "Dev Okafor", words: ["dev", "repairer", "mechanic"],
     desc: "Dev has drawn a chalk circle around the parts of a handcart. His sleeves are rolled to different heights, and a pencil is tucked through a buttonhole.",
-    stats: [18, 13, 12, 13, 15], services: ["repair", "recharge"], carries: ["screwdriver", "fasteners"],
+    stats: [18, 13, 12, 13, 15], services: ["repair", "recharge"], carries: ["screwdriver_set", "fasteners"],
     persona: { version: 1, speech: "terse", likes: ["repairing", "maps"], dislikes: ["borrowing"], values: ["honesty"], history: ["first_repair"] },
     idle: ["counts small parts into a tray", "tests the handcart wheel for play", "holds a washer up to a bolt, then puts it back"],
     day: [[7, 12, "checking yesterday's repairs"], [12, 18, "working through the parts on the bench"], [18, 23, "labeling the jobs left for tomorrow"], [23, 7, "cleaning tools by a small lamp"]],
@@ -85,7 +85,7 @@ export const ANNEX_PEOPLE: Soul[] = [
       id: "annex_cart_fittings", title: "The Cart's Last Fittings", ask: "What's holding up the cart?",
       pitch: `"Fasteners. Two packets should give me enough matching ones. Bring them here; I'll sort them."`, status: `"Still need two packets of fasteners. No rush. The cart isn't going anywhere."`, ready: `"Right size. Good. I can finish this now."`, handIn: "Here are the two packets of fasteners.",
       offer: `"Two packets. If you find three different kinds, bring the closest pair."`, complete: "Dev lays out matching fittings beside the wheel and hands you the supplies he set aside.",
-      objectives: [{ type: "collect", template: "fasteners", count: 2, label: "Bring Dev two packets of fasteners" }], rewards: { xp: 35, items: ["wire", "lubricant"] },
+      objectives: [{ type: "collect", template: "fasteners", count: 2, label: "Bring Dev two packets of fasteners" }], rewards: { xp: 35, items: ["wire", "oil_can"] },
     },
   },
   {

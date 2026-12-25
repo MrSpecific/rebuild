@@ -257,6 +257,16 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const hubs = zones.map((z) => z.hub).filter((h) => byId.has(h));
   const reachable = reach(hubs, () => true);
   for (const a of areas) if (!reachable.has(a.id)) issues.push(`${a.id}: can't be reached from any region hub`);
+  // Starting from every hub at once hides isolated regions. Check both directions from one root.
+  if (hubs.length) {
+    const root = hubs[0]!;
+    const outward = reach([root], () => true), homeward = reach([root], () => true, true);
+    for (const z of zones) {
+      if (!byId.has(z.hub)) continue;
+      if (!outward.has(z.hub)) issues.push(`zone ${z.id}: hub ${z.hub} can't be reached from hub ${root}`);
+      if (!homeward.has(z.hub)) issues.push(`zone ${z.id}: hub ${z.hub} has no route back to hub ${root}`);
+    }
+  }
   // No traps: from every area, some hub can be reached using free exits only.
   const canGetHome = reach(hubs, freeExit, true);
   for (const a of areas) if (!canGetHome.has(a.id)) issues.push(`${a.id}: a player here could be stuck (no free way back to a hub)`);
