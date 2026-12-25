@@ -147,6 +147,9 @@ describe("repeat actions and stable combat targets", () => {
     friend.stats!.hp = friend.stats!.maxHp = 1000;
     expect(actionView(s, a, NOW).targets[0]).toMatchObject({ id: friend.id, friendly: true, hostile: false });
     run(`attack #${friend.id}`);
+    // His counterattack knocks the player down; recovery takes precedence over the drawer.
+    expect(actionView(s, a, NOW).recovery).toEqual([{ label: "Get up", cmd: "stand" }]);
+    run("stand");
     expect(actionView(s, a, NOW)).toMatchObject({ selected: friend.id, targets: [{ id: friend.id, friendly: false, hostile: true }] });
   });
 

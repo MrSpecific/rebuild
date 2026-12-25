@@ -11,6 +11,18 @@ function setup(v = view()) {
 const repeat = (line = "attack #a", target: string | undefined = "a") => ({ line, label: line, combat: !!target, available: true, target });
 
 describe("mobile action controls", () => {
+  it("closes combat controls during recovery and restores them on the next awake update", () => {
+    const c = setup(view({ selected: "a", repeat: repeat() }));
+    expect(c.combatVisible()).toBe(true);
+    c.update(view({ canAct: false, targets: [], recent: [], recovery: [{ label: "Wake up", cmd: "wake" }] }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(false);
+    expect(c.recent).toEqual([]);
+    expect(c.attack(1000)).toBeUndefined();
+    c.update(view({ selected: "a", repeat: repeat() }), 0, "", 1000);
+    expect(c.recovery).toBeUndefined();
+    expect(c.combatVisible()).toBe(true);
+    expect(c.attack(1000)?.line).toBe("attack #a");
+  });
   it("replaces Recent with the server's applicable actions even when the last command is unchanged", () => {
     const observe = { line: "observe", label: "observe", combat: false, available: true };
     const pickup = { ...observe, line: "take beans", label: "take beans" };
