@@ -465,6 +465,20 @@ export interface FieldTrap {
   armed?: boolean;
 }
 
+/** Stable catalog IDs, saved on the individual rather than rerolled for each conversation. */
+export interface NpcPersona {
+  version: 1;
+  likes: string[];
+  dislikes: string[];
+  values: string[];
+  history: string[];
+}
+
+export interface PersonalThread {
+  node: "start" | "detail" | "difference" | "closed" | "repaired" | "shared" | "done";
+  lastReply?: string;
+}
+
 export interface NpcBrain {
   /** aggressive: attacks players on sight. defensive: fights back. passive: flees. */
   temper: "aggressive" | "defensive" | "passive";
@@ -474,6 +488,7 @@ export interface NpcBrain {
   spawnedBy?: string;
   /** Human roles: raider, trader, survivor. Animals: prey, predator, livestock. */
   role?: "raider" | "trader" | "survivor" | "guard" | "prey" | "predator" | "livestock";
+  persona?: NpcPersona;
   /** Prey bolts instead of fighting when hurt (it escapes; the population is unchanged). */
   skittish?: boolean;
   /** Lines said by 'talk' when there is no quest to offer. */
@@ -596,6 +611,8 @@ export interface Relationship {
   name: string;
   kind: "player" | "npc";
   opinion: number;
+  /** Branch progress is per NPC/player pair. Earned goodwill is capped and never resets on replay. */
+  personalTalk?: { earned: number; threads: Record<string, PersonalThread> };
   lastSeenAt: number;
   lastAttackedAt?: number;
   /** They were already hostile when the other first struck: self-defence, not violence. */
