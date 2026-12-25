@@ -6,7 +6,7 @@ type Weighted = Pick<Entity, "kind" | "item" | "fixed" | "food" | "medicine" | "
 
 /** Also used on saved items, including partly used packages. Never compounds on reload. */
 export function rebalanceItemWeight(e: Weighted): boolean {
-  if (e.kind !== "item" || !e.item || e.item.weightVersion === ITEM_WEIGHT_VERSION) return false;
+  if (e.kind !== "item" || !e.item || (e.item.weightVersion ?? 0) >= ITEM_WEIGHT_VERSION) return false;
   const tags = (e.attrs?.tags as string[] | undefined) ?? [];
   const medical = !!e.medicine || !!e.attrs?.heals || tags.some(t => /^(medical|antidote|purify)(:|$)/.test(t));
   const small = e.item.weight <= 0.3 && tags.some(t => /^(material|seed)(:|$)/.test(t));

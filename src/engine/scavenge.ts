@@ -1,3 +1,4 @@
+import { PROTECTIVE_GEAR, OUTFIT_CLOTHING, OUTFIT_WEAPONS, OUTFIT_AMMO, OUTFIT_TOOLS } from "./outfitting-catalog";
 import { REEDBANK_INGREDIENTS, REEDBANK_MEALS } from "./reedbank-catalog";
 import { ORCHARD_FRUIT, ORCHARD_PRESERVES } from "./orchard-catalog";
 import { CRAFTED_MEDICINES } from "./apothecary-catalog";
@@ -63,6 +64,17 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   knowledge: { easy: ["paper", "charcoal"], medium: ["marker"], hard: ["spray_paint"] },
   curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches", "firecrackers"], hard: ["harmonica", "lighter"] },
 };
+
+FIND_TABLES.armor!.medium.push("knee_pads", "elbow_pads", "padded_knee_wraps");
+FIND_TABLES.armor!.hard.push(...Object.keys(PROTECTIVE_GEAR));
+FIND_TABLES.weapons!.hard.push(...Object.keys(OUTFIT_WEAPONS), "kevlar_vest", "combat_helmet", "riot_shield");
+FIND_TABLES.weapons!.medium.push(...Object.keys(OUTFIT_AMMO), "patrol_baton");
+FIND_TABLES.clothing!.medium.push(...Object.keys(OUTFIT_CLOTHING));
+FIND_TABLES.tools!.medium.push(...Object.keys(OUTFIT_TOOLS));
+FIND_TABLES.supplies!.medium.push("gauze_roll", "knee_pads", "rain_poncho");
+FIND_TABLES.medical!.medium.push("gauze_roll", "field_dressing");
+FIND_TABLES.food!.easy.push("oat_bar", "dried_apricots", "sesame_crackers");
+FIND_TABLES.food!.medium.push("canned_mackerel");
 
 FIND_TABLES.wild!.medium.push("dawnleaf", "duskroot", "silvermoss");
 FIND_TABLES.curios!.hard.push(...INSTRUMENT_STOCK);

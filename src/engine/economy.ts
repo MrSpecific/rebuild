@@ -1,3 +1,4 @@
+import { OUTFITTING_STOCK, OUTFITTING_STARTER_STOCK, OUTFITTING_SPECIALIST_STOCK } from "./outfitting-catalog";
 import { REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
 import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
 /**
@@ -51,6 +52,7 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
 
 /** What the trader where new players land carries: food, drink, clothes and tools for a first week. */
 export const STARTER_STOCK = [
+  ...OUTFITTING_STARTER_STOCK,
   ...PANTRY_FOODS, "water_bottle", "grain", "cola", "root_beer", "ground_coffee", "herbal_tea", "lager",
   "bandage", "aspirin", "knife", "ammo_9mm", "whetstone",
   "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
@@ -146,6 +148,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (reedbank && !attrs.reedbankStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...reedbank])];
     attrs.reedbankStockV1 = true;
+    s.touch(trader);
+  }
+  const outfitting = trader.template === "scavenger" ? (s.area.starter ? OUTFITTING_STARTER_STOCK : OUTFITTING_STOCK)
+    : OUTFITTING_SPECIALIST_STOCK[trader.template ?? ""];
+  if (outfitting && !attrs.outfittingStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...outfitting])];
+    attrs.outfittingStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

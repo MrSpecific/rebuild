@@ -1,3 +1,4 @@
+import { rebalanceItemWeight } from "../engine/item-weights";
 // One Durable Object per area. It keeps the area's entities and event log in
 // SQLite, holds the WebSockets of players standing here (hibernation-friendly),
 // runs the engine on each command, and talks to neighbouring areas and the
@@ -109,7 +110,8 @@ export class AreaDO extends DurableObject<Env> {
     s.neighbourSafe = Object.fromEntries(def.exits.map((x) => [x.to, !!getArea(x.to)?.safe]));
     for (const r of this.sql.exec<{ data: string }>("SELECT data FROM entities")) {
       const e = JSON.parse(r.data) as Entity;
-      s.add(e);
+      s.entities.set(e.id, e);
+      if (rebalanceItemWeight(e)) s.touch(e);
     }
     const meta = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'state'").toArray()[0]?.value;
     s.loadMeta(meta ? JSON.parse(meta) : undefined);
