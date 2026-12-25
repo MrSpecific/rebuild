@@ -30,7 +30,7 @@ export class ClaudeGameMaster implements GameMaster {
   }
 
   private params(req: GmRequest, plain: boolean): Anthropic.MessageCreateParamsNonStreaming {
-    const rules = gmSystemPrompt(this.cfg.createTemplates, this.cfg.spawnTemplates, this.cfg.statuses);
+    const rules = gmSystemPrompt(this.cfg.createTemplates, this.cfg.spawnTemplates, this.cfg.statuses, this.cfg);
     return {
       model: this.cfg.model,
       max_tokens: this.cfg.maxTokens,

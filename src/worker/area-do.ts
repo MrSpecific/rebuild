@@ -9,16 +9,16 @@ import { applyCharacterNames, nameDirectory, updateEntityNames, updateNameFlags,
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
-import { advance, arrive, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
+import { advance, arrive, gmTurn, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
 import { headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
 import { guideHint, takeGuide } from "../engine/guide";
-import { overhear, setGazetteer, toldFromAfar } from "../engine/hearsay";
+import { setGazetteer, toldFromAfar } from "../engine/hearsay";
 import { personal } from "../engine/naming";
-import { NullGameMaster, gmContext, applyGmEffects, type GameMaster } from "../engine/gm";
+import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
 import { creditStory, dressed } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
@@ -577,8 +577,7 @@ export class AreaDO extends DurableObject<Env> {
     // The world may have moved on while the model thought: check everything against the state now.
     const me = s.playerByName(player);
     if (!me) return;
-    const { out, applied, refused } = applyGmEffects(s, me, text, res.effects, gameNow(s.config), { quiet: beat });
-    overhear(s, out);
+    const { out, applied, refused } = gmTurn(s, me, text, res.effects, { now: gameNow(s.config), realNow: Date.now() }, beat);
     if (refused.length) console.warn("gm effects refused", JSON.stringify(refused));
     this.sql.exec(
       "INSERT INTO gm_log (at, player, request, response, applied, usd) VALUES (?, ?, ?, ?, ?, ?)",

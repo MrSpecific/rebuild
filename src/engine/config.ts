@@ -526,6 +526,36 @@ export interface GameConfig {
     aidHours: number;
     /** Statuses the GM may put on the actor or an NPC. */
     statuses: string[];
+    /** Statuses the GM may end early, for a roll or something used up. */
+    relieves: string[];
+    /** Ordinary commands the GM may carry out for the actor, and how many per answer. */
+    commands: string[];
+    maxCommands: number;
+    /** The roll it takes to get past a barred way, and past a guard. */
+    passDc: number;
+    passGuardDc: number;
+    /** The roll that counts as really persuading someone, and dollars that do as well. */
+    persuadeDc: number;
+    bribe: number;
+    /** Dollars' worth an NPC hands over: to a friend, to anyone they've nothing against, and on top when persuaded. Game hours between gifts. */
+    giveFriend: number;
+    giveStranger: number;
+    givePersuaded: number;
+    giveHours: number;
+    /** Game hours someone called off leaves the actor alone. */
+    truceHours: number;
+    /** Most hp mended, most energy, hunger or thirst moved, how bad a need this can make, and game hours between easings. */
+    maxHeal: number;
+    maxVitals: number;
+    worstNeed: number;
+    easeHours: number;
+    /** Things with a use the GM may put up, by how many things must be used up on the spot (or it takes an effort), and how many a place holds. */
+    structures: Record<string, number>;
+    maxStructures: number;
+    findEnergy: number;
+    noiseMinutes: number;
+    maxStanding: number;
+    standingHours: number;
     /** World moments: when someone arrives somewhere empty this many game hours, this chance of a GM scene. */
     beatEmptyHours: number;
     beatChance: number;
@@ -750,6 +780,29 @@ export const DEFAULT_CONFIG: GameConfig = {
     effortRestMinutes: 20,
     aidHours: 2,
     statuses: ["off_balance", "knocked_down", "sick", "smoke", "burned", "soothed", "heartened", "encouraged", "lucky", "unlucky"],
+    relieves: ["off_balance", "knocked_down", "poisoned", "sick", "smoke", "burned", "stiff", "jitters", "drowsy", "tipsy", "dry_mouth", "exposed"],
+    commands: ("take get drop put wield wear remove eat drink use open close light douse burn search find chop tie untie free bandage revive cook brew craft build repair sharpen clean "
+      + "reinforce break set disarm fish hunt skin drag throw read pull push turn pry unlock hide attack subdue shoot threaten calm persuade distract steal rest wake").split(" "),
+    maxCommands: 3,
+    passDc: 13,
+    passGuardDc: 18,
+    persuadeDc: 13,
+    bribe: 5,
+    giveFriend: 20,
+    giveStranger: 5,
+    givePersuaded: 10,
+    giveHours: 12,
+    truceHours: 6,
+    maxHeal: 3,
+    maxVitals: 15,
+    worstNeed: 90,
+    easeHours: 3,
+    structures: { lean_to: 2, snare: 1, caltrops: 1, noise_trap: 1, rain_barrel: 2, planter: 2, crate: 2, workbench: 3 },
+    maxStructures: 6,
+    findEnergy: 5,
+    noiseMinutes: 4,
+    maxStanding: 4,
+    standingHours: 12,
     beatEmptyHours: 12,
     beatChance: 0.25,
   },

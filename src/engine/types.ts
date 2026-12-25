@@ -605,6 +605,8 @@ export interface Relationship {
   raised?: number[];
   /** Talked out of attacking until this game time, and when that was last tried. */
   truceUntil?: number;
+  /** When they last gave this person something out of goodwill (gm-acts.ts). */
+  gaveAt?: number;
   parleyAt?: number;
   /** Frightened into something (coercion.ts), and talked round when low: when. */
   leanedAt?: number;

@@ -1152,9 +1152,21 @@ schemas with more than 24 optional fields; `test/gm-schema.test.ts` holds the li
 | `narrate` | `to`: `actor` or `room`, `text` |
 | `set_condition` | `target`, `condition`: `bound` or `unconscious`, `value`, optional `minutes` |
 | `damage` | `target`, `amount` (capped) |
-| `move_item` | `item`, `to` (an entity or this area) |
+| `move_item` | `item`, `to` (an entity or this area), optional `qty` (part of a stack; money always needs one) |
 | `create_item` | `template` (from the content catalog), `to` |
-| `destroy_item` | `item` |
+| `destroy_item` | `item`, optional `qty` |
+| `do` | `command`: one ordinary command, run for the actor under all its own rules (see below) |
+| `pass_way` | `dir`: past a barricade, a flood, a guard or a missing tool, once, for a roll of `gm.passDc` (13; guards `passGuardDc`, 18). Never a base's door or a way the story or a puzzle keeps shut |
+| `npc_give` | `npc`, `item`, optional `qty`: worth up to `gm.giveStranger`, `giveFriend`, more when persuaded or given something in the same answer; not what they wear or sell; every `gm.giveHours` |
+| `npc_stance` | `npc`, `attack` or `stand_down`, `target`: NPC against NPC takes a roll of `gm.persuadeDc`; calling off an attacker takes that or a bribe, and lasts `gm.truceHours` |
+| `find` | `what`: something the place's own search pools still hold, inside a roll's success, better for harder rolls |
+| `put_up` | `template` (from `gm.structures`, with how many things it uses up), `name`, `desc`: a working shelter, trap, crate or bench. Nothing comes back out of it when it's taken apart |
+| `vitals` | `target`, `hp`, `energy`, `hunger`, `thirst`: small, and relief only every `gm.easeHours` |
+| `relieve` | `target`, `status` (from `gm.relieves`), for a roll or something used up |
+| `modify_item`, `invent_item` | gear changed or made in ways no recipe covers (`gear-mods.ts`, `freecraft.ts`) |
+| `noise` | `kind`: heard next door, like any other |
+| `standing` | `faction` (present here), `delta` up to `gm.maxStanding`, every `gm.standingHours` |
+| `journal` | `text`: a line in the actor's journal |
 | `set_attr` | `target`, `key`, `value`, optional `seen` (what others notice when they look). A note the GM reads back later; an empty value clears it, six per entity |
 | `change_place` | `key`, `text` (one sentence everyone reads here), optional `scenery`, `days` (up to `gm.maxChangeDays`). Same key replaces, empty text undoes; `gm.maxPlaceChanges` per place |
 | `block_way` | `dir`, `what`: a weak barricade (`gm.blockHp`) with nothing to salvage |
@@ -1168,6 +1180,17 @@ schemas with more than 24 optional fields; `test/gm-schema.test.ts` holds the li
 | `roll` | `ability`, optional `skill`, `dc`, `success` and `failure` lists of the effects above |
 | `schedule` | `hours` (0.25 to 48), `note`, `effects`, optional `only_if` and `aftermath` |
 | `advance_plot` | `plot`, `to` (a stage that exists) |
+
+`do` (`carryOut` in `src/engine/gm-acts.ts`) is how the GM uses the rest of the game. `gmTurn` in
+`engine.ts` hands it a way to run a line as the actor, so the command's own checks, dice, costs and
+messages apply. Only the verbs in `gm.commands` and ways out are allowed: no talking, paying, trading,
+fast travel, groups or admin, nothing that names another player unless it helps them, and
+`gm.maxCommands` (3) an answer. It can't lead back to the GM. When a command doesn't come off, the
+rest of the answer is dropped, since it told of something that didn't happen. Later consequences
+(`schedule`) can't use it. What an answer does also goes through the same after-steps as a command, so
+bystanders, quests and the marks a fight leaves all see it.
+
+`context.area.ways` lists only ways the actor knows of, with what's in the way: "north (barricaded)".
 
 `spawn_npc` is capped at `gm.maxSpawns` (2) per answer and `gm.maxSpawnedHere`
 (4) living GM arrivals per area; arrivals carry `attrs.gm_spawned`.

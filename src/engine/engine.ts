@@ -8,7 +8,7 @@ import { CURRENCIES } from "./currencies";
 import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
 import { followUp, forgetPromises } from "./deals";
-import { catchUp } from "./gm";
+import { applyGmEffects, catchUp, type GmApplied, type GmEffect } from "./gm";
 import { reckon } from "./captives";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
@@ -192,6 +192,14 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out, ctx.realNow);
+}
+
+/** The game master has answered: carry out what it decided, with the actor's own commands to hand. */
+export function gmTurn(state: AreaState, me: Entity, request: string, effects: GmEffect[], ctx: Ctx, quiet = false): GmApplied {
+  const run = (line: string) => runCommand(state, me, line, { now: ctx.now, realNow: ctx.realNow });
+  const r = applyGmEffects(state, me, request, effects, ctx.now, { quiet, run });
+  r.out = postprocess(state, r.out, ctx.realNow);
+  return r;
 }
 
 /** A move queued during recovery comes due. Dropped quietly if the fight has moved on without it. */

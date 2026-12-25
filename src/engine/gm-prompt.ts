@@ -6,12 +6,14 @@ import type { GameConfig } from "./config";
 import { ABILITIES, SKILLS, type GmEffect, type GmRequest, type GmUsage } from "./gm";
 import { GUARDS } from "./lasting";
 import { GOALS } from "./minds";
+import { INVENT_TAGS } from "./freecraft";
+import { NOISES } from "./gm-acts";
 
 /**
  * The fixed system prompt. Keep it byte-for-byte stable: it's the cached
  * prefix, and any change (even a timestamp) makes every call pay full price.
  */
-export function gmSystemPrompt(createTemplates: string[], spawnTemplates: string[] = [], statuses: string[] = []): string {
+export function gmSystemPrompt(createTemplates: string[], spawnTemplates: string[] = [], statuses: string[] = [], more: Partial<Pick<GameConfig["gm"], "commands" | "relieves" | "structures" | "passDc" | "passGuardDc" | "persuadeDc">> = {}): string {
   return `You are the game master of Rebuild, a text-based multiplayer survival game set in the near future, a few years after a collapse. People scavenge ruined cities (it starts in Portland, Oregon), trade, cook, build and band together; raiders and wild animals make it dangerous. The tone is grounded and a little warm, like an old-school tabletop adventure: generous to players who try clever things, never cruel, never silly.
 
 The game's rules engine already handles moving, looking, talking, taking and dropping, eating, crafting, fighting, trading and so on. You are only asked when a player types something the engine doesn't understand. Decide what happens, in the fiction, and answer with effects the engine will check and apply.
@@ -24,8 +26,16 @@ How to decide
 - actor_is says whether the actor is inside, under cover or outside, and light says what they can see by. Keep to both: no rain on someone indoors, no sky from a cellar, and in pitch dark they hear, smell and touch things but don't see them.
 - Keep consequences proportionate. Failure can sting (a few points of damage, a dropped item, an annoyed NPC) but never kills.
 - Only use ids that appear in the context. "actor" means the player who acted. For item destinations, "actor", "area" (the ground here) or an NPC id here.
-- You can't change other players, money, weapons or quests. New items may only come from these templates: ${createTemplates.join(", ")}.
+- You can't change other players or quests, or make money or weapons. New items may only come from these templates: ${createTemplates.join(", ")}.
 - NPC goals you can set: ${GOALS.join(", ")}. NPC mood changes are between -30 and 30 and need a short reason.
+- "do" runs an ordinary command for the actor, with all the game's own rules, dice and messages. When any part of what they're trying is something a command covers, use it instead of narrating it: "wedge the door and hide under the desk" is a roll, then do "hide". One command each, up to three in an answer, in the order they'd happen: ${(more.commands ?? []).join(", ")}, or a way out (north, sneak east, climb up). Write it as a player would type it: verb, then the thing by its plain name ("take rope", "use pipe on boxcar", "tie raider to post", "throw bottle at dog", "build barricade north", "craft bandage"). The game tells them how it went, so narrate only a lead-in before it and never its result. If a command doesn't come off, everything after it is dropped. Going somewhere comes last.
+- pass_way gets the actor through a way in area.ways that is marked barricaded, flooded, guarded, or as needing a tool or more people, this once. Only as the success of a roll of ${more.passDc ?? 13} or more (${more.passGuardDc ?? 18} past guards), and last. A way with nothing in it only needs do.
+- Things get used up and change hands: destroy_item with qty for part of a stack (0 is all of it), move_item to an NPC for a gift, a bribe or a swap. Money always needs a qty. When an NPC would part with something they hold, npc_give: small things for a stranger, better for a friend, more when it's a trade or a roll of ${more.persuadeDc ?? 13} persuaded them.
+- npc_stance "attack" sets an NPC on the actor (target empty) or on another NPC, "stand_down" calls them off. Turning people on each other, or calling off someone already fighting, takes the success of a roll of ${more.persuadeDc ?? 13} or more; a bribe also calls them off.
+- find is for a good idea about where something might be (behind the panel, in the lining, under the seats): inside a roll's success, it gives something this place really has left, better for harder rolls. "what" is a kind of thing (food, water, medicine, wood, metal) or empty. The game says what it was, so don't name it.
+- put_up makes something with a use that stays here: ${Object.entries(more.structures ?? {}).map(([k, n]) => `${k} (${n})`).join(", ")}. First use up at least that many things with destroy_item in the same answer, or make it an effort's finishing effect. Name and describe it as what they really made. caltrops trips the next attacker and noise_trap startles them, so either can be any snare, tripwire or alarm set for people.
+- vitals nudges how someone feels: hp up to 3, energy, hunger and thirst up to 15 either way (hunger and thirst are bad, so minus is relief). Only for something that really would. relieve ends one of: ${(more.relieves ?? []).join(", ")}; it takes a roll's success or something used up.
+- noise carries to the places next door, where people and animals act on it. standing moves what one of area.factions thinks of the actor, up to 4 either way, for something its people saw. journal writes a line in the actor's own journal: something worked out or learned that they'd want to keep.
 - When the actor and an NPC agree something, record it with "deal": a promise (the actor will bring an item; text like "bring me 2 firewood", item is an item template id, qty, hours until due), a debt (the actor owes an item or money, e.g. dollars or scrap), or a favour (the NPC owes the actor; text says what the actor did, e.g. "pulled me out of the river"). The engine tracks it, reminds, thanks or holds a grudge. An NPC's deals_with_actor shows what is already open.
 - actor.known_for lists what people say about the actor; NPCs who would have heard react the way people do: a look, a changed tone, a passing remark. They never recite it back ("I heard you killed a raider"), and what has travelled far has got vague on the way.
 - set_attr stores a short note on an NPC, item or the actor (a disguise, a wound, a grudge, a promise made). You will see it as "notes" in later context, so use it for anything you should remember. "seen" is what others notice when they look ("a strip of red cloth tied round one arm"), or empty if it doesn't show. Clear one with an empty value.
@@ -43,6 +53,8 @@ How to decide
 
 Crafting
 - A "(crafting)" request means the actor just made something by hand. Answer with one tune_item for that item id: a short name (two to four words, may be a proper name like "Grandma's Quilt"), a one or two sentence description true to what they described and the materials, and optionally stat steps (-1, 0 or 1 each). Trade-offs read well: heavier but warmer, harder-hitting but clumsier. The engine allows only a small net improvement and clamps the rest. You may add one short narrate to the actor. Never mention numbers.
+
+- When the actor wants to change something they have (strap spikes to a bat, line a coat, fix a torch to a helmet), use modify_item: the item's id, the ids in "uses" of everything that goes into it, the same steps, and a new name and description if it has become something else. When they want to make something no recipe covers, use invent_item: what it is, the ids that go into it, what it can be used for in "tags" (${INVENT_TAGS.join(", ")}; or none), and steps. The engine uses the things up, so don't also destroy_item them. If it could go wrong, put it in a roll. Only things that would really work, made of what they really have; if it needs something they lack, say what.
 
 Left bound
 - A "(left bound)" request means someone has just been tied up. The engine already handles hunger and thirst: a captive nobody feeds or frees dies within a few days. Usually nothing else should come of it, so answer with a single set_attr note on them (what they are thinking, or who might miss them). When the fiction calls for it (they have friends nearby, the knot was hasty, the place is busy), add one schedule with only_if bound: they work loose and leave, or are found and freed, perhaps with an npc_opinion. Don't narrate anything now.
@@ -92,14 +104,31 @@ function obj(type: string, props: Record<string, unknown>, blank: string[] = [])
 const DIRECTIONS = ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest", "up", "down", "in", "out"];
 const oneOf = (values: readonly string[]) => ({ type: "string", enum: values });
 
+const STRS = { type: "array", items: STR } as const;
+const STEPS = {
+  type: "object", properties: { damage: NUM, accuracy: NUM, soak: NUM, warmth: NUM, capacity: NUM, weight: NUM },
+  required: ["damage", "accuracy", "soak", "warmth", "capacity", "weight"], additionalProperties: false,
+};
+
 const SIMPLE = [
   obj("narrate", { to: oneOf(["actor", "room"]), text: STR }),
+  obj("do", { command: STR }),
+  obj("pass_way", { dir: oneOf(DIRECTIONS) }),
+  obj("vitals", { target: STR, hp: NUM, energy: NUM, hunger: NUM, thirst: NUM, why: STR }, ["hp", "energy", "hunger", "thirst"]),
+  obj("relieve", { target: STR, status: STR }),
+  obj("npc_give", { npc: STR, item: STR, qty: NUM }, ["qty"]),
+  obj("npc_stance", { npc: STR, stance: oneOf(["attack", "stand_down"]), target: STR, why: STR }, ["target", "why"]),
+  obj("put_up", { template: STR, name: STR, desc: STR }),
+  obj("find", { what: STR }, ["what"]),
+  obj("noise", { kind: oneOf(NOISES) }),
+  obj("standing", { faction: STR, delta: NUM, why: STR }),
+  obj("journal", { text: STR }),
   obj("set_condition", { target: STR, condition: oneOf(["bound", "unconscious"]), value: BOOL, minutes: NUM }, ["minutes"]),
   obj("status", { target: STR, status: STR }),
   obj("damage", { target: STR, amount: NUM, why: STR }, ["why"]),
-  obj("move_item", { item: STR, to: STR }),
+  obj("move_item", { item: STR, to: STR, qty: NUM }, ["qty"]),
   obj("create_item", { template: STR, to: STR }),
-  obj("destroy_item", { item: STR }),
+  obj("destroy_item", { item: STR, qty: NUM }, ["qty"]),
   obj("set_attr", { target: STR, key: STR, value: STR, seen: STR }, ["seen"]),
   obj("change_place", { key: STR, text: STR, scenery: STR, days: NUM }, ["scenery", "days"]),
   obj("block_way", { dir: oneOf(DIRECTIONS), what: STR }),
@@ -113,11 +142,10 @@ const SIMPLE = [
   obj("build", { op: oneOf(["place", "room"]), dir: oneOf(DIRECTIONS), kind: oneOf([...BUILD_KINDS, "none"]), name: STR, desc: STR }, ["kind"]),
   obj("tune_item", {
     item: STR, name: STR, desc: STR,
-    steps: {
-      type: "object", properties: { damage: NUM, accuracy: NUM, soak: NUM, warmth: NUM, capacity: NUM, weight: NUM },
-      required: ["damage", "accuracy", "soak", "warmth", "capacity", "weight"], additionalProperties: false,
-    },
+    steps: STEPS,
   }),
+  obj("modify_item", { item: STR, name: STR, desc: STR, uses: STRS, steps: STEPS }, ["name", "desc"]),
+  obj("invent_item", { name: STR, desc: STR, uses: STRS, tags: { type: "array", items: oneOf(INVENT_TAGS) }, steps: STEPS }),
   obj("deal", { npc: STR, kind: oneOf(["promise", "debt", "favour"]), text: STR, item: STR, qty: NUM, hours: NUM }, ["item", "qty", "hours"]),
 ];
 
@@ -155,6 +183,7 @@ function shapeOf(x: Shape): string {
   if (x.const !== undefined) return JSON.stringify(x.const);
   if (x.enum) return x.enum.map((v) => JSON.stringify(v)).join("|");
   if (x.properties) return `{${Object.entries(x.properties).map(([k, v]) => `${JSON.stringify(k)}:${shapeOf(v)}`).join(",")}}`;
+  if (x.type === "array" && x.items && !x.items.$ref && !x.items.anyOf) return `[${shapeOf(x.items)}]`;
   if (x.type === "array") return `[${x.items?.anyOf ? "effects, but not roll" : "simple effects"}]`;
   return x.type ?? "";
 }

@@ -18,7 +18,8 @@ import { CHARACTERS } from "./characters";
 import { characterFor, logTalk, type DialogState } from "./dialog";
 import { voiceOf } from "./voices";
 import { dealsForGm, makeDeal } from "./deals";
-import { tuneItem } from "./freecraft";
+import { inventItem, tuneItem } from "./freecraft";
+import { modifyItem } from "./gear-mods";
 import { HOUR, MINUTE } from "./config";
 import { mod } from "./rng";
 import { practice, skillBonus } from "./progression";
@@ -34,6 +35,8 @@ import { regard } from "./relationships";
 import { recordDeed } from "./reputation";
 import { retell } from "./word";
 import { addStatus } from "./statuses";
+import { carryOut, find, gainStanding, hand, makeNoise, npcGive, npcStance, part, passWay, putUp, relieve, tally, vitals, waysFor, worth, writeDown, type GmAct, type RunLine } from "./gm-acts";
+import { currencyOfTemplate } from "./currencies";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
 export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing",
@@ -41,12 +44,13 @@ export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival"
 
 /** Effects that can stand alone or sit inside a roll's outcome. */
 export type GmSimpleEffect =
+  | GmAct
   | { type: "narrate"; to: "actor" | "room"; text: string }
   | { type: "set_condition"; target: string; condition: "bound" | "unconscious"; value: boolean; minutes?: number }
   | { type: "damage"; target: string; amount: number; why?: string }
-  | { type: "move_item"; item: string; to: string }
+  | { type: "move_item"; item: string; to: string; /** Part of a stack; all of it if left out. */ qty?: number }
   | { type: "create_item"; template: string; to: string }
-  | { type: "destroy_item"; item: string }
+  | { type: "destroy_item"; item: string; qty?: number }
   /** Free-form memory on an NPC, item or the actor. Keys always get a "gm_" prefix so they never touch engine state. */
   | { type: "set_attr"; target: string; key: string; value: string | number | boolean; /** What anyone notices when they look at it. */ seen?: string }
   /** Change how this place looks, for everyone, for some days. An empty text undoes an earlier change with that key. */
@@ -71,6 +75,10 @@ export type GmSimpleEffect =
   | { type: "deal"; npc: string; kind: "promise" | "debt" | "favour"; text: string; item?: string; qty?: number; hours?: number }
   /** Name, describe and nudge the stats of something the actor just crafted (freecraft.ts checks it). */
   | { type: "tune_item"; item: string; name: string; desc: string; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
+  /** Change something the actor has, using up other things (gear-mods.ts). */
+  | { type: "modify_item"; item: string; name?: string; desc?: string; uses?: string[]; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
+  /** Make something no recipe covers, out of the things named (freecraft.ts). */
+  | { type: "invent_item"; name: string; desc: string; uses: string[]; tags?: string[]; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
   /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
   | { type: "spawn_npc"; template: string; hostile?: boolean; note?: string }
   /** Add a place (beside this room) or a room (inside this place) to the world, for everyone. */
@@ -239,7 +247,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
     actor,
     text,
     context: {
-      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: state.area.exits.map((x) => x.dir), changes: changes.length ? changes : undefined,
+      area: { id: state.area.id, name: state.area.name, desc: state.area.desc, tags: state.area.tags ?? [], ways: waysFor(state, actor, now), changes: changes.length ? changes : undefined,
         scenery: state.area.scenery?.length ? state.area.scenery.slice(0, 15).map((x) => x.name) : undefined,
         efforts: effortsFor(state, actor, now),
         ...storyContext(state, actor, now),
@@ -376,7 +384,7 @@ function rollEffect(s: AreaState, actor: Entity, fx: GmRoll, now: number, out: O
  * Check every proposed effect against the rules and the config caps, apply the
  * valid ones, and drop the rest. Returns what happened, as an ordinary Out.
  */
-export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string; /** Nobody was here when it happened: no telling, only what it leaves. */ unseen?: boolean } = {}): GmApplied {
+export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string; /** Nobody was here when it happened: no telling, only what it leaves. */ unseen?: boolean; /** Runs a line as the actor. Without it, effects that need their commands are refused. */ run?: RunLine } = {}): GmApplied {
   const cfg = s.config.gm;
   effects = aftermathOnly(s, request, effects);
   let spawns = 0;
@@ -392,6 +400,7 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
   let told = "";
   let deeds = 0;
   let aids = 0;
+  const got = tally();
   /** The player whose doing it is, even when they are not here. */
   const author = actor ?? (opts.by ? ({ id: `p:${opts.by.toLowerCase()}`, name: opts.by, kind: "player" } as Entity) : undefined);
 
@@ -460,11 +469,14 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         const to = destination(s, actor, fx.to);
         if (!to) return "nowhere to put it";
         if ("in" in to && to.in === item.id) return "can't put a thing in itself";
-        if (item.loc.in) s.unequipIfNeeded(item.loc.in, item.id);
-        item.loc = to;
-        s.touch(item);
+        if (currencyOfTemplate(item.template) && !(Number(fx.qty) > 0)) return "say how much money";
+        if (Number(fx.qty) > (item.item?.qty ?? 1)) return "there isn't that much of it";
+        const from = holderChain(s, item).at(-1)?.id;
+        const moved = part(s, item, fx.qty), value = worth(moved);
+        hand(s, moved, to);
         const dest = to.in ? s.get(to.in)?.name ?? "someone" : "the ground";
-        out.event({ type: actor && to.in === actor.id ? "take" : "drop", at: now, actor: actor?.id, target: item.id, text: `${item.name} went to ${dest} (gm)` });
+        if (to.in && to.in !== actor?.id && from === actor?.id) got.paid[to.in] = (got.paid[to.in] ?? 0) + value;
+        out.event({ type: actor && to.in === actor.id ? "take" : "drop", at: now, actor: actor?.id, target: moved.id, text: `${moved.name} went to ${dest} (gm)` });
         return undefined;
       }
       case "create_item": {
@@ -482,8 +494,12 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         const [item, why] = itemProblem(s, actor, fx.item);
         if (!item) return why;
         if (s.contents(item.id).length) return "it has things inside";
-        if (item.loc.in) s.unequipIfNeeded(item.loc.in, item.id);
-        s.remove(item.id);
+        if (currencyOfTemplate(item.template) && !(Number(fx.qty) > 0)) return "say how much money";
+        if (Number(fx.qty) > (item.item?.qty ?? 1)) return "there isn't that much of it";
+        const used = part(s, item, fx.qty);
+        got.spent += used.item?.qty ?? 1;
+        if (used.loc.in) s.unequipIfNeeded(used.loc.in, used.id);
+        s.remove(used.id);
         out.event({ type: "despawn", at: now, actor: actor?.id, target: item.id, text: `${item.name} was used up or destroyed (gm)` });
         return undefined;
       }
@@ -559,11 +575,45 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
       case "npc_goal":
       case "npc_mood":
         return applyNpcEffect(s, fx, now);
+      case "do":
+        return actor ? carryOut(s, actor, cleanText(fx.command, 100), opts.quiet ? undefined : opts.run, got, out) : "nobody to do it";
+      case "pass_way":
+        return actor ? passWay(s, actor, fx.dir, now, opts.quiet ? undefined : opts.run, got, out) : "nobody to go";
+      case "vitals": {
+        const [e, why] = personProblem(s, actor, fx.target === "actor" && actor ? actor.id : fx.target);
+        return e ? vitals(s, e, fx, now, out) : why;
+      }
+      case "relieve": {
+        const [e, why] = personProblem(s, actor, fx.target === "actor" && actor ? actor.id : fx.target);
+        return e ? relieve(s, e, fx.status, got, out) : why;
+      }
+      case "npc_give":
+        return actor ? npcGive(s, actor, fx, now, got, out) : "nobody to give it to";
+      case "npc_stance":
+        return npcStance(s, actor, fx, now, got, out);
+      case "put_up":
+        return actor ? putUp(s, actor, { template: fx.template, name: cleanText(fx.name, 50), desc: cleanText(fx.desc, 240) }, now, got, out) : "nobody to build it";
+      case "find":
+        return actor ? find(s, actor, cleanText(fx.what, 40), now, got, out) : "nobody to find it";
+      case "noise":
+        return makeNoise(s, fx.kind, now, out);
+      case "standing":
+        return actor ? gainStanding(s, actor, fx, now, got, out) : "nobody to think of";
+      case "journal":
+        return actor ? writeDown(s, actor, cleanText(fx.text, 200), now, got) : "nobody to write it";
       case "advance_plot":
         return "plots move only through their own triggers";
       case "tune_item":
         if (!actor) return "tuning needs the actor";
         return tuneItem(s, actor, fx);
+      case "modify_item":
+      case "invent_item": {
+        if (!actor || opts.quiet) return "only while the actor is acting";
+        const uses = [...new Set((Array.isArray(fx.uses) ? fx.uses : []).filter((x) => typeof x === "string" && x))].slice(0, 8);
+        const about = { name: cleanText(fx.name, 60), desc: cleanText(fx.desc, 240), uses, steps: fx.steps };
+        return fx.type === "modify_item" ? modifyItem(s, actor, { ...about, item: fx.item }, now, out)
+          : inventItem(s, actor, { ...about, tags: Array.isArray(fx.tags) ? fx.tags.map(String).slice(0, 6) : undefined }, now, out);
+      }
       case "deal": {
         if (!actor) return "a deal needs the actor";
         const npc = s.get(fx.npc);
@@ -610,6 +660,8 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
       return;
     }
     count++;
+    // Something before this didn't come off, or they've left: what was to follow didn't happen.
+    if (got.stopped) return void refused.push({ type: fx?.type ?? "?", why: "an earlier step ended it" });
     let why: string | undefined;
     try {
       why = one(fx);
@@ -643,11 +695,14 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
     const r = work(s, actor, { name: cleanText(fx.name, 50), total: Number(fx.total), progress: Number(fx.progress), look: cleanText(fx.look, 180), effects: list }, now, out);
     if (r.why) return refused.push({ type: "effort", why: r.why });
     applied.push("effort");
+    got.finishing = true;
     for (const done of r.finished ?? []) run(done);
+    got.finishing = false;
   };
 
   /** Anything but a roll. */
   const step = (fx: GmSimpleEffect | GmSchedule | GmEffort) => {
+    if (got.stopped) return refused.push({ type: fx?.type ?? "?", why: "an earlier step ended it" });
     if (fx?.type !== "schedule" && fx?.type !== "effort") return run(fx);
     if (count >= cfg.maxEffects) return refused.push({ type: fx.type, why: "too many effects" });
     count++;
@@ -660,6 +715,10 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
     } else if (fx && fx.type === "roll" && !actor) {
       refused.push({ type: "roll", why: "nobody to roll for" });
     } else if (fx && fx.type === "roll" && actor) {
+      if (got.stopped) {
+        refused.push({ type: "roll", why: "an earlier step ended it" });
+        continue;
+      }
       if (count >= cfg.maxEffects) {
         refused.push({ type: "roll", why: "too many effects" });
         continue;
@@ -668,14 +727,16 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
       const r = rollEffect(s, actor, fx, now, out);
       out.to(actor.id, t("note", r.line));
       applied.push(`roll:${r.ok ? "success" : "failure"}`);
+      got.won = r.ok ? Math.max(5, Math.min(25, Math.round(Number(fx.dc) || 10))) : 0;
       for (const sub of (r.ok ? fx.success : fx.failure) ?? []) {
         if (sub && (sub as GmEffect).type === "roll") refused.push({ type: "roll", why: "nested roll" });
         else step(sub);
       }
+      got.won = 0;
     } else step(fx as GmSimpleEffect);
   }
 
-  if (!narrated && actor && !opts.quiet) {
+  if (!narrated && !got.spoke && actor && !opts.quiet) {
     out.to(actor.id, applied.length ? "Something changes." : "You try, but nothing comes of it.");
   }
   out.event({
