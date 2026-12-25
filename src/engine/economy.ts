@@ -25,7 +25,7 @@ import { profileOf } from "./minds";
 import { skillEdge } from "./progression";
 import { opinionOf, SOCIAL_RULES } from "./relationships";
 import { tasteFactor } from "./trader-tastes";
-import { REFRESHMENT_STOCK } from "./refreshments";
+import { ENERGY_REFRESHMENT_STOCK, ENERGY_STARTER_STOCK, REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
 import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-catalog";
@@ -60,6 +60,7 @@ export const STARTER_STOCK = [
   "frs_radio", "radio_battery", "canteen", "purification_tablets", "tomato_seeds",
   ...EVERYDAY_STARTER_STOCK.filter(id => !PANTRY_FOODS.includes(id)),
   ...OUTFITTING_STARTER_STOCK,
+  ...ENERGY_STARTER_STOCK,
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -88,6 +89,12 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.refreshmentStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...REFRESHMENT_STOCK])];
     attrs.refreshmentStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.energyRefreshmentStockV1) {
+    const added = s.area.starter ? ENERGY_STARTER_STOCK : ENERGY_REFRESHMENT_STOCK;
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...added])];
+    attrs.energyRefreshmentStockV1 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.fieldStockV1) {

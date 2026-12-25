@@ -116,7 +116,7 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
     ["mushroom", /mushroom/], ["egg", /\beggs?\b/], ["wheat", /grain|barley|\boats?\b|\bcorn\b|rice|buckwheat|millet|couscous|lentils/], ["herb", /greens|watercress|cabbage|kale|spinach|paprika|cumin/],
     ["carrot", /carrot|beets?\b|radish|turnip|leek|onion|potato|peas?\b|squash|vegetable/],
   ],
-  drinks: [["canteen", /canteen/], ["cup", /coffee|\btea\b|latte|cold brew/], ["soda", /cola|soda|beer|\bale\b|energy drink|sports drink|juice/]],
+  drinks: [["canteen", /canteen/], ["bottle", /bottled .*tea|bottle of .*tea/], ["cup", /coffee|\btea\b|latte|cold brew/], ["soda", /cola|soda|beer|\bale\b|energy drink|sports drink|protein drink|juice/]],
   alcohol: [["wine", /wine|perry|mead|cognac|brandy/], ["beer", /beer|\bales?\b|lager|pilsner|\bipa\b|stout|porter|cider/]],
   tools: [
     ["cutters", /cutters|pliers|shears/], ["binoculars", /binocular|telescope|spyglass/], ["crowbar", /pry ?bar/], ["tape", /\btape\b/], ["spray", /spray/],

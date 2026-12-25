@@ -405,6 +405,8 @@ export interface Food {
   drink?: boolean;
   energy?: number;
   caffeine?: boolean;
+  /** Immediate HP restored per serving. */
+  healing?: number;
   /** Game impairment stacks per serving, not a real-world alcohol measure. */
   alcohol?: number;
   /** Raw or spoiled food can make you sick (future). */
@@ -712,7 +714,7 @@ export interface Entity {
   armor?: Armor;
   food?: Food;
   /** Packaged medicines and crafted remedies; effects and servings are fictional game rules. */
-  medicine?: { effect: string; sideEffect?: string; cures?: string[] };
+  medicine?: { effect: string; sideEffect?: string; cures?: string[]; energy?: number };
   /** A single persistent production batch, travelling with its crock. */
   fermentation?: { recipe: string; readyAt: number };
   radio?: RadioProps;

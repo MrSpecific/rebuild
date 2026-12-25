@@ -2,7 +2,7 @@
 import type { GameConfig } from "./config";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
-import { foodEnergy } from "./nutrition";
+import { consumableEnergy } from "./nutrition";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -71,6 +71,7 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
     e.food.nutrition = Math.round(e.food.nutrition * grade.scale);
     if (e.food.water > 0) e.food.water = Math.round(e.food.water * grade.scale);
     if (e.food.energy) e.food.energy = Math.round(e.food.energy * grade.scale);
+    if (e.food.healing) e.food.healing = Math.round(e.food.healing * grade.scale);
   }
   if (e.attrs?.heals) e.attrs.heals = addToDice(String(e.attrs.heals), grade.rank * 2);
   if (e.durability) e.durability = Math.ceil(e.durability * grade.scale);
@@ -137,8 +138,8 @@ export function itemRatings(e: Entity) {
     tier: e.quality?.tier ?? "common", rank: qualityRank(e),
     damage: e.weapon ? averageRoll(e.weapon.damage) : 0,
     protection: e.armor?.soak ?? 0,
-    healing: e.attrs?.heals ? averageRoll(String(e.attrs.heals)) : 0,
-    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: foodEnergy(e),
+    healing: e.attrs?.heals ? averageRoll(String(e.attrs.heals)) : e.food?.healing ?? 0,
+    nutrition: e.food?.nutrition ?? 0, hydration: e.food?.water ?? 0, energy: consumableEnergy(e),
     durability: e.durability, value: e.item?.value ?? 0,
     effects: ((e.attrs?.effects ?? []) as { status: string; chance?: number }[]).map((fx) => ({
       status: fx.status, name: STATUSES[fx.status]?.name ?? fx.status,
@@ -151,9 +152,10 @@ export function qualityDetails(e: Entity): string[] {
   const r = itemRatings(e);
   const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/${Object.keys(QUALITY).length}).`];
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
-  if (r.healing) lines.push(`Healing: ${e.attrs!.heals} HP (average ${r.healing}).`);
+  if (e.attrs?.heals) lines.push(`Healing: ${e.attrs.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
   if (r.energy) lines.push(`Energy: restores ${r.energy} per serving.`);
+  if (e.food?.healing) lines.push(`Healing: restores ${e.food.healing} HP per serving.`);
   if (e.food?.caffeine) lines.push("Caffeinated: a temporary search bonus; repeated caffeine can cause jitters.");
   if (e.food?.alcohol) lines.push(`Alcohol: ${e.food.alcohol} impairment stacks per serving (maximum 3).`);
   if (e.medicine) lines.push(`Medicine: ${STATUSES[e.medicine.effect]?.note ?? e.medicine.effect}${e.medicine.sideEffect ? ` Also causes ${STATUSES[e.medicine.sideEffect]?.name ?? e.medicine.sideEffect}.` : ""}`);

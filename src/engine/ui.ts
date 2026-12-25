@@ -15,7 +15,7 @@ import { wearText } from "./interact";
 import { QUALITY, qualityRank } from "./quality";
 import { displayItem, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
-import { foodEnergy } from "./nutrition";
+import { consumableEnergy } from "./nutrition";
 import { AreaState, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
 import { gearFor, gearRefuses, isWorn } from "./carry";
@@ -180,7 +180,8 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
         ...(i.lamp ? [`${i.lamp.on ? "on" : "off"}; ${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}`] : []),
         ...(i.attrs?.insulation ? [`insulation ${i.attrs.insulation}`] : []),
         ...(i.portions ? [portionText(i)] : []),
-        ...(foodEnergy(i) ? [`+${foodEnergy(i)} energy`] : []),
+        ...(i.food?.healing ? [`+${i.food.healing} HP`] : []),
+        ...(consumableEnergy(i) ? [`+${consumableEnergy(i)} energy`] : []),
         ...(qualityRank(i) ? [QUALITY[i.quality!.tier].label] : []),
         ...(conditionWord(i) ? [conditionWord(i)] : []),
         ...(i.wearable ? [...(i.wearable.carry ? [`+${i.wearable.carry} carry`] : []), ...(i.wearable.quick ? ["quick"] : [])] : []),

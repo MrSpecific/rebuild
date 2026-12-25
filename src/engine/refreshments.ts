@@ -12,6 +12,7 @@ function drink(
   servings = 1,
   weight = 0.4,
   value = 3,
+  caffeine = energy > 0,
 ): Template {
   return {
     kind: "item",
@@ -23,7 +24,8 @@ function drink(
       drink: true,
       nutrition,
       water,
-      ...(energy ? { energy, caffeine: true } : {}),
+      ...(energy || alcohol ? { energy: energy || 8 } : {}),
+      ...(caffeine ? { caffeine: true } : {}),
       ...(alcohol ? { alcohol } : {}),
     },
     ...(servings > 1
@@ -72,7 +74,42 @@ function medicine(
   };
 }
 
+/** Ready-to-drink supplies; effects are per bottle or can. */
+export const ENERGY_REFRESHMENTS: Record<string, Template> = {
+  bottled_sweet_tea: {
+    ...drink("a bottle of sweet tea", ["bottled sweet tea", "sweet tea"],
+      "Amber black tea in a screw-top bottle, sweet enough to leave sugar on your lips. Restores energy, thirst and a little HP.", 32, 22, 5, 0, 1, 0.5, 6),
+    food: { drink: true, nutrition: 5, water: 32, energy: 22, caffeine: true, healing: 5 },
+  },
+  bottled_green_tea: drink("a bottle of green tea", ["bottled green tea"],
+    "Pale green tea with a clean, slightly grassy taste. Lightly caffeinated; restores energy and thirst.", 35, 15, 0, 0, 1, 0.5, 5),
+  bottled_peach_tea: drink("a bottle of peach tea", ["bottled peach tea", "peach tea"],
+    "Black tea with a soft peach sweetness. A caffeinated drink that restores energy and thirst.", 30, 20, 4, 0, 1, 0.5, 5),
+  bottled_mint_tea: drink("a bottle of mint tea", ["bottled mint tea"],
+    "Sweetened mint infusion, with a few leaves settled at the bottom. Restores energy and thirst without caffeine.", 32, 12, 3, 0, 1, 0.5, 5, false),
+  berry_energy_drink: drink("a can of berry energy drink", ["berry energy drink"],
+    "A purple can of tart, fizzy berry drink. Caffeinated; restores energy and some thirst.", 20, 32, 3, 0, 1, 0.4, 7),
+  tropical_energy_drink: drink("a can of tropical energy drink", ["tropical energy drink"],
+    "Pineapple and mango flavours beneath a sharp fizz. Caffeinated; restores energy and some thirst.", 22, 30, 4, 0, 1, 0.4, 7),
+  sugar_free_energy_drink: drink("a can of sugar-free energy drink", ["sugar-free energy drink", "sugar free energy drink"],
+    "A silver can with a dry lemon taste. Caffeinated; restores energy and some thirst, but supplies no food.", 20, 28, 0, 0, 1, 0.4, 6),
+  chocolate_protein_drink: drink("a carton of chocolate protein drink", ["chocolate protein drink", "protein drink"],
+    "A shelf-stable chocolate shake. Shake well: the cocoa settles. Restores hunger, thirst and energy without caffeine.", 18, 24, 22, 0, 1, 0.45, 8, false),
+  vanilla_protein_drink: drink("a carton of vanilla protein drink", ["vanilla protein drink"],
+    "A thick vanilla shake in a sealed carton. Restores hunger, thirst and energy without caffeine.", 20, 22, 24, 0, 1, 0.45, 8, false),
+  oat_protein_drink: drink("a carton of oat protein drink", ["oat protein drink"],
+    "A smooth oat-and-pea-protein drink with a mild cereal taste. Restores hunger, thirst and energy without caffeine.", 22, 20, 20, 0, 1, 0.45, 7, false),
+  caffeine_pills: {
+    ...medicine("a packet of caffeine pills", ["caffeine pills", "caffeine tablets"],
+      "Four individually sealed tablets. Each restores energy and grants the caffeine search bonus; repeated caffeine causes jitters.", "caffeinated"),
+    medicine: { effect: "caffeinated", energy: 30 },
+  },
+};
+export const ENERGY_REFRESHMENT_STOCK = Object.keys(ENERGY_REFRESHMENTS);
+export const ENERGY_STARTER_STOCK = ["bottled_sweet_tea", "bottled_green_tea", "chocolate_protein_drink"];
+
 export const REFRESHMENTS: Record<string, Template> = {
+  ...ENERGY_REFRESHMENTS,
   cola: drink(
     "a can of cola",
     ["cola", "soda"],
@@ -529,6 +566,7 @@ export const REFRESHMENTS: Record<string, Template> = {
 };
 
 export const SOFT_DRINKS = [
+  ...ENERGY_REFRESHMENT_STOCK.filter(id => !!ENERGY_REFRESHMENTS[id]!.food),
   "cola",
   "diet_cola",
   "cherry_cola",

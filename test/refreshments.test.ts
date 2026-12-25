@@ -5,14 +5,18 @@ import { priceFor, restock } from "../src/engine/economy";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { consumePortions, portionCount } from "../src/engine/portions";
-import { applyQuality } from "../src/engine/quality";
-import { BREWS, MEDICINES, REFRESHMENTS, REFRESHMENT_STOCK } from "../src/engine/refreshments";
+import { applyQuality, itemRatings, qualityDetails } from "../src/engine/quality";
+import { BREWS, ENERGY_REFRESHMENT_STOCK, ENERGY_STARTER_STOCK, MEDICINES, REFRESHMENTS, REFRESHMENT_STOCK } from "../src/engine/refreshments";
 import { scripted } from "../src/engine/rng";
 import { doSearch, findsOf, resourcesOf } from "../src/engine/scavenge";
 import { AreaState } from "../src/engine/state";
 import { addStatus, hasStatus, statusMod } from "../src/engine/statuses";
 import { panelView } from "../src/engine/ui";
 import type { AreaDef } from "../src/engine/types";
+
+import { foodEnergy } from "../src/engine/nutrition";
+import { allAreas } from "../src/world/world";
+import { wareIcon } from "../src/engine/listing";
 
 const NOW = 1_000 * HOUR;
 const camp: AreaDef = { id: "test", name: "Camp", desc: "A camp.", region: "r", outdoor: false, safe: true, exits: [], tags: ["fire", "lit"] };
@@ -248,5 +252,110 @@ describe("food energy and overeating", () => {
     expect(a.needs!.energy).toBe(56);
     s.give(a, "water_bottle", NOW); run("drink water");
     expect(a.needs!.energy).toBe(56);
+  });
+});
+
+
+describe("energy supplies", () => {
+  it("sweet tea heals and hydrates as it restores energy, with capped stats and a single consumed bottle", () => {
+    const { s, a, run } = setup();
+    a.stats!.hp = a.stats!.maxHp - 10;
+    const bottle = s.give(a, "bottled_sweet_tea", NOW);
+    const details = qualityDetails(bottle).join(" ");
+    expect(details).toContain("restores 5 HP per serving");
+    expect(itemRatings(bottle).healing).toBe(5);
+    expect(panelView(s, a, NOW).items.find(i => i.id === bottle.id)!.tags).toEqual(expect.arrayContaining(["+22 energy", "+5 HP"]));
+    expect(wareIcon(bottle.template, bottle)).toBe("bottle");
+    const out = run("drink bottled sweet tea");
+    expect(out).toContain("Energy +22");
+    expect(out).toContain("HP +5");
+    expect(a.stats!.hp).toBe(a.stats!.maxHp - 5);
+    expect(a.needs).toMatchObject({ energy: 42, thirst: 28, hunger: 75 });
+    expect(s.get(bottle.id)).toBeUndefined();
+    a.stats!.hp = a.stats!.maxHp - 1;
+    a.needs = { energy: 99, thirst: 1, hunger: 1 };
+    s.give(a, "bottled_sweet_tea", NOW);
+    expect(run("drink bottled sweet tea")).toContain("HP +1");
+    expect(a.stats!.hp).toBe(a.stats!.maxHp);
+    expect(a.needs).toMatchObject({ energy: 100, thirst: 0, hunger: 0 });
+  });
+
+  it("grades sweet tea benefits consistently in inspection and consumption", () => {
+    const { s, a, run } = setup();
+    const bottle = s.give(a, "bottled_sweet_tea", NOW);
+    applyQuality(bottle, "legendary", 20, "search");
+    a.stats!.hp = 1;
+    expect(itemRatings(bottle)).toMatchObject({ energy: 44, healing: 10, hydration: 64 });
+    run(`drink #${bottle.id}`);
+    expect(a.needs!.energy).toBe(64);
+    expect(a.stats!.hp).toBe(11);
+  });
+
+  it.each(["chocolate_protein_drink", "vanilla_protein_drink", "oat_protein_drink", "bottled_mint_tea"])("%s restores energy without caffeine, even when already full", id => {
+    const { s, a, run } = setup(1);
+    a.needs!.hunger = 0;
+    const item = s.give(a, id, NOW);
+    run(`drink #${item.id}`);
+    expect(a.needs!.energy).toBe(20 + item.food!.energy!);
+    expect(hasStatus(a, "caffeinated", NOW)).toBe(false);
+    expect(hasStatus(a, "jitters", NOW)).toBe(false);
+  });
+
+  it("caffeine pills use one tablet, restore capped energy, and share caffeine tolerance with drinks", () => {
+    const { s, a, run } = setup();
+    const pills = s.give(a, "caffeine_pills", NOW);
+    expect(qualityDetails(pills).join(" ")).toContain("Energy: restores 30 per serving");
+    expect(panelView(s, a, NOW).items.find(i => i.id === pills.id)!.tags).toContain("+30 energy");
+    expect(run("use caffeine pills")).toContain("Energy +30");
+    expect(a.needs!.energy).toBe(50);
+    expect(pills.portions!.remaining).toBe(3);
+    expect(hasStatus(a, "jitters", NOW)).toBe(false);
+    a.needs!.energy = 95;
+    expect(run("eat caffeine pills")).toContain("Energy +5");
+    expect(a.needs!.energy).toBe(100);
+    expect(pills.portions!.remaining).toBe(2);
+    expect(hasStatus(a, "jitters", NOW)).toBe(true);
+    run("use caffeine pills"); run("use caffeine pills");
+    expect(s.get(pills.id)).toBeUndefined();
+    const fresh = setup();
+    fresh.s.give(fresh.a, "bottled_green_tea", NOW);
+    fresh.run("drink bottled green tea");
+    fresh.s.give(fresh.a, "caffeine_pills", NOW);
+    fresh.run("use caffeine pills");
+    expect(hasStatus(fresh.a, "jitters", NOW)).toBe(true);
+  });
+
+  it.each(Object.keys(TEMPLATES).filter(id => TEMPLATES[id]!.food?.alcohol))("%s restores energy from existing bottles without adding caffeine", id => {
+    const { s, a, run } = setup();
+    const item = s.give(a, id, NOW);
+    delete item.food!.energy; // A saved bottle from before this catalog expansion.
+    const energy = TEMPLATES[id]!.food!.energy ?? 8;
+    expect(foodEnergy(item)).toBe(energy);
+    expect(qualityDetails(item).join(" ")).toContain(`Energy: restores ${energy} per serving`);
+    run(`drink #${item.id}`);
+    expect(a.needs!.energy).toBe(20 + energy);
+    expect(hasStatus(a, "tipsy", NOW)).toBe(true);
+    expect(hasStatus(a, "caffeinated", NOW)).toBe(false);
+  });
+
+  it("makes every new item searchable and adds saved trader stock just once without refilling it", () => {
+    const searchable = new Set(allAreas().flatMap(area => Object.values(findsOf(area)).flat()));
+    for (const id of ENERGY_REFRESHMENT_STOCK) expect(searchable.has(id), id).toBe(true);
+    const { s } = setup();
+    const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
+    restock(s, trader, NOW);
+    trader.attrs!.sells = ["rope"];
+    trader.attrs!.stock = { bottled_sweet_tea: 0 };
+    delete trader.attrs!.energyRefreshmentStockV1;
+    restock(s, trader, NOW);
+    expect(trader.attrs!.sells).toEqual(["rope", ...ENERGY_REFRESHMENT_STOCK]);
+    expect(trader.attrs!.stock).toEqual({ bottled_sweet_tea: 0 });
+    restock(s, trader, NOW);
+    expect(trader.attrs!.sells).toEqual(["rope", ...ENERGY_REFRESHMENT_STOCK]);
+    const starter = setup(20, { ...camp, starter: true });
+    const local = starter.s.spawn("scavenger", { area: starter.s.area.id }, NOW);
+    restock(starter.s, local, NOW);
+    expect(local.attrs!.sells).toEqual(expect.arrayContaining(ENERGY_STARTER_STOCK));
+    expect(local.attrs!.sells).not.toContain("caffeine_pills");
   });
 });

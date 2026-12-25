@@ -296,13 +296,23 @@ can include cola, lager, or ibuprofen. `brew recipes` includes six hot-drink rec
 ingredient serving plus filtered water makes two cups at a fire. Ingredients
 can come from your pack, worn bags, or the ground. Try `brew coffee beans`.
 
-Caffeinated drinks restore energy and briefly improve search; another caffeine
+Eleven additional energy supplies include bottled sweet, green, peach and mint
+teas, three energy drink flavours, three protein shakes, and caffeine pills.
+Sweet tea restores 22 energy, 32 thirst and 5 HP per bottle at common quality.
+Protein drinks replenish hunger, thirst and energy without caffeine; mint tea
+is also caffeine-free. These supplies appear in shops and local scavenging,
+with sweet tea, green tea and chocolate protein drinks in starter trader stock.
+
+Caffeinated drinks and pills restore energy and briefly improve search; another caffeine
 serving while that effect is active causes jitters. Herbal tea gives gentle
 energy recovery. Medicine effects are fictional game abstractions, using game
 servings rather than real doses: temporary pain relief, allergy relief, or a
-settled stomach. Matching effects do not stack or waste supplies; diphenhydramine
+settled stomach. Matching medicine effects do not stack or waste supplies, except caffeine pills
+can be used again for energy with the usual jitters; diphenhydramine
 also causes drowsiness. These packaged medicines do not repair wounds or cure poisoning.
-Alcohol causes capped, temporary impairment and spirits increase thirst.
+Alcohol generally restores 8 energy per serving, including existing saved bottles and
+craftable brews. It still causes capped, temporary impairment, and spirits
+increase thirst.
 
 Wine bottles have four servings and spirits eight; medicine packs have four,
 brewing supplies six. `look`, inventory, and use messages show the contents left.

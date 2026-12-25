@@ -2384,11 +2384,18 @@ function useMedicine(s: AreaState, me: Entity, item: Entity, now: number): Out {
   const medicine = item.medicine!;
   if (!portionCount(item)) return say(`${capitalize(item.name)} is empty.`, me);
   const cures = (medicine.cures ?? []).filter(id => hasStatus(me, id, now));
-  if (hasStatus(me, medicine.effect, now) && !cures.length) return say("That medicine's game effect is already active. You save the remaining supplies.", me);
+  if (hasStatus(me, medicine.effect, now) && !cures.length && !medicine.energy) return say("That medicine's game effect is already active. You save the remaining supplies.", me);
   consumePortions(s, item);
   const out = new Out().to(me.id, `You use one serving from ${item.name}.${item.portions && s.get(item.id) ? ` ${portionText(item)}.` : ""}`)
     .event({ type: "use", at: now, actor: me.id, target: item.id, text: `${me.name} used ${item.name}` });
   for (const id of cures) removeStatus(s, me, id, out);
+  if (medicine.energy && me.needs) {
+    const before = me.needs.energy ?? 100;
+    me.needs.energy = Math.min(100, before + medicine.energy);
+    s.touch(me);
+    if (me.needs.energy > before) out.to(me.id, `Energy +${Math.round((me.needs.energy - before) * 10) / 10}.`);
+  }
+  if (medicine.effect === "caffeinated" && hasStatus(me, "caffeinated", now)) addStatus(s, me, "jitters", now, out);
   addStatus(s, me, medicine.effect, now, out);
   if (medicine.sideEffect) addStatus(s, me, medicine.sideEffect, now, out);
   return out;
@@ -2438,6 +2445,11 @@ const eat: Handler = (s, me, args, ctx, verb) => {
     : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
   const out = new Out().to(me.id, `You ${v} ${i.portions ? "one serving from " : ""}${i.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${i.portions ? "from " : ""}${i.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${i.name}` });
+  if (i.food.healing && me.stats) {
+    const before = me.stats.hp;
+    me.stats.hp = Math.min(me.stats.maxHp, before + i.food.healing);
+    if (me.stats.hp > before) out.to(me.id, `HP +${me.stats.hp - before}.`);
+  }
   for (const fx of effects) {
     if (s.rng.next() < (fx.chance ?? 1)) addStatus(s, me, fx.status, now, out);
   }
