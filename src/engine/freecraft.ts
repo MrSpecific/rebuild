@@ -257,3 +257,14 @@ export function tuneItem(s: AreaState, actor: Entity, fx: { item: string; name?:
   s.touch(e);
   return undefined;
 }
+
+/** What a thing the game master invents may be good for. The parts have to support it. */
+export const INVENT_TAGS = ["blade", "pry", "hammer", "dig", "climb", "binding", "light", "ignite", "container", "fishing", "bedding", "cookware", "lure", "signal", "deterrent", "music", "flammable", "scope"] as const satisfies readonly Capability[];
+
+/**
+ * The game master's way in, for a new thing made from what the player carries that no recipe or
+ * archetype covers. What's in `uses` is spent. Returns why not, or undefined when done.
+ */
+export function inventItem(_s: AreaState, _me: Entity, _fx: { name: string; desc?: string; uses: string[]; tags?: string[]; steps?: Partial<Record<StatKey, number>> }, _now: number, _out: Out): string | undefined {
+  return "that can't be done yet";
+}
