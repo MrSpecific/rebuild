@@ -15,6 +15,7 @@ import { NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
+import { OPTICS, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
 import { EMPTY_PLASTIC_BOTTLE } from "./plastic-bottles";
@@ -746,7 +747,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Hello. Looking to trade? You're welcome to look through what I've brought.\"", "\"I buy hides and scrap as well as selling supplies. We might be able to work something out.\"", "\"The cart's easier than carrying everything. Until I reach a set of steps, anyway.\"", "\"I sort things as I go. Otherwise I forget what's under the last load.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { catalogTalk: true, radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...EXPEDITION_STOCK] },
+    attrs: { catalogTalk: true, radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...OPTIC_STOCK, ...EXPEDITION_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -767,6 +768,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...REFRESHMENTS,
   ...FIELD_GEAR,
   ...FIREARMS,
+  ...OPTICS,
   ...AMMUNITION,
   ...EXPEDITION_GEAR,
   ...EVERYDAY_ITEMS,
@@ -782,7 +784,7 @@ export const TEMPLATES: Record<string, Template> = {
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
@@ -881,6 +883,7 @@ export const RECIPES: Recipe[] = [
   },
   // Last, so a word they share with an older recipe still means that one.
   ...USEFUL_RECIPES,
+  ...OPTIC_RECIPES,
 ];
 
 /** What 'search' can turn up, by area tag ("loot:food" → LOOT.food). Areas with no loot tag use `general`. */
@@ -891,7 +894,7 @@ export const LOOT: Record<string, string[]> = {
   tools: ["rope", "crowbar", "pipe", "knife", "scrap", "paracord", "zippo_lighter"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
   electronics: ["scrap", "scrap", "filter_cartridge", "radio_battery", "frs_radio", "gmrs_radio", "ham_handheld", "cb_radio"],
-  weapons: ["knife", "pipe", "ammo_9mm", "crowbar", ...AMMO_IDS, ...FIREARM_IDS],
+  weapons: ["knife", "pipe", "ammo_9mm", "crowbar", ...AMMO_IDS, ...FIREARM_IDS, "red_dot_sight", "rifle_scope"],
   supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line", "lighter", "paracord", "fish_hook"],
   knowledge: ["rag", "scrap"],
   fuel: ["scrap", "water_bottle"],

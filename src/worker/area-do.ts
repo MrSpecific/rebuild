@@ -5,11 +5,12 @@ import { rebalanceItemWeight } from "../engine/item-weights";
 // World object for anything that crosses area lines.
 
 import { lookoutReport } from "../engine/vantage";
+import { nextChase, sighted, sightedText, type Landed, type Shot, type Sighted } from "../engine/longshot";
 import { applyCharacterNames, nameDirectory, updateEntityNames, updateNameFlags, type CharacterIdentity } from "../engine/character-names";
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
-import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, tick, welcome } from "../engine/engine";
+import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, placeCard, type World } from "../world/map";
@@ -488,6 +489,21 @@ export class AreaDO extends DurableObject<Env> {
         if (looker) this.sendMap(looker.id);
         break;
       }
+      case "longshot": {
+        const tried: Landed[] = [];
+        for (const { id, shot } of r.areas) {
+          tried.push(await areaStub(this.env, id).shotAt(id, shot));
+          if (!tried.at(-1)!.miss || tried.at(-1)!.miss === "no") break;
+        }
+        await this.process(shotBack(s, r, tried, { now: gameNow(s.config), realNow: Date.now() }), r.player);
+        break;
+      }
+      case "sights": {
+        const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, m: a.m, who: await areaStub(this.env, a.id).inSights(a.id, r.shooter) })));
+        const text = sightedText(seen);
+        if (text) for (const ws of socks.get(r.player) ?? []) this.send(ws, { type: "out", text });
+        break;
+      }
       case "flag":
         await world.setFlag(r.key, r.value);
         if (r.key.startsWith("ruin:") || r.key.startsWith("gutted:")) this.setFlags({ ...s.worldFlags, [r.key]: r.value });
@@ -592,10 +608,13 @@ export class AreaDO extends DurableObject<Env> {
   private async schedule(): Promise<void> {
     const s = this.state!;
     // A fire indoors carries on with nobody watching, only not as closely.
-    const every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
+    const chase = nextChase(s, Date.now());
+    let every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
       : s.fire && !s.area.outdoor ? 60_000
       : !s.area.outdoor && !s.area.safe && buildingOf(s.area.id) && campfireHere(s) ? 5 * 60_000
       : undefined;
+    // Somebody on their way to whoever shot at them keeps going with nobody here to see.
+    if (chase !== undefined) every = Math.min(every ?? Infinity, Math.max(250, chase));
     const current = await this.ctx.storage.getAlarm();
     if (every && (!current || current > Date.now() + every)) await this.ctx.storage.setAlarm(Date.now() + every);
     if (!every && current) await this.ctx.storage.deleteAlarm();
@@ -979,6 +998,22 @@ export class AreaDO extends DurableObject<Env> {
     s.now = gameNow(s.config);
     await this.refresh();
     return how === "listen" ? heardFromAfar(s, s.now) : seenFromAfar(s, s.now, sight);
+  }
+
+  /** Somebody up high with a weapon in their hands: who here could they shoot at? */
+  async inSights(areaId: string, shooter: Entity): Promise<Sighted[]> {
+    const s = await this.load(areaId);
+    await this.refresh();
+    return sighted(s, shooter, gameNow(s.config));
+  }
+
+  /** A shot comes in from another place. */
+  async shotAt(areaId: string, shot: Shot): Promise<Landed> {
+    const s = await this.load(areaId);
+    await this.refresh();
+    const { out, landed } = shotAt(s, shot, { now: gameNow(s.config), realNow: Date.now() });
+    await this.process(out);
+    return landed;
   }
 
   /** A loud noise next door: players hear it, animals bolt, and some raiders come looking. */

@@ -20,6 +20,7 @@ import { firearmBalance } from "./ballistics";
 import { MINUTE } from "./config";
 import { t as mk } from "./markup";
 import { isStunned, queueNext } from "./combat";
+import { perchOf } from "./perch";
 import { beginSwitch, drawMs, fighting, stowMs, switchMs } from "./switching";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AttackStyle, Entity, Weapon } from "./types";
@@ -184,11 +185,11 @@ export function dropSpent(s: AreaState, ammo: string, now: number): void {
 /** A gunshot: animals bolt, sleepers wake, and anyone spoiling for a fight turns toward the shooter. */
 const lastHeard = new WeakMap<AreaState, number>();
 
-export function gunshot(s: AreaState, shooter: Entity, now: number, flee: (npc: Entity) => Out): Out {
+export function gunshot(s: AreaState, shooter: Entity, now: number, flee: (npc: Entity) => Out, landed?: string): Out {
   const out = new Out();
   out.room(mk("bad", "The crack of the shot echoes off everything."), shooter.id);
   // Next door hears it too (once a minute is plenty: a firefight is one long noise).
-  const near = [...new Set((s.area.exits ?? []).map((x) => x.to))];
+  const near = [...new Set((s.area.exits ?? []).map((x) => x.to).filter((id) => id !== landed))]; // Where it landed knows already.
   const last = lastHeard.get(s);
   if (near.length && (last === undefined || now - last >= MINUTE || now < last)) {
     lastHeard.set(s, now);
@@ -417,7 +418,8 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
 export function tacticalLine(s: AreaState, me: Entity, now: number): string | undefined {
   const foes = opponents(s, me, now);
   const c = coverOf(s, me);
-  if (!foes.length && !c) return undefined;
+  const up = perchOf(s, me);
+  if (!foes.length && !c && !up) return undefined;
   const parts = foes.map((f) => `${f.name}: ${rangeBetween(s, me, f, now)}${coverOf(s, f) ? " (in cover)" : ""}`);
-  return `${c ? `Behind ${c.name}. ` : ""}${parts.join("; ")}`;
+  return `${up ? `Up ${up.name}. ` : ""}${c ? `Behind ${c.name}. ` : ""}${parts.join("; ")}`;
 }

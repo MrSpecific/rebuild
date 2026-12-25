@@ -75,7 +75,7 @@ export function wareKind(id: string | undefined, thing: Thing | undefined = id ?
   if (thing.wearable) return "clothing";
   if (thing.attrs?.torch || caps.has("light")) return "lights";
   if (any("trap", "bedding", "shelter", "cookware", "seed", "fishing", "lure", "signal", "deterrent", "purify", "climb")) return "outdoors";
-  if (any("repair", "sharpen", "gun_care", "bow_care", "unlock", "dig", "hammer", "pry", "blade", "ignite", "scope", "charger", "quiet", "lubricant", "power")) return "tools";
+  if (any("repair", "sharpen", "gun_care", "bow_care", "unlock", "dig", "hammer", "pry", "blade", "ignite", "scope", "sight", "charger", "quiet", "lubricant", "power")) return "tools";
   if (thing.attrs?.text !== undefined || /\b(book|note|letter|map|paper|magazine|journal|postcard)\b/.test(thing.name)) return "reading";
   if (any("material", "binding", "hide")) return "materials";
   if (any("fuel")) return "outdoors";
@@ -121,7 +121,7 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
   drinks: [["canteen", /canteen/], ["bottle", /bottled .*tea|bottle of .*tea/], ["cup", /coffee|\btea\b|latte|cold brew/], ["soda", /cola|soda|beer|\bale\b|energy drink|sports drink|protein drink|juice/]],
   alcohol: [["wine", /wine|perry|mead|cognac|brandy/], ["beer", /beer|\bales?\b|lager|pilsner|\bipa\b|stout|porter|cider/]],
   tools: [
-    ["cutters", /cutters|pliers|shears/], ["feather", /string silencers/], ["silencer", /silencer/], ["binoculars", /binocular|telescope|spyglass/], ["crowbar", /pry ?bar/], ["tape", /\btape\b/], ["spray", /spray/],
+    ["scope", /\bscope\b/], ["sight", /\bsight\b/], ["cutters", /cutters|pliers|shears/], ["feather", /string silencers/], ["silencer", /silencer/], ["binoculars", /binocular|telescope|spyglass/], ["crowbar", /pry ?bar/], ["tape", /\btape\b/], ["spray", /spray/],
     ["pencil", /marker|pencil|\bpen\b|chalk|crayon/], ["needle", /sewing|mending|marlinspike/], ["whetstone", /whetstone|sharpener|steel file/],
     ["oil", /\boil\b/], ["jar", /\bwax\b|grease/], ["mortar", /apothecary|mortar/], ["vial", /\bstill\b/], ["barrel", /crock|barrel/],
     ["toolbox", /\bkit\b|toolbox|hand.cranked drill/], ["battery", /batter(?:y|ies)/], ["solar", /solar/], ["lighter", /lighter/], ["match", /match(?:es)?\b/], ["wrench", /multitool/],

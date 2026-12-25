@@ -9,6 +9,7 @@
 import { lookupArea } from "./bookmarks";
 import { HOUR } from "./config";
 import { jot } from "./journal";
+import { askSights } from "./longshot";
 import { dayCycle } from "./daylight";
 import { around, t as mk } from "./markup";
 import { varyLine } from "./narration";
@@ -18,6 +19,8 @@ import type { AreaDef, Direction, Entity, HostRequest } from "./types";
 export const VANTAGE = {
   /** Metres seen from one storey up, more for each storey after, and at the very most. */
   base: 160, perStorey: 110, most: 6500, glass: 2,
+  /** Metres a step counts for where nobody has surveyed. */
+  step: 150,
   /** Above this, you take in the view the first time you arrive. */
   firstLook: 3,
   /** Far areas asked who's there; places named and quietly mapped per look; hours before looking again shows more. */
@@ -70,14 +73,13 @@ const COMPASS: Direction[] = ["north", "northeast", "east", "southeast", "south"
 const STEP: Partial<Record<Direction, [number, number]>> = {
   north: [0, 1], south: [0, -1], east: [1, 0], west: [-1, 0], northeast: [0.7, 0.7], northwest: [-0.7, 0.7], southeast: [0.7, -0.7], southwest: [-0.7, -0.7],
 };
-/** Metres a step counts for where nobody has surveyed. */
-const STEP_M = 150, ROAD_M = 4000;
+const ROAD_M = 4000;
 
 /** Right underneath counts as "down". */
 interface Sight { a: AreaDef; m: number; dir: Direction }
 
 /** Everything outdoors within sight, nearest first, by real position or else by the ways between. */
-function inSight(from: AreaDef, range: number): Sight[] {
+export function inSight(from: AreaDef, range: number): Sight[] {
   const out: Sight[] = [];
   const at = new Map<string, [number, number]>([[from.id, [0, 0]]]);
   const queue = [from];
@@ -88,7 +90,7 @@ function inSight(from: AreaDef, range: number): Sight[] {
       if (at.has(e.to) || e.hidden) continue;
       const a = lookupArea(e.to);
       if (!a) continue;
-      const step = STEP[e.dir] ?? [0, 0], m = e.overland ? ROAD_M * e.overland.hours : STEP_M;
+      const step = STEP[e.dir] ?? [0, 0], m = e.overland ? ROAD_M * e.overland.hours : VANTAGE.step;
       const p: [number, number] = from.coords && a.coords
         ? [(a.coords.lon - from.coords.lon) * 111_320 * Math.cos((from.coords.lat * Math.PI) / 180), (a.coords.lat - from.coords.lat) * 110_540]
         : [x + step[0] * m, y + step[1] * m];
@@ -122,7 +124,7 @@ export function sightRange(s: AreaState, me: Entity, up = 0): number {
 }
 
 export function hasGlass(s: AreaState, me: Entity): boolean {
-  return s.held(me.id).some((e) => e.keywords.some((k) => /^(binoculars|telescope|spyglass|monocular)$/.test(k)));
+  return s.held(me.id).some((e) => e.keywords.some((k) => /^(binoculars|telescope|spyglass|monocular|scope|scoped)$/.test(k)));
 }
 
 /**
@@ -136,6 +138,7 @@ export function lookAbroad(s: AreaState, me: Entity, now: number, up = 0): Out {
   const night = dayCycle(now).dark;
   const known = (me.attrs?.foundExits as string[] | undefined) ?? [];
   const next = s.area.exits.filter((x) => !["in", "up", "down"].includes(x.dir) && (!x.hidden || known.includes(`${s.area.id}:${x.dir}`)));
+  out.merge(askSights(s, me));
   const ask: LookoutRequest["areas"] = next.map((x) => ({ id: x.to, dir: x.dir }));
   if (!range) {
     if (ask.length) out.host.push({ type: "lookout", player: me.name, areas: ask });

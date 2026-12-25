@@ -204,7 +204,7 @@ describe("what changes do", () => {
     run("strap knife to rifle"); run("mount binoculars on rifle"); run("add a strap to the rifle");
     expect(modsOf(rifle).map((m) => m.id)).toEqual(["bayonet", "scope", "sling"]);
     expect(rifle.weapon!.styles).toContain("stab");
-    expect(weaponTraits(rifle.weapon!, rifle).profile.far).toBe(far + 3);
+    expect(weaponTraits(rifle.weapon!, rifle).profile.far).toBe(far + 2);
     expect(drawMs(s, ana, rifle)).toBeLessThan(ready);
     // What was strapped on outlives the gun.
     wear(s, ana, rifle, new Out(), 100_000);

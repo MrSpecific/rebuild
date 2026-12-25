@@ -10,7 +10,7 @@
  * - Trouble: smoke hides your party, firecrackers scatter animals, pepper spray stops one attacker,
  *   a flare lights the dark and lights other things.
  */
-import { canLookOut, heightOf, lookAbroad } from "./vantage";
+import { canLookOut, hasGlass, heightOf, lookAbroad } from "./vantage";
 import { affordanceTools, type Hooks } from "./affordances";
 import { dismantle, placeStructure } from "./building";
 import { isStunned, queueNext } from "./combat";
@@ -439,17 +439,19 @@ function antidote(t: Try): Out | undefined {
 
 function look(t: Try): Out | undefined {
   const m = /^(?:use|(?:look|peer|gaze|watch|scan)\s+(?:around\s+)?(?:through|with))\s+(.+)$/.exec(t.line);
-  const glasses = m ? named(t, m[1]!, ["binoculars"]) : undefined;
+  // The scope on whatever they're holding does as well.
+  const scoped = m && /^(?:my |the )?(?:\w+ )?(?:scope|sights?)$/i.test(m[1]!.trim()) ? [t.s.get(t.me.equipment?.weapon)].find((e) => e && hasGlass(t.s, t.me) && e.keywords.includes("scoped")) : undefined;
+  const glasses = m ? scoped ?? named(t, m[1]!, ["binoculars"]) : undefined;
   if (!glasses) return undefined;
   const no = busy(t);
   if (no) return no;
   if (!canLookOut(t.s.area)) return say(t, "You examine the far wall in tremendous detail.");
   if (t.s.weather?.condition === "fog") return say(t, "Fog, but closer.");
   if (!lightHere(t.s, t.now) && heightOf(t.s.area) < 1) return say(t, "Darkness, but closer.");
-  const out = say(t, "You put the good lens to your eye and work your way around the horizon.").room(`${t.me.name} studies the distance through binoculars.`, t.me.id);
+  const out = say(t, "You put the good lens to your eye and work your way around the horizon.").room(`${t.me.name} studies the distance through ${scoped ? "a rifle scope" : "binoculars"}.`, t.me.id);
   out.merge(lookAbroad(t.s, t.me, t.now));
   practice(t.s, t.me, "perception", t.now, out);
-  return did(t, out, "looked around through binoculars");
+  return did(t, out, `looked around through ${scoped ? "a scope" : "binoculars"}`);
 }
 
 function charge(t: Try): Out | undefined {

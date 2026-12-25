@@ -592,6 +592,8 @@ export interface Mind {
   heldUp?: boolean;
   /** What they've decided to do about somebody else's fight (bystanders.ts). */
   stand?: Stand;
+  /** Coming for somebody who shot at them from another place: who, where from, and when (real time) they take the next step (longshot.ts). */
+  chase?: { who: EntityId; area: AreaId; at: number };
 }
 
 export interface Stand {
@@ -834,6 +836,10 @@ export type HostRequest =
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */
   | { type: "lookout"; player: string; areas: { id: AreaId; dir: Direction; far?: string; near?: string; faint?: boolean }[]; how?: "listen"; glass?: boolean; mapped?: boolean }
+  /** A shot into another place: the first of these with that target in it takes it (longshot.ts). */
+  | { type: "longshot"; player: EntityId; line: string; areas: { id: AreaId; shot: import("./longshot").Shot }[] }
+  /** Up high with a weapon that carries: which enemies in these places could be shot at from here? */
+  | { type: "sights"; player: EntityId; shooter: Entity; areas: { id: AreaId; dir: Direction; m: number }[] }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A friend command ('friend Bo'), run by the World object where friendships live (friends.ts). */

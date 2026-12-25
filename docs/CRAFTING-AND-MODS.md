@@ -20,6 +20,19 @@ Each change is a row in `MODS` in `src/engine/gear-mods.ts`: what it fits, what 
 - What it adds is written to the item's own stats and kept in `attrs.mods`, so it can be taken away again. For things stats have no field for (bleeding, parrying, poison), fights ask `modSum`.
 - Code that rewrites an item's own stats must do it inside `underMods`, or the changes get lost or counted twice.
 
+### Scopes and sights
+
+In `src/engine/optics.ts`. They come off whole.
+
+| Part | Fits | Far | Near | Close | Range | Found |
+| --- | --- | --- | --- | --- | --- | --- |
+| red dot sight | pistols, revolvers, rifles, bows | | +1 | +1 | | traders outside the starting places, toolsmith, weapon caches |
+| homemade scope | rifles, bows | +2 | | -1 | +25% | crafted from a pipe, two pieces of glass and wire; toolsmith |
+| rifle scope | rifles, bows | +3 | | -1 | +50% | traders, toolsmith, river outfitter, caches, the road marksman |
+| long-range scope | rifles, bows | +5 | -1 | -3 | +100% | traders, hard weapon caches |
+
+Binoculars lashed to a rifle count as a homemade scope. `long range` here is `far` in a fight, and every shot into another place.
+
 ### Silencers
 
 `silencer` fits pistols and rifles, `string_silencers` fit bows and crossbows. Both come off whole. They're sold by wandering traders outside the starting places and by the mechanic, turn up in weapon caches, and can be crafted. The older rag-and-scrap muffler still works, lasts 12 shots and costs a point of accuracy. Anything with `quiet: true` counts (`silenced` in `gear-mods.ts`): no gunshot noise, and a sneak attack that hits doesn't end the sneaking.

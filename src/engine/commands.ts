@@ -91,6 +91,8 @@ import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
 import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
+import { aimAt, parseAim } from "./longshot";
+import { climbDown } from "./perch";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
 import { canOffer, questLog, questStatus } from "./quests";
 import { zoneOf } from "./reputation";
@@ -771,7 +773,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
   // Whoever's driving says so.
   if (how === "ridden") return out;
   if (how || !sneakIn(s, e, now, out)) reveal(s, e);
-  const from = fromDir ? ` from the ${OPPOSITE[fromDir]}` : "";
+  const from = !fromDir ? "" : OPPOSITE[fromDir] === "up" ? " from above" : OPPOSITE[fromDir] === "down" ? " from below" : ` from the ${OPPOSITE[fromDir]}`;
   if (how === "fallen") {
     // Down with the floor they were on. Things land without comment: there's enough to look at.
     if (e.kind !== "item" && isAlive(e) && !(e.kind === "player" && !e.player?.online)) out.room(`${capitalize(e.name)} comes down with the floor from upstairs.`, e.id);
@@ -2680,6 +2682,14 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const remembered = me.player?.combatTarget;
   const exact = q.startsWith("#") ? q.slice(1) : !q && remembered?.area === s.area.id ? remembered.id : undefined;
   let t = exact ? combatTargets(s, me, now).find((e) => e.id === exact) : s.find(q, foes);
+  // Somebody in another place, that a shot from here would reach.
+  const aim = parseAim(q), shoots = STYLE_VERBS[verb] === "shoot";
+  if (shoots ? aim.dir ? aim.last || !t : !t && !exact && (q || !combatTargets(s, me, now).length)
+    : aim.last && !STYLE_VERBS[verb] && verb !== "rush" && s.get(me.equipment?.weapon)?.weapon?.ranged) {
+    const shot = aimAt(s, me, args, ctx, verb);
+    if (shot === "reload") return runCommand(s, me, "reload", ctx);
+    if (shot) return shot;
+  }
   // You can swing at a noise.
   if (!t && pitchDark(s, now) && /^(?:it|them|(?:the )?(?:some(?:one|body|thing)|noise|sound|breathing|dark))$/i.test(q)) t = foes.find((e) => isAlive(e) && !knownInDark(s, me, e));
   // A bare 'attack' whose target is gone (or none chosen yet) turns on whoever is after you.
@@ -4904,7 +4914,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
-  const does = pickupChoice ? undefined : transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
+  const does = pickupChoice ? undefined : climbDown(s, me, input) ?? transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) {
     // Up on a horse or behind a wheel there's no creeping about.
     const ride = sneaking(me) ? rideOf(s, me) : undefined;

@@ -140,6 +140,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "target <name>, target clear", does: "select or clear a combat target without attacking; the target picker and Next button do this too" },
       { usage: "again / repeat", does: "repeat your last action in this area, including attacks, searches, cooking, and item use; the Repeat button does the same. Attacks keep the exact enemy and still respect cooldowns" },
       { usage: "stab / slash / bash / shoot / punch / kick <target>", does: "attack in a style: bleeding, stuns and armor matter" },
+      { usage: "shoot <target> <direction>, climb down", does: "shoot into another place your weapon reaches: from somewhere high, anywhere in the open; on the ground, the next place along. A scope reaches further" },
       { usage: "subdue <target>", does: "knock out instead of kill" },
       { usage: "cover [behind <thing>], duck (or: take cover)", does: "get behind something solid (a car, a wall, a counter): much harder to hit from range, no help against someone standing over you. Charging or moving leaves it" },
       { usage: "advance [target], charge (or: close in)", does: "close the distance. Melee only lands up close; swinging at someone further off closes in instead" },

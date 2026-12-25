@@ -36,6 +36,7 @@ import { endTrip, keepsWalking } from "./trips";
 import { noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import { chaseArrives, chasing, noneThere, onTheWay, shotLanded, takeShot, type Landed, type LongshotRequest, type Shot } from "./longshot";
 import type { Direction, Entity, Outcome } from "./types";
 
 export { AreaState } from "./state";
@@ -63,6 +64,9 @@ export function visitedAreas(p: Entity | undefined): string[] {
   return (p?.attrs?.visited as string[] | undefined) ?? [];
 }
 
+/** Players really here, not just standing in for a shot from somewhere else (longshot.ts). */
+const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.attrs?.afar);
+
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   // Whoever saw a fight decides what to do about it.
@@ -71,7 +75,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
     const corpse = typeof event.data?.corpse === "string" ? state.get(event.data.corpse) : undefined;
-    if (actor?.player && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, state.contents(corpse.id), out, `From ${corpse.name}`);
+    if (actor?.player && !actor.attrs?.afar && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, state.contents(corpse.id), out, `From ${corpse.name}`);
   }
   recordMarks(state, out.events, out);
   for (const ev of out.events) {
@@ -96,7 +100,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
     }
     if (plotsCareAbout(PLOTS, ev)) out.host.push({ type: "plot", event: ev });
   }
-  for (const p of state.onlinePlayers()) {
+  for (const p of present(state)) {
     rememberRecent(state, p);
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
@@ -265,6 +269,7 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = catchUp(state, now);
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
+  out.merge(onTheWay(state, now, realNow));
   if (!state.onlinePlayers().length) return postprocess(state, out);
   // People who are owed something speak up when it's due.
   for (const npc of state.here()) {
@@ -291,7 +296,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   }
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id) || npc.loc.area !== state.area.id) continue;
-    if (out.transfers.some(t => t.entity === npc.id)) continue;
+    if (out.transfers.some(t => t.entity === npc.id) || chasing(npc)) continue;
     const animalTurn = wildlifeTurn(state, npc, now, realNow);
     if (animalTurn) { out.merge(animalTurn); continue; }
     const thought = think(state, npc, now, realNow);
@@ -313,10 +318,28 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   endTrip(state, who);
+  if (who?.attrs?.perch) delete who.attrs.perch;
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
+  if (who?.kind === "npc") out.merge(chaseArrives(state, who, now));
   if (who?.player) out.merge(settleRuns(state, who, now)).merge(checkRuns(state, who, now));
   return postprocess(state, out);
+}
+
+/** A shot comes in from another place. What's said and done here, and what the shooter gets back. */
+export function shotAt(state: AreaState, shot: Shot, ctx: Ctx): { out: Outcome; landed: Landed } {
+  const before = catchUp(state, ctx.now);
+  const { out, landed } = takeShot(state, shot, ctx.now, ctx.realNow, (o) => postprocess(state, o, ctx.realNow));
+  return { out: before.merge(out), landed };
+}
+
+/** What became of a shot somebody here took into another place, or of each place it was tried in. */
+export function shotBack(state: AreaState, request: LongshotRequest, tried: Landed[], ctx: Ctx): Outcome {
+  const me = state.get(request.player), last = tried.at(-1);
+  if (!me?.player || !last) return new Out();
+  if (last.miss) return noneThere(state, me, request.areas, tried);
+  const { id, shot } = request.areas[tried.length - 1]!;
+  return postprocess(state, shotLanded(state, me, id, shot, last, ctx.now, ctx.realNow), ctx.realNow);
 }
 
 export { describeRoom, advance };

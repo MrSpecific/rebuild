@@ -15,6 +15,7 @@ import { HOUR, MINUTE } from "./config";
 import { BOOKS, borrowBook, discover } from "./discoveries";
 import { addMark, bang, bringDown, drinkTap, leanOver, listenAt, openDock, payRespects, robOfferings, searchCart, searchChest, searchCounter, searchRack, searchStation, slideDown, swingOn, takeRecord, takeSign, walkRail, warmHands } from "./fixtures";
 import { pastime } from "./pastimes";
+import { takePerch } from "./perch";
 import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
@@ -777,6 +778,8 @@ function climb(a: Act): Out {
     return a.out;
   }
   room(a, `${a.me.name} climbs up onto ${a.the} and looks around.`);
+  const up = /crane|tower|billboard/.test(a.sc.name) ? 5 : big ? 3 : 1;
+  if (a.s.area.outdoor) takePerch(a.s, a.me, a.the, up);
   did(a, `climbed ${a.key}`);
   if (a.s.area.outdoor && a.s.weather?.condition === "fog") return tell(a, "You climb up into the fog, and see fog.");
   tell(a, pickLine(a, "climb", ["You haul yourself up and take a long look round.", "Up you go. The wind's stronger here, and you can see a good way.", "You find a perch and get your breath back."]));
@@ -790,7 +793,7 @@ function climb(a: Act): Out {
   }
   const open = spots.filter((x) => !x.hidden || x === hidden);
   // How far up that is depends on what you climbed, on top of where you already were.
-  if (a.s.area.outdoor && open.length + spots.length + heightOf(a.s.area) > 0) a.out.merge(lookAbroad(a.s, a.me, a.now, /crane|tower|billboard/.test(a.sc.name) ? 5 : big ? 3 : 1));
+  if (a.s.area.outdoor && open.length + spots.length + heightOf(a.s.area) > 0) a.out.merge(lookAbroad(a.s, a.me, a.now, up));
   return a.out;
 }
 

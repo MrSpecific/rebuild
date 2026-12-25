@@ -125,7 +125,7 @@ describe("workshop and pantry additions", () => {
     const { s } = setup(), trader = s.spawn(id, { area: s.area.id }, NOW);
     const wares = id === "scavenger" ? WORKSHOP_STOCK : WORKSHOP_SPECIALIST_STOCK[id]!;
     trader.attrs!.sells = ["rope"]; trader.attrs!.stock = { rope: 0, buckwheat: 0 }; trader.attrs!.stockAt = NOW;
-    for (const flag of ["pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "expeditionStockV1", "usefulStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "energyRefreshmentStockV1", "energySnackStockV1", "quietStockV1"]) trader.attrs![flag] = true;
+    for (const flag of ["pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "expeditionStockV1", "usefulStockV1", "opticStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "energyRefreshmentStockV1", "energySnackStockV1", "quietStockV1"]) trader.attrs![flag] = true;
     restock(s, trader, NOW);
     expect(trader.attrs!.sells).toEqual(["rope", ...wares]);
     expect(trader.attrs!.stock).toEqual({ rope: 0, buckwheat: 0 });

@@ -35,6 +35,7 @@ import { FIELD_STOCK } from "./field-gear";
 import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
 import { INSTRUMENT_STOCK } from "./instruments";
 import { FIREARM_STOCK } from "./firearms";
+import { OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -183,6 +184,12 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (workshop && !attrs.workshopStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...workshop])];
     attrs.workshopStockV1 = true;
+    s.touch(trader);
+  }
+  const optics = trader.template === "scavenger" ? (s.area.starter ? [] : OPTIC_STOCK) : OPTIC_SPECIALIST_STOCK[trader.template ?? ""];
+  if (optics && !attrs.opticStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...optics])];
+    attrs.opticStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

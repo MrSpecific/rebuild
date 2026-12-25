@@ -403,6 +403,17 @@ gates cellar access and a repair/recovery chain; finite caches use the loot pick
 
 `Concealment.steady` is the sneaking mode. It never times out, `sneakIn` rolls it afresh in each new area, and `reveal` ends it, so anything that reveals ends sneaking; `noteSneakEnds` tells the player. In a fight an attacker may stay hidden two ways, both decided in `attack`: a silenced shot that hits, or `quietTakedown` for melee. A survivor of a silenced shot gets a fresh, alerted check. For shots from another area, `shooterStealth` takes a snapshot where the shooter is and `noticesShot` rolls where the target is. Deeds nobody saw are recorded as unseen. Numbers are in `config.stealth`.
 
+### Shooting into other places (src/engine/longshot.ts, src/engine/perch.ts)
+
+`shoot raider north`, or just `shoot raider` when nobody nearer fits. Numbers are in `LONGSHOT`.
+
+- **From somewhere high** (a roof, a tower, a window level you can look out of, or up a tree, crane or fire escape), any place in the open that the weapon carries to, the nearest three each way. **On the ground**, only the next place along an open street, with a penalty to hit and more chance of being noticed. Never into or out of safe places, never into buildings, not in fog, and after dark only at people in lit places or carrying a light.
+- **Reach** is in metres by cartridge or kind of weapon: pistols 90, bows 130, .22 rifles 200, .30-30 320, 5.56 500, .308 700. Scopes add a share of it (`reach` on the mod). Past half and past three quarters of it costs accuracy.
+- **How it travels.** The shooter's area makes a `longshot` host request; the target's area runs an ordinary `attack` with the shooter standing in for a moment (`attrs.afar`), so damage, experience, jobs, reputation and bystanders need nothing special; `shotLanded` brings what changed home. Anything that loops over players inside `postprocess` and shouldn't count a stand-in uses `present`.
+- **Being noticed** is `noticesShot` in stealth.ts, with distance and height against it. Nobody who missed it learns a name, so an unseen shot costs no reputation.
+- **What they do about it.** Whoever noticed comes for the shooter a place at a time (`mind.chase`, `onTheWay`), by ordinary ways, even through places nobody is in: the area sets its own alarm. The frightened, and anyone whose answer to a threat is `flee`, run, and not towards the shot. Traders, anyone who doesn't roam and anyone with no way there take cover.
+- Climbing up or looking out with a ranged weapon in hand lists the enemies in reach as buttons (`sights` host request).
+
 ### 7.3 NPCs and animals
 
 The [NPC catalog](NPC-CATALOG.md) documents 20 additional archetypes, their

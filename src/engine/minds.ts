@@ -470,7 +470,9 @@ export function fleeThreat(state: AreaState, npc: Entity, now: number, realNow: 
     const bar = barrierOn(state, exit);
     return !bar || mayPass(state, npc, bar.b);
   });
-  const exit = state.rng.pick(options);
+  // Not towards whoever's shooting, if there's another way.
+  const away = options.filter((x) => x.to !== state.threatFrom);
+  const exit = state.rng.pick(away.length ? away : options);
   if (exit) {
     if (npc.attrs) delete npc.attrs.target;
     return moveNpc(state, npc, exit, now, "flees");

@@ -247,7 +247,7 @@ function react(s: AreaState, f: Fight, now: number, realNow: number, out: Out, c
     const lean = leaning(s, w, f, now, call?.extra, call?.by);
     const sees = canSee(s, w, lean.foe, now), easy = isNew(s, lean.foe);
     // Only one comes in at a time; whoever else would have looks again at the next blow.
-    if (f.what !== "death" && ableToFight(w) && sees && up(lean.foe, now) && lean.lean > 0
+    if (f.what !== "death" && ableToFight(w) && sees && !(lean.side.attrs?.afar && !canSee(s, w, lean.side, now)) && up(lean.foe, now) && lean.lean > 0
       && lean.will + (s.rng.next() * 2 - 1) * BYSTANDERS.luck >= BYSTANDERS.joinAt + (easy && moralsOf(w) === "ruthless" ? BYSTANDERS.joinNew : 0)
       && after(s, lean.foe, now).filter((e) => e.kind === "npc").length < (easy ? BYSTANDERS.crowdNew : BYSTANDERS.crowd)) {
       if (joined) continue;

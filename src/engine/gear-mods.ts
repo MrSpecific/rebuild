@@ -21,6 +21,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { practice, skillBonus, skillPower } from "./progression";
 import { QUALITY, addToDice, averageRoll, canGrade, qualityRank, raiseQuality } from "./quality";
 import { mod as statBonus } from "./rng";
+import type { Sight } from "./optics";
 import { batchOf, offcuts, takeBit } from "./materials";
 import { careKind } from "./upkeep";
 import { AreaState, Out, capitalize, matchTier } from "./state";
@@ -48,6 +49,8 @@ interface Added {
   damage?: number; accuracy?: number; soak?: number; bulk?: number; insulation?: number; warmth?: number; stealth?: number;
   capacity?: number; carry?: number; magazine?: number; uses?: number; weight?: number; value?: number;
   resist?: Partial<Record<DamageType, number>>;
+  /** How much further off you can place a shot, as a share (longshot.ts). */
+  reach?: number;
   range?: Partial<Record<Band, number>>;
   styles?: AttackStyle[]; tags?: string[];
   /** Fights ask for these (modSum). */
@@ -123,6 +126,13 @@ const bag = (e: Entity) => !!e.container && !!e.wearable && !e.wearable.holds?.l
 const toxic = (e: Entity) => ((e.attrs?.effects as { status: string }[] | undefined) ?? []).some((x) => x.status === "poisoned");
 const already = (e: Entity, re: RegExp) => re.test((e.attrs?.plainName as string | undefined) ?? e.name) || !!(e.attrs?.crafted as { from?: string[] } | undefined)?.from?.some((x) => re.test(x));
 
+/** Something made to go on a weapon (optics.ts), and what it does there. */
+const sightOf = (e: Entity | undefined) => (e?.attrs?.sight ?? TEMPLATES[e?.template ?? ""]?.attrs?.sight) as Sight | undefined;
+const sighted = (p: Entity | undefined): Added => {
+  const { close = 0, near = 0, far = 0, reach } = sightOf(p) ?? { adj: "" };
+  return { range: { ...(close ? { close } : {}), ...(near ? { near } : {}), ...(far ? { far } : {}) }, ...(reach ? { reach } : {}) };
+};
+
 const CORD = ["canvas_webbing", "cord_length", "leather_strip", "paracord", "duct_tape", "sewing_thread", "wire", "rag", "rope", "pdx_bike_tube", "willow_rods"];
 const CLOTH = ["felt_sheet", "canvas_panel", "fabric_patch", "rag", "hide", "reed_bundle", "wool_scarf", "wool_blanket", "flannel_shirt"];
 const WRAP = ["canvas_webbing", "cork_sheet", "leather_strip", "cord_length", "duct_tape", "paracord", "rubber_sheet", "pdx_bike_tube", "rag", "hide", "fabric_patch"];
@@ -164,10 +174,18 @@ export const MODS: Mod[] = [
     add: () => ({ poison: 0.5 }) },
 
   // ----- Things you shoot -----
+  { id: "optic", slot: "sight", words: ["scope", "sight", "sights", "scoped", "optic", "optics", "dot"], verbs: ["scope", "mount"],
+    fits: (e) => longGun(e) || isBow(e), needs: [{ of: (e) => !!sightOf(e), say: "a scope or a sight", whole: true }], skill: "mechanics", dc: 7,
+    adj: (p) => sightOf(p)?.adj ?? "scoped", look: (p) => `${p} mounted along the top`, done: (i, p) => `You mount ${p} on ${i} and spend a while on a distant fence post, until they agree.`,
+    add: (_i, p) => sighted(p) },
+  { id: "dot", slot: "sight", words: ["sight", "sights", "optic", "optics", "dot"], verbs: ["mount"],
+    fits: (e) => ["pistol", "revolver"].includes(kind(e) ?? ""), needs: [{ of: (e) => !!sightOf(e)?.small, say: "a sight small enough", whole: true }], skill: "mechanics", dc: 7,
+    adj: (p) => sightOf(p)?.adj ?? "", look: (p) => `${p} clamped on top`, done: (i, p) => `You clamp ${p} onto ${i} and nudge it about until the dot sits where the barrel looks.`,
+    add: (_i, p) => sighted(p) },
   { id: "scope", slot: "sight", words: ["scope", "sight", "sights", "scoped", "optic"], verbs: ["scope", "mount"],
-    fits: (e) => longGun(e) || isBow(e), needs: [{ of: (e) => can(e, "scope") && !e.weapon, say: "something to see far with", whole: true }, hold], power: 2, skill: "mechanics", dc: 12,
+    fits: (e) => longGun(e) || isBow(e), needs: [{ of: (e) => can(e, "scope") && !sightOf(e) && !e.weapon, say: "something to see far with", whole: true }, hold], power: 2, skill: "mechanics", dc: 12,
     adj: "scoped", look: (p) => `${p} mounted along the top`, done: (i, p) => `You mount ${p} on ${i} and spend a while on a distant fence post, until they agree.`,
-    add: () => ({ range: { far: 3, close: -1 } }) },
+    add: () => ({ range: { far: 2, close: -1 }, reach: 0.25 }) },
   { id: "light", slot: "rail", words: ["light", "flashlight", "torch", "lamp", "headlamp"], verbs: ["mount", "tape", "strap"],
     fits: (e) => !e.lamp && ((!!weapon(e) && !can(e, "light")) || slotOf(e) === "head" || slotOf(e) === "back" || slotOf(e) === "chest"),
     needs: [{ of: (e) => !e.weapon && !e.armor && (e.lamp ? !e.lamp.flame && (e.item?.weight ?? 9) < 0.5 : e.template === "flashlight"), say: "a small light", whole: true }, hold], dc: 7,
@@ -257,7 +275,7 @@ export function modsOf(e: Entity | undefined): Fitted[] {
 }
 
 /** What a thing's changes add up to, for what weapons and armor have no field for. */
-export function modSum(e: Entity | undefined, key: "bleed" | "stun" | "parry" | "poison" | "ready"): number {
+export function modSum(e: Entity | undefined, key: "bleed" | "stun" | "parry" | "poison" | "ready" | "reach"): number {
   return modsOf(e).reduce((n, m) => n + (m.add[key] ?? 0), 0);
 }
 
@@ -278,7 +296,8 @@ function effectWords(a: Added, light = false): string {
   const num = (n: number | undefined, label: string) => { if (n) bits.push(`${signed(n)} ${label}`); };
   num(a.damage, "damage"); num(a.accuracy, "to hit"); num(a.soak, "protection"); num(a.bulk && -a.bulk, "dodging");
   for (const [k, v] of Object.entries(a.resist ?? {})) num(v, `against ${{ slash: "cuts", pierce: "stabs", blunt: "blows", ballistic: "bullets" }[k]}`);
-  num(a.range?.far, "at long range"); num(a.range?.close, "up close");
+  num(a.range?.far, "at long range"); num(a.range?.near, "at middling range"); num(a.range?.close, "up close");
+  if (a.reach) bits.push(`${Math.round(a.reach * 100)}% more range`);
   if (a.bleed) bits.push("draws blood"); if (a.stun) bits.push("staggers"); if (a.poison) bits.push("poisons");
   if (a.parry) bits.push("parries better"); if (a.melee) bits.push(`stabs for ${a.melee}`); if (a.quiet) bits.push("quiet");
   if (a.ready) bits.push("quicker to ready"); if (a.twoHanded) bits.push("two-handed");

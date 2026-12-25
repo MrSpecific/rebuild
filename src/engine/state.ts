@@ -84,6 +84,8 @@ export class AreaState {
   poolsAt?: number;
   /** A fire burning through the area itself (not a campfire): until when, and how fierce (1-3). */
   fire?: { until: number; level: number; at: number; by?: string; spread?: number; /** Fiercest it has been, rooms of the building it has reached from here, and buildings it has jumped between. */ peak?: number; lit?: string[]; hops?: number };
+  /** Where the shot being settled just now came from: nobody runs that way. Never saved. */
+  threatFrom?: string;
   /** When a fire through this area burned itself out (game time): it looks scorched, and can't burn again for a while. */
   burntAt?: number;
   /** This room's building has fallen, and what was in it has been seen to (ruins.ts). */

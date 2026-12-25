@@ -144,7 +144,7 @@ export const FRONTIER_NPCS: Record<string, Template> = {
       personality: { bravery: 0.3, aggression: 0.65, greed: 0.8, sociability: 0.15 },
       talk: ['"Leave the pack in the open. Then back away."', '"I can wait longer than you can stand there."', '"There is an easy way to finish this. You already know it."'],
       idle: ["checks the gap between two wrecks", "rubs condensation off a rifle sight", "shifts to keep the open ground in view"],
-      loot: ["ammo_3030", "gun_oil", "bandage", "jerky"] },
+      loot: ["ammo_3030", "rifle_scope", "gun_oil", "bandage", "jerky"] },
     wield: "winchester_94", wear: "denim_jacket", inventory: ["ammo_3030", "ammo_3030", "ammo_3030", "ammo_3030", "knife", "jerky"],
     attrs: { faction: "road_thieves", backstory: history("A former hunting guide robbing travelers from cover.",
       "I guided hunting parties. Mostly I carried things and asked people to be quieter.", "A convoy left me behind when I broke my ankle. I stopped expecting much from passing traffic.",

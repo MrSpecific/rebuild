@@ -29,6 +29,7 @@ import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
 import { recoveryLeft, switchingLeft } from "./switching";
+import { leavePerch, perchOf } from "./perch";
 import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
 import type { AttackStyle, DamageType, Entity, Weapon } from "./types";
@@ -44,6 +45,8 @@ export interface AttackOptions {
   style?: AttackStyle;
   /** The extra strike with the off-hand weapon (dual-wielding). */
   offhand?: boolean;
+  /** Shooting from another place (longshot.ts), with the attacker only standing in here. */
+  afar?: { bonus: number; seen: boolean; surprise: boolean };
 }
 
 const STYLE_TYPE: Record<AttackStyle, DamageType> = {
@@ -170,6 +173,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // Striking gives you away, unless it was done quietly enough (below).
   let unseen = false;
   const finish = () => {
+    // They've no idea who it was, or their answer has to wait until they get there.
+    if (opts.afar) return opts.afar.seen ? out.merge(onAssault(state, target, attacker, now)) : out;
     if (!unseen) reveal(state, attacker);
     out.merge(onAssault(state, target, attacker, now));
     // Dual-wielding: a second, weaker strike with the off-hand weapon.
@@ -239,23 +244,25 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   // Range: melee has to close in first; an opening shot at someone not already on you starts near.
   const fighting = target.attrs?.target === attacker.id || attacker.attrs?.target === target.id || engaged(state, attacker, target, now);
-  if (ranged && !fighting && isAwake(target, now) && !target.conditions?.bound) setRange(state, attacker, target, "near", now);
-  const band = rangeBetween(state, attacker, target, now);
+  if (!opts.afar && ranged && !fighting && isAwake(target, now) && !target.conditions?.bound) setRange(state, attacker, target, "near", now);
+  const band = opts.afar ? "far" : rangeBetween(state, attacker, target, now);
   const hidden = !opts.offhand && concealed(state, attacker, now);
   // The last moment they have to notice: a check they've made just now stands (detect).
-  const surprise = hidden && !(attacker.kind === "player" ? detect(state, target, attacker, now, out) : canSee(state, target, attacker, now)) ? cfg.stealth.surpriseBonus : 0;
+  const surprise = opts.afar ? (opts.afar.surprise ? cfg.stealth.surpriseBonus : 0) : hidden && !(attacker.kind === "player" ? detect(state, target, attacker, now, out) : canSee(state, target, attacker, now)) ? cfg.stealth.surpriseBonus : 0;
   if (!ranged && surprise) setRange(state, attacker, target, "close", now);
   else if (!ranged && band !== "close" && isAwake(target, now)) {
     const left = leaveCover(state, attacker);
+    leavePerch(state, attacker);
+    const up = perchOf(state, target);
     setRange(state, attacker, target, "close", now);
     if (target.kind === "npc" && attacker.kind === "player") (target.attrs ??= {}).target ??= attacker.id;
-    out.to(attacker.id, `You ${left ? `break from ${left} and ` : ""}close in on ${target.name}.`);
-    out.to(target.id, t("bad", `${capitalize(attacker.name)} ${attacker.kind === "npc" ? "charges" : "closes in on"} you!`));
-    out.room(`${capitalize(attacker.name)} closes in on ${target.name}.`, attacker.id, target.id);
+    out.to(attacker.id, `You ${left ? `break from ${left} and ` : ""}${up ? `climb up ${up.name} after` : "close in on"} ${target.name}.`);
+    out.to(target.id, t("bad", `${capitalize(attacker.name)} ${up ? `comes up ${up.name} after` : attacker.kind === "npc" ? "charges" : "closes in on"} you!`));
+    out.room(`${capitalize(attacker.name)} ${up ? `climbs up ${up.name} after` : "closes in on"} ${target.name}.`, attacker.id, target.id);
     return out;
   }
   if (!ranged) leaveCover(state, attacker);
-  else setRange(state, attacker, target, band, now);
+  else if (!opts.afar) setRange(state, attacker, target, band, now);
   const reach = profileFor(w, style, item)[band];
   if (reach === undefined) {
     out.to(attacker.id, `${target.name} is too far off for that.`);
@@ -265,7 +272,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
   const quiet = shotFired && silenced(item);
   if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
-  if (shotFired && traits.loud) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
+  if (shotFired && traits.loud && !opts.afar) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
 
   const assisters = assistersOf(state, target, attacker, now);
@@ -276,7 +283,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const skill = !ranged ? "melee" : traits.draw ? "archery" : "marksmanship";
   const d20 = state.rng.die(20);
-  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0)
+  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0) + (opts.afar?.bonus ?? 0)
     + skillBonus(state, attacker, skill) + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
     + rangeMod + (style === "shoot" ? upkeepAccuracy(item) : 0) - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
@@ -404,7 +411,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     state.touch(target);
   }
 
-  if (surprise && attacker.kind === "player") {
+  if (surprise && attacker.kind === "player" && !opts.afar) {
     unseen = quiet || (melee && ts.hp <= 0 && quietTakedown(state, attacker, target, now, out));
     if (unseen) startle(attacker, target);
     else reveal(state, attacker);
@@ -437,6 +444,7 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   target.conditions = { ...target.conditions, unconsciousUntil: now + minutes * MINUTE };
   if (target.attrs) delete target.attrs.target;
   delete target.concealment;
+  leavePerch(state, target);
   state.touch(target);
   const tName = capitalize(target.name);
   if (target.kind === "player") {
