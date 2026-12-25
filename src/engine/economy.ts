@@ -1,3 +1,4 @@
+import { WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK } from "./workshop-catalog";
 import { OUTFITTING_STOCK, OUTFITTING_STARTER_STOCK, OUTFITTING_SPECIALIST_STOCK } from "./outfitting-catalog";
 import { REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
 import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
@@ -155,6 +156,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (outfitting && !attrs.outfittingStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...outfitting])];
     attrs.outfittingStockV1 = true;
+    s.touch(trader);
+  }
+  const workshop = trader.template === "scavenger" ? (s.area.starter ? [] : WORKSHOP_STOCK)
+    : WORKSHOP_SPECIALIST_STOCK[trader.template ?? ""];
+  if (workshop && !attrs.workshopStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...workshop])];
+    attrs.workshopStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

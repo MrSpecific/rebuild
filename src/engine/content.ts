@@ -1,3 +1,4 @@
+import { WORKSHOP_ITEMS, WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_RECIPES, WORKSHOP_COOKING } from "./workshop-catalog";
 import { OUTFITTING_ITEMS, OUTFITTING_STOCK, OUTFITTING_SPECIALIST_STOCK, OUTFITTING_RECIPES } from "./outfitting-catalog";
 import { REEDBANK_ITEMS, REEDBANK_RECIPES, REEDBANK_COOKING, REEDBANK_STOCK, REEDBANK_SPECIALIST_STOCK } from "./reedbank-catalog";
 import { ORCHARD_ITEMS, ORCHARD_RECIPES, ORCHARD_COOKING, ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
@@ -767,10 +768,11 @@ export const TEMPLATES: Record<string, Template> = {
   ...USEFUL_GEAR,
   ...PLACED_GEAR,
   ...OUTFITTING_ITEMS,
+  ...WORKSHOP_ITEMS,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
@@ -778,6 +780,7 @@ for (const stock of [{ scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STO
 }
 
 export const RECIPES: Recipe[] = [
+  ...WORKSHOP_RECIPES,
   ...OUTFITTING_RECIPES,
   ...HOMESTEAD_RECIPES,
   ...ORCHARD_RECIPES,
@@ -892,6 +895,7 @@ export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "c
 
 /** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
+  ...WORKSHOP_COOKING,
   ...GARDEN_MEALS,
   ...ORCHARD_COOKING,
   ...REEDBANK_COOKING,
