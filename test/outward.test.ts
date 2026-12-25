@@ -58,4 +58,17 @@ describe("the regions further out", () => {
     one("gorge_hood_river", "wa_white_salmon");
     one("wa_white_salmon", "gorge_stevenson");
   });
+
+  it("join the Olympic Peninsula to Kitsap, Olympia and Long Beach, and the Cascades and British Columbia to Seattle and the line", () => {
+    const one = (from: string, to: string) => expect(getArea(from)?.exits.some((x) => x.to === to), `${from} -> ${to}`).toBe(true);
+    one("wa_kingston", "wa_hood_canal_bridge");
+    one("wa_olympia_capitol", "wa_shelton");
+    one("wa_long_beach", "wa_raymond");
+    one("wa_capitol_hill", "wa_bellevue");
+    one("wa_everett", "wa_monroe");
+    one("wa_goldendale", "wa_ellensburg");
+    one("wa_peace_arch", "bc_white_rock");
+    one("wa_sumas", "bc_abbotsford");
+    one("wa_port_angeles", "bc_inner_harbour");
+  });
 });

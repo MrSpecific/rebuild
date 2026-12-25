@@ -20,6 +20,11 @@ export const COAST_WATERS: { water: string; stops: string[] }[] = [
   { water: "the upper Willamette", stops: ["or_champoeg", "or_canby", "or_salem_riverfront", "or_independence", "or_albany", "or_corvallis"] },
   // The Columbia above Hood River (outward/hood.ts).
   { water: "the Columbia above the Gorge", stops: ["gorge_hood_waterfront", "or_mosier", "or_the_dalles", "or_dalles_dam", "wa_maryhill"] },
+  // The Olympic Peninsula and Grays Harbor (outward/olympic.ts).
+  { water: "the Strait of Juan de Fuca", stops: ["wa_port_townsend", "wa_fort_worden", "wa_dungeness_spit", "wa_port_angeles"] },
+  { water: "Grays Harbor", stops: ["wa_aberdeen", "wa_westport_harbor", "wa_ocean_shores"] },
+  // British Columbia (outward/cascades.ts).
+  { water: "the Fraser", stops: ["bc_fort_langley", "bc_new_westminster", "bc_steveston"] },
   { water: "the Pacific coast", stops: ["wa_ilwaco", "or_astoria_waterfront", "or_garibaldi", "or_pacific_city", "or_depoe_bay", "or_newport_bayfront", "or_florence"] },
 ];
 
@@ -47,4 +52,18 @@ export const COAST_RIDES: { area: string; ride: RideKind; price?: number; needs?
   { area: "or_sandy", ride: "motorbike", needs: ["pdx_spark_plugs"] },
   { area: "or_the_dalles", ride: "pickup", needs: ["car_tire", "fan_belt"] },
   { area: "or_maupin", ride: "horse", price: 80 },
+  // The Olympic Peninsula (outward/olympic.ts).
+  { area: "wa_port_townsend", ride: "skiff", price: 120 },
+  { area: "wa_sequim", ride: "horse", price: 80 },
+  { area: "wa_forks", ride: "pickup", needs: ["car_battery", "car_tire"] },
+  { area: "wa_aberdeen", ride: "car", needs: ["fan_belt"] },
+  { area: "wa_ocean_shores", ride: "horse", price: 80 },
+  // Over the Cascades and into British Columbia (outward/cascades.ts).
+  { area: "wa_bellevue", ride: "car", needs: ["car_battery"] },
+  { area: "wa_north_bend", ride: "motorbike", needs: ["pdx_spark_plugs"] },
+  { area: "wa_ellensburg", ride: "horse", price: 80 },
+  { area: "wa_wenatchee", ride: "pickup", needs: ["car_tire"] },
+  { area: "wa_leavenworth", ride: "horse", price: 80 },
+  { area: "bc_fort_langley", ride: "canoe", price: 25 },
+  { area: "bc_steveston", ride: "skiff", price: 120 },
 ];

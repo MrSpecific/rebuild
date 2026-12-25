@@ -68,6 +68,12 @@ export const WORKS: Record<string, Work[]> = {
     hw("4", "Highway 4 along the Washington shore", [[46.14, -122.94], [46.2, -123.38], [46.37, -123.81], [46.37, -123.88]]),
     hw("104", "Highway 104 over the Hood Canal bridge", [[47.796, -122.495], [47.86, -122.627], [47.95, -122.8], [48.0, -122.88]]),
     hw("20", "Highway 20 over Whidbey Island", [[48.42, -122.33], [48.45, -122.52], [48.405, -122.643], [48.3, -122.65], [48.22, -122.686], [48.16, -122.67]]),
+    hw("2", "US 2 over Stevens Pass", [[47.98, -122.2], [47.86, -121.97], [47.71, -121.36], [47.746, -121.09], [47.596, -120.66], [47.42, -120.31]]),
+    hw("97", "US 97 over Blewett Pass", [[47.19, -120.94], [47.33, -120.58], [47.55, -120.62]]),
+    hw("97", "US 97 from Ellensburg to Goldendale", [[47.0, -120.55], [46.6, -120.5], [46.2, -120.7], [45.82, -120.82]]),
+    hw("99", "Highway 99 to Vancouver", [[49.0, -122.755], [49.1, -122.85], [49.2, -123.08], [49.28, -123.12], [49.315, -123.138], [49.33, -123.2]]),
+    hw("1", "The Trans-Canada Highway", [[49.05, -122.3], [49.19, -122.85], [49.26, -123.0], [49.29, -123.05], [49.32, -123.1]]),
+    hw("17", "Highway 17 to Swartz Bay", [[48.43, -123.365], [48.55, -123.4], [48.688, -123.41]]),
     hw("8", "Highway 8 to Shelton", [[47.0, -123.4], [47.215, -123.1]]),
 
     // ---- Bridges that aren't places of their own
@@ -84,6 +90,7 @@ export const WORKS: Record<string, Work[]> = {
     // ---- Dams and locks that aren't places of their own
     span("dam", "John Day Dam", [45.71, -120.698], [45.721, -120.689]),
     span("dam", "Detroit Dam", [44.719, -122.255], [44.726, -122.247]),
+    span("dam", "Rock Island Dam", [47.34, -120.098], [47.345, -120.088]),
     span("dam", "Willamette Falls and locks", [45.3505, -122.621], [45.354, -122.613]),
 
     // ---- Lights along the shore
@@ -105,6 +112,9 @@ export const WORKS: Record<string, Work[]> = {
     at("lighthouse", "Point Robinson light", 47.388, -122.375),
     at("lighthouse", "Lime Kiln light", 48.516, -123.152),
     at("lighthouse", "Warrior Rock light", 45.849, -122.788),
+    at("lighthouse", "Fisgard light", 48.4305, -123.4475),
+    at("lighthouse", "Race Rocks light", 48.298, -123.531),
+    at("lighthouse", "Point Atkinson light", 49.33, -123.265),
 
     // ---- Ferry crossings, whether or not anyone runs them now
     span("ferry", "Seattle to Bainbridge ferry", [47.6025, -122.3385], [47.623, -122.511]),
@@ -115,6 +125,8 @@ export const WORKS: Record<string, Work[]> = {
     span("ferry", "Port Townsend to Coupeville ferry", [48.11, -122.75], [48.16, -122.67]),
     span("ferry", "Anacortes to the San Juans ferry", [48.5, -122.68], [48.535, -123.01]),
     span("ferry", "Coho ferry to Victoria", [48.125, -123.43], [48.42, -123.37]),
+    span("ferry", "Tsawwassen to Swartz Bay ferry", [49.007, -123.13], [48.688, -123.41]),
+    span("ferry", "SeaBus across the harbour", [49.286, -123.112], [49.31, -123.083]),
     span("ferry", "Point Defiance to Tahlequah ferry", [47.305, -122.515], [47.33, -122.507]),
 
     // ---- The mountains over everything
@@ -126,5 +138,7 @@ export const WORKS: Record<string, Work[]> = {
     at("peak", "Mount Baker", 48.7768, -121.8145),
     at("peak", "Mount Jefferson", 44.6743, -121.7998),
     at("peak", "The Three Sisters", 44.1035, -121.7693),
+    at("peak", "Mount Stuart", 47.475, -120.902),
+    at("peak", "Glacier Peak", 48.112, -121.114),
   ],
 };
