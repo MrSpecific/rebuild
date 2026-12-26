@@ -64,6 +64,7 @@ import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves"
 import { affordance } from "./affordances";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
+import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
 import { endTrip, ownTrip, roadMs, startTrip, stepMs } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
@@ -86,7 +87,7 @@ import { owedNow, promisesOf, qtyName } from "./deals";
 import { jot } from "./journal";
 import { journalText } from "./journal-view";
 import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "./trader-tastes";
-import { jobFor, onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
+import { onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
 import { around, clean, t as mk, type Tag } from "./markup";
@@ -272,6 +273,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   }
   const props = lit ? setOut(s) : [];
   if (props.length) lines.push(`Also here: ${props.map((x) => mk("thing", x)).join(", ")}.`);
+  if (lit && !shiftOf(me)) lines.push(...workNotices(a));
   if (lit && s.timber.cuts) lines.push("A small dead tree has been partly cut through. Someone could finish felling it.");
   else if (lit && timberLeft(s)) lines.push("A few small dead trees stand among the living ones. With an axe, you could fell one for timber.");
   else if (lit && s.timber.felled) lines.push("Cut stumps mark where the usable dead timber has already been taken.");
@@ -949,6 +951,7 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
   if (!trip || canAct(s, me, now)) return new Out();
   const ctx: Ctx = { now, realNow, trips: "end" };
   const { goal } = trip;
+  if (goal.kind === "shift") return notNow(s, me, now) ? new Out() : finishTask(s, me, goal.way, now, goal.task);
   if (goal.kind === "way") return move(s, me, goal.dir, ctx, goal.verb);
   return goal.kind === "travel" ? travel(s, me, goal.to, ctx, "travel") : visit(s, me, goal.to, ctx, "visit");
 }
@@ -1488,7 +1491,7 @@ export function finishSearches(s: AreaState, now: number, realNow: number): Out 
 }
 
 /** "stop": give up a careful search (or rest). */
-const stop: Handler = (s, me) => {
+const stop: Handler = (s, me, _a, { now }) => {
   const pressure = new Out();
   if (cancelCompression(s, me, pressure)) return pressure;
   if (me.attrs?.searching) {
@@ -1497,6 +1500,7 @@ const stop: Handler = (s, me) => {
     return say("You give up the search.", me);
   }
   if (endTrip(s, me)) return say("You stop.", me);
+  if (shiftOf(me)?.area === s.area.id) return settle(s, me, now);
   if (me.conditions?.resting) return COMMANDS.wake!(s, me, "", { now: 0, realNow: 0 } as Ctx, "wake");
   if (sneaking(me)) return unsneak(s, me, "", {} as Ctx, "unsneak");
   return say("You aren't doing anything to stop.", me);
@@ -3661,32 +3665,10 @@ const exchange: Handler = (s, me, args, { now }) => {
   return new Out().to(me.id, `${capitalize(t.name)} takes ${fmt(from.id, n)} and counts out ${fmt(to.id, got)}.`).room(`${me.name} changes money with ${t.name}.`, me.id);
 };
 
-/** Odd jobs at hubs: time and energy for money, paid in the local favourite currency. */
-const work: Handler = (s, me, _a, { now }) => {
-  if (!s.area.tags?.includes("hub") && !s.area.tags?.includes("jobs")) return say("There's no work going here. Try a camp or village ('regions' lists them).", me);
-  if (inFight(s, me, now)) return say("Not now!", me);
-  const cfg = s.config.work;
-  const last = (me.attrs?.workedAt as number | undefined) ?? -Infinity;
-  if (now - last < cfg.cooldownHours * HOUR) {
-    const mins = Math.ceil((cfg.cooldownHours * HOUR - (now - last)) / MINUTE);
-    return say(`You've done a shift recently. Come back in about ${mins} game minutes.`, me);
-  }
-  if ((me.needs?.energy ?? 100) < cfg.energy + s.config.energy.minToMove) return say("You're too tired to work. Rest first.", me);
-  const out = new Out();
-  (me.attrs ??= {}).workedAt = now;
-  spendEnergy(s, me, cfg.energy, out);
-  const level = levelFor(s, me.player?.xp ?? 0);
-  const cur = payoutCurrency(s);
-  const wage = amountFor(s, cfg.wage + cfg.wagePerLevel * (level - 1), cur, now, "get");
-  receive(s, me, cur, wage, now);
-  const job = jobFor(s, me);
-  out.to(me.id, `You spend a couple of hours helping to ${job}, and get paid ${mk("item", fmt(cur, wage))}.`);
-  out.room(`${me.name} pitches in to ${job}.`, me.id);
-  out.event({ type: "give", at: now, actor: me.id, text: `${me.name} worked a shift (${job}) for ${fmt(cur, wage)}`, data: { wage, currency: cur } });
-  practice(s, me, "crafting", now, out);
-  out.merge(grantXp(s, me, cfg.xp, " for honest work"));
-  return out;
-};
+/** Paid work, where there's any going (shifts.ts). */
+const notNow = (s: AreaState, me: Entity, now: number) => canAct(s, me, now) ?? (me.conditions?.resting === "sleep" ? "You're asleep." : inFight(s, me, now) ? "Not now!" : undefined);
+const work: Handler = (s, me, args, ctx) => workShift(s, me, args, ctx, notNow(s, me, ctx.now));
+const shift: Handler = (s, me, args, ctx) => pickWay(s, me, args, ctx, notNow(s, me, ctx.now));
 
 const exitsCmd: Handler = (s, me) => say(`Exits: ${exitList(s, me)}.`, me);
 
@@ -4442,7 +4424,7 @@ export const COMMANDS: Record<string, Handler> = {
   deliver: errand, courier: errand,
   talk, ask: talk, accept, quests, quest: quests, journal: diary, diary, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
-  value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work,
+  value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work, shift,
   map: mapCmd, sharemap: (s, me, args) => shareMap(s, me, args), exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
   weather, time, credits,
@@ -4743,7 +4725,7 @@ const QUIET_HANDLERS = new Set([
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
-const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
+const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
   "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
@@ -4863,7 +4845,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
-  if (h === work) return !!s.area.tags?.some(t => t === "hub" || t === "jobs");
+  if (h === work) return !shiftOf(me) && workAt(s.area).length > 0;
   return h === COMMANDS.observe;
 }
 

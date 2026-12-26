@@ -74,7 +74,10 @@ describe("money", () => {
     const s = area("camp_square");
     const a = player(s);
     const before = s.countOf(a.id, "dollars");
-    expect(run(s, a, "work")).toMatch(/get paid \$\d+/);
+    run(s, a, "work odd jobs");
+    let paid = "";
+    for (let i = 0; i < s.config.work.tasks; i++) paid = run(s, a, "1");
+    expect(paid).toMatch(/get paid \$\d+/);
     expect(s.countOf(a.id, "dollars")).toBeGreaterThan(before);
     expect(run(s, a, "work")).toContain("done a shift recently");
     const street = area("main_street");

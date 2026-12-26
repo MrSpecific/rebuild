@@ -371,13 +371,39 @@ export interface GameConfig {
     loseWhenDowned: number;
   };
   work: {
-    /** Odd jobs at hubs: pay per shift in value units (+ per level), paid in the local currency; game hours, energy, and hours between shifts. */
+    /** A shift (shifts.ts): usual pay in value units, plus this per level for the first `levelMost`. */
     wage: number;
     wagePerLevel: number;
-    hours: number;
+    levelMost: number;
+    /** Things to do in one shift, the real ms each takes, and the energy the whole shift does. */
+    tasks: number;
+    taskMs: number;
     energy: number;
+    /** Game hours before the same place wants you again, before you're up to a shift anywhere, and before an unfinished one lapses. */
     cooldownHours: number;
+    restHours: number;
+    lapseHours: number;
     xp: number;
+    /** d20 + ability + skill against `dc`: `fitDc` easier for the sensible way, harder for the daft one. `greatBy` over is work to be proud of. */
+    dc: number;
+    fitDc: number;
+    greatBy: number;
+    toolRoll: number;
+    /** Each person on the shift with you, up to `mateMost`: on the roll, and as a share of the wage. */
+    mateRoll: number;
+    mateWage: number;
+    mateMost: number;
+    /** The share of the wage paid when nothing went right. An ordinary shift pays the usual, a fine one that much over. */
+    poorest: number;
+    /** Added to the wage for each whole shift done there before, up to `regularMost`. */
+    regular: number;
+    regularMost: number;
+    /** A tip in value units (twice that for something done very well), and how much better they are at busy times. */
+    tip: number;
+    busyTips: number;
+    /** What a good shift does for you with whoever ran it, and with their side. */
+    regard: number;
+    standing: number;
   };
   npcs: {
     /** Give NPCs random looks and sometimes names (tables in variety.ts). */
@@ -768,7 +794,11 @@ export const DEFAULT_CONFIG: GameConfig = {
     start: { usd: 60, scrap: 5 },
     loseWhenDowned: 0,
   },
-  work: { wage: 6, wagePerLevel: 1, hours: 2, energy: 15, cooldownHours: 4, xp: 3 },
+  work: {
+    wage: 7, wagePerLevel: 0.5, levelMost: 10, tasks: 5, taskMs: 2500, energy: 15, cooldownHours: 4, restHours: 1, lapseHours: 6, xp: 5,
+    dc: 12, fitDc: 4, greatBy: 4, toolRoll: 2, mateRoll: 2, mateWage: 0.1, mateMost: 2,
+    poorest: 0.5, regular: 0.05, regularMost: 10, tip: 0.5, busyTips: 1.5, regard: 4, standing: 1,
+  },
   npcs: { variety: true },
   trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 1500, roadHourMs: 1500, mostMs: 8000, journeyMs: 6000, sneak: 1.5, rush: 0.6 },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },

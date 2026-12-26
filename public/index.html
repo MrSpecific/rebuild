@@ -159,7 +159,7 @@
   #cool.stunned { background: var(--bad); }
   #cool.switching { background: var(--accent); }
   #cool.searching { background: var(--c-exits); }
-  #cool.travelling { background: var(--accent); }
+  #cool.travelling, #cool.working { background: var(--accent); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
   #picker.open { display: block; }
@@ -1068,7 +1068,7 @@
     if (!coolRaf) coolRaf = requestAnimationFrame(drawCool);
   }
   function drawCool() {
-    const travelling = coolWhy === "travelling";
+    const travelling = ["travelling", "working"].includes(coolWhy);
     // At the end of a trip it stays full until the next place answers (or it's plain that it won't).
     const left = Math.max(coolUntil - Date.now(), travelling && Date.now() - coolUntil < 3000 ? 0.001 : 0);
     const form = $("cmd"), bar = $("cool"), text = $("coolText");
@@ -1080,7 +1080,7 @@
       return;
     }
     form.classList.add("cooling");
-    const named = ["searching", "switching", "travelling"].includes(coolWhy);
+    const named = ["searching", "switching", "travelling", "working"].includes(coolWhy);
     bar.className = coolWhy === "stunned" ? "stunned" : named ? coolWhy : "";
     const share = Math.min(1, left / coolTotal);
     bar.style.width = `${(travelling ? 1 - share : share) * 100}%`;
@@ -1094,7 +1094,7 @@
       $("changeName").setAttribute("aria-label", `Change character name (currently ${s.name})`);
     }
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
-    else if (coolWhy === "travelling") coolUntil = 0, coolWhy = ""; // there, or stopped on the way
+    else if (["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = ""; // there, or stopped on the way
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
       `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button><button type="button" class="mates" hidden></button>` +
@@ -1415,7 +1415,7 @@
       : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
   }
   /** What holds the action buttons back: being on your way somewhere doesn't. */
-  const holdUp = (s) => (s.readyWhy === "travelling" ? [0, ""] : [s.readyInMs, s.readyWhy]);
+  const holdUp = (s) => (["travelling", "working"].includes(s.readyWhy) ? [0, ""] : [s.readyInMs, s.readyWhy]);
   function sendAction(action) {
     if (!action) return;
     if (!send(action.line, action.label)) actionControls.connection(false);
@@ -1761,7 +1761,7 @@
       journalPanel?.lost();
       if (closing) return;
       settle();
-      if (ev.code !== 4000 && coolWhy === "travelling") coolUntil = 0, coolWhy = "";
+      if (ev.code !== 4000 && ["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = "";
       if (ev.code === 4001) {
         setConn("offline", "Elsewhere");
         banner("You're playing in another tab or window. Take over to play here.", true);

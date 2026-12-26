@@ -32,6 +32,7 @@ import { recordMarks } from "./scenes";
 import { bystanders, settleDown } from "./bystanders";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
+import { settle, shiftOf } from "./shifts";
 import { endTrip, keepsWalking } from "./trips";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
@@ -323,6 +324,8 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
   if (who?.kind === "npc") out.merge(chaseArrives(state, who, now));
   if (who?.player) out.merge(settleRuns(state, who, now)).merge(checkRuns(state, who, now));
+  // Walked out on a shift: what they'd done still counts.
+  if (who?.player && shiftOf(who) && shiftOf(who)!.area !== state.area.id) out.merge(settle(state, who, now));
   return postprocess(state, out);
 }
 

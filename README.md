@@ -47,7 +47,7 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 9. `east` into the fields to hunt rabbits and deer. Hunt them all and the fields stay empty for a while.
 10. From Main Street, `east` to the Overpass. Raiders attack on sight. `subdue raider` knocks one out; `tie raider` with the rope. The roller shutter `east` needs two group members, and so does hauling the generator inside (`get generator`).
 11. `shout` (heard in neighbouring areas), `tell ben ...` (anywhere), `mail send ben Supplies: meet at the bunker` (kept until read), `who`, `news` (world plots), `weather`, `time`.
-12. In River Landing, `talk to ferryman` and answer with numbers. Bring him two coils of rope for a free ferry pass, then go `south` by boat to the marsh. `work` at the fish market for scrap, `value hide`, `sell hide`, `barter pipe for rope`.
+12. In River Landing, `talk to ferryman` and answer with numbers. Bring him two coils of rope for a free ferry pass, then go `south` by boat to the marsh. `work` a shift at the fish market, `value hide`, `sell hide`, `barter pipe for rope`.
 13. `regions`, then `travel riverside` to fast travel to the River Landing. It costs energy and food, is blocked mid-fight, and has a 30 minute real-time cooldown.
 
 ## Commands
@@ -241,7 +241,7 @@ messages also suppress identical lines from NPCs with the same description.
 These cooldowns and recent choices survive saves; actors keep their narration
 memory when they move. Pickups, movement, and combat still report their outcomes.
 
-Waiting, resting, eating, cooking, odd jobs, and conversations use recent-choice
+Waiting, resting, eating, cooking, and conversations use recent-choice
 memory for variety. Authored dialogue still respects its mood and quest conditions,
 and single-line clues remain available when asked again. Prose choices use a
 separate deterministic stream from gameplay rolls. Narration history is bounded
@@ -535,7 +535,8 @@ src/engine/              pure TypeScript rules engine (no Cloudflare imports)
   rng.ts                 seeded RNG and dice
   minds.ts               NPC personality, mood, drives and goals; autonomous movement and actions
   capabilities.ts        what items can do (blade, pry, fire...), read from templates
-  economy.ts             prices, stock, scarcity, odd jobs
+  economy.ts             prices, stock, scarcity
+  shifts.ts              paid work at bars, farms, docks... (docs/WORK.md)
   dialog.ts              conversation engine, conditions and effects, generated back-stories
   characters.ts          authored characters (Mara, Old Tom, the ferryman, the cook)
   variety.ts, markup.ts  NPC looks and names; colour tags for output
