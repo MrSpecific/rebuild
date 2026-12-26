@@ -14,6 +14,7 @@ import { findsOf } from "../src/engine/scavenge";
 import { AreaState } from "../src/engine/state";
 import { panelView } from "../src/engine/ui";
 import { WORKSHOP_ARMOR, WORKSHOP_COOKING, WORKSHOP_INGREDIENTS, WORKSHOP_ITEMS, WORKSHOP_MATERIALS, WORKSHOP_RECIPES, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_STOCK, WORKSHOP_WEAPONS } from "../src/engine/workshop-catalog";
+import { MODS } from "../src/engine/gear-mods";
 import { allAreas } from "../src/world/world";
 
 const NOW = 1012 * HOUR;
@@ -47,10 +48,10 @@ describe("workshop and pantry additions", () => {
     }
   });
 
-  it("gives every new ingredient and material a recipe use, with unique recipe identities", () => {
+  it("gives every new ingredient and material a recipe or modification use, with unique recipe identities", () => {
     const recipes = [...RECIPES, ...COOKING_RECIPES];
     for (const id of [...Object.keys(WORKSHOP_MATERIALS), ...Object.keys(WORKSHOP_INGREDIENTS)])
-      expect(recipes.some(r => r.uses.includes(id)), id).toBe(true);
+      expect(recipes.some(r => r.uses.includes(id)) || MODS.some(m => m.needs.some(n => Array.isArray(n.of) && n.of.includes(id))), id).toBe(true);
     for (const added of [...WORKSHOP_RECIPES, ...WORKSHOP_COOKING])
       expect(recipes.filter(r => r.id === added.id)).toHaveLength(1);
   });

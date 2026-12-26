@@ -5061,5 +5061,5 @@ export function completionWords(s: AreaState, me: Entity): string[] {
 
 /** Command words Tab can complete at the start of a line. */
 export function commandWords(): string[] {
-  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "help", "who", "news"])].filter((w) => w.length > 1).sort();
+  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "help", "who", "news", "dye", "redye", "repaint"])].filter((w) => w.length > 1).sort();
 }

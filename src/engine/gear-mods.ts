@@ -10,6 +10,7 @@
  * shops need no special cases; what those have no field for is read with modSum.
  */
 import type { Hooks } from "./affordances";
+import { PAINT_COLORS, DYE_COLORS, paintMaterial, dyeMaterial } from "./appearance-catalog";
 import { allWith, can, qualityOf, type Capability } from "./capabilities";
 import { atHand } from "./carry";
 import { RECIPES, TEMPLATES } from "./content";
@@ -42,7 +43,7 @@ export const MOD_RULES = {
 };
 
 /** Where on a thing a change goes. One each. */
-type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "stock" | "string" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "trim" | "odd";
+type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "stock" | "string" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "seams" | "closure" | "color" | "trim" | "odd";
 
 /** What a change adds. Everything here can be taken away again. */
 interface Added {
@@ -125,6 +126,11 @@ const slotOf = (e: Entity) => e.wearable?.slot;
 const garment = (e: Entity) => (!!e.wearable && !e.container && slotOf(e) !== "shield" && !e.lamp) || (!!e.armor && !e.wearable);
 const covers = (e: Entity) => garment(e) && (!e.wearable || ["outer", "torso", "legs", "head"].includes(slotOf(e)!));
 const bag = (e: Entity) => !!e.container && !!e.wearable && !e.wearable.holds?.length;
+/** Dye belongs on fabric, not rigid protection, leather, electronics or jewelry. */
+const fabric = (e: Entity) => (garment(e) || !!e.container && !!e.wearable) && e.armor?.kind !== "hard" && !e.radio
+  && !/helmet|shield|goggles|glasses|leather|rubber|poncho|plastic|metal|steel|iron|plate|chainmail|watch|necklace|respirator|canteen|flask|bottle|box/.test(`${e.template ?? ""} ${tpl(e)?.name ?? e.attrs?.plainName ?? e.name}`.toLowerCase());
+const paintable = (e: Entity) => !!(e.weapon || e.armor || e.wearable || e.container || can(e, "music") || can(e, "repair") || can(e, "hammer") || can(e, "dig")) && !e.food && !e.medicine && !e.portions;
+const cosmetic = (m: { slot: Slot }) => m.slot === "trim" || m.slot === "color";
 const toxic = (e: Entity) => ((e.attrs?.effects as { status: string }[] | undefined) ?? []).some((x) => x.status === "poisoned");
 const already = (e: Entity, re: RegExp) => re.test((e.attrs?.plainName as string | undefined) ?? e.name) || !!(e.attrs?.crafted as { from?: string[] } | undefined)?.from?.some((x) => re.test(x));
 
@@ -312,6 +318,53 @@ export const MODS: Mod[] = [
     adj: "framed", look: (p) => `a frame made from ${p}`, done: (i, p) => `You build a frame for ${i} out of ${p}. The weight moves to your hips, where it belongs.`,
     add: () => ({ carry: 4 }) },
 
+  { id: "quiltedliner", slot: "lining", words: ["quilted liner", "quiltedliner"],
+    fits: (e) => garment(e) && ["outer", "torso", undefined].includes(slotOf(e)) && !e.attrs?.serviceReinforced,
+    needs: [{ of: ["felt_sheet"], n: 2, say: "felt sheets" }, { of: ["canvas_panel", "fabric_patch"], say: "cloth" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], power: 1, dc: 10,
+    adj: "quilt-lined", look: () => "a thick quilted liner", done: i => `You sew a quilted liner into ${i}. It is warmer and cushions blows, though the extra layers feel bulky.`,
+    add: () => ({ insulation: 1.5, resist: { blunt: 1 }, bulk: 1 }) },
+  { id: "leatherpanels", slot: "shell", words: ["leather panels", "leatherpanels"],
+    fits: covers, needs: [{ of: ["hide", "leather_strip"], n: 2, say: "pieces of leather or hide" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 10,
+    adj: "leather-paneled", look: () => "overlapping leather panels", done: i => `You secure leather panels over the exposed sections of ${i}. They offer a little more protection from cuts.`,
+    add: () => ({ resist: { slash: 1 } }) },
+  { id: "jointpadding", slot: "shell", words: ["joint padding", "jointpadding"],
+    fits: e => garment(e) && ["outer", "legs", "knees", "elbows"].includes(slotOf(e) ?? ""),
+    needs: [{ of: ["cork_sheet", "rubber_sheet"], say: "cork or rubber padding" }, { of: ["felt_sheet"], say: "felt" }, { of: ["canvas_webbing", "leather_strip"], say: "straps" }], dc: 9,
+    adj: "joint-padded", look: () => "cushioned pads over the joints", done: i => `You fit cushioned joint pads to ${i}. They soften knocks, but make bending a little awkward.`,
+    add: () => ({ resist: { blunt: 2 }, bulk: 1 }) },
+  { id: "reinforcedseams", slot: "seams", words: ["reinforced seams", "reinforcedseams"],
+    fits: e => (garment(e) || bag(e)) && !!maxDurability(e) && e.armor?.kind !== "hard" && !/helmet|goggles/.test(words(e)),
+    needs: [{ of: ["canvas_webbing", "leather_strip"], say: "reinforcing strips" }, { of: ["heavy_thread"], say: "heavy thread" }], dc: 9,
+    adj: "", look: () => "reinforced seams and strap joins", done: i => `You reinforce the seams and strap joins on ${i}, covering the places that take the most strain.`,
+    add: e => ({ uses: Math.ceil((maxDurability(e) ?? 0) * 0.25) }) },
+  { id: "stormflap", slot: "closure", words: ["storm flap", "stormflap"],
+    fits: e => garment(e) && ["outer", "torso"].includes(slotOf(e) ?? ""),
+    needs: [{ of: ["canvas_panel", "fabric_patch"], say: "a cloth panel" }, { of: ["wooden_toggle"], say: "a toggle" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 8,
+    adj: "", look: () => "a cloth flap over the front fastening", done: i => `You add a flap over the front of ${i} and fasten it with a toggle. It closes the gap where the wind used to get in.`,
+    add: () => ({ insulation: 0.5 }) },
+  { id: "utilityloops", slot: "pocket", words: ["utility loops", "utilityloops"],
+    fits: e => bag(e) || garment(e) && ["outer", "torso", "legs", undefined].includes(slotOf(e)),
+    needs: [{ of: ["canvas_webbing"], say: "canvas webbing" }, { of: ["steel_buckle"], say: "a buckle" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 9,
+    adj: "", look: () => "buckled loops for small supplies", done: i => `You sew buckled loops onto ${i}. They leave a few more places to carry small supplies.`,
+    add: e => bag(e) ? { capacity: 2, carry: 2 } : { carry: 2 } },
+  { id: "shieldrim", slot: "shell", words: ["shield rim", "shieldrim"],
+    fits: e => slotOf(e) === "shield", needs: [{ of: ["metal_plate"], n: 2, say: "metal plates" }, { of: ["fasteners", "brass_rivets"], say: "fasteners" }], tool: { cap: "hammer", q: 2 }, power: 2, dc: 12,
+    adj: "rim-reinforced", look: () => "reinforcement around the shield rim", done: i => `You reinforce the rim of ${i}. The edge feels sturdier, but the shield is more cumbersome.`,
+    add: e => ({ uses: Math.ceil((maxDurability(e) ?? 0) * 0.25), resist: { blunt: 1, slash: 1 }, bulk: 1 }) },
+  { id: "helmetliner", slot: "lining", words: ["helmet liner", "helmetliner"],
+    fits: e => slotOf(e) === "head" && !!e.armor && /helmet/.test(words(e)),
+    needs: [{ of: ["cork_sheet", "felt_sheet"], say: "cork or felt padding" }, { of: ["fabric_patch"], say: "a cloth cover" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 9,
+    adj: "cushion-lined", look: () => "a fitted cushion liner inside the helmet", done: i => `You replace the thin liner inside ${i} with a fitted cushion. The hard edges no longer rest against your head.`,
+    add: () => ({ resist: { blunt: 1 }, insulation: 0.5 }) },
+
+  // Color is permanent but can be covered with a new finish. It never changes combat stats.
+  ...PAINT_COLORS.map((color): Mod => ({ id: `paint_${color}`, slot: "color", words: [`${color} paint`],
+    fits: paintable, needs: [{ of: [paintMaterial(color)], say: `${color} paint` }], dc: 1, forGood: true,
+    adj: `${color}-painted`, look: () => `a ${color} painted finish`, done: i => `You paint ${i} ${color}. The new finish covers the old color.`, add: () => ({}) })),
+  ...DYE_COLORS.map((color): Mod => ({ id: `dye_${color}`, slot: "color", words: [`${color} dye`, `${color} fabric dye`],
+    fits: fabric, needs: [{ of: [dyeMaterial(color)], say: `${color} fabric dye` }], dc: 1, forGood: true,
+    adj: `${color}-dyed`, look: () => `fabric dyed ${color}`, done: i => `You work the ${color} dye into ${i}. The fabric takes on its new color.`, add: () => ({}) })),
+
   // ----- Anything that wears out -----
   { id: "brace", slot: "brace", words: ["brace", "braces", "bracing", "reinforcement", "splint", "stronger", "tougher", "reinforced"], verbs: ["reinforce", "brace", "strengthen", "toughen", "splint", "bind"],
     fits: (e) => !!maxDurability(e) && !e.portions && !e.attrs?.refillWith && !!(e.weapon || e.armor || can(e, "dig") || can(e, "pry") || can(e, "hammer") || can(e, "blade")),
@@ -441,13 +494,15 @@ function shift(e: Entity, m: Fitted, by: 1 | -1): void {
 function rename(e: Entity): void {
   const at = (e.attrs ??= {});
   if (at.givenName) return;
-  const adj = modsOf(e).find((m) => m.adj)?.adj;
+  const color = modsOf(e).find(m => m.slot === "color");
+  const adj = [color?.adj, modsOf(e).find(m => m.slot !== "color" && m.adj)?.adj].filter(Boolean).join(" ");
   const plain = (at.plainName as string | undefined) ?? e.name;
   if (!/^(?:a|an|some) /i.test(plain)) return;
   if (!adj) { if (at.plainName) e.name = plain; delete at.plainName; return; }
   at.plainName = plain;
   const [, , of = "", tier = "", rest = ""] = new RegExp(`^(an?|some) ((?:pair|length|coil) of )?((?:${Object.keys(QUALITY).join("|")}) )?(.*)$`, "i").exec(plain) ?? [];
-  const name = `${of}${tier}${adj} ${rest}`;
+  const base = color ? rest.replace(/^(?:(?:black|white|red|blue|green|yellow|orange|brown|purple|olive|tan|gr[ae]y)\s+)+/i, "") : rest;
+  const name = `${of}${tier}${adj} ${base}`;
   e.name = `${/^some/i.test(plain) ? "some" : /^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 }
 
@@ -551,13 +606,13 @@ function planFor(s: AreaState, me: Entity, item: Entity, mod: Mod, wanted?: Enti
 }
 
 const room = (s: AreaState, me: Entity, item: Entity) =>
-  modsOf(item).filter((m) => m.slot !== "trim").length < MOD_RULES.most + Number(skillPower(s, me, "crafting") >= MOD_RULES.oneMoreAt);
+  modsOf(item).filter((m) => !cosmetic(m)).length < MOD_RULES.most + Number(skillPower(s, me, "crafting") >= MOD_RULES.oneMoreAt);
 
 /** Why this can't go on, before any question of parts. */
 function problem(s: AreaState, me: Entity, item: Entity, mod: Mod): string | undefined {
   const there = modsOf(item).find((m) => m.slot === mod.slot);
-  if (there) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `There's something in the way: ${there.look}. ${permanent(there) ? "That change is permanent." : "It would have to come off first."}`;
-  if (mod.slot !== "trim" && !room(s, me, item)) return `There's hardly any of ${the(item)} left under all that. ${modsOf(item).some(m => m.slot !== "trim" && !permanent(m)) ? "Something would have to come off first." : "The existing changes are permanent."}`;
+  if (there && (mod.slot !== "color" || there.id === mod.id)) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `There's something in the way: ${there.look}. ${permanent(there) ? "That change is permanent." : "It would have to come off first."}`;
+  if (!cosmetic(mod) && !room(s, me, item)) return `There's hardly any of ${the(item)} left under all that. ${modsOf(item).some(m => !cosmetic(m) && !permanent(m)) ? "Something would have to come off first." : "The existing changes are permanent."}`;
   if ((mod.power ?? 0) > skillPower(s, me, mod.skill ?? "crafting")) return `You can picture it, but that's finer work than you've learned to do yet.`;
   return undefined;
 }
@@ -588,13 +643,13 @@ function doMod(s: AreaState, me: Entity, item: Entity, mod: Mod, wanted: Entity 
   const skill = mod.skill ?? "crafting";
   const bench = s.here().some((e) => e.template === "workbench") ? MOD_RULES.bench : 0;
   const best = Math.max(statBonus(me.stats?.wits ?? 10), statBonus(me.stats?.agi ?? 10));
-  const total = s.rng.die(20) + best + skillBonus(s, me, skill) + bench + Math.min(2, s.groupmatesHere(me).length);
+  const total = mod.slot === "color" ? mod.dc : s.rng.die(20) + best + skillBonus(s, me, skill) + bench + Math.min(2, s.groupmatesHere(me).length);
   const short = mod.dc - total;
   // Only a weapon gets knocked about enough to shake something loose.
   const shaky = short > 0 && short <= MOD_RULES.shaky && !!item.weapon && !mod.forGood;
   const works = short <= 0 || shaky;
   if (plan.tool) wear(s, me, plan.tool, out);
-  practice(s, me, skill, now, out, works);
+  if (mod.slot !== "color") practice(s, me, skill, now, out, works);
   const partName = plan.part ? shortName(plan.part) : "";
   if (!works) {
     const lost = plan.rest[0] ?? (mod.needs[0]?.whole ? undefined : plan.part);
@@ -621,6 +676,7 @@ function loosenHands(me: Entity, item: Entity): void {
 /** Use up the parts and put it on. */
 function fitOn(s: AreaState, me: Entity, item: Entity, plan: Plan, now: number, out: Out, shaky = false): Added {
   const mod = plan.mod, partName = !plan.part ? "" : mod.needs[0]!.whole ? plan.part.name : shortName(plan.part);
+  if (mod.slot === "color") for (const old of modsOf(item).filter(m => m.slot === "color")) off(item, old);
   const add = structuredClone(mod.add(item, plan.part));
   let weight = 0, value = 0;
   const kept: Entity[] = [];
@@ -639,14 +695,14 @@ function fitOn(s: AreaState, me: Entity, item: Entity, plan: Plan, now: number, 
     const spare = mod.id === "haft" ? offcuts(s, me, e.template!, now) : undefined;
     if (spare) { back = undefined; out.to(me.id, mk("sys", `(Left over: ${spare}.)`)); }
   });
-  add.weight = round((add.weight ?? 0) + weight * 0.9);
-  add.value = round((add.value ?? 0) + value * MOD_RULES.keepsValue);
+  add.weight = mod.slot === "color" ? 0 : round((add.weight ?? 0) + weight * 0.9);
+  add.value = mod.slot === "color" ? 0 : round((add.value ?? 0) + value * MOD_RULES.keepsValue);
   const adj = typeof mod.adj === "string" ? mod.adj : mod.adj(plan.part);
   const uses = mod.uses ?? (shaky ? MOD_RULES.shakyUses : undefined);
   put(item, {
     id: mod.id, slot: mod.slot, look: mod.look(partName), add,
     ...(adj ? { adj } : {}), ...(kept.length ? { parts: kept } : {}), ...(uses ? { left: uses } : {}), ...(mod.forGood ? { forGood: true } : {}),
-    ...(!kept.length && !mod.uses && back ? { from: back } : {}),
+    ...(!kept.length && !mod.uses && back && mod.slot !== "color" ? { from: back } : {}),
   });
   s.touch(item);
   return add;
@@ -674,7 +730,7 @@ export function fitExtras(s: AreaState, me: Entity, item: Entity, asked: string[
 const bare = (e: Entity) => shortName(e).toLowerCase();
 
 function takeOff(s: AreaState, me: Entity, item: Entity, m: Fitted, now: number): Out {
-  if (permanent(m)) return new Out().to(me.id, "That modification is permanent. There's no undoing it.");
+  if (permanent(m)) return new Out().to(me.id, m.slot === "color" ? "That color is permanent. You can cover it with fresh paint or dye, but you can't take it off and recover the materials." : "That modification is permanent. There's no undoing it.");
   off(item, m);
   s.touch(item);
   const back = giveBack(s, me, m, now);
@@ -733,7 +789,7 @@ function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
     const example = plan.part ?? (m.needs[0] ? Object.entries(TEMPLATES).map(([id, t]) => ({ ...t, template: id } as Entity)).find(e => e.kind === "item" && meets(m.needs[0]!, e)) : undefined);
     return `${capitalize(m.words[0]!)} [${m.slot}]: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")} 'modify #${item.id} for ${m.words[0]}'${m.forGood ? " — permanent" : ""}`;
   });
-  return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice.\n${lines.join("\n\n")}`);
+  return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice. Color and decoration don't use that limit. Fresh paint or dye replaces the previous color.\n${lines.join("\n\n")}`);
 }
 
 function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
@@ -746,6 +802,8 @@ function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
     if (p.missing.length) { if (m.id !== "trim") later.push(m.words[0]!); continue; }
     options.push({ label: `${capitalize(m.words[0]!)}${p.part ? ` (${shortName(p.part)})` : ""}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent" : ""}`, cmd: `modify #${item.id} for =${m.id}` });
   }
+  if (paintable(item)) options.push({ label: "Paint a new color (cosmetic)", cmd: `paint #${item.id}` });
+  if (fabric(item)) options.push({ label: "Dye the fabric (cosmetic)", cmd: `dye #${item.id}` });
   const on = modsOf(item).filter((m) => !permanent(m)).map((m) => ({ label: `Take off ${m.look}`, cmd: `strip ${m.id} from #${item.id}` }));
   const lines = modLines(item);
   const more = later.length ? `With other parts: ${later.slice(0, 6).join(", ")}.` : "";
@@ -830,6 +888,43 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
     return unless(() => ask(s, me, raw, `You hold ${the(part)} up against ${the(item)}, and can't see it helping.`));
   };
 
+  const coloring = /^(paint|repaint|dye|redye)(?:\s+(.+))?$/.exec(line);
+  if (coloring) {
+    const dye = coloring[1]!.includes("dye"), verb = dye ? "dye" : "paint", body = coloring[2] ?? "";
+    const palette: readonly string[] = dye ? DYE_COLORS : PAINT_COLORS;
+    const using = /^(.+?)\s+(?:with|using)\s+(.+)$/.exec(body);
+    let item = thing(s, me, using?.[1] ?? body), requested = using?.[2] ?? "";
+    if (!item && !using) {
+      const bits = body.split(/\s+/);
+      for (let n = bits.length - 1; n > 0; n--) {
+        item = thing(s, me, bits.slice(0, n).join(" "));
+        if (item) { requested = bits.slice(n).join(" "); break; }
+      }
+    }
+    if (item) {
+      const target = item;
+      return unless(() => {
+        if (!changeable(target) || !(dye ? fabric(target) : paintable(target))) return new Out().to(me.id, dye ? "Fabric dye works on cloth clothing and fabric bags. That item isn't suitable." : "That item isn't suitable for an equipment paint finish.");
+        if (!requested) {
+          s.touch(me);
+          return new Out().to(me.id, showMenu(me, { title: `${dye ? "Dye" : "Paint"} ${the(target)}:`, options: palette.map(color => {
+            const mod = MODS.find(m => m.id === `${verb}_${color}`)!;
+            const missing = planFor(s, me, target, mod).missing.length > 0;
+            const current = modsOf(target).some(m => m.id === mod.id);
+            return { label: `${capitalize(color)}${current ? " (current)" : missing ? " (needs matching " + (dye ? "fabric dye" : "paint") + ")" : " (ready)"}`, cmd: `${verb} #${target.id} ${color}` };
+          }), hint: "Cosmetic only. Uses one can or bottle; the color stays until recolored. No functional upgrade slot needed." }));
+        }
+        const material = thing(s, me, requested, e => e.id !== target.id);
+        const color = palette.find(c => requested === c || requested === `${c} ${verb}` || requested === `${c} fabric dye` || requested === `${c} spray paint`
+          || material?.template === (dye ? dyeMaterial(c) : paintMaterial(c)));
+        if (!color) return new Out().to(me.id, `${dye ? "Dye" : "Paint"} colors: ${palette.join(", ")}. Use '${verb} #${target.id} ${palette[0]}'.`);
+        return doMod(s, me, target, MODS.find(m => m.id === `${verb}_${color}`)!, material, now);
+      });
+    }
+    if (dye || !body) return unless(() => new Out().to(me.id, `Choose an item you're carrying: '${verb} <item> [color]'. Colors: ${palette.join(", ")}.`));
+    // Painting scenery or writing on walls still belongs to the existing graffiti command.
+  }
+
   const named = NAME.exec(raw.trim().replace(/[.!?]+$/, ""));
   if (named) {
     const bits = named[1]!.split(/\s+/);
@@ -844,7 +939,7 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   if (from) {
     const item = thing(s, me, from[2]!, (e) => modsOf(e).length > 0);
     const q = strip(from[1]!), said = q.split(/\s+/);
-    const m = item && modsOf(item).find((x) => said.some((w) => x.id === w) || !!MODS.find(r => r.id === x.id)?.words.some(w => ` ${from[1]} `.includes(` ${w} `)) || x.parts?.some((p) => matchTier(p, q) >= 3) || (!!x.from && matchTier(TEMPLATES[x.from]!, q) >= 3) || /^(?:everything|it all|all)$/.test(q));
+    const m = item && modsOf(item).find((x) => x.slot === "color" && /^(?:paint|dye|colou?r|finish)$/.test(q) || said.some((w) => x.id === w) || !!MODS.find(r => r.id === x.id)?.words.some(w => ` ${from[1]} `.includes(` ${w} `)) || x.parts?.some((p) => matchTier(p, q) >= 3) || (!!x.from && matchTier(TEMPLATES[x.from]!, q) >= 3) || /^(?:everything|it all|all)$/.test(q));
     if (item && m) return unless(() => takeOff(s, me, item, m, now));
   }
 

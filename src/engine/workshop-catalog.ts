@@ -1,6 +1,7 @@
 /** Workshop finds and pantry staples. Weights use the catalog's original units before normalization. */
 import type { CookingRecipe, Recipe, Template } from "./content";
 import type { Armor, GearSlot, Weapon } from "./types";
+import { COLOR_MATERIALS } from "./appearance-catalog";
 
 const item = (name: string, key: string, desc: string, weight: number, value: number, extra: Partial<Template> = {}): Template =>
   ({ kind: "item", name, keywords: [key], desc, item: { weight, value }, ...extra });
@@ -51,6 +52,7 @@ export const WORKSHOP_GEAR: Record<string, Template> = {
 };
 
 export const WORKSHOP_MATERIALS: Record<string, Template> = {
+  ...COLOR_MATERIALS,
   brass_rivets: material("a packet of brass rivets", "brass rivets", "Small brass fasteners with broad heads, useful for joining leather guards.", 0.08, 3),
   canvas_webbing: material("a length of canvas webbing", "canvas webbing", "A flat woven strap with one end neatly folded. Used for bags and protective gear.", 0.15, 3),
   felt_sheet: material("a thick felt sheet", "felt sheet", "Dense gray felt with uneven edges. Padding for clothing, bags, and bedding.", 0.25, 4),

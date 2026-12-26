@@ -31,6 +31,6 @@
     "CONFIG_JSON": "",
     // Comma-separated account names with admin powers (@ commands and the admin panel).
     // Keep this empty for any deployed game; for local testing set it in .dev.vars instead.
-    "ADMINS": "Ash",
+    "ADMINS": "MrSpecific",
   },
 }

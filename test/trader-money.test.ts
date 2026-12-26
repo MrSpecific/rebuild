@@ -17,7 +17,7 @@ import type { Skill } from "../src/engine/types";
 import { getArea } from "../src/world/world";
 
 const T0 = 1000 * HOUR;
-const SETTLED = ["starterStockV1", "pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "expeditionStockV1", "usefulStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "workshopStockV1", "energyRefreshmentStockV1", "energySnackStockV1"];
+const SETTLED = ["starterStockV1", "pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "expeditionStockV1", "usefulStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "workshopStockV1", "workshopStockV2", "energyRefreshmentStockV1", "energySnackStockV1"];
 
 function setup(template = "scavenger", sells?: string[]) {
   const s = new AreaState(structuredClone(getArea("camp_square")!), withConfig({ money: { dailyDrift: 0 } }), mulberry32(7));
