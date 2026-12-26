@@ -17,11 +17,10 @@ import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
  * - Whatever else moves it, a trader never pays more than RESALE of what they'd charge the same player for the
  *   same thing, so nobody can buy something and sell it straight back at a profit.
  *
- * Players earn money from quests, selling, and odd jobs ('work') at hubs.
+ * Players earn money from quests, selling, and shifts (shifts.ts).
  */
 import { HOUR } from "./config";
 import { PANTRY_FOODS, TEMPLATES } from "./content";
-import { varyLine } from "./narration";
 import { profileOf } from "./minds";
 import { skillEdge } from "./progression";
 import { opinionOf, SOCIAL_RULES } from "./relationships";
@@ -287,19 +286,4 @@ export function onBought(s: AreaState, trader: Entity, id: string): void {
 
 export function onSold(s: AreaState, trader: Entity, id: string): void {
   setStock(s, trader, id, stockOf(s, trader, id) + 1);
-}
-
-/** Flavour for odd jobs, by area (falls back to generic). */
-export const JOBS: Record<string, string[]> = {
-  camp_square: ["haul water from the pump", "patch tarps", "stand a watch on the gate", "scrub the cookpots"],
-  river_landing: ["mend fishing nets", "bail out a leaky barge", "unload the day's catch"],
-  fish_market: ["gut and smoke fish", "carry crates of smoked fish"],
-  i_rest_stop: ["siphon diesel", "flip burgers on the grill", "help rotate the semis"],
-  stilt_village: ["tie new rope bridges", "weed the floating gardens", "re-tar a stilt house roof"],
-  "": ["do odd jobs around camp"],
-};
-
-export function jobFor(s: AreaState, worker: Entity): string {
-  const list = JOBS[s.area.id] ?? JOBS[""]!;
-  return varyLine(s, worker, `work:${s.area.id}`, list) || "do odd jobs";
 }

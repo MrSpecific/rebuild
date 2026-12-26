@@ -978,8 +978,8 @@ thing, so nothing can be bought and sold straight back at a profit (`test/trader
 Paying: the currency you name (`buy rope with scrap`), else the first local currency you have enough of, else a
 mix (favourite first). Being paid: the local favourite, or the one you name (`sell hide for scrap`). `exchange 20
 dollars for scrap` changes money at a trader, who keeps 10%. `wallet` shows each currency and what it is worth
-locally. Fares in money can be paid in any local currency. Odd jobs (`work`) pay 6 + 1/level value units in the
-local favourite for a two-hour shift. New characters start with $60 and 5 scrap; characters saved before
+locally. Fares in money can be paid in any local currency. Shifts (`work`: bars, farms,
+kitchens, docks, workshops, clinics, camps; `docs/WORK.md`) pay in the local favourite. New characters start with $60 and 5 scrap; characters saved before
 dollars existed keep their scrap, which still spends everywhere it did. Money is not lost when you are
 knocked out (`money.loseWhenDowned`, default 0; players are downed, never killed).
 

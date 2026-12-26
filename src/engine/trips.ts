@@ -13,7 +13,9 @@ import type { Direction, Entity } from "./types";
 export type TripGoal =
   | { kind: "way"; dir: Direction; verb: string }
   | { kind: "travel"; to: string }
-  | { kind: "visit"; to: string };
+  | { kind: "visit"; to: string }
+  /** Not a journey, but it takes a moment just the same: one of the jobs on a shift (shifts.ts). */
+  | { kind: "shift"; way: string; task: number };
 
 export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number }
 
@@ -40,7 +42,7 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
   const lead = p.player?.following && !p.player.followingNpc ? s.playerByName(p.player.following) : undefined;
   const ride = s.get(p.attrs?.riding as string | undefined);
   const driver = ride?.loc.area === s.area.id ? s.get(ride.attrs?.driver as string | undefined) : undefined;
-  return [lead, driver].map((x) => (x && x.id !== p.id && x.loc.area === s.area.id ? ownTrip(s, x) : undefined)).find(Boolean);
+  return [lead, driver].map((x) => (x && x.id !== p.id && x.loc.area === s.area.id ? ownTrip(s, x) : undefined)).find((x) => x && x.goal.kind !== "shift");
 }
 
 /** Set off. Asking again for the way they're already going changes nothing. */

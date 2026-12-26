@@ -198,7 +198,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "barter <yours> for <theirs> [with <money>]", does: "swap goods and choose how to settle the difference" },
       { usage: "haggle [nicely|hard]", does: "try for a better deal, for a while" },
       { usage: "exchange <n> <money> for <money>", does: "change money (for a cut)" },
-      { usage: "work", does: "odd jobs at camps, for pay" },
+      { usage: "work / shift [kind]", does: "a paid shift: bars, farms, kitchens, docks, workshops, clinics and camps; 'work done' knocks off early" },
     ],
     notes: ["Dollars are the main money; scrap and 9mm rounds work too, at rates that vary by region.", "When several currencies are accepted, a numbered menu lets you choose before anything changes hands. 'with auto' lets a purchase or barter combine available currencies; 'cancel' leaves the menu."],
   },
