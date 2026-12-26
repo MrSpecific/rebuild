@@ -216,7 +216,7 @@ export const MODS: Mod[] = [
     add: (e) => ({ damage: 1, range: { close: 2, near: -1, far: -4 }, weight: -Math.round((e.item?.weight ?? 0) * 25) / 100, ready: 0.25 }) },
   { id: "magazine", slot: "magazine", words: ["magazine", "mag", "capacity", "rounds"], verbs: [],
     fits: (e) => (kind(e) === "pistol" || kind(e) === "rifle") && !!weaponTraits(weapon(e)!, e).magazine, needs: [{ of: ["metal_plate"], say: "a metal plate" }, { of: ["fasteners", "copper_coil"], say: "small fittings" }],
-    tool: { cap: "repair" }, power: 3, skill: "mechanics", dc: 12,
+    tool: { cap: "repair" }, power: 3, skill: "mechanics", dc: 12, forGood: true,
     adj: "", look: () => "a magazine welded out of two", done: (i) => `You splice a longer magazine together for ${i}, and it feeds. Mostly to your surprise.`,
     add: () => ({ magazine: 4 }) },
   { id: "backing", slot: "limbs", words: ["backing", "backed", "limbs", "sinew"], verbs: ["back"],
@@ -330,6 +330,11 @@ export function modsOf(e: Entity | undefined): Fitted[] {
   return (e?.attrs?.mods as Fitted[] | undefined) ?? [];
 }
 
+/** Catalog rules also cover older saves; custom permanent changes keep their saved flag. */
+function permanent(m: Fitted): boolean {
+  return !!m.forGood || !!MODS.find(row => row.id === m.id)?.forGood;
+}
+
 /** What a thing's changes add up to, for what weapons and armor have no field for. */
 export function modSum(e: Entity | undefined, key: "bleed" | "stun" | "parry" | "poison" | "ready" | "reach"): number {
   return modsOf(e).reduce((n, m) => n + (m.add[key] ?? 0), 0);
@@ -366,7 +371,7 @@ function effectWords(a: Added, light = false): string {
 /** For 'look': what's been done to it. */
 export function modLines(e: Entity): string[] {
   const given = e.attrs?.givenName as string | undefined;
-  return [...(given ? [`It started out as ${given}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
+  return [...(given ? [`It started out as ${given}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${permanent(m) ? " — permanent" : m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
 }
 
 // ---------- Putting on and taking off ----------
@@ -486,7 +491,7 @@ function giveBack(s: AreaState, me: Entity, m: Fitted, now: number): string[] {
 export function spendMods(s: AreaState, me: Entity, item: Entity | undefined, out: Out, shot = false): void {
   if (!item || !s.get(item.id)) return;
   for (const m of modsOf(item)) {
-    if (m.left === undefined || !!m.add.quiet !== shot) continue;
+    if (permanent(m) || m.left === undefined || !!m.add.quiet !== shot) continue;
     m.left--;
     s.touch(item!);
     if (m.left > 0) continue;
@@ -498,7 +503,7 @@ export function spendMods(s: AreaState, me: Entity, item: Entity | undefined, ou
 
 /** It broke: the scope, the light or the knife that was on it is still good. */
 export function salvageMods(s: AreaState, me: Entity, item: Entity, out: Out): void {
-  const kept = modsOf(item).filter((m) => m.parts?.length).reverse().flatMap((m) => { off(item, m); return giveBack(s, me, { ...m, from: undefined }, s.now); });
+  const kept = modsOf(item).filter((m) => !permanent(m) && m.parts?.length).reverse().flatMap((m) => { off(item, m); return giveBack(s, me, { ...m, from: undefined }, s.now); });
   if (kept.length) out.to(me.id, `You save ${kept.join(" and ")} from what's left of it.`);
 }
 
@@ -551,8 +556,8 @@ const room = (s: AreaState, me: Entity, item: Entity) =>
 /** Why this can't go on, before any question of parts. */
 function problem(s: AreaState, me: Entity, item: Entity, mod: Mod): string | undefined {
   const there = modsOf(item).find((m) => m.slot === mod.slot);
-  if (there) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `There's something in the way: ${there.look}. ${there.forGood ? "" : "It would have to come off first."}`.trim();
-  if (mod.slot !== "trim" && !room(s, me, item)) return `There's hardly any of ${the(item)} left under all that. Something would have to come off first.`;
+  if (there) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `There's something in the way: ${there.look}. ${permanent(there) ? "That change is permanent." : "It would have to come off first."}`;
+  if (mod.slot !== "trim" && !room(s, me, item)) return `There's hardly any of ${the(item)} left under all that. ${modsOf(item).some(m => m.slot !== "trim" && !permanent(m)) ? "Something would have to come off first." : "The existing changes are permanent."}`;
   if ((mod.power ?? 0) > skillPower(s, me, mod.skill ?? "crafting")) return `You can picture it, but that's finer work than you've learned to do yet.`;
   return undefined;
 }
@@ -669,7 +674,7 @@ export function fitExtras(s: AreaState, me: Entity, item: Entity, asked: string[
 const bare = (e: Entity) => shortName(e).toLowerCase();
 
 function takeOff(s: AreaState, me: Entity, item: Entity, m: Fitted, now: number): Out {
-  if (m.forGood) return new Out().to(me.id, "There's no undoing that.");
+  if (permanent(m)) return new Out().to(me.id, "That modification is permanent. There's no undoing it.");
   off(item, m);
   s.touch(item);
   const back = giveBack(s, me, m, now);
@@ -722,10 +727,11 @@ function improve(s: AreaState, me: Entity, item: Entity, wanted: Entity | undefi
 
 function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
   const lines = MODS.filter(m => m.fits(item)).map(m => {
-    const needs = m.needs.map(n => `${n.n ?? 1} × ${Array.isArray(n.of) ? n.of.map(id => shortName(TEMPLATES[id]! as Entity)).join(" / ") : n.say}`);
+    const needs = m.needs.map(n => `${n.n ?? 1} × ${Array.isArray(n.of) ? n.of.filter(id => TEMPLATES[id]).map(id => shortName(TEMPLATES[id]! as Entity)).join(" / ") || n.say : n.say}`);
     const plan = planFor(s, me, item, m);
     const why = problem(s, me, item, m);
-    return `${capitalize(m.words[0]!)} [${m.slot}]: ${effectWords(m.add(item, plan.part)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")} 'modify #${item.id} for =${m.id}'${m.forGood ? " — permanent" : ""}`;
+    const example = plan.part ?? (m.needs[0] ? Object.entries(TEMPLATES).map(([id, t]) => ({ ...t, template: id } as Entity)).find(e => e.kind === "item" && meets(m.needs[0]!, e)) : undefined);
+    return `${capitalize(m.words[0]!)} [${m.slot}]: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")} 'modify #${item.id} for ${m.words[0]}'${m.forGood ? " — permanent" : ""}`;
   });
   return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice.\n${lines.join("\n\n")}`);
 }
@@ -738,9 +744,9 @@ function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
     if (!m.fits(item) || problem(s, me, item, m)) continue;
     const p = planFor(s, me, item, m);
     if (p.missing.length) { if (m.id !== "trim") later.push(m.words[0]!); continue; }
-    options.push({ label: `${capitalize(m.words[0]!)}${p.part ? ` (${shortName(p.part)})` : ""}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}`, cmd: `modify #${item.id} for =${m.id}` });
+    options.push({ label: `${capitalize(m.words[0]!)}${p.part ? ` (${shortName(p.part)})` : ""}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent" : ""}`, cmd: `modify #${item.id} for =${m.id}` });
   }
-  const on = modsOf(item).filter((m) => !m.forGood).map((m) => ({ label: `Take off ${m.look}`, cmd: `strip ${m.id} from #${item.id}` }));
+  const on = modsOf(item).filter((m) => !permanent(m)).map((m) => ({ label: `Take off ${m.look}`, cmd: `strip ${m.id} from #${item.id}` }));
   const lines = modLines(item);
   const more = later.length ? `With other parts: ${later.slice(0, 6).join(", ")}.` : "";
   const all = [...options, ...on, { label: "All compatible upgrades and requirements", cmd: `modify #${item.id} catalog` }];
@@ -838,7 +844,7 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   if (from) {
     const item = thing(s, me, from[2]!, (e) => modsOf(e).length > 0);
     const q = strip(from[1]!), said = q.split(/\s+/);
-    const m = item && modsOf(item).find((x) => said.some((w) => x.id === w || !!MODS.find((r) => r.id === x.id)?.words.includes(w)) || x.parts?.some((p) => matchTier(p, q) >= 3) || (!!x.from && matchTier(TEMPLATES[x.from]!, q) >= 3) || /^(?:everything|it all|all)$/.test(q));
+    const m = item && modsOf(item).find((x) => said.some((w) => x.id === w) || !!MODS.find(r => r.id === x.id)?.words.some(w => ` ${from[1]} `.includes(` ${w} `)) || x.parts?.some((p) => matchTier(p, q) >= 3) || (!!x.from && matchTier(TEMPLATES[x.from]!, q) >= 3) || /^(?:everything|it all|all)$/.test(q));
     if (item && m) return unless(() => takeOff(s, me, item, m, now));
   }
 
