@@ -42,7 +42,7 @@ export const MOD_RULES = {
 };
 
 /** Where on a thing a change goes. One each. */
-type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "string" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "trim" | "odd";
+type Slot = "head" | "grip" | "edge" | "coating" | "haft" | "guard" | "brace" | "sight" | "rail" | "muzzle" | "barrel" | "stock" | "string" | "strap" | "magazine" | "limbs" | "lining" | "shell" | "finish" | "sole" | "pocket" | "frame" | "trim" | "odd";
 
 /** What a change adds. Everything here can be taken away again. */
 interface Added {
@@ -117,6 +117,8 @@ const edged = (e: Entity) => swung(e) && (weapon(e)!.styles ?? []).some((x) => x
 const isGun = (e: Entity) => ["pistol", "revolver", "rifle", "shotgun"].includes(kind(e) ?? "");
 const longGun = (e: Entity) => ["rifle", "shotgun"].includes(kind(e) ?? "");
 const isBow = (e: Entity) => kind(e) === "bow";
+const handBow = (e: Entity) => isBow(e) && weaponTraits(weapon(e)!, e).draw;
+const crossbow = (e: Entity) => isBow(e) && !weaponTraits(weapon(e)!, e).draw;
 /** Shouts, or would without whatever is on the end of it. */
 const shouts = (e: Entity) => ["pistol", "rifle"].includes(kind(e) ?? "") && (weaponTraits(weapon(e)!, e).loud || silenced(e));
 const slotOf = (e: Entity) => e.wearable?.slot;
@@ -226,6 +228,60 @@ export const MODS: Mod[] = [
     adj: "", look: (p) => `a strap of ${p}`, done: (i, p) => `You rig a strap for ${i} from ${p}. It hangs where your hand can find it.`,
     add: () => ({ ready: 0.35 }) },
 
+  // ----- Workshop weapon upgrades (fictional game effects) -----
+  { id: "counterweight", slot: "haft", words: ["counterweight", "balanced pommel", "balance weight"],
+    fits: (e) => edged(e) && !weaponTraits(weapon(e)!, e).twoHanded, needs: [{ of: ["fasteners", "brass_rivets"], say: "small metal weights" }, { of: ["leather_strip", "canvas_webbing"], say: "a retaining wrap" }], tool: { cap: "hammer" }, dc: 10,
+    adj: "balanced", look: () => "a small counterweight at the pommel", done: (i) => `You fit a counterweight to ${i}. The balance feels steadier, though the added weight is noticeable.`,
+    add: () => ({ accuracy: 1, parry: 0.04, ready: -0.05 }) },
+  { id: "rivetedguard", slot: "guard", words: ["riveted guard", "basket guard", "rivetedguard"],
+    fits: swung, needs: [{ of: ["metal_plate", "street_sign"], say: "a metal plate" }, { of: ["brass_rivets"], say: "brass rivets" }], tool: { cap: "hammer", q: 2 }, power: 1, dc: 12,
+    adj: "basket-guarded", look: () => "a broad riveted hand guard", done: (i) => `You fit a broad guard to ${i}. It covers more of your hand, but makes the weapon slower to bring out.`,
+    add: () => ({ parry: 0.14, ready: -0.1 }) },
+  { id: "shaftcollar", slot: "brace", words: ["shaft collar", "reinforced collar", "shaftcollar"],
+    fits: (e) => swung(e) && weaponTraits(weapon(e)!, e).twoHanded, needs: [{ of: ["metal_plate"], say: "a metal plate" }, { of: ["fasteners", "brass_rivets"], say: "small fasteners" }], tool: { cap: "hammer" }, power: 1, dc: 11,
+    adj: "collared", look: () => "a reinforcing collar around the upper shaft", done: (i) => `You reinforce the shaft of ${i} with a metal collar. The joint is firmer, with some extra weight toward the head.`,
+    add: (e) => ({ damage: 1, uses: Math.ceil((maxDurability(e) ?? 0) * 0.2), ready: -0.1 }) },
+  { id: "lacedgrip", slot: "grip", words: ["laced grip", "cork grip", "lacedgrip"],
+    fits: swung, needs: [{ of: ["canvas_webbing", "leather_strip"], say: "webbing or a leather strip" }, { of: ["cork_sheet"], say: "a cork sheet" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 9,
+    adj: "cork-gripped", look: () => "a cork-lined grip with a laced cover", done: (i) => `You lace a cover over the cork grip of ${i}. It gives a little under your fingers and stays firm when you turn the weapon.`,
+    add: () => ({ accuracy: 1, parry: 0.05 }) },
+  { id: "recoilpad", slot: "stock", words: ["recoil pad", "buttpad", "recoilpad"],
+    fits: longGun, needs: [{ of: ["rubber_sheet", "pdx_bike_tube", "cork_sheet"], say: "rubber or cork padding" }, { of: ["canvas_webbing", "leather_strip"], say: "a retaining strap" }], dc: 8,
+    adj: "", look: () => "a padded stock end", done: (i) => `You fit a pad to the stock of ${i}. It sits more comfortably against your shoulder.`,
+    add: () => ({ range: { close: 1, near: 1 }, ready: -0.05 }) },
+  { id: "cheekrest", slot: "stock", words: ["cheek rest", "cheekrest", "raised comb"],
+    fits: (e) => longGun(e) || crossbow(e), needs: [{ of: ["felt_sheet", "cork_sheet"], say: "felt or cork" }, { of: ["leather_strip", "canvas_webbing"], say: "a retaining wrap" }], dc: 9,
+    adj: "", look: () => "a raised cheek rest on the stock", done: (i) => `You fit a cheek rest to ${i}. Your eye settles into the same position each time you shoulder it.`,
+    add: () => ({ range: { far: 2, close: -1 } }) },
+  { id: "foregrip", slot: "rail", words: ["foregrip", "forward grip"],
+    fits: longGun, needs: [{ of: ["wood_shaft", "plank"], say: "a wooden grip blank" }, { of: ["fasteners"], say: "fasteners" }], tool: { cap: "repair", q: 2 }, power: 1, skill: "mechanics", dc: 11,
+    adj: "", look: () => "a short forward grip", done: (i) => `You fit a forward grip to ${i}. It gives your supporting hand a firmer hold when turning toward a close target.`,
+    add: () => ({ range: { close: 2, far: -1 } }) },
+  { id: "bipod", slot: "brace", words: ["bipod", "folding support"],
+    fits: (e) => kind(e) === "rifle" || crossbow(e), needs: [{ of: ["pipe"], n: 2, say: "short lengths of pipe" }, { of: ["fasteners"], say: "fasteners" }], tool: { cap: "repair", q: 2 }, power: 2, skill: "mechanics", dc: 13,
+    adj: "", look: () => "a folding support beneath the fore-end", done: (i) => `You fit a folding support to ${i}. It steadies longer shots, but the extra bulk gets in the way up close.`,
+    add: () => ({ range: { far: 2, near: 1, close: -2 }, ready: -0.15 }) },
+  { id: "adjustablesling", slot: "strap", words: ["adjustable sling", "quick sling", "adjustablesling"],
+    fits: (e) => !!weapon(e) && weaponTraits(weapon(e)!, e).twoHanded && !e.attrs?.improvised, needs: [{ of: ["canvas_webbing"], say: "canvas webbing" }, { of: ["steel_buckle"], say: "a steel buckle" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 10,
+    adj: "", look: () => "an adjustable webbing sling", done: (i) => `You fit an adjustable sling to ${i} and shorten it until the weapon hangs within easy reach.`,
+    add: () => ({ ready: 0.45 }) },
+  { id: "arrowrest", slot: "rail", words: ["arrow rest", "arrowrest"],
+    fits: handBow, needs: [{ of: ["bone", "cork_sheet"], say: "bone or cork for the rest" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], power: 1, dc: 10,
+    adj: "", look: () => "a small arrow rest above the grip", done: (i) => `You fit an arrow rest to ${i}. Each arrow now sits in a more consistent position.`,
+    add: () => ({ range: { near: 1, far: 1 } }) },
+  { id: "stringserving", slot: "string", words: ["string serving", "served string", "stringserving"],
+    fits: handBow, needs: [{ of: ["heavy_thread", "sewing_thread"], say: "serving thread" }, { of: ["bowstring_wax"], say: "bowstring wax" }], power: 1, dc: 10,
+    adj: "", look: () => "a protected serving around the bowstring's worn contact points", done: (i) => `You renew the string serving on ${i}. The contact points are protected from wear.`,
+    add: (e) => ({ uses: Math.ceil((maxDurability(e) ?? 0) * 0.25) }) },
+  { id: "boltguide", slot: "rail", words: ["bolt guide", "boltguide"],
+    fits: crossbow, needs: [{ of: ["metal_plate"], say: "a metal plate" }, { of: ["fasteners"], say: "fasteners" }, { of: ["bowstring_wax"], say: "bowstring wax" }], tool: { cap: "repair", q: 2 }, power: 2, skill: "mechanics", dc: 12,
+    adj: "", look: () => "a fitted bolt guide", done: (i) => `You fit a new bolt guide to ${i}. The bolts sit more consistently along the stock.`,
+    add: () => ({ range: { near: 1, far: 2, close: -1 } }) },
+  { id: "slingcradle", slot: "head", words: ["sling cradle", "shot pouch", "slingcradle"],
+    fits: (e) => kind(e) === "sling", needs: [{ of: ["leather_strip", "hide"], say: "leather or hide" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 8,
+    adj: "", look: () => "a reinforced leather shot pouch", done: (i) => `You replace the shot pouch on ${i}. It holds the ammunition evenly instead of twisting around it.`,
+    add: () => ({ accuracy: 1, range: { near: 1 } }) },
+
   // ----- Things you wear -----
   { id: "padding", slot: "lining", words: ["padding", "lining", "liner", "padded", "lined", "quilting", "warmer"], verbs: ["pad", "line", "quilt", "stuff", "insulate"],
     fits: (e) => garment(e) && !e.attrs?.serviceReinforced, needs: [{ of: CLOTH, n: 2, say: "cloth or hide" }, { of: ["sewing_thread", "heavy_thread", "leather_strip", "cord_length", "paracord"], say: "thread" }], dc: 8,
@@ -300,7 +356,7 @@ function effectWords(a: Added, light = false): string {
   if (a.reach) bits.push(`${Math.round(a.reach * 100)}% more range`);
   if (a.bleed) bits.push("draws blood"); if (a.stun) bits.push("staggers"); if (a.poison) bits.push("poisons");
   if (a.parry) bits.push("parries better"); if (a.melee) bits.push(`stabs for ${a.melee}`); if (a.quiet) bits.push("quiet");
-  if (a.ready) bits.push("quicker to ready"); if (a.twoHanded) bits.push("two-handed");
+  if (a.ready) bits.push(a.ready > 0 ? "quicker to ready" : "slower to ready"); if (a.twoHanded) bits.push("two-handed");
   num(a.insulation, "insulation"); num(a.warmth, "warmth"); num(a.stealth, "stealth"); num(a.capacity, "space"); num(a.carry, "carry"); num(a.magazine, "rounds");
   if (light) bits.push("gives light");
   if (a.uses) bits.push("lasts longer"); if (a.tags?.length) bits.push(...a.tags.map((x) => x.split(":")[0]!));
@@ -503,11 +559,13 @@ function problem(s: AreaState, me: Entity, item: Entity, mod: Mod): string | und
 
 /** The change they most likely mean: by its verb, its name and the part they named. */
 function findMod(s: AreaState, me: Entity, item: Entity, verb: string, said: string[], part?: Entity): Mod | undefined {
+  const phrase = ` ${said.join(" ")} `;
   const scored = MODS.filter((m) => m.fits(item)).map((m) => {
-    const name = said.some((w) => m.words.includes(w)), v = m.verbs?.includes(verb), p = !!part && !!m.needs[0] && meets(m.needs[0], part);
+    const specificity = Math.max(0, ...m.words.filter(w => phrase.includes(` ${w} `)).map(w => w.split(" ").length));
+    const v = m.verbs?.includes(verb), p = !!part && !!m.needs[0] && meets(m.needs[0], part);
     // A part that has nothing to do with it rules it out.
     if (part && !p) return { m, score: 0 };
-    return { m, score: Number(name) * 5 + Number(!!v) * 3 + Number(p) * 2 };
+    return { m, score: specificity * 5 + Number(!!v) * 3 + Number(p) * 2 };
   }).filter((x) => x.score >= 2);
   // Between equals, the one there's room and parts for.
   const ready = new Map(scored.map(({ m }) => [m, (problem(s, me, item, m) ? 10 : 0) + planFor(s, me, item, m, part).missing.length]));
@@ -662,7 +720,17 @@ function improve(s: AreaState, me: Entity, item: Entity, wanted: Entity | undefi
 
 // ---------- What could be done with it ----------
 
-function ideas(s: AreaState, me: Entity, item: Entity): Out {
+function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
+  const lines = MODS.filter(m => m.fits(item)).map(m => {
+    const needs = m.needs.map(n => `${n.n ?? 1} × ${Array.isArray(n.of) ? n.of.map(id => shortName(TEMPLATES[id]! as Entity)).join(" / ") : n.say}`);
+    const plan = planFor(s, me, item, m);
+    const why = problem(s, me, item, m);
+    return `${capitalize(m.words[0]!)} [${m.slot}]: ${effectWords(m.add(item, plan.part)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")} 'modify #${item.id} for =${m.id}'${m.forGood ? " — permanent" : ""}`;
+  });
+  return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice.\n${lines.join("\n\n")}`);
+}
+
+function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
   const options: MenuOption[] = [], later: string[] = [];
   const f = finer(s, me, item);
   if (!("why" in f) && choose(f.need, freeParts(s, me, item))) options.push({ label: "Better workmanship", cmd: `improve #${item.id}` });
@@ -675,10 +743,14 @@ function ideas(s: AreaState, me: Entity, item: Entity): Out {
   const on = modsOf(item).filter((m) => !m.forGood).map((m) => ({ label: `Take off ${m.look}`, cmd: `strip ${m.id} from #${item.id}` }));
   const lines = modLines(item);
   const more = later.length ? `With other parts: ${later.slice(0, 6).join(", ")}.` : "";
-  const shown = [...options.slice(0, 9 - Math.min(3, on.length)), ...on.slice(0, 3)];
-  if (!shown.length) return new Out().to(me.id, [`You turn ${the(item)} over in your hands.`, ...lines, more || "There's nothing you have that would do it any good."].join("\n"));
+  const all = [...options, ...on, { label: "All compatible upgrades and requirements", cmd: `modify #${item.id} catalog` }];
+  const pages = Math.max(1, Math.ceil(all.length / 7));
+  page = Math.max(0, Math.min(pages - 1, page));
+  const shown = all.slice(page * 7, (page + 1) * 7);
+  if (page > 0) shown.push({ label: "Previous upgrades", cmd: `modify #${item.id} page ${page}` });
+  if (page + 1 < pages) shown.push({ label: "More upgrades", cmd: `modify #${item.id} page ${page + 2}` });
   s.touch(me);
-  return new Out().to(me.id, showMenu(me, { title: [`${capitalize(shortName(item))}:`, ...lines].join("\n"), options: shown, hint: more || undefined }));
+  return new Out().to(me.id, showMenu(me, { title: [`${capitalize(shortName(item))}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}:`, ...lines].join("\n"), options: shown, hint: `${more}${more ? " " : ""}For parts and tradeoffs: 'modify #${item.id} catalog'.` }));
 }
 
 // ---------- In their own words ----------
@@ -736,8 +808,9 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   const busy = () => hooks.blocked() ?? (hooks.fighting() ? "Not in the middle of this." : undefined);
   const unless = (go: () => Out): Out => { const no = busy(); return no ? new Out().to(me.id, no) : go(); };
   const attempt = (item: Entity, verb: string, partWords: string, given?: Entity): Out | undefined => {
-    const picked = partWords.startsWith("=") ? MODS.find((m) => m.id === partWords.slice(1) && m.fits(item)) : undefined;
-    if (picked) return unless(() => doMod(s, me, item, picked, undefined, now));
+    const exact = partWords.startsWith("=") ? MODS.find(m => m.id === partWords.slice(1)) : MODS.find(m => m.words.includes(partWords));
+    if (exact && !exact.fits(item)) return unless(() => new Out().to(me.id, `That upgrade doesn't fit ${the(item)}. Use 'modify #${item.id} catalog' to see compatible options.`));
+    if (partWords.startsWith("=") && exact) return unless(() => doMod(s, me, item, exact, undefined, now));
     const said = partWords.split(/[^a-z-]+/).filter(Boolean);
     // "nails and tape": the first thing named is the part.
     const part = given ?? partWords.split(/\s+(?:and|with|using)\s+|,\s*/).map((q) => thing(s, me, q, (e) => e.id !== item.id && !s.contents(e.id).length && !(e.container && !can(e, "light")))).find(Boolean);
@@ -771,8 +844,9 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
 
   const asked = ASK.exec(line);
   if (asked && !/\s(?:with|for|using|by adding)\s/.test(line)) {
-    const item = thing(s, me, asked[1]!, changeable);
-    if (item) return unless(() => (/^(?:improve|refine|rework)/.test(line) ? improve(s, me, item, undefined, now) : ideas(s, me, item)));
+    const browse = /^(.*?)\s+(catalog|all|page\s+(\d+))$/.exec(asked[1]!);
+    const item = thing(s, me, browse?.[1] ?? asked[1]!, changeable);
+    if (item) return unless(() => browse ? (browse[3] ? ideas(s, me, item, Number(browse[3]) - 1) : upgradeCatalog(s, me, item)) : (/^(?:improve|refine|rework)/.test(line) ? improve(s, me, item, undefined, now) : ideas(s, me, item)));
     // "Improve my aim" isn't about a thing.
     if (/^(?:modify|mod|mods|customi)/.test(line)) return new Out().to(me.id, `You aren't carrying any "${strip(asked[1]!)}" you could change.`);
   }
