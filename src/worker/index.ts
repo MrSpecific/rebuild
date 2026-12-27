@@ -4,12 +4,13 @@
 
 import { areaStub, setup, worldStub, type Env } from "./shared";
 import { SESSION_DAYS } from "./world-do";
+import { emailReady } from "./email";
 
 export { AreaDO } from "./area-do";
 export { WorldDO } from "./world-do";
 
 function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", ...headers } });
 }
 
 const COOKIE = "rb_session";
@@ -26,7 +27,9 @@ function cookieToken(req: Request): string {
 
 async function body(req: Request): Promise<Record<string, string>> {
   try {
-    return (await req.json()) as Record<string, string>;
+    const value: unknown = await req.json();
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === "string"));
   } catch {
     return {};
   }
@@ -38,9 +41,41 @@ export default {
     const url = new URL(req.url);
     const world = worldStub(env);
 
+    const accountAction = ({ "/api/login": "login", "/api/password-reset/request": "recovery", "/api/password-reset/confirm": "reset", "/api/email/verify": "verify", "/api/email/resend": "recovery" } as Record<string, string>)[url.pathname];
+    if (accountAction && req.method === "POST") {
+      const origin = req.headers.get("Origin");
+      if (origin && origin !== url.origin) return json({ ok: false, error: "Please use the sign-in page on this site." }, 403);
+      if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return json({ ok: false, error: "Expected JSON." }, 415);
+      // Bound bytes as they arrive, including requests without Content-Length.
+      const reader = req.body?.getReader(), chunks: Uint8Array[] = [];
+      let size = 0;
+      if (reader) while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 32_768) { await reader.cancel(); return json({ ok: false, error: "That request is too large." }, 413); }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      req = new Request(req.url, { method: req.method, headers: req.headers, body: bytes });
+      if (!await world.authLimit(req.headers.get("CF-Connecting-IP") || "local", accountAction)) return json({ ok: false, error: "Too many attempts. Please try again in an hour." }, 429);
+    }
+
+    if (url.pathname === "/api/email-status" && req.method === "GET") return json({ enabled: emailReady(env) });
+    if (accountAction && accountAction !== "login" && req.method === "POST") {
+      const b = await body(req);
+      const res = url.pathname === "/api/password-reset/request" ? await world.requestPasswordReset(b.name ?? "", b.email ?? "")
+        : url.pathname === "/api/password-reset/confirm" ? await world.resetPassword(b.token ?? "", b.password ?? "")
+        : url.pathname === "/api/email/verify" ? await world.verifyEmail(b.token ?? "")
+        : await world.resendEmailConfirmation(b.name ?? "", b.email ?? "");
+      return json(res, res.ok ? 200 : 400, res.ok && accountAction === "reset" ? { "Set-Cookie": sessionCookie(url, "", 0) } : {});
+    }
+
     if (url.pathname === "/api/login" && req.method === "POST") {
       const b = await body(req);
-      const res = await world.login(String(b.name ?? ""), String(b.password ?? ""), b.mode === "new" || b.mode === "existing" ? b.mode : undefined);
+      const res = await world.login(String(b.name ?? ""), String(b.password ?? ""), b.mode === "new" || b.mode === "existing" ? b.mode : undefined, b.email ?? "");
       return json(res, res.ok ? 200 : 400, res.ok && res.token ? { "Set-Cookie": sessionCookie(url, res.token) } : {});
     }
     if (url.pathname === "/api/resume") {
@@ -80,6 +115,7 @@ export default {
       const headers = new Headers(req.headers);
       headers.set("X-Area", session.area);
       headers.set("X-Player", session.name);
+      headers.set("X-Session", token);
       headers.set("X-Display", encodeURIComponent(session.display)); // headers are ASCII, names needn't be
       return areaStub(env, session.area).fetch(new Request(req.url, { headers }));
     }

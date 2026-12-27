@@ -9,8 +9,9 @@ import type { ActionView } from "../engine/actions";
 import type { ExitView, NpcTradeView } from "../engine/commands";
 import type { TradeView } from "../engine/trade";
 import type { FriendsView } from "../engine/friends";
+import type { EmailConfig } from "./email";
 
-export interface Env {
+export interface Env extends EmailConfig {
   AREA: DurableObjectNamespace<AreaDO>;
   WORLD: DurableObjectNamespace<WorldDO>;
   ASSETS: Fetcher;

@@ -4,6 +4,8 @@
 // be split (accounts, mail, plots) later without changing the areas.
 
 import { DurableObject } from "cloudflare:workers";
+import { AccountEmail, LINK_ERROR } from "./account-email";
+import { emailReady, normalizeEmail, tokenDigest } from "./email";
 import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
 import { storyView, type StoryView } from "../engine/journal-view";
 import type { GameEvent, RadioTransmission } from "../engine/types";
@@ -41,6 +43,7 @@ async function hashPassword(password: string, salt: string): Promise<string> {
 }
 
 export interface LoginResult {
+  emailNotice?: string;
   ok: boolean;
   error?: string;
   /** Which box the error is about. */
@@ -74,6 +77,7 @@ export const SESSION_DAYS = 30;
 
 export class WorldDO extends DurableObject<Env> {
   private sql: SqlStorage;
+  private emails: AccountEmail;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -102,6 +106,7 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS build_meta (key TEXT PRIMARY KEY, value INTEGER);
     `);
     this.syncBuilds();
+    this.emails = new AccountEmail(ctx.storage, env);
   }
 
   private cfg() {
@@ -115,12 +120,15 @@ export class WorldDO extends DurableObject<Env> {
    * Sign in or sign up. `mode` is what the player meant to do, so a mistyped name doesn't quietly become a
    * new character; without it (scripts, bridges), a new name makes one.
    */
-  async login(name: string, password: string, mode?: "new" | "existing"): Promise<LoginResult> {
+  async login(name: string, password: string, mode?: "new" | "existing", emailInput = ""): Promise<LoginResult> {
+    const email = emailInput ? normalizeEmail(emailInput) : undefined;
+    if (emailInput && !email) return { ok: false, error: "Enter a valid email address." };
+    if (email && !emailReady(this.env)) return { ok: false, error: "Email delivery isn't configured yet. Leave the email field blank to continue." };
     const display = normalizeCharacterName(name ?? "");
     const no = (field: "name" | "password", error: string, why?: LoginResult["why"]): LoginResult => ({ ok: false, field, error, ...(why ? { why } : {}) });
     if (!display) return no("name", mode === "existing" ? "Enter your name." : "Choose a name.");
     const key = this.accountKey(display);
-    const row = this.sql.exec<{ salt: string; hash: string; display: string }>("SELECT salt, hash, display FROM accounts WHERE name = ?", key).toArray()[0];
+    let row = this.sql.exec<{ salt: string; hash: string; display: string }>("SELECT salt, hash, display FROM accounts WHERE name = ?", key).toArray()[0];
     if (!row) {
       if (mode === "existing") return no("name", `There's no survivor called ${display}.`, "unknown");
       const problem = characterNameProblem(display) ?? this.someoneElse(display);
@@ -144,11 +152,77 @@ export class WorldDO extends DurableObject<Env> {
         return true;
       });
       if (!created) return { ok: false, field: "name", why: "taken", error: "Someone just took that name." };
+      row = { salt, hash, display };
     }
+    const address = this.emails.address(key);
+    if (email && address && email !== address.email) return { ok: false, error: "This character already has a recovery address. Leave the email field blank to sign in." };
+    const welcome = email && !address ? await this.emails.prepare("welcome", key, this.displayName(key), email) : undefined;
+    if (this.sql.exec<{ hash: string }>("SELECT hash FROM accounts WHERE name = ?", key).one().hash !== row!.hash) return { ok: false, error: "Your password changed. Please sign in again." };
+    let emailNotice: string | undefined;
+    if (welcome && !this.emails.address(key)) {
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("INSERT INTO account_emails (account, email) VALUES (?, ?)", key, email!);
+        this.emails.save(welcome);
+      });
+      emailNotice = "Check your inbox to confirm your recovery email.";
+    } else if (email && !address?.verified) emailNotice = "Confirm your recovery email using the welcome link. Use 'Resend confirmation' if you need another.";
     const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
     this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
+    if (welcome) await this.emails.schedule();
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", key).toArray()[0];
-    return { ok: true, token, name: this.displayName(key), needsRegion: !loc, regions: loc ? undefined : this.startingRegions(), party: this.partyLogin(key) };
+    return { ok: true, token, emailNotice, name: this.displayName(key), needsRegion: !loc, regions: loc ? undefined : this.startingRegions(), party: this.partyLogin(key) };
+  }
+
+  async authLimit(ip: string, action: string): Promise<boolean> {
+    return this.emails.limit(`ip:${action}:${await tokenDigest(ip)}`, action === "login" ? 30 : 10);
+  }
+  async requestPasswordReset(name: string, emailInput: string) {
+    if (!emailReady(this.env)) return { ok: false, error: "Email recovery is temporarily unavailable. Please try again later." };
+    const key = this.accountKey(name);
+    return this.emails.request(key, this.displayName(key), normalizeEmail(emailInput) ?? "");
+  }
+  async resendEmailConfirmation(name: string, emailInput: string) {
+    const response = { ok: true, message: "If that name and email match an unconfirmed account, a confirmation link will arrive shortly." };
+    if (!emailReady(this.env)) return { ok: false, error: "Email delivery is temporarily unavailable." };
+    const key = this.accountKey(name), email = normalizeEmail(emailInput) ?? "";
+    if (!this.emails.limit(`verify:${key}`, 3)) return response;
+    const job = await this.emails.prepare("welcome", key, this.displayName(key), email);
+    this.ctx.storage.transactionSync(() => {
+      const address = this.emails.address(key);
+      if (address && !address.verified && address.email === email) this.emails.save(job);
+    });
+    await this.emails.schedule();
+    return response;
+  }
+  verifyEmail(token: string) { return this.emails.verify(token); }
+  async resetPassword(token: string, password: string) {
+    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) return { ok: false, error: `Use ${PASSWORD_MIN}–${PASSWORD_MAX} characters for your password.` };
+    const digest = await this.emails.digest(token);
+    const link = digest && this.emails.link(digest, "reset");
+    if (!link) return LINK_ERROR;
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), hash = await hashPassword(password, salt);
+    const account = this.ctx.storage.transactionSync(() => {
+      // Recheck after hashing: concurrent submissions cannot consume a token twice.
+      const current = this.emails.link(digest!, "reset");
+      if (!current) return undefined;
+      this.sql.exec("UPDATE accounts SET salt = ?, hash = ? WHERE name = ?", salt, hash, current.account);
+      this.sql.exec("DELETE FROM account_links WHERE account = ?", current.account);
+      this.sql.exec("DELETE FROM email_outbox WHERE account = ?", current.account);
+      this.sql.exec("DELETE FROM sessions WHERE name = ?", current.account);
+      this.sql.exec("INSERT INTO account_security VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET reset_at = excluded.reset_at", current.account, Date.now());
+      return current.account;
+    });
+    if (!account) return LINK_ERROR;
+    const loc = this.loc(account);
+    if (loc?.area) {
+      try { await areaStub(this.env, loc.area).disconnectAccount(account); }
+      catch { console.warn(JSON.stringify({ event: "password_reset_disconnect_pending" })); }
+    }
+    return { ok: true, message: "Password changed. Sign in with your new password." };
+  }
+  socketAuthorized(name: string, token?: string): boolean {
+    return token ? this.sessionName(token) === this.accountKey(name)
+      : !this.sql.exec("SELECT 1 FROM account_security WHERE account = ?", this.accountKey(name)).toArray().length;
   }
 
   /** A name may change; the account key used by sessions, mail and entity IDs cannot. */
@@ -794,7 +868,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
-    await this.runPlots();
+    try { await this.emails.flush(); } finally { await this.runPlots(); }
   }
 
   /** Send a line to every online player (or those in some rooms), area by area. */

@@ -937,9 +937,37 @@
         </div>
         <div class="err" id="pwErr" role="alert"></div>
       </div>
+      <div class="field hidden" id="recoveryEmailField">
+        <label for="recoveryEmail">Recovery email (optional)</label>
+        <input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" aria-describedby="emailHint" disabled>
+        <small id="emailHint">Add an email to recover your character if you forget your password. We'll send a confirmation link. Returning players can add one by signing in.</small>
+      </div>
       <button type="submit" id="enterBtn" data-icon="key"><svg class="i"><use href="#i-key"/></svg><span>Create survivor</span></button>
       <div class="err" id="err" role="alert"></div>
     </form>
+    <p><button type="button" class="link" id="forgotPassword">Forgot password?</button> · <button type="button" class="link" id="resendEmail">Resend confirmation</button></p>
+  </div>
+  <div class="box hidden" id="emailBox">
+    <h2 tabindex="-1" id="emailHeading">RECOVER YOUR CHARACTER</h2>
+    <p id="emailHelp"></p>
+    <form id="emailForm">
+      <div id="emailIdentity">
+        <div class="field"><label for="emailName">Character name</label><input id="emailName" autocomplete="username" required></div>
+        <div class="field"><label for="emailAddress">Recovery email</label><input id="emailAddress" type="email" autocomplete="email" maxlength="254" required></div>
+      </div>
+      <div id="emailPasswords" class="hidden">
+        <div class="field"><label for="resetPassword">New password</label><input id="resetPassword" type="password" autocomplete="new-password" minlength="4" maxlength="4096"></div>
+        <div class="field"><label for="repeatPassword">Repeat new password</label><input id="repeatPassword" type="password" autocomplete="new-password" minlength="4" maxlength="4096"></div>
+      </div>
+      <button type="submit" id="emailSubmit">Send reset link</button>
+    </form>
+    <p id="emailResult" role="status" aria-live="polite"></p>
+    <button type="button" class="link" id="emailBack">Back to sign in</button>
+  </div>
+  <div class="box hidden" id="emailNoticeBox">
+    <h2 tabindex="-1">CHECK YOUR INBOX</h2>
+    <p id="emailNotice"></p>
+    <button type="button" id="emailContinue">Continue</button>
   </div>
   <!-- The words come from public/intro.txt. -->
   <div class="box hidden" id="introBox">
@@ -964,6 +992,9 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Fragments stay out of HTTP logs; remove the link before any navigation or game connection.
+  const accountLink = /^(?:#)(reset-password|verify-email)=(.*)$/.exec(location.hash);
+  if (accountLink) window.history.replaceState(null, "", location.pathname + location.search);
   const out = $("out"), input = $("line");
   // The login lives in an HttpOnly cookie the page can't read; the server uses it for every call.
   let token = "";
@@ -1798,6 +1829,12 @@
       journalPanel?.lost();
       if (closing) return;
       settle();
+      if (ev.code === 4003) {
+        closing = true;
+        try { sessionStorage.setItem("rb_why", "Your session ended. Sign in again."); } catch {}
+        location.reload();
+        return;
+      }
       if (ev.code !== 4000 && ["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = "";
       if (ev.code === 4001) {
         setConn("offline", "Elsewhere");
@@ -1871,7 +1908,7 @@
   }
 
   // ---------- The gate: sign up or in, the intro, where to start ----------
-  const GATE = ["bootBox", "loginBox", "introBox", "regionBox", "partyBox"];
+  const GATE = ["bootBox", "loginBox", "introBox", "regionBox", "partyBox", "emailBox", "emailNoticeBox"];
   function gateStep(id) {
     for (const box of GATE) $(box).classList.toggle("hidden", box !== id);
     $("gate").scrollTop = 0;
@@ -2021,7 +2058,7 @@
     const locked = [btn, $("modeNew"), $("modeOld")];
     busy(btn, true, fresh ? "Creating…" : "Signing in…");
     locked.forEach((b) => { b.disabled = true; });
-    const res = await post("/api/login", { name, password, mode: fresh ? "new" : "existing" });
+    const res = await post("/api/login", { name, password, mode: fresh ? "new" : "existing", email: $("recoveryEmail").disabled ? "" : $("recoveryEmail").value.trim() });
     busy(btn, false);
     locked.forEach((b) => { b.disabled = false; });
     if (!res.ok) {
@@ -2032,8 +2069,12 @@
     }
     showPassword(false); // so browsers offer to save it
     try { localStorage.setItem("rb_name", res.name); } catch {}
-    if (res.needsRegion) welcomeNew(res);
-    else partyOrStart(res.party);
+    const proceed = () => res.needsRegion ? welcomeNew(res) : partyOrStart(res.party);
+    if (res.emailNotice) {
+      $("emailNotice").textContent = res.emailNotice;
+      $("emailContinue").onclick = proceed;
+      gateStep("emailNoticeBox");
+    } else proceed();
   });
 
   $("cmd").addEventListener("submit", (e) => {
@@ -2128,7 +2169,48 @@
     if (why) gateError(null, why);
     $($("name").value ? "pw" : "name").focus();
   }
-  fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
+  let emailMode = "request", emailPending = false;
+  function showEmail(next) {
+    emailMode = next;
+    const identity = next === "request" || next === "resend", reset = next === "reset-password";
+    $("emailHeading").textContent = reset ? "CHOOSE A NEW PASSWORD" : next === "verify-email" ? "CONFIRM YOUR EMAIL" : next === "resend" ? "CONFIRMATION EMAIL" : "RECOVER YOUR CHARACTER";
+    $("emailHelp").textContent = identity ? "Enter your character's name and recovery email. Password recovery requires a confirmed address. If you haven't added one yet, sign in and add it on the sign-in form." : reset ? "Changing your password signs out your other sessions." : "Confirm this address to enable password recovery for your character.";
+    $("emailIdentity").classList.toggle("hidden", !identity);
+    $("emailPasswords").classList.toggle("hidden", !reset);
+    for (const id of ["emailName", "emailAddress"]) { $(id).disabled = !identity; $(id).required = identity; }
+    for (const id of ["resetPassword", "repeatPassword"]) { $(id).disabled = !reset; $(id).required = reset; }
+    $("emailName").value = $("name").value;
+    $("emailAddress").value = $("recoveryEmail").value;
+    $("emailSubmit").textContent = reset ? "Change password" : next === "verify-email" ? "Confirm email" : next === "resend" ? "Send confirmation" : "Send reset link";
+    $("emailForm").classList.remove("hidden");
+    $("emailResult").textContent = "";
+    gateStep("emailBox");
+  }
+  $("forgotPassword").addEventListener("click", () => showEmail("request"));
+  $("resendEmail").addEventListener("click", () => showEmail("resend"));
+  $("emailBack").addEventListener("click", () => { if (!emailPending) showLogin("old"); });
+  $("emailForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (emailPending) return;
+    if (emailMode === "reset-password" && $("resetPassword").value !== $("repeatPassword").value) {
+      $("emailResult").textContent = "Those passwords don't match."; $("repeatPassword").focus(); return;
+    }
+    const path = emailMode === "request" ? "/api/password-reset/request" : emailMode === "resend" ? "/api/email/resend" : emailMode === "verify-email" ? "/api/email/verify" : "/api/password-reset/confirm";
+    emailPending = true;
+    $("emailSubmit").disabled = $("emailBack").disabled = true;
+    $("emailResult").textContent = "Working…";
+    const res = await post(path, { name: $("emailName").value.trim(), email: $("emailAddress").value.trim(), token: accountLink?.[2] || "", password: $("resetPassword").value });
+    emailPending = false;
+    $("emailSubmit").disabled = $("emailBack").disabled = false;
+    $("emailResult").textContent = res.ok ? res.message : res.error || "That didn't work. Try again.";
+    if (res.ok) { $("emailForm").classList.add("hidden"); $("resetPassword").value = $("repeatPassword").value = ""; }
+  });
+  fetch("/api/email-status").then(r => r.json()).then(res => {
+    $("recoveryEmailField").classList.toggle("hidden", !res.enabled);
+    $("recoveryEmail").disabled = !res.enabled;
+  }).catch(() => {});
+  if (accountLink) showEmail(accountLink[1]);
+  else fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
     let why = "";
     try { why = sessionStorage.getItem("rb_why") || ""; sessionStorage.removeItem("rb_why"); } catch {}
     if (!res.ok) return showLogin("", why);

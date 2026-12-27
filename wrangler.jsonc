@@ -22,6 +22,9 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AreaDO", "WorldDO"] }],
   "vars": {
+    "PUBLIC_APP_URL": "https://rebuild.willchristenson.com",
+    // Set a sender on your verified Resend domain. Store RESEND_API_KEY with wrangler secret put.
+    "EMAIL_FROM": "info@rebuild.crosstheboard.org",
     // "procedural" (offline, free) or "open-meteo" (real-world weather where areas have coordinates).
     "WEATHER": "procedural",
     // Optional: real-world coordinates for the hand-built starter regions, e.g. "45.52,-122.68".
@@ -31,6 +34,6 @@
     "CONFIG_JSON": "",
     // Comma-separated account names with admin powers (@ commands and the admin panel).
     // Keep this empty for any deployed game; for local testing set it in .dev.vars instead.
-    "ADMINS": "MrSpecific",
+    "ADMINS": "Mrspecific",
   },
 }

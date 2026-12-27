@@ -24,6 +24,8 @@ npm run dev            # wrangler dev, serves http://localhost:8787
 1. Open http://localhost:8787, pick a name and password (a new name creates a character), then pick a starting region.
 2. To play a second character, open a second browser window in private/incognito mode (the session is kept per tab) and log in with another name.
 
+Optional recovery emails, welcome messages, and password resets use Resend. See [email setup](docs/EMAIL.md) for the verified sender and API key configuration.
+
 Checks:
 
 ```sh
@@ -744,7 +746,7 @@ empty in `wrangler.jsonc`; set it only in `.dev.vars` for local testing.
 
 ## Status
 
-Playable prototype, deployed for testing. The repository has no remote. The game master runs on Claude Haiku when a key is set, accounts are name and password only,
+Playable prototype, deployed for testing. The repository has no remote. The game master runs on Claude Haiku when a key is set, accounts use a name and password with optional email recovery,
 and SSH is not built yet.
 
 

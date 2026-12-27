@@ -72,6 +72,7 @@ let weatherSource: OpenMeteoWeather | undefined;
 
 interface Attachment {
   name: string;
+  token?: string;
 }
 
 export class AreaDO extends DurableObject<Env> {
@@ -275,6 +276,10 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   // ---------- Sockets ----------
+
+  disconnectAccount(name: string): void {
+    for (const ws of this.sockets().get(`p:${name}`) ?? []) ws.close(4003, "Password changed. Please sign in again.");
+  }
 
   private sockets(): Map<string, WebSocket[]> {
     const map = new Map<string, WebSocket[]>();
@@ -647,7 +652,7 @@ export class AreaDO extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [name]);
-    server.serializeAttachment({ name } satisfies Attachment);
+    server.serializeAttachment({ name, token: req.headers.get("X-Session") || undefined } satisfies Attachment);
 
     let p = s.get(id);
     let out: Outcome;
@@ -720,6 +725,7 @@ export class AreaDO extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const a = ws.deserializeAttachment() as Attachment | null;
     if (!a) return;
+    if (!await worldStub(this.env).socketAuthorized(a.name, a.token)) { ws.close(4003, "Please sign in again."); return; }
     const s = await this.load();
     await this.refresh();
     let line = typeof message === "string" ? message : new TextDecoder().decode(message);
