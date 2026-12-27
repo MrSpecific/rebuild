@@ -70,7 +70,7 @@ import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
-import { endTrip, ownTrip, roadMs, startTrip, stepMs } from "./trips";
+import { endTrip, ownTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
@@ -128,6 +128,8 @@ export interface Ctx {
   admin?: { areaIds: string[]; check?: () => string[] };
   /** "start": getting anywhere takes a moment, so set off now. "end": they've been on their way, and arrive. Unset: go at once. */
   trips?: "start" | "end";
+  /** Server-only proof of the wait already completed, including any planned recovery stops. */
+  completedTrip?: Trip;
 }
 
 type Handler = (s: AreaState, me: Entity, args: string, ctx: Ctx, verb: string) => Out;

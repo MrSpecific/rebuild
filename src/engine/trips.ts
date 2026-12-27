@@ -18,7 +18,22 @@ export type TripGoal =
   /** Not a journey, but it takes a moment just the same: one of the jobs on a shift (shifts.ts). */
   | { kind: "shift"; way: string; task: number };
 
-export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number }
+export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
+export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel }
+
+/** Rest stops bridge an energy deficit; they do not replenish food, water, fares or fuel. */
+export function planLongTravel(cfg: GameConfig, people: { id: string; energy: number; cost: number }[], load = 1): LongTravel | undefined {
+  const recoveries = Object.fromEntries(people.filter(p => p.cost + cfg.energy.minToMove > p.energy).map(p => [p.id, { cost: p.cost, energy: p.energy }]));
+  if (!Object.keys(recoveries).length) return;
+  const deficit = Math.max(...Object.values(recoveries).map(p => p.cost + cfg.energy.minToMove - p.energy));
+  const r = cfg.trips.longTravel;
+  return { recoveries, extraMs: Math.round(Math.min(r.mostMs, Math.max(r.leastMs, deficit * r.perEnergyMs) * load)), arrivalEnergy: r.arrivalEnergy };
+}
+
+export function realTravelTime(ms: number): string {
+  const seconds = Math.ceil(ms / 1000);
+  return seconds < 60 ? `${seconds} seconds` : `${Math.floor(seconds / 60)} minute${seconds >= 120 ? "s" : ""}${seconds % 60 ? ` ${seconds % 60} seconds` : ""}`;
+}
 
 /** Real ms for one step out of doors, or a road this many hours long (at the pace they're going). */
 export function stepMs(cfg: GameConfig["trips"], pace: number, how: string): number {
@@ -47,10 +62,10 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
 }
 
 /** Set off. Asking again for the way they're already going changes nothing. */
-export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number): { fresh: boolean } {
+export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination"> = {}): { fresh: boolean } {
   const was = ownTrip(s, me);
   const same = was && was.until > realNow && JSON.stringify(was.goal) === JSON.stringify(goal);
-  (me.attrs ??= {}).trip = same ? { ...was } : { goal, area: s.area.id, until: realNow + ms, total: ms } satisfies Trip;
+  (me.attrs ??= {}).trip = same ? { ...was } : { goal, area: s.area.id, until: realNow + ms, total: ms, ...details } satisfies Trip;
   s.touch(me);
   return { fresh: !same };
 }

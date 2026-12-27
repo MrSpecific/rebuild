@@ -10,7 +10,6 @@ import { HOUR, MINUTE } from "../src/engine/config";
 import { FACTION_POSTS, type IntelReport, type Position } from "../src/engine/territory";
 import { intelKey, positionKey, positionsIn, readIntel, roadRoute } from "../src/engine/territory-orders";
 import { getArea } from "../src/world/world";
-import { radioView } from "../src/engine/radio";
 import type { RadioTransmission } from "../src/engine/types";
 
 const databases: DatabaseSync[] = [];
@@ -116,6 +115,16 @@ describe("persistent faction simulation", () => {
 });
 
 describe("radio transport and channel activity", () => {
+  it("lets all stations receive an NPC call but only one station answer", async () => {
+    const h = host(), stations = ["pump_yard", "camp_square"];
+    const receivers = stations.map(area => {
+      h.world.registerRadioReceivers(area, [{ band: "personal", channel: 1 }]);
+      return vi.spyOn(h.area(area), "hearRadio").mockResolvedValue();
+    });
+    await h.world.relayRadio({ sender: "npc:watch", from: "Watch", origin: "main_street", band: "personal", channel: 1, rangeKm: 100, text: "Checking in.", npc: true, intent: "check-in" });
+    expect(receivers.every(receive => receive.mock.calls.length === 1)).toBe(true);
+    expect(receivers.filter(receive => receive.mock.calls[0]?.[2] === true)).toHaveLength(1);
+  });
   it("finds persisted transmissions without disclosing absent or out-of-range signals", async () => {
     const h = host();
     const tx: RadioTransmission = { sender: "npc:watch", from: "Watch", origin: h.home, band: "personal", channel: 4, rangeKm: 10, text: "Checking in at the gate.", npc: true, intent: "check-in" };

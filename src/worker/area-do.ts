@@ -713,10 +713,12 @@ export class AreaDO extends DurableObject<Env> {
     prepareRadioOperators(s);
     const receivers = npcRadioReceivers(s), key = JSON.stringify(receivers);
     if (key !== this.radioRegistryKey || Date.now() - this.radioRegistryAt > 60_000) {
-      await worldStub(this.env).registerRadioReceivers(s.area.id, receivers);
-      this.radioRegistryKey = key; this.radioRegistryAt = Date.now();
-      this.save();
+      try {
+        await worldStub(this.env).registerRadioReceivers(s.area.id, receivers);
+        this.radioRegistryKey = key; this.radioRegistryAt = Date.now();
+      } catch (error) { console.warn("radio receiver registration awaiting retry", error); }
     }
+    if (s.dirty.size || s.removed.size) this.save();
     // A fire indoors carries on with nobody watching, only not as closely.
     const chase = nextChase(s, Date.now());
     let every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
@@ -1178,7 +1180,7 @@ export class AreaDO extends DurableObject<Env> {
     for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text });
   }
 
-  async hearRadio(areaId: string, transmission: RadioTransmission): Promise<void> {
+  async hearRadio(areaId: string, transmission: RadioTransmission, allowNpcReply = true): Promise<void> {
     const origin = getArea(transmission.origin);
     if (!origin) return;
     const s = await this.load(areaId);
@@ -1186,6 +1188,6 @@ export class AreaDO extends DurableObject<Env> {
     if (km === undefined) return;
     s.now = gameNow(s.config);
     await this.refresh();
-    await this.process(receiveRadio(s, transmission, origin, km));
+    await this.process(receiveRadio(s, transmission, origin, km, allowNpcReply));
   }
 }

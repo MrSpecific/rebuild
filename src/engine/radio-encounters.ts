@@ -47,7 +47,7 @@ export function npcRadioReceivers(s: AreaState): { band: RadioTransmission["band
 }
 
 /** Only one matching NPC queues a reply, using words actually heard through the static. */
-export function queueRadioReply(s: AreaState, tx: RadioTransmission, heard: string, clear = true, out = new Out()): void {
+export function queueRadioReply(s: AreaState, tx: RadioTransmission, heard: string, clear = true, out = new Out(), allowReply = true): void {
   prepareRadioOperators(s);
   // Only readable reports transfer knowledge. Static never reveals hidden metadata.
   if (clear && tx.report && tx.report.hops < TERRITORY.maxHops) for (const npc of s.here().filter(e => ready(s, e) && e.id !== tx.sender)) {
@@ -58,7 +58,7 @@ export function queueRadioReply(s: AreaState, tx: RadioTransmission, heard: stri
       if (faction && FACTION_POSTS[s.area.id] && s.territory?.controller === faction) out.host.push({ type: "faction-intel", faction, report });
     }
   }
-  if (tx.npc && (!tx.intent || tx.intent === "reply")) return;
+  if (!allowReply || tx.npc && (!tx.intent || tx.intent === "reply" || tx.origin === s.area.id)) return;
   const candidates = s.here().filter(npc => ready(s, npc) && npc.id !== tx.sender && !npc.attrs?.radioReply
     && s.now - Number(npc.attrs?.radioReplyAt ?? -Infinity) >= RADIO_ENCOUNTERS.replyInterval
     && (!tx.npc || !tx.faction || !factionOf(npc) || !hostileFactions(tx.faction, factionOf(npc)!.id))

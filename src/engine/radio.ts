@@ -45,11 +45,11 @@ export function radioLink(tx: RadioTransmission, origin: AreaDef, destination: A
   return { rangeKm, strength, quality: strength >= 0.45 ? "clear" : strength >= 0.12 ? "scratchy" : "lost" };
 }
 
-export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDef, distanceKm: number): Out {
+export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDef, distanceKm: number, allowNpcReply = true): Out {
   const out = new Out(), link = radioLink(tx, origin, s.area, distanceKm, s.weather);
   if (link.quality === "lost") return out;
   const text = decodedRadioText(tx.text, link.quality === "clear");
-  queueRadioReply(s, tx, text, link.quality === "clear", out);
+  queueRadioReply(s, tx, text, link.quality === "clear", out, allowNpcReply);
   for (const listener of s.onlinePlayers()) {
     if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;

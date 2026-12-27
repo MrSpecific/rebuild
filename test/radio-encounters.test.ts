@@ -34,6 +34,14 @@ describe("live NPC radio encounters", () => {
     expect(transmissions(radioEncounters(source.s, NOW + MINUTE))).toEqual([]);
   });
 
+  it("does not make NPCs call each other over the radio while standing together", () => {
+    const { s, npc } = setup();
+    const other = s.spawn("mara", { area: s.area.id }, NOW); prepareRadioOperators(s);
+    const call = transmissions(radioEncounters(s, NOW))[0]!;
+    expect(call.intent).toBe("check-in");
+    expect(npc.attrs?.radioReply).toBeUndefined(); expect(other.attrs?.radioReply).toBeUndefined();
+  });
+
   it("broadcasts a witnessed hostile position and passes its original date through a clear radio link", () => {
     const source = setup(), target = setup("remote"); source.npc.attrs!.faction = "continuity";
     source.s.spawn("raider", { area: source.s.area.id }, NOW); source.s.spawn("raider", { area: source.s.area.id }, NOW);

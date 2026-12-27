@@ -693,10 +693,12 @@ export class WorldDO extends DurableObject<Env> {
         const km = target && areaDistanceKm(origin, target, areas);
         return km !== undefined && km <= tx.rangeKm * 1.5;
       });
+    // Everyone can listen, but only one remote NPC station gets the conversational turn.
+    const replyArea = destinations.find(row => npcAreas.includes(row.area))?.area;
     // A failed destination should not prevent the other receivers hearing the transmission.
     for (let i = 0; i < destinations.length; i += 8) {
       const batch = destinations.slice(i, i + 8);
-      const results = await Promise.allSettled(batch.map(row => areaStub(this.env, row.area).hearRadio(row.area, tx)));
+      const results = await Promise.allSettled(batch.map(row => areaStub(this.env, row.area).hearRadio(row.area, tx, !tx.npc || row.area === replyArea)));
       results.forEach((result, n) => { if (result.status === "rejected") console.error("radio delivery failed", batch[n]!.area, result.reason); });
     }
   }
