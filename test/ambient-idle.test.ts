@@ -95,7 +95,7 @@ describe("idle-player ambient taper", () => {
     loaded.loadMeta(JSON.parse(JSON.stringify(s.meta())));
     const player = loaded.add(JSON.parse(JSON.stringify(p))), speaker = loaded.add(JSON.parse(JSON.stringify(n)));
     expect(ambientAction(loaded, speaker, ["checks the gate"], NOW + 605_000)).toBeUndefined();
-    welcome(loaded, player.id, NOW);
+    welcome(loaded, player.id, NOW, NOW + 605_000);
     expect(ambientAction(loaded, speaker, ["checks the gate"], NOW + 605_000)).toBeTruthy();
     delete player.player!.ambientAttention;
     expect(ambientAction(loaded, speaker, ["ties a boot"], NOW + 650_000)).toBeTruthy();
@@ -104,6 +104,14 @@ describe("idle-player ambient taper", () => {
     player.loc.area = speaker.loc.area = "new-camp";
     expect(ambientAction(loaded, speaker, ["looks at the new camp"], NOW + 700_000)).toBeTruthy();
     expect(player.player!.ambientAttention!.area).toBe("new-camp");
+  });
+
+  it("starts the real-time grace period at login even before the first ambient attempt", () => {
+    const { s, p, say } = setup();
+    login(s, p.id, NOW + 12 * HOUR, NOW + 500_000);
+    expect(p.player!.ambientAttention!.at).toBe(NOW + 500_000);
+    expect(say(NOW + 1_100_000)).toBeTruthy();
+    expect(say(NOW + 1_105_000)).toBeUndefined();
   });
 
   it("still reports real actions and answers a player's question immediately", () => {

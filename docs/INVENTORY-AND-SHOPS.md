@@ -51,11 +51,20 @@ buttons are at least 44 pixels high.
 Add purchases or mark individual items for sale, review the cart, choose **Pay
 with** and/or **Receive in**, then confirm. Multiple accepted currencies require
 a choice. Automatic payment is an explicit option and can combine currencies.
-Selling a stack sells one unit, as indicated by **Sell one**; equipped items are
-marked. Filled containers must be emptied before selling them.
+Use **−**/**+** or type a quantity directly on either side of the counter. Counts
+change immediately; quick edits are combined after a 250 ms pause, and you can
+keep editing while a request is in flight. **−** removes one unit; zero removes
+that row's selection. Identical copies and stack units can be sold together;
+different grades and equipped items stay separate. Filled containers must be
+emptied before selling them. The plain `trade sell` command still selects one unit.
+
+Checkout waits for confirmed quantities and fresh prices. While quantities are
+updating, old price totals are hidden and **Confirm** says **Updating…**. A rejected
+edit restores the server's quantity and explains why. Disconnected or closed
+panels discard unsent edits; they do not replay them later.
 
 The cart uses the selected item's grade and condition when quoting and selling.
-It rechecks ownership and contents at checkout. Sales happen before purchases,
+It rechecks ownership, quantities, and contents at checkout. Sales happen before purchases,
 so the proceeds can fund your purchases, and what you spend can fund more sales. Traders
 have limited money: the **Sell** tab says how much and what they pay best for, and rows they
 can't cover say so. Copies of the same thing are reported on one line. Checkout can complete partially when
@@ -78,8 +87,9 @@ trade clear
 trade close
 ```
 
-Both panels preserve filters and search during updates, avoid opening the mobile
-keyboard for action buttons, and block repeated taps until a fresh server update.
+Both panels preserve filters and search during updates and avoid opening the mobile
+keyboard for action buttons. Inventory actions and checkout block repeated taps
+until a fresh server update; shop quantity controls stay responsive.
 Actions are disabled while disconnected and until fresh state arrives after
 reconnection. Shop purchases remain subject to an explicit cart confirmation.
 
@@ -89,6 +99,14 @@ reconnection. Shop purchases remain subject to an explicit cart confirmation.
 provides their responsive layouts. `PanelView` and `NpcTradeView` supply identity,
 location, capacity, equipment, currency, and cart metadata. Player-to-player
 trading retains its existing controls with more flexible wrapping.
+
+`public/shop-quantities.js` keeps local quantity drafts and sends absolute,
+trader-bound edits one request at a time. Explicit acknowledgements distinguish
+their replies from background status pushes, preserving newer edits made during
+a slow response. Missing acknowledgements time out without automatic retry.
+`trade.quantityLimit` bounds each edit (default 1,000); stock, ownership, and the
+trader's funds are still checked by the server. Saved sale selections remain an
+array of item IDs, with one entry per unit, so existing one-unit carts still work.
 
 Exact `#item-id` lookup is limited to the handler's eligible candidate set. A stale
 ID fails rather than falling back to another similarly named item. The original

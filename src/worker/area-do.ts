@@ -660,7 +660,7 @@ export class AreaDO extends DurableObject<Env> {
     if (!p) {
       p = newPlayer(s, display, now, name);
       updateEntityNames(p, this.characterNames);
-      out = login(s, id, now);
+      out = login(s, id, now, Date.now());
       out.messages.unshift({
         to: [id],
         text: `Welcome to Rebuild, ${display}. The world ended; what comes next is up to you, together.\n` +
@@ -672,12 +672,12 @@ export class AreaDO extends DurableObject<Env> {
       out = handle(s, id, "look", { now, realNow: Date.now() });
       delete p.attrs?.transitAt;
       s.touch(p);
-      const w = welcome(s, id, now);
+      const w = welcome(s, id, now, Date.now());
       out.messages.push(...w.messages);
       out.events.push(...w.events);
       out.host.push(...w.host);
     } else {
-      out = login(s, id, now);
+      out = login(s, id, now, Date.now());
     }
     const bound = headingOf(p);
     await worldStub(this.env).setLocation(name, s.area.id, true, bound && bound.area !== s.area.id ? bound : null);

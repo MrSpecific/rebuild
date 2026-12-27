@@ -18,6 +18,7 @@ import { arrive as arriveRaw, describeRoom, finishSearches, finishTrip, runComma
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { advanceAway, awaySummary } from "./idle";
+import { recordAmbientActivity } from "./narration";
 import { rememberRecent, retargetAfterDeath } from "./actions";
 import { offerLoot } from "./loot";
 import { radioEncounters } from "./radio-encounters";
@@ -153,7 +154,7 @@ export function newPlayer(state: AreaState, name: string, now: number, account =
   return p;
 }
 
-export function login(state: AreaState, playerId: string, now: number): Outcome {
+export function login(state: AreaState, playerId: string, now: number, realNow: number = now): Outcome {
   const out = new Out();
   state.now = now;
   const p = state.get(playerId);
@@ -174,7 +175,7 @@ export function login(state: AreaState, playerId: string, now: number): Outcome 
   const rested = awaySummary(state, p);
   if (rested) out.to(p.id, rested);
   notePvp(state, p, out);
-  out.merge(welcome(state, p.id, now));
+  out.merge(welcome(state, p.id, now, realNow));
   out.event({ type: "login", at: now, actor: p.id, text: `${p.name} connected` });
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
   if (restored.length) out.to(p.id, restored.join("\n"));
@@ -246,12 +247,11 @@ export function endOfTrip(state: AreaState, playerId: string, ctx: Ctx): Outcome
  * A player has just come into the room (logged in, or arrived from next door): people who know
  * them react, somewhere high shows itself off, and an area left empty a long time may get a game master scene.
  */
-export function welcome(state: AreaState, id: string, now: number): Outcome {
+export function welcome(state: AreaState, id: string, now: number, realNow: number = now): Outcome {
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
-  delete p.player.ambientAttention;
-  state.touch(p);
+  recordAmbientActivity(state, p, realNow);
   for (const o of state.onlinePlayers()) if (o.id !== p.id) {
     if (jot(p, { at: now, kind: "person", text: o.name, player: o.name, area: state.area.id, ref: o.id })) state.touch(p);
     if (jot(o, { at: now, kind: "person", text: p.name, player: p.name, area: state.area.id, ref: p.id })) state.touch(o);

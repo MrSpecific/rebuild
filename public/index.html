@@ -1678,6 +1678,7 @@
     if (!itemPanelsModule) return;
     const kind = tv?.kind;
     if (kind && kind !== tradeKind) {
+      shopPanel?.destroy?.();
       tradeKind = kind;
       shopPanel = (kind === "npc" ? itemPanelsModule.mountShop : itemPanelsModule.mountTrade)($("trade"), send);
       shopPanel.connection(!!online() && $("conn").classList.contains("online"));

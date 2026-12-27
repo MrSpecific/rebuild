@@ -20,7 +20,8 @@ function setup(template = "survivor") {
   for (const e of s.here()) if (e.kind === "npc") s.remove(e.id);
   const p = newPlayer(s, "Ana", NOW);
   login(s, p.id, NOW);
-  const npc = s.spawn(template, { area: s.area.id }, NOW);
+  // Identity influences the small menu's topic ordering; keep this fixture reproducible.
+  const npc = s.spawn(template, { area: s.area.id }, NOW, { id: `personal-${template}` });
   npc.npc!.persona = { version: 1, speech: "terse", likes: ["coffee", "reading"], dislikes: ["noise"], values: ["honesty"], history: ["kept_note"] };
   remember(s, npc, p, NOW, "conversation", "met", 0).opinion = 0;
   const run = (text: string) => plain(handle(s, p.id, text, { now: NOW, realNow: NOW }).messages.map(m => m.text).join("\n"));

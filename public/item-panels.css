@@ -88,6 +88,9 @@
 #trade .shop-actions { flex: none; display: flex; align-items: center; gap: .35rem; }
 #trade .shop-actions b { min-width: 1.3rem; text-align: center; }
 #trade .shop-actions button { min-width: 40px; font-size: .85rem; }
+#trade input.shop-quantity { width: 3.4rem; min-width: 0; padding: .45rem .15rem; text-align: center; font-size: 16px; appearance: textfield; -moz-appearance: textfield; }
+#trade input.shop-quantity::-webkit-inner-spin-button, #trade input.shop-quantity::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#trade input.shop-quantity:invalid { border-color: var(--c-bad, #c66); }
 #trade .shop-title { flex: 1; min-width: 0; }
 #trade .shop-title b, #trade .shop-title small { display: block; }
 #trade .shop-wallet { font-size: .78rem; color: var(--c-item); overflow-wrap: anywhere; }
