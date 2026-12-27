@@ -32,8 +32,8 @@ export function stackParts(row) {
   const parts = new Map();
   for (const item of row.copies) {
     const key = JSON.stringify([item.stack.note, item.location.id]);
-    if (!parts.has(key)) parts.set(key, { ...item, count: 0, weight: 0 });
-    const part = parts.get(key); part.count += item.count; part.weight += item.weight;
+    if (!parts.has(key)) parts.set(key, { ...item, copies: [], count: 0, weight: 0 });
+    const part = parts.get(key); part.copies.push(item); part.count += item.count; part.weight += item.weight;
   }
   return [...parts.values()];
 }
@@ -44,6 +44,27 @@ export function whereabouts(row) {
   const names = [...new Set(bagged.map(i => i.location.name.replace(/^(a|an|the|some) /, "")))];
   const where = names.length > 1 ? "bags" : names[0];
   return bagged.length === row.copies.length ? where : `${total(bagged, i => i.count)} in ${where}`;
+}
+const isLoose = item => item.location.name === "Loose items";
+/** Where these could go: every bag that takes any of them, and out of their bags. `room` is whether one of them would go in now. */
+export function placesFor(items, all) {
+  const free = items.filter(i => i.movable), places = [];
+  const bagged = free.filter(i => !isLoose(i));
+  if (bagged.length) places.push({ id: "loose", name: "Loose", takes: bagged, room: true });
+  for (const bag of all.filter(i => i.storage)) {
+    const takes = free.filter(i => i.fits.includes(bag.id));
+    if (takes.length) places.push({ id: bag.id, name: listName(bag.name), free: bag.storage.free, takes, room: takes.some(i => i.weight / i.count <= bag.storage.free + 1e-9) });
+  }
+  return places;
+}
+/** The first `n` of a stack's copies, as "#id" for all of one and "#id:3" for some of it. */
+export function moveCommand(place, n = Infinity) {
+  const ids = [];
+  for (const item of place.takes) {
+    if (n <= 0) break;
+    ids.push(n >= item.count ? `#${item.id}` : `#${item.id}:${n}`); n -= item.count;
+  }
+  return place.id === "loose" ? `unpack ${ids.join(",")}` : `put ${ids.join(",")} in #${place.id}`;
 }
 /** A name as a list shows it: "a wool beanie" is "Wool beanie". */
 export function listName(name) {
@@ -109,119 +130,271 @@ function kindPicker(label, pick) {
 const kindHeading = (kind, name) => { const h = el("h4", null, "inventory-group"); h.append(icon(name), title(kind)); return h; };
 const search = label => { const n = el("input"); n.type = "search"; n.placeholder = label; n.setAttribute("aria-label", label); return n; };
 
-/** What sits on the row itself: the one thing it's for, and getting it in or out of a bag. */
+/** What sits on the row itself: the one thing it's for. */
 export function mainActions(actions) {
   const own = actions.find(a => !/^(Inspect|Drop|Value|Look inside|Refill|Stow|Retrieve|Open bag|Sharpen|Clean|Wax)$/.test(a.label));
-  return actions.filter(a => a === own || /^(Stow|Retrieve|Open bag)$/.test(a.label));
+  return actions.filter(a => a === own || a.label === "Open bag");
 }
 
 export function mountInventory(root, send) {
   const gate = new PanelGate(); let view, key = "", buttons = [], kind = "all";
+  let place = "all";              // the bag you're looking in, "loose", or everything
+  let picking = false, into = ""; // choosing several things, and the bag they're meant for when you began there
+  let dragging, stale = false;
+  const picked = new Map();       // id -> how many, of what you've chosen to move
   const small = window.matchMedia("(max-width: 800px), (max-width: 950px) and (max-height: 500px)");
+  const mouse = window.matchMedia("(hover: hover) and (pointer: fine)");
   const head = el("div", null, "invhead"), tools = el("div", null, "item-tools"), query = search("Find an item"), order = el("select");
   order.setAttribute("aria-label", "Order of items"); order.append(option("By kind", "kind"), option("By place", "place"), option("By name", "name"), option("Heaviest first", "weight"));
   const kinds = kindPicker("Kinds of item", id => { kind = kind === id ? "all" : id; render(); });
+  const places = el("div", null, "places"); places.setAttribute("role", "group"); places.setAttribute("aria-label", "Bags");
   const summary = el("span", null, "invsum"), finder = button("", () => { // on a phone, finding and sorting wait behind this
     const open = tools.classList.toggle("open"); finder.setAttribute("aria-expanded", String(open));
     if (open) query.focus(); else if (query.value || order.value !== "kind") { query.value = ""; order.value = "kind"; render(); }
   }, "invfind");
   finder.append(icon("search")); finder.setAttribute("aria-label", "Find and sort"); finder.setAttribute("aria-expanded", "false");
-  const bulk = button("Stow loose items", () => execute("stow all", "Stow loose items"));
+  const bulk = button("Stow loose", () => execute("stow all", "Stow loose items")); bulk.title = "Pack loose items into what you're wearing";
   const shop = button("Shop", () => view?.shop && execute(view.shop.cmd, `Shop with ${view.shop.name}`));
+  const select = button("Select", () => { const on = !picking; unpick(); picking = on; render(); });
   const list = el("div", null, "inventory-list"), notice = el("p", "", "item-note"); notice.setAttribute("role", "status");
-  tools.append(query, order, bulk); head.append(summary, shop, finder);
-  root.replaceChildren(head, tools, kinds.root, notice, list);
-  function controls() { for (const b of buttons) b.disabled = gate.blocked(); bulk.disabled = gate.blocked(); shop.disabled = gate.blocked(); }
-  function execute(cmd, label) { gate.run(send, cmd, label); controls(); }
-  function render() {
-    const open = new Set([...list.querySelectorAll("details[open]")].map(d => d.dataset.id));
-    const scroll = root.scrollTop, focus = document.activeElement?.dataset?.focus;
-    list.replaceChildren(); buttons = [];
-    if (!view) return;
-    const worn = view.items.filter(i => i.slot).length;
-    if (kind !== "all" && !(kind === "equipped" ? worn : view.kinds.some(k => k.id === kind))) kind = "all"; // the last of them is gone
-    kinds.show([{ id: "all", icon: "pack", count: view.items.length }, ...(worn ? [{ id: "equipped", icon: "person", count: worn }] : []), ...view.kinds], kind);
-    const items = stackCopies(view.items.filter(i => inventoryMatches(i, "all", query.value, kind)), order.value === "place" ? i => i.location.id : undefined);
-    notice.textContent = items.length ? "" : view.items.length ? "No matching items." : "Your pack is empty.";
-    const groups = [], places = new Map();
-    if (order.value === "place") {
-      for (const item of items) { const at = item.slot ? "equipped" : item.location.name; places.set(at, [...(places.get(at) ?? []), item]); }
-      for (const [at, members] of places) groups.push([at, members, at === "equipped" ? "person" : at === "Loose items" ? "pack" : "bag"]);
-    } else if (kind !== "all" || order.value !== "kind") groups.push(["", items]);
+  // The bar that says what's chosen, how many of it, and where it can go.
+  const bar = el("div", null, "movebar"), chosen = el("b"), amount = el("div", null, "moveqty"), goes = el("div", null, "movegoes"), barHead = el("div", null, "movehead");
+  const howMany = el("input"); howMany.type = "number"; howMany.min = "1"; howMany.inputMode = "numeric"; howMany.setAttribute("aria-label", "How many to move");
+  const step = by => setAmount(total([...picked.values()], n => n) + by);
+  const fewer = button("−", () => step(-1)), more = button("+", () => step(1)); fewer.setAttribute("aria-label", "One fewer"); more.setAttribute("aria-label", "One more");
+  howMany.addEventListener("input", () => { if (howMany.value) setAmount(Number(howMany.value), true); });
+  howMany.addEventListener("change", () => drawBar());
+  const cancel = button("", () => { unpick(); render(); }, "movecancel"); cancel.append(icon("plus")); cancel.setAttribute("aria-label", "Stop moving things");
+  amount.append(fewer, howMany, more); barHead.append(chosen, amount, cancel); bar.append(barHead, goes); bar.hidden = true;
+  bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Move to");
+  let source = []; // the copies a single row's amount is counted from
+  tools.append(query, order, bulk); head.append(summary, shop, select, finder);
+  const inBag = el("div");
+  root.replaceChildren(head, tools, places, kinds.root, inBag, notice, list, bar);
+  /** What scrolls: the panel itself in the phone's sheet, what holds it beside the text. */
+  const scroller = () => { let n = root; while (n.parentElement && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement; return n; };
+  function controls() { for (const b of buttons) b.disabled = gate.blocked() || b.dataset.full === "true"; bulk.disabled = gate.blocked(); shop.disabled = gate.blocked(); }
+  function execute(cmd, label) { const sent = gate.run(send, cmd, label); controls(); return sent; }
+  const items = () => view?.items ?? [];
+  const bagHere = () => items().find(i => i.storage && i.id === place);
+  function unpick() { picked.clear(); source = []; picking = false; into = ""; }
+  function show(id) { unpick(); place = id; kind = "all"; query.value = ""; render(); scroller().scrollTop = 0; places.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" }); }
+  /** Choose a row to move. On its own it can be split; among several, each goes whole. */
+  function pick(copies) {
+    const free = copies.filter(i => i.movable), on = free.every(i => picked.has(i.id));
+    if (!picking) picked.clear();
+    for (const i of free) if (picking && on) picked.delete(i.id); else picked.set(i.id, i.count);
+    source = picking ? [] : free;
+    render();
+  }
+  function setAmount(n, typing = false) {
+    n = Math.max(1, Math.min(Math.floor(n) || 1, total(source, i => i.count)));
+    picked.clear();
+    for (const i of source) { if (n <= 0) break; picked.set(i.id, Math.min(n, i.count)); n -= i.count; }
+    drawBar(typing);
+  }
+  /** Send things off to a bag, or loose. */
+  function move(copies, id, n) {
+    const to = placesFor(copies, items()).find(p => p.id === id);
+    if (!to?.room) return;
+    const count = Math.min(n ?? Infinity, total(to.takes, i => i.count));
+    const what = new Set(to.takes.map(i => i.stack.key)).size === 1 ? `${count > 1 ? `${count} × ` : ""}${listName(to.takes[0].stack.name)}` : `${to.takes.length} things`;
+    const keep = picking && !into;
+    if (!execute(moveCommand(to, n), id === "loose" ? `Take out ${what}` : `Put ${what} in ${to.name}`)) return;
+    unpick(); picking = keep; render();
+  }
+  const chosenItems = () => items().filter(i => picked.has(i.id));
+  function drawBar(typing = false) {
+    const things = chosenItems(), n = total(things, i => picked.get(i.id)), all = total(source, i => i.count);
+    buttons = buttons.filter(b => !goes.contains(b));
+    bar.hidden = !picking && !things.length;
+    const keys = new Set(things.map(i => i.stack.key));
+    chosen.textContent = !things.length ? into ? "Choose what to put in" : "Choose things to move" : keys.size === 1 ? `${listName(things[0].stack.name)}${n > 1 && !source.length ? ` ×${n}` : ""}` : `${keys.size} things`;
+    amount.hidden = !source.length || all < 2;
+    if (!typing) howMany.value = String(n);
+    howMany.max = String(all); fewer.disabled = n <= 1; more.disabled = n >= all;
+    const to = placesFor(things, items()).filter(p => !into || p.id === into);
+    goes.replaceChildren(...to.map(p => {
+      const b = button(p.name, () => move(source.length ? source : chosenItems(), p.id, source.length ? n : undefined)), part = !source.length && p.takes.length < things.length;
+      if (p.free != null) b.append(el("small", !p.room ? "no room" : part ? `takes ${p.takes.length} of ${things.length}` : `${Math.round(p.free * 10) / 10} free`));
+      b.dataset.full = String(!p.room); b.dataset.focus = `to:${p.id}`; buttons.push(b); return b;
+    }));
+    if (things.length && !to.length) goes.append(el("p", "None of your bags take this.", "item-note"));
+    controls();
+  }
+  /** Somewhere to drop what's being dragged. */
+  function dropSpot(node, id) {
+    const open = () => dragging && placesFor(dragging, items()).some(p => p.id === id && p.room);
+    node.addEventListener("dragover", e => { if (open()) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; node.classList.add("over"); } });
+    node.addEventListener("dragleave", e => { if (!node.contains(e.relatedTarget)) node.classList.remove("over"); });
+    node.addEventListener("drop", e => { node.classList.remove("over"); if (!open()) return; e.preventDefault(); const things = dragging; dragging = undefined; root.classList.remove("dragging"); move(things, id); });
+  }
+  const meter = storage => { const m = el("span", null, "bagmeter"), fill = el("span"); fill.style.width = `${Math.min(100, storage.used / storage.capacity * 100)}%`; if (storage.used > storage.capacity * .9) m.classList.add("full"); m.append(fill); return m; };
+  function drawPlaces() {
+    const bags = items().filter(i => i.storage);
+    places.hidden = !bags.length; select.hidden = !bags.length;
+    select.setAttribute("aria-pressed", String(picking)); select.textContent = picking ? "Done" : "Select";
+    // "Backpack" will do, unless you have two.
+    const last = b => listName(b.name).split(" ").at(-1), short = b => (b.name.includes("#") || bags.some(o => o !== b && last(o) === last(b)) ? listName(b.name) : title(last(b)));
+    const holding = test => total(items().filter(test), i => i.count);
+    const tile = (id, art, name, count, bag) => {
+      const b = button("", () => show(id), "place");
+      b.append(icon(art), el("span", name), el("small", String(count)));
+      if (bag) { b.append(meter(bag.storage)); b.title = `${listName(bag.name)}: ${bag.storage.closed ? "closed" : `${bag.storage.used} of ${bag.storage.capacity} full`}`; }
+      b.dataset.focus = `place:${id}`; b.setAttribute("aria-pressed", String(place === id)); if (id !== "all") dropSpot(b, id);
+      return b;
+    };
+    places.replaceChildren(tile("all", "pack", "All", holding(() => true)), tile("loose", "hand-one", "Loose", holding(i => isLoose(i) && !i.slot)),
+      ...bags.map(b => tile(b.id, b.icon, short(b), holding(i => i.location.id === b.id), b)));
+  }
+  /** Above a bag's contents: what it is, how full, and what you'd do with all of it. */
+  function bagHead(bag) {
+    const box = el("div", null, "baghead"), acts = el("div", null, "invacts"), inside = items().filter(i => i.location.id === bag.id && i.movable);
+    const add = (label, click, focus) => { const b = button(label, click); b.dataset.focus = `bag:${focus}`; buttons.push(b); acts.append(b); };
+    const title = el("h4", listName(bag.name));
+    const facts = [bag.slot && !/^(Weapon|Offhand)$/.test(bag.slot) ? `worn, ${bag.slot}` : "not worn", `${bag.storage.used} of ${bag.storage.capacity} full`, bag.storage.takes && `only ${bag.storage.takes}`].filter(Boolean).join(" · ");
+    if (bag.storage.closed) add("Open bag", () => execute(`open #${bag.id}`, `Open ${bag.name}`), "open");
     else {
-      groups.push(["equipped", items.filter(i => i.slot), "person"]);
-      for (const k of view.kinds) groups.push([k.id, items.filter(i => !i.slot && i.kind === k.id), k.icon]);
+      if (items().some(i => i.fits.includes(bag.id))) add("Add things", () => { unpick(); into = bag.id; picking = true; render(); scroller().scrollTop = 0; }, "add");
+      if (inside.length) add("Empty it", () => move(inside, "loose"), "empty");
     }
-    if (order.value === "name") items.sort((a, b) => a.name.replace(/^(a|an|the|some) /, "").localeCompare(b.name.replace(/^(a|an|the|some) /, "")));
-    if (order.value === "weight") items.sort((a, b) => b.weight - a.weight);
+    for (const a of bag.actions) if (/^(Wear|Take off)$/.test(a.label)) add(a.label, () => execute(a.cmd, `${a.label} ${bag.name}`), "wear");
+    box.append(title, el("p", facts, "invinfo"), meter(bag.storage), acts);
+    return box;
+  }
+  function render() {
+    if (dragging) { stale = true; return; } // redrawing would drop what's in hand
+    const open = new Set([...list.querySelectorAll("details[open]")].map(d => d.dataset.id));
+    const view0 = scroller(), scroll = view0.scrollTop, along = places.scrollLeft, focus = document.activeElement?.dataset?.focus;
+    list.replaceChildren(); inBag.replaceChildren(); buttons = [];
+    if (!view) { places.replaceChildren(); bar.hidden = true; return; }
+    const mine = view.items;
+    if (place !== "all" && !mine.some(i => i.storage && (place === "loose" || i.id === place))) place = "all"; // the bag is gone
+    if (into && !mine.some(i => i.id === into)) unpick();
+    for (const [id, n] of picked) { const i = mine.find(i => i.id === id); if (!i?.movable) picked.delete(id); else if (n > i.count) picked.set(id, i.count); }
+    source = source.map(i => mine.find(m => m.id === i.id)).filter(i => i?.movable);
+    drawPlaces(); places.scrollLeft = along;
+    const everywhere = place === "all" || !!query.value || !!into, bag = !everywhere && bagHere();
+    const worn = mine.filter(i => i.slot).length;
+    if (kind !== "all" && !(kind === "equipped" ? worn : view.kinds.some(k => k.id === kind))) kind = "all"; // the last of them is gone
+    if (everywhere && !into) kinds.show([{ id: "all", icon: "pack", count: mine.length }, ...(worn ? [{ id: "equipped", icon: "person", count: worn }] : []), ...view.kinds], kind);
+    else kinds.root.hidden = true;
+    const shown = mine.filter(i => into ? i.fits.includes(into) && inventoryMatches(i, "all", query.value) : inventoryMatches(i, everywhere ? "all" : place, query.value, everywhere ? kind : "all"));
+    const rows = stackCopies(shown, order.value === "place" || into ? i => i.location.id : undefined);
+    notice.textContent = rows.length ? "" : into ? "Nothing else you have goes in there." : bag ? bag.storage.closed ? "It's closed." : "Nothing in it." : mine.length ? "No matching items." : "Your pack is empty.";
+    inBag.replaceChildren(...(bag ? [bagHead(bag)] : []));
+    const groups = [], at = new Map();
+    if (order.value === "place" && everywhere) {
+      for (const item of rows) { const where = item.slot ? "equipped" : item.location.name; at.set(where, [...(at.get(where) ?? []), item]); }
+      for (const [where, members] of at) groups.push([where, members, where === "equipped" ? "person" : where === "Loose items" ? "pack" : "bag"]);
+    } else if (!everywhere || kind !== "all" || order.value !== "kind") groups.push(["", rows]);
+    else {
+      groups.push(["equipped", rows.filter(i => i.slot), "person"]);
+      for (const k of view.kinds) groups.push([k.id, rows.filter(i => !i.slot && i.kind === k.id), k.icon]);
+    }
+    if (order.value === "name") rows.sort((a, b) => a.name.replace(/^(a|an|the|some) /, "").localeCompare(b.name.replace(/^(a|an|the|some) /, "")));
+    if (order.value === "weight") rows.sort((a, b) => b.weight - a.weight);
     for (const [group, members, art] of groups) {
       if (!members.length) continue;
       if (group) list.append(kindHeading(group, art));
-      for (const item of members) {
-        const card = el("article", null, "inventory-card"), details = el("details", null, "invitem"), line = el("summary");
-        const rowId = item.slot ? item.id : item.stack.key; // stays the same row when the front copy is used up
-        details.dataset.id = rowId; details.open = open.has(rowId);
-        const main = mainActions(item.actions), parts = stackParts(item), bagged = !item.slot && order.value !== "place" ? whereabouts(item) : "";
-        const name = el("span", null, "invname"), note = parts.length > 1 ? "" : item.stack.note.replace(/^full; /, "");
-        name.append(listName(item.storage ? item.name : item.stack.name));
-        if (item.count > 1) name.append(" ", el("b", `×${item.count}`));
-        // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
-        const under = el("small", null, "invunder");
-        if (item.handling) under.append(handlingBadge(item.handling));
-        if (item.damage) {
-          const damage = el("span", `${item.damage.average} avg/${item.damage.per}`, "invtag");
-          damage.title = `${item.damage.dice} base damage per ${item.damage.per}, including quality and weapon modifications; before character bonuses, armor and critical hits.`;
-          under.append(damage);
-        }
-        if (item.ammo) under.append(el("span", `Ammo: ${item.ammo}`));
-        if (item.slot) under.append(el("span", item.slot, "invtag"));
-        if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
-        if (note) under.append(el("span", note));
-        if (item.vs) under.append(mark(item.vs));
-        if (/\(burning\)$/.test(item.name)) under.append(el("span", "burning"));
-        if (bagged) { const where = el("span", null, "invwhere"); where.append(icon("bag"), bagged); under.append(where); }
-        if (under.childNodes.length) name.append(under);
-        line.append(icon(item.icon), name); details.append(line);
-        const primary = el("div", null, "invacts quick-acts");
-        const act = (from, a, id) => {
-          const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.dataset.focus = `${id}:${a.label}`;
-          buttons.push(b); return b;
-        };
-        // The row's own buttons use the copy at the front of the stack; opened up, they join the rest below.
-        for (const a of main) { const b = act(item, a, rowId); if (main.length > 1 && /^(Stow|Retrieve|Open bag)$/.test(a.label)) b.classList.add("spare"); primary.append(b); }
-        for (const part of parts) {
-          const about = parts.length > 1
-            ? [`${part.count} ${part.location.name === "Loose items" ? "loose" : `in ${part.location.name}`}`, part.stack.note]
-            : rowFacts(item, note);
-          const more = el("div", null, "invacts"), own = mainActions(part.actions);
-          for (const a of [...own, ...part.actions.filter(a => !own.includes(a))]) more.append(act(part, a, part.id));
-          // With a single bag to go to, Stow says it all.
-          if (part.destinations.length > 1 || part.destinations.length && !part.actions.some(a => a.label === "Stow")) {
-            const move = el("select"); move.setAttribute("aria-label", `Move ${part.name} to a bag`); move.dataset.focus = `${part.id}:move`;
-            move.append(option("Move to…", "")); for (const d of part.destinations) move.append(option(listName(d.label), d.cmd));
-            move.addEventListener("change", () => { if (move.value) execute(move.value, `Move ${part.name}`); move.value = ""; });
-            buttons.push(move); more.append(move);
-          }
-          if (part.vs && (part === parts[0] || part.vs.line !== parts[0].vs?.line)) details.append(el("p", part.vs.line, `invinfo vs-line ${part.vs.verdict}`));
-          details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);
-        }
-        // On a phone one row is open at a time, and all of it is in view.
-        line.addEventListener("click", () => {
-          if (!small.matches || details.open) return;
-          for (const d of list.querySelectorAll("details[open]")) d.open = false;
-          requestAnimationFrame(() => card.scrollIntoView({ block: "nearest" }));
-        });
-        card.prepend(details); card.append(primary); list.append(card);
-      }
+      for (const item of members) list.append(row(item, open, everywhere));
     }
-    controls(); root.scrollTop = scroll;
-    if (focus) [...list.querySelectorAll("[data-focus]")].find(n => n.dataset.focus === focus)?.focus({ preventScroll: true });
+    drawBar(); view0.scrollTop = scroll;
+    if (focus) [...root.querySelectorAll("[data-focus]")].find(n => n.dataset.focus === focus)?.focus({ preventScroll: true });
+  }
+  function row(item, open, everywhere) {
+    const card = el("article", null, "inventory-card"), line = el(picking ? "button" : "summary");
+    const rowId = item.slot ? item.id : item.stack.key; // stays the same row when the front copy is used up
+    const main = mainActions(item.actions), parts = stackParts(item), bagged = !item.slot && everywhere && order.value !== "place" ? whereabouts(item) : "";
+    const name = el("span", null, "invname"), note = parts.length > 1 ? "" : item.stack.note.replace(/^full; /, "");
+    name.append(listName(item.storage ? item.name : item.stack.name));
+    if (item.count > 1) name.append(" ", el("b", `×${item.count}`));
+    // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
+    const under = el("small", null, "invunder");
+    if (item.handling) under.append(handlingBadge(item.handling));
+    if (item.damage) {
+      const damage = el("span", `${item.damage.average} avg/${item.damage.per}`, "invtag");
+      damage.title = `${item.damage.dice} base damage per ${item.damage.per}, including quality and weapon modifications; before character bonuses, armor and critical hits.`;
+      under.append(damage);
+    }
+    if (item.ammo) under.append(el("span", `Ammo: ${item.ammo}`));
+    if (item.slot) under.append(el("span", item.slot, "invtag"));
+    if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
+    if (note) under.append(el("span", note));
+    if (item.vs) under.append(mark(item.vs));
+    if (/\(burning\)$/.test(item.name)) under.append(el("span", "burning"));
+    if (bagged) { const where = el("span", null, "invwhere"); where.append(icon("bag"), bagged); under.append(where); }
+    if (under.childNodes.length) name.append(under);
+    const movable = item.copies.filter(i => i.movable), goesSomewhere = placesFor(movable, items()).length > 0, on = movable.length > 0 && movable.every(i => picked.has(i.id));
+    card.classList.toggle("picked", on);
+    if (item.storage) dropSpot(card, item.id);
+    if (mouse.matches && goesSomewhere) {
+      card.draggable = true;
+      card.addEventListener("dragstart", e => {
+        if (gate.blocked()) return e.preventDefault();
+        dragging = on ? chosenItems() : movable; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", item.name);
+        root.classList.add("dragging");
+        for (const t of places.children) t.classList.toggle("shut", !placesFor(dragging, items()).some(p => `place:${p.id}` === t.dataset.focus && p.room));
+      });
+      card.addEventListener("dragend", () => { dragging = undefined; root.classList.remove("dragging"); for (const t of places.children) t.classList.remove("shut", "over"); if (stale) { stale = false; render(); } });
+    }
+    if (picking) { // choosing: the whole row is one button
+      line.type = "button"; line.className = "pickrow"; line.dataset.focus = `pick:${rowId}`; line.setAttribute("aria-pressed", String(on)); line.disabled = !goesSomewhere;
+      line.append(icon(on ? "check" : item.icon), name); line.addEventListener("click", () => pick(item.copies)); card.append(line);
+      return card;
+    }
+    const details = el("details", null, "invitem");
+    details.dataset.id = rowId; details.open = open.has(rowId);
+    line.append(icon(item.icon), name); details.append(line);
+    const primary = el("div", null, "invacts quick-acts");
+    const act = (from, a, id) => {
+      const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.dataset.focus = `${id}:${a.label}`;
+      buttons.push(b); return b;
+    };
+    /** One tap when there's a single place for it, or else the bar to choose from. */
+    const mover = (from, id, chooses = false) => {
+      const to = placesFor(from.copies, items()); if (!to.length) return;
+      const direct = !chooses && to.length === 1 && to[0].room;
+      const b = button(!direct ? "Move" : to[0].id === "loose" ? "Take out" : "Stow", () => (direct ? move(from.copies, to[0].id) : pick(from.copies)));
+      if (direct && to[0].id !== "loose") b.title = `Put in ${to[0].name}`;
+      b.dataset.focus = `${id}:move`; buttons.push(b); return b;
+    };
+    // The row's own buttons use the copy at the front of the stack; opened up, they join the rest below.
+    // Sorting through a bag, moving comes first; otherwise it's what the thing is for.
+    if (item.storage) { const b = button("Look in", () => show(item.id)); b.dataset.focus = `${rowId}:look`; primary.append(b); }
+    else {
+      const moves = mover(item, rowId), acts = main.map(a => act(item, a, rowId));
+      const spare = everywhere ? moves : acts[0];
+      if (moves && acts.length) spare.classList.add("spare");
+      primary.append(...acts, ...(moves ? [moves] : []));
+    }
+    for (const part of parts) {
+      const about = parts.length > 1
+        ? [`${part.count} ${isLoose(part) ? "loose" : `in ${part.location.name}`}`, part.stack.note]
+        : rowFacts(item, note);
+      const more = el("div", null, "invacts"), own = mainActions(part.actions);
+      const moves = mover(part, part.id, part.count > 1);
+      for (const a of [...own, ...part.actions.filter(a => !own.includes(a) && !/^(Stow|Retrieve|Look inside)$/.test(a.label))]) more.append(act(part, a, part.id));
+      if (part.storage) { const b = button("Look in", () => show(part.id)); b.dataset.focus = `${part.id}:look`; more.prepend(b); }
+      if (moves) more.insertBefore(moves, more.children[own.length] ?? null);
+      if (part.vs && (part === parts[0] || part.vs.line !== parts[0].vs?.line)) details.append(el("p", part.vs.line, `invinfo vs-line ${part.vs.verdict}`));
+      details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);
+    }
+    // On a phone one row is open at a time, and all of it is in view.
+    line.addEventListener("click", () => {
+      if (!small.matches || details.open) return;
+      for (const d of list.querySelectorAll("details[open]")) d.open = false;
+      requestAnimationFrame(() => card.scrollIntoView({ block: "nearest" }));
+    });
+    if (on) card.classList.add("picked");
+    card.append(details, primary);
+    return card;
   }
   query.addEventListener("input", () => { if (query.value) kind = "all"; render(); }); order.addEventListener("change", render); // look everywhere for it
   return {
     update(p) {
       gate.update(); view = p;
-      if (!p) { list.replaceChildren(); controls(); return; }
+      if (!p) { unpick(); render(); controls(); return; }
       summary.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
       summary.title = p.burden || "Comfortable carrying capacity";
       summary.classList.toggle("t-warn", !!p.burden);

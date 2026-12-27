@@ -14,7 +14,7 @@ import { applyQuality } from "../src/engine/quality";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 // @ts-expect-error browser module
-import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions, listName, rowFacts } from "../public/item-panels.js";
+import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions, listName, rowFacts, placesFor, moveCommand } from "../public/item-panels.js";
 const NOW = 1020 * HOUR;
 function setup() {
   const s = new AreaState({ id: "test", name: "Test", desc: "A shop.", outdoor: false, region: "r", exits: [], safe: true }, withConfig({ money: { dailyDrift: 0 } }));
@@ -28,7 +28,9 @@ function setup() {
   const item = (id: string) => view().items.find(i => i.id === id)!;
   const give = (id: string, qty = 1) => s.give(me, id, NOW, qty);
   const shop = () => { const v = tradeView(s, me, NOW, NOW)!; if (v.kind !== "npc") throw new Error("Not NPC shop"); return v; };
-  return { s, me, npc, run, text, view, item, give, shop };
+  /** The command the panel sends to move these to a bag, or 'loose'. */
+  const moving = (ids: string[], to: string, n?: number): string => moveCommand(placesFor(ids.map(item), view().items).find((p: any) => p.id === to), n);
+  return { s, me, npc, run, text, view, item, give, shop, moving };
 }
 
 it("quotes the pre-checkout shop balance using the same bulk prices as settlement", () => {
@@ -56,10 +58,10 @@ describe("inventory management controls", () => {
     expect(s.find(`#${first.id}`, [second])).toBeUndefined();
   });
   it("stows into a chosen bag and retrieves the same item without charging its weight twice", () => {
-    const { s, me, run, item, give } = setup();
+    const { s, me, run, item, give, moving } = setup();
     const pack = give("backpack"), bag = give("satchel"); run(`wear #${pack.id}`); run(`wear #${bag.id}`);
     const knife = give("knife");
-    run(item(knife.id).destinations.find(d => d.cmd.endsWith(`#${bag.id}`))!.cmd);
+    run(moving([knife.id], bag.id));
     expect(item(knife.id).location.id).toBe(bag.id);
     expect(item(bag.id).storage!.used).toBeGreaterThan(0);
     const weight = s.carried(me.id);
@@ -86,17 +88,17 @@ describe("inventory management controls", () => {
   it("filters storage choices by fit, space and equipment and keeps gear in use out of bulk stow", () => {
     const { me, run, item, give } = setup();
     const bag = give("holster"), food = give("canned_food"); run(`wear #${bag.id}`);
-    expect(item(food.id).destinations).toEqual([]); expect(item(food.id).actions.some(a => a.label === "Stow")).toBe(false);
+    expect(item(food.id).fits).toEqual([]); expect(item(food.id).actions.some(a => a.label === "Stow")).toBe(false);
     const pack = give("backpack"), knife = give("knife"); run(`wear #${pack.id}`); me.equipment!.offhand = knife.id;
     expect(item(knife.id).slot).toBe("Offhand"); run("stow all"); expect(knife.loc.in).toBe(me.id);
     run(item(knife.id).actions.find(a => a.label === "Put away")!.cmd); expect(me.equipment!.offhand).toBeUndefined();
   });
   it("distinguishes duplicate bags and hides unavailable shopkeepers", () => {
-    const { s, npc, item, give, view, run } = setup();
+    const { s, npc, item, give, view, run, moving } = setup();
     const first = give("backpack"), second = give("backpack"), knife = give("knife");
     expect(item(first.id).name).not.toBe(item(second.id).name);
-    expect(new Set(item(knife.id).destinations.map(d => d.label)).size).toBe(2);
-    run(item(knife.id).destinations.find(d => d.cmd.endsWith(`#${second.id}`))!.cmd);
+    expect(item(knife.id).fits).toEqual([first.id, second.id]);
+    run(moving([knife.id], second.id));
     expect(item(knife.id).location.name).toBe(item(second.id).name);
     expect(view().shop).toBeDefined(); npc.conditions = { unconsciousUntil: NOW + HOUR };
     expect(view().shop).toBeUndefined(); s.remove(npc.id); expect(view().shop).toBeUndefined();
@@ -217,7 +219,7 @@ describe("kinds of item", () => {
     expect(rows.filter((r: any) => r.kind === "drinks").map((r: any) => r.count)).toEqual([2]);
     expect(rows.filter((r: any) => r.kind === "weapons")).toHaveLength(2);
     const labels = (list: string[]) => mainActions(list.map((label) => ({ label }))).map((x: any) => x.label);
-    expect(labels(["Bandage", "Inspect", "Stow", "Drop", "Value"])).toEqual(["Bandage", "Stow"]);
+    expect(labels(["Bandage", "Inspect", "Stow", "Drop", "Value"])).toEqual(["Bandage"]);
     expect(labels(["Inspect", "Drop", "Value"])).toEqual([]);
   });
 

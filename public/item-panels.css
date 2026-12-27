@@ -1,5 +1,5 @@
 /* Inventory and shop cards share touch-sized controls and flexible text columns. */
-#inv { overflow-x: hidden; }
+#inv { overflow-x: clip; }
 #inv .invhead { display: flex; align-items: center; gap: .5rem; line-height: 1.5; margin: 0; }
 #inv .invsum { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #inv .invfind { display: none; }
@@ -63,6 +63,43 @@
 #inv .invacts button, #inv .invacts select { width: 100%; font-size: .85rem; min-height: 44px; padding: .3rem .4rem; text-align: center; justify-content: center; }
 #inv .quick-acts { flex: none; display: flex; gap: .4rem; }
 #inv .quick-acts button { position: relative; width: auto; min-width: 4.4rem; padding: .3rem .65rem; }
+/* Your bags, to look in, and to drop things on: name, how many things, and a line that fills up. They stay in reach as you scroll. */
+#inv .places { flex: none; display: flex; flex-wrap: wrap; gap: .3rem; position: sticky; top: 0; z-index: 2; margin: .3rem 0; padding: .1rem 0; background: var(--panel); }
+#inv .places .place { position: relative; display: flex; align-items: center; gap: .35rem; overflow: hidden; padding: .3rem .55rem; font-size: .85rem; line-height: 1.25; white-space: nowrap; cursor: pointer; }
+#inv .place > .i { flex: none; width: 1.1rem; height: 1.1rem; color: var(--c-item); }
+#inv .place > small { font-size: .72rem; color: var(--dim); }
+#inv .place[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#inv .place:hover { border-color: var(--accent); }
+.bagmeter { display: block; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bagmeter > span { display: block; height: 100%; background: var(--c-good); }
+.bagmeter.full > span { background: var(--c-warn); }
+#inv .place .bagmeter { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0; }
+#inv.dragging .place.shut { opacity: .4; }
+#inv .over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+#inv .baghead { padding: .3rem 0 .6rem; border-bottom: 1px solid var(--line); }
+#inv .baghead h4 { margin: 0; font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--c-item); overflow-wrap: anywhere; }
+#inv .baghead .invinfo { margin: .1rem 0 .35rem; }
+#inv .baghead .invacts { margin-top: .5rem; }
+#inv .inventory-card[draggable="true"] { cursor: grab; }
+#inv .inventory-card.picked { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+#inv .pickrow { flex: 1; display: flex; align-items: center; gap: .65rem; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; font-size: inherit; cursor: pointer; }
+#inv .pickrow > .i { flex: none; width: 1.35rem; height: 1.35rem; color: var(--c-item); }
+#inv .pickrow[aria-pressed="true"] > .i { color: var(--accent); }
+/* What's chosen and where it can go, kept in reach at the foot of the panel. */
+#inv .movebar { position: sticky; bottom: 0; z-index: 2; margin-top: .5rem; padding: .5rem 0; border-top: 1px solid var(--accent); background: var(--panel); }
+#inv .movehead { display: flex; align-items: center; gap: .5rem; }
+#inv .movehead b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; }
+#inv .moveqty { flex: none; display: flex; gap: .25rem; }
+#inv .moveqty button { width: 40px; padding: 0; }
+#inv .moveqty input { width: 3.4rem; padding: .3rem .15rem; text-align: center; font-size: 16px; appearance: textfield; -moz-appearance: textfield; }
+#inv .moveqty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#inv .movecancel { flex: none; width: 40px; padding: 0; border: 0; background: none; color: var(--dim); }
+#inv .movecancel .i { transform: rotate(45deg); width: 1.3rem; height: 1.3rem; }
+#inv .movegoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .4rem; margin-top: .4rem; max-height: 9.5rem; overflow-y: auto; }
+#inv .movegoes:empty { display: none; }
+#inv .movegoes button { font-size: .85rem; line-height: 1.25; padding: .3rem .4rem; cursor: pointer; }
+#inv .movegoes small { display: block; font-size: .7rem; color: var(--dim); }
+#inv .movegoes .item-note { grid-column: 1 / -1; }
 .loot-item > .i { flex: none; width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: var(--c-item); }
 #trade { width: min(36rem, calc(100vw - 2rem)); max-height: min(85dvh, 54rem); overflow: hidden; }
 /* The shop keeps its size while you go from kind to kind, so the buttons stay put. */
@@ -144,11 +181,18 @@
 }
 /* With a mouse, the pack can be denser than the 44px touch targets. */
 @media (min-width: 801px) and (not (pointer: coarse)) {
-  #inv input, #inv select, .item-tools button, #inv .invhead button { font-size: .85rem; min-height: 32px; padding: .2rem .5rem; }
+  #inv input, #inv select, #inv .item-tools button, #inv .invhead button { font-size: .85rem; min-height: 32px; padding: .2rem .5rem; }
   #inv summary { min-height: 34px; }
   #inv .kinds .kind { min-height: 42px; font-size: .62rem; padding: .25rem .1rem .15rem; }
   #trade .shop-item { min-height: 38px; }
   #trade .shop-find input, #trade .shop-tabs button, #trade .shop-actions button { font-size: .85rem; min-height: 32px; padding: .2rem .6rem; }
+  #inv .places { top: -.1rem; }
+  #inv .places .place { min-height: 28px; font-size: .78rem; padding: .15rem .45rem .2rem; }
+  #inv .item-tools { grid-template-columns: 1.1fr 1fr auto; }
+  #inv .pickrow { min-height: 34px; }
+  #inv .moveqty button, #inv .moveqty input, #inv .movecancel { min-height: 28px; width: 28px; font-size: .85rem; }
+  #inv .moveqty input { width: 3rem; }
+  #inv .movegoes button { min-height: 34px; font-size: .8rem; }
   #inv .invacts { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
   #inv .invacts button, #inv .invacts select { font-size: .8rem; min-height: 26px; padding: .1rem .5rem; }
   #inv .quick-acts button { min-width: 0; }
@@ -166,6 +210,11 @@
   #inv .item-tools input { grid-column: 1 / -1; font-size: 16px; }
   #inv .item-tools select, #inv .item-tools button { font-size: .85rem; }
   #inv .kinds { position: sticky; top: 0; z-index: 1; margin: 0 -.9rem; padding: .35rem .9rem .5rem; background: var(--panel); }
+  #inv .places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.9rem; padding: .35rem .9rem; }
+  #inv .places .place { flex: 0 0 auto; }
+  #inv .places:not([hidden]) ~ .kinds { position: static; padding-top: 0; }
+  #inv > * { flex-shrink: 0; }
+  #inv .movebar { bottom: -1rem; margin: auto -.9rem -1rem; padding: .5rem .9rem max(.6rem, env(safe-area-inset-bottom)); }
   #inv .quick-acts .spare { display: none; }
   /* Drawn lighter than it's tapped: the room to tap reaches past the edges. */
   #inv .quick-acts button { min-height: 36px; }

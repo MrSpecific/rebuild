@@ -412,6 +412,7 @@ const KINDS = {
     return v.carried((e) => !isWorn(v.me, e) && !!next(e), (e) => ({ join: "in", then: next(e) }));
   },
   stashable: (v) => { const c = cache(v); return c.length === 1 ? v.carried((e) => !isWorn(v.me, e) && stores(v, e).includes(c[0]!)) : []; },
+  fullBags: (v) => v.carried((e) => reachable(v, e) && v.s.contents(e.id).length > 0),
   stowable: (v) => v.carried((e) => e.loc.in === v.me.id && !inUse(v.me, e) && !!gearFor(v.s, v.me, e)),
   throwable: (v, add) => {
     const at = v.who((e) => v.foes.includes(e)), then = at.length ? add("targets", at) : undefined;
@@ -635,7 +636,7 @@ const KIND_OF: Record<string, string> = {
   diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", tracks: "wildlifeSigns",
   services: "serviceProviders", service: "serviceOptions",
   look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable", help: "helpTopics", journey: "journeys",
-  take: "takeable", collect: "offered", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", throw: "throwable",
+  take: "takeable", collect: "offered", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", empty: "fullBags", unpack: "fullBags", throw: "throwable",
   loot: "lootable", open: "closed", close: "opened", shut: "opened", drag: "draggable", claim: "claimable", unclaim: "claimed", force: "forceable",
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
   eat: "edible", drink: "drinkable", use: "usable", fill: "fillable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",

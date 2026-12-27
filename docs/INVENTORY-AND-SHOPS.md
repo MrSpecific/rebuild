@@ -5,25 +5,30 @@ stable item IDs so two similar items cannot be mistaken for each other.
 
 ## Pack
 
-The mobile **Pack** shortcut opens the inventory sheet directly. Items are grouped
-into equipped gear, loose items, and individual bags. Equipment shows its slot;
-bags show used and total storage weight. Search or filter by equipped gear, loose
-items, or a particular bag. Duplicate bags have numbered labels.
+The mobile **Pack** shortcut opens the inventory sheet directly. With a bag on you, a row
+of buttons at the top picks where to look: **All**, **Loose**, or one bag. Each shows how
+many things are in it, with a line for how full it is. **All** lists everything by kind; a
+bag shows its own contents, with **Add things**, **Empty it** and **Wear**/**Take off**.
 
-- **Wear / Wield / Take off / Put away** act immediately on the selected item.
-- **Stow** chooses suitable worn storage. **Move to…** lets you choose a particular
-  carried bag that accepts the item and has room.
-- **Retrieve** moves the selected contents back to loose inventory. Contents remain
-  visible after taking a bag off. A closed bag offers **Open bag** first.
-- **Stow loose items** packs eligible loose items while leaving equipment in use
-  alone. Individual storage controls remain available.
-- Expand an item for its properties, condition, and additional actions such as
-  inspect, eat, drink, use, or drop. These buttons execute directly; they no longer
-  require pressing Enter in the command box.
+- **Move** on a row opens a bar at the foot of the panel: how many, and every place it can
+  go with the room left there. When there is only one place, the button is **Stow** or
+  **Take out** and goes straight there with the whole row. The opened row can still split it.
+- **Select** chooses several rows to move together. **Add things** in a bag does the same,
+  showing only what that bag takes.
+- With a mouse, drag a row onto a bag's button or its row.
+- A stack in several places is one row in **All**, and moves whole.
+- **Wear / Wield / Take off / Put away** act immediately. **Stow loose** packs loose items
+  into worn bags and leaves equipment in use alone.
+- Expand an item for its properties, condition, and other actions.
 
-Retrieving your own item does not increase your total carried weight. Retrieving
-a stack cannot silently merge it back into another bag. Items that look identical
-stay separate unless they are already an actual stack in the game.
+Moving your own things never changes what you carry. When a bag can't take everything it
+takes what fits and says what was left. Part of a stack joins one already in the bag.
+Bags don't go inside bags, and a closed bag has to be opened first.
+
+By command: `look in satchel`, `put 3 rags in satchel`, `get all from backpack`,
+`move knife to satchel`, `unpack knife`, `empty satchel [into backpack]`. The panel sends
+`put #id,#id:5 in #bag` and `unpack #id,...`, where `:5` means five of that stack. The rules
+are in `src/engine/bags.ts`; `InvItem.fits` lists the bags whose rules accept an item.
 
 ## Better or worse
 
