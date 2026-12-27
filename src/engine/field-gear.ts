@@ -14,19 +14,19 @@ function radio(name: string, keywords: string[], desc: string, band: RadioBand, 
 export const FIELD_GEAR: Record<string, Template> = {
   washing_soap: {
     kind: "item", name: "soap portions", keywords: ["soap", "washing soap"],
-    desc: "Small cuts of plain soap. Washing or bathing automatically uses one portion for a thorough clean.", item: { weight: 0.02, value: 2, qty: 1 },
+    desc: "Small cuts of plain soap. Washing or bathing automatically uses one portion for a thorough clean.", item: { weight: 0.02, value: 2, qty: 1 }, attrs: { tags: ["hygiene"] },
   },
   bath_towel: {
     kind: "item", name: "a cotton bath towel", keywords: ["towel", "bath towel"],
-    desc: "A patched, absorbent towel. 'dry off' after bathing or swimming. Reusable.", item: { weight: 0.3, value: 8 },
+    desc: "A patched, absorbent towel. 'dry off' after bathing or swimming. Reusable.", item: { weight: 0.3, value: 8 }, attrs: { tags: ["hygiene"] },
   },
   grooming_shears: {
     kind: "item", name: "a pair of grooming scissors", keywords: ["grooming scissors", "scissors", "hair scissors"],
-    desc: "Small scissors with rounded tips. 'cut hair' or 'cut hair cropped'.", item: { weight: 0.08, value: 12 },
+    desc: "Small scissors with rounded tips. 'cut hair' or 'cut hair cropped'.", item: { weight: 0.08, value: 12 }, attrs: { tags: ["blade:1", "hygiene"] },
   },
   grooming_razor: {
     kind: "item", name: "a manual grooming razor", keywords: ["razor", "grooming razor"],
-    desc: "A guarded hand razor. 'shave head' gives a close shave; hair gradually grows back.", item: { weight: 0.07, value: 14 },
+    desc: "A guarded hand razor. 'shave head' gives a close shave; hair gradually grows back.", item: { weight: 0.07, value: 14 }, attrs: { tags: ["hygiene"] },
   },
   zippo_lighter: {
     kind: "item", name: "a brass Zippo lighter", keywords: ["zippo", "brass lighter", "refillable lighter", "lighter"],

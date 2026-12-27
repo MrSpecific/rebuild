@@ -86,6 +86,7 @@ const OLD_TOWN: AreaDef[] = [
     spawns: [{ template: "mara", max: 1, respawnMinutes: 30 }],
     tags: ["water"],
     scenery: [
+      { name: "the communal wash tubs", keywords: ["tubs", "wash tubs", "screen"], desc: "Deep tubs behind a canvas privacy screen, filled from the rain barrels. 'bathe' for a full wash; soap gets stubborn grime off. The tubs aren't for swimming." },
       {
         name: "the rain barrels", keywords: ["barrels", "barrel", "rain barrels", "rain barrel"],
         desc: "Blue plastic drums under the gutters, lids weighted with bricks. Rainwater, more or less clean.",
@@ -288,6 +289,7 @@ const RIVERSIDE: AreaDef[] = [
     ],
     tags: ["water", "hub"],
     scenery: [
+      { name: "the bathing steps", keywords: ["steps", "bathing steps", "swimming area", "inlet"], desc: "Broad timber steps reach a sheltered inlet. A rope marks a short circuit away from the ferry traffic and main current. 'swim' takes you around the circuit and back; 'bathe' keeps you by the steps. The water is cold." },
       {
         name: "the ferryman", keywords: ["ferryman", "boatman", "fisherman", "ferry", "man", "boat"],
         desc: "A broad, sun-cured man in a rubber apron, standing on the deck of a flat ferry barge. He takes 2 scrap a head for the run south to the marshes ('south').",
