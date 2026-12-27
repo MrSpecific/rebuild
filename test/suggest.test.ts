@@ -116,7 +116,11 @@ describe("suggestions the game would accept", () => {
 describe("who and what is offered", () => {
   it("offers to trade only with those who would", () => {
     const y = busyYard(), traders = () => fills(kinds(y).traders);
-    // The survivor, the raiders and the animals are no use; the trader and the other player are.
+    // Personal trading is a stable individual preference; exercise both outcomes explicitly.
+    (y.survivor.attrs ??= {}).personalTrade = true;
+    expect(traders()).toHaveLength(3);
+    y.survivor.attrs.personalTrade = false;
+    // Raiders and animals are still unavailable; the shopkeeper and the other player remain.
     expect(traders()).toHaveLength(2);
     expect(traders()).toContain("Old Bear");
     y.trader.npc!.mind = { ...y.trader.npc!.mind, mood: -100 } as never;

@@ -102,7 +102,7 @@ import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
 import { SLOT_NAMES, burdenOf, burdenNote, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf, quickToReach } from "./carry";
-import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
+import { STATUSES, addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { aimAt, parseAim } from "./longshot";
 import { climbDown } from "./perch";
 import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./synonyms";
@@ -1916,16 +1916,28 @@ function mealFromIngredients(q: string): { matches: CookingRecipe[]; problem?: s
   return { matches, named: ingredients };
 }
 
-function cookingRecipes(s: AreaState, me: Entity): string {
+function cookingRecipes(s: AreaState, me: Entity, filter = ""): string {
   const bare = (id: string, qty: number) => `${qty > 1 ? `${qty}× ` : ""}${TEMPLATES[id]!.name.replace(/^(a|an|the) /, "")}`;
-  const lines = COOKING_RECIPES.map((r) => {
+  const words = filter.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const selected = COOKING_RECIPES.filter(r => {
+    const text = [r.id.replace(/_/g, " "), ...r.keywords, r.desc, ...r.uses.flatMap(id => [TEMPLATES[id]!.name, ...TEMPLATES[id]!.keywords])].join(" ").toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+  const lines = selected.map((r) => {
     const ingredients = mealIngredients(s, me, r);
     const ready = ingredients.every((i) => i.have >= i.qty);
     const parts = ingredients.map((i) => i.have >= i.qty ? mk("good", `✓ ${bare(i.id, i.qty)}`) : bare(i.id, i.qty));
-    return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${cookingYield(r)}): ${parts.join(", ")}` };
+    const meal = TEMPLATES[r.makes]!, food = meal.food!;
+    const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+    const effects = ((meal.attrs?.effects ?? []) as { status: string }[]).map(e => STATUSES[e.status]).filter(e => !!e)
+      .map(e => `${e.name} (${e.minutes} game minutes): ${e.note}`);
+    return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${cookingYield(r)}): ${parts.join(", ")}\n    Per serving: ${food.nutrition} food, ${signed(food.water)} water, ${signed(food.energy ?? 0)} energy.${effects.length ? ` ${effects.join(" ")}` : ""}` };
   });
   const block = (title: string, list: { text: string }[]) => list.length ? [mk("head", title), ...list.map((l) => l.text)] : [];
   return [...block("You can cook now", lines.filter((l) => l.ready)), ...block(lines.some((l) => l.ready) ? "You also know" : "Meals you know", lines.filter((l) => !l.ready)),
+    ...(lines.length ? [] : ["No meals match that filter."]),
+    "Filter by meal, ingredient or benefit: 'cook recipes meat' or 'cook recipes trail fuel'.",
+    "To dry raw meat into jerky, use 'cook jerky' at a drying rack with salt. For all timed batches: 'preserve recipes'.",
     ...(hasFire(s) ? [] : ["You need a fire to cook on."])].join("\n");
 }
 
@@ -1968,9 +1980,12 @@ function improvise(s: AreaState, me: Entity, named: { ids: string[]; qty: number
     .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${servings} servings of ${what} stew` });
 }
 
-const cook: Handler = (s, me, args, { now }) => {
+const cook: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
   const q = args.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
-  if (["recipes", "list", "menu", "help"].includes(q)) return say(cookingRecipes(s, me), me);
+  const menu = /^(?:recipes|list|menu|help)(?:\s+(.*))?$/.exec(q);
+  if (menu) return say(cookingRecipes(s, me, menu[1]), me);
+  if (["jerky", "dried jerky", "dried game jerky"].includes(q)) return preserveCmd(s, me, "dried jerky", ctx, "preserve");
   if (!hasFire(s)) {
     return say("You need a fire to cook on.", me);
   }
@@ -3824,7 +3839,7 @@ const tame: Handler = (s, me, args, ctx) => {
 // ---------- Crafting ----------
 
 const recipes: Handler = (s, me, args) => say(
-  /^(cooking|cook|food|meals)$/i.test(args.trim()) ? cookingRecipes(s, me) :
+  /^(cooking|cook|food|meals)(?:\s|$)/i.test(args.trim()) ? cookingRecipes(s, me, args.trim().replace(/^(cooking|cook|food|meals)\s*/i, "")) :
   /^(brewing|brew)$/i.test(args.trim()) ? productionRecipes(s, me) :
   /^(distillation|distill)$/i.test(args.trim()) ? productionRecipes(s, me, true) :
   recipeBook((r) => missingFor(s, me, r, true), /^(all|medicine|medicines|remedies)$/i.test(args.trim()), /^(medicine|medicines|remedies)$/i.test(args.trim()) ? r => r.skill === "medicine" : undefined),

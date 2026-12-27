@@ -52,6 +52,24 @@ export interface StatusDef {
 }
 
 export const STATUSES: Record<string, StatusDef> = {
+  hearty_meal: {
+    name: "hearty meal", kind: "buff", minutes: 120, stacking: "refresh", mods: { end: 1 }, perHour: { hunger: -2 },
+    replaces: ["comfort_food", "trail_fuel"],
+    note: "+1 endurance and 2 less hunger per game hour. Replaces other special meal benefits.",
+    start: "That substantial meal should keep you going.", end: "The hearty meal's extra sustenance fades.",
+  },
+  comfort_food: {
+    name: "comfort food", kind: "buff", minutes: 90, stacking: "refresh", perHour: { hp: 1, energy: 2 },
+    replaces: ["hearty_meal", "trail_fuel"],
+    note: "Recover 1 HP and 2 energy per game hour; does not stop bleeding. Replaces other special meal benefits.",
+    start: "A familiar, comforting meal helps you settle.", end: "The comfort of the meal fades.",
+  },
+  trail_fuel: {
+    name: "trail fuel", kind: "buff", minutes: 180, stacking: "refresh", perHour: { energy: 3, thirst: 2 },
+    replaces: ["hearty_meal", "comfort_food"],
+    note: "+3 energy and +2 thirst per game hour. Replaces other special meal benefits; bring water.",
+    start: "The dense trail food gives you a steady reserve of energy.", end: "The trail food's extra energy has run its course.",
+  },
   mending: {
     name: "mending", kind: "buff", minutes: 120, stacking: "refresh", perHour: { hp: 2 },
     note: "Recover 2 HP per game hour; does not stop bleeding.", start: "Your wounds feel less raw.", end: "The mending effect fades.",

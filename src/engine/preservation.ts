@@ -6,6 +6,7 @@ import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { fireHere, toolsFor, wear } from "./interact";
 import { consumeIngredients, ingredientCount } from "./portions";
+import { respectPlayerItem } from "./loot";
 import { PRESERVATION_RECIPES, PRESERVATION_STATIONS } from "./preservation-catalog";
 import { practice } from "./progression";
 import { Out, type AreaState } from "./state";
@@ -52,7 +53,7 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
     if (e.preservation.readyAt > now) return say(preservationNote(e, now)!);
     const recipe = PRESERVATION_RECIPES.find(r => r.id === e.preservation!.recipe);
     if (!recipe) return say("This batch's recipe is unavailable. The batch has been kept.");
-    for (let i = 0; i < recipe.yield; i++) s.spawn(recipe.makes, { area: s.area.id }, now);
+    for (let i = 0; i < recipe.yield; i++) respectPlayerItem(s, me, s.spawn(recipe.makes, { area: s.area.id }, now));
     delete e.preservation; s.touch(e);
     practice(s, me, "cooking", now, out);
     return say(`You pack the ${recipe.id} and set ${recipe.yield} finished package${recipe.yield === 1 ? "" : "s"} on the ground to collect. The station is empty.`)
