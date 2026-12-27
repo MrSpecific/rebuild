@@ -1,5 +1,7 @@
 /**
  * Light semantic markup for game text: ⟦kind|text⟧.
+ * Someone you can talk to also carries who they are, ⟦npc#id|text⟧, so a click reaches the right one;
+ * a group of people carries an empty id, ⟦npc#|two survivors⟧, and a click asks which.
  *
  * The engine tags what something *is* (a room title, an exit, a hostile NPC, damage), never how it
  * looks. The web client turns tags into styled spans (colors live in public/index.html's CSS);
@@ -20,11 +22,16 @@ export type Tag =
 
 const OPEN = "⟦";
 const CLOSE = "⟧";
-const TAG_RE = /⟦([a-z]+)\|([^⟦⟧]*)⟧/g;
+const TAG_RE = /⟦([a-z]+)(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g;
 
 /** Wrap text in a tag. */
 export function t(kind: Tag, text: string | number): string {
   return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
+}
+
+/** Somebody to talk to, by entity id ("" for a group). With no id it's an ordinary tag. */
+export function person(kind: Tag, text: string, id: string | undefined): string {
+  return id === undefined ? t(kind, text) : `${OPEN}${kind}#${id}|${clean(text)}${CLOSE}`;
 }
 
 /** Wrap text that already holds tags (a way out, a command): those stay themselves, the rest gets this kind. */

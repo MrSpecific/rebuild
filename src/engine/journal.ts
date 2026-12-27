@@ -39,7 +39,7 @@ export function notesOf(p: Entity | undefined): Note[] {
   return p?.player?.journal ?? [];
 }
 
-const TAGS = /⟦[a-z]+\|([^⟦⟧]*)⟧/g;
+const TAGS = /⟦[a-z]+(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g;
 const clean = (x: string) => x.replace(TAGS, "$1").trim();
 /** "Try 'talk tom'." and "Type 'list' to see their wares.": advice for the moment, not for a diary. */
 const TIPS = /\s*\b(?:Try|Type) '[^']*'[^.!?]*[.!?]/g;

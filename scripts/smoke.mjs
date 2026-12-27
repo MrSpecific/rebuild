@@ -26,7 +26,7 @@ class Client {
       this.ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         (this.raw ??= []).push(m);
-        if (m.type === "out") this.log.push(m.text.replace(/⟦([a-z]+)\|([^⟦⟧]*)⟧/g, "$2"));
+        if (m.type === "out") this.log.push(m.text.replace(/⟦([a-z]+)(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g, "$2"));
         if (m.type === "status") this.status = m;
       };
       this.ws.onclose = (ev) => { if (ev.code === 4000) setTimeout(() => this.connect(), 0); };

@@ -721,6 +721,10 @@ roads between imported places, and a builder pass to hand-edit generated areas.
 The engine tags what text *is*, never how it looks: `⟦kind|text⟧` with kinds
 such as `title`, `exits`, `dir`, `weather`, `hostile`, `friendly`, `player`,
 `item`, `dmg`, `heal`, `crit`, `miss`, `say`, `warn`, `xp` (`src/engine/markup.ts`).
+Somebody listed as here who would talk to you carries their id as well,
+`⟦npc#id|Ione⟧` (`person()`), and the client makes the name start a conversation
+(`talk #id`). Several people told of together have an empty id, and a click asks
+which. Animals, the unconscious and anyone who won't talk to you get a plain tag.
 Player-typed text has the bracket characters stripped so nobody can fake a tag.
 The web client renders each tag as a span with class `t-<kind>`; colours are CSS
 variables at the top of `public/index.html` (`--c-title`, `--c-hostile`, ...),
