@@ -67,7 +67,7 @@ export function flammability(s: AreaState, now: number): number {
 }
 
 /** Something to light with: a lighter, matches, flint, a lit torch, or a fire right here. */
-function igniter(s: AreaState, me: Entity, not?: Entity): Entity | "fire" | undefined {
+export function igniter(s: AreaState, me: Entity, not?: Entity): Entity | "fire" | undefined {
   const tool = toolsFor(s, me, "ignite").find((x) => x !== not);
   if (tool) return tool;
   return fireHere(s) ? "fire" : undefined;

@@ -2198,7 +2198,7 @@
   const picker = $("picker");
   function closePicker() { pick = null; pickIdx = -1; picker.classList.remove("open"); picker.textContent = ""; }
   function renderPicker() {
-    pick = tab ? tab.pickerFor(input.value, verbs, targets) : null;
+    pick = tab ? tab.pickerFor(input.value, verbs, targets, commands) : null;
     if (!pick) { closePicker(); return; }
     if (pickIdx >= pick.options.length) pickIdx = pick.options.length - 1;
     picker.textContent = "";
@@ -2225,6 +2225,8 @@
     input.value = pick.prefix + o.fill;
     closePicker();
     input.focus();
+    // "give beans to " wants somebody next.
+    if (o.fill.endsWith(" ")) renderPicker();
   }
   import("/complete.js").then((mod) => { tab = mod; }).catch(() => {});
   input.addEventListener("input", () => { cycle = null; pickIdx = -1; renderPicker(); });
@@ -2247,7 +2249,7 @@
         input.placeholder = "type 'help'";
         return;
       }
-      const r = tab.complete(input.value, cycle, commands, words, verbs);
+      const r = tab.complete(input.value, cycle, commands, words, verbs, targets);
       if (r) { input.value = r.value; cycle = r.cycle; }
       return;
     }

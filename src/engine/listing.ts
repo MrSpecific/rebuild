@@ -58,6 +58,14 @@ const capsFor = (id: string | undefined, thing: Thing) => capsOf({ ...thing, tem
 /** What kind of item this is, for sorting a shop or a pack. */
 export function wareKind(id: string | undefined, thing: Thing | undefined = id ? TEMPLATES[id] : undefined): WareKind {
   if (!thing) return "other";
+  // Asked for every ware on a stall at a time, so the answer for a plain template is kept.
+  if (!id || thing !== TEMPLATES[id]) return sortOut(id, thing);
+  let kind = kindOfTemplate.get(thing);
+  if (!kind) kindOfTemplate.set(thing, (kind = sortOut(id, thing)));
+  return kind;
+}
+const kindOfTemplate = new WeakMap<Thing, WareKind>();
+function sortOut(id: string | undefined, thing: Thing): WareKind {
   const chosen = thing.attrs?.category ?? (id && TEMPLATES[id]?.attrs?.category);
   if (typeof chosen === "string" && KIND_IDS.has(chosen)) return chosen as WareKind;
   if (id && PLACED[id]) return PLACED[id]!;

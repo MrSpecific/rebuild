@@ -99,7 +99,8 @@ describe("gentle animal contact", () => {
     dog.conditions = { resting: "sleep" }; expect(text(run("pet dog"))).toContain("Give it space");
     expect(dog.attrs?.pettedAt).toBeUndefined(); expect(me.needs!.energy).toBe(before);
     expect(verbTargets().pet).toBe("animals"); expect(verbTargets().pat).toBe("animals");
-    expect(pickerTargets(s, me, NOW).animals.map(o => o.fill)).toEqual(["feral dog"]);
+    expect(pickerTargets(s, me, NOW).animals).toEqual([]);
+    dog.conditions = {}; expect(pickerTargets(s, me, NOW).animals.map(o => o.fill)).toEqual([dog.name.toLowerCase().replace(/^an? |,/g, "")]);
     dog.conditions = { dead: true }; expect(text(run("pet dog"))).toContain("Give it space");
   });
 });

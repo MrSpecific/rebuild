@@ -67,7 +67,7 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; /** Until they can make another long journey. */ journeyMs: number; words: string[]; targets: Record<string, { label: string; fill: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
+  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; /** Until they can make another long journey. */ journeyMs: number; words: string[]; /** Left out when they're the same as last time. */ targets?: Record<string, { label: string; fill: string; then?: string }[]>; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
   /** Their friends and party, whenever one of them comes, goes or moves. */
   | { type: "friends"; view: FriendsView }

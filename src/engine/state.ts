@@ -534,7 +534,8 @@ export function matchTier(e: { name: string; keywords: string[] }, query: string
   if (!q) return 0;
   const name = e.name.toLowerCase();
   const bare = name.replace(/^(a|an|the|some)\s+/, "");
-  if (name === raw || bare === raw || name === q || bare === q) return 6;
+  // "tall scarred raider" is all of "a tall, scarred raider".
+  if (name === raw || bare === raw || name === q || bare === q || bare.replace(/,/g, "") === raw) return 6;
   if (e.keywords[0] === raw || e.keywords[0] === q) return 5;
   if (e.keywords.includes(raw) || e.keywords.includes(q)) return 4;
   const nameWords = bare.split(/[^a-z0-9]+/).filter(Boolean);

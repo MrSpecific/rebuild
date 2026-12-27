@@ -254,9 +254,10 @@ export const FENCE_PREMIUM = 1.5;
 
 /**
  * What one of a template costs `me` (side "buy") or fetches (side "sell"), in value units.
+ * `charged` is their buying dealFactor, for a caller pricing a whole stall at once.
  * currencies.ts turns a value into dollars, scrap or rounds at local rates.
  */
-export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity): number {
+export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity, charged = dealFactor(s, trader, me, "buy")): number {
   const cfg = s.config.trade;
   const base = instance?.item?.value ?? TEMPLATES[id]?.item?.value ?? 0;
   if (base <= 0) return 0;
@@ -270,7 +271,7 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
   const round = (n: number) => Math.round(n * 100) / 100;
-  const charge = base * cfg.markup * flags * scarcity * mood * (trader ? tasteFactor(trader, id, "buy", instance) : 1) * dealFactor(s, trader, me, "buy");
+  const charge = base * cfg.markup * flags * scarcity * mood * (trader ? tasteFactor(trader, id, "buy", instance) : 1) * charged;
   if (side === "buy") return round(charge);
   const deal = dealFactor(s, trader, me, "sell") * (trader ? tasteFactor(trader, id, "sell", instance) : 1);
   const r = (n: number) => round(Math.min(n * deal, charge * RESALE));

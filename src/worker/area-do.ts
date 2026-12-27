@@ -312,11 +312,21 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), targets: pickerTargets(s, p, gameNow(s.config)), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
     this.sendJobs(p);
+  }
+
+  /** What each player was last offered to pick from. A stall's list alone can be 30 KB, and most of what happens changes none of it. */
+  private targetsSent = new Map<string, string>();
+
+  private newTargets(p: Entity): { targets?: ReturnType<typeof pickerTargets> } {
+    const targets = pickerTargets(this.state!, p, gameNow(this.state!.config)), text = JSON.stringify(targets);
+    if (this.targetsSent.get(p.id) === text) return {};
+    this.targetsSent.set(p.id, text);
+    return { targets };
   }
 
   /** What each player was last told of their jobs, so it's only sent when it changes. In memory: a repeat does no harm. */
@@ -646,6 +656,7 @@ export class AreaDO extends DurableObject<Env> {
     const id = `p:${name}`;
 
     this.jobsSent.delete(id);
+    this.targetsSent.delete(id);
     // One connection per player: close older tabs.
     for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
 
