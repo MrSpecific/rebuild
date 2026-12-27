@@ -40,6 +40,7 @@ import { addStatus } from "./statuses";
 import { carryOut, find, gainStanding, hand, makeNoise, npcGive, npcStance, part, passWay, putUp, relieve, tally, vitals, waysFor, worth, writeDown, type GmAct, type RunLine } from "./gm-acts";
 import { plainName } from "./character-names";
 import { currencyOfTemplate } from "./currencies";
+import { gearHolding, isWorn } from "./carry";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
 export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing",
@@ -136,13 +137,16 @@ export interface GmRoll {
 
 export type GmEffect = GmSimpleEffect | GmRoll | GmSchedule | GmEffort;
 
+/** One thing the actor has on them. */
+export interface GmCarried { id: string; name: string; qty?: number; /** The bag it's in, if it isn't loose. */ in?: string; /** In hand or worn. */ use?: string; notes?: Record<string, unknown> }
+
 export interface GmRequest {
   actor: Entity;
   text: string;
   /** Compact context: the area, who and what is here, recent events. */
   context: {
     area: { id: string; name: string; desc: string; tags: string[]; /** Who holds sway here, what drives them, and what they make of the actor. */ factions?: { name: string; wants: string; because: string; player: string }[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[]; /** Named things here that can be acted on. */ scenery?: string[]; /** Work under way that takes several goes. */ efforts?: Record<string, unknown>[]; /** What is already set to happen. */ coming?: string[]; /** What everyone around here is caught up in. */ going_on?: string[]; /** Shared efforts an act of help can count toward. */ tracks?: string[] };
-    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: { id: string; name: string; qty?: number; notes?: Record<string, unknown> }[]; notes?: Record<string, unknown>; known_for?: string[]; conversation?: string[] };
+    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: GmCarried[]; /** Names of what didn't fit in `carried`. */ also_carried?: string; notes?: Record<string, unknown>; known_for?: string[]; conversation?: string[] };
     entities: { id: string; name: string; kind: string; state: string; holds?: string[]; notes?: Record<string, unknown>; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
     /** Older things that mattered here, oldest first. */
@@ -246,8 +250,29 @@ function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown
   return { personal, relationships, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
 }
 
+const MAX_CARRIED = 60;
+
+/**
+ * Everything the actor has on them, in bags or out. With too much to list in full, what they're using
+ * and what their words mention come first, and the rest is at least named.
+ */
+function carriedFor(s: AreaState, actor: Entity, text: string): { carried: GmCarried[]; also_carried?: string } {
+  const eq = actor.equipment ?? {};
+  const use = (e: Entity) => (e.id === eq.weapon ? "in hand" : e.id === eq.offhand ? "in off hand" : e.id === eq.armor || isWorn(actor, e) ? "worn" : undefined);
+  const words = new Set(text.toLowerCase().split(/[^a-z0-9']+/).flatMap((w) => (w.length > 2 ? [w, w.replace(/s$/, "")] : [])));
+  const matters = (e: Entity) => Number(!!use(e)) + 2 * Number(e.keywords.some((k) => k.toLowerCase().split(" ").some((w) => words.has(w))));
+  const all = s.held(actor.id);
+  const listed = all.length > MAX_CARRIED ? [...all].sort((a, b) => matters(b) - matters(a)) : all;
+  const rest = new Map<string, number>();
+  for (const e of listed.slice(MAX_CARRIED)) rest.set(e.name, (rest.get(e.name) ?? 0) + (e.item?.qty ?? 1));
+  return {
+    carried: listed.slice(0, MAX_CARRIED).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty, in: gearHolding(s, actor, e)?.name, use: use(e), notes: notesOf(e) })),
+    also_carried: rest.size ? [...rest].map(([name, n]) => (n > 1 ? `${name} x${n}` : name)).join(", ") : undefined,
+  };
+}
+
 export function gmContext(state: AreaState, actor: Entity, text: string, recent: GameEvent[], now = actor.updatedAt, history: GameEvent[] = []): GmRequest {
-  const carried = state.contents(actor.id).slice(0, 30).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty, notes: notesOf(e) }));
+  const { carried, also_carried } = carriedFor(state, actor, text);
   const others = state.here().filter((e) => e.id !== actor.id && (e.kind !== "player" || e.player?.online)).slice(0, MAX_ENTITIES);
   const stats = actor.stats ?? { str: 10, agi: 10, end: 10, wits: 10, hp: 0, maxHp: 0 };
   const changes = [...traceNotes(state, now), ...markNotes(state, now)].slice(0, 8);
@@ -268,6 +293,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         needs: actor.needs ? { hunger: Math.round(actor.needs.hunger), thirst: Math.round(actor.needs.thirst), energy: Math.round(actor.needs.energy ?? 100) } : undefined,
         conditions: stateWords(actor, now),
         carried,
+        also_carried,
         notes: notesOf(actor),
         known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => retell(d)) : undefined,
         conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,

@@ -46,11 +46,11 @@ describe("relevant item suggestions", () => {
     expect(ids("wear")).toEqual([first.id, second.id]);
   });
 
-  it("respects occupied gear slots and only offers items accessible in worn bags", () => {
+  it("respects occupied gear slots and offers items in bags, worn or not", () => {
     const { s, me, give, run, ids, options } = setup();
     const pack = give("backpack"), spare = give("backpack"), pipe = give("pipe");
     const packedPipe = s.spawn("pipe", { in: pack.id }, NOW);
-    expect(ids("wield")).toEqual([pipe.id]);
+    expect(ids("wield")).toEqual([pipe.id, packedPipe.id]);
     run("wear backpack");
     expect(ids("wear")).toEqual([]); expect(ids("equip")).toEqual([pipe.id, packedPipe.id]);
     expect(ids("remove")).toEqual([pack.id]);

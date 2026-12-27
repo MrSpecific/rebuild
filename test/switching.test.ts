@@ -67,7 +67,8 @@ describe("how long a change of weapon takes", () => {
   it("is quicker from a holster and slower from a backpack", () => {
     const { s, ana } = setup();
     const gun = s.give(ana, "pistol", T0);
-    const bag = (quick: boolean) => ({ wearable: { slot: "hip", carry: 0, quick } }) as never;
+    const bag = (quick: boolean) => ({ id: "holster", wearable: { slot: "hip", carry: 0, quick } }) as never;
+    ana.equipment = { ...ana.equipment, gear: { hip: "holster" } };
     const loose = switchMs(s, ana, undefined, gun);
     expect(switchMs(s, ana, undefined, gun, bag(true))).toBeLessThan(loose);
     expect(switchMs(s, ana, undefined, gun, bag(false))).toBe(loose + s.config.combat.switching.digMs);

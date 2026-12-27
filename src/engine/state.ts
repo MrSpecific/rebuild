@@ -32,6 +32,9 @@ export function newId(prefix = "e"): EntityId {
   return `${prefix}${Date.now().toString(36)}${idCounter.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
+/** What is left of somebody: not a bag, though it has things in it. */
+export const isBody = (e: Entity): boolean => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
+
 export class AreaState {
   readonly entities = new Map<EntityId, Entity>();
   readonly dirty = new Set<EntityId>();
@@ -345,15 +348,36 @@ export class AreaState {
     return last!;
   }
 
-  /** Count of a template held (stack quantity or number of items). */
-  /** A holder's things, plus what's in the gear they wear (a bandolier's rounds, a pouch's cash). */
+  /**
+   * Everything a holder has on them: loose things first, then what's in the gear they wear (a
+   * bandolier's rounds, a pouch's cash), then what's in any other bag they carry, and bags inside
+   * bags. Anything that asks "have they got one?" should ask this, not `contents`. A body they're
+   * hauling is theirs to search, but what's on it isn't theirs yet.
+   */
   held(holder: EntityId): Entity[] {
-    const h = this.get(holder);
-    const top = this.contents(holder);
-    const gear = Object.values(h?.equipment?.gear ?? {}).filter((id) => this.get(id)?.loc.in === holder);
-    return gear.length ? [...top, ...gear.flatMap((g) => this.contents(g))] : top;
+    const worn = Object.values(this.get(holder)?.equipment?.gear ?? {});
+    const out: Entity[] = [], seen = new Set<EntityId>([holder]);
+    let level = this.contents(holder);
+    while (level.length) {
+      out.push(...level);
+      const bags = level.filter((e) => e.container && !isBody(e) && !seen.has(e.id));
+      bags.sort((a, b) => Number(worn.includes(b.id)) - Number(worn.includes(a.id)));
+      for (const b of bags) seen.add(b.id);
+      level = bags.flatMap((b) => this.contents(b.id));
+    }
+    return out;
   }
 
+  /**
+   * What's out or in worn gear: a radio you'd hear, a lamp that lights your way. Packed in a bag
+   * you only carry, it's still yours (`held`) but it does nothing from in there.
+   */
+  outOrWorn(holder: EntityId): Entity[] {
+    const worn = Object.values(this.get(holder)?.equipment?.gear ?? {});
+    return this.held(holder).filter((e) => e.loc.in === holder || worn.includes(e.loc.in!));
+  }
+
+  /** Count of a template held (stack quantity or number of items). */
   countOf(holder: EntityId, templateId: string): number {
     return this.held(holder)
       .filter((c) => c.template === templateId)
@@ -364,7 +388,10 @@ export class AreaState {
   consume(holder: EntityId, templateId: string, qty = 1): boolean {
     if (this.countOf(holder, templateId) < qty) return false;
     let left = qty;
-    for (const c of this.held(holder).filter((x) => x.template === templateId).sort((a, b) => qualityRank(a) - qualityRank(b))) {
+    // The plainest go first, and of those, spares before the one in your hand.
+    const eq = this.get(holder)?.equipment;
+    const inUse = (e: Entity) => Number([eq?.weapon, eq?.offhand, eq?.armor, ...Object.values(eq?.gear ?? {})].includes(e.id));
+    for (const c of this.held(holder).filter((x) => x.template === templateId).sort((a, b) => qualityRank(a) - qualityRank(b) || inUse(a) - inUse(b))) {
       if (left <= 0) break;
       const have = c.item?.qty ?? 1;
       if (c.item?.qty !== undefined && have > left) {

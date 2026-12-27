@@ -156,7 +156,7 @@ describe("cooking meals", () => {
     expect(s.countOf(a.id, "camp_hash")).toBe(2);
   });
 
-  it("doesn't use another player's food, contents of unworn bags or fixed scenery", () => {
+  it("doesn't use another player's food or fixed scenery, but knows about food in a bag that isn't worn", () => {
     const { s, a, run, player } = setup();
     const b = player("Ben");
     const beans = s.give(b, "canned_food", NOW);
@@ -166,7 +166,7 @@ describe("cooking meals", () => {
     water.fixed = true;
     const result = run("cook stew");
     expect(result).toContain("dented can of beans");
-    expect(result).toContain("garden potato");
+    expect(result).not.toContain("garden potato");
     expect(result).toContain("bottle of filtered water");
     for (const e of [beans, potato, water]) expect(s.get(e.id)).toBe(e);
     expect(s.countOf(a.id, "bean_stew")).toBe(0);

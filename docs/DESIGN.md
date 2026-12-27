@@ -1147,7 +1147,7 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
   responsive cards, bag and equipment metadata, and explicit checkout currencies.
   Inventory buttons execute normal commands directly; shop changes build a cart
   for confirmation. Unfulfilled purchases remain selected after partial checkout.
-- **Find-then-use**: crafting counts materials in your pack, worn bags and on the ground here, says how many
+- **Find-then-use**: crafting counts materials in your pack, any bag you carry and on the ground here, says how many
   you have and where to get more; commands that act on carried things pick a loose item up first.
   `test/chains.test.ts` runs the common chains end to end.
 - **Talking to locals** (`src/engine/gossip.ts`): any person can be asked about water, food, shelter,
