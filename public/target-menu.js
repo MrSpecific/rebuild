@@ -72,7 +72,7 @@ export function mountTargets(button, menu, { icon, pick }) {
   function draw() {
     const names = labels(list), at = list.findIndex((t) => t.id === selected), t = list[at];
     if (!list.length) close(false);
-    button.replaceChildren(...(t ? [markFor(t, icon), make("span", "wname", names[at])] : [icon("locate"), make("span", "wname", "Choose a target")]));
+    button.replaceChildren(...(t ? [markFor(t, icon), make("span", "wname", names[at])] : [icon("eye"), make("span", "wname", "Choose a target")]));
     if (t) {
       if (t.range) button.firstChild.nextSibling.append(make("small", "", ` ${t.range}`));
       const bar = healthOf(t) < 100 && healthBar(t);

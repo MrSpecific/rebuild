@@ -16,6 +16,7 @@ import { outnumbered } from "./bystanders";
 import { waiting } from "./deals";
 import { barrierOn, mayPass } from "./building";
 import { HOUR, MINUTE } from "./config";
+import { holderOf } from "./grappling";
 import { attitudeOf, moralsOf, rememberConversation } from "./relationships";
 import { exitOpen } from "./interact";
 import { setOff, stillLeaving, talkingTo } from "./leaving";
@@ -506,6 +507,7 @@ export function sendAway(state: AreaState, npc: Entity, now: number, dir?: strin
 /** Move an NPC (and anyone following it) through an exit. */
 export function moveNpc(state: AreaState, npc: Entity, exit: Exit, now: number, verb: string): Out {
   const out = new Out();
+  if (holderOf(state, npc, now)) return out;
   // A barricade stops anyone who isn't with its builder (and their animals).
   const bar = barrierOn(state, exit);
   if (bar && !mayPass(state, npc, bar.b)) return out;

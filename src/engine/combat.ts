@@ -7,7 +7,7 @@ import { advanceBleeding, cancelCompression } from "./bleeding";
 
 import { roofed } from "./shelter";
 import { conditions } from "./conditions";
-import { grantXp, practice, skillBonus } from "./progression";
+import { grantXp, practice, skillBonus, skillEdge } from "./progression";
 import { canSee, concealed, detect, quietTakedown, reveal, startle } from "./stealth";
 export { grantXp, levelFor } from "./progression";
 import { wear } from "./interact";
@@ -33,6 +33,8 @@ import { recoveryLeft, switchingLeft } from "./switching";
 import { heardLoading, hitUnseen, knowsOfShot, missedUnseen, nearMiss, seenFromBeside, unaware } from "./incoming";
 import { leavePerch, perchOf } from "./perch";
 import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
+import { spoilAim } from "./aiming";
+import { heldTurn } from "./grappling";
 import { AreaState, Out, capitalize, downedHelp, isAlive, isAwake } from "./state";
 import type { AttackStyle, DamageType, Entity, Weapon } from "./types";
 
@@ -47,6 +49,8 @@ export interface AttackOptions {
   style?: AttackStyle;
   /** The extra strike with the off-hand weapon (dual-wielding). */
   offhand?: boolean;
+  /** How steady they'd got before striking, 0 to 1 (aiming.ts). */
+  aim?: number;
   /** Shooting from another place (longshot.ts), with the attacker only standing in here. */
   afar?: { bonus: number; seen: boolean; surprise: boolean };
 }
@@ -217,6 +221,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // Striking with a firearm does not deal its ammunition's damage.
   let dmgExpr = w.ranged && style === "bash" ? cc.unarmed : (w.ranged && style === "stab" && meleeOf(item)) || (style === "shoot" ? weaponDamage(w) : w.damage);
   let ranged = style === "shoot" || style === "throw";
+  // To knock somebody out you use the flat of it, or the handle.
+  const stunning = !!opts.subdue && attacker.kind === "player" && !ranged;
+  if (stunning && (style === "stab" || style === "slash")) style = "bash";
 
   const traits = weaponTraits(w, item);
   let shotFired = false;
@@ -234,6 +241,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       // A magazine gun: shoot what's loaded; when it runs dry, reloading is this turn.
       if (fireRound(state, attacker, item, w)) shotFired = true;
       else if (reloadGun(state, attacker, item, w) > 0) {
+        if (attacker.player) attacker.attrs!.reloadedAt = attacker.attrs!.lastAttackAt;
         out.to(attacker.id, `*Click.* Empty. You reload ${wName} (${loadedIn(state, attacker, item, w)}/${traits.magazine}).`);
         const heard = unaware(state, attacker, now).map((p) => p.id);
         out.room(`${capitalize(attacker.name)} reloads.`, attacker.id, ...heard);
@@ -293,11 +301,13 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
 
   const skill = !ranged ? "melee" : traits.draw ? "archery" : "marksmanship";
   const d20 = state.rng.die(20);
-  const attackMod = mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0) + (opts.afar?.bonus ?? 0)
+  const aimed = Math.round((surprise ? cc.aim.unaware : cc.aim.hit) * (opts.aim ?? 0));
+  const attackMod = aimed + mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0) + (opts.afar?.bonus ?? 0)
     + skillBonus(state, attacker, skill) + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
     + rangeMod + (style === "shoot" ? upkeepAccuracy(item) : 0) - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
-  const def = defenseOf(state, target, now) + (tCover?.defense ?? 0);
+  const steady = (opts.aim ?? 0) >= 1;
+  const def = defenseOf(state, target, now) + Math.ceil((tCover?.defense ?? 0) * (steady ? cc.aim.cover : 1));
   const helpless = def === 0;
   const hit = helpless || d20 === 20 || (d20 !== 1 && d20 + attackMod >= def);
   // Players here who can't see who's shooting are told what the shot does, not who fired it.
@@ -330,7 +340,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const tName = target.name;
   const aName = capitalize(attacker.name);
   const withW = wName ? (style === "throw" ? ` with a thrown ${wName.replace(/^(a|an|the)\s+/, "")}` : ` with ${wName}`) : "";
-  const teamNote = assist ? ` (teamwork +${assist})` : "";
+  const teamNote = (assist ? ` (teamwork +${assist})` : "") + (aimed ? ` (aimed +${aimed})` : "");
   const youV = natural && !opts.style ? natural.replace(/s$/, "").replace(/s at$/, " at") : YOU_VERB[style];
   const theyV = natural && !opts.style ? natural : THEY_VERB[style];
 
@@ -363,8 +373,9 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     }
   }
 
-  const crit = d20 === 20;
-  let dmg = roll(state.rng, dmgExpr) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
+  const crit = d20 >= (steady ? (surprise ? cc.aim.critUnaware : cc.aim.crit) : 20);
+  // A blow placed with care does the better of two rolls.
+  let dmg = (steady ? Math.max(roll(state.rng, dmgExpr), roll(state.rng, dmgExpr)) : roll(state.rng, dmgExpr)) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
   if (surprise && attacker.kind === "player") for (let i = 0; i < cfg.stealth.surpriseDice; i++) dmg += roll(state.rng, dmgExpr);
   if (!ranged && item && !natural) dmg += upkeepDamage(item);
@@ -384,6 +395,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   cancelCompression(state, target, out, now);
   state.touch(target);
   if (target.kind === "npc") onHurt(state, target, attacker, now);
+  spoilAim(state, target, out);
 
   const critText = crit ? " A critical hit!" : "";
   const blockText = blocked ? ` (${tArmor.blocker!.name} takes some of it)` : "";
@@ -430,12 +442,16 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     state.touch(target);
   }
 
+  // One good knock can do it, whatever they have left.
+  const ko = cc.knockOut;
+  const wentUnder = stunning && melee && !opts.offhand && ts.hp > 0 && isAwake(target, now) && state.rng.next() < Math.min(1, ko.toughHp / ts.maxHp)
+    * (ko.base + ko.hurt * (1 - ts.hp / ts.maxHp) + (surprise ? ko.unaware : 0) + (steady ? ko.aimed : 0) + (crit ? ko.crit : 0) + ko.perSkill * skillEdge(state, attacker, "melee"));
   if (surprise && attacker.kind === "player" && !opts.afar) {
-    unseen = quiet || (melee && ts.hp <= 0 && quietTakedown(state, attacker, target, now, out));
+    unseen = quiet || (melee && (ts.hp <= 0 || wentUnder) && quietTakedown(state, attacker, target, now, out));
     if (unseen) startle(attacker, target);
     else reveal(state, attacker);
   }
-  if (ts.hp <= 0) {
+  if (ts.hp <= 0 || wentUnder) {
     if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
     else out.merge(kill(state, target, now, attacker));
     return finish();
@@ -464,6 +480,8 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   if (target.attrs) delete target.attrs.target;
   delete target.concealment;
   leavePerch(state, target);
+  if (target.attrs) { delete target.attrs.aim; delete target.attrs.heldBy; }
+  if (target.statuses) delete target.statuses.held;
   state.touch(target);
   const tName = capitalize(target.name);
   if (target.kind === "player") {
@@ -596,6 +614,8 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   const out = new Out();
   if (state.area.safe || !npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   if (isStunned(npc, now)) return out;
+  const caught = heldTurn(state, npc, now, realNow);
+  if (caught) return out.merge(caught);
   const cfg = state.config;
   if (hasStatus(npc, "knocked_down", now)) {
     // Getting up takes their turn.

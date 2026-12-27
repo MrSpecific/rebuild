@@ -157,6 +157,15 @@ export function loadedIn(s: AreaState, holder: Entity, item: Entity, w: Weapon):
   return Math.max(0, Math.min(mag - spent, s.countOf(holder.id, w.ammo)));
 }
 
+/** Whether what they're recovering from is reloading. */
+export const reloading = (e: Entity): boolean => !!e.attrs?.reloadedAt && e.attrs.reloadedAt === e.attrs.lastAttackAt;
+
+/** Whether reloading it would put any more in it. */
+export function canReload(s: AreaState, holder: Entity, item: Entity): boolean {
+  const w = item.weapon, mag = w && weaponTraits(w, item).magazine;
+  return !!mag && !!w.ammo && loadedIn(s, holder, item, w) < Math.min(mag, s.countOf(holder.id, w.ammo));
+}
+
 /** Fire one round from the magazine: uses a round from the pack. False if it's empty. */
 export function fireRound(s: AreaState, holder: Entity, item: Entity, w: Weapon): boolean {
   if (loadedIn(s, holder, item, w) <= 0 || !s.consume(holder.id, w.ammo!, 1)) return false;
@@ -316,6 +325,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
         if (busy) return busy;
       }
       const n = reloadGun(s, me, g, g.weapon!);
+      me.attrs!.reloadedAt = me.attrs!.lastAttackAt;
       any = true;
       results.push(`You reload ${g.name} (${n}/${mag}).`);
     }

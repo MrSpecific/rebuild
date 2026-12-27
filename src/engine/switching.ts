@@ -38,7 +38,7 @@ export function handlingOf(s: AreaState, item: Entity): Handling {
 }
 
 /** The share of an unskilled fighter's time this one takes: practice with that kind of weapon. */
-function practised(s: AreaState, me: Entity, item: Entity): number {
+export function practised(s: AreaState, me: Entity, item: Entity): number {
   const w = specOf(item);
   const skill: Skill = !w.ranged ? "melee" : weaponTraits(w, item).draw ? "archery" : "marksmanship";
   const cfg = s.config.combat.switching;

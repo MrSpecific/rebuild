@@ -1,6 +1,11 @@
 /** One tap, one command. This controller never schedules or automatically retries actions. */
 export class ActionControls {
-  constructor() {
+  /** `ways` holds the way of attacking last chosen for each weapon; hand in one that's saved to remember it. */
+  constructor(ways = {}) {
+    this.preferred = ways;
+    this.strike = undefined;
+    this.aimed = undefined;
+    this.holding = new Set();
     this.connected = false;
     this.fresh = false;
     this.busy = false;
@@ -21,6 +26,13 @@ export class ActionControls {
   connection(connected) {
     this.connected = connected;
     if (!connected) { this.fresh = false; this.busy = false; }
+  }
+  /** What's in your hands and the ways to use it, how your aim is coming on, and who you've got hold of. */
+  arm(strike, holding = [], now = Date.now()) {
+    this.strike = strike;
+    this.holding = new Set(holding);
+    const a = strike?.aim;
+    this.aimed = a && { target: a.target, total: a.total, steadyAt: now + a.ms, until: now + a.holdMs };
   }
   update(view, readyMs = 0, why = "", now = Date.now()) {
     if (!view) { this.fresh = false; return; }
@@ -88,11 +100,58 @@ export class ActionControls {
       (this.remaining(now) > 0 && (combat || this.readyWhy === "searching" || this.readyWhy === "stunned"));
   }
   targetAvailable(action) { return !action.target || this.targets.some((t) => t.id === action.target); }
+  /** The ways of attacking with what you're holding. An older server only knows the plain one. */
+  ways() {
+    const ways = this.strike?.ways?.length ? this.strike.ways : [{ id: "attack", label: "Attack", cmd: "attack {t}" }];
+    // Once you have hold of somebody, it's their neck you go for.
+    return this.holding.has(this.selected) ? ways.map((w) => (w.id === "grapple" ? { ...w, label: "Choke", note: "until they pass out" } : w)) : ways;
+  }
+  /** The one the button uses: the last picked for this weapon, or the weapon's own. */
+  way() {
+    const ways = this.ways();
+    return ways.find((w) => w.id === this.preferred[this.strike?.weapon]) ?? ways[0];
+  }
+  pickWay(id) {
+    if (!this.strike || !this.ways().some((w) => w.id === id)) return false;
+    if (id === this.ways()[0].id) delete this.preferred[this.strike.weapon];
+    else this.preferred[this.strike.weapon] = id;
+    return true;
+  }
+  /** The gun is empty and there's something to put in it, so that comes before shooting. */
+  mustReload() {
+    const gun = this.strike?.gun;
+    return !!gun && gun.ready <= 0 && gun.canReload && this.way().id === "shoot";
+  }
+  /** How steady your aim on whoever's chosen is, from 0 to 1; undefined when you aren't aiming at them. */
+  steadiness(now = Date.now()) {
+    const a = this.aimed;
+    if (!a || !this.selected || a.target !== this.selected || now > a.until) return undefined;
+    return a.total > 0 ? Math.max(0, Math.min(1, 1 - (a.steadyAt - now) / a.total)) : 1;
+  }
+  /** Who pressing Aim would be for: whoever's chosen, or the only one there is. */
+  aimTarget() {
+    const pool = this.nextPool();
+    return this.targets.find((t) => t.id === this.selected) ?? (pool.length === 1 ? pool[0] : undefined);
+  }
+  aim(now = Date.now()) {
+    const target = this.aimTarget();
+    if (!target || !this.strike || this.blocked(false, now)) return undefined;
+    this.busy = true;
+    this.select(target.id);
+    return this.steadiness(now) !== undefined ? { line: "aim off", label: "Stop aiming" } : { line: `aim #${target.id}`, label: `Aim at ${target.name}` };
+  }
+  reload(now = Date.now()) {
+    if (!this.strike?.gun?.canReload || this.blocked(true, now)) return undefined;
+    this.busy = true;
+    return { line: "reload", label: "Reload" };
+  }
   attack(now = Date.now()) {
+    if (this.mustReload()) return this.reload(now);
     const target = this.targets.find((t) => t.id === this.selected);
     if (!target || this.blocked(true, now)) return undefined;
     this.busy = true;
-    return { line: `attack #${target.id}`, label: `Attack ${target.name}` };
+    const way = this.way();
+    return { line: way.cmd.replace("{t}", `#${target.id}`), label: `${way.label} ${target.name}` };
   }
   repeatLast(now = Date.now()) {
     const action = this.repeat;

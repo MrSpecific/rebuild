@@ -348,6 +348,20 @@ blunt hit knocks someone down (double stun).
   in `ANIMAL_ICONS`), a stance and who they're going for. Hostile: they're after you, your party or your animals, or
   they can't stand you. Friendly: they like you, or they're going for whoever is after you. Unknown: a voice in the
   dark. The client frames the icon by stance (diamond, circle, square, broken line) so it never rests on colour alone.
+- **Aiming** (aiming.ts, tuned in `combat.aim`): `aim at X` with a gun, bow, blade, fists or something to throw
+  (`aim knife at deer`), or `aim north` into another place. It steadies over 1.5 to 2.6 real seconds, down to half that
+  with skill. Striking early gets a share of the +4 to hit (+6 if they haven't noticed you). Once steady, damage is the
+  better of two rolls, criticals come on 18 (16 on the unaware) and cover counts half. Being hurt, or doing anything
+  that isn't looking or talking (`keepsAim`), loses it. A skittish animal that can see you may bolt. It lives in
+  `attrs.aim`, spent by the next attack, and needs no timer.
+- **Grappling** (grappling.ts, `combat.grapple`): `grapple X` takes hold: they can't leave and spend their turns
+  struggling. Again squeezes, until they pass out; it takes longer the tougher they are and starts half done from
+  behind. Someone held can be tied. `let go` releases; `struggle` gets you out of one.
+- **Knocking out**: `subdue` uses the blunt side of what you hold, and a good blow can put them out at once: likelier
+  when they're hurt, unaware or you've aimed, less for the tough (`combat.knockOut`).
+- **Ways to attack** (ways.ts): `strikeView` sends the client what your weapon can do (stab, slash, club, shoot, throw,
+  grapple, knock out), how your aim is coming and the rounds in the gun. The attack button does the one last picked
+  for that weapon (attack-menu.js), and becomes Reload when the gun is empty. Keys: Alt+A aim, Alt+S ways, Alt+R reload.
 - **Gunshots carry**: the first shot in a minute sends a `noise` host request to every neighbouring area
   (noise.ts). Players there hear which way it came from, prey and livestock bolt away from it, and aggressive
   people who roam may head toward it (35%).
@@ -356,7 +370,8 @@ blunt hit knocks someone down (double stun).
   Raiders 15%, highway bandits 25%, Rust enforcers 35%, mercenaries 50%, rogue sentries 60%, bridge militia 80%.
 - **Fight panel**: while a fight is on (or you're behind cover) the Pack pane shows each opponent's range band,
   cover and rough health, and your weapon with rounds ready and condition (`fightView` in ui.ts). Buttons for
-  cover, advance, back off and reload lead the quick bar over the command line.
+  cover, advance, back off, reload and breaking free lead the quick bar over the command line. Out of a fight, Reload
+  waits behind the ways out while the gun isn't full.
 
 #### Bystanders (src/engine/bystanders.ts)
 Whoever sees a blow struck decides once what to do about it, and again if there's gunfire or somebody goes down. It runs

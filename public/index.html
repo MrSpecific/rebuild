@@ -161,7 +161,7 @@
   form#cmd { display: flex; border-top: 1px solid var(--line); background: var(--panel); position: relative; }
   #cool { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--c-warn); }
   #cool.stunned { background: var(--bad); }
-  #cool.switching { background: var(--accent); }
+  #cool.switching, #cool.reloading { background: var(--accent); }
   #cool.searching { background: var(--c-exits); }
   #cool.travelling, #cool.working { background: var(--accent); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
@@ -428,13 +428,22 @@
   #nextTarget { flex: none; }
   #nextTarget .i { display: none; }
   @media (max-width: 480px) {
-    #actions #attackAgain { min-width: 84px !important; }
+    #actions #attackAgain { min-width: 84px !important; padding: .4rem .3rem; }
+    #actions #wayToggle { min-width: 32px; }
+    #weaponToggle { flex-direction: column; gap: .05rem !important; padding: .1rem .3rem !important; }
+    #weaponToggle small { font-size: .68rem; line-height: 1; }
+    #combatRow { gap: .3rem !important; }
     #nextTarget .lbl { display: none; }
     #nextTarget .i { display: block; margin: auto; }
     #combatTarget { gap: .35rem; padding: .3rem .4rem !important; }
     #combatTarget small { display: none; }
   }
-  @media (max-width: 360px) { #nextTarget { display: none; } }
+  @media (max-width: 360px) {
+    #nextTarget { display: none; }
+    #actions #combatTarget { gap: .25rem; padding: .3rem .25rem !important; }
+    #actions #combatTarget .wname { font-size: .7rem; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    #actions #wayToggle { min-width: 28px; }
+  }
   #weaponToggle { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
   #weaponToggle[hidden] { display: none; }
   #weaponToggle.none .i { opacity: .5; }
@@ -470,6 +479,20 @@
   .hurt i { display: block; height: 100%; border-radius: 2px; background: var(--bad); transition: width .25s ease; }
   #weaponMenu .rounds, #weaponMenu .wait { flex: none; font-variant-numeric: tabular-nums; }
   #weaponMenu .wait { min-width: 2.4rem; text-align: right; color: var(--dim); }
+  /* Fills as your aim settles, then stays lit until you use it or lose it. */
+  #aimToggle { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  #aimToggle[hidden] { display: none; }
+  #actions #aimToggle.aiming { border-color: var(--accent); color: var(--accent); background: linear-gradient(to top, color-mix(in srgb, var(--accent) 35%, var(--bg)) calc(var(--steady, 0) * 100%), var(--bg) 0); }
+  #actions #aimToggle.steady { background: var(--accent); color: var(--bg); }
+  /* The attack button and its arrow read as one. */
+  .split { flex: none; display: inline-flex; }
+  .split:has(#wayToggle:not([hidden])) #attackAgain { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  #actions #wayToggle { min-width: 36px; padding: 0; margin-left: 1px; border-top-left-radius: 0; border-bottom-left-radius: 0; border-color: var(--c-bad); color: var(--c-bad); }
+  #actions #attackAgain.reload + #wayToggle { border-color: var(--accent); color: var(--accent); }
+  #wayToggle[hidden] { display: none; }
+  #wayToggle .i { transform: rotate(-90deg); }
+  #wayToggle[aria-expanded="true"] .i { transform: rotate(90deg); }
+  #wayMenu { width: min(18rem, calc(100% - 1.2rem)); }
   .quick .sep { flex: none; width: 1px; background: var(--line); margin: .3rem .1rem; }
   /* Repeat and combat controls stay above the input, within thumb reach. */
   #lootPicker { flex: none; padding: .6rem; border-top: 1px solid var(--accent); background: var(--panel); }
@@ -525,8 +548,10 @@
   #combatTarget small { color: var(--dim); }
   #combatTarget .hurt { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0; }
   #combatTarget[aria-expanded="true"] { border-color: var(--accent); }
+  #actions #attackAgain.reload { border-color: var(--accent) !important; color: var(--bg) !important;
+    background: linear-gradient(to right, var(--accent) calc(var(--ready, 1) * 100%), color-mix(in srgb, var(--accent) 70%, var(--bg)) 0) !important; }
   /* The button refills as you recover, or as the new weapon comes to hand. */
-  #attackAgain { flex: none; min-width: 124px !important; font-variant-numeric: tabular-nums;
+  #attackAgain { flex: none; min-width: 112px !important; white-space: nowrap; font-variant-numeric: tabular-nums;
     background: linear-gradient(to right, var(--c-bad) calc(var(--ready, 1) * 100%), color-mix(in srgb, var(--c-bad) 70%, var(--bg)) 0) !important; color: var(--bg) !important; font-weight: bold !important; }
   /* Filled in only against somebody who's against you, so hitting anyone else is a choice. */
   #attackAgain.unprovoked { border-color: var(--c-bad) !important; color: var(--c-bad) !important;
@@ -895,10 +920,12 @@
         <button id="combatTarget" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="targetMenu"></button>
         <button id="nextTarget" type="button" title="Switch to the next target without attacking" aria-label="Next target"><span class="lbl">Next</span><svg class="i"><use href="#i-chev"/></svg></button>
         <button id="weaponToggle" type="button" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="weaponMenu"></button>
-        <button id="attackAgain" type="button" disabled>Attack</button>
+        <button id="aimToggle" type="button" hidden disabled><svg class="i"><use href="#i-locate"/></svg></button>
+        <span class="split"><button id="attackAgain" type="button" disabled>Attack</button><button id="wayToggle" type="button" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="wayMenu" aria-label="Ways to attack" title="Ways to attack (Alt+S)"><svg class="i"><use href="#i-chev"/></svg></button></span>
       </div></div></div>
       <div id="targetMenu" class="popmenu" role="menu" aria-label="Targets" hidden></div>
       <div id="weaponMenu" class="popmenu" role="menu" aria-label="Weapons" hidden></div>
+      <div id="wayMenu" class="popmenu" role="menu" aria-label="Ways to attack" hidden></div>
       <div id="repeatDrawer"><div class="repeatClip"><div class="repeatInner">
         <div class="actionrow">
           <button id="repeatAction" type="button" disabled>Repeat an action</button>
@@ -1230,7 +1257,7 @@
       return;
     }
     form.classList.add("cooling");
-    const named = ["searching", "switching", "travelling", "working"].includes(coolWhy);
+    const named = ["searching", "switching", "reloading", "travelling", "working"].includes(coolWhy);
     bar.className = coolWhy === "stunned" ? "stunned" : named ? coolWhy : "";
     const share = Math.min(1, left / coolTotal);
     bar.style.width = `${(travelling ? 1 - share : share) * 100}%`;
@@ -1338,7 +1365,7 @@
       const text = add(row, "span", "who");
       add(text, "b", "", who.name);
       if (who.range) add(text, "span", `band ${["close", "near", "far"].includes(who.range) ? who.range : ""}`, who.range);
-      const notes = [who.health, who.cover && `behind ${who.cover}`, intent(who)].filter(Boolean);
+      const notes = [who.health, who.cover && `behind ${who.cover}`, who.held === "you" ? "you have hold of them" : who.held && "held", intent(who)].filter(Boolean);
       if (notes.length) add(text, "small", "", notes.join(" · "));
       const left = healthBar(who);
       if (left) text.append(left);
@@ -1358,13 +1385,14 @@
     bits.forEach(([label, value], i) => { me.append((i ? " · " : "") + label); add(me, "b", "", value); });
   }
   /** What you can do in this fight besides hit someone. */
-  function fightMoves(f) {
+  function fightMoves(f, gun, held, mainReloads) {
     if (!f) return [];
     return [
-      f.canReload && ["Reload", "reload", "ammo"],
-      f.foes.some((x) => x.range !== "close") && ["Advance", "advance", "advance"],
+      held && ["Break free", "struggle", "hands-two"],
+      f.canReload && !mainReloads && [gun?.canReload ? `Reload ${gun.ready}/${gun.size}` : "Reload", "reload", "ammo"],
+      !held && f.foes.some((x) => x.range !== "close") && ["Advance", "advance", "advance"],
       !f.cover && f.coverHere && ["Take cover", "cover", "shield", "guard"],
-      f.foes.length && ["Back off", "retreat", "retreat", "guard"],
+      !held && f.foes.length && ["Back off", "retreat", "retreat", "guard"],
     ].filter(Boolean);
   }
 
@@ -1509,8 +1537,9 @@
     drawer.classList.toggle("open", showCombat);
     drawer.inert = !showCombat;
     drawer.setAttribute("aria-hidden", String(!showCombat));
-    if (!showCombat) { weaponMenu?.close(); targetMenu?.close(); }
+    if (!showCombat) { weaponMenu?.close(); wayMenu?.close(); targetMenu?.close(); }
     weaponMenu?.update(latestActionStatus?.panel?.weapons);
+    wayMenu?.update(c.strike ? c.ways() : [], c.way().id);
     const foes = new Map((latestActionStatus?.panel?.fight?.foes ?? []).map(({ id, range, health, cover }) => [id, { range, health, cover }]));
     const friends = new Set((lastFriends?.people ?? []).filter((p) => !p.partyOnly).map((p) => p.name));
     targetMenu?.update(c.targets.map((t) => ({ ...t, ...foes.get(t.id), ...(t.icon === "player" && t.stance === "neutral" && friends.has(t.name) ? { stance: "friendly" } : {}) })), c.selected);
@@ -1537,16 +1566,28 @@
     const target = c.targets.find((t) => t.id === c.selected);
     const left = c.remaining();
     const waiting = left > 0 ? ` (${(left / 1000).toFixed(1)}s)` : "";
-    $("attackAgain").disabled = !target || c.blocked(true);
-    const readying = !!target && left > 0;
-    $("attackAgain").textContent = readying ? `${(left / 1000).toFixed(1)}s` : "Attack";
-    $("attackAgain").setAttribute("aria-label", "Attack");
+    const reload = c.mustReload(), does = reload ? "Reload" : c.way().label;
+    $("attackAgain").disabled = !(target || reload) || c.blocked(true);
+    const readying = !!(target || reload) && left > 0;
+    $("attackAgain").textContent = readying ? `${(left / 1000).toFixed(1)}s` : does;
+    $("attackAgain").setAttribute("aria-label", does);
+    $("attackAgain").classList.toggle("reload", reload);
+    const steady = c.steadiness(), aim = $("aimToggle");
+    aim.hidden = !c.strike;
+    aim.disabled = !c.targets.length || c.blocked(false);
+    aim.classList.toggle("aiming", steady !== undefined);
+    aim.classList.toggle("steady", steady === 1);
+    aim.style.setProperty("--steady", String(steady ?? 0));
+    aim.setAttribute("aria-pressed", String(steady !== undefined));
+    aim.setAttribute("aria-label", steady === undefined ? "Take aim" : steady === 1 ? "Aim steady" : "Taking aim");
+    aim.title = steady === undefined ? "Take aim: slower, but surer and harder (Alt+A)" : steady === 1 ? "Steady. Attack now, or press to stop aiming" : "Settling. Attack any time, or wait for steady";
+    wayMenu?.blocked(c.blocked(false));
     $("attackAgain").classList.toggle("waiting", readying);
     $("attackAgain").classList.toggle("unprovoked", !!target && !target.hostile && target.stance !== "hostile");
     $("nextTarget").hidden = c.nextPool().length < 2;
     $("attackAgain").style.setProperty("--ready", left > 0 ? String(1 - Math.min(1, left / coolTotal)) : "1");
     weaponMenu?.blocked(c.blocked(false));
-    $("attackAgain").title = target ? `Attack ${target.name}` : "Choose a target first";
+    $("attackAgain").title = reload ? "Reload (Alt+R)" : target ? `${does} ${target.name}` : "Choose a target first";
     targetMenu?.blocked(c.blocked(false));
     $("nextTarget").disabled = c.blocked(false) || !c.targets.length;
     const repeat = c.repeat;
@@ -1560,10 +1601,11 @@
     });
     $("actionHint").textContent = !c.connected ? "Reconnect to use actions." : !c.fresh ? "Waiting for current actions…" : c.busy ? "Waiting for your action…"
       : !c.canAct ? "Actions unavailable while incapacitated or bound."
-      : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : c.readyWhy === "switching" ? "Switching" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
+      : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : c.readyWhy === "switching" ? "Switching" : c.readyWhy === "reloading" ? "Reloading" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
       : target ? `${target.name}${target.maxHp ? ` · HP ${target.hp}/${target.maxHp}` : ""}`
       : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
   }
+  const heldBy = (s) => (s.panel?.fight?.foes ?? []).filter((f) => f.held === "you").map((f) => f.id);
   /** What holds the action buttons back: being on your way somewhere doesn't. */
   const holdUp = (s) => (["travelling", "working"].includes(s.readyWhy) ? [0, ""] : [s.readyInMs, s.readyWhy]);
   function sendAction(action) {
@@ -1590,6 +1632,18 @@
     if (target) selectCombatTarget(target.id);
   });
   $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack()));
+  function takeAim() {
+    const c = actionControls;
+    if (!c || c.blocked(false)) return;
+    if (c.aimTarget()) sendAction(c.aim());
+    else if (c.targets.length) $("combatTarget").click(); // several to choose from
+  }
+  $("aimToggle").addEventListener("click", takeAim);
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    if (e.code === "KeyA" && $("aimToggle").offsetParent) { e.preventDefault(); takeAim(); }
+    else if (e.code === "KeyR" && actionControls?.strike?.gun) { e.preventDefault(); sendAction(actionControls.reload()); }
+  });
   $("repeatAction").addEventListener("click", () => sendAction(actionControls?.repeatLast()));
   // The repeat menu shows or hides from the button on the command line (remembered; folded at first).
   function setRepeatOpen(open, save) {
@@ -1616,6 +1670,17 @@
     if (latestActionStatus?.panel) drawFight(latestActionStatus.panel.fight);
     renderActions();
   }).catch(() => {});
+  let wayMenu;
+  import("/attack-menu.js").then(({ mountWays }) => {
+    wayMenu = mountWays($("wayToggle"), $("wayMenu"), {
+      icon: (name) => iconEl(name),
+      pick: (id) => {
+        if (actionControls?.pickWay(id)) try { localStorage.setItem("rebuild.ways", JSON.stringify(actionControls.preferred)); } catch { /* only for this visit, then */ }
+        renderActions();
+      },
+    });
+    renderActions();
+  }).catch(() => {});
   let weaponMenu;
   import("/weapon-menu.js").then(({ mountWeapons }) => {
     weaponMenu = mountWeapons($("weaponToggle"), $("weaponMenu"), {
@@ -1625,11 +1690,13 @@
     renderActions();
   }).catch(() => {});
   import("/action-controls.js").then(({ ActionControls }) => {
-    actionControls = new ActionControls();
+    let ways = {};
+    try { ways = JSON.parse(localStorage.getItem("rebuild.ways")) || {}; } catch { /* start over */ }
+    actionControls = new ActionControls(ways);
     actionControls.connection(!!online() && $("conn").classList.contains("online"));
-    if (latestActionStatus) actionControls.update(latestActionStatus.actions, ...holdUp(latestActionStatus));
+    if (latestActionStatus) actionControls.arm(latestActionStatus.strike, heldBy(latestActionStatus)), actionControls.update(latestActionStatus.actions, ...holdUp(latestActionStatus));
     renderActions();
-    setInterval(() => { if (actionControls.remaining() > 0 || !$("attackAgain").textContent.endsWith("Attack")) renderActionButtons(); }, 100);
+    setInterval(() => { if (actionControls.remaining() > 0 || actionControls.aimed || $("attackAgain").classList.contains("waiting")) renderActionButtons(); }, 100);
   }).catch(() => {});
 
   let adminReady = false;
@@ -1758,9 +1825,11 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking) {
-    const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking]);
+  function drawQuick(exits = [], fight, recovery, sneaking, gun, held, mainReloads) {
+    const moves = fightMoves(fight, gun, held, mainReloads);
+    // Out of a fight it can wait behind the ways out.
+    const topUp = !fight && gun?.canReload && !mainReloads ? `Reload ${gun.ready}/${gun.size}` : "";
+    const key = JSON.stringify([exits, moves, topUp, fight?.cover, recovery, sneaking]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1803,6 +1872,7 @@
       if (x.lead) { b.classList.add("lead"); b.prepend(iconEl("person", "mark who")); }
       if (x.back) { b.classList.add("back"); b.append(iconEl("back", "way")); }
     }
+    if (topUp) add(topUp, "reload", "ammo", "move guard");
     if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; bar.appendChild(sep); }
     for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");
     add("Help", "help", "help", "touch");
@@ -1901,11 +1971,12 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);
+        actionControls?.arm(m.strike, heldBy(m));
         actionControls?.update(m.actions, ...holdUp(m));
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.strike?.gun, m.panel?.statuses?.some((x) => x.id === "held"), actionControls?.combatVisible() && actionControls.mustReload());
         renderActions();
         words = m.words || words;
         targets = m.targets || targets;

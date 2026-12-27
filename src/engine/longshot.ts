@@ -13,6 +13,7 @@
  * Whoever sees where it came from comes for the shooter, a place at a time (`onTheWay`), unless they're
  * scared off or have reason to stay. Whoever doesn't, looks for something to hide behind.
  */
+import { aimOf, dropAim, useAim } from "./aiming";
 import { lookupArea } from "./bookmarks";
 import { attack, isStunned, queueNext, weaponOf } from "./combat";
 import { MINUTE } from "./config";
@@ -108,6 +109,8 @@ export interface Shot {
   dir: Direction; m: number; height: number; reach: number;
   who: string;
   subdue?: boolean;
+  /** How steady they were (aiming.ts). */
+  aim?: number;
   /** How hard they are to spot, hidden or not, and whether the shot itself gives them away. */
   stealth: ShooterStealth; silenced?: boolean;
   /** The shooter, their weapon and its ammunition. */
@@ -146,8 +149,11 @@ export function aimAt(s: AreaState, me: Entity, args: string, ctx: { now: number
   if (weaponTraits(held.w, held.item).magazine && !loadedIn(s, me, held.item, held.w)) return "reload";
   (me.attrs ??= {}).lastAttackAt = ctx.realNow; // Given back if there's nobody there.
   s.touch(me);
+  // Aim is taken one way, and spent whichever way they shoot.
+  const aimed = aimOf(s, me, ctx.realNow)?.dir, aim = aimed ? useAim(s, me, { dir: aimed, by: held.item.id }, ctx.realNow) : 0;
+  dropAim(s, me);
   const out = new Out();
-  out.host.push({ type: "longshot", player: me.id, line, areas: areas.map((x) => ({ id: x.id, shot: shotFrom(s, me, held, x, who, ctx.now, ["subdue", "knock"].includes(verb)) })) } satisfies LongshotRequest);
+  out.host.push({ type: "longshot", player: me.id, line, areas: areas.map((x) => ({ id: x.id, shot: { ...shotFrom(s, me, held, x, who, ctx.now, ["subdue", "knock"].includes(verb)), ...(aim && x.dir === aimed ? { aim } : {}) } })) } satisfies LongshotRequest);
   return out;
 }
 
@@ -268,7 +274,7 @@ export function takeShot(s: AreaState, shot: Shot, now: number, realNow: number,
   // Only for those who saw where it came from. The rest hear a gun, or nothing at all until it lands.
   const incoming = around("warn", `${loud ? "A shot cracks" : "Something whips in"} from ${where}${shot.height >= 1 && towards !== "up" ? ", from high up" : ""}.`);
   const lost = witnesses.filter((e) => e.player && !saw.includes(e.id)).map((e) => e.id);
-  const fight = attack(s, me, target, now, { afar: { bonus: aimBonus(shot), seen, surprise }, subdue: shot.subdue, style: "shoot" });
+  const fight = attack(s, me, target, now, { afar: { bonus: aimBonus(shot), seen, surprise }, aim: shot.aim, subdue: shot.subdue, style: "shoot" });
   const fired = rounds() < had;
   if (fired) {
     out.room(incoming, me.id, ...lost);
