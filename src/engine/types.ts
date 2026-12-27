@@ -859,6 +859,8 @@ export type HostRequest =
   | { type: "party"; player: string; args: string }
   /** A friend command ('friend Bo'), run by the World object where friendships live (friends.ts). */
   | { type: "friend"; player: EntityId; args: string }
+  | { type: "friend-contact"; player: EntityId; name: string; message?: string }
+  | { type: "friend-message"; player: EntityId; name: string; message: string }
   /** Set out for a friend or party member, if they are one and they're online. `miss` is said when they aren't one. */
   | { type: "visit"; player: EntityId; to: string; miss?: string; /** See Ctx.trips. */ trips?: "start" }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */

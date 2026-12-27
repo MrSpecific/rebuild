@@ -1,3 +1,4 @@
+import { protectedPickup } from "./loot";
 import { inBattle } from "./battles";
 import { cancelCompression } from "./bleeding";
 import { needsUrination } from "./urination";
@@ -247,7 +248,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
     (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && attitudeOf(e, npc) === "hostile" && e.npc?.role !== npc.npc?.role && !e.conditions?.bound));
   const food = state.contents(npc.id).find((i) => i.food && portionCount(i) > 0);
-  const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields);
+  const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields && !protectedPickup(state, e, now));
   const prey = npc.npc?.role === "predator" ? here.find((e) => e.kind === "npc" && awake(e) && e.npc?.role === "prey") : undefined;
   const leader = here.find((e) => e.kind === "npc" && awake(e) && !e.conditions?.bound && e.npc?.template === npc.npc?.template &&
     e.id < npc.id && e.npc?.mind?.goal?.kind !== "follow" && profileOf(e).roams);

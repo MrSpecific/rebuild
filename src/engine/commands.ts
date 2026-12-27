@@ -57,7 +57,7 @@ import { guardAt, shuns } from "./factions";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { callForHelp, hiding } from "./bystanders";
-import { offerLoot, offeredItem } from "./loot";
+import { offerLoot, offeredItem, releasePickup } from "./loot";
 import { recordAmbientActivity, varyLine } from "./narration";
 import { remark, reputationReport } from "./word";
 import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
@@ -990,6 +990,18 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
 
 const friend: Handler = (_s, me, args) => {
   const out = new Out();
+  const inspect = /^inspect\s+(.+)$/i.exec(args.trim());
+  const radio = /^radio\s+([^:]+):\s*(.+)$/is.exec(args.trim());
+  const message = /^message\s+([^:]+):\s*(.+)$/is.exec(args.trim());
+  if (message) {
+    out.host.push({ type: "friend-message", player: me.id, name: message[1]!.trim(), message: message[2]!.trim() });
+    return out;
+  }
+  if (inspect || radio) {
+    out.host.push({ type: "friend-contact", player: me.id, name: (inspect?.[1] ?? radio![1]!).trim(), ...(radio ? { message: radio[2]!.trim() } : {}) });
+    return out;
+  }
+  if (/^(inspect|radio|message)(?:\s|$)/i.test(args.trim())) return out.to(me.id, "Use 'friend inspect <name>', 'friend message <name>: <message>', or 'friend radio <name>: <message>'.");
   out.host.push({ type: "friend", player: me.id, args: args.trim() });
   return out;
 };
@@ -2162,6 +2174,7 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
       return false;
     }
   }
+  releasePickup(s, item.id);
   const offer = me.player?.lootOffer;
   if (offer?.choices.some((c) => c.id === item.id)) offer.taken = true;
   // Merge stackables.
@@ -2301,11 +2314,11 @@ const collect: Handler = (s, me, args, ctx) => {
   const token = /^@(\S+)\s+(.*)$/.exec(args.trim());
   const q = (token ? token[2]! : args).trim().toLowerCase();
   // Preserve the old 'collect wood' synonym alongside numbered pickup choices.
-  if (!token && q && !/^(all|none|[\d,\s]+)$/.test(q)) return take(s, me, args, ctx, "take");
+  if (!token && q && !/^(all|none|done|[\d,\s]+)$/.test(q)) return take(s, me, args, ctx, "take");
   const offer = me.player?.lootOffer;
   if (!token && (!offer || offer.area !== s.area.id)) return say("There's nothing waiting to be picked up.", me);
   if (!offer || offer.area !== s.area.id || token && token[1] !== offer.id) return say("Those pickup choices are no longer available. Search or loot again to see what's here.", me);
-  if (q === "none") {
+  if (q === "none" || q === "done") {
     delete me.player!.lootOffer; s.touch(me);
     return say(offer.taken ? "You leave the rest." : "You leave the remaining items where they are.", me);
   }
@@ -2327,7 +2340,7 @@ const collect: Handler = (s, me, args, ctx) => {
     out.to(me.id, `${source ? `From ${source.name}, you find and take:` : "You take:"}\n${stackLabels(taken).map(name => `- ${name}`).join("\n")}`);
     out.room(`${me.name} takes ${stackLabels(taken).join(", ")}${source ? ` from ${source.name}` : ""}.`, me.id);
   }
-  // Keep original numbering for any remaining items. Capacity failures can be retried after making room.
+  // Keep original numbering and deadlines; failed pickups can be retried with helpers.
   if (!offer.choices.some(c => offeredItem(s, me, c))) delete me.player!.lootOffer;
   s.touch(me);
   return out;
@@ -4842,7 +4855,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   // Shortcuts: 'hello -> say hello, :waves -> emote waves
   if (input.startsWith("'") || input.startsWith('"')) input = `say ${input.slice(1)}`;
   else if (input.startsWith(":")) input = `emote ${input.slice(1)}`;
-  const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|\d)[\s\S]*)?$/i.test(input)
+  if (me.player?.lootOffer && /^done[.!?]*$/i.test(input)) input = "collect none";
+  const pickupChoice = /^collect(?:\s+(?:@\S+|all|none|done|\d)[\s\S]*)?$/i.test(input)
     || !!me.player?.lootOffer && /^(?:take|get)\s+(?:all|none)$/i.test(input);
   // An action by the name it's offered under: "sit down and take names".
   const label = input.toLowerCase().replace(/[.!?]+$/, "");
@@ -4885,7 +4899,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (["wait", "wake", "stand", "z"].includes(verb) && !isAwake(me, ctx.now) && isAlive(me)) return say(downedHelp(s, me, ctx.now), me);
   if (["wait", "z", "help", "?", "commands", "who", "news", "faction", "factions", "standing"].includes(verb)) recordActivity(s, me, ctx.now, true);
   if (verb === "wait" || verb === "z") return say(varyLine(s, me, "wait", ["You wait a moment.", "You wait, watching what happens around you.", "You pause and listen.", "You let a little time pass.", "You stay where you are and take stock."]), me);
-  const dismissPickup = verb === "collect" && /^(?:@\S+\s+)?none$/i.test(args.trim());
+  const dismissPickup = verb === "collect" && /^(?:@\S+\s+)?(?:none|done)$/i.test(args.trim());
   if (!FREE_WHEN_DOWN.has(verb) && !dismissPickup) {
     const blocked = canAct(s, me, ctx.now);
     if (blocked) return say(blocked, me);

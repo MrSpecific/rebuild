@@ -28,7 +28,8 @@ import { t } from "../engine/markup";
 import { ownTrip, tripOf } from "../engine/trips";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
-import { receiveRadio } from "../engine/radio";
+import { radioCommand, receiveRadio } from "../engine/radio";
+import { friendOverview, friendRadioProbe, friendRadioReception, type FriendOverviewResult } from "../engine/friend-overview";
 import { heardFromAfar, seenFromAfar } from "../engine/affordances";
 import { hearNoise } from "../engine/noise";
 import { areaDistanceKm } from "../engine/environment";
@@ -476,6 +477,46 @@ export class AreaDO extends DurableObject<Env> {
       case "friend":
         this.answer(r.player, await world.friend(r.player.slice(2), r.args));
         break;
+      case "friend-message": {
+        let result: { ok: boolean; text: string };
+        try { result = await world.messageFriend(r.player.slice(2), r.name, r.message); }
+        catch { result = { ok: false, text: "Couldn't deliver your message. Your draft is kept; try again." }; }
+        for (const ws of this.sockets().get(r.player) ?? []) this.send(ws, { type: "friend-message", name: r.name, mode: "message", message: r.message, ...result });
+        this.answer(r.player, result.text);
+        break;
+      }
+      case "friend-contact": {
+        const p = s.get(r.player);
+        if (!p?.player?.online) break;
+        const probe = friendRadioProbe(s, p, gameNow(s.config), Date.now());
+        let result: FriendOverviewResult;
+        const sent = (ok: boolean, text: string) => {
+          for (const ws of this.sockets().get(r.player) ?? []) this.send(ws, { type: "friend-message", name: r.name, mode: "radio", message: r.message!, ok, text });
+        };
+        try { result = await world.inspectFriend(r.player.slice(2), r.name, "tx" in probe ? probe.tx : undefined); }
+        catch { result = { ok: false, error: "Couldn't reach their area. Try again in a moment." }; }
+        if (result.ok && result.view.online && "error" in probe) result.view.radio = { available: false, reason: probe.error };
+        for (const ws of this.sockets().get(r.player) ?? []) this.send(ws, { type: "friend-overview", name: r.name, result });
+        if (!result.ok) { this.answer(r.player, result.error); if (r.message !== undefined) sent(false, result.error); break; }
+        if (r.message !== undefined) {
+          if (!result.view.radio.available || !("tx" in probe)) { this.answer(r.player, result.view.radio.reason); sent(false, result.view.radio.reason); break; }
+          if (s.get(r.player) !== p || !p.player.online) break;
+          const current = friendRadioProbe(s, p, gameNow(s.config), Date.now());
+          if (JSON.stringify(current) !== JSON.stringify(probe)) { const text = "Your radio settings or condition changed. Check contact again."; this.answer(r.player, text); sent(false, text); break; }
+          // This is a normal, audible broadcast. Reuse its limits, battery cost, cooldown and reveal.
+          const out = radioCommand(s, p, `#${probe.item} say ${result.view.name}: ${r.message}`, gameNow(s.config), Date.now());
+          const ok = out.host.some(h => h.type === "radio");
+          // Charge and the local transmission are saved before distant delivery; don't invite a duplicate on relay failure.
+          sent(ok, ok ? "Transmitted on the shared radio channel." : out.messages[0]?.text ?? "Unable to transmit.");
+          await this.process(out, p.id);
+        } else {
+          const v = result.view;
+          this.answer(r.player, [v.name + (v.online ? " — online" : " — offline, saved overview"), v.appearance, v.condition,
+            `In hand: ${v.hands.join(", ") || "nothing"}.`, `Wearing: ${v.worn.join(", ") || "nothing"}.`,
+            `Carrying: ${v.carrying.join(", ") || "nothing else"}.`, `Radio: ${v.radio.reason}`].join("\n"));
+        }
+        break;
+      }
       case "visit": {
         const found = await world.findFriend(r.player.slice(2), r.to);
         if (!found.ok) { this.answer(r.player, found.stranger && r.miss ? r.miss : found.error); break; }
@@ -896,6 +937,16 @@ export class AreaDO extends DurableObject<Env> {
     if (root.player && root.attrs) root.attrs.skyRead = sky;
     out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
     await this.process(out);
+  }
+
+  /** Internal RPC, reached through the World's friendship/party authorization check. */
+  async inspectFriend(areaId: string, account: string, probe?: RadioTransmission): Promise<FriendOverviewResult> {
+    const s = await this.load(areaId), p = s.get(`p:${account}`);
+    if (!p?.player || p.loc.area !== s.area.id) return { ok: false, error: "They have moved. Refresh their overview." };
+    const now = gameNow(s.config), view = friendOverview(s, p, now);
+    const origin = probe && getArea(probe.origin);
+    if (probe && origin) view.radio = friendRadioReception(s, p, probe, origin, areaDistanceKm(origin, s.area, allAreas()), now);
+    return { ok: true, view };
   }
 
   /** Deliver a line to named players here (tells, mail notices, world news). */

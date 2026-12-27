@@ -9,6 +9,7 @@ import type { ActionView } from "../engine/actions";
 import type { ExitView, NpcTradeView } from "../engine/commands";
 import type { TradeView } from "../engine/trade";
 import type { FriendsView } from "../engine/friends";
+import type { FriendOverviewResult } from "../engine/friend-overview";
 import type { EmailConfig } from "./email";
 
 export interface Env extends EmailConfig {
@@ -71,6 +72,8 @@ export type ServerMsg =
   | { type: "map"; view: MapView }
   /** Their friends and party, whenever one of them comes, goes or moves. */
   | { type: "friends"; view: FriendsView }
+  | { type: "friend-overview"; name: string; result: FriendOverviewResult }
+  | { type: "friend-message"; name: string; mode: "message" | "radio"; message: string; ok: boolean; text: string }
   /** What they know of one place on it, when they ask ({ type: "place", id }). */
   | { type: "place"; card: PlaceCard }
   | { type: "hints"; commands: string[]; verbs: Record<string, string> }

@@ -1,3 +1,4 @@
+import { protectedPickup } from "./loot";
 /** Species behavior and bounded, persistent evidence. Wildlife never spawns from food or tracks. */
 import { roofed } from "./shelter";
 import { barrierOn, mayPass } from "./building";
@@ -155,7 +156,7 @@ function edible(item: Entity, species: Species): boolean {
       : species.diet !== "meat" && PLANTS.has(item.template ?? "") || species.diet !== "grazer" && MEAT.has(item.template ?? ""));
 }
 function meal(s: AreaState, animal: Entity, species: Species, now: number): { item: Entity; carcass: boolean } | undefined {
-  const food = [...s.here(), ...s.contents(animal.id)].find(i => edible(i, species));
+  const food = [...s.here(), ...s.contents(animal.id)].find(i => edible(i, species) && !protectedPickup(s, i, now));
   if (food) return { item: food, carcass: false };
   if (species.diet === "grazer" || species.diet === "fish") return;
   const corpse = s.here().find(i => i.attrs?.was && WILDLIFE[String(i.attrs.was)] && !i.fixed && i.decay

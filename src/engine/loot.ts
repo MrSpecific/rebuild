@@ -9,7 +9,12 @@ import { canSee } from "./stealth";
 import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
-export interface LootChoice { id: string; from?: string }
+export interface LootChoice {
+  id: string;
+  from?: string;
+  /** Game-clock deadline, scaled from real seconds. Internal only; not shown in LootView. */
+  npcGraceUntil?: number;
+}
 export interface LootOffer { id: string; area: string; title: string; choices: LootChoice[]; /** You've taken something from it: declining the rest is "done", not "none". */ taken?: boolean }
 export interface LootView {
   id: string;
@@ -19,6 +24,21 @@ export interface LootView {
   weight: number;
   capacity: number;
   items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; handling?: ItemHandling; /** Better or worse than what you have. */ vs?: Mark }[];
+}
+
+/** A short first look for players present here, without reserving items against other players. */
+export function protectedPickup(s: AreaState, item: Entity, now: number): boolean {
+  return s.here().some(p => p.player?.lootOffer?.area === s.area.id && p.player.lootOffer.choices.some(c =>
+    c.id === item.id && (c.npcGraceUntil ?? 0) > now &&
+    (c.from ? item.loc.in === c.from : item.loc.area === s.area.id)));
+}
+
+/** Once picked up, dropping the same instance should not restore its old grace period. */
+export function releasePickup(s: AreaState, id: string): void {
+  for (const p of s.here()) {
+    const choice = p.player?.lootOffer?.choices.find(c => c.id === id);
+    if (choice?.npcGraceUntil) { choice.npcGraceUntil = 0; s.touch(p); }
+  }
 }
 
 /** Check the original location as well as identity: a moved item is no longer offered. */
@@ -56,7 +76,8 @@ export function offerLoot(s: AreaState, me: Entity, items: Entity[], out: Out, t
   const previous = me.player.lootOffer;
   const choices = previous?.area === s.area.id ? previous.choices.filter(c => offeredItem(s, me, c)) : [];
   for (const item of items) {
-    const choice = { id: item.id, from: item.loc.in };
+    const choice: LootChoice = { id: item.id, from: item.loc.in,
+      npcGraceUntil: s.now + s.config.loot.pickupGraceSeconds * 1000 * s.config.time.scale };
     if (offeredItem(s, me, choice) && !choices.some(c => c.id === item.id)) choices.push(choice);
   }
   if (!choices.length) return;

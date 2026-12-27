@@ -30,6 +30,8 @@ export interface GameConfig {
   };
   loot: {
     levelCap: number;
+    /** Real seconds to consider a new pickup before autonomous NPCs may take it. */
+    pickupGraceSeconds: number;
     searchBonusPerLevel: number;
     maxSearchBonus: number;
     /** Absolute chances; the remaining probability is common. */
@@ -667,6 +669,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   loot: {
     levelCap: 20, searchBonusPerLevel: 0.25, maxSearchBonus: 5,
+    pickupGraceSeconds: 120,
     start: { fine: 0.10, superior: 0.02, exceptional: 0, superb: 0, legendary: 0 },
     end: { fine: 0.35, superior: 0.24, exceptional: 0.04, superb: 0.018, legendary: 0.002 },
     enemyChanceStart: 0.35, enemyChanceEnd: 0.65,

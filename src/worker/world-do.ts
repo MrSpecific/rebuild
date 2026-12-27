@@ -12,6 +12,7 @@ import { storyView, type StoryView } from "../engine/journal-view";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
 import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsNews } from "../engine/friends";
+import type { FriendOverviewResult } from "../engine/friend-overview";
 import type { Heading } from "../engine/bookmarks";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
 import { CHARACTERS } from "../engine/characters";
@@ -493,6 +494,43 @@ export class WorldDO extends DurableObject<Env> {
     const area = l.area ? getArea(l.area) : undefined;
     if (!l.online || !area) return { ok: false, error: `${l.display} isn't online.` };
     return { ok: true, name: l.display, area: area.id, place: area.name };
+  }
+
+  /** A remote inspection is available only to accepted friends and current party members. */
+  async messageFriend(account: string, name: string, message: string): Promise<{ ok: boolean; text: string }> {
+    account = this.accountKey(account);
+    const id = this.accountKey(name);
+    if (!this.knownBy(account).has(id)) return { ok: false, text: "You can message only accepted friends or members of your party from this menu." };
+    const loc = this.loc(id), body = message.trim();
+    if (!loc || !body || body.length > 360) return { ok: false, text: "Write a message of 1–360 characters." };
+    const from = this.displayName(account);
+    // Notes are durable even when the recipient reconnects during delivery.
+    if (!loc.online) return { ok: true, text: await this.sendMail(from, loc.display, `A note from ${from}`, body) };
+    const text = await this.tell(from, loc.display, body);
+    return { ok: true, text };
+  }
+
+  /** A remote inspection is available only to accepted friends and current party members. */
+  async inspectFriend(account: string, name: string, probe?: RadioTransmission): Promise<FriendOverviewResult> {
+    account = this.accountKey(account);
+    const id = this.accountKey(name);
+    const denied = (): FriendOverviewResult => ({ ok: false, error: "You can inspect only accepted friends or members of your party." });
+    if (!this.knownBy(account).has(id)) return denied();
+    const loc = this.loc(id);
+    if (!loc?.area) return { ok: false, error: "Their overview isn't available yet." };
+    // The probe comes from the sender's area, never from a client-supplied radio configuration.
+    if (probe && (probe.sender !== `p:${account}` || probe.origin !== this.loc(account)?.area)) return { ok: false, error: "Your location changed. Check radio contact again." };
+    const result = await areaStub(this.env, loc.area).inspectFriend(loc.area, id, probe);
+    // Relationships and whereabouts can change while the area's RPC is in flight.
+    if (!this.knownBy(account).has(id)) return denied();
+    const current = this.loc(id);
+    if (current?.area !== loc.area || current.online !== loc.online) return { ok: false, error: "They just moved or disconnected. Refresh their overview." };
+    if (result.ok) {
+      result.view.name = current.display;
+      result.view.online = !!current.online;
+      if (!current.online) result.view.radio = { available: false, reason: "Offline — leave a message instead." };
+    }
+    return result;
   }
 
   // ---------- Parties ----------
