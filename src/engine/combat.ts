@@ -285,7 +285,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const quiet = shotFired && silenced(item);
   if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
   if (shotFired && traits.loud && !opts.afar) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
-  if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now);
+  if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now, attacker);
 
   const assisters = assistersOf(state, target, attacker, now);
   const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);

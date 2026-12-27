@@ -21,7 +21,7 @@ import { can, findWith, isCapability } from "./capabilities";
 import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
-  COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock,
+  COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
   repeatApplicable, sellable, traderHere, visible,
 } from "./commands";
 import { comparer } from "./compare";
@@ -257,9 +257,11 @@ const upTo = (v: View, x: Exit, extra: number): boolean => {
   const fare = x.fare && !(x.fare.waivedBy && hasFlag(v.me, x.fare.waivedBy)) ? x.fare : undefined, money = fare && currencyOfTemplate(fare.template);
   if (fare && (money ? "error" in choosePayment(v.s, v.me, fare.qty * money.rate, v.now) : v.s.countOf(v.me.id, fare.template) < fare.qty)) return false;
   if (rideOf(v.s, v.me)) return true;
-  if (travelBlock(v.s, v.me)) return false;
+  if (travelBlock(v.s, v.me, !!x.overland && !extra)) return false;
+  // Ordinary overland journeys can include recovery stops, once clear of a fight.
+  if (!extra) return !x.overland || !v.fighting || (v.me.needs?.energy ?? 100) >= wayEnergy(v.s, v.me, x) + v.s.config.energy.minToMove;
   const needs = extra + (extra ? stepEnergy(v.s, v.me, x) : 0) + roadHours(v.s, v.me, x) * v.s.config.overland.energyPerHour;
-  return !(extra || x.overland) || (v.me.needs?.energy ?? 100) >= needs + v.s.config.energy.minToMove;
+  return (v.me.needs?.energy ?? 100) >= needs + v.s.config.energy.minToMove;
 };
 const exits = (v: View, extra = 0): PickOption[] => knownExits(v.s, v.me)
   .filter((x) => upTo(v, x, extra) && exitOpen(v.s, x, v.me) && !floodShut(v.s, x) && (x.needsPeople ?? 1) <= v.s.groupmatesHere(v.me).length + 1

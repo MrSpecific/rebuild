@@ -691,6 +691,8 @@ export interface PlayerProps {
   /** Vitals when they logged out, to say on return what the break did for them. */
   away?: { at: number; hp: number; energy: number };
   lootOffer?: import("./loot").LootOffer;
+  /** Internal identity for this uninterrupted stay; ground items may reference it. */
+  pickupVisit?: string;
   online: boolean;
   /** Opt-in PvP. Players can only attack and be attacked by others who opted in. */
   pvp: boolean;
@@ -884,7 +886,7 @@ export type HostRequest =
   | { type: "friend-contact"; player: EntityId; name: string; message?: string }
   | { type: "friend-message"; player: EntityId; name: string; message: string }
   /** Set out for a friend or party member, if they are one and they're online. `miss` is said when they aren't one. */
-  | { type: "visit"; player: EntityId; to: string; miss?: string; /** See Ctx.trips. */ trips?: "start" }
+  | { type: "visit"; player: EntityId; to: string; miss?: string; /** See Ctx.trips. */ trips?: "start"; completedTrip?: import("./trips").Trip }
   /** A free-form action the rules don't cover: handed to the game master (later an LLM). */
   | { type: "gm"; player: string; text: string; /** Said instead when the game master isn't available. */ fallback?: string; /** Something they're trying to do, rather than something they said to someone. */ attempt?: boolean; /** A world moment: silent if the game master can't answer. */ beat?: boolean }
   /** Admin: the game master's monthly spend, from the World object. */

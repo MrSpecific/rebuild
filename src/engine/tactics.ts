@@ -16,6 +16,7 @@
  * A light weapon in the off hand gives an extra, weaker strike.
  */
 import { inBattle } from "./battles";
+import { protectedPickup, respectedBy, respectPlayerItem } from "./loot";
 import { atHand, gearHolding, shieldOf } from "./carry";
 import { firearmBalance } from "./ballistics";
 import { MINUTE } from "./config";
@@ -178,10 +179,13 @@ export function reloadGun(s: AreaState, holder: Entity, item: Entity, w: Weapon)
 }
 
 /** A spent arrow (or steel ball) lands here, often reusable. */
-export function dropSpent(s: AreaState, ammo: string, now: number): void {
-  const pile = s.here().find((e) => e.kind === "item" && e.template === ammo && e.item?.qty !== undefined && !e.attrs?.structure);
-  if (pile?.item) { pile.item.qty = (pile.item.qty ?? 1) + 1; s.touch(pile); return; }
-  s.spawn(ammo, { area: s.area.id }, now);
+export function dropSpent(s: AreaState, ammo: string, now: number, shooter?: Entity): void {
+  const owner = shooter?.player && !shooter.attrs?.afar && shooter.loc.area === s.area.id ? shooter : undefined;
+  const pile = s.here().find((e) => e.kind === "item" && e.template === ammo && e.item?.qty !== undefined && !e.attrs?.structure
+    && (owner ? respectedBy(s, e) === owner.id : !protectedPickup(s, e, now)));
+  const item = pile ?? s.spawn(ammo, { area: s.area.id }, now);
+  if (pile?.item) { pile.item.qty = (pile.item.qty ?? 1) + 1; s.touch(pile); }
+  if (owner) respectPlayerItem(s, owner, item);
 }
 
 /** A gunshot: animals bolt, sleepers wake, and anyone spoiling for a fight turns toward the shooter. */

@@ -358,7 +358,7 @@ export const VALLEY_CHARACTERS: Record<string, CharacterDef> = Object.fromEntrie
       secrets: [{ text: "\"There's a cellar under the cellar. Five hundred bottles from before. I'll open them the day there's peace. Not a day before.\"", trust: 4 }], ties: [{ who: "the abbey cellarer", how: "trades wine for bread" }] },
     hello: ["\"Welcome. Taste this.\"", "The winemaker looks up from a vine. \"Bonjour.\""], warm: "\"Ah, my friend. Sit, there's a glass.\"", cold: "\"We're closed.\"",
     pastAsk: "How did you come to the valley?", past: "\"For the pinot, of course. The soil here is red like Burgundy. I fell in love with dirt.\"", secretAsk: "What's in the cellar?", secretTrust: 4,
-    chat: [["What's the valley like now?", "\"Quieter. Hungrier. Kinder, sometimes. Salem argues, Eugene argues louder, and the abbey feeds everyone.\""]],
+    chat: [["Where would you stop on the road to McMinnville?", "\"Dundee Billick Park first, down below the vines. Then Dayton's Courthouse Square if you take the local roads. I like a bench where nobody asks me whether this year's wine will be ready sooner. It will not.\""]],
     quests: [["or_valley_news", lines("Can I help?", "\"Perhaps.\"", "\"Mount Angel and Salem.\"", "The winemaker sets down the glass.", "Both are still buying.")]],
     topics: [{ keywords: ["wine", "pinot", "vineyard"], says: ["\"Pinot is fussy. It likes this valley because the valley is fussy too.\""] }] }),
   person({ id: "or_goose_curator", name: "the curator", templates: ["or_goose_curator"], voice: "Gentle, precise, full of numbers.",

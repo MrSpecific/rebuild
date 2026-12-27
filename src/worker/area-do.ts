@@ -560,7 +560,7 @@ export class AreaDO extends DurableObject<Env> {
         this.setFlags(await world.flags(s.area.id)); // whose base they may be in
         const p = s.get(r.player);
         if (!p?.player?.online) break;
-        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now(), trips: r.trips ?? "end" }), p.id);
+        await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now(), trips: r.trips ?? "end", completedTrip: r.completedTrip }), p.id);
         break;
       }
       case "plot":
@@ -891,7 +891,7 @@ export class AreaDO extends DurableObject<Env> {
     if (trip) {
       const timer = setTimeout(() => {
         this.underWay.delete(id);
-        this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).catch((err) => console.error("trip failed", err));
+        this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).then(() => this.watchTrip(id)).catch((err) => console.error("trip failed", err));
       }, Math.max(0, trip.until - Date.now()));
       this.underWay.set(id, { until: trip.until, timer, with: along });
     }

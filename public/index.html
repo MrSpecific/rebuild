@@ -1262,7 +1262,9 @@
     bar.className = coolWhy === "stunned" ? "stunned" : named ? coolWhy : "";
     const share = Math.min(1, left / coolTotal);
     bar.style.width = `${(travelling ? 1 - share : share) * 100}%`;
-    text.textContent = `${coolWhy === "stunned" ? "dazed" : named ? coolWhy : "recovering"} ${(left / 1000).toFixed(1)}s`;
+    const seconds = Math.ceil(left / 1000);
+    const remaining = left >= 60_000 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${(left / 1000).toFixed(1)}s`;
+    text.textContent = `${coolWhy === "stunned" ? "dazed" : named ? coolWhy : "recovering"} ${remaining}`;
     coolRaf = requestAnimationFrame(drawCool);
   }
 

@@ -1,4 +1,5 @@
 import { preserve, preservationNote } from "./preservation";
+import { respectPlayerItem } from "./loot";
 /**
  * What the things in useful-gear.ts do. Called before ordinary scenery and commands, and only
  * claims a line when the thing it names is really in your pack (or standing here). Nothing in
@@ -422,6 +423,7 @@ function stove(t: Try): Out | undefined {
   }
   Object.assign(a, { fire: true, burnsAt: t.now });
   st.loc = { area: t.s.area.id };
+  respectPlayerItem(t.s, t.me, st);
   st.name = "a lit camp stove";
   t.s.touch(st);
   out.to(t.me.id, "You set the stove down, and it catches with a soft blue whump.").room(`${t.me.name} lights a camp stove.`, t.me.id);

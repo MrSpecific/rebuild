@@ -3,7 +3,7 @@
 // The rules are checked when a player sets off and again when they get there, and nothing is paid
 // or moved until then: stopping on the way costs nothing. The host (area-do.ts) holds the timer and
 // calls finishTrip in engine.ts when it's up. Anything that runs commands without `ctx.trips`
-// (tests, NPCs, the game master) still moves at once.
+// (tests, NPCs, the game master) still moves at once unless recovery stops are needed.
 
 import type { GameConfig } from "./config";
 import type { AreaState } from "./state";

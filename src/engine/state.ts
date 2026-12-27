@@ -467,6 +467,7 @@ export class AreaState {
   /** Snapshot entities that left the area (for transfer to another Durable Object). */
   extract(id: EntityId): Entity[] {
     const t = this.tree(id).map((e) => structuredClone(e));
+    if (t[0]?.player) delete t[0].player.pickupVisit;
     this.remove(id);
     return t;
   }
@@ -475,6 +476,7 @@ export class AreaState {
   receive(bundle: Entity[]): Entity | undefined {
     const [root, ...rest] = bundle;
     if (!root) return undefined;
+    if (root.player) delete root.player.pickupVisit;
     if (root.player && root.loc.area && root.loc.area !== this.area.id) (root.attrs ??= {}).cameFrom = root.loc.area;
     root.loc = { area: this.area.id };
     this.add(root);

@@ -73,6 +73,21 @@ export const KNOWN_AS: Record<string, string[]> = {
   i_rest_stop: ["Mile 40"],
   drowned_mall: ["Drowned Mall"],
   cv_square: ["Cedar Vale"],
+  wa_hyak: ["Hyak"],
+  wa_lake_easton: ["Lake Easton"],
+  wa_keechelus_shore: ["Keechelus Lake"],
+  wa_wellington: ["Wellington", "Iron Goat Trail"],
+  wa_skykomish_depot: ["Skykomish Depot"],
+  wa_thorp_mill: ["Thorp Mill"],
+  wa_umtanum: ["Umtanum"],
+  wa_leavenworth_waterfront: ["Leavenworth's Waterfront Park"],
+  or_dayton_square: ["Dayton's Courthouse Square"],
+  or_lafayette_locks: ["Lafayette Locks"],
+  or_erratic_rock: ["Erratic Rock"],
+  or_maud_williamson: ["Maud Williamson"],
+  bc_craigdarroch: ["Craigdarroch Castle"],
+  bc_fisgard: ["Fisgard"],
+  bc_goldstream: ["Goldstream Park"],
 };
 
 /** Every place there is, with everything it's called. */

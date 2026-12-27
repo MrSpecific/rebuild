@@ -5,6 +5,7 @@ import { lootView, offerLoot, protectedPickup } from "../src/engine/loot";
 import { ensureMind, setGoal, think } from "../src/engine/minds";
 import { scripted } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
+import { dropSpent } from "../src/engine/tactics";
 import { wildlifeTurn } from "../src/engine/wildlife";
 import type { Entity } from "../src/engine/types";
 import "../src/world/world";
@@ -80,19 +81,22 @@ describe("time to consider discovered loot", () => {
     expect(item.loc.in).toBe(scavenger.id);
   });
 
-  it("keeps unchosen items protected after partial pickup, but a dropped selection is available", () => {
+  it("keeps dropped selections protected independently of the remaining search choices", () => {
     const { s, me, ground, offer, run, npc } = setup(); const scavenger = npc();
     const first = ground(), remaining = ground("rope"); offer([first, remaining]);
     run("collect 1"); run(`drop #${first.id}`);
-    expect(protectedPickup(s, first, NOW)).toBe(false);
+    expect(protectedPickup(s, first, NOW)).toBe(true);
     expect(protectedPickup(s, remaining, NOW)).toBe(true);
     think(s, scavenger, NOW, NOW);
-    expect(first.loc.in).toBe(scavenger.id);
+    expect(first.loc.area).toBe(s.area.id);
     expect(remaining.loc.area).toBe(s.area.id);
     expect(lootView(s, me)!.taken).toBe(true);
     run("done");
     think(s, scavenger, NOW + 1, NOW + 1);
     expect(remaining.loc.in).toBe(scavenger.id);
+    expect(protectedPickup(s, first, NOW)).toBe(true);
+    s.extract(me.id);
+    expect(protectedPickup(s, first, NOW)).toBe(false);
   });
 
   it("keeps another player's active grace when one player dismisses shared choices", () => {
@@ -111,6 +115,8 @@ describe("time to consider discovered loot", () => {
     const other = newPlayer(s, "Bo", NOW); login(s, other.id, NOW);
     const item = ground(), remaining = ground("rope"); offer([item, remaining]);
     run(`take #${item.id}`, other); run(`drop #${item.id}`, other);
+    expect(protectedPickup(s, item, NOW)).toBe(true);
+    s.extract(other.id);
     expect(protectedPickup(s, item, NOW)).toBe(false);
     expect(protectedPickup(s, remaining, NOW)).toBe(true);
   });
@@ -161,6 +167,111 @@ describe("time to consider discovered loot", () => {
     wildlifeTurn(s, animal, NOW, 9000);
     expect(s.get(fish.id)).toBe(fish);
     run("collect none");
+    wildlifeTurn(s, animal, NOW, 17000);
+    wildlifeTurn(s, animal, NOW, 25000);
+    expect(s.get(fish.id)).toBeUndefined();
+  });
+});
+
+describe("respecting items players set down or use", () => {
+  it("leaves dropped gear alone indefinitely until its owner leaves", () => {
+    const { s, me, run, npc, grace } = setup();
+    const item = s.give(me, "knife", NOW), scavenger = npc();
+    run(`drop #${item.id}`);
+    think(s, scavenger, NOW + grace * 100, NOW + grace * 100);
+    expect(item.loc.area).toBe(s.area.id);
+    s.extract(me.id);
+    think(s, scavenger, NOW + grace * 100 + 1, NOW + grace * 100 + 1);
+    expect(item.loc.in).toBe(scavenger.id);
+  });
+
+  it("does not revive abandoned items when their owner returns, even before NPCs act", () => {
+    const { s, me, run } = setup();
+    const old = s.give(me, "knife", NOW);
+    run(`drop #${old.id}`);
+    const returned = s.receive(s.extract(me.id))!;
+    const fresh = s.give(returned, "rope", NOW);
+    run(`drop #${fresh.id}`, returned);
+    expect(protectedPickup(s, old, NOW)).toBe(false);
+    expect(protectedPickup(s, fresh, NOW)).toBe(true);
+  });
+
+  it("preserves a stay through save/reload and disconnects", () => {
+    const { s, me, run } = setup();
+    const item = s.give(me, "knife", NOW);
+    run(`drop #${item.id}`);
+    me.player!.online = false;
+    const loaded = new AreaState(s.area, s.config);
+    for (const e of s.entities.values()) loaded.add(JSON.parse(JSON.stringify(e)));
+    expect(protectedPickup(loaded, loaded.get(item.id)!, NOW + 24 * HOUR)).toBe(true);
+    loaded.extract(me.id);
+    expect(protectedPickup(loaded, loaded.get(item.id)!, NOW)).toBe(false);
+  });
+
+  it("lets another player take placed gear and respects its new owner if dropped again", () => {
+    const { s, me, run } = setup();
+    const other = newPlayer(s, "Bo", NOW); login(s, other.id, NOW);
+    const item = s.give(me, "knife", NOW);
+    run(`drop #${item.id}`);
+    run(`take #${item.id}`, other);
+    expect(item.loc.in).toBe(other.id);
+    expect(protectedPickup(s, item, NOW)).toBe(false);
+    run(`drop #${item.id}`, other);
+    s.extract(me.id);
+    expect(protectedPickup(s, item, NOW)).toBe(true);
+    s.extract(other.id);
+    expect(protectedPickup(s, item, NOW)).toBe(false);
+  });
+
+  it.each(["", " south"])("protects locally thrown items, including a bounced throw: %s", suffix => {
+    const { s, me, run } = setup();
+    const item = s.give(me, "knife", NOW);
+    run(`throw #${item.id}${suffix}`);
+    expect(item.loc.area).toBe(s.area.id);
+    expect(protectedPickup(s, item, NOW)).toBe(true);
+    s.extract(me.id);
+    expect(protectedPickup(s, item, NOW)).toBe(false);
+  });
+
+  it("keeps each player's spent arrows separate from ambient and other players' piles", () => {
+    const { s, me, ground } = setup();
+    const other = newPlayer(s, "Bo", NOW); login(s, other.id, NOW);
+    const ambient = ground("pdx_arrow"), original = ambient.item!.qty;
+    dropSpent(s, "pdx_arrow", NOW, me);
+    dropSpent(s, "pdx_arrow", NOW, me);
+    dropSpent(s, "pdx_arrow", NOW, other);
+    const piles = s.here().filter(e => e.template === "pdx_arrow" && e.id !== ambient.id);
+    expect(piles).toHaveLength(2);
+    expect(piles.map(e => e.item!.qty)).toEqual([2, 1]);
+    expect(ambient.item!.qty).toBe(original);
+    expect(piles.every(e => protectedPickup(s, e, NOW))).toBe(true);
+    s.extract(me.id);
+    expect(protectedPickup(s, piles[0]!, NOW)).toBe(false);
+    expect(protectedPickup(s, piles[1]!, NOW)).toBe(true);
+    dropSpent(s, "pdx_arrow", NOW);
+    expect(piles[1]!.item!.qty).toBe(1);
+    expect(ambient.item!.qty).toBe((original ?? 1) + 1);
+  });
+
+  it("does not reserve arrows shot from another location", () => {
+    const { s, me } = setup();
+    const remoteShooter = structuredClone(me);
+    remoteShooter.attrs = { ...remoteShooter.attrs, afar: true };
+    dropSpent(s, "pdx_arrow", NOW, remoteShooter);
+    const arrow = s.here().find(e => e.template === "pdx_arrow")!;
+    expect(protectedPickup(s, arrow, NOW)).toBe(false);
+  });
+
+  it("animals respect dropped food until the player leaves", () => {
+    const { s, me, run } = setup();
+    const animal = s.spawn("heron", { area: s.area.id }, NOW);
+    ensureMind(s, animal, NOW).hunger = 70;
+    const fish = s.give(me, "fish", NOW);
+    run(`drop #${fish.id}`);
+    wildlifeTurn(s, animal, NOW, 1000);
+    wildlifeTurn(s, animal, NOW, 9000);
+    expect(s.get(fish.id)).toBe(fish);
+    s.extract(me.id);
     wildlifeTurn(s, animal, NOW, 17000);
     wildlifeTurn(s, animal, NOW, 25000);
     expect(s.get(fish.id)).toBeUndefined();

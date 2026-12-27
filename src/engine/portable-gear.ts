@@ -1,4 +1,5 @@
 import { recoveryLeft } from "./switching";
+import { respectPlayerItem } from "./loot";
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import { fireHere, toolsFor, wear } from "./interact";
@@ -79,6 +80,7 @@ export function setFieldTrap(s: AreaState, me: Entity, query: string, now: numbe
   if ((me.needs?.energy ?? 100) < 5) return out.to(me.id, "You're too tired to set a trap. Rest first.");
   s.unequipIfNeeded(me.id, item.id);
   item.loc = { area: s.area.id };
+  respectPlayerItem(s, me, item);
   item.fixed = true;
   item.trap = { ...item.trap!, owner: me.id, armed: true };
   if (me.needs) me.needs.energy = (me.needs.energy ?? 100) - 5;
@@ -96,6 +98,7 @@ export function disarmFieldTrap(s: AreaState, me: Entity, query: string): Out {
   if (item.trap!.owner !== me.id) return out.to(me.id, "Only the person who set that trap can disarm it.");
   item.trap = { kind: item.trap!.kind };
   item.fixed = false;
+  respectPlayerItem(s, me, item);
   s.touch(item);
   return out.to(me.id, `You disarm ${item.name}. It is on the ground, ready to take.`);
 }

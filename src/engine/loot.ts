@@ -26,8 +26,27 @@ export interface LootView {
   items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; handling?: ItemHandling; /** Better or worse than what you have. */ vs?: Mark }[];
 }
 
-/** A short first look for players present here, without reserving items against other players. */
+interface PlacedItemClaim { player: string; area: string; visit: string }
+
+/** Respect gear a player deliberately leaves here for this stay, independently of search choices. */
+export function respectPlayerItem(s: AreaState, player: Entity, item: Entity): void {
+  if (!player.player || player.attrs?.afar || player.loc.area !== s.area.id || item.loc.area !== s.area.id) return;
+  player.player.pickupVisit ??= newId("stay");
+  (item.attrs ??= {}).placedBy = { player: player.id, area: s.area.id, visit: player.player.pickupVisit } satisfies PlacedItemClaim;
+  s.touch(player); s.touch(item);
+}
+
+/** An absent player, a moved item, or a later visit cannot revive an old claim. */
+export function respectedBy(s: AreaState, item: Entity): string | undefined {
+  const claim = item.attrs?.placedBy as PlacedItemClaim | undefined;
+  if (!claim || claim.area !== s.area.id || item.loc.area !== s.area.id) return;
+  const player = s.get(claim.player);
+  return player?.player && player.loc.area === s.area.id && player.player.pickupVisit === claim.visit ? player.id : undefined;
+}
+
+/** NPCs respect placed gear for the owner's stay and discoveries for their brief grace period. */
 export function protectedPickup(s: AreaState, item: Entity, now: number): boolean {
+  if (respectedBy(s, item)) return true;
   return s.here().some(p => p.player?.lootOffer?.area === s.area.id && p.player.lootOffer.choices.some(c =>
     c.id === item.id && (c.npcGraceUntil ?? 0) > now &&
     (c.from ? item.loc.in === c.from : item.loc.area === s.area.id)));
@@ -35,6 +54,8 @@ export function protectedPickup(s: AreaState, item: Entity, now: number): boolea
 
 /** Once picked up, dropping the same instance should not restore its old grace period. */
 export function releasePickup(s: AreaState, id: string): void {
+  const item = s.get(id);
+  if (item?.attrs?.placedBy) { delete item.attrs.placedBy; s.touch(item); }
   for (const p of s.here()) {
     const choice = p.player?.lootOffer?.choices.find(c => c.id === id);
     if (choice?.npcGraceUntil) { choice.npcGraceUntil = 0; s.touch(p); }

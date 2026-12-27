@@ -376,7 +376,7 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
     if (n.thirst >= 100) chips.push({ id: "parched", name: "parched", kind: "debuff", note: "Parched: no healing, and fighting is harder. Drink something." });
     else if (n.thirst >= warn) chips.push({ id: "thirsty", name: "thirsty", kind: "debuff", note: "Thirsty: fighting is harder. Drink something." });
     const en = n.energy ?? 100;
-    if (en < state.config.energy.minToMove) chips.push({ id: "exhausted", name: "exhausted", kind: "debuff", note: "Too tired to travel far. 'rest' or 'sleep'." });
+    if (en < state.config.energy.minToMove) chips.push({ id: "exhausted", name: "exhausted", kind: "debuff", note: "Too tired for ordinary steps. 'rest' or 'sleep'; long journeys can use recovery stops." });
     else if (en < state.config.energy.warnAt) chips.push({ id: "tired", name: "tired", kind: "debuff", note: "Tired: fighting is harder. 'rest' or 'sleep'." });
   }
   const burden = burdenOf(state, e);

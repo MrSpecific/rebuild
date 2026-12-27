@@ -82,7 +82,7 @@ describe("moving around", () => {
     expect(land.countOf(b.id, "scrap")).toBe(3);
   });
 
-  it("locked ways need the right tool; overland roads need energy", () => {
+  it("locked ways need the right tool; low-energy overland roads need recovery stops", () => {
     const s = area("rail_yard");
     const a = player(s);
     for (const i of s.contents(a.id)) s.remove(i.id);
@@ -94,7 +94,9 @@ describe("moving around", () => {
     const ramp = area("i_onramp");
     const b = player(ramp, "Ben");
     b.needs!.energy = 10;
-    expect(text(run(ramp, b, "north"))).toContain("That's a long way");
+    const slow = run(ramp, b, "north");
+    expect(text(slow)).toContain("recovery stops");
+    expect(slow.transfers).toEqual([]);
     b.needs!.energy = 100;
     const o = run(ramp, b, "north");
     expect(o.transfers[0]?.to).toBe("i_rest_stop");
