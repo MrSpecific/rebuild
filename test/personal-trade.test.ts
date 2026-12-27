@@ -22,6 +22,8 @@ function setup() {
   npc.name = "Fen"; npc.keywords = ["fen"];
   npc.attrs = { ...npc.attrs, personalTrade: true, accepts: { usd: 1 }, interests: ["tools"] };
   for (const p of [me, npc]) { for (const item of s.contents(p.id)) s.remove(item.id); p.equipment = {}; }
+  npc.equipment = { weapon: s.give(npc, "pipe", NOW).id };
+  s.give(npc, "knife", NOW); // Their utility knife stays with them; additional knives can be spare.
   const run = (command: string, actor = me, now = NOW) => plain(handle(s, actor.id, command, { now, realNow: now }).messages.map(m => m.text).join("\n"));
   const view = () => tradeView(s, me, s.now, s.now) as NpcTradeView;
   const open = () => run(`trade #${npc.id}`);
@@ -92,13 +94,13 @@ describe("real belongings and money", () => {
   it("offers only spare gear and keeps ammunition and provisions in reserve", () => {
     const { s, npc, open, view } = setup();
     const bow = s.give(npc, "pdx_compound_bow", NOW); npc.equipment = { weapon: bow.id };
-    const arrows = s.give(npc, "pdx_arrow", NOW, 20);
-    const meal = s.give(npc, "canned_food", NOW), second = s.give(npc, "canned_food", NOW);
+    const arrows = s.give(npc, "pdx_arrow", NOW, 40);
+    s.give(npc, "canned_food", NOW, 4);
     const bag = s.give(npc, "backpack", NOW); s.spawn("rope", { in: bag.id }, NOW);
     open();
     expect(view().stock.some(i => i.id === bow.id || i.id === bag.id)).toBe(false);
-    expect(view().stock.find(i => i.id === arrows.id)!.left).toBe(8);
-    expect(personalStock(s, npc).filter(x => [meal.id, second.id].includes(x.item.id)).reduce((n, x) => n + x.quantity, 0)).toBe(1);
+    expect(view().stock.find(i => i.id === arrows.id)!.left).toBe(10);
+    expect(personalStock(s, npc).filter(x => x.item.template === "canned_food").reduce((n, x) => n + x.quantity, 0)).toBe(1);
   });
 
   it("splits stack quantity without losing instance data or generating extra units", () => {

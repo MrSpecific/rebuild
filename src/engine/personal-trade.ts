@@ -7,6 +7,7 @@ import { priceFor } from "./economy";
 import { itemHandling } from "./item-handling";
 import { isCargo } from "./runs";
 import { opinionOf } from "./relationships";
+import { qualityRank } from "./quality";
 import { wareIcon, wareKind, WARE_KINDS } from "./listing";
 import { copyNote, packOrder, stackKey } from "./stacks";
 import { AreaState, newId, Out } from "./state";
@@ -46,14 +47,16 @@ const addNeeds = (have: Map<string, number>, wants: Need[], quantity: number) =>
 };
 
 /** Close friends may share discretionary extras, but never essentials or explicit keepsakes. */
-export function personalStock(s: AreaState, npc: Entity, player?: Entity, now = s.now): { item: Entity; quantity: number }[] {
+function personalSurplus(s: AreaState, npc: Entity, player?: Entity, now = s.now): { item: Entity; quantity: number }[] {
   const close = !!player && opinionOf(npc, player, now) >= 40;
   const keeps = new Set((npc.attrs?.keepItems as string[] | undefined) ?? []);
-  const held = s.held(npc.id), eligible = new Set(goods(s, npc).map(i => i.id)), reserved = new Map<string, number>();
+  const held = s.held(npc.id), eligible = new Set(held.filter(i => i.item && !i.fixed && !isCargo(i) && !s.contents(i.id).length).map(i => i.id)), reserved = new Map<string, number>();
   const keep = (i: Entity) => !eligible.has(i.id) || equipped(npc, i) || !!(i.attrs?.notForSale || i.attrs?.keepsake || i.radio?.on || i.lamp?.on)
     || keeps.has(i.id) || !!i.template && keeps.has(i.template);
   for (const item of held.filter(keep)) addNeeds(reserved, needs(s, npc, item), count(item));
-  return packOrder(held.filter(i => !keep(i))).flatMap(item => {
+  const spareCandidates = packOrder(held.filter(i => !keep(i))).sort((a, b) => qualityRank(b) - qualityRank(a)
+    || Number(a.attrs?.worn ?? 0) - Number(b.attrs?.worn ?? 0));
+  return spareCandidates.flatMap(item => {
     const wants = needs(s, npc, item);
     const reserve = Math.min(count(item), Math.max(0, ...wants.map(need =>
       (close && need.discretionary ? Math.ceil(need.limit / 2) : need.limit) - (reserved.get(need.key) ?? 0))));
@@ -61,6 +64,15 @@ export function personalStock(s: AreaState, npc: Entity, player?: Entity, now = 
     const quantity = count(item) - reserve;
     return quantity ? [{ item, quantity }] : [];
   });
+}
+
+export function personalStock(s: AreaState, npc: Entity, player?: Entity, now = s.now) {
+  return personalSurplus(s, npc, player, now).filter(x => !currencyOfTemplate(x.item.template));
+}
+
+/** Ammunition and scrap used as money can also be supplies they need to keep. */
+export function personalFunds(s: AreaState, npc: Entity, player: Entity, id: string, now: number): number {
+  return personalSurplus(s, npc, player, now).filter(x => x.item.template === CURRENCIES[id]?.template).reduce((n, x) => n + x.quantity, 0);
 }
 
 function buyingRoom(s: AreaState, npc: Entity, item: Entity, cart: NpcCart): number {
@@ -78,7 +90,7 @@ function totals(s: AreaState, me: Entity, cart: NpcCart) {
 
 export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: NpcCart, now: number): NpcTradeView {
   const against = comparer(s, me), total = totals(s, me, cart), ok = accepted(s, npc);
-  const funds = ok.reduce((n, [id]) => n + balance(s, npc, id) * worthHere(s, id, now, npc), 0);
+  const funds = ok.reduce((n, [id]) => n + personalFunds(s, npc, me, id, now) * worthHere(s, id, now, npc), 0);
   const stock = personalStock(s, npc, me, now).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
     handling: itemHandling(i), price: priceText(s, price(s, me, i, "buy"), now, npc), left: quantity, inCart: cart.buy[i.id] ?? 0, vs: markOf(against(i)) }));
   const yours = packOrder(goods(s, me)).filter(i => needs(s, npc, i).length > 0).map(i => {
@@ -92,7 +104,8 @@ export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: N
     money: ok.map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
       buy: fmt(id, amountFor(s, total.buy, id, now, "pay", npc)), sell: fmt(id, amountFor(s, total.sell, id, now, "get", npc)) })),
     buyCount: Object.values(cart.buy).reduce((n, q) => n + q, 0), sellCount: cart.sell.length, stock, yours,
-    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), wallet: walletShort(s, me), purse: walletShort(s, npc),
+    kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), wallet: walletShort(s, me),
+    purse: ok.map(([id]) => ({ id, amount: personalFunds(s, npc, me, id, now) })).filter(x => x.amount > 0).map(x => fmt(x.id, x.amount)).join(", ") || "no money to spare",
     takes: ok.map(([id]) => CURRENCIES[id]!.plural).join(", "), wants: "useful supplies and a few personal interests",
     total: !total.buy && !total.sell ? "Nothing chosen yet." : `You pay ${priceText(s, total.buy, now, npc)}; you receive ${priceText(s, total.sell, now, npc, "get")}.` };
 }
@@ -110,9 +123,10 @@ function move(s: AreaState, from: Entity, to: Entity, item: Entity, qty: number,
   }
 }
 
-function moveMoney(s: AreaState, from: Entity, to: Entity, id: string, qty: number, now: number): void {
-  for (const item of s.held(from.id).filter(i => i.template === CURRENCIES[id]!.template)) {
-    const n = Math.min(qty, count(item));
+function moveMoney(s: AreaState, from: Entity, to: Entity, id: string, qty: number, now: number, available?: { item: Entity; quantity: number }[]): void {
+  const coins = available ?? s.held(from.id).map(item => ({ item, quantity: count(item) }));
+  for (const { item, quantity } of coins.filter(x => x.item.template === CURRENCIES[id]!.template)) {
+    const n = Math.min(qty, quantity);
     if (n) move(s, from, to, item, n, now);
     qty -= n;
     if (!qty) break;
@@ -166,7 +180,7 @@ export function personalTradeCommand(s: AreaState, me: Entity, npc: Entity, cart
   }
   if (!["confirm", "accept", "ok", "deal"].includes(sub)) {
     const view = personalTradeView(s, me, npc, cart, now);
-    return say(`${npc.name} is willing to compare supplies. ${view.stock.length ? `Can spare: ${view.stock.map(i => `${i.name} (${i.left}) — ${i.price}`).join(", ")}.` : "Has nothing spare to sell right now."} Carries ${view.purse}. Only useful purchases appear under Sell.`);
+    return say(`${npc.name} is willing to compare supplies. ${view.stock.length ? `Can spare: ${view.stock.map(i => `${i.name} (${i.left}) — ${i.price}`).join(", ")}.` : "Has nothing spare to sell right now."} Has ${view.purse} to trade with. Only useful purchases appear under Sell.`);
   }
   // Recheck the whole deal before moving anything: NPCs may use items, or another player may buy them.
   const available = personalStock(s, npc, me, now), owned = goods(s, me), sold = new Map<string, number>();
@@ -196,13 +210,15 @@ export function personalTradeCommand(s: AreaState, me: Entity, npc: Entity, cart
     for (const part of pay.parts) transfers.set(part.id, part.amount);
     transfers.set(payout, (transfers.get(payout) ?? 0) - get);
   }
+  const spareMoney = personalSurplus(s, npc, me, now);
   for (const [id, n] of transfers) {
     if (n > balance(s, me, id)) return say(`You need ${fmt(id, n)} to finish this trade.`);
-    if (-n > balance(s, npc, id)) return say(`${npc.name} only has ${fmt(id, balance(s, npc, id))}. Offer less, buy something too, or choose another payment.`);
+    const funds = spareMoney.filter(x => x.item.template === CURRENCIES[id]!.template).reduce((sum, x) => sum + x.quantity, 0);
+    if (-n > funds) return say(`${npc.name} only has ${fmt(id, funds)} to spare. Offer less, buy something too, or choose another payment.`);
   }
   for (const [id, n] of sold) move(s, me, npc, s.get(id)!, n, now);
   for (const [id, n] of Object.entries(cart.buy)) move(s, npc, me, s.get(id)!, n, now);
-  for (const [id, n] of transfers) if (n) moveMoney(s, n > 0 ? me : npc, n > 0 ? npc : me, id, Math.abs(n), now);
+  for (const [id, n] of transfers) if (n) moveMoney(s, n > 0 ? me : npc, n > 0 ? npc : me, id, Math.abs(n), now, n < 0 ? spareMoney : undefined);
   cart.buy = {}; cart.sell = []; s.touch(me);
   return say(`You finish the exchange with ${npc.name}. You have ${walletShort(s, me)}.`)
     .room(`${me.name} and ${npc.name} trade supplies.`, me.id)
