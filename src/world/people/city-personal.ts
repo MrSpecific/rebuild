@@ -1,4 +1,5 @@
 import { personalStory as story } from "./personal-story";
+import { PIP_ARBORETUM, TEO_WATERFRONT } from "./quiet-places";
 
 export const IGGY_PERSONAL = [story({
   id: "iggy_reading_aloud", kind: "likes", subject: "reading aloud after work",
@@ -13,7 +14,7 @@ export const IGGY_PERSONAL = [story({
   },
 })];
 
-export const TEO_PERSONAL = [story({
+export const TEO_PERSONAL = [TEO_WATERFRONT, story({
   id: "teo_parcels", kind: "values", subject: "Teo's parcel wrapping",
   question: "Why do you tie every bundle twice?",
   opening: "Once to hold it, once because I don't believe the first knot. Adelaide sends hers back looking as though somebody measured them. Mine look like I've trapped something.",
@@ -101,7 +102,7 @@ export const GUS_PERSONAL = [story({
   },
 })];
 
-export const PIP_PERSONAL = [story({
+export const PIP_PERSONAL = [PIP_ARBORETUM, story({
   id: "pip_names", kind: "likes", subject: "the wrong name on Pip's fleece",
   question: "Whose name is on your fleece?",
   opening: "Martin's. Stores had six in his size and none in mine. He was very annoyed that I wore his name into the primate house. Said it damaged his professional reputation.",

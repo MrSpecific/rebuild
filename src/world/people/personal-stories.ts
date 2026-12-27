@@ -1,8 +1,9 @@
 import type { PersonalTopic } from "../../engine/npc-personalities";
 import { personalStory } from "./personal-story";
+import { NELL_GARDEN } from "./quiet-places";
 
 export const ANNEX_PERSONAL: Record<string, PersonalTopic[]> = {
-  who_nell_mercer: [personalStory({
+  who_nell_mercer: [NELL_GARDEN, personalStory({
     id: "nell_endings", kind: "likes", subject: "Nell's mystery endings",
     question: "Do you and Rosa agree about those mysteries?",
     opening: "Almost never. She guesses who did it; I get annoyed when the rooms don't join up. A man can't leave by a window that was on the other side of the house a chapter ago.",

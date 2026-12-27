@@ -7,6 +7,8 @@ import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { fresh, noteAsked, unheard } from "./talk";
 import type { Entity, PersonalThread } from "./types";
 import { voiceId } from "./voices";
+import { lookupArea } from "./bookmarks";
+import { learnPlaces, placeAt } from "./hearsay";
 
 function prepare(s: AreaState, npc: Entity) {
   const before = npc.npc?.persona;
@@ -33,7 +35,7 @@ export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: numbe
   if (!profile || attitudeOf(npc, p, now) === "hostile") return [];
   const threads = relationship(npc, p)?.personalTalk?.threads ?? {};
   const authored = AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [];
-  return personaTopics(npc).filter(t => personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now))).flatMap(t => {
+  return personaTopics(npc, p).filter(t => (!t.place || lookupArea(t.place)) && personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now))).flatMap(t => {
     const thread = threads[t.id];
     const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t, thread).length);
     if (finished) return [];
@@ -54,8 +56,8 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   if (!profile || attitudeOf(npc, p, now) === "hostile") return out.to(p.id, `${capitalize(npc.name)} doesn't want to talk about that.`);
   const [, id, expected, action] = intent.split(":");
   const threads = relationship(npc, p)?.personalTalk?.threads ?? {};
-  const available = personaTopics(npc).filter(t => personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now)));
-  const topic = available.find(t => t.id === id) ?? (!expected ? available.find(t => t.kind === id) : undefined);
+  const available = personaTopics(npc, p).filter(t => (!t.place || lookupArea(t.place)) && personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now)));
+  const topic = available.find(t => t.id === id) ?? (!expected ? available.find(t => id === "retreat" ? !!t.place : t.kind === id) : undefined);
   if (!topic) return out.to(p.id, `${capitalize(npc.name)}: "I'd rather leave that for another time."`);
   const rel = relationship(npc, p) ?? remember(s, npc, p, now, "conversation", "Started getting to know each other.", 0);
   const personal = rel.personalTalk ??= { earned: 0, threads: {} };
@@ -127,13 +129,16 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const cue = responseCue(replies.length);
   const choices = replies.map(e => ({ text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}` }));
   if (!choices.length) {
-    const continuation = personaTopics(npc).find(t => t.continues?.topic === topic.id && !personal.threads[t.id]
+    const continuation = personaTopics(npc, p).find(t => t.continues?.topic === topic.id && !personal.threads[t.id]
       && personalTopicOpen(t, personal.threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now)));
     // This reply may have earned the rapport that opens a memory for the first time.
-    const memory = personalHistoryOpen(npc, p, now) ? personaTopics(npc).find(t => t.kind === "history" && !personal.threads[t.id]
+    const memory = personalHistoryOpen(npc, p, now) ? personaTopics(npc, p).find(t => t.kind === "history" && !personal.threads[t.id]
       && personalTopicOpen(t, personal.threads)) : undefined;
     const next = continuation ?? memory;
     if (next) choices.push({ text: next.question, intent: `personal:${next.id}` });
+  }
+  if (topic.place && !["closed", "done", "repaired"].includes(thread.node)) {
+    choices.push({ text: `Show me the way to ${lookupArea(topic.place)!.name}.`, intent: `cmd:route ${topic.place}` });
   }
   choices.push({ text: "Let's talk about something else.", intent: `cmd:talk #${npc.id}` });
   const before = p.attrs?.dialog as DialogState | undefined;
@@ -142,5 +147,8 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   logTalk(p, `${npc.name}: "${line}"`);
   fresh(s, p, npc, [line]);
   s.touch(p);
-  return out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
+  out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
+  const place = topic.place && placeAt(topic.place);
+  if (place) out.merge(learnPlaces(s, p, [place], npc.name));
+  return out;
 }

@@ -333,8 +333,10 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
   const trade = tradeOffer(npc, p, now), runs = runReplies(s, npc, p, now);
-  const about = momentPoints(s, p, npc, now).filter((x) => !askedOf(npc, p, x.intent, now)).sort((a, b) => b.weight - a.weight).slice(0, 2).map(({ text, intent }) => ({ text, intent }));
-  return [...runs, ...(trade ? [trade] : []), ...about, ...personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 2)];
+  // Grievances have a concrete cause. Generic weather and friendship prompts used to
+  // crowd out the written person's own questions at every encounter.
+  const about = momentPoints(s, p, npc, now).filter(x => ["pt:now:wrong", "pt:startover"].includes(x.intent) && !askedOf(npc, p, x.intent, now));
+  return [...runs, ...(trade ? [trade] : []), ...about, ...personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1)];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */

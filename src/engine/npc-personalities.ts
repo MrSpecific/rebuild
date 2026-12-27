@@ -1,5 +1,6 @@
 import type { Entity, NpcPersona, PersonalThread } from "./types";
 import type { PersonalFollowup } from "./personal-followups";
+import { CHARACTERS } from "./characters";
 
 export type PersonalKind = "likes" | "dislikes" | "values" | "history";
 export interface PersonalTopic {
@@ -10,6 +11,8 @@ export interface PersonalTopic {
   acknowledge?: string;
   /** Opens only after this listener answers the referenced path; each answer has its own callback. */
   continues?: { topic: string; path: string; openings: Record<string, string> };
+  /** A real destination disclosed by this conversation; enables map discovery and directions. */
+  place?: string;
 }
 /** Registered with the world's named people; never assigned to unrelated NPCs. */
 export const AUTHORED_PERSONAL_TOPICS: Record<string, readonly PersonalTopic[]> = {};
@@ -133,15 +136,19 @@ function hash(text: string): number {
 export function ensurePersona(npc: Entity): NpcPersona | undefined {
   if (!npc.npc || !["survivor", "trader", "guard", "raider"].includes(npc.npc.role ?? "")) return undefined;
   if (npc.npc.persona) return npc.npc.persona;
-  const select = (kind: PersonalKind, count: number) => PERSONAL_TOPICS.filter(t => t.kind === kind)
+  const select = (kind: PersonalKind, count: number) => PERSONAL_TOPICS.filter(t => t.kind === kind && t.id !== "walking")
     .sort((a, b) => hash(`${npc.id}:${a.id}`) - hash(`${npc.id}:${b.id}`)).slice(0, count).map(t => t.id);
   return npc.npc.persona = { version: 1, likes: select("likes", 2), dislikes: select("dislikes", 1), values: select("values", 1), history: select("history", 1) };
 }
 
-export function personaTopics(npc: Entity): PersonalTopic[] {
+export function personaTopics(npc: Entity, listener?: Entity): PersonalTopic[] {
   const persona = npc.npc?.persona;
+  const named = Object.values(CHARACTERS).some(c => c.appliesTo.templates?.includes(npc.template ?? ""));
+  const threads = listener ? npc.npc?.mind?.relationships?.[listener.id]?.personalTalk?.threads ?? {} : {};
   return persona ? [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [],
-    ...PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id))] : [];
+    // A named person's written life takes precedence over interchangeable anecdotes.
+    // Existing conversations remain resumable for the listener who started them.
+    ...PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id) && ((!named && t.id !== "walking") || threads[t.id]))] : [];
 }
 
 export function personalTopicOpen(topic: PersonalTopic, threads: Record<string, PersonalThread>): boolean {
@@ -160,7 +167,7 @@ export function describePersona(npc: Entity, listener?: Entity): Record<string, 
   if (!npc.npc?.persona) return undefined;
   const threads = listener ? npc.npc.mind?.relationships?.[listener.id]?.personalTalk?.threads ?? {} : {};
   return Object.fromEntries((["likes", "dislikes", "values", "history"] as const).map(kind => [kind,
-    personaTopics(npc).filter(t => t.kind === kind && personalTopicOpen(t, threads))
+    personaTopics(npc, listener).filter(t => t.kind === kind && personalTopicOpen(t, threads))
       .map(t => ({ subject: t.subject, fact: personalOpening(t, threads), detail: t.detail,
         ...(t.followups ? { followups: t.followups.map(path => ({ question: path.ask, fact: path.reply.measured,
           detail: path.next.reply.measured })) } : {}) }))]));

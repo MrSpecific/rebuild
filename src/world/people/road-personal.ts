@@ -1,4 +1,5 @@
 import { personalStory as story } from "./personal-story";
+import { DOT_REST_STOP } from "./quiet-places";
 
 export const REMY_PERSONAL = [story({
   id: "remy_tomatoes", kind: "likes", subject: "Remy's tomato plants",
@@ -95,7 +96,7 @@ export const HESTER_PERSONAL = [story({
   },
 })];
 
-export const DOT_PERSONAL = [story({
+export const DOT_PERSONAL = [DOT_REST_STOP, story({
   id: "dot_reviews", kind: "likes", subject: "Dot's guest reviews",
   question: "Do people still leave you reviews?",
   opening: "On paper, sometimes. A man wrote pleasant stay, very loud frog. Four stars. I told him the frog wasn't on the payroll.",

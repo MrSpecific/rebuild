@@ -50,8 +50,8 @@ import { firstPerson, voiceOf, type Voice } from "./voices";
 
 export const TALK_RULES = {
   /** Most replies offered at once (besides goodbye), and how many of those can be new ones. */
-  maxOptions: 7,
-  fresh: 5,
+  maxOptions: 5,
+  fresh: 3,
   /** With somebody who's gone cool on you. */
   freshCool: 3,
   /** Game time before someone greets you afresh instead of carrying on. */
@@ -708,6 +708,7 @@ const MEANINGS: [Intent, RegExp][] = [
 /** What someone meant, when it's something anyone would understand. */
 export function meaningOf(text: string): string | undefined {
   if (/\bwhat (?:do you like|do you enjoy)\b/i.test(text)) return "personal:likes";
+  if (/\bwhere\b.*\b(clear your head|go to unwind|get some peace)\b/i.test(text)) return "personal:retreat";
   if (/\bwhat (?:bothers you|gets on your nerves|do you dislike)\b/i.test(text)) return "personal:dislikes";
   if (/\bwhat (?:matters to you|do you value)\b/i.test(text)) return "personal:values";
   return MEANINGS.find(([, re]) => re.test(text))?.[0];
