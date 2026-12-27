@@ -268,7 +268,7 @@ and all its ingredients are available.
 Fish chowder, camp hash, and peanut oat cakes round out the first recipes. Each
 batch makes two separate servings to eat, give away, or store. Cooking requires
 a fire and checks the whole recipe before using anything; ingredients come from
-your inventory, worn bags, then loose supplies on the ground. `cook all` still
+your inventory, any bag you carry, then loose supplies on the ground. `cook all` still
 cooks individual raw foods, leaving meal combinations for you to choose.
 
 The [everyday catalog](docs/EVERYDAY-CATALOG.md) adds eight pantry foods, six
@@ -296,7 +296,7 @@ Shops stock these supplies; local search tables put drinks in shops and cafés,
 alcohol in bars and breweries, and medicine in medical locations. Raider loot
 can include cola, lager, or ibuprofen. `brew recipes` includes six hot-drink recipes: one
 ingredient serving plus filtered water makes two cups at a fire. Ingredients
-can come from your pack, worn bags, or the ground. Try `brew coffee beans`.
+can come from your pack, any bag you carry, or the ground. Try `brew coffee beans`.
 
 Eleven additional energy supplies include bottled sweet, green, peach and mint
 teas, three energy drink flavours, three protein shakes, and caffeine pills.

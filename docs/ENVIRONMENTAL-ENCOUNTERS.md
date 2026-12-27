@@ -23,7 +23,7 @@ return exits are always usable. Existing routes elsewhere remain accessible.
 - Each valid attempt spends its stated energy, including a failed check.
   Missing tools, missing components, insufficient energy, and darkness are
   rejected before spending energy or rolling.
-- Carried components, including items in worn bags, are consumed together only
+- Carried components, including items in bags, are consumed together only
   on success. Reusable tools wear through the existing durability rules.
   Improvised tools may fail even on an otherwise safer method, but do not add
   an unstated injury risk.

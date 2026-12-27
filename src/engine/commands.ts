@@ -97,7 +97,7 @@ import { around, clean, person, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
-import { SLOT_NAMES, burdenOf, burdenNote, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf } from "./carry";
+import { SLOT_NAMES, burdenOf, burdenNote, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf, quickToReach } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { aimAt, parseAim } from "./longshot";
 import { climbDown } from "./perch";
@@ -114,7 +114,7 @@ import { floodShut, floodText, flooded, floodLine, footing, groundLine } from ".
 import { burnArea, burnItem, campfireHere, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
-import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, minutesUntilWake, newId, stackLabels } from "./state";
+import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, isBody, minutesUntilWake, newId, stackLabels } from "./state";
 import type { Direction, Entity, Exit, Scenery, RememberedAction } from "./types";
 
 export interface Ctx {
@@ -190,7 +190,7 @@ function targetWords(args: string): { self: boolean; q: string } {
 }
 
 /** A body: nobody means to pick it up along with everything else. */
-export const isRemains = (e: Entity) => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
+export const isRemains = (e: Entity): boolean => isBody(e);
 
 /** Things a player can see in the room (not themselves). */
 export function visible(s: AreaState, me: Entity): Entity[] {
@@ -206,7 +206,7 @@ export function apparent(s: AreaState, me: Entity): Entity[] {
   return pitchDark(s) ? list.filter((e) => (e.kind === "item" ? !!e.fixed && !isRemains(e) : knownInDark(s, me, e))) : list;
 }
 
-/** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
+/** What you can use right now: what you hold, plus what's in your bags and belts. */
 export function carriedBy(s: AreaState, me: Entity): Entity[] {
   return atHand(s, me);
 }
@@ -1217,7 +1217,7 @@ const inventory: Handler = (s, me, args) => {
   const asked = args.trim().toLowerCase();
   if (asked && asked !== "all") {
     const kind = kindNamed(asked);
-    const everything = [...items, ...items.filter((i) => i.container).flatMap((b) => s.contents(b.id))].filter((i) => i.kind === "item" && !currencyOfTemplate(i.template));
+    const everything = s.held(me.id).filter((i) => i.kind === "item" && !currencyOfTemplate(i.template));
     const hits = everything.filter((i) => (kind ? wareKind(i.template, i) === kind.id : matchTier(i, asked) > 0));
     if (!hits.length) return say(kind ? `You have nothing like that: no ${kind.id === "other" ? "odds and ends" : kind.id}.` : `You aren't carrying any "${asked}".`, me);
     const where = (i: Entity) => (i.loc.in !== me.id ? ` (in ${s.get(i.loc.in!)!.name})` : i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor || isWorn(me, i) ? " (worn)" : "");
@@ -2354,9 +2354,12 @@ const drop: Handler = (s, me, args, { now }) => {
   const what = args.trim();
   if (!what) return ask(me, "drop", "Drop what?");
   const allOf = /^all\s+(.+)$/.exec(what);
-  const items = what === "all" ? carriedBy(s, me)
+  const named = what === "all" ? carriedBy(s, me)
     : allOf ? s.findAll(allOf[1]!, carriedBy(s, me))
     : [s.find(what, carriedBy(s, me))].filter((x): x is Entity => !!x);
+  // A bag put down keeps what's in it.
+  const within = (i: Entity): boolean => { const bag = gearHolding(s, me, i); return !!bag && (named.includes(bag) || within(bag)); };
+  const items = named.filter((i) => !within(i));
   if (!items.length) return say("You aren't carrying that.", me);
   const out = new Out();
   for (const i of items) {
@@ -2562,7 +2565,7 @@ const wieldBase: Handler = (s, me, args, { now, realNow }, verb) => {
     if (bag) {
       i.loc = { in: me.id };
       s.touch(i);
-      if (!bag.wearable?.quick && inFight(s, me, now)) {
+      if (!quickToReach(me, bag) && inFight(s, me, now)) {
         // Armor costs the turn; a weapon's wait is worked out in switching.ts.
         if (slot === "armor") {
           (me.attrs ??= {}).lastAttackAt = realNow;
@@ -3873,7 +3876,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
   if ((r.people ?? 1) > helpers.length + 1) return say(`That takes ${r.people} people in your group working together.`, me);
   const need: Record<string, number> = {};
   for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
-  // Materials count from your pack, your worn bags, and loose on the ground right here.
+  // Materials count from your hands, any bag you have on you, and loose on the ground right here.
   const missing = missingFor(s, me, r);
   if (missing.length) return say(`To make ${TEMPLATES[r.makes]?.name ?? r.keywords[0]} you need: ${missing.join("; ")}.`, me);
   if (r.portions) consumeIngredients(s, me, Object.entries(need).map(([id, qty]) => ({ id, qty })));

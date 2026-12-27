@@ -14,7 +14,7 @@ export const RADIO_BANDS: Record<RadioBand, string> = {
 export const RADIO_COOLDOWN_MS = 3000;
 export const RADIO_MESSAGE_LIMIT = 280;
 
-export function radiosHeld(s: AreaState, me: Entity): Entity[] { return s.held(me.id).filter(e => !!e.radio); }
+export function radiosHeld(s: AreaState, me: Entity): Entity[] { return s.outOrWorn(me.id).filter(e => !!e.radio); }
 export function radioRange(item: Entity): number {
   const r = item.radio;
   return r ? r.rangePerWattKm * Math.sqrt(Math.max(0, Math.min(r.powerW, r.maxPowerW))) : 0;

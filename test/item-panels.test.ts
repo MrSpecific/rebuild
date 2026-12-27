@@ -67,8 +67,9 @@ describe("inventory management controls", () => {
     const { me, run, item, give } = setup();
     const bag = give("backpack"), food = give("canned_food"); run(`wear #${bag.id}`); run(`stow #${food.id}`); run(`remove #${bag.id}`);
     expect(item(food.id).location.id).toBe(bag.id);
-    expect(item(food.id).actions.map(a => a.label)).toEqual(["Retrieve"]);
-    run(item(food.id).actions[0]!.cmd); expect(food.loc.in).toBe(me.id);
+    // Still theirs to use where it is, as well as to take out.
+    expect(item(food.id).actions.map(a => a.label)).toEqual(expect.arrayContaining(["Eat", "Retrieve"]));
+    run(item(food.id).actions.find(a => a.label === "Retrieve")!.cmd); expect(food.loc.in).toBe(me.id);
   });
   it("filters storage choices by fit, space and equipment and keeps gear in use out of bulk stow", () => {
     const { me, run, item, give } = setup();

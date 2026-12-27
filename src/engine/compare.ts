@@ -194,8 +194,7 @@ function weigh(a: Measure, b: Measure | undefined, other: { name?: string; said:
 
 /** Everything someone owns: in hand, worn, loose, and in bags whether worn or not. */
 function owned(s: AreaState, me: Entity): Entity[] {
-  const loose = s.contents(me.id);
-  return [...loose, ...loose.filter((e) => e.container).flatMap((b) => s.contents(b.id))].filter((e) => e.kind === "item");
+  return s.held(me.id).filter((e) => e.kind === "item");
 }
 
 /** Weighs things against what someone has. Make one for a whole list: it only looks through the pack once. */

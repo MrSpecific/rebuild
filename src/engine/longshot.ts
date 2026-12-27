@@ -175,7 +175,7 @@ export function inView(s: AreaState, now: number): Entity[] {
   if (!s.area.outdoor || s.weather?.condition === "fog") return [];
   const lit = !dayCycle(now).dark || !!s.area.tags?.includes("lit") || !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
   return s.here().filter((e) => e.stats && (e.kind === "npc" || e.player?.online) && isAlive(e) && !concealed(s, e, now)
-    && (lit || s.held(e.id).some((i) => can(i, "light"))));
+    && (lit || s.outOrWorn(e.id).some((i) => can(i, "light"))));
 }
 
 /** They'd shoot first. */

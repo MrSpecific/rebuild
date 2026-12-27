@@ -94,6 +94,6 @@ export function exposure(s: AreaState, who: Entity, mode: "hiding" | "sneaking",
   // Snow squeaks underfoot and keeps your footprints; bright day shows anything that moves.
   if (mode === "sneaking") for (const id of now2) { const e = cfg[`${id}Moving`]; out.sight += e?.sight ?? 0; out.sound += e?.sound ?? 0; }
   // Carrying a light in the dark is no way to hide.
-  if (darkOtherwise(s, now) && s.held(who.id).some((i) => can(i, "light"))) out.sight += cfg.ownLight?.sight ?? 0;
+  if (darkOtherwise(s, now) && s.outOrWorn(who.id).some((i) => can(i, "light"))) out.sight += cfg.ownLight?.sight ?? 0;
   return out;
 }

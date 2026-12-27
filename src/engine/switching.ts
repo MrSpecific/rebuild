@@ -9,7 +9,7 @@
  * The wait is `attrs.switching`, alongside the ordinary recovery after a swing (attrs.lastAttackAt).
  * Anything that takes a turn asks `recoveryLeft`, so typed commands and buttons wait alike.
  */
-import { atHand, burdenOf, gearHolding } from "./carry";
+import { atHand, burdenOf, gearHolding, quickToReach } from "./carry";
 import { TEMPLATES } from "./content";
 import { modSum } from "./gear-mods";
 import { wareIcon } from "./listing";
@@ -49,11 +49,11 @@ export function stowMs(s: AreaState, me: Entity, item: Entity): number {
   return s.config.combat.switching.stowMs[handlingOf(s, item)] * practised(s, me, item);
 }
 
-/** `bag` is the worn gear it's coming out of, if any. */
+/** `bag` is what it's coming out of, if anything. */
 export function drawMs(s: AreaState, me: Entity, item: Entity, bag?: Entity): number {
   const cfg = s.config.combat.switching;
   const draw = cfg.drawMs[handlingOf(s, item)] * practised(s, me, item) * (1 - Math.min(0.6, modSum(item, "ready")));
-  return bag?.wearable?.quick ? draw * cfg.quickGearMult : draw + (bag ? cfg.digMs : 0);
+  return bag && quickToReach(me, bag) ? draw * cfg.quickGearMult : draw + (bag ? cfg.digMs : 0);
 }
 
 /** From what's in your hands (if anything) to this one, in real ms. */

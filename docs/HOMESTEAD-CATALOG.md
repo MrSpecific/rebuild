@@ -55,7 +55,7 @@ Barley grits and split peas use one portion from their four-portion packets.
 
 A folding mess tin (0.35 kg), camp kettle (0.7 kg), and deep iron skillet
 (1.8 kg) join the cooking pot. All three can boil dirty water over a fire,
-whether carried, accessible in a worn bag, or on the ground. The vessel is kept.
+whether carried, in a bag you have, or on the ground. The vessel is kept.
 `purify water` also uses a nearby vessel and fire when no tablets are available.
 A stove supplies heat but does not itself hold water.
 

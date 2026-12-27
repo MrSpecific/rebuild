@@ -2,7 +2,7 @@
  * Carrying gear: backpacks, satchels, belts, pouches, holsters.
  *
  * Gear is a container you wear in a body slot (one per slot). Worn, it adds to how much you can
- * carry, and what's inside is at hand (no need to take it out first). Some gear only takes
+ * carry. What's inside any bag you have, worn or not, is at hand (no need to take it out first). Some gear only takes
  * certain things (a holster takes a pistol, a tool belt takes tools). Quick gear (belts,
  * holsters, bandoliers) keeps things ready in a fight; getting something out of a pack in a
  * fight costs you a moment.
@@ -69,7 +69,7 @@ export function gearBonus(s: AreaState, e: Entity, what: "shade" | "stealth" | "
   return wornGear(s, e).reduce((n, g) => n + (g.attrs?.outdoorsOnly && !s.area.outdoor ? 0 : Number(g.attrs?.[what] ?? 0)), 0);
 }
 
-/** Everything at hand: what you hold, plus what's in the gear you wear. */
+/** Everything at hand: what you hold, plus what's in your bags, worn or not. */
 export function atHand(s: AreaState, e: Entity): Entity[] {
   return s.held(e.id);
 }
@@ -85,11 +85,14 @@ export function gearRefuses(bag: Entity, item: Entity): string | undefined {
   return ok ? undefined : `${bag.name.replace(/^./, (c) => c.toUpperCase())} only takes ${bag.wearable?.holdsLabel ?? holds.join(" or ")}.`;
 }
 
-/** The worn gear an item is in, if any. */
+/** The bag an item is in, if it's one they have on them (worn, carried, or inside another). */
 export function gearHolding(s: AreaState, e: Entity, item: Entity): Entity | undefined {
-  const bag = item.loc.in ? s.get(item.loc.in) : undefined;
-  return bag && isWorn(e, bag) ? bag : undefined;
+  const bag = item.loc.in && item.loc.in !== e.id ? s.get(item.loc.in) : undefined;
+  return bag && s.held(e.id).includes(bag) ? bag : undefined;
 }
+
+/** Gear that keeps things ready in a fight does so only while it's worn. */
+export const quickToReach = (e: Entity, bag: Entity): boolean => !!bag.wearable?.quick && isWorn(e, bag);
 
 /** Best worn gear to stow an item in (for 'stow'): the most specific that has room. */
 export function gearFor(s: AreaState, e: Entity, item: Entity): Entity | undefined {

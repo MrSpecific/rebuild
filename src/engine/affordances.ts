@@ -803,7 +803,7 @@ export function seenFromAfar(s: AreaState, now: number, how: { far?: boolean; gl
   // In the dark there's only what's lit.
   if (s.area.outdoor && dayCycle(now).dark && !s.area.tags?.includes("lit")) {
     if (campfireHere(s)) return "a point of firelight";
-    return here.some((e) => e.kind === "player" && e.player?.online && !e.concealment && s.held(e.id).some((i) => can(i, "light") && (i.attrs?.lit || i.lamp?.on))) ? "a light, moving" : undefined;
+    return here.some((e) => e.kind === "player" && e.player?.online && !e.concealment && s.outOrWorn(e.id).some((i) => can(i, "light") && (i.attrs?.lit || i.lamp?.on))) ? "a light, moving" : undefined;
   }
   const out = s.area.outdoor ? here.filter((e) => (e.kind === "player" ? e.player?.online : e.kind === "npc") && isAlive(e) && !e.concealment) : [];
   const beasts = (e: Entity) => e.kind === "npc" && ["prey", "predator", "livestock"].includes(e.npc?.role ?? "");

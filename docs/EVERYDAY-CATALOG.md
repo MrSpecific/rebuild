@@ -12,7 +12,7 @@ and oat biscuits. The five tins also satisfy requests for generic canned food.
 Juicy vegetables help with thirst; dry biscuits, peanuts, and tuna increase it.
 
 Use `cook recipes` to check ingredients, then cook a named meal at a fire.
-Ingredients can come from your inventory, worn bags, or loose supplies nearby.
+Ingredients can come from your inventory, any bag you carry, or loose supplies nearby.
 The caravan cook sells the meals and prepares them through the existing paid
 cooking service, using ingredients you carry.
 
@@ -53,8 +53,8 @@ capacity. The tailor stocks every new layer and bag.
 | Medical belt roll | Waist | 3 | 2 | Medical supplies and medicines |
 | Maker's tool roll | Waist | 5 | 3 | Blades, prying, hammering, digging, repair and writing tools, sewing thread |
 
-Carrying capacity increases only while the bag is worn. Contents of worn bags
-remain usable, and both belt rolls offer quick access. Try `wear medical roll`
+Carrying capacity increases only while the bag is worn. Contents of any bag
+you carry remain usable, and both belt rolls offer quick access while worn. Try `wear medical roll`
 and `put bandage in medical roll`. The two rolls compete for the waist slot.
 
 ## Tools and crafting

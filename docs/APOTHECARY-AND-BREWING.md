@@ -7,7 +7,7 @@ These systems use fictional game recipes, servings, effects, and accelerated gam
 Craft or buy an **apothecary kit** and keep it carried. `recipes medicine` lists
 remedies; `recipes all` gives ingredient descriptions. `craft mending salve` makes
 a two-serving jar, and `use mending salve` consumes one serving. Ingredients can
-be carried, in worn bags, or loose in the area. The kit stays intact. Draughts and
+be carried, in any bag you have, or loose in the area. The kit stays intact. Draughts and
 tonics need a fire; salves and balm do not. Crafting remedies practices medicine.
 
 | Remedy | Effect | Side effect |
