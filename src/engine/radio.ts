@@ -75,6 +75,7 @@ export interface RadioView {
   selected?: string;
   canAct: boolean;
   readyAt: number;
+  scanReadyAt?: number;
   sets: { id: string; name: string; band: string; channel: number; channels: number; on: boolean; charge: number;
     power: "low" | "high"; watts: number; rangeKm: number; canTransmit: boolean; canReplaceBattery: boolean }[];
 }
@@ -88,6 +89,7 @@ export function radioView(s: AreaState, me: Entity, now: number): RadioView | un
     ...(scan?.radio === selected?.id && scan?.band === selected?.radio?.band ? { scan } : {}),
     inbox: ((me.attrs?.radioInbox as RadioReceipt[] | undefined) ?? []).filter(r => r.band === selected?.radio?.band).slice(0, 6),
     readyAt: typeof me.attrs?.radioTransmitAt === "number" ? me.attrs.radioTransmitAt + RADIO_COOLDOWN_MS : 0,
+    scanReadyAt: typeof me.attrs?.radioScanAt === "number" ? me.attrs.radioScanAt + RADIO_COOLDOWN_MS : 0,
     sets: all.map(item => {
       const r = item.radio!;
       return { id: item.id, name: item.name, band: RADIO_BANDS[r.band], channel: r.channel, channels: r.channels,

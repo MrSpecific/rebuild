@@ -14,7 +14,7 @@ export class RadioControls {
     if (action === "off") return r.on;
     if (action === "battery") return r.canReplaceBattery;
     if (action === "power") return r.canTransmit && ["low", "high"].includes(value);
-    if (action === "listen" || action === "scan") return r.on && r.charge > 0;
+    if (action === "listen" || action === "scan") return r.on && r.charge > 0 && (action !== "scan" || now >= (this.view.scanReadyAt ?? 0));
     if (action === "say") return r.canTransmit && r.on && r.charge >= Math.max(1, Math.ceil(r.watts / 2))
       && now >= this.view.readyAt && value.trim().length > 0 && value.trim().length <= 280;
     return false;

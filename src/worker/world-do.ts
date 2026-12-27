@@ -9,6 +9,8 @@ import { FACTION_POSTS, TERRITORY, hostileFactions, type Position, type IntelRep
 import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../engine/territory-orders";
 import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
 import type { Deployment } from "../engine/territory-groups";
+import { RADIO_SCAN_WINDOW_MS, scanSignals, type RadioActivity } from "../engine/radio-signals";
+import type { RadioBand, WeatherReport } from "../engine/types";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
 import { backing } from "../engine/power";
@@ -105,6 +107,8 @@ export class WorldDO extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
       CREATE TABLE IF NOT EXISTS plots (id TEXT PRIMARY KEY, state TEXT);
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS radio_receivers (area TEXT PRIMARY KEY, channels TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS radio_traffic (id TEXT PRIMARY KEY, transmission TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, asker TEXT, at INTEGER, state TEXT, PRIMARY KEY (a, b));
       CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
@@ -660,12 +664,30 @@ export class WorldDO extends DurableObject<Env> {
     return `You tell ${row.display}, "${text}"`;
   }
 
-  /** Only contact occupied areas within the broadest possible range; receivers apply local losses. */
+  registerRadioReceivers(area: string, channels: { band: RadioBand; channel: number }[]): void {
+    if (!getArea(area)) return;
+    if (!channels.length) { this.sql.exec("DELETE FROM radio_receivers WHERE area = ?", area); return; }
+    this.sql.exec("INSERT INTO radio_receivers VALUES (?, ?, ?) ON CONFLICT(area) DO UPDATE SET channels = excluded.channels, at = excluded.at", area, JSON.stringify(channels), Date.now());
+    this.sql.exec("DELETE FROM radio_receivers WHERE at < ?", Date.now() - 24 * 60 * 60_000);
+  }
+
+  scanRadio(area: string, band: RadioBand, channels: number, weather?: WeatherReport, sender?: string) {
+    const destination = getArea(area), now = Date.now();
+    if (!destination) return [];
+    const activity: RadioActivity[] = this.sql.exec<{ transmission: string; at: number }>("SELECT transmission, at FROM radio_traffic WHERE at >= ? ORDER BY at DESC LIMIT 256", now - RADIO_SCAN_WINDOW_MS).toArray().map(r => ({ tx: JSON.parse(r.transmission), at: r.at }));
+    return scanSignals(activity, destination, band, channels, weather, now, allAreas(), sender);
+  }
+
+  /** Occupied areas and registered NPC receivers; every destination applies its own losses. */
   async relayRadio(tx: RadioTransmission): Promise<void> {
     const origin = getArea(tx.origin);
     if (!origin || !Number.isFinite(tx.rangeKm) || tx.rangeKm <= 0) return;
+    this.sql.exec("INSERT INTO radio_traffic VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET transmission = excluded.transmission, at = excluded.at", `${tx.sender}:${tx.band}:${tx.channel}`, JSON.stringify(tx), Date.now());
+    this.sql.exec("DELETE FROM radio_traffic WHERE at < ? OR id NOT IN (SELECT id FROM radio_traffic ORDER BY at DESC LIMIT 256)", Date.now() - RADIO_SCAN_WINDOW_MS);
     const areas = allAreas();
-    const destinations = this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1 AND area != ?", tx.origin).toArray()
+    const npcAreas = this.sql.exec<{ area: string; channels: string }>("SELECT area, channels FROM radio_receivers WHERE at >= ?", Date.now() - 24 * 60 * 60_000).toArray()
+      .filter(r => (JSON.parse(r.channels) as { band: RadioBand; channel: number }[]).some(c => c.band === tx.band && c.channel === tx.channel)).map(r => r.area);
+    const destinations = [...new Set([...npcAreas, ...this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1 AND area != ?", tx.origin).toArray().map(r => r.area)])].filter(area => area !== tx.origin).map(area => ({ area }))
       .filter(row => {
         const target = getArea(row.area);
         const km = target && areaDistanceKm(origin, target, areas);

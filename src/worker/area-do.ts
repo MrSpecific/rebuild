@@ -30,7 +30,9 @@ import { t } from "../engine/markup";
 import { ownTrip, tripOf } from "../engine/trips";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
-import { radioCommand, receiveRadio } from "../engine/radio";
+import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
+import { npcRadioReceivers, prepareRadioOperators } from "../engine/radio-encounters";
+import type { RadioScan } from "../engine/radio-signals";
 import { friendOverview, friendRadioProbe, friendRadioReception, type FriendOverviewResult } from "../engine/friend-overview";
 import { heardFromAfar, seenFromAfar } from "../engine/affordances";
 import { hearNoise } from "../engine/noise";
@@ -466,6 +468,20 @@ export class AreaDO extends DurableObject<Env> {
         this.sendStatus(player.id);
         break;
       }
+      case "radio-scan": {
+        const p = s.get(r.player), item = p && radiosHeld(s, p).find(e => e.id === r.item);
+        if (!p?.player?.online || !item?.radio?.on || item.radio.charge <= 0) break;
+        const band = item.radio.band;
+        let result: RadioScan = { radio: item.id, band, at: r.at, signals: [] };
+        try { result.signals = await world.scanRadio(s.area.id, band, item.radio.channels, s.weather, p.id); }
+        catch { result.error = "Couldn't complete the channel sweep. Try scanning again."; }
+        if (!radiosHeld(s, p).includes(item) || !item.radio.on || item.radio.band !== band || p.attrs?.radioScanAt !== r.at) break;
+        (p.attrs ??= {}).radioScan = result; s.touch(p); this.save();
+        reply(p.name, result.error ?? (result.signals.length
+          ? `Recent ${RADIO_BANDS[band]} activity: ${result.signals.map(x => `channel ${x.channel} (${x.quality}, ${x.from})`).join("; ")}. Tune a channel to hear new traffic.`
+          : `No receivable ${RADIO_BANDS[band]} transmissions in the last 10 minutes. Your channel is unchanged.`));
+        break;
+      }
       case "radio":
         await world.relayRadio(r.transmission);
         break;
@@ -690,12 +706,22 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Keep ticking while anyone is here; sleep (and cost nothing) when empty. */
+  private radioRegistryKey = "";
+  private radioRegistryAt = 0;
   private async schedule(): Promise<void> {
     const s = this.state!;
+    prepareRadioOperators(s);
+    const receivers = npcRadioReceivers(s), key = JSON.stringify(receivers);
+    if (key !== this.radioRegistryKey || Date.now() - this.radioRegistryAt > 60_000) {
+      await worldStub(this.env).registerRadioReceivers(s.area.id, receivers);
+      this.radioRegistryKey = key; this.radioRegistryAt = Date.now();
+      this.save();
+    }
     // A fire indoors carries on with nobody watching, only not as closely.
     const chase = nextChase(s, Date.now());
     let every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
       : s.here().some(e => { const u = unitOf(e); return u && u.until < Number.MAX_SAFE_INTEGER && u.until > gameNow(s.config); }) ? 60_000
+      : receivers.length ? 60_000
       : s.fire && !s.area.outdoor ? 60_000
       : !s.area.outdoor && !s.area.safe && buildingOf(s.area.id) && campfireHere(s) ? 5 * 60_000
       : undefined;
