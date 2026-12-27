@@ -9,11 +9,11 @@ export class RadioControls {
     if (this.blocked()) return false;
     if (action === "select") return this.view.sets.some(r => r.id === value);
     const r = this.selected(); if (!r) return false;
-    if (action === "tune") return /^\d+$/.test(String(value)) && Number(value) >= 1 && Number(value) <= r.channels;
+    if (action === "tune") return /^\d+$/.test(String(value)) && Number(value) >= 1 && Number(value) <= r.channels && Number(value) !== r.channel;
     if (action === "on") return !r.on && r.charge > 0;
     if (action === "off") return r.on;
     if (action === "battery") return r.canReplaceBattery;
-    if (action === "power") return r.canTransmit && ["low", "high"].includes(value);
+    if (action === "power") return r.canTransmit && ["low", "high"].includes(value) && value !== r.power;
     if (action === "listen" || action === "scan") return r.on && r.charge > 0 && (action !== "scan" || now >= (this.view.scanReadyAt ?? 0));
     if (action === "say") return r.canTransmit && r.on && r.charge >= Math.max(1, Math.ceil(r.watts / 2))
       && now >= this.view.readyAt && value.trim().length > 0 && value.trim().length <= 280;
@@ -39,27 +39,35 @@ export function mountRadioControls(root, send, opener) {
   const state = new RadioControls();
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const button = (text, cls = "") => { const b = el("button", cls, text); b.type = "button"; return b; };
-  const label = (text, control) => { const l = el("label", "radio-field"); l.append(el("span", "radio-caption", text), control); return l; };
   const options = (select, rows) => select.replaceChildren(...rows.map(([value, text]) => { const o = el("option", "", text); o.value = value; return o; }));
   let open = localStorage.getItem("rebuild.radioOpen") === "1", sentAt, scanning = false, scanBefore;
   const shell = el("div", "radio-shell"), head = el("div", "radio-head"), name = el("div", "radio-name"), title = el("strong"), radios = el("select"), status = el("span", "radio-status"), toggle = button("Power on", "radio-power");
+  const headActions = el("div", "radio-head-actions"), listen = button("Listen");
   radios.setAttribute("aria-label", "Radio"); status.setAttribute("role", "status");
-  name.append(title, radios, status); head.append(name, toggle);
-  const readout = el("div", "radio-readout"), frequency = el("div"), band = el("span", "radio-caption"), channel = el("strong", "radio-channel"), batteryBox = el("div", "radio-battery"), charge = el("span"), meter = el("meter"), battery = button("Replace battery", "radio-small");
+  name.append(title, radios, status); headActions.append(listen, toggle); head.append(name, headActions);
+  const readout = el("div", "radio-readout"), frequency = el("div", "radio-frequency"), band = el("span", "radio-caption"), tuner = el("div", "radio-tuner"), channelLabel = el("label", "radio-channel"), channel = el("input"), previous = button("−", "radio-step"), next = button("+", "radio-step");
+  channel.type = "number"; channel.inputMode = "numeric"; channel.min = "1"; channel.step = "1"; channel.setAttribute("aria-label", "Channel");
+  previous.setAttribute("aria-label", "Previous channel"); previous.title = "Previous channel";
+  next.setAttribute("aria-label", "Next channel"); next.title = "Next channel";
+  channelLabel.append(el("span", "", "CH"), channel); tuner.append(previous, channelLabel, next); frequency.append(band, tuner);
+  const powerField = el("div", "radio-power-field"), powerOptions = el("div", "radio-power-options"), low = button("Low"), high = button("High");
+  powerOptions.setAttribute("role", "group"); powerOptions.setAttribute("aria-label", "Transmit power");
+  low.setAttribute("aria-label", "Low transmit power"); low.title = "Low power · save battery";
+  high.setAttribute("aria-label", "High transmit power"); high.title = "High power · more range";
+  powerOptions.append(low, high); powerField.append(el("span", "radio-caption", "Transmit power"), powerOptions);
+  const batteryBox = el("div", "radio-battery"), charge = el("span"), meter = el("meter"), battery = button("Replace battery", "radio-small"), tuneHint = el("small", "radio-tune-hint");
+  tuneHint.id = `${root.id || "radio"}-tune-hint`; tuneHint.setAttribute("role", "status"); tuneHint.hidden = true; channel.setAttribute("aria-describedby", tuneHint.id);
   meter.min = 0; meter.max = 100; meter.low = 20; meter.high = 50; meter.optimum = 100; meter.setAttribute("aria-label", "Battery charge");
-  frequency.append(band, channel); batteryBox.append(charge, meter, battery); readout.append(frequency, batteryBox);
-  const settings = el("div", "radio-settings"), channels = el("select"), power = el("select"), listen = button("Listen"), powerField = label("Transmit power", power);
-  channels.setAttribute("aria-label", "Channel"); power.setAttribute("aria-label", "Transmitter power");
-  options(power, [["low", "Low · save battery"], ["high", "High · more range"]]);
-  settings.append(label("Channel", channels), powerField, listen);
+  batteryBox.append(charge, meter, battery); readout.append(frequency, powerField, batteryBox, tuneHint);
   const activity = el("section", "radio-activity"), activityHead = el("div", "radio-section-head"), scan = button("Scan channels", "radio-scan"), scanStatus = el("p", "radio-hint"), signals = el("div", "radio-signals");
   activityHead.append(el("strong", "", "Channel activity"), scan); scanStatus.setAttribute("role", "status"); activity.append(activityHead, scanStatus, signals);
   const history = el("details", "radio-history"), summary = el("summary", "", "Received traffic"), inbox = el("div", "radio-inbox"); history.append(summary, inbox);
   const form = el("form", "radio-compose"), message = el("input"), transmit = el("button", "radio-transmit", "Transmit"), composeHint = el("small", "radio-hint");
   message.type = "text"; message.maxLength = 280; message.autocomplete = "off"; message.enterKeyHint = "send"; message.placeholder = "Hold the channel. Say something useful…"; message.setAttribute("aria-label", "Radio message");
   transmit.type = "submit"; form.append(message, transmit, composeHint);
-  shell.append(head, readout, settings, activity, history, form); root.replaceChildren(shell);
+  shell.append(head, readout, activity, history, form); root.replaceChildren(shell);
   let radioKey = "", channelKey = "", signalKey = "", inboxKey = "";
+  const clearTuneHint = () => { tuneHint.hidden = true; tuneHint.textContent = ""; channel.setAttribute("aria-invalid", "false"); };
   const render = () => {
     const view = state.view, r = state.selected(), now = Date.now();
     opener.hidden = !view?.sets.length; root.hidden = opener.hidden || !open;
@@ -72,20 +80,24 @@ export function mountRadioControls(root, send, opener) {
     const single = !!r && view.sets.length === 1;
     radios.hidden = single; title.hidden = !single; title.textContent = r ? bareName(r.name) : "";
     if (document.activeElement !== radios) radios.value = r?.id ?? "";
-    radios.disabled = state.blocked(); toggle.hidden = !r; readout.hidden = !r; settings.hidden = !r;
+    radios.disabled = state.blocked(); headActions.hidden = !r; readout.hidden = !r;
     activity.hidden = !r || r.band === "weather"; form.hidden = !r?.canTransmit;
     history.hidden = !view.inbox?.length;
     const wait = Math.max(0, (view.readyAt - now) / 1000);
     const weak = r?.on && r.canTransmit && r.charge < Math.max(1, Math.ceil(r.watts / 2));
     status.textContent = !state.connected ? "Disconnected" : !view.canAct ? "Cannot operate right now" : scanning ? "Sweeping channels…" : !r ? "Choose a set to begin" : !r.on ? "Powered off" : "Receiver on";
     if (!r) return;
-    band.textContent = r.band; channel.textContent = `CH ${String(r.channel).padStart(2, "0")}`;
+    band.textContent = r.band;
     charge.textContent = `${r.charge}% battery`; meter.value = r.charge; battery.hidden = !r.canReplaceBattery;
-    const nextKey = `${r.id}:${r.channels}`;
-    if (channelKey !== nextKey) { channelKey = nextKey; options(channels, Array.from({ length: r.channels }, (_, i) => [String(i + 1), `Channel ${i + 1}`])); }
-    if (document.activeElement !== channels) channels.value = String(r.channel);
-    if (document.activeElement !== power) power.value = r.power;
-    channels.disabled = state.blocked(); powerField.hidden = !r.canTransmit; power.disabled = state.blocked();
+    const nextKey = `${r.id}:${r.channel}:${r.channels}`;
+    if (channelKey !== nextKey || document.activeElement !== channel && tuneHint.hidden) channel.value = String(r.channel);
+    if (channelKey !== nextKey) { channelKey = nextKey; clearTuneHint(); }
+    channel.max = String(r.channels); channel.title = `Channel 1–${r.channels}. Type a number and press Enter.`; channel.disabled = state.blocked();
+    previous.disabled = !state.allowed("tune", r.channel - 1); next.disabled = !state.allowed("tune", r.channel + 1);
+    powerField.hidden = !r.canTransmit;
+    for (const [control, mode] of [[low, "low"], [high, "high"]]) {
+      control.setAttribute("aria-pressed", String(r.power === mode)); control.disabled = state.blocked() || !r.canTransmit;
+    }
     toggle.textContent = r.on ? "Power off" : "Power on"; toggle.setAttribute("aria-pressed", String(r.on)); toggle.disabled = !state.allowed(r.on ? "off" : "on");
     listen.textContent = r.band === "weather" ? "Bulletin" : "Listen"; listen.disabled = !state.allowed("listen"); battery.disabled = !state.allowed("battery");
     scan.textContent = scanning ? "Scanning…" : "Scan channels"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(scanning));
@@ -120,7 +132,29 @@ export function mountRadioControls(root, send, opener) {
     return true;
   };
   opener.addEventListener("click", () => { open = !open; localStorage.setItem("rebuild.radioOpen", open ? "1" : "0"); render(); });
-  for (const [select, action] of [[radios, "select"], [channels, "tune"], [power, "power"]]) select.addEventListener("change", () => { select.blur(); act(action, select.value); });
+  radios.addEventListener("change", () => { radios.blur(); act("select", radios.value); });
+  const commitChannel = () => {
+    const r = state.selected(); if (!r || state.blocked()) return;
+    if (!/^\d+$/.test(channel.value) || Number(channel.value) < 1 || Number(channel.value) > r.channels) {
+      tuneHint.textContent = `Choose a whole channel from 1 to ${r.channels}.`; tuneHint.hidden = false; channel.setAttribute("aria-invalid", "true"); return;
+    }
+    const value = Number(channel.value); clearTuneHint(); channel.value = String(r.channel);
+    act("tune", value);
+  };
+  channel.addEventListener("change", commitChannel);
+  channel.addEventListener("input", clearTuneHint);
+  channel.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); commitChannel(); }
+    if (e.key === "Escape") { e.preventDefault(); clearTuneHint(); channel.value = String(state.selected()?.channel ?? ""); }
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault(); clearTuneHint();
+      const current = /^\d+$/.test(channel.value) ? Number(channel.value) : state.selected()?.channel ?? 1;
+      act("tune", current + (e.key === "ArrowUp" ? 1 : -1));
+    }
+  });
+  previous.addEventListener("click", () => { clearTuneHint(); act("tune", (state.selected()?.channel ?? 1) - 1); });
+  next.addEventListener("click", () => { clearTuneHint(); act("tune", (state.selected()?.channel ?? 1) + 1); });
+  low.addEventListener("click", () => act("power", "low")); high.addEventListener("click", () => act("power", "high"));
   toggle.addEventListener("click", () => act(state.selected()?.on ? "off" : "on"));
   listen.addEventListener("click", () => act("listen")); scan.addEventListener("click", () => act("scan")); battery.addEventListener("click", () => act("battery"));
   form.addEventListener("submit", e => { e.preventDefault(); const before = state.view?.readyAt; if (act("say", message.value)) sentAt = before; });
