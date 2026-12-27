@@ -1,5 +1,6 @@
 /** Persistent item grades and the shared discovery curve. No loot is rerolled on pickup. */
 import { firearmBalance, weaponDamage } from "./ballistics";
+import { SLOT_NAMES } from "./carry";
 import type { GameConfig } from "./config";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
@@ -152,6 +153,11 @@ export function itemRatings(e: Entity) {
 export function qualityDetails(e: Entity): string[] {
   const r = itemRatings(e);
   const lines = [`Quality: ${QUALITY[r.tier].label} (grade ${r.rank + 1}/${Object.keys(QUALITY).length}).`];
+  if (e.wearable && e.container) {
+    lines.push(`Carrying gear: worn ${SLOT_NAMES[e.wearable.slot]}; +${e.wearable.carry} carrying capacity while worn; ${e.container.capacity} weight units of storage. Empty weight: ${e.item?.weight ?? 0}.`);
+    if (e.wearable.holds?.length) lines.push(`Only takes ${e.wearable.holdsLabel ?? e.wearable.holds.join(" or ")}.`);
+    if (e.wearable.quick) lines.push("Quick to reach during a fight.");
+  }
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
   const firearm = e.weapon && firearmBalance(e.weapon);
   if (firearm) lines.push(`Gunshot: bypasses ${firearm.armorPen} ordinary armor soak; ballistic protection still applies. ${Math.round(firearm.bleedChance * 100)}% bleeding chance before armor, losing ${firearm.bleedPerMinute} HP per game minute until treated or clotted.`);

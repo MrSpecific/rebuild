@@ -189,7 +189,7 @@ describe("catalog availability and guidance", () => {
     const additions = id === "scavenger" ? APOTHECARY_STOCK : APOTHECARY_SPECIALIST_STOCK[id]!;
     expect(trader.attrs!.sells).toEqual(expect.arrayContaining(additions));
     trader.attrs = { sells: ["rope", "book"], stock: { rope: 0 }, stockAt: NOW,
-      pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true, firearmsStockV2: true,
+      pantryStockV1: true, refreshmentStockV1: true, fieldStockV1: true, firearmsStockV1: true, firearmsStockV2: true, packStockV1: true,
       expeditionStockV1: true, usefulStockV1: true, preservationStockV1: true, quietStockV1: true, opticStockV1: true, instrumentStockV1: true, everydayStockV1: true, homesteadStockV1: true, homesteadStockV2: true, orchardStockV1: true, reedbankStockV1: true, outfittingStockV1: true, workshopStockV1: true, workshopStockV2: true, energyRefreshmentStockV1: true, energySnackStockV1: true };
     restock(s, trader, NOW);
     expect(trader.attrs.sells).toEqual(["rope", "book", ...additions]);

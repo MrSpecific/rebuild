@@ -1,3 +1,4 @@
+import { PACK_ITEMS, PACK_RECIPES, registerPackShops } from "./pack-catalog";
 import { PRESERVED_FOODS } from "./preservation-catalog";
 import { ENERGY_SNACKS, ENERGY_SNACK_STOCK } from "./energy-snacks";
 import { WORKSHOP_ITEMS, WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_RECIPES, WORKSHOP_COOKING } from "./workshop-catalog";
@@ -792,6 +793,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...OUTFITTING_ITEMS,
   ...WORKSHOP_ITEMS,
   ...ENERGY_SNACKS,
+  ...PACK_ITEMS,
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
@@ -803,8 +805,10 @@ for (const stock of [OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, 
 }
 
 registerFirearmShops(TEMPLATES);
+registerPackShops(TEMPLATES);
 
 export const RECIPES: Recipe[] = [
+  ...PACK_RECIPES,
   ...WORKSHOP_RECIPES,
   ...OUTFITTING_RECIPES,
   ...HOMESTEAD_RECIPES,

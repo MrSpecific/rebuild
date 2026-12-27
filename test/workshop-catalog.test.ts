@@ -1,3 +1,4 @@
+import { ITEM_WEIGHT_VERSION } from "../src/engine/item-weights";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { attack } from "../src/engine/combat";
@@ -39,7 +40,7 @@ describe("workshop and pantry additions", () => {
     expect(TEMPLATES[id]).toBe(tpl);
     expect(searchable.has(id), id).toBe(true);
     expect(TEMPLATES.scavenger!.attrs!.sells).toContain(id);
-    expect(tpl.item!.weightVersion).toBe(1);
+    expect(tpl.item!.weightVersion).toBe(ITEM_WEIGHT_VERSION);
     expect(page).toContain(`id="i-${wareIcon(id)}"`);
     expect(run(`inspect #catalog:${id}`)).toContain(tpl.desc);
     if (tpl.weapon) {
@@ -126,7 +127,7 @@ describe("workshop and pantry additions", () => {
     const { s } = setup(), trader = s.spawn(id, { area: s.area.id }, NOW);
     const wares = id === "scavenger" ? WORKSHOP_STOCK : WORKSHOP_SPECIALIST_STOCK[id]!;
     trader.attrs!.sells = ["rope"]; trader.attrs!.stock = { rope: 0, buckwheat: 0 }; trader.attrs!.stockAt = NOW;
-    for (const flag of ["pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "firearmsStockV2", "expeditionStockV1", "usefulStockV1", "preservationStockV1", "opticStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "energyRefreshmentStockV1", "energySnackStockV1", "quietStockV1"]) trader.attrs![flag] = true;
+    for (const flag of ["pantryStockV1", "refreshmentStockV1", "fieldStockV1", "firearmsStockV1", "firearmsStockV2", "packStockV1", "expeditionStockV1", "usefulStockV1", "preservationStockV1", "opticStockV1", "instrumentStockV1", "everydayStockV1", "homesteadStockV1", "homesteadStockV2", "apothecaryStockV1", "orchardStockV1", "reedbankStockV1", "outfittingStockV1", "energyRefreshmentStockV1", "energySnackStockV1", "quietStockV1"]) trader.attrs![flag] = true;
     restock(s, trader, NOW);
     expect(trader.attrs!.sells).toEqual(["rope", ...wares]);
     expect(trader.attrs!.stock).toEqual({ rope: 0, buckwheat: 0 });

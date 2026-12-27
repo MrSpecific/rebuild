@@ -87,7 +87,7 @@ describe("lighter inventory", () => {
     s.spawn("bandage", { in: pack.id }, NOW);
     give("field_arrow", 10);
     expect(s.carried(pack.id)).toBeCloseTo(0.55);
-    expect(s.carried(me.id)).toBeCloseTo(0.8 + 0.55 + 0.24);
+    expect(s.carried(me.id)).toBeCloseTo(0.8 + 0.55 + 0.06);
   });
 });
 

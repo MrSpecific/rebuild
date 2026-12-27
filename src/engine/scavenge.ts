@@ -67,6 +67,13 @@ export const FIND_TABLES: Record<string, Required<Pick<Finds, "easy" | "medium" 
   curios: { easy: ["scrap", "dollars"], medium: ["spray_paint", "matches", "firecrackers"], hard: ["harmonica", "lighter"] },
 };
 
+// Small repaired bags turn up readily; expedition equipment takes a careful search.
+FIND_TABLES.supplies!.easy.push("patched_daypack", "zip_hip_pouch");
+FIND_TABLES.supplies!.medium.push("commuter_pack", "wicker_pack", "courier_bag", "canvas_duffel");
+FIND_TABLES.supplies!.hard.push("ultralight_pack", "portage_pack", "expedition_framepack", "lumbar_pack");
+FIND_TABLES.medical!.hard.push("medical_haversack");
+FIND_TABLES.tools!.hard.push("salvagers_vest");
+
 FIND_TABLES.weapons!.hard.push(...Object.keys(WORKSHOP_WEAPONS), ...Object.keys(WORKSHOP_ARMOR));
 FIND_TABLES.tools!.medium.push(...Object.keys(WORKSHOP_GEAR));
 FIND_TABLES.scrap!.easy.push(...Object.keys(WORKSHOP_MATERIALS));

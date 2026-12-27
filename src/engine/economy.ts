@@ -1,3 +1,4 @@
+import { PACK_STOCK, PACK_STARTER_STOCK, PACK_SPECIALIST_STOCK } from "./pack-catalog";
 import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
 import { WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK } from "./workshop-catalog";
 import { OUTFITTING_STOCK, OUTFITTING_STARTER_STOCK, OUTFITTING_SPECIALIST_STOCK } from "./outfitting-catalog";
@@ -65,6 +66,7 @@ export const STARTER_STOCK = [
   ...ENERGY_SNACK_STARTER_STOCK,
   "preserving_salt", "cider_vinegar",
   ...FIREARM_STARTER_STOCK.filter(id => id !== "ammo_9mm"),
+  ...PACK_STARTER_STOCK,
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -204,6 +206,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (firearms && !attrs.firearmsStockV2) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...firearms])];
     attrs.firearmsStockV2 = true;
+    s.touch(trader);
+  }
+  const packs = trader.template === "scavenger" ? (s.area.starter ? PACK_STARTER_STOCK : PACK_STOCK)
+    : PACK_SPECIALIST_STOCK[trader.template ?? ""];
+  if (packs && !attrs.packStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...packs])];
+    attrs.packStockV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

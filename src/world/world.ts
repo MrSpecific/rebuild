@@ -1,3 +1,4 @@
+import { registerPackShops } from "../engine/pack-catalog";
 import { ACTIVITY_AREAS, withCampActivities } from "./camp-activities";
 import { SCHOOL_ANNEX_AREAS } from "./school-annex";
 import { INTERREGIONAL_AREAS, withInterregionalRoad } from "./interregional";
@@ -945,6 +946,7 @@ registerFactions();
 // People with their own names and days, and the trades you pass in the street: src/world/people.
 registerPeople();
 registerFirearmShops(TEMPLATES);
+registerPackShops(TEMPLATES);
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
