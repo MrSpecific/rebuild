@@ -31,6 +31,7 @@ import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
 import { registerPeople, withPeople } from "./people";
+import { registerFirearmShops } from "../engine/firearms";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
 import { check as checkBuild, expand as expandBuild, type BuildOp, type BuildRecord } from "./builder";
@@ -943,6 +944,7 @@ for (const [id, c] of Object.entries(OUTWARD_CHARACTERS)) CHARACTERS[id] ??= c;
 registerFactions();
 // People with their own names and days, and the trades you pass in the street: src/world/people.
 registerPeople();
+registerFirearmShops(TEMPLATES);
 for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
 // Regions: every area (zone) sits in one (see atlas.ts).
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";

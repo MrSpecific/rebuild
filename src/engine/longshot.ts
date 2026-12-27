@@ -33,7 +33,7 @@ import type { AreaDef, AreaId, Direction, Entity, HostRequest, Weapon } from "./
 
 export const LONGSHOT = {
   /** Metres a weapon carries, by what it's chambered for, else by its kind. A city block is about 80. */
-  reach: { ammo_22lr: 200, ammo_3030: 320, ammo_556: 500, ammo_308: 700, bow: 130, rifle: 300, pistol: 90, revolver: 90, shotgun: 50, sling: 60 } as Record<string, number>,
+  reach: { ammo_22lr: 200, ammo_3030: 320, ammo_556: 500, ammo_308: 700, ammo_3006: 650, ammo_76239: 350, bow: 130, rifle: 300, pistol: 90, revolver: 90, shotgun: 50, sling: 60 } as Record<string, number>,
   /** To hit: past half its reach, past three quarters, from up high (one storey, four), and along the ground. */
   past: -2, far: -4, high: 1, higher: 2, ground: -2,
   /** Harder to see where it came from (stealth.ts noticesShot): one for every so many metres, and for being up one storey, or four. */

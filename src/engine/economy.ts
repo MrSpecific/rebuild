@@ -33,7 +33,7 @@ import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog
 import { FIELD_STOCK } from "./field-gear";
 import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
 import { INSTRUMENT_STOCK } from "./instruments";
-import { FIREARM_STOCK } from "./firearms";
+import { FIREARM_STOCK, FIREARM_STARTER_STOCK, FIREARM_SPECIALIST_STOCK } from "./firearms";
 import { OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
@@ -64,6 +64,7 @@ export const STARTER_STOCK = [
   ...ENERGY_STARTER_STOCK,
   ...ENERGY_SNACK_STARTER_STOCK,
   "preserving_salt", "cider_vinegar",
+  ...FIREARM_STARTER_STOCK.filter(id => id !== "ammo_9mm"),
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -196,6 +197,13 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (optics && !attrs.opticStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...optics])];
     attrs.opticStockV1 = true;
+    s.touch(trader);
+  }
+  const firearms = trader.template === "scavenger" ? (s.area.starter ? FIREARM_STARTER_STOCK : FIREARM_STOCK)
+    : FIREARM_SPECIALIST_STOCK[trader.template ?? ""];
+  if (firearms && !attrs.firearmsStockV2) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...firearms])];
+    attrs.firearmsStockV2 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

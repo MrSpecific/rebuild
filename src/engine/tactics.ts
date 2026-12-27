@@ -30,15 +30,15 @@ export const BANDS: Band[] = ["close", "near", "far"];
 
 type Profile = Partial<Record<Band, number>>;
 type WeaponContext = Pick<Entity, "name" | "keywords" | "template" | "item">;
-interface Kind { match: RegExp; profile: Profile; magazine?: number; loud?: boolean; recover?: number; draw?: boolean; twoHanded?: boolean; label: string }
+interface Kind { match: RegExp; named?: RegExp; profile: Profile; magazine?: number; loud?: boolean; recover?: number; draw?: boolean; twoHanded?: boolean; label: string }
 /** Defaults by ammunition, so existing weapon data works without new fields. */
 const KINDS: Kind[] = [
   { match: /\b(bow|longbow|crossbow)\b|arrow|bolt/, profile: { close: -3, near: 0, far: 1 }, recover: 0.6, draw: true, twoHanded: true, label: "bow" },
   { match: /sling|shot$|pebble|bearing/, profile: { close: -1, near: 0, far: -2 }, recover: 0.3, twoHanded: true, label: "sling" },
-  { match: /shotgun|scattergun|shell|12g|gauge/, profile: { close: 1, near: 0, far: -4 }, magazine: 5, loud: true, twoHanded: true, label: "shotgun" },
-  { match: /revolver|357/, profile: { close: 0, near: 0, far: -3 }, magazine: 6, loud: true, label: "revolver" },
-  { match: /rifle|carbine|3030|308|556|762|223/, profile: { close: -2, near: 1, far: 1 }, magazine: 5, loud: true, twoHanded: true, label: "rifle" },
-  { match: /pistol|handgun|9mm|45acp|22lr|round/, profile: { close: 0, near: 0, far: -3 }, magazine: 8, loud: true, label: "pistol" },
+  { match: /shotgun|scattergun|shell|12g|20g|gauge/, named: /\b(shotgun|scattergun)\b/, profile: { close: 1, near: 0, far: -4 }, magazine: 5, loud: true, twoHanded: true, label: "shotgun" },
+  { match: /revolver|357|38special|44mag/, named: /\brevolver\b/, profile: { close: 0, near: 0, far: -3 }, magazine: 6, loud: true, label: "revolver" },
+  { match: /rifle|carbine|3030|3006|308|556|762|223/, named: /\b(rifle|carbine)\b/, profile: { close: -2, near: 1, far: 1 }, magazine: 5, loud: true, twoHanded: true, label: "rifle" },
+  { match: /pistol|handgun|9mm|10mm|380|45acp|22lr|round/, named: /\b(pistol|handgun)\b/, profile: { close: 0, near: 0, far: -3 }, magazine: 8, loud: true, label: "pistol" },
 ];
 const MELEE: Profile = { close: 0 };
 const THROWN: Profile = { close: 0, near: -1, far: -4 };
@@ -55,7 +55,8 @@ function kindOf(w: Weapon, item?: WeaponContext): Kind | undefined {
   const words = item ? [item.template ?? "", item.name, ...item.keywords].join(" ").toLowerCase() : "";
   // Cartridge weapons cannot be bows or slings, even with names such as "bolt action".
   const kinds = firearmBalance(w) ? KINDS.filter(k => k.magazine) : KINDS;
-  return (words && kinds.find((k) => k.match.test(words))) || (w.ammo ? kinds.find((k) => k.match.test(w.ammo!)) : undefined);
+  return (words && (kinds.find(k => k.named?.test(words)) ?? kinds.find(k => k.match.test(words))))
+    || (w.ammo ? kinds.find((k) => k.match.test(w.ammo!)) : undefined);
 }
 
 /** Everything tactics needs to know about a weapon, with defaults filled in. */

@@ -30,7 +30,7 @@ function setup() {
   return { s, me, text, target };
 }
 
-describe("real-world firearm catalog", () => {
+describe("firearm catalog", () => {
   it.each(FIREARM_IDS)("inspects, equips, grades and fires %s using only its matching ammunition", (id) => {
     const { s, me, text, target } = setup();
     const tpl = FIREARMS[id]!, ammo = tpl.weapon!.ammo!;
@@ -101,6 +101,10 @@ describe("real-world firearm catalog", () => {
   it.each([
     ["12 gauge shells", "ammo_12g"], ["5.56 rounds", "ammo_556"],
     ["22 lr rounds", "ammo_22lr"], [".308 rounds", "ammo_308"],
+    ["380 acp rounds", "ammo_380"], ["38 special rounds", "ammo_38special"],
+    ["10mm rounds", "ammo_10mm"], ["44 magnum rounds", "ammo_44mag"],
+    ["20 gauge shells", "ammo_20g"], ["30-06 rounds", "ammo_3006"],
+    ["7.62x39 rounds", "ammo_76239"],
   ])("understands '%s' as ammunition rather than a quantity or duplicate selector", (query, id) => {
     const { s, me, text } = setup();
     s.spawn("scavenger", { area: s.area.id }, NOW);

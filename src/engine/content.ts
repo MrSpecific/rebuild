@@ -17,7 +17,7 @@ import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
 import { OPTICS, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
-import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK } from "./firearms";
+import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK, registerFirearmShops } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
 import { EMPTY_PLASTIC_BOTTLE } from "./plastic-bottles";
 import { ENEMY_PACKS, type InventoryRoll } from "./npc-inventory";
@@ -801,6 +801,8 @@ for (const stock of [OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, 
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };
   }
 }
+
+registerFirearmShops(TEMPLATES);
 
 export const RECIPES: Recipe[] = [
   ...WORKSHOP_RECIPES,
