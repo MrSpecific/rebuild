@@ -17,6 +17,16 @@
 #friends .frgo { border-color: var(--accent); }
 #friends .frmore { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 0 .5rem 1.15rem; }
 #friends .frnone { margin: .4rem 0; color: var(--dim); }
+#friends .frdetail { border: 1px solid var(--line); border-radius: 6px; padding: .6rem; margin: .5rem 0; overflow-wrap: anywhere; }
+#friends .frdetail[hidden], #friends .frcompose[hidden] { display: none; }
+#friends .frprofile h3 { margin: 0 0 .5rem; font-size: 1rem; }
+#friends .frdetail p { margin: .4rem 0; }
+#friends .frhint { color: var(--dim); font-size: .8rem; }
+#friends .frcompose { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .6rem; }
+#friends .frcompose label { display: block; }
+#friends .frcompose textarea { display: block; box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; padding: .4rem; margin: .5rem 0; }
+#friends .frcompose button { margin-right: .4rem; }
+#friends .frfeedback { font-size: .8rem; }
 #friends .fradd { display: flex; gap: .4rem; margin-top: .6rem; }
 #friends .fradd input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: .85rem; padding: .3rem .5rem; }
 #status > .mates { display: inline-flex; align-items: center; gap: .3rem; font: inherit; color: var(--good); background: none; border: 0; padding: 0; margin: 0; cursor: pointer; min-height: 0; }
@@ -26,7 +36,7 @@
 #status > .mates:hover { color: var(--fg); }
 @media (pointer: coarse), (max-width: 800px) {
   #friends button, #friends .fradd input { min-height: 44px; }
-  #friends .fradd input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
+  #friends .fradd input, #friends textarea { font-size: 16px; } /* 16px stops iOS zooming in on focus */
 }
 @media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
   #friends { padding-top: .4rem; }

@@ -22,7 +22,7 @@ export type FriendOverviewResult = { ok: true; view: FriendOverview } | { ok: fa
 export function friendOverview(s: AreaState, p: Entity, now: number): FriendOverview {
   const items = s.contents(p.id).filter(e => e.kind === "item"), eq = p.equipment ?? {};
   const hands = items.filter(e => e.id === eq.weapon || e.id === eq.offhand);
-  const worn = items.filter(e => isWorn(p, e) && !hands.includes(e));
+  const worn = items.filter(e => (isWorn(p, e) || e.id === eq.armor) && !hands.includes(e));
   const labels = (list: Entity[]) => stackedNames(list, e => {
     const qty = e.item?.qty ?? 1;
     return `${qty > 1 ? `${qty} ` : ""}${displayItem(e)}`;
@@ -52,7 +52,12 @@ export function friendRadioReception(s: AreaState, p: Entity, tx: RadioTransmiss
   const no = (reason: string) => ({ available: false, reason });
   if (!p.player?.online) return no("Offline — leave a message instead.");
   if (!isAlive(p) || !isAwake(p, now) || p.conditions?.resting === "sleep") return no("They aren't awake to hear a radio.");
-  if (!radiosHeld(s, p).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) return no("They aren't listening on your radio's band and channel.");
+  const listening = radiosHeld(s, p).filter(e => e.radio!.on && e.radio!.charge > 0);
+  if (!listening.length) return no("They have no powered radio at hand.");
+  if (!listening.some(e => e.radio!.band === tx.band && e.radio!.channel === tx.channel)) {
+    const channels = [...new Set(listening.map(e => `${RADIO_BANDS[e.radio!.band]} channel ${e.radio!.channel}`))];
+    return no(`Different band or channel. They are listening on ${channels.join(", ")}.`);
+  }
   const link = radioLink(tx, origin, s.area, distanceKm, s.weather);
   if (link.quality === "lost") return no("Out of radio range at your current power and conditions.");
   return { available: true, reason: `${RADIO_BANDS[tx.band]} channel ${tx.channel} · ${link.quality === "clear" ? "clear reception" : "broken by static"}. Others listening can hear you.` };

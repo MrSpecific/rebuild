@@ -496,7 +496,7 @@ export class WorldDO extends DurableObject<Env> {
     return { ok: true, name: l.display, area: area.id, place: area.name };
   }
 
-  /** A remote inspection is available only to accepted friends and current party members. */
+  /** Direct contact for the Friends panel, with durable mail for an offline recipient. */
   async messageFriend(account: string, name: string, message: string): Promise<{ ok: boolean; text: string }> {
     account = this.accountKey(account);
     const id = this.accountKey(name);

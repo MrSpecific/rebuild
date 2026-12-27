@@ -163,6 +163,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       { usage: "friend <name>", does: "ask someone to be friends. Friends can see when the other is online and where they are" },
       { usage: "friends", does: "your friends, and anyone who's asked ('friend accept', 'friend decline', 'friend remove <name>')" },
+      { usage: "friend inspect <name>", does: "see a friend or party member's appearance, visible equipment, carried items and radio contact; also available in the Friends panel" },
+      { usage: "friend message <name>: <message>", does: "send a friend a direct message, or leave mail if they're offline" },
+      { usage: "friend radio <name>: <message>", does: "check contact, then broadcast using your selected radio; they must be awake and listening on the same band/channel within range. Other listeners can hear it" },
       { usage: "visit <name>", does: "travel to a friend or party member, wherever they are. Counts as a long journey, like 'travel'" },
       { usage: "party", does: "your party and where everyone is ('party help' for all party commands)" },
       { usage: "party invite <name>", does: "invite anyone, even offline; they 'party accept'" },

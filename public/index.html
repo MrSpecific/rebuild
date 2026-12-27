@@ -1406,7 +1406,6 @@
   import("/friends.js").then((mod) => {
     friendsModule = mod;
     friendsPanel = mod.mountFriends($("friends"), send, {
-      write: (text) => { if (narrow.matches) sheet(false); input.value = text; input.focus(); input.setSelectionRange(text.length, text.length); },
       leaving: () => { if (narrow.matches) sheet(false); },
     });
     friendsPanel.connection(!!online() && $("conn").classList.contains("online"));
@@ -1916,6 +1915,8 @@
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
       else if (m.type === "friends") drawFriends(m.view);
+      else if (m.type === "friend-overview") friendsPanel?.overview(m.name, m.result);
+      else if (m.type === "friend-message") friendsPanel?.sent(m);
       else if (m.type === "place") mapPanel?.describe(m.card);
       else if (m.type === "jobs") { lastJobs = m; journalPanel?.jobs(m); }
       else if (m.type === "stories") journalPanel?.stories(m.stories);

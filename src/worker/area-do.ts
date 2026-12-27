@@ -945,7 +945,7 @@ export class AreaDO extends DurableObject<Env> {
     if (!p?.player || p.loc.area !== s.area.id) return { ok: false, error: "They have moved. Refresh their overview." };
     const now = gameNow(s.config), view = friendOverview(s, p, now);
     const origin = probe && getArea(probe.origin);
-    if (probe && origin) view.radio = friendRadioReception(s, p, probe, origin, areaDistanceKm(origin, s.area, allAreas()), now);
+    if (probe && origin) view.radio = friendRadioReception(s, p, probe, origin, areaDistanceKm(origin, s.area, allAreas()) ?? Infinity, now);
     return { ok: true, view };
   }
 
