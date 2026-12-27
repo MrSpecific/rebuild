@@ -7,7 +7,7 @@ export interface PersonalFollowup {
   ask: string;
   reply: Spoken;
   next: { ask: string; reply: Spoken };
-  responses: readonly { text: string; reply: Spoken; delta: number }[];
+  responses: readonly { id?: string; text: string; reply: Spoken; delta: number }[];
 }
 
 /** Each path has its own follow-up and resolution; no borrowed history from another topic. */

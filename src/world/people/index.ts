@@ -1,4 +1,5 @@
 import { ANNEX_PEOPLE } from "./annex";
+import { NEIGHBOR_PEOPLE } from "./neighbors";
 // The people who live all over the world. The ones with names and stories are in the files beside
 // this one (how to write another is at the top of soul.ts). The trades and types you pass on the
 // street are in src/engine/street-people.ts, and are put on their corners here.
@@ -8,6 +9,7 @@ import { TEMPLATES } from "../../engine/content";
 import type { EncounterHabitat } from "../../engine/npc-expansion";
 import { QUESTS } from "../../engine/quests";
 import { EVERYDAY, STREET_PEOPLE } from "../../engine/street-people";
+import { AUTHORED_PERSONAL_TOPICS } from "../../engine/npc-personalities";
 import type { AreaDef } from "../../engine/types";
 import { VARIETY } from "../../engine/variety";
 import { FACTION_PEOPLE, GORGE_PEOPLE, HEARTLAND_PEOPLE } from "./beyond";
@@ -16,16 +18,19 @@ import { EASTSIDE_PEOPLE } from "./eastside";
 import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
-export const PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
+const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
+export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE];
 
-const SOULS = PEOPLE.map(soul);
+const SOULS = ESTABLISHED_PEOPLE.map(soul);
+const NEIGHBORS = NEIGHBOR_PEOPLE.map(soul);
 
 /** Put them in the shared catalogs. */
 export function registerPeople(): void {
-  for (const { template, character, quest } of SOULS) {
+  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS]) {
     TEMPLATES[character.id] ??= template;
     CHARACTERS[character.id] ??= character;
     if (quest) QUESTS[quest.id] ??= quest;
+    if (personal) AUTHORED_PERSONAL_TOPICS[character.id] ??= personal;
   }
   for (const [id, p] of Object.entries(STREET_PEOPLE)) {
     TEMPLATES[id] ??= p.template;
@@ -115,6 +120,12 @@ export function withPeople(areas: Map<string, AreaDef>): string[] {
   for (const a of [...areas.values()]) {
     const who = passerBy(a, a.spawns ?? []);
     if (who) add(a, who, 240);
+  }
+  // New residents come after all established spawns; saved respawn keys use list positions.
+  for (const { character, at } of NEIGHBORS) {
+    const a = areas.get(at);
+    if (a) add(a, character.id, 240);
+    else lost.push(`${character.id} at ${at}`);
   }
   return lost;
 }

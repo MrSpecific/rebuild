@@ -1,0 +1,155 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { setWorldLookup } from "../src/engine/bookmarks";
+import { HOUR, withConfig } from "../src/engine/config";
+import type { DialogState } from "../src/engine/dialog";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { gmContext } from "../src/engine/gm";
+import { plain } from "../src/engine/markup";
+import { AUTHORED_PERSONAL_TOPICS, personaTopics } from "../src/engine/npc-personalities";
+import { personalConversation, personalOptions } from "../src/engine/personal-dialog";
+import { relationship, remember } from "../src/engine/relationships";
+import { scripted } from "../src/engine/rng";
+import { AreaState } from "../src/engine/state";
+import type { Entity } from "../src/engine/types";
+import { PEOPLE, withPeople } from "../src/world/people";
+import { NEIGHBOR_PEOPLE } from "../src/world/people/neighbors";
+import { getArea } from "../src/world/world";
+
+const NOW = 1012 * HOUR;
+beforeAll(() => setWorldLookup(getArea));
+function setup(template = "who_dev_okafor") {
+  const s = new AreaState({ id: "personal_test", name: "Quiet room", desc: "A quiet room.", region: "test", outdoor: false, tags: ["lit"], exits: [] }, withConfig(), scripted([20]));
+  initArea(s, NOW);
+  const p = newPlayer(s, "Ana", NOW); login(s, p.id, NOW);
+  const npc = s.spawn(template, { area: s.area.id }, NOW);
+  const rel = remember(s, npc, p, NOW, "conversation", "met", 0); rel.opinion = 0;
+  const run = (command: string) => {
+    const out = handle(s, p.id, command, { now: NOW, realNow: NOW });
+    expect(out.host.some(h => h.type === "gm")).toBe(false);
+    return plain(out.messages.map(m => m.text).join("\n"));
+  };
+  const branch = (intent: string) => plain(personalConversation(s, p, npc, intent, NOW).messages.map(m => m.text).join("\n"));
+  const state = () => p.attrs!.dialog as DialogState;
+  const pick = (suffix: string) => {
+    const index = state().choices!.findIndex(c => c.intent.endsWith(suffix));
+    expect(index, suffix).toBeGreaterThanOrEqual(0);
+    return run(String(index + 1));
+  };
+  return { s, p, npc, rel, run, branch, state, pick };
+}
+
+describe("personal stories belonging to named people", () => {
+  const stories = PEOPLE.flatMap(person => (person.personal ?? []).map(topic => ({ template: person.id, topic })));
+
+  it.each(stories)("offers $topic.id through $template's normal conversation and completes its follow-up", ({ template, topic }) => {
+    const g = setup(template);
+    if (topic.kind === "history") g.rel.opinion = 20;
+    g.run(`talk #${g.npc.id}`);
+    expect(g.state().extras!.some(c => c.intent === `personal:${topic.id}`)).toBe(true);
+    // A typed menu question enters the same thread as a numbered choice.
+    expect(g.run(topic.question)).toContain(topic.opening);
+    expect(g.pick(":listen")).toContain(topic.detail);
+    expect(g.pick(":thanks")).toContain(topic.acknowledge);
+    const path = topic.followups![0]!;
+    expect(g.pick(`:explore_${path.id}`)).toContain(path.reply.measured);
+    expect(g.pick(":follow")).toContain(path.next.reply.measured);
+    expect(g.pick(":respond_0")).toContain(path.responses[0]!.reply.measured);
+    expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === `personal:${topic.id}`)).toBe(false);
+    const before = structuredClone(g.rel.personalTalk);
+    g.branch(`personal:${topic.id}:more_${path.id}_detail:respond_0`);
+    expect(g.rel.personalTalk).toEqual(before);
+    g.pick(`cmd:talk #${g.npc.id}`);
+    expect(g.state().char).toBe(template);
+  });
+
+  it("keeps authored stories out of other people's personas, even with matching names", () => {
+    const g = setup();
+    const stranger = g.s.spawn("survivor", { area: g.s.area.id }, NOW);
+    stranger.name = g.npc.name;
+    stranger.npc!.persona = structuredClone(g.npc.npc!.persona);
+    expect(personaTopics(stranger).some(t => t.id === "dev_labels")).toBe(false);
+    const out = personalConversation(g.s, g.p, stranger, "personal:dev_labels", NOW);
+    expect(plain(out.messages.map(m => m.text).join("\n"))).toContain("another time");
+    expect(relationship(stranger, g.p)?.personalTalk).toBeUndefined();
+    const ids = stories.map(({ topic }) => topic.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(Object.keys(AUTHORED_PERSONAL_TOPICS).sort()).toEqual(PEOPLE.filter(p => p.personal).map(p => p.id).sort());
+  });
+
+  it("preserves old profiles and ongoing generic threads when new stories become available", () => {
+    const g = setup();
+    g.npc.npc!.persona = { version: 1, speech: "terse", likes: ["coffee"], dislikes: [], values: [], history: [] };
+    g.rel.personalTalk = { earned: 2, threads: { coffee: { node: "detail", lastReply: "I used to rush it. Now I sit down. Better way to start." } } };
+    const profile = structuredClone(g.npc.npc!.persona), progress = structuredClone(g.rel.personalTalk);
+    const loaded = JSON.parse(JSON.stringify(g.npc)) as Entity; g.s.add(loaded);
+    const options = personalOptions(g.s, g.p, loaded, NOW);
+    expect(options.map(c => c.intent)).toContain("personal:dev_labels");
+    expect(options.map(c => c.intent)).toContain("personal:coffee");
+    expect(loaded.npc!.persona).toEqual(profile);
+    expect(relationship(loaded, g.p)!.personalTalk).toEqual(progress);
+  });
+
+  it("resumes an authored branch after saving and moving, independently for each listener", () => {
+    const g = setup();
+    g.branch("personal:dev_labels"); g.pick(":listen"); g.pick(":explore_drawer"); g.pick(":follow");
+    const saved = JSON.parse(JSON.stringify([g.npc, g.p])) as Entity[];
+    const loaded = new AreaState({ ...g.s.area, id: "another_room" }, g.s.config, scripted([20]));
+    loaded.now = NOW;
+    for (const e of saved) { e.loc.area = loaded.area.id; loaded.add(e); }
+    const p = loaded.get(g.p.id)!, npc = loaded.get(g.npc.id)!;
+    delete p.attrs!.dialog;
+    const out = personalConversation(loaded, p, npc, "personal:dev_labels", NOW);
+    expect(plain(out.messages.map(m => m.text).join("\n"))).toContain("other ear looked understocked");
+    expect((p.attrs!.dialog as DialogState).choices![0]!.intent).toBe("personal:dev_labels:more_drawer_detail:respond_0");
+    const other = newPlayer(loaded, "Bo", NOW);
+    personalConversation(loaded, other, npc, "personal:dev_labels", NOW);
+    expect(relationship(npc, other)!.personalTalk!.threads.dev_labels!.node).toBe("start");
+    expect(relationship(npc, p)!.personalTalk!.threads.dev_labels!.node).toBe("more_drawer_detail");
+  });
+
+  it("keeps private stories out of menus and generated-dialogue context until rapport is earned", () => {
+    const g = setup("who_mavis_chen");
+    const context = (p = g.p) => JSON.stringify(gmContext(g.s, p, "hello", [], NOW));
+    expect(g.branch("personal:mavis_shirt")).toContain("another time");
+    expect(context()).not.toContain("yellow shirt");
+    expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === "personal:mavis_shirt")).toBe(false);
+    g.branch("personal:mavis_dominoes"); g.pick(":listen"); g.pick(":thanks");
+    g.pick(":explore_rules"); g.pick(":follow"); g.pick(":respond_0");
+    expect(g.rel.personalTalk!.earned).toBe(6);
+    expect(context()).toContain("yellow shirt");
+    expect(g.state().choices!.some(c => c.intent === "personal:mavis_shirt")).toBe(true);
+    expect(context(newPlayer(g.s, "Bo", NOW))).not.toContain("yellow shirt");
+  });
+
+  it("accepts disagreement, respects a closed subject and still caps goodwill across stories", () => {
+    const g = setup("who_mavis_chen");
+    g.branch("personal:mavis_dominoes");
+    expect(g.pick(":differ")).toContain("You'd hate playing me");
+    expect(g.rel.opinion).toBe(0);
+    g.pick(":press"); g.pick(":apologize");
+    const before = g.rel.opinion;
+    g.branch("personal:mavis_dominoes:closed:apologize");
+    expect(g.rel.opinion).toBe(before);
+    expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === "personal:mavis_dominoes")).toBe(false);
+    g.rel.personalTalk!.earned = 11;
+    g.branch("personal:mavis_shirt"); g.pick(":listen"); g.pick(":thanks");
+    expect(g.rel.personalTalk!.earned).toBe(12);
+    expect(g.rel.opinion).toBe(before + 1);
+    g.rel.opinion = -100;
+    expect(personalOptions(g.s, g.p, g.npc, NOW)).toEqual([]);
+    expect(g.branch("personal:mavis_shirt")).toContain("doesn't want to talk");
+  });
+});
+
+describe("new camp neighbors", () => {
+  it("appends residents without shifting existing respawn positions", () => {
+    for (const person of NEIGHBOR_PEOPLE) {
+      const existing = [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "rabbit", max: 1, respawnMinutes: 30 }];
+      const areas = new Map([[person.at, { ...getArea(person.at)!, spawns: structuredClone(existing) }]]);
+      withPeople(areas);
+      expect(areas.get(person.at)!.spawns!.slice(0, existing.length)).toEqual(existing);
+      expect(areas.get(person.at)!.spawns!.at(-1)!.template).toBe(person.id);
+      expect(getArea(person.at)!.spawns!.at(-1)!.template).toBe(person.id);
+    }
+  });
+});

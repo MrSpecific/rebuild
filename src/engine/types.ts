@@ -488,6 +488,8 @@ export interface PersonalThread {
   lastChoice?: string;
   /** Follow-up paths already entered, so returning to a topic cannot replay their rewards. */
   explored?: string[];
+  /** Completed follow-up path -> stable response ID (or legacy numeric index). */
+  responses?: Record<string, string>;
 }
 
 export interface NpcBrain {

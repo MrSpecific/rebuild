@@ -115,6 +115,39 @@ read signs without attacking and `inspect <animal>` to learn its behavior.
 
 `npc.day` is a routine: parts of the day, each with one or more things to be doing, shown after the person's name in a room ("Adelaide Firth is here, stamping an envelope with great ceremony."). Cover all 24 hours. `pastime()` in `src/engine/routines.ts` picks one, and says nothing when they are hurt, tied, frightened, fighting, or away from home.
 
+### Camp neighbors and personal conversations
+
+Three more residents share the camp's everyday work:
+
+| Person | Area ID | Conversation |
+| --- | --- | --- |
+| Mavis Chen | `pump_yard` | A former hotel housekeeper managing the washing; competitive about dominoes and candid about wanting time off. Has a small errand for three rags. |
+| Leon Saye | `school_yard` | A sign painter who cares about legibility, gets nervous over the first brushstroke, and would like an afternoon to paint the washing lines. |
+| Oren Pike | `camp_bunker` | A former hotel night clerk who keeps track of bedding and enjoys company more than he readily admits. Mavis's longtime domino opponent. |
+
+Use `talk mavis`, `talk leon`, or `talk oren` in their rooms. Their habits,
+greetings, daily routines, histories, and relationships are authored individually.
+They are appended after existing residents so saved respawn positions stay intact.
+
+Ten character-specific personal threads cover these neighbors and the four annex
+residents. Nell discusses mystery endings with Rosa; Rosa talks about letting
+people choose their own fit; Dev tells on himself about his parts labels and lost
+pencil; Kit admits to resenting the early slug round. The new neighbors each have
+an everyday thread and a private memory. Follow-ups allow sympathetic replies or
+polite disagreement, and remember where each listener stopped. Private memories
+use the existing rapport threshold and stay out of generated-dialogue context
+until that listener earns it. A reply that reaches the threshold can immediately
+offer the newly available memory.
+
+Authors can add `personal` branches to a `Soul`, using `personalStory()` in
+`src/world/people/personal-stories.ts`. Write a specific question, opening,
+listening response, disagreement, acknowledgment, and a follow-up with its own
+responses. Lines are unquoted here; the conversation renderer adds the speaker
+and quotes. These stories are registered by template, so an unrelated NPC cannot
+inherit them from a similar name or occupation. They supplement saved personas
+without replacing existing topics or conversation progress. Character-specific
+branches appear ahead of fresh generic topics; unfinished threads retain priority.
+
 ## Incidental encounters and saved worlds
 
 Observing may bring a new person into view. Shouting may attract hostile people.

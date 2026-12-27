@@ -1,10 +1,12 @@
 // People of Downtown, Old Town and the Pearl. See soul.ts for how they're written.
 
 import type { Soul } from "./soul";
+import { IGGY_PERSONAL, TEO_PERSONAL } from "./city-personal";
 
 export const DOWNTOWN_PEOPLE: Soul[] = [
   {
     id: "who_iggy_bell", at: "pdx_powells", where: "in Powell's", name: "Ignatius Bell", words: ["iggy", "bookman", "writer"],
+    personal: IGGY_PERSONAL,
     desc: "Fifty, soft-spoken, in a coat with a paperback in every pocket. There's purple chalk on his fingers from the room signs, and he reads your face from left to right.",
     stats: [11, 8, 10, 9, 16], idle: ["puts a book back, takes it out again, and moves it one to the left", "writes four words in a notebook and crosses out three", "smells a book before opening it"],
     day: [[7, 12, "reshelving by the grey light from the high windows", "carrying an armful of Westerns up to the Gold Room"], [12, 18, "writing in a ledger on the arm of a chair"], [18, 23, "reading aloud, quietly, to nobody in particular"], [23, 7, "sitting up with a stub of candle and a very thick novel"]],
@@ -58,6 +60,7 @@ export const DOWNTOWN_PEOPLE: Soul[] = [
   },
   {
     id: "who_teo_vance", at: "pdx_courthouse", where: "among the sorting boxes at the Pioneer Courthouse", name: "Teodoro Vance", words: ["teo", "postman", "mailman", "sorter"],
+    personal: TEO_PERSONAL,
     desc: "Thirty, all elbows, wearing a postal jacket two sizes too large. He's reading an envelope the way you'd listen at a door.",
     stats: [12, 10, 14, 12, 13], morals: "honorable", idle: ["holds an envelope up to the light, then looks guilty", "slots a letter into a brass box with a snap", "mutters a street name, trying to place it"],
     day: [[7, 13, "sorting forty sacks of old mail into brass boxes"], [13, 18, "lacing his boots for the afternoon round", "copying out an address the damp has got at"], [18, 23, "reading return addresses by lamplight"], [23, 7, "lying on a heap of mail sacks, reading postmarks"]],

@@ -1,6 +1,7 @@
 // People of the Eastside, Southeast, Oaks Bottom and the Northeast. See soul.ts.
 
 import type { Soul } from "./soul";
+import { SELMA_PERSONAL, WALT_PERSONAL } from "./city-personal";
 
 export const EASTSIDE_PEOPLE: Soul[] = [
   {
@@ -84,6 +85,7 @@ export const EASTSIDE_PEOPLE: Soul[] = [
   },
   {
     id: "who_walt_kowalczyk", at: "pdx_blueback", where: "aboard the Blueback, at OMSI's dock", name: "Walt Kowalczyk", words: ["submariner", "chief", "sailor"],
+    personal: WALT_PERSONAL,
     desc: "Eighty-one, a chief's cap, cardigan, and a mug on a hook beside him that hasn't swung since 1990. He ducks for a pipe without looking at it.",
     stats: [10, 8, 9, 10, 14], idle: ["taps a depth gauge, which reads zero, and nods", "listens with one hand cupped to the hull", "wipes a valve that has never been cleaner"],
     day: [[6, 12, "polishing brass from bow to stern"], [12, 18, "at the periscope, giving a running commentary on the ducks"], [18, 22, "laying out a hand of cribbage for two"], [22, 6, "standing the midwatch in his slippers"]],
@@ -100,6 +102,7 @@ export const EASTSIDE_PEOPLE: Soul[] = [
   },
   {
     id: "who_selma_brandt", at: "pdx_tabor_summit", where: "on Mount Tabor's summit", name: "Selma Brandt", words: ["lamplighter", "signaler", "signaller", "lamp"],
+    personal: SELMA_PERSONAL,
     desc: "Wrapped in two coats and a tablecloth, with a car headlight on a tripod and a shutter made from a venetian blind. She's got a cough, a crossword, and a very good view.",
     stats: [12, 9, 11, 12, 16], idle: ["clacks the shutter twice, waits, and writes something down", "holds a hand up against the light and looks west", "fills in a crossword clue with a word that can't be right"],
     day: [[6, 14, "charging a car battery off a scavenged solar panel"], [14, 19, "wiping the lens with the hem of a tablecloth"], [19, 6, "working the shutter of a big lamp, long and short, toward the towers downtown"]],

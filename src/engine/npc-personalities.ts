@@ -1,10 +1,18 @@
-import type { Entity, NpcPersona } from "./types";
+import type { Entity, NpcPersona, PersonalThread } from "./types";
+import type { PersonalFollowup } from "./personal-followups";
 
 export type PersonalKind = "likes" | "dislikes" | "values" | "history";
 export interface PersonalTopic {
   id: string; kind: PersonalKind; subject: string; question: string; opening: string; detail: string;
   support: string; supported: string; challenge: string; challenged: string;
+  /** Character-specific continuation, kept beside the story it belongs to. */
+  followups?: readonly PersonalFollowup[];
+  acknowledge?: string;
+  /** Opens only after this listener answers the referenced path; each answer has its own callback. */
+  continues?: { topic: string; path: string; openings: Record<string, string> };
 }
+/** Registered with the world's named people; never assigned to unrelated NPCs. */
+export const AUTHORED_PERSONAL_TOPICS: Record<string, readonly PersonalTopic[]> = {};
 const topic = (id: string, kind: PersonalKind, subject: string, question: string, opening: string, detail: string,
   support: string, supported: string, challenge: string, challenged: string): PersonalTopic =>
   ({ id, kind, subject, question, opening, detail, support, supported, challenge, challenged });
@@ -132,13 +140,30 @@ export function ensurePersona(npc: Entity): NpcPersona | undefined {
 
 export function personaTopics(npc: Entity): PersonalTopic[] {
   const persona = npc.npc?.persona;
-  return persona ? PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id)) : [];
+  return persona ? [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [],
+    ...PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id))] : [];
 }
 
-export function describePersona(npc: Entity): Record<string, unknown> | undefined {
+export function personalTopicOpen(topic: PersonalTopic, threads: Record<string, PersonalThread>): boolean {
+  const c = topic.continues;
+  if (!c) return true;
+  const answer = threads[c.topic]?.responses?.[c.path];
+  return answer !== undefined && Object.hasOwn(c.openings, answer);
+}
+
+export function personalOpening(topic: PersonalTopic, threads: Record<string, PersonalThread>): string {
+  const c = topic.continues, answer = c && threads[c.topic]?.responses?.[c.path];
+  return c && answer !== undefined && Object.hasOwn(c.openings, answer) ? c.openings[answer]! : topic.opening;
+}
+
+export function describePersona(npc: Entity, listener?: Entity): Record<string, unknown> | undefined {
   if (!npc.npc?.persona) return undefined;
+  const threads = listener ? npc.npc.mind?.relationships?.[listener.id]?.personalTalk?.threads ?? {} : {};
   return Object.fromEntries((["likes", "dislikes", "values", "history"] as const).map(kind => [kind,
-    personaTopics(npc).filter(t => t.kind === kind).map(t => ({ subject: t.subject, fact: t.opening, detail: t.detail }))]));
+    personaTopics(npc).filter(t => t.kind === kind && personalTopicOpen(t, threads))
+      .map(t => ({ subject: t.subject, fact: personalOpening(t, threads), detail: t.detail,
+        ...(t.followups ? { followups: t.followups.map(path => ({ question: path.ask, fact: path.reply.measured,
+          detail: path.next.reply.measured })) } : {}) }))]));
 }
 
 /** Written alternatives, not accent substitutions or a catchphrase pasted onto every answer. */

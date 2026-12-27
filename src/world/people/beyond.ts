@@ -1,6 +1,7 @@
 // People of the factions, the Columbia Gorge and the Heartland. See soul.ts.
 
 import type { Soul } from "./soul";
+import { ADELAIDE_PERSONAL, DELIA_PERSONAL, DOT_PERSONAL, HESTER_PERSONAL, ITZEL_PERSONAL, REMY_PERSONAL } from "./road-personal";
 
 export const FACTION_PEOPLE: Soul[] = [
   {
@@ -39,6 +40,7 @@ export const FACTION_PEOPLE: Soul[] = [
   },
   {
     id: "who_thibault", at: "pdx_nanoose_deck", where: "aboard HMCS Nanoose", name: "Remy Thibault", words: ["thibault", "sailor", "seaman", "able seaman", "gunner"],
+    personal: REMY_PERSONAL,
     desc: "A lanky young sailor in a darned blue sweater, kneeling by an ammunition box full of tomatoes. He has a gunner's hands and somebody's sock on a needle.",
     stats: [14, 12, 13, 13, 13], faction: "canada", personality: { bravery: 0.2 }, idle: ["turns an ammunition box so the tomatoes get the sun", "darns a sock over a brass shell case", "says something in French to a gull, reasonably"],
     day: [[5, 8, "scrubbing the deck in bare feet"], [8, 14, "watering tomatoes from a brass shell case"], [14, 19, "carrying stretchers up the gangway, talking the whole time so nobody looks down"], [19, 5, "standing the watch by the covered gun with some mending"]],
@@ -87,6 +89,7 @@ export const FACTION_PEOPLE: Soul[] = [
   },
   {
     id: "who_itzel_morales", at: "i_column", where: "with the trucks of the Column", name: "Itzel Morales", words: ["sergeant", "sargento", "mechanic"],
+    personal: ITZEL_PERSONAL,
     desc: "Sergeant Morales rolls out from beneath a truck and sets a worn part beside its replacement. Her work notebook has a page for each vehicle, with the next inspection marked in pencil.",
     stats: [16, 14, 13, 15, 15], faction: "mexico", services: ["repair"], threat: "guard", idle: ["compares a worn part with a sketch in her notebook", "asks an assistant for the thirteen-millimeter wrench", "checks a repair entry against the vehicle number", "sets a tool aside and flexes her cramped fingers"],
     day: [[6, 12, "checking the trucks against her maintenance notes"], [12, 15, "taking a break in the shade beside her tool bag"], [15, 20, "showing a volunteer how to inspect a replacement part"], [20, 6, "making a final inspection of the parked trucks"]],
@@ -139,6 +142,7 @@ export const GORGE_PEOPLE: Soul[] = [
   },
   {
     id: "who_adelaide_firth", at: "gorge_bridal_veil", where: "in the little white post office at Bridal Veil", name: "Adelaide Firth", words: ["addie", "postmistress", "postmaster"],
+    personal: ADELAIDE_PERSONAL,
     desc: "A tiny, upright woman behind a counter no wider than a door, with a rubber stamp in her hand and ink on her nose. Every wall is pigeonholes, and every pigeonhole has something in it.",
     stats: [9, 7, 11, 11, 15], idle: ["inks a stamp, tests it on her wrist, and admires it", "holds an envelope up to the window, then remembers herself", "slots a letter home without looking"],
     day: [[7, 12, "sorting wedding invitations that never went out"], [12, 17, "stamping an envelope with great ceremony"], [17, 21, "steaming a stamp off with the kettle, to use again"], [21, 7, "writing a letter at the counter, stopping to look at the falls"]],
@@ -178,6 +182,7 @@ export const GORGE_PEOPLE: Soul[] = [
   },
   {
     id: "who_delia_strong", at: "gorge_fish_ladder", where: "by the Bonneville fish ladder", name: "Delia Strong", words: ["counter", "biologist", "fisher"],
+    personal: DELIA_PERSONAL,
     desc: "Fifty-odd, in a fisheries jacket with the patch replaced by one she sewed herself. She has a clicker in one hand and her eyes on the water, and she doesn't look round until something's gone by.",
     stats: [14, 12, 13, 14, 17], morals: "honorable", idle: ["clicks the counter once, and nods to whatever it was", "lays a hand on the glass as a long shadow goes past", "pulls a branch out of the gate and flings it well clear"],
     day: [[4, 10, "at the viewing glass, clicking a counter"], [10, 16, "clearing branches out of the ladder with a long hook"], [16, 21, "mending a dip net and telling somebody's nephew he's doing it wrong"], [21, 4, "sitting by the top pool in the dark, counting by the splash"]],
@@ -273,6 +278,7 @@ export const HEARTLAND_PEOPLE: Soul[] = [
   },
   {
     id: "who_dot_fairweather", at: "i_motel", where: "at the Starlite Motel", name: "Dot Fairweather", words: ["dorothy", "manager", "innkeeper", "landlady"],
+    personal: DOT_PERSONAL,
     desc: "A quilted housecoat, a ring of forty-four keys, and reading glasses on a chain. She's telling a man with a machete that checkout's at eleven, and he's nodding.",
     stats: [11, 9, 10, 12, 16], threat: "guard", idle: ["pats the ice machine as she goes by", "hangs a key on a hook, stands back, and swaps two", "leaves something on a pillow and looks both ways"],
     day: [[7, 11, "stripping beds and holding the sheets up to the light"], [11, 16, "explaining checkout to somebody armed"], [16, 22, "on a folding chair by the ice machine, waving people in"], [22, 7, "walking the balcony with a flashlight, trying door handles"]],
@@ -311,6 +317,7 @@ export const HEARTLAND_PEOPLE: Soul[] = [
   },
   {
     id: "who_hester_lyle", at: "cv_weir", where: "at the old weir above Cedar Vale", name: "Hester Lyle", words: ["weirkeeper", "keeper", "engineer"],
+    personal: HESTER_PERSONAL,
     desc: "A raw-boned woman in waders, with a notebook in a freezer bag round her neck. She's got one hand on an iron wheel, and is listening to the water like somebody waiting for a punchline.",
     stats: [15, 14, 11, 15, 15], idle: ["turns the wheel a quarter, thinks, and turns it back an eighth", "drops a leaf in upstream and times it", "reads the level off a painted stick"],
     day: [[6, 12, "raking weed off the weir with a long iron fork"], [12, 18, "turning a sluice wheel a quarter and writing it down"], [18, 22, "frying a trout on a shovel"], [22, 6, "with a lantern at the service cabinet, listening to the water"]],

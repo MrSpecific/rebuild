@@ -15,6 +15,7 @@ import type { Template } from "../../engine/content";
 import type { CharacterDef, DialogOption } from "../../engine/dialog";
 import type { Objective, QuestDef } from "../../engine/quests";
 import type { MoralCode, NpcPersona, RoutinePart, ThreatResponse } from "../../engine/types";
+import type { PersonalTopic } from "../../engine/npc-personalities";
 import { person, type QuestLines } from "../portland/characters";
 
 export interface Errand extends QuestLines {
@@ -45,6 +46,8 @@ export interface Soul {
   threat?: ThreatResponse;
   personality?: NonNullable<Template["npc"]>["personality"];
   persona?: NpcPersona;
+  /** Personal branches only this person can tell, including optional private memories. */
+  personal?: readonly PersonalTopic[];
   faction?: string;
   sells?: string[];
   services?: string[];
@@ -70,7 +73,7 @@ export interface Soul {
   errand?: Errand;
 }
 
-export function soul(p: Soul): { template: Template; character: CharacterDef; quest?: QuestDef; at: string } {
+export function soul(p: Soul): { template: Template; character: CharacterDef; quest?: QuestDef; at: string; personal?: readonly PersonalTopic[] } {
   const [hp, str, agi, end, wits] = p.stats;
   const names = p.name.toLowerCase().split(" ").filter((w) => !["the", "of"].includes(w));
   const day: RoutinePart[] = p.day.map(([from, to, ...doing]) => ({ from, to, doing }));
@@ -104,5 +107,5 @@ export function soul(p: Soul): { template: Template; character: CharacterDef; qu
     id: e.id, title: e.title, giver: p.id, returnTo: `${p.name} is ${p.where}.`,
     offer: e.offer, reminder: e.status, complete: e.complete, objectives: e.objectives, rewards: e.rewards,
   };
-  return { template, character, quest, at: p.at };
+  return { template, character, quest, at: p.at, personal: p.personal };
 }

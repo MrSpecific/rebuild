@@ -1,10 +1,12 @@
 // People of the West Hills, Northwest, Southwest, North Portland and the Columbia shore. See soul.ts.
 
 import type { Soul } from "./soul";
+import { GUS_PERSONAL, PIP_PERSONAL } from "./city-personal";
 
 export const WEST_NORTH_PEOPLE: Soul[] = [
   {
     id: "who_gus_pappas", at: "pdx_japanese_garden", where: "in the Japanese Garden", name: "Gus Pappas", words: ["raker", "gardener", "constantine"],
+    personal: GUS_PERSONAL,
     desc: "Built like a wrecking ball, in socks. He has a wooden rake in two enormous hands and is stepping backward across the gravel so slowly that a sparrow has stopped to watch.",
     stats: [19, 17, 9, 15, 11], idle: ["draws one long line in the gravel, breathes out, and draws another", "lifts a single leaf off the moss with two fingers", "looks at a footprint for a while, and decides to forgive it"],
     day: [[6, 11, "raking gravel into long, careful waves"], [11, 16, "picking pine needles out of the moss with tweezers"], [16, 20, "sitting on the pavilion steps, looking at the gravel"], [20, 6, "keeping the koi pond open with a kettle of warm water"]],
@@ -21,6 +23,7 @@ export const WEST_NORTH_PEOPLE: Soul[] = [
   },
   {
     id: "who_pip_marsh", at: "pdx_zoo", where: "at the zoo", name: "Pip Marsh", words: ["zookeeper", "keeper", "philippa"],
+    personal: PIP_PERSONAL,
     desc: "Thirty-odd, wiry, a zoo fleece with somebody else's name on it. She has a bucket, a whistle, and a bite scar on her forearm that she's obviously proud of.",
     stats: [14, 11, 15, 14, 14], attack: { damage: "1d4", verb: "jabs a feed pole at", styles: ["bash"] }, idle: ["whistles two notes into the trees and waits", "reads droppings like a newspaper", "rattles a bucket, and something a long way off moves toward it"],
     day: [[5, 10, "walking the fence line with a bucket, reading tracks"], [10, 16, "chopping turnips at a counter marked STAFF ONLY"], [16, 21, "leaving food out at the edge of the woods and counting what comes for it"], [21, 5, "on the roof of the penguin house with a flask, listening"]],

@@ -3,10 +3,14 @@
 //   npm run dialog -- list              every character, with node counts
 //   npm run dialog -- show <id>         backstory, voice and the dialogue tree as an outline
 //   npm run dialog -- check             validate all characters (also runs in tests)
+//   npm run dialog -- coverage [zone]   authored personal threads and gaps by world zone
 //   npm run dialog -- play <id>         talk to them in the terminal (conditions are shown, not enforced)
 //   npm run dialog -- new <id> [name]   print a skeleton to paste into src/engine/characters.ts
 import { createInterface } from "node:readline/promises";
 import { CHARACTERS } from "../src/engine/characters";
+import { TEMPLATES } from "../src/engine/content";
+import { AUTHORED_PERSONAL_TOPICS } from "../src/engine/npc-personalities";
+import { validatePersonalTopics } from "../src/engine/personal-catalog";
 import { validateCharacters, type CharacterDef, type Condition, type DialogEffect } from "../src/engine/dialog";
 import { QUESTS } from "../src/engine/quests";
 import { allAreas } from "../src/world/world";
@@ -49,6 +53,43 @@ function show(c: CharacterDef): void {
     }
   };
   walk(c.start, 1);
+  for (const template of c.appliesTo.templates ?? []) for (const topic of AUTHORED_PERSONAL_TOPICS[template] ?? []) {
+    console.log(`\n  [personal:${topic.id}] ${topic.question}${topic.kind === "history" ? " [private: rapport required]" : ""}`);
+    console.log(`    ${topic.opening}`);
+    if (topic.continues) {
+      console.log(`    Requires a completed reply to ${topic.continues.topic}/${topic.continues.path}:`);
+      for (const [answer, line] of Object.entries(topic.continues.openings)) console.log(`      ${answer}: ${line}`);
+    }
+    console.log(`    - ${topic.support}\n      ${topic.detail}\n    - ${topic.challenge}\n      ${topic.challenged}`);
+    for (const path of topic.followups ?? []) {
+      console.log(`    [${path.id}] ${path.ask}\n      ${path.reply.measured}\n      - ${path.next.ask}\n        ${path.next.reply.measured}`);
+      for (const [i, r] of path.responses.entries()) console.log(`        [${r.id ?? i}] ${r.text}\n          ${r.reply.measured}`);
+    }
+  }
+}
+
+/** Includes all placed authored characters, not just people using the Soul authoring helper. */
+function coverage(zone?: string): void {
+  const zones = new Map<string, Map<string, CharacterDef>>();
+  for (const area of allAreas()) {
+    const key = area.zone ?? area.region;
+    if (zone && key !== zone) continue;
+    const residents = zones.get(key) ?? new Map<string, CharacterDef>();
+    for (const c of Object.values(CHARACTERS)) {
+      if (area.spawns?.some(s => c.appliesTo.templates?.includes(s.template))
+        || c.appliesTo.scenery && area.scenery?.some(s => s.keywords.includes(c.appliesTo.scenery!))) residents.set(c.id, c);
+    }
+    if (residents.size) zones.set(key, residents);
+  }
+  console.log("Authored personal threads only; 'missing' characters still have their regular dialogue.\n");
+  for (const [key, residents] of [...zones].sort(([a], [b]) => a.localeCompare(b))) {
+    const topics = (c: CharacterDef) => (c.appliesTo.templates ?? []).flatMap(t => AUTHORED_PERSONAL_TOPICS[t] ?? []);
+    const covered = [...residents.values()].filter(c => topics(c).length);
+    const count = covered.reduce((n, c) => n + topics(c).length, 0);
+    console.log(`${key}: ${covered.length}/${residents.size} characters, ${count} personal threads`);
+    for (const c of residents.values()) console.log(`  ${topics(c).length ? `${topics(c).length} threads` : "missing  "}  ${c.id} — ${c.name}`);
+  }
+  if (!zones.size) { console.error(`No placed characters found${zone ? ` in zone ${zone}` : ""}.`); process.exitCode = 1; }
 }
 
 async function play(c: CharacterDef): Promise<void> {
@@ -73,6 +114,9 @@ switch (cmd) {
     break;
   case "show":
     show(get(id));
+    break;
+  case "coverage":
+    coverage(id);
     break;
   case "play":
     await play(get(id));
@@ -109,11 +153,11 @@ switch (cmd) {
   }
   case "check":
   default: {
-    const issues = validateCharacters(CHARACTERS, QUESTS, sceneryKeys);
+    const issues = [...validateCharacters(CHARACTERS, QUESTS, sceneryKeys), ...validatePersonalTopics(AUTHORED_PERSONAL_TOPICS, Object.keys(TEMPLATES))];
     if (issues.length) {
       for (const i of issues) console.log(`- ${i}`);
       process.exit(1);
     }
-    console.log(`${Object.keys(CHARACTERS).length} characters OK.`);
+    console.log(`${Object.keys(CHARACTERS).length} characters and ${Object.values(AUTHORED_PERSONAL_TOPICS).reduce((n, topics) => n + topics.length, 0)} authored personal threads OK.`);
   }
 }

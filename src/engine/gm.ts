@@ -236,7 +236,7 @@ const MAX_ENTITIES = 40;
 function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown; relationships?: unknown } {
   const relationships = Object.fromEntries(Object.entries(e.npc?.mind?.relationships ?? {}).map(([id, rel]) =>
     [id, id === actor.id ? rel : { ...rel, personalTalk: undefined }]));
-  const profile = describePersona(e);
+  const profile = describePersona(e, actor);
   const personal = profile ? { ...profile, speech: e.npc?.persona?.speech,
     history: personalHistoryOpen(e, actor, now) ? profile.history : undefined } : undefined;
   const c = characterFor(CHARACTERS, e);

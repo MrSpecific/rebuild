@@ -1,10 +1,12 @@
 import type { Soul } from "./soul";
+import { ANNEX_PERSONAL } from "./personal-stories";
 
 export const ANNEX_PEOPLE: Soul[] = [
   {
     id: "who_nell_mercer", at: "school_reading", where: "in the school annex reading room", name: "Nell Mercer", words: ["nell", "reader", "librarian"],
     desc: "Nell wears a cardigan with one mismatched button. She uses a clean strip of cloth to lift a damp page, then makes room for you at the table.",
     stats: [14, 9, 11, 11, 15], carries: ["book"],
+    personal: ANNEX_PERSONAL.who_nell_mercer,
     persona: { version: 1, speech: "measured", likes: ["reading", "walking"], dislikes: ["pressure"], values: ["honesty"], history: ["kept_note"] },
     idle: ["slides a strip of dry cloth between two damp pages", "checks the window latch", "moves her chair out of the draught"],
     day: [[7, 12, "airing books beside the window"], [12, 18, "helping someone find a place on the shelves"], [18, 23, "reading with a finger holding her place"], [23, 7, "checking the drying shelf by lamplight"]],
@@ -34,6 +36,7 @@ export const ANNEX_PEOPLE: Soul[] = [
     id: "who_rosa_bellamy", at: "school_mending", where: "in the school annex mending room", name: "Rosa Bellamy", words: ["rosa", "mender", "seamstress"],
     desc: "A length of thread clings to Rosa's sleeve. She keeps working while she talks, stopping only to hold a seam up to the window.",
     stats: [16, 10, 15, 12, 13], role: "trader", services: ["repair", "reinforce"], sells: ["sewing_thread", "fabric_patch", "wool_watchcap"], carries: ["sewing_kit"],
+    personal: ANNEX_PERSONAL.who_rosa_bellamy,
     persona: { version: 1, speech: "conversational", likes: ["cooking", "reading"], dislikes: ["borrowing"], values: ["cooperation"], history: ["shared_supper"] },
     idle: ["pulls a stray thread off her sleeve", "checks a cuff against its matching sleeve", "turns a shirt inside out and holds it to the light"],
     day: [[6, 12, "sorting clothes by the names on their tags"], [12, 18, "sewing beside the window"], [18, 22, "putting tools away and finding one more loose button"], [22, 6, "reading between small repairs"]],
@@ -64,6 +67,7 @@ export const ANNEX_PEOPLE: Soul[] = [
     id: "who_dev_okafor", at: "school_repair", where: "in the school annex repair room", name: "Dev Okafor", words: ["dev", "repairer", "mechanic"],
     desc: "Dev has drawn a chalk circle around the parts of a handcart. His sleeves are rolled to different heights, and a pencil is tucked through a buttonhole.",
     stats: [18, 13, 12, 13, 15], services: ["repair", "recharge"], carries: ["screwdriver_set", "fasteners"],
+    personal: ANNEX_PERSONAL.who_dev_okafor,
     persona: { version: 1, speech: "terse", likes: ["repairing", "maps"], dislikes: ["borrowing"], values: ["honesty"], history: ["first_repair"] },
     idle: ["counts small parts into a tray", "tests the handcart wheel for play", "holds a washer up to a bolt, then puts it back"],
     day: [[7, 12, "checking yesterday's repairs"], [12, 18, "working through the parts on the bench"], [18, 23, "labeling the jobs left for tomorrow"], [23, 7, "cleaning tools by a small lamp"]],
@@ -92,6 +96,7 @@ export const ANNEX_PEOPLE: Soul[] = [
     id: "who_kit_rowan", at: "school_courtyard", where: "in the school kitchen garden", name: "Kit Rowan", words: ["kit", "gardener", "seedkeeper"],
     desc: "Kit has soil on both knees and a notebook tucked into a waterproof pouch. They glance from a line of seedlings to the notes, frowning at the difference.",
     stats: [15, 11, 12, 12, 14], role: "trader", sells: ["hand_trowel", "carrot_seeds", "pea_seeds", "onion_seeds"], carries: ["hand_trowel"],
+    personal: ANNEX_PERSONAL.who_kit_rowan,
     persona: { version: 1, speech: "conversational", likes: ["gardening", "walking"], dislikes: ["waste"], values: ["caution"], history: ["wrong_turn"] },
     idle: ["compares two seedlings without reaching a conclusion", "picks a slug off the edge of a bed", "wipes soil from the notebook pouch"],
     day: [[5, 11, "checking the beds before the sun reaches the wall"], [11, 17, "thinning seedlings and writing down what came up"], [17, 22, "checking the seed packets beside the store door"], [22, 5, "watching for slugs with a shaded lamp"]],
