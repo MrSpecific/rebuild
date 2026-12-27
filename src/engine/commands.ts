@@ -1869,6 +1869,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   const kinds = v === "skin" ? ["hide", "feather"] : Object.keys(y);
   const helpers = s.groupmatesHere(me);
   const got: string[] = [];
+  const yielded: Record<string, number> = {};
   let spoiled = false;
   for (const k of kinds) {
     let n = y[k];
@@ -1880,6 +1881,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
     }
     if (k === "raw_meat" && helpers.length) n += 1; // Working together, less goes to waste.
     s.give(me, k, now, n);
+    yielded[k] = n;
     got.push(`${n > 1 ? `${n} x ` : ""}${TEMPLATES[k]!.name}`);
   }
   s.touch(t);
@@ -1891,7 +1893,10 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   out.room(`${me.name} ${v === "skin" ? "skins" : "butchers"} ${t.name}.`, me.id);
   changeHygiene(s, me, 5, 25);
   practice(s, me, "survival", now, out);
-  out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}` });
+  const subjectName = String(t.attrs?.wasName ?? t.name.replace(/^the (?:carcass|corpse) of /, ""));
+  out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}`,
+    data: { action: v, fresh, yielded, subjectName, subject: { id: t.id, name: subjectName, animal: true, aggressive: false },
+      participants: [me, ...helpers].map(p => ({ id: p.id, name: p.name, player: !!p.player })) } });
   if (!Object.keys(y).length) {
     for (const c of s.contents(t.id)) {
       c.loc = { area: s.area.id };

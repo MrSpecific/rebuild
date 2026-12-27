@@ -63,7 +63,7 @@ as well as clear ones.
 
 | Mark | From | Lasts (game days) |
 | --- | --- | --- |
-| Blood | somebody or something killed, or knocked out | 4 outdoors, 10 indoors |
+| Blood | somebody or something killed, knocked out, or a fresh carcass butchered/skinned | 4 outdoors, 10 indoors (knockouts: 1) |
 | Casings | shots fired | 5 |
 | A broken door or barricade | breaking through one | 7 |
 | A name scratched up | somebody with a name of their own killed here | 21, from 6 hours after |
@@ -71,6 +71,18 @@ as well as clear ones.
 They're traces, saved with the area and seen by everyone. How they read is worked out when they're
 shown: blood dries and goes dark, rain washes it off a street but not a floor, and snow covers most
 things. Safe places are cleaned up within half a day.
+
+`surfaces.ts` picks the material from an explicit `AreaDef.surface`, then local name,
+description and terrain evidence. Meadows use grass, trails can use dirt or gravel,
+woods use leaf litter, and an unknown outdoor surface stays "ground". Pavement is
+never the default for an outdoor room. Authors can set `surface` where a location
+contains several materials or inference would be ambiguous.
+
+Blood and casings use that surface, accounting for shelter, mud and lying snow.
+Fresh blood on existing snow remains visible; later snowfall can bury it. Butchery
+marks retain their cause, and animal kills do not count toward human battle scars.
+Wording combines the cause, age, material and conditions without consuming gameplay
+randomness. Looking again under the same conditions gives the same description.
 
 ## The game master
 

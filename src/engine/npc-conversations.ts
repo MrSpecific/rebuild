@@ -1,4 +1,5 @@
 import { ambientLines } from "./narration";
+import { encounterExchange } from "./encounters";
 import { attitudeOf } from "./relationships";
 import { talkingTo } from "./leaving";
 import { canSee } from "./stealth";
@@ -41,6 +42,8 @@ export function npcConversation(s: AreaState, one: Entity, two: Entity, now: num
     || e.attrs?.target || (e.npc.mind?.fear ?? 0) >= 50 || talkingTo(s, e, now).length)) return undefined;
   if (attitudeOf(one, two, now) === "hostile" || attitudeOf(two, one, now) === "hostile"
     || !canSee(s, one, two, now) || !canSee(s, two, one, now)) return undefined;
+  const encounter = encounterExchange(s, one, two, now, realNow) ?? encounterExchange(s, two, one, now, realNow);
+  if (encounter) return encounter;
   const render = (a: Entity, b: Entity, lines: readonly (string | undefined)[]) => lines.filter((line): line is string => !!line)
     .map((line, i) => `${capitalize((i % 2 ? b : a).name)}: "${line}"`).join("\n");
   const own = NPC_EXCHANGES.filter(x => x.areas.includes(s.area.id)

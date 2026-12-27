@@ -1,5 +1,6 @@
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { reportToTell, territoryAnswer } from "./territory-talk";
+import { encounterPoint, noteEncounterHeard } from "./encounters";
 /**
  * Characters: back-stories and dialogue trees.
  *
@@ -202,6 +203,15 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
 
 /** Answer a direct question without exposing private backstory or executing dialogue effects. */
 export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef, now = p.updatedAt): Out {
+  if ("kind" in who && /^(?:(?:(?:that|the|recent)\s+)?(?:fight|hunt|killing|butchering|skinning|encounter)|what happened)$/i.test(topic.trim())) {
+    const kind = /\b(fight|hunt|killing)\b/i.test(topic) ? "combat" : /butchering/i.test(topic) ? "butcher" : /skinning/i.test(topic) ? "skin" : undefined;
+    const point = encounterPoint(s, who, p, now, kind);
+    if (point) {
+      noteEncounterHeard(s, who, p, point.intent);
+      return new Out().to(p.id, `${who.name}: "${point.says[0]}"`);
+    }
+    return new Out().to(p.id, `${who.name}: "I didn't see enough to tell you what happened."`);
+  }
   if ("kind" in who && /^(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/i.test(topic.trim())) return territoryAnswer(s, p, who, now);
   const npc = "kind" in who ? who : undefined;
   if (npc && ensureBackstory(npc)) s.touch(npc);

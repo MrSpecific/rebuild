@@ -147,7 +147,8 @@ describe("what happened here", () => {
   it("blood shows, dries, and is gone in the end", () => {
     const { s, me } = place(NOON, "clear");
     slay(s, me, "raider", NOON);
-    expect(markNotes(s, NOON + HOUR / 2)).toEqual(["There's fresh blood on the pavement."]);
+    expect(markNotes(s, NOON + HOUR / 2)).toHaveLength(1);
+    expect(markNotes(s, NOON + HOUR / 2)[0]).toMatch(/fresh blood.*(?:on the pavement|marks the pavement)/i);
     expect(markNotes(s, NOON + 10 * HOUR)[0]).toContain("dried brown");
     expect(markNotes(s, NOON + 3 * DAY)[0]).toContain("old dark stain");
     expect(markNotes(s, NOON + 5 * DAY)).toEqual([]);
@@ -225,7 +226,7 @@ describe("what happened here", () => {
       const { s, me } = place(NOON, "clear");
       s.config.gm.enabled = false;
       for (let i = 0; i < 4; i++) expect(asks(slay(s, me, "raider", NOON))).toEqual([]);
-      expect(markNotes(s, NOON + HOUR)[0]).toContain("in more than one place");
+      expect(markNotes(s, NOON + HOUR)[0]).toContain("blood in several patches on the pavement");
     });
 
     it("can't use up what players would spend", () => {

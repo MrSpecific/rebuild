@@ -24,6 +24,7 @@ import { COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS, type Moment } fro
 import type { Entity } from "./types";
 import { knows } from "./word";
 import { isShopkeeper, willTrade } from "./trade-access";
+import { encounterPoint, encounterOpening, noteEncounterHeard } from "./encounters";
 export { willTrade } from "./trade-access";
 
 export const TALK_POOL = {
@@ -168,6 +169,8 @@ export function grievance(npc: Entity, p: Entity, now: number): string[] {
 /** Things to ask because of now. Safe for people with a written character of their own. */
 export function momentPoints(s: AreaState, p: Entity, npc: Entity, now: number): Point[] {
   const m = moment(s, now), out: Point[] = [];
+  const encounter = encounterPoint(s, npc, p, now);
+  if (encounter) out.push(encounter);
   const add = (x: Moment, id: string, weight: number, says = x.says) => out.push({ intent: `pt:now:${id}`, text: wording(npc, x.id, x.ask), says, now: true, weight });
   // One or two about the hour and the weather, not the whole almanac.
   shuffled(MOMENTS.filter((x) => fits(m, x.when)), `${npc.id}:${Math.floor(now / TALK_POOL.renews)}`, (x) => x.id).slice(0, 2).forEach((x, i) => add(x, x.id, 58 - i * 24));
@@ -215,6 +218,7 @@ export function ownPoints(npc: Entity, p: Entity): Point[] {
 
 /** Their answer to one of these. */
 export function answer(s: AreaState, p: Entity, npc: Entity, point: Point): string {
+  if (point.intent.startsWith("pt:encounter:")) noteEncounterHeard(s, npc, p, point.intent);
   if (point.rotates) return fresh(s, p, npc, point.says);
   if (point.intent === "pt:startover" || point.intent.startsWith("pt:friend:") || !point.now) {
     const rel = relationship(npc, p);
@@ -239,6 +243,8 @@ export function opening(s: AreaState, p: Entity, npc: Entity, own: readonly stri
   // What they can see is wrong with you comes first, once.
   const urgent = unheard(p, seen);
   if (urgent.length && !knows(npc, p)) return fresh(s, p, npc, urgent);
+  const recent = encounterOpening(s, npc, p, now);
+  if (recent) return recent;
   const about = OPENERS.filter((x) => fits(m, x.when)).flatMap((x) => x.says);
   // Something of their own to start with. After that, whatever the moment brings.
   const mine = unheard(p, own), left = [...mine, ...unheard(p, about)];

@@ -152,6 +152,8 @@ export interface AreaDef {
   id: AreaId;
   name: string;
   desc: string;
+  /** Local ground material for narration; overrides inferred terrain and description hints. */
+  surface?: import("./surfaces").GroundSurface;
   /** Outdoor areas show weather and are affected by it. */
   outdoor: boolean;
   /** Weather region key. Areas sharing a region share weather. */

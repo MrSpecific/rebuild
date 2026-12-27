@@ -21,7 +21,7 @@ import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
-import { defends, wants } from "./factions";
+import { defends, wants, factionOf } from "./factions";
 import { battleBlow, battleTurn } from "./battles";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { t } from "./markup";
@@ -461,6 +461,16 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   return finish();
 }
 
+function encounterFacts(state: AreaState, target: Entity, now: number, by?: Entity) {
+  // Actual attackers, unlike XP credit which can also include nearby party members.
+  const attackers = new Set([...(by ? [by.id] : []), ...Object.entries((target.attrs?.hitBy as Record<string, number> | undefined) ?? {})
+    .filter(([, at]) => now >= at && now - at <= state.config.combat.assistWindowMs).map(([id]) => id)]);
+  const participants = [...attackers].flatMap(id => { const e = state.get(id); return e ? [{ id, name: e.name, player: !!e.player }] : []; });
+  const subject = { id: target.id, name: target.name, animal: ["prey", "predator", "livestock"].includes(target.npc?.role ?? ""),
+    aggressive: target.npc?.temper === "aggressive", faction: factionOf(target)?.id, owner: target.npc?.owner };
+  return { subject, participants };
+}
+
 export function knockOut(state: AreaState, target: Entity, now: number, by?: Entity): Out {
   const out = new Out();
   const cfg = state.config.knockout;
@@ -486,7 +496,8 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   } else {
     out.room(`${tName} slumps to the ground, unconscious.`);
   }
-  out.event({ type: "knockout", at: now, actor: by?.id, target: target.id, text: `${by?.name ?? "Something"} knocked out ${target.name}` });
+  out.event({ type: "knockout", at: now, actor: by?.id, target: target.id, text: `${by?.name ?? "Something"} knocked out ${target.name}`,
+    data: encounterFacts(state, target, now, by) });
   // Aggressors forget a downed player.
   for (const e of state.here()) {
     if (e.attrs?.target === target.id) {
@@ -503,6 +514,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   if (!state.get(target.id)) return out;
   const cfg = state.config;
   const credit = creditFor(state, target, now, by);
+  const { subject, participants } = encounterFacts(state, target, now, by);
   if (target.kind === "npc" && by && cause === "killed") onKilled(state, target, by, now);
   if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
@@ -532,7 +544,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
     text: `${target.name} ${cause}${by ? ` by ${by.name}` : ""}; corpse left`,
     data: {
       template: target.template, faction: target.attrs?.faction, cause, spawnedBy: target.npc?.spawnedBy,
-      corpse: corpse.id, credit: credit.map((c) => c.id),
+      corpse: corpse.id, credit: credit.map((c) => c.id), subject, participants,
     },
   });
   return out;

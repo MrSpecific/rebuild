@@ -56,7 +56,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "navigate / nav / heading <place>", does: "set a destination: the next step is shown every time you arrive and marked on its button, and friends or party following you see it too ('navigate stop' to stop; pick 'Navigate here' on the map)" },
       { usage: "unbookmark / unmark / forget <bookmark>", does: "forget a bookmark" },
     ],
-    notes: ["Some ways need a tool (a pry bar), a fare (the ferry), a puzzle solved, or hours on foot. 'search' can find hidden ways.", "Not enough energy for a long road, 'travel' or 'visit'? You can take recovery stops: the journey takes longer in real time and you arrive exhausted. Exits show the extra wait; the travel bar counts down. Bring food and water. 'stop' cancels the journey."],
+    notes: ["Some ways need a tool (a pry bar), a fare (the ferry), a puzzle solved, or hours on foot. 'search' can find hidden ways.", "Not enough energy for a long road, 'travel' or 'visit'? Recovery stops make the journey longer. Hunger, thirst and energy change along the way; eat, drink or use your radio without stopping. Travel continues while idle or disconnected. 'stop' cancels the journey, keeping the effort already spent.", "Long journeys allow small handcrafts and simple cooking with carried supplies. Cooking uses one firewood per batch and an ignition tool; you cannot use the departure camp's fire or ground supplies. The quick bar shows Stop, Look, Pack and Help."],
   },
   {
     id: "looking", title: "Looking", blurb: "looking around, yourself, the world",

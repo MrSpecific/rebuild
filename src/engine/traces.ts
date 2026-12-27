@@ -21,6 +21,8 @@ export interface Trace {
   items?: Entity[];
   /** Who or what it was about, for the marks scenes.ts keeps. */
   who?: string;
+  /** Observed source and surface conditions when blood was deposited. */
+  blood?: { activity: "fight" | "butcher" | "skin" | "knockout"; subject?: string; people: number; snowCm: number };
   /** What each person added, for things several people make: a mural, a pot of stew, a heave. */
   parts?: Part[];
 }

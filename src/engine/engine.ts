@@ -31,6 +31,7 @@ import { seeOff } from "./guide";
 import { jot } from "./journal";
 import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
+import { recordEncounters, reactToEncounters } from "./encounters";
 import { bystanders, settleDown } from "./bystanders";
 import { battleNews, runBattle, stumble } from "./battles";
 import { observeTerritory } from "./territory";
@@ -77,6 +78,7 @@ const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.att
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out, realNow?: number): Out {
+  recordEncounters(state, out.events, state.now);
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
   out.merge(battleNews(state, out.events, state.now));
@@ -117,6 +119,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   }
   noteSneakEnds(state, out);
   seeOff(state, out);
+  if (realNow !== undefined) reactToEncounters(state, state.now, realNow, out);
   return overhear(state, out);
 }
 

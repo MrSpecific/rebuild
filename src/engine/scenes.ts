@@ -22,6 +22,7 @@ import type { AreaState, Out } from "./state";
 import { leaveTrace, traceKey, type Trace } from "./traces";
 import type { Entity, GameEvent } from "./types";
 import type { GmEffect } from "./gm";
+import { surfaceScene, prosePick } from "./surfaces";
 
 const DAY = 24 * HOUR;
 
@@ -434,15 +435,25 @@ export function recordMarks(s: AreaState, events: readonly GameEvent[], out: Out
     if (ev.type === "death" && ev.data?.cause === "killed") {
       const corpse = typeof ev.data.corpse === "string" ? s.get(ev.data.corpse) : undefined;
       const animal = corpse?.name.startsWith("the carcass") ?? false;
-      const m = mark(s, "blood", ev.at, s.area.outdoor ? cfg.bloodDays : cfg.bloodDaysIndoors);
-      if (animal) { m.n = Math.max(1, (m.n ?? 1) - 1); continue; } // one rabbit isn't a battle
+      const previous = markOf(s, "blood", ev.at);
+      const people = (previous?.blood?.people ?? previous?.n ?? 0) + (animal ? 0 : 1);
+      mark(s, "blood", ev.at, s.area.outdoor ? cfg.bloodDays : cfg.bloodDaysIndoors, {
+        blood: { activity: "fight", people, snowCm: surfaceScene(s).snow ? s.ground!.snowCm : 0 },
+      });
+      if (animal) continue; // Many hunted animals still aren't a battle between people.
       // People the world was written with. A raider who happened to be called something gets no stone.
       const who = /^(?!The |A |An )([A-Z].*?)(?: the | of |,|$)/.exec(TEMPLATES[ev.data.template as string]?.name ?? "")?.[1];
       if (who) {
         mark(s, "name", ev.at, cfg.nameDays, { who });
         aftermath(s, ev, "name", `${who} was killed here`, out);
-      } else if ((m.n ?? 0) >= cfg.battleDeaths) aftermath(s, ev, "blood", `${m.n} people have died here in the last few days`, out);
-    } else if (ev.type === "knockout") mark(s, "blood", ev.at, 1);
+      } else if (people >= cfg.battleDeaths) aftermath(s, ev, "blood", `${people} people have died here in the last few days`, out);
+    } else if (ev.type === "craft" && ["butcher", "skin"].includes(String(ev.data?.action)) && ev.data?.fresh) {
+      const before = markOf(s, "blood", ev.at);
+      mark(s, "blood", ev.at, s.area.outdoor ? cfg.bloodDays : cfg.bloodDaysIndoors, { blood: {
+        activity: ev.data.action as "butcher" | "skin", subject: String(ev.data.subjectName),
+        people: before?.blood?.people ?? before?.n ?? 0, snowCm: surfaceScene(s).snow ? s.ground!.snowCm : 0,
+      } });
+    } else if (ev.type === "knockout") mark(s, "blood", ev.at, 1, { blood: { activity: "knockout", people: markOf(s, "blood", ev.at)?.blood?.people ?? 0, snowCm: surfaceScene(s).snow ? s.ground!.snowCm : 0 } });
     else if (ev.type === "attack") {
       if (typeof ev.data?.weapon === "string" && isGun(ev.data.weapon)) mark(s, "casings", ev.at, cfg.casingDays);
       const broke = /^.+ broke .+'s (door|barricade)$/.exec(ev.text)?.[1];
@@ -457,8 +468,8 @@ const told = (s: AreaState, kind: string, now: number) => Object.entries(s.trace
 
 function markText(s: AreaState, kind: MarkKind, t: Trace, now: number, m: Set<string>): string | undefined {
   const hours = (now - t.at) / HOUR, out = !!s.area.outdoor, wild = !!s.area.tags?.includes("wild");
-  const ground = !out ? "the floor" : wild ? "the ground" : "the pavement";
-  const covered = out && m.has("lying") && hours > 2;
+  const surface = surfaceScene(s), ground = surface.noun;
+  const covered = surface.snow && hours > 2 && ((s.ground?.snowCm ?? 0) > (t.blood?.snowCm ?? 0) + 2 || m.has("snow"));
   if (kind === "name") {
     // Not while the body's still warm, and not if they're standing right here.
     if (hours < 6 || s.here().some((e) => e.kind !== "item" && e.name.startsWith(t.who!))) return undefined;
@@ -466,12 +477,22 @@ function markText(s: AreaState, kind: MarkKind, t: Trace, now: number, m: Set<st
   }
   if (covered) return kind === "blood" && hours < DAY / HOUR ? "There's something dark under the snow, in one place." : undefined;
   if (kind === "blood") {
-    if (out && hours > 0.5 && (m.has("hard") || hours > 6 && (m.has("puddles") || m.has("wet")))) return hours < 6 ? `Rain is thinning the blood on ${ground}, and carrying it off.` : undefined;
-    if ((t.n ?? 1) >= s.config.scenes.battleDeaths) return hours < 12 ? `There's blood all over ${ground}, in more than one place.` : `${capital(ground)} is stained dark in half a dozen places. A lot of people have fought here.`;
-    return hours < 2 ? `There's fresh blood on ${ground}.` : hours < 24 ? `Blood has dried brown on ${ground}.` : `There's an old dark stain on ${ground}.`;
+    const seed = `${s.area.id}:${t.at}:${hours < 2 ? "fresh" : hours < 24 ? "dry" : "old"}:${surface.noun}`;
+    if (surface.exposed && hours > 0.5 && (m.has("hard") || hours > 6 && (m.has("puddles") || m.has("wet")))) return hours < 6
+      ? `Rain is thinning the blood ${surface.on}, ${prosePick(seed, ["softening its edges", "breaking the stain into faint streaks", "washing the red away"])}.` : undefined;
+    if (surface.snow) return prosePick(seed, [
+      `Fresh blood stands out against ${ground}${t.blood?.activity === "butcher" ? ", where a carcass was dressed" : ""}.`,
+      `The snow is ${t.blood?.activity === "fight" || t.blood?.activity === "butcher" ? "trampled and bloody" : "spotted with blood"}${hours >= 2 ? "; the red has darkened" : ""}.`,
+      `Blood has soaked into ${ground}, ${hours < 2 ? "bright around the disturbed patches" : (s.weather?.tempC ?? 1) <= 0 ? "leaving dark, frozen patches" : "leaving dark patches in the thawing snow"}.`,
+    ]).replace(/^Fresh blood/, hours >= 2 ? "Dark blood" : "Fresh blood");
+    if ((t.blood?.people ?? t.n ?? 1) >= s.config.scenes.battleDeaths) return hours < 12 ? `There's blood in several patches ${surface.on}.` : `${capital(ground)} is stained dark in several places. A lot of people have fought here.`;
+    const work = t.blood?.activity === "butcher" ? " A carcass was butchered here." : t.blood?.activity === "skin" ? "An animal was skinned here." : "";
+    return (hours < 2 ? prosePick(seed, [`There's fresh blood ${surface.on}.`, `Fresh blood marks ${ground}, still bright at the edges.`, `A fresh bloodstain spreads ${surface.on}.`])
+      : hours < 24 ? prosePick(seed, [`Blood has dried brown ${surface.on}.`, `Smears of blood have dried brown ${surface.on}.`])
+      : `There's an old dark stain ${surface.on}.`) + (work ? ` ${work.trim()}` : "");
   }
-  if (kind === "casings") return (t.n ?? 1) < 3 ? undefined : (t.n ?? 1) < 12 ? `A few spent casings lie about on ${ground}.` : `Spent casings roll underfoot, dozens of them.`;
-  return hours < 48 ? `The splintered remains of a ${t.who} lie where they fell.` : `Somebody has kicked what's left of a ${t.who} into a heap against the wall.`;
+  if (kind === "casings") return (t.n ?? 1) < 3 ? undefined : (t.n ?? 1) < 12 ? `A few spent casings lie ${surface.on}.` : `Dozens of spent casings are scattered ${surface.on}.`;
+  return hours < 48 ? `The splintered remains of a ${t.who} lie where they fell.` : `Somebody has kicked what's left of a ${t.who} into a heap${out ? " off to one side" : " against the wall"}.`;
 }
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
@@ -492,7 +513,8 @@ function aftermath(s: AreaState, ev: GameEvent, kind: string, what: string, out:
   const actor = (ev.actor ? s.get(ev.actor) : undefined)?.player ? s.get(ev.actor!)! : s.onlinePlayers()[0];
   if (!actor?.player?.online) return;
   leaveTrace(s, PLACE, "asked", { at: ev.at, until: ev.at + cfg.askDays * DAY });
-  out.host.push({ type: "gm", player: actor.name, beat: true, text: `(aftermath:${kind}) ${what}. Write the one sentence this leaves in the place's description.` });
+  const surface = surfaceScene(s);
+  out.host.push({ type: "gm", player: actor.name, beat: true, text: `(aftermath:${kind}) ${what}. Write the one sentence this leaves in the place's description. The visible surface is ${surface.noun}; ${surface.exposed ? `weather: ${s.weather?.condition ?? "unknown"}` : "sheltered from falling rain and snow"}. Use only these events and the place's established features.` });
 }
 
 /** An answer to that request may only change how the place looks, once, and not for ever. */

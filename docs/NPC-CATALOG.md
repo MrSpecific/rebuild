@@ -233,3 +233,28 @@ the twelve additional human types live in `src/engine/npc-frontier.ts` and are
 registered by the same catalog. Incidental
 selection lives in `src/engine/npc-encounters.ts`. The catalog, appearance tables,
 world assembly, and observation/shouting actions register those definitions.
+
+## Conversations about witnessed encounters
+
+`src/engine/encounters.ts` records kills, knockouts, butchering and skinning that a
+human NPC actually sees involving a player. Combat and carving supply structured
+facts before a victim or consumed carcass disappears. Unseen events, sleeping
+witnesses and events in darkness do not become first-hand accounts.
+
+Each NPC retains at most eight encounters for 48 game hours. Accounts distinguish
+watching, attacking, taking a hit, an animal fighting back, an ally being killed,
+and the actual meat yield. Party XP alone does not make someone a participant.
+Location, surface and weather are captured at the time, so moving elsewhere or
+changing weather cannot rewrite the story.
+
+The latest relevant encounter can become a conversation option, an opening, or an
+answer to a direct question about the fight, hunt, butchering or skinning. Replies
+combine those facts with the speaker's involvement and relevant local detail.
+Nonlethal outcomes never describe the target as dead. NPC-to-NPC exchanges also
+use these memories; a listener only claims to have witnessed an event if they
+hold the same first-hand memory.
+
+Optional comments are more likely from participants, share ambient cooldowns and
+the existing idle taper, and remember whom they have already told. Prose selection
+uses a separate stable selector, never the combat or loot RNG. No game master call
+is needed.
