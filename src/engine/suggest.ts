@@ -232,8 +232,7 @@ const weightOf = (s: AreaState, e: Entity) => (e.item?.weight ?? 0) * (e.item?.q
 /** Open, and theirs to reach into. */
 const reachable = (v: View, e: Entity) => !!e.container && !e.container.closed && !stashLock(e, v.me);
 const helpless = (v: View, e: Entity) => e.kind === "npc" && (!isAwake(e, v.now) || !!e.conditions?.bound);
-const canLift = (v: View, e: Entity) => e.kind === "item" && !e.fixed && (e.item?.liftPeople ?? 1) <= v.s.groupmatesHere(v.me).length + 1
-  && v.s.carried(v.me.id) + weightOf(v.s, e) / (e.item?.liftPeople ?? 1) <= v.s.capacity(v.me);
+const canLift = (v: View, e: Entity) => e.kind === "item" && !e.fixed && (e.item?.liftPeople ?? 1) <= v.s.groupmatesHere(v.me).length + 1;
 /** They'd stand and listen: not hiding, not asleep, not done with this player. */
 const hears = (v: View, e: Entity) => !!e.npc && isPerson(e) && v.up(e) && e.conditions?.resting !== "sleep" && !hiding(e);
 const hostile = (v: View, e: Entity) => e.attrs?.target === v.me.id || e.npc?.temper === "aggressive";

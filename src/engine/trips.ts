@@ -12,6 +12,7 @@ import type { Direction, Entity } from "./types";
 /** What they're on their way to do: take a way out of here, or make a long journey. */
 export type TripGoal =
   | { kind: "way"; dir: Direction; verb: string }
+  | { kind: "flee" }
   | { kind: "travel"; to: string }
   | { kind: "visit"; to: string }
   /** Not a journey, but it takes a moment just the same: one of the jobs on a shift (shifts.ts). */

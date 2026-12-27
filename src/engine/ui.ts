@@ -19,7 +19,7 @@ import { BREWS } from "./refreshments";
 import { consumableEnergy } from "./nutrition";
 import { AreaState, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
-import { gearFor, gearRefuses, isWorn } from "./carry";
+import { burdenNote, gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { sheltered } from "./shelter";
 import { idleSince, passiveEnergySince } from "./idle";
@@ -94,6 +94,8 @@ export interface PanelView {
   money: { id: string; text: string; amount: number }[];
   weight: number;
   capacity: number;
+  /** Current load penalty, if above comfortable carrying capacity. */
+  burden?: string;
   clock: string;
   weather?: string;
   /** Going about quietly, until something ends it. */
@@ -215,6 +217,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     money,
     weight: Math.round(s.carried(me.id) * 10) / 10,
     capacity: s.capacity(me),
+    burden: burdenNote(s, me) || undefined,
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
     sneaking: concealed(s, me, now) && me.concealment!.mode === "sneaking" ? true : undefined,

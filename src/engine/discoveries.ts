@@ -137,7 +137,6 @@ function bikes(t: Try): Out | undefined {
     const bike = mine ?? here!;
     const out = new Out();
     if (!mine) {
-      if (s.carried(me.id) + (bike.item?.weight ?? 0) > s.capacity(me)) return say(t, "You're loaded down so badly you'd only fall off.");
       bike.loc = { in: me.id };
       s.touch(bike);
       if (me.conditions?.resting) delete me.conditions.resting;
@@ -352,11 +351,10 @@ function takeThing(t: Try): Out | undefined {
     const out = new Out().room(`${t.me.name} takes something from ${theName(sc)}.`, t.me.id);
     for (const i of got) {
       const qty = i.item?.qty ?? 1, label = `${qty > 1 ? `${qty} ` : ""}${i.name}`;
-      const room = t.s.carried(t.me.id) + (i.item?.weight ?? 0) * (i.item?.qty ?? 1) <= t.s.capacity(t.me);
       // Coins and the like join what you have already.
-      if (room && i.item?.qty !== undefined && i.template) t.s.give(t.me, i.template, t.now, qty);
-      else t.s.add({ ...i, loc: room ? { in: t.me.id } : { area: t.s.area.id }, updatedAt: t.now });
-      out.to(t.me.id, room ? `You take ${label}.` : `You can't carry ${label} as well. It ends up on the ground.`);
+      if (i.item?.qty !== undefined && i.template) t.s.give(t.me, i.template, t.now, qty);
+      else t.s.add({ ...i, loc: { in: t.me.id }, updatedAt: t.now });
+      out.to(t.me.id, `You take ${label}.`);
     }
     return log(t, out, `took ${list(got.map((i) => i.name))} from ${theName(sc)}`, sceneKey(sc));
   }

@@ -64,17 +64,17 @@ describe("picking things up and moving them", () => {
     expect(result.events.filter(e => e.type === "take").map(e => e.target)).toEqual([scrap.id, food.id, pipe.id]);
   });
 
-  it("summarizes only successful pickups and keeps capacity failures explicit", () => {
+  it("summarizes only successful pickups and keeps group-lift failures explicit", () => {
     const s = bare(), a = player(s, "Ana"), corpse = dogCorpse(s);
     for (const item of s.contents(corpse.id)) s.remove(item.id);
-    const heavy = s.spawn("pipe", { in: corpse.id }, T0); heavy.item!.weight = 10000;
+    const heavy = s.spawn("pipe", { in: corpse.id }, T0); heavy.item!.weight = 10000; heavy.item!.liftPeople = 2;
     const food = s.spawn("trail_mix", { in: corpse.id }, T0);
     handle(s, a.id, "loot corpse", ctx());
     const result = handle(s, a.id, "collect all", ctx());
     const message = seen(s, result, a.id);
     expect(message).toContain(`you find and take:\n- ${food.name}`);
     expect(message).not.toContain(`- ${heavy.name}`);
-    expect(message).toContain("too heavy to carry");
+    expect(message).toContain("need 2 people");
     expect(heavy.loc.in).toBe(corpse.id); expect(food.loc.in).toBe(a.id);
     expect(result.events.filter(e => e.type === "take")).toHaveLength(1);
     const denied = handle(s, a.id, "loot corpse", ctx());
@@ -82,7 +82,7 @@ describe("picking things up and moving them", () => {
     expect(denied.events.filter(e => e.type === "take")).toHaveLength(0);
   });
 
-  it("picks up a dog corpse, then 'second corpse', with weight limits", () => {
+  it("picks up a dog corpse, then 'second corpse', even above comfortable weight", () => {
     const s = bare();
     const a = player(s, "Ana");
     const c1 = dogCorpse(s);
@@ -92,11 +92,12 @@ describe("picking things up and moving them", () => {
     const third = dogCorpse(s);
     const o = handle(s, a.id, "take second carcass", ctx());
     expect(seen(s, o, a.id)).not.toContain("won't budge");
-    // Something too heavy for one person suggests dragging it instead.
+    // Another carcass is allowed even when it burdens the carrier.
     const deer = s.spawn("deer", { area: s.area.id }, T0);
     kill(s, deer, T0);
     const heavy = seen(s, handle(s, a.id, "take deer carcass", ctx()), a.id);
-    expect(heavy).toMatch(/can't carry|drag|too heavy/i);
+    expect(heavy).toContain("You take");
+    expect(s.carried(a.id)).toBeGreaterThan(s.capacity(a));
     expect(third).toBeDefined();
   });
 

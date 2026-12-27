@@ -145,8 +145,7 @@ export function takeRun(s: AreaState, p: Entity, def: QuestDef): Out {
   if (openRuns(s, p).length >= RUNS.most) return out.to(p.id, "You've enough of other people's things to carry already.");
   const ride = rideOf(s, p) ?? s.here().find((e) => isRide(e) && e.container && (e.attrs?.last as { id: string } | undefined)?.id === p.id);
   const fits = (e: Entity) => s.carried(e.id) + weight <= s.capacity(e);
-  const holder = fits(p) ? p : ride && fits(ride) ? ride : undefined;
-  if (!holder) return out.to(p.id, `You get your arms round ${TEMPLATES[template]!.name}, and put it down again. Not on top of everything else you've got.`);
+  const holder = !fits(p) && ride && fits(ride) ? ride : p;
   for (const who of [p, ...s.groupmatesHere(p).filter((m) => canOffer(def, m, s.worldFlags))]) {
     const prog = startQuest(def, who, s.worldFlags);
     prog.from = s.area.id;

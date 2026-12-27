@@ -29,7 +29,7 @@ import { deadKeywords, deadName } from "./variety";
 import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
 import { MINUTE } from "./config";
 import { mod, roll } from "./rng";
-import { recoveryLeft, switchingLeft } from "./switching";
+import { attackRecoveryMs, recoveryLeft, switchingLeft } from "./switching";
 import { heardLoading, hitUnseen, knowsOfShot, missedUnseen, nearMiss, seenFromBeside, unaware } from "./incoming";
 import { leavePerch, perchOf } from "./perch";
 import { coverHere, coverOf, dropSpent, enterCover, engaged, fireRound, gunshot, leaveCover, loadedIn, offhandOf, profileFor, rangeBetween, reloadGun, setRange, weaponTraits } from "./tactics";
@@ -145,12 +145,13 @@ export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: n
   const searching = e.attrs?.searching as { until: number; total: number } | undefined;
   if (searching && searching.until > realNow) return { ms: searching.until - realNow, total: searching.total, why: "searching" };
   const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;
-  const swing = Math.max(0, cc.attackCooldownMs - (realNow - last));
+  const recovery = attackRecoveryMs(state, e);
+  const swing = Math.max(0, recovery - (realNow - last));
   const stun = Math.max(0, ((e.conditions?.stunnedUntil ?? 0) - gameNow) / state.config.time.scale);
   const change = switchingLeft(e, realNow);
   if (stun > Math.max(swing, change?.ms ?? 0)) return { ms: Math.ceil(stun), total: Math.max(Math.ceil(stun), cc.stunSeconds * 1000), why: "stunned" };
   if (change && change.ms >= swing) return { ms: change.ms, total: change.total, why: "switching" };
-  if (swing > 0) return { ms: swing, total: cc.attackCooldownMs, why: "recovering" };
+  if (swing > 0) return { ms: swing, total: recovery, why: "recovering" };
   return { ms: 0, total: 0, why: "" };
 }
 

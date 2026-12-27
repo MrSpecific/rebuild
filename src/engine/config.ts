@@ -471,9 +471,14 @@ export interface GameConfig {
     stickiness: number;
   };
   carry: {
-    /** Carry capacity = base + str * perStr (weight units). */
+    /** Comfortable load = base + str * perStr + worn gear (weight units). */
     base: number;
     perStr: number;
+    /** Added duration per full capacity carried above the comfortable load. */
+    movePenalty: number;
+    attackPenalty: number;
+    /** Cap the excess ratio used for penalties; carrying itself stays unrestricted. */
+    maxExcess: number;
   };
   travel: {
     /** Real minutes between fast travels. */
@@ -818,7 +823,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       { afterMs: 600_000, cooldownMs: 180_000 },
     ],
   },
-  carry: { base: 60, perStr: 3 },
+  carry: { base: 60, perStr: 3, movePenalty: 1, attackPenalty: 0.5, maxExcess: 2 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },
   wildlife: { growthPerDay: 0.35, migrationPerDay: 0.25, tameKeepsHours: 0 },
   ground: {

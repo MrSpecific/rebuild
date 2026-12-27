@@ -1,3 +1,4 @@
+import { burdenNote, burdenOf } from "./carry";
 import { cancelCompression } from "./bleeding";
 import { noticeUrination } from "./urination";
 // Public engine API used by hosts (the Area Durable Object, tests, a future
@@ -210,11 +211,16 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags, state.now);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
+  const loads = state.onlinePlayers().map(p => ({ p, tier: burdenOf(state, p).tier }));
   const asked = !!me.attrs?.pending;
   const trip = me.attrs?.trip;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   // Still the trip they were on before this (setting off always makes a new one): most things mean stopping to do them.
   if (trip && me.attrs?.trip === trip && !keepsWalking(line)) endTrip(state, me);
+  for (const { p, tier } of loads) {
+    const after = burdenOf(state, p).tier;
+    if (after !== tier) out.to(p.id, after ? burdenNote(state, p) : "Your load is comfortable again. You can move and attack at your normal speed.");
+  }
   if (!state.initialized) initArea(state, ctx.now); // after an admin @reset
   return postprocess(state, out, ctx.realNow);
 }

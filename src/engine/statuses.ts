@@ -11,6 +11,7 @@ import { needsUrination } from "./urination";
  * status bar shows one list.
  */
 import { rideChip } from "./transport";
+import { burdenNote, burdenOf } from "./carry";
 import { HOUR, MINUTE } from "./config";
 import { t } from "./markup";
 import type { AreaState, Out } from "./state";
@@ -367,6 +368,7 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
     if (en < state.config.energy.minToMove) chips.push({ id: "exhausted", name: "exhausted", kind: "debuff", note: "Too tired to travel far. 'rest' or 'sleep'." });
     else if (en < state.config.energy.warnAt) chips.push({ id: "tired", name: "tired", kind: "debuff", note: "Tired: fighting is harder. 'rest' or 'sleep'." });
   }
-  if (e.kind === "player" && state.capacity(e) && state.carried(e.id) > state.capacity(e)) chips.push({ id: "overloaded", name: "overloaded", kind: "debuff", note: "Carrying more than you can manage. Drop something." });
+  const burden = burdenOf(state, e);
+  if (burden.tier) chips.push({ id: "overloaded", name: burden.name, kind: "debuff", note: burdenNote(state, e) });
   return chips;
 }

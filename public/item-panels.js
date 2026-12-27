@@ -221,6 +221,8 @@ export function mountInventory(root, send) {
       gate.update(); view = p;
       if (!p) { list.replaceChildren(); controls(); return; }
       summary.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
+      summary.title = p.burden || "Comfortable carrying capacity";
+      summary.classList.toggle("t-warn", !!p.burden);
       bulk.hidden = !p.items.some(i => i.actions.some(a => a.label === "Stow")); shop.hidden = !p.shop;
       const next = JSON.stringify(p.items);
       if (next !== key) {

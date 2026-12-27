@@ -1,5 +1,5 @@
 import { icon, mark, handlingBadge } from "./item-panels.js";
-/** Selection is local; the server owns item identity, location, capacity and pickup. */
+/** Selection is local; the server owns item identity, location and pickup. */
 export class LootSelection {
   constructor() { this.view = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.busy = false; }
   connection(connected) { if (this.connected !== connected || !connected) this.fresh = false; this.connected = connected; }
@@ -46,7 +46,7 @@ export function mountLootPicker(root, send) {
       const focusedId = checks.find(check => check === document.activeElement)?.value;
       key = nextKey; root.replaceChildren(); buttons = []; checks = [];
       const heading = document.createElement("h2"); heading.id = "lootTitle"; heading.textContent = view.title; root.append(heading);
-      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity}`; if (view.items.length > 1) root.append(capacity);
+      const capacity = document.createElement("p"); capacity.textContent = `Carrying ${view.weight} / ${view.capacity} comfortable weight; extra weight slows movement and attacks.`; if (view.items.length > 1) root.append(capacity);
       const lone = view.items.length === 1; // one thing: take it or leave it, nothing to tick
       const list = document.createElement("div"); list.className = "loot-items";
       for (const item of view.items) {

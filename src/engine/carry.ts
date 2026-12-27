@@ -36,6 +36,27 @@ export function carryBonus(s: AreaState, e: Entity): number {
   return wornGear(s, e).reduce((n, g) => n + (g.wearable?.carry ?? 0), 0);
 }
 
+/** Capacity is a comfortable load, not a pickup limit. Derived so unloading helps at once. */
+export function burdenOf(s: AreaState, e: Entity) {
+  const weight = s.carried(e.id), capacity = s.capacity(e);
+  const ratio = weight / Math.max(1, capacity);
+  const excess = e.kind === "player" ? Math.min(s.config.carry.maxExcess, Math.max(0, ratio - 1)) : 0;
+  const tier = excess <= 1e-9 ? 0 : ratio <= 1.5 ? 1 : ratio <= 2 ? 2 : 3;
+  return {
+    weight, capacity, ratio, tier,
+    name: ["unburdened", "overburdened", "heavily burdened", "severely burdened"][tier]!,
+    moveMultiplier: 1 + (tier ? excess * s.config.carry.movePenalty : 0),
+    attackMultiplier: 1 + (tier ? excess * s.config.carry.attackPenalty : 0),
+  };
+}
+
+export function burdenNote(s: AreaState, e: Entity): string {
+  const b = burdenOf(s, e);
+  if (!b.tier) return "";
+  const percent = (mult: number) => Math.max(1, Math.round((mult - 1) * 100));
+  return `You are ${b.name} (${b.weight.toFixed(1)}/${b.capacity} weight). Movement takes ${percent(b.moveMultiplier)}% longer; attack recovery takes ${percent(b.attackMultiplier)}% longer. Drop or store items, or wear better carrying gear, to lighten the load.`;
+}
+
 /** Clothing must be worn to insulate. Layering caps at 90% of the cold penalty. */
 export function coldProtection(s: AreaState, e: Entity): number {
   const body = s.get(e.equipment?.armor);

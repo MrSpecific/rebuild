@@ -115,7 +115,6 @@ export function threaten(s: AreaState, me: Entity, npc: Entity, want: ReturnType
   const how = varyLine(s, me, "coerce-ok", ["swallows, and does as they're told.", "won't meet your eye.", "holds it out at arm's length. Their hand shakes."]);
   const event = (label: string, template?: string) => out.event({ type: "take", at: now, actor: me.id, target: npc.id, text: `${me.name} frightened ${npc.name} into handing over ${label}`, data: { coerced: true, template } });
   if (item) {
-    if (s.carried(me.id) + (item.item?.weight ?? 0) * (item.item?.qty ?? 1) > s.capacity(me)) return out.to(me.id, `${name} holds out ${item.name}. You've no room for it.`);
     item.loc = { in: me.id };
     if (!regained(s, me, item)) { owe(s, npc, me, now, item.item?.value ?? 0); if (item.item?.qty === undefined) (item.attrs ??= {}).stolen = { from: npc.id, name: npc.name, at: now }; }
     s.touch(item);

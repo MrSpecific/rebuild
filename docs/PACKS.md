@@ -2,6 +2,8 @@
 
 Packs trade off cost, empty weight, storage, and the extra load they support while worn. Storage space and carrying capacity are separate: putting things in a bag does not make their weight disappear. Only one item can occupy each equipment slot. Back, shoulder, waist, and chest gear can be combined.
 
+Carrying capacity is a comfortable load: exceeding it is allowed, with slower movement and attack recovery. Bag storage remains a firm limit. See [overburdened rules](OVERBURDENED.md).
+
 The new catalog uses the existing quality system. Found gear can roll Common through Legendary; higher grades increase storage and carrying support and retain those stats through saves and travel. Shop catalog items use their base stats. Construction and price vary independently of found quality: an ultralight pack costs more than a larger canvas portage pack because it saves empty weight.
 
 | Item | Slot | Worn carry bonus | Storage | Empty weight | Base value |

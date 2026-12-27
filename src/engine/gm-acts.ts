@@ -240,9 +240,8 @@ export function npcGive(s: AreaState, me: Entity, fx: { npc: string; item: strin
     + (got.won >= cfg.persuadeDc ? cfg.givePersuaded : 0) + (got.paid[npc.id] ?? 0);
   if (value > cap) return "worth more to them than that";
   const given = part(s, item, qty);
-  const room = s.carried(me.id) + (given.item?.weight ?? 0) * (given.item?.qty ?? 1) <= s.capacity(me);
   const name = given.name;
-  const held = hand(s, given, room ? { in: me.id } : { area: s.area.id });
+  const held = hand(s, given, { in: me.id });
   remember(s, npc, me, now, "conversation", `gave ${me.name} ${name}`, 0).gaveAt = now;
   out.event({ type: "take", at: now, actor: me.id, target: held.id, text: `${npc.name} gave ${me.name} ${name}`, data: { gm: true } });
   return undefined;

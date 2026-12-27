@@ -95,7 +95,7 @@ import { around, clean, person, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
-import { SLOT_NAMES, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf } from "./carry";
+import { SLOT_NAMES, burdenOf, burdenNote, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf } from "./carry";
 import { addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { aimAt, parseAim } from "./longshot";
 import { climbDown } from "./perch";
@@ -608,7 +608,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
   // Anyone who'd be turned back finds out now, not at the end of a walk.
   const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
-  const ms = ctx.trips === "start" && !turnedBack && !inFight(s, me, now) ? wayMs(s, me, exit, quietly ? "sneak" : verb) : 0;
+  const ms = ctx.trips === "start" && !turnedBack && (!inFight(s, me, now) || travelLoad(s, me) > 1) ? wayMs(s, me, exit, quietly ? "sneak" : verb) : 0;
   if (ms) {
     const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow);
     return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
@@ -751,14 +751,22 @@ export function roadHours(s: AreaState, p: Entity, x: Exit): number {
 /** A long road that's told as it's begun. */
 const startsRoad = (x: Exit): boolean => !!x.overland && !!x.kind && !x.fare;
 
-/** Real ms this way takes them (0: at once). Rooms indoors, and the doors into them, aren't a trip. */
+/** A party travels at the pace of its most burdened member. */
+function travelLoad(s: AreaState, me: Entity): number {
+  const ride = rideOf(s, me);
+  const party = [me, ...followersOf(s, me), ...(ride ? ridersOf(s, ride) : [])];
+  return Math.max(1, ...party.filter(p => p === me || p.player?.online && isAwake(p, s.now) && !p.conditions?.bound)
+    .map(p => burdenOf(s, p).moveMultiplier));
+}
+
+/** Real ms this way takes them. Excess weight also makes short indoor moves take time. */
 function wayMs(s: AreaState, p: Entity, x: Exit, verb: string): number {
-  const cfg = s.config.trips;
-  if (x.overland) return roadMs(cfg, roadHours(s, p, x), verb);
-  if (!s.area.outdoor || !lookupArea(x.to)?.outdoor) return 0;
-  if (x.kind === "boat") return cfg.crossingMs;
+  const cfg = s.config.trips, load = travelLoad(s, p);
+  if (x.overland) return Math.round(roadMs(cfg, roadHours(s, p, x), verb) * load);
+  if ((!s.area.outdoor || !lookupArea(x.to)?.outdoor) && load === 1) return 0;
+  if (x.kind === "boat") return Math.round(cfg.crossingMs * load);
   const ride = carrying(s, p, x);
-  return stepMs(cfg, ride ? pace(s, ride).hours : ridesTo(s, p, x) ? BIKES.hours : 1, verb);
+  return Math.round(stepMs(cfg, ride ? pace(s, ride).hours : ridesTo(s, p, x) ? BIKES.hours : 1, verb) * load);
 }
 
 /** What they're in or on, if it's going their way. */
@@ -847,6 +855,11 @@ const flee: Handler = (s, me, _a, ctx) => {
   const byRide = mounted ? exits.filter((x) => exitOpen(s, x, me) && !barrierOn(s, x) && setOffWith(s, me, x).ride) : [];
   const exit = s.rng.pick(byRide.length ? byRide : exits);
   if (!exit) return say("There's nowhere to run!", me);
+  const load = burdenOf(s, me).moveMultiplier;
+  if (ctx.trips === "start" && load > 1) {
+    const { fresh } = startTrip(s, me, { kind: "flee" }, Math.round(s.config.trips.stepMs * load), ctx.realNow);
+    return fresh ? say("You struggle to get moving under your load...", me) : new Out();
+  }
   const d20 = s.rng.die(20);
   reveal(s, me);
   if (d20 + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") + (byRide.length ? kindOfRide(mounted!).flee : s.area.outdoor && soundBike(s, me) ? BIKES.fleeBonus : 0) < s.config.combat.fleeDc) {
@@ -903,7 +916,7 @@ const settingOff = (s: AreaState, to: string, toward: string): string =>
 /** Start a long journey that will take a moment. Riding, the ride has its own words for it on arrival. */
 function startJourney(s: AreaState, me: Entity, goal: { kind: "travel" | "visit"; to: string }, to: string, toward: string, realNow: number, trek?: Trek): Out {
   const cfg = s.config.trips;
-  const { fresh } = startTrip(s, me, goal, Math.max(cfg.leastMs, Math.round(cfg.journeyMs * (trek ? pace(s, trek.ride).hours : 1))), realNow);
+  const { fresh } = startTrip(s, me, goal, Math.max(cfg.leastMs, Math.round(cfg.journeyMs * (trek ? pace(s, trek.ride).hours : 1) * travelLoad(s, me))), realNow);
   return fresh && !trek ? say(settingOff(s, to, toward), me) : new Out();
 }
 
@@ -968,6 +981,7 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
   const ctx: Ctx = { now, realNow, trips: "end" };
   const { goal } = trip;
   if (goal.kind === "shift") return notNow(s, me, now) ? new Out() : finishTask(s, me, goal.way, now, goal.task);
+  if (goal.kind === "flee") return flee(s, me, "", ctx, "flee");
   if (goal.kind === "way") return move(s, me, goal.dir, ctx, goal.verb);
   return goal.kind === "travel" ? travel(s, me, goal.to, ctx, "travel") : visit(s, me, goal.to, ctx, "visit");
 }
@@ -1208,7 +1222,7 @@ const inventory: Handler = (s, me, args) => {
     return [head, ...(inside.length ? stackedNames(inside, itemLabel).map((l) => `      ${l}`) : ["      (empty)"])];
   });
   const w = s.carried(me.id).toFixed(1);
-  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines].join("\n")}`, me);
+  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines, burdenNote(s, me)].filter(Boolean).join("\n")}`, me);
 };
 
 function statusLine(s: AreaState, me: Entity, now: number): string {
@@ -2148,14 +2162,6 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
       return false;
     }
   }
-  const w = (item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id);
-  const effective = need > 1 ? w / need : w;
-  if (!(from?.loc.in === me.id) && s.carried(me.id) + effective > s.capacity(me)) {
-    out.to(me.id, effective > s.capacity(me)
-      ? `${capitalize(item.name)} is too heavy to carry. You could 'drag ${item.keywords[0]} <direction>' it to the next area.`
-      : `You can't carry ${item.name}; you're loaded down already. Drop something first.`);
-    return false;
-  }
   const offer = me.player?.lootOffer;
   if (offer?.choices.some((c) => c.id === item.id)) offer.taken = true;
   // Merge stackables.
@@ -2601,8 +2607,7 @@ const unequipBase: Handler = (s, me, args) => {
   const i = s.find(args.trim(), carriedBy(s, me));
   if (i && isWorn(me, i)) {
     s.unequipIfNeeded(me.id, i.id);
-    const over = s.carried(me.id) > s.capacity(me);
-    return new Out().to(me.id, `You take off ${i.name} and carry it.${over ? " " + mk("warn", `That's more than you can manage (${s.carried(me.id).toFixed(1)}/${s.capacity(me)}). Drop something or put it back on.`) : ""}`);
+    return new Out().to(me.id, `You take off ${i.name} and carry it.`);
   }
   if (!i || (me.equipment?.weapon !== i.id && me.equipment?.offhand !== i.id && me.equipment?.armor !== i.id)) return say("You aren't using that.", me);
   s.unequipIfNeeded(me.id, i.id);
@@ -3461,7 +3466,6 @@ const buy: Handler = (s, me, args, { now }) => {
   if (own) {
     const p = choosePayment(s, me, own.price, now, t, currency);
     if ("error" in p) return say(`${capitalize(own.taken.name)}: ${p.error}`, me);
-    if (s.carried(me.id) + (TEMPLATES[own.taken.template]!.item?.weight ?? 0) > s.capacity(me)) return say("You've nowhere to put it.", me);
     pay(s, me, p);
     boughtBack(s, me, own, now);
     changePurse(s, t, own.price, now);
@@ -4684,8 +4688,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
   const matches = (query: string, pool: Entity[]) => query === "all" ? pool : /^all\s+/.test(query)
     ? s.findAll(query.slice(4), pool) : [s.find(query, pool)].filter((e): e is Entity => !!e);
   const canTake = (e: Entity) => e.kind === "item" && !e.fixed
-    && (e.item?.liftPeople ?? 1) <= s.groupmatesHere(me).length + 1
-    && s.carried(me.id) + ((e.item?.weight ?? 0) * (e.item?.qty ?? 1) + s.carried(e.id)) / (e.item?.liftPeople ?? 1) <= s.capacity(me);
+    && (e.item?.liftPeople ?? 1) <= s.groupmatesHere(me).length + 1;
   const pickup = (query: string): boolean => {
     const m = /^(.+?)\s+from\s+(.+)$/.exec(query);
     let pool = here.filter(e => e.kind === "item");

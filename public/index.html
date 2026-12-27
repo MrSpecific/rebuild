@@ -1244,14 +1244,14 @@
       $("changeName").setAttribute("aria-label", `Change character name (currently ${s.name})`);
     }
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
-    else if (["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = ""; // there, or stopped on the way
+    else coolUntil = 0, coolWhy = ""; // server recovery can end early after unloading
     const recovering = new Set(s.panel?.recovering || []);
     $("status").innerHTML =
       `<span title="Where you are">${icon("pin")}<b>${esc(s.area)}</b> · ${esc(s.zone)}</span><button type="button" class="you" title="You">${icon("star")}Lv ${s.level}</button><button type="button" class="mates" hidden></button>` +
       (s.downMinutes ? `<span class="down">${icon("skull")}UNCONSCIOUS ~${s.downMinutes} min</span>` : "") +
       bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp", recovering.has("hp")) + bar("Food", s.hunger, 100, true, "food", "food") +
       bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy", recovering.has("energy")) +
-      (s.panel ? money(s.panel) + `<span title="Carrying ${s.panel.weight} of ${s.panel.capacity} weight">${icon("weight")}${s.panel.weight}/${s.panel.capacity}</span>` +
+      (s.panel ? money(s.panel) + `<span class="${s.panel.burden ? "t-warn" : ""}" title="${esc(s.panel.burden || `Carrying ${s.panel.weight} of ${s.panel.capacity} comfortable weight`)}">${icon("weight")}${s.panel.weight}/${s.panel.capacity}</span>` +
         `<span title="Game time">${icon("clock")}${esc(s.panel.clock)}</span>` +
         (s.panel.weather ? `<span title="Weather here">${icon(weatherIcon(s.panel.weather, s.panel.dark))}${esc(s.panel.weather)}</span>` : "") : "") +
       (s.panel && s.panel.statuses && s.panel.statuses.length ? `<span class="chips">${s.panel.statuses.map(chip).join("")}</span>` : "");

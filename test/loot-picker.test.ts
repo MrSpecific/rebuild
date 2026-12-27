@@ -59,10 +59,10 @@ describe("choosing discovered items", () => {
     expect(run(`collect @${current.id} all`).events).toEqual([]);
   });
 
-  it("rechecks container access and capacity on every selection and leaves failed pickups intact", () => {
+  it("rechecks container access and group-lift requirements on every selection and leaves failed pickups intact", () => {
     const { s, me, run, view, ground } = setup(); const box = ground("backpack");
     box.container = { capacity: 20000 };
-    const heavy = s.spawn("pipe", { in: box.id }, NOW); heavy.item!.weight = 10000;
+    const heavy = s.spawn("pipe", { in: box.id }, NOW); heavy.item!.weight = 10000; heavy.item!.liftPeople = 2;
     const light = s.spawn("trail_mix", { in: box.id }, NOW);
     run("loot backpack"); const offer = view()!;
     box.container.closed = true;
@@ -72,7 +72,7 @@ describe("choosing discovered items", () => {
     run("loot backpack"); expect(view()).toBeUndefined();
     delete box.container.group; run("search backpack");
     const result = run("collect all");
-    expect(result.messages.map(m => plain(m.text)).join("\n")).toContain("too heavy to carry");
+    expect(result.messages.map(m => plain(m.text)).join("\n")).toContain("need 2 people");
     expect(light.loc.in).toBe(me.id); expect(heavy.loc.in).toBe(box.id);
     expect(view()!.items.map(i => i.id)).toEqual([heavy.id]);
   });

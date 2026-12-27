@@ -266,8 +266,6 @@ export function pickPocket(s: AreaState, me: Entity, mark: Entity, what: string,
     qty = Math.max(1, Math.ceil(have / 2));
     if (player) qty = money ? Math.min(THEFT.playerMoneyMax, Math.max(1, Math.floor(have * THEFT.playerMoneyShare))) : Math.min(5, qty);
   }
-  const weight = (item.item?.weight ?? 0) * (qty ?? 1);
-  if (s.carried(me.id) + weight > s.capacity(me)) return out.to(me.id, `Your fingers close on ${item.name}, but you've no room for it.`);
   if (stolenFrom(item)?.from === me.id) {
     item.loc = { in: me.id };
     regained(s, me, item);
@@ -292,7 +290,6 @@ export function shoplift(s: AreaState, me: Entity, trader: Entity, id: string, n
   const weight = ware.item?.weight ?? 0, value = ware.item?.value ?? 0;
   if (stockOf(s, trader, id) < 1) return say(me, `${capitalize(trader.name)} is out of ${ware.name}.`);
   if (weight > THEFT.maxWeight) return say(me, `There's no quiet way to walk off with ${ware.name}.`);
-  if (s.carried(me.id) + weight > s.capacity(me)) return say(me, "You've nowhere to put it.");
   const no = begin(s, me);
   if (no) return say(me, no);
   const out = new Out();

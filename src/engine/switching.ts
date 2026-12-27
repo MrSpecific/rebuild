@@ -9,7 +9,7 @@
  * The wait is `attrs.switching`, alongside the ordinary recovery after a swing (attrs.lastAttackAt).
  * Anything that takes a turn asks `recoveryLeft`, so typed commands and buttons wait alike.
  */
-import { atHand, gearHolding } from "./carry";
+import { atHand, burdenOf, gearHolding } from "./carry";
 import { TEMPLATES } from "./content";
 import { modSum } from "./gear-mods";
 import { wareIcon } from "./listing";
@@ -74,7 +74,8 @@ export function fighting(s: AreaState, me: Entity, now: number): boolean {
 
 interface Switching { until: number; total: number; to: string }
 
-const swingEnds = (s: AreaState, e: Entity) => ((e.attrs?.lastAttackAt as number | undefined) ?? 0) + s.config.combat.attackCooldownMs;
+export const attackRecoveryMs = (s: AreaState, e: Entity) => Math.round(s.config.combat.attackCooldownMs * burdenOf(s, e).attackMultiplier);
+const swingEnds = (s: AreaState, e: Entity) => ((e.attrs?.lastAttackAt as number | undefined) ?? 0) + attackRecoveryMs(s, e);
 
 /** Real ms left of a weapon change, and which weapon it's to. */
 export function switchingLeft(e: Entity, realNow: number): Switching & { ms: number } | undefined {
