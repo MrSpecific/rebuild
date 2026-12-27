@@ -1,5 +1,6 @@
 import { battleFoe } from "./battles";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
+import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { sceneryCookingHere } from "./interact";
@@ -563,6 +564,9 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
 }
 
 const move: Handler = (s, me, args, ctx, verb) => {
+  if (verb === "rush" && !ctx.completedTrip) {
+    const strain = strenuousNeedProblem(s, me); if (strain) return say(strain, me);
+  }
   const already = ownTrip(s, me);
   if (already?.goal.kind === "way" && already.until > ctx.realNow && (DIRS[args] ?? args) === already.goal.dir && verb === already.goal.verb) {
     startTrip(s, me, already.goal, already.total, ctx.realNow);
@@ -818,12 +822,12 @@ function longTravelNotice(plan: LongTravel, total: number): string {
 /** A long road that's told as it's begun. */
 const startsRoad = (x: Exit): boolean => !!x.overland && !!x.kind && !x.fare;
 
-/** A party travels at the pace of its most burdened member. */
+/** A party travels at the pace of its slowest member, including load and unmet needs. */
 function travelLoad(s: AreaState, me: Entity): number {
   const ride = rideOf(s, me);
   const party = [me, ...followersOf(s, me), ...(ride ? ridersOf(s, ride) : [])];
   return Math.max(1, ...party.filter(p => p === me || p.player?.online && isAwake(p, s.now) && !p.conditions?.bound)
-    .map(p => burdenOf(s, p).moveMultiplier));
+    .map(p => burdenOf(s, p).moveMultiplier * needMoveMultiplier(s, p)));
 }
 
 /** Real ms this way takes them. Excess weight also makes short indoor moves take time. */
@@ -851,8 +855,7 @@ export function travelBlock(s: AreaState, p: Entity, recoveryStops = false): str
   if (!n || p.kind !== "player") return undefined;
   const e = s.config.energy;
   if (!recoveryStops && (n.energy ?? 100) < e.minToMove) return "You're exhausted. You need to 'rest' or 'sleep' before you can go on.";
-  if (n.hunger >= e.tooHungryToMove) return "You're too weak from hunger to keep walking. Eat something first ('search' or 'forage' for food).";
-  if (n.thirst >= e.tooHungryToMove) return "You're too parched to keep walking. Find something to drink.";
+  // Hunger and thirst slow movement, but must never trap someone away from supplies.
   return undefined;
 }
 
@@ -864,8 +867,6 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
   n.energy = Math.max(0, before - amount);
   if (p.conditions?.resting) delete p.conditions.resting;
   s.touch(p);
-  const warn = s.config.energy.warnAt;
-  if (before >= warn && n.energy < warn) out.to(p.id, "You're getting tired. Find somewhere to rest soon.");
 }
 
 /** Called by the host after a player (or NPC) has been placed in this area. */
@@ -982,10 +983,6 @@ export function journeyProblem(s: AreaState, me: Entity, now: number, realNow: n
   const wait = journeyWait(s, me, realNow);
   if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
   if (s.config.travel.blockedInCombat && inFight(s, me, now)) return "You can't set off on a long journey in the middle of a fight!";
-  const ec = s.config.energy;
-  const n = me.needs!;
-  if (n.hunger + ec.travelHunger >= ec.tooHungryToMove) return "You'd never make it on an empty stomach. Eat first.";
-  if (n.thirst + ec.travelHunger >= ec.tooHungryToMove) return "You'd never make it without enough water. Drink first.";
   return undefined;
 }
 
@@ -1486,6 +1483,7 @@ const unsneak: Handler = (s, me) => {
 };
 
 const rush: Handler = (s, me, args, ctx) => {
+  const strain = strenuousNeedProblem(s, me); if (strain) return say(strain, me);
   if (!args.trim()) return say(`Rush whom, or which way?\n${waysTo(s, me, "rush")}`, me);
   if (typeof resolveExit(s, me, args, "go") !== "string") return move(s, me, args, ctx, "rush");
   return attackCmd(s, me, args, ctx, "rush");
@@ -1812,6 +1810,8 @@ export function cookingHeat(s: AreaState, me: Entity): boolean {
 export const lightMeal = (recipe: CookingRecipe): boolean => recipe.uses.length <= 4 && recipe.servings <= 3;
 export const lightCraft = (recipe: Recipe): boolean => !recipe.place && !recipe.fire && !recipe.station && (recipe.people ?? 1) <= 1
   && recipe.uses.length <= 6 && (TEMPLATES[recipe.makes]?.item?.weight ?? Infinity) <= 1 && !isBatch(recipe.makes);
+/** Fire, water collection and a simple food trap remain recovery options even when weakened. */
+export const strenuousCraft = (recipe: Recipe): boolean => !lightCraft(recipe) && !["campfire", "rain_barrel", "snare"].includes(recipe.makes);
 
 const hunt: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
@@ -1870,9 +1870,9 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
 
 const tracks: Handler = (s, me, args, { now }) => trackWildlife(s, me, args, now);
 
-/** Shared by the action and its picker, including the same duplicate-name ordering. */
+/** Yield-bearing remains, including authored bodies without decay metadata. Shared with the picker. */
 export function carvingTargets(s: AreaState, me: Entity): Entity[] {
-  return visible(s, me).filter(e => e.kind === "item" && isRemains(e) && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  return visible(s, me).filter(e => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
 }
 
 const carve: Handler = (s, me, args, { now }, verb) => {
@@ -4008,6 +4008,8 @@ const craft: Handler = (s, me, args, { now }, verb) => {
       dir = DIRS[m[2]!];
     }
   }
+  const strain = strenuousNeedProblem(s, me);
+  if (strain && q && !/^(recipes|list|help)$/.test(q) && (!r || strenuousCraft(r))) return say(strain, me);
   if (!q || !r) {
     // Nothing in the recipe book: try making it freeform ("craft animal hide blanket").
     const free = q ? freeCraft(s, me, args.trim(), now) : undefined;

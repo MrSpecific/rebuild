@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { pickerTargets } from "../src/engine/commands";
 import { withConfig, HOUR } from "../src/engine/config";
 import { handle, initArea, login, newPlayer, tick, arrive, endOfTrip } from "../src/engine/engine";
 import { AreaState } from "../src/engine/state";
@@ -12,7 +13,7 @@ import { prosePick } from "../src/engine/surfaces";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import type { Outcome, Transfer } from "../src/engine/types";
-import { npcTurn } from "../src/engine/combat";
+import { makeCorpse, npcTurn } from "../src/engine/combat";
 import { areaDistanceKm } from "../src/engine/environment";
 setWorldLookup(getArea);
 const NOW = 1000 * HOUR;
@@ -39,6 +40,37 @@ function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[num
 }
 
 describe("journey scenes", () => {
+  it("suggests journey actions for the current leader, sighting, crossing and stop", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(NOW + 30_000);
+    try {
+      const h = setup(), trip = forceScene(h, "natural");
+      const choices = () => pickerTargets(h.s, h.p, NOW).journeys.map(o => o.fill);
+      expect(choices()).toEqual(["status", "stop"]);
+      journeyTurns(h.s, NOW + 30_000);
+      expect(choices()).toEqual(["status", "stop", "pass"]);
+      const follower = newPlayer(h.s, "Bo", NOW); login(h.s, follower.id, NOW, NOW); follower.player!.following = h.p.name;
+      expect(pickerTargets(h.s, follower, NOW).journeys.map(o => o.fill)).toEqual(["status"]);
+      h.s.area.exits[0]!.kind = "boat";
+      expect(choices()).not.toContain("stop");
+      delete h.s.area.exits[0]!.kind;
+      const out = h.run("journey stop", 31_000), { target, p } = enter(h.s, out.transfers[0]!);
+      expect(pickerTargets(target, p, NOW).journeys.map(o => o.fill)).toEqual(["status", "resume"]);
+      const raider = target.spawn("raider", { area: target.area.id }, NOW); raider.attrs!.target = p.id;
+      expect(pickerTargets(target, p, NOW).journeys.map(o => o.fill)).toEqual(["status"]);
+      expect(trip.journey?.offer).toBeUndefined();
+    } finally { clock.mockRestore(); }
+  });
+
+  it("keeps departure carcasses and scenery out of the travelling picker while retaining carried containers", () => {
+    const h = setup(); h.s.give(h.p, "knife", NOW);
+    const pack = h.s.give(h.p, "backpack", NOW);
+    makeCorpse(h.s, h.s.spawn("elk", { area: h.s.area.id }, NOW), NOW);
+    const choices = pickerTargets(h.s, h.p, NOW);
+    expect(choices.carcasses).toEqual([]);
+    expect(choices.things.some(o => o.fill.includes("elk"))).toBe(false);
+    expect(choices.containers.some(o => h.s.find(o.fill, h.s.held(h.p.id)) === pack)).toBe(true);
+  });
+
   it("requests shared discoveries once and describes cleared scenes from their current state", () => {
     const h = setup(), trip = forceScene(h, "ambush"); h.s.sharedJourneyStops = true;
     advanceTrips(h.s, NOW + 30_000);

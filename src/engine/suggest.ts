@@ -22,7 +22,7 @@ import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
-  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, carvingTargets,
+  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, strenuousCraft, carvingTargets,
 } from "./commands";
 import { isLongTrip, ownTrip, tripOf } from "./trips";
 import { canJourneyStop, restOf } from "./journeys";
@@ -35,6 +35,7 @@ import { dealFactor, priceFor, restock, stockOf } from "./economy";
 import { campfireHere, flammable, igniter } from "./fire";
 import { floodShut } from "./ground";
 import { HELP_TOPICS } from "./help";
+import { strenuousNeedProblem } from "./need-pressure";
 import { BARTER } from "./haggle";
 import { exitOpen, lightHere, maxDurability, toolsFor } from "./interact";
 import { offeredItem } from "./loot";
@@ -282,7 +283,7 @@ const joinedParty = (v: View) => !!v.me.player?.group;
 const gunReady = (v: View) => [v.me.equipment?.weapon, v.me.equipment?.offhand].some((id) => { const w = v.s.get(id)?.weapon; return !!w?.ranged && (!w.ammo || v.s.countOf(v.me.id, w.ammo) > 0); });
 /** The recipes that could be made this minute. */
 const travelling = (v: View) => { const trip = tripOf(v.s, v.me); return !!trip && trip.goal.kind !== "shift"; };
-const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => (!travelling(v) || isLongTrip(tripOf(v.s, v.me)) && lightCraft(r)) && !missingFor(v.s, v.me, r, true).length));
+const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => (!travelling(v) || isLongTrip(tripOf(v.s, v.me)) && lightCraft(r)) && (!strenuousNeedProblem(v.s, v.me) || !strenuousCraft(r)) && !missingFor(v.s, v.me, r, true).length));
 const crafts = (v: View, building: boolean): PickOption[] => makeable(v).filter((r) => !building || r.place).flatMap((r) => {
   // Two recipes can make one thing: the words have to lead to this one.
   const fill = [plain(r.makes).toLowerCase(), ...r.keywords, r.id].find((w) => findRecipe(w) === r), label = TEMPLATES[r.makes]?.name ?? r.id;
@@ -322,7 +323,7 @@ const KINDS = {
   shootable: (v) => (gunReady(v) ? v.who((e) => v.foes.includes(e)) : []),
   trippable: (v) => (hasStatus(v.me, "knocked_down", v.now) ? [] : v.who((e) => v.foes.includes(e) && !hasStatus(e, "knocked_down", v.now))),
   distant: (v) => { const against = opponents(v.s, v.me, v.now); return v.who((e) => against.includes(e) && rangeBetween(v.s, v.me, e, v.now) !== "close"); },
-  rushable: (v) => [...exits(v, v.s.config.stealth.rushEnergy), ...v.who((e) => v.foes.includes(e))],
+  rushable: (v) => strenuousNeedProblem(v.s, v.me) ? [] : [...exits(v, v.s.config.stealth.rushEnergy), ...v.who((e) => v.foes.includes(e))],
   animals: (v) => v.who((e) => isAnimal(e) && e.template !== "rat_swarm" && v.up(e) && !e.conditions?.bound && e.conditions?.resting !== "sleep"),
   tameable: (v) => v.who((e) => !!e.npc?.tameWith && isAlive(e) && !e.npc.owner && v.s.countOf(v.me.id, e.npc.tameWith) > 0),
   mine: (v) => v.of(v.s.here().filter((e) => e.kind === "npc" && e.npc?.owner === v.me.name && isAlive(e))),
@@ -509,6 +510,7 @@ const KINDS = {
   },
   jobs: (v) => {
     if (shiftOf(v.me)) return words("done");
+    if (strenuousNeedProblem(v.s, v.me)) return [];
     const last = v.me.attrs?.workedAt as number | undefined, here = (v.me.attrs?.worked as Record<string, { at: number }> | undefined)?.[v.s.area.id], cfg = v.s.config.work;
     if (v.fighting || last !== undefined && v.now - last < cfg.restHours * HOUR || here && v.now - here.at < cfg.cooldownHours * HOUR || (v.me.needs?.energy ?? 100) < cfg.energy + v.s.config.energy.minToMove) return [];
     return workAt(v.s.area).map((k) => ({ label: capitalize(k.name), fill: k.words[0]! }));

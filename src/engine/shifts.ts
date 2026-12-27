@@ -16,6 +16,7 @@ import { POWER, lend } from "./power";
 import { toolsFor } from "./interact";
 import { t as mk } from "./markup";
 import { showMenu } from "./menus";
+import { strenuousNeedProblem } from "./need-pressure";
 import { shortName } from "./naming";
 import { grantXp, levelFor, practice, skillPower, SKILLS } from "./progression";
 import { attitudeOf, refusingGifts, regard } from "./relationships";
@@ -145,6 +146,7 @@ export function work(s: AreaState, me: Entity, args: string, ctx: Ctx, stopped: 
     }
     return q ? pick(s, me, q, ctx, stopped) : say(ask(me, sh));
   }
+  const strain = strenuousNeedProblem(s, me); if (strain) return say(strain);
   if (!kinds.length) return say("There's no work going here. Try a camp, or anywhere with more to do than hands to do it.");
   const wanted = q ? kinds.filter((k) => k.words.some((w) => ` ${q} `.includes(` ${w} `))) : kinds;
   if (q && !wanted.length) return say(`There's no work like that going here. They could use somebody to ${kinds.map((k) => k.name).join(", or to ")}.`);

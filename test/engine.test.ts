@@ -135,7 +135,7 @@ describe("movement and vitals", () => {
     expect(seen(s, o, b.id)).toContain("heave the way east open");
   });
 
-  it("forces a stop when exhausted or starving, and resting restores energy", () => {
+  it("rests off exhaustion and keeps a route to supplies available when starving", () => {
     const s = area("main_street");
     const a = player(s, "Ana");
     a.needs!.energy = 2;
@@ -146,7 +146,7 @@ describe("movement and vitals", () => {
     expect(a.needs!.energy).toBeGreaterThan(90);
     handle(s, a.id, "wake", ctx(later));
     a.needs!.hunger = 99;
-    expect(seen(s, handle(s, a.id, "west", ctx(later)), a.id)).toContain("too weak from hunger");
+    expect(handle(s, a.id, "west", ctx(later)).transfers).toHaveLength(1);
     handle(s, a.id, "eat can", ctx(later));
     expect(a.needs!.hunger).toBeLessThan(70);
     expect(handle(s, a.id, "west", ctx(later)).transfers).toHaveLength(1);

@@ -20,6 +20,7 @@ import type { AreaState } from "./state";
 import { loadedIn, opponents, rangeBetween, engaged, rangedKind, weaponTraits } from "./tactics";
 import type { Entity, Handling, Skill, Weapon } from "./types";
 import { conditionWord } from "./upkeep";
+import { needAttackMultiplier } from "./need-pressure";
 
 /** A weapon's data, with anything its template has gained since it was made. */
 function specOf(item: Entity): Weapon {
@@ -74,7 +75,7 @@ export function fighting(s: AreaState, me: Entity, now: number): boolean {
 
 interface Switching { until: number; total: number; to: string }
 
-export const attackRecoveryMs = (s: AreaState, e: Entity) => Math.round(s.config.combat.attackCooldownMs * burdenOf(s, e).attackMultiplier);
+export const attackRecoveryMs = (s: AreaState, e: Entity) => Math.round(s.config.combat.attackCooldownMs * burdenOf(s, e).attackMultiplier * needAttackMultiplier(s, e));
 const swingEnds = (s: AreaState, e: Entity) => ((e.attrs?.lastAttackAt as number | undefined) ?? 0) + attackRecoveryMs(s, e);
 
 /** Real ms left of a weapon change, and which weapon it's to. */

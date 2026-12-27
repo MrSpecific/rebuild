@@ -56,6 +56,14 @@ export interface GameConfig {
     urinationDelayMinutes: number;
     /** Above this, the player gets a gentle warning and a small combat penalty. */
     warnAt: number;
+    /** Continuous game minutes above warnAt before movement slows / strenuous work is restricted. */
+    slowAfterMinutes: number;
+    restrictAfterMinutes: number;
+    /** At this hunger/thirst, the grace periods are halved. */
+    criticalAt: number;
+    /** Repeated reminders, and minimum spacing for newly urgent warnings, in game minutes. */
+    remindEveryMinutes: number;
+    noticeGapMinutes: number;
     /** Combat penalty when hungry or thirsty above warnAt. */
     hungryPenalty: number;
     /** HP lost per game hour once hunger or thirst hits 100. Players: 0 = never starve to death. */
@@ -89,7 +97,7 @@ export interface GameConfig {
     shelterMult: number;
     /** Below this energy you can't keep walking: rest or sleep first. */
     minToMove: number;
-    /** Hunger or thirst at or above this stops you walking until you eat/drink. */
+    /** Legacy setting retained for old configs; hunger/thirst now slow travel instead of blocking it. */
     tooHungryToMove: number;
     /** Warn when energy drops below this. */
     warnAt: number;
@@ -683,6 +691,11 @@ export const DEFAULT_CONFIG: GameConfig = {
     urinationThirstBelow: 10,
     urinationDelayMinutes: 20,
     warnAt: 70,
+    slowAfterMinutes: 30,
+    restrictAfterMinutes: 90,
+    criticalAt: 90,
+    remindEveryMinutes: 20,
+    noticeGapMinutes: 5,
     hungryPenalty: 1,
     playerStarveDamagePerHour: 0,
     npcStarveDamagePerHour: 2,

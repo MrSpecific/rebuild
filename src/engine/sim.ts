@@ -3,6 +3,7 @@ import { FACTION_POSTS } from "./territory";
 import { TEMPLATES } from "./content";
 import { advanceHygiene, hygieneHealing } from "./hygiene";
 import { noticeUrination } from "./urination";
+import { updateNeedPressure } from "./need-pressure";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
 // area wakes up (a player arrives, or an alarm fires) the host calls
 // advance(state, now), which works out everything that would have happened
@@ -12,7 +13,6 @@ import { noticeUrination } from "./urination";
 
 import { advanceRides } from "./transport";
 import { settleRuin } from "./ruins";
-import { t } from "./markup";
 import { dayCycle, wildHere } from "./daylight";
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
@@ -39,6 +39,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   const travelling = !!tripOf(state, e)?.progress;
   if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline && !travelling) return advanceAway(state, e, now);
   const start = e.updatedAt;
+  const beforeNeeds = e.needs && { ...e.needs };
   e.updatedAt = now;
   state.touch(e);
 
@@ -135,17 +136,13 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
         out.to(e.id, mode === "sleep" ? "You feel fully rested." : "You feel rested.");
       }
     }
-    if (e.kind === "player" && e.player?.online) {
-      const warn = cfg.needs.warnAt;
-      if (before.hunger < warn && e.needs.hunger >= warn) out.to(e.id, t("warn", "Your stomach growls. You should eat something soon."));
-      if (before.thirst < warn && e.needs.thirst >= warn) out.to(e.id, t("warn", "Your mouth is dry. You need water."));
-    }
   } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp && !healingStopped(e, start)) {
     addHp(e, cfg.health.regenPerHour * hours);
   }
 
   // ----- Buffs, debuffs and statuses -----
   advanceStatuses(state, e, start, now, out);
+  updateNeedPressure(state, e, now, out, start, beforeNeeds);
 
   // Wounds keep progressing after combat, at persisted clot-check intervals.
   advanceBleeding(state, e, start, now, out);

@@ -1961,10 +1961,10 @@
         renderActions();
         words = m.words || words;
         targets = m.targets || targets;
-        if (pick) renderPicker();
+        if (m.targets && document.activeElement === input) renderPicker();
         drawTrade(m.trade);
       }
-      else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; }
+      else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; if (document.activeElement === input) renderPicker(); }
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
       else if (m.type === "friends") drawFriends(m.view);
@@ -2248,10 +2248,11 @@
 
   // Tab: take the game's "Did you mean" suggestion, else complete commands and names (repeat to cycle).
   let tab = null, suggestion = null, lastSent = "", words = [], commands = [], cycle = null;
-  let verbs = {}, targets = {}, pick = null, pickIdx = -1;
+  let verbs = {}, targets = {}, pick = null, pickIdx = -1, dismissedPick = null;
   const picker = $("picker");
   function closePicker() { pick = null; pickIdx = -1; picker.classList.remove("open"); picker.textContent = ""; }
   function renderPicker() {
+    if (input.value === dismissedPick) { closePicker(); return; }
     pick = tab ? tab.pickerFor(input.value, verbs, targets, commands) : null;
     if (!pick) { closePicker(); return; }
     if (pickIdx >= pick.options.length) pickIdx = pick.options.length - 1;
@@ -2277,13 +2278,15 @@
     const o = pick.options[i];
     if (!o) return;
     input.value = pick.prefix + o.fill;
+    cycle = null;
+    dismissedPick = o.fill.endsWith(" ") ? null : input.value;
     closePicker();
     input.focus();
     // "give beans to " wants somebody next.
     if (o.fill.endsWith(" ")) renderPicker();
   }
-  import("/complete.js").then((mod) => { tab = mod; }).catch(() => {});
-  input.addEventListener("input", () => { cycle = null; pickIdx = -1; renderPicker(); });
+  import("/complete.js").then((mod) => { tab = mod; if (document.activeElement === input) renderPicker(); }).catch(() => {});
+  input.addEventListener("input", () => { cycle = null; pickIdx = -1; dismissedPick = null; renderPicker(); });
   input.addEventListener("blur", () => setTimeout(closePicker, 150));
   input.addEventListener("keydown", (e) => {
     if (pick) {
@@ -2291,7 +2294,7 @@
       const last = pick.options.length - 1;
       if (e.key === "ArrowUp") { pickIdx = pickIdx <= 0 ? last : pickIdx - 1; renderPicker(); e.preventDefault(); return; }
       if (e.key === "ArrowDown") { pickIdx = pickIdx >= last ? 0 : pickIdx + 1; renderPicker(); e.preventDefault(); return; }
-      if (e.key === "Escape") { closePicker(); e.preventDefault(); return; }
+      if (e.key === "Escape") { dismissedPick = input.value; closePicker(); e.preventDefault(); return; }
       if (e.key === "Tab" || (e.key === "Enter" && pickIdx >= 0)) { choose(Math.max(0, pickIdx)); e.preventDefault(); return; }
     }
     if (e.key === "Tab" && !e.shiftKey) {
@@ -2304,11 +2307,11 @@
         return;
       }
       const r = tab.complete(input.value, cycle, commands, words, verbs, targets);
-      if (r) { input.value = r.value; cycle = r.cycle; }
+      if (r) { input.value = r.value; cycle = r.cycle; dismissedPick = null; renderPicker(); }
       return;
     }
-    if (e.key === "ArrowUp" && hpos > 0) { input.value = history[--hpos]; e.preventDefault(); }
-    else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); input.value = history[hpos] || ""; e.preventDefault(); }
+    if (e.key === "ArrowUp" && hpos > 0) { input.value = history[--hpos]; cycle = null; dismissedPick = null; renderPicker(); e.preventDefault(); }
+    else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); input.value = history[hpos] || ""; cycle = null; dismissedPick = null; renderPicker(); e.preventDefault(); }
   });
 
   // A saved login? Go straight in.

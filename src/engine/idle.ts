@@ -10,6 +10,7 @@ import { hygieneHealing } from "./hygiene";
 import { duelling, engaged } from "./tactics";
 import type { Entity } from "./types";
 import { tripOf } from "./trips";
+import { pauseNeedPressure } from "./need-pressure";
 
 /** Quiet commands still count as attention, but let the player catch their breath. */
 export function recordActivity(s: AreaState, p: Entity, now: number, quiet = false): void {
@@ -62,6 +63,7 @@ export function advanceAway(s: AreaState, p: Entity, now: number): void {
   p.needs.thirst = idleNeed(s, p.needs.thirst, cfg.needs.thirstPerHour, hours);
   p.needs.energy = Math.min(100, (p.needs.energy ?? 100) + cfg.idle.energyPerHour * hours);
   if (fed && p.stats.hp > 0 && !healingStopped(p, start)) addHp(p, cfg.health.regenPerHour * hours * hygieneHealing(p));
+  pauseNeedPressure(s, p, now);
 }
 
 /** What the time away did, for the login message. Clears the record. */

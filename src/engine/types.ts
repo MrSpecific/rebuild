@@ -345,6 +345,18 @@ export interface Needs {
   energy?: number;
 }
 
+/** Online exposure and warning cadence travel with the character; offline time does not add strain. */
+export interface NeedPressure {
+  at: number;
+  levels: Needs;
+  hungerMinutes: number;
+  thirstMinutes: number;
+  energyMinutes: number;
+  lastNoticeAt?: number;
+  noticed: Partial<Record<"hunger" | "thirst" | "energy", number>>;
+  notices: number;
+}
+
 export interface Conditions {
   /** Game-time ms until the entity wakes up. */
   unconsciousUntil?: number;
@@ -770,6 +782,7 @@ export interface Entity {
   /** Persists through area changes and reconnects so hiding cannot be rerolled by spamming. */
   stealthAttemptAt?: number;
   needs?: Needs;
+  needPressure?: NeedPressure;
   conditions?: Conditions;
   /** Buffs, debuffs and statuses (see statuses.ts), keyed by id. */
   statuses?: Record<string, { until: number; stacks: number; since: number; at: number }>;

@@ -752,8 +752,9 @@ strips tags for tests and logs, and `ansi()` colours them for a future SSH front
 
 **Tab completion.** After "Did you mean 'stab'?", Tab fills in the corrected
 command (keeping the target). Otherwise Tab completes the first word from the
-command list (sent once on connect) and later words from names of things here
-and in your pack (sent with each status update); press Tab again to cycle.
+command list (sent once on connect). Commands with structured targets use only their filtered picker;
+an empty list never falls back to unrelated room or inventory names. Other commands can complete later
+words from names here and in your pack (sent with each status update); press Tab again to cycle.
 The logic is `public/complete.js`, tested in `test/complete.test.ts`.
 
 **Suggestions.** Two letters list the commands they could start, and a command and a space list what
@@ -761,6 +762,14 @@ it would work on. `src/engine/suggest.ts` decides both, and only offers what the
 at that moment: `trade` lists who would trade, `buy` what you can afford, `craft` what you have the
 makings of. A choice can have a second half (`then`): "give beans to ", then who would take them.
 A command with nothing to work on is left out of the list and of Tab, but still works when typed.
+Leading spaces, tabs and repeated spaces keep the same target filtering, including multiword commands
+and second halves. Articles such as "the" do not hide matching targets. The picker refreshes as targets
+change while typing; Escape keeps it dismissed until the input changes.
+
+Butchering and skinning share the action's carcass pool and duplicate-name order, then filter by the
+blade in hand, remaining yields and freshness. `look in`/`inside`/`into` offers accessible open containers;
+`journey` offers the current leader's stop/pass actions or a paused journey's resume action; `help` lists
+help topics. Journey suggestions exclude departure-room scenery and carcasses.
 
 - A new command with a target needs a line in `KIND_OF`, and a rule in `KINDS` if none fits. Aliases follow.
 - Rules only look. They never change anything, roll dice, or name what the player hasn't noticed,

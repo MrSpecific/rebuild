@@ -42,6 +42,7 @@ import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
 import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
 import { canJourneyStop, journeyTurns, prepareJourneyStop } from "./journeys";
+import { pauseNeedPressure, updateNeedPressure } from "./need-pressure";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -79,6 +80,7 @@ const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.att
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out, realNow?: number): Out {
+  for (const p of present(state)) updateNeedPressure(state, p, state.now, out);
   recordEncounters(state, out.events, state.now);
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
@@ -181,6 +183,7 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   advanceTrips(state, realNow);
   if (state.config.needs.pauseWhileOffline && !tripOf(state, p)) advanceAway(state, p, now);
   p.updatedAt = now;
+  pauseNeedPressure(state, p, now);
   p.player.activeAt = now;
   delete p.player.quietAt;
   state.touch(p);
@@ -189,6 +192,7 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
   noticeUrination(state, p, now, out);
+  updateNeedPressure(state, p, now, out);
   const rested = awaySummary(state, p);
   if (rested) out.to(p.id, rested);
   notePvp(state, p, out);
@@ -209,6 +213,7 @@ export function logout(state: AreaState, playerId: string, now: number, realNow 
   out.merge(catchUp(state, now));
   cancelCompression(state, p, undefined, now);
   p.player.online = false;
+  pauseNeedPressure(state, p, now);
   if (sneaking(p)) stopSneaking(state, p);
   if (tripOf(state, p)?.goal.kind === "shift") endTrip(state, p);
   const travelling = !!tripOf(state, p);

@@ -1,5 +1,6 @@
 import { needsUrination } from "./urination";
 import { hygieneChips } from "./hygiene";
+import { needStrain, needStrainNote } from "./need-pressure";
 /**
  * Buffs, debuffs and statuses: knocked down, poisoned, well fed and the like.
  *
@@ -398,6 +399,7 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
     else if (en < state.config.energy.warnAt) chips.push({ id: "tired", name: "tired", kind: "debuff", note: "Tired: fighting is harder. 'rest' or 'sleep'." });
   }
   const burden = burdenOf(state, e);
+  if (needStrain(state, e)) chips.push({ id: "need-strain", name: needStrain(state, e) === 2 ? "weakened" : "flagging", kind: "debuff", note: needStrainNote(state, e) });
   if (burden.tier) chips.push({ id: "overloaded", name: burden.name, kind: "debuff", note: burdenNote(state, e) });
   return chips;
 }
