@@ -9,6 +9,13 @@ import { allPlaces } from "./atlas";
 
 /** By the id of any room in the place. */
 export const KNOWN_AS: Record<string, string[]> = {
+  wa_westport_light: ["Westport Light", "Westport Light Trail"],
+  wa_twin_harbors: ["Twin Harbors"],
+  wa_grayland_beach: ["Grayland Beach", "Grayland"],
+  wa_tokeland_marina: ["Tokeland", "Tokeland Marina"],
+  wa_bruceport_park: ["Bruceport", "Bruceport Park"],
+  wa_bay_center: ["Bay Center", "Bay Center Marina"],
+  wa_robert_bush_park: ["Robert Bush Park", "Ray Spurrell Boardwalk"],
   pdx_pioneer_square: ["Pioneer Square"],
   pdx_powells: ["Powell's"],
   pdx_skidmore: ["Skidmore Fountain", "Skidmore Market", "Skidmore", "Shanghai Tunnels"],

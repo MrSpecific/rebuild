@@ -1,5 +1,6 @@
 import { ANNEX_PEOPLE } from "./annex";
 import { NEIGHBOR_PEOPLE } from "./neighbors";
+import { SOUTH_BEACH_PEOPLE } from "./south-beach";
 // The people who live all over the world. The ones with names and stories are in the files beside
 // this one (how to write another is at the top of soul.ts). The trades and types you pass on the
 // street are in src/engine/street-people.ts, and are put on their corners here.
@@ -19,14 +20,15 @@ import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
 const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
-export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE];
+export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE];
 
 const SOULS = ESTABLISHED_PEOPLE.map(soul);
 const NEIGHBORS = NEIGHBOR_PEOPLE.map(soul);
+const COAST_RESIDENTS = SOUTH_BEACH_PEOPLE.map(soul);
 
 /** Put them in the shared catalogs. */
 export function registerPeople(): void {
-  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS]) {
+  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS, ...COAST_RESIDENTS]) {
     TEMPLATES[character.id] ??= template;
     CHARACTERS[character.id] ??= character;
     if (quest) QUESTS[quest.id] ??= quest;
@@ -122,7 +124,7 @@ export function withPeople(areas: Map<string, AreaDef>): string[] {
     if (who) add(a, who, 240);
   }
   // New residents come after all established spawns; saved respawn keys use list positions.
-  for (const { character, at } of NEIGHBORS) {
+  for (const { character, at } of [...NEIGHBORS, ...COAST_RESIDENTS]) {
     const a = areas.get(at);
     if (a) add(a, character.id, 240);
     else lost.push(`${character.id} at ${at}`);

@@ -17,6 +17,7 @@ import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { LOWER_WILLAMETTE_AREAS, LOWER_WILLAMETTE_ZONE, LOWER_WILLAMETTE_PLACES, LOWER_WILLAMETTE_ENTRANCES } from "./lower-willamette";
 import { REGIONAL_AREAS, REGIONAL_PLACES, withRegionalWays } from "./regional-places";
+import { SOUTH_BEACH_AREAS, SOUTH_BEACH_PLACES, withSouthBeachWays } from "./south-beach";
 import { withMoreWays } from "./ways";
 import { FACTION_AREAS, FACTION_PLACES, registerFactions, withFactions } from "./factions";
 import { GORGE_AREAS, GORGE_CHARACTERS, GORGE_LINKS, GORGE_PLACES, GORGE_QUESTS, GORGE_TEMPLATES, GORGE_ZONES } from "./gorge";
@@ -962,7 +963,7 @@ rebalanceCatalogWeights(TEMPLATES);
 registerRuns();
 
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...REGIONAL_AREAS, ...ENCOUNTER_AREAS, ...ACTIVITY_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
+for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...REGIONAL_AREAS, ...SOUTH_BEACH_AREAS, ...ENCOUNTER_AREAS, ...ACTIVITY_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
   const additions = additionalNpcSpawns(a.id);
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withCampActivities(withEnvironmentalEncounters(a))))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
@@ -994,11 +995,13 @@ withCrossings(AREAS, ZONES);
 /** Landings and rides whose room has gone. */
 export const MISSING_TRANSPORT = withTransport(AREAS, { waters: COAST_WATERS, rides: COAST_RIDES });
 export const MISSING_REGIONAL_WAYS = withRegionalWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+export const MISSING_SOUTH_BEACH_WAYS = withSouthBeachWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
 seedPlaces(CEDAR_VALE_PLACES);
 seedPlaces(BRAMBLE_HOLLOW_PLACES);
 seedPlaces(REEDBANK_PLACES);
 seedPlaces(LOWER_WILLAMETTE_PLACES);
 seedPlaces(REGIONAL_PLACES);
+seedPlaces(SOUTH_BEACH_PLACES);
 seedPlaces(GORGE_PLACES);
 seedPlaces(NORTH_PLACES);
 seedPlaces(COAST_PLACES);

@@ -13,6 +13,10 @@ interface Exchange {
 }
 
 export const NPC_EXCHANGES: readonly Exchange[] = [
+  { id: "grayland_spoon", a: "who_mina_solis", b: "who_cal_danner", areas: ["wa_grayland_beach"],
+    lines: ["Would you put a mark on this spoon handle? Just a small one.", "Your name, or a blue stitch?", "A notch. I'm trying to stop you measuring it for a sleeve."] },
+  { id: "grayland_chair", a: "who_cal_danner", b: "who_mina_solis", areas: ["wa_grayland_beach"],
+    lines: ["Where do you want the spare chair?", "Somewhere I can sit without reaching the pot.", "Right. Farther away than I was going to put it."] },
   { id: "wash_pressure", a: "who_mavis_chen", b: "mara", areas: ["pump_yard"],
     lines: ["Tell me before you change the pressure. Last time I was holding a sleeve under it.", "I did tell you. You were talking over the pump.", "Then wave first. Preferably before I get another bath."] },
   { id: "wash_labels", a: "who_mavis_chen", b: "mara", areas: ["pump_yard"],

@@ -30,8 +30,14 @@ describe("NPC conversations with relevant replies", () => {
     expect(TEMPLATES[exchange.a]).toBeTruthy(); expect(TEMPLATES[exchange.b]).toBeTruthy();
     for (const area of exchange.areas) expect(getArea(area)).toBeTruthy();
     const line = npcConversation(s, a, b, NOW, NOW)!;
-    const available = NPC_EXCHANGES.filter(x => x.a === exchange.a && x.b === exchange.b && x.areas.includes(s.area.id));
-    expect(available.some(x => x.lines.every(part => !part || line.includes(part)))).toBe(true);
+    const available = NPC_EXCHANGES.filter(x => x.areas.includes(s.area.id)
+      && (x.a === exchange.a && x.b === exchange.b || x.a === exchange.b && x.b === exchange.a));
+    const rendered = available.map(x => {
+      const first = x.a === a.template ? a : b, second = first === a ? b : a;
+      return x.lines.filter((part): part is string => !!part)
+        .map((part, i) => `${capitalize((i % 2 ? second : first).name)}: "${part}"`).join("\n");
+    });
+    expect(rendered).toContain(line);
     expect(line).toContain(`${capitalize(a.name)}: "`); expect(line).toContain(`${capitalize(b.name)}: "`);
     expect(a.npc!.mind!.ambientAt).toBe(NOW); expect(b.npc!.mind!.ambientAt).toBe(NOW);
   });

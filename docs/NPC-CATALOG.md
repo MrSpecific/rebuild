@@ -150,7 +150,7 @@ and previously started generic conversations can still be finished by their list
 
 ### Focused conversations across the world
 
-There are now 30 authored personal threads across 19 characters. The city and road
+There are now 38 authored personal threads across 23 characters. The city and road
 collections cover Iggy and Teo downtown, Walt and Selma on the east side, Gus and Pip
 in the hills, Remy aboard Nanoose, Itzel with the Column, Adelaide and Delia in the
 Gorge, Dot at the Starlite, and Hester at Cedar Vale's weir. Subjects draw on their
@@ -185,9 +185,15 @@ records. `show <id>` includes personal branches and callback variants. `check`
 validates destination IDs, duplicate saved intent IDs, follow-up responses, missing
 callback references, privacy boundaries, and unreachable continuation cycles.
 
+[South Beach and Willapa Bay](SOUTH-BEACH.md) adds Mina Solis and Cal Danner at
+Grayland Beach, Ellis Venn at Tokeland Marina, and Ruth Belden at Bay Center.
+Their eight personal threads connect daily work, boundaries and friendships to
+real local destinations. Two errands, cooking and repair services, and paired
+camp conversations give the new stops practical reasons to visit.
+
 ### Overheard NPC conversations
 
-`src/engine/npc-conversations.ts` contains ten short exchanges for specific pairs
+`src/engine/npc-conversations.ts` contains twelve short exchanges for specific pairs
 in relevant places: Mavis and Mara at the pump, Leon and the tailor in the yard,
 Oren and the stationer in the bunker, and other coworkers along the road. Each
 reply belongs to its opening, rather than being selected independently. Both

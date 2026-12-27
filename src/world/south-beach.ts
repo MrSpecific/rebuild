@@ -34,7 +34,7 @@ export const SOUTH_BEACH_AREAS: AreaDef[] = [
           give: [{ template: "bandage", qty: 2 }, { template: "rag" }], text: "Two wrapped bandages and a clean cloth remain in the shared box.", repeatText: "The shared box has already been emptied." }],
       }),
       sc("the dune path", ["path", "pines", "dunes", "shelter", "highway", "sign"], "The local path reaches the beach and returns to the campground. Regional travel uses the roads, not a walk along an unknown tide line.",
-        { read: "Westport Light north by the town roads. Grayland Beach State Park south by Highway 105 and Cranberry Beach Road. Aberdeen back along Highway 105." }),
+        { read: "Westport Light north by the town roads. Grayland Beach State Park south by Highway 105 and Cranberry Beach Road. For Aberdeen, return through Westport harbour." }),
     ],
   }),
   place(46.794, -124.096, {
@@ -56,12 +56,12 @@ export const SOUTH_BEACH_AREAS: AreaDef[] = [
     desc: "The marina at Tokeland faces the northern end of Willapa Bay. A public fishing pier extends beyond the working moorings. A tally shelf holds pencil stubs, tied bundles of line and a landing notebook; empty spaces in the notebook are left empty instead of filled with guesses.",
     environment: { ...coast, buildingDensity: 0.15 }, tags: ["water", "loot:tools"], finds: SHORE,
     scenery: [
-      sc("the landing notebook", ["notebook", "book", "shelf", "pencils", "line"], "Blank columns are headed ARRIVED, DEPARTED, and NOT SEEN. It is a record-keeping example, not a live vessel tracker.", {
+      sc("the landing notebook", ["notebook", "book", "shelf", "pencils", "line"], "Blank columns are headed ARRIVED, DEPARTED, and NOT SEEN. No completed entries have survived on this page.", {
         read: "No mark means no observation. A destination written by a departing crew is an intention, not proof of arrival. Ellis Venn keeps the shelf in order.",
         actions: [{ verbs: ["study"], label: "Study the landing log's conventions", once: "player", xp: 3,
-          text: "You learn to distinguish a stated destination from a witnessed arrival. There are no invented reports to copy into your map.", repeatText: "You already know the difference between an intention and an arrival." }],
+          text: "You learn to distinguish a stated destination from a witnessed arrival. A crossed-out heading shows where someone made the same distinction before you.", repeatText: "You already know the difference between an intention and an arrival." }],
       }),
-      sc("the fishing pier", ["pier", "moorings", "bay", "water", "dock"], "The pier looks across the bay. The game route to Bay Center goes around by South Bend and Bruceport; there is no scheduled crossing here.",
+      sc("the fishing pier", ["pier", "moorings", "bay", "water", "dock"], "The pier looks across the bay. The route to Bay Center goes around by South Bend and Bruceport; there is no scheduled crossing here.",
         { read: "Grayland Beach by Tokeland Road and Highway 105. Raymond and South Bend around the bay on Highway 105. Bay Center lies on the other side of the bay, reached by the roads." }),
     ],
   }),
@@ -72,11 +72,21 @@ export const SOUTH_BEACH_AREAS: AreaDef[] = [
     scenery: [
       sc("the packing shelf", ["shelf", "bracket", "cloth", "shelter"], "One bracket needs fasteners and a hammer. The cloth behind it is pinned against the wood.", {
         states: [{ when: "bruceport_shelf=fixed", desc: "The shelf sits level on its repaired bracket. The trapped cloth has been removed." }],
-        actions: [{ verbs: ["repair", "fix"], label: "Repair the packing shelf", when: "!bruceport_shelf=fixed", needs: { capability: "hammer", item: "fasteners", consume: true }, set: { bruceport_shelf: "fixed" },
+        actions: [{ verbs: ["repair", "fix"], label: "Repair the packing shelf", when: "!bruceport_shelf=fixed", needs: { item: "hammer" }, materials: [{ template: "fasteners", qty: 1 }], set: { bruceport_shelf: "fixed" },
           give: [{ template: "rag", qty: 2 }], xp: 3, text: "You secure the bracket and free two usable pieces of packing cloth from behind the shelf." }],
       }),
       sc("the bay path", ["path", "bay", "trees", "road", "shore"], "The path returns to this campground. The regional journey goes back to the highway; it does not cross the bay's mudflats.",
         { read: "Raymond and South Bend via Highway 101. Bay Center via Highway 101 and Bay Center Road." }),
+    ],
+  }),
+  place(46.66629, -123.81071, {
+    id: "wa_robert_bush_park", name: "Robert Bush Memorial Park", outdoor: true, surface: "boards",
+    desc: "South Bend's waterfront boardwalk runs beside Robert Bush Memorial Park. Marine emblems and planters line the walk; the memorial faces a town built along the Willapa River. A route board at the street end distinguishes the road round the north bay from Highway 101 toward Bruceport.",
+    environment: { ...coast, buildingDensity: 0.3 }, tags: ["water"], finds: { easy: ["paper"], medium: ["rag"], hard: ["charcoal_pencil"] },
+    scenery: [
+      sc("the memorial", ["memorial", "planters", "emblems", "boardwalk", "river"], "The memorial records Pacific County's war dead. The adjoining Ray Spurrell Boardwalk looks over the river; the planting boxes keep the walking space apart from the street."),
+      sc("the route board", ["board", "route board", "street", "routes"], "A hand-drawn road diagram is fixed over an old notice.",
+        { read: "Town streets to Raymond and South Bend. Highway 105 around the north bay to Tokeland Marina. Highway 101 to Bruceport County Park, then Bay Center Road for Bay Center Marina. Neither road is a crossing of the bay." }),
     ],
   }),
   place(46.631, -123.956, {
@@ -84,7 +94,7 @@ export const SOUTH_BEACH_AREAS: AreaDef[] = [
     desc: "Working docks meet the Palix River near its mouth on Willapa Bay. Oyster baskets sit in stacks with their damaged handles turned outward. A sorting table has room for a pair of gloves and a bundle of replacement ties. The road back to Highway 101 leaves between the settlement's buildings.",
     environment: { ...coast, terrain: "wetlands", buildingDensity: 0.15 }, tags: ["water"], finds: SHORE,
     scenery: [
-      sc("the basket stacks", ["baskets", "handles", "table", "gloves", "ties"], "Empty work baskets, sorted so a broken handle cannot be mistaken for a sound one. Ruth Belden works at the table. Ask before taking her supplies."),
+      sc("the basket stacks", ["baskets", "handles", "table", "gloves", "ties"], "Empty work baskets, sorted so a broken handle cannot be mistaken for a sound one. The tool bundle bears Ruth Belden's name. These are somebody's work supplies."),
       sc("the road sign", ["sign", "road", "palix", "river", "docks", "bay"], "A board points back toward Bay Center Road, with the longer routes written underneath.",
         { read: "Bruceport County Park and South Bend north via Highway 101. Long Beach around the south end of Willapa Bay, using Highway 101 and the peninsula roads. Tokeland is not a walking shortcut across the water." }),
     ],
@@ -95,10 +105,10 @@ export const SOUTH_BEACH_WAYS: NorthWay[] = [
   road("wa_westport_harbor", "wa_westport_light", "through Westport to the dune trail access", "by the town streets to Westport harbour", { hours: 0.75 }),
   road("wa_westport_light", "wa_twin_harbors", "back to Montesano Street and south to Twin Harbors", "north on the town roads to Westport Light", { hours: 1 }),
   road("wa_twin_harbors", "wa_grayland_beach", "south on Highway 105, then Cranberry Beach Road", "back to Highway 105 and north to Twin Harbors", { hours: 2 }),
-  road("wa_twin_harbors", "wa_aberdeen", "around the south shore on Highway 105 to Aberdeen", "around the south shore on Highway 105 to Twin Harbors", { hours: 8 }),
   road("wa_grayland_beach", "wa_tokeland_marina", "by Highway 105 and Tokeland Road to the marina", "back by Tokeland Road and Highway 105 to Grayland Beach", { hours: 4.5 }),
-  road("wa_tokeland_marina", "wa_raymond", "around the bay on Highway 105 to Raymond and South Bend", "around the bay on Highway 105, then down Tokeland Road", { hours: 8 }),
-  road("wa_raymond", "wa_bruceport_park", "via South Bend and Highway 101 to Bruceport's campground access", "back on Highway 101 to South Bend and Raymond", { hours: 2 }),
+  road("wa_tokeland_marina", "wa_robert_bush_park", "around the bay on Highway 105 to South Bend's Robert Bush Memorial Park", "around the bay on Highway 105, then down Tokeland Road", { hours: 8 }),
+  road("wa_raymond", "wa_robert_bush_park", "along South Bend's town streets to Robert Bush Memorial Park", "back along the town streets into Raymond and South Bend", { hours: 0.25 }),
+  road("wa_robert_bush_park", "wa_bruceport_park", "on Highway 101 to Bruceport's campground access", "back on Highway 101 to South Bend's waterfront park", { hours: 2 }),
   road("wa_bruceport_park", "wa_bay_center", "back to Highway 101, then Bay Center Road to the docks", "back by Bay Center Road and Highway 101 to Bruceport", { hours: 4 }),
   road("wa_bay_center", "wa_long_beach", "around the south end of Willapa Bay by Highway 101 and the peninsula roads", "around the south end of Willapa Bay, then along Bay Center Road", { hours: 12 }),
 ];

@@ -49,7 +49,7 @@ export const SOUTH_BEACH_PEOPLE: Soul[] = [
   {
     id: "who_cal_danner", at: "wa_grayland_beach", where: "at Grayland Beach's repair bench", name: "Cal Danner", words: ["cal", "mender", "repairer"],
     desc: "Cal wears a work apron with carefully repaired corners. One thumbnail is stained blue. He tests a buckle with his thumb before setting it among the sound ones.",
-    stats: [19, 12, 13, 13, 13], services: ["repair", "reinforce"], carries: ["sewing_kit", "pliers", "sewing_thread"],
+    stats: [19, 12, 13, 13, 13], services: ["repair", "reinforce"], carries: ["sewing_kit", "combination_pliers", "sewing_thread"],
     persona: { version: 1, speech: "terse", likes: ["repairing", "walking"], dislikes: ["waste"], values: ["fairness"], history: [] },
     idle: ["tests a buckle before putting it away", "brushes sand off the repair bench", "winds loose thread around a card"],
     day: [[6, 12, "sorting repairs on the folding bench"], [12, 18, "checking stitching and fittings"], [18, 23, "packing tools into their marked spaces"], [23, 6, "sitting with the tool roll shut beside him"]],
@@ -132,7 +132,7 @@ export const SOUTH_BEACH_PEOPLE: Soul[] = [
     summary: "A Bay Center oyster worker who repairs the baskets and has learned to stop volunteering everybody else's time.",
     past: ["Worked around Willapa Bay's oyster docks and became the person people handed broken baskets to.", "Mistook being quick at a job for an obligation to do every instance of it.", "Now sorts repairs by urgency and sometimes leaves the least urgent ones until tomorrow."],
     wants: ["replacement ties", "work shared without guilt", "hands that still close comfortably at supper"], fears: ["being unable to work and not knowing how to ask for help"],
-    hello: ['"There's a clear bit of table there. Please don\'t put anything on the damaged handles."', '"If you\'re offering to help, start by telling me how long you have."'],
+    hello: ['"There\'s a clear bit of table there. Please don\'t put anything on the damaged handles."', '"If you\'re offering to help, start by telling me how long you have."'],
     warm: '"Come round this side. We can talk while I put the knife away."', cold: '"You can ask. That doesn\'t mean I\'ll agree."',
     story: ["Have you worked these docks for long?", '"Long enough that people bring me baskets from places I\'ve never been. They say I\'m the one who fixes them. I ask who told them they could volunteer me."'],
     secret: ["Is it hard to leave a repair unfinished?", '"Harder than it should be. My hands hurt some evenings. I keep saying I\'ll stop after this one, as though there\'s ever a last basket."', 4],
