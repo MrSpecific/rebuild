@@ -6,7 +6,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
-import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotChange, type PlotStage, type PlotState } from "../engine/quests";
+import { backing } from "../engine/power";
+import { PLOTS, advancePlot, plotFlags, plotNews, plotReaches, startPlot, type PlotStage, type PlotState } from "../engine/quests";
 import { storyView, type StoryView } from "../engine/journal-view";
 import type { GameEvent, RadioTransmission } from "../engine/types";
 import { areaDistanceKm } from "../engine/environment";
@@ -689,6 +690,10 @@ export class WorldDO extends DurableObject<Env> {
     return st;
   }
 
+  private plotStates(): Record<string, PlotState> {
+    return Object.fromEntries(Object.keys(PLOTS).map((id) => [id, this.plotState(id)]));
+  }
+
   private savePlot(id: string, st: PlotState): void {
     this.sql.exec("INSERT INTO plots VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state", id, JSON.stringify(st));
   }
@@ -762,7 +767,7 @@ export class WorldDO extends DurableObject<Env> {
     const out: Record<string, number | string | boolean> = {};
     for (const r of this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM flags")) out[r.key] = JSON.parse(r.value);
     // What the plots say wins over anything stored, and goes when the stage does.
-    return { ...out, ...plotFlags(PLOTS, Object.fromEntries(Object.keys(PLOTS).map((id) => [id, this.plotState(id)])), area ? regionOf(area) : undefined) };
+    return { ...out, ...plotFlags(PLOTS, this.plotStates(), area ? regionOf(area) : undefined) };
   }
 
   // ---------- Game master budget ----------
@@ -810,7 +815,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async plotEvent(ev: GameEvent): Promise<void> {
-    if (ev.type === "aid" && ev.actor?.startsWith("p:")) ev = { ...ev, data: { ...ev.data, name: ev.actor.slice(2) } };
+    if ((ev.type === "aid" || ev.type === "power") && ev.actor?.startsWith("p:")) ev = { ...ev, data: { ...ev.data, name: ev.actor.slice(2) } };
     await this.runPlots(ev);
   }
 
@@ -830,14 +835,16 @@ export class WorldDO extends DurableObject<Env> {
 
   private async runPlots(ev?: GameEvent): Promise<void> {
     const now = gameNow(this.cfg());
+    const back = backing(PLOTS, this.plotStates());
     for (const def of Object.values(PLOTS)) {
       const before = this.plotState(def.id);
-      const ch = advancePlot(def, before, now, ev);
+      const ch = advancePlot(def, before, now, ev, def.power ? back[def.power] : 0);
       if (!ch.changed) continue;
       this.savePlot(def.id, ch.state);
       if (ch.state.stage === before.stage) continue;
       await this.spreadFlags([def.stages[before.stage], def.stages[ch.state.stage]]);
-      if (ch.credit) await this.thank(ch.credit);
+      if (ch.credit) await this.sayTo(ch.credit.names, ch.credit.how, "Thank you", (stub, area, name) => stub.credit(area, name, ch.credit!.how));
+      if (ch.loss) await this.sayTo(ch.loss.names, ch.loss.how, "Bad news", (stub, area, name) => stub.regret(area, name, ch.loss!.how));
       if (ch.announce) await this.broadcast(`[World] ${ch.announce}`, (area) => plotReaches(def, regionOf(area)), ch.announce);
     }
     // Time-based stages need a clock even when nothing happens.
@@ -853,16 +860,16 @@ export class WorldDO extends DurableObject<Env> {
     for (const r of told) if (r.status === "rejected") console.error("plot flags not delivered", r.reason);
   }
 
-  /** Thank everyone who helped, where they are; people who are away get a letter too. */
-  private async thank(credit: NonNullable<PlotChange["credit"]>): Promise<void> {
-    for (const name of credit.names) {
+  /** Thank everyone who helped, or tell them it's come undone, where they are; people who are away get a letter too. */
+  private async sayTo(names: string[], how: { from: string; line: string }, subject: string, say: (stub: ReturnType<typeof areaStub>, area: string, name: string) => Promise<void>): Promise<void> {
+    for (const name of names) {
       const l = this.loc(name);
       if (!l?.area) continue;
       try {
-        await areaStub(this.env, l.area).credit(l.area, name, credit.how);
-        if (!l.online) await this.sendMail(credit.how.from, name, "Thank you", credit.how.line);
+        await say(areaStub(this.env, l.area), l.area, name);
+        if (!l.online) await this.sendMail(how.from, name, subject, how.line);
       } catch (err) {
-        console.error("plot credit failed", name, err);
+        console.error("plot letter failed", name, err);
       }
     }
   }

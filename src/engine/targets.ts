@@ -2,6 +2,7 @@
  * How the people and animals you could go for look to you: what they are (an icon), whose side they
  * seem to be on, and who they're going for. Only what you can tell from here: a voice in the dark has none of it.
  */
+import { battleStance } from "./battles";
 import { voiceInDark } from "./light";
 import { shortName } from "./naming";
 import { attitudeOf } from "./relationships";
@@ -57,6 +58,8 @@ export function stanceOf(s: AreaState, me: Entity, e: Entity, now: number): Stan
   const after = goingFor(s, e);
   if (after && withMe(me, after) || duelling(s, me, e, now)) return "hostile";
   if (e.kind !== "npc") return "neutral";
+  const side = battleStance(s, me, e);
+  if (side) return side;
   const feels = attitudeOf(e, me, now);
   if (feels === "friendly") return feels;
   if (feels === "hostile" && !skittish(e)) return feels;

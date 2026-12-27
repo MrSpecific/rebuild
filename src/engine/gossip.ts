@@ -11,6 +11,7 @@
  * All of it is deterministic and offline. Questions nobody here can answer from the map go to
  * the game master, which answers in character when it's available.
  */
+import { fighting } from "./battles";
 import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { lookupArea, findRoute } from "./bookmarks";
@@ -245,7 +246,7 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
   let greeted = 0;
   for (const npc of s.here()) {
     if (greeted >= 2) break;
-    if (!isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.resting === "sleep" || npc.conditions?.bound || !sees(npc)) continue;
+    if (fighting(npc) || !isTalker(npc) || !isAwake(npc, now) || !isAlive(npc) || npc.conditions?.resting === "sleep" || npc.conditions?.bound || !sees(npc)) continue;
     const rel = relationship(npc, p);
     if (!rel) {
       const noticed = noticeStranger(s, npc, p, now);

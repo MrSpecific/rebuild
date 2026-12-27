@@ -8,6 +8,7 @@ import { wouldDo } from "./content";
 import { t as mk } from "./markup";
 import { STANDING, shiftAll, shiftStanding } from "./factions";
 import { jot } from "./journal";
+import { POWER, lend } from "./power";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
 import { onHelped } from "./relationships";
@@ -75,7 +76,7 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
     out.to(who.id, def.complete);
     out.merge(questReward(s, who, def, now, crew.length));
     if (crew.length > 1) out.merge(grantXp(s, who, Math.ceil(def.rewards.xp * TOGETHER_XP), " for doing it together"));
-    if (def.rewards.aid) aid(s, who, def.rewards.aid.track, def.rewards.aid.points, out, now);
+    if (def.rewards.aid) aid(s, who, def.rewards.aid.track, def.rewards.aid.points, out, now, false, true);
   }
   return out;
 }
@@ -92,6 +93,8 @@ export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number
   const side = TEMPLATES[def.giver]?.attrs?.faction;
   if (def.rewards.standing) shiftAll(s, me, def.rewards.standing, now);
   else if (typeof side === "string") shiftStanding(s, me, side, STANDING.job, now);
+  // What it did for each faction, whoever was thanked: a job done together is still one job.
+  lend(me, def.rewards.standing ?? (typeof side === "string" ? { [side]: STANDING.job } : undefined), POWER.perStanding / shares, out, now);
   const deed = jobDeed(def);
   if (deed) onHelped(s, me, deed, now);
   if (def.rewards.misdeed) recordDeed(s, me, "word", def.rewards.misdeed.text, def.rewards.misdeed.delta, now);

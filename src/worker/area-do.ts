@@ -21,7 +21,7 @@ import { guideHint, takeGuide } from "../engine/guide";
 import { setGazetteer, toldFromAfar } from "../engine/hearsay";
 import { personal } from "../engine/naming";
 import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
-import { creditStory, dressed } from "../engine/story";
+import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
@@ -1003,6 +1003,13 @@ export class AreaDO extends DurableObject<Env> {
     const s = await this.load(areaId);
     const p = s.playerByName(name);
     if (p?.player) await this.process(creditStory(s, p, how, gameNow(s.config)));
+  }
+
+  /** A player here (perhaps logged out) hears that something they'd helped to win is lost. */
+  async regret(areaId: string, name: string, how: Parameters<typeof regretStory>[2]): Promise<void> {
+    const s = await this.load(areaId);
+    const p = s.playerByName(name);
+    if (p?.player) await this.process(regretStory(s, p, how, gameNow(s.config)));
   }
 
   /** Fire next door: smoke on the wind (level 0), or sparks that set this place alight. */

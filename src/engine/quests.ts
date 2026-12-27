@@ -11,6 +11,7 @@
 
 import { HOUR } from "./config";
 import { jot } from "./journal";
+import { powerOf, push, settle, startPower, type PowerState } from "./power";
 import type { Entity, GameEvent, Scenery, Spawner } from "./types";
 
 export type Objective =
@@ -40,7 +41,7 @@ export interface QuestDef {
    * Only offered while a world plot is in one of these stages, once each time the story comes
    * round. Reaching a stage in `over` (or a new round) ends it unfinished, with the `lapse` line.
    */
-  during?: { plot: string; stages: string[]; over: string[]; lapse: string };
+  during?: { plot: string; stages: string[]; over: string[]; lapse: string; /** A new round doesn't end it: only `over` does. */ keeps?: true };
   /** Who gives it, for quests given in dialogue (a character id). Informational. */
   givenBy?: string;
   /** Player-facing directions for reporting back, used by the journal and dialogue. */
@@ -227,7 +228,7 @@ export function startQuest(def: QuestDef, p: Entity, flags: Flags = {}): QuestPr
 function lapsed(def: QuestDef, prog: QuestProgress, flags: Flags): boolean {
   const stage = def.during && flags[stageFlag(def.during.plot)];
   if (!def.during || stage === undefined) return false;
-  return def.during.over.includes(String(stage)) || (prog.round ?? 0) !== Number(flags[roundFlag(def.during.plot)] ?? 0);
+  return def.during.over.includes(String(stage)) || !def.during.keeps && (prog.round ?? 0) !== Number(flags[roundFlag(def.during.plot)] ?? 0);
 }
 
 /** Recover durable exploration and world changes; never invent kill credit or replenish collected items. */
@@ -320,8 +321,14 @@ export type PlotTrigger =
   | { type: "count"; event: GameEvent["type"]; template?: string; faction?: string; count: number }
   /** Advance after this many game hours in the stage. */
   | { type: "time"; hours: number }
-  /** Advance once everyone's help on this track adds up to `need` points (see story.ts). */
-  | { type: "aid"; track: string; need: number };
+  /**
+   * Advance once everyone's help on this track adds up to `need` points (see story.ts). With `over`,
+   * it has to be that far ahead of the help on another track: two sides pulling against each other.
+   */
+  | { type: "aid"; track: string; need: number; over?: string }
+  /** Advance when the faction this plot is about is this strong, or no longer is (power.ts). */
+  | { type: "power"; atLeast: number }
+  | { type: "power"; below: number };
 
 /** Someone collecting for a shared effort: gifts of these items count toward it and are used up. */
 export interface PlotTake {
@@ -338,6 +345,8 @@ export interface PlotStage {
   id: string;
   /** Shown by the 'news' command. Empty: nothing to tell. */
   text: string;
+  /** Nothing new in it: not in the news, only in the journal of those who've had a hand in it. */
+  quiet?: true;
   /** Added to the news as a track fills up, from hardly started to nearly there. */
   measure?: { track: string; lines: string[] };
   /** Broadcast to every online player on entering this stage. */
@@ -346,6 +355,8 @@ export interface PlotStage {
   flags?: Record<string, number | string | boolean>;
   /** Thanks for everyone who helped on this track, wherever they are, on entering this stage. */
   credit?: { track: string; from: string; line: string; deed: string; xp: number; items?: string[] };
+  /** What factions gain, or lose, in strength for as long as this lasts (power.ts). */
+  holds?: Record<string, number>;
   takes?: PlotTake[];
   /** What the place looks like meanwhile: a sentence added to a room's description. */
   signs?: Record<string, string>;
@@ -358,7 +369,11 @@ export interface PlotStage {
   /** What particular people (NPC templates) bring up themselves. */
   asks?: Record<string, string[]>;
   /** Possible ways out of this stage; the first to fire wins. */
-  next: { to: string; when: PlotTrigger }[];
+  /**
+   * `quiet`: no announcement and no thanks, for going back the way it came. `loss`: told to everyone
+   * who had helped on that track, wherever they are, because this way undoes it.
+   */
+  next: { to: string; when: PlotTrigger; quiet?: true; loss?: { track: string; from: string; line: string } }[];
 }
 
 export interface PlotDef {
@@ -372,6 +387,10 @@ export interface PlotDef {
   region?: string;
   /** Whose side each track is on: standing with factions for every point of help on it. */
   sides?: Record<string, Record<string, number>>;
+  /** Two sides after the same thing: their tracks, and what to call them. */
+  contest?: { track: string; name: string }[];
+  /** The faction whose strength this is, for the plots that keep it (power.ts). */
+  power?: string;
   stages: Record<string, PlotStage>;
 }
 
@@ -385,6 +404,9 @@ export interface PlotState {
   /** Who has helped on each track since it was last thanked (player name → points). */
   helpers?: Record<string, Record<string, number>>;
   round?: number;
+  /** Contests: who won it for each track, until it's lost again. */
+  stood?: Record<string, string[]>;
+  power?: PowerState;
 }
 
 export const PLOTS: Record<string, PlotDef> = {
@@ -446,7 +468,7 @@ export const PLOTS: Record<string, PlotDef> = {
 };
 
 export function startPlot(def: PlotDef, now: number): PlotState {
-  return { stage: def.start, since: now, counts: [] };
+  return { stage: def.start, since: now, counts: [], ...(def.power ? { power: startPower(now) } : {}) };
 }
 
 export interface PlotChange {
@@ -456,13 +478,21 @@ export interface PlotChange {
   flags?: Record<string, number | string | boolean>;
   /** Who to thank, and how. */
   credit?: { names: string[]; how: NonNullable<PlotStage["credit"]> };
+  /** Who to tell that what they'd built has come undone. */
+  loss?: { names: string[]; how: NonNullable<PlotStage["next"][number]["loss"]> };
 }
+
+/** Is help on this track any use in this stage, for it or against it? */
+export const wantsAid = (stage: PlotStage, track: string) => stage.next.some(({ when }) => when.type === "aid" && (when.track === track || when.over === track));
+
+/** How far along an effort is: what's been done, less what the other side has. */
+export const aheadBy = (st: PlotState, when: Extract<PlotTrigger, { type: "aid" }>) => (st.aid?.[when.track] ?? 0) - (when.over ? st.aid?.[when.over] ?? 0 : 0);
 
 /** Each new person who joins an effort others have started is worth this much on top. */
 const NEW_HAND = 1;
 
-/** Feed an event (or just the passage of time, with ev undefined) to a plot. Pure. */
-export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: GameEvent): PlotChange {
+/** Feed an event (or just the passage of time, with ev undefined) to a plot. `backing`: what its faction can count on (power.ts). Pure. */
+export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: GameEvent, backing = 0): PlotChange {
   const stage = def.stages[state.stage];
   if (!stage) return { state, changed: false };
   const counts = [...state.counts];
@@ -476,10 +506,24 @@ export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: Ga
   };
   if (ev?.type === "aid") {
     const track = String(ev.data?.track ?? ""), points = Number(ev.data?.points ?? 0), name = String(ev.data?.name ?? "");
-    if (name && points > 0 && stage.next.some((n) => n.when.type === "aid" && n.when.track === track)) {
+    if (name && points > 0 && wantsAid(stage, track)) {
       const others = Object.keys(helpers[track] ?? {});
       aid[track] = (aid[track] ?? 0) + points + (others.length && !others.includes(name) ? NEW_HAND : 0);
       help(track, name, points);
+    }
+  }
+  let power = state.power;
+  if (def.power) {
+    power ??= startPower(state.since);
+    // Written down now and then, so that a change in what it can count on starts from when it happened.
+    if (now - power.at >= HOUR) touched = true;
+    power = settle(power, now, backing);
+    const did = powerOf(ev, def.power);
+    if (did) {
+      const res = push(power, did.name, did.points);
+      power = res.power;
+      touched = true;
+      if (res.came > 0) help("power", did.name, res.came);
     }
   }
   let matched = false;
@@ -494,34 +538,43 @@ export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: Ga
   if (matched) for (const id of (ev?.data?.credit as string[] | undefined) ?? []) help("fight", id.replace(/^p:/, ""), 1);
   const way = stage.next.find(({ when }, i) =>
     when.type === "time" ? now - state.since >= when.hours * 3_600_000
-      : when.type === "aid" ? (aid[when.track] ?? 0) >= when.need
-        : (counts[i] ?? 0) >= when.count);
-  if (!way) return { state: { ...state, counts, aid, helpers }, changed: matched || touched };
+      : when.type === "aid" ? aheadBy({ ...state, aid }, when) >= when.need
+        : when.type === "power" ? ("below" in when ? power!.n < when.below : power!.n >= when.atLeast)
+          : (counts[i] ?? 0) >= when.count);
+  const kept = power ? { power } : {};
+  if (!way) return { state: { ...state, counts, aid, helpers, ...kept }, changed: matched || touched };
   const next = def.stages[way.to];
-  const how = next?.credit;
+  const how = way.quiet ? undefined : next?.credit;
   const names = how ? Object.keys(helpers[how.track] ?? {}) : [];
   if (how) delete helpers[how.track];
+  const stood = { ...state.stood };
+  if (def.contest && how) stood[how.track] = [...new Set([...(stood[how.track] ?? []), ...names])];
+  const lost = way.loss;
+  const sorry = lost ? [...new Set([...(stood[lost.track] ?? []), ...Object.keys(helpers[lost.track] ?? {})])] : [];
+  if (lost) { delete stood[lost.track]; delete helpers[lost.track]; }
   const again = way.to === def.start;
+  // In a contest, whoever loosened one side's hold is still owed for it when their own side wins.
+  const fresh = again && !def.contest && !def.power;
   return {
-    state: { stage: way.to, since: now, counts: [], aid: {}, helpers: again ? {} : helpers, round: (state.round ?? 0) + (again ? 1 : 0) },
+    state: { stage: way.to, since: now, counts: [], aid: {}, helpers: fresh ? {} : helpers, round: (state.round ?? 0) + (again ? 1 : 0), ...(def.contest ? { stood } : {}), ...kept },
     changed: true,
-    announce: next?.announce,
+    announce: way.quiet ? undefined : next?.announce,
     flags: next?.flags,
     credit: how && names.length ? { names, how } : undefined,
+    loss: lost && sorry.length ? { names: sorry, how: lost } : undefined,
   };
 }
 
 /** Does any plot care about this event? Lets areas avoid forwarding noise. */
 export function plotsCareAbout(plots: Record<string, PlotDef>, ev: GameEvent): boolean {
-  return Object.values(plots).some((p) =>
+  return Object.values(plots).some((p) => (!!p.power && !!powerOf(ev, p.power)) ||
     Object.values(p.stages).some((s) =>
       s.next.some((n) => n.when.type === "count" ? n.when.event === ev.type && (!n.when.template || n.when.template === ev.data?.template)
-        : n.when.type === "aid" && ev.type === "aid" && n.when.track === ev.data?.track),
+        : n.when.type === "aid" && ev.type === "aid" && (n.when.track === ev.data?.track || (!!n.when.over && n.when.over === ev.data?.track))),
     ),
   );
 }
 
-/** World flags that hold because of where the plots stand. */
 /** Does this story reach that region? */
 export const plotReaches = (def: PlotDef, region?: string) => !def.region || !region || def.region === region;
 
@@ -531,22 +584,53 @@ export function plotFlags(plots: Record<string, PlotDef>, states: Record<string,
   for (const [id, def] of Object.entries(plots)) {
     const st = states[id];
     if (!st) continue;
-    Object.assign(out, plotReaches(def, region) ? def.stages[st.stage]?.flags : {}, { [stageFlag(id)]: st.stage, [roundFlag(id)]: st.round ?? 0 });
+    for (const [k, v] of Object.entries(plotReaches(def, region) ? def.stages[st.stage]?.flags ?? {} : {})) {
+      // Two stories that both move a price move it twice.
+      const was = out[k];
+      out[k] = typeof v === "number" && typeof was === "number" && /^(?:spawn|price|economy):/.test(k) ? Math.round(v * was * 1000) / 1000 : v;
+    }
+    Object.assign(out, { [stageFlag(id)]: st.stage, [roundFlag(id)]: st.round ?? 0 });
   }
   return out;
+}
+
+const calls = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
+/** The people who have done most on a track, most first. */
+export const helpersOn = (st: PlotState, track: string): string[] =>
+  Object.entries(st.helpers?.[track] ?? {}).sort((a, b) => b[1] - a[1]).map(([n]) => calls(n));
+
+/** Who's ahead in a contest: -1 (the first side has it) to 1 (the second does). */
+export function balance(def: PlotDef, st: PlotState): number {
+  const [a, b] = def.contest!, stage = def.stages[st.stage]!;
+  const share = (track: string) => Math.max(0, ...stage.next.flatMap(({ when }) => (when.type === "aid" && when.track === track ? [aheadBy(st, when) / when.need] : [])));
+  return Math.max(-1, Math.min(1, share(b!.track) - share(a!.track)));
+}
+
+/** How a contest is going, and who's in it on each side. */
+function contestLines(def: PlotDef, st: PlotState): string[] {
+  const at = balance(def, st), ahead = def.contest![at < 0 ? 0 : 1]!, by = Math.abs(at);
+  const sides = def.contest!.flatMap(({ track, name }) => {
+    const who = helpersOn(st, track);
+    return who.length ? [`${who.length > 4 ? `${who.slice(0, 4).join(", ")} and others` : who.join(who.length === 2 ? " and " : ", ")} for ${name}`] : [];
+  });
+  return [
+    ...(by >= 0.7 ? [`It could go to ${ahead.name} any day now.`] : by >= 0.3 ? [`It's leaning toward ${ahead.name}.`] : []),
+    ...(sides.length ? [`Working on it: ${sides.join("; ")}.`] : []),
+  ];
 }
 
 /** One plot's line in the news, with how a shared effort is going and who's in on it. */
 export function plotNews(def: PlotDef, st: PlotState): string | undefined {
   const stage = def.stages[st.stage];
-  if (!stage?.text) return undefined;
+  if (!stage?.text || stage.quiet) return undefined;
+  if (def.contest) return `* ${def.title}: ${[stage.text, ...contestLines(def, st)].join(" ")}`;
   const parts = [stage.text];
   const m = stage.measure;
   if (m) {
     const need = stage.next.reduce((n, x) => (x.when.type === "aid" && x.when.track === m.track ? x.when.need : n), 1);
     const share = Math.min(0.999, (st.aid?.[m.track] ?? 0) / need);
     parts.push(m.lines[Math.floor(share * m.lines.length)]!);
-    const who = Object.entries(st.helpers?.[m.track] ?? {}).sort((a, b) => b[1] - a[1]).map(([n]) => n.charAt(0).toUpperCase() + n.slice(1));
+    const who = helpersOn(st, m.track);
     if (who.length) parts.push(`People speak well of ${who.length > 4 ? `${who.slice(0, 4).join(", ")} and others` : who.join(who.length === 2 ? " and " : ", ")}.`);
   }
   return `* ${def.title}: ${parts.join(" ")}`;

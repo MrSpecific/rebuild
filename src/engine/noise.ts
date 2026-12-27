@@ -2,6 +2,7 @@
  * Noise from next door. A gunshot (or a car alarm) carries: players hear which way it came from, animals bolt,
  * and some of the people who go looking for trouble go and look.
  */
+import { inBattle } from "./battles";
 import { around, t as mk } from "./markup";
 import { waiting } from "./deals";
 import { exitsFor, fleeThreat, moveNpc, profileOf } from "./minds";
@@ -25,6 +26,7 @@ const HEARD = {
   alarm: ["A car alarm starts whooping", "alarm"], horn: ["A car horn blares", "horn"],
   engine: ["An engine growls", "engine"],
   birds: ["A cloud of birds goes up", "commotion"],
+  battle: ["Shouting breaks out, a lot of people at once, and then what might be shots,", "shouting"],
   cry: ["Somebody shouts for help", "shouting"],
   collapse: ["A building comes down with a long, rolling roar", "smoke"],
 } as const;
@@ -37,7 +39,7 @@ export function hearNoise(s: AreaState, from: AreaId, now: number, kind: keyof t
   const where = exit ? (exit.dir === "up" || exit.dir === "down" ? `${exit.dir === "up" ? "above" : "below"} you` : `to the ${exit.hidden ? exit.dir : mk("dir", exit.dir)}`) : "not far off";
   out.room(around("warn", `${HEARD[kind][0]} somewhere ${where}.`));
   for (const npc of s.here()) {
-    if (!npc.npc || npc.kind !== "npc" || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
+    if (!npc.npc || inBattle(npc) || npc.kind !== "npc" || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound || npc.npc.owner) continue;
     const role = npc.npc.role ?? "";
     if (role === "prey" || role === "livestock") {
       if (s.rng.next() < NOISE.boltChance) {
@@ -48,7 +50,7 @@ export function hearNoise(s: AreaState, from: AreaId, now: number, kind: keyof t
       }
       continue;
     }
-    if (ANIMALS.includes(role) || npc.attrs?.target || npc.npc.roams === false) continue;
+    if (ANIMALS.includes(role) || kind === "battle" || npc.attrs?.target || npc.npc.roams === false) continue;
     const helps = kind === "cry" && moralsOf(npc) === "honorable" && role !== "trader" && profileOf(npc).roams && profileOf(npc).personality.bravery >= 0.5 && !waiting(npc, now);
     if (npc.npc.temper !== "aggressive" && !helps) continue;
     const toward = exitsFor(s, npc).find((x) => x.to === from);

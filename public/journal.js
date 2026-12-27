@@ -121,6 +121,21 @@ export function mountJournal(root, { run, ask, leave = () => {}, findOnMap = () 
       bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", s.title); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(Math.round(s.share * 100)));
       bar.append(fill); n.append(bar);
     }
+    if (s.contest) {
+      const [a, b] = s.contest.sides, pull = el("div", null, "jr-pull"), mark = el("i");
+      mark.style.left = `${Math.round((s.contest.at + 1) * 50)}%`;
+      pull.append(mark);
+      pull.setAttribute("role", "img");
+      pull.setAttribute("aria-label", Math.abs(s.contest.at) < 0.1 ? "Even" : `Leaning toward ${midway((s.contest.at < 0 ? a : b).name)}`);
+      const sides = el("div", null, "jr-sides");
+      for (const x of [a, b]) {
+        const side = el("span", x.name);
+        if (x.who.length) side.append(el("small", x.who.join(", ")));
+        if (x.yours) side.className = "yours";
+        sides.append(side);
+      }
+      n.append(pull, sides);
+    }
     if (s.helped) n.append(el("small", "You've had a hand in this."));
     return n;
   }

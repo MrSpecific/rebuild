@@ -379,6 +379,11 @@ happens in safe areas, where there's no fighting. All the numbers are in `BYSTAN
 - **Between players**, two who've traded blows in the last `pvp.fightMinutes` count as fighting for both of them: the fight
   bar, a bare `attack`, weapon switching and fast travel.
 
+#### Battles (src/engine/battles.ts, src/world/factions/battles.ts)
+Coming into certain outdoor rooms, a player may find two factions fighting there. The fighters only go for each other
+until somebody hits one, bystanders leave them to it, and it ends by itself. Players can stay out, take a side, or try to
+talk both down. See [POWER.md](POWER.md).
+
 #### Weapon upkeep (src/engine/upkeep.ts)
 - Weapons last longer: a weapon's set `durability` counts three times over (`DURABILITY.weaponLife`), the default
   for weapons is 360 hits, and makeshift weapons 24.
@@ -617,6 +622,10 @@ brace it and keep the lights, or let the lake down and are safe in the dark. If 
 | The Long Cough | Medicine to the clinic stops it early; otherwise it becomes an outbreak, which breaks or burns out |
 | The River | The Vanport levee holds if enough people work on it, or floods the plain until the breach is closed |
 | The Wall on the Bridge | Feed the militia and the bridge opens as a market; arm the Square, or wait, and it's a standoff that can turn into shooting |
+
+**Contested places and strength** ([POWER.md](POWER.md)): six places that two factions both want (`PlotDef.contest`), and one
+strength for each faction that everything done for or against it moves (`PlotDef.power`, `src/engine/power.ts`). What a
+faction holds keeps it strong, and how strong it is shows in signs, people, prices and talk.
 
 The game works all of this without the LLM. `storyBrief(s)` gives the GM the local state of things, and
 `aid()` lets an improvised act count toward an effort. Stages only move through their triggers.

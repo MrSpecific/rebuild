@@ -15,6 +15,7 @@
  * Bows add the archer's strength and arrows can often be picked up again.
  * A light weapon in the off hand gives an extra, weaker strike.
  */
+import { inBattle } from "./battles";
 import { atHand, gearHolding, shieldOf } from "./carry";
 import { firearmBalance } from "./ballistics";
 import { MINUTE } from "./config";
@@ -187,7 +188,8 @@ const lastHeard = new WeakMap<AreaState, number>();
 
 export function gunshot(s: AreaState, shooter: Entity, now: number, flee: (npc: Entity) => Out, landed?: string): Out {
   const out = new Out();
-  out.room(mk("bad", "The crack of the shot echoes off everything."), shooter.id);
+  // In a battle it never stops, and what's said about it already is enough.
+  if (!inBattle(shooter)) out.room(mk("bad", "The crack of the shot echoes off everything."), shooter.id);
   // Next door hears it too (once a minute is plenty: a firefight is one long noise).
   const near = [...new Set((s.area.exits ?? []).map((x) => x.to).filter((id) => id !== landed))]; // Where it landed knows already.
   const last = lastHeard.get(s);

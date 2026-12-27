@@ -14,7 +14,7 @@ import { notesOf, type Note, type NoteKind } from "./journal";
 import { t as mk } from "./markup";
 import { questHeld } from "./missions";
 import { runTimes } from "./runs";
-import { objectivesMet, questLog, type PlotDef, type PlotState } from "./quests";
+import { balance, helpersOn, objectivesMet, questLog, type PlotDef, type PlotState } from "./quests";
 import { deedsOf, type Deed } from "./reputation";
 import { capitalize, type AreaState } from "./state";
 import type { Entity } from "./types";
@@ -107,15 +107,24 @@ export interface StoryView {
   share?: number;
   /** This player has done something about it. */
   helped?: true;
+  /** Two sides after the same thing: how far it's gone each way (-1 the first has it, 1 the second), and who's working for whom. */
+  contest?: { at: number; sides: { name: string; who: string[]; yours?: true }[] };
 }
 
 /** One world plot as a player sees it: how things stand, and whether they've had a hand in it. */
 export function storyView(def: PlotDef, st: PlotState, names: string[]): StoryView | undefined {
   const stage = def.stages[st.stage];
   if (!stage?.text) return undefined;
+  const mine = (track: string) => names.some((n) => (st.helpers?.[track]?.[n] ?? 0) > 0 || !!st.stood?.[track]?.includes(n));
+  if (def.contest) {
+    const sides = def.contest.map(({ track, name }) => ({ name: capitalize(name), who: helpersOn(st, track).slice(0, 5), ...(mine(track) ? { yours: true as const } : {}) }));
+    return { id: def.id, title: def.title, text: stage.text, contest: { at: Math.round(balance(def, st) * 100) / 100, sides }, ...(sides.some((x) => x.yours) ? { helped: true as const } : {}) };
+  }
+  if (stage.quiet && !mine("power")) return undefined;
   const track = stage.measure?.track;
   const shares = stage.next.flatMap(({ when }, i) =>
     when.type === "aid" && when.track === track ? [(st.aid?.[when.track] ?? 0) / when.need]
+      : when.type === "power" && "atLeast" in when && mine("power") ? [(st.power?.n ?? 0) / when.atLeast]
       : when.type === "count" && !track ? [(st.counts[i] ?? 0) / when.count] : []);
   const share = shares.length ? Math.min(1, Math.max(...shares)) : undefined;
   const line = stage.measure && share !== undefined ? ` ${stage.measure.lines[Math.floor(Math.min(0.999, share) * stage.measure.lines.length)]}` : "";

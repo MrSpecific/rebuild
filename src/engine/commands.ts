@@ -1,3 +1,4 @@
+import { battleFoe } from "./battles";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { sceneryCookingHere } from "./interact";
@@ -2745,6 +2746,7 @@ const attackCmd: Handler = (s, me, args, ctx, verb) => {
     const threats = combatTargets(s, me, now).filter((e) => (e.kind === "npc" || duelling(s, e, me, now)) && !e.conditions?.bound);
     t = threats.find((e) => e.attrs?.target === me.id) ?? threats.find((e) => e.kind === "player") ?? threats.find((e) => e.kind === "npc" && attitudeOf(e, me) === "hostile");
   }
+  if (!exact && (t || !q)) t = battleFoe(s, me, t, now);
   if (!t) {
     if (!q && !foes.some((e) => e.kind === "npc" && isAlive(e))) return say("There's nobody here to fight.", me);
     if (exact) return say("That target is no longer available. Choose another.", me);

@@ -1,3 +1,4 @@
+import { CEASEFIRE, answerBattle, battleHere, battleWords, callTruce, fighting } from "./battles";
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { ensureBackstory } from "./dialog";
 import { backgroundFor } from "./npc-backgrounds";
@@ -80,7 +81,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
 
 export interface Choice {
   text: string;
@@ -299,6 +300,8 @@ function reply(s: AreaState, p: Entity, npc: Entity, now: number, line: string |
 
 /** 'talk <someone>' for anyone without an authored character. */
 export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out {
+  const battle = battleWords(s, p, npc, now);
+  if (battle) return reply(s, p, npc, now, speech(battle.line), battle.choices);
   if (ensureBackstory(npc)) s.touch(npc);
   const before = relationship(npc, p)?.talk;
   const known = !!before && before.times > 0;
@@ -385,6 +388,12 @@ function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
 
 function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, raw = ""): Out {
   if (ensureBackstory(npc)) s.touch(npc);
+  if (fighting(npc) && intent !== "bye") {
+    const r = answerBattle(s, p, npc, intent.startsWith("battle:") ? intent : CEASEFIRE.test(raw) ? "battle:stop" : "battle:why", now);
+    if (r?.out && !r.talk) endDialog(s, p);
+    if (r) return (r.out ?? new Out()).merge(r.talk ? reply(s, p, npc, now, speech(r.talk.line), r.talk.choices) : new Out());
+  }
+  if (intent.startsWith("battle:")) return reply(s, p, npc, now, undefined);
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
@@ -814,6 +823,7 @@ function sceneryOf(s: AreaState, state: DialogState) {
 export function hear(s: AreaState, p: Entity, text: string, now: number, spoken = false): Heard {
   const said = text.trim();
   if (!said || !isAwake(p, now) || !isAlive(p)) return undefined;
+  if (CEASEFIRE.test(said) && battleHere(s) && (spoken || !/^\s*stop\s*$/i.test(said))) return callTruce(s, p, now);
   const partner = partnerOf(s, p, now);
   const question = isQuestion(said) && /\s|\?/.test(said);
   const meaning = meaningOf(said);
