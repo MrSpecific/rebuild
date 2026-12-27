@@ -134,7 +134,7 @@ export function learnPlaces(s: AreaState, p: Entity, places: NamedPlace[], by: s
 
 // ---------- Listening ----------
 
-const TAGS = /⟦[a-z]+\|([^⟦⟧]*)⟧/g;
+const TAGS = /⟦[a-z]+(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g;
 
 /** Everyone who hears a place named marks it on their map. Call with whatever is about to be said. */
 export function overhear(s: AreaState, out: Out): Out {

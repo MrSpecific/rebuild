@@ -90,7 +90,7 @@ import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "
 import { onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
-import { around, clean, t as mk, type Tag } from "./markup";
+import { around, clean, person, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
@@ -149,11 +149,11 @@ const ASK_TTL_MS = 120_000;
  * Ask a follow-up question. The player's next line answers it ("Bandage whom?" → "Ash"),
  * unless it is clearly another command. 'cancel' drops it.
  */
-function ask(me: Entity, verb: string, question: string, tried = "", options: string[] = []): Out {
+function ask(me: Entity, verb: string, question: string, tried = "", options: (string | { label: string; cmd: string })[] = []): Out {
   (me.attrs ??= {}).pending = { verb, at: 0 }; // stamped with real time by runCommand
   const miss = tried.trim() ? `You don't see "${tried.trim()}" here. ` : "";
   const choices = [...new Set(options)].slice(0, 9);
-  if (choices.length) return new Out().to(me.id, showMenu(me, { title: `${miss}${question}`, options: choices.map((name) => ({ label: name, cmd: `${verb} ${name}` })), hint: "" }));
+  if (choices.length) return new Out().to(me.id, showMenu(me, { title: `${miss}${question}`, options: choices.map((c) => (typeof c === "string" ? { label: c, cmd: `${verb} ${c}` } : c)), hint: "" }));
   return new Out().to(me.id, `${miss}${question}`);
 }
 
@@ -257,14 +257,16 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const npcs = things.filter((e) => e.kind === "npc" && !isRide(e) && !seated(e));
   const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
   if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
-  const npcLines = new Map<string, { kind: Tag; n: number; doing?: string }>();
+  const npcLines = new Map<string, { kind: Tag; n: number; doing?: string; talk?: string }>();
   for (const n of npcs) {
     const label = npcLabel(s, n, me, now);
     const prev = npcLines.get(label);
-    if (prev) prev.n++;
-    else npcLines.set(label, { kind: disposition(n, me), n: 1, doing: lit ? pastime(s, n, now) : undefined });
+    const talks = wouldTalk(n, me, now);
+    // Several alike share a line, so a click has to ask which.
+    if (prev) { prev.n++; if (talks || prev.talk !== undefined) prev.talk = ""; }
+    else npcLines.set(label, { kind: disposition(n, me), n: 1, talk: talks ? n.id : undefined, doing: lit ? pastime(s, n, now) : undefined });
   }
-  for (const [label, { kind, n, doing }] of npcLines) lines.push(`${mk(kind, label)} ${n > 1 ? `is here (x${n})` : `is here${doing ? `, ${doing}` : ""}`}.`);
+  for (const [label, { kind, n, doing, talk }] of npcLines) lines.push(`${person(kind, label, talk)} ${n > 1 ? `is here (x${n})` : `is here${doing ? `, ${doing}` : ""}`}.`);
   for (const p of people) lines.push(`${mk("player", p.name)} is here${describeEntityState(s, p, now)}.`);
   if (pitch) lines.push(...unseen(s, me, things));
   if (!pitch) lines.push(...rideLines(s, me));
@@ -329,14 +331,16 @@ function describeArrival(s: AreaState, me: Entity, now: number): string {
 
   const things = pitch ? apparent(s, me) : visible(s, me);
   const seated = (e: Entity) => !pitch && !!rideOf(s, e);
-  const threats = new Map<string, number>(), others: Present[] = [];
+  const threats = new Map<string, { n: number; talk?: string }>(), others: Present[] = [];
   for (const e of things) {
     if (e.kind === "item" || isRide(e) || seated(e)) continue;
     const kind = e.kind === "player" ? "player" : disposition(e, me);
-    if (kind === "hostile") { const l = npcLabel(s, e, me, now); threats.set(l, (threats.get(l) ?? 0) + 1); }
-    else others.push({ e, kind, state: describeEntityState(s, e, now, true) });
+    if (kind === "hostile") {
+      const l = npcLabel(s, e, me, now), was = threats.get(l), talks = wouldTalk(e, me, now);
+      threats.set(l, was ? { n: was.n + 1, talk: talks || was.talk !== undefined ? "" : undefined } : { n: 1, talk: talks ? e.id : undefined });
+    } else others.push({ e, kind, state: describeEntityState(s, e, now, true), talks: wouldTalk(e, me, now) });
   }
-  for (const [label, n] of threats) lines.push(`${mk("hostile", label)} is here${n > 1 ? ` (x${n})` : ""}.`);
+  for (const [label, { n, talk }] of threats) lines.push(`${person("hostile", label, talk)} is here${n > 1 ? ` (x${n})` : ""}.`);
   const who = whoIsHere(s, me, others, now);
   if (who) lines.push(who);
   if (pitch) lines.push(...unseen(s, me, things));
@@ -369,6 +373,17 @@ function unseen(s: AreaState, me: Entity, known: Entity[]): string[] {
   const others = visible(s, me).filter((e) => e.kind !== "item" && isAlive(e) && !known.includes(e));
   if (!others.length) return [];
   return [others.some((e) => e.kind === "player" || isPerson(e)) ? "Somebody is in here with you. You can hear them breathing." : "Something is moving about in here."];
+}
+
+/** Someone who's had enough of you. One who turned on you unprovoked can still be talked down. */
+function wontTalk(n: Entity, me: Entity, now: number): boolean {
+  const unprovoked = n.npc?.temper === "aggressive" && relationship(n, me)?.lastAttackedAt === undefined;
+  return refusingGifts(n, me, now) && !unprovoked;
+}
+
+/** Would 'talk' get an answer? Their name is a way to start when they're listed. */
+function wouldTalk(n: Entity, me: Entity, now: number): boolean {
+  return n.kind === "npc" && isPerson(n) && isAwake(n, now) && isAlive(n) && !hiding(n) && !wontTalk(n, me, now);
 }
 
 /** How an NPC reads to this player: hostile (red), friendly (green) or neutral. */
@@ -3228,6 +3243,8 @@ const talk: Handler = (s, me, args, ctx) => {
     if (current?.area === s.area.id) target = current.with.startsWith("scenery:") ? current.with.slice(8) : s.get(current.with)?.name ?? "";
   }
   const t = s.find(target, people);
+  // A name clicked further up the page, after they left.
+  if (!t && target.startsWith("#")) return say("They aren't here any more.", me);
   const sc = target ? findScenery(s, target, true) : undefined;
   if (!t || (sc && matchTier(sc, target) > matchTier(t, target))) {
     if (sc) {
@@ -3241,8 +3258,13 @@ const talk: Handler = (s, me, args, ctx) => {
       s.touch(me);
       return say(`${capitalize(sc.name)} says: ${varyLine(s, me, `talk:${s.area.id}:${sc.name}`, sc.talk ?? [])}`, me);
     }
-    const talkable = [...namesOf(people.filter((p) => isPerson(p) && isAwake(p, now) && isAlive(p))), ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => x.name)];
-    if (!target && talkable.length === 1) return talk(s, me, talkable[0]!, ctx, "talk");
+    const awake = people.filter((p) => isPerson(p) && isAwake(p, now) && isAlive(p)), names = namesOf(awake);
+    // By id, since two people can share a name. Those two are told apart by their looks.
+    const talkable = [
+      ...awake.map((p, i) => ({ label: names.indexOf(names[i]!) === names.lastIndexOf(names[i]!) ? names[i]! : listName(p), cmd: `talk #${p.id}` })),
+      ...(s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => ({ label: x.name, cmd: `talk ${x.name}` })),
+    ];
+    if (!target && talkable.length === 1) return talk(s, me, talkable[0]!.cmd.slice(5), ctx, "talk");
     return ask(me, "talk", talkable.length ? "Talk to whom?" : "There's nobody here to talk to.", target, talkable);
   }
   if (!isAwake(t, now) || !isAlive(t)) return say(`${capitalize(t.name)} isn't in a state to talk.`, me);
@@ -3257,9 +3279,7 @@ const talk: Handler = (s, me, args, ctx) => {
   if (knownThief(s, me, t)) return confront(s, me, t, now);
   const seen = catchEye(s, me, t, now);
   if (seen) return seen;
-  // Someone who turned on you unprovoked can still be talked down.
-  const unprovoked = t.npc?.temper === "aggressive" && relationship(t, me)?.lastAttackedAt === undefined;
-  if (refusingGifts(t, me, now) && !unprovoked) return say(`${capitalize(t.name)} isn't going to talk to you. Not after that.`, me);
+  if (wontTalk(t, me, now)) return say(`${capitalize(t.name)} isn't going to talk to you. Not after that.`, me);
   const character = characterFor(CHARACTERS, t);
   if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
   if (topic !== undefined && !character && !topicIsBusiness(topic)) {

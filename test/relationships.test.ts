@@ -34,7 +34,7 @@ describe("NPC codes and personal responses", () => {
   it("a friendly medic gets angry even at a miss, guards without hitting back, and remembers who did it", () => {
     const { s, a, spawn, run } = setup(); const medic = spawn("field_medic"), b = newPlayer(s, "Bo", NOW);
     expect(attitudeOf(medic, a)).toBe("friendly");
-    expect(run("look").messages.some((m) => m.text.includes(`⟦friendly|${capitalize(medic.name)}`))).toBe(true);
+    expect(run("look").messages.some((m) => m.text.includes(`⟦friendly#${medic.id}|${capitalize(medic.name)}`))).toBe(true);
     const defense = defenseOf(s, medic, NOW);
     s.rng = scripted([1]);
     const result = run(`attack #${medic.id}`);

@@ -3,7 +3,7 @@
  * Who's there is told in one line, "Charlie, a tea seller and a few small animals are here.", and
  * the rest waits for `look`. Anyone who means harm isn't summed up: commands.ts gives them a line each.
  */
-import { t, type Tag } from "./markup";
+import { person, t, type Tag } from "./markup";
 import { FAMILIAR_FOR, commonName, kindName } from "./naming";
 import { relationship } from "./relationships";
 import { capitalize, type AreaState } from "./state";
@@ -51,7 +51,7 @@ function knows(s: AreaState, me: Entity, e: Entity, now: number): boolean {
   return !!relationship(e, me)?.memories.some((m) => m.kind !== "heard" && m.kind !== "saw");
 }
 
-export interface Present { e: Entity; kind: Tag; /** " (wounded)", or "". */ state: string }
+export interface Present { e: Entity; kind: Tag; /** " (wounded)", or "". */ state: string; /** They'd answer if spoken to. */ talks?: boolean }
 
 /** One line for everybody here who isn't a threat. */
 export function whoIsHere(s: AreaState, me: Entity, present: Present[], now: number): string | undefined {
@@ -59,6 +59,9 @@ export function whoIsHere(s: AreaState, me: Entity, present: Present[], now: num
   // By what they are. An animal that might turn on you keeps its name: "a black bear".
   const strangers = new Map<string, Entity[]>(), beasts = new Map<string, Entity[]>();
   let heads = 0;
+  const talks = new Set(present.filter((p) => p.talks).map((p) => p.e));
+  /** Who a click on the name talks to. */
+  const ref = (list: Entity[]) => (!list.some((e) => talks.has(e)) ? undefined : list.length > 1 ? "" : list[0]!.id);
   for (const { e, kind, state } of present) {
     if (!state && harmless(e)) { animals.push(commonName(e)); continue; }
     heads++;
@@ -66,19 +69,19 @@ export function whoIsHere(s: AreaState, me: Entity, present: Present[], now: num
     const name = own ? commonName(e).replace(`${me.name}'s `, "your ") : commonName(e);
     const stranger = e.kind === "npc" && !own && !!e.attrs?.title && !knows(s, me, e, now);
     if (stranger && !state) strangers.set(kindName(e), [...(strangers.get(kindName(e)) ?? []), e]);
-    else if (stranger) singly.push(t(kind, `${kindName(e)} named ${e.name}`) + state);
+    else if (stranger) singly.push(person(kind, `${kindName(e)} named ${e.name}`, ref([e])) + state);
     else if (e.kind === "npc" && !state && /^an? /i.test(name)) { const m = beast(e) ? beasts : strangers; m.set(name, [...(m.get(name) ?? []), e]); }
-    else known.push(t(kind, name) + state);
+    else known.push(person(kind, name, ref([e])) + state);
   }
   const others = [...strangers.values()].reduce((n, list) => n + list.length, 0);
   const groups: string[] = [];
   if (strangers.size > 1 && others > ARRIVAL.strangers) {
-    groups.push(t("npc", `${count(others)} ${known.length || singly.length ? "other " : ""}people`));
+    groups.push(person("npc", `${count(others)} ${known.length || singly.length ? "other " : ""}people`, ref([...strangers.values()].flat())));
   }
   for (const [kind, list] of [...(groups.length ? [] : strangers), ...beasts]) {
     const one = list[0]!;
-    groups.push(list.length > 1 ? t("npc", `${count(list.length)} ${pluralOf(kind)}`)
-      : t(present.find((p) => p.e === one)!.kind, one.attrs?.title ? `${kind} named ${one.name}` : kind));
+    groups.push(list.length > 1 ? person("npc", `${count(list.length)} ${pluralOf(kind)}`, ref(list))
+      : person(present.find((p) => p.e === one)!.kind, one.attrs?.title ? `${kind} named ${one.name}` : kind, ref(list)));
   }
   if (animals.length) {
     const kinds = new Set(animals), n = animals.length;
@@ -87,6 +90,6 @@ export function whoIsHere(s: AreaState, me: Entity, present: Present[], now: num
   }
   const all = [...known, ...singly, ...groups];
   if (!all.length) return undefined;
-  const line = inWords(all).replace(/^(⟦[a-z]+\|)(.)/u, (_, tag: string, c: string) => tag + c.toUpperCase());
+  const line = inWords(all).replace(/^(⟦[^|]+\|)(.)/u, (_, tag: string, c: string) => tag + c.toUpperCase());
   return `${capitalize(line)} ${heads + animals.length === 1 ? "is" : "are"} here.`;
 }
