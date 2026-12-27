@@ -1,4 +1,5 @@
 import { needsUrination } from "./urination";
+import { hygieneChips } from "./hygiene";
 /**
  * Buffs, debuffs and statuses: knocked down, poisoned, well fed and the like.
  *
@@ -184,6 +185,16 @@ export const STATUSES: Record<string, StatusDef> = {
     name: "refreshed", kind: "buff", minutes: 60, stacking: "refresh", perHour: { energy: 2 },
     note: "Clean, for once: recover 2 extra energy per game hour.", start: "You feel fresher.", end: "The day has settled on you again.",
   },
+  wet: {
+    name: "wet", kind: "status", minutes: 30, stacking: "refresh",
+    note: "Soaked skin and clothes. Air-dries in 30 game minutes; 'dry off' with a towel or rag, or warm up at a fire.",
+    start: "Water drips from your clothes.", end: "Your clothes have dried out.",
+  },
+  chilled: {
+    name: "chilled", kind: "debuff", minutes: 45, stacking: "refresh", mods: { agi: -1 }, perHour: { energy: -4 },
+    note: "Cold water leaves you shivering: -1 agility and 4 energy lost per game hour. Warm up by a fire.",
+    start: "The cold water leaves you shivering.", end: "The shivering eases.",
+  },
   lucky: {
     name: "lucky", kind: "buff", minutes: 90, stacking: "refresh", mods: { search: 1 }, replaces: ["unlucky"],
     note: "Things seem to turn up: +1 to searching.", start: "You feel lucky.", end: "The lucky feeling has gone.",
@@ -343,7 +354,7 @@ export interface StatusChip {
 export function statusView(state: AreaState, e: Entity, now: number): StatusChip[] {
   const scale = state.config.time.scale;
   const secs = (until: number) => Math.max(1, Math.round((until - now) / 1000 / scale));
-  const chips: StatusChip[] = [];
+  const chips: StatusChip[] = [...hygieneChips(e)];
   if (needsUrination(e, now)) chips.push({ id: "urination", name: "bathroom break", kind: "status", note: "Use 'urinate' or 'pee' before continuing travel. No stat penalties." });
   const c = e.conditions ?? {};
   if (c.unconsciousUntil && c.unconsciousUntil > now) chips.push({ id: "unconscious", name: "unconscious", kind: "debuff", note: "Out cold. Someone can 'revive' you.", secondsLeft: secs(c.unconsciousUntil) });

@@ -20,6 +20,7 @@ import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
 import { campfireHere, wetHere } from "./fire";
+import { washAt } from "./hygiene-actions";
 import { holds, actionsOf, fireHere, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { around, t as mk } from "./markup";
@@ -639,12 +640,7 @@ function fill(a: Act): Out {
 
 function wash(a: Act): Out {
   if (noWater(a)) return a.out;
-  if (!effort(a, AFFORDANCES.lightEnergy)) return a.out;
-  tell(a, pickLine(a, "wash", ["You scrub your face and arms. The water goes grey, then brown. You feel like a person again.", "You get the worst of it off. Under the dirt, there you are.", "Cold enough to make you swear. Good, though."]));
-  room(a, `${a.me.name} washes in ${a.the}.`);
-  removeStatus(a.s, a.me, "smoke", a.out);
-  addStatus(a.s, a.me, "refreshed", a.now, a.out);
-  return a.out;
+  return washAt(a.s, a.me, "wash", { name: a.the, bath: false, swim: false, clean: clean(a), cold: false }, a.now, a.realNow);
 }
 
 function tossCoin(a: Act): Out {

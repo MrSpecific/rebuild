@@ -1,5 +1,6 @@
 /** Read-only friend inspection and a radio reachability check. No tuning or charge spent here. */
 import { isWorn } from "./carry";
+import { hygieneDescription } from "./hygiene";
 import { displayItem } from "./portions";
 import { describe, woundWords } from "./self";
 import { isAlive, isAwake, type AreaState } from "./state";
@@ -29,7 +30,7 @@ export function friendOverview(s: AreaState, p: Entity, now: number): FriendOver
   });
   return {
     name: p.name, online: !!p.player?.online,
-    appearance: [p.desc, describe(s, p, false)].filter(Boolean).join(" "),
+    appearance: [p.desc, describe(s, p, false), hygieneDescription(p)].filter(Boolean).join(" "),
     condition: !isAlive(p) ? "They are dead." : !isAwake(p, now) ? "They are unconscious." : `${woundWords(p, false)}${p.conditions?.resting === "sleep" ? " They are asleep." : ""}`,
     hands: labels(hands), worn: labels(worn), carrying: labels(items.filter(e => !hands.includes(e) && !worn.includes(e))),
     radio: { available: false, reason: "Select and switch on a charged transmitting radio to check contact." },

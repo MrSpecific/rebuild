@@ -6,6 +6,7 @@
  * and the rest are things they're good with. The numbers are still in 'skills'.
  */
 import { SKILLS, skillLevel } from "./progression";
+import { hygieneDescription } from "./hygiene";
 import { TEMPLATES } from "./content";
 import { capitalize, isAwake, minutesUntilWake, type AreaState } from "./state";
 import { statusView } from "./statuses";
@@ -90,6 +91,7 @@ export function lookAtSelf(s: AreaState, me: Entity, now: number): string {
   return [
     isAwake(me, now) ? "" : `You're out cold, and will be for about ${minutesUntilWake(s, me, now)} minutes.`,
     describeSelf(s, me),
+    hygieneDescription(me, true),
     `${woundWords(me, true)} ${needsWords(s, me)}`,
     on.length ? `${capitalize(list(on))}.` : "",
     [worn.length ? `You're wearing ${list(worn)}.` : "", hands.length ? `In your hands: ${list(hands)}.` : ""].filter(Boolean).join(" "),

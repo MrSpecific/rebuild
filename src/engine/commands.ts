@@ -63,6 +63,8 @@ import { remark, reputationReport } from "./word";
 import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
+import { hygieneAction } from "./hygiene-actions";
+import { hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
@@ -1161,6 +1163,7 @@ const look: Handler = (s, me, args, ctx) => {
     return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
   const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
+  if (t.player) lines.push(hygieneDescription(t));
   if (isRide(t)) return say([...lines, rideDetails(s, me, t).join(" ")].join("\n"), me);
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
     const w = s.get(t.equipment.weapon);
@@ -4869,6 +4872,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
+  const care = pickupChoice ? undefined : hygieneAction(s, me, input, ctx.now, ctx.realNow, hooks.fighting());
+  if (care) return care;
   const does = pickupChoice ? undefined : climbDown(s, me, input) ?? transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) {
     // Up on a horse or behind a wheel there's no creeping about.

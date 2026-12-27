@@ -1,4 +1,5 @@
 import { advanceBleeding } from "./bleeding";
+import { advanceHygiene, hygieneHealing } from "./hygiene";
 import { noticeUrination } from "./urination";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
 // area wakes up (a player arrives, or an alarm fires) the host calls
@@ -67,6 +68,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     const idleFrom = e.kind === "player" ? idleSince(state, e, now) : undefined;
     const idleHours = idleFrom === undefined ? 0 : (now - Math.max(start, idleFrom)) / HOUR;
     const activeHours = hours - idleHours;
+    advanceHygiene(state, e, activeHours);
     e.needs.hunger = idleNeed(state, Math.min(100, before.hunger + hungerRate * activeHours), hungerRate, idleHours);
     e.needs.thirst = idleNeed(state, Math.min(100, before.thirst + thirstRate * activeHours), thirstRate, idleHours);
 
@@ -79,7 +81,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
     const regenHours = hours - starvingHours;
     if (regenHours > 0 && e.stats.hp > 0 && !healingStopped(e, start)) {
-      addHp(e, cfg.health.regenPerHour * regenHours);
+      addHp(e, cfg.health.regenPerHour * regenHours * hygieneHealing(e));
     }
     if (starvingHours > 0 && dmgRate > 0) {
       const hpBefore = e.stats.hp + (e.stats.hpCarry ?? 0);
@@ -122,7 +124,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const active = Math.max(0, Math.min(100, enBefore + rate * (hours - recoveryHours)));
       e.needs.energy = Math.min(100, active + Math.max(rate, cfg.idle.energyPerHour) * recoveryHours);
       if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start)) {
-        addHp(e, ec.sleepHealPerHour * (hours - starvingHours));
+        addHp(e, ec.sleepHealPerHour * (hours - starvingHours) * hygieneHealing(e));
       }
       if (mode === "sleep" && enBefore < 100 && e.needs.energy >= 100) addStatus(state, e, "rested", now, out);
       if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {

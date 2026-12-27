@@ -75,8 +75,9 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "pump_yard", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Pump House Yard",
+    bathing: { name: "the communal wash tubs", keywords: ["tubs", "wash tubs", "barrels", "rain barrels"], clean: true },
     desc: "Hoses snake across cracked concrete toward a squat brick pump house. Rain barrels line the fence. " +
-      "A steel door in the pump house floor leads down. North, past the fence, an old school stands empty.",
+      "Communal wash tubs stand behind a canvas screen ('bathe'). A steel door in the pump house floor leads down. North, past the fence, an old school stands empty.",
     exits: [
       { dir: "south", to: "camp_square" },
       { dir: "north", to: "school_yard" },
@@ -272,8 +273,9 @@ const RIVERSIDE: AreaDef[] = [
   {
     id: "river_landing", zone: "riverside", region: "riverside", outdoor: true, safe: true,
     name: "River Landing",
+    bathing: { name: "the sheltered bathing steps", keywords: ["steps", "bathing steps", "river", "water", "swimming area"], swim: true, cold: true },
     desc: "A floating village of lashed-together barges moored under a dead bridge. Fishing nets dry on the rails, " +
-      "and a ferryman calls out the day's catch. His ferry runs south to the marshes; the fish market is east along the moorings.",
+      "and a ferryman calls out the day's catch. Steps lead into a sheltered inlet, with a rope marking a short swimming circuit ('swim'). His ferry runs south to the marshes; the fish market is east along the moorings.",
     exits: [
       { dir: "north", to: "old_bridge" },
       { dir: "in", to: "barge_hall" },

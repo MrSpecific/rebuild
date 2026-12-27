@@ -1,5 +1,6 @@
 /** Persistent wound simulation. These rates and probabilities are game balance values. */
 import { MINUTE } from "./config";
+import { changeHygiene } from "./hygiene";
 import { addHp, isAwake, Out, type AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -50,6 +51,7 @@ export function advanceBleeding(s: AreaState, e: Entity, start: number, now: num
   const lose = (until: number) => {
     const exposedUntil = Math.min(until, pressure?.since ?? Infinity);
     const minutes = Math.max(0, exposedUntil - cursor) / MINUTE;
+    if (minutes) changeHygiene(s, e, 0, wound.perMinute * minutes * 8);
     const hp = e.stats!.hp + (e.stats!.hpCarry ?? 0);
     if (minutes && hp > 1) addHp(e, -Math.min(wound.perMinute * minutes, hp - 1));
     cursor = until;

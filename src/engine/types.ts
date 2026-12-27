@@ -217,6 +217,8 @@ export interface Finds {
   hard?: string[];
   /** "water", "wood", "plants"...: templates found by 'search for water'. */
   resources?: Record<string, string[]>;
+  /** Accessible washing facilities; swimming requires an explicitly suitable spot. */
+  bathing?: { name: string; keywords: string[]; swim?: boolean; clean?: boolean; cold?: boolean };
 }
 
 export interface Scenery {
@@ -353,6 +355,15 @@ export interface Conditions {
   stunnedUntil?: number;
   /** Resting (sitting) or asleep. Moving or fighting ends it. */
   resting?: "rest" | "sleep";
+}
+
+/** Persistent appearance, separate from wounds and short-lived status effects. */
+export interface Hygiene {
+  dirt: number;
+  blood: number;
+  hairMm: number;
+  /** Real-time throttle for deliberate washing/grooming actions. */
+  readyAt?: number;
 }
 
 export interface ItemProps {
@@ -739,6 +750,7 @@ export interface Entity {
   narration?: Record<string, { recent: string[]; count: number }>;
 
   stats?: Stats;
+  hygiene?: Hygiene;
   skills?: Partial<Record<Skill, SkillProgress>>;
   /** Practice since the last character level, used to choose attribute growth. */
   statPractice?: Partial<Record<Ability, number>>;

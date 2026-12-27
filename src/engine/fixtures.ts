@@ -11,7 +11,7 @@ import { lightHere, shortName, toolsFor, wear } from "./interact";
 import { practice } from "./progression";
 import { isAlive, isAwake, type Out } from "./state";
 import { recordDeed } from "./reputation";
-import { addStatus } from "./statuses";
+import { addStatus, removeStatus } from "./statuses";
 import { lookAbroad, sightRange } from "./vantage";
 
 export const FIXTURES = {
@@ -239,6 +239,8 @@ export function warmHands(a: Act): Out {
   tell(a, "You hold your hands out until your fingers remember what they're for.");
   room(a, `${a.me.name} warms their hands.`);
   addStatus(a.s, a.me, "warm", a.now, a.out);
+  removeStatus(a.s, a.me, "wet", a.out);
+  removeStatus(a.s, a.me, "chilled", a.out);
   return a.out;
 }
 

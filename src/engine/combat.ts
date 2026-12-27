@@ -1,6 +1,7 @@
 import { tripOf } from "./trips";
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { advanceBleeding, cancelCompression } from "./bleeding";
+import { changeHygiene } from "./hygiene";
 // Tabletop-style combat: d20 + modifiers against defense, dice for damage,
 // armor soaks. Teamwork matters: allies who recently hit the same target give
 // an assist bonus, and everyone who helped shares XP and quest credit.
@@ -405,6 +406,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   // Spikes, weights and poison do their work where the weapon lands.
   const fitted = (what: "bleed" | "stun" | "poison") => (style === "throw" || (style === "shoot") !== !!w.ranged ? 0 : modSum(item, what));
+  if (dtype !== "blunt") {
+    changeHygiene(state, target, 0, Math.min(30, dmg * 3));
+    if (!ranged) changeHygiene(state, attacker, 0, Math.min(15, dmg));
+  }
   const bleedChance = (firearm ? firearm.bleedChance * Math.min(1, dmg / unarmoredDamage) : sm.bleedChance) + fitted("bleed"), modStun = fitted("stun"), poison = Math.min(1, fitted("poison") + (w.poisonChance ?? 0));
   if (item && !natural) spendMods(state, attacker, item, out);
   if (soak > 0) for (const piece of tArmor.pieces) {
