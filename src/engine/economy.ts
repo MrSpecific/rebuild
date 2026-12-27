@@ -31,7 +31,7 @@ import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
 import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-catalog";
 import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
-import { FIELD_STOCK } from "./field-gear";
+import { FIELD_STOCK, HYGIENE_STOCK } from "./field-gear";
 import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
 import { INSTRUMENT_STOCK } from "./instruments";
 import { FIREARM_STOCK, FIREARM_STARTER_STOCK, FIREARM_SPECIALIST_STOCK } from "./firearms";
@@ -67,6 +67,7 @@ export const STARTER_STOCK = [
   "preserving_salt", "cider_vinegar",
   ...FIREARM_STARTER_STOCK.filter(id => id !== "ammo_9mm"),
   ...PACK_STARTER_STOCK,
+  ...HYGIENE_STOCK,
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -85,6 +86,11 @@ export function settleWares(s: AreaState, trader: Entity): void {
 export function restock(s: AreaState, trader: Entity, now: number): void {
   settleWares(s, trader);
   const attrs = (trader.attrs ??= {});
+  if (trader.template === "scavenger" && !attrs.hygieneStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...HYGIENE_STOCK])];
+    attrs.hygieneStockV1 = true;
+    s.touch(trader);
+  }
   // Existing wandering traders keep their saved wares across deploys. Add the food expansion
   // once, retaining their stock counts and any extra wares they already sell.
   if (trader.template === "scavenger" && !attrs.pantryStockV1) {

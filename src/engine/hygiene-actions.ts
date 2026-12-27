@@ -95,7 +95,7 @@ export function hygieneAction(s: AreaState, me: Entity, line: string, now: numbe
   const natural = /^(?:go swimming|go for a swim|have a swim|take a bath|have a bath|have a wash)$/.test(q);
   if (!match && !natural) return;
   const mode = /swim/.test(match?.[1] ?? q) ? "swim" : /bath/.test(match?.[1] ?? q) ? "bathe" : "wash";
-  const target = (match?.[2] ?? "").replace(/^(?:(?:my|your)\s+)?(?:self|myself|me|face|hands|body|hair|clothes)(?:\s+|$)/, "");
+  const target = (match?.[2] ?? "").replace(/^(?:(?:my|your)\s+)?(?:self|myself|me|face|hands|body|hair|clothes|up)(?:\s+|$)/, "");
   const water = washingWater(s, target);
   if (water) return washAt(s, me, mode, water, now, realNow, fighting);
   if (target && mode === "wash") return; // e.g. wash dishes, a quest interaction

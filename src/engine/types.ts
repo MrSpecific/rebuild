@@ -170,6 +170,8 @@ export interface AreaDef {
   exits: Exit[];
   /** Ways by water from this landing, for people in a boat (src/world/transport.ts). */
   water?: Exit[];
+  /** Accessible washing facilities; swimming requires an explicitly suitable spot. */
+  bathing?: { name: string; keywords: string[]; swim?: boolean; clean?: boolean; cold?: boolean };
   /** Horses, boats and vehicles found here. When one has been gone a good while, another turns up. */
   rides?: RideSpot[];
   spawns?: Spawner[];
@@ -217,8 +219,6 @@ export interface Finds {
   hard?: string[];
   /** "water", "wood", "plants"...: templates found by 'search for water'. */
   resources?: Record<string, string[]>;
-  /** Accessible washing facilities; swimming requires an explicitly suitable spot. */
-  bathing?: { name: string; keywords: string[]; swim?: boolean; clean?: boolean; cold?: boolean };
 }
 
 export interface Scenery {

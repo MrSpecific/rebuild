@@ -263,6 +263,8 @@ export function warmUp(s: AreaState, me: Entity, now: number): Out {
   if (areaBurning(s, now)) return out.to(me.id, "Warm? You're about to be cooked. Get out!");
   if (!fireHere(s) && !s.held(me.id).some((e) => e.attrs?.lit)) return out.to(me.id, "There's no fire here to warm up at. ('build fire' with two armfuls of firewood.)");
   addStatus(s, me, "warm", now, out);
+  removeStatus(s, me, "wet", out);
+  removeStatus(s, me, "chilled", out);
   return out.room(`${me.name} holds their hands out to the fire.`, me.id);
 }
 

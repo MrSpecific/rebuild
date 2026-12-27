@@ -1,4 +1,5 @@
 import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
+import { changeHygiene, HYGIENE } from "./hygiene";
 import { WORKSHOP_WEAPONS, WORKSHOP_ARMOR, WORKSHOP_GEAR, WORKSHOP_MATERIALS, WORKSHOP_INGREDIENTS, WORKSHOP_MEALS } from "./workshop-catalog";
 import { PROTECTIVE_GEAR, OUTFIT_CLOTHING, OUTFIT_WEAPONS, OUTFIT_AMMO, OUTFIT_TOOLS } from "./outfitting-catalog";
 import { REEDBANK_INGREDIENTS, REEDBANK_MEALS } from "./reedbank-catalog";
@@ -334,6 +335,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     // Water's easy to come by when it's falling out of the sky, or lying about frozen.
     const wetFind = opts.target.kind === "resource" && opts.target.id === "water" && !roofed(s) && (/rain|storm|drizzle|snow/.test(s.weather?.condition ?? "") || (s.ground?.snowCm ?? 0) >= 3 || (s.ground?.wetMm ?? 0) >= 4);
     let best = -99;
+    changeHygiene(s, me, HYGIENE.searchDirt * (opts.careful ? 2 : 1));
     for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB + (wetFind ? 6 : 0), now));
     let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
     if (hit && opts.target.kind === "resource" && (opts.target.id === "food" || opts.target.id === "medicine")) {
@@ -356,6 +358,7 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
   // A general search: the best tier the roll reaches that still has something left.
   const f = findsOf(a);
   const finds: Entity[] = [];
+  changeHygiene(s, me, HYGIENE.searchDirt * (opts.careful ? 2 : 1));
   for (let i = 0; i < rolls; i++) {
     const r = roll(s, me, careful, now);
     const tier = TIERS.find((t) => r >= DC[t] && f[t].length && left(s, `tier:${t}`, now) >= 1);

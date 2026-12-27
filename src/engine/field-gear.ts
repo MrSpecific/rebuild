@@ -61,3 +61,4 @@ export const FIELD_GEAR: Record<string, Template> = {
 };
 
 export const FIELD_STOCK = ["lighter", ...Object.keys(FIELD_GEAR)];
+export const HYGIENE_STOCK = ["washing_soap", "bath_towel", "grooming_shears", "grooming_razor"];
