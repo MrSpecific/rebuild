@@ -250,6 +250,8 @@ export function welcome(state: AreaState, id: string, now: number): Outcome {
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
+  delete p.player.ambientAttention;
+  state.touch(p);
   for (const o of state.onlinePlayers()) if (o.id !== p.id) {
     if (jot(p, { at: now, kind: "person", text: o.name, player: o.name, area: state.area.id, ref: o.id })) state.touch(p);
     if (jot(o, { at: now, kind: "person", text: p.name, player: p.name, area: state.area.id, ref: p.id })) state.touch(o);

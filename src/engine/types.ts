@@ -667,6 +667,8 @@ export interface PlayerProps {
   urination?: { dueAt: number; notified?: boolean };
   /** Game time of their last command (or login): after config.idle.afterMinutes they count as idle. */
   activeAt?: number;
+  /** Real-time attention for optional chatter; independent of the accelerated game clock. */
+  ambientAttention?: { area: AreaId; at: number };
   /** Game time the latest quiet command began; recovery is measured from here, never per click. */
   quietAt?: number;
   /** Vitals when they logged out, to say on return what the break did for them. */

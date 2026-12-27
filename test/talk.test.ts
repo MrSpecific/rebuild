@@ -28,7 +28,8 @@ function setup(template = "survivor", count = 1, now = T0) {
   for (const e of s.here()) if (e.kind === "npc") s.remove(e.id);
   const me = newPlayer(s, "Ana", now);
   login(s, me.id, now);
-  const npcs = Array.from({ length: count }, () => s.spawn(template, { area: s.area.id }, now));
+  // Menu wording is keyed by identity; use stable identities so diversity checks are reproducible.
+  const npcs = Array.from({ length: count }, (_, i) => s.spawn(template, { area: s.area.id }, now, { id: `talk-${template}-${i}` }));
   const raw = (line: string, at = now) => handle(s, me.id, line, { now: at, realNow: at }).messages.filter((m) => m.to !== "room" && m.to.includes(me.id)).map((m) => m.text).join("\n");
   const run = (line: string, at = now) => plain(raw(line, at));
   const choices = () => (me.attrs!.dialog as DialogState).choices!;

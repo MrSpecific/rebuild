@@ -57,7 +57,7 @@ import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relatio
 import { combatTargets } from "./actions";
 import { callForHelp, hiding } from "./bystanders";
 import { offerLoot, offeredItem } from "./loot";
-import { varyLine } from "./narration";
+import { recordAmbientActivity, varyLine } from "./narration";
 import { remark, reputationReport } from "./word";
 import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
@@ -4875,6 +4875,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  recordAmbientActivity(s, me, ctx.realNow);
   recordActivity(s, me, ctx.now);
   if ((me.attrs?.menu || me.attrs?.serviceQuote) && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {
     recordActivity(s, me, ctx.now, true);

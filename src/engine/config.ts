@@ -461,6 +461,8 @@ export interface GameConfig {
     ambientCooldownMs: number;
     ambientRoomCooldownMs: number;
     ambientRepeatMs: number;
+    /** Minimum room spacing after this much real time without player input. */
+    ambientIdleTiers: { afterMs: number; cooldownMs: number }[];
     /** Hours a spawner keeps counting an NPC that wandered off (so it isn't replaced at once). */
     awayForgetHours: number;
     /** Commitment: a new goal must beat the current one by this much to switch. */
@@ -808,6 +810,11 @@ export const DEFAULT_CONFIG: GameConfig = {
     moodHurt: -15, moodGift: 20, moodEat: 10, moodChat: 4, moodAllyDied: -20,
     fearPerHit: 25, idleChatter: 0.15, awayForgetHours: 12, stickiness: 0.15,
     ambientCooldownMs: 45_000, ambientRoomCooldownMs: 5_000, ambientRepeatMs: 120_000,
+    ambientIdleTiers: [
+      { afterMs: 120_000, cooldownMs: 30_000 },
+      { afterMs: 300_000, cooldownMs: 90_000 },
+      { afterMs: 600_000, cooldownMs: 180_000 },
+    ],
   },
   carry: { base: 60, perStr: 3 },
   travel: { cooldownMinutes: 30, blockedInCombat: true },

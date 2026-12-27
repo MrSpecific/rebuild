@@ -131,11 +131,15 @@ describe("ambient NPC actions", () => {
   });
 
   it.each(["idle", "trade"] as const)("varies %s actions and retains custom idle lines", (goal) => {
-    const { s, npc } = setup();
+    const { s, a, npc } = setup();
     const n = npc("scavenger");
     n.npc!.idle = ["taps a rhythm on their cart"];
     setGoal(s, n, goal, NOW, { hours: 1 });
-    const lines = Array.from({ length: 30 }, (_, i) => text(think(s, n, NOW, NOW + i * 45_000)));
+    const lines = Array.from({ length: 30 }, (_, i) => {
+      const realNow = NOW + i * 45_000;
+      handle(s, a.id, "look", { now: NOW, realNow });
+      return text(think(s, n, NOW, realNow));
+    });
     for (let i = 1; i < lines.length; i++) {
       expect(lines[i]).not.toBe("");
       expect(lines[i]).not.toBe(lines[i - 1]);

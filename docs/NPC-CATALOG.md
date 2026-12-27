@@ -203,6 +203,16 @@ suppression. Both participants use the speaker cooldown, and the room keeps up t
 32 recent entries so a busy room cannot discard a line after only eight messages.
 This memory survives reloads; required gameplay messages are not suppressed.
 
+Optional chatter tapers with real time without player input: after two minutes,
+the room allows at most one ambient action or exchange per 30 seconds; after five
+minutes, one per 90 seconds; after ten minutes, one per three minutes. Commands
+and arrivals restore the usual pace without clearing duplicate or speaker
+cooldowns. An active player keeps a shared room lively, but NPCs still pace
+unsolicited remarks aimed at an idle companion. NPC speech cannot renew player
+attention. Attention survives saves; older saves get a fresh grace period.
+Tune these steps with `minds.ambientIdleTiers`. Direct replies, movement, combat,
+and actual item transfers continue normally.
+
 ## Incidental encounters and saved worlds
 
 Observing may bring a new person into view. Shouting may attract hostile people.

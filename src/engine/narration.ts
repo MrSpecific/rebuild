@@ -30,15 +30,42 @@ export function maybeLine(s: AreaState, owner: Entity, key: string, options: rea
   return /^-\d+$/.test(line) ? "" : line;
 }
 
+/** Only player input renews attention; NPC speech and automatic world updates never do. */
+export function recordAmbientActivity(s: AreaState, p: Entity, realNow: number): void {
+  if (!p.player) return;
+  p.player.ambientAttention = { area: s.area.id, at: realNow };
+  s.touch(p);
+}
+
+function ambientIdleMs(s: AreaState, p: Entity, realNow: number): number {
+  const attention = p.player?.ambientAttention;
+  // Arrivals and old saves get a fresh grace period on their first ambient attempt.
+  if (!attention || attention.area !== s.area.id || attention.at > realNow) {
+    recordAmbientActivity(s, p, realNow);
+    return 0;
+  }
+  return realNow - attention.at;
+}
+
+function ambientRoomCooldown(s: AreaState, realNow: number, listener?: Entity): number {
+  const players = s.onlinePlayers().filter(p => !p.attrs?.afar);
+  const idle = players.length ? Math.min(...players.map(p => ambientIdleMs(s, p, realNow))) : 0;
+  // An active companion can keep the room lively without inviting repeated nudges at an idle player.
+  const quietFor = listener?.player ? Math.max(idle, ambientIdleMs(s, listener, realNow)) : idle;
+  return s.config.minds.ambientIdleTiers.reduce((spacing, tier) => quietFor >= tier.afterMs
+    ? Math.max(spacing, tier.cooldownMs) : spacing, s.config.minds.ambientRoomCooldownMs);
+}
+
 /** Optional speech can stay quiet. Names changing does not make a repeated line new. */
-export function ambientLines(s: AreaState, speakers: Entity[], options: readonly { key: string; text: string }[], realNow: number): string | undefined {
+export function ambientLines(s: AreaState, speakers: Entity[], options: readonly { key: string; text: string }[], realNow: number, listener?: Entity): string | undefined {
   const npc = speakers[0];
   if (!npc || speakers.some(e => !e.npc?.mind)) return undefined;
   const cfg = s.config.minds;
+  const roomCooldown = ambientRoomCooldown(s, realNow, listener);
   if (speakers.some(e => e.npc!.mind!.ambientAt !== undefined && realNow - e.npc!.mind!.ambientAt! < cfg.ambientCooldownMs)) return undefined;
-  const recent = s.ambient.filter((x) => realNow - x.at < Math.max(cfg.ambientRepeatMs, cfg.ambientRoomCooldownMs));
+  const recent = s.ambient.filter((x) => realNow - x.at < Math.max(cfg.ambientRepeatMs, roomCooldown));
   const last = recent[recent.length - 1];
-  if (last && realNow - last.at < cfg.ambientRoomCooldownMs) return undefined;
+  if (last && realNow - last.at < roomCooldown) return undefined;
   const speech = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map(m => m[1]!.toLowerCase().replace(/\s+/g, " ").trim()).filter(line => line.length >= 18);
   const choices = options.filter(option => !recent.some(x => realNow - x.at < cfg.ambientRepeatMs
     && (x.key === option.key || x.text === option.text || speech(option.text).some(line => speech(x.text).includes(line)))));
@@ -54,5 +81,5 @@ export function ambientLines(s: AreaState, speakers: Entity[], options: readonly
 /** Paces actions through the same room-wide memory as paired conversations. */
 export function ambientAction(s: AreaState, npc: Entity, actions: readonly string[], realNow: number, other?: Entity): string | undefined {
   const render = (action: string) => `${npc.name.replace(/^./, c => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
-  return ambientLines(s, [npc], actions.map(action => ({ key: `action:${action.toLowerCase().replace(/\s+/g, " ").trim()}`, text: render(action) })), realNow);
+  return ambientLines(s, [npc], actions.map(action => ({ key: `action:${action.toLowerCase().replace(/\s+/g, " ").trim()}`, text: render(action) })), realNow, other?.player ? other : undefined);
 }
