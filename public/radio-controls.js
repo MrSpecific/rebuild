@@ -40,7 +40,7 @@ export function mountRadioControls(root, send, opener) {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const button = (text, cls = "") => { const b = el("button", cls, text); b.type = "button"; return b; };
   const options = (select, rows) => select.replaceChildren(...rows.map(([value, text]) => { const o = el("option", "", text); o.value = value; return o; }));
-  let open = localStorage.getItem("rebuild.radioOpen") === "1", sentAt, scanning = false, scanBefore;
+  let open = localStorage.getItem("rebuild.radioOpen") === "1", sentAt, scanning, scanTimer, scanTimeout, scanNotice = "", dispatching = false;
   const shell = el("div", "radio-shell"), head = el("div", "radio-head"), name = el("div", "radio-name"), title = el("strong"), radios = el("select"), status = el("span", "radio-status"), toggle = button("Power on", "radio-power");
   const headActions = el("div", "radio-head-actions"), listen = button("Listen");
   radios.setAttribute("aria-label", "Radio"); status.setAttribute("role", "status");
@@ -75,6 +75,7 @@ export function mountRadioControls(root, send, opener) {
     opener.title = `${open ? "Hide" : "Show"} radio${r ? ` (${r.band} ${r.channel}, ${r.on ? "on" : "off"})` : ""}`; opener.setAttribute("aria-label", opener.title);
     if (root.hidden) return;
     root.classList.toggle("radio-is-on", !!r?.on);
+    root.classList.toggle("radio-is-scanning", !!scanning);
     const key = JSON.stringify([view.sets.map(x => [x.id, x.name]), !r]);
     if (key !== radioKey) { radioKey = key; options(radios, [...(r ? [] : [["", "Choose a radio"]]), ...view.sets.map(x => [x.id, bareName(x.name)])]); }
     const single = !!r && view.sets.length === 1;
@@ -92,6 +93,8 @@ export function mountRadioControls(root, send, opener) {
     const nextKey = `${r.id}:${r.channel}:${r.channels}`;
     if (channelKey !== nextKey || document.activeElement !== channel && tuneHint.hidden) channel.value = String(r.channel);
     if (channelKey !== nextKey) { channelKey = nextKey; clearTuneHint(); }
+    if (scanning) channel.value = String(scanning.display);
+    readout.setAttribute("aria-busy", String(!!scanning));
     channel.max = String(r.channels); channel.title = `Channel 1–${r.channels}. Type a number and press Enter.`; channel.disabled = state.blocked();
     previous.disabled = !state.allowed("tune", r.channel - 1); next.disabled = !state.allowed("tune", r.channel + 1);
     powerField.hidden = !r.canTransmit;
@@ -100,9 +103,9 @@ export function mountRadioControls(root, send, opener) {
     }
     toggle.textContent = r.on ? "Power off" : "Power on"; toggle.setAttribute("aria-pressed", String(r.on)); toggle.disabled = !state.allowed(r.on ? "off" : "on");
     listen.textContent = r.band === "weather" ? "Bulletin" : "Listen"; listen.disabled = !state.allowed("listen"); battery.disabled = !state.allowed("battery");
-    scan.textContent = scanning ? "Scanning…" : "Scan channels"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(scanning));
+    scan.textContent = scanning ? "Scanning…" : "Scan channels"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(!!scanning));
     const result = view.scan;
-    scanStatus.textContent = scanning ? "Checking for receivable transmissions…" : result?.error ?? (!r.on ? "Power on to scan. Previous results stay in your notes." : !result ? "Find recent signals, then tap a channel to tune in." : result.signals.length ? `Scanned ${signalAge(result.at, now)} · activity from the last 10 minutes, not guaranteed live.` : "No recent signals reached this location. Try another location or scan again later.");
+    scanStatus.textContent = scanning ? "Checking for receivable transmissions…" : scanNotice || (result?.error ?? (!r.on ? "Power on to scan. Previous results stay in your notes." : !result ? "Scan for recent signals and tune to an active channel." : result.signals.length ? `Scanned ${signalAge(result.at, now)} · activity from the last 10 minutes, not guaranteed live.` : "No recent signals reached this location. Try another location or scan again later."));
     const resultKey = JSON.stringify([r.id, result, Math.floor(now / 60_000)]);
     if (signalKey !== resultKey) {
       signalKey = resultKey;
@@ -123,12 +126,45 @@ export function mountRadioControls(root, send, opener) {
     message.disabled = !state.connected || !view.canAct; transmit.disabled = !state.allowed("say", message.value);
     composeHint.textContent = !r.on ? "Power on before transmitting." : weak ? "Battery too low. Try low power or replace it." : wait > 0 ? `Channel clears in ${Math.ceil(wait)}s` : `${r.watts} W · about ${r.rangeKm} km before terrain losses · ${message.value.length}/280`;
   };
+  const stopSweep = () => {
+    clearInterval(scanTimer); clearTimeout(scanTimeout); scanning = undefined;
+    channel.value = String(state.selected()?.channel ?? "");
+  };
+  const finishSweep = () => {
+    if (!scanning || scanning.steps < scanning.channels || !scanning.result) return;
+    const { result, start, channels } = scanning;
+    // Search in the same wrapping order as the display. Only real scan results can retune.
+    const order = ch => (ch - start + channels - 1) % channels;
+    const target = result.error ? undefined : result.signals.filter(x => Number.isInteger(x.channel) && x.channel >= 1 && x.channel <= channels)
+      .sort((a, b) => order(a.channel) - order(b.channel))[0]?.channel;
+    stopSweep(); state.busy = false; render();
+    if (target !== undefined) act("tune", target);
+  };
+  const startSweep = () => {
+    const r = state.selected(); clearTuneHint(); scanNotice = "";
+    scanning = { id: r.id, start: r.channel, channels: r.channels, display: r.channel, steps: 0, before: state.view?.scan?.at };
+    const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    scanTimer = setInterval(() => {
+      if (!scanning) return;
+      scanning.steps++;
+      if (!reducedMotion) scanning.display = (scanning.start - 1 + scanning.steps) % scanning.channels + 1;
+      if (scanning.steps >= scanning.channels) clearInterval(scanTimer);
+      render(); finishSweep();
+    }, 80);
+    scanTimeout = setTimeout(() => {
+      stopSweep(); state.busy = false;
+      scanNotice = "The sweep timed out. Still on your original channel; try again."; render();
+    }, 12_000);
+  };
   const act = (action, value = "") => {
     const request = state.command(action, value);
     if (!request) return false;
-    if (action === "scan") { scanning = true; scanBefore = state.view?.scan?.at; }
+    if (action === "scan") startSweep();
     render();
-    if (send(request.line, request.label) === false) { state.busy = false; scanning = false; render(); return false; }
+    let sent;
+    dispatching = true;
+    try { sent = send(request.line, request.label); } finally { dispatching = false; }
+    if (sent === false) { state.busy = false; stopSweep(); render(); return false; }
     return true;
   };
   opener.addEventListener("click", () => { open = !open; localStorage.setItem("rebuild.radioOpen", open ? "1" : "0"); render(); });
@@ -161,7 +197,10 @@ export function mountRadioControls(root, send, opener) {
   message.addEventListener("input", render);
   return { update(view) {
     if (sentAt !== undefined && view && view.readyAt !== sentAt) { message.value = ""; sentAt = undefined; }
-    if (scanning && (view?.scan?.at !== scanBefore || view?.selected !== state.view?.selected || !view?.canAct || !view?.sets.find(r => r.id === view.selected)?.on)) scanning = false;
-    state.update(view); if (scanning) state.busy = true; render();
-  }, connection(connected) { if (!connected) scanning = false; state.connection(connected); render(); }, pending() { state.busy = true; render(); }, refresh: render };
+    const r = view?.sets.find(r => r.id === view.selected);
+    if (view?.selected !== state.view?.selected) scanNotice = "";
+    if (scanning && (view?.selected !== scanning.id || !view?.canAct || !r?.on || !r.charge || r.channel !== scanning.start || r.channels !== scanning.channels)) stopSweep();
+    if (scanning && view?.scan?.radio === scanning.id && view.scan.at !== scanning.before) scanning.result = view.scan;
+    state.update(view); if (scanning) state.busy = true; render(); finishSweep();
+  }, connection(connected) { if (!connected) stopSweep(); state.connection(connected); render(); }, pending() { if (!dispatching) stopSweep(); state.busy = true; render(); }, refresh: render };
 }

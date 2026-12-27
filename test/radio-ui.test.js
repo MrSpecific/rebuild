@@ -29,6 +29,59 @@ function setup() {
 }
 
 describe("radio panel interactions", () => {
+  it("visually sweeps every channel, wraps, and returns to the starting channel on silence", () => {
+    const x = setup(), channel = x.input("Channel");
+    const view = { ...x.view, sets: [{ ...x.view.sets[0], channel: 20 }] };
+    x.panel.update(view);
+    // The real command dispatcher marks every panel pending synchronously.
+    x.send.mockImplementation(() => { x.panel.pending(); return true; });
+    x.button("Scan channels").fire("click");
+    x.panel.update({ ...view, scan: { ...x.scan, signals: [] } });
+    const visited = [];
+    for (let i = 0; i < 22; i++) { vi.advanceTimersByTime(80); visited.push(Number(channel.value)); x.panel.refresh(); }
+    expect(visited).toEqual([21, 22, ...Array.from({ length: 20 }, (_, i) => i + 1)]);
+    expect(channel.value).toBe("20"); expect(channel.disabled).toBe(false);
+    expect(x.send).toHaveBeenCalledTimes(1); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("waits for delayed results and chooses the next real signal in wrapping channel order", () => {
+    const x = setup(), view = { ...x.view, sets: [{ ...x.view.sets[0], channel: 20 }] };
+    x.panel.update(view); x.button("Scan channels").fire("click");
+    vi.advanceTimersByTime(3000);
+    expect(x.input("Channel").value).toBe("20"); expect(x.input("Channel").disabled).toBe(true);
+    const signals = [3, 20, 22, 21].map(channel => ({ ...x.scan.signals[0], channel }));
+    x.panel.update({ ...view, scan: { ...x.scan, signals } });
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 21", expect.any(String));
+    expect(x.send).toHaveBeenCalledTimes(2); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not retune for failed results, timeouts, other radios or interrupted sweeps", () => {
+    for (const interruption of ["error", "timeout", "disconnect", "pending", "selection", "off", "retune"]) {
+      const x = setup(); x.button("Scan channels").fire("click"); vi.advanceTimersByTime(80);
+      if (interruption === "error") x.panel.update({ ...x.view, scan: { ...x.scan, error: "Unavailable" } });
+      if (interruption === "timeout") vi.advanceTimersByTime(12_000);
+      if (interruption === "disconnect") x.panel.connection(false);
+      if (interruption === "pending") x.panel.pending();
+      if (interruption === "selection") x.panel.update({ ...x.view, selected: "other", sets: [{ ...x.view.sets[0], id: "other" }] });
+      if (interruption === "off") x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], on: false }] });
+      if (interruption === "retune") x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 9 }] });
+      vi.advanceTimersByTime(2000);
+      x.panel.update({ ...x.view, scan: x.scan }); vi.advanceTimersByTime(12_000);
+      expect(x.send, interruption).toHaveBeenCalledTimes(1); expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  it("ignores old or mismatched scan results and respects reduced motion", () => {
+    const x = setup(); vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    x.panel.update({ ...x.view, scan: x.scan }); x.button("Scan channels").fire("click");
+    x.panel.update({ ...x.view, scan: x.scan }); vi.advanceTimersByTime(80);
+    expect(x.input("Channel").value).toBe("1");
+    x.panel.update({ ...x.view, scan: { ...x.scan, radio: "other", at: 100_002 } });
+    vi.advanceTimersByTime(2000); expect(x.send).toHaveBeenCalledTimes(1);
+    x.panel.update({ ...x.view, scan: { ...x.scan, at: 100_002 } });
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 3", expect.any(String));
+  });
+
   it("shows scan progress, renders real results safely and tunes the exact set", () => {
     const x = setup(); x.button("Scan channels").fire("click");
     expect(x.send).toHaveBeenCalledWith("radio #radio-1 scan", expect.any(String));
@@ -38,7 +91,11 @@ describe("radio panel interactions", () => {
     const signal = x.root.querySelectorAll("button").find(b => b.dataset.channel === "3");
     expect(signal.textContent).toContain("Mara"); expect(signal.textContent).toContain("<script>");
     expect(x.root.querySelectorAll("script")).toEqual([]);
-    signal.fire("click"); expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 3", expect.any(String));
+    expect(signal.disabled).toBe(true);
+    vi.advanceTimersByTime(22 * 80);
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 3", expect.any(String));
+    x.panel.update({ ...x.view, scan: x.scan, sets: [{ ...x.view.sets[0], channel: 3 }] });
+    expect(x.input("Channel").value).toBe("3");
   });
 
   it("shows empty and failed sweeps, and retains drafts until a successful transmission", () => {

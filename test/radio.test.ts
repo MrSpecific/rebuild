@@ -31,6 +31,44 @@ function transmission(out: Outcome): RadioTransmission {
 }
 
 describe("radio operation", () => {
+  it("describes real switch and tuning changes without making an unpowered speaker sound", () => {
+    const { s, me, run } = setup(); const item = s.give(me, "gmrs_radio", NOW);
+    expect(text(run("radio tune 4"))).toContain("silent set");
+    expect(text(run("radio tune 4"))).toBe("Already tuned to FRS/GMRS channel 4.");
+    expect(text(run("radio power low"))).toContain("You toggle to low power mode (1.25 W).");
+    expect(text(run("radio power low"))).toBe("Already in low power mode (1.25 W).");
+    expect(text(run("radio on"))).toMatch(/crackle|hiss|static/);
+    expect(text(run("radio on"))).toContain("already on");
+    const descriptions = [5, 6, 7].map(ch => text(run(`radio tune ${ch}`)).split("Tuned to")[0]);
+    expect(new Set(descriptions).size).toBe(3);
+    expect(item.radio).toMatchObject({ channel: 7, charge: 100, on: true, powerW: 1.25 });
+    expect(text(run("radio off"))).toContain("The speaker falls quiet.");
+    expect(text(run("radio tune 8"))).not.toMatch(/crackle|hiss|static/);
+    item.radio!.charge = 0;
+    expect(text(run("radio on"))).toContain("battery is flat");
+    expect(text(run("radio listen"))).not.toMatch(/crackle|hiss|static/);
+    s.give(me, "radio_battery", NOW);
+    expect(text(run("radio battery"))).toContain("click the cover shut. The set is still off.");
+    expect(item.radio).toMatchObject({ charge: 100, on: false });
+  });
+
+  it("adds quiet listening and sweep narration without inventing traffic or spending charge", () => {
+    const { s, me, run } = setup(); const item = s.give(me, "frs_radio", NOW); run("radio on");
+    expect(text(run("radio listen"))).toContain("Listening on FRS/GMRS channel 1.");
+    expect(me.attrs?.radioInbox).toBeUndefined();
+    const scan = run("radio scan");
+    expect(text(scan)).toContain("Brief bursts of static");
+    expect(scan.host).toEqual([{ type: "radio-scan", player: me.id, item: item.id, at: NOW }]);
+    expect(text(run("radio scan"))).not.toContain("bursts of static");
+    expect(item.radio).toMatchObject({ charge: 100, channel: 1 });
+    item.radio!.charge = 1;
+    const last = run("radio say Heading home");
+    expect(text(last)).toContain("You press the talk switch");
+    expect(text(last)).toContain("The radio falls silent as the battery runs flat.");
+    expect(transmission(last).text).toBe("Heading home");
+    expect(text(run("radio say Anyone there"))).not.toContain("press the talk switch");
+  });
+
   it("selects, powers, tunes and transmits between compatible FRS/GMRS sets", () => {
     const { s, me, player, run } = setup();
     const tx = s.give(me, "frs_radio", NOW), listener = player("Bo"), rx = s.give(listener, "gmrs_radio", NOW);

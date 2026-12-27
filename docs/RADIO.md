@@ -2,11 +2,15 @@
 
 Open the radio panel from the command line's radio button. Select an accessible set, power it on, choose a channel and transmitter power, then listen or transmit. Radios in a worn bag are accessible; packed radios in unworn containers are not.
 
-The panel has a channel display, battery gauge, power controls, scan results and received-message history. Tapping a scan result tunes the exact selected set. Draft messages survive status updates and failed sends, and clear only after a successful transmission. Reconnects require fresh server status before controls become active.
+The readout combines channel tuning, Low/High transmit-power buttons and the battery gauge. Use −/+ or type a channel directly (Enter confirms, Escape cancels, arrow keys step). Receive-only sets hide transmitter controls. Settings reflect server acknowledgements, and repeated taps cannot queue duplicate commands. Tapping a scan result tunes the exact selected set. Draft messages survive status updates and failed sends, and clear only after a successful transmission. Reconnects require fresh server status before controls become active.
+
+Switching, tuning, listening and transmitting have brief, state-aware narration. An unpowered set stays silent, repeated settings do not narrate a new action, and a drained transmitter falls quiet. Listening recalls real received traffic rather than inventing voices; these descriptions add no automatic chatter.
 
 ## Scanning
 
-`radio scan` checks actual transmissions from the last ten **real minutes**, across the selected radio's band. Results include channel, speaker, received words, signal strength, clarity and original transmission time. Scanning does not retune the radio or spend transmission charge. The panel labels results as recent activity, not a guarantee that someone is still transmitting.
+`radio scan` checks actual transmissions from the last ten **real minutes**, across the selected radio's band. Results include channel, speaker, received words, signal strength, clarity and original transmission time. The scan itself does not spend transmission charge or change channels.
+
+The panel animates one complete sweep, stepping every 80 ms from the next channel and wrapping through all channels back to the starting channel. Once both the sweep and server results finish, it sends a single tune command for the first channel with real activity in that order. Empty or failed scans leave the starting channel unchanged. The readout confirms the landing channel when tuning is acknowledged. No tune commands are sent for intermediate animation steps. Reduced-motion preferences suppress cycling numbers while preserving scan and tuning behavior. Disconnecting, changing sets, powering off, or sending another command cancels automatic tuning; late results cannot resume a cancelled sweep. A 12-second timeout releases the controls if no result arrives. Results remain labeled as recent activity, not a guarantee that someone is still transmitting. Text-command scans simply return results for manual tuning.
 
 Distance, terrain, buildings and weather affect reception using the same signal model as live radio. Out-of-range, expired, incompatible and self-originated transmissions are omitted. Static garbles previews. A quiet band produces an empty result rather than a fabricated station. The world retains at most 256 recent transmitter/channel entries.
 
