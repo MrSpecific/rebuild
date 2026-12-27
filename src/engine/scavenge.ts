@@ -94,6 +94,8 @@ FIND_TABLES.medical!.medium.push("gauze_roll", "field_dressing");
 FIND_TABLES.food!.easy.push("oat_bar", "dried_mango", "sesame_crackers");
 FIND_TABLES.food!.medium.push("canned_mackerel");
 
+FIND_TABLES.supplies!.medium.push("washing_soap", "bath_towel");
+FIND_TABLES.tools!.medium.push("grooming_shears", "grooming_razor");
 FIND_TABLES.wild!.medium.push("dawnleaf", "duskroot", "silvermoss");
 FIND_TABLES.curios!.hard.push(...INSTRUMENT_STOCK);
 FIND_TABLES.general!.hard.push("tin_whistle", "tambourine", "acoustic_guitar");

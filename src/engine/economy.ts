@@ -86,11 +86,6 @@ export function settleWares(s: AreaState, trader: Entity): void {
 export function restock(s: AreaState, trader: Entity, now: number): void {
   settleWares(s, trader);
   const attrs = (trader.attrs ??= {});
-  if (trader.template === "scavenger" && !attrs.hygieneStockV1) {
-    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...HYGIENE_STOCK])];
-    attrs.hygieneStockV1 = true;
-    s.touch(trader);
-  }
   // Existing wandering traders keep their saved wares across deploys. Add the food expansion
   // once, retaining their stock counts and any extra wares they already sell.
   if (trader.template === "scavenger" && !attrs.pantryStockV1) {
@@ -118,6 +113,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.fieldStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...FIELD_STOCK])];
     attrs.fieldStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.hygieneStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...HYGIENE_STOCK])];
+    attrs.hygieneStockV1 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.firearmsStockV1) {
