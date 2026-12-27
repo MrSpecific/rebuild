@@ -13,8 +13,8 @@ import { t } from "./markup";
 import { dayCycle, wildHere } from "./daylight";
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
-import { AreaState, Out, addHp, capitalize, isAlive } from "./state";
-import type { Entity } from "./types";
+import { isAwake, AreaState, Out, addHp, capitalize, isAlive } from "./state";
+import type { Entity, Spawner } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
 import { advanceFire } from "./fire";
 import { placeOf, sheltered } from "./shelter";
@@ -234,11 +234,26 @@ function spawnedFrom(state: AreaState, key: string): Entity[] {
   return [...state.entities.values()].filter((e) => e.npc?.spawnedBy === key && isAlive(e) && !e.npc.owner);
 }
 
+/** Whoever a story brought here goes when that part of it is over, unless they're in the middle of something. */
+function sendHome(state: AreaState, keys: Set<string>, now: number, out: Out): void {
+  for (const e of [...state.entities.values()]) {
+    const key = e.npc?.spawnedBy;
+    if (!key?.startsWith(`${state.area.id}:`) || keys.has(key) || !/^[^:]*:(?:\d+$|[^:]*\/)/.test(key)) continue;
+    if (!isAlive(e) || !isAwake(e, now) || e.npc!.owner || e.conditions?.bound || e.attrs?.target || e.attrs?.following || e.loc.area !== state.area.id) continue;
+    if (state.onlinePlayers().some((p) => (p.attrs?.dialog as { with?: string } | undefined)?.with === e.id)) continue;
+    out.room(`${capitalize(e.name)} gathers their things and leaves.`);
+    out.event({ type: "despawn", at: now, target: e.id, text: `${e.name} moved on` });
+    state.remove(e.id);
+  }
+}
+
 export function respawn(state: AreaState, now: number, out: Out): void {
   if (state.fire) return; // nobody walks into that
   const spawns = state.area.spawns ?? [];
+  const keyOf = (s: Spawner, i: number) => `${state.area.id}:${s.story ? `${s.story}:${s.template}` : i}`;
+  sendHome(state, new Set(spawns.map(keyOf)), now, out);
   spawns.forEach((s, i) => {
-    const key = `${state.area.id}:${i}`;
+    const key = keyOf(s, i);
     const mult = Number(state.worldFlags[`spawn:${s.template}`] ?? 1);
     let cap = Math.round(s.max * mult);
     if (s.wildlife) cap = Math.min(cap, Math.floor(state.populations[i] ?? s.wildlife.capacity));

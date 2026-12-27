@@ -62,6 +62,7 @@ describe("world plots", () => {
 
   it("left alone, every plot keeps moving and comes round again", () => {
     for (const def of Object.values(PLOTS)) {
+      if (def.power) continue; // Moved by people, and steady when nobody does (power.test.ts).
       let st: PlotState = startPlot(def, 0), now = 0;
       for (let i = 0; i < 24 * 200 && !st.round; i++) st = advancePlot(def, st, (now += HOUR)).state;
       expect(st.round, def.id).toBe(1);

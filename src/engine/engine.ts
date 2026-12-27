@@ -31,6 +31,7 @@ import { jot } from "./journal";
 import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
 import { bystanders, settleDown } from "./bystanders";
+import { battleNews, runBattle, stumble } from "./battles";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
@@ -74,6 +75,7 @@ const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.att
 function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
+  out.merge(battleNews(state, out.events, state.now));
   for (const event of out.events) if (event.type === "death" && event.target) {
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
@@ -280,7 +282,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!npc.npc?.mind?.deals?.length) continue;
     for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
   }
-  out.merge(moveOn(state, now));
+  out.merge(moveOn(state, now)).merge(runBattle(state, now));
   out.merge(stopsRunOut(state, now));
   out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));
@@ -320,11 +322,13 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
   markVisited(state, state.get(id));
   const who = state.get(id);
   if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
+  const battle = who?.player ? stumble(state, who, now) : undefined;
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   endTrip(state, who);
   if (who?.attrs?.perch) delete who.attrs.perch;
   if (who?.kind === "npc") { onArrive(state, who); recordWildlifeSign(state, who, now, "arriving", fromDir); }
   out.merge(arriveRaw(state, id, now, fromDir, how, by));
+  if (battle) out.merge(battle);
   if (who?.kind === "npc") out.merge(chaseArrives(state, who, now));
   if (who?.player) out.merge(settleRuns(state, who, now)).merge(checkRuns(state, who, now));
   // Walked out on a shift: what they'd done still counts.

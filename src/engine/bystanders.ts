@@ -14,6 +14,7 @@
  * This runs on what just happened (engine.ts postprocess), so it doesn't matter how the blow was struck.
  * Farm animals and wildlife have their own ways of taking fright (wildlife.ts, tactics.ts gunshot).
  */
+import { inBattle } from "./battles";
 import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { factionOf } from "./factions";
@@ -155,7 +156,7 @@ function ableToFight(w: Entity): boolean {
 function audience(s: AreaState, f: Fight, now: number, out: Out): Entity[] {
   return s.here().filter((w) => isPerson(w) && w.id !== f.a.id && w.id !== f.b.id && up(w, now) && !w.npc!.owner
     && !out.transfers.some((x) => x.entity === w.id) && (w.conditions?.stunnedUntil ?? 0) <= now && !w.statuses?.knocked_down
-    && !inFight(s, w, now) && (canSee(s, w, f.a, now) || canSee(s, w, f.b, now)));
+    && !inFight(s, w, now) && !inBattle(w) && (canSee(s, w, f.a, now) || canSee(s, w, f.b, now)));
 }
 
 /** Take a side: from their next turn on, the ordinary combat rules have them. */

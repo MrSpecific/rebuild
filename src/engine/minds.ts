@@ -1,3 +1,4 @@
+import { inBattle } from "./battles";
 import { cancelCompression } from "./bleeding";
 import { needsUrination } from "./urination";
 /**
@@ -292,6 +293,7 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
   const out = new Out();
   const cfg = state.config.minds;
   if (!cfg.enabled || !npc.npc || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) return out;
+  if (inBattle(npc)) return out; // Later.
   const m = ensureMind(state, npc, now);
   if (m.thoughtAt !== undefined && realNow - m.thoughtAt < cfg.thinkEveryMs) return out;
   m.thoughtAt = realNow + Math.round(state.rng.next() * cfg.thinkEveryMs * 0.5);

@@ -21,6 +21,7 @@ import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
 import { defends, wants } from "./factions";
+import { battleBlow, battleTurn } from "./battles";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { t } from "./markup";
 import { varyLine } from "./narration";
@@ -618,6 +619,16 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (!valid(target)) {
     if (npc.attrs?.target) { delete npc.attrs.target; state.touch(npc); }
     target = undefined;
+  }
+  // In the middle of a battle: whoever's on the other side, or keeping their head down.
+  const battle = battleTurn(state, npc, target, now, valid);
+  if (battle && "out" in battle) {
+    (npc.attrs ??= {}).lastAttackAt = realNow;
+    state.touch(npc);
+    return battle.out;
+  }
+  if (battle) target = battle.foe;
+  if (!target) {
     const remembered = state.here().filter((p) => grudge(npc, p, now) && attitudeOf(npc, p) === "hostile" && valid(p));
     target = remembered[0];
     if (!target && npc.npc.temper === "aggressive" && !npc.npc.mind?.stand) { // One already content to watch stays out of it for now.
@@ -646,7 +657,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   const fresh = npc.attrs.target !== target.id && target.kind === "player";
   npc.attrs.target = target.id;
   state.touch(npc);
-  const response = relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
+  const response = battle ? "lethal" : relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
   if (response === "flee" || response === "guard") {
     if (npc.npc.mind) npc.npc.mind.reaction = { target: target.id, kind: response, until: now + SOCIAL_RULES.reactionTime };
     if (response === "flee") return out.merge(fleeThreat(state, npc, now, realNow));
@@ -679,7 +690,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     }
   }
   // Shooters look for cover when they're being shot at from a distance.
-  if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && state.rng.next() < 0.35) {
+  if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && !battle && state.rng.next() < 0.35) {
     const spot = coverHere(state);
     if (spot) {
       enterCover(state, npc, spot);
@@ -692,5 +703,5 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   // Among themselves people mostly stop at knocking each other down, and even the worst stop short with anyone the place would miss.
   const missed = target.npc?.role === "trader" || !/^(?:an?|some) /i.test(TEMPLATES[target.template ?? ""]?.name ?? target.name);
   const spares = target.kind === "npc" && moralsOf(target) !== "feral" && (moralsOf(npc) !== "ruthless" || missed);
-  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : { subdue: spares }));
+  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : { subdue: spares, ...battleBlow(state, npc, target, moralsOf(npc)) }));
 }

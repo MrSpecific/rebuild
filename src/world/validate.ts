@@ -2,6 +2,7 @@
  * World data check: what the game describes must match what players can interact with,
  * and nobody can get stuck. Run in tests (test/world.test.ts) and in game with '@check'.
  */
+import { battleProblems } from "../engine/battles";
 import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
 import { CHARACTERS } from "../engine/characters";
@@ -9,7 +10,7 @@ import { CHECKPOINTS } from "../engine/runs";
 import { validateCharacters } from "../engine/dialog";
 import { FACTIONS } from "../engine/factions";
 import { PLOTS, QUESTS, stageFlag } from "../engine/quests";
-import { dressed } from "../engine/story";
+import { dressed, tracksOf } from "../engine/story";
 import { DISTILLATIONS, FERMENTATIONS } from "../engine/apothecary-catalog";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
@@ -67,7 +68,7 @@ function plotIssues(areas: Map<string, AreaDef>): string[] {
   const spawned = new Set([...areas.values()].flatMap((a) => (a.spawns ?? []).map((x) => x.template)));
   const jobAid = Object.values(QUESTS).flatMap((q) => (q.rewards.aid ? [q.rewards.aid.track] : []));
   for (const def of Object.values(PLOTS)) {
-    const open = new Set(Object.values(def.stages).flatMap((st) => st.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : []))));
+    const open = new Set(Object.values(def.stages).flatMap(tracksOf));
     for (const [track, by] of Object.entries(def.sides ?? {})) {
       if (!open.has(track)) issues.push(`plot ${def.id}: takes sides on ${track}, which is never open`);
       issues.push(...strangers(`plot ${def.id}`, by));
@@ -84,8 +85,9 @@ function plotIssues(areas: Map<string, AreaDef>): string[] {
       const where = `plot ${def.id}/${id}`;
       if (st.id !== id) issues.push(`${where}: id says ${st.id}`);
       if (!seen.has(id)) issues.push(`${where}: nothing leads here`);
-      if (!st.next.some((n) => n.when.type === "time")) issues.push(`${where}: would wait forever for players`);
-      const tracks = new Set(st.next.flatMap((n) => (n.when.type === "aid" ? [n.when.track] : [])));
+      if (!def.power && !st.next.some((n) => n.when.type === "time")) issues.push(`${where}: would wait forever for players`);
+      const tracks = new Set(tracksOf(st));
+      issues.push(...strangers(where, st.holds));
       const work = Object.values(st.props ?? {}).flat().flatMap((sc) => (sc.actions ?? []).flatMap((a) => (a.aid ? [a.aid.track] : [])));
       const ways = new Set([...(st.takes ?? []).map((t) => t.track), ...work, ...jobAid]);
       for (const t of tracks) if (!ways.has(t)) issues.push(`${where}: nobody can help with ${t}`);
@@ -136,6 +138,8 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     ...[...JSON.stringify(CHARACTERS).matchAll(/"flag":"([^"]+)"/g)].map((m) => m[1]!),
     ...Object.values(PLOTS).flatMap((p) => Object.values(p.stages).flatMap((st) => Object.keys(st.flags ?? {}))),
   ]);
+
+  if (areas.length > 50) issues.push(...battleProblems((id) => byId.get(id), (id) => !!TEMPLATES[id]));
 
   for (const z of zones) {
     for (const issue of environmentIssues(z.environment)) issues.push(`zone ${z.id}: ${issue}`);

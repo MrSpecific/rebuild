@@ -12,6 +12,7 @@ import { spendEnergy, type Ctx } from "./commands";
 import { HOUR } from "./config";
 import { CURRENCIES, fmt, payoutCurrency, receive, worthHere } from "./currencies";
 import { factionOf, shiftStanding } from "./factions";
+import { POWER, lend } from "./power";
 import { toolsFor } from "./interact";
 import { t as mk } from "./markup";
 import { showMenu } from "./menus";
@@ -250,7 +251,10 @@ export function settle(s: AreaState, me: Entity, now: number): Out {
     if (about) {
       regard(s, about, me, "worked hard for me", cfg.regard, now);
       const side = factionOf(about);
-      if (side) shiftStanding(s, me, side.id, cfg.standing, now);
+      if (side) {
+        shiftStanding(s, me, side.id, cfg.standing, now);
+        lend(me, { [side.id]: 1 }, POWER.shift, out, now);
+      }
     }
   }
   return out.merge(grantXp(s, me, Math.round(cfg.xp * sh.done / cfg.tasks), " for honest work"));

@@ -73,6 +73,8 @@ export interface Spawner {
    * plus a trickle of migration), so a hunted-out area stays quiet for a while.
    */
   wildlife?: { capacity: number };
+  /** Whose doing it is that they're here ("<plot>/<stage>", story.ts): they leave when it's over. */
+  story?: string;
 }
 
 /** A player-facing region of the world. New players pick one; fast travel moves between their hubs. */
@@ -784,7 +786,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink" | "use"
   | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid";
+  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid" | "power";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {
@@ -844,7 +846,7 @@ export type HostRequest =
   /** A fire next door: level 0 is only smoke on the wind; 1-3 sets these areas alight. */
   | { type: "fire"; areas: AreaId[]; level: number; from: string; by?: string; /** Buildings it has jumped between already. */ hops?: number }
   /** A loud noise (a gunshot) that neighbouring areas hear. */
-  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse" | "engine" | "cry"; from: AreaId; areas: AreaId[] }
+  | { type: "noise"; kind: "gunshot" | "crash" | "alarm" | "horn" | "birds" | "collapse" | "engine" | "cry" | "battle"; from: AreaId; areas: AreaId[] }
   /** A combat move made too soon: run this line for them in `ms`, unless they do something else first. */
   | { type: "next"; player: EntityId; line: string; ms: number; target?: EntityId }
   /** Someone climbed up for a look: ask these areas what can be seen in them, and tell the player. */

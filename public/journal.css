@@ -45,6 +45,12 @@
 #journal .jr-story p { font-size: .85rem; }
 #journal .jr-bar { height: 5px; margin: .45rem 0 .2rem; border-radius: 3px; background: var(--line); overflow: hidden; }
 #journal .jr-bar i { display: block; height: 100%; background: var(--accent); }
+#journal .jr-pull { position: relative; height: 5px; margin: .55rem 5px .35rem; border-radius: 3px; background: var(--line); }
+#journal .jr-pull i { position: absolute; top: -3px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--accent); }
+#journal .jr-sides { display: flex; justify-content: space-between; gap: 1rem; font-size: .8rem; }
+#journal .jr-sides span:last-child { text-align: right; }
+#journal .jr-sides .yours { font-weight: bold; }
+#journal .jr-sides small { display: block; font-weight: normal; }
 
 #journal .jr-kinds { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; margin: 0 -.8rem; padding: .15rem .8rem; }
 #journal .jr-kinds button { flex: none; min-height: 32px; padding: .1rem .65rem; border-radius: 1rem; font-size: .8rem; color: var(--dim); }
