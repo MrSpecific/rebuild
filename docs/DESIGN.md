@@ -99,9 +99,12 @@ connected elsewhere, 4002 not in this area.
 **Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
 doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off
 (`attrs.trip`), and the bar over the command line fills as `readyWhy: "travelling"`. The area object holds the
-timer (`watchTrip`) and calls `endOfTrip`, which checks the rules again, then pays and moves as above. So
-stopping on the way costs nothing. Looking, talking and checking your pack don't break step; anything else, or
-`stop`, does, and another way out changes course. Followers and passengers see the same bar. Rooms indoors, the doors
+timer (`watchTrip`) and calls `endOfTrip`, which checks the rules again and moves as above. Durable alarms preserve
+travel through disconnects and object restarts. Hunger, thirst and energy are paid progressively; stopping keeps
+the costs already paid. Looking, eating, drinking, radio use and checking your pack don't break step. On a longer
+land route, `stop` enters an isolated temporary scene and `journey resume` restores only the remaining time and needs.
+Short steps still cancel in place. See [LONG-TRAVEL.md](LONG-TRAVEL.md) for encounters, narration and cleanup.
+Followers and passengers see the same bar. Rooms indoors, the doors
 into them, fleeing and walking out of a fight are still at once, and so is anything that runs commands
 without `ctx.trips` (tests, NPCs, the game master).
 

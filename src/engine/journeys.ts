@@ -10,6 +10,16 @@ export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
 export interface JourneyRest { trip: Trip; leader: string; stop: string; remaining: number }
 export const restOf = (p: Entity): JourneyRest | undefined => p.attrs?.journeyRest as JourneyRest | undefined;
 export const canJourneyStop = (trip: Trip | undefined): boolean => !!trip?.destination && trip.goal.kind !== "shift" && (isLongTrip(trip) || trip.total >= 10_000);
+export const JOURNEY_MEMORY_MS = 30 * 60_000;
+/** An undirected route with a position measured from its lexically first endpoint. */
+export function journeyRoute(origin: string, destination: string, fraction: number): { route: string; position: number } {
+  const forward = origin < destination, position = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+  return { route: JSON.stringify([origin, destination].sort()), position: forward ? position : 1 - position };
+}
+export const journeyFraction = (trip: Trip): number => (trip.journey?.covered ?? 0) + (1 - (trip.journey?.covered ?? 0)) * (trip.progress?.fraction ?? 0);
+const offerWords = (offer: NonNullable<NonNullable<Trip["journey"]>["offer"]>) => offer.area
+  ? "You notice a stopping place just off the route. You could see what is there."
+  : sighting(offer.kind);
 const detailsEvery = (seed: string) => prosePick(seed, [28_000, 34_000, 41_000]);
 const waterRoute = (s: AreaState, trip: Trip) => trip.goal.kind === "way" && s.area.exits.find(x => x.dir === (trip.goal as { dir: string }).dir)?.kind === "boat";
 function memory(s: AreaState, p: Entity, trip: Trip): NonNullable<Trip["journey"]> {
@@ -45,7 +55,7 @@ export function journeyLook(s: AreaState, p: Entity): string | undefined {
   if (!trip || trip.goal.kind === "shift") return;
   const to = trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
   const offer = trip.journey?.offer;
-  return `On the way${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${sighting(offer.kind)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}`;
+  return `On the way${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}`;
 }
 const sighting = (kind: StopKind) => ({
   rest: "There is room to step clear of the route.", shelter: "A small, roofless maintenance building stands just off the route.",
@@ -62,10 +72,10 @@ export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopK
   const desc = building ? "The roof has fallen in, leaving a strip of sky above cracked walls. Debris covers the floor, but there is room to sit beside the doorway."
     : rocky ? "Low rocks fold around a shallow hollow just clear of the route. The lee of the outcrop offers a little shelter from the wind."
       : "A narrow patch of ground lies just clear of the route. You can set your belongings down here without blocking the way.";
-  const dest = lookupArea(destination), fraction = trip.progress?.fraction ?? 0;
+  const dest = lookupArea(destination), fraction = journeyFraction(trip);
   const coords = s.area.coords && dest?.coords ? { lat: s.area.coords.lat + (dest.coords.lat - s.area.coords.lat) * fraction, lon: s.area.coords.lon + (dest.coords.lon - s.area.coords.lon) * fraction } : s.area.coords;
   return { id, name: names[kind], desc: `${desc} This is a temporary stop along your journey. Use 'journey resume' when you are ready to leave.`,
-    journeyStop: { origin: trip.area, destination, kind }, outdoor: true, region: s.area.region, zone: s.area.zone, coords,
+    journeyStop: { origin: trip.area, destination, fraction, kind }, outdoor: true, region: s.area.region, zone: s.area.zone, coords,
     surface: building ? "stone" : rocky ? "dirt" : baseSurface(s.area) === "floor" ? "ground" : baseSurface(s.area),
     environment: { ...s.area.environment, building: undefined }, tags: ["road"], exits: [],
     scenery: [{ name: feature, keywords: feature.split(" "), desc }],
@@ -100,17 +110,40 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   const rides = s.here().filter(e => people.some(p => p.attrs?.riding === e.id));
   if (rides.some(ride => s.here().some(e => e.attrs?.riding === ride.id && !people.includes(e)))) return out.to(p.id, "Everyone aboard must be travelling together before you can pull over.");
   const m = memory(s, p, trip);
+  const shared = !kind && m.offer && realNow <= m.offer.expires ? m.offer.area : undefined;
   const chosen = kind ?? (m.offer && realNow <= m.offer.expires ? m.offer.kind : "rest");
   delete m.offer;
+  delete m.discovering;
   m.stops++;
-  const area = makeJourneyStop(s, p, trip, chosen);
+  const area = shared ?? makeJourneyStop(s, p, trip, chosen);
   for (const member of people) {
     (member.attrs ??= {}).journeyRest = { trip: structuredClone(trip), leader: p.id, stop: area.id, remaining: Math.max(1, trip.until - realNow) } satisfies JourneyRest;
     endTrip(s, member); s.touch(member);
-    out.to(member.id, `${chosen === "ambush" ? sighting(chosen) : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
+    out.to(member.id, `${chosen === "ambush" && !shared ? sighting(chosen) : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
   }
-  for (const e of [...rides, ...people]) out.transfers.push({ entity: e.id, to: area.id, journey: { area } });
+  for (const e of [...rides, ...people]) out.transfers.push({ entity: e.id, to: area.id, journey: { area, existing: !!shared, seed: m.seed, seen: m.seen ?? [] } });
   return out;
+}
+
+/** Late world lookups cannot interrupt a cancelled, replaced, completed or offline journey. */
+export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: StopKind | "none", realNow: number, area?: AreaDef): Out {
+  const out = new Out(), trip = ownTrip(s, p), m = trip?.journey;
+  if (!trip || !m || m.seed !== seed || m.discovering === undefined) return out;
+  const requested = m.discovering; delete m.discovering; s.touch(p);
+  if (!p.player?.online || !isAwake(p, s.now) || realNow - requested > 15_000 || realNow >= trip.until) return out;
+  if (area) {
+    const stop = area.journeyStop;
+    if (!stop || stop.closed || m.seen?.includes(area.id)) return out;
+    const here = journeyRoute(trip.area, trip.destination!, journeyFraction(trip)), there = journeyRoute(stop.origin, stop.destination, stop.fraction ?? 0.5);
+    if (here.route !== there.route || Math.abs(here.position - there.position) > 0.2) return out;
+    m.offer = { kind: stop.kind, area, expires: Math.min(trip.until, realNow + 20_000) };
+  } else {
+    if (kind === "ambush") return stopJourney(s, p, realNow, kind);
+    if (kind === "none") return out;
+    m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };
+  }
+  m.nextDetail = realNow + detailsEvery(seed);
+  return out.to(s.onlinePlayers().filter(e => tripOf(s, e) === trip).map(e => e.id), `${offerWords(m.offer)} 'journey stop' to investigate; 'journey pass' to keep going. You will pass by if you do nothing.`);
 }
 
 /** Rescale only unpaid needs. Time spent stopped cannot consume the remaining route. */
@@ -127,7 +160,13 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
     trip.progress.people = Object.fromEntries(Object.entries(trip.progress.people).filter(([id]) => group.some(e => e.id === id)).map(([id, cost]) => [id, { energy: cost.energy * (1 - fraction), hunger: cost.hunger * (1 - fraction), thirst: cost.thirst * (1 - fraction) }]));
     trip.progress.fraction = 0;
   }
-  if (trip.journey) { trip.journey.nextDetail = realNow + detailsEvery(trip.journey.seed); trip.journey.encounterAt = realNow + Math.max(0, saved.trip.journey!.encounterAt - (saved.trip.until - saved.remaining)); delete trip.journey.offer; }
+  if (trip.journey) {
+    const covered = trip.journey.covered ?? 0;
+    trip.journey.covered = covered + (1 - covered) * fraction;
+    trip.journey.nextDetail = realNow + detailsEvery(trip.journey.seed);
+    trip.journey.encounterAt = realNow + Math.max(0, saved.trip.journey!.encounterAt - (saved.trip.until - saved.remaining));
+    delete trip.journey.offer;
+  }
   for (const e of [...rides, ...group]) {
     if (e.player && e !== p && !e.attrs?.riding) { e.player.following = p.name; delete e.player.followingNpc; }
     if (e === p && saved.leader !== p.id && e.player) delete e.player.following;
@@ -152,6 +191,11 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
     if (canJourneyStop(trip) && trip.total >= 45_000 && !waterRoute(s, trip) && !m.checked && realNow >= m.encounterAt && trip.until - realNow >= 12_000) {
       m.checked = true; s.touch(p);
       const kind = prosePick(`${m.seed}:encounter`, ["none", "none", "none", "none", "shelter", "natural", "friendly", "hostile", "ambush"] as const);
+      if (s.sharedJourneyStops) {
+        m.discovering = realNow;
+        out.host.push({ type: "journey-discover", player: p.id, seed: m.seed, kind, origin: trip.area, destination: trip.destination!, fraction: journeyFraction(trip), seen: m.seen ?? [] });
+        continue;
+      }
       if (kind === "ambush") { out.merge(stopJourney(s, p, realNow, kind)); continue; }
       if (kind !== "none") {
         m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };

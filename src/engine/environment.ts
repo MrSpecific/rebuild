@@ -52,6 +52,15 @@ export function areaDistanceKm(from: AreaDef, to: AreaDef, areas: AreaDef[]): nu
     if (!Number.isFinite(km) || km <= 0) continue;
     add(a.id, x.to, km); add(x.to, a.id, km);
   }
+  // Stops have no traversable exits or map nodes. Radio still has a physical route position.
+  for (const a of [from, to].filter(a => a.journeyStop)) {
+    const stop = a.journeyStop!, origin = areas.find(x => x.id === stop.origin), destination = areas.find(x => x.id === stop.destination);
+    if (!origin || !destination || origin.journeyStop || destination.journeyStop) continue;
+    const route = areaDistanceKm(origin, destination, areas);
+    if (route === undefined) continue;
+    const fraction = Math.max(0, Math.min(1, stop.fraction ?? 0.5));
+    for (const [id, km] of [[origin.id, route * fraction], [destination.id, route * (1 - fraction)]] as const) { add(a.id, id, km); add(id, a.id, km); }
+  }
   const distances = new Map([[from.id, 0]]), visited = new Set<string>();
   while (true) {
     const next = [...distances].filter(([id]) => !visited.has(id)).sort((a, b) => a[1] - b[1])[0];

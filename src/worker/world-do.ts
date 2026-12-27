@@ -5,12 +5,14 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { HOUR } from "../engine/config";
+import { JOURNEY_MEMORY_MS, journeyRoute } from "../engine/journeys";
+import { prosePick } from "../engine/surfaces";
 import { FACTION_POSTS, TERRITORY, hostileFactions, type Position, type IntelReport } from "../engine/territory";
 import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../engine/territory-orders";
 import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
 import type { Deployment } from "../engine/territory-groups";
 import { RADIO_SCAN_WINDOW_MS, scanSignals, type RadioActivity } from "../engine/radio-signals";
-import type { RadioBand, WeatherReport } from "../engine/types";
+import type { RadioBand, WeatherReport, AreaDef } from "../engine/types";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
 import { backing } from "../engine/power";
@@ -109,6 +111,9 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS flags (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS radio_receivers (area TEXT PRIMARY KEY, channels TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS radio_traffic (id TEXT PRIMARY KEY, transmission TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS journey_stops (area TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS journey_routes (area TEXT PRIMARY KEY, route TEXT NOT NULL, position REAL NOT NULL, expires INTEGER, reserved INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS journey_route_lookup ON journey_routes(route, position);
       CREATE TABLE IF NOT EXISTS parties (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, asker TEXT, at INTEGER, state TEXT, PRIMARY KEY (a, b));
       CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
@@ -366,7 +371,7 @@ export class WorldDO extends DurableObject<Env> {
       "SELECT l.area AS area, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", name,
     ).toArray()[0];
     if (!row) return undefined;
-    return { name, display: row.display, area: getArea(row.area) || row.area.startsWith("journey:") ? row.area : ZONES[0]!.hub };
+    return { name, display: row.display, area: getArea(row.area) || this.journeyArea(row.area) ? row.area : ZONES[0]!.hub };
   }
 
   /** Where a player is now. `heading` is where they're navigating to (null: nowhere), when the area knows. */
@@ -507,6 +512,7 @@ export class WorldDO extends DurableObject<Env> {
     if (!l) return { ok: false, error: `There's no survivor called ${name}.`, stranger: true };
     if (!this.knownBy(account).has(id)) return { ok: false, error: `You and ${l.display} aren't friends. ${t("cmd", `friend ${l.display}`)} to ask.`, stranger: true };
     const area = l.area ? getArea(l.area) : undefined;
+    if (l.online && this.journeyArea(l.area)) return { ok: false, error: `${l.display} is at a temporary journey stop. Wait until they rejoin the route or reach a permanent location.` };
     if (!l.online || !area) return { ok: false, error: `${l.display} isn't online.` };
     return { ok: true, name: l.display, area: area.id, place: area.name };
   }
@@ -675,32 +681,91 @@ export class WorldDO extends DurableObject<Env> {
     return `You tell ${row.display}, "${text}"`;
   }
 
+  /** Private route index: player-facing maps still use only the permanent catalog. */
+  registerJourneyStop(area: AreaDef, occupied?: boolean): number | undefined {
+    if (!area.id.startsWith("journey:") || !area.journeyStop) throw new Error("Not a journey stop");
+    if (area.journeyStop.closed) {
+      this.sql.exec("DELETE FROM journey_stops WHERE area = ?", area.id);
+      this.sql.exec("DELETE FROM journey_routes WHERE area = ?", area.id);
+      this.sql.exec("DELETE FROM radio_receivers WHERE area = ?", area.id);
+      return;
+    }
+    const old = this.sql.exec<{ expires: number | null; reserved: number }>("SELECT expires, reserved FROM journey_routes WHERE area = ?", area.id).toArray()[0];
+    const expires = occupied === true ? null : occupied === false ? old?.expires ?? Date.now() + JOURNEY_MEMORY_MS : old ? old.expires : Date.now() + JOURNEY_MEMORY_MS;
+    const { origin, destination, fraction } = area.journeyStop, point = journeyRoute(origin, destination, fraction ?? 0.5);
+    this.sql.exec("INSERT INTO journey_stops VALUES (?, ?) ON CONFLICT(area) DO UPDATE SET data = excluded.data", area.id, JSON.stringify(area));
+    this.sql.exec("INSERT INTO journey_routes VALUES (?, ?, ?, ?, 0) ON CONFLICT(area) DO UPDATE SET route = excluded.route, position = excluded.position, expires = excluded.expires", area.id, point.route, point.position, expires);
+    return expires === null ? undefined : Math.max(expires, old?.reserved ?? 0);
+  }
+  findJourneyStop(origin: string, destination: string, fraction: number, seed: string, seen: string[] = []): AreaDef | undefined {
+    // Stable per journey: repeated stop commands cannot reroll the discovery chance.
+    if (!prosePick(`${seed}:shared`, [true, true, true, false])) return;
+    const point = journeyRoute(origin, destination, fraction);
+    const rows = this.sql.exec<{ area: string }>("SELECT area FROM journey_routes WHERE route = ? AND ABS(position - ?) <= 0.2 AND (expires IS NULL OR expires > ?) ORDER BY ABS(position - ?), area LIMIT 12", point.route, point.position, Date.now(), point.position).toArray();
+    return rows.filter(row => !seen.includes(row.area)).map(row => this.journeyArea(row.area)).find(area => area && !area.journeyStop?.closed);
+  }
+  /** A short lease keeps an empty scene alive between selecting it and completing the transfer. */
+  claimJourneyStop(id: string): AreaDef | undefined {
+    const row = this.sql.exec<{ expires: number | null }>("SELECT expires FROM journey_routes WHERE area = ?", id).toArray()[0];
+    if (!row || row.expires !== null && row.expires <= Date.now()) return;
+    const area = this.journeyArea(id); if (!area || area.journeyStop?.closed) return;
+    this.sql.exec("UPDATE journey_routes SET reserved = MAX(reserved, ?) WHERE area = ?", Date.now() + 120_000, id);
+    return area;
+  }
+  resolveJourneyStop(proposed: AreaDef, seed: string, seen: string[] = []): AreaDef {
+    const stop = proposed.journeyStop;
+    if (!stop || !proposed.id.startsWith("journey:")) throw new Error("Not a journey stop");
+    const prior = this.claimJourneyStop(proposed.id); if (prior) return prior;
+    // Authored sightings keep their promised feature. A spontaneous rest can discover any existing scene.
+    const shared = stop.kind === "rest" ? this.findJourneyStop(stop.origin, stop.destination, stop.fraction ?? 0.5, seed, seen) : undefined;
+    if (shared) return this.claimJourneyStop(shared.id)!;
+    this.registerJourneyStop(proposed, false);
+    return this.claimJourneyStop(proposed.id)!;
+  }
+  retireJourneyStop(id: string): { retired: boolean; at?: number } {
+    const row = this.sql.exec<{ expires: number | null; reserved: number }>("SELECT expires, reserved FROM journey_routes WHERE area = ?", id).toArray()[0];
+    if (row?.expires === null) return { retired: false };
+    const at = Math.max(row?.expires ?? 0, row?.reserved ?? 0);
+    if (at > Date.now()) return { retired: false, at };
+    this.sql.exec("DELETE FROM journey_stops WHERE area = ?", id);
+    this.sql.exec("DELETE FROM journey_routes WHERE area = ?", id);
+    this.sql.exec("DELETE FROM radio_receivers WHERE area = ?", id);
+    return { retired: true };
+  }
+  journeyArea(id: string): AreaDef | undefined {
+    if (!id.startsWith("journey:")) return;
+    const row = this.sql.exec<{ data: string }>("SELECT data FROM journey_stops WHERE area = ?", id).toArray()[0];
+    return row && JSON.parse(row.data) as AreaDef;
+  }
+  private signalAreas(): AreaDef[] {
+    return [...allAreas(), ...this.sql.exec<{ data: string }>("SELECT data FROM journey_stops").toArray().map(r => JSON.parse(r.data) as AreaDef)];
+  }
   registerRadioReceivers(area: string, channels: { band: RadioBand; channel: number }[]): void {
-    if (!getArea(area)) return;
+    if (!getArea(area) && !this.journeyArea(area)) return;
     if (!channels.length) { this.sql.exec("DELETE FROM radio_receivers WHERE area = ?", area); return; }
     this.sql.exec("INSERT INTO radio_receivers VALUES (?, ?, ?) ON CONFLICT(area) DO UPDATE SET channels = excluded.channels, at = excluded.at", area, JSON.stringify(channels), Date.now());
     this.sql.exec("DELETE FROM radio_receivers WHERE at < ?", Date.now() - 24 * 60 * 60_000);
   }
 
   scanRadio(area: string, band: RadioBand, channels: number, weather?: WeatherReport, sender?: string) {
-    const destination = getArea(area), now = Date.now();
+    const destination = getArea(area) ?? this.journeyArea(area), now = Date.now();
     if (!destination) return [];
     const activity: RadioActivity[] = this.sql.exec<{ transmission: string; at: number }>("SELECT transmission, at FROM radio_traffic WHERE at >= ? ORDER BY at DESC LIMIT 256", now - RADIO_SCAN_WINDOW_MS).toArray().map(r => ({ tx: JSON.parse(r.transmission), at: r.at }));
-    return scanSignals(activity, destination, band, channels, weather, now, allAreas(), sender);
+    return scanSignals(activity, destination, band, channels, weather, now, this.signalAreas(), sender);
   }
 
   /** Occupied areas and registered NPC receivers; every destination applies its own losses. */
   async relayRadio(tx: RadioTransmission): Promise<void> {
-    const origin = getArea(tx.origin);
+    const origin = getArea(tx.origin) ?? this.journeyArea(tx.origin);
     if (!origin || !Number.isFinite(tx.rangeKm) || tx.rangeKm <= 0) return;
     this.sql.exec("INSERT INTO radio_traffic VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET transmission = excluded.transmission, at = excluded.at", `${tx.sender}:${tx.band}:${tx.channel}`, JSON.stringify(tx), Date.now());
     this.sql.exec("DELETE FROM radio_traffic WHERE at < ? OR id NOT IN (SELECT id FROM radio_traffic ORDER BY at DESC LIMIT 256)", Date.now() - RADIO_SCAN_WINDOW_MS);
-    const areas = allAreas();
+    const areas = this.signalAreas();
     const npcAreas = this.sql.exec<{ area: string; channels: string }>("SELECT area, channels FROM radio_receivers WHERE at >= ?", Date.now() - 24 * 60 * 60_000).toArray()
       .filter(r => (JSON.parse(r.channels) as { band: RadioBand; channel: number }[]).some(c => c.band === tx.band && c.channel === tx.channel)).map(r => r.area);
     const destinations = [...new Set([...npcAreas, ...this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1 AND area != ?", tx.origin).toArray().map(r => r.area)])].filter(area => area !== tx.origin).map(area => ({ area }))
       .filter(row => {
-        const target = getArea(row.area);
+        const target = getArea(row.area) ?? this.journeyArea(row.area);
         const km = target && areaDistanceKm(origin, target, areas);
         return km !== undefined && km <= tx.rangeKm * 1.5;
       });

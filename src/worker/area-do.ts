@@ -28,7 +28,7 @@ import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
 import { isLongTrip, ownTrip, tripOf, onJourney } from "../engine/trips";
-import { restOf } from "../engine/journeys";
+import { restOf, discoveredJourney } from "../engine/journeys";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
@@ -117,6 +117,7 @@ export class AreaDO extends DurableObject<Env> {
     if (!stored) this.sql.exec("INSERT INTO meta VALUES ('area', ?)", def.id);
     if (def.journeyStop && !savedStop) this.sql.exec("INSERT INTO meta VALUES ('journeyDef', ?)", JSON.stringify(def));
     const s = new AreaState(def, cfg);
+    s.sharedJourneyStops = true;
     s.partyBook = undefined; // parties live in the World object
     s.zones = ZONES;
     s.neighbourNames = neighbourNames(def);
@@ -369,7 +370,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const p = s.get(playerId);
     if (!p) return;
-    const view = mapView(this.worldNow(), p, s.area.journeyStop?.origin ?? s.area.id, region);
+    const view = mapView(this.worldNow(), p, restOf(p)?.trip.area ?? s.area.journeyStop?.origin ?? s.area.id, region);
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
       this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
@@ -404,12 +405,29 @@ export class AreaDO extends DurableObject<Env> {
 
     // Moves to other areas.
     let transferFailed = false;
+    const stops = new Map<string, AreaDef>();
     for (const t of out.transfers) {
       const e = s.get(t.entity);
       if (!e) continue;
       const bundle = s.extract(t.entity);
       const name = e.player ? e.id.slice(2) : undefined;
       try {
+        if (t.journey?.area) {
+          const proposed = t.to;
+          let resolved = stops.get(proposed);
+          if (!resolved) {
+            resolved = t.journey.existing ? await worldStub(this.env).claimJourneyStop(proposed)
+              : await worldStub(this.env).resolveJourneyStop(t.journey.area, t.journey.seed ?? proposed, t.journey.seen);
+            if (!resolved) throw new Error("That roadside stop is no longer available");
+            stops.set(proposed, resolved);
+          }
+          t.to = resolved.id; t.journey.area = resolved;
+          const resting = restOf(bundle[0]!);
+          if (resting) {
+            resting.stop = resolved.id;
+            if (resting.trip.journey) resting.trip.journey.seen = [...new Set([...(resting.trip.journey.seen ?? []), resolved.id])].slice(-12);
+          }
+        }
         await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey);
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
@@ -421,7 +439,7 @@ export class AreaDO extends DurableObject<Env> {
           delete restored.attrs!.journeyRest; s.touch(restored);
         }
         transferFailed = true;
-        for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: "Something blocks your way. Try again in a moment." });
+        for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: t.journey?.area ? "That stopping place is unavailable. Your journey continues." : "Something blocks your way. Try again in a moment." });
         continue;
       }
       if (name) {
@@ -433,14 +451,9 @@ export class AreaDO extends DurableObject<Env> {
       }
       touched.delete(t.entity);
     }
-    if (out.transfers.length) this.save();
-
-    // Keep stops with offline occupants. Once everyone has left, retire the scene and its loot.
-    if (s.area.journeyStop && out.transfers.length && !s.here().some(e => e.player)) {
-      s.area.journeyStop.closed = true;
-      for (const e of [...s.entities.values()]) s.remove(e.id);
-      this.sql.exec("UPDATE meta SET value = ? WHERE key = 'journeyDef'", JSON.stringify(s.area));
+    if (out.transfers.length) {
       this.save();
+      for (const transfer of out.transfers) this.watchTrip(transfer.entity);
     }
 
     for (const r of out.host) await this.hostRequest(r, socks);
@@ -460,6 +473,16 @@ export class AreaDO extends DurableObject<Env> {
       for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text });
     };
     switch (r.type) {
+      case "journey-discover": {
+        let shared: AreaDef | undefined;
+        try {
+          const found = await world.findJourneyStop(r.origin, r.destination, r.fraction, r.seed, r.seen);
+          if (found) shared = await areaStub(this.env, found.id).journeyScene(found.id);
+        } catch (error) { console.warn("shared journey discovery unavailable", error); }
+        const p = s.get(r.player);
+        if (p) await this.process(discoveredJourney(s, p, r.seed, r.kind, Date.now(), shared), p.id);
+        break;
+      }
       case "presence":
         await world.recordPresence(r.position);
         break;
@@ -729,6 +752,7 @@ export class AreaDO extends DurableObject<Env> {
   private async schedule(): Promise<void> {
     const s = this.state!;
     if (s.area.journeyStop?.closed) { await this.ctx.storage.deleteAlarm(); return; }
+    const emptyUntil = s.area.journeyStop ? await worldStub(this.env).registerJourneyStop(s.area, s.here().some(e => !!e.player)) : undefined;
     prepareRadioOperators(s);
     const receivers = npcRadioReceivers(s), key = JSON.stringify(receivers);
     if (key !== this.radioRegistryKey || Date.now() - this.radioRegistryAt > 60_000) {
@@ -750,6 +774,7 @@ export class AreaDO extends DurableObject<Env> {
     if (chase !== undefined) every = Math.min(every ?? Infinity, Math.max(250, chase));
     const trips = s.here().flatMap(p => { const trip = ownTrip(s, p); return trip ? [trip] : []; });
     if (trips.length) every = Math.min(every ?? Infinity, s.config.time.tickMs, Math.max(1, Math.min(...trips.map(t => t.until)) - Date.now()));
+    if (emptyUntil !== undefined) every = Math.min(every ?? Infinity, Math.max(1000, emptyUntil - Date.now()));
     const current = await this.ctx.storage.getAlarm();
     if (every && (!current || current > Date.now() + every)) await this.ctx.storage.setAlarm(Date.now() + every);
     if (!every && current) await this.ctx.storage.deleteAlarm();
@@ -990,6 +1015,17 @@ export class AreaDO extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     const s = await this.load();
+    if (s.area.journeyStop?.closed) { await this.ctx.storage.deleteAlarm(); return; }
+    if (s.area.journeyStop && !s.here().some(e => e.player)) {
+      await worldStub(this.env).registerJourneyStop(s.area, false);
+      const retired = await worldStub(this.env).retireJourneyStop(s.area.id);
+      if (retired.retired && !s.here().some(e => e.player)) {
+        s.area.journeyStop.closed = true;
+        for (const e of [...s.entities.values()]) s.remove(e.id);
+        this.sql.exec("UPDATE meta SET value = ? WHERE key = 'journeyDef'", JSON.stringify(s.area));
+        this.save(); await this.ctx.storage.deleteAlarm(); return;
+      }
+    }
     await this.refresh();
     const now = gameNow(s.config);
     // Players who left for here but never connected (closed the tab mid-move).
@@ -1013,10 +1049,17 @@ export class AreaDO extends DurableObject<Env> {
 
   // ---------- RPC from other areas and the world ----------
 
+  /** Existing state only: discovery never respawns NPCs or refills searched supplies. */
+  async journeyScene(areaId: string): Promise<AreaDef | undefined> {
+    const s = await this.load(areaId);
+    return s.area.journeyStop && !s.area.journeyStop.closed ? s.area : undefined;
+  }
+
   /** A player or NPC arrives from another area. */
   async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"]): Promise<void> {
     const s = await this.load(areaId, journey?.area);
     if (s.area.journeyStop?.closed) throw new Error("This journey stop has been left behind.");
+    if (s.area.journeyStop) await worldStub(this.env).registerJourneyStop(s.area, bundle.some(e => !!e.player) || s.here().some(e => !!e.player));
     const directory = nameDirectory(this.characterNames);
     for (const entity of bundle) updateEntityNames(entity, this.characterNames, directory);
     const root = s.receive(bundle);
@@ -1027,6 +1070,7 @@ export class AreaDO extends DurableObject<Env> {
     }
     if (journey?.resume) {
       delete root.attrs?.journeyRest;
+      delete root.attrs?.trip;
       if (root.id === journey.leader) (root.attrs ??= {}).trip = journey.resume;
       s.touch(root);
       await this.process(new Out()); this.watchTrip(root.id);
@@ -1048,8 +1092,8 @@ export class AreaDO extends DurableObject<Env> {
     const s = await this.load(areaId), p = s.get(`p:${account}`);
     if (!p?.player || p.loc.area !== s.area.id) return { ok: false, error: "They have moved. Refresh their overview." };
     const now = gameNow(s.config), view = friendOverview(s, p, now);
-    const origin = probe && getArea(probe.origin);
-    if (probe && origin) view.radio = friendRadioReception(s, p, probe, origin, areaDistanceKm(origin, s.area, allAreas()) ?? Infinity, now);
+    const origin = probe && (getArea(probe.origin) ?? await worldStub(this.env).journeyArea(probe.origin));
+    if (probe && origin) view.radio = friendRadioReception(s, p, probe, origin, areaDistanceKm(origin, s.area, [...allAreas(), origin, s.area]) ?? Infinity, now);
     return { ok: true, view };
   }
 
@@ -1218,10 +1262,10 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   async hearRadio(areaId: string, transmission: RadioTransmission, allowNpcReply = true): Promise<void> {
-    const origin = getArea(transmission.origin);
+    const origin = getArea(transmission.origin) ?? await worldStub(this.env).journeyArea(transmission.origin);
     if (!origin) return;
     const s = await this.load(areaId);
-    const km = areaDistanceKm(origin, s.area, allAreas());
+    const km = areaDistanceKm(origin, s.area, [...allAreas(), origin, s.area]);
     if (km === undefined) return;
     s.now = gameNow(s.config);
     await this.refresh();

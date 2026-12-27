@@ -22,4 +22,6 @@ Stops support the ordinary inventory, search, rest, cooking, conversation and co
 
 The stop and its occupants persist through disconnects and object restarts. Offline occupants prevent cleanup. Once the last player leaves, its entities and loot are retired and alarms stop; a small closed definition prevents a stale transfer from recreating the same scene. Stops never enter the permanent world catalog, visited-location list, territory overlays or map. They are currently private to the travelling group, rather than pooled for strangers to rediscover.
 
+Occupied stops have a separate location registry for login and radio routing. Coordinates interpolate along the journey; areas without coordinates use route-distance estimates. Radio reception and scanning still use real transmissions and ordinary range losses. This registry does not expose a map destination, and it is removed when the stop closes.
+
 Implementation: `journeys.ts` owns narration, scene generation and stop/resume state; `trips.ts` owns clocks and progressive needs. Internal transfer metadata lets AreaDO load temporary definitions and restore a route without running an ordinary arrival at the departure area. Failed transfers restore the traveller instead of losing the saved route.

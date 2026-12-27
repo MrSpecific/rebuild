@@ -12,6 +12,8 @@ import { prosePick } from "../src/engine/surfaces";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import type { Outcome, Transfer } from "../src/engine/types";
+import { npcTurn } from "../src/engine/combat";
+import { areaDistanceKm } from "../src/engine/environment";
 setWorldLookup(getArea);
 const NOW = 1000 * HOUR;
 const words = (o: Outcome) => plain(o.messages.map(m => m.text).join("\n"));
@@ -37,6 +39,27 @@ function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[num
 }
 
 describe("journey scenes", () => {
+  it("keeps departure enemies out of the journey but allows combat at a stop", () => {
+    const h = setup(), hp = h.p.stats!.hp, enemy = h.s.spawn("raider", { area: h.s.area.id }, NOW);
+    enemy.attrs!.target = h.p.id;
+    npcTurn(h.s, enemy, NOW, NOW); expect(h.p.stats!.hp).toBe(hp);
+    const out = stopJourney(h.s, h.p, NOW + 30_000, "ambush");
+    const { target, p } = enter(h.s, out.transfers[0]!);
+    const raider = target.here().find(e => e.npc)!; raider.attrs!.target = p.id;
+    npcTurn(target, raider, NOW, NOW + 31_000);
+    expect(p.stats!.hp).toBeLessThan(hp);
+  });
+
+  it("locates uncharted stops for radio without giving them traversable map exits", () => {
+    const h = setup(), trip = ownTrip(h.s, h.p)!;
+    trip.progress!.fraction = 0.25;
+    const stop = makeJourneyStop(h.s, h.p, trip, "rest");
+    const destination = { ...h.s.area, id: trip.destination!, exits: [] };
+    expect(stop.exits).toEqual([]);
+    expect(areaDistanceKm(h.s.area, stop, [h.s.area, destination, stop])).toBeCloseTo(1);
+    expect(areaDistanceKm(stop, destination, [h.s.area, destination, stop])).toBeCloseTo(3);
+  });
+
   it("keeps departure chatter from travellers without silencing people who stayed", () => {
     const h = setup(), other = newPlayer(h.s, "Bo", NOW); login(h.s, other.id, NOW, NOW);
     const npc = h.s.spawn("survivor", { area: h.s.area.id }, NOW);
@@ -47,6 +70,7 @@ describe("journey scenes", () => {
     expect(words(h.run("look"))).toContain("On the way");
     expect(words(h.run("look"))).not.toContain(npc.name);
     expect(words(h.run("search"))).toContain("Use 'stop'"); expect(ownTrip(h.s, h.p)).toBeDefined();
+    h.run("continue journey"); expect(ownTrip(h.s, h.p)).toBeDefined();
   });
 
   it("paces route details, uses real weather, and does not burst after missed ticks", () => {
@@ -77,6 +101,7 @@ describe("journey scenes", () => {
     const back = h.s.receive(target.extract(p.id))!; back.attrs!.trip = t.journey!.resume; delete back.attrs!.journeyRest;
     advanceTrips(h.s, NOW + 120_000);
     expect(back.needs!.energy).toBeCloseTo(afterFood.energy! - 12);
+    expect(makeJourneyStop(h.s, back, ownTrip(h.s, back)!, "rest").journeyStop!.fraction).toBeCloseTo(0.7);
     const end = endOfTrip(h.s, back.id, { now: NOW, realNow: NOW + 150_000 });
     expect(end.transfers[0]?.to).toBe("pump_yard");
     expect(back.needs!.energy).toBeCloseTo(afterFood.energy! - 24);

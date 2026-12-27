@@ -49,6 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "flee", does: "run from a fight (it can fail)" },
       { usage: "regions", does: "the world's regions and who's playing in each" },
       { usage: "travel <region>", does: "fast travel to another region (not often)" },
+      { usage: "journey / journey stop / journey pass / journey resume", does: "check your journey, pause to investigate a sighting, pass it by, or resume from a temporary stop" },
       { usage: "bookmark / mark [here as <name>]", does: "remember where you are ('bookmark here as home'), or a place on your map ('bookmark camp at <place>', or 'Mark it' on the map)" },
       { usage: "bookmarks / marks", does: "your bookmarks, and how far each one is" },
       { usage: "route / directions / way / path <place>", does: "the way to a bookmark, or anywhere you've been: steps, hours, fares" },

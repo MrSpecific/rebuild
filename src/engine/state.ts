@@ -76,6 +76,8 @@ export class AreaState {
    * to undefined and parties live in the World object (party commands become host requests).
    */
   partyBook?: PartyBook = { parties: {} };
+  /** The host can discover persistent encounters shared with other journeys. */
+  sharedJourneyStops = false;
 
   /** Graffiti and carvings players have left here (see writing.ts). */
   writings: Writing[] = [];

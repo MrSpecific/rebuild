@@ -150,7 +150,7 @@ export interface Coordinates {
 
 export interface AreaDef {
   /** An isolated journey stop, never registered as a permanent map location. */
-  journeyStop?: { origin: string; destination: string; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean };
+  journeyStop?: { origin: string; destination: string; fraction?: number; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean };
   id: AreaId;
   name: string;
   desc: string;
@@ -835,7 +835,7 @@ export interface Message {
 /** A player that must be moved to another area by the host. */
 export interface Transfer {
   /** Internal journey transfers can create a private stop or restore a paused route. */
-  journey?: { area?: AreaDef; resume?: import("./trips").Trip; leader?: string };
+  journey?: { area?: AreaDef; existing?: boolean; seed?: string; seen?: string[]; resume?: import("./trips").Trip; leader?: string };
   entity: EntityId;
   to: AreaId;
   dir?: Direction;
@@ -852,6 +852,7 @@ export interface Transfer {
  * that world-scale plots listen to.
  */
 export type HostRequest =
+  | { type: "journey-discover"; player: EntityId; seed: string; kind: NonNullable<AreaDef["journeyStop"]>["kind"] | "none"; origin: string; destination: string; fraction: number; seen: string[] }
   | { type: "presence"; position: import("./territory").Position }
   | { type: "faction-intel"; faction: string; report: import("./territory").IntelReport }
   | { type: "strategy"; player: EntityId; faction: string; target: string; mode: "scout" | "patrol" | "reinforce" | "raid" }

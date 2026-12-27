@@ -21,7 +21,7 @@ export type TripGoal =
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
 export interface TravelNeeds { energy: number; hunger: number; thirst: number }
 export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel;
-  journey?: { seed: string; stops: number; nextDetail: number; encounterAt: number; checked: boolean; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number } };
+  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; area?: import("./types").AreaDef } };
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
@@ -112,5 +112,5 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 }
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
-const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume)\b|\?)/i;
+const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume|continue)\b|\?)/i;
 export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line);
