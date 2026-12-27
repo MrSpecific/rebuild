@@ -72,7 +72,7 @@ import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
-import { endTrip, ownTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, type Trip, type LongTravel } from "./trips";
+import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines } from "./scenes";
 import { traceNotes } from "./traces";
@@ -561,7 +561,12 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
 }
 
 const move: Handler = (s, me, args, ctx, verb) => {
-  if (needsUrination(me, ctx.now)) return say(URINATION_REMINDER, me);
+  const already = ownTrip(s, me);
+  if (already?.goal.kind === "way" && already.until > ctx.realNow && (DIRS[args] ?? args) === already.goal.dir && verb === already.goal.verb) {
+    startTrip(s, me, already.goal, already.total, ctx.realNow);
+    return new Out();
+  }
+  if (!travelPaid(me, ctx) && needsUrination(me, ctx.now)) return say(URINATION_REMINDER, me);
   const tactical = TACTICS.intercept(verb, s, me, args, ctx);
   if (tactical) return tactical;
   const { now } = ctx;
@@ -604,19 +609,26 @@ const move: Handler = (s, me, args, ctx, verb) => {
     return say(`The fare is ${fareDue.qty} ${TEMPLATES[fareDue.template]?.name ?? fareDue.template}, and you don't have it.`, me);
   }
   const recovering = !!exit.overland && recoveryCompleted(s, me, wayEnergy(s, me, exit), ctx);
-  const proposed = exit.overland ? longWay(s, me, exit) : undefined;
+  const proposed = exit.overland && !travelPaid(me, ctx) ? longWay(s, me, exit) : undefined;
   const long = proposed && Object.entries(proposed.recoveries).some(([id, r]) => (!ctx.completedTrip || id === me.id) && !recoveryCompleted(s, s.get(id)!, r.cost, ctx)) ? proposed : undefined;
   if ((long || recovering || exit.overland && ctx.completedTrip?.longTravel) && inFight(s, me, now)) return say("You can't take recovery stops in the middle of a fight. Get clear before setting off on that long road.", me);
-  const tired = going.ride && going.ride.attrs?.ride !== "canoe" && going.ride.attrs?.ride !== "rowboat" ? undefined : travelBlock(s, me, !!exit.overland);
+  const tired = travelPaid(me, ctx) || going.ride && going.ride.attrs?.ride !== "canoe" && going.ride.attrs?.ride !== "rowboat" ? undefined : travelBlock(s, me, !!exit.overland);
   if (tired) return say(tired, me);
   const extra = quietly ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
-  if (extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
+  if (!travelPaid(me, ctx) && extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
   // Anyone who'd be turned back finds out now, not at the end of a walk.
   const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
   const ms = (ctx.trips === "start" || long) && !turnedBack && (!inFight(s, me, now) || travelLoad(s, me) > 1) ? wayMs(s, me, exit, quietly ? "sneak" : verb) + (long?.extraMs ?? 0) : 0;
   if (ms) {
-    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow, { destination: exit.to, ...(long ? { longTravel: long } : {}) });
+    const people = [...new Set([me, ...followersOf(s, me), ...(going.ride ? ridersOf(s, going.ride) : [])])]
+      .filter(p => p.player?.online && isAwake(p, now) && !p.conditions?.bound);
+    const progress: NonNullable<Trip["progress"]> = { long: !!exit.overland, fraction: 0, people: Object.fromEntries(people.map(p => {
+      const h = exit.kind === "boat" && !carrying(s, p, exit) ? exit.overland?.hours ?? 0 : roadHours(s, p, exit);
+      return [p.id, { energy: long?.recoveries[p.id] ? (p.needs?.energy ?? 100) - long.arrivalEnergy : wayEnergy(s, p, exit) + (p === me ? extra : 0),
+        hunger: s.config.overland.hungerPerHour * h, thirst: s.config.overland.thirstPerHour * h }];
+    })) };
+    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow, { destination: exit.to, progress, ...(long ? { longTravel: long } : {}) });
     if (fresh && long) return say(`${wayLine(exit)} ${longTravelNotice(long, ms)}`, me);
     return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
   }
@@ -639,7 +651,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     out.room(`${me.name} and ${helpers.map((h) => h.name).join(" and ")} heave the way ${dir} open.`);
   }
   cancelCompression(s, me, out, now);
-  if (extra) spendEnergy(s, me, extra, out);
+  if (extra && !travelPaid(me, ctx)) spendEnergy(s, me, extra, out);
   if (quietly && sneaking(me)) {
     // Whoever has noticed already sees them go; whoever is where they're going looks when they get there (arrive).
   } else if (quietly) {
@@ -652,7 +664,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   if (!going.ride) leaveBehind(s, me, now, out);
   // Followers use their own visibility, not the leader's stealth result.
-  const followers = followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online));
+  const followers = followersOf(s, me).filter((p) => isAwake(p, now) && !p.conditions?.bound && (p.kind !== "player" || p.player?.online || travelPaid(p, ctx)));
   const { rides, behind } = convoy(s, me, going.ride, exit, followers, out);
   const party = [...new Set([me, ...followers, ...rides.flatMap((r) => ridersOf(s, r))])].filter((p) => !behind.has(p.id) && (p.kind === "player" || !p.attrs?.riding));
   // What they're riding goes first, so it's there to be sitting in when they arrive.
@@ -669,7 +681,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
       continue;
     }
     const recovered = recoveryCompleted(s, p, wayEnergy(s, p, exit), ctx);
-    if (p !== me && (travelBlock(s, p, recovered) || blockedBy(p, "move", now) || exit.overland && !recovered && (p.needs?.energy ?? 100) < wayEnergy(s, p, exit) + s.config.energy.minToMove)) {
+    if (p !== me && (blockedBy(p, "move", now) || !travelPaid(p, ctx) && (travelBlock(s, p, recovered) || exit.overland && !recovered && (p.needs?.energy ?? 100) < wayEnergy(s, p, exit) + s.config.energy.minToMove))) {
       out.to(p.id, `You can't keep up with ${me.name} right now.`);
       continue;
     }
@@ -680,14 +692,14 @@ const move: Handler = (s, me, args, ctx, verb) => {
     if (p !== me) {
       cancelCompression(s, p, out, now);
       // Somebody sneaking along behind goes on sneaking, if they can keep it up.
-      if (sneaking(p) && verb !== "rush" && (p.needs?.energy ?? 100) >= s.config.stealth.sneakEnergy + s.config.energy.minToMove) spendEnergy(s, p, s.config.stealth.sneakEnergy, out);
+      if (sneaking(p) && verb !== "rush" && (p.needs?.energy ?? 100) >= s.config.stealth.sneakEnergy + s.config.energy.minToMove) { if (!travelPaid(p, ctx)) spendEnergy(s, p, s.config.stealth.sneakEnergy, out); }
       else reveal(s, p);
       leaveBehind(s, p, now, out);
     }
     // A long road starts with setting out, and then how long it took. (With a fare, paying comes first.)
     const setsOut = startsRoad(exit) && p === me;
     if (setsOut && ctx.trips !== "end") out.to(me.id, wayLine(exit));
-    spendEnergy(s, p, stepEnergy(s, p, exit), out);
+    if (!travelPaid(p, ctx)) spendEnergy(s, p, stepEnergy(s, p, exit), out);
     if (flooded(s, exit)) {
       out.to(p.id, `There's no other way back, so you go through it: chest-deep, holding on to anything that's holding on. ${capitalize(exit.water!.name)} lets go of you on the far side.`);
       if (p.statuses?.warm) delete p.statuses.warm;
@@ -698,11 +710,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
       const afloat = exit.kind === "boat";
       const h = afloat ? exit.overland.hours : roadHours(s, p, exit);
       const tired = Math.round(o.energyPerHour * h / (afloat ? 3 : 1));
-      p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
-      p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
+      if (!travelPaid(p, ctx)) {
+        p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
+        p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
+      }
       const how = afloat ? `The trip takes about ${hoursText(h)}.` : `You ${ridesTo(s, p, exit) ? "ride" : "walk"} for about ${hoursText(h)}.`;
       out.to(p.id, mk("sys", `${how} (Energy -${tired}, and you're hungrier and thirstier.)`));
-      spendEnergy(s, p, tired, out);
+      if (!travelPaid(p, ctx)) spendEnergy(s, p, tired, out);
     }
     arriveTired(s, p, wayEnergy(s, p, exit), ctx, out);
     if (farePay && !("error" in farePay) && p === me) {
@@ -733,12 +747,14 @@ function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out, q
   if (exit.overland && p.needs) {
     const o = s.config.overland, h = roadHours(s, p, exit);
     const cost = o.energyPerHour * exit.overland.hours * pace(s, rideOf(s, p)!).effort;
-    p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
-    p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
+    if (!travelPaid(p, ctx)) {
+      p.needs.hunger = Math.min(100, p.needs.hunger + o.hungerPerHour * h);
+      p.needs.thirst = Math.min(100, p.needs.thirst + o.thirstPerHour * h);
+    }
     out.to(p.id, mk("sys", `It takes about ${hoursText(h)}.${Math.round(cost) ? ` (Energy -${Math.round(cost)}.)` : ""}`));
     tired += cost;
   }
-  spendEnergy(s, p, tired, out);
+  if (!travelPaid(p, ctx)) spendEnergy(s, p, tired, out);
   if (ctx) arriveTired(s, p, tired, ctx, out);
   if (exit.hidden) learnWayBack(s, p, exit);
   out.transfers.push({ entity: p.id, to: exit.to, dir: exit.dir });
@@ -778,11 +794,19 @@ function recoveryCompleted(s: AreaState, p: Entity, cost: number, ctx: Ctx): boo
   return !!saved && trip!.area === s.area.id && trip!.until <= ctx.realNow && cost <= saved.cost + 0.01;
 }
 
+/** New trips pay their saved budget along the road; legacy saves still pay on arrival. */
+function travelPaid(p: Entity, ctx?: Ctx): boolean {
+  return !!ctx?.completedTrip?.progress?.people[p.id] && ctx.completedTrip.progress.fraction >= 1;
+}
+
 function arriveTired(s: AreaState, p: Entity, cost: number, ctx: Ctx, out: Out): void {
   if (!p.needs || !recoveryCompleted(s, p, cost, ctx)) return;
-  p.needs.energy = ctx.completedTrip!.longTravel!.arrivalEnergy;
+  if (!travelPaid(p, ctx)) p.needs.energy = ctx.completedTrip!.longTravel!.arrivalEnergy;
   s.touch(p);
-  out.to(p.id, `The recovery stops get you there, but you arrive exhausted (${Math.round(p.needs.energy)} energy). Find somewhere to rest.`);
+  const energy = p.needs.energy ?? 100;
+  out.to(p.id, energy <= ctx.completedTrip!.longTravel!.arrivalEnergy + 0.01
+    ? `The recovery stops get you there, but you arrive exhausted (${Math.round(energy)} energy). Find somewhere to rest.`
+    : `The recovery stops and your provisions get you there with ${Math.round(energy)} energy.`);
 }
 
 function longTravelNotice(plan: LongTravel, total: number): string {
@@ -958,7 +982,12 @@ function startJourney(s: AreaState, me: Entity, goal: { kind: "travel" | "visit"
   const cfg = s.config.trips;
   const long = journeyRecovery(s, me, trek);
   const ms = Math.max(cfg.leastMs, Math.round(cfg.journeyMs * (trek ? pace(s, trek.ride).hours : 1) * travelLoad(s, me))) + (long?.extraMs ?? 0);
-  const { fresh } = startTrip(s, me, goal, ms, realNow, { destination: to, ...(long ? { longTravel: long } : {}) });
+  const share = trek ? Math.max(0.4, trek.effort) : 1;
+  const progress: NonNullable<Trip["progress"]> = { long: true, fraction: 0, people: { [me.id]: {
+    energy: long ? (me.needs?.energy ?? 100) - long.arrivalEnergy : s.config.energy.travelCost * (trek?.effort ?? 1),
+    hunger: s.config.energy.travelHunger * share, thirst: s.config.energy.travelHunger * share,
+  } } };
+  const { fresh } = startTrip(s, me, goal, ms, realNow, { destination: to, progress, ...(long ? { longTravel: long } : {}) });
   if (fresh && long) return say(`${settingOff(s, to, toward)} ${longTravelNotice(long, ms)}`, me);
   return fresh && !trek ? say(settingOff(s, to, toward), me) : new Out();
 }
@@ -974,21 +1003,24 @@ function setOff(s: AreaState, me: Entity, to: string, toward: string, { now, rea
   // Sitting down for it is easier, and you're ready to go again sooner.
   const share = trek ? Math.max(0.4, trek.effort) : 1;
   reveal(s, me); // Nobody creeps the whole way.
-  n.hunger = Math.min(100, n.hunger + ec.travelHunger * share);
-  n.thirst = Math.min(100, n.thirst + ec.travelHunger * share);
+  const paid = travelPaid(me, { now, realNow, completedTrip });
+  if (!paid) {
+    n.hunger = Math.min(100, n.hunger + ec.travelHunger * share);
+    n.thirst = Math.min(100, n.thirst + ec.travelHunger * share);
+  }
   me.player!.lastTravelAt = realNow - (trek ? (1 - trek.wait) * s.config.travel.cooldownMinutes * MINUTE : 0);
   s.touch(me);
   const out = new Out();
   if (trek) {
     setOffTrek(s, me, trek, to, toward, now, out);
-    spendEnergy(s, me, ec.travelCost * trek.effort, out);
+    if (!paid) spendEnergy(s, me, ec.travelCost * trek.effort, out);
     arriveTired(s, me, ec.travelCost * trek.effort, { now, realNow, trips, completedTrip }, out);
     out.transfers.push({ entity: me.id, to });
     return out;
   }
   leaveBehind(s, me, now, out);
   if (trips !== "end") out.to(me.id, settingOff(s, to, toward));
-  spendEnergy(s, me, ec.travelCost, out);
+  if (!paid) spendEnergy(s, me, ec.travelCost, out);
   arriveTired(s, me, ec.travelCost, { now, realNow, trips, completedTrip }, out);
   out.transfers.push({ entity: me.id, to });
   return out;
@@ -1013,10 +1045,10 @@ const travel: Handler = (s, me, args, ctx) => {
   }
   if (zone.id === s.area.zone && zone.hub === s.area.id) return say("You're already there.", me);
   const { trek, no } = trekWith(s, me, zone.hub);
-  const problem = no ?? journeyProblem(s, me, now, realNow, trek?.effort);
+  const problem = no ?? (travelPaid(me, ctx) ? undefined : journeyProblem(s, me, now, realNow, trek?.effort));
   if (problem) return say(problem, me);
   if (ctx.completedTrip?.destination && ctx.completedTrip.destination !== zone.hub) return say("The destination changed while you were travelling. Choose your route again.", me);
-  if (ctx.trips === "start" || journeyRecovery(s, me, trek) && !recoveryCompleted(s, me, s.config.energy.travelCost * (trek?.effort ?? 1), ctx)) return startJourney(s, me, { kind: "travel", to: zone.id }, zone.hub, zone.name, realNow, trek);
+  if (ctx.trips === "start" || !travelPaid(me, ctx) && journeyRecovery(s, me, trek) && !recoveryCompleted(s, me, s.config.energy.travelCost * (trek?.effort ?? 1), ctx)) return startJourney(s, me, { kind: "travel", to: zone.id }, zone.hub, zone.name, realNow, trek);
   const out = setOff(s, me, zone.hub, zone.name, ctx, trek);
   out.room(`${me.name} sets off on a long journey toward ${zone.name}.`, me.id);
   out.event({ type: "leave", at: now, actor: me.id, text: `${me.name} fast-travelled to ${zone.name}`, data: { to: zone.hub, travel: true } });
@@ -1073,13 +1105,13 @@ export function visitFriend(s: AreaState, me: Entity, them: { name: string; area
   const { now, realNow } = ctx;
   if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
   const { trek, no } = trekWith(s, me, them.area);
-  const problem = canAct(s, me, now) ?? no ?? journeyProblem(s, me, now, realNow, trek?.effort);
+  const problem = canAct(s, me, now) ?? no ?? (travelPaid(me, ctx) ? undefined : journeyProblem(s, me, now, realNow, trek?.effort));
   if (problem) return say(problem, me);
   if (ctx.completedTrip?.destination && ctx.completedTrip.destination !== them.area) return say(`${them.name} moved while you were travelling. Check their location and start a new journey.`, me);
   const base = baseHere(s, them.area);
   if (base && !basePass(s, me, base.id)) return say(`${them.name} is inside ${base.owner}'s base, and you'd need to be let in.`, me);
   const toward = `${them.place}, to find ${them.name}`;
-  if (ctx.trips === "start" || journeyRecovery(s, me, trek) && !recoveryCompleted(s, me, s.config.energy.travelCost * (trek?.effort ?? 1), ctx)) return startJourney(s, me, { kind: "visit", to: them.name }, them.area, toward, realNow, trek);
+  if (ctx.trips === "start" || !travelPaid(me, ctx) && journeyRecovery(s, me, trek) && !recoveryCompleted(s, me, s.config.energy.travelCost * (trek?.effort ?? 1), ctx)) return startJourney(s, me, { kind: "visit", to: them.name }, them.area, toward, realNow, trek);
   const out = setOff(s, me, them.area, toward, ctx, trek);
   // Where they're going is between friends: the room only sees them leave.
   out.room(`${me.name} sets off on a long journey.`, me.id);
@@ -1756,6 +1788,15 @@ export function hasFire(s: AreaState): boolean {
   return sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
 }
 
+const onRoad = (s: AreaState, me: Entity) => { const trip = tripOf(s, me); return !!trip && trip.goal.kind !== "shift"; };
+/** Brief roadside cooking uses fuel and ignition carried with you, never the departure area's fire. */
+export function cookingHeat(s: AreaState, me: Entity): boolean {
+  return onRoad(s, me) ? isLongTrip(tripOf(s, me)) && s.countOf(me.id, "firewood") > 0 && !!findWith(carriedBy(s, me), "ignite") : hasFire(s);
+}
+export const lightMeal = (recipe: CookingRecipe): boolean => recipe.uses.length <= 4 && recipe.servings <= 3;
+export const lightCraft = (recipe: Recipe): boolean => !recipe.place && !recipe.fire && !recipe.station && (recipe.people ?? 1) <= 1
+  && recipe.uses.length <= 6 && (TEMPLATES[recipe.makes]?.item?.weight ?? Infinity) <= 1 && !isBatch(recipe.makes);
+
 const hunt: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
   if (s.area.safe) return say("Not here. This is a safe place; take your hunting outside.", me);
@@ -1920,6 +1961,7 @@ function cookingRecipes(s: AreaState, me: Entity, filter = ""): string {
   const bare = (id: string, qty: number) => `${qty > 1 ? `${qty}× ` : ""}${TEMPLATES[id]!.name.replace(/^(a|an|the) /, "")}`;
   const words = filter.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const selected = COOKING_RECIPES.filter(r => {
+    if (onRoad(s, me) && !lightMeal(r)) return false;
     const text = [r.id.replace(/_/g, " "), ...r.keywords, r.desc, ...r.uses.flatMap(id => [TEMPLATES[id]!.name, ...TEMPLATES[id]!.keywords])].join(" ").toLowerCase();
     return words.every(word => text.includes(word));
   });
@@ -1938,7 +1980,7 @@ function cookingRecipes(s: AreaState, me: Entity, filter = ""): string {
     ...(lines.length ? [] : ["No meals match that filter."]),
     "Filter by meal, ingredient or benefit: 'cook recipes meat' or 'cook recipes trail fuel'.",
     "To dry raw meat into jerky, use 'cook jerky' at a drying rack with salt. For all timed batches: 'preserve recipes'.",
-    ...(hasFire(s) ? [] : ["You need a fire to cook on."])].join("\n");
+    ...(onRoad(s, me) ? ["On a long journey, simple meals use carried ingredients, one firewood per batch and an ignition tool. Larger meals and preservation need a proper stop."] : hasFire(s) ? [] : ["You need a fire to cook on."])].join("\n");
 }
 
 /** "cook rabbit" with the whole rabbit lying there. */
@@ -1985,26 +2027,31 @@ const cook: Handler = (s, me, args, ctx) => {
   const q = args.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
   const menu = /^(?:recipes|list|menu|help)(?:\s+(.*))?$/.exec(q);
   if (menu) return say(cookingRecipes(s, me, menu[1]), me);
+  const road = onRoad(s, me);
+  if (road && !isLongTrip(tripOf(s, me))) return say("Wait until you arrive to cook on a short trip. You're still on your way.", me);
+  if (road && ["jerky", "dried jerky", "dried game jerky"].includes(q)) return say("Drying jerky needs a stationary rack. Your journey continues; 'stop' first to preserve food.", me);
   if (["jerky", "dried jerky", "dried game jerky"].includes(q)) return preserveCmd(s, me, "dried jerky", ctx, "preserve");
-  if (!hasFire(s)) {
-    return say("You need a fire to cook on.", me);
+  if (!cookingHeat(s, me)) {
+    return say(road ? "Roadside cooking needs carried firewood and an ignition tool. Your journey continues." : "You need a fire to cook on.", me);
   }
   let recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
   const combination = recipe ? undefined : mealFromIngredients(q);
   if (combination) {
     if (combination.problem) return say(`${combination.problem} Try 'cook recipes'. No ingredients used.`, me);
-    const made = combination.matches.length ? undefined : improvise(s, me, combination.named ?? [], now);
+    const made = combination.matches.length || road ? undefined : improvise(s, me, combination.named ?? [], now);
     if (made) return made;
     if (!combination.matches.length) return say("You don't know a meal using that combination. Try 'cook recipes' for ingredients that go together. No ingredients used.", me);
     if (combination.matches.length > 1) return say(`Those ingredients could make more than one meal. Choose ${combination.matches.map((r) => `'cook ${r.keywords[0]}'`).join(" or ")}. No ingredients used.`, me);
     recipe = combination.matches[0];
   }
   if (recipe) {
+    if (road && !lightMeal(recipe)) return say("That meal needs a proper cooking stop. Simple meals with up to four ingredients work along a long journey; 'cook recipes' lists them.", me);
     const ingredients = mealIngredients(s, me, recipe);
     const missing = ingredients.filter((i) => i.have < i.qty);
     if (missing.length) return say(`To cook ${recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}. No ingredients used.`, me);
     // Check the whole batch before consuming anything. Use held ingredients before shared ground supplies.
     consumeIngredients(s, me, ingredients);
+    if (road) s.consume(me.id, "firewood", 1);
     let meal!: Entity;
     // A good cook stretches it now and then.
     const extra = skillPower(s, me, "cooking") > 0 && s.rng.next() < skillEdge(s, me, "cooking") * 0.05 ? 1 : 0;
@@ -2018,10 +2065,11 @@ const cook: Handler = (s, me, args, ctx) => {
       .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${cookingYield(recipe, servings)} of ${recipe.keywords[0]}` });
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
-  const raw = [...carriedBy(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)].filter((i) => i.template && COOKS[i.template]);
+  const raw = [...carriedBy(s, me), ...(road ? [] : s.here().filter((e) => e.kind === "item" && !e.fixed))].filter((i) => i.template && COOKS[i.template]);
   if (!raw.length) return say(rawBody(s, me, q) ?? `You have nothing raw to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
   const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
   if (!items.length) return say(rawBody(s, me, q) ?? `You don't have that to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
+  if (road) s.consume(me.id, "firewood", 1);
   const out = new Out();
   const made: string[] = [];
   for (const i of items) {
@@ -3897,7 +3945,7 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
   const need: Record<string, number> = {};
   for (const u of r.uses) need[u] = (need[u] ?? 0) + 1;
   for (const [t, n] of Object.entries(need)) {
-    const have = r.portions ? ingredientCount(s, me, t) : materialKinds(t).reduce((sum, k) => sum + s.countOf(me.id, k) + groundCount(s, k), 0);
+    const have = r.portions ? ingredientCount(s, me, t) : materialKinds(t).reduce((sum, k) => sum + s.countOf(me.id, k) + (onRoad(s, me) ? 0 : groundCount(s, k)), 0);
     if (have < n) missing.push(`${n > 1 ? `${n}× ` : ""}${TEMPLATES[t]!.name.replace(n > 1 ? /^(a|an) /i : /^$/, "")}${n > 1 || have ? ` (you have ${have})` : ""}${brief ? "" : whereToGet(t)}`);
   }
   for (const t of r.tools ?? []) {
@@ -3915,6 +3963,11 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
 }
 
 const craft: Handler = (s, me, args, { now }, verb) => {
+  if (onRoad(s, me)) {
+    if (!isLongTrip(tripOf(s, me))) return say("Wait until you arrive to craft on a short trip. You're still on your way.", me);
+    const recipe = findRecipe(args.trim().toLowerCase());
+    if (!recipe || !lightCraft(recipe)) return say("Only small handcrafts work during a long journey: no structures, workstations or fire. Your journey continues; 'stop' for larger work.", me);
+  }
   const batch = makeBatch(s, me, args, now);
   if (batch) return batch;
   const q = args.trim().toLowerCase();
@@ -4736,6 +4789,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
  * Only for commands that act on something you carry (not drop), and only for loose things here.
  */
 function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: string, ctx: Ctx): Out | undefined {
+  if (onRoad(s, me)) return undefined;
   if (!TAKES_FIRST.has(h) || !args.trim()) return undefined;
   const phrase = args.trim().split(/\s+(?:in|into|to|at|on|onto|with|for|from)\s+/i)[0]!.replace(/^(?:the|my|a|an|some)\s+/i, "");
   if (!phrase || /^(all|everything)$/i.test(phrase) || /^\d+$/.test(phrase)) return undefined;

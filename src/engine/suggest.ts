@@ -22,8 +22,9 @@ import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
-  repeatApplicable, sellable, traderHere, visible,
+  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft,
 } from "./commands";
+import { isLongTrip, tripOf } from "./trips";
 import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "./content";
@@ -278,7 +279,8 @@ const joinedParty = (v: View) => !!v.me.player?.group;
 /** Something in hand that shoots, with something to put in it. */
 const gunReady = (v: View) => [v.me.equipment?.weapon, v.me.equipment?.offhand].some((id) => { const w = v.s.get(id)?.weapon; return !!w?.ranged && (!w.ammo || v.s.countOf(v.me.id, w.ammo) > 0); });
 /** The recipes that could be made this minute. */
-const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => !missingFor(v.s, v.me, r, true).length));
+const travelling = (v: View) => { const trip = tripOf(v.s, v.me); return !!trip && trip.goal.kind !== "shift"; };
+const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => (!travelling(v) || isLongTrip(tripOf(v.s, v.me)) && lightCraft(r)) && !missingFor(v.s, v.me, r, true).length));
 const crafts = (v: View, building: boolean): PickOption[] => makeable(v).filter((r) => !building || r.place).flatMap((r) => {
   // Two recipes can make one thing: the words have to lead to this one.
   const fill = [plain(r.makes).toLowerCase(), ...r.keywords, r.id].find((w) => findRecipe(w) === r), label = TEMPLATES[r.makes]?.name ?? r.id;
@@ -451,9 +453,9 @@ const KINDS = {
   crafts: (v) => crafts(v, false),
   buildings: (v) => crafts(v, true),
   recipeBooks: () => words("cooking", "brewing", "distillation", "medicine", "all"),
-  cooking: (v) => [{ label: "Cooking recipes and ingredients", fill: "recipes" }, ...(hasFire(v.s) ? [
-    ...COOKING_RECIPES.filter((r) => mealIngredients(v.s, v.me, r).every((i) => i.have >= i.qty)).map((r) => ({ label: `${r.keywords[0]} (${cookingYield(r)})`, fill: r.keywords[0]! })),
-    ...v.of([...v.held, ...v.s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]))] : [])],
+  cooking: (v) => [{ label: "Cooking recipes and ingredients", fill: "recipes" }, ...(cookingHeat(v.s, v.me) ? [
+    ...COOKING_RECIPES.filter((r) => (!travelling(v) || lightMeal(r)) && mealIngredients(v.s, v.me, r).every((i) => i.have >= i.qty)).map((r) => ({ label: `${r.keywords[0]} (${cookingYield(r)})`, fill: r.keywords[0]! })),
+    ...v.of([...v.held, ...(travelling(v) ? [] : v.s.here())].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]))] : [])],
   brewing: (v) => {
     const crocks = loose(v, "fermentation_crock");
     return [{ label: "Brewing recipes", fill: "recipes" }, ...(crocks.length ? [{ label: "Batch status", fill: "status" }] : []),

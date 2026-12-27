@@ -1,7 +1,7 @@
 // Getting somewhere takes a moment of real time, shown on the bar over the command line.
 //
-// The rules are checked when a player sets off and again when they get there, and nothing is paid
-// or moved until then: stopping on the way costs nothing. The host (area-do.ts) holds the timer and
+// The route is checked on departure and arrival. Saved needs budgets are paid as time passes;
+// stopping keeps the costs of the distance already walked. The host holds a durable alarm and
 // calls finishTrip in engine.ts when it's up. Anything that runs commands without `ctx.trips`
 // (tests, NPCs, the game master) still moves at once unless recovery stops are needed.
 
@@ -19,7 +19,32 @@ export type TripGoal =
   | { kind: "shift"; way: string; task: number };
 
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
-export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel }
+export interface TravelNeeds { energy: number; hunger: number; thirst: number }
+export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel;
+  progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
+
+export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
+
+/** Apply only the newly travelled fraction. Food and drink remain useful; never reset arrival needs. */
+export function advanceTrips(s: AreaState, realNow: number): void {
+  for (const owner of s.here()) {
+    const trip = ownTrip(s, owner), progress = trip?.progress;
+    if (!trip || !progress) continue;
+    const fraction = Math.min(1, Math.max(0, (realNow - (trip.until - trip.total)) / trip.total));
+    const delta = fraction - progress.fraction;
+    if (delta <= 0) continue;
+    for (const [id, cost] of Object.entries(progress.people)) {
+      const p = s.get(id);
+      if (!p?.needs || p.loc.area !== s.area.id || tripOf(s, p) !== trip) continue;
+      p.needs.hunger = Math.min(100, p.needs.hunger + cost.hunger * delta);
+      p.needs.thirst = Math.min(100, p.needs.thirst + cost.thirst * delta);
+      p.needs.energy = Math.max(0, Math.min(100, (p.needs.energy ?? 100) - cost.energy * delta));
+      s.touch(p);
+    }
+    progress.fraction = fraction;
+    s.touch(owner);
+  }
+}
 
 /** Rest stops bridge an energy deficit; they do not replenish food, water, fares or fuel. */
 export function planLongTravel(cfg: GameConfig, people: { id: string; energy: number; cost: number }[], load = 1): LongTravel | undefined {
@@ -62,7 +87,7 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
 }
 
 /** Set off. Asking again for the way they're already going changes nothing. */
-export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination"> = {}): { fresh: boolean } {
+export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination" | "progress"> = {}): { fresh: boolean } {
   const was = ownTrip(s, me);
   const same = was && was.until > realNow && JSON.stringify(was.goal) === JSON.stringify(goal);
   (me.attrs ??= {}).trip = same ? { ...was } : { goal, area: s.area.id, until: realNow + ms, total: ms, ...details } satisfies Trip;
@@ -78,5 +103,5 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 }
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
-const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|score|status|map|exits|help|commands|who|news|time|weather|friends|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking)\b|\?)/i;
+const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make)\b|\?)/i;
 export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line);

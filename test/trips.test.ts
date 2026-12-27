@@ -82,7 +82,7 @@ describe("getting somewhere takes a moment", () => {
     expect(type(step.x.dir).transfers.some((t) => t.entity === a.id)).toBe(true);
   });
 
-  it("'stop' and most commands end it at no cost; looking and talking don't", () => {
+  it("'stop' and most commands end it after paying for progress; looking and talking don't", () => {
     const { s, a, type, end } = setup(step.area);
     type(step.x.dir);
     type("look", 100);
@@ -96,7 +96,7 @@ describe("getting somewhere takes a moment", () => {
     type(step.x.dir, 1000);
     type("rest", 1100);
     expect(ownTrip(s, a)).toBeUndefined();
-    expect(a.needs!.energy).toBe(100);
+    expect(a.needs!.energy).toBeCloseTo(100 - 3 * (400 + 100) / CFG.stepMs);
   });
 
   it("another way changes course, and a way that isn't there stops you", () => {
@@ -109,7 +109,7 @@ describe("getting somewhere takes a moment", () => {
     expect(end(300 + CFG.stepMs).transfers[0]?.to).toBe(two!.to);
   });
 
-  it("someone knocked out or logged out on the way doesn't arrive", () => {
+  it("a knockout stops arrival, but logging out does not", () => {
     const { s, a, type, end } = setup(step.area);
     type(step.x.dir);
     a.conditions!.unconsciousUntil = T0 + HOUR;
@@ -117,7 +117,9 @@ describe("getting somewhere takes a moment", () => {
     delete a.conditions!.unconsciousUntil;
     type(step.x.dir, 2000);
     logout(s, a.id, T0 + 2100);
-    expect(ownTrip(s, a)).toBeUndefined();
+    expect(ownTrip(s, a)).toBeDefined();
+    expect(end(2000 + CFG.stepMs).transfers).toEqual([{ entity: a.id, to: step.x.to, dir: step.x.dir }]);
+    expect(a.player!.online).toBe(false);
   });
 
   it("whoever follows sees the same bar and comes along", () => {

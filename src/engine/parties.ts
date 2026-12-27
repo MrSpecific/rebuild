@@ -174,6 +174,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
         me(`You start a party: "${p.name}".`);
       }
       if (p.members.some((m) => key(m) === key(who))) { me(`${who} is already in your party.`); return res; }
+      if (p.invites[key(who)]) { me(`${who} already has an open invitation to "${p.name}". Waiting for their response.`); return res; }
       if (p.members.length + Object.keys(p.invites).length >= rules.maxSize) { me(`Your party is full (${rules.maxSize} at most, counting open invites).`); return res; }
       const theirs = partyOf(book, who);
       p.invites[key(who)] = { at: now, by: actor };

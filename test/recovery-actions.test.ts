@@ -96,7 +96,7 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   const bar = new Element(), send = vi.fn();
   const ctx = { $: () => bar, document: { createElement: () => new Element() },
     fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
-  const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[]) => void;
+  const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean) => void;
   const exits = [{ dir: "north", to: "Road" }];
   const commands = () => bar.children.filter((e): e is Element => e instanceof Element).map(e => e.title).filter(Boolean);
   draw(exits);
@@ -111,5 +111,13 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   draw(exits, undefined, []);
   expect(bar.children).toEqual([]);
   draw(exits);
+  expect(commands()).toEqual(normal);
+  draw(exits, undefined, undefined, true, true);
+  expect(commands()).toEqual(["stop", "look", "inventory", "help"]);
+  (bar.children[0] as Element).click!();
+  expect(send).toHaveBeenLastCalledWith("stop");
+  (bar.children[2] as Element).click!();
+  expect(ctx.showTab).toHaveBeenCalledWith("pack");
+  draw(exits, undefined, undefined, false, false);
   expect(commands()).toEqual(normal);
 });

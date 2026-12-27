@@ -814,8 +814,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     poorest: 0.5, regular: 0.05, regularMost: 10, tip: 0.5, busyTips: 1.5, regard: 4, standing: 1,
   },
   npcs: { variety: true },
-  trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 1500, roadHourMs: 1500, mostMs: 8000, journeyMs: 6000, sneak: 1.5, rush: 0.6,
-    longTravel: { leastMs: 15_000, perEnergyMs: 1200, mostMs: 300_000, arrivalEnergy: 8 } },
+  trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6,
+    longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 } },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {
     enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,

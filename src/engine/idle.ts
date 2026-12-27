@@ -9,6 +9,7 @@ import { healingStopped } from "./statuses";
 import { hygieneHealing } from "./hygiene";
 import { duelling, engaged } from "./tactics";
 import type { Entity } from "./types";
+import { tripOf } from "./trips";
 
 /** Quiet commands still count as attention, but let the player catch their breath. */
 export function recordActivity(s: AreaState, p: Entity, now: number, quiet = false): void {
@@ -20,7 +21,7 @@ export function recordActivity(s: AreaState, p: Entity, now: number, quiet = fal
 }
 
 function busy(s: AreaState, p: Entity, now: number): boolean {
-  return !!p.attrs?.searching || s.here().some(e => e.id !== p.id && isAlive(e) && isAwake(e, now) && !e.conditions?.bound
+  return !!tripOf(s, p) || !!p.attrs?.searching || s.here().some(e => e.id !== p.id && isAlive(e) && isAwake(e, now) && !e.conditions?.bound
     && (e.npc && e.attrs?.target === p.id || duelling(s, p, e, now) || engaged(s, p, e, now)));
 }
 

@@ -48,10 +48,11 @@ describe("long travel with recovery stops", () => {
     expect(trip.total).toBeGreaterThan(roadMs(s.config.trips, 24, "go"));
     expect(end(trip.total - 1).transfers).toEqual([]);
     expect(ownTrip(s, a)?.until).toBe(trip.until);
-    expect(a.needs).toEqual(before);
+    expect(a.needs!.energy).toBeLessThan(before.energy!);
+    expect(a.needs!.hunger).toBeGreaterThan(before.hunger);
     const arrived = end(trip.total);
     expect(arrived.transfers).toContainEqual({ entity: a.id, to: road.to, dir: road.dir });
-    expect(a.needs!.energy).toBe(s.config.trips.longTravel.arrivalEnergy);
+    expect(a.needs!.energy).toBeCloseTo(s.config.trips.longTravel.arrivalEnergy);
     expect(a.needs!.hunger).toBeGreaterThan(before.hunger);
     expect(a.needs!.thirst).toBeGreaterThan(before.thirst);
     expect(text(arrived)).toContain("arrive exhausted");
@@ -97,7 +98,8 @@ describe("long travel with recovery stops", () => {
     const trip = structuredClone(ownTrip(s, a));
     type("look", 1000);
     type("east", 2000);
-    expect(ownTrip(s, a)).toEqual(trip);
+    expect(ownTrip(s, a)).toMatchObject({ until: trip!.until, total: trip!.total, longTravel: trip!.longTravel });
+    expect(ownTrip(s, a)!.progress!.fraction).toBeGreaterThan(0);
   });
 
   it("offers long routes in the command picker even when exhausted", () => {
@@ -110,16 +112,28 @@ describe("long travel with recovery stops", () => {
     expect((targets.sneakable ?? []).map(o => o.fill)).not.toContain("east");
   });
 
-  it.each(["stop", "logout"])("%s cancels recovery without paying or gaining energy", action => {
+  it("stop cancels recovery while retaining the costs already paid", () => {
     const { s, a, type, end } = setup(12, 10);
     const before = { ...a.needs! };
     type("east");
     const total = ownTrip(s, a)!.total;
-    if (action === "stop") type("stop", 1000);
-    else logout(s, a.id, T0);
+    type("stop", total / 2);
     expect(ownTrip(s, a)).toBeUndefined();
     expect(end(total).transfers).toEqual([]);
-    expect(a.needs).toEqual(before);
+    expect(a.needs!.energy).toBeCloseTo((before.energy! + s.config.trips.longTravel.arrivalEnergy) / 2);
+    expect(a.needs!.hunger).toBeGreaterThan(before.hunger);
+  });
+
+  it("keeps progressing and arrives while logged out", () => {
+    const { s, a, type, end } = setup(12, 10);
+    type("east");
+    const trip = ownTrip(s, a)!;
+    logout(s, a.id, T0, T0 + trip.total / 2);
+    expect(ownTrip(s, a)?.until).toBe(trip.until);
+    expect(a.needs!.hunger).toBeCloseTo(24);
+    expect(end(trip.total).transfers).toHaveLength(1);
+    expect(a.player!.online).toBe(false);
+    expect(a.needs!.energy).toBeCloseTo(s.config.trips.longTravel.arrivalEnergy);
   });
 
   it("persists the deadline and recovery plan in the player record", () => {
@@ -172,7 +186,7 @@ describe("long travel with recovery stops", () => {
     const arrived = end();
     expect(arrived.transfers).toEqual([]);
     expect(text(arrived)).toContain("way changed");
-    expect(a.needs!.energy).toBe(100);
+    expect(a.needs!.energy).toBeCloseTo(s.config.trips.longTravel.arrivalEnergy);
     expect(ownTrip(s, a)).toBeUndefined();
   });
 
@@ -202,7 +216,7 @@ describe("long travel with recovery stops", () => {
         now: T0, realNow: trip.until, trips: "end", completedTrip: request.completedTrip,
       });
       expect(arrived.transfers).toEqual(moved ? [] : [{ entity: a.id, to: friend.area }]);
-      expect(a.needs!.energy).toBe(moved ? 0 : s.config.trips.longTravel.arrivalEnergy);
+      expect(a.needs!.energy).toBeCloseTo(s.config.trips.longTravel.arrivalEnergy);
       expect(ownTrip(s, a)).toBeUndefined();
     }
   });

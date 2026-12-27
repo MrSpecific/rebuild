@@ -34,6 +34,35 @@ function setup() {
 }
 
 describe("friend panel", () => {
+  it("shows confirmed party invitations in collapsed rows and disables repeat invites", () => {
+    const x = setup(); x.open();
+    x.button("Invite to party").fire("click");
+    expect(x.run).toHaveBeenLastCalledWith("party invite Bo");
+    x.panel.update({ people: [{ name: "Bo", online: true, partyInvite: { by: "Cy", expiresAt: Date.now() + 86_400_000 } }], asking: [], asked: [] });
+    const pending = x.button("Party invite pending");
+    expect(pending.disabled).toBe(true);
+    expect(pending.title).toContain("Cy invited Bo");
+    x.run.mockClear(); pending.fire("click"); expect(x.run).not.toHaveBeenCalled();
+    x.open(); expect(x.box.textContent).toContain("party invite pending");
+    x.panel.connection(false); x.panel.connection(true); x.open();
+    expect(x.button("Party invite pending").disabled).toBe(true);
+    x.update(); expect(x.button("Invite to party").disabled).toBe(false);
+    x.panel.update({ people: [{ name: "Bo", online: true, party: true }], asking: [], asked: [] });
+    expect(x.button("Invite to party")).toBeUndefined();
+    expect(x.box.textContent).not.toContain("invite pending");
+  });
+
+  it("expires invitations while idle without requiring another server update", () => {
+    const x = setup(); x.open();
+    x.panel.update({ people: [{ name: "Bo", online: false, partyInvite: { by: "Ana", expiresAt: Date.now() + 5_000 } }], asking: [], asked: [] });
+    expect(x.button("Party invite pending").disabled).toBe(true);
+    vi.advanceTimersByTime(15_000);
+    expect(x.button("Party invite pending")).toBeUndefined();
+    expect(x.button("Invite to party").disabled).toBe(false);
+    x.panel.connection(false);
+    expect(x.button("Invite to party").disabled).toBe(true);
+  });
+
   it("opens an overview, renders player text literally, and enables radio only after a successful check", () => {
     const x = setup(); x.open();
     expect(x.run).toHaveBeenCalledWith("friend inspect Bo"); expect(x.button("Radio").disabled).toBe(true);

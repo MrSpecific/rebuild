@@ -28,6 +28,7 @@ import { coldProtection, gearBonus } from "./carry";
 import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince, passiveEnergySince } from "./idle";
+import { tripOf } from "./trips";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -35,7 +36,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   const hours = (now - e.updatedAt) / HOUR;
   if (hours <= 0) return;
   // Offline players are safe in their bedroll: they rest, and nothing else happens to them.
-  if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline) return advanceAway(state, e, now);
+  const travelling = !!tripOf(state, e)?.progress;
+  if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline && !travelling) return advanceAway(state, e, now);
   const start = e.updatedAt;
   e.updatedAt = now;
   state.touch(e);
@@ -51,7 +53,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   // ----- Needs -----
   // Most NPCs look after themselves and have no needs of their own, until someone ties them up.
   if (e.kind === "npc" && e.conditions?.bound) e.needs ??= { hunger: 20, thirst: 20 };
-  if (e.needs && e.stats) {
+  if (e.needs && e.stats && !travelling) {
     let hungerRate = cfg.needs.hungerPerHour;
     let thirstRate = cfg.needs.thirstPerHour;
     if (e.kind === "npc") {

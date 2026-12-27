@@ -43,6 +43,8 @@ export interface FriendView {
   /** When they were last online (real ms), when they aren't. */
   since?: number;
   party?: boolean;
+  /** An open invitation to your current party, including one sent by another member. Real ms. */
+  partyInvite?: { by: string; expiresAt: number };
   /** Only in your party, not a friend. */
   partyOnly?: boolean;
 }

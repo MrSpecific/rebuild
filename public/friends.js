@@ -121,6 +121,7 @@ export function mountFriends(box, run, { leaving }) {
     return b;
   };
   const waitMin = () => Math.ceil((readyAt - Date.now()) / 60_000);
+  const partyInvite = p => !p.party && p.partyInvite && p.partyInvite.expiresAt >= Date.now() ? p.partyInvite : null;
 
   function person(p) {
     const row = el("div", `fr${p.online ? " on" : ""}`);
@@ -131,6 +132,7 @@ export function mountFriends(box, run, { leaving }) {
     const words = el("span", "frwords");
     const name = el("b", "", p.name);
     if (p.party) name.append(el("small", "", p.partyOnly ? "party" : "friend, party"));
+    else if (partyInvite(p)) name.append(el("small", "", "party invite pending"));
     words.append(name, el("small", "", p.online ? (p.here ? "Right here" : [p.place, p.region].filter(Boolean).join(" · ")) : p.since ? `Last online ${ago(p.since)}` : "Offline"));
     const dot = el("i", "dot");
     dot.setAttribute("role", "img");
@@ -154,7 +156,13 @@ export function mountFriends(box, run, { leaving }) {
       radio.disabled = !connected || !p.online || !contact?.available;
       radio.title = contact?.reason ?? "Inspect to check radio contact";
       more.append(radio);
-      if (!p.party) more.append(button("Invite to party", () => run(`party invite ${p.name}`)));
+      if (!p.party) {
+        const pendingInvite = partyInvite(p);
+        const invite = button(pendingInvite ? "Party invite pending" : "Invite to party", () => run(`party invite ${p.name}`));
+        invite.disabled = !connected || !!pendingInvite;
+        invite.title = pendingInvite ? `${pendingInvite.by} invited ${p.name}. Waiting for their response.` : `Invite ${p.name} to your party`;
+        more.append(invite);
+      }
       if (p.partyOnly && view.asked.includes(p.name)) more.append(button("Cancel friend request", () => run(`friend cancel ${p.name}`)));
       else if (p.partyOnly) more.append(button("Add friend", () => run(`friend add ${p.name}`)));
       else more.append(button(removing === p.name ? "Really remove?" : "Remove", () => {
@@ -169,7 +177,7 @@ export function mountFriends(box, run, { leaving }) {
 
   function draw(force) {
     if (!view) return;
-    const key = JSON.stringify([view, connected, Math.max(0, waitMin()), Math.floor(Date.now() / 60_000)]);
+    const key = JSON.stringify([view, connected, Math.max(0, waitMin()), Math.floor(Date.now() / 60_000), view.people.map(p => !!partyInvite(p))]);
     if (!force && key === drawn) return;
     drawn = key;
     const editing = document.activeElement === message;

@@ -144,6 +144,17 @@ describe("parties", () => {
     expect(partyCommand(book, "Bo", "accept", 25 * HOUR, w, rules).notes[0]!.text).toContain("Nothing to accept");
   });
 
+  it("does not send or extend a duplicate invitation, even when open invitations fill the party", () => {
+    const book: PartyBook = { parties: {} }, w = world(["Ana", "Bo"]);
+    const rules = { ...DEFAULT_PARTY_RULES, maxSize: 2 };
+    partyCommand(book, "Ana", "invite Bo", 0, w, rules);
+    const res = partyCommand(book, "Ana", "invite bo", HOUR, w, rules);
+    expect(res.changed).toBe(false);
+    expect(res.notes).toHaveLength(1);
+    expect(res.notes[0]!.text).toContain("already has an open invitation");
+    expect(partyOf(book, "Ana")!.invites.bo!.at).toBe(0);
+  });
+
   it("in a single area (offline play), party commands set the in-area group for teamwork", () => {
     const s = area("overpass");
     const a = player(s, "Ana");

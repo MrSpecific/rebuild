@@ -49,6 +49,46 @@ async function friends(...names: string[]) {
 }
 
 describe("friends", () => {
+  it.each([["Bo", "decline"], ["Ana", "kick Bo"], ["Ana", "disband"], ["Ana", "leave"], ["Bo", "accept"]])("updates pending party invitations after %s runs %s", async (actor, command) => {
+    const { w, area } = await friends("Ana", "Bo");
+    await w.party("Ana", "create Campers");
+    area.friendsChanged.mockClear();
+    await w.party("Ana", "invite Bo");
+    expect(w.friendsOf("ana").people[0]!.partyInvite).toMatchObject({ by: "Ana", expiresAt: expect.any(Number) });
+    expect(area.friendsChanged).toHaveBeenLastCalledWith(expect.objectContaining({ ana: expect.objectContaining({ people: expect.arrayContaining([expect.objectContaining({ partyInvite: expect.objectContaining({ by: "Ana" }) })]) }) }));
+    area.friendsChanged.mockClear();
+    await w.party(actor!, command!);
+    expect(w.friendsOf("ana").people[0]!.partyInvite).toBeUndefined();
+    const news = area.friendsChanged.mock.calls.at(-1)![0] as Record<string, { people: { partyInvite?: unknown; party?: boolean }[] }>;
+    expect(news.ana!.people[0]!.partyInvite).toBeUndefined();
+    if (command === "accept") expect(news.ana!.people[0]!.party).toBe(true);
+  });
+
+  it("shares invitations sent by other party members and clears them for everyone on decline", async () => {
+    const { w, area } = await friends("Ana", "Bo", "Cy");
+    await w.party("Ana", "invite Cy"); await w.party("Cy", "accept");
+    await w.party("Cy", "invite Bo");
+    expect(w.friendsOf("ana").people.find(p => p.name === "Bo")!.partyInvite?.by).toBe("Cy");
+    area.friendsChanged.mockClear();
+    await w.party("Bo", "decline");
+    expect(area.friendsChanged).toHaveBeenLastCalledWith(expect.objectContaining({ ana: expect.anything(), cy: expect.anything() }));
+    expect(w.friendsOf("ana").people.find(p => p.name === "Bo")!.partyInvite).toBeUndefined();
+  });
+
+  it("omits expired invitations even before a party command cleans up the saved book", async () => {
+    const { w } = await friends("Ana", "Bo");
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(NOW);
+      await w.party("Ana", "invite Bo");
+      const until = w.friendsOf("ana").people[0]!.partyInvite!.expiresAt;
+      clock.mockReturnValue(until + 1);
+      expect(w.friendsOf("ana").people[0]!.partyInvite).toBeUndefined();
+      await w.party("Ana", "invite Bo");
+      expect(w.friendsOf("ana").people[0]!.partyInvite!.expiresAt).toBeGreaterThan(until);
+    } finally { clock.mockRestore(); }
+  });
+
   it("takes both to agree, and shows nothing until then", async () => {
     const { w, said } = await world("Ana", "Bo");
     expect(w.friend("ana", "bo")).toContain("You ask Bo");

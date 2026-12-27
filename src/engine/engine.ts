@@ -39,7 +39,7 @@ import { exchangeReports } from "./territory-talk";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
-import { endTrip, keepsWalking } from "./trips";
+import { advanceTrips, endTrip, keepsWalking, tripOf } from "./trips";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -170,7 +170,8 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   p.player.online = true;
   markVisited(state, p);
   // Settle the time away (gentle rest), then the normal clock runs again.
-  if (state.config.needs.pauseWhileOffline) advanceAway(state, p, now);
+  advanceTrips(state, realNow);
+  if (state.config.needs.pauseWhileOffline && !tripOf(state, p)) advanceAway(state, p, now);
   p.updatedAt = now;
   p.player.activeAt = now;
   delete p.player.quietAt;
@@ -191,25 +192,28 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   return out;
 }
 
-export function logout(state: AreaState, playerId: string, now: number): Outcome {
+export function logout(state: AreaState, playerId: string, now: number, realNow = now): Outcome {
   const out = new Out();
   const p = state.get(playerId);
   if (!p?.player) return out;
   // Settle needs up to now, then freeze them.
+  advanceTrips(state, realNow);
   out.merge(catchUp(state, now));
   cancelCompression(state, p, undefined, now);
   p.player.online = false;
   if (sneaking(p)) stopSneaking(state, p);
-  endTrip(state, p);
-  p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
+  if (tripOf(state, p)?.goal.kind === "shift") endTrip(state, p);
+  const travelling = !!tripOf(state, p);
+  if (!travelling) p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);
-  out.room(`${p.name} beds down somewhere out of sight.`, p.id);
+  out.room(travelling ? `${p.name} continues along the road.` : `${p.name} beds down somewhere out of sight.`, p.id);
   out.event({ type: "logout", at: now, actor: p.id, text: `${p.name} disconnected` });
   return out;
 }
 
 /** Run one line of input from a player. */
 export function handle(state: AreaState, playerId: string, line: string, ctx: Ctx): Outcome {
+  advanceTrips(state, ctx.realNow);
   const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
@@ -249,9 +253,10 @@ export function runNext(state: AreaState, next: { player: string; line: string; 
 
 /** A player who set off a moment ago gets where they were going (trips.ts). */
 export function endOfTrip(state: AreaState, playerId: string, ctx: Ctx): Outcome {
+  advanceTrips(state, ctx.realNow);
   const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
-  if (!me?.player?.online) return out;
+  if (!me?.player) return out;
   return postprocess(state, out.merge(finishTrip(state, me, ctx.now, ctx.realNow)), ctx.realNow);
 }
 
@@ -284,6 +289,7 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
 }
 
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
+  advanceTrips(state, realNow);
   const out = catchUp(state, now);
   out.merge(presenceTurns(state, now, realNow));
   observeTerritory(state, now, out);

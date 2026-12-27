@@ -428,11 +428,16 @@ export class WorldDO extends DurableObject<Env> {
     const me = this.accountKey(name);
     const links = this.linksOf(me);
     const friends = new Set(links.filter((l) => l.state === "friends").map((l) => (l.a === me ? l.b : l.a)));
-    const party = new Set((partyOf(this.partyBook(), this.displayName(me))?.members ?? []).map((m) => this.accountKey(m)));
+    const myParty = partyOf(this.partyBook(), this.displayName(me));
+    const party = new Set((myParty?.members ?? []).map((m) => this.accountKey(m)));
+    const now = Date.now(), inviteMs = this.cfg().party.inviteHours * HOUR;
     const row = (id: string) => this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", id).toArray()[0];
     const mine = row(me)?.area;
     const whereabouts: FriendsNews["whereabouts"] = {};
     const people = [...new Set([...friends, ...party])].filter((id) => id !== me).map((id) => {
+      const invite = myParty?.invites[this.displayName(id).toLowerCase()];
+      const partyInvite = !party.has(id) && invite && now <= invite.at + inviteMs
+        ? { by: invite.by, expiresAt: invite.at + inviteMs } : undefined;
       const l = row(id);
       const area = l?.online ? getArea(l.area) : undefined;
       if (area) {
@@ -444,6 +449,7 @@ export class WorldDO extends DurableObject<Env> {
         ...(area ? { place: area.name, region: ZONES.find((z) => z.id === area.zone)?.name, here: area.id === mine || undefined } : {}),
         ...(l && !l.online ? { since: l.updated } : {}),
         party: party.has(id) || undefined, partyOnly: !friends.has(id) || undefined,
+        ...(partyInvite ? { partyInvite } : {}),
       };
     }).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
     const names = (list: FriendLink[]) => list.map((l) => this.displayName(l.a === me ? l.b : l.a)).sort();
@@ -573,7 +579,7 @@ export class WorldDO extends DurableObject<Env> {
   async party(player: string, args: string): Promise<void> {
     player = this.displayName(player);
     const book = this.partyBook();
-    const before = [...(partyOf(book, player)?.members ?? [])];
+    const before = structuredClone(book.parties);
     const res = partyCommand(book, player, args, Date.now(), {
       account: (n) => this.loc(n)?.display,
       online: (n) => !!this.loc(n)?.online,
@@ -597,9 +603,14 @@ export class WorldDO extends DurableObject<Env> {
       const l = this.loc(name);
       if (l?.area) await areaStub(this.env, l.area).setGroup(l.area, name, g);
     }));
-    if (Object.keys(res.groups).length) {
-      const party = [...before, ...(partyOf(book, player)?.members ?? []), ...Object.keys(res.groups)];
-      this.showFriends(new Set(party.map((n) => this.accountKey(n))));
+    if (res.changed) {
+      // Invite-only changes (including declines and expiry in another party) need a panel update too.
+      const affected = new Set(Object.keys(res.groups).map(n => this.accountKey(n)));
+      for (const id of new Set([...Object.keys(before), ...Object.keys(book.parties)])) {
+        if (JSON.stringify(before[id]) === JSON.stringify(book.parties[id])) continue;
+        for (const name of [...(before[id]?.members ?? []), ...(book.parties[id]?.members ?? [])]) affected.add(this.accountKey(name));
+      }
+      this.showFriends(affected);
     }
   }
 

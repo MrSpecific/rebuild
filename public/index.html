@@ -1787,9 +1787,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking) {
+  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking]);
+    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1805,6 +1805,11 @@
       bar.appendChild(b);
       return b;
     };
+    if (longJourney) {
+      for (const [label, cmd, icon] of [["Stop", "stop", null], ["Look", "look", "eye"], ["Pack", "inventory", "pack"], ["Help", "help", "help"]]) add(label, cmd, icon);
+      bar.scrollLeft = 0;
+      return;
+    }
     if (Array.isArray(recovery)) {
       for (const { label, cmd } of recovery) add(label, cmd);
       bar.scrollLeft = 0;
@@ -1930,7 +1935,7 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

@@ -3,6 +3,7 @@ import { qualityRank } from "./quality";
 import { emptyPlasticBottle } from "./plastic-bottles";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
+import { tripOf } from "./trips";
 
 export function portionCount(item: Entity): number { return item.portions?.remaining ?? item.item?.qty ?? 1; }
 export function portionText(item: Entity): string {
@@ -45,7 +46,8 @@ export function consumePortions(s: AreaState, item: Entity, count = 1): boolean 
 }
 
 export function ingredientItems(s: AreaState, actor: Entity, id: string): Entity[] {
-  return [...s.held(actor.id), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && e.template === id && portionCount(e) > 0)
+  const trip = tripOf(s, actor);
+  return [...s.held(actor.id), ...(trip && trip.goal.kind !== "shift" ? [] : s.here())].filter((e) => e.kind === "item" && !e.fixed && e.template === id && portionCount(e) > 0)
     .sort((a, b) => Number(!!a.loc.area) - Number(!!b.loc.area) || qualityRank(a) - qualityRank(b));
 }
 export function ingredientCount(s: AreaState, actor: Entity, id: string): number {

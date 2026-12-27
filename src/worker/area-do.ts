@@ -27,7 +27,7 @@ import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
-import { ownTrip, tripOf } from "../engine/trips";
+import { isLongTrip, ownTrip, tripOf } from "../engine/trips";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
@@ -314,7 +314,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
-      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p),
+      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
@@ -384,6 +384,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const socks = this.sockets();
     const touched = new Set<string>(actor ? [actor] : []);
+    for (const p of s.onlinePlayers()) if (tripOf(s, p)) touched.add(p.id);
     const now = gameNow(s.config);
     for (const m of out.messages) {
       const ids = m.to === "room"
@@ -405,7 +406,7 @@ export class AreaDO extends DurableObject<Env> {
       const bundle = s.extract(t.entity);
       const name = e.player ? e.id.slice(2) : undefined;
       try {
-        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep);
+        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online);
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
@@ -415,7 +416,7 @@ export class AreaDO extends DurableObject<Env> {
         continue;
       }
       if (name) {
-        await worldStub(this.env).setLocation(name, t.to, !t.asleep);
+        await worldStub(this.env).setLocation(name, t.to, !t.asleep && !!e.player?.online);
         for (const ws of socks.get(t.entity) ?? []) {
           this.send(ws, { type: "moved" });
           ws.close(4000, "moved");
@@ -559,7 +560,7 @@ export class AreaDO extends DurableObject<Env> {
         if (!found.ok) { this.answer(r.player, found.stranger && r.miss ? r.miss : found.error); break; }
         this.setFlags(await world.flags(s.area.id)); // whose base they may be in
         const p = s.get(r.player);
-        if (!p?.player?.online) break;
+        if (!p?.player || !p.player.online && !r.completedTrip) break;
         await this.process(visitFriend(s, p, found, { now: gameNow(s.config), realNow: Date.now(), trips: r.trips ?? "end", completedTrip: r.completedTrip }), p.id);
         break;
       }
@@ -729,6 +730,8 @@ export class AreaDO extends DurableObject<Env> {
       : undefined;
     // Somebody on their way to whoever shot at them keeps going with nobody here to see.
     if (chase !== undefined) every = Math.min(every ?? Infinity, Math.max(250, chase));
+    const trips = s.here().flatMap(p => { const trip = ownTrip(s, p); return trip ? [trip] : []; });
+    if (trips.length) every = Math.min(every ?? Infinity, s.config.time.tickMs, Math.max(1, Math.min(...trips.map(t => t.until)) - Date.now()));
     const current = await this.ctx.storage.getAlarm();
     if (every && (!current || current > Date.now() + every)) await this.ctx.storage.setAlarm(Date.now() + every);
     if (!every && current) await this.ctx.storage.deleteAlarm();
@@ -962,7 +965,7 @@ export class AreaDO extends DurableObject<Env> {
     const id = `p:${a.name}`;
     const stillHere = (this.sockets().get(id) ?? []).some((x) => x !== ws && x.readyState === WebSocket.OPEN);
     if (stillHere || !s.get(id)) return;
-    const out = logout(s, id, gameNow(s.config));
+    const out = logout(s, id, gameNow(s.config), Date.now());
     await worldStub(this.env).setLocation(a.name, s.area.id, false);
     await this.process(out);
   }
@@ -976,13 +979,18 @@ export class AreaDO extends DurableObject<Env> {
     for (const p of s.onlinePlayers()) {
       const t = p.attrs?.transitAt as number | undefined;
       if (!socks.has(p.id) && (t === undefined || Date.now() - t > TRANSIT_GRACE_MS)) {
-        const o = logout(s, p.id, now);
+        const o = logout(s, p.id, now, Date.now());
         await worldStub(this.env).setLocation(p.name.toLowerCase(), s.area.id, false);
         await this.process(o);
       }
     }
     await this.process(tick(s, now, Date.now()));
-    for (const p of s.onlinePlayers()) this.watchTrip(p.id);
+    // Durable deadlines survive a disconnected socket or a hibernated object losing its JS timer.
+    for (const p of s.here()) {
+      const trip = ownTrip(s, p);
+      if (trip && trip.until <= Date.now()) await this.process(endOfTrip(s, p.id, { now, realNow: Date.now() }), p.id);
+      if (trip) this.watchTrip(p.id);
+    }
   }
 
   // ---------- RPC from other areas and the world ----------
