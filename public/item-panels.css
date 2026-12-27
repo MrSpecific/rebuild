@@ -107,6 +107,14 @@
 #trade .shop-bar span { flex: 1; font-size: .9rem; }
 #trade .shop-bar button, #trade .shop-finish button, #trade .shop-money button { font-size: .9rem; }
 #trade .shop-finish button { flex: 1; }
+#trade .shop-balance { padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .35rem; }
+#trade .shop-balance.short { border-color: var(--c-warn, #b98b4a); }
+#trade .shop-balance-head, #trade .shop-balance-figures { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .65rem; font-size: .8rem; }
+#trade .shop-balance-head select { max-width: 55%; font-size: .8rem; padding: .15rem .35rem; }
+#trade .shop-balance-figures { margin: .3rem 0; color: var(--dim); }
+#trade .shop-balance-result > * { display: block; overflow-wrap: anywhere; }
+#trade .shop-balance-result strong { color: var(--c-item); font-size: .95rem; }
+#trade .shop-balance-result small { margin-top: .15rem; font-size: .75rem; }
 #trade .shop-money > span { font-size: .8rem; color: var(--dim); }
 #trade .shop-money > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
 #trade .shop-money button { flex: 1 1 5rem; }

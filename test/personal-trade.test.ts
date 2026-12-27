@@ -68,7 +68,7 @@ describe("ordinary NPC willingness to trade", () => {
     const { s, npc, run, open, view } = setup();
     const before = s.entities.size;
     expect(open()).toContain("nothing spare"); expect(view().personal).toBe(true);
-    expect(view().purse).toBe("no money"); expect(view().stock).toEqual([]);
+    expect(view().purse).toBe("no money to spare"); expect(view().stock).toEqual([]);
     run("trade close"); expect(run("trade with Fen")).toContain("compare supplies");
     expect(s.entities.size).toBe(before); expect(npc.npc!.role).toBe("survivor");
     expect(npc.attrs!.stock).toBeUndefined(); expect(npc.attrs!.purse).toBeUndefined(); expect(npc.attrs!.sells).toBeUndefined();
@@ -114,6 +114,51 @@ describe("real belongings and money", () => {
     expect(s.held(me.id).find(i => i.template === "pdx_arrow")!.attrs!.inscription).toBe("Fen");
   });
 
+  it("keeps essentials, valued possessions, and personal interests; friends can share discretionary extras", () => {
+    const { s, me, npc, open, view, qty, run } = setup();
+    s.give(npc, "rope", NOW, 2); s.give(npc, "canned_food", NOW, 3);
+    const keepsake = s.give(npc, "rag", NOW); keepsake.attrs = { ...keepsake.attrs, keepsake: true };
+    const privateItem = s.give(npc, "knife", NOW); npc.attrs!.keepItems = [privateItem.id];
+    const unsold = s.give(npc, "bourbon", NOW); unsold.attrs = { ...unsold.attrs, notForSale: true };
+    open(); expect(view().stock.some(i => s.get(i.id)?.template === "rope")).toBe(false);
+    npc.npc!.baseOpinion = 50;
+    const spareRope = view().stock.filter(i => s.get(i.id)?.template === "rope");
+    expect(spareRope).toHaveLength(1);
+    expect(view().stock.some(i => [keepsake.id, privateItem.id, unsold.id].includes(i.id) || s.get(i.id)?.template === "canned_food")).toBe(false);
+    expect(qty("buy", privateItem.id, 1)).toContain("no longer available");
+    s.give(me, "dollars", NOW, 100); qty("buy", spareRope[0]!.id, 1);
+    npc.npc!.baseOpinion = 0;
+    expect(run("trade confirm with usd")).toContain("belongings have changed");
+    expect(balance(s, me, "usd")).toBe(100);
+    expect(s.countOf(npc.id, "rope")).toBe(2);
+  });
+
+  it("keeps the last useful tool and refuses a sale if it becomes needed after selection", () => {
+    const { s, me, npc, open, view, qty, run } = setup();
+    const ownKnife = s.held(npc.id).find(i => i.template === "knife")!;
+    expect(personalStock(s, npc, me).some(x => x.item.id === ownKnife.id)).toBe(false);
+    const spare = s.give(npc, "knife", NOW); s.give(me, "dollars", NOW, 100);
+    open(); expect(view().stock.some(i => i.id === spare.id)).toBe(true); qty("buy", spare.id, 1);
+    s.remove(ownKnife.id);
+    expect(run("trade confirm with usd")).toContain("belongings have changed");
+    expect(spare.loc.in).toBe(npc.id); expect(balance(s, me, "usd")).toBe(100);
+  });
+
+  it("doesn't pay away needed ammunition merely because that ammunition is also currency", () => {
+    const { s, me, npc, open, qty, run } = setup();
+    npc.attrs!.accepts = { ammo: 1 };
+    npc.equipment!.weapon = s.give(npc, "pistol", NOW).id;
+    s.give(npc, "ammo_9mm", NOW, 30);
+    const food = s.give(me, "canned_food", NOW);
+    open(); qty("sell", food.id, 1);
+    expect(run("trade confirm for ammo")).toContain("only has 0 9mm rounds to spare");
+    expect(food.loc.in).toBe(me.id); expect(s.countOf(npc.id, "ammo_9mm")).toBe(30);
+    s.give(npc, "ammo_9mm", NOW, 2);
+    expect(run("trade confirm for ammo")).toContain("finish the exchange");
+    expect(s.countOf(npc.id, "ammo_9mm")).toBeGreaterThanOrEqual(30);
+    expect(s.countOf(npc.id, "ammo_9mm") + s.countOf(me.id, "ammo_9mm")).toBe(32);
+  });
+
   it("pays for useful purchases from real currency and keeps the purchased item", () => {
     const { s, me, npc, open, qty, view, run } = setup();
     const food = s.give(me, "canned_food", NOW); s.give(npc, "dollars", NOW, 50);
@@ -131,6 +176,7 @@ describe("real belongings and money", () => {
     expect(unwanted).toBeDefined(); expect(qty("sell", unwanted.id, 1)).toContain("doesn't need");
     expect(qty("sell", food.id, 4)).toContain("doesn't need");
     qty("sell", food.id, 2); expect(run("trade confirm for usd")).toContain("only has $0");
+    expect(view().money[0]!.amounts!.npcCanCoverNet).toBe(false);
     expect(food.loc.in).toBe(me.id); expect(s.countOf(me.id, "canned_food")).toBe(5); expect(balance(s, me, "usd")).toBe(0);
     s.give(npc, "dollars", NOW, 100);
     expect(run("trade confirm for usd")).toContain("finish the exchange");
@@ -148,6 +194,7 @@ describe("real belongings and money", () => {
     expect(cost).toBeGreaterThan(offer);
     s.give(me, "dollars", NOW, cost - offer);
     qty("buy", item.id, 1); qty("sell", food.id, 1);
+    expect(view().money[0]!.amounts).toMatchObject({ buy: cost, sell: offer, have: cost - offer, npcCanCoverNet: true });
     expect(run("trade confirm with usd for usd")).toContain("finish the exchange");
     expect(item.loc.in).toBe(me.id); expect(food.loc.in).toBe(npc.id);
     expect(balance(s, me, "usd")).toBe(0); expect(balance(s, npc, "usd")).toBe(cost - offer);

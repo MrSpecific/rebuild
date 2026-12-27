@@ -4198,7 +4198,8 @@ export interface NpcTradeView {
   npc: string;
   quantityLimit: number;
   quantityAck?: { id: string; error?: string };
-  money: { id: string; name: string; have: string; buy: string; sell: string }[];
+  money: { id: string; name: string; symbol?: string; have: string; buy: string; sell: string;
+    amounts?: { buy: number; sell: number; have: number; npcCanCoverNet: boolean; npcCanCoverSales?: boolean } }[];
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
@@ -4224,10 +4225,12 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
     .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
     .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
-  const money = accepted(s, t).map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
-    buy: fmt(id, Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0)),
-    sell: fmt(id, cartSales(s, me, t, cart).reduce((sum, x) => sum + amountFor(s, x.price, id, now, "get", t), 0)),
-  }));
+  const money = accepted(s, t).map(([id]) => {
+    const buy = Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0);
+    const sales = cartSales(s, me, t, cart), sell = sales.reduce((sum, x) => sum + amountFor(s, x.price, id, now, "get", t), 0);
+    return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),
+      amounts: { buy, sell, have: balance(s, me, id), npcCanCoverNet: covers(s, t, sales.reduce((n, x) => n + x.price, 0) - cartBuys(s, me, t, cart), now) } };
+  });
   return { kind: "npc", with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
 }

@@ -27,8 +27,8 @@ interface Need { key: string; limit: number; discretionary?: boolean }
 function needs(s: AreaState, npc: Entity, item: Entity): Need[] {
   const out: Need[] = [];
   const kind = wareKind(item.template, item);
-  if (item.food?.nutrition) out.push({ key: "food", limit: 3 });
-  if (item.food?.water) out.push({ key: "water", limit: 3 });
+  if (kind === "food" && (item.food?.nutrition ?? 0) > 0) out.push({ key: "food", limit: 3 });
+  if (kind === "drinks" && (item.food?.water ?? 0) > 0) out.push({ key: "water", limit: 3 });
   if (item.attrs?.heals || item.medicine) out.push({ key: "medicine", limit: 2 });
   if (kind === "ammo" && s.held(npc.id).some(i => i.weapon?.ammo === item.template)) out.push({ key: `ammo:${item.template}`, limit: 30 });
   if (item.weapon && !npc.equipment?.weapon) out.push({ key: "defense", limit: 1 });
@@ -101,8 +101,12 @@ export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: N
       count: Math.min(count(i), room + selected), inCart: selected, equipped: equipped(me, i), vs: markOf(against(i)) };
   }).filter(i => i.count > 0);
   return { kind: "npc", personal: true, with: npc.name, npc: npc.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck,
-    money: ok.map(([id]) => ({ id, name: CURRENCIES[id]!.plural, have: fmt(id, balance(s, me, id)),
-      buy: fmt(id, amountFor(s, total.buy, id, now, "pay", npc)), sell: fmt(id, amountFor(s, total.sell, id, now, "get", npc)) })),
+    money: ok.map(([id]) => {
+      const buy = amountFor(s, total.buy, id, now, "pay", npc), sell = amountFor(s, total.sell, id, now, "get", npc);
+      return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),
+        amounts: { buy, sell, have: balance(s, me, id), npcCanCoverNet: sell - buy <= personalFunds(s, npc, me, id, now),
+          npcCanCoverSales: sell <= personalFunds(s, npc, me, id, now) } };
+    }),
     buyCount: Object.values(cart.buy).reduce((n, q) => n + q, 0), sellCount: cart.sell.length, stock, yours,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), wallet: walletShort(s, me),
     purse: ok.map(([id]) => ({ id, amount: personalFunds(s, npc, me, id, now) })).filter(x => x.amount > 0).map(x => fmt(x.id, x.amount)).join(", ") || "no money to spare",

@@ -1,5 +1,6 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
+import { tradeBalance } from "./trade-balance.js";
 export { stackSales } from "./shop-quantities.js";
 export class PanelGate {
   constructor() { this.connected = false; this.fresh = false; this.busy = false; }
@@ -236,7 +237,7 @@ export function mountInventory(root, send) {
 }
 
 export function mountShop(root, send) {
-  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], quantityControls = [], editingQuantity = false, kind = "all", payment = "", payout = "", telling = false, noteTimer;
+  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], quantityControls = [], editingQuantity = false, kind = "all", payment = "", payout = "", previewCurrency = "", telling = false, noteTimer;
   const quantities = new ShopQuantities({ send: (cmd, label) => gate.run(send, cmd, label), ready: () => !gate.blocked(),
     changed: () => editingQuantity ? controls() : render(), error: text => tell(text) });
   const head = el("header"), heading = el("b"), wallet = el("small", null, "shop-wallet"), titles = el("div", null, "shop-title");
@@ -254,13 +255,22 @@ export function mountShop(root, send) {
   const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, find, kinds.root);
   const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), sum = el("span");
   const toCart = button("Check out", () => { quantities.flush(); go("cart"); }, "go"); bar.append(sum, toCart);
+  const balanceBox = el("div", null, "shop-balance"), balanceHead = el("div", null, "shop-balance-head"), compare = el("select");
+  compare.setAttribute("aria-label", "Compare and settle trade in currency");
+  balanceHead.append(el("b", "Trade balance"), compare);
+  const balanceFigures = el("div", null, "shop-balance-figures"), buyingValue = el("span"), offeringValue = el("span");
+  balanceFigures.append(buyingValue, offeringValue);
+  const balanceResult = el("div", null, "shop-balance-result"), balanceValue = el("strong"), balanceDetail = el("small"), balanceWarning = el("small", null, "t-warn");
+  balanceResult.setAttribute("aria-live", "polite"); balanceResult.setAttribute("aria-atomic", "true");
+  balanceResult.append(balanceValue, balanceDetail, balanceWarning); balanceBox.append(balanceHead, balanceFigures, balanceResult);
+  compare.addEventListener("change", () => { previewCurrency = payment = payout = compare.value; pay(); controls(); });
   // One tap picks the money, and each choice says what it comes to.
   const choice = (label, pick) => { const box = el("div", null, "shop-money"), row = el("div"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label); box.append(el("span", label), row);
     return { box, show(options, chosen) { row.replaceChildren(...options.map(([id, text]) => { const b = button(text, () => { pick(id); pay(); controls(); }); b.setAttribute("aria-pressed", String(id === chosen)); return b; })); } }; };
   const paying = choice("Pay with", id => { payment = id; }), getting = choice("Get paid in", id => { payout = id; });
   const confirm = button("Confirm", () => { const cmd = checkoutCommand(view, payment, payout); if (cmd) { telling = true; execute(cmd, "Confirm shop cart"); } }, "go");
   const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
-  foot.append(bar, paying.box, getting.box, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
+  foot.append(balanceBox, bar, paying.box, getting.box, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
   function tell(text) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
@@ -268,6 +278,8 @@ export function mountShop(root, send) {
   function execute(cmd, label) { if (quantities.pending()) return; tell(""); gate.run(send, cmd, label); controls(); }
   function pay() {
     const m = view.money;
+    if (!m.some(x => x.id === previewCurrency)) previewCurrency = m[0]?.id ?? "";
+    compare.replaceChildren(...m.map(x => option(`In ${x.name}`, x.id))); compare.value = previewCurrency; compare.hidden = m.length < 2;
     paying.show([...m.map(x => [x.id, x.buy]), ...(m.length > 1 ? [["auto", "A mix"]] : [])], payment);
     getting.show(m.map(x => [x.id, x.sell]), payout);
   }
@@ -279,6 +291,14 @@ export function mountShop(root, send) {
       || step < 0 && quantities.value(row) <= 0 || step > 0 && quantities.value(row) >= quantities.limit(row);
     const invalid = quantityControls.some(({ node, step }) => !step && (!node.value || !node.validity.valid));
     const any = !!view && !!(counts.buy || counts.sell || pending);
+    const quote = tradeBalance(view, payment, payout, pending, previewCurrency);
+    balanceBox.hidden = !any || !quote;
+    if (quote) {
+      buyingValue.textContent = `Buying: ${quote.buying}`; offeringValue.textContent = `Offering: ${quote.offering}`;
+      balanceValue.textContent = quote.balance; balanceDetail.textContent = quote.detail;
+      balanceWarning.textContent = quote.warning; balanceWarning.hidden = !quote.warning;
+      balanceBox.classList.toggle("short", !!quote.warning); balanceBox.setAttribute("aria-busy", String(pending));
+    }
     close.disabled = gate.blocked() || pending; clear.disabled = gate.blocked() || pending || !any;
     confirm.disabled = gate.blocked() || pending || invalid || !checkoutCommand(view, payment, payout);
     confirm.textContent = pending ? "Updating…" : "Confirm";
@@ -305,8 +325,8 @@ export function mountShop(root, send) {
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
     if (view.personal) body.append(el("p", tab === "sell"
-      ? `They carry ${view.purse}. Only items they could use are listed; their money and needs limit what they can buy.`
-      : "These are their spare belongings. Gear they're using stays with them.", "item-note"));
+      ? `They have ${view.purse} to trade with. Only items they could use are listed; their money and needs limit what they can buy.`
+      : "These are belongings they can spare for you. Essentials, personal keepsakes and gear in use stay with them.", "item-note"));
     else if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.`, "item-note"));
     let last = "";
     const group = (name, art) => { if (name !== last) { last = name; body.append(kindHeading(name, art)); } };
@@ -315,7 +335,7 @@ export function mountShop(root, send) {
       else if (only === "all" && present.length > 1) group(item.kind, view.kinds[rank(item)]?.icon);
       const count = quantities.value(item);
       const card = el("article", null, "shop-card" + (count ? " selected" : ""));
-      const about = button("", () => { telling = true; execute(`inspect #${item.buying ? "catalog:" : ""}${item.id}`, `Inspect ${item.name}`); }, "shop-item");
+      const about = button("", () => { telling = true; execute(`inspect #${item.buying && !view.personal ? "catalog:" : ""}${item.id}`, `Inspect ${item.name}`); }, "shop-item");
       about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
@@ -363,10 +383,10 @@ export function mountShop(root, send) {
       gate.update(); const changedTrader = view?.npc !== v?.npc; view = v; quantities.update(v); root.hidden = !v;
       if (!v) { key = ""; return; }
       if (changedTrader) {
-        payment = payout = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
+        payment = payout = previewCurrency = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
         tools.classList.remove("open"); finder.setAttribute("aria-expanded", "false");
       }
-      heading.textContent = `Shop · ${v.with}`; wallet.textContent = `You have ${v.wallet}`;
+      heading.textContent = `${v.personal ? "Trade" : "Shop"} · ${v.with}`; wallet.textContent = `You have ${v.wallet}`;
       if (v.money.length === 1) payment = payout = v.money[0].id;
       if (payment !== "auto" && !v.money.some(m => m.id === payment)) payment = "";
       if (!v.money.some(m => m.id === payout)) payout = "";
