@@ -1,10 +1,12 @@
 /** Occasional trades move real belongings and currency; there is no stock or replenishing purse. */
 import type { NpcCart, NpcTradeView } from "./commands";
+import { capsOf } from "./capabilities";
 import { comparer, markOf } from "./compare";
 import { accepted, amountFor, balance, CURRENCIES, choosePayment, currencyFromWord, currencyOfTemplate, fmt, priceText, walletShort, worthHere } from "./currencies";
 import { priceFor } from "./economy";
 import { itemHandling } from "./item-handling";
 import { isCargo } from "./runs";
+import { opinionOf } from "./relationships";
 import { wareIcon, wareKind, WARE_KINDS } from "./listing";
 import { copyNote, packOrder, stackKey } from "./stacks";
 import { AreaState, newId, Out } from "./state";
@@ -18,37 +20,54 @@ const goods = (s: AreaState, p: Entity) => s.held(p.id).filter(i => i.item && !i
 const price = (s: AreaState, p: Entity, i: Entity, side: "buy" | "sell") => priceFor(s, undefined, i.template ?? "", side, i, p);
 const label = (i: Entity) => [i.name, copyNote(i)].filter(Boolean).join(" · ");
 
-/** Keep equipped gear, a meal/drink of each kind, and ammunition for the weapon in hand. */
-export function personalStock(s: AreaState, npc: Entity): { item: Entity; quantity: number }[] {
-  const ammo = s.get(npc.equipment?.weapon)?.weapon?.ammo;
-  const reserved = new Map<string, number>();
-  return packOrder(goods(s, npc)).filter(i => !equipped(npc, i)).flatMap(item => {
-    const key = item.template ?? item.id;
-    const keep = item.template === ammo ? 12 : item.food || item.attrs?.heals ? 1 : 0;
-    const reserve = Math.min(count(item), Math.max(0, keep - (reserved.get(key) ?? 0)));
-    reserved.set(key, (reserved.get(key) ?? 0) + reserve);
-    const quantity = Math.max(0, count(item) - reserve);
+interface Need { key: string; limit: number; discretionary?: boolean }
+
+/** The same needs drive both keeping possessions and interest in buying more. */
+function needs(s: AreaState, npc: Entity, item: Entity): Need[] {
+  const out: Need[] = [];
+  const kind = wareKind(item.template, item);
+  if (item.food?.nutrition) out.push({ key: "food", limit: 3 });
+  if (item.food?.water) out.push({ key: "water", limit: 3 });
+  if (item.attrs?.heals || item.medicine) out.push({ key: "medicine", limit: 2 });
+  if (kind === "ammo" && s.held(npc.id).some(i => i.weapon?.ammo === item.template)) out.push({ key: `ammo:${item.template}`, limit: 30 });
+  if (item.weapon && !npc.equipment?.weapon) out.push({ key: "defense", limit: 1 });
+  if (item.armor && !npc.equipment?.armor) out.push({ key: "armor", limit: 1 });
+  if (item.wearable && !npc.equipment?.gear?.[item.wearable.slot]) out.push({ key: `wear:${item.wearable.slot}`, limit: 1 });
+  if (item.radio) out.push({ key: "radio", limit: 1 });
+  if (item.lamp) out.push({ key: "lamp", limit: 1 });
+  const caps = capsOf(item);
+  for (const cap of ["blade", "ignite", "repair", "purify", "bottle"] as const) if (caps.has(cap)) out.push({ key: `tool:${cap}`, limit: 1 });
+  if (tastesOf(npc).wants.has(kind)) out.push({ key: `interest:${kind}`, limit: kind === "materials" ? 8 : kind === "ammo" ? 20 : 2, discretionary: true });
+  return out;
+}
+
+const addNeeds = (have: Map<string, number>, wants: Need[], quantity: number) => {
+  for (const need of wants) have.set(need.key, (have.get(need.key) ?? 0) + quantity);
+};
+
+/** Close friends may share discretionary extras, but never essentials or explicit keepsakes. */
+export function personalStock(s: AreaState, npc: Entity, player?: Entity, now = s.now): { item: Entity; quantity: number }[] {
+  const close = !!player && opinionOf(npc, player, now) >= 40;
+  const keeps = new Set((npc.attrs?.keepItems as string[] | undefined) ?? []);
+  const held = s.held(npc.id), eligible = new Set(goods(s, npc).map(i => i.id)), reserved = new Map<string, number>();
+  const keep = (i: Entity) => !eligible.has(i.id) || equipped(npc, i) || !!(i.attrs?.notForSale || i.attrs?.keepsake || i.radio?.on || i.lamp?.on)
+    || keeps.has(i.id) || !!i.template && keeps.has(i.template);
+  for (const item of held.filter(keep)) addNeeds(reserved, needs(s, npc, item), count(item));
+  return packOrder(held.filter(i => !keep(i))).flatMap(item => {
+    const wants = needs(s, npc, item);
+    const reserve = Math.min(count(item), Math.max(0, ...wants.map(need =>
+      (close && need.discretionary ? Math.ceil(need.limit / 2) : need.limit) - (reserved.get(need.key) ?? 0))));
+    addNeeds(reserved, wants, reserve);
+    const quantity = count(item) - reserve;
     return quantity ? [{ item, quantity }] : [];
   });
 }
 
-/** Personal needs and interests have limits: an ordinary traveller won't buy endless surplus. */
-function desired(s: AreaState, npc: Entity, item: Entity): number {
-  const kind = wareKind(item.template, item);
-  if (item.food?.nutrition) return 3;
-  if (item.food?.water) return 3;
-  if (item.attrs?.heals) return 2;
-  if (kind === "ammo" && item.template === s.get(npc.equipment?.weapon)?.weapon?.ammo) return 30;
-  if (item.weapon && !npc.equipment?.weapon) return 1;
-  return tastesOf(npc).wants.has(kind) ? kind === "materials" ? 8 : kind === "ammo" ? 20 : 2 : 0;
-}
-
 function buyingRoom(s: AreaState, npc: Entity, item: Entity, cart: NpcCart): number {
-  const kind = wareKind(item.template, item), limit = desired(s, npc, item);
-  if (!limit) return 0;
-  const held = goods(s, npc).filter(i => wareKind(i.template, i) === kind).reduce((n, i) => n + count(i) - (cart.buy[i.id] ?? 0), 0);
-  const incoming = cart.sell.filter(id => { const i = s.get(id); return i && wareKind(i.template, i) === kind; }).length;
-  return Math.max(0, limit - held - incoming);
+  const have = new Map<string, number>();
+  for (const owned of s.held(npc.id)) addNeeds(have, needs(s, npc, owned), count(owned) - (cart.buy[owned.id] ?? 0));
+  for (const id of cart.sell) { const incoming = s.get(id); if (incoming) addNeeds(have, needs(s, npc, incoming), 1); }
+  return Math.max(0, ...needs(s, npc, item).map(need => need.limit - (have.get(need.key) ?? 0)));
 }
 
 function totals(s: AreaState, me: Entity, cart: NpcCart) {
@@ -60,9 +79,9 @@ function totals(s: AreaState, me: Entity, cart: NpcCart) {
 export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: NpcCart, now: number): NpcTradeView {
   const against = comparer(s, me), total = totals(s, me, cart), ok = accepted(s, npc);
   const funds = ok.reduce((n, [id]) => n + balance(s, npc, id) * worthHere(s, id, now, npc), 0);
-  const stock = personalStock(s, npc).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
+  const stock = personalStock(s, npc, me, now).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
     handling: itemHandling(i), price: priceText(s, price(s, me, i, "buy"), now, npc), left: quantity, inCart: cart.buy[i.id] ?? 0, vs: markOf(against(i)) }));
-  const yours = packOrder(goods(s, me)).filter(i => desired(s, npc, i) > 0).map(i => {
+  const yours = packOrder(goods(s, me)).filter(i => needs(s, npc, i).length > 0).map(i => {
     const selected = cart.sell.filter(id => id === i.id).length;
     const room = buyingRoom(s, npc, i, cart), offer = price(s, me, i, "sell");
     return { id: i.id, stack: stackKey(i), name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i),
@@ -113,14 +132,14 @@ export function personalTradeCommand(s: AreaState, me: Entity, npc: Entity, cart
   if (edit || ["buy", "sell", "offer", "add", "put"].includes(sub)) {
     const side = edit?.[3] ?? (sub === "buy" ? "buy" : "sell");
     const match = /^(\d+)\s+(.+)$/.exec(rest), query = edit ? `#${edit[4]}` : match?.[2] ?? rest;
-    const pool = side === "buy" ? personalStock(s, npc).map(x => x.item) : goods(s, me);
+    const pool = side === "buy" ? personalStock(s, npc, me, now).map(x => x.item) : goods(s, me);
     const item = s.find(query, pool);
     if (!item) return fail(side === "buy" ? "That item is no longer available to buy." : "You aren't carrying that to sell.");
     const previous = side === "buy" ? cart.buy[item.id] ?? 0 : cart.sell.filter(id => id === item.id).length;
     const quantity = edit ? Number(edit[5]) : previous + Number(match?.[1] ?? 1);
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > s.config.trade.quantityLimit) return fail(`Choose a quantity from 0 to ${s.config.trade.quantityLimit}.`);
     if (side === "buy") {
-      const available = personalStock(s, npc).find(x => x.item.id === item.id)!.quantity;
+      const available = personalStock(s, npc, me, now).find(x => x.item.id === item.id)!.quantity;
       if (quantity > available) return fail(`${npc.name} can spare only ${available} of that item.`);
       if (quantity) cart.buy[item.id] = quantity; else delete cart.buy[item.id];
     } else {
@@ -150,7 +169,7 @@ export function personalTradeCommand(s: AreaState, me: Entity, npc: Entity, cart
     return say(`${npc.name} is willing to compare supplies. ${view.stock.length ? `Can spare: ${view.stock.map(i => `${i.name} (${i.left}) — ${i.price}`).join(", ")}.` : "Has nothing spare to sell right now."} Carries ${view.purse}. Only useful purchases appear under Sell.`);
   }
   // Recheck the whole deal before moving anything: NPCs may use items, or another player may buy them.
-  const available = personalStock(s, npc), owned = goods(s, me), sold = new Map<string, number>();
+  const available = personalStock(s, npc, me, now), owned = goods(s, me), sold = new Map<string, number>();
   for (const [id, n] of Object.entries(cart.buy)) if (!Number.isSafeInteger(n) || n < 1 || n > (available.find(x => x.item.id === id)?.quantity ?? 0)) return say("Their belongings have changed. Update your trade choices first.");
   for (const id of cart.sell) sold.set(id, (sold.get(id) ?? 0) + 1);
   const checking: NpcCart = { npc: npc.id, buy: cart.buy, sell: [] };

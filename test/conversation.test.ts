@@ -12,6 +12,7 @@ import { ensureMind } from "../src/engine/minds";
 import { relationship } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
+import { askedOf } from "../src/engine/talk";
 import type { Entity, Outcome } from "../src/engine/types";
 import { FIRST_PERSON, VOICES, firstPerson, voiceId } from "../src/engine/voices";
 import { getArea } from "../src/world/world";
@@ -48,7 +49,7 @@ const choose = (run: (line: string, now?: number) => string, me: Entity, intent:
 
 describe("talking to anyone", () => {
   it("is a conversation: replies change as you get to know them", () => {
-    const { me, run, word } = setup();
+    const { me, npc, run, word } = setup();
     run(`talk to ${word}`);
     expect(offered(me, "who")).toMatchObject({ intent: "who" });
     expect(offered(me, "story")).toBeUndefined();
@@ -57,7 +58,9 @@ describe("talking to anyone", () => {
     expect(offered(me, "who")).toMatchObject({ asked: true });
     expect(t).toContain(`) ${offered(me, "who")!.text} ✓`);
     t = choose(run, me, "story");
-    expect(t).toContain(`) ${offered(me, "story")!.text} ✓`);
+    expect(askedOf(npc, me, "story", T0)).toBe(true);
+    const story = offered(me, "story");
+    if (story) expect(t).toContain(`) ${story.text} ✓`);
     expect((me.attrs!.dialog as DialogState).choices!.some((c) => /^pt:|^want$/.test(c.intent))).toBe(true);
     expect(run("bye")).not.toMatch(/\d\)/);
     expect(run("1")).toContain("not talking to anyone");
