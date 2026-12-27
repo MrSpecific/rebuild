@@ -8,6 +8,8 @@ export class ActionControls {
     this.targets = [];
     this.selected = "";
     this.chosen = false;
+    /** The target went (dead, fled) rather than being let go: whoever comes for you next takes their place. */
+    this.lost = false;
     this.serverSelection = undefined;
     this.canAct = false;
     this.recovery = undefined;
@@ -23,16 +25,21 @@ export class ActionControls {
   update(view, readyMs = 0, why = "", now = Date.now()) {
     if (!view) { this.fresh = false; return; }
     if (view.area !== this.area) {
-      this.area = view.area; this.selected = ""; this.chosen = false;
+      this.area = view.area; this.selected = ""; this.chosen = this.lost = false;
       this.serverSelection = undefined; this.repeat = undefined; this.recent = [];
     }
     this.targets = view.targets;
     if (view.selected !== this.serverSelection) {
       this.selected = view.selected || "";
+      this.lost = false;
       this.chosen = true; // An explicit clear must not automatically pick another enemy.
       this.serverSelection = view.selected;
     }
-    if (this.selected && !this.targets.some((t) => t.id === this.selected)) this.selected = "";
+    if (this.selected && !this.targets.some((t) => t.id === this.selected)) { this.selected = ""; this.lost = true; }
+    if (this.lost) {
+      const next = this.targets.find((t) => t.hostile && t.after === "you");
+      if (next) { this.selected = next.id; this.lost = false; }
+    }
     if (!this.chosen) {
       const hostile = this.targets.find((t) => t.hostile);
       if (hostile) { this.selected = hostile.id; this.chosen = true; }
@@ -55,13 +62,20 @@ export class ActionControls {
   }
   select(id) {
     if (!this.targets.some((t) => t.id === id)) return false;
-    this.selected = id; this.chosen = true;
+    this.selected = id; this.chosen = true; this.lost = false;
     return true;
   }
+  clear() { this.selected = ""; this.chosen = true; this.lost = false; }
+  /** Who "Next" goes through: not friends and bystanders while there's anybody else, so nobody is hit by a slip of the thumb. */
+  nextPool() {
+    const others = this.targets.filter((t) => !t.friendly && t.stance !== "friendly");
+    return others.length ? others : this.targets;
+  }
   next() {
-    if (!this.targets.length) return undefined;
-    const index = this.targets.findIndex((t) => t.id === this.selected);
-    const target = this.targets[(index + 1) % this.targets.length];
+    const pool = this.nextPool();
+    if (!pool.length) return undefined;
+    const index = pool.findIndex((t) => t.id === this.selected);
+    const target = pool[(index + 1) % pool.length];
     this.select(target.id);
     return target;
   }

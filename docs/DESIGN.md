@@ -344,6 +344,10 @@ blunt hit knocks someone down (double stun).
   sidearm, long gun, bow). Each point of power in the skill for that weapon (`skillEdge`) takes 4% off: 40% at level 30, 68% at 100. A
   holster or sheath is quicker, a backpack slower. It follows what's left of the last swing. `switch` goes back to
   the previous weapon. The client's weapon menu is `weaponChoices`.
+- **Who's who**: `targetMark` (targets.ts) gives everyone you could go for an icon (people by role, animals by the words
+  in `ANIMAL_ICONS`), a stance and who they're going for. Hostile: they're after you, your party or your animals, or
+  they can't stand you. Friendly: they like you, or they're going for whoever is after you. Unknown: a voice in the
+  dark. The client frames the icon by stance (diamond, circle, square, broken line) so it never rests on colour alone.
 - **Gunshots carry**: the first shot in a minute sends a `noise` host request to every neighbouring area
   (noise.ts). Players there hear which way it came from, prey and livestock bolt away from it, and aggressive
   people who roam may head toward it (35%).
