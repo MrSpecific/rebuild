@@ -8,7 +8,10 @@ import { AreaState } from "../src/engine/state";
 import { scripted } from "../src/engine/rng";
 import { plain } from "../src/engine/markup";
 import type { Outcome } from "../src/engine/types";
+import { setWorldLookup } from "../src/engine/bookmarks";
+import { getArea } from "../src/world/world";
 
+setWorldLookup(getArea);
 const NOW = 1000 * HOUR;
 const text = (out: Outcome) => plain(out.messages.map(m => m.text).join("\n"));
 function setup(long = true, energy = 100) {
