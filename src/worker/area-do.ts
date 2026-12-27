@@ -1,6 +1,6 @@
 import { rebalanceItemWeight } from "../engine/item-weights";
 import { deployGroup, type Deployment } from "../engine/territory-groups";
-import { observeTerritory, serviceRank, unitOf } from "../engine/territory";
+import { observeTerritory, reportsOf, serviceRank, unitOf } from "../engine/territory";
 import { ensureBackstory } from "../engine/dialog";
 // One Durable Object per area. It keeps the area's entities and event log in
 // SQLite, holds the WebSockets of players standing here (hibernation-friendly),
@@ -396,6 +396,7 @@ export class AreaDO extends DurableObject<Env> {
     this.save(out.events);
 
     // Moves to other areas.
+    let transferFailed = false;
     for (const t of out.transfers) {
       const e = s.get(t.entity);
       if (!e) continue;
@@ -407,6 +408,7 @@ export class AreaDO extends DurableObject<Env> {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
         s.receive(bundle);
+        transferFailed = true;
         for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: "Something blocks your way. Try again in a moment." });
         continue;
       }
@@ -422,6 +424,10 @@ export class AreaDO extends DurableObject<Env> {
     if (out.transfers.length) this.save();
 
     for (const r of out.host) await this.hostRequest(r, socks);
+    if (transferFailed) {
+      const correction = new Out(); observeTerritory(s, now, correction);
+      await this.process(correction);
+    }
     for (const id of touched) this.sendStatus(id);
     await this.schedule();
   }
@@ -444,7 +450,7 @@ export class AreaDO extends DurableObject<Env> {
       case "strategy": {
         const p = s.get(r.player), now = gameNow(s.config);
         if (!p?.player?.online || p.player.serviceFaction !== r.faction || serviceRank(p, now) !== "officer" || s.territory?.controller !== r.faction) break;
-        reply(p.name, await world.orderPresence(s.area.id, r.target, r.mode));
+        reply(p.name, await world.orderPresence(s.area.id, r.target, r.mode, reportsOf(p)[r.target] ?? null));
         break;
       }
       case "rename": {
@@ -689,7 +695,7 @@ export class AreaDO extends DurableObject<Env> {
     // A fire indoors carries on with nobody watching, only not as closely.
     const chase = nextChase(s, Date.now());
     let every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
-      : s.here().some(e => { const u = unitOf(e); return u && u.until < Number.MAX_SAFE_INTEGER; }) ? 60_000
+      : s.here().some(e => { const u = unitOf(e); return u && u.until < Number.MAX_SAFE_INTEGER && u.until > gameNow(s.config); }) ? 60_000
       : s.fire && !s.area.outdoor ? 60_000
       : !s.area.outdoor && !s.area.safe && buildingOf(s.area.id) && campfireHere(s) ? 5 * 60_000
       : undefined;

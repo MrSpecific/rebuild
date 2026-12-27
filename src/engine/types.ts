@@ -125,8 +125,12 @@ export interface RadioProps {
 }
 
 export interface RadioTransmission {
-  /** NPC broadcasts and replies must never prompt another automatic reply. */
+  /** Only first-turn NPC calls may prompt a reply; acknowledgements never do. */
   npc?: boolean;
+  intent?: "check-in" | "report" | "request" | "reply";
+  faction?: string;
+  report?: import("./territory").IntelReport;
+  replyTo?: EntityId;
   from: string;
   sender: EntityId;
   origin: AreaId;
@@ -846,6 +850,7 @@ export type HostRequest =
   | { type: "rename"; player: EntityId; name: string }
   | { type: "shout"; from: string; text: string; areas: AreaId[] }
   | { type: "radio"; transmission: RadioTransmission }
+  | { type: "radio-scan"; player: EntityId; item: EntityId; at: number }
   | { type: "tell"; from: string; to: string; text: string; /** Rooms of the places it names that the sender knows. */ places?: AreaId[] }
   /** What they know of the world changed: send their map again. */
   | { type: "map"; player: string }

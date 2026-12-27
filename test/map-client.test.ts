@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: plain browser module
-import { banks, findPlaces, routeTo, scaleBar, streetBetween } from "../public/map.js";
+import { banks, findPlaces, intelText, routeTo, scaleBar, streetBetween } from "../public/map.js";
 
 const node = (id: string, x: number, more = {}) => ({ id, room: id, name: id, x, y: 0, kind: "park", zone: 0, ...more });
 const view = {
@@ -12,6 +12,12 @@ const view = {
 const ids = (list: { id: string }[]) => list.map((n) => n.id);
 
 describe("the map in the browser", () => {
+  it("labels old intelligence with disposition, source and age", () => {
+    const text = intelText({ label: "Rust Gang position", disposition: "hostile", state: "held", stale: true, report: "Two fighters at the bridge", source: "Heard via Mara; witnessed by Jules", ageHours: 13 });
+    expect(text).toContain("hostile"); expect(text).toContain("needs checking");
+    expect(text).toContain("witnessed by Jules"); expect(text).toContain("13 game hours old");
+    expect(intelText(undefined)).toBe("");
+  });
   it("names a street from the corners at each end", () => {
     expect(streetBetween("SW 3rd & Washington", "SW 3rd & Alder")).toBe("3rd");
     expect(streetBetween("NW 10th & Johnson", "NW 11th & Johnson")).toBe("Johnson");

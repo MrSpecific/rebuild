@@ -27,8 +27,8 @@ export function exchangeReports(s: AreaState, now: number, realNow: number): Out
   if (now - (s.interactionClock.presenceRumor ?? -Infinity) < TERRITORY.exchangeMinutes * MINUTE) return out;
   const people = s.here().filter(e => e.npc && !e.npc.owner && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && !e.attrs?.target);
   for (const speaker of people) for (const listener of people) {
-    if (speaker === listener || !canSee(s, speaker, listener, now) || attitudeOf(speaker, listener, now) === "hostile") continue;
     const a = factionOf(speaker)?.id, b = factionOf(listener)?.id;
+    if (speaker === listener || !canSee(s, speaker, listener, now) || speaker.attrs?.target === listener.id || attitudeOf(speaker, listener, now) === "hostile" && !(a && a === b)) continue;
     if (a && b && hostileFactions(a, b)) continue;
     const report = reportToTell(speaker, listener, now);
     if (!report) continue;
@@ -41,7 +41,7 @@ export function exchangeReports(s: AreaState, now: number, realNow: number): Out
     }
     // Reports reaching a friendly post enter that faction's briefings. No remote omniscience.
     const faction = factionOf(listener)?.id;
-    if (faction && FACTION_POSTS[s.area.id]?.faction === faction && s.territory?.controller === faction) out.host.push({ type: "faction-intel", faction, report: { ...reportsOf(listener)[report.area]!, via: listener.name, source: "faction" } });
+    if (faction && FACTION_POSTS[s.area.id] && s.territory?.controller === faction) out.host.push({ type: "faction-intel", faction, report: { ...reportsOf(listener)[report.area]!, via: listener.name, source: "faction" } });
     return out;
   }
   return out;

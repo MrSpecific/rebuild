@@ -41,7 +41,12 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
   const out = new Out(), moved = new Set<string>();
   for (const npc of s.here()) {
     const unit = unitOf(npc), faction = forceFaction(npc);
-    if (!faction || fighting(npc) || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) continue;
+    if (!faction || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) continue;
+    if (unit && now >= unit.until) {
+      s.extract(npc.id); out.room(`${npc.name} finishes the deployment and heads home.`);
+      continue;
+    }
+    if (fighting(npc)) continue;
     const foe = s.here().find(e => e.id !== npc.id && !fighting(e) && !s.get(e.attrs?.target as string)?.player && forceFaction(e) && hostileFactions(faction, forceFaction(e)!) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, npc, e, now));
     if (foe && !s.get(npc.attrs?.target as string)?.player && unit?.role !== "scout" && !s.area.safe) {
       (npc.attrs ??= {}).target = foe.id; s.touch(npc);
@@ -52,10 +57,6 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
     // Consume a leg only after arrival. A failed host transfer leaves a retryable itinerary.
     for (const e of group) if (unitOf(e)!.route[0] === s.area.id) { unitOf(e)!.route.shift(); s.touch(e); }
     if (group.some(e => e.attrs?.target && s.get(e.attrs.target as string)?.player?.online)) continue;
-    if (now >= unit.until) {
-      for (const e of group) { s.extract(e.id); out.room(`${e.name} finishes the deployment and heads home.`); }
-      moved.add(unit.operation); continue;
-    }
     if (now < unit.nextAt) continue;
     const next = unit.route[0];
     if (!next) {

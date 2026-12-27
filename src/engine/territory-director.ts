@@ -7,8 +7,10 @@ import type { AreaDef } from "./types";
 
 export type OperationMode = "scout" | "patrol" | "reinforce" | "raid";
 export function planDeployment(home: string, target: string, mode: OperationMode, positions: Position[], get: (id: string) => AreaDef | undefined, now: number, flags: Record<string, string | number | boolean>): Deployment | string {
-  const post = FACTION_POSTS[home], source = positions.find(p => p.area === home), there = positions.find(p => p.area === target);
-  if (!post || source?.controller !== post.faction || source.state !== "held") return "The post cannot spare a group while it is lost or contested.";
+  const source = positions.find(p => p.area === home), there = positions.find(p => p.area === target);
+  // A captured post draws reserves from its current holder, not its original owners.
+  const post = FACTION_POSTS[home] && Object.values(FACTION_POSTS).find(p => p.faction === source?.controller);
+  if (!post || source?.state !== "held") return "The post cannot spare a group while it is lost or contested.";
   if (home === target || !get(target)) return "Choose another nearby location.";
   if (Number(flags[`presence:reserve:${post.faction}`] ?? 0) > now) return "The faction's reserve is already committed. Try again after six game hours.";
   const route = roadRoute(home, target, get);

@@ -262,6 +262,7 @@ export function respawn(state: AreaState, now: number, out: Out): void {
     const role = TEMPLATES[s.template]?.npc?.role;
     const post = FACTION_POSTS[state.area.id];
     if (role === "raider" || role === "guard" || post?.templates.includes(s.template)) {
+      if (post && state.territory?.vacantUntil && state.territory.controller !== post.faction) { state.spawnClock[i] = now; return; }
       if (state.territory?.vacantUntil && state.territory.vacantUntil > now) { state.spawnClock[i] = now; return; }
       const faction = TEMPLATES[s.template]?.attrs?.faction;
       if (state.territory?.controller && faction && state.territory.controller !== faction) { state.spawnClock[i] = now; return; }

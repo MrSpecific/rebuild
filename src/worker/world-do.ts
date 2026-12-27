@@ -8,6 +8,7 @@ import { HOUR } from "../engine/config";
 import { FACTION_POSTS, TERRITORY, hostileFactions, type Position, type IntelReport } from "../engine/territory";
 import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../engine/territory-orders";
 import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
+import type { Deployment } from "../engine/territory-groups";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
 import { backing } from "../engine/power";
@@ -761,23 +762,45 @@ export class WorldDO extends DurableObject<Env> {
     this.setFlag(intelKey(faction), JSON.stringify(Object.fromEntries(Object.entries(reports).sort((a, b) => b[1].at - a[1].at).slice(0, TERRITORY.maxReports))));
   }
 
-  async orderPresence(home: string, target: string, mode: OperationMode): Promise<string> {
+  async orderPresence(home: string, target: string, mode: OperationMode, knownTarget?: IntelReport | null): Promise<string> {
     const now = gameNow(this.cfg()), flags = this.flags();
-    const order = planDeployment(home, target, mode, positionsIn(flags), getArea, now, flags);
+    // Officer requests use the target report they know, even when it is out of date.
+    const positions = positionsIn(flags).filter(p => knownTarget === undefined || p.area !== target);
+    if (knownTarget?.area === target) positions.push(knownTarget);
+    const order = planDeployment(home, target, mode, positions, getArea, now, flags);
     if (typeof order === "string") return order;
     // Reserve before yielding: concurrent requests cannot spend the same reserve.
     this.setFlag(`presence:reserve:${order.faction}`, reserveUntil(now));
-    const deployed = await areaStub(this.env, home).deployPresence(home, order);
+    this.setFlag(`presence:pending:${order.faction}`, JSON.stringify(order));
+    const deployed = await this.deliverDeployment(order);
+    if (deployed === undefined) return "The order is recorded, but the post has not confirmed it. The world clock will retry the same deployment.";
     if (!deployed) return "The situation at the post changed; the deployment was stood down.";
     return `A ${mode} group is preparing to leave for ${getArea(target)!.name}. Its reports must be brought back before they enter your briefing.`;
   }
 
+  private async deliverDeployment(order: Deployment): Promise<boolean | undefined> {
+    try {
+      const deployed = await areaStub(this.env, order.home).deployPresence(order.home, order);
+      this.setFlag(`presence:pending:${order.faction}`, "");
+      if (!deployed) this.setFlag(`presence:reserve:${order.faction}`, 0);
+      return deployed;
+    } catch (error) { console.error("faction deployment awaiting retry", order.id, error); }
+  }
+
   private async advancePresence(): Promise<void> {
+    for (const [key, value] of Object.entries(this.flags())) if (key.startsWith("presence:pending:") && value) {
+      const order = JSON.parse(String(value)) as Deployment;
+      if (gameNow(this.cfg()) - order.at < 8 * HOUR) await this.deliverDeployment(order);
+      else this.setFlag(key, "");
+    }
     // Wake regional anchors, not every room in the world. Moving groups keep their own clocks.
     const stepped = await Promise.allSettled(Object.keys(FACTION_POSTS).filter(id => getArea(id)).map(id => areaStub(this.env, id).stepPresence(id)));
     for (const r of stepped) if (r.status === "rejected") console.error("faction post tick failed", r.reason);
     const now = gameNow(this.cfg()), flags = this.flags(), positions = positionsIn(flags);
-    for (const [home, post] of Object.entries(FACTION_POSTS)) {
+    for (const home of Object.keys(FACTION_POSTS)) {
+      const controller = positions.find(p => p.area === home)?.controller;
+      const post = Object.values(FACTION_POSTS).find(p => p.faction === controller);
+      if (!post) continue;
       if (Number(this.flags()[`presence:reserve:${post.faction}`] ?? 0) > now) continue;
       const candidates = positions.filter(p => p.area !== home && now - p.at <= 12 * HOUR && roadRoute(home, p.area, getArea)?.length && !getArea(p.area)?.safe && !flags[`base:room:${p.area}`]);
       const vacant = candidates.find(p => p.state === "cleared" && p.vacantUntil !== undefined && p.vacantUntil <= now);

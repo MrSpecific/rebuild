@@ -1,0 +1,31 @@
+# Faction presence and witnessed intelligence
+
+Factions have regional bases and outposts registered in `src/world/factions/presence.ts`. The force holding a position consists of actual awake, unbound NPCs. Garrisons and raiding groups can hold ground; scouts and patrols passing through do not claim it. Opposing forces can contest a position, and surviving battle winners remain temporarily as a garrison.
+
+The world clock visits faction posts and sends small scouting, patrol, raid or reinforcement groups. These NPCs move through ordinary exits, carry their equipment and memories, and use existing combat. Deployments share a six-game-hour faction reserve cooldown and expire after eight game hours. Active deployments keep area clocks running when players leave. Orders are saved before delivery, and retries reuse the deployment ID. Locked, guarded and special travel routes are excluded.
+
+Clearing a holding force creates a six-game-hour power vacuum. Ordinary armed respawns wait during that interval. A captured faction post cannot restore its old defenders through routine respawns; forces must reclaim it. Nearby factions can reinforce a vacated position or raid an opposing position. There are no hard territorial movement barriers.
+
+## Reports and conversations
+
+Only an actual visible encounter creates a report. Every report retains its room, forces, original observer, observation time and position revision. NPCs retain reports when transferred to another room and can share them with other people there. Retelling increments a hop count and changes the immediate source, without changing the observation time. Reports stop spreading after three retellings, and NPC conversations select reports the listener does not already know. Ambient sharing uses the existing idle taper and duplicate suppression.
+
+Authored and general NPC conversations offer a report question when the NPC has new information. `ask <person> about patrols` also works. With no report, they say they have no reliable information. No language model or dialogue-text inference creates these reports.
+
+Reports received from NPCs reveal the named location on the player's map. The player sees only their own reports, never the server's current positions. Returning patrols and scouts bring their observations into faction briefings; reports passed to a defender at a held faction post also enter that faction's records.
+
+## Player controls
+
+- `scout`: record the visible force here, including an empty position. Requires light and being out of combat.
+- `faction enlist <name>`: enlist at a held faction post with standing 20. `faction rank` and `faction resign` manage service.
+- `intel report`: at a held post, submit recent firsthand sightings.
+- `intel`: standing 50 unlocks faction reports at a held post. Receiving a briefing adds those dated reports to the map.
+- `strategy scout|patrol|reinforce|raid <known location>`: standing 70 permits deployment requests within three ordinary road moves. Officer requests use the target report the player knows, which may be out of date.
+
+Map rings and place details distinguish friendly, hostile, neutral and cleared reports. Passing forces and stale reports use dashed rings. Details include the room, source, witness and age; after twelve game hours the report is marked as needing another check. Clearing one room does not erase a report about another room in the same map place. No territory borders are drawn.
+
+## Persistence and limits
+
+Area metadata stores the current position and recently accepted deployment IDs. Entity attributes store reports and deployment itineraries, so normal save/load and transfer preserve them. World flags store authoritative positions, faction reports, reserve cooldowns and pending orders. Reports are bounded to 12 per NPC and 120 per player or faction. Newer observations supersede old rumors; receiving an old story does not make it fresh.
+
+The simulation is deliberately local: posts, nearby routes, active deployments and existing authored battles drive changes. It is not an omniscient strategic map for players, and groups do not conquer an entire region from a single encounter.

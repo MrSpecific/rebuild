@@ -6,6 +6,8 @@ import { showMenu } from "./menus";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import { reveal } from "./stealth";
 import { queueRadioReply } from "./radio-encounters";
+import { decodedRadioText, type RadioScan, type RadioReceipt } from "./radio-signals";
+import { learnReport, TERRITORY } from "./territory";
 import type { AreaDef, Entity, EnvironmentProfile, RadioBand, RadioTransmission, WeatherReport } from "./types";
 
 export const RADIO_BANDS: Record<RadioBand, string> = {
@@ -46,12 +48,16 @@ export function radioLink(tx: RadioTransmission, origin: AreaDef, destination: A
 export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDef, distanceKm: number): Out {
   const out = new Out(), link = radioLink(tx, origin, s.area, distanceKm, s.weather);
   if (link.quality === "lost") return out;
-  const text = link.quality === "clear" ? tx.text : tx.text.split(/\s+/).map((word, i) => i % 3 === 1 ? "…" : word).join(" ");
-  queueRadioReply(s, tx, text);
+  const text = decodedRadioText(tx.text, link.quality === "clear");
+  queueRadioReply(s, tx, text, link.quality === "clear", out);
   for (const listener of s.onlinePlayers()) {
     if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
     out.to(listener.id, `[${RADIO_BANDS[tx.band]} ${tx.channel}${link.quality === "scratchy" ? ", broken by static" : ""}] ${tx.from}: "${text}"`);
+    const inbox = (listener.attrs?.radioInbox as RadioReceipt[] | undefined) ?? [];
+    (listener.attrs ??= {}).radioInbox = [{ band: tx.band, channel: tx.channel, from: tx.from, text, at: Date.now(), quality: link.quality }, ...inbox].slice(0, 8);
+    s.touch(listener);
+    if (link.quality === "clear" && tx.report && tx.report.hops < TERRITORY.maxHops) learnReport(s, listener, { ...tx.report, source: "rumor", via: tx.from, receivedAt: s.now, hops: tx.report.hops + 1 }, out);
     if (link.quality === "clear" && tx.places?.length) out.merge(toldFromAfar(s, listener, tx.places, tx.from));
   }
   return out;
@@ -64,6 +70,8 @@ export function selectedRadio(s: AreaState, me: Entity): Entity | undefined {
   return all.length === 1 ? all[0] : on.length === 1 ? on[0] : undefined;
 }
 export interface RadioView {
+  scan?: RadioScan;
+  inbox?: RadioReceipt[];
   selected?: string;
   canAct: boolean;
   readyAt: number;
@@ -75,7 +83,10 @@ export interface RadioView {
 export function radioView(s: AreaState, me: Entity, now: number): RadioView | undefined {
   const all = radiosHeld(s, me);
   if (!all.length) return;
-  return { selected: selectedRadio(s, me)?.id, canAct: isAlive(me) && isAwake(me, now) && !me.conditions?.bound,
+  const selected = selectedRadio(s, me), scan = me.attrs?.radioScan as RadioScan | undefined;
+  return { selected: selected?.id, canAct: isAlive(me) && isAwake(me, now) && !me.conditions?.bound,
+    ...(scan?.radio === selected?.id && scan?.band === selected?.radio?.band ? { scan } : {}),
+    inbox: ((me.attrs?.radioInbox as RadioReceipt[] | undefined) ?? []).filter(r => r.band === selected?.radio?.band).slice(0, 6),
     readyAt: typeof me.attrs?.radioTransmitAt === "number" ? me.attrs.radioTransmitAt + RADIO_COOLDOWN_MS : 0,
     sets: all.map(item => {
       const r = item.radio!;
@@ -145,6 +156,15 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
     if (r.band === "weather") return out.to(me.id, s.weather
       ? `Weather bulletin: ${s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.${groundWords(s.ground).length ? ` Travellers are warned of ${groundWords(s.ground).join(", ")}.` : ""}`
       : "The weather channel hisses. No local bulletin is available yet.");
+    if (lower === "scan") {
+      const last = Number(me.attrs?.radioScanAt ?? -Infinity);
+      if (realNow >= last && realNow - last < RADIO_COOLDOWN_MS) return out.to(me.id, "Let the channel sweep finish before scanning again.");
+      (me.attrs ??= {}).radioScanAt = realNow; s.touch(me);
+      out.host.push({ type: "radio-scan", player: me.id, item: item.id, at: realNow });
+      return out;
+    }
+    const heard = ((me.attrs?.radioInbox as RadioReceipt[] | undefined) ?? []).find(x => x.band === r.band && x.channel === r.channel && realNow - x.at <= 10 * 60_000);
+    if (heard) return out.to(me.id, `Last received on ${RADIO_BANDS[r.band]} ${r.channel}: ${heard.from}: "${heard.text}". Listening for new traffic.`);
     const probe: RadioTransmission = { from: me.name, sender: me.id, origin: s.area.id, band: r.band, channel: r.channel, rangeKm: radioRange(item), weather: s.weather, text: "" };
     const estimate = radioLink(probe, s.area, { ...s.area, outdoor: true, environment: { ...environmentOf(s.area), treeCover: 0, buildingDensity: 0, building: undefined, terrain: "plains" } }, 0);
     return out.to(me.id, `Listening on ${RADIO_BANDS[r.band]} channel ${r.channel}. Estimated range toward open ground: ${estimate.rangeKm.toFixed(1)} km. Buildings, forest cover and weather can cut reception further. Matching radios will receive new transmissions while you're awake and online.`);

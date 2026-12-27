@@ -350,7 +350,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     const marks = [];
     for (const { n } of nodesHere) {
       const x = X(n.x), y = Y(n.y), here = n.id === view.current;
-      if (here || n.id === picked || n.id === view.heading || n.bookmark || !n.minor) { marks.push({ n, x, y, here }); continue; }
+      if (here || n.id === picked || n.id === view.heading || n.bookmark || n.intel || !n.minor) { marks.push({ n, x, y, here }); continue; }
       if (n.kind === "corner") {
         if (n.how && k > 0.15) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fillStyle = theme.path; ctx.fill(); }
         if (k > 0.2) hits.push({ x, y, r: 13, n });

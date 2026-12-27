@@ -390,8 +390,6 @@ function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
 }
 
 function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, raw = ""): Out {
-  if (intent === "news" && reportToTell(npc, p, now)) return territoryAnswer(s, p, npc, now);
-  if (intent === "ask:field reports" || /^(?:ask:)?(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/.test(intent)) return territoryAnswer(s, p, npc, now);
   if (ensureBackstory(npc)) s.touch(npc);
   if (fighting(npc) && intent !== "bye") {
     const r = answerBattle(s, p, npc, intent.startsWith("battle:") ? intent : CEASEFIRE.test(raw) ? "battle:stop" : "battle:why", now);
@@ -399,6 +397,11 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     if (r) return (r.out ?? new Out()).merge(r.talk ? reply(s, p, npc, now, speech(r.talk.line), r.talk.choices) : new Out());
   }
   if (intent.startsWith("battle:")) return reply(s, p, npc, now, undefined);
+  if (intent === "news" && reportToTell(npc, p, now) || intent === "ask:field reports" || /^(?:ask:)?(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/.test(intent)) {
+    const out = territoryAnswer(s, p, npc, now);
+    for (const message of out.messages) logTalk(p, message.text);
+    return out.merge(reply(s, p, npc, now, undefined));
+  }
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
@@ -792,6 +795,7 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
 function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
   const meaning = meaningOf(text);
+  if (npc && meaning === "ask:field reports") return territoryAnswer(s, p, npc, now).merge(showNode(s, p, c, npc, state.node, true));
   if (npc && meaning?.startsWith("personal:")) return personalConversation(s, p, npc, meaning, now);
   // A short menu needn't make another authored question impossible to type.
   const personal = npc && personalOptions(s, p, npc, now).find(x => x.text.toLowerCase() === text.trim().toLowerCase());

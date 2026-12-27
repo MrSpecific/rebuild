@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
+import { CHARACTERS } from "../src/engine/characters";
+import { choose, showNode, type DialogState } from "../src/engine/dialog";
+import { askPerson, choicesFor } from "../src/engine/conversation";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
@@ -86,6 +89,31 @@ describe("actual positions and player knowledge", () => {
 });
 
 describe("rumors are carried encounters", () => {
+  it("offers real reports in authored menus and removes the option once learned", () => {
+    const field = room(), character = Object.values(CHARACTERS).find(c => c.appliesTo.templates?.some(t => TEMPLATES[t]))!;
+    const witness = field.spawn(character.appliesTo.templates!.find(t => TEMPLATES[t])!, { area: field.area.id }, NOW);
+    witness.npc!.temper = "passive";
+    fighter(field); fighter(field); see(field);
+    const s = room("market"), npc = s.receive(field.extract(witness.id))!, p = player(s);
+    showNode(s, p, character, npc, character.start);
+    const dialog = p.attrs!.dialog as DialogState;
+    const index = dialog.extras!.findIndex(x => x.intent === "ask:field reports");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(text(choose(s, p, CHARACTERS, dialog.options!.length + index + 1, NOW))).toContain("field");
+    expect(reportsOf(p).field!.observerId).toBe(npc.id);
+    expect((p.attrs!.dialog as DialogState).extras?.some(x => x.intent === "ask:field reports")).not.toBe(true);
+  });
+
+  it("answers a natural patrol question with a real report and refreshes general choices", () => {
+    const field = room(), npc = field.spawn("survivor", { area: field.area.id }, NOW);
+    fighter(field); fighter(field); see(field);
+    const s = room("market"), witness = s.receive(field.extract(npc.id))!, p = player(s);
+    expect(choicesFor(s, p, witness, NOW).some(c => c.intent === "ask:field reports")).toBe(true);
+    const answer = askPerson(s, p, witness, "Have you seen any patrols nearby?", NOW + HOUR);
+    expect("run" in answer).toBe(false);
+    expect(reportsOf(p).field!.at).toBe(NOW);
+    expect((p.attrs!.dialog as DialogState).choices?.some(c => c.intent === "ask:field reports")).not.toBe(true);
+  });
   it("has no report or invented threat when nobody saw anything", () => {
     const s = room(), p = player(s), npc = s.spawn("survivor", { area: s.area.id }, NOW);
     expect(reportToTell(npc, p, NOW)).toBeUndefined();
@@ -143,6 +171,20 @@ describe("rumors are carried encounters", () => {
 });
 
 describe("real deployments and faction service", () => {
+  it("keeps a failed move retryable and expires a battle garrison without players", () => {
+    const s = room("home", [{ dir: "east", to: "field" }]);
+    deployGroup(s, { id: "retry", home: "home", faction: "canada", role: "scout", route: ["field", "home"], templates: ["can_sailor"], at: NOW }, NOW);
+    const first = presenceTurns(s, NOW + 3 * MINUTE, NOW + 3 * MINUTE);
+    const unit = s.get(first.transfers[0]!.entity)!;
+    expect(unitOf(unit)!.route).toEqual(["field", "home"]);
+    // The host restores a failed transfer to its source, with its equipment and itinerary.
+    const restored = s.receive(s.extract(unit.id))!;
+    expect(presenceTurns(s, NOW + 14 * MINUTE, NOW + 14 * MINUTE).transfers[0]?.to).toBe("field");
+    restored.attrs!.battle = { over: "won", until: NOW + HOUR };
+    unitOf(restored)!.until = NOW + HOUR;
+    presenceTurns(s, NOW + 2 * HOUR, NOW + 2 * HOUR);
+    expect(s.get(restored.id)).toBeUndefined();
+  });
   it("registers real posts and templates", () => {
     for (const [id, post] of Object.entries(FACTION_POSTS)) { expect(getArea(id), id).toBeDefined(); for (const template of post.templates) expect(TEMPLATES[template], template).toBeDefined(); }
   });
@@ -174,6 +216,7 @@ describe("real deployments and faction service", () => {
     const position = { area: home, name: home, state: "held" as const, controller: "continuity", forces: [], at: NOW, revision: 1 };
     const plan = (mode: "scout" | "reinforce", flags = {}, extra: typeof position[] = []) => planDeployment(home, neighbor, mode, [position, ...extra], id => areas[id], NOW, flags);
     expect(plan("scout")).toMatchObject({ route: [neighbor, home], role: "scout" });
+    expect(planDeployment(home, neighbor, "scout", [{ ...position, controller: "canada" }], id => areas[id], NOW, {})).toMatchObject({ faction: "canada", templates: ["can_sailor"] });
     expect(plan("scout", { "presence:reserve:continuity": NOW + HOUR })).toMatch(/reserve/);
     expect(plan("reinforce", { [`base:room:${neighbor}`]: "owner" })).toMatch(/player base/);
     areas[neighbor]!.safe = true; expect(plan("reinforce")).toMatch(/sanctuary/); delete areas[neighbor]!.safe;

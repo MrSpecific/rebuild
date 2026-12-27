@@ -99,7 +99,7 @@ export function observeTerritory(s: AreaState, now: number, out: Out, scout?: En
 }
 export function positionText(p: Position): string {
   if (p.state === "cleared") return "the position was cleared; no armed group was seen holding it";
-  const groups = p.forces.map(f => `${f.count} ${factionName(f.faction)} ${f.role === "scout" ? "scouts" : f.role === "patrol" ? "patrol members" : "fighters"}`).join("; ");
+  const groups = p.forces.map(f => `${f.count} ${f.role === "scout" ? "scout" : f.role === "patrol" ? "patrol member" : "fighter"}${f.count === 1 ? "" : "s"} from ${factionName(f.faction)}`).join("; ");
   return p.controller ? `${factionName(p.controller)} ${p.state === "contested" ? "hold a contested position" : p.base ? "hold a base" : "hold the position"}${groups ? ` (${groups})` : ""}` : `passing forces (${groups})`;
 }
 export function reportLine(report: IntelReport, speaker: Entity, now: number): string {
