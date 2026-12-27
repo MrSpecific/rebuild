@@ -38,6 +38,7 @@ import { recordDeed } from "./reputation";
 import { retell } from "./word";
 import { addStatus } from "./statuses";
 import { carryOut, find, gainStanding, hand, makeNoise, npcGive, npcStance, part, passWay, putUp, relieve, tally, vitals, waysFor, worth, writeDown, type GmAct, type RunLine } from "./gm-acts";
+import { plainName } from "./character-names";
 import { currencyOfTemplate } from "./currencies";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
@@ -409,7 +410,7 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
   let aids = 0;
   const got = tally();
   /** The player whose doing it is, even when they are not here. */
-  const author = actor ?? (opts.by ? ({ id: `p:${opts.by.toLowerCase()}`, name: opts.by, kind: "player" } as Entity) : undefined);
+  const author = actor ?? (opts.by ? ({ id: `p:${plainName(opts.by)}`, name: opts.by, kind: "player" } as Entity) : undefined);
 
   const one = (fx: GmSimpleEffect): string | undefined => {
     if (!fx || typeof fx !== "object") return "not an effect";

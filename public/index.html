@@ -171,14 +171,29 @@
   form#cmd.cooling > span:first-of-type { color: var(--dim); }
   form#cmd span { padding: .7rem 0 .7rem 1rem; color: var(--accent); }
   form#cmd input { flex: 1; background: transparent; border: 0; color: var(--fg); font: inherit; padding: .7rem; outline: none; }
-  #gate { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 1rem; }
   #gate .box { max-width: 560px; width: 100%; border: 1px solid var(--line); background: var(--panel); padding: 1.5rem; }
   #gate h2 { margin-top: 0; color: var(--accent); letter-spacing: .2em; }
   #gate label { display: block; margin: .6rem 0 .2rem; color: var(--dim); }
   #gate input { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg); font: inherit; padding: .5rem; }
   #gate button { margin-top: 1rem; background: var(--accent); color: var(--on-accent); border: 0; font: inherit; padding: .5rem 1rem; cursor: pointer; }
   #gate button:hover, #gate button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-  #gate .err { color: var(--bad); min-height: 1.2em; margin-top: .5rem; }
+  #gate .err { color: var(--bad); margin-top: .4rem; overflow-wrap: anywhere; }
+  #gate .err:empty { display: none; }
+  #gate h2:focus { outline: none; }
+  #gate .field { margin-top: 1rem; }
+  #gate .field label { margin-top: 0; }
+  #gate input[aria-invalid] { border-color: var(--bad); }
+  #gate .pw { display: flex; }
+  #gate .pw input { flex: 1; min-width: 0; }
+  #gate .pw button { margin: 0; background: var(--bg); color: var(--dim); border: 1px solid var(--line); border-left: 0; min-width: 4.2rem; }
+  #gate .pw button:hover { color: var(--fg); }
+  #gate .modes { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); margin-top: 1.2rem; }
+  #gate .modes button { margin: 0; background: var(--bg); color: var(--dim); border-bottom: 2px solid transparent; }
+  #gate .modes button[aria-pressed="true"] { background: var(--panel); color: var(--fg); border-bottom-color: var(--accent); }
+  #gate button.link { margin: 0; padding: .2rem 0; min-height: 0; background: none; color: var(--accent); text-decoration: underline; text-align: left; }
+  #gate #intro p { line-height: 1.55; margin: 0 0 1em; }
+  #gate .who { color: var(--dim); font-size: .9rem; margin: 1rem 0 0; }
   /* Region cards: themed panels, not accent buttons (the #gate prefix beats '#gate button'). */
   #gate .region { border: 1px solid var(--line); padding: .7rem; margin: .5rem 0; cursor: pointer; background: var(--bg); width: 100%; text-align: left; color: var(--fg); font: inherit; }
   #gate .region:hover, #gate .region:focus-visible { border-color: var(--accent); background: var(--panel); outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -226,7 +241,8 @@
   #side h3 .i { margin-right: .35rem; }
   #gate .region { display: grid; grid-template-columns: auto 1fr auto; gap: .2rem .6rem; align-items: start; }
   #gate .region .i.lg { grid-row: span 2; color: var(--c-title); }
-  #gate .region .n { float: none; display: inline-flex; align-items: center; gap: .3rem; }
+  #gate .region .n { float: none; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+  #gate .region .n.past { color: var(--dim); }
   #gate .region small { grid-column: 2 / 4; margin-top: 0; }
 
   /* ---------- Connection ---------- */
@@ -903,20 +919,39 @@
   <div class="box hidden" id="loginBox">
     <h2>REBUILD</h2>
     <p>The world ended. Find your people, and build something.</p>
-    <form id="login">
-      <label for="name">Survivor name</label>
-      <input id="name" maxlength="16" autocomplete="username" required>
-      <label for="pw">Password (new names create a character)</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
-      <button type="submit" id="enterBtn" data-icon="key"><svg class="i"><use href="#i-key"/></svg><span>Enter</span></button>
+    <div class="modes" role="group" aria-label="New or returning">
+      <button type="button" id="modeNew" aria-pressed="true">New survivor</button>
+      <button type="button" id="modeOld" aria-pressed="false">Sign in</button>
+    </div>
+    <form id="login" novalidate>
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" aria-describedby="nameErr">
+        <div class="err" id="nameErr" role="alert"></div>
+      </div>
+      <div class="field">
+        <label for="pw">Password</label>
+        <div class="pw">
+          <input id="pw" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="pwErr">
+          <button type="button" id="showPw" aria-pressed="false" aria-label="Show password">Show</button>
+        </div>
+        <div class="err" id="pwErr" role="alert"></div>
+      </div>
+      <button type="submit" id="enterBtn" data-icon="key"><svg class="i"><use href="#i-key"/></svg><span>Create survivor</span></button>
       <div class="err" id="err" role="alert"></div>
     </form>
   </div>
+  <!-- The words come from public/intro.txt. -->
+  <div class="box hidden" id="introBox">
+    <h2 tabindex="-1">REBUILD</h2>
+    <div id="intro"></div>
+    <button type="button" id="introNext">Continue</button>
+  </div>
   <div class="box hidden" id="regionBox">
-    <h2>CHOOSE A REGION</h2>
-    <p>Where do you start? Numbers show survivors online there now. You can fast travel later, but not often.</p>
-    <div id="regions"></div>
+    <h2 tabindex="-1">WHERE DO YOU START?</h2>
     <div class="err" id="err2" role="alert"></div>
+    <div id="regions"></div>
+    <p class="who"><span id="playingAs"></span> <button type="button" class="link" id="notMe">Use another name</button></p>
   </div>
   <div class="box hidden" id="partyBox">
     <h2>YOUR PARTY</h2>
@@ -1714,7 +1749,9 @@
     const proto = location.protocol === "https:" ? "wss" : "ws";
     if (!$("conn").classList.contains("moving")) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
     ws = new WebSocket(`${proto}://${location.host}/ws`);
+    let opened = false;
     ws.onopen = () => {
+      opened = true;
       retry = 0;
       setConn("online", "Online");
       banner(null);
@@ -1778,6 +1815,13 @@
       }
       if (!wasLost) print("Connection lost. Reconnecting...", "sys");
       wasLost = true;
+      // Turned away rather than cut off? A login that ran out won't get better by trying again.
+      if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
+        if (closing || (res.ok && !res.needsRegion)) return;
+        closing = true;
+        try { if (!res.ok) sessionStorage.setItem("rb_why", "Your login ran out. Sign in again."); } catch {}
+        location.reload();
+      }).catch(() => {});
       scheduleReconnect(Math.min(10000, 500 * 2 ** retry++));
     };
   }
@@ -1786,7 +1830,7 @@
     input.value = "rename ";
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-    print("Choose your new name: rename <name>. Use 2–16 letters, apostrophes or hyphens. Your progress and possessions stay with you.", "sys");
+    print("Choose your new name: rename <name>. Your progress and possessions stay with you.", "sys");
   });
 
   function start() {
@@ -1801,7 +1845,7 @@
   async function post(path, data) {
     try {
       const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
-      return await r.json();
+      return await r.json().catch(() => ({ ok: false, error: "Something went wrong at our end. Try again in a moment." }));
     } catch {
       return { ok: false, error: "Can't reach the server. Check your connection and try again." };
     }
@@ -1826,55 +1870,84 @@
     }
   }
 
-  function showRegions(regions) {
-    $("loginBox").classList.add("hidden");
-    $("bootBox").classList.add("hidden");
-    $("regionBox").classList.remove("hidden");
+  // ---------- The gate: sign up or in, the intro, where to start ----------
+  const GATE = ["bootBox", "loginBox", "introBox", "regionBox", "partyBox"];
+  function gateStep(id) {
+    for (const box of GATE) $(box).classList.toggle("hidden", box !== id);
+    $("gate").scrollTop = 0;
+    $(id).querySelector("h2[tabindex]")?.focus({ preventScroll: true });
+  }
+
+  // New players: the intro, then where to start.
+  async function welcomeNew(res) {
+    showRegions(res);
+    let paragraphs = [];
+    try {
+      const r = await fetch("/intro.txt");
+      if (r.ok) paragraphs = (await r.text()).replace(/^#.*$/gm, "").split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+    } catch { /* No intro is better than no game. */ }
+    if (!paragraphs.length) { gateStep("regionBox"); return; }
+    $("intro").replaceChildren(...paragraphs.map((text) => Object.assign(document.createElement("p"), { textContent: text })));
+    $("introNext").onclick = () => gateStep("regionBox");
+    gateStep("introBox");
+  }
+
+  function showRegions({ regions, name: who }) {
+    $("playingAs").textContent = `You're ${who}.`;
     const box = $("regions");
     box.textContent = "";
     for (const r of regions) {
       const b = document.createElement("button");
       b.className = "region";
       b.type = "button";
-      b.dataset.icon = "pin";
-      const n = document.createElement("span");
-      n.className = "n";
-      n.append(iconEl("users", "sm"), `${r.online} online`);
       const name = document.createElement("strong");
       name.textContent = r.name;
+      b.append(iconEl("pin", "lg"), name);
+      // An empty place doesn't need to say so.
+      if (r.online || r.recent) {
+        const n = document.createElement("span");
+        n.className = r.online ? "n" : "n past";
+        n.append(iconEl("users", "sm"), r.online ? `${r.online} here now` : `${r.recent} this week`);
+        b.append(n);
+      }
       const d = document.createElement("small");
       d.textContent = r.desc;
-      b.append(iconEl("pin", "lg"), name, n, d);
+      b.append(d);
       b.addEventListener("click", async () => {
         $("err2").textContent = "";
-        const all = [...box.querySelectorAll(".region")];
+        const all = [...box.querySelectorAll(".region"), $("notMe")];
         all.forEach((x) => { x.disabled = true; });
         b.classList.add("busy");
         b.setAttribute("aria-busy", "true");
         b.querySelector(".i.lg").replaceWith(Object.assign(document.createElement("span"), { className: "spin" }));
         name.textContent = `${r.name}: setting out…`;
         const res = await post("/api/region", { token, region: r.id });
-        if (!res.ok) {
-          $("err2").textContent = res.error || "Couldn't start there.";
-          all.forEach((x) => { x.disabled = false; });
-          b.classList.remove("busy");
-          b.removeAttribute("aria-busy");
-          b.querySelector(".spin").replaceWith(iconEl("pin", "lg"));
-          name.textContent = r.name;
-          return;
-        }
-        start();
+        if (res.ok) { start(); return; }
+        all.forEach((x) => { x.disabled = false; });
+        b.classList.remove("busy");
+        b.removeAttribute("aria-busy");
+        b.querySelector(".spin").replaceWith(iconEl("pin", "lg"));
+        name.textContent = r.name;
+        if (res.expired) { showLogin("old", res.error); return; }
+        $("err2").textContent = res.error || "Couldn't start there.";
+        $("err2").scrollIntoView({ block: "nearest" });
       });
       box.appendChild(b);
     }
   }
+  $("notMe").addEventListener("click", async () => {
+    $("notMe").disabled = true;
+    await post("/api/logout", {});
+    $("notMe").disabled = false;
+    $("name").value = $("pw").value = "";
+    showLogin("new");
+  });
 
   // Logging in with party members online: start next to one of them, or where you left off.
   function partyOrStart(party) {
     const on = party && party.mates ? party.mates.filter((m) => m.online) : [];
     if (!on.length) { start(); return; }
-    for (const id of ["bootBox", "loginBox", "regionBox"]) { const el = $(id); if (el) el.classList.add("hidden"); }
-    $("partyBox").classList.remove("hidden");
+    gateStep("partyBox");
     $("partyIntro").textContent = `Members of "${party.name}" are out there. Join one of them, or pick up where you left off.`;
     const box = $("partyMates");
     box.textContent = "";
@@ -1902,16 +1975,64 @@
     choice("Stay where I left off", "Start where you logged out", () => start()).focus();
   }
 
+  // Signing up and signing in are the same two boxes, but a mistyped name shouldn't quietly make somebody new.
+  let mode = "new";
+  function setMode(next) {
+    mode = next;
+    $("modeNew").setAttribute("aria-pressed", String(mode === "new"));
+    $("modeOld").setAttribute("aria-pressed", String(mode === "old"));
+    $("pw").autocomplete = mode === "new" ? "new-password" : "current-password";
+    $("enterBtn").lastElementChild.textContent = mode === "new" ? "Create survivor" : "Sign in";
+    gateError();
+  }
+  // One error at a time, under the box it's about; `offer` is a button that puts it right.
+  function gateError(field, text, offer) {
+    for (const [input, err] of [["name", "nameErr"], ["pw", "pwErr"], [null, "err"]]) {
+      const on = !!text && (field || null) === input;
+      const el = $(err);
+      el.textContent = on ? text : "";
+      if (on && offer) {
+        const b = Object.assign(document.createElement("button"), { type: "button", className: "link", textContent: offer.label });
+        b.addEventListener("click", offer.act);
+        el.append(" ", b);
+      }
+      if (input) { if (on) $(input).setAttribute("aria-invalid", "true"); else $(input).removeAttribute("aria-invalid"); }
+    }
+    if (text && field) $(field).focus();
+  }
+  function showPassword(on) {
+    $("pw").type = on ? "text" : "password";
+    $("showPw").textContent = on ? "Hide" : "Show";
+    $("showPw").setAttribute("aria-pressed", String(on));
+  }
+  $("showPw").addEventListener("click", () => showPassword($("pw").type === "password"));
+  $("modeNew").addEventListener("click", () => { setMode("new"); $("name").focus(); });
+  $("modeOld").addEventListener("click", () => { setMode("old"); $("name").focus(); });
+  for (const id of ["name", "pw"]) $(id).addEventListener("input", () => { if ($(id).hasAttribute("aria-invalid")) gateError(); });
+
   $("login").addEventListener("submit", async (e) => {
     e.preventDefault();
-    $("err").textContent = "";
     const btn = $("enterBtn");
     if (btn.disabled) return;
-    busy(btn, true, "Entering…");
-    const res = await post("/api/login", { name: $("name").value.trim(), password: $("pw").value });
+    const fresh = mode === "new", name = $("name").value.trim(), password = $("pw").value;
+    if (!name) { gateError("name", fresh ? "Choose a name." : "Enter your name."); return; }
+    if (!password) { gateError("pw", fresh ? "Choose a password." : "Enter your password."); return; }
+    gateError();
+    const locked = [btn, $("modeNew"), $("modeOld")];
+    busy(btn, true, fresh ? "Creating…" : "Signing in…");
+    locked.forEach((b) => { b.disabled = true; });
+    const res = await post("/api/login", { name, password, mode: fresh ? "new" : "existing" });
     busy(btn, false);
-    if (!res.ok) { $("err").textContent = res.error || "Login failed."; return; }
-    if (res.needsRegion) showRegions(res.regions);
+    locked.forEach((b) => { b.disabled = false; });
+    if (!res.ok) {
+      const other = (label, next, focus) => ({ label, act: () => { setMode(next); $(focus).focus(); } });
+      gateError(res.field === "password" ? "pw" : res.field, res.error || "That didn't work. Try again.",
+        res.why === "taken" ? other("Is that you? Sign in", "old", "pw") : res.why === "unknown" ? other("Create them", "new", "pw") : undefined);
+      return;
+    }
+    showPassword(false); // so browsers offer to save it
+    try { localStorage.setItem("rb_name", res.name); } catch {}
+    if (res.needsRegion) welcomeNew(res);
     else partyOrStart(res.party);
   });
 
@@ -1998,17 +2119,22 @@
 
   // A saved login? Go straight in.
   // The gate shows a spinner while it checks, then the login form if there's no saved login.
-  function showLogin() {
-    $("bootBox").classList.add("hidden");
-    $("loginBox").classList.remove("hidden");
-    $("name").focus();
+  function showLogin(next, why) {
+    let last = "";
+    try { last = localStorage.getItem("rb_name") || ""; } catch {}
+    setMode(next || (last ? "old" : "new"));
+    if (mode === "old" && last && !$("name").value) $("name").value = last;
+    gateStep("loginBox");
+    if (why) gateError(null, why);
+    $($("name").value ? "pw" : "name").focus();
   }
   fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
-    if (!res.ok) return showLogin();
-    $("bootBox").classList.add("hidden");
-    if (res.needsRegion) showRegions(res.regions);
+    let why = "";
+    try { why = sessionStorage.getItem("rb_why") || ""; sessionStorage.removeItem("rb_why"); } catch {}
+    if (!res.ok) return showLogin("", why);
+    if (res.needsRegion) welcomeNew(res);
     else partyOrStart(res.party);
-  }).catch(showLogin);
+  }).catch(() => showLogin("", "Can't reach the server. Check your connection and try again."));
   $("logout").dataset.icon = "logout";
   $("logout").addEventListener("click", async () => {
     busy($("logout"), true, "Logging out…");

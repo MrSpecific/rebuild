@@ -6,7 +6,7 @@ import { rebalanceItemWeight } from "../engine/item-weights";
 
 import { lookoutReport } from "../engine/vantage";
 import { nextChase, sighted, sightedText, type Landed, type Shot, type Sighted } from "../engine/longshot";
-import { applyCharacterNames, nameDirectory, updateEntityNames, updateNameFlags, type CharacterIdentity } from "../engine/character-names";
+import { applyCharacterNames, nameDirectory, plainName, updateEntityNames, updateNameFlags, type CharacterIdentity } from "../engine/character-names";
 import { DurableObject } from "cloudflare:workers";
 import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
@@ -410,7 +410,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const world = worldStub(this.env);
     const reply = (name: string, text: string) => {
-      const id = s.playerByName(name)?.id ?? `p:${name.toLowerCase()}`;
+      const id = s.playerByName(name)?.id ?? `p:${plainName(name)}`;
       for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text });
     };
     switch (r.type) {
@@ -632,7 +632,7 @@ export class AreaDO extends DurableObject<Env> {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
     const areaId = req.headers.get("X-Area") ?? undefined;
     const name = req.headers.get("X-Player")?.toLowerCase();
-    const display = req.headers.get("X-Display") ?? name;
+    const display = decodeURIComponent(req.headers.get("X-Display") ?? "") || name;
     if (!name || !display) return new Response("Missing player", { status: 400 });
     const s = await this.load(areaId);
     const now = gameNow(s.config);
@@ -883,7 +883,7 @@ export class AreaDO extends DurableObject<Env> {
   async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }, news?: string): Promise<void> {
     const s = await this.load();
     const socks = this.sockets();
-    for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${n.toLowerCase()}`) ?? []) this.send(ws, { type: "out", text });
+    for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${plainName(n)}`) ?? []) this.send(ws, { type: "out", text });
     if (news) {
       for (const n of names) {
         const p = s.playerByName(n);
@@ -948,7 +948,7 @@ export class AreaDO extends DurableObject<Env> {
   async relocate(areaId: string, name: string, to: string): Promise<boolean> {
     const s = await this.load(areaId);
     const p = s.playerByName(name);
-    const id = p?.id ?? `p:${name.toLowerCase()}`;
+    const id = p?.id ?? `p:${plainName(name)}`;
     if (!p?.player || (this.sockets().get(id) ?? []).length) return false;
     const bundle = s.extract(id);
     this.save();

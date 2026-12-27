@@ -38,6 +38,7 @@ import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { chaseArrives, chasing, noneThere, onTheWay, shotLanded, takeShot, type Landed, type LongshotRequest, type Shot } from "./longshot";
+import { plainName } from "./character-names";
 import type { Direction, Entity, Outcome } from "./types";
 
 export { AreaState } from "./state";
@@ -119,7 +120,7 @@ export function initArea(state: AreaState, now: number): void {
   advance(state, now);
 }
 
-export function newPlayer(state: AreaState, name: string, now: number, account = name.toLowerCase()): Entity {
+export function newPlayer(state: AreaState, name: string, now: number, account = plainName(name)): Entity {
   const cfg = state.config;
   const end = 12;
   const hp = cfg.health.baseHp + (end - 10) * cfg.health.hpPerEnd;
@@ -127,7 +128,7 @@ export function newPlayer(state: AreaState, name: string, now: number, account =
     id: `p:${account}`,
     kind: "player",
     name,
-    keywords: [name.toLowerCase()],
+    keywords: [...new Set([name.toLowerCase(), plainName(name)])],
     desc: `${name}, a survivor with a road-worn look.`,
     loc: { area: state.area.id },
     updatedAt: now,

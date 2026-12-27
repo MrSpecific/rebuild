@@ -5,8 +5,12 @@ your current name and the naming rules. The person button in the web header
 shows your current name; tapping it starts the rename command. `help rename`
 also explains it.
 
-Names are 2–16 characters, start with a letter, and contain letters, apostrophes,
-or hyphens. They use the same capitalization convention as signup. A name
+Names are 2–24 characters: letters (accents included), numbers, spaces, and
+`. _ - '`. They start and end with a letter, number or underscore and need at least one letter. Names
+are shown as typed, except that an all-lowercase one gets a capital. A few words
+commands already use ("me", "everyone") and the full names of written characters
+("Old Tom") aren't available. Two names that differ only by capitals, accents, or
+a space for an underscore count as the same name. A name
 belonging to another account, including a former name, cannot be taken.
 
 The change takes effect without logging out. People in the room see the old
@@ -21,6 +25,14 @@ invitations remain attached to the character. Written notes, custom names and
 descriptions, and historical chat are not rewritten.
 
 ## Persistence
+
+New accounts are keyed by `plainName(name)`: "José Bear" is `jose_bear`, so entity
+IDs never contain spaces. Accounts made before that keep their keys, which are the
+same thing for the names allowed then.
+
+Most commands take one word for a person, so `joinNames` rewrites the full name of a
+player in the room to that one word ("give knife to old_bear") before the command is
+read. `tell` and `mail` can go to anyone, so the World finds the name at the front.
 
 The account key, `p:<account>` entity ID, sessions, and mailbox recipient key
 remain stable. `accounts.display` stores the current name. The World's

@@ -141,7 +141,7 @@ describe("character account names", () => {
   it("rejects collisions, malformed names, unknown players, and reserved admin names atomically", async () => {
     const { world } = setup();
     await world.login("Ana", "secret"); await world.login("Bo", "secret");
-    for (const name of ["BO", "Admin", "A", "A name", "<script>", "abcdefghijklmnopq"]) {
+    for (const name of ["BO", "Bó", "Admin", "A", "Old Tom", "<script>", "abcdefghijklmnopqrstuvwxy"]) {
       expect(world.renameCharacter("p:ana", name).ok, name).toBe(false);
     }
     expect(world.renameCharacter("p:missing", "Briar").ok).toBe(false);

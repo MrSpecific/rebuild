@@ -77,8 +77,8 @@ the tests run the whole game in memory.
 ### 2.1 Login and connection flow
 
 1. The browser loads `public/index.html` from static assets.
-2. `POST /api/login {name, password}` goes to `WorldDO.login`. A new name creates an account (PBKDF2-SHA256, 100,000 iterations, random salt). It returns a session token, `needsRegion`, and the region list with online counts.
-3. A new player picks a region: `POST /api/region {token, region}` stores their location at that region's hub. `GET /api/regions` returns `[{id, name, desc, online}]`.
+2. `POST /api/login {name, password, mode}` goes to `WorldDO.login`. `mode` is `new` or `existing`; without it, a new name creates an account (PBKDF2-SHA256, 100,000 iterations, random salt). It returns a session token and `needsRegion`, or an `error` with the `field` it's about. New players also get a short list of places to start.
+3. A new player reads the intro (`public/intro.txt`, plain text) and picks one of four regions (`startingRegions()`: where players are now, then in the last week, then `FIRST_STARTS` in `src/world/world.ts`): `POST /api/region {token, region}` stores their location at that region's hub. `GET /api/regions` returns every region as `[{id, name, desc, online, recent}]`.
 4. The client opens `/ws?token=...`. The Worker resolves the token with `WorldDO.session()` to `{name, display, area}` and forwards the upgrade to that area's DO with `X-Area`, `X-Player` and `X-Display` headers.
 5. The AreaDO accepts the socket (Hibernation API, attachment `{name}`), closes any older socket for the same player (code 4001), creates the player with a starter kit if new, or logs them in, marks them online in the WorldDO, and mentions unread mail.
 6. Client messages are JSON `{type: "cmd", line}` or plain text (handy for an SSH bridge), capped at 500 characters. The DO runs `engine.handle()`, which returns an `Outcome`: `messages`, `events`, `transfers` and `host` requests. The DO delivers messages, saves dirty entities and events in one `transactionSync`, performs transfers, runs host requests, sends each touched player a `status` message, and (re)schedules its alarm.

@@ -8,6 +8,7 @@
  * Other players can only pass on places they know themselves.
  */
 import { passedRooms } from "./bookmarks";
+import { plainName } from "./character-names";
 import { t as mk } from "./markup";
 import { AreaState, Out, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
@@ -202,7 +203,7 @@ export function shareMap(s: AreaState, me: Entity, args: string): Out {
   const others = s.onlinePlayers().filter((p) => p.id !== me.id && isAwake(p, s.now));
   const at = /^at\s+(\S+)$/i.exec(args.trim())?.[1];
   const who = at ? "" : args.trim().toLowerCase().replace(/^(with|to)\s+/, "").replace(/^(everyone|everybody|all)$/, "");
-  const to = who ? others.filter((p) => p.name.toLowerCase() === who) : others;
+  const to = who ? others.filter((p) => plainName(p.name) === plainName(who)) : others;
   if (!to.length) return out.to(me.id, who ? "They aren't here." : "There's nobody here to show it to.");
   const region = placeAt(s.area.id)?.region;
   const known = at

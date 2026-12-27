@@ -11,14 +11,20 @@ import { areaDistanceKm } from "../engine/environment";
 import { BACK_AFTER_MS, friendCommand, type FriendLink, type FriendsNews } from "../engine/friends";
 import type { Heading } from "../engine/bookmarks";
 import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/parties";
-import { ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
+import { CHARACTERS } from "../engine/characters";
+import { FIRST_STARTS, ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
 import { areaStub, gameNow, setup, type Env } from "./shared";
 import { t } from "../engine/markup";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
-import { CHARACTER_NAME_HELP, CHARACTER_NAME_RULE, nameDirectory, normalizeCharacterName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
+import { characterNameProblem, nameAtStart, nameDirectory, normalizeCharacterName, plainName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
 
-const NAME_RE = CHARACTER_NAME_RULE;
+const PASSWORD_MIN = 4;
+/** Far past any real passphrase or password manager; only there so nobody posts a novel to be hashed. */
+const PASSWORD_MAX = 4096;
+/** How many places a new player chooses from, and how lately someone must have played there to count. */
+const STARTS = 4;
+const RECENT_MS = 7 * 86_400_000;
 
 function b64(buf: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -37,6 +43,10 @@ async function hashPassword(password: string, salt: string): Promise<string> {
 export interface LoginResult {
   ok: boolean;
   error?: string;
+  /** Which box the error is about. */
+  field?: "name" | "password";
+  /** "taken": signing up with somebody's name. "unknown": signing in with a name nobody has. */
+  why?: "taken" | "unknown";
   token?: string;
   name?: string;
   /** True if the player still needs to pick a starting region. */
@@ -56,6 +66,8 @@ export interface RegionInfo {
   name: string;
   desc: string;
   online: number;
+  /** Other players who were there in the last week but aren't now. */
+  recent: number;
 }
 
 export const SESSION_DAYS = 30;
@@ -74,7 +86,7 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS character_name_state (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL);
       INSERT OR IGNORE INTO character_name_state VALUES (1, 0);
       INSERT OR IGNORE INTO character_names SELECT name, name FROM accounts;
-      INSERT OR IGNORE INTO character_names SELECT LOWER(display), name FROM accounts;
+      INSERT OR IGNORE INTO character_names SELECT LOWER(display), name FROM accounts WHERE display NOT GLOB '*[^ -~]*';
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
       CREATE TABLE IF NOT EXISTS headings (name TEXT PRIMARY KEY, area TEXT, label TEXT);
@@ -99,35 +111,64 @@ export class WorldDO extends DurableObject<Env> {
   // ---------- Accounts ----------
   // A login lasts SESSION_DAYS from its last use (the web client keeps it in an HttpOnly cookie).
 
-  async login(name: string, password: string): Promise<LoginResult> {
-    if (!NAME_RE.test(name ?? "")) return { ok: false, error: CHARACTER_NAME_HELP };
-    if (!password || password.length < 4) return { ok: false, error: "Passwords need at least 4 characters." };
-    const key = this.accountKey(name);
-    const display = key.charAt(0).toUpperCase() + key.slice(1);
+  /**
+   * Sign in or sign up. `mode` is what the player meant to do, so a mistyped name doesn't quietly become a
+   * new character; without it (scripts, bridges), a new name makes one.
+   */
+  async login(name: string, password: string, mode?: "new" | "existing"): Promise<LoginResult> {
+    const display = normalizeCharacterName(name ?? "");
+    const no = (field: "name" | "password", error: string, why?: LoginResult["why"]): LoginResult => ({ ok: false, field, error, ...(why ? { why } : {}) });
+    if (!display) return no("name", mode === "existing" ? "Enter your name." : "Choose a name.");
+    const key = this.accountKey(display);
     const row = this.sql.exec<{ salt: string; hash: string; display: string }>("SELECT salt, hash, display FROM accounts WHERE name = ?", key).toArray()[0];
+    if (!row) {
+      if (mode === "existing") return no("name", `There's no survivor called ${display}.`, "unknown");
+      const problem = characterNameProblem(display) ?? this.someoneElse(display);
+      if (problem) return no("name", problem);
+    }
+    if (!password) return no("password", row ? "Enter your password." : "Choose a password.");
+    if (password.length > PASSWORD_MAX) return no("password", `That's too long. Passwords can have up to ${PASSWORD_MAX} characters.`);
     if (row) {
-      if ((await hashPassword(password, row.salt)) !== row.hash) return { ok: false, error: "Wrong password for that name." };
+      // Someone signing up with their own name and password is just signing in.
+      if ((await hashPassword(password, row.salt)) !== row.hash) {
+        return mode === "new" ? no("name", `Someone's already called ${row.display}.`, "taken") : no("password", "Wrong password for that name.");
+      }
     } else {
+      if (password.length < PASSWORD_MIN) return no("password", `Passwords need at least ${PASSWORD_MIN} characters.`);
       const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await hashPassword(password, salt);
       const created = this.ctx.storage.transactionSync(() => {
         if (this.sql.exec("SELECT 1 FROM character_names WHERE alias = ?", key).toArray().length) return false;
         this.sql.exec("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", key, display, salt, hash, Date.now());
-        this.sql.exec("INSERT INTO character_names VALUES (?, ?)", key, key);
+        for (const alias of new Set([key, display.toLowerCase()])) this.sql.exec("INSERT INTO character_names VALUES (?, ?)", alias, key);
         return true;
       });
-      if (!created) return { ok: false, error: "That name was just taken. Try signing in again." };
+      if (!created) return { ok: false, field: "name", why: "taken", error: "Someone just took that name." };
     }
     const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
     this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", key).toArray()[0];
-    return { ok: true, token, name: this.displayName(key), needsRegion: !loc, regions: this.regions(), party: this.partyLogin(key) };
+    return { ok: true, token, name: this.displayName(key), needsRegion: !loc, regions: loc ? undefined : this.startingRegions(), party: this.partyLogin(key) };
   }
 
   /** A name may change; the account key used by sessions, mail and entity IDs cannot. */
   private accountKey(name: string): string {
-    const key = name.toLowerCase();
-    return this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", key).toArray()[0]?.account ?? key;
+    const plain = plainName(name);
+    for (const alias of [name.toLowerCase(), plain]) {
+      const row = this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", alias).toArray()[0];
+      if (row) return row.account;
+    }
+    return plain;
+  }
+
+  private known(name: string): boolean {
+    return this.sql.exec("SELECT 1 FROM accounts WHERE name = ?", this.accountKey(name)).toArray().length > 0;
+  }
+
+  /** People written into the world keep their full names ("Old Tom"); a first name alone is anyone's. */
+  private someoneElse(name: string): string | undefined {
+    const plain = plainName(name);
+    return plain.includes("_") && Object.values(CHARACTERS).some((c) => plainName(c.name) === plain) ? `${name} is already out there somewhere. Try another name.` : undefined;
   }
 
   private displayName(name: string): string {
@@ -151,14 +192,15 @@ export class WorldDO extends DurableObject<Env> {
     const account = playerId.slice(2);
     const row = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", account).toArray()[0];
     if (!row) return { ok: false, error: "No such character." };
-    if (!CHARACTER_NAME_RULE.test(requested)) return { ok: false, error: CHARACTER_NAME_HELP };
-    const display = normalizeCharacterName(requested), key = display.toLowerCase();
+    const problem = characterNameProblem(requested) ?? this.someoneElse(requested);
+    if (problem) return { ok: false, error: problem };
+    const display = normalizeCharacterName(requested), key = plainName(display);
     const reserved = (this.env.ADMINS ?? "").split(",").map(n => n.trim().toLowerCase());
     if (reserved.includes(key) && key !== account) return { ok: false, error: "That name is reserved." };
     const renamed = this.ctx.storage.transactionSync(() => {
       const owner = this.sql.exec<{ account: string }>("SELECT account FROM character_names WHERE alias = ?", key).toArray()[0];
       if (owner && owner.account !== account) return { ok: false, error: "That name is already taken." };
-      this.sql.exec("INSERT OR IGNORE INTO character_names VALUES (?, ?)", key, account);
+      for (const alias of new Set([key, display.toLowerCase()])) this.sql.exec("INSERT OR IGNORE INTO character_names VALUES (?, ?)", alias, account);
       this.sql.exec("UPDATE accounts SET display = ? WHERE name = ?", display, account);
       this.sql.exec("UPDATE character_name_state SET revision = revision + 1 WHERE id = 1");
       const directory = nameDirectory(this.characterNames().identities);
@@ -178,19 +220,27 @@ export class WorldDO extends DurableObject<Env> {
     return renamed;
   }
 
-  /** Active players per region, for the region picker. */
+  /** Every region, with who's there now and who was lately. */
   regions(): RegionInfo[] {
-    const counts = new Map<string, number>();
-    for (const r of this.sql.exec<{ zone: string; n: number }>("SELECT zone, COUNT(*) AS n FROM locations WHERE online = 1 GROUP BY zone")) {
-      counts.set(r.zone, r.n);
+    const counts = new Map<string, { online: number; recent: number }>();
+    for (const r of this.sql.exec<{ zone: string; online: number; recent: number }>(
+      "SELECT zone, SUM(online = 1) AS online, SUM(online = 0 AND updated > ?) AS recent FROM locations GROUP BY zone", Date.now() - RECENT_MS)) {
+      counts.set(r.zone, { online: r.online, recent: r.recent });
     }
-    return ZONES.map((z) => ({ id: z.id, name: z.name, desc: z.desc, online: counts.get(z.id) ?? 0 }));
+    return ZONES.map((z) => ({ id: z.id, name: z.name, desc: z.desc, online: 0, recent: 0, ...counts.get(z.id) }));
+  }
+
+  /** The few a new player chooses from: where people are, then where they've been lately, then good places to begin. */
+  startingRegions(): RegionInfo[] {
+    const first = (r: RegionInfo) => { const i = FIRST_STARTS.indexOf(r.id); return i < 0 ? FIRST_STARTS.length : i; };
+    return this.regions().filter((r) => r.online || r.recent || FIRST_STARTS.includes(r.id))
+      .sort((a, b) => b.online - a.online || b.recent - a.recent || first(a) - first(b)).slice(0, STARTS);
   }
 
   /** First-time region choice. */
-  chooseRegion(token: string, zoneId: string): { ok: boolean; error?: string } {
+  chooseRegion(token: string, zoneId: string): { ok: boolean; error?: string; expired?: boolean } {
     const s = this.sessionName(token);
-    if (!s) return { ok: false, error: "Session expired. Log in again." };
+    if (!s) return { ok: false, expired: true, error: "Your login ran out. Sign in again." };
     const zone = ZONES.find((z) => z.id === zoneId);
     if (!zone) return { ok: false, error: "No such region." };
     const has = this.sql.exec("SELECT 1 FROM locations WHERE name = ?", s).toArray()[0];
@@ -216,7 +266,7 @@ export class WorldDO extends DurableObject<Env> {
     this.sql.exec("UPDATE sessions SET created = ? WHERE token = ?", Date.now(), token);
     const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", name).toArray()[0];
     const loc = this.sql.exec("SELECT area FROM locations WHERE name = ?", name).toArray()[0];
-    return { ok: true, token, name: acct?.display ?? name, needsRegion: !loc, regions: this.regions(), party: this.partyLogin(name) };
+    return { ok: true, token, name: acct?.display ?? name, needsRegion: !loc, regions: loc ? undefined : this.startingRegions(), party: this.partyLogin(name) };
   }
 
   logout(token: string): void {
@@ -474,11 +524,14 @@ export class WorldDO extends DurableObject<Env> {
       "SELECT a.name AS name, a.display AS display, l.area AS area FROM locations l JOIN accounts a ON a.name = l.name WHERE l.online = 1 ORDER BY a.display",
     ).toArray();
     if (!rows.length) return "Nobody else is around.";
-    const lines = rows.map((r) => (r.name === me || known.has(r.name) ? `  ${r.display.padEnd(16)} ${getArea(r.area)?.name ?? "somewhere"}` : `  ${r.display}`));
+    const lines = rows.map((r) => (r.name === me || known.has(r.name) ? `  ${r.display.padEnd(24)} ${getArea(r.area)?.name ?? "somewhere"}` : `  ${r.display}`));
     return `Survivors online (${rows.length}):\n${lines.join("\n")}`;
   }
 
   async tell(from: string, to: string, text: string, places: string[] = []): Promise<string> {
+    // "tell Old Bear hello": the command only knew the first word was a name.
+    const whole = nameAtStart(`${to} ${text}`, (n) => this.known(n));
+    if (whole) ({ name: to, rest: text } = whole);
     const key = this.accountKey(to);
     const row = this.sql.exec<{ area: string; online: number; display: string }>(
       "SELECT l.area AS area, l.online AS online, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", key,
@@ -509,6 +562,12 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async sendMail(from: string, to: string, subject: string, body: string): Promise<string> {
+    const whole = nameAtStart(`${to} ${subject}`, (n) => this.known(n));
+    if (whole) {
+      // A note without a subject carries its first words as one, name and all.
+      if (body.startsWith(subject) && (body === subject || subject.length >= 80)) body = nameAtStart(`${to} ${body}`, (n) => n === whole.name)?.rest ?? body;
+      ({ name: to, rest: subject } = whole);
+    }
     const key = this.accountKey(to);
     const acct = this.sql.exec<{ display: string }>("SELECT display FROM accounts WHERE name = ?", key).toArray()[0];
     if (!acct) return `There's no survivor called ${to}.`;

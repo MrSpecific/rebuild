@@ -892,6 +892,12 @@ const MARSH: AreaDef[] = [
   },
 ];
 
+/**
+ * Where new players are offered a start when nobody else is around to join, best first.
+ * Regions with other players in them always come before these.
+ */
+export const FIRST_STARTS = ["pdx_downtown", "oldtown", "pdx_hills", "riverside"];
+
 export const ZONES: Zone[] = [
   {
     id: "oldtown", name: "Old Town", hub: "camp_square",
