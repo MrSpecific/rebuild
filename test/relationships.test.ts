@@ -176,10 +176,12 @@ describe("gifts and durable relationships", () => {
   it("stores memories of other NPCs during actual conversations", () => {
     const { s, a, spawn } = setup(); a.player!.online = false;
     const first = spawn("drifter"), second = spawn("field_medic");
+    second.stats!.hp = Math.floor(second.stats!.maxHp / 3);
     s.rng = scripted([1]);
     setGoal(s, first, "socialize", NOW, { hours: 1, by: "admin" });
     const result = think(s, first, NOW, NOW);
     expect(result.events.some((e) => e.type === "emote" && e.target === second.id)).toBe(true);
+    expect(text(result)).toContain("You look hurt.");
     expect(relationship(first, second)?.memories.at(-1)?.kind).toBe("conversation");
     expect(relationship(second, first)?.memories.at(-1)?.kind).toBe("conversation");
   });

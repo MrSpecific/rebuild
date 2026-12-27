@@ -418,6 +418,8 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       m.boredom = Math.max(0, m.boredom - 15);
       feel(state, npc, cfg.moodChat, `talked with ${other.name}`, now);
       if (state.rng.next() < 0.5) {
+        // A newly spawned listener may not have had their first turn yet.
+        if (other.npc) ensureMind(state, other, now);
         const line = other.kind === "player" ? ambientAction(state, npc, SOCIAL_PLAYER, realNow, other)
           : npcConversation(state, npc, other, now, realNow);
         if (line) {

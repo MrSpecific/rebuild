@@ -8,6 +8,7 @@
   "workers_dev": true,
   "routes": [
     { "pattern": "rebuild.willchristenson.com", "custom_domain": true },
+    { "pattern": "rebuild.crosstheboard.org", "custom_domain": true },
   ],
   "assets": {
     "directory": "public",
