@@ -91,7 +91,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "emote <action>", does: "act something out (also : <action>). Simple gestures work by themselves: smile, nod, wave, shrug, dance, 'wave to tom'" },
       { usage: "whisper <name> <message>", does: "only they hear it" },
       { usage: "shout / yell [message]", does: "make noise, heard here and next door; may scare animals or attract enemies. Reveals your hiding place. Shout for help in a fight and somebody might" },
-      { usage: "radio [set, on, off, status, scan, listen]", does: "select a carried radio and switch it on to receive matching channels; scan estimates range, weather sets give a local bulletin" },
+      { usage: "radio [set, on, off, status, scan, listen]", does: "select an accessible radio and switch it on; scan finds receivable channel activity from the last ten real minutes, listen recalls the latest message on your channel, and weather sets give a local bulletin" },
       { usage: "radio tune <channel>, radio power low/high, radio battery", does: "tune the selected set (also 'radio tune channel 3'), trade range for battery life, or fit a battery. The Radio panel provides tap controls; NPC operators usually start on personal channel 1" },
       { usage: "radio say <message>, transmit <message>", does: "broadcast to awake, online listeners with powered radios on the same band and channel; distance, terrain, walls and weather affect reception. Speaking reveals concealment" },
       { usage: "pet / pat / stroke <animal>", does: "try a gentle approach; a way with animals and the animal's trust, mood and fear affect whether it warms to you, flees or bites. Friendship doesn't make it your property" },

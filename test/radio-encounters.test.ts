@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
-import { initArea, login, newPlayer } from "../src/engine/engine";
+import { initArea, login, newPlayer, tick } from "../src/engine/engine";
+import { observeTerritory, reportsOf } from "../src/engine/territory";
 import { prepareRadioOperators, radioEncounters, RADIO_ENCOUNTERS } from "../src/engine/radio-encounters";
 import { receiveRadio, radiosHeld } from "../src/engine/radio";
 import { onAssault } from "../src/engine/relationships";
-import { AreaState } from "../src/engine/state";
-import type { Out } from "../src/engine/state";
+import { AreaState, Out } from "../src/engine/state";
 import type { RadioTransmission } from "../src/engine/types";
 
 const NOW = 1000 * HOUR;
-function setup() {
-  const s = new AreaState({ id: "camp", name: "River Camp", desc: "Quiet.", region: "r", outdoor: true, safe: true, tags: ["lit"], exits: [], environment: { terrain: "plains", treeCover: 0, buildingDensity: 0, elevationM: 0 } }, withConfig({ minds: { enabled: false } }));
+function setup(id = "camp") {
+  const s = new AreaState({ id, name: "River Camp", desc: "Quiet.", region: "r", outdoor: true, safe: true, tags: ["lit"], exits: [], environment: { terrain: "plains", treeCover: 0, buildingDensity: 0, elevationM: 0 } }, withConfig({ minds: { enabled: false } }));
   initArea(s, NOW); const me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW); s.now = NOW;
   const npc = s.spawn("scavenger", { area: s.area.id }, NOW); prepareRadioOperators(s);
   const tx: RadioTransmission = { from: me.name, sender: me.id, origin: "nearby", band: "personal", channel: 1, rangeKm: 10, text: "Any traders around?" };
@@ -20,6 +20,42 @@ function setup() {
 const transmissions = (out: Out) => out.host.flatMap(h => h.type === "radio" ? [h.transmission] : []);
 
 describe("live NPC radio encounters", () => {
+  it("conducts an NPC check-in and acknowledgement with no players, then stops", () => {
+    const source = setup(), target = setup("remote"); source.me.player!.online = target.me.player!.online = false;
+    const call = transmissions(radioEncounters(source.s, NOW))[0]!;
+    expect(call.intent).toBe("check-in");
+    receiveRadio(target.s, call, source.s.area, 0.5);
+    expect(target.npc.attrs?.radioReply).toMatchObject({ npc: true, sender: source.npc.id });
+    const response = tick(target.s, NOW + MINUTE, NOW + MINUTE).host.find(h => h.type === "radio");
+    expect(response).toMatchObject({ transmission: { intent: "reply", replyTo: source.npc.id } });
+    if (response?.type !== "radio") throw new Error("Missing NPC reply");
+    receiveRadio(source.s, response.transmission, target.s.area, 0.5);
+    expect(source.npc.attrs?.radioReply).toBeUndefined();
+    expect(transmissions(radioEncounters(source.s, NOW + MINUTE))).toEqual([]);
+  });
+
+  it("broadcasts a witnessed hostile position and passes its original date through a clear radio link", () => {
+    const source = setup(), target = setup("remote"); source.npc.attrs!.faction = "continuity";
+    source.s.spawn("raider", { area: source.s.area.id }, NOW); source.s.spawn("raider", { area: source.s.area.id }, NOW);
+    observeTerritory(source.s, NOW, new Out());
+    const report = reportsOf(source.npc).camp!;
+    const call = transmissions(radioEncounters(source.s, NOW))[0]!;
+    expect(call).toMatchObject({ intent: "report", report: { observerId: source.npc.id, at: NOW } });
+    target.s.now = NOW + MINUTE;
+    receiveRadio(target.s, call, source.s.area, 0.5);
+    expect(reportsOf(target.npc).camp).toMatchObject({ at: report.at, observerId: report.observerId, hops: 1 });
+    expect(transmissions(radioEncounters(target.s, NOW + MINUTE))[0]?.text).toContain("copied your report");
+    expect(transmissions(radioEncounters(source.s, NOW + 30 * MINUTE))[0]?.intent).not.toBe("report");
+  });
+
+  it("does not smuggle full reports through static or let rival factions answer each other's checks", () => {
+    const source = setup(), target = setup("remote");
+    source.npc.attrs!.faction = "continuity"; target.npc.attrs!.faction = "rust_gang";
+    source.s.spawn("raider", { area: "camp" }, NOW); source.s.spawn("raider", { area: "camp" }, NOW); observeTerritory(source.s, NOW, new Out());
+    const call = transmissions(radioEncounters(source.s, NOW))[0]!;
+    receiveRadio(target.s, call, source.s.area, call.rangeKm * 0.7);
+    expect(reportsOf(target.npc)).toEqual({}); expect(target.npc.attrs?.radioReply).toBeUndefined();
+  });
   it("equips an operator once, broadcasts actual locations, spends battery and suppresses repeats", () => {
     const { s, npc } = setup(); const radio = radiosHeld(s, npc)[0]!;
     const first = transmissions(radioEncounters(s, NOW)); expect(first).toHaveLength(1);

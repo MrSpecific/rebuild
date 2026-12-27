@@ -10,6 +10,8 @@ import { HOUR, MINUTE } from "../src/engine/config";
 import { FACTION_POSTS, type IntelReport, type Position } from "../src/engine/territory";
 import { intelKey, positionKey, positionsIn, readIntel, roadRoute } from "../src/engine/territory-orders";
 import { getArea } from "../src/world/world";
+import { radioView } from "../src/engine/radio";
+import type { RadioTransmission } from "../src/engine/types";
 
 const databases: DatabaseSync[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const db of databases.splice(0)) db.close(); });
@@ -109,6 +111,37 @@ describe("persistent faction simulation", () => {
     expect(deployments.length).toBeGreaterThan(0);
     expect(new Set(deployments.map(e => e.attrs.presenceUnit.operation)).size).toBeLessThanOrEqual(new Set(Object.values(FACTION_POSTS).map(p => p.faction)).size);
     expect(await h.saved.ctx.storage.getAlarm()).toBeGreaterThan(Date.now());
+    await h.drain();
+  });
+});
+
+describe("radio transport and channel activity", () => {
+  it("finds persisted transmissions without disclosing absent or out-of-range signals", async () => {
+    const h = host();
+    const tx: RadioTransmission = { sender: "npc:watch", from: "Watch", origin: h.home, band: "personal", channel: 4, rangeKm: 10, text: "Checking in at the gate.", npc: true, intent: "check-in" };
+    expect(h.world.scanRadio(h.home, "personal", 22)).toEqual([]);
+    await h.world.relayRadio(tx);
+    expect(h.world.scanRadio(h.home, "personal", 22)).toMatchObject([{ channel: 4, from: "Watch", text: tx.text }]);
+    expect(new WorldDO(h.saved.ctx, h.env).scanRadio(h.home, "personal", 22)).toHaveLength(1);
+    expect(h.world.scanRadio(h.home, "cb", 40)).toEqual([]);
+    expect(h.world.scanRadio(h.home, "personal", 22, undefined, tx.sender)).toEqual([]);
+    h.pass(11 * 60_000 * config(h.env).time.scale);
+    expect(h.world.scanRadio(h.home, "personal", 22)).toEqual([]);
+  });
+
+  it("delivers to an actual unoccupied NPC station and schedules its answer", async () => {
+    const h = host(), destination = "pump_yard";
+    await h.area(destination).stepPresence(destination);
+    const data = h.stores.get(destination)!;
+    const npcs = () => data.db.prepare("SELECT data FROM entities").all().map(r => JSON.parse(String(r.data))).filter(e => e.npc);
+    expect(npcs().some(e => e.attrs?.radioEquipped)).toBe(true);
+    const tx: RadioTransmission = { sender: "npc:field", from: "Field scout", origin: "camp_square", band: "personal", channel: 1, rangeKm: 100, text: "Checking in from camp square.", npc: true, intent: "check-in" };
+    await h.world.relayRadio(tx);
+    expect(npcs().some(e => e.attrs?.radioReply?.sender === tx.sender)).toBe(true);
+    expect(await data.ctx.storage.getAlarm()).toBeGreaterThan(Date.now());
+    h.pass(MINUTE); await h.area(destination).stepPresence(destination);
+    expect(npcs().some(e => e.attrs?.radioReply)).toBe(false);
+    expect(h.world.scanRadio(destination, "personal", 22).some(x => x.text.includes("Field scout, receiving you"))).toBe(true);
     await h.drain();
   });
 });
