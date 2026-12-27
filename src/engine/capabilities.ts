@@ -14,12 +14,13 @@ export type Capability =
   | "container" | "bottle" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
-  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "quiet" | "interface" | "data";
+  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "quiet" | "interface" | "data" | "hygiene";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  hygiene: { label: "personal care", doesWhat: "helps with washing, drying or grooming; inspect the item for its use" },
   chop: { label: "a woodcutting axe", doesWhat: "fells trees and splits logs into firewood" },
   saw: { label: "a wood saw", doesWhat: "saws logs into rough planks" },
   apothecary: { label: "apothecary tools", doesWhat: "crafts remedies ('recipes medicine')" },
