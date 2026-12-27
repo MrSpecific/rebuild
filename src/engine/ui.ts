@@ -27,6 +27,8 @@ import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { alliesOf, targetMark, type TargetMark } from "./targets";
+import { voiceInDark } from "./light";
 import { weaponChoices, type WeaponChoice } from "./switching";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { comparer, markOf, type Mark } from "./compare";
@@ -66,7 +68,9 @@ export interface InvItem {
 
 /** The fight you're in: who, how far, who's behind cover, and what's in your hands. */
 export interface FightView {
-  foes: { id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string }[];
+  foes: ({ id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string } & Partial<TargetMark>)[];
+  /** Who's on your side in it, and who they're going for. */
+  allies?: ({ id: string; name: string; health: string } & Partial<TargetMark>)[];
   /** What you're crouched behind. */
   cover?: string;
   /** Cover you could take here ('cover'), when you aren't in it. */
@@ -260,11 +264,15 @@ function healthWord(e: Entity): string {
 
 /** Only while there's a fight on (or you're sheltering behind something). */
 export function fightView(s: AreaState, me: Entity, now: number): FightView | undefined {
-  const foes = opponents(s, me, now);
+  const foes = opponents(s, me, now).filter((f) => canSee(s, me, f, now));
   const mine = coverOf(s, me);
   if (!foes.length && !mine) return undefined;
   const view: FightView = {
-    foes: foes.map((f) => ({ id: f.id, name: shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: coverOf(s, f)?.name, health: healthWord(f) })),
+    foes: foes.map((f) => {
+      const voice = voiceInDark(s, me, f, now);
+      return { id: f.id, name: voice ?? shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: voice ? undefined : coverOf(s, f)?.name, health: voice ? "" : healthWord(f), ...targetMark(s, me, f, now) };
+    }),
+    allies: foes.length ? alliesOf(s, me, now).filter((a) => !foes.includes(a)).map((a) => ({ id: a.id, name: shortName(s, me, a, now), health: healthWord(a), ...targetMark(s, me, a, now) })) : undefined,
     cover: mine?.name,
   };
   if (!mine) view.coverHere = coverHere(s)?.name;
