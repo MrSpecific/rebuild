@@ -40,7 +40,8 @@ import { exchangeReports } from "./territory-talk";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
-import { advanceTrips, endTrip, keepsWalking, tripOf } from "./trips";
+import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
+import { canJourneyStop, journeyTurns, prepareJourneyStop } from "./journeys";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -53,7 +54,7 @@ export type { Ctx } from "./commands";
 
 /** Remember that a player has been to this area (drives their map). */
 export function markVisited(state: AreaState, p: Entity | undefined): void {
-  if (!p?.player) return;
+  if (!p?.player || state.area.journeyStop) return;
   const attrs = (p.attrs ??= {});
   const visited = ((attrs.visited as string[] | undefined) ??= []);
   delete attrs.newHere;
@@ -120,13 +121,17 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   noteSneakEnds(state, out);
   seeOff(state, out);
   if (realNow !== undefined) reactToEncounters(state, state.now, realNow, out);
-  return overhear(state, out);
+  const heard = overhear(state, out);
+  const travelling = state.onlinePlayers().filter(p => onJourney(state, p)).map(p => p.id);
+  for (const message of heard.messages) if (message.to === "room") message.except = [...new Set([...(message.except ?? []), ...travelling])];
+  return heard;
 }
 
 /** First load of an area: place its fixtures and initial spawns. Safe to call every load. */
 export function initArea(state: AreaState, now: number): void {
   if (state.initialized) { establishPost(state, now); return; }
   for (const t of state.area.fixtures ?? []) state.spawn(t, { area: state.area.id }, now);
+  prepareJourneyStop(state);
   state.initialized = true;
   advance(state, now);
   establishPost(state, now);
@@ -220,6 +225,9 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
+  if (canJourneyStop(tripOf(state, me)) && !keepsWalking(line) && !/^\s*(?:stop|cancel|journey|resume|continue journey|travel|visit|go|walk|rush|sneak|north|south|east|west|northeast|northwest|southeast|southwest|n|s|e|w|ne|nw|se|sw)\b/i.test(line)) {
+    return postprocess(state, out.to(me.id, "You are still on the route. Use 'stop' to explore or do that at a journey stop."), ctx.realNow);
+  }
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
   const restored = reconcileQuestProgress(state.quests, me, state.area.id, state.worldFlags, state.now);
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
@@ -272,6 +280,7 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
+  if (onJourney(state, p)) return out;
   recordAmbientActivity(state, p, realNow);
   for (const o of state.onlinePlayers()) if (o.id !== p.id) {
     if (jot(p, { at: now, kind: "person", text: o.name, player: o.name, area: state.area.id, ref: o.id })) state.touch(p);
@@ -304,7 +313,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   // People who are owed something speak up when it's due.
   for (const npc of state.here()) {
     if (!npc.npc?.mind?.deals?.length) continue;
-    for (const p of state.onlinePlayers()) if (isAwake(p, now)) out.merge(followUp(state, npc, p, now));
+    for (const p of state.onlinePlayers()) if (isAwake(p, now) && !onJourney(state, p)) out.merge(followUp(state, npc, p, now));
   }
   out.merge(moveOn(state, now)).merge(runBattle(state, now));
   out.merge(stopsRunOut(state, now));
@@ -336,7 +345,9 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     out.merge(npcTurn(state, npc, now, realNow));
   }
   out.merge(settleDown(state, now));
-  return postprocess(state, out, realNow);
+  // Filter departure-room messages before a stop clears its travellers' trip records.
+  const processed = postprocess(state, out, realNow);
+  return processed.merge(journeyTurns(state, realNow));
 }
 
 /** After the host places a transferred entity in this area. */

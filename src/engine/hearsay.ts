@@ -8,6 +8,7 @@
  * Other players can only pass on places they know themselves.
  */
 import { passedRooms } from "./bookmarks";
+import { onJourney } from "./trips";
 import { plainName } from "./character-names";
 import { t as mk } from "./markup";
 import { AreaState, Out, isAlive, isAwake } from "./state";
@@ -138,7 +139,7 @@ const TAGS = /⟦[a-z]+(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g;
 
 /** Everyone who hears a place named marks it on their map. Call with whatever is about to be said. */
 export function overhear(s: AreaState, out: Out): Out {
-  const players = s.onlinePlayers().filter((p) => isAwake(p, s.now));
+  const players = s.onlinePlayers().filter((p) => isAwake(p, s.now) && !onJourney(s, p));
   const region = players.length ? placeAt(s.area.id)?.region : undefined;
   if (!region) return out;
   const speakers: { name: string; player?: Entity }[] = [

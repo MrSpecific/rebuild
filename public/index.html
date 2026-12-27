@@ -1804,9 +1804,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false) {
+  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney]);
+    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1832,6 +1832,7 @@
       bar.scrollLeft = 0;
       return;
     }
+    if (journeyStop) add("Resume journey", "journey resume", null);
     if (sneaking) add("Stop sneaking", "stop sneaking", "eye");
     if (fight?.cover) {
       const behind = document.createElement("span");
@@ -1952,7 +1953,7 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

@@ -366,7 +366,7 @@ export class WorldDO extends DurableObject<Env> {
       "SELECT l.area AS area, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", name,
     ).toArray()[0];
     if (!row) return undefined;
-    return { name, display: row.display, area: getArea(row.area) ? row.area : ZONES[0]!.hub };
+    return { name, display: row.display, area: getArea(row.area) || row.area.startsWith("journey:") ? row.area : ZONES[0]!.hub };
   }
 
   /** Where a player is now. `heading` is where they're navigating to (null: nowhere), when the area knows. */

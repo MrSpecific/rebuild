@@ -149,6 +149,8 @@ export interface Coordinates {
 }
 
 export interface AreaDef {
+  /** An isolated journey stop, never registered as a permanent map location. */
+  journeyStop?: { origin: string; destination: string; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean };
   id: AreaId;
   name: string;
   desc: string;
@@ -832,6 +834,8 @@ export interface Message {
 
 /** A player that must be moved to another area by the host. */
 export interface Transfer {
+  /** Internal journey transfers can create a private stop or restore a paused route. */
+  journey?: { area?: AreaDef; resume?: import("./trips").Trip; leader?: string };
   entity: EntityId;
   to: AreaId;
   dir?: Direction;

@@ -27,7 +27,8 @@ import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
-import { isLongTrip, ownTrip, tripOf } from "../engine/trips";
+import { isLongTrip, ownTrip, tripOf, onJourney } from "../engine/trips";
+import { restOf } from "../engine/journeys";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
@@ -103,15 +104,18 @@ export class AreaDO extends DurableObject<Env> {
 
   // ---------- Loading and saving ----------
 
-  private async load(areaId?: string): Promise<AreaState> {
+  private async load(areaId?: string, temporary?: AreaDef): Promise<AreaState> {
     if (this.state) { await this.syncCharacterNames(); return this.state; }
     const cfg = setup(this.env);
     const stored = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'area'").toArray()[0]?.value;
     const id = stored ?? areaId;
     await this.syncBuilds(true);
-    const def = id ? getArea(id) : undefined;
+    const savedStop = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'journeyDef'").toArray()[0]?.value;
+    const stopDef = savedStop ? JSON.parse(savedStop) as AreaDef : temporary;
+    const def = id ? getArea(id) ?? (id.startsWith("journey:") && stopDef?.id === id && stopDef.journeyStop ? stopDef : undefined) : undefined;
     if (!def) throw new Error(`Unknown area ${id}`);
     if (!stored) this.sql.exec("INSERT INTO meta VALUES ('area', ?)", def.id);
+    if (def.journeyStop && !savedStop) this.sql.exec("INSERT INTO meta VALUES ('journeyDef', ?)", JSON.stringify(def));
     const s = new AreaState(def, cfg);
     s.partyBook = undefined; // parties live in the World object
     s.zones = ZONES;
@@ -225,7 +229,7 @@ export class AreaDO extends DurableObject<Env> {
     } : undefined;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
-    for (const m of news.messages) for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
+    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
   }
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */
@@ -314,7 +318,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
-      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)),
+      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), journeyStop: !!s.area.journeyStop,
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
@@ -365,7 +369,7 @@ export class AreaDO extends DurableObject<Env> {
     const s = this.state!;
     const p = s.get(playerId);
     if (!p) return;
-    const view = mapView(this.worldNow(), p, s.area.id, region);
+    const view = mapView(this.worldNow(), p, s.area.journeyStop?.origin ?? s.area.id, region);
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
       this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
@@ -388,7 +392,7 @@ export class AreaDO extends DurableObject<Env> {
     const now = gameNow(s.config);
     for (const m of out.messages) {
       const ids = m.to === "room"
-        ? s.onlinePlayers().map((p) => p.id).filter((id) => !m.except?.includes(id))
+        ? s.onlinePlayers().filter(p => !onJourney(s, p)).map((p) => p.id).filter((id) => !m.except?.includes(id))
         : m.to;
       for (const id of ids) {
         const text = personal(s, id, m.text, now);
@@ -406,11 +410,16 @@ export class AreaDO extends DurableObject<Env> {
       const bundle = s.extract(t.entity);
       const name = e.player ? e.id.slice(2) : undefined;
       try {
-        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online);
+        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey);
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
-        s.receive(bundle, { resumeStay: true });
+        const restored = s.receive(bundle, { resumeStay: true })!;
+        const paused = restOf(restored);
+        if (t.journey?.area && paused) {
+          if (paused.leader === restored.id) { paused.trip.until = Date.now() + paused.remaining; restored.attrs!.trip = paused.trip; }
+          delete restored.attrs!.journeyRest; s.touch(restored);
+        }
         transferFailed = true;
         for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: "Something blocks your way. Try again in a moment." });
         continue;
@@ -425,6 +434,14 @@ export class AreaDO extends DurableObject<Env> {
       touched.delete(t.entity);
     }
     if (out.transfers.length) this.save();
+
+    // Keep stops with offline occupants. Once everyone has left, retire the scene and its loot.
+    if (s.area.journeyStop && out.transfers.length && !s.here().some(e => e.player)) {
+      s.area.journeyStop.closed = true;
+      for (const e of [...s.entities.values()]) s.remove(e.id);
+      this.sql.exec("UPDATE meta SET value = ? WHERE key = 'journeyDef'", JSON.stringify(s.area));
+      this.save();
+    }
 
     for (const r of out.host) await this.hostRequest(r, socks);
     if (transferFailed) {
@@ -711,6 +728,7 @@ export class AreaDO extends DurableObject<Env> {
   private radioRegistryAt = 0;
   private async schedule(): Promise<void> {
     const s = this.state!;
+    if (s.area.journeyStop?.closed) { await this.ctx.storage.deleteAlarm(); return; }
     prepareRadioOperators(s);
     const receivers = npcRadioReceivers(s), key = JSON.stringify(receivers);
     if (key !== this.radioRegistryKey || Date.now() - this.radioRegistryAt > 60_000) {
@@ -996,8 +1014,9 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- RPC from other areas and the world ----------
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string, asleep?: boolean): Promise<void> {
-    const s = await this.load(areaId);
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"]): Promise<void> {
+    const s = await this.load(areaId, journey?.area);
+    if (s.area.journeyStop?.closed) throw new Error("This journey stop has been left behind.");
     const directory = nameDirectory(this.characterNames);
     for (const entity of bundle) updateEntityNames(entity, this.characterNames, directory);
     const root = s.receive(bundle);
@@ -1005,6 +1024,16 @@ export class AreaDO extends DurableObject<Env> {
     if (root.player && !asleep) {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
+    }
+    if (journey?.resume) {
+      delete root.attrs?.journeyRest;
+      if (root.id === journey.leader) (root.attrs ??= {}).trip = journey.resume;
+      s.touch(root);
+      await this.process(new Out()); this.watchTrip(root.id);
+      return;
+    }
+    if (s.area.journeyStop?.kind === "ambush" && root.player) {
+      for (const npc of s.here().filter(e => e.npc?.temper === "aggressive")) { (npc.attrs ??= {}).target = root.id; s.touch(npc); }
     }
     const sky = root.attrs?.skyRead;
     const out = arrive(s, root.id, gameNow(s.config), dir, how, by);

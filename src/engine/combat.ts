@@ -1,4 +1,4 @@
-import { tripOf } from "./trips";
+import { tripOf, onJourney } from "./trips";
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { advanceBleeding, cancelCompression } from "./bleeding";
 import { changeHygiene } from "./hygiene";
@@ -629,7 +629,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
   const sparesHelpless = responseOf(npc) !== "lethal";
   const valid = (p: Entity | undefined): p is Entity =>
-    !!p && p.id !== npc.id && !!p.stats && p.loc.area === state.area.id && isAlive(p) &&
+    !!p && p.id !== npc.id && !!p.stats && p.loc.area === state.area.id && isAlive(p) && !onJourney(state, p) &&
     (!sparesHelpless || !p.conditions?.bound) &&
     (p.kind === "player" ? !!p.player?.online && (isAwake(p, now) || (!sparesHelpless && !cfg.knockout.npcsSpareDowned)) : isAwake(p, now)) && detect(state, npc, p, now, out);
 

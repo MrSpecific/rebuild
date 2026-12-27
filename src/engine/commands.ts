@@ -1,4 +1,5 @@
 import { battleFoe } from "./battles";
+import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { sceneryCookingHere } from "./interact";
@@ -238,6 +239,7 @@ function describeEntityState(s: AreaState, e: Entity, now: number, brief = false
 }
 
 export function describeRoom(s: AreaState, me: Entity, now: number, arriving = me.attrs?.transitAt !== undefined): string {
+  const road = journeyLook(s, me); if (road) return road;
   if (arriving) return describeArrival(s, me, now);
   const a = s.area;
   const sky = skyLines(s, me, now);
@@ -915,6 +917,10 @@ function learnWayBack(s: AreaState, p: Entity, exit: Exit): void {
 const flee: Handler = (s, me, _a, ctx) => {
   const down = blockedBy(me, "flee", ctx.now);
   if (down) return say(`You can't run while ${down.name}! ${down.endedBy?.length ? `'${down.endedBy[0]}' first.` : ""}`.trim(), me);
+  if (s.area.journeyStop && restOf(me)) {
+    if (s.rng.die(20) + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") < s.config.combat.fleeDc) return say("You try to regain the route, but cannot shake your pursuers yet!", me);
+    return resumeJourney(s, me, ctx.realNow, true);
+  }
   const mounted = rideOf(s, me);
   const exits = (mounted ? knownExits(s, me) : s.area.exits).filter((x) => !x.needsPeople && !floodShut(s, x));
   const byRide = mounted ? exits.filter((x) => exitOpen(s, x, me) && !barrierOn(s, x) && setOffWith(s, me, x).ride) : [];
@@ -1621,7 +1627,7 @@ export function finishSearches(s: AreaState, now: number, realNow: number): Out 
 }
 
 /** "stop": give up a careful search (or rest). */
-const stop: Handler = (s, me, _a, { now }) => {
+const stop: Handler = (s, me, _a, { now, realNow }) => {
   const pressure = new Out();
   if (cancelCompression(s, me, pressure)) return pressure;
   if (me.attrs?.searching) {
@@ -1629,6 +1635,7 @@ const stop: Handler = (s, me, _a, { now }) => {
     s.touch(me);
     return say("You give up the search.", me);
   }
+  if (canJourneyStop(tripOf(s, me))) return stopJourney(s, me, realNow);
   if (endTrip(s, me)) return say("You stop.", me);
   if (shiftOf(me)?.area === s.area.id) return settle(s, me, now);
   if (me.conditions?.resting) return COMMANDS.wake!(s, me, "", { now: 0, realNow: 0 } as Ctx, "wake");
@@ -4946,6 +4953,22 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  if (/^(?:journey(?:\s.*)?|resume|continue journey)$/i.test(input)) {
+    const blocked = canAct(s, me, ctx.now); if (blocked) return say(blocked, me);
+    const action = input.toLowerCase().replace(/^journey\s*/, "");
+    if (["resume", "continue journey"].includes(action)) {
+      if (inFight(s, me, ctx.now)) return say("Get clear of the fight first, or 'flee' to try to escape onto the route.", me);
+      return resumeJourney(s, me, ctx.realNow);
+    }
+    if (action === "stop") return stopJourney(s, me, ctx.realNow);
+    if (action === "pass") {
+      const trip = ownTrip(s, me);
+      if (!trip?.journey?.offer) return say("There is nothing to pass by right now.", me);
+      delete trip.journey.offer; s.touch(me); return say("You keep your distance and continue along the route.", me);
+    }
+    return say(journeyLook(s, me) ?? (restOf(me) ? "Your journey is paused. Explore, rest, or use 'journey resume' to continue." : "You are not on a journey."), me);
+  }
+  if (s.area.journeyStop && /^(?:travel|visit|go|walk|rush|sneak|navigate|goto|bookmark|base|build)\b/i.test(input)) return say("This is a temporary stop. Use 'journey resume' to rejoin your saved route, or 'flee' to escape danger.", me);
   recordAmbientActivity(s, me, ctx.realNow);
   recordActivity(s, me, ctx.now);
   if ((me.attrs?.menu || me.attrs?.serviceQuote) && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {
@@ -5148,5 +5171,5 @@ export function completionWords(s: AreaState, me: Entity): string[] {
 
 /** Command words Tab can complete at the start of a line. */
 export function commandWords(): string[] {
-  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "scout", "intel", "strategy", "faction", "help", "who", "news", "dye", "redye", "repaint", "ride", "drive", "row", "board", "mount", "dismount", "wash", "rinse", "bathe", "swim", "dry", "haircut", "shave"])].filter((w) => w.length > 1).sort();
+  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "journey", "resume", "scout", "intel", "strategy", "faction", "help", "who", "news", "dye", "redye", "repaint", "ride", "drive", "row", "board", "mount", "dismount", "wash", "rinse", "bathe", "swim", "dry", "haircut", "shave"])].filter((w) => w.length > 1).sort();
 }

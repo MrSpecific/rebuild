@@ -12,6 +12,7 @@
  * the game master, which answers in character when it's available.
  */
 import { fighting } from "./battles";
+import { onJourney } from "./trips";
 import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { lookupArea, findRoute } from "./bookmarks";
@@ -286,6 +287,7 @@ const HOW = /\bhow (are|you|is it|'s it|are things)\b|\bhow you doing\b/i;
 /** Someone answers when a player greets, thanks or says goodbye to the room (or to them by name). */
 export function replyToSay(s: AreaState, p: Entity, text: string, now: number): Out {
   const out = new Out();
+  if (onJourney(s, p)) return out;
   const kind = GREETINGS.test(text.trim()) ? "hello" : THANKS.test(text) ? "thanks" : FAREWELL.test(text) ? "bye" : HOW.test(text) ? "how" : undefined;
   const people = s.here().filter((e) => isTalker(e) && isAwake(e, now) && isAlive(e) && !e.attrs?.target);
   const lower = ` ${text.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ")} `;

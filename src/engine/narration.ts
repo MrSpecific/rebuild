@@ -1,6 +1,7 @@
 /** Recent-choice memory for prose. Never consumes the RNG used for combat, loot or effects. */
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
+import { onJourney } from "./trips";
 
 /** Prefer unseen choices, then the least recent. Small pools cycle without consecutive repeats. */
 export function varyLine(s: AreaState, owner: Entity, key: string, options: readonly string[]): string {
@@ -48,7 +49,7 @@ function ambientIdleMs(s: AreaState, p: Entity, realNow: number): number {
 }
 
 function ambientRoomCooldown(s: AreaState, realNow: number, listener?: Entity): number {
-  const players = s.onlinePlayers().filter(p => !p.attrs?.afar);
+  const players = s.onlinePlayers().filter(p => !p.attrs?.afar && !onJourney(s, p));
   const idle = players.length ? Math.min(...players.map(p => ambientIdleMs(s, p, realNow))) : 0;
   // An active companion can keep the room lively without inviting repeated nudges at an idle player.
   const quietFor = listener?.player ? Math.max(idle, ambientIdleMs(s, listener, realNow)) : idle;
@@ -58,6 +59,7 @@ function ambientRoomCooldown(s: AreaState, realNow: number, listener?: Entity): 
 
 /** Optional speech can stay quiet. Names changing does not make a repeated line new. */
 export function ambientLines(s: AreaState, speakers: Entity[], options: readonly { key: string; text: string }[], realNow: number, listener?: Entity): string | undefined {
+  if (listener && onJourney(s, listener)) return undefined;
   const npc = speakers[0];
   if (!npc || speakers.some(e => !e.npc?.mind)) return undefined;
   const cfg = s.config.minds;

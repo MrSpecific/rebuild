@@ -1,5 +1,6 @@
 /** Actual positions and dated eyewitness reports. A report is never synthesized from dialogue text. */
 import { HOUR, MINUTE } from "./config";
+import { onJourney } from "./trips";
 import { FACTIONS, factionOf, standingOf } from "./factions";
 import { canSee } from "./stealth";
 import { lightHere } from "./interact";
@@ -73,6 +74,7 @@ export function learnReport(s: AreaState, p: Entity, report: IntelReport, out: O
 }
 /** Reconcile after combat/movement, and let only witnesses retain their own observation. */
 export function observeTerritory(s: AreaState, now: number, out: Out, scout?: Entity): void {
+  if (s.area.journeyStop) return;
   const excluded = new Set(out.transfers.map(t => t.entity));
   const forces = forcesHere(s, now, excluded), next = positionFor(s, forces, now, !!scout);
   if (!next) return;
@@ -82,7 +84,7 @@ export function observeTerritory(s: AreaState, now: number, out: Out, scout?: En
     out.host.push({ type: "presence", position: next });
   }
   if (!lightHere(s, now)) return;
-  for (const observer of s.here().filter(e => (e.player?.online || e.npc && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length)) && capable(e, now) && !e.attrs?.afar && !excluded.has(e.id))) {
+  for (const observer of s.here().filter(e => (e.player?.online || e.npc && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length)) && capable(e, now) && !e.attrs?.afar && !onJourney(s, e) && !excluded.has(e.id))) {
     const visible = forcesHere(s, now, excluded, observer);
     // Unseen forces must not leak through an "all clear" or controller label.
     if (!visible.length && forces.length) continue;

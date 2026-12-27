@@ -1,5 +1,6 @@
 /** Reports travel with actual people. Retelling preserves the witness, time and revision. */
 import { MINUTE } from "./config";
+import { onJourney } from "./trips";
 import { factionOf } from "./factions";
 import { ambientLines } from "./narration";
 import { attitudeOf } from "./relationships";
@@ -37,7 +38,7 @@ export function exchangeReports(s: AreaState, now: number, realNow: number): Out
     const line = ambientLines(s, [speaker, listener], [{ key: `presence:${report.area}:${report.revision}`, text: `${speaker.name} tells ${listener.name}, "${reportLine(report, speaker, now)}"` }], realNow);
     if (line) {
       out.room(line);
-      for (const player of s.onlinePlayers()) if (isAwake(player, now)) shareReport(s, speaker, player, report, now, out);
+      for (const player of s.onlinePlayers()) if (isAwake(player, now) && !onJourney(s, player)) shareReport(s, speaker, player, report, now, out);
     }
     // Reports reaching a friendly post enter that faction's briefings. No remote omniscience.
     const faction = factionOf(listener)?.id;
