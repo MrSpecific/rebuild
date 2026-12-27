@@ -7,6 +7,14 @@ import { mod } from "./rng";
 import { statusMod } from "./statuses";
 import { capitalize, isAwake, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
+import { tripOf } from "./trips";
+
+/** Travellers share their route with companions, not with people left at the departure point. */
+function separatedByJourney(s: AreaState, a: Entity, b: Entity): boolean {
+  if (a.id === b.id || a.kind === "item" || b.kind === "item") return false;
+  const one = tripOf(s, a), two = tripOf(s, b);
+  return (!!one && !["shift", "flee"].includes(one.goal.kind) || !!two && !["shift", "flee"].includes(two.goal.kind)) && one !== two;
+}
 
 /** Hiding and a single sneaking move wear off; sneaking on purpose lasts until something ends it. */
 const lasts = (e: Entity, now: number): boolean => !!e.concealment?.steady || (e.concealment?.until ?? 0) > now;
@@ -17,6 +25,7 @@ export function concealed(s: AreaState, e: Entity, now: number): boolean {
   return !!e.concealment && e.concealment.area === s.area.id && lasts(e, now) && isAwake(e, now) && !e.conditions?.bound;
 }
 export function canSee(s: AreaState, observer: Entity, target: Entity, now: number): boolean {
+  if (separatedByJourney(s, observer, target)) return false;
   return observer.id === target.id || !concealed(s, target, now) || !!target.concealment!.observers[observer.id]?.detected;
 }
 export function reveal(s: AreaState, e: Entity, out?: Out): void {
@@ -63,6 +72,7 @@ export function beginConcealment(s: AreaState, e: Entity, mode: "hiding" | "snea
 
 /** Sight and hearing both oppose stealth. The hour and the weather hinder one, the other or both (conditions.ts). */
 export function detect(s: AreaState, observer: Entity, target: Entity, now: number, out: Out, sense?: "perception" | "hearing", tell = true): boolean {
+  if (separatedByJourney(s, observer, target)) return false;
   if (!concealed(s, target, now) || observer.id === target.id) return true;
   if (!isAwake(observer, now) || observer.conditions?.resting === "sleep" || observer.conditions?.bound || observer.loc.area !== s.area.id) return false;
   const c = target.concealment!;

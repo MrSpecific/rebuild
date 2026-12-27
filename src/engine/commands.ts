@@ -918,7 +918,16 @@ const flee: Handler = (s, me, _a, ctx) => {
   const down = blockedBy(me, "flee", ctx.now);
   if (down) return say(`You can't run while ${down.name}! ${down.endedBy?.length ? `'${down.endedBy[0]}' first.` : ""}`.trim(), me);
   if (s.area.journeyStop && restOf(me)) {
-    if (s.rng.die(20) + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") < s.config.combat.fleeDc) return say("You try to regain the route, but cannot shake your pursuers yet!", me);
+    const load = burdenOf(s, me).moveMultiplier;
+    if (ctx.trips === "start" && load > 1) {
+      const { fresh } = startTrip(s, me, { kind: "flee" }, Math.round(s.config.trips.stepMs * load), ctx.realNow);
+      return fresh ? say("You struggle to get moving under your load...", me) : new Out();
+    }
+    if (s.rng.die(20) + mod(me.stats?.agi ?? 10) + skillBonus(s, me, "athletics") < s.config.combat.fleeDc) {
+      const out = say("You try to regain the route, but cannot shake your pursuers yet!", me);
+      for (const npc of s.here()) if (npc.attrs?.target === me.id) out.merge(npcTurn(s, npc, ctx.now, ctx.realNow));
+      return out;
+    }
     return resumeJourney(s, me, ctx.realNow, true);
   }
   const mounted = rideOf(s, me);

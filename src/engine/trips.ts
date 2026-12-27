@@ -25,7 +25,7 @@ export interface Trip { goal: TripGoal; /** Where they set off from. */ area: st
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
-export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && trip.goal.kind !== "shift"; };
+export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && trip.goal.kind !== "shift" && trip.goal.kind !== "flee"; };
 
 /** Apply only the newly travelled fraction. Food and drink remain useful; never reset arrival needs. */
 export function advanceTrips(s: AreaState, realNow: number): void {

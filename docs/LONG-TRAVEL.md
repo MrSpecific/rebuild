@@ -1,11 +1,25 @@
-# Long travel
+# Travel and journey stops
 
-An overland road, regional `travel`, or friend `visit` no longer requires enough energy to pay its entire cost at once. If it would leave less than the normal movement reserve, the player takes recovery stops. This also makes roads costing more than maximum energy reachable.
+An overland road, regional `travel`, or friend `visit` can exceed available energy. Recovery adds real waiting time: two seconds per missing energy, at least 30 extra seconds and at most ten extra minutes before load adjustments. The usual travel bar shows the total wait. Players who need recovery budget their arrival around eight energy; food, water, fares, fuel and transport requirements still matter.
 
-Recovery adds real waiting time to the existing travel bar. The shortfall determines the delay, with defaults of 1.2 seconds per missing energy, at least 15 extra seconds and at most five extra minutes. Carrying excess weight also slows recovery travel. These values live in `trips.longTravel` in the game configuration.
+Hunger, thirst and energy change progressively, including while idle or disconnected. Eating, drinking and radio use do not interrupt travel; longer journeys also allow small handcrafts and simple cooking using carried supplies. Durable alarms finish journeys after a server restart. The arrival rechecks the route, requirements and a visited friend's location. Costs already paid are never charged again.
 
-Exit descriptions show when recovery is needed and the estimated total real duration. Setting off explains the wait, exhaustion and food/water needs. Players who needed recovery arrive with 8 energy by default; other travellers pay their ordinary energy costs. A following party waits for its largest shortfall. Companions joining after departure do not inherit recovery credit.
+## On the route
 
-Food, water, tools, fares, fuel, transport stamina and combat restrictions still apply. Recovery supplies energy only. Ordinary short steps still require the normal minimum energy, and sneaking/rushing still require their additional energy. Regional travel retains its cooldown, starting on arrival.
+Departure-area NPC chatter, local broadcasts and automatic replies do not reach travellers. They cannot overhear local rumors or be targeted by NPCs left behind. `look` describes the journey rather than listing the departure room. Companions still share the trip, and direct messages and radio traffic remain available.
 
-The saved player trip contains its deadline, destination and recovery plan. Arrival rechecks the route and requirements, and never occurs before the real deadline. No journey costs or recovery energy are applied before completion. Repeating the same direction preserves the deadline. `stop`, other interrupting actions, or logging out cancel travel under the existing trip rules; cancelled journeys grant no recovery. Visits recheck a friend's location rather than reusing the wait to reach a different destination.
+Every 28–41 real seconds, an online traveller may receive one short route detail, drawn from the regional weather, ground conditions and known terrain. Prose variation does not use combat or loot randomness. Missed ticks never produce a backlog of narration.
+
+On routes of at least 45 seconds, one procedural opportunity may appear: a roofless maintenance hut, a sheltered rocky hollow, a resting traveller, a watched bend, or an ambush. The selection and opportunity time persist with the trip. Optional sightings last up to 20 seconds; `journey stop` investigates and `journey pass` leaves them behind. Ignoring them continues travel. An ambush moves the player into a real scene with an armed NPC; it is never triggered for an offline player or retroactively after arrival.
+
+## Stopping and resuming
+
+`stop` on a longer land route pauses in an isolated temporary area. Ordinary short steps still cancel without creating a stop. A boat crossing must reach its landing. A following party stops together; the leader controls the stop. Shared vehicles require everyone aboard to be travelling together.
+
+Stops support the ordinary inventory, search, rest, cooking, conversation and combat commands. Building and natural-feature discoveries have small search tables; an ordinary rest stop does not generate supplies. Friendly and hostile sightings create actual NPCs with inventory and ordinary interaction rules. NPCs do not follow the player back onto the route.
+
+`journey resume` (also `resume`) returns to the route with only the remaining duration and unpaid needs budget. Resting or eating at the stop remains useful. The Resume Journey quick action appears at stops. A fight blocks a normal resumption; `flee` makes an escape roll before rejoining the route. The original route and destination are checked again at arrival.
+
+The stop and its occupants persist through disconnects and object restarts. Offline occupants prevent cleanup. Once the last player leaves, its entities and loot are retired and alarms stop; a small closed definition prevents a stale transfer from recreating the same scene. Stops never enter the permanent world catalog, visited-location list, territory overlays or map. They are currently private to the travelling group, rather than pooled for strangers to rediscover.
+
+Implementation: `journeys.ts` owns narration, scene generation and stop/resume state; `trips.ts` owns clocks and progressive needs. Internal transfer metadata lets AreaDO load temporary definitions and restore a route without running an ordinary arrival at the departure area. Failed transfers restore the traveller instead of losing the saved route.
