@@ -1,4 +1,6 @@
 import { personalConversation, personalOptions } from "./personal-dialog";
+import { ensureBackstory } from "./dialog";
+import { backgroundFor } from "./npc-backgrounds";
 /**
  * Conversations with anyone, and understanding what a player says in plain words.
  *
@@ -297,6 +299,7 @@ function reply(s: AreaState, p: Entity, npc: Entity, now: number, line: string |
 
 /** 'talk <someone>' for anyone without an authored character. */
 export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out {
+  if (ensureBackstory(npc)) s.touch(npc);
   const before = relationship(npc, p)?.talk;
   const known = !!before && before.times > 0;
   const lately = !before || now - before.last >= TALK_RULES.freshAfter;
@@ -381,6 +384,7 @@ function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
 }
 
 function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, raw = ""): Out {
+  if (ensureBackstory(npc)) s.touch(npc);
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
@@ -501,7 +505,7 @@ function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
     raider: ["I take what I need. People don't always have a choice about it.", "I live off what other people carry. I'm not going to pretend otherwise.", "I've robbed people. That's probably what you've heard."],
     survivor: ["I'm just trying to get from one day to the next.", "I help out where I can and look after myself.", "I've done a bit of whatever needed doing.", "I'm still working out what comes next.", "I get by. Some days more comfortably than others."],
   };
-  const role = roles[npc.npc?.role ?? ""];
+  const role = backgroundFor(npc, TEMPLATES[npc.template ?? ""])?.identity ?? roles[npc.npc?.role ?? ""];
   return `${named} ${role ? theirs(s, p, npc, "role", role) : ""}`.trim();
 }
 

@@ -4,7 +4,7 @@ import { ensurePersona, personaTopics, PERSONAL_VOICES } from "./npc-personaliti
 import { PERSONAL_FOLLOWUPS } from "./personal-followups";
 import { attitudeOf, opinionOf, relationship, remember } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
-import { noteAsked } from "./talk";
+import { fresh, noteAsked, unheard } from "./talk";
 import type { Entity, PersonalThread } from "./types";
 import { voiceId } from "./voices";
 
@@ -28,12 +28,17 @@ export function personalHistoryOpen(npc: Entity, p: Entity, now: number): boolea
 const remainingFollowups = (id: string, thread: PersonalThread) => (PERSONAL_FOLLOWUPS[id] ?? []).filter(path => !thread.explored?.includes(path.id));
 
 export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: number) {
-  if (!prepare(s, npc) || attitudeOf(npc, p, now) === "hostile") return [];
+  const profile = prepare(s, npc);
+  if (!profile || attitudeOf(npc, p, now) === "hostile") return [];
   const threads = relationship(npc, p)?.personalTalk?.threads ?? {};
-  return personaTopics(npc).filter(t => t.kind !== "history" || personalHistoryOpen(npc, p, now)).map(t => {
+  return personaTopics(npc).filter(t => t.kind !== "history" || personalHistoryOpen(npc, p, now)).flatMap(t => {
     const thread = threads[t.id];
     const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t.id, thread).length);
-    return { text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight: finished ? 25 : thread ? 88 : 70, asked: !!thread };
+    if (finished) return [];
+    const voice = PERSONAL_VOICES[t.id];
+    const openings = [t.opening, voice?.terse, voice?.conversational].filter((line): line is string => !!line);
+    const newToPlayer = unheard(p, openings).length === openings.length;
+    return [{ text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight: thread ? 88 : newToPlayer ? 70 : 35, asked: !!thread }];
   });
 }
 
@@ -55,7 +60,13 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const variant = PERSONAL_VOICES[topic.id];
   const say = (terse: string, conversational: string, measured: string) => style === "terse" ? terse : style === "conversational" ? conversational : measured;
   const opening = style === "measured" ? topic.opening : variant?.[style] ?? topic.opening;
-  let line = thread.node === "shared" && !expected ? opening : thread.lastReply ?? opening;
+  let line = thread.lastReply ?? opening;
+  if (!expected && thread.node === "shared") line = fresh(s, p, npc, remainingFollowups(topic.id, thread).length
+    ? style === "terse" ? ["What else did you want to know?", "Go on. What were you wondering?"]
+      : style === "conversational" ? ["Was there something else you wanted to ask about it?", "Sure, we can talk about that a bit more. What were you wondering?"]
+      : ["What else would you like to know?", "Was there another part you wanted to ask about?"]
+    : ["I think that's all I have to say about it for now.", "Nothing more comes to mind just now."]);
+  else if (!expected && ["done", "repaired"].includes(thread.node)) line = fresh(s, p, npc, ["I'd rather leave that where we left it.", "Let's leave that subject alone for now."]);
   type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string; explore?: string };
   const followups = (): Edge[] => remainingFollowups(topic.id, thread).map(path => ({
     text: path.ask, action: `explore_${path.id}`, to: `more_${path.id}`, delta: 0, reply: path.reply[style], explore: path.id,
@@ -118,6 +129,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   (p.attrs ??= {}).dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: before?.with === npc.id ? before.since : now,
     log: before?.with === npc.id ? before.log : undefined, choices } satisfies DialogState;
   logTalk(p, `${npc.name}: "${line}"`);
+  fresh(s, p, npc, [line]);
   s.touch(p);
   return out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
 }

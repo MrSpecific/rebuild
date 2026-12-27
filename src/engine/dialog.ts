@@ -33,8 +33,12 @@ import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
 import { answer, askedOf, code, momentPoints, noteAsked, ownPoints, repeatable, TALK_POOL, tradeOffer } from "./talk";
 import { firstPerson } from "./voices";
 import type { Entity, Scenery } from "./types";
+import { CHARACTERS } from "./characters";
+import { backgroundFor } from "./npc-backgrounds";
 
 export interface Backstory {
+  /** Provenance for generated facts; authored and player-edited histories are preserved. */
+  generated?: { version: number; profile: string };
   /** One or two sentences: who they are now. */
   summary: string;
   /** Things that happened to them. */
@@ -198,6 +202,7 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
 /** Answer a direct question without exposing private backstory or executing dialogue effects. */
 export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef, now = p.updatedAt): Out {
   const npc = "kind" in who ? who : undefined;
+  if (npc && ensureBackstory(npc)) s.touch(npc);
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
   const topics = [...(c?.topics ?? []).filter((t) => check(s, p, c!, npc, t.when))];
   if (story) {
@@ -506,7 +511,7 @@ function hash(s: string): number {
 }
 
 /** A short history for a person, picked from tables and seeded by their id (so it never changes). */
-export function generateBackstory(e: Entity): Backstory | undefined {
+function legacyBackstory(e: Entity): Backstory | undefined {
   const role = e.npc?.role;
   if (!role || !["survivor", "trader", "raider", "guard"].includes(role)) return undefined;
   let h = hash(e.id);
@@ -525,6 +530,43 @@ export function generateBackstory(e: Entity): Backstory | undefined {
     wants: [want],
     fears: [fear],
   };
+}
+
+/** Prefer a written character, then a coherent occupational background, then a generic life. */
+export function generateBackstory(e: Entity): Backstory | undefined {
+  const authored = characterFor(CHARACTERS, e)?.backstory;
+  if (authored) {
+    const { secrets: _secrets, ...publicStory } = authored;
+    return structuredClone(publicStory);
+  }
+  const legacy = legacyBackstory(e);
+  if (!legacy) return undefined;
+  const profile = backgroundFor(e, TEMPLATES[e.template ?? ""]);
+  if (!profile) return { ...legacy, generated: { version: 2, profile: "general" } };
+  const pick = (key: string, lines: string[]) => lines[hash(`${e.id}:${profile.id}:${key}`) % lines.length]!;
+  return { generated: { version: 2, profile: profile.id }, summary: pick("identity", profile.identity),
+    past: [pick("past", profile.past), pick("history", profile.history)], wants: [pick("want", profile.wants)], fears: [pick("fear", profile.fears)] };
+}
+
+/** Repair only recognizably generated legacy records, without erasing custom histories or memories. */
+export function ensureBackstory(e: Entity): boolean {
+  if (e.kind !== "npc") return false;
+  const old = e.attrs?.backstory as Backstory | undefined;
+  if (old && !old.generated) {
+    const legacy = legacyBackstory(e);
+    const same = legacy && ["past", "wants", "fears"].every(key => JSON.stringify(old[key as "past"]) === JSON.stringify(legacy[key as "past"]));
+    const suffix = legacy?.summary.slice(legacy.summary.indexOf(": once "));
+    if (!same || !suffix || !old.summary.endsWith(suffix) || Object.keys(old).some(k => !["summary", "past", "wants", "fears"].includes(k))) return false;
+  }
+  const authored = characterFor(CHARACTERS, e);
+  const profile = backgroundFor(e, TEMPLATES[e.template ?? ""]);
+  if (old && !authored && old.generated?.version === 2 && old.generated.profile === (profile?.id ?? "general")) return false;
+  const next = generateBackstory(e);
+  if (!next || JSON.stringify(next) === JSON.stringify(old)) return false;
+  (e.attrs ??= {}).backstory = next;
+  // Old origin replies belong to the discarded generated life. Other conversation memory stays.
+  if (old && e.attrs.answers) e.attrs.answers = Object.fromEntries(Object.entries(e.attrs.answers as Record<string, string>).filter(([key]) => !/^(?:origin:|loss:|want:|fear:|role$)/.test(key)));
+  return true;
 }
 
 // ---------------------------------------------------------------------------

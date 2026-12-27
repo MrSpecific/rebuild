@@ -14,6 +14,7 @@
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
 import type { Backstory } from "./dialog";
+import { backgroundFor } from "./npc-backgrounds";
 import { FACTIONS, STANDING, factionOf, regionHere, shuns, standingOf } from "./factions";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, refusingGifts, relationship } from "./relationships";
 import { fits, moment } from "./scenes";
@@ -77,6 +78,8 @@ export function theirs(s: AreaState, p: Entity, npc: Entity, id: string, options
   const said = (npc.attrs?.answers as Record<string, string> | undefined) ?? {};
   const settled = options.find((x) => code(x) === said[id]);
   const line = settled ?? fresh(s, p, npc, options);
+  // An established answer is still new to this listener; include it in their repetition memory.
+  if (settled) fresh(s, p, npc, [settled]);
   if (!settled && line) {
     (npc.attrs ??= {}).answers = { ...said, [id]: code(line) };
     s.touch(npc);
@@ -138,6 +141,8 @@ export interface Point {
   says: string[];
   /** About right now, not about them: said fresh each time. */
   now?: boolean;
+  /** Compatible practical answers can vary without changing the speaker's biography. */
+  rotates?: boolean;
   /** Bigger comes up sooner. */
   weight: number;
 }
@@ -201,8 +206,10 @@ export function ownPoints(npc: Entity, p: Entity): Point[] {
     if (told.includes("want")) out.push(...chapter("want", WANT_TALK, story.wants[0], 71));
     if (told.includes("fear")) out.push(...chapter("fear", FEAR_TALK, story.fears[0], 74));
   }
-  const trade = TEMPLATES[npc.template ?? ""]?.asks ?? TRADE_TALK[npc.template ?? ""] ?? ROLE_TALK[role] ?? [];
+  const profile = backgroundFor(npc, TEMPLATES[npc.template ?? ""]);
+  const trade = TEMPLATES[npc.template ?? ""]?.asks ?? TRADE_TALK[npc.template ?? ""] ?? (profile ? [] : ROLE_TALK[role] ?? []);
   shuffled(trade.map((qa, i) => ({ qa, i })), npc.id, (x) => x.qa[0]).forEach(({ qa, i }, n) => out.push(of(`trade:${i}`, qa, 66 - n * 13)));
+  if (profile) shuffled(profile.topics.map((qa, i) => ({ qa, i })), npc.id, x => x.qa[0]).forEach(({ qa, i }, n) => out.push({ ...of(`work:${profile.id}:${i}`, qa, 73 - n * 8), rotates: true }));
   if (own) shuffled((MEMBER_TALK[own.id] ?? []).map((qa, i) => ({ qa, i })), npc.id, (x) => x.qa[0]).forEach(({ qa, i }, n) => out.push(of(`member:${i}`, qa, 60 - n * 14)));
   if (moralsOf(npc) !== "ruthless") shuffled(SMALL_TALK, npc.id, (x) => x.id).slice(0, TALK_POOL.small).forEach(({ id, qa }, n) => out.push(of(`small:${id}`, qa, 54 - n * 8)));
   return out;
@@ -210,6 +217,7 @@ export function ownPoints(npc: Entity, p: Entity): Point[] {
 
 /** Their answer to one of these. */
 export function answer(s: AreaState, p: Entity, npc: Entity, point: Point): string {
+  if (point.rotates) return fresh(s, p, npc, point.says);
   if (point.intent === "pt:startover" || point.intent.startsWith("pt:friend:") || !point.now) {
     const rel = relationship(npc, p);
     const first = rel && !rel.talk?.asked?.[point.intent];

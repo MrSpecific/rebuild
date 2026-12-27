@@ -4,7 +4,7 @@ import { rollInventory } from "./npc-inventory";
 // the engine mutates it, and the host saves whatever is marked dirty.
 
 import { applyVariety, listName } from "./variety";
-import { generateBackstory } from "./dialog";
+import { ensureBackstory } from "./dialog";
 import type { PartyBook } from "./parties";
 import type { Gift, PlayerTrade } from "./trade";
 import type { GmPending } from "./gm";
@@ -263,6 +263,7 @@ export class AreaState {
   }
 
   add(e: Entity): Entity {
+    ensureBackstory(e);
     ensurePersona(e);
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
     this.entities.set(e.id, e);
@@ -298,10 +299,6 @@ export class AreaState {
     if (e.kind === "npc" && this.config.npcs.variety && !extra.name) {
       const taken = new Set(this.entities.size ? [...this.entities.values()].filter((o) => o.kind === "npc").map((o) => o.name.toLowerCase()) : []);
       applyVariety(e, taken);
-    }
-    if (e.kind === "npc" && !e.attrs?.backstory) {
-      const story = generateBackstory(e);
-      if (story) (e.attrs ??= {}).backstory = story;
     }
     this.add(e);
     for (const sub of inventory ?? []) this.give(e, templateId === sub ? sub : sub, now);

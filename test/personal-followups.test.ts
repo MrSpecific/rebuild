@@ -106,7 +106,7 @@ describe("deeper personal threads", () => {
     expect(g.rel().personalTalk!.earned).toBe(12);
     expect(g.rel().opinion).toBe(5);
     expect(g.choices()).toHaveLength(1);
-    expect(personalOptions(g.s, g.p, g.npc, NOW)[0]!.weight).toBe(25);
+    expect(personalOptions(g.s, g.p, g.npc, NOW)).toEqual([]);
     const out = g.run("personal:coffee");
     expect(segments(out.messages.map(m => m.text).join("\n")).some(s => s.kind === "branch")).toBe(false);
     expect(g.rel().opinion).toBe(5);
