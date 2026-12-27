@@ -12,6 +12,8 @@ import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
 import { modLines, modifyGear } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
 import { willTrade } from "./talk";
+import { isShopkeeper } from "./trade-access";
+import { personalTradeCommand, personalTradeView } from "./personal-trade";
 import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
@@ -3442,7 +3444,11 @@ function noTrade(s: AreaState, me: Entity): Out {
 
 const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, args, ctx, verb === "services");
 
-const list: Handler = (s, me, args, { now }) => {
+const list: Handler = (s, me, args, { now, realNow }) => {
+  const named = args.trim() ? s.find(args.trim(), visible(s, me).filter(e => !!e.npc)) : undefined;
+  if (named && !isShopkeeper(named)) return willTrade(named, me, now) ? openCart(s, me, named, now, realNow) : say(`${capitalize(named.name)} isn't willing to trade with you right now.`, me);
+  const active = cartOf(s, me);
+  if (!args.trim() && active && !isShopkeeper(active.t)) return personalTradeCommand(s, me, active.t, active.cart, "show", "", now);
   const t = traderHere(s, me);
   if (t && !tradeOf(s, me) && (me.attrs?.cart as NpcCart | undefined)?.npc !== t.id) {
     (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart; s.touch(me);
@@ -4169,7 +4175,7 @@ const repairCmd: Handler = (s, me, args, ctx) => {
 
 // ---------- Trade window ----------
 
-interface NpcCart { npc: string; buy: Record<string, number>; /** One entry per selected unit, including stack units. */ sell: string[]; quantityAck?: { id: string; error?: string } }
+export interface NpcCart { npc: string; buy: Record<string, number>; /** One entry per selected unit, including stack units. */ sell: string[]; quantityAck?: { id: string; error?: string } }
 const TRADE_SUBS = new Set(["quantity", "buy", "sell", "offer", "add", "put", "remove", "withdraw", "back", "takeback", "accept", "ok", "deal", "confirm", "cancel", "close", "stop", "decline", "clear", "show", "view"]);
 
 function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefined {
@@ -4187,6 +4193,7 @@ function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefi
 /** The window the client draws for trading with a trader. */
 export interface NpcTradeView {
   kind: "npc";
+  personal?: boolean;
   with: string;
   npc: string;
   quantityLimit: number;
@@ -4209,6 +4216,7 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const c = cartOf(s, me);
   if (!c) return playerTradeView(s, me, realNow);
   const { cart, t } = c;
+  if (!isShopkeeper(t)) return personalTradeView(s, me, t, cart, now);
   const sells = t.attrs!.sells as string[], against = comparer(s, me);
   const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
@@ -4254,8 +4262,7 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
     const who = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
     if (!who) return say(`There's nobody called "${args.trim()}" here to trade with.`, me);
     if (who.kind === "player") return playerTrade(s, me, "", "", realNow, who);
-    if (who.npc?.role !== "trader" || !Array.isArray(who.attrs?.sells)) return say(`${capitalize(who.name)} isn't trading.`, me);
-    if (!willTrade(who, me, now)) return noTrade(s, me);
+    if (!willTrade(who, me, now) || hiding(who)) return say(`${capitalize(who.name)} isn't willing to trade with you right now.`, me);
     return openCart(s, me, who, now, realNow);
   }
   if (c) return cartCommand(s, me, c.cart, c.t, sub, rest, ctx, verb);
@@ -4269,20 +4276,25 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
   // A request from someone here? Open it.
   const asked = Object.values(s.trades).find((x) => x.b.toLowerCase() === me.name.toLowerCase());
   if (asked) return playerTrade(s, me, "", "", realNow, s.playerByName(asked.a));
+  const willing = visible(s, me).filter(npc => willTrade(npc, me, now) && !hiding(npc));
+  if (willing.length === 1) return openCart(s, me, willing[0]!, now, realNow);
+  if (willing.length) return say(`Who would you like to trade with? ${willing.map(npc => `${npc.name}: ${mk("cmd", `trade #${npc.id}`)}`).join(", ")}`, me);
   return say("Trade with whom? 'trade <name>' for another player, or 'trade' where there's a trader.", me);
 };
 
 function openCart(s: AreaState, me: Entity, t: Entity, now: number, realNow: number): Out {
   if (tradeOf(s, me)) return say("Finish your trade with the other player first ('trade cancel').", me);
-  restock(s, t, now);
+  if (isShopkeeper(t)) restock(s, t, now);
   (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart;
   s.touch(me);
   void realNow;
+  if (!isShopkeeper(t)) return personalTradeCommand(s, me, t, me.attrs!.cart as NpcCart, "show", "", now);
   return say(`You open a trade with ${t.name}. Pick what to buy and sell, then confirm.`, me);
 }
 
 function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: string, rest: string, ctx: Ctx, verb: string): Out {
   const { now } = ctx;
+  if (!isShopkeeper(t)) return personalTradeCommand(s, me, t, cart, sub, rest, now);
   const done = (text: string) => { s.touch(me); return say(`${text}\n${cartTotal(s, me, cart, t, now)}`, me); };
   if (sub === "quantity") {
     // Absolute quantities make coalesced/repeated requests safe. The trader and acknowledgement

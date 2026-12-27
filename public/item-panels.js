@@ -304,7 +304,10 @@ export function mountShop(root, send) {
     if (!rows.length) body.append(el("p", tab === "cart" ? "Your cart is empty." : "No matching items.", "item-note"));
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
-    if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.`, "item-note"));
+    if (view.personal) body.append(el("p", tab === "sell"
+      ? `They carry ${view.purse}. Only items they could use are listed; their money and needs limit what they can buy.`
+      : "These are their spare belongings. Gear they're using stays with them.", "item-note"));
+    else if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.`, "item-note"));
     let last = "";
     const group = (name, art) => { if (name !== last) { last = name; body.append(kindHeading(name, art)); } };
     for (const item of rows) {

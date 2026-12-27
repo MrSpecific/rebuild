@@ -290,6 +290,7 @@ describe("trading, in conversation", () => {
 
   it("isn't offered by people who don't trade, or won't with you", () => {
     const other = setup("survivor");
+    (other.npc.attrs ??= {}).personalTrade = false;
     expect(other.run(`talk #${other.npc.id}`)).not.toMatch(TRADE);
     const { s, me, npc, run } = setup("scavenger");
     expect(willTrade(npc, me, T0)).toBe(true);

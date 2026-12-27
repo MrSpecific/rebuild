@@ -23,6 +23,8 @@ import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, 
 import { COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS, type Moment } from "./talk-moments";
 import type { Entity } from "./types";
 import { knows } from "./word";
+import { isShopkeeper, willTrade } from "./trade-access";
+export { willTrade } from "./trade-access";
 
 export const TALK_POOL = {
   /** Small talk each person has answers to. */
@@ -97,15 +99,11 @@ export function core(npc: Entity, id: keyof typeof CORE_ASKS, who = ""): string 
   return wording(npc, id, asks).replace("{who}", who);
 }
 
-/** Somebody who buys and sells, and would with this player. */
-export function willTrade(npc: Entity, p: Entity, now: number): boolean {
-  return npc.npc?.role === "trader" && Array.isArray(npc.attrs?.sells) && isAlive(npc) && isAwake(npc, now)
-    && !refusingGifts(npc, p, now) && heldAgainst(npc, p, now) === undefined && !shuns(npc, p, now);
-}
-
 /** The way into trading with this person, the same for everyone who trades. */
 export function tradeOffer(npc: Entity, p: Entity, now: number): { text: string; intent: `cmd:${string}` } | undefined {
-  return willTrade(npc, p, now) ? { text: core(npc, "sells"), intent: `cmd:trade #${npc.id}` } : undefined;
+  return willTrade(npc, p, now) ? { text: isShopkeeper(npc) ? core(npc, "sells") : wording(npc, "personal-trade", [
+    "Anything in your pack you'd be willing to trade?", "Want to see if we have anything we could trade?", "Could you spare anything for a fair trade?",
+  ]), intent: `cmd:trade #${npc.id}` } : undefined;
 }
 
 // ---------- What's been asked ----------
