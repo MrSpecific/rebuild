@@ -288,6 +288,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   out.merge(presenceTurns(state, now, realNow));
   observeTerritory(state, now, out);
   out.merge(exchangeReports(state, now, realNow));
+  out.merge(radioEncounters(state, now));
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   out.merge(onTheWay(state, now, realNow));
   if (!state.onlinePlayers().length) return postprocess(state, out);
@@ -325,7 +326,6 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!state.entities.has(npc.id)) continue;
     out.merge(npcTurn(state, npc, now, realNow));
   }
-  out.merge(radioEncounters(state, now));
   out.merge(settleDown(state, now));
   return postprocess(state, out, realNow);
 }
