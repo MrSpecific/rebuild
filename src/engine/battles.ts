@@ -400,6 +400,7 @@ function clearField(s: AreaState, now: number): void {
   const R = BATTLE;
   for (const e of everyone(s)) {
     const f = fighting(e)!;
+    if (f.over === "won" && e.attrs?.presenceUnit && now >= (f.until ?? Infinity)) { delete e.attrs.battle; s.touch(e); continue; }
     if (now >= (f.until ?? f.at + R.stale) + (f.over ? 10 * MINUTE : 0)) s.remove(e.id);
   }
 }

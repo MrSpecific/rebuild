@@ -824,6 +824,7 @@ export class AreaDO extends DurableObject<Env> {
       // Plain text is fine too (handy for an SSH bridge).
     }
     line = line.slice(0, 500);
+    if (/^\s*(?:intel|strategy)\b/i.test(line)) this.setFlags(await worldStub(this.env).flags(s.area.id));
     const id = `p:${a.name}`;
     this.holdNext(id); // whatever they do now replaces a move still waiting its turn
     if (!s.get(id)) {

@@ -5,7 +5,7 @@ import { ambientLines } from "./narration";
 import { attitudeOf } from "./relationships";
 import { isAlive, isAwake, Out, type AreaState } from "./state";
 import { canSee } from "./stealth";
-import { FACTION_POSTS, TERRITORY, reportLine, reportsOf, shareReport, type IntelReport } from "./territory";
+import { FACTION_POSTS, TERRITORY, hostileFactions, reportLine, reportsOf, shareReport, type IntelReport } from "./territory";
 import type { Entity } from "./types";
 
 export function reportToTell(npc: Entity, listener: Entity, now: number): IntelReport | undefined {
@@ -28,6 +28,8 @@ export function exchangeReports(s: AreaState, now: number, realNow: number): Out
   const people = s.here().filter(e => e.npc && !e.npc.owner && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && !e.attrs?.target);
   for (const speaker of people) for (const listener of people) {
     if (speaker === listener || !canSee(s, speaker, listener, now) || attitudeOf(speaker, listener, now) === "hostile") continue;
+    const a = factionOf(speaker)?.id, b = factionOf(listener)?.id;
+    if (a && b && hostileFactions(a, b)) continue;
     const report = reportToTell(speaker, listener, now);
     if (!report) continue;
     if (!shareReport(s, speaker, listener, report, now, out)) continue;

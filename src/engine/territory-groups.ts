@@ -42,8 +42,8 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
   for (const npc of s.here()) {
     const unit = unitOf(npc), faction = forceFaction(npc);
     if (!faction || fighting(npc) || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) continue;
-    const foe = s.here().find(e => e.id !== npc.id && !fighting(e) && forceFaction(e) && hostileFactions(faction, forceFaction(e)!) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, npc, e, now));
-    if (foe && unit?.role !== "scout" && !s.area.safe) {
+    const foe = s.here().find(e => e.id !== npc.id && !fighting(e) && !s.get(e.attrs?.target as string)?.player && forceFaction(e) && hostileFactions(faction, forceFaction(e)!) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, npc, e, now));
+    if (foe && !s.get(npc.attrs?.target as string)?.player && unit?.role !== "scout" && !s.area.safe) {
       (npc.attrs ??= {}).target = foe.id; s.touch(npc);
       out.merge(npcTurn(s, npc, now, realNow)); continue;
     }
