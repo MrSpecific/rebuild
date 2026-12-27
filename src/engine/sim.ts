@@ -1,5 +1,6 @@
 import { advanceBleeding } from "./bleeding";
-import { FACTION_POSTS, TERRITORY } from "./territory";
+import { FACTION_POSTS } from "./territory";
+import { TEMPLATES } from "./content";
 import { advanceHygiene, hygieneHealing } from "./hygiene";
 import { noticeUrination } from "./urination";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
@@ -218,8 +219,6 @@ export function advanceWildlife(state: AreaState, now: number): void {
   state.wildlifeAt = now;
   const { growthPerDay, migrationPerDay } = state.config.wildlife;
   spawns.forEach((s, i) => {
-    const post = FACTION_POSTS[state.area.id];
-    if (post?.templates.includes(s.template) && state.territory?.vacantUntil && state.territory.vacantUntil > now) return;
     if (!s.wildlife) return;
     const K = s.wildlife.capacity;
     let P = state.populations[i] ?? K;
@@ -259,6 +258,14 @@ export function respawn(state: AreaState, now: number, out: Out): void {
   sendHome(state, new Set(spawns.map(keyOf)), now, out);
   spawns.forEach((s, i) => {
     const key = keyOf(s, i);
+    // A cleared position stays empty long enough for a real deployment to contest the vacuum.
+    const role = TEMPLATES[s.template]?.npc?.role;
+    const post = FACTION_POSTS[state.area.id];
+    if (role === "raider" || role === "guard" || post?.templates.includes(s.template)) {
+      if (state.territory?.vacantUntil && state.territory.vacantUntil > now) { state.spawnClock[i] = now; return; }
+      const faction = TEMPLATES[s.template]?.attrs?.faction;
+      if (state.territory?.controller && faction && state.territory.controller !== faction) { state.spawnClock[i] = now; return; }
+    }
     const mult = Number(state.worldFlags[`spawn:${s.template}`] ?? 1);
     let cap = Math.round(s.max * mult);
     if (s.wildlife) cap = Math.min(cap, Math.floor(state.populations[i] ?? s.wildlife.capacity));

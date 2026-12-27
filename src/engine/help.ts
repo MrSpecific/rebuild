@@ -23,6 +23,17 @@ export interface HelpTopic {
 
 export const HELP_TOPICS: HelpTopic[] = [
   {
+    id: "factions", title: "Factions and field reports", blurb: "positions, patrols, eyewitness reports and service",
+    entries: [
+      { usage: "scout", does: "record visible armed groups here, or check whether a reported position has been cleared; needs light and cannot be done while fighting" },
+      { usage: "ask <person> about patrols", does: "ask for a dated eyewitness report or a rumor they actually received; hearing a report marks its location on your map" },
+      { usage: "faction enlist <name>, faction rank, faction resign", does: "enlist at a held faction post with standing 20; rank follows your current standing" },
+      { usage: "intel, intel report", does: "at your faction's held post, submit recent firsthand sightings; standing 50 unlocks briefings and their map reports" },
+      { usage: "strategy scout|patrol|reinforce|raid <known location>", does: "at your faction's held post, officers (standing 70) can request a real group along nearby roads; one deployment per faction every six game hours" },
+    ],
+    notes: ["Map rings show reported friendly, hostile, neutral or cleared positions. Dashed rings indicate passing forces or old reports. Open a marker for its witness and age. Reports do not track unseen movements; revisit or ask for fresh news.", "A passing patrol does not own the location. Garrisons and raiding groups can hold positions, and clearing them leaves a temporary power vacuum."],
+  },
+  {
     id: "moving", title: "Moving", blurb: "getting around, the map, fast travel",
     entries: [
       { usage: "north / n, south, east, west, ne, nw, se, sw, up, down, in, out", does: "walk that way" },

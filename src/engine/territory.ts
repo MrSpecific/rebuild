@@ -9,7 +9,7 @@ import type { Entity } from "./types";
 export const TERRITORY = { vacuumHours: 6, staleHours: 12, maxReports: 120, maxNpcReports: 12, maxHops: 3, exchangeMinutes: 30, orderHours: 6 };
 export interface FactionPost { faction: string; kind: "base" | "outpost"; templates: string[] }
 export const FACTION_POSTS: Record<string, FactionPost> = {};
-export interface Force { faction: string; count: number; role: "garrison" | "patrol" | "scout" | "raiders" }
+export interface Force { faction: string; count: number; role: "garrison" | "patrol" | "scout" | "raiders"; aggressive?: boolean }
 export interface Position {
   area: string; name: string; at: number; revision: number;
   state: "held" | "contested" | "passing" | "cleared";
@@ -35,13 +35,13 @@ export function forcesHere(s: AreaState, now: number, excluded = new Set<string>
     if (!faction || !capable(e, now) || excluded.has(e.id) || viewer && e !== viewer && !canSee(s, viewer, e, now)) continue;
     const role = unitOf(e)?.role ?? (FACTION_POSTS[s.area.id]?.faction === faction ? "garrison" : "raiders");
     const key = `${faction}:${role}`, force = groups.get(key) ?? { faction, role, count: 0 };
-    force.count++; groups.set(key, force);
+    force.count++; if (e.npc?.temper === "aggressive") force.aggressive = true; groups.set(key, force);
   }
   return [...groups.values()].sort((a, b) => a.faction.localeCompare(b.faction) || a.role.localeCompare(b.role));
 }
-export function positionFor(s: AreaState, forces: Force[], now: number): Position | undefined {
+export function positionFor(s: AreaState, forces: Force[], now: number, surveyed = false): Position | undefined {
   const before = s.territory, base = FACTION_POSTS[s.area.id];
-  if (!forces.length && !before) return;
+  if (!forces.length && !before && !surveyed) return;
   const holding = forces.filter(f => f.role === "garrison" || f.role === "raiders" && f.count >= 2);
   const incumbent = holding.find(f => f.faction === before?.controller);
   const claimant = incumbent ?? holding.find(f => f.faction === base?.faction) ?? holding.slice().sort((a, b) => b.count - a.count)[0];
@@ -74,7 +74,7 @@ export function learnReport(s: AreaState, p: Entity, report: IntelReport, out: O
 /** Reconcile after combat/movement, and let only witnesses retain their own observation. */
 export function observeTerritory(s: AreaState, now: number, out: Out, scout?: Entity): void {
   const excluded = new Set(out.transfers.map(t => t.entity));
-  const forces = forcesHere(s, now, excluded), next = positionFor(s, forces, now);
+  const forces = forcesHere(s, now, excluded), next = positionFor(s, forces, now, !!scout);
   if (!next) return;
   const changed = !s.territory || signature(s.territory) !== signature(next);
   if (changed || now - s.territory!.at >= 30 * MINUTE) {
@@ -82,7 +82,7 @@ export function observeTerritory(s: AreaState, now: number, out: Out, scout?: En
     out.host.push({ type: "presence", position: next });
   }
   if (!lightHere(s, now)) return;
-  for (const observer of s.here().filter(e => (e.player?.online || e.npc) && capable(e, now) && !e.attrs?.afar)) {
+  for (const observer of s.here().filter(e => (e.player?.online || e.npc && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length)) && capable(e, now) && !e.attrs?.afar && !excluded.has(e.id))) {
     const visible = forcesHere(s, now, excluded, observer);
     // Unseen forces must not leak through an "all clear" or controller label.
     if (!visible.length && forces.length) continue;
@@ -121,13 +121,14 @@ export function serviceRank(p: Entity, now: number): "outsider" | "member" | "sc
 }
 export interface MapIntel { state: Position["state"]; label: string; disposition: "hostile" | "friendly" | "neutral" | "clear"; source: string; ageHours: number; stale: boolean; report: string }
 export function mapIntel(p: Entity, rooms: string[], now: number): MapIntel | undefined {
-  const report = rooms.flatMap(id => reportsOf(p)[id] ?? []).sort((a, b) => b.at - a.at || b.revision - a.revision)[0];
+  // A cleared room cannot erase a warning about another room in the same map place.
+  const report = rooms.flatMap(id => reportsOf(p)[id] ?? []).sort((a, b) => Number(a.state === "cleared") - Number(b.state === "cleared") || b.at - a.at || b.revision - a.revision)[0];
   if (!report) return;
   const n = report.controller ? standingOf(p, report.controller, now) : 0;
-  const hostile = report.forces.some(f => f.faction === "unaffiliated" || standingOf(p, f.faction, now) <= (FACTIONS[f.faction]?.strikesAt ?? -50));
+  const hostile = report.forces.some(f => f.faction === "unaffiliated" || f.aggressive && standingOf(p, f.faction, now) < 20 || standingOf(p, f.faction, now) <= (FACTIONS[f.faction]?.strikesAt ?? -50));
   const ageHours = Math.max(0, Math.floor((now - report.at) / HOUR));
   return { state: report.state, label: report.controller ? `${factionName(report.controller)} ${report.base ? "base" : "position"}` : report.state === "cleared" ? "Cleared position" : "Passing forces",
     disposition: report.state === "cleared" ? "clear" : hostile ? "hostile" : n >= 20 ? "friendly" : "neutral",
     source: report.source === "seen" || report.source === "scouted" ? `Your ${report.source === "scouted" ? "scouting" : "sighting"}` : `${report.source === "faction" ? "Faction report" : "Heard"} via ${report.via}; witnessed by ${report.observer}`,
-    ageHours, stale: ageHours >= TERRITORY.staleHours, report: positionText(report) };
+    ageHours, stale: ageHours >= TERRITORY.staleHours, report: `${report.name}: ${positionText(report)}` };
 }

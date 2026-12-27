@@ -6,6 +6,7 @@ import { isAlive, isAwake, Out, type AreaState } from "./state";
 import { moveNpc } from "./minds";
 import { canSee } from "./stealth";
 import { npcTurn } from "./combat";
+import { fighting } from "./battles";
 import { operationalExit } from "./territory-orders";
 import type { Entity } from "./types";
 
@@ -27,7 +28,7 @@ export interface Deployment { id: string; faction: string; home: string; route: 
 export function deployGroup(s: AreaState, order: Deployment, now: number): boolean {
   if (s.presenceOps.includes(order.id)) return true;
   if (order.home !== s.area.id || !order.templates.length || order.templates.some(t => !TEMPLATES[t])) return false;
-  s.presenceOps = ["founded", ...s.presenceOps.filter(id => id !== "founded"), order.id].slice(-40);
+  s.presenceOps = ["founded", ...[...s.presenceOps.filter(id => id !== "founded"), order.id].slice(-39)];
   for (const template of order.templates.slice(0, 3)) {
     const npc = s.spawn(template, { area: s.area.id }, now);
     (npc.attrs ??= {}).presenceUnit = { operation: order.id, faction: order.faction, role: order.role, route: [...order.route], nextAt: now + 2 * MINUTE, until: now + 8 * HOUR, home: order.home } satisfies PresenceUnit;
@@ -40,8 +41,8 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
   const out = new Out(), moved = new Set<string>();
   for (const npc of s.here()) {
     const unit = unitOf(npc), faction = forceFaction(npc);
-    if (!faction || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) continue;
-    const foe = s.here().find(e => e.id !== npc.id && forceFaction(e) && hostileFactions(faction, forceFaction(e)!) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, npc, e, now));
+    if (!faction || fighting(npc) || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) continue;
+    const foe = s.here().find(e => e.id !== npc.id && !fighting(e) && forceFaction(e) && hostileFactions(faction, forceFaction(e)!) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && canSee(s, npc, e, now));
     if (foe && unit?.role !== "scout" && !s.area.safe) {
       (npc.attrs ??= {}).target = foe.id; s.touch(npc);
       out.merge(npcTurn(s, npc, now, realNow)); continue;
@@ -67,7 +68,7 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
     }
     const exit = s.area.exits.find(x => x.to === next && operationalExit(x));
     if (!exit) { unit.nextAt = now + 10 * MINUTE; s.touch(npc); continue; }
-    // Preflight the whole group before consuming the route; a blocked exit changes no itinerary.
+    // Only consume the route for a member whose movement was accepted.
     const moves = group.map(e => ({ e, result: moveNpc(s, e, exit, now, unit.role === "scout" ? "scouts ahead" : "moves with the patrol") }));
     for (const { e, result } of moves) {
       if (result.transfers.some(t => t.entity === e.id)) { unitOf(e)!.route.shift(); unitOf(e)!.nextAt = now + 10 * MINUTE; s.touch(e); }

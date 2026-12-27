@@ -1,4 +1,6 @@
 import { rebalanceItemWeight } from "../engine/item-weights";
+import { deployGroup, type Deployment } from "../engine/territory-groups";
+import { observeTerritory, serviceRank, unitOf } from "../engine/territory";
 import { ensureBackstory } from "../engine/dialog";
 // One Durable Object per area. It keeps the area's entities and event log in
 // SQLite, holds the WebSockets of players standing here (hibernation-friendly),
@@ -353,7 +355,7 @@ export class AreaDO extends DurableObject<Env> {
   /** The world as fires have left it, for drawing maps from. */
   private worldNow(): World {
     const s = this.state!, now = gameNow(s.config);
-    return { zones: ZONES, all: allAreas, get: (id) => { const a = getArea(id); return a && !isGone(s.worldFlags, id) ? asItIs(a, s.worldFlags, now) : undefined; } };
+    return { now, zones: ZONES, all: allAreas, get: (id) => { const a = getArea(id); return a && !isGone(s.worldFlags, id) ? asItIs(a, s.worldFlags, now) : undefined; } };
   }
 
   /** Everything a player knows of this part of the world, or another. Sent on connect (every move reconnects). */
@@ -432,6 +434,19 @@ export class AreaDO extends DurableObject<Env> {
       for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text });
     };
     switch (r.type) {
+      case "presence":
+        await world.recordPresence(r.position);
+        break;
+      case "faction-intel":
+        await world.recordFactionIntel(r.faction, r.report);
+        s.worldFlags = await world.flags(s.area.id);
+        break;
+      case "strategy": {
+        const p = s.get(r.player), now = gameNow(s.config);
+        if (!p?.player?.online || p.player.serviceFaction !== r.faction || serviceRank(p, now) !== "officer" || s.territory?.controller !== r.faction) break;
+        reply(p.name, await world.orderPresence(s.area.id, r.target, r.mode));
+        break;
+      }
       case "rename": {
         const player = s.get(r.player);
         if (!player?.player?.online) break;
@@ -674,6 +689,7 @@ export class AreaDO extends DurableObject<Env> {
     // A fire indoors carries on with nobody watching, only not as closely.
     const chase = nextChase(s, Date.now());
     let every = s.onlinePlayers().length > 0 ? s.config.time.tickMs
+      : s.here().some(e => { const u = unitOf(e); return u && u.until < Number.MAX_SAFE_INTEGER; }) ? 60_000
       : s.fire && !s.area.outdoor ? 60_000
       : !s.area.outdoor && !s.area.safe && buildingOf(s.area.id) && campfireHere(s) ? 5 * 60_000
       : undefined;
@@ -685,6 +701,22 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   // ---------- Entry points ----------
+
+  /** Called by the world clock; reports still come from local witnesses. */
+  async stepPresence(area: string): Promise<void> {
+    const s = await this.load(area);
+    await this.process(tick(s, gameNow(s.config), Date.now()));
+  }
+
+  async deployPresence(area: string, order: Deployment): Promise<boolean> {
+    const s = await this.load(area), now = gameNow(s.config), out = new Out();
+    observeTerritory(s, now, out);
+    if (s.territory?.controller !== order.faction || s.territory.state !== "held") { await this.process(out); return false; }
+    const deployed = deployGroup(s, order, now);
+    observeTerritory(s, now, out);
+    await this.process(out);
+    return deployed;
+  }
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });

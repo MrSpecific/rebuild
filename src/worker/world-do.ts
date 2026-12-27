@@ -4,6 +4,10 @@
 // be split (accounts, mail, plots) later without changing the areas.
 
 import { DurableObject } from "cloudflare:workers";
+import { HOUR } from "../engine/config";
+import { FACTION_POSTS, TERRITORY, hostileFactions, type Position, type IntelReport } from "../engine/territory";
+import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../engine/territory-orders";
+import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
 import { backing } from "../engine/power";
@@ -742,6 +746,49 @@ export class WorldDO extends DurableObject<Env> {
     for (const [key, value] of Object.entries(flags)) this.sql.exec("INSERT INTO flags VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
   }
 
+  recordPresence(position: Position): void {
+    if (!getArea(position.area)) return;
+    const previous = positionsIn(this.flags()).find(p => p.area === position.area);
+    if (previous && (previous.at > position.at || previous.at === position.at && previous.revision >= position.revision)) return;
+    this.setFlag(positionKey(position.area), JSON.stringify(position));
+  }
+
+  recordFactionIntel(faction: string, report: IntelReport): void {
+    if (!getArea(report.area) || !report.observerId || report.hops > TERRITORY.maxHops) return;
+    const reports = readIntel(this.flags(), faction), previous = reports[report.area];
+    if (previous && (previous.at > report.at || previous.at === report.at && previous.revision >= report.revision)) return;
+    reports[report.area] = report;
+    this.setFlag(intelKey(faction), JSON.stringify(Object.fromEntries(Object.entries(reports).sort((a, b) => b[1].at - a[1].at).slice(0, TERRITORY.maxReports))));
+  }
+
+  async orderPresence(home: string, target: string, mode: OperationMode): Promise<string> {
+    const now = gameNow(this.cfg()), flags = this.flags();
+    const order = planDeployment(home, target, mode, positionsIn(flags), getArea, now, flags);
+    if (typeof order === "string") return order;
+    // Reserve before yielding: concurrent requests cannot spend the same reserve.
+    this.setFlag(`presence:reserve:${order.faction}`, reserveUntil(now));
+    const deployed = await areaStub(this.env, home).deployPresence(home, order);
+    if (!deployed) return "The situation at the post changed; the deployment was stood down.";
+    return `A ${mode} group is preparing to leave for ${getArea(target)!.name}. Its reports must be brought back before they enter your briefing.`;
+  }
+
+  private async advancePresence(): Promise<void> {
+    // Wake regional anchors, not every room in the world. Moving groups keep their own clocks.
+    const stepped = await Promise.allSettled(Object.keys(FACTION_POSTS).filter(id => getArea(id)).map(id => areaStub(this.env, id).stepPresence(id)));
+    for (const r of stepped) if (r.status === "rejected") console.error("faction post tick failed", r.reason);
+    const now = gameNow(this.cfg()), flags = this.flags(), positions = positionsIn(flags);
+    for (const [home, post] of Object.entries(FACTION_POSTS)) {
+      if (Number(this.flags()[`presence:reserve:${post.faction}`] ?? 0) > now) continue;
+      const candidates = positions.filter(p => p.area !== home && now - p.at <= 12 * HOUR && roadRoute(home, p.area, getArea)?.length && !getArea(p.area)?.safe && !flags[`base:room:${p.area}`]);
+      const vacant = candidates.find(p => p.state === "cleared" && p.vacantUntil !== undefined && p.vacantUntil <= now);
+      const enemy = candidates.find(p => p.controller && hostileFactions(post.faction, p.controller));
+      const routes = (getArea(home)?.exits ?? []).filter(x => roadRoute(home, x.to, getArea)?.length && roadRoute(x.to, home, getArea)?.length);
+      const index = Math.floor(now / (6 * HOUR));
+      const target = vacant?.area ?? enemy?.area ?? routes[index % Math.max(1, routes.length)]?.to;
+      if (target) await this.orderPresence(home, target, vacant ? "reinforce" : enemy ? "raid" : index % 2 ? "scout" : "patrol");
+    }
+  }
+
   // ---------- The world's additions (src/world/builder.ts) ----------
   // Places, rooms and links added by admins and the game master, for everyone. Every area
   // loads this log (by version) before it looks up a room.
@@ -913,7 +960,7 @@ export class WorldDO extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
-    try { await this.emails.flush(); } finally { await this.runPlots(); }
+    try { await this.emails.flush(); await this.advancePresence(); } finally { await this.runPlots(); }
   }
 
   /** Send a line to every online player (or those in some rooms), area by area. */

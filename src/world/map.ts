@@ -10,6 +10,7 @@
 // - The view holds only what this player knows. The client (public/map.js) does the drawing.
 
 import { heardOf } from "../engine/hearsay";
+import { mapIntel, type MapIntel } from "../engine/territory";
 import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
@@ -81,6 +82,7 @@ const STEP_M = 150;
 const M_LAT = 110_540, M_LON = 111_320;
 
 export interface MapNode {
+  intel?: MapIntel;
   /** The place, and the room to head for to reach it. */
   id: string;
   room: string;
@@ -174,6 +176,7 @@ export interface MapView {
 }
 
 export interface World {
+  now?: number;
   /** A room as it is now, or undefined if it's gone. */
   get(id: string): AreaDef | undefined;
   zones: Zone[];
@@ -328,6 +331,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
       ...(how === "been" ? {} : { how }),
       ...(id.includes("_x_") ? { minor: true } : {}),
       ...(k.rooms.some((r) => get(r)?.safe) ? { safe: true } : {}),
+      ...(mapIntel(p, place.rooms, w.now ?? p.updatedAt) ? { intel: mapIntel(p, place.rooms, w.now ?? p.updatedAt) } : {}),
       ...(() => { const names = place.rooms.flatMap((r) => (marks[r] ? [marks[r]!] : [])); return names.length ? { bookmark: names.join(", ") } : {}; })(),
     });
   }
@@ -429,6 +433,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
 
 /** Everything a player can call to mind about one place on their map. */
 export interface PlaceCard {
+  intel?: MapIntel;
   id: string;
   name: string;
   /** "park, in North Portland". */
@@ -452,6 +457,7 @@ export function placeCard(w: World, p: Entity, here: string, id: string): PlaceC
   return {
     id, name: entry.tags?.includes("ruin") ? entry.name : k.place.name, how: k.how,
     what: `${PLACE_KINDS[k.place.kind].label}, ${zoneLabel(zone?.name ?? "")}`,
+    ...(mapIntel(p, k.place.rooms, w.now ?? p.updatedAt) ? { intel: mapIntel(p, k.place.rooms, w.now ?? p.updatedAt) } : {}),
     ...(by ? { by } : {}),
     ...(k.how === "been" ? { desc: (entry.desc.match(/^.*?[.!?](?=\s|$)(?:.*?[.!?](?=\s|$))?/s)?.[0] ?? entry.desc).slice(0, 320) } : {}),
     ...(k.how === "been" && rooms.length > 1 ? { rooms } : {}),

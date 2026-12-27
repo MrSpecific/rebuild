@@ -721,6 +721,7 @@ const MEANINGS: [Intent, RegExp][] = [
 
 /** What someone meant, when it's something anyone would understand. */
 export function meaningOf(text: string): string | undefined {
+  if (/\b(?:seen|heard|any|about|where|news|reports?)\b.*\b(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?)\b/i.test(text)) return "ask:field reports";
   if (/\bwhat (?:do you like|do you enjoy)\b/i.test(text)) return "personal:likes";
   if (/\bwhere\b.*\b(clear your head|go to unwind|get some peace)\b/i.test(text)) return "personal:retreat";
   if (/\bwhat (?:bothers you|gets on your nerves|do you dislike)\b/i.test(text)) return "personal:dislikes";

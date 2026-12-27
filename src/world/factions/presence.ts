@@ -10,5 +10,7 @@ export function registerPresence(): void {
     redoubt_gate: { faction: "redoubt", kind: "base", templates: ["redoubt_rifle"] },
     i_depot_gate: { faction: "continuity", kind: "outpost", templates: ["cont_regular"] },
     i_column: { faction: "mexico", kind: "base", templates: ["mex_soldier"] },
+    pdx_rose_quarter: { faction: "rust_gang", kind: "base", templates: ["raider"] },
+    mall_atrium: { faction: "ash_circle", kind: "outpost", templates: ["ash_zealot"] },
   });
 }

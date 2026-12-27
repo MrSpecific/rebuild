@@ -348,7 +348,6 @@ function settleBattle(s: AreaState, def: BattleDef, won: Key, now: number): Out 
   // Victory leaves an actual holding force; it can subsequently be driven out or relieved.
   for (const e of winners) {
     (e.attrs ??= {}).presenceUnit = { operation: `battle:${def.id}:${now}`, faction: us.faction, role: "garrison", route: [], nextAt: now + 6 * HOUR, until: now + 6 * HOUR, home: s.area.id };
-    fighting(e)!.until = now + 6 * HOUR;
     s.touch(e);
   }
   out.room(mk("warn", us.won));
@@ -378,6 +377,10 @@ function settleBattle(s: AreaState, def: BattleDef, won: Key, now: number): Out 
 
 /** Winners pack up and take their hurt with them. The other side's go when they can. */
 function goHome(s: AreaState, now: number): Out {
+  // A victorious holding force leaves the battle encounter but remains physically present.
+  for (const e of everyone(s)) if (fighting(e)!.over === "won" && e.attrs?.presenceUnit && now >= (fighting(e)!.until ?? Infinity)) {
+    delete e.attrs.battle; s.touch(e);
+  }
   const out = new Out(), due = everyone(s).filter((e) => now >= (fighting(e)!.until ?? 0) && !(e.attrs?.target && s.get(e.attrs.target as string)?.loc.area === s.area.id));
   const first = due.find((e) => up(e, now) && fighting(e)!.over !== "lost");
   if (first) {

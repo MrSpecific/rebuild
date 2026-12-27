@@ -21,6 +21,12 @@ export function streetBetween(a, b) {
 }
 
 /** The marks shown for a filter and a search, nearest (in moves, then metres) first. */
+export function intelText(intel) {
+  if (!intel) return "";
+  return `${intel.label} · ${intel.disposition} · ${intel.state}${intel.stale ? " · needs checking" : ""}. ${intel.report}. ${intel.source}; ${intel.ageHours} game hours old.`;
+}
+const INTEL_COLOURS = { hostile: "#d45c51", friendly: "#398777", neutral: "#ba8a34", clear: "#7c8996" };
+
 export function findPlaces(view, query = "", how = "all") {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const here = view.nodes.find((n) => n.id === view.current) ?? { x: 0, y: 0 };
@@ -417,6 +423,12 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     ctx.strokeStyle = here ? theme.halo : n.id === picked || n.id === view.heading ? theme.route : n.safe ? theme.safe : n.how ? theme.quiet : theme.ink;
     if (n.how === "heard") ctx.setLineDash([3, 3]);
     ctx.stroke(); ctx.setLineDash([]);
+    if (n.intel) {
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7);
+      ctx.strokeStyle = INTEL_COLOURS[n.intel.disposition]; ctx.lineWidth = 2.5;
+      if (n.intel.stale || n.intel.state === "passing") ctx.setLineDash([4, 4]);
+      ctx.stroke(); ctx.restore();
+    }
     if (view.gateways?.some(g => g.from === n.id)) {
       ctx.save(); ctx.font = "bold 13px sans-serif"; ctx.fillStyle = theme.route;
       ctx.textAlign = "left"; ctx.fillText("↗", x + r + 2, y - r); ctx.restore();
@@ -608,6 +620,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     const about = document.createElement("div"), acts = document.createElement("div");
     about.className = "map-about"; acts.className = "map-acts";
     about.append(line("what", view.zones[n.zone]));
+    if (n.intel) about.append(line("intel", intelText(n.intel)));
     const here = n.id === view.current;
     if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
     if (view.current && !here && n.steps !== 1) acts.append(button(`Head there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }, "main"));
@@ -640,6 +653,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     const about = card.querySelector(".map-about"), n = nodeById(c.id);
     if (!about) return;
     about.replaceChildren(line("what", c.what.replace(/^./, (x) => x.toUpperCase())));
+    if (c.intel) about.append(line("intel", intelText(c.intel)));
     if (n?.bookmark && n.bookmark !== c.name) about.prepend(line("real", c.name));
     if (c.how === "heard") about.append(line("how", `${c.by ? c.by.replace(/^./, (x) => x.toUpperCase()) : "Someone"} told you about it.`));
     if (c.how === "seen") about.append(line("how", c.by ? `Seen from ${c.by.replace(/^(The|An?) /, (x) => x.toLowerCase())}.` : "Seen from a height."));
@@ -669,6 +683,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       const name = document.createElement("span"), small = document.createElement("small"), much = document.createElement("i");
       name.textContent = n.bookmark && n.bookmark !== n.name ? `★ ${n.bookmark}` : n.bookmark ? `★ ${n.name}` : n.name;
       small.textContent = (n.bookmark && n.bookmark !== n.name ? n.name : view.zones[n.zone]) + (view.gateways?.some(g => g.from === n.id) ? " · route to another region" : "");
+      if (n.intel) small.textContent += ` · ${n.intel.disposition}: ${n.intel.label}${n.intel.stale ? " (old report)" : ""}`;
       much.textContent = n.id === view.current ? "here" : n.steps ? moves(n) : "";
       name.append(small);
       b.append(name, much);

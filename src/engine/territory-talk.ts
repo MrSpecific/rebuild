@@ -10,7 +10,7 @@ import type { Entity } from "./types";
 
 export function reportToTell(npc: Entity, listener: Entity, now: number): IntelReport | undefined {
   return Object.values(reportsOf(npc)).filter(r => r.hops < TERRITORY.maxHops && now - r.at <= 3 * 24 * 3_600_000)
-    .filter(r => !reportsOf(listener)[r.area] || reportsOf(listener)[r.area]!.at < r.at || reportsOf(listener)[r.area]!.revision < r.revision)
+    .filter(r => { const prior = reportsOf(listener)[r.area]; return !prior || prior.at < r.at || prior.at === r.at && prior.revision < r.revision; })
     .sort((a, b) => b.at - a.at)[0];
 }
 export function territoryAnswer(s: AreaState, p: Entity, npc: Entity, now: number): Out {
@@ -25,7 +25,7 @@ export function territoryAnswer(s: AreaState, p: Entity, npc: Entity, now: numbe
 export function exchangeReports(s: AreaState, now: number, realNow: number): Out {
   const out = new Out();
   if (now - (s.interactionClock.presenceRumor ?? -Infinity) < TERRITORY.exchangeMinutes * MINUTE) return out;
-  const people = s.here().filter(e => e.npc && !e.npc.owner && !["predator", "prey", "animal"].includes(e.npc.role ?? "") && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && !e.attrs?.target);
+  const people = s.here().filter(e => e.npc && !e.npc.owner && (["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") || e.npc.talk?.length) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound && !e.attrs?.target);
   for (const speaker of people) for (const listener of people) {
     if (speaker === listener || !canSee(s, speaker, listener, now) || attitudeOf(speaker, listener, now) === "hostile") continue;
     const report = reportToTell(speaker, listener, now);
@@ -39,7 +39,7 @@ export function exchangeReports(s: AreaState, now: number, realNow: number): Out
     }
     // Reports reaching a friendly post enter that faction's briefings. No remote omniscience.
     const faction = factionOf(listener)?.id;
-    if (faction && FACTION_POSTS[s.area.id]?.faction === faction && s.territory?.controller === faction) out.host.push({ type: "faction-intel", faction, report: { ...report, via: listener.name, source: "faction" } });
+    if (faction && FACTION_POSTS[s.area.id]?.faction === faction && s.territory?.controller === faction) out.host.push({ type: "faction-intel", faction, report: { ...reportsOf(listener)[report.area]!, via: listener.name, source: "faction" } });
     return out;
   }
   return out;
