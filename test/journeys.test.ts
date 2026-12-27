@@ -3,7 +3,7 @@ import { withConfig, HOUR } from "../src/engine/config";
 import { handle, initArea, login, newPlayer, tick, arrive, endOfTrip } from "../src/engine/engine";
 import { AreaState } from "../src/engine/state";
 import { ownTrip, tripOf, startTrip, advanceTrips } from "../src/engine/trips";
-import { journeyDetail, journeyTurns, makeJourneyStop, restOf, stopJourney } from "../src/engine/journeys";
+import { discoveredJourney, journeySceneDescription, journeyDetail, journeyTurns, makeJourneyStop, restOf, stopJourney } from "../src/engine/journeys";
 import { ambientLines } from "../src/engine/narration";
 import { TEMPLATES } from "../src/engine/content";
 import { setWorldLookup } from "../src/engine/bookmarks";
@@ -39,6 +39,47 @@ function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[num
 }
 
 describe("journey scenes", () => {
+  it("requests shared discoveries once and describes cleared scenes from their current state", () => {
+    const h = setup(), trip = forceScene(h, "ambush"); h.s.sharedJourneyStops = true;
+    advanceTrips(h.s, NOW + 30_000);
+    const request = journeyTurns(h.s, NOW + 30_000);
+    expect(request.host.filter(r => r.type === "journey-discover")).toHaveLength(1);
+    expect(request.transfers).toHaveLength(0);
+    expect(journeyTurns(h.s, NOW + 31_000).host).toHaveLength(0);
+    const area = makeJourneyStop(h.s, h.p, trip, "ambush");
+    const scene = new AreaState({ ...area, outdoor: false }, h.s.config, scripted([20])); initArea(scene, NOW);
+    const npc = scene.here().find(e => e.npc)!;
+    expect(journeySceneDescription(scene)).toContain("Someone is already there");
+    scene.remove(npc.id);
+    scene.spawn("rag", { area: area.id }, NOW);
+    const description = journeySceneDescription(scene);
+    expect(description).toContain("No one is in plain sight");
+    expect(description).toContain("left on the ground");
+    const offered = discoveredJourney(h.s, h.p, trip.journey!.seed, "ambush", NOW + 31_000, area, description);
+    expect(words(offered)).toContain(description); expect(offered.transfers).toHaveLength(0);
+    expect(words(h.run("look", 31_000))).not.toContain("weapon raised");
+    const entered = h.run("journey stop", 32_000);
+    expect(entered.transfers[0]?.journey?.existing).toBe(true);
+    expect(words(entered)).not.toContain("weapon raised");
+    scene.weather = { condition: "fog", tempC: 10, windKph: 2, source: "test" };
+    expect(journeySceneDescription(scene)).not.toMatch(/Someone|No one|ground/);
+  });
+
+  it.each(["late", "offline", "completed", "replaced", "cancelled"] as const)("ignores %s discovery replies", reason => {
+    const h = setup(), trip = forceScene(h, "ambush"); h.s.sharedJourneyStops = true;
+    journeyTurns(h.s, NOW + 30_000);
+    const seed = trip.journey!.seed;
+    let replyAt = NOW + 31_000;
+    if (reason === "late") replyAt = NOW + 46_000;
+    if (reason === "offline") h.p.player!.online = false;
+    if (reason === "completed") replyAt = trip.until;
+    if (reason === "replaced") trip.journey!.seed = "new-journey";
+    if (reason === "cancelled") delete h.p.attrs!.trip;
+    const reply = discoveredJourney(h.s, h.p, seed, "ambush", replyAt);
+    expect(reply.messages).toHaveLength(0); expect(reply.transfers).toHaveLength(0);
+    expect(trip.journey!.offer).toBeUndefined();
+  });
+
   it("keeps departure enemies out of the journey but allows combat at a stop", () => {
     const h = setup(), hp = h.p.stats!.hp, enemy = h.s.spawn("raider", { area: h.s.area.id }, NOW);
     enemy.attrs!.target = h.p.id;

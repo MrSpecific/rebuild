@@ -27,7 +27,7 @@ describe("tab completion", () => {
   it("does not fall back to unrelated names after a command with filtered targets", () => {
     const verbs = { wear: "wearable", equip: "equippable", "put on": "wearable" };
     const words = ["beans", "jacket", "raider"];
-    for (const input of ["wear ", "wear be", "equip ra", "put on be", "Wear jacket"]) {
+    for (const input of ["wear ", "wear be", "equip ra", "put on be", "Wear jacket", "  wear be", "wear\tbe", "  put   on\tbe"]) {
       expect(complete(input, null, ["wear"], words, verbs)).toBeNull();
     }
     const stale = complete("look b", null, [], words)!;
@@ -63,5 +63,18 @@ describe("target picker", () => {
     expect(pickerFor("go old", verbs, targets)!.options[0].fill).toBe("north");
     expect(pickerFor("say hello", verbs, targets)).toBeNull();
     expect(pickerFor("take", verbs, targets)).toBeNull();
+  });
+
+  it("preserves whitespace and longest phrases, and accepts articles while filtering targets", async () => {
+    const { pickerFor } = await load();
+    const p = pickerFor("  Talk\t to  the fer", verbs, targets)!;
+    expect(p.prefix).toBe("  Talk\t to  ");
+    expect(p.options.map((o: { fill: string }) => o.fill)).toEqual(["ferryman"]);
+    expect(pickerFor("  ta", verbs, targets, ["take", "talk"])?.prefix).toBe("  ");
+    const staged = { give: "gifts" }, choices = { ...targets, gifts: [{ label: "Beans", fill: "beans to ", then: "people" }] };
+    for (const line of ["give beans  to\tfer", " give the beans  to\tfer"]) {
+      const next = pickerFor(line, staged, choices)!;
+      expect(next.prefix).toBe(line.slice(0, -3)); expect(next.options).toEqual([targets.people[1]]);
+    }
   });
 });

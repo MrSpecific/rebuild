@@ -1870,9 +1870,14 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
 
 const tracks: Handler = (s, me, args, { now }) => trackWildlife(s, me, args, now);
 
+/** Shared by the action and its picker, including the same duplicate-name ordering. */
+export function carvingTargets(s: AreaState, me: Entity): Entity[] {
+  return visible(s, me).filter(e => e.kind === "item" && isRemains(e) && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+}
+
 const carve: Handler = (s, me, args, { now }, verb) => {
   const v = verb === "skin" ? "skin" : "butcher";
-  const pool = visible(s, me).filter((e) => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  const pool = carvingTargets(s, me);
   const t = args.trim() ? s.find(args.trim(), pool) : pool[0];
   if (!t) {
     if (!pool.length) return say(`There's nothing here to ${v}.`, me);
@@ -4578,7 +4583,7 @@ const writeHandler: Handler = (s, me, args, ctx, verb) => {
 /** 'carve deer' butchers a carcass here; 'carve STAY OUT into the door' carves words. */
 const carveOrWords: Handler = (s, me, args, ctx, verb) => {
   const a = args.trim();
-  const pool = visible(s, me).filter((e) => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  const pool = carvingTargets(s, me);
   const words = /\s(?:into|onto|on|in)\s/i.test(a) || (!!a && !s.find(a, pool));
   if (!a && !pool.length) return say("Carve what? 'carve <words> into <thing>' to leave your mark, or 'carve <carcass>' to butcher a kill.", me);
   if (words) return carveText(s, me, a, ctx.realNow);

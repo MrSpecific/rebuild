@@ -102,7 +102,9 @@ doors, a road, `travel` and `visit` don't happen at once: the rules are checked,
 timer (`watchTrip`) and calls `endOfTrip`, which checks the rules again and moves as above. Durable alarms preserve
 travel through disconnects and object restarts. Hunger, thirst and energy are paid progressively; stopping keeps
 the costs already paid. Looking, eating, drinking, radio use and checking your pack don't break step. On a longer
-land route, `stop` enters an isolated temporary scene and `journey resume` restores only the remaining time and needs.
+land route, `stop` enters a temporary roadside scene and `journey resume` restores only the remaining time and needs.
+Travellers on the same route can discover the same saved scene, sharing its NPCs and remaining supplies while keeping
+their own journeys. Empty scenes remain discoverable for 30 real minutes; occupied scenes survive disconnects.
 Short steps still cancel in place. See [LONG-TRAVEL.md](LONG-TRAVEL.md) for encounters, narration and cleanup.
 Followers and passengers see the same bar. Rooms indoors, the doors
 into them, fleeing and walking out of a fight are still at once, and so is anything that runs commands

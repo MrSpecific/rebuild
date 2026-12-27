@@ -28,7 +28,7 @@ import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
 import { isLongTrip, ownTrip, tripOf, onJourney } from "../engine/trips";
-import { restOf, discoveredJourney } from "../engine/journeys";
+import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
 import { AreaState, Out, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
@@ -474,13 +474,13 @@ export class AreaDO extends DurableObject<Env> {
     };
     switch (r.type) {
       case "journey-discover": {
-        let shared: AreaDef | undefined;
+        let shared: { area: AreaDef; description: string } | undefined;
         try {
           const found = await world.findJourneyStop(r.origin, r.destination, r.fraction, r.seed, r.seen);
           if (found) shared = await areaStub(this.env, found.id).journeyScene(found.id);
         } catch (error) { console.warn("shared journey discovery unavailable", error); }
         const p = s.get(r.player);
-        if (p) await this.process(discoveredJourney(s, p, r.seed, r.kind, Date.now(), shared), p.id);
+        if (p) await this.process(discoveredJourney(s, p, r.seed, r.kind, Date.now(), shared?.area, shared?.description), p.id);
         break;
       }
       case "presence":
@@ -1050,9 +1050,10 @@ export class AreaDO extends DurableObject<Env> {
   // ---------- RPC from other areas and the world ----------
 
   /** Existing state only: discovery never respawns NPCs or refills searched supplies. */
-  async journeyScene(areaId: string): Promise<AreaDef | undefined> {
+  async journeyScene(areaId: string): Promise<{ area: AreaDef; description: string } | undefined> {
     const s = await this.load(areaId);
-    return s.area.journeyStop && !s.area.journeyStop.closed ? s.area : undefined;
+    s.now = gameNow(s.config);
+    return s.area.journeyStop && !s.area.journeyStop.closed ? { area: s.area, description: journeySceneDescription(s) } : undefined;
   }
 
   /** A player or NPC arrives from another area. */

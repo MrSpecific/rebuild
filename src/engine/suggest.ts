@@ -22,9 +22,10 @@ import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
-  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft,
+  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, carvingTargets,
 } from "./commands";
-import { isLongTrip, tripOf } from "./trips";
+import { isLongTrip, ownTrip, tripOf } from "./trips";
+import { canJourneyStop, restOf } from "./journeys";
 import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "./content";
@@ -33,6 +34,7 @@ import { CURRENCIES, accepted, balance, choosePayment, currencyOfTemplate, price
 import { dealFactor, priceFor, restock, stockOf } from "./economy";
 import { campfireHere, flammable, igniter } from "./fire";
 import { floodShut } from "./ground";
+import { HELP_TOPICS } from "./help";
 import { BARTER } from "./haggle";
 import { exitOpen, lightHere, maxDurability, toolsFor } from "./interact";
 import { offeredItem } from "./loot";
@@ -354,8 +356,10 @@ const KINDS = {
 
   // --- Looking
   things: (v) => [
-    ...(v.light ? [...v.about((e) => !v.held.includes(e)), ...scenes(v), ...knownExits(v.s, v.me).map((x) => ({ label: capitalize(x.dir), fill: x.dir }))] : []),
+    ...(v.light && !travelling(v) ? [...v.about((e) => !v.held.includes(e)), ...scenes(v), ...knownExits(v.s, v.me).map((x) => ({ label: capitalize(x.dir), fill: x.dir }))] : []),
     ...v.about((e) => v.held.includes(e))],
+  containers: (v) => v.about(e => !!e.container && !e.container.closed && !stashLock(e, v.me) && (!travelling(v) || v.held.includes(e)), true),
+  helpTopics: () => HELP_TOPICS.map(t => ({ label: t.title, fill: t.id })),
   comparable: (v) => { const against = comparer(v.s, v.me); return [...v.lying((e) => !!against(e)), ...v.carried((e) => !!against(e))]; },
   readable: (v) => [...v.about((e) => !!e.attrs?.text, true), ...(v.light ? scenes(v, (x) => !!x.read, (w) => (WRITING_WORDS.test(w) ? undefined : findScenery(v.s, w))) : []),
     ...(v.s.writings.length ? [{ label: "What's written here", fill: "writing" }] : [])],
@@ -511,6 +515,15 @@ const KINDS = {
   },
 
   // --- Getting about
+  journeys: (v) => {
+    const trip = ownTrip(v.s, v.me), saved = restOf(v.me), realNow = Date.now();
+    if (saved && saved.stop === v.s.area.id) return words("status", ...(!v.fighting ? ["resume"] : []));
+    if (!tripOf(v.s, v.me)) return [];
+    const boat = trip?.goal.kind === "way" && v.s.area.exits.some(x => x.dir === (trip.goal as { dir: string }).dir && x.kind === "boat");
+    const ridersReady = !v.s.here().some(e => tripOf(v.s, e) === trip && e.attrs?.riding && v.s.here().some(other => other.attrs?.riding === e.attrs!.riding && tripOf(v.s, other) !== trip));
+    return words("status", ...(trip && trip.until > realNow && canJourneyStop(trip) && !boat && ridersReady ? ["stop"] : []),
+      ...(trip?.journey?.offer && trip.journey.offer.expires > realNow ? ["pass"] : []));
+  },
   exits: (v) => exits(v),
   sneakable: (v) => (v.fighting || !sneaking(v.me) && !stealthReady(v.s, v.me, v.now) ? [] : exits(v, v.s.config.stealth.sneakEnergy)),
   destinations: (v) => [...exits(v), ...places(v)],
@@ -556,11 +569,11 @@ function loadable(v: View, e: Entity): boolean {
   return !!mag && e.loc.in === v.me.id && !!e.weapon!.ammo && loadedIn(v.s, v.me, e, e.weapon!) < Math.min(mag, v.s.countOf(v.me.id, e.weapon!.ammo));
 }
 function carcasses(v: View, keep: (part: string) => boolean): PickOption[] {
-  if (!findWith(v.held, "blade", v.me.equipment?.weapon)) return [];
-  const pool = v.seen.filter((e) => e.kind === "item" && e.attrs?.yields && Object.keys(e.attrs.yields as object).length);
+  if (travelling(v) || !findWith(v.held, "blade", v.me.equipment?.weapon)) return [];
+  const pool = carvingTargets(v.s, v.me);
   return v.of(pool, (e) => {
     const fresh = !v.s.config.hunting.meatOnlyWhenFresh || !e.decay || v.now - e.decay.startedAt < v.s.config.decay.corpseFreshHours * HOUR;
-    return Object.entries(e.attrs!.yields as Record<string, number>).some(([k, n]) => n > 0 && keep(k) && (k !== "raw_meat" || fresh));
+    return v.seen.includes(e) && Object.entries(e.attrs!.yields as Record<string, number>).some(([k, n]) => !!TEMPLATES[k] && n > 0 && keep(k) && (k !== "raw_meat" || fresh));
   });
 }
 function rides(v: View, verb: keyof typeof RIDE_VERBS): PickOption[] {
@@ -577,7 +590,7 @@ const KIND_OF: Record<string, string> = {
   pet: "animals", tame: "tameable", heel: "mine", follow: "followable", lose: "following", tell: "hearers", whisper: "hearers", encourage: "cheerable",
   diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", tracks: "wildlifeSigns",
   services: "serviceProviders", service: "serviceOptions",
-  look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable",
+  look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable", help: "helpTopics", journey: "journeys",
   take: "takeable", collect: "offered", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", throw: "throwable",
   loot: "lootable", open: "closed", close: "opened", shut: "opened", drag: "draggable", claim: "claimable", unclaim: "claimed", force: "forceable",
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
@@ -594,6 +607,8 @@ const KIND_OF: Record<string, string> = {
 /** Openings of more than one word that mean something of their own. */
 const PHRASE_KINDS: Record<string, string> = {
   "steal from": "pockets", "go to": "destinations", "trade with": "traders", "search for": "resources", "look for": "resources", "listen to": "talkers",
+  "look in": "containers", "look inside": "containers", "look into": "containers", "l in": "containers", "l inside": "containers", "l into": "containers",
+  "help on": "helpTopics", "help for": "helpTopics", "help with": "helpTopics", "help about": "helpTopics",
   "party invite": "invitable", "group invite": "invitable", "base allow": "guests", "base deny": "letIn", "throw away": "carried", "climb into": "boardable", "get into": "boardable",
   "radio power": "radioPower", "radio say": "radioMessages", "radio transmit": "radioMessages", transmit: "radioMessages",
   ...Object.fromEntries(["", " to", " channel", " to channel", " the channel", " to the channel", " ch", " ch."].map((x) => [`radio tune${x}`, "radioChannels"])),
@@ -619,7 +634,7 @@ export function verbTargets(): Record<string, TargetKind> {
 }
 
 /** Kinds that say nothing about whether the command is any use without a target: it does something by itself. */
-const FINE_ALONE = new Set(["searches", "regions", "party", "base", "exits", "sneakable", "places", "destinations", "jobs", "bookmarks"]);
+const FINE_ALONE = new Set(["searches", "regions", "party", "base", "exits", "sneakable", "places", "destinations", "jobs", "bookmarks", "journeys"]);
 
 /** Commands with nothing to work on just now, so the start of a line isn't completed to them. */
 function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
@@ -653,7 +668,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
 }
 
 /** What they can still do flat on their back or tied up. */
-const ANY_STATE = new Set(["things", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
+const ANY_STATE = new Set(["things", "containers", "helpTopics", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
 
 export type Suggestions = Record<keyof typeof KINDS | "idle", PickOption[]> & Record<string, PickOption[]>;
 

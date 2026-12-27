@@ -164,8 +164,8 @@ describe("offline travel host", () => {
   });
 });
 
-const sharedSeed = (wanted = true) => {
-  for (let i = 0; i < 100; i++) if (prosePick(`sharing-${i}:shared`, [true, true, true, false]) === wanted) return `sharing-${i}`;
+const sharedSeed = (wanted = true, who = "sharing") => {
+  for (let i = 0; i < 100; i++) if (prosePick(`${who}-${i}:shared`, [true, true, true, false]) === wanted) return `${who}-${i}`;
   throw new Error("No discovery seed");
 };
 
@@ -179,7 +179,7 @@ describe("shared roadside encounters", () => {
       const p = s.playerByName(name) ?? newPlayer(s, name, now); login(s, p.id, now, Date.now());
       startTrip(s, p, { kind: "travel", to: getArea(to)!.zone! }, 100_000, Date.now(), { destination: to, progress: { long: true, fraction: 0, people: { [p.id]: { energy: 10, hunger: 5, thirst: 5 } } } });
       const trip = ownTrip(s, p)!;
-      trip.journey = { seed: sharedSeed(), stops: 0, nextDetail: Date.now() + 80_000, encounterAt: Date.now() + 50_000, checked: false };
+      trip.journey = { seed: sharedSeed(true, name), stops: 0, nextDetail: Date.now() + 80_000, encounterAt: Date.now() + 50_000, checked: false };
       return { s, p, host, trip };
     };
     const a = await begin("Ana", h.origin, destination);

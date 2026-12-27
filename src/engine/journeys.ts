@@ -1,5 +1,6 @@
 /** Short-lived roadside scenes. Route clocks and paid needs survive every stop. */
 import { lookupArea } from "./bookmarks";
+import { lightHere } from "./interact";
 import { varyLine } from "./narration";
 import { baseSurface, prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
@@ -18,8 +19,18 @@ export function journeyRoute(origin: string, destination: string, fraction: numb
 }
 export const journeyFraction = (trip: Trip): number => (trip.journey?.covered ?? 0) + (1 - (trip.journey?.covered ?? 0)) * (trip.progress?.fraction ?? 0);
 const offerWords = (offer: NonNullable<NonNullable<Trip["journey"]>["offer"]>) => offer.area
-  ? "You notice a stopping place just off the route. You could see what is there."
+  ? offer.description ?? "You notice a stopping place just off the route."
   : sighting(offer.kind);
+/** A glimpse of what is there now, never the NPC/loot fixtures from its original generation. */
+export function journeySceneDescription(s: AreaState): string {
+  if (s.weather?.condition === "fog") return "Through the fog, you make out a stopping place beside the route.";
+  if (!lightHere(s, s.now)) return "You can just make out a stopping place in the darkness beside the route.";
+  const kind = s.area.journeyStop?.kind;
+  const feature = kind === "shelter" ? "A roofless maintenance hut stands beside the route." : kind === "natural" ? "A rocky hollow offers shelter beside the route." : "A narrow verge offers room to stop beside the route.";
+  const people = s.here().some(e => (e.npc || e.player?.online) && isAlive(e) && !e.concealment);
+  const loose = s.here().some(e => e.kind === "item" && !e.fixed);
+  return `${feature} ${people ? "Someone is already there." : "No one is in plain sight."}${loose ? " Something has been left on the ground." : ""}`;
+}
 const detailsEvery = (seed: string) => prosePick(seed, [28_000, 34_000, 41_000]);
 const waterRoute = (s: AreaState, trip: Trip) => trip.goal.kind === "way" && s.area.exits.find(x => x.dir === (trip.goal as { dir: string }).dir)?.kind === "boat";
 function memory(s: AreaState, p: Entity, trip: Trip): NonNullable<Trip["journey"]> {
@@ -126,7 +137,7 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
 }
 
 /** Late world lookups cannot interrupt a cancelled, replaced, completed or offline journey. */
-export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: StopKind | "none", realNow: number, area?: AreaDef): Out {
+export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: StopKind | "none", realNow: number, area?: AreaDef, description?: string): Out {
   const out = new Out(), trip = ownTrip(s, p), m = trip?.journey;
   if (!trip || !m || m.seed !== seed || m.discovering === undefined) return out;
   const requested = m.discovering; delete m.discovering; s.touch(p);
@@ -136,7 +147,7 @@ export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: S
     if (!stop || stop.closed || m.seen?.includes(area.id)) return out;
     const here = journeyRoute(trip.area, trip.destination!, journeyFraction(trip)), there = journeyRoute(stop.origin, stop.destination, stop.fraction ?? 0.5);
     if (here.route !== there.route || Math.abs(here.position - there.position) > 0.2) return out;
-    m.offer = { kind: stop.kind, area, expires: Math.min(trip.until, realNow + 20_000) };
+    m.offer = { kind: stop.kind, area, description, expires: Math.min(trip.until, realNow + 20_000) };
   } else {
     if (kind === "ambush") return stopJourney(s, p, realNow, kind);
     if (kind === "none") return out;

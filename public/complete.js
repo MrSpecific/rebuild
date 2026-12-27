@@ -46,12 +46,22 @@ function usable(commands, targets) {
   return idle.size ? commands.filter((c) => !idle.has(c)) : commands;
 }
 
+const prefixPatterns = new Map();
+/** Match command words as the server does, retaining offsets in the user's original input. */
+function prefixEnd(value, phrase) {
+  if (!prefixPatterns.has(phrase)) {
+    const escaped = phrase.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    prefixPatterns.set(phrase, new RegExp(`^\\s*${escaped.join("\\s+")}\\s+`, "i"));
+  }
+  return prefixPatterns.get(phrase).exec(value)?.[0].length;
+}
+
 /** Longest matching verb or phrase, shared by the picker and the Tab fallback guard. */
 function targetVerb(value, verbs) {
-  const lower = value.toLowerCase();
   let best = null;
   for (const v of Object.keys(verbs)) {
-    if (lower.startsWith(v + " ") && (!best || v.length > best.length)) best = v;
+    const at = prefixEnd(value, v);
+    if (at !== undefined && (!best || at > best.at)) best = { verb: v, at };
   }
   return best;
 }
@@ -69,15 +79,15 @@ const split = (text) => text.toLowerCase().trim().split(/\s+/).filter(Boolean);
 function secondHalf(rest, options) {
   const lower = rest.toLowerCase();
   const more = options.filter((o) => o.then);
-  const exact = more.filter((o) => lower.startsWith(o.fill.toLowerCase())).sort((a, b) => b.fill.length - a.fill.length)[0];
-  if (exact) return { at: exact.fill.length, kind: exact.then };
+  const exact = more.map(o => ({ at: prefixEnd(rest, o.fill), kind: o.then })).filter(o => o.at !== undefined).sort((a, b) => b.at - a.at)[0];
+  if (exact) return exact;
   // Typed loosely: "give the beans to ".
   for (const join of new Set(more.map((o) => /\s(to|in|at|for)\s$/.exec(o.fill)?.[1]).filter(Boolean))) {
-    const i = lower.indexOf(` ${join} `);
-    if (i < 1) continue;
+    const match = new RegExp(`\\s+${join}\\s+`).exec(lower), i = match?.index;
+    if (i === undefined || i < 1) continue;
     const words = split(lower.slice(0, i)).filter((w) => !/^(the|a|an|my|some|\d+)$/.test(w));
     const o = words.length && more.find((x) => x.fill.endsWith(` ${join} `) && hit(x, words));
-    if (o) return { at: i + join.length + 2, kind: o.then };
+    if (o) return { at: i + match[0].length, kind: o.then };
   }
   return null;
 }
@@ -92,11 +102,11 @@ function secondHalf(rest, options) {
 export function pickerFor(value, verbs, targets, commands = []) {
   const best = targetVerb(value, verbs);
   if (!best) return commandsFor(value, targets, commands, verbs);
-  let kind = verbs[best], at = best.length + 1;
+  let kind = verbs[best.verb], at = best.at;
   for (let next; (next = secondHalf(value.slice(at), targets[kind] || [])); ) { at += next.at; kind = next.kind; }
   const prefix = value.slice(0, at);
   const partial = value.toLowerCase().slice(at).trim();
-  const words = split(partial);
+  const words = split(partial.replace(/^(?:the|a|an|some)\s+/, ""));
   const options = (targets[kind] || []).filter((o) => (kind === "radioChannels" ? o.fill.startsWith(partial.replace(/^#/, "")) : hit(o, words)));
   // Hide the list once what's typed is exactly a choice.
   if (options.length === 1 && options[0].fill.toLowerCase().trim() === partial) return null;
@@ -107,10 +117,10 @@ const MOST_COMMANDS = 6;
 
 /** "tr" → trade, track, trip: whichever of them would do something here. */
 function commandsFor(value, targets, commands, verbs) {
-  const stem = value.toLowerCase();
+  const prefix = /^\s*/.exec(value)[0], stem = value.slice(prefix.length).toLowerCase();
   if (!/^[a-z]{2,}$/.test(stem) || commands.includes(stem) || verbs[stem]) return null;
   const options = usable(commands, targets).filter((c) => c.startsWith(stem))
     .sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, MOST_COMMANDS)
     .map((c) => ({ label: c, fill: verbs[c] && targets[verbs[c]]?.length ? `${c} ` : c }));
-  return options.length ? { prefix: "", options } : null;
+  return options.length ? { prefix, options } : null;
 }

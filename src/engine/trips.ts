@@ -21,7 +21,7 @@ export type TripGoal =
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
 export interface TravelNeeds { energy: number; hunger: number; thirst: number }
 export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel;
-  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; area?: import("./types").AreaDef } };
+  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; area?: import("./types").AreaDef; description?: string } };
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
