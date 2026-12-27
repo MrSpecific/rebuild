@@ -49,6 +49,8 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
     }
     if (!unit || moved.has(unit.operation)) continue;
     const group = s.here().filter(e => unitOf(e)?.operation === unit.operation && isAlive(e) && isAwake(e, now) && !e.conditions?.bound);
+    // Consume a leg only after arrival. A failed host transfer leaves a retryable itinerary.
+    for (const e of group) if (unitOf(e)!.route[0] === s.area.id) { unitOf(e)!.route.shift(); s.touch(e); }
     if (group.some(e => e.attrs?.target && s.get(e.attrs.target as string)?.player?.online)) continue;
     if (now >= unit.until) {
       for (const e of group) { s.extract(e.id); out.room(`${e.name} finishes the deployment and heads home.`); }
@@ -71,7 +73,7 @@ export function presenceTurns(s: AreaState, now: number, realNow: number): Out {
     // Only consume the route for a member whose movement was accepted.
     const moves = group.map(e => ({ e, result: moveNpc(s, e, exit, now, unit.role === "scout" ? "scouts ahead" : "moves with the patrol") }));
     for (const { e, result } of moves) {
-      if (result.transfers.some(t => t.entity === e.id)) { unitOf(e)!.route.shift(); unitOf(e)!.nextAt = now + 10 * MINUTE; s.touch(e); }
+      if (result.transfers.some(t => t.entity === e.id)) { unitOf(e)!.nextAt = now + 10 * MINUTE; s.touch(e); }
       out.merge(result);
     }
     moved.add(unit.operation);

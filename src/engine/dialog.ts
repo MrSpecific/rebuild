@@ -1,4 +1,5 @@
 import { personalConversation, personalOptions } from "./personal-dialog";
+import { reportToTell, territoryAnswer } from "./territory-talk";
 /**
  * Characters: back-stories and dialogue trees.
  *
@@ -201,6 +202,7 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
 
 /** Answer a direct question without exposing private backstory or executing dialogue effects. */
 export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: string, c?: CharacterDef, now = p.updatedAt): Out {
+  if ("kind" in who && /^(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/i.test(topic.trim())) return territoryAnswer(s, p, who, now);
   const npc = "kind" in who ? who : undefined;
   if (npc && ensureBackstory(npc)) s.touch(npc);
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
@@ -333,10 +335,11 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
   const trade = tradeOffer(npc, p, now), runs = runReplies(s, npc, p, now);
+  const report = reportToTell(npc, p, now);
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.
   const about = momentPoints(s, p, npc, now).filter(x => ["pt:now:wrong", "pt:startover"].includes(x.intent) && !askedOf(npc, p, x.intent, now));
-  return [...runs, ...(trade ? [trade] : []), ...about, ...personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1)];
+  return [...runs, ...(trade ? [trade] : []), ...about, ...(report ? [{ text: `What did you hear about ${report.name}?`, intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
@@ -441,6 +444,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   if (!st.options) return out.to(p.id, "Let's pick up the conversation again.").merge(showNode(s, p, c, npc, st.node));
   const extra = npc && st.extras?.[n - 1 - st.options.length];
   if (extra) {
+    if (extra.intent === "ask:field reports") return territoryAnswer(s, p, npc, now).merge(showNode(s, p, c, npc, st.node, true));
     if (extra.intent.startsWith("personal:")) return personalConversation(s, p, npc, extra.intent, now);
     const point = [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === extra.intent);
     const line = point ? `"${answer(s, p, npc, point)}"` : `"Hm. Never mind."`;
