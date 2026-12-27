@@ -4,6 +4,7 @@ import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { freeCraft } from "../src/engine/freecraft";
 import { plain } from "../src/engine/markup";
+import { protectedPickup } from "../src/engine/loot";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { coverHere, coverOf, rangeBetween, setRange, weaponTraits } from "../src/engine/tactics";
@@ -163,6 +164,8 @@ describe("guns and bows", () => {
     const ground = s.here().filter((e) => e.template === "pdx_arrow").reduce((n, e) => n + (e.item?.qty ?? 1), 0);
     expect(ground).toBeGreaterThan(8);
     expect(ground).toBeLessThan(30);
+    const arrows = s.here().filter(e => e.template === "pdx_arrow");
+    expect(arrows.every(e => protectedPickup(s, e, T0 + 24 * HOUR))).toBe(true);
     s.give(ana, "plank", T0);
     s.give(ana, "rope", T0);
     s.give(ana, "knife", T0);

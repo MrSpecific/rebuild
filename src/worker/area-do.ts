@@ -409,7 +409,7 @@ export class AreaDO extends DurableObject<Env> {
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
-        s.receive(bundle);
+        s.receive(bundle, { resumeStay: true });
         transferFailed = true;
         for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: "Something blocks your way. Try again in a moment." });
         continue;
@@ -1093,7 +1093,7 @@ export class AreaDO extends DurableObject<Env> {
       await areaStub(this.env, to).receive(to, bundle);
     } catch (err) {
       console.error("relocate failed", err);
-      s.receive(bundle);
+      s.receive(bundle, { resumeStay: true });
       this.save();
       return false;
     }

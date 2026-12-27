@@ -10,6 +10,7 @@ import { restock } from "../src/engine/economy";
 import { advance, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { CLOTHING, EXPEDITION_GEAR, EXPEDITION_STOCK, EXPEDITION_RECIPES } from "../src/engine/expedition-gear";
 import { lightHere } from "../src/engine/interact";
+import { protectedPickup } from "../src/engine/loot";
 import { plain } from "../src/engine/markup";
 import { advanceLamp, triggerFieldTrap } from "../src/engine/portable-gear";
 import { applyQuality } from "../src/engine/quality";
@@ -260,7 +261,9 @@ describe("field traps", () => {
     expect(denied.messages.some(m => m.text.includes("Only the person"))).toBe(true);
     expect(pickerTargets(s, me, NOW).armedTraps).toHaveLength(1);
     expect(text("disarm noise trap")).toContain("You disarm");
+    expect(protectedPickup(s, trap, NOW + 24 * HOUR)).toBe(true);
     text("get noise trap");
+    expect(protectedPickup(s, trap, NOW)).toBe(false);
     expect(trap.loc.in).toBe(me.id);
     expect(trap.trap!.armed).toBeUndefined();
     expect(text("set noise trap")).toContain("recovering");

@@ -208,6 +208,19 @@ describe("respecting items players set down or use", () => {
     expect(protectedPickup(loaded, loaded.get(item.id)!, NOW)).toBe(false);
   });
 
+  it("keeps placed gear protected when a failed transfer restores the player", () => {
+    const { s, me, run } = setup();
+    const item = s.give(me, "knife", NOW);
+    run(`drop #${item.id}`);
+    const bundle = s.extract(me.id);
+    s.receive(bundle, { resumeStay: true });
+    expect(protectedPickup(s, item, NOW)).toBe(true);
+    const next = new AreaState({ ...s.area, id: "next" }, s.config);
+    next.receive(s.extract(me.id));
+    s.receive(next.extract(me.id));
+    expect(protectedPickup(s, item, NOW)).toBe(false);
+  });
+
   it("lets another player take placed gear and respects its new owner if dropped again", () => {
     const { s, me, run } = setup();
     const other = newPlayer(s, "Bo", NOW); login(s, other.id, NOW);

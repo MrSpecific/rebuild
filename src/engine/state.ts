@@ -467,16 +467,15 @@ export class AreaState {
   /** Snapshot entities that left the area (for transfer to another Durable Object). */
   extract(id: EntityId): Entity[] {
     const t = this.tree(id).map((e) => structuredClone(e));
-    if (t[0]?.player) delete t[0].player.pickupVisit;
     this.remove(id);
     return t;
   }
 
-  /** Accept entities from another area. The root gets placed in this area. */
-  receive(bundle: Entity[]): Entity | undefined {
+  /** Accept a transfer; only rollback of a failed departure may resume the previous stay. */
+  receive(bundle: Entity[], options: { resumeStay?: boolean } = {}): Entity | undefined {
     const [root, ...rest] = bundle;
     if (!root) return undefined;
-    if (root.player) delete root.player.pickupVisit;
+    if (root.player && !(options.resumeStay && root.loc.area === this.area.id)) delete root.player.pickupVisit;
     if (root.player && root.loc.area && root.loc.area !== this.area.id) (root.attrs ??= {}).cameFrom = root.loc.area;
     root.loc = { area: this.area.id };
     this.add(root);

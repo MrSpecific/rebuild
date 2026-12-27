@@ -69,12 +69,16 @@ describe("wildlife feeding", () => {
     expect(blows(result)[0]!.target).toBe(prey.id);
     expect(owned.stats!.hp).toBe(ownedHp); expect(large.stats!.hp).toBe(largeHp);
   });
-  it("connects dropped food to live ticks and later pickup checks", () => {
+  it("connects abandoned food to live ticks and later pickup checks", () => {
     const { s, me, run } = setup("red_fox");
     const food = s.give(me, "raw_meat", NOW);
     expect(text(run("drop meat"))).toContain("drop");
-    expect(text(tick(s, NOW, 1000))).toContain("catches the scent");
-    expect(text(tick(s, NOW, 9000))).toContain("eats a portion");
+    expect(text(tick(s, NOW, 1000))).not.toContain("catches the scent");
+    expect(s.get(food.id)).toBe(food);
+    const bundle = s.extract(me.id);
+    s.receive(bundle);
+    expect(text(tick(s, NOW, 9000))).toContain("catches the scent");
+    expect(text(tick(s, NOW, 17000))).toContain("eats a portion");
     expect(s.get(food.id)).toBeUndefined();
     run("take meat"); expect(s.countOf(me.id, "raw_meat")).toBe(0);
   });

@@ -6,6 +6,7 @@ import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { hasFire } from "../src/engine/commands";
 import { GEAR, setCanteen } from "../src/engine/gear-uses";
 import { lightHere } from "../src/engine/interact";
+import { protectedPickup } from "../src/engine/loot";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { FIND_TABLES } from "../src/engine/scavenge";
@@ -192,6 +193,7 @@ describe("camping", () => {
     expect(g.has("lamp_oil")).toBe(1);
     g.give("lighter");
     g.run("light stove");
+    expect(protectedPickup(g.s, st, g.now())).toBe(true);
     expect(g.has("lamp_oil")).toBe(0);
     expect(hasFire(g.s)).toBe(true);
     g.give("fish");
@@ -199,6 +201,7 @@ describe("camping", () => {
     expect(g.has("cooked_fish")).toBe(1);
     g.wait(0.5);
     g.run("get stove");
+    expect(protectedPickup(g.s, st, g.now())).toBe(false);
     g.wait(0.1);
     expect(hasFire(g.s)).toBe(false);
     expect(st.name).toBe("a folding camp stove");
