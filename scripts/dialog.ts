@@ -153,7 +153,7 @@ switch (cmd) {
   }
   case "check":
   default: {
-    const issues = [...validateCharacters(CHARACTERS, QUESTS, sceneryKeys), ...validatePersonalTopics(AUTHORED_PERSONAL_TOPICS, Object.keys(TEMPLATES))];
+    const issues = [...validateCharacters(CHARACTERS, QUESTS, sceneryKeys), ...validatePersonalTopics(AUTHORED_PERSONAL_TOPICS, Object.keys(TEMPLATES), allAreas().map(a => a.id))];
     if (issues.length) {
       for (const i of issues) console.log(`- ${i}`);
       process.exit(1);

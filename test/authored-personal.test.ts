@@ -5,7 +5,7 @@ import type { DialogState } from "../src/engine/dialog";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { gmContext } from "../src/engine/gm";
 import { plain } from "../src/engine/markup";
-import { AUTHORED_PERSONAL_TOPICS, personaTopics } from "../src/engine/npc-personalities";
+import { AUTHORED_PERSONAL_TOPICS, personalOpening, personaTopics, type PersonalTopic } from "../src/engine/npc-personalities";
 import { personalConversation, personalOptions } from "../src/engine/personal-dialog";
 import { relationship, remember } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
@@ -44,19 +44,31 @@ describe("personal stories belonging to named people", () => {
   it.each(stories)("offers $topic.id through $template's normal conversation and completes its follow-up", ({ template, topic }) => {
     const g = setup(template);
     if (topic.kind === "history") g.rel.opinion = 20;
+    const unlock = (t: PersonalTopic) => {
+      if (!t.continues) return;
+      const source = AUTHORED_PERSONAL_TOPICS[template]!.find(x => x.id === t.continues!.topic)!;
+      unlock(source);
+      const path = source.followups!.find(x => x.id === t.continues!.path)!;
+      g.branch(`personal:${source.id}`); g.pick(":listen");
+      g.pick(`:explore_${path.id}`); g.pick(":follow"); g.pick(`:respond_${path.responses[0]!.id ?? 0}`);
+    };
+    unlock(topic);
     g.run(`talk #${g.npc.id}`);
-    expect(g.state().extras!.some(c => c.intent === `personal:${topic.id}`)).toBe(true);
+    expect(g.state().extras!.filter(c => c.intent.startsWith("personal:"))).toHaveLength(1);
+    expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === `personal:${topic.id}`)).toBe(true);
     // A typed menu question enters the same thread as a numbered choice.
-    expect(g.run(topic.question)).toContain(topic.opening);
+    expect(g.run(topic.question)).toContain(personalOpening(topic, g.rel.personalTalk?.threads ?? {}));
     expect(g.pick(":listen")).toContain(topic.detail);
     expect(g.pick(":thanks")).toContain(topic.acknowledge);
-    const path = topic.followups![0]!;
-    expect(g.pick(`:explore_${path.id}`)).toContain(path.reply.measured);
-    expect(g.pick(":follow")).toContain(path.next.reply.measured);
-    expect(g.pick(":respond_0")).toContain(path.responses[0]!.reply.measured);
+    for (const path of topic.followups!) {
+      expect(g.pick(`:explore_${path.id}`)).toContain(path.reply.measured);
+      expect(g.pick(":follow")).toContain(path.next.reply.measured);
+      expect(g.pick(`:respond_${path.responses[0]!.id ?? 0}`)).toContain(path.responses[0]!.reply.measured);
+    }
     expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === `personal:${topic.id}`)).toBe(false);
     const before = structuredClone(g.rel.personalTalk);
-    g.branch(`personal:${topic.id}:more_${path.id}_detail:respond_0`);
+    const path = topic.followups![0]!;
+    g.branch(`personal:${topic.id}:more_${path.id}_detail:respond_${path.responses[0]!.id ?? 0}`);
     expect(g.rel.personalTalk).toEqual(before);
     g.pick(`cmd:talk #${g.npc.id}`);
     expect(g.state().char).toBe(template);

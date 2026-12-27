@@ -30,21 +30,29 @@ export function maybeLine(s: AreaState, owner: Entity, key: string, options: rea
   return /^-\d+$/.test(line) ? "" : line;
 }
 
-/** Optional NPC flavour: paced per speaker and room, with room-wide exact duplicate suppression. */
-export function ambientAction(s: AreaState, npc: Entity, actions: readonly string[], realNow: number, other?: Entity): string | undefined {
-  const mind = npc.npc?.mind;
-  if (!mind) return undefined;
+/** Optional speech can stay quiet. Names changing does not make a repeated line new. */
+export function ambientLines(s: AreaState, speakers: Entity[], options: readonly { key: string; text: string }[], realNow: number): string | undefined {
+  const npc = speakers[0];
+  if (!npc || speakers.some(e => !e.npc?.mind)) return undefined;
   const cfg = s.config.minds;
-  if (mind.ambientAt !== undefined && realNow - mind.ambientAt < cfg.ambientCooldownMs) return undefined;
+  if (speakers.some(e => e.npc!.mind!.ambientAt !== undefined && realNow - e.npc!.mind!.ambientAt! < cfg.ambientCooldownMs)) return undefined;
   const recent = s.ambient.filter((x) => realNow - x.at < Math.max(cfg.ambientRepeatMs, cfg.ambientRoomCooldownMs));
   const last = recent[recent.length - 1];
   if (last && realNow - last.at < cfg.ambientRoomCooldownMs) return undefined;
-  const render = (action: string) => `${npc.name.replace(/^./, (c) => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
-  const choices = actions.filter((action) => !recent.some((x) => realNow - x.at < cfg.ambientRepeatMs && x.text === render(action)));
+  const speech = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map(m => m[1]!.toLowerCase().replace(/\s+/g, " ").trim()).filter(line => line.length >= 18);
+  const choices = options.filter(option => !recent.some(x => realNow - x.at < cfg.ambientRepeatMs
+    && (x.key === option.key || x.text === option.text || speech(option.text).some(line => speech(x.text).includes(line)))));
   if (!choices.length) return undefined;
-  const line = render(varyLine(s, npc, "ambient", choices));
-  mind.ambientAt = realNow;
-  s.ambient = [...recent, { at: realNow, text: line }].slice(-8);
-  s.touch(npc);
-  return line;
+  const key = varyLine(s, npc, "ambient", choices.map(x => x.key));
+  const line = choices.find(x => x.key === key)!;
+  for (const e of speakers) { e.npc!.mind!.ambientAt = realNow; s.touch(e); }
+  // At the default room cooldown, this covers the entire repeat window in a busy room.
+  s.ambient = [...recent, { at: realNow, ...line }].slice(-32);
+  return line.text;
+}
+
+/** Paces actions through the same room-wide memory as paired conversations. */
+export function ambientAction(s: AreaState, npc: Entity, actions: readonly string[], realNow: number, other?: Entity): string | undefined {
+  const render = (action: string) => `${npc.name.replace(/^./, c => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
+  return ambientLines(s, [npc], actions.map(action => ({ key: `action:${action.toLowerCase().replace(/\s+/g, " ").trim()}`, text: render(action) })), realNow);
 }

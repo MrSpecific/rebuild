@@ -20,6 +20,8 @@ function setup(topicId = "coffee", style: NpcPersona["speech"] = "measured") {
   const topic = PERSONAL_TOPICS.find(t => t.id === topicId)!;
   npc.npc!.persona = { version: 1, speech: style, likes: [], dislikes: [], values: [], history: [], [topic.kind]: [topicId] };
   remember(s, npc, p, NOW, "conversation", "met", 0).opinion = topic.kind === "history" ? 20 : 0;
+  // The old ungrounded walking story is retained only for conversations already in a save.
+  if (topicId === "walking") relationship(npc, p)!.personalTalk = { earned: 0, threads: { walking: { node: "start" } } };
   const run = (intent: string) => personalConversation(s, p, npc, intent, NOW);
   const choices = () => (p.attrs!.dialog as DialogState).choices!;
   const pick = (action: string) => {

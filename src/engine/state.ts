@@ -79,7 +79,7 @@ export class AreaState {
   /** Who each player has met lately, so text can use short names (naming.ts). Not saved. */
   familiar = new Map<EntityId, Map<EntityId, import("./naming").Familiar>>();
   /** Recent spontaneous room messages (real time), for duplicate and chatter suppression. */
-  ambient: { at: number; text: string }[] = [];
+  ambient: { at: number; text: string; key?: string }[] = [];
 
   /** Shared state of this area's scenery ("levers" → "oiled"), changed by players' actions. */
   scene: Record<string, string> = {};

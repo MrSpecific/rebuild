@@ -2,7 +2,7 @@ import { AUTHORED_PERSONAL_TOPICS, PERSONAL_TOPICS, type PersonalTopic } from ".
 import { PERSONAL_FOLLOWUPS } from "./personal-followups";
 
 /** Validate saved intent IDs and cross-story references before content reaches a world. */
-export function validatePersonalTopics(catalog = AUTHORED_PERSONAL_TOPICS, templates?: readonly string[]): string[] {
+export function validatePersonalTopics(catalog = AUTHORED_PERSONAL_TOPICS, templates?: readonly string[], areas?: readonly string[]): string[] {
   const issues: string[] = [], ids = new Set<string>();
   const validId = /^[a-z][a-z0-9_]*$/;
   const paths = (t: PersonalTopic) => t.followups ?? PERSONAL_FOLLOWUPS[t.id] ?? [];
@@ -14,6 +14,7 @@ export function validatePersonalTopics(catalog = AUTHORED_PERSONAL_TOPICS, templ
       if (!validId.test(t.id) || ["likes", "dislikes", "values", "history"].includes(t.id)) issues.push(`${where}: invalid topic ID`);
       if (ids.has(t.id)) issues.push(`${where}: duplicate topic ID`);
       ids.add(t.id);
+      if (t.place && areas && !areas.includes(t.place)) issues.push(`${where}: unknown destination ${t.place}`);
       for (const [field, value] of Object.entries({ subject: t.subject, question: t.question, opening: t.opening, detail: t.detail,
         support: t.support, supported: t.supported, challenge: t.challenge, challenged: t.challenged })) {
         if (!value.trim()) issues.push(`${where}: empty ${field}`);

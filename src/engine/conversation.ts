@@ -257,7 +257,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
       if (close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
       if (close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
     }
-    pool.push(...own, ...personalOptions(s, p, npc, now)
+    pool.push(...own.filter(x => !x.intent.startsWith("pt:small:")), ...personalOptions(s, p, npc, now)
       .sort((a, b) => Number(a.asked) - Number(b.asked) || b.weight - a.weight).slice(0, 1));
     if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add(core(npc, attitude === "friendly" ? "needfriend" : "need"), "need", 62);
     const side = factionPoint(s, npc);
@@ -778,6 +778,9 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
   const meaning = meaningOf(text);
   if (npc && meaning?.startsWith("personal:")) return personalConversation(s, p, npc, meaning, now);
+  // A short menu needn't make another authored question impossible to type.
+  const personal = npc && personalOptions(s, p, npc, now).find(x => x.text.toLowerCase() === text.trim().toLowerCase());
+  if (npc && personal) return personalConversation(s, p, npc, personal.intent, now);
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);

@@ -129,7 +129,7 @@ Use `talk mavis`, `talk leon`, or `talk oren` in their rooms. Their habits,
 greetings, daily routines, histories, and relationships are authored individually.
 They are appended after existing residents so saved respawn positions stay intact.
 
-Ten character-specific personal threads cover these neighbors and the four annex
+Character-specific personal threads cover these neighbors and the four annex
 residents. Nell discusses mystery endings with Rosa; Rosa talks about letting
 people choose their own fit; Dev tells on himself about his parts labels and lost
 pencil; Kit admits to resenting the early slug round. The new neighbors each have
@@ -140,13 +140,68 @@ until that listener earns it. A reply that reaches the threshold can immediately
 offer the newly available memory.
 
 Authors can add `personal` branches to a `Soul`, using `personalStory()` in
-`src/world/people/personal-stories.ts`. Write a specific question, opening,
+`src/world/people/personal-story.ts`. Write a specific question, opening,
 listening response, disagreement, acknowledgment, and a follow-up with its own
 responses. Lines are unquoted here; the conversation renderer adds the speaker
 and quotes. These stories are registered by template, so an unrelated NPC cannot
-inherit them from a similar name or occupation. They supplement saved personas
-without replacing existing topics or conversation progress. Character-specific
-branches appear ahead of fresh generic topics; unfinished threads retain priority.
+inherit them from a similar name or occupation. Named characters use their authored
+personal topics instead of fresh generic anecdotes. Saved profiles remain intact,
+and previously started generic conversations can still be finished by their listener.
+
+### Focused conversations across the world
+
+There are now 30 authored personal threads across 19 characters. The city and road
+collections cover Iggy and Teo downtown, Walt and Selma on the east side, Gus and Pip
+in the hills, Remy aboard Nanoose, Itzel with the Column, Adelaide and Delia in the
+Gorge, Dot at the Starlite, and Hester at Cedar Vale's weir. Subjects draw on their
+actual work, possessions, and relationships. Walt has two different follow-up paths
+through his cribbage conversation.
+
+Only one personal thread is suggested at a time. Named characters no longer receive
+generic weather or friendship filler alongside their written options. Exhausted
+questions leave their main menu; jobs and newly unlocked replies remain available.
+Unnamed conversations offer at most five options, and do not pull in the generic
+small-talk pool merely to fill space. An available authored question can still be
+typed exactly even when another personal thread occupies the suggested slot.
+
+Four continuations recall the listener's specific answer: Teo's wrapping and labels,
+Selma's crossword hints and disagreements, Adelaide's handwriting and drafts, and
+Hester's notes and corrections. A `continues` record names a source topic and path,
+with an opening for each stable response ID. Entering a path or leaving early does
+not count as answering. Replies persist per listener; stale choices cannot rewrite
+them. Older saves without a recorded reply do not get an invented answer. Generated
+dialogue receives only the callback that belongs to the current listener.
+
+Nell, Teo, Pip, and Dot share real places they go for a break once rapport permits:
+the School Kitchen Garden, Tom McCall Waterfront Park, Hoyt Arboretum, and Mile 40
+Rest Stop. These answers identify actual world destinations, add them to the
+listener's map, and offer usable directions. Ask where they go to clear their head.
+Strangers are not shown the destinations in menus or generated-dialogue context.
+The old generic walking story is no longer assigned or offered afresh.
+
+Use `npm run dialog -- coverage` to see coverage and gaps by zone, or append a zone
+ID such as `oldtown`. This includes all placed authored characters, not only `Soul`
+records. `show <id>` includes personal branches and callback variants. `check`
+validates destination IDs, duplicate saved intent IDs, follow-up responses, missing
+callback references, privacy boundaries, and unreachable continuation cycles.
+
+### Overheard NPC conversations
+
+`src/engine/npc-conversations.ts` contains ten short exchanges for specific pairs
+in relevant places: Mavis and Mara at the pump, Leon and the tailor in the yard,
+Oren and the stationer in the bunker, and other coworkers along the road. Each
+reply belongs to its opening, rather than being selected independently. Both
+speakers must be present, awake, mutually nonhostile, and free to talk. Someone
+bound, frightened, fighting, or already talking with a player is not recruited.
+When a pair has no authored exchange, only applicable conditions such as actual
+rain, wind, injury, or browsing a trader's stock provide small talk; otherwise
+they remain quiet.
+
+Room-wide ambient memory tracks action/exchange IDs and quoted wording as well as
+rendered text. Changing the speaker's or listener's name cannot bypass repetition
+suppression. Both participants use the speaker cooldown, and the room keeps up to
+32 recent entries so a busy room cannot discard a line after only eight messages.
+This memory survives reloads; required gameplay messages are not suppressed.
 
 ## Incidental encounters and saved worlds
 

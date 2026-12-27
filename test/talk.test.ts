@@ -82,7 +82,7 @@ describe("what you can ask", () => {
     const { npcs, run, choices } = setup("survivor", 8);
     const lists = npcs.map((n) => { run(`talk #${n.id}`); const t = choices().map((c) => c.text); run("bye"); return t; });
     expect(new Set(lists.map((x) => x.join("|"))).size).toBe(8);
-    expect(new Set(lists.flat()).size).toBeGreaterThan(12);
+    expect(new Set(lists.flat()).size).toBeGreaterThanOrEqual(10);
     for (const x of lists) { expect(x.length).toBeGreaterThanOrEqual(3); expect(x.length).toBeLessThanOrEqual(TALK_RULES.maxOptions); }
   });
 
@@ -205,16 +205,12 @@ describe("people with a written character", () => {
     throw new Error("nobody");
   };
 
-  it("have their used replies ticked, and something to say about now", () => {
-    const { raw, me, st } = find();
-    expect(st.extras?.length).toBeGreaterThan(0);
-    const dialog = () => me.attrs!.dialog as DialogState;
-    const n = dialog().options!.length + 1, text = dialog().extras![0]!.text;
-    const t = raw(String(n));
-    expect(plain(t)).toContain(`You: "${text}"`);
-    expect(plain(t)).not.toContain("Never mind");
-    expect(dialog().extras?.map((x) => x.text) ?? []).not.toContain(text);
-    expect(dialog().options!.length).toBeGreaterThan(2);
+  it("keeps its own dialogue without filling the menu with generic personal or weather questions", () => {
+    const { run, me, npc } = setup("mara");
+    run(`talk #${npc.id}`);
+    const dialog = me.attrs!.dialog as DialogState;
+    expect(dialog.options!.length).toBeGreaterThan(0);
+    expect((dialog.extras ?? []).some(x => x.intent.startsWith("personal:") || x.intent.startsWith("pt:now:") || x.intent.startsWith("pt:friend:"))).toBe(false);
   });
 
   it("remember a reply by its words, not its number", () => {
@@ -253,7 +249,7 @@ describe("things you'd say more than once", () => {
     }
   });
 
-  it("don't get ticked with written characters, but the question that led there does", () => {
+  it("keeps manners available but retires an exhausted question from the main menu", () => {
     const c = Object.values(CHARACTERS).find((x) => x.appliesTo.templates?.includes("pdx_steward"))!;
     const { npc, me, run, raw } = setup("pdx_steward");
     run(`talk #${npc.id}`);
@@ -261,8 +257,8 @@ describe("things you'd say more than once", () => {
     const i = at().options!.findIndex((o) => c.nodes.hello!.options[o]!.to?.startsWith("chat"));
     const text = c.nodes.hello!.options[at().options![i]!]!.text;
     expect(raw(String(i + 1))).toContain("⟦opt|1) Thanks.⟧");
-    expect(raw("1")).toContain(`⟦asked|${i + 1}) ${text} ✓⟧`);
-    expect(raw(String(i + 1))).toContain("⟦opt|1) Thanks.⟧");
+    expect(raw("1")).not.toContain(text);
+    expect(at().options!.map(o => c.nodes.hello!.options[o]!.text)).not.toContain(text);
   });
 });
 

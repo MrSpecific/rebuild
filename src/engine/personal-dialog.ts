@@ -138,7 +138,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
     if (next) choices.push({ text: next.question, intent: `personal:${next.id}` });
   }
   if (topic.place && !["closed", "done", "repaired"].includes(thread.node)) {
-    choices.push({ text: `Show me the way to ${lookupArea(topic.place)!.name}.`, intent: `cmd:route ${topic.place}` });
+    choices.push({ text: `Show me the way to ${lookupArea(topic.place)!.name}.`, intent: `cmd:route ${lookupArea(topic.place)!.name}` });
   }
   choices.push({ text: "Let's talk about something else.", intent: `cmd:talk #${npc.id}` });
   const before = p.attrs?.dialog as DialogState | undefined;

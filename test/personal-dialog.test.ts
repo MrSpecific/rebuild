@@ -145,15 +145,15 @@ describe("personal conversations", () => {
   });
 
   it("adds personal branches to authored characters and returns to their own dialog", () => {
-    const { npc, run, state, pick } = setup("mara");
+    const { npc, run, state, pick } = setup("who_dev_okafor");
     run(`talk #${npc.id}`);
-    expect(state().char).toBe("mara");
+    expect(state().char).toBe("who_dev_okafor");
     const index = state().extras!.findIndex(e => e.intent.startsWith("personal:"));
     expect(index).toBeGreaterThanOrEqual(0);
     run(String(state().options!.length + index + 1));
     expect(state().choices!.some(c => c.intent.startsWith("personal:"))).toBe(true);
     pick(`cmd:talk #${npc.id}`);
-    expect(state().char).toBe("mara");
+    expect(state().char).toBe("who_dev_okafor");
     expect(state().options!.length).toBeGreaterThan(0);
   });
 });

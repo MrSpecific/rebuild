@@ -21,6 +21,7 @@ import { setOff, stillLeaving, talkingTo } from "./leaving";
 import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
+import { npcConversation } from "./npc-conversations";
 import { consumePortions, portionCount } from "./portions";
 import { recordWildlifeSign } from "./wildlife";
 import { beginConcealment, canSee, checkObservers, concealed } from "./stealth";
@@ -81,7 +82,6 @@ const IDLE: Record<string, string[]> = {
 };
 
 const SOCIAL_PLAYER = ["nods to {other}", "raises a hand in greeting to {other}", "gives {other} a brief, tired smile", "asks {other} how the road has been", "remarks to {other} that it's good to have company", "offers {other} a few words of encouragement"];
-const SOCIAL_NPC = ["swaps news with {other}", "shares a quiet joke with {other}", "asks {other} about the nearby roads", "listens while {other} talks", "compares the day's troubles with {other}", "greets {other} with a familiar nod"];
 const TRADE_CALLS = [
   "calls out, \"I've got supplies to trade. Come and have a look.\"",
   "says, \"You're welcome to look through the stock before you move on.\"",
@@ -418,7 +418,8 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       m.boredom = Math.max(0, m.boredom - 15);
       feel(state, npc, cfg.moodChat, `talked with ${other.name}`, now);
       if (state.rng.next() < 0.5) {
-        const line = ambientAction(state, npc, other.kind === "player" ? SOCIAL_PLAYER : SOCIAL_NPC, realNow, other);
+        const line = other.kind === "player" ? ambientAction(state, npc, SOCIAL_PLAYER, realNow, other)
+          : npcConversation(state, npc, other, now, realNow);
         if (line) {
           m.socialTarget = other.id;
           rememberConversation(state, npc, other, now);

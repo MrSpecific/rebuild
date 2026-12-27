@@ -357,7 +357,8 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const mood = npc?.npc?.mind?.mood ?? 0;
   const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
   const line = quiet ? "" : varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says).replace(/\{name\}/g, p.name);
-  const indexes = node.options.map((_, i) => i).filter((i) => check(s, p, c, npc, node.options[i]!.when));
+  const indexes = node.options.map((_, i) => i).filter(i => check(s, p, c, npc, node.options[i]!.when)
+    && (nodeId !== c.start || !usedUp(s, p, c, npc, node.options[i]!)));
   const opts = indexes.map((i) => node.options[i]!);
   const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
   const before = p.attrs?.dialog as DialogState | undefined;
