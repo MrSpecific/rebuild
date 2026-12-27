@@ -21,11 +21,11 @@ export function hairWords(e: Entity): string {
   const mm = hygieneOf(e).hairMm;
   return mm < 2 ? "a shaved head" : mm < 15 ? "closely cropped hair" : mm < 60 ? "short hair" : mm < 150 ? "medium-length hair" : mm < 300 ? "long hair" : "very long hair";
 }
-export function hygieneDescription(e: Entity, self = false): string {
+export function hygieneDescription(e: Entity, self = false, now = e.updatedAt): string {
   if (!e.player) return "";
   const h = hygieneOf(e), be = self ? "You're" : "They're";
   const grime = h.dirt >= 70 ? "thick with grime" : h.dirt >= 25 ? "dirty" : h.dirt >= 5 ? "a little dusty" : "clean";
-  return `${be} ${grime}${h.blood >= 50 ? " and heavily bloodstained" : h.blood >= 10 ? " and bloodstained" : h.blood > 0 ? " with a few blood spots" : ""}. ${self ? "You have" : "They have"} ${hairWords(e)}.`;
+  return `${be} ${grime}${h.blood >= 50 ? " and heavily bloodstained" : h.blood >= 10 ? " and bloodstained" : h.blood > 0 ? " with a few blood spots" : ""}. ${self ? "You have" : "They have"} ${hairWords(e)}.${(e.statuses?.wet?.until ?? 0) > now ? ` ${self ? "Your" : "Their"} clothes are soaked.` : ""}${(e.statuses?.chilled?.until ?? 0) > now ? ` ${be} shivering.` : ""}`;
 }
 export function hygieneChips(e: Entity): { id: string; name: string; kind: "status" | "debuff"; note: string }[] {
   if (!e.player) return [];

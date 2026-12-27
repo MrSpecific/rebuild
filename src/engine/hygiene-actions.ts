@@ -5,6 +5,7 @@ import { isAlive, isAwake, Out, type AreaState } from "./state";
 import { reveal } from "./stealth";
 import { cancelCompression } from "./bleeding";
 import { wetHere } from "./fire";
+import { tripOf } from "./trips";
 import type { Entity } from "./types";
 
 export interface WashingWater { name: string; bath: boolean; swim: boolean; clean: boolean; cold: boolean; dry?: boolean }
@@ -24,7 +25,7 @@ function blocked(s: AreaState, me: Entity, now: number, realNow: number, fightin
   if (!isAlive(me) || !isAwake(me, now) || me.conditions?.resting === "sleep") return "You need to be awake for that.";
   if (me.conditions?.bound) return "You need your hands free first.";
   if (fighting) return "Find a quiet moment away from the fight first.";
-  if (me.attrs?.transitAt !== undefined || me.attrs?.searching) return "Finish travelling or searching first.";
+  if (tripOf(s, me) || me.attrs?.transitAt !== undefined || me.attrs?.searching) return "Finish travelling or searching first.";
   if ((hygieneOf(me).readyAt ?? 0) > realNow) return "Give yourself a moment before washing or grooming again.";
 }
 function done(s: AreaState, me: Entity, now: number, realNow: number, out: Out, action: string): Out {
@@ -45,7 +46,7 @@ export function washAt(s: AreaState, me: Entity, mode: "wash" | "bathe" | "swim"
     if (!source.swim) return out.to(me.id, "This isn't a suitable swimming spot. The sheltered bathing steps at River Landing have a marked swimming area.");
     if (s.weather?.condition === "storm" || s.ground?.ice) return out.to(me.id, "The conditions are unsafe for swimming. Stay out of the water for now.");
     if (burdenOf(s, me).tier || (me.needs?.energy ?? 0) < 25) return out.to(me.id, "Put down some weight and rest before swimming; you need spare carrying capacity and at least 25 energy.");
-    if (me.conditions?.bleeding) return out.to(me.id, "Tend your bleeding before going for a swim.");
+    if ((me.conditions?.bleeding?.until ?? 0) > now) return out.to(me.id, "Tend your bleeding before going for a swim.");
   }
   const cost = mode === "swim" ? 12 : mode === "bathe" ? 4 : 1;
   if (!me.needs || (me.needs.energy ?? 100) < cost) return out.to(me.id, "You're too exhausted. Rest first.");

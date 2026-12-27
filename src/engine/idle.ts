@@ -6,6 +6,7 @@ import { HOUR, MINUTE } from "./config";
 import { t } from "./markup";
 import { addHp, isAlive, isAwake, type AreaState } from "./state";
 import { healingStopped } from "./statuses";
+import { hygieneHealing } from "./hygiene";
 import { duelling, engaged } from "./tactics";
 import type { Entity } from "./types";
 
@@ -59,7 +60,7 @@ export function advanceAway(s: AreaState, p: Entity, now: number): void {
   p.needs.hunger = idleNeed(s, p.needs.hunger, cfg.needs.hungerPerHour, hours);
   p.needs.thirst = idleNeed(s, p.needs.thirst, cfg.needs.thirstPerHour, hours);
   p.needs.energy = Math.min(100, (p.needs.energy ?? 100) + cfg.idle.energyPerHour * hours);
-  if (fed && p.stats.hp > 0 && !healingStopped(p, start)) addHp(p, cfg.health.regenPerHour * hours);
+  if (fed && p.stats.hp > 0 && !healingStopped(p, start)) addHp(p, cfg.health.regenPerHour * hours * hygieneHealing(p));
 }
 
 /** What the time away did, for the login message. Clears the record. */

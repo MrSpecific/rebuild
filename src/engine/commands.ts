@@ -64,7 +64,7 @@ import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { hygieneAction } from "./hygiene-actions";
-import { hygieneDescription } from "./hygiene";
+import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
@@ -1793,6 +1793,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   }
   out.to(me.id, `You ${v} ${t.name} with ${blade.name}${helpers.length ? ", your group lending a hand" : ""} and get: ${got.join(", ")}.${spoiled ? " (The meat had gone bad.)" : ""}`);
   out.room(`${me.name} ${v === "skin" ? "skins" : "butchers"} ${t.name}.`, me.id);
+  changeHygiene(s, me, 5, 25);
   practice(s, me, "survival", now, out);
   out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}` });
   if (!Object.keys(y).length) {

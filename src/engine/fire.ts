@@ -22,7 +22,7 @@ import { fireHere, needText, shortName, toolsFor, wear } from "./interact";
 import { t } from "./markup";
 import { destroyBarricade, isStructure, shelterHere } from "./building";
 import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
-import { addStatus } from "./statuses";
+import { addStatus, removeStatus } from "./statuses";
 import type { Entity } from "./types";
 import { roofed } from "./shelter";
 import { tooWetToBurn } from "./ground";
