@@ -31,6 +31,18 @@ function setup() {
   return { s, me, npc, run, text, view, item, give, shop };
 }
 
+it("quotes the pre-checkout shop balance using the same bulk prices as settlement", () => {
+  const { s, me, npc, give, run, shop } = setup();
+  give("dollars", 1000); give("rope", 2); run("trade");
+  npc.attrs!.stock = { ...(npc.attrs!.stock as Record<string, number> | undefined), knife: 10 };
+  run("trade buy 3 knife"); run("trade sell rope"); run("trade sell rope");
+  const quote = shop().money.find(m => m.id === "usd")!.amounts!, before = balance(s, me, "usd");
+  expect(quote).toMatchObject({ have: before, npcCanCoverNet: true });
+  expect(quote.buy).toBeGreaterThan(quote.sell);
+  run("trade confirm with usd for usd");
+  expect(balance(s, me, "usd")).toBe(before - quote.buy + quote.sell);
+});
+
 describe("inventory management controls", () => {
   it("targets duplicate items exactly and refuses missing IDs instead of matching another copy", () => {
     const { s, me, run, item, give } = setup();

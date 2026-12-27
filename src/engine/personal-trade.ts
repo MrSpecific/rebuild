@@ -8,6 +8,7 @@ import { itemHandling } from "./item-handling";
 import { isCargo } from "./runs";
 import { opinionOf } from "./relationships";
 import { qualityRank } from "./quality";
+import { portionCount } from "./portions";
 import { wareIcon, wareKind, WARE_KINDS } from "./listing";
 import { copyNote, packOrder, stackKey } from "./stacks";
 import { AreaState, newId, Out } from "./state";
@@ -27,9 +28,10 @@ interface Need { key: string; limit: number; discretionary?: boolean }
 function needs(s: AreaState, npc: Entity, item: Entity): Need[] {
   const out: Need[] = [];
   const kind = wareKind(item.template, item);
-  if (kind === "food" && (item.food?.nutrition ?? 0) > 0) out.push({ key: "food", limit: 3 });
-  if (kind === "drinks" && (item.food?.water ?? 0) > 0) out.push({ key: "water", limit: 3 });
-  if (item.attrs?.heals || item.medicine) out.push({ key: "medicine", limit: 2 });
+  const usable = portionCount(item) > 0;
+  if (usable && kind === "food" && (item.food?.nutrition ?? 0) > 0) out.push({ key: "food", limit: 3 });
+  if (usable && kind === "drinks" && (item.food?.water ?? 0) > 0) out.push({ key: "water", limit: 3 });
+  if (usable && (item.attrs?.heals || item.medicine)) out.push({ key: "medicine", limit: 2 });
   if (kind === "ammo" && s.held(npc.id).some(i => i.weapon?.ammo === item.template)) out.push({ key: `ammo:${item.template}`, limit: 30 });
   if (item.weapon && !npc.equipment?.weapon) out.push({ key: "defense", limit: 1 });
   if (item.armor && !npc.equipment?.armor) out.push({ key: "armor", limit: 1 });
@@ -38,7 +40,7 @@ function needs(s: AreaState, npc: Entity, item: Entity): Need[] {
   if (item.lamp) out.push({ key: "lamp", limit: 1 });
   const caps = capsOf(item);
   for (const cap of ["blade", "ignite", "repair", "purify", "bottle"] as const) if (caps.has(cap)) out.push({ key: `tool:${cap}`, limit: 1 });
-  if (tastesOf(npc).wants.has(kind)) out.push({ key: `interest:${kind}`, limit: kind === "materials" ? 8 : kind === "ammo" ? 20 : 2, discretionary: true });
+  if ((usable || !["food", "drinks", "medicine"].includes(kind)) && tastesOf(npc).wants.has(kind)) out.push({ key: `interest:${kind}`, limit: kind === "materials" ? 8 : kind === "ammo" ? 20 : 2, discretionary: true });
   return out;
 }
 

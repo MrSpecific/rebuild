@@ -263,7 +263,7 @@ export function mountShop(root, send) {
   const balanceResult = el("div", null, "shop-balance-result"), balanceValue = el("strong"), balanceDetail = el("small"), balanceWarning = el("small", null, "t-warn");
   balanceResult.setAttribute("aria-live", "polite"); balanceResult.setAttribute("aria-atomic", "true");
   balanceResult.append(balanceValue, balanceDetail, balanceWarning); balanceBox.append(balanceHead, balanceFigures, balanceResult);
-  compare.addEventListener("change", () => { previewCurrency = payment = payout = compare.value; pay(); controls(); });
+  compare.addEventListener("change", () => { if (compare.value) { previewCurrency = payment = payout = compare.value; pay(); controls(); } });
   // One tap picks the money, and each choice says what it comes to.
   const choice = (label, pick) => { const box = el("div", null, "shop-money"), row = el("div"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label); box.append(el("span", label), row);
     return { box, show(options, chosen) { row.replaceChildren(...options.map(([id, text]) => { const b = button(text, () => { pick(id); pay(); controls(); }); b.setAttribute("aria-pressed", String(id === chosen)); return b; })); } }; };
@@ -278,8 +278,11 @@ export function mountShop(root, send) {
   function execute(cmd, label) { if (quantities.pending()) return; tell(""); gate.run(send, cmd, label); controls(); }
   function pay() {
     const m = view.money;
+    if (payment === payout && m.some(x => x.id === payment)) previewCurrency = payment;
     if (!m.some(x => x.id === previewCurrency)) previewCurrency = m[0]?.id ?? "";
-    compare.replaceChildren(...m.map(x => option(`In ${x.name}`, x.id))); compare.value = previewCurrency; compare.hidden = m.length < 2;
+    const separate = payment === "auto" || payment && payout && payment !== payout;
+    compare.replaceChildren(...(separate ? [option("Separate payments", "")] : []), ...m.map(x => option(`In ${x.name}`, x.id)));
+    compare.value = separate ? "" : previewCurrency; compare.hidden = m.length < 2;
     paying.show([...m.map(x => [x.id, x.buy]), ...(m.length > 1 ? [["auto", "A mix"]] : [])], payment);
     getting.show(m.map(x => [x.id, x.sell]), payout);
   }
@@ -339,7 +342,8 @@ export function mountShop(root, send) {
       about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
-      under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} left` : `${dear ? "more than they have" : item.equipped ? "equipped" : `you have ${item.count}`}`));
+      under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} ${view.personal ? "to spare" : "left"}`
+        : `${dear ? "more than they can spend" : item.equipped ? "equipped" : view.personal ? `could use up to ${item.count}` : `you have ${item.count}`}`));
       if (item.handling) under.append(handlingBadge(item.handling));
       if (item.vs) under.append(mark(item.vs));
       name.append(under); about.append(icon(item.icon), name);
