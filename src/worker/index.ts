@@ -40,7 +40,7 @@ export default {
 
     if (url.pathname === "/api/login" && req.method === "POST") {
       const b = await body(req);
-      const res = await world.login(String(b.name ?? ""), String(b.password ?? ""));
+      const res = await world.login(String(b.name ?? ""), String(b.password ?? ""), b.mode === "new" || b.mode === "existing" ? b.mode : undefined);
       return json(res, res.ok ? 200 : 400, res.ok && res.token ? { "Set-Cookie": sessionCookie(url, res.token) } : {});
     }
     if (url.pathname === "/api/resume") {
@@ -80,7 +80,7 @@ export default {
       const headers = new Headers(req.headers);
       headers.set("X-Area", session.area);
       headers.set("X-Player", session.name);
-      headers.set("X-Display", session.display);
+      headers.set("X-Display", encodeURIComponent(session.display)); // headers are ASCII, names needn't be
       return areaStub(env, session.area).fetch(new Request(req.url, { headers }));
     }
     return env.ASSETS.fetch(req);

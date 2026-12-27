@@ -426,7 +426,8 @@ export function baseCommand(s: AreaState, me: Entity, args: string, now: number)
     case "allow": case "invite": case "deny": case "ban": case "remove": {
       const claim = mustBeMember(s, me);
       if (typeof claim === "string") return out.to(me.id, claim);
-      const who = rest.trim().replace(/^@/, "").split(/\s+/)[0]?.toLowerCase();
+      const named = rest.trim().replace(/^@/, "").replace(/\s+/g, " ");
+      const who = (s.playerByName(named)?.name ?? named).toLowerCase();
       if (!who) return out.to(me.id, `Usage: base ${sub} <name>`);
       const allowing = sub === "allow" || sub === "invite";
       claim.allow = claim.allow.filter((x) => x !== who);

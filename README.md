@@ -64,7 +64,7 @@ A short session for two players, Ana and Ben, both starting in **Old Town**:
 | Survival and making | `search` / `forage`, `rest`, `sleep`, `wake` / `stand`, `recipes`, `craft <thing>` |
 
 Change your character's name with `rename Briar`, or tap your name in the header
-to start the command. Names use 2–16 letters, with apostrophes and hyphens allowed.
+to start the command. Names use 2–24 letters, numbers, spaces and `. _ - '`.
 Your progress, inventory, pets, crops, bases, relationships, mail, and party stay
 with you. Previous names remain reserved and still work for signing in (with
 the same password), tells, and mail. See [character names](docs/CHARACTER-NAMES.md).

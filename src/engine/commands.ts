@@ -16,7 +16,7 @@ import { cookingYield } from "./cooking-yield";
 // Anything the parser doesn't know goes to the game master hook (HostRequest "gm").
 
 import { conditions } from "./conditions";
-import { CHARACTER_NAME_HELP, CHARACTER_NAME_RULE, normalizeCharacterName } from "./character-names";
+import { CHARACTER_NAME_HELP, characterNameProblem, joinNames, normalizeCharacterName } from "./character-names";
 import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
@@ -928,7 +928,7 @@ const travel: Handler = (s, me, args, ctx) => {
     const miss = `No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => `  ${mk("dir", `travel ${z.name.toLowerCase()}`)}`).join("\n")}`;
     // Or a friend: only the World object knows.
     const name = q.replace(/^to\s+/, "");
-    if (!CHARACTER_NAME_RULE.test(name)) return say(miss, me);
+    if (characterNameProblem(name)) return say(miss, me);
     const out = new Out();
     out.host.push({ type: "visit", player: me.id, to: name, miss, trips: ctx.trips === "start" ? "start" : undefined });
     return out;
@@ -2083,6 +2083,7 @@ const tell: Handler = (s, me, args, ctx) => {
 const mail: Handler = (s, me, args) => {
   const out = new Out();
   const a = args.trim();
+  // The World knows everyone's names, so it splits "Old Bear" from the subject.
   const send = /^send\s+(\S+)\s+(.+)$/i.exec(a);
   if (send) {
     const [subject, ...rest] = send[2]!.split(":");
@@ -4377,8 +4378,9 @@ const TACTICS = tacticsCommands({ wield: (s, me, a, c, v) => wieldBase(s, me, a,
 
 const renameCharacter: Handler = (s, me, args) => {
   const name = args.trim();
-  if (!name) return say(`Your name is ${me.name}. Use 'rename <new name>' to change it. ${CHARACTER_NAME_HELP} Your progress and possessions stay with you.`, me);
-  if (!CHARACTER_NAME_RULE.test(name)) return say(CHARACTER_NAME_HELP, me);
+  if (!name) return say(`Your name is ${me.name}. Use 'rename <new name>' to change it. ${CHARACTER_NAME_HELP}. Your progress and possessions stay with you.`, me);
+  const problem = characterNameProblem(name);
+  if (problem) return say(problem, me);
   const display = normalizeCharacterName(name);
   if (display === me.name) return say(`You're already called ${me.name}.`, me);
   const other = s.playerByName(display);
@@ -4900,6 +4902,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     // An answer, not a new command (self words like "me" always count as an answer).
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
   }
+  input = joinNames(input, s.here().filter((e) => e.kind === "player").map((e) => e.name));
   // Plain questions and answers go to whoever you're talking to.
   const heard = canAct(s, me, ctx.now) ? undefined : hear(s, me, input, ctx.now);
   if (heard && !("run" in heard)) { recordActivity(s, me, ctx.now, true); reveal(s, me); return heard; }

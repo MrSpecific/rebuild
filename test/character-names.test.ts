@@ -24,23 +24,24 @@ describe("rename command", () => {
   it("requests an authoritative rename without changing the local character prematurely", () => {
     const { me, run, text } = setup();
     expect(text("rename")).toContain("Your name is Ana");
-    expect(run("rename bRIAR").host).toEqual([{ type: "rename", player: "p:ana", name: "Briar" }]);
+    expect(run("rename briar").host).toEqual([{ type: "rename", player: "p:ana", name: "Briar" }]);
+    expect(run("rename McBriar").host).toEqual([{ type: "rename", player: "p:ana", name: "McBriar" }]);
     expect(me.name).toBe("Ana");
     expect(commandWords()).toContain("rename");
     expect(text("help rename")).toContain("rename <new name>");
   });
 
-  it.each(["A", "Two Words", "123", "<Briar>", "abcdefghijklmnopq", "-Briar"])("rejects invalid name %s without requesting host work", name => {
+  it.each(["A", "123", "<Briar>", "abcdefghijklmnopqrstuvwxy", "-Briar", "2.dog", "everyone", "Бриар"])("rejects invalid name %s without requesting host work", name => {
     const { run, me } = setup(), out = run(`rename ${name}`);
     expect(out.host).toEqual([]);
-    expect(out.messages.some(m => m.text.includes("Names are 2-16"))).toBe(true);
+    expect(out.messages.some(m => /^(Names|That)/.test(m.text))).toBe(true);
     expect(me.name).toBe("Ana");
   });
 
   it("recognizes unchanged names and local collisions, including an old alias", () => {
     const { s, run, text } = setup();
     const other = newPlayer(s, "Briar", NOW, "bo"); other.keywords.push("bo");
-    expect(text("rename ANA")).toContain("already called Ana");
+    expect(text("rename ana")).toContain("already called Ana");
     expect(text("rename Briar")).toContain("already taken");
     expect(run("rename Bo").host).toEqual([]);
   });

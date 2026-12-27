@@ -8,6 +8,7 @@
  * the world.
  */
 import { HOUR } from "./config";
+import { plainName } from "./character-names";
 import { t } from "./markup";
 
 export interface Party {
@@ -186,7 +187,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
     case "accept":
     case "join": {
       const offers = Object.values(book.parties).filter((p) => p.invites[key(actor)]);
-      const p = rest ? offers.find((x) => key(x.name) === key(rest) || x.id === slug(rest) || x.members.some((m) => key(m) === key(rest))) : offers[0];
+      const p = rest ? offers.find((x) => key(x.name) === key(rest) || x.id === slug(rest) || x.members.some((m) => plainName(m) === plainName(rest))) : offers[0];
       if (!p) { me(offers.length ? `You're invited to: ${offers.map((x) => `"${x.name}"`).join(", ")}. Which one?` : "Nothing to accept: no job on offer and no party invites."); return res; }
       if (mine && mine.id !== p.id) { me(`You're in "${mine.name}". 'party leave' first.`); return res; }
       if (p.members.length >= rules.maxSize) { me(`"${p.name}" is full.`); return res; }
@@ -227,7 +228,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
     case "boot": {
       if (!mine) { me("You're not in a party."); return res; }
       if (!isLeader) { me(`Only the leader (${mine.leader}) can do that.`); return res; }
-      const who = mine.members.find((m) => key(m) === key(rest)) ?? Object.keys(mine.invites).find((k) => k === key(rest));
+      const who = mine.members.find((m) => plainName(m) === plainName(rest)) ?? Object.keys(mine.invites).find((k) => plainName(k) === plainName(rest));
       if (!who) { me(`${rest || "Who"}? They're not in your party.`); return res; }
       if (key(who) === key(actor)) { me("Use 'party leave' (or 'party disband')."); return res; }
       if (mine.invites[key(who)]) { delete mine.invites[key(who)]; res.changed = true; me(`You withdraw the invite to ${who}.`); return res; }
@@ -242,7 +243,7 @@ export function partyCommand(book: PartyBook, actor: string, args: string, now: 
     case "promote": {
       if (!mine) { me("You're not in a party."); return res; }
       if (!isLeader) { me(`Only the leader (${mine.leader}) can hand over the lead.`); return res; }
-      const who = mine.members.find((m) => key(m) === key(rest));
+      const who = mine.members.find((m) => plainName(m) === plainName(rest));
       if (!who) { me(`${rest || "Who"}? They're not in your party.`); return res; }
       mine.leader = who;
       res.changed = true;

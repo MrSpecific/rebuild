@@ -23,6 +23,7 @@ import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
 import { qualityRank } from "./quality";
+import { plainName } from "./character-names";
 import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "./item-weights";
 
 let idCounter = 0;
@@ -199,8 +200,8 @@ export class AreaState {
   }
 
   playerByName(name: string): Entity | undefined {
-    const n = name.toLowerCase();
-    return this.here().find((e) => e.kind === "player" && (e.name.toLowerCase() === n || e.id === `p:${n}` || e.keywords.includes(n)));
+    const n = name.toLowerCase(), plain = plainName(name);
+    return this.here().find((e) => e.kind === "player" && (e.name.toLowerCase() === n || e.id === `p:${n}` || e.keywords.includes(n) || e.keywords.includes(plain)));
   }
 
   /** Which area entity is ultimately in (walks up containers). */
