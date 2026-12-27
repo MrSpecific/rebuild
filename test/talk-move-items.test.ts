@@ -97,6 +97,7 @@ describe("moving around", () => {
     const slow = run(ramp, b, "north");
     expect(text(slow)).toContain("recovery stops");
     expect(slow.transfers).toEqual([]);
+    run(ramp, b, "stop"); // Test a fresh, rested departure; repeat clicks keep the current journey.
     b.needs!.energy = 100;
     const o = run(ramp, b, "north");
     expect(o.transfers[0]?.to).toBe("i_rest_stop");
