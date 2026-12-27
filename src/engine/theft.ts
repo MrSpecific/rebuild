@@ -75,7 +75,7 @@ interface Missed { at: number; what: string; who?: string; name?: string; dir?: 
 export const missing = (p: Entity) => (p.attrs?.missed as Missed[] | undefined) ?? [];
 const stolenFrom = (i: Entity) => i.attrs?.stolen as Stolen | undefined;
 const say = (me: Entity, text: string) => new Out().to(me.id, text);
-const mindedPerson = (e: Entity) => !!e.npc && (PEOPLE.includes(e.npc.role ?? "") || !!e.npc.talk?.length);
+export const mindedPerson = (e: Entity) => !!e.npc && (PEOPLE.includes(e.npc.role ?? "") || !!e.npc.talk?.length);
 
 function wariness(npc: Entity, now: number): number {
   const w = npc.attrs?.wary as { n: number; at: number } | undefined;
@@ -137,7 +137,7 @@ export function fillPockets(s: AreaState, npc: Entity, now: number): void {
 }
 
 /** Why another player can't be stolen from, if they can't. */
-function playerProblem(s: AreaState, me: Entity, mark: Entity, now: number): string | undefined {
+export function playerProblem(s: AreaState, me: Entity, mark: Entity, now: number): string | undefined {
   if (s.area.safe) return "This is a safe place. Not from each other, not here.";
   if (!me.player?.pvp) return "You haven't opted into PvP, and stealing from other players counts.";
   if (!mark.player?.pvp) return `${mark.name} hasn't opted into PvP.`;

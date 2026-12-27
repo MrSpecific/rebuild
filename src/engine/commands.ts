@@ -187,10 +187,10 @@ function targetWords(args: string): { self: boolean; q: string } {
 }
 
 /** A body: nobody means to pick it up along with everything else. */
-const isRemains = (e: Entity) => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
+export const isRemains = (e: Entity) => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
 
 /** Things a player can see in the room (not themselves). */
-function visible(s: AreaState, me: Entity): Entity[] {
+export function visible(s: AreaState, me: Entity): Entity[] {
   return s.here().filter((e) => e.id !== me.id && (e.kind !== "player" || e.player?.online) && canSee(s, me, e, s.now) && !cacheHiddenFrom(s, me, e));
 }
 
@@ -198,13 +198,13 @@ function visible(s: AreaState, me: Entity): Entity[] {
 const pitchDark = (s: AreaState, now = s.now) => lightNow(s, now).pitch;
 
 /** What you could name if asked: everything in sight, or in the pitch dark only what's fixed in place and whoever you know is there. */
-function apparent(s: AreaState, me: Entity): Entity[] {
+export function apparent(s: AreaState, me: Entity): Entity[] {
   const list = visible(s, me);
   return pitchDark(s) ? list.filter((e) => (e.kind === "item" ? !!e.fixed && !isRemains(e) : knownInDark(s, me, e))) : list;
 }
 
 /** What you can use right now: what you hold, plus what's in the bags and belts you wear. */
-function carriedBy(s: AreaState, me: Entity): Entity[] {
+export function carriedBy(s: AreaState, me: Entity): Entity[] {
   return atHand(s, me);
 }
 
@@ -395,7 +395,7 @@ function disposition(n: Entity, me: Entity): Tag {
   return "npc";
 }
 
-function itemLabel(i: Entity): string {
+export function itemLabel(i: Entity): string {
   const q = i.item?.qty;
   return q !== undefined && q !== 1 ? `${q} ${displayItem(i)}` : displayItem(i);
 }
@@ -426,12 +426,12 @@ function partyLabel(id: string): string {
 }
 
 /** Something hostile is actually attacking this player (prey you're chasing doesn't count). */
-function inFight(s: AreaState, me: Entity, now: number): boolean {
+export function inFight(s: AreaState, me: Entity, now: number): boolean {
   return s.here().some((e) => e.player?.online && isAwake(e, now) && !e.conditions?.bound && duelling(s, e, me, now) || e.npc && e.attrs?.target === me.id && isAwake(e, now) && !e.conditions?.bound &&
     isAlive(e) && e.npc.temper !== "passive" && e.npc.role !== "prey" && e.npc.role !== "livestock");
 }
 
-function canAct(s: AreaState, me: Entity, now: number): string | undefined {
+export function canAct(s: AreaState, me: Entity, now: number): string | undefined {
   if (!isAwake(me, now)) return downedHelp(s, me, now);
   if (me.conditions?.bound) return "You're tied up!";
   return undefined;
@@ -735,13 +735,13 @@ function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out, q
 }
 
 /** What one step costs, on foot or by bike. */
-function stepEnergy(s: AreaState, p: Entity, x: Exit): number {
+export function stepEnergy(s: AreaState, p: Entity, x: Exit): number {
   const ride = carrying(s, p, x);
   if (ride) return (s.config.energy.perMove + s.config.energy.outdoorExtra) * pace(s, ride).effort;
   return (s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0)) * (ridesTo(s, p, x) ? BIKES.effort : 1) * footing(s) + (flooded(s, x) ? s.config.ground.fordEnergy : 0);
 }
 /** Hours on a long road, on foot or by bike. */
-function roadHours(s: AreaState, p: Entity, x: Exit): number {
+export function roadHours(s: AreaState, p: Entity, x: Exit): number {
   const ride = carrying(s, p, x);
   if (ride) return x.overland ? x.overland.hours * pace(s, ride).hours : 0;
   return (x.overland?.hours ?? 0) * (ridesTo(s, p, x) ? BIKES.hours : 1);
@@ -883,7 +883,7 @@ export function journeyWait(s: AreaState, me: Entity, realNow: number): number {
 }
 
 /** Why they can't set off on a long journey now, if they can't. */
-function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, effort = 1): string | undefined {
+export function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, effort = 1): string | undefined {
   if (needsUrination(me, now)) return URINATION_REMINDER;
   const wait = journeyWait(s, me, realNow);
   if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
@@ -1776,7 +1776,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   return out;
 };
 
-function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe) {
+export function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe) {
   const needs = new Map<string, number>();
   for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
   return [...needs].map(([id, qty]) => ({ id, qty, have: ingredientCount(s, me, id) }));
@@ -3343,9 +3343,10 @@ const quests: Handler = (s, me, _args, { now }) => {
 /** Where they've been, who they've met and what they've done, newest first. */
 const diary: Handler = (s, me) => say(journalText(s, me), me);
 
-function traderHere(s: AreaState, me: Entity): Entity | undefined {
+/** Whoever here would trade with them. `settle` false: only asking, so their wares are left as they are. */
+export function traderHere(s: AreaState, me: Entity, settle = true): Entity | undefined {
   const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now) && !hiding(e));
-  if (t) settleWares(s, t);
+  if (t && settle) settleWares(s, t);
   return t;
 }
 
@@ -3504,7 +3505,7 @@ const buy: Handler = (s, me, args, { now }) => {
 };
 
 /** What you could sell: not money, and nothing with things still in it. */
-function sellable(s: AreaState, me: Entity): Entity[] {
+export function sellable(s: AreaState, me: Entity): Entity[] {
   return carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length && !isCargo(i));
 }
 
@@ -3713,7 +3714,8 @@ const wallet: Handler = (s, me, _a, { now }) => {
 const tame: Handler = (s, me, args, ctx) => {
   const { now } = ctx;
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "npc"));
-  const held = feedingWords(s, me, args);
+  // A "red chicken" is the chicken, not chicken for the red-haired stranger.
+  const held = t?.npc?.tameWith ? undefined : feedingWords(s, me, args);
   if (held) return give(s, me, held, ctx, "give");
   if (!t?.npc?.tameWith) return say("You can't tame that.", me);
   if (t.npc.owner) return say(t.npc.owner === me.name ? `${capitalize(t.name)} is already yours.` : `${capitalize(t.name)} already belongs to ${t.npc.owner}.`, me);
@@ -3776,7 +3778,7 @@ function whereToGet(t: string): string {
 }
 
 /** "fire", "hide pouch", "a rag satchel", "pouch": exact id, then keyword, then the thing's name. */
-function findRecipe(raw: string) {
+export function findRecipe(raw: string) {
   const q = raw.replace(/^(?:a|an|the|some)\s+/, "").trim();
   if (!q) return undefined;
   const id = q.replace(/\s+/g, "_");
@@ -3788,7 +3790,7 @@ function findRecipe(raw: string) {
 }
 
 /** What a recipe still lacks here: materials, tools, a workbench, hands. Brief leaves out where to find things. */
-function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[] {
+export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): string[] {
   const missing: string[] = [];
   if (isBatch(r.makes)) return batchMissing(s, me, r.makes);
   const need: Record<string, number> = {};
@@ -4374,7 +4376,7 @@ const scrub: Handler = (s, me, args, ctx) => {
   return scrubCmd(s, me, args);
 };
 
-const WRITING_WORDS = /^(?:writing|writings|graffiti|walls?|carvings?|scrawls?|scrawling|tags?|messages)$/i;
+export const WRITING_WORDS = /^(?:writing|writings|graffiti|walls?|carvings?|scrawls?|scrawling|tags?|messages)$/i;
 
 const readCmd: Handler = (s, me, args, ctx) => {
   fadeWritings(s, ctx.realNow);
@@ -4482,155 +4484,14 @@ export const COMMANDS: Record<string, Handler> = {
 // Player input is looked up in these tables: a typed "constructor" must not find Object's.
 for (const table of [COMMANDS, DIRS, VERBS, PHRASES]) Object.setPrototypeOf(table, null);
 
-// ---------- Target picker ----------
-// What kind of thing each command acts on, so the client can offer a list after "talk to ".
-// Keyed by handler: every alias and synonym of a command gets the same picker automatically.
+// ---------- What to suggest ----------
+// What each command can be used on here and now is worked out in suggest.ts.
+export { pickerTargets, verbTargets, type PickOption, type TargetKind } from "./suggest";
 
-export type TargetKind = "wildlifeSigns" | "serviceProviders" | "serviceOptions" | "people" | "foes" | "npcs" | "animals" | "here" | "carried" | "wearable" | "equippable" | "weapons" | "equipped" | "edible" | "drinkable" | "radios" | "radioChannels" | "radioPower" | "radioMessages" | "refillable" | "lamps" | "litLamps" | "traps" | "armedTraps" | "exits" | "things" | "anyone" | "players" | "recipes" | "cooking" | "brewing" | "distilling" | "wares";
+/** Commands that act on something you hold, and pick it up first when it's lying here. */
+const TAKES_FIRST = new Set<Handler>([wield, unequip, eat, throwCmd, put, give, use, sell, appraise, barter, repairCmd]);
 
-const HANDLER_TARGETS = new Map<Handler, TargetKind>([
-  [radio, "radios"], [refill, "refillable"],
-  [pet, "animals"], [tracks, "wildlifeSigns"],
-  [talk, "people"], [steal, "people"], [distractCmd, "people"], [threatenCmd, "people"], [calmCmd, "people"], [diagnoseCmd, "anyone"], [accuse, "people"], [attackCmd, "foes"], [targetCmd, "foes"], [tame, "npcs"], [take, "here"], [carve, "here"], [loot, "things"],
-  [drop, "carried"], [wield, "carried"], [unequip, "carried"], [eat, "carried"], [throwCmd, "carried"], [put, "carried"],
-  [sneak, "exits"], [rush, "foes"], [inspect, "things"], [compare, "things"],
-  [give, "carried"], [use, "carried"], [sell, "carried"], [appraise, "carried"], [barter, "carried"], [move, "exits"], [look, "things"], [drag, "things"],
-  [openClose, "things"], [bind, "anyone"], [free, "anyone"], [bandage, "anyone"], [revive, "players"],
-  [follow, "players"], [whisper, "players"], [tell, "players"], [craft, "recipes"], [cook, "cooking"], [brew, "brewing"], [distillCmd, "distilling"], [buy, "wares"], [burnCmd, "things"], [repairCmd, "carried"], [tradeCmd, "people"],
-]);
-HANDLER_TARGETS.set(COMMANDS.go!, "exits"); // "go" is wrapped for bookmarks; it still picks exits
-
-// Shared handlers accept several verbs, but their suggestions should reflect the intended action.
-// Keep HANDLER_TARGETS' carried classification for automatic pickup before item actions.
-const ITEM_TARGETS: Record<string, TargetKind> = {
-  wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons",
-  remove: "equipped", unwield: "equipped", eat: "edible", drink: "drinkable",
-  set: "traps", deploy: "traps", disarm: "armedTraps",
-  light: "lamps", ignite: "lamps", douse: "litLamps", extinguish: "litLamps",
-};
-
-/** Verb (or phrase) → what it targets: commands, their aliases, synonyms and phrases. */
-export function verbTargets(): Record<string, TargetKind> {
-  const out: Record<string, TargetKind> = {};
-  for (const [verb, h] of Object.entries(COMMANDS)) {
-    const k = ITEM_TARGETS[verb] ?? HANDLER_TARGETS.get(h);
-    if (k && verb.length > 1) out[verb] = k;
-  }
-  for (const [syn, canon] of Object.entries(VERBS)) if (out[canon] && !out[syn]) out[syn] = out[canon]!;
-  for (const [phrase, canon] of Object.entries(PHRASES)) {
-    const k = out[canon.split(" ")[0]!];
-    if (k && !canon.includes(" ")) out[phrase] = k;
-  }
-  out.services = "serviceProviders";
-  out.service = "serviceOptions";
-  out["talk to"] = "people";
-  out["speak with"] = "people";
-  out["look at"] = "things";
-  out["go to"] = "exits";
-  for (const phrase of ["radio tune", "radio tune to", "radio tune channel", "radio tune to channel", "radio tune the channel", "radio tune to the channel", "radio tune ch", "radio tune ch."]) out[phrase] = "radioChannels";
-  out["radio power"] = "radioPower";
-  for (const phrase of ["radio say", "radio transmit", "transmit"]) out[phrase] = "radioMessages";
-  return out;
-}
-
-export interface PickOption {
-  /** What the list shows. */
-  label: string;
-  /** What gets typed after the verb. */
-  fill: string;
-}
-
-const ORDINAL_WORDS = ["", "", "second ", "third ", "fourth ", "fifth ", "sixth ", "seventh ", "eighth ", "ninth ", "tenth "];
-
-/** A short way to type an entity's name that finds it again ("tall scarred raider", "second rag"). */
-function handles(list: Entity[], label: (e: Entity) => string): PickOption[] {
-  const counts = new Map<string, number>();
-  return list.map((e) => {
-    const base = (e.kind === "npc" && e.attrs?.title ? (e.name) : e.name).toLowerCase().replace(/^(a|an|the|some)\s+/, "").replace(/[,]/g, "");
-    const n = (counts.get(base) ?? 0) + 1;
-    counts.set(base, n);
-    return { label: label(e) + (n > 1 ? ` (#${n})` : ""), fill: `${ORDINAL_WORDS[n] ?? `${n}.`}${base}` };
-  });
-}
-
-/** Everything the picker can offer this player right now, by kind. */
-export function pickerTargets(s: AreaState, me: Entity, now: number): Record<TargetKind, PickOption[]> {
-  const vis = apparent(s, me);
-  const npcs = vis.filter((e) => e.kind === "npc");
-  const living = npcs.filter((e) => isAlive(e));
-  const people = handles(living.filter((e) => isAwake(e, now)), (e) => capitalize(listName(e)));
-  const sceneryPeople = (s.area.scenery ?? []).filter((x) => x.talk?.length).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
-  const players = s.onlinePlayers().filter((p) => p.id !== me.id).map((p) => ({ label: p.name, fill: p.name }));
-  const here = handles(vis.filter((e) => e.kind === "item" && !e.fixed), (e) => itemLabel(e));
-  const inventory = carriedBy(s, me);
-  const equipped = (e: Entity) => me.equipment?.weapon === e.id || me.equipment?.armor === e.id || isWorn(me, e);
-  const carried = handles(inventory, (e) => itemLabel(e) + (equipped(e) ? " (equipped)" : ""));
-  // Number duplicates before filtering: "second jacket" must still resolve past an equipped first jacket.
-  const carriedOptions = (accept: (e: Entity) => boolean) => carried.filter((_, i) => accept(inventory[i]!));
-  const lighting = [...inventory, ...s.here().filter(e => e.kind === "item")];
-  const lightOptions = handles(lighting, e => itemLabel(e));
-  const armedTraps = s.here().filter(e => e.trap?.armed);
-  const wearable = (e: Entity): boolean => {
-    if (!e.wearable) return !!e.armor && me.equipment?.armor !== e.id;
-    const current = s.get(me.equipment?.gear?.[e.wearable.slot]);
-    return !isWorn(me, e) && (!current || current.loc.in !== me.id);
-  };
-  const weapon = (e: Entity) => !!e.weapon && me.equipment?.weapon !== e.id;
-  const exits = knownExits(s, me).map((x) => ({ label: `${x.dir}${s.neighbourNames[x.to] ? ` (${s.neighbourNames[x.to]})` : ""}`, fill: x.dir }));
-  const scenery = (s.area.scenery ?? []).map((x) => ({ label: capitalize(x.name), fill: x.keywords[0]! }));
-  const things = [...handles(vis.filter((e) => e.kind !== "player"), (e) => capitalize(e.kind === "npc" ? listName(e) : itemLabel(e))), ...scenery];
-  const radioSet = selectedRadio(s, me)?.radio;
-  const radioOptions = radioSet ? ["status", "tune channel ", ...(radioSet.on ? ["off"] : radioSet.charge > 0 ? ["on"] : []),
-    ...(radioSet.on && radioSet.charge > 0 ? ["listen", "scan", ...(radioSet.maxPowerW > 0 && radioSet.charge >= Math.max(1, Math.ceil(radioSet.powerW / 2)) ? ["say "] : [])] : []),
-    ...(radioSet.maxPowerW > 0 ? ["power low", "power high"] : []),
-    ...(radioSet.charge < 100 && s.countOf(me.id, "radio_battery") > 0 ? ["battery"] : [])] : [];
-  const recipes = RECIPES.map((r) => ({ label: `${TEMPLATES[r.makes]?.name ?? r.id}`, fill: r.keywords[0]! }));
-  return {
-    wildlifeSigns: wildlifeTrackOptions(s, now),
-    serviceProviders: handles(serviceProviders(s, me, now), e => capitalize(e.name)),
-    serviceOptions: serviceCompletions(s, me, now),
-    people: [...people.filter((_, i) => isPerson(living.filter((e) => isAwake(e, now))[i]!)), ...sceneryPeople],
-    foes: handles(living.filter((e) => isAwake(e, now) && e.npc?.owner !== me.name), (e) => capitalize(listName(e))),
-    npcs: handles(living, (e) => capitalize(listName(e))),
-    animals: handles(living.filter(e => isAnimal(e) && e.template !== "rat_swarm"), (e) => capitalize(listName(e))),
-    here, carried, exits, things,
-    radios: radiosHeld(s, me).length ? [
-      ...handles(radiosHeld(s, me), radioStatus),
-      ...radioOptions.map(fill => ({ label: fill.trim(), fill })),
-    ] : [],
-    radioChannels: radioSet ? Array.from({ length: radioSet.channels }, (_, i) => ({ label: `Channel ${i + 1}${radioSet.channel === i + 1 ? " (current)" : ""}`, fill: String(i + 1) })) : [],
-    radioPower: radioSet?.maxPowerW ? ["low", "high"].map(fill => ({ label: `${fill} power`, fill })) : [],
-    radioMessages: [],
-    refillable: carriedOptions(e => !!e.lamp && e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) || !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 || !!e.attrs?.plasticBottle && !portionCount(e)),
-    lamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp ? !e.lamp.on && e.lamp.charge > 0 : !!e.attrs?.torch && !e.attrs.lit; }),
-    litLamps: lightOptions.filter((_, i) => { const e = lighting[i]!; return e.lamp?.on || e.attrs?.lit || e.attrs?.fire; }),
-    traps: carriedOptions(e => e.template === "snare_kit" ? !!s.area.outdoor && !s.here().some(i => i.template === "snare" && i.attrs?.by === me.name)
-      : !!e.trap && !s.area.safe && !s.here().some(i => i.trap?.armed && i.trap.owner === me.id)),
-    armedTraps: handles(armedTraps, e => itemLabel(e)).filter((_, i) => armedTraps[i]!.trap!.owner === me.id),
-    wearable: carriedOptions(wearable),
-    equippable: carriedOptions(e => e.wearable ? wearable(e) : e.weapon ? weapon(e) : wearable(e)),
-    weapons: carriedOptions(weapon),
-    equipped: carriedOptions(equipped),
-    edible: carriedOptions(e => portionCount(e) > 0 && (!!e.medicine || (!!e.food && !can(e, "drink")) || (!e.food && curesOf(e, me, now).length > 0))),
-    drinkable: carriedOptions(e => portionCount(e) > 0 && !e.medicine && !!e.food && can(e, "drink")),
-    anyone: [...handles(living, (e) => capitalize(listName(e))), ...players],
-    players,
-    recipes,
-    cooking: [
-      { label: "Cooking recipes and ingredients", fill: "recipes" },
-      ...COOKING_RECIPES.map((r) => ({ label: `${r.keywords[0]} (${cookingYield(r)})`, fill: r.keywords[0]! })),
-      ...handles([...carriedBy(s, me), ...s.here()].filter((e) => e.kind === "item" && !e.fixed && !!COOKS[e.template ?? ""]), (e) => itemLabel(e)),
-    ],
-    brewing: [{ label: "Brewing recipes", fill: "recipes" }, { label: "Batch status", fill: "status" }, { label: "Collect a finished batch", fill: "collect" }, ...[...BREWS, ...FERMENTATIONS].map((r) => ({ label: r.id, fill: r.id }))],
-    distilling: [{ label: "Distillation recipes", fill: "recipes" }, ...DISTILLATIONS.map(r => ({ label: r.id, fill: r.id }))],
-    wares: (() => {
-      const t = traderHere(s, me);
-      return t ? (t.attrs!.sells as string[]).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t)})`, fill: TEMPLATES[id]!.keywords[0]! })) : [];
-    })(),
-  };
-}
-
-function isPerson(e: Entity): boolean {
+export function isPerson(e: Entity): boolean {
   return ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") || !!e.npc?.talk?.length;
 }
 
@@ -4678,6 +4539,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     return new Out().to(me.id, showMenu(me, { title: `${capitalize(w)} what?`, options: opts }));
   }
   if (/^(?:all|everything)$/i.test(rest)) return undefined; // not "the f-all-en shelves"
+  if (verb === "search" && /^(?:around|about|here|carefully|thoroughly|quickly)$/i.test(rest)) return undefined; // nor the round window
   const sc = findScenery(s, rest);
   if (!sc) {
     // A real thing here by that name: let the item commands handle it (open a locker, push a crate).
@@ -4724,7 +4586,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
  * Only for commands that act on something you carry (not drop), and only for loose things here.
  */
 function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: string, ctx: Ctx): Out | undefined {
-  if (HANDLER_TARGETS.get(h) !== "carried" || h === drop || !args.trim()) return undefined;
+  if (!TAKES_FIRST.has(h) || !args.trim()) return undefined;
   const phrase = args.trim().split(/\s+(?:in|into|to|at|on|onto|with|for|from)\s+/i)[0]!.replace(/^(?:the|my|a|an|some)\s+/i, "");
   if (!phrase || /^(all|everything)$/i.test(phrase) || /^\d+$/.test(phrase)) return undefined;
   const mine = carriedBy(s, me);
@@ -5066,5 +4928,5 @@ export function completionWords(s: AreaState, me: Entity): string[] {
 
 /** Command words Tab can complete at the start of a line. */
 export function commandWords(): string[] {
-  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "help", "who", "news", "dye", "redye", "repaint"])].filter((w) => w.length > 1).sort();
+  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "help", "who", "news", "dye", "redye", "repaint", "ride", "drive", "row", "board", "mount", "dismount"])].filter((w) => w.length > 1).sort();
 }

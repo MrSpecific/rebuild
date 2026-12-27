@@ -461,13 +461,25 @@ function boarding(t: Try, r: Entity): string {
   return k.at === "on" ? "You throw a leg over it." : varyLine(t.s, t.me, "ride:motor", ["You pull the door shut behind you. It takes two goes.", "The seat has the shape of somebody else in it.", "It smells of dust, old coffee, and somebody's dog."]);
 }
 
+/** The words for getting on, and what each is said of. */
+export const RIDE_VERBS = {
+  drive: (r: Entity) => kindOfRide(r).on === "land" && kindOfRide(r).power === "fuel",
+  row: (r: Entity) => afloat(r) && kindOfRide(r).power === "arms",
+  ride: (r: Entity) => kindOfRide(r).at === "on",
+  board: (r: Entity) => kindOfRide(r).at === "in",
+};
+/** Whether they could get on or in, as things stand. */
+export function canBoard(s: AreaState, me: Entity, r: Entity): boolean {
+  return ridersOf(s, r).length < kindOfRide(r).seats && !(isHorse(r) && !r.npc?.owner && !r.attrs?.price) && !refuse({ s, me }, r);
+}
+
 /** Somebody's standing right there, or it's for sale in front of witnesses. */
-function refuse(t: Try, r: Entity): Out | undefined {
+function refuse(t: Pick<Try, "s" | "me">, r: Entity): Out | undefined {
   const { s, me } = t, last = r.attrs?.last as { id: string } | undefined;
   if (driverOf(s, r)) return undefined;
-  if (r.attrs?.price && s.area.safe) return say(t, `Somebody wants $${r.attrs.price} for ${the(r)}, and too many people here know whose it is.`);
+  if (r.attrs?.price && s.area.safe) return new Out().to(me.id, `Somebody wants $${r.attrs.price} for ${the(r)}, and too many people here know whose it is.`);
   const whose = last && last.id !== me.id ? s.onlinePlayers().find((p) => p.id === last.id) : undefined;
-  if (whose && !(whose.player?.group && whose.player.group === me.player?.group) && !ridersOf(s, r).length) return say(t, `${capitalize(the(r))} is ${whose.name}'s, and ${whose.name} is standing right there.`);
+  if (whose && !(whose.player?.group && whose.player.group === me.player?.group) && !ridersOf(s, r).length) return new Out().to(me.id, `${capitalize(the(r))} is ${whose.name}'s, and ${whose.name} is standing right there.`);
   return undefined;
 }
 

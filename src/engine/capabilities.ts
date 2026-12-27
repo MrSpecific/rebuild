@@ -113,16 +113,25 @@ function implied(t: Template | Entity | undefined): Capability[] {
   return caps;
 }
 
+/** What a template gives everything made from it. Templates don't change once the game is running. */
+const byTemplate = new WeakMap<Template, Capability[]>();
+function templateCaps(id: string | undefined): Capability[] {
+  const t = id ? TEMPLATES[id] : undefined;
+  if (!t) return [];
+  let caps = byTemplate.get(t);
+  if (!caps) byTemplate.set(t, (caps = [...implied(t), ...declared(t)] as Capability[]));
+  return caps;
+}
+
 /** Every capability an item has (template first, then the item's own data). */
 export function capsOf(e: Entity): Set<Capability> {
-  const t = e.template ? TEMPLATES[e.template] : undefined;
-  return new Set([...implied(t), ...declared(t), ...implied(e), ...declared(e)] as Capability[]);
+  return new Set([...templateCaps(e.template), ...implied(e), ...declared(e)] as Capability[]);
 }
 
 export function can(e: Entity, cap: Capability): boolean {
   if (cap === "light" && e.lamp) return e.lamp.on && e.lamp.charge > 0;
   if (cap === "ignite" && e.attrs?.refillWith && Number(e.attrs.worn ?? 0) >= (e.durability ?? Infinity)) return false;
-  return capsOf(e).has(cap);
+  return templateCaps(e.template).includes(cap) || implied(e).includes(cap) || declared(e).includes(cap);
 }
 
 /** How good an item is at something (0 if it can't): the item's own tag, else its template's, else 2. */

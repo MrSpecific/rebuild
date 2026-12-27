@@ -738,6 +738,19 @@ command list (sent once on connect) and later words from names of things here
 and in your pack (sent with each status update); press Tab again to cycle.
 The logic is `public/complete.js`, tested in `test/complete.test.ts`.
 
+**Suggestions.** Two letters list the commands they could start, and a command and a space list what
+it would work on. `src/engine/suggest.ts` decides both, and only offers what the game would accept
+at that moment: `trade` lists who would trade, `buy` what you can afford, `craft` what you have the
+makings of. A choice can have a second half (`then`): "give beans to ", then who would take them.
+A command with nothing to work on is left out of the list and of Tab, but still works when typed.
+
+- A new command with a target needs a line in `KIND_OF`, and a rule in `KINDS` if none fits. Aliases follow.
+- Rules only look. They never change anything, roll dice, or name what the player hasn't noticed,
+  and they don't advertise what's meant to be found by trying (what scenery does, odd uses of items).
+- `test/suggest.test.ts` runs what's offered, in made-up rooms and places from the world, and fails if
+  the game says no. `EVERY=9 npx vitest run test/suggest.test.ts` tries more of the world.
+- The lists go out with a status only when they differ from the last ones sent.
+
 ## 12b. Bookmarks and routes
 
 Players can remember places and find their way back, without teleporting

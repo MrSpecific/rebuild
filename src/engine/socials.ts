@@ -19,7 +19,7 @@ export const SOCIALS: Record<string, [you: string, they: string, link: string]> 
 
 /** Gestures that make no sense without somebody (hug) or with somebody (stretch). */
 const NEEDS_TARGET = new Set(["hug", "point"]);
-const NO_TARGET = new Set(["stretch"]);
+export const NO_TARGET = new Set(["stretch"]);
 
 /**
  * A gesture typed as a command. Undefined when it isn't one, or when there's more to it than a

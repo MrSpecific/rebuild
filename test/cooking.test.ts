@@ -216,19 +216,28 @@ describe("cooking meals", () => {
 
   it("offers usable meal names in completion and the cooking picker", () => {
     const { s, a, run } = setup();
-    const fish = s.give(a, "fish", NOW);
-    const targets = pickerTargets(s, a, NOW).cooking;
+    const fish = s.give(a, "fish", NOW), cooking = () => pickerTargets(s, a, NOW).cooking;
     expect(verbTargets().cook).toBe("cooking");
     expect(verbTargets().fry).toBe("cooking");
-    expect(targets).toContainEqual({ label: "Cooking recipes and ingredients", fill: "recipes" });
-    expect(targets.some((t) => t.fill === fish.name.replace(/^a /, ""))).toBe(true);
+    expect(cooking()).toContainEqual({ label: "Cooking recipes and ingredients", fill: "recipes" });
+    expect(cooking().some((t) => t.fill === fish.name.replace(/^a /, ""))).toBe(true);
     for (const recipe of COOKING_RECIPES) {
-      expect(completionWords(s, a)).toContain(recipe.keywords[0]);
-      const target = targets.find((t) => t.fill === recipe.keywords[0])!;
-      expect(target.label).toContain(`${recipe.servings * (TEMPLATES[recipe.makes]!.portions?.total ?? 1)} servings`);
-      expect(run(`cook ${target.fill}`)).toContain("No ingredients used");
+      const name = recipe.keywords[0]!;
+      expect(completionWords(s, a)).toContain(name);
+      // Only what the pack has the makings of.
+      expect(cooking().some((t) => t.fill === name)).toBe(false);
+      const added = recipe.uses.map((id) => s.give(a, id, NOW));
+      expect(cooking().find((t) => t.fill === name)!.label).toContain(`${recipe.servings * (TEMPLATES[recipe.makes]!.portions?.total ?? 1)} servings`);
+      for (const e of added) if (s.get(e.id)) s.remove(e.id);
+      expect(run(`cook ${name}`)).toContain("No ingredients used");
     }
     expect(s.countOf(a.id, "fish")).toBe(1);
+  });
+
+  it("offers nothing to cook without a fire", () => {
+    const { s, a } = setup(false);
+    s.give(a, "fish", NOW);
+    expect(pickerTargets(s, a, NOW).cooking.map((t) => t.fill)).toEqual(["recipes"]);
   });
 
   it("rejects an unknown meal without consuming raw ingredients", () => {

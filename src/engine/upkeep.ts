@@ -121,6 +121,12 @@ function careTool(s: AreaState, me: Entity, kind: CareKind, weapon: Entity): { t
   return poor ? { tool: poor, q: 1 } : undefined;
 }
 
+/** Whether looking after it would do any good, and they have something to do it with. */
+export function needsCare(s: AreaState, me: Entity, item: Entity): boolean {
+  const kind = careKind(item);
+  return !!kind && (grimeOf(item) > 0 || keenOf(item) === 0 || Number(item.attrs?.worn ?? 0) > 0) && !!careTool(s, me, kind, item);
+}
+
 /**
  * 'sharpen knife', 'clean pistol', 'wax bow', 'maintain rifle': with no weapon named, whatever you
  * wield (or the first carried weapon that needs it). Not in the middle of a fight.
