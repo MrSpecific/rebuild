@@ -36,6 +36,8 @@ export function newId(prefix = "e"): EntityId {
 export const isBody = (e: Entity): boolean => e.id.startsWith("corpse") || (!!e.decay && e.keywords.includes("body"));
 
 export class AreaState {
+  territory?: import("./territory").Position;
+  presenceOps: string[] = [];
   readonly entities = new Map<EntityId, Entity>();
   readonly dirty = new Set<EntityId>();
   readonly removed = new Set<EntityId>();
@@ -115,6 +117,7 @@ export class AreaState {
   initialized = false;
 
   meta(): {
+    territory?: AreaState["territory"]; presenceOps?: string[];
     timber?: AreaState["timber"];
     wildlifeSigns?: WildlifeSign[];
     traces?: Record<string, Trace>;
@@ -126,6 +129,7 @@ export class AreaState {
     gmPending?: GmPending[]; efforts?: Record<string, Effort>; lastOccupiedAt?: number;
   } {
     return {
+      territory: this.territory, presenceOps: this.presenceOps,
       timber: this.timber,
       wildlifeSigns: this.wildlifeSigns,
       traces: this.traces,
@@ -140,6 +144,8 @@ export class AreaState {
 
   loadMeta(m: Partial<ReturnType<AreaState["meta"]>> | undefined): void {
     if (!m) return;
+    this.territory = m.territory;
+    this.presenceOps = (m.presenceOps ?? []).slice(-40);
     this.timber = m.timber ?? { felled: 0, cuts: 0 };
     this.wildlifeSigns = (m.wildlifeSigns ?? []).slice(-24);
     this.traces = m.traces ?? {};

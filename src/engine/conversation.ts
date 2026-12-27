@@ -1,4 +1,5 @@
 import { CEASEFIRE, answerBattle, battleHere, battleWords, callTruce, fighting } from "./battles";
+import { reportToTell, territoryAnswer } from "./territory-talk";
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { ensureBackstory } from "./dialog";
 import { backgroundFor } from "./npc-backgrounds";
@@ -233,6 +234,8 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   }
   const cool = opinionOf(npc, p, now) <= TALK_POOL.cool;
   const pool: Offer[] = [...dealing, ...moments];
+  const report = reportToTell(npc, p, now);
+  if (report) pool.push({ text: `What did you hear about ${report.name}?`, intent: "ask:field reports", weight: 122 });
   const add = (text: string, intent: Intent, weight: number) => { pool.push({ text, intent, weight }); };
   if (servicesOf(npc).length) add(core(npc, "services"), `cmd:services ${kw}`, 112);
   // What the player looks like they need.
@@ -387,6 +390,8 @@ function tell(s: AreaState, npc: Entity, p: Entity, key: string): boolean {
 }
 
 function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: number, raw = ""): Out {
+  if (intent === "news" && reportToTell(npc, p, now)) return territoryAnswer(s, p, npc, now);
+  if (intent === "ask:field reports" || /^(?:ask:)?(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/.test(intent)) return territoryAnswer(s, p, npc, now);
   if (ensureBackstory(npc)) s.touch(npc);
   if (fighting(npc) && intent !== "bye") {
     const r = answerBattle(s, p, npc, intent.startsWith("battle:") ? intent : CEASEFIRE.test(raw) ? "battle:stop" : "battle:why", now);

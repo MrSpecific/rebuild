@@ -15,10 +15,12 @@ import { FACTION_CHARACTERS, FACTION_QUESTS, FACTION_TEMPLATES, moreFromOldFrien
 import { FACTION_LINKS, FACTION_SCENERY } from "./rooms";
 import { HEARTLAND_PLOTS, NORTHWEST_PLOTS } from "./storylines";
 import { BACKING, STRENGTHS } from "./strength";
+import { registerPresence } from "./presence";
 
 export { FACTION_AREAS, FACTION_PLACES } from "./rooms";
 
 export function registerFactions(): void {
+  registerPresence();
   for (const [id, t] of Object.entries({ ...FACTION_TEMPLATES, ...NEIGHBOUR_TEMPLATES, ...DELEGATE_TEMPLATES, ...BATTLE_TEMPLATES })) TEMPLATES[id] ??= t;
   for (const [id, q] of Object.entries({ ...FACTION_QUESTS, ...NEIGHBOUR_QUESTS, ...DELEGATE_QUESTS })) QUESTS[id] ??= q;
   for (const [id, p] of Object.entries({ ...NORTHWEST_PLOTS, ...HEARTLAND_PLOTS, ...ARCS, ...CONTESTS, ...STRENGTHS })) PLOTS[id] ??= p;

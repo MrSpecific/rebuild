@@ -1,4 +1,5 @@
 import { advanceBleeding } from "./bleeding";
+import { FACTION_POSTS, TERRITORY } from "./territory";
 import { advanceHygiene, hygieneHealing } from "./hygiene";
 import { noticeUrination } from "./urination";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
@@ -217,6 +218,8 @@ export function advanceWildlife(state: AreaState, now: number): void {
   state.wildlifeAt = now;
   const { growthPerDay, migrationPerDay } = state.config.wildlife;
   spawns.forEach((s, i) => {
+    const post = FACTION_POSTS[state.area.id];
+    if (post?.templates.includes(s.template) && state.territory?.vacantUntil && state.territory.vacantUntil > now) return;
     if (!s.wildlife) return;
     const K = s.wildlife.capacity;
     let P = state.populations[i] ?? K;

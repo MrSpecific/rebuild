@@ -345,6 +345,12 @@ function settleBattle(s: AreaState, def: BattleDef, won: Key, now: number): Out 
   const out = new Out(), R = BATTLE, us = def[won], them = def[other(won)];
   for (const e of everyone(s)) lie(s, e, fighting(e)!.side === won ? "won" : "lost", now);
   const winners = everyone(s).filter((e) => fighting(e)!.side === won && up(e, now)), speaker = winners[0]!;
+  // Victory leaves an actual holding force; it can subsequently be driven out or relieved.
+  for (const e of winners) {
+    (e.attrs ??= {}).presenceUnit = { operation: `battle:${def.id}:${now}`, faction: us.faction, role: "garrison", route: [], nextAt: now + 6 * HOUR, until: now + 6 * HOUR, home: s.area.id };
+    fighting(e)!.until = now + 6 * HOUR;
+    s.touch(e);
+  }
   out.room(mk("warn", us.won));
   for (const p of s.onlinePlayers()) {
     if (p.loc.area !== s.area.id || !isAlive(p)) continue;

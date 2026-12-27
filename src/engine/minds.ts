@@ -291,6 +291,7 @@ function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, ma
 
 /** One thought: maybe update the goal, then take one step toward it. */
 export function think(state: AreaState, npc: Entity, now: number, realNow: number): Out {
+  if (npc.attrs?.presenceUnit) return new Out();
   const out = new Out();
   const cfg = state.config.minds;
   if (!cfg.enabled || !npc.npc || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) return out;

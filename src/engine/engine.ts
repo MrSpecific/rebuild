@@ -33,6 +33,9 @@ import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
 import { bystanders, settleDown } from "./bystanders";
 import { battleNews, runBattle, stumble } from "./battles";
+import { observeTerritory } from "./territory";
+import { establishPost, presenceTurns } from "./territory-groups";
+import { exchangeReports } from "./territory-talk";
 import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
@@ -77,6 +80,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
   out.merge(battleNews(state, out.events, state.now));
+  observeTerritory(state, state.now, out);
   for (const event of out.events) if (event.type === "death" && event.target) {
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
@@ -118,10 +122,11 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
 
 /** First load of an area: place its fixtures and initial spawns. Safe to call every load. */
 export function initArea(state: AreaState, now: number): void {
-  if (state.initialized) return;
+  if (state.initialized) { establishPost(state, now); return; }
   for (const t of state.area.fixtures ?? []) state.spawn(t, { area: state.area.id }, now);
   state.initialized = true;
   advance(state, now);
+  establishPost(state, now);
 }
 
 export function newPlayer(state: AreaState, name: string, now: number, account = plainName(name)): Entity {
@@ -280,6 +285,9 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
 
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   const out = catchUp(state, now);
+  out.merge(presenceTurns(state, now, realNow));
+  observeTerritory(state, now, out);
+  out.merge(exchangeReports(state, now, realNow));
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   out.merge(onTheWay(state, now, realNow));
   if (!state.onlinePlayers().length) return postprocess(state, out);

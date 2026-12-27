@@ -720,6 +720,8 @@ export interface PlayerProps {
   journal?: import("./journal").Note[];
   /** Where they stand with each faction (see factions.ts). */
   standing?: import("./factions").Standings;
+  /** Enlisted faction; access to reports/orders is checked against current standing. */
+  serviceFaction?: string;
   /** Real ms of the last fast travel (cooldown is real time so it can't be skipped by idling offline). */
   lastTravelAt?: number;
 }
@@ -838,6 +840,9 @@ export interface Transfer {
  * that world-scale plots listen to.
  */
 export type HostRequest =
+  | { type: "presence"; position: import("./territory").Position }
+  | { type: "faction-intel"; faction: string; report: import("./territory").IntelReport }
+  | { type: "strategy"; player: EntityId; faction: string; target: string; mode: "scout" | "patrol" | "reinforce" | "raid" }
   | { type: "rename"; player: EntityId; name: string }
   | { type: "shout"; from: string; text: string; areas: AreaId[] }
   | { type: "radio"; transmission: RadioTransmission }

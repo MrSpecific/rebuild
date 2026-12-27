@@ -64,6 +64,8 @@ import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { hygieneAction } from "./hygiene-actions";
+import { observeTerritory } from "./territory";
+import { territoryCommand } from "./territory-orders";
 import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
@@ -4914,6 +4916,13 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (blocked) return say(blocked, me);
   }
   if (/^(factions?|standing)$/.test(verb) && !args) return reputation(s, me, "", ctx, "reputation");
+  if (verb === "scout") {
+    if (inFight(s, me, ctx.now)) return say("Get clear of the fight before taking a careful field report.", me);
+    if (!lightHere(s, ctx.now)) return say("You need enough light to scout this position.", me);
+    const out = new Out(); observeTerritory(s, ctx.now, out, me);
+    return out.messages.length ? out : out.to(me.id, "You check the approaches. No armed faction group is visible here.");
+  }
+  if (verb === "intel" || verb === "strategy" || verb === "faction" && /^(enlist|join|rank|resign)\b/i.test(args)) return territoryCommand(s, me, verb, args, ctx.now);
   if (verb === "help" || verb === "?" || verb === "commands") return helpCmd(me, args);
   if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
