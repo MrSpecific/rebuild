@@ -90,6 +90,13 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
 export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination" | "progress"> = {}): { fresh: boolean } {
   const was = ownTrip(s, me);
   const same = was && was.until > realNow && JSON.stringify(was.goal) === JSON.stringify(goal);
+  if (!same && details.progress) {
+    const hours = ms * s.config.time.scale / 3_600_000;
+    for (const cost of Object.values(details.progress.people)) {
+      cost.hunger = Math.max(cost.hunger, s.config.needs.hungerPerHour * hours);
+      cost.thirst = Math.max(cost.thirst, s.config.needs.thirstPerHour * hours);
+    }
+  }
   (me.attrs ??= {}).trip = same ? { ...was } : { goal, area: s.area.id, until: realNow + ms, total: ms, ...details } satisfies Trip;
   s.touch(me);
   return { fresh: !same };

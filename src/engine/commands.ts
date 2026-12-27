@@ -3965,6 +3965,7 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
 const craft: Handler = (s, me, args, { now }, verb) => {
   if (onRoad(s, me)) {
     if (!isLongTrip(tripOf(s, me))) return say("Wait until you arrive to craft on a short trip. You're still on your way.", me);
+    if (!args.trim() || /^(recipes|list|help)$/i.test(args.trim())) return say(recipeBook(r => missingFor(s, me, r, true), false, lightCraft), me);
     const recipe = findRecipe(args.trim().toLowerCase());
     if (!recipe || !lightCraft(recipe)) return say("Only small handcrafts work during a long journey: no structures, workstations or fire. Your journey continues; 'stop' for larger work.", me);
   }
