@@ -34,6 +34,7 @@ import { weaponChoices, type WeaponChoice } from "./switching";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { comparer, markOf, type Mark } from "./compare";
 import { TEMPLATES } from "./content";
+import { canTrade } from "./trade-access";
 import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
 
 export interface InvItem {
@@ -228,7 +229,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     dark: dayCycle(now).dark,
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
-    shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now))
+    shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && canTrade(s, e, me, now) && canSee(s, me, e, now))
       .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
     statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: sneaking(me) ? "You move quietly wherever you go, more slowly and with more effort. Each observer may or may not notice. Attacking, rushing, talking or anything else that draws attention ends it." : "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),

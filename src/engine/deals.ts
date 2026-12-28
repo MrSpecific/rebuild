@@ -221,8 +221,9 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   // Too late for the promise, but not too late to turn up with it.
   const rel = npc.npc?.mind?.relationships?.[p.id];
   const broken = rel?.memories.find((m) => {
-    const about = m.kind === "deal" ? /broke their word(?: about (\w+))?$/.exec(m.text) : null;
-    return !!about && (about[1] ? wouldDo(about[1]) : COMMON_NEEDS).includes(template);
+    const about = m.kind === "deal" ? /broke their word(?: about (.+))?$/.exec(m.text) : null;
+    const promised = about?.[1] && (TEMPLATES[about[1]] ? about[1] : Object.entries(TEMPLATES).find(([, t]) => t.name === about[1])?.[0]);
+    return !!about && (about[1] ? promised ? wouldDo(promised) : [] : COMMON_NEEDS).includes(template);
   });
   if (!rel || !broken) return out;
   rel.memories = rel.memories.filter((m) => m !== broken);

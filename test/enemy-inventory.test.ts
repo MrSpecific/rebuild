@@ -42,7 +42,8 @@ describe("enemy carried supplies", () => {
           if (possible.has(item.template!) && !fixed.has(item.template)) seen.add(item.template!);
         }
         const fixedCount = (t.inventory?.length ?? 0) + Number(!!t.wield) + Number(!!t.wear) + (t.sidearm ? 2 : 0);
-        expect(carried.length, id).toBeLessThanOrEqual(fixedCount + t.randomInventory!.length);
+        // Personal pockets add at most one currency stack and two small spare items.
+        expect(carried.length, id).toBeLessThanOrEqual(fixedCount + t.randomInventory!.length + 3);
         expect(npc).not.toHaveProperty("randomInventory");
       }
       expect(seen.size, id).toBeGreaterThanOrEqual(4);
@@ -68,11 +69,17 @@ describe("enemy carried supplies", () => {
     }
     kill(destination, transferred, NOW, me);
     expect(contents()).toEqual(original);
+    const stackTotals = new Map<string, number>();
+    for (const item of original) if (item.qty !== undefined && item.template) {
+      stackTotals.set(item.template, (stackTotals.get(item.template) ?? destination.countOf(me.id, item.template)) + item.qty);
+    }
     handle(destination, me.id, "collect all", { now: NOW, realNow: NOW });
     expect(destination.contents(corpse.id)).toHaveLength(0);
-    for (const item of original) expect(destination.get(item.id)?.loc.in).toBe(me.id);
+    for (const item of original) if (item.qty === undefined) expect(destination.get(item.id)?.loc.in).toBe(me.id);
+    for (const [template, total] of stackTotals) expect(destination.countOf(me.id, template)).toBe(total);
     handle(destination, me.id, "loot corpse", { now: NOW, realNow: NOW });
     expect(destination.contents(corpse.id)).toHaveLength(0);
+    for (const [template, total] of stackTotals) expect(destination.countOf(me.id, template)).toBe(total);
   });
 
   it("places the new enemies in unsafe homes and excludes them from safe encounters", () => {

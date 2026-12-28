@@ -91,12 +91,12 @@ describe("bringing someone what you promised", () => {
     expect(a.run("quests", late)).toContain("overdue");
     expect(a.run("give firewood to emil", late)).toContain("you came through");
 
-    for (const old of [false, true]) {
+    for (const old of ["current", "no-item", "template-id"]) {
       const b = promised();
       tick(b.s, late);
       expect(b.open()).toBe(0);
       const rel = relationship(b.emil, b.me)!;
-      if (old) for (const m of rel.memories) m.text = m.text.replace(/ about \w+$/, "");
+      if (old !== "current") for (const m of rel.memories) m.text = m.text.replace(/ about .+$/, old === "template-id" ? " about firewood" : "");
       const before = rel.opinion;
       b.s.give(b.me, "firewood", late, 2);
       expect(b.run("give firewood to emil", late)).toContain("given up on you");

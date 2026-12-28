@@ -3519,7 +3519,7 @@ const diary: Handler = (s, me) => say(journalText(s, me), me);
 
 /** Whoever here would trade with them. `settle` false: only asking, so their wares are left as they are. */
 export function traderHere(s: AreaState, me: Entity, settle = true): Entity | undefined {
-  const t = visible(s, me).find((e) => e.npc?.role === "trader" && !refusingGifts(e, me, s.now) && heldAgainst(e, me, s.now) === undefined && isAwake(e) && isAlive(e) && Array.isArray(e.attrs?.sells) && !shuns(e, me, s.now) && !hiding(e));
+  const t = visible(s, me).find((e) => isShopkeeper(e) && canTrade(s, e, me, s.now));
   if (t && settle) settleWares(s, t);
   return t;
 }

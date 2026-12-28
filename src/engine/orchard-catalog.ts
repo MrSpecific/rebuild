@@ -56,7 +56,7 @@ export const ORCHARD_GEAR: Record<string, Template> = {
 };
 const brew = (key: string, alcohol: number, portions: number): Template => ({
   kind: "item", name: `a bottle of ${key}`, keywords: [key],
-  desc: `${alcohol === 2 ? "A fragrant orchard spirit" : "A tart orchard brew"}. Each serving adds ${alcohol} intoxication ${alcohol === 1 ? "stack" : "stacks"}${alcohol === 2 ? "" : ""}.`,
+  desc: `${alcohol === 2 ? "A fragrant orchard spirit" : "A tart orchard brew"}. Each serving adds ${alcohol} intoxication ${alcohol === 1 ? "stack" : "stacks"}.`,
   item: { weight: 0.8, value: alcohol === 2 ? 14 : 10 },
   food: { drink: true, nutrition: 3, water: alcohol === 2 ? -8 : 8, alcohol },
   portions: { remaining: portions, total: portions, emptyWeight: 0.2, keepEmpty: true },

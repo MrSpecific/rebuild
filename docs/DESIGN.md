@@ -501,6 +501,19 @@ currency.
 
 ### Hunting, butchering, cooking and fishing
 
+Drinks use per-serving game hydration values, upgraded once for older saved contents while preserving
+quality and remaining servings. Filtered bottled water restores 65 thirst, canned beer 30, wine 25,
+and undiluted spirits 10; most nonalcoholic drinks gain 15 over their original values. Intoxication,
+caffeine, healing and food effects are unchanged, and thirst cannot fall below zero. The drink response
+reports the actual reduction. The hydration version travels with liquid poured into a reusable bottle.
+Repeat-action labels capture a bottle's description before it is consumed, retaining its exact ID only
+in the executable command. Invalid old water-item names are repaired without replacing custom names.
+
+Beer includes brown ale, red ale and dark lager. Starter traders carry six familiar beer styles;
+other general traders carry the full selection. Food stalls and existing alcohol sellers add four
+stable, varied choices once. These catalog additions preserve sold-out counts. Beer can also appear
+among drink-location searches, alongside its existing availability at alcohol locations.
+
 Shared [procedural local opportunities](PROCEDURAL-OPPORTUNITIES.md) turn observed weather and
 terrain into finite windfall, water and salvage interactions. They use ordinary scenery actions,
 persist across visits, and expose their current shared state through descriptions and NPC conversation.
@@ -1178,8 +1191,15 @@ requires both an earlier conversation choice and rapport, then supports map disc
   the weather come round again after six game hours. A written reply is only ticked once nothing unread
   is left behind it. Manners, leave-taking, business and anything that does something ("Thanks.", "I'll do
   it.", "Let's trade.") are never ticked: see `repeatable()` and `canUseUp()`.
-- Anyone who would trade with this player (`willTrade()`) says so in conversation, written characters
-  included. Business sits on top of the usual number of questions.
+- Anyone willing to trade who has something available (`canTrade()`) says so in conversation, written
+  characters included. Business sits on top of the usual number of questions. Availability uses actual
+  spare belongings or spendable accepted currency, after reserving essentials and keepsakes. Empty,
+  broke NPCs have no trade offer or autocomplete entry. Cash-only buyers and goods-only barterers remain
+  available; existing carts recheck possessions and interest at checkout.
+- Ordinary human NPCs have an 80% chance of a small cash pocket and a 55% chance of one or two extra
+  supplies, varied by role. `npc-pockets.ts` applies this once at spawn, or once when an old living NPC
+  loads. The version marker survives transfers; trading, looting, conversation and elapsed time never
+  regenerate these belongings. Shopkeepers retain their separate stock and purse rules.
 - Written characters also get up to two questions about now at their first node (`DialogState.extras`),
   and their options can use `when: { now: "night !fog" }` and `when: { feels: "friendly" | "cool" }`.
 - Leaving (src/engine/leaving.ts): somebody who means to wander off, head home or go and look at something

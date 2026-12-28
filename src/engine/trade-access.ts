@@ -8,6 +8,7 @@ import { accepted } from "./currencies";
 import { personalStock, personalFunds } from "./personal-supplies";
 import { purseOf } from "./trader-tastes";
 import { stockOf } from "./economy";
+import { HOUR } from "./config";
 import type { Entity } from "./types";
 
 export const isShopkeeper = (npc: Entity): boolean => npc.npc?.role === "trader" && Array.isArray(npc.attrs?.sells);
@@ -15,7 +16,11 @@ export const isShopkeeper = (npc: Entity): boolean => npc.npc?.role === "trader"
 /** Conversation, autocomplete and command entry share the same read-only availability check. */
 export function canTrade(s: AreaState, npc: Entity, player: Entity, now: number): boolean {
   if (!willTrade(npc, player, now)) return false;
-  if (isShopkeeper(npc)) return purseOf(s, npc, now) > 0 || (npc.attrs!.sells as string[]).some(id => stockOf(s, npc, id) >= 1);
+  if (isShopkeeper(npc)) {
+    const hours = Math.max(0, now - Number(npc.attrs!.stockAt ?? now)) / HOUR;
+    return purseOf(s, npc, now) > 0 || (npc.attrs!.sells as string[]).some(id =>
+      stockOf(s, npc, id) >= 1 || Math.min(s.config.trade.stockTarget, stockOf(s, npc, id) + hours * s.config.trade.restockPerHour) >= 1);
+  }
   return personalStock(s, npc, player, now).length > 0 || accepted(s, npc).some(([id]) => personalFunds(s, npc, player, id, now) > 0);
 }
 

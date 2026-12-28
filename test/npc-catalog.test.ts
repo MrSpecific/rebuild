@@ -50,6 +50,7 @@ describe("authored NPC expansion", () => {
     const s = room(NPC_HOMES[id]!.area);
     const trader = s.here().find(e => e.template === id)!;
     const me = newPlayer(s, "Ash", NOW); login(s, me.id, NOW); s.give(me, "dollars", NOW, 1000);
+    restock(s, trader, NOW); // Settle one-time catalog additions before comparing ordinary restocks.
     const wares = [...trader.attrs!.sells as string[]], ware = wares[0]!;
     const before = s.countOf(me.id, ware), stock = stockOf(s, trader, ware);
     const result = handle(s, me.id, `buy ${TEMPLATES[ware]!.name} with cash`, { now: NOW, realNow: NOW });

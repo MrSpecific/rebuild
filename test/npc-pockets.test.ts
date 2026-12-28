@@ -6,6 +6,7 @@ import { ensurePersonalSupplies } from "../src/engine/npc-pockets";
 import { personalStock } from "../src/engine/personal-trade";
 import { tradeOffer } from "../src/engine/talk";
 import { pickerTargets } from "../src/engine/suggest";
+import { panelView } from "../src/engine/ui";
 import { AreaState } from "../src/engine/state";
 import { mulberry32 } from "../src/engine/rng";
 import "../src/world/world";
@@ -40,8 +41,11 @@ describe("personal trade resources", () => {
   it("also hides exhausted shopkeepers until stock or spending money is available", () => {
     const { s, p } = setup();
     const shop = s.spawn("scavenger", { area: s.area.id }, NOW);
-    shop.attrs = { ...shop.attrs, sells: ["lager"], stock: { lager: 0 }, purse: { left: 0, at: NOW } };
+    shop.attrs = { ...shop.attrs, sells: ["lager"], stock: { lager: 0 }, stockAt: NOW, purseUsual: 0, purse: { left: 0, at: NOW } };
     expect(canTrade(s, shop, p, NOW)).toBe(false);
+    expect(panelView(s, p, NOW).shop).toBeUndefined();
+    expect(canTrade(s, shop, p, NOW + 24 * HOUR)).toBe(true);
+    expect(shop.attrs.stock).toEqual({ lager: 0 }); // A read projects recovery without mutating stock.
     shop.attrs.stock = { lager: 1 }; expect(canTrade(s, shop, p, NOW)).toBe(true);
   });
 
@@ -56,7 +60,7 @@ describe("personal trade resources", () => {
       for (const i of s.held(npc.id)) if (i.template) kinds.add(i.template);
     }
     expect(money).toBeGreaterThan(140); expect(money).toBeLessThan(190);
-    expect(spares).toBeGreaterThan(50); expect(kinds).toEqual(expect.objectContaining({}));
+    expect(spares).toBeGreaterThan(50); expect(kinds.size).toBeGreaterThan(4);
     expect(kinds.has("pale_ale") || kinds.has("wheat_beer")).toBe(true);
   });
 

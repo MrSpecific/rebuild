@@ -118,6 +118,7 @@ describe("who and what is offered", () => {
     const y = busyYard(), traders = () => fills(kinds(y).traders);
     // Personal trading is a stable individual preference; exercise both outcomes explicitly.
     (y.survivor.attrs ??= {}).personalTrade = true;
+    y.s.give(y.survivor, "dollars", NOW, 5); // Willingness also requires real goods or spending money.
     expect(traders()).toHaveLength(3);
     y.survivor.attrs.personalTrade = false;
     // Raiders and animals are still unavailable; the shopkeeper and the other player remain.
