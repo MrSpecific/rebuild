@@ -1,11 +1,12 @@
 import type { Entity } from "./types";
 
 /** Catalog weights use original units. Apply each balance revision once, including on saves. */
-export const ITEM_WEIGHT_VERSION = 2;
-type Weighted = Pick<Entity, "kind" | "item" | "fixed" | "food" | "medicine" | "attrs" | "portions" | "weapon">;
+export const ITEM_WEIGHT_VERSION = 3;
+type Weighted = Pick<Entity, "kind" | "template" | "item" | "fixed" | "food" | "medicine" | "attrs" | "portions" | "weapon">;
+const LIQUID_SUPPLIES = new Set(["lamp_oil", "lighter_fluid", "fuel_can", "oil_can"]);
 
 /** Also used on saved items, including partly used packages. Never compounds on reload. */
-export function rebalanceItemWeight(e: Weighted): boolean {
+export function rebalanceItemWeight(e: Weighted, template = e.template): boolean {
   if (e.kind !== "item" || !e.item || (e.item.weightVersion ?? 0) >= ITEM_WEIGHT_VERSION) return false;
   const version = e.item.weightVersion ?? 0;
   const tags = (e.attrs?.tags as string[] | undefined) ?? [];
@@ -31,11 +32,19 @@ export function rebalanceItemWeight(e: Weighted): boolean {
     if (ammo) scale(0.25);
     else if (supplies) scale(0.5);
   }
+  if (version < 3 && !fixed) {
+    const drink = e.food && (e.food.drink || e.food.alcohol || e.food.nutrition === 0 && e.food.water > 0);
+    if (drink || LIQUID_SUPPLIES.has(template ?? "")) {
+      // Reduce the remaining contents, never the empty vessel. This also works for partial saves.
+      const contents = Math.max(0, weight - (emptyWeight ?? 0));
+      weight = Math.round((weight - contents * 0.25) * 10_000) / 10_000;
+    }
+  }
   e.item = { ...e.item, weight, weightVersion: ITEM_WEIGHT_VERSION };
   if (e.portions && emptyWeight !== undefined) e.portions = { ...e.portions, emptyWeight };
   return true;
 }
 
 export function rebalanceCatalogWeights(catalog: Record<string, Weighted>): void {
-  for (const item of Object.values(catalog)) rebalanceItemWeight(item);
+  for (const [id, item] of Object.entries(catalog)) rebalanceItemWeight(item, id);
 }

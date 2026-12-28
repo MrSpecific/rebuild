@@ -4,6 +4,8 @@ import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { AMMO_IDS } from "../src/engine/firearms";
 import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "../src/engine/item-weights";
+import { setCanteen } from "../src/engine/gear-uses";
+import { consumePortions } from "../src/engine/portions";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 import "../src/world/world";
@@ -64,7 +66,7 @@ describe("stockpile weight revision", () => {
     }
   });
 
-  it("preserves existing equipment, food, water, medicine and bulk-material weights", () => {
+  it("preserves equipment, solid food, medicine and bulk-material weights", () => {
     for (const [id, weight] of [["backpack", 0.8], ["pipe", 2.4], ["canned_food", 0.5], ["bandage", 0.05], ["metal_plate", 0.48]] as const) {
       const item = structuredClone(TEMPLATES[id]!);
       item.item = { ...item.item!, weight, weightVersion: 1 };
@@ -78,9 +80,62 @@ describe("stockpile weight revision", () => {
     water.item = { ...water.item!, weight: 1.04, weightVersion: 1 };
     water.portions = { ...water.portions!, remaining: 2, emptyWeight: 0.24 };
     rebalanceItemWeight(water);
-    expect(water.item.weight).toBe(1.04);
+    expect(water.item.weight).toBe(0.84);
     expect(water.portions.remaining).toBe(2);
     expect(water.portions.emptyWeight).toBe(0.24);
+  });
+
+  it.each([["water_bottle", 0.8, 0.6], ["murky_water", 0.8, 0.6], ["canteen", 1.44, 1.14],
+    ["fuel_can", 3.2, 2.4], ["oil_can", 0.4, 0.3], ["lighter_fluid", 0.12, 0.09]])("reduces %s contents by a quarter for new and saved items", (id, previous, current) => {
+    const { s, me } = setup();
+    expect(TEMPLATES[id]!.item!.weight).toBe(current);
+    const item = s.give(me, id as string, NOW);
+    const food = structuredClone(item.food), value = item.item!.value, empty = item.portions?.emptyWeight;
+    item.item = { ...item.item!, weight: previous as number, weightVersion: 2 };
+    s.add(item);
+    expect(item.item.weight).toBe(current);
+    expect(item.portions?.emptyWeight).toBe(empty);
+    expect(item.item.value).toBe(value); expect(item.food).toEqual(food);
+    const saved = JSON.stringify(item); s.add(item);
+    expect(JSON.stringify(item)).toBe(saved);
+  });
+
+  it("uses the reduced liquid mass through drinking, emptying and refilling a canteen", () => {
+    const { s, me } = setup();
+    const canteen = s.give(me, "canteen", NOW);
+    expect(canteen.item!.weight).toBe(1.14);
+    consumePortions(s, canteen);
+    expect(canteen.item!.weight).toBeCloseTo(0.84);
+    consumePortions(s, canteen, 2);
+    expect(canteen.item!.weight).toBe(0.24);
+    setCanteen(s, canteen, 3, false);
+    expect(canteen.item!.weight).toBe(1.14);
+    expect(s.carried(me.id)).toBeCloseTo(1.14);
+  });
+
+  it("keeps old refilled bottles consistent with new ones across save transfers", () => {
+    const { s, me, run } = setup();
+    s.area.scenery = [{ name: "a cistern", keywords: ["cistern"], desc: "Clean water." }];
+    const old = s.give(me, "empty_plastic_bottle", NOW), fresh = s.give(me, "empty_plastic_bottle", NOW);
+    run(`fill #${old.id}`); run(`fill #${fresh.id}`);
+    old.item = { ...old.item!, weight: 0.82, weightVersion: 2 };
+    const dest = new AreaState(s.area, s.config);
+    dest.receive(JSON.parse(JSON.stringify(s.extract(me.id))));
+    expect(dest.get(old.id)!.item!.weight).toBe(0.62);
+    expect(dest.get(fresh.id)!.item!.weight).toBe(0.62);
+    consumePortions(dest, dest.get(old.id)!);
+    expect(dest.get(old.id)!.item!.weight).toBe(0.02);
+  });
+
+  it.each(["lager", "red_wine", "bourbon", "brewed_coffee", "lamp_oil"])("reduces %s without shrinking its empty container or repeatedly scaling saves", id => {
+    const { s, me } = setup();
+    const item = s.give(me, id, NOW);
+    item.item = { ...item.item!, weight: 1, weightVersion: 2 };
+    const empty = item.portions?.emptyWeight ?? 0;
+    s.add(item);
+    expect(item.item.weight).toBeCloseTo(empty + (1 - empty) * 0.75, 4);
+    if (item.portions) expect(item.portions.emptyWeight).toBe(empty);
+    expect(rebalanceItemWeight(item)).toBe(false);
   });
 
   it("does not rescale fixed scenery, explicit current overrides, or future revisions", () => {
