@@ -66,12 +66,19 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const variant = PERSONAL_VOICES[topic.id];
   const say = (terse: string, conversational: string, measured: string) => style === "terse" ? terse : style === "conversational" ? conversational : measured;
   const opening = topic.continues || style === "measured" ? personalOpening(topic, personal.threads) : variant?.[style] ?? topic.opening;
+  const recall = Object.entries(thread.responses ?? {}).reverse().map(([pathId, responseId]) =>
+    followupsFor(topic).find(path => path.id === pathId)?.responses.find((response, i) => (response.id ?? String(i)) === responseId)?.recall?.[style]
+  ).find(Boolean);
   let line = thread.lastReply ?? opening;
-  if (!expected && thread.node === "shared") line = fresh(s, p, npc, remainingFollowups(topic, thread).length
-    ? style === "terse" ? ["What else did you want to know?", "Go on. What were you wondering?"]
-      : style === "conversational" ? ["Was there something else you wanted to ask about it?", "Sure, we can talk about that a bit more. What were you wondering?"]
-      : ["What else would you like to know?", "Was there another part you wanted to ask about?"]
-    : ["I think that's all I have to say about it for now.", "Nothing more comes to mind just now."]);
+  if (!expected && thread.node === "shared") {
+    const more = remainingFollowups(topic, thread).length > 0;
+    const bridge = more ? recall ?? topic.resume : undefined;
+    line = bridge ?? fresh(s, p, npc, more
+      ? style === "terse" ? ["What else did you want to know?", "Go on. What were you wondering?"]
+        : style === "conversational" ? ["Was there something else you wanted to ask about it?", "Sure, we can talk about that a bit more. What were you wondering?"]
+        : ["What else would you like to know?", "Was there another part you wanted to ask about?"]
+      : ["I think that's all I have to say about it for now.", "Nothing more comes to mind just now."]);
+  }
   else if (!expected && ["done", "repaired"].includes(thread.node)) line = fresh(s, p, npc, ["I'd rather leave that where we left it.", "Let's leave that subject alone for now."]);
   type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string; explore?: string; response?: { path: string; id: string } };
   const followups = (): Edge[] => remainingFollowups(topic, thread).map(path => ({

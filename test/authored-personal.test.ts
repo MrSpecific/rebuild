@@ -165,3 +165,80 @@ describe("new camp neighbors", () => {
     }
   });
 });
+
+describe("returning to a conversation", () => {
+  const callbacks = [
+    ["who_dizzy", "dizzy_advice", "advice"],
+    ["who_kofi_asante", "kofi_labels", "help"],
+    ["who_marguerite_sloane", "marguerite_rowing", "nervous"],
+    ["who_wilhelmina_oakes", "wilhelmina_seats", "seat"],
+  ] as const;
+
+  it.each(callbacks)("lets %s recall either actual answer when the player types the offered About option", (template, id, pathId) => {
+    const topic = AUTHORED_PERSONAL_TOPICS[template]!.find(t => t.id === id)!;
+    const path = topic.followups!.find(f => f.id === pathId)!;
+    for (const response of path.responses) {
+      const g = setup(template);
+      g.run(`talk #${g.npc.id}`); g.run(topic.question);
+      g.pick(":listen"); g.pick(`:explore_${pathId}`); g.pick(":follow"); g.pick(`:respond_${response.id}`);
+      const earned = g.rel.personalTalk!.earned, opinion = g.rel.opinion;
+      g.run("bye"); g.run(`talk #${g.npc.id}`);
+      const offered = g.state().extras!.find(c => c.intent === `personal:${id}`)!;
+      expect(offered.text).toBe(`About ${topic.subject}...`);
+      const resumed = g.run(offered.text);
+      expect(resumed).toContain(response.recall!.measured);
+      expect(resumed).not.toContain(topic.opening);
+      for (const other of path.responses.filter(other => other.id !== response.id)) expect(resumed).not.toContain(other.recall!.measured);
+      expect(g.state().choices!.some(c => c.intent.includes(`explore_${pathId}`))).toBe(false);
+      expect(g.state().choices!.some(c => c.intent.includes(":explore_"))).toBe(true);
+      expect(g.rel.personalTalk!.earned).toBe(earned); expect(g.rel.opinion).toBe(opinion);
+    }
+  });
+
+  it("keeps the remembered answer through a transfer and separate from another listener", () => {
+    const g = setup("who_wilhelmina_oakes");
+    const topic = AUTHORED_PERSONAL_TOPICS.who_wilhelmina_oakes!.find(t => t.id === "wilhelmina_seats")!;
+    const path = topic.followups!.find(p => p.id === "seat")!;
+    g.branch("personal:wilhelmina_seats"); g.pick(":listen"); g.pick(":explore_seat"); g.pick(":follow"); g.pick(":respond_window");
+    const restored = new AreaState({ ...g.s.area, id: "next_station" }, g.s.config, scripted([20]));
+    restored.now = NOW;
+    const [npc, p] = JSON.parse(JSON.stringify([g.npc, g.p])) as [Entity, Entity];
+    for (const e of [npc, p]) { e.loc.area = restored.area.id; restored.add(e); }
+    delete p.attrs!.dialog;
+    const resume = (listener: Entity) => plain(personalConversation(restored, listener, npc, "personal:wilhelmina_seats", NOW).messages.map(m => m.text).join("\n"));
+    expect(resume(p)).toContain(path.responses.find(r => r.id === "window")!.recall!.measured);
+    const stranger = newPlayer(restored, "Bo", NOW); login(restored, stranger.id, NOW);
+    expect(resume(stranger)).toContain(topic.opening);
+    expect(resume(stranger)).not.toContain("You'd choose a window, you said");
+    expect(relationship(npc, stranger)?.personalTalk?.threads.wilhelmina_seats?.responses).toBeUndefined();
+  });
+
+  it("uses a character's own bridge before a choice exists and keeps exhausted topics finished", () => {
+    const g = setup("who_kofi_asante"), topic = AUTHORED_PERSONAL_TOPICS.who_kofi_asante![0]!;
+    g.branch(`personal:${topic.id}`); g.pick(":listen"); g.pick(":thanks");
+    expect(g.branch(`personal:${topic.id}`)).toContain(topic.resume);
+    expect(g.rel.personalTalk!.threads[topic.id]!.responses).toBeUndefined();
+    for (const path of topic.followups!) {
+      g.pick(`:explore_${path.id}`); g.pick(":follow"); g.pick(`:respond_${path.responses[0]!.id}`);
+    }
+    expect(personalOptions(g.s, g.p, g.npc, NOW).some(c => c.intent === `personal:${topic.id}`)).toBe(false);
+    expect(g.branch(`personal:${topic.id}`)).not.toContain(topic.resume);
+    expect(g.state().choices!.some(c => c.intent.includes(":explore_"))).toBe(false);
+  });
+
+  it.each([
+    ["who_dizzy", "dizzy_advice", "advice", "quiet", "dizzy_riverwalk", "pdx_esplanade"],
+    ["who_wilhelmina_oakes", "wilhelmina_seats", "seat", "window", "wilhelmina_garden", "pdx_lan_su"],
+  ])("grounds %s's private retreat in the earlier answer and a real map destination", (template, id, path, response, next, place) => {
+    const g = setup(template!);
+    const topic = AUTHORED_PERSONAL_TOPICS[template!]!.find(t => t.id === next)!;
+    expect(g.branch(`personal:${next}`)).toContain("another time");
+    expect(JSON.stringify(gmContext(g.s, g.p, "hello", [], NOW))).not.toContain(topic.subject);
+    g.branch(`personal:${id}`); g.pick(":listen"); g.pick(":thanks");
+    g.pick(`:explore_${path}`); g.pick(":follow"); g.pick(`:respond_${response}`);
+    expect(g.rel.personalTalk!.earned).toBe(6);
+    expect(g.branch(`personal:${next}`)).toContain(topic.continues!.openings[response!]);
+    expect(getArea(place!)).toBeDefined();
+    expect(g.state().choices).toContainEqual({ text: `Show me the way to ${getArea(place!)!.name}.`, intent: `cmd:route ${getArea(place!)!.name}` });
+  });
+});

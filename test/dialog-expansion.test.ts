@@ -9,7 +9,7 @@ import { heardOf, placeAt, setGazetteer } from "../src/engine/hearsay";
 import { plain } from "../src/engine/markup";
 import { validatePersonalTopics } from "../src/engine/personal-catalog";
 import { personalConversation, personalOptions } from "../src/engine/personal-dialog";
-import { AUTHORED_PERSONAL_TOPICS, type PersonalTopic } from "../src/engine/npc-personalities";
+import { AUTHORED_PERSONAL_TOPICS, personalOpening, type PersonalTopic } from "../src/engine/npc-personalities";
 import { relationship, remember } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
@@ -49,11 +49,15 @@ describe("remembering an actual answer", () => {
       const g = game(template);
       expect(personalOptions(g.s, g.p, g.npc, NOW).some(x => x.intent === `personal:${topic.id}`)).toBe(false);
       expect(text(g.branch(`personal:${topic.id}`))).toContain("another time");
-      g.branch(`personal:${parent.id}`); g.pick("listen"); g.pick(`explore_${path.id}`); g.pick("follow");
+      g.branch(`personal:${parent.id}`); g.pick("listen"); g.pick("thanks"); g.pick(`explore_${path.id}`); g.pick("follow");
       expect(text(g.branch(`personal:${topic.id}`))).toContain("another time");
       // Restore the source after the refused attempt and answer the actual offered choice.
       g.branch(`personal:${parent.id}`); g.pick(`respond_${response.id}`);
       expect(g.rel.personalTalk!.threads[parent.id]!.responses![path.id]).toBe(response.id);
+      // Finish any other branches before the next story replaces this topic's questions.
+      for (const remaining of parent.followups!.filter(p => p.id !== path.id)) {
+        g.pick(`explore_${remaining.id}`); g.pick("follow"); g.pick(`respond_${remaining.responses[0]!.id ?? 0}`);
+      }
       expect(g.state().choices!.some(x => x.intent === `personal:${topic.id}`)).toBe(true);
       const saved = JSON.parse(JSON.stringify(g.npc)); g.s.add(saved);
       const out = personalConversation(g.s, g.p, saved, `personal:${topic.id}`, NOW);
@@ -99,9 +103,16 @@ describe("grounded recommendations and smaller menus", () => {
     expect(heardOf(g.p)[place.id]).toBeUndefined();
     expect(JSON.stringify(gmContext(g.s, g.p, "hello", [], NOW))).not.toContain(topic.opening);
     g.rel.opinion = 20;
+    if (topic.continues) {
+      // Rapport alone must not invent a choice required by a personal recommendation.
+      expect(text(g.branch(`personal:${topic.id}`))).toContain("another time");
+      const c = topic.continues, parent = AUTHORED_PERSONAL_TOPICS[template]!.find(t => t.id === c.topic)!;
+      const path = parent.followups!.find(p => p.id === c.path)!;
+      g.branch(`personal:${parent.id}`); g.pick("listen"); g.pick(`explore_${path.id}`); g.pick("follow"); g.pick(`respond_${path.responses[0]!.id}`);
+    }
     g.run(`talk #${g.npc.id}`);
     const answer = g.run("Where do you go to clear your head?");
-    expect(text(answer)).toContain(topic.opening);
+    expect(text(answer)).toContain(personalOpening(topic, g.rel.personalTalk?.threads ?? {}));
     expect(heardOf(g.p)[place.id]).toBe(g.npc.name);
     expect(answer.host.some(h => h.type === "map")).toBe(true);
     const index = g.state().choices!.findIndex(c => c.intent === `cmd:route ${getArea(topic.place!)!.name}`);

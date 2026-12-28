@@ -2,10 +2,12 @@
 
 import type { Soul } from "./soul";
 import { SELMA_PERSONAL, WALT_PERSONAL } from "./city-personal";
+import { DIZZY_PERSONAL, KOFI_PERSONAL, MARGUERITE_PERSONAL } from "./city-neighbors-personal";
 
 export const EASTSIDE_PEOPLE: Soul[] = [
   {
     id: "who_dizzy", at: "pdx_burnside_skatepark", where: "at the Burnside skatepark", name: "Dizzy Zielinski", words: ["skater", "desmond"],
+    personal: DIZZY_PERSONAL,
     desc: "Sixty-one, knees like old hinges, a grey ponytail and one eyebrow that never grew back. He's holding a skateboard by the truck, the way other men hold a hat.",
     stats: [13, 11, 15, 12, 11], idle: ["spins a wheel with one finger and listens to the bearing", "rolls slowly up one side of the bowl and slowly down the other", "winces, stands up, and winces again"],
     day: [[7, 11, "sweeping leaves and glass out of the big bowl"], [11, 18, "teaching four people how to fall over", "patching a crack with stolen cement"], [18, 23, "carving long quiet lines around the bowl in the last of the light"], [23, 7, "sitting on the lip of the bowl with his feet hanging in"]],
@@ -22,6 +24,7 @@ export const EASTSIDE_PEOPLE: Soul[] = [
   },
   {
     id: "who_marguerite_sloane", at: "pdx_esplanade", where: "by the floating walkway on the Eastbank Esplanade", name: "Marguerite Sloane", words: ["margo", "rower", "boatwoman", "finder"],
+    personal: MARGUERITE_PERSONAL,
     desc: "Oilskins, forearms of rope, a skiff tied up behind her with a folded sheet in it. She takes her hat off when she talks to you, and you realize she does it for everybody.",
     stats: [16, 13, 12, 14, 14], temper: "defensive", morals: "honorable", threat: "guard", attack: { damage: "1d6", verb: "swings an oar at", styles: ["bash"] },
     idle: ["looks down the river, a long time, at nothing you can see", "coils a line without watching her hands", "folds a clean sheet in four, and in four again"],
@@ -46,6 +49,7 @@ export const EASTSIDE_PEOPLE: Soul[] = [
   },
   {
     id: "who_kofi_asante", at: "pdx_tilikum", where: "by the stalled streetcar on Tilikum Crossing", name: "Kofi Asante", words: ["electrician", "cyclist", "lamplighter"],
+    personal: KOFI_PERSONAL,
     desc: "Lean, bright-eyed, one trouser leg tucked in a sock. The bicycle under him isn't going anywhere: its back wheel turns a car alternator, and forty feet up, one small bulb is thinking about it.",
     stats: [13, 10, 14, 15, 15], services: ["recharge"], idle: ["pedals hard for ten seconds and looks up, hopeful", "holds two wires apart with great respect", "counts bulbs along a cable, and sighs at the number"],
     day: [[7, 12, "up a ladder with a pocketful of bulbs"], [12, 18, "rewinding a motor on the steps of the streetcar"], [18, 24, "pedaling, while six bulbs glow blue along one cable"], [0, 7, "easing the pedals round, half awake, to keep one bulb lit"]],

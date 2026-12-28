@@ -9,6 +9,8 @@ export interface PersonalTopic {
   /** Character-specific continuation, kept beside the story it belongs to. */
   followups?: readonly PersonalFollowup[];
   acknowledge?: string;
+  /** In-character bridge when returning to an unfinished discussion. */
+  resume?: string;
   /** Opens only after this listener answers the referenced path; each answer has its own callback. */
   continues?: { topic: string; path: string; openings: Record<string, string> };
   /** A real destination disclosed by this conversation; enables map discovery and directions. */

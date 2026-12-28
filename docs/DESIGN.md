@@ -1125,6 +1125,14 @@ haven't been asked are offered, then the last few that have. How a question is w
 person. People who like you can be asked more personal things; people who've cooled offer three replies,
 starting with what's wrong, which they answer from what they actually hold against you.
 
+Authored personal threads can supply a `resume` line and a response-specific `recall` in each voice.
+Returning to an unfinished thread recalls only a response this listener actually chose, using the
+existing persisted `PersonalThread.responses`. It does not repeat goodwill rewards or reopen finished
+paths. Without a recorded answer, the NPC uses its own resume line or the ordinary conversational
+bridge. Exact typed `About …` options work for authored characters as well as generated people.
+Dizzy, Kofi, Marguerite and Wilhelmina have individual threads in `city-neighbors-personal.ts`;
+Dizzy's Esplanade walk and Wilhelmina's Lan Su visit depend on an earlier choice and earned rapport.
+
 - The words are in `talk-lives.ts` (history, trade, faction, small talk) and `talk-moments.ts` (hour,
   weather, place, feelings, openers). `Template.asks` gives one kind of person their own questions.
   `when` uses the tags of `moment()` in scenes.ts.

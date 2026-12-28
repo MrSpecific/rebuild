@@ -845,7 +845,8 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
   if (partner) {
     // Word for word what's on offer, however it's punctuated.
     const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
-    const exact = (partner.state.choices ?? []).find((c) => !COMMAND.test(c.intent) && bare(c.text) === bare(said));
+    const exact = [...(partner.state.choices ?? []), ...(partner.state.extras ?? [])].find((c) => !COMMAND.test(c.intent) && bare(c.text) === bare(said));
+    if (exact && partner.npc && partner.char && exact.intent.startsWith("personal:")) return personalConversation(s, p, partner.npc, exact.intent, now);
     if (exact && partner.npc && !partner.char) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
     if (partner.npc?.npc?.mind?.leaving && RUDE.test(said)) return act(s, p, partner.npc, "leave:rude", now, undefined, said);
     if (!spoken && !question && !(SPOKEN.test(said) && (meaning || said.split(/\s+/).length > 2))) return undefined;

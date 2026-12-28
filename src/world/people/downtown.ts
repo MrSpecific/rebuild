@@ -1,6 +1,7 @@
 // People of Downtown, Old Town and the Pearl. See soul.ts for how they're written.
 
 import type { Soul } from "./soul";
+import { WILHELMINA_PERSONAL } from "./city-neighbors-personal";
 import { IGGY_PERSONAL, TEO_PERSONAL } from "./city-personal";
 
 export const DOWNTOWN_PEOPLE: Soul[] = [
@@ -35,6 +36,7 @@ export const DOWNTOWN_PEOPLE: Soul[] = [
   },
   {
     id: "who_wilhelmina_oakes", at: "pdx_union_station", where: "on the platforms at Union Station", name: "Wilhelmina Oakes", words: ["mina", "stationmaster", "station master", "conductor"],
+    personal: WILHELMINA_PERSONAL,
     desc: "Seventy, ramrod straight, a conductor's cap with the badge polished to a blur and a whistle on a chain. She checks her watch, checks the empty track, and seems only mildly annoyed.",
     stats: [11, 9, 9, 11, 15], morals: "honorable", idle: ["consults a pocket watch and makes a small mark in a timetable", "walks to the platform edge, looks north, and walks back", "polishes one brass button with a thumb"],
     day: [[5, 10, "chalking today's departures on a slate"], [10, 17, "walking the platforms with a clipboard, tapping wheels", "settling an argument about who has the window seat"], [17, 21, "lighting the platform lamps, in order, from the south end"], [21, 5, "keeping the night desk, cap squarely on"]],
