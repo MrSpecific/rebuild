@@ -325,7 +325,7 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), journeyStop: !!s.area.journeyStop,
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config)), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
     for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);

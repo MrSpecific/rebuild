@@ -34,6 +34,7 @@ import { cookingYield } from "./cooking-yield";
 import { CURRENCIES, accepted, balance, choosePayment, currencyOfTemplate, priceText, worthHere } from "./currencies";
 import { dealFactor, priceFor, restock, stockOf } from "./economy";
 import { campfireHere, flammable, igniter } from "./fire";
+import { fishingView, fishingWater } from "./fishing";
 import { floodShut } from "./ground";
 import { HELP_TOPICS } from "./help";
 import { strenuousNeedProblem } from "./need-pressure";
@@ -307,6 +308,13 @@ type Rule = (v: View, add: (name: string, list: PickOption[]) => string) => Pick
 
 /** What each kind offers. A rule with a second half puts that list in with `add` and names it in `then`. */
 const KINDS = {
+  fishing: (v) => {
+    // Real-clock deadlines are enforced by commands; suggestions never advance the cast.
+    const view = fishingView(v.s, v.me, v.now, 0);
+    if (!view) return [];
+    return [...words("spot"), ...view.actions.filter(a => a.enabled).map(a => ({ label: a.label, fill: ["near", "deep"].includes(a.id) ? `cast ${a.id}` : a.id })),
+      ...(view.open ? words("stop") : [])];
+  },
   pronouns: () => Object.entries(PRONOUNS).map(([fill, p]) => ({ label: p.label, fill })),
   // --- People and animals
   talkers: (v) => [...v.who((e) => hears(v, e) && (!refusingGifts(e, v.me, v.now) || e.npc!.temper === "aggressive" && relationship(e, v.me)?.lastAttackedAt === undefined)),
@@ -589,6 +597,7 @@ const teas = (v: View): PickOption[] => (ingredientCount(v.s, v.me, "water_bottl
 
 /** By command. Its aliases and synonyms (synonyms.ts) follow unless they have a line of their own. */
 const KIND_OF: Record<string, string> = {
+  fish: "fishing",
   pronouns: "pronouns",
   talk: "talkers", trade: "traders", steal: "pockets", accuse: "accusable", distract: "distractible", threaten: "coercible", calm: "calmable",
   attack: "foes", target: "foes", trip: "trippable", advance: "distant", rush: "rushable", shoot: "shootable", fire: "shootable", snipe: "shootable",
@@ -649,7 +658,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!v.trader, "list", "wares", "shop");
   no(!kinds.jobs?.length, "work", "job", "jobs");
   no(!shiftOf(v.me), "shift");
-  no(!v.s.area.tags?.includes("water"), "fish", "angle");
+  no(!fishingWater(v.s.area), "fish", "angle");
   no(!!v.s.area.safe, "hunt", "stalk");
   no(!hasFire(v.s), "warm");
   no(!v.me.player?.following, "unfollow");

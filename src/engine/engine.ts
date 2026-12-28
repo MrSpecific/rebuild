@@ -32,6 +32,7 @@ import { seeOff } from "./guide";
 import { jot } from "./journal";
 import { commonName } from "./naming";
 import { recordMarks } from "./scenes";
+import { advanceFishing } from "./fishing";
 import { recordEncounters, reactToEncounters } from "./encounters";
 import { bystanders, settleDown } from "./bystanders";
 import { battleNews, runBattle, stumble } from "./battles";
@@ -81,6 +82,7 @@ const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.att
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
 function postprocess(state: AreaState, out: Out, realNow?: number, personalMoments = true): Out {
+  if (realNow !== undefined) advanceFishing(state, state.now, realNow, out);
   if (personalMoments) recordPlayerActivity(state, out.events);
   for (const p of present(state)) updateNeedPressure(state, p, state.now, out);
   recordEncounters(state, out.events, state.now);
@@ -204,6 +206,7 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
   if (restored.length) out.to(p.id, restored.join("\n"));
   out.merge(settleRuns(state, p, now));
+  advanceFishing(state, now, realNow, out);
   return out;
 }
 
@@ -231,6 +234,7 @@ export function logout(state: AreaState, playerId: string, now: number, realNow 
 export function handle(state: AreaState, playerId: string, line: string, ctx: Ctx): Outcome {
   advanceTrips(state, ctx.realNow);
   const out = catchUp(state, ctx.now);
+  advanceFishing(state, ctx.now, ctx.realNow, out);
   const me = state.get(playerId);
   if (!me) return out;
   // Menu selections have the same travel rules as the command they represent.
@@ -321,6 +325,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   out.merge(radioEncounters(state, now));
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;
   out.merge(onTheWay(state, now, realNow));
+  advanceFishing(state, now, realNow, out);
   if (!state.onlinePlayers().length) return postprocess(state, out);
   // People who are owed something speak up when it's due.
   for (const npc of state.here()) {

@@ -95,6 +95,8 @@ export class AreaState {
   /** When once-per-area scenery actions were last done (action key → game time). */
   sceneDone: Record<string, number> = {};
   localOpportunities: LocalOpportunityBook = {};
+  /** Recent fish kept here; pressure fades by one per game hour. */
+  fishery?: { pressure: number; at: number };
   /** How much is left to find here, per search tier or resource (regrows over time). */
   pools: Record<string, number> = {};
   poolsAt?: number;
@@ -123,6 +125,7 @@ export class AreaState {
 
   meta(): {
     localOpportunities?: LocalOpportunityBook;
+    fishery?: AreaState["fishery"];
     territory?: AreaState["territory"]; presenceOps?: string[];
     timber?: AreaState["timber"];
     wildlifeSigns?: WildlifeSign[];
@@ -136,6 +139,7 @@ export class AreaState {
   } {
     return {
       localOpportunities: this.localOpportunities,
+      fishery: this.fishery,
       territory: this.territory, presenceOps: this.presenceOps,
       timber: this.timber,
       wildlifeSigns: this.wildlifeSigns,
@@ -178,6 +182,7 @@ export class AreaState {
     this.efforts = m.efforts ?? {};
     this.lastOccupiedAt = m.lastOccupiedAt;
     this.localOpportunities = m.localOpportunities ?? {};
+    this.fishery = m.fishery;
     this.area = withLocalOpportunities(this);
   }
 

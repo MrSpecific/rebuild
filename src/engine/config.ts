@@ -128,6 +128,8 @@ export interface GameConfig {
     /** Game minutes between casts in the same area. */
     cooldownMinutes: number;
     energyCost: number;
+    /** Real seconds: a cast waits before a bite; interactions have generous response windows. */
+    biteSeconds: number; hookSeconds: number; fightSeconds: number; actionSeconds: number;
   };
   cooking: {
     /** Game hours a campfire burns. */
@@ -725,7 +727,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     sleepHealPerHour: 10,
   },
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
-  fishing: { dc: 10, cooldownMinutes: 20, energyCost: 2 },
+  fishing: { dc: 10, cooldownMinutes: 4, energyCost: 2, biteSeconds: 8, hookSeconds: 25, fightSeconds: 90, actionSeconds: 1 },
   cooking: { campfireHours: 6 },
   fire: {
     torchHours: 2, rainBurnMult: 3, areaHours: [0, 1, 2, 3], damagePerHour: [0, 20, 40, 60],

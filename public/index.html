@@ -704,6 +704,7 @@
 <link rel="stylesheet" href="/map.css">
 <link rel="stylesheet" href="/journal.css">
 <link rel="stylesheet" href="/friends.css">
+<link rel="stylesheet" href="/fishing.css">
 </head>
 <body>
 <!-- Icon sprite: 24px line icons, drawn for this game. Use with <svg class="i"><use href="#i-name"/></svg>. -->
@@ -942,6 +943,7 @@
     <div id="interactionPanels">
       <section id="lootPicker" hidden aria-labelledby="lootTitle"></section>
       <section id="radioControls" hidden aria-label="Radio"></section>
+      <section id="fishingControls" hidden aria-label="Fishing"></section>
     </div>
     <section id="actions" class="hidden" aria-label="Repeat and combat actions">
       <div id="combatDrawer" aria-hidden="true" inert><div class="combatClip"><div id="combatRow" class="actionrow">
@@ -1489,7 +1491,13 @@
   }
 
   const online = () => ws && ws.readyState === WebSocket.OPEN;
-  let lootPicker, radioControls;
+  let lootPicker, radioControls, fishingControls;
+  import("/fishing-controls.js").then(({ mountFishingControls }) => {
+    fishingControls = mountFishingControls($("fishingControls"), send);
+    fishingControls.connection(!!online() && $("conn").classList.contains("online"));
+    if (latestActionStatus) fishingControls.update(latestActionStatus.panel?.fishing);
+    setInterval(() => { if (!$("fishingControls").hidden) fishingControls.refresh(); }, 250);
+  });
   import("/item-panels.js").then((mod) => {
     itemPanelsModule = mod;
     inventoryPanel = mod.mountInventory($("inv"), send);
@@ -1543,6 +1551,7 @@
     shopPanel?.pending();
     lootPicker?.pending();
     radioControls?.pending();
+    fishingControls?.pending();
     renderActionButtons();
     pending = block;
     pending.classList.add("pending");
@@ -1812,9 +1821,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false) {
+  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false, fishing = false) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop]);
+    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick");
@@ -1841,6 +1850,7 @@
       return;
     }
     if (journeyStop) add("Resume journey", "journey resume", null);
+    if (fishing && !fight) add("Fish", "fish spot", null);
     if (sneaking) add("Stop sneaking", "stop sneaking", "eye");
     if (fight?.cover) {
       const behind = document.createElement("span");
@@ -1892,6 +1902,7 @@
     shopPanel?.connection(state === "online");
     lootPicker?.connection(state === "online");
     radioControls?.connection(state === "online");
+    fishingControls?.connection(state === "online");
     actionControls?.connection(state === "online");
     friendsPanel?.connection(state === "online");
     renderActionButtons();
@@ -1961,10 +1972,11 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop, !!m.panel?.fishing);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);
+        fishingControls?.update(m.panel?.fishing);
         actionControls?.update(m.actions, ...holdUp(m));
         renderActions();
         words = m.words || words;

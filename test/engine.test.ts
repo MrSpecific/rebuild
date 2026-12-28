@@ -625,7 +625,7 @@ describe("hunting, butchering, cooking, fishing", () => {
   });
 
   it("fishes where there's water, with a cooldown", () => {
-    const s = area("pump_yard", scripted([20]));
+    const s = area("rb_quay", scripted([20]));
     const a = player(s, "Ana");
     handle(s, a.id, "fish", ctx());
     expect(s.countOf(a.id, "fish")).toBe(1);

@@ -4,6 +4,7 @@ import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { sceneryCookingHere } from "./interact";
+import { activeFishing, fishingBlocked, fishingCommand, fishingPressure, noteFishTaken } from "./fishing";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
 import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
@@ -2142,8 +2143,12 @@ const brew: Handler = (s, me, args, { now }) => {
     .event({ type: "craft", at: now, actor: me.id, target: made.id, text: `${me.name} brewed two cups of ${recipe.id}` });
 };
 
-const fish: Handler = (s, me, _a, { now }) => {
-  if (!s.area.tags?.includes("water")) return say("There's no water to fish in here. Try a river, a bridge or a pump yard.", me);
+const fish: Handler = (s, me, args, ctx) => {
+  const { now } = ctx;
+  if (args.trim()) return fishingCommand(s, me, args, now, ctx.realNow);
+  if (activeFishing(me)) return fishingCommand(s, me, "status", now, ctx.realNow);
+  const blocked = fishingBlocked(s, me, now);
+  if (blocked) return say(blocked, me);
   if (inFight(s, me, now)) return say("Not now!", me);
   const cfg = s.config.fishing;
   const fished = ((me.attrs ??= {}).fished as Record<string, number> | undefined) ?? {};
@@ -2155,11 +2160,12 @@ const fish: Handler = (s, me, _a, { now }) => {
   spendEnergy(s, me, cfg.energyCost, out);
   const line = findWith(carriedBy(s, me), "fishing");
   out.room(`${me.name} casts a line into the water.`, me.id);
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
+  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
     practice(s, me, "survival", now, out, false);
     return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
   }
   const f = s.give(me, "fish", now);
+  noteFishTaken(s, now);
   practice(s, me, "survival", now, out);
   out.event({ type: "take", at: now, actor: me.id, target: f.id, text: `${me.name} caught a fish` });
   return out.to(me.id, `Something tugs! You haul in ${f.name}.`);

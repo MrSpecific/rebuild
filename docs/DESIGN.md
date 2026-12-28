@@ -515,7 +515,27 @@ persist across visits, and expose their current shared state through description
   fresh. A groupmate helping adds a cut of meat.
 - `cook` needs a fire: camp cookfires (areas tagged `fire`) or a campfire built from two armfuls of firewood
   (`build fire`), which burns for `cooking.campfireHours`. Raw meat and fish become much better food.
-- `fish` works in areas tagged `water`, with a per-area cooldown; a crafted fishing line adds +5.
+- `fish` remains a quick attempt at suitable natural water; a crafted fishing line adds +5. Water barrels,
+  wash tubs and fountains aren't fishing spots. Frozen edges, travel and combat prevent casting.
+- **Interactive fishing:** the waterside **Fish** button or `fish spot` opens a compact panel with an
+  animated float, bite cue, line-tension meter and landing progress. Keyboard commands work too:
+  `fish cast near|deep`, `fish hook`, `fish reel|steady|ease`, `fish keep|release`, `fish stop`.
+  Fishing gear must remain at hand. Near casts are gentler; deep casts have harder bites, higher strain
+  and larger possible catches. Reel gains line but adds tension, steady gains less, and easing off
+  lowers both tension and progress. Slack or excessive strain loses the fish, without destroying gear.
+- Casts cost 2 energy and share a 4-game-minute, per-player/per-area cooldown with quick fishing.
+  A float waits 9–13 real seconds, then gives 25 seconds to hook; fights allow 90 seconds, with a
+  1-second delay between moves. Landed fish have a 2-minute keep/release window. Timers survive idle
+  time, disconnects and reloads; no fish is awarded automatically. Moving, fighting, resting or losing
+  the tackle ends the cast. Server-issued cast/revision tokens reject repeated or stale button presses.
+- A kept catch records its length and actual location while retaining the ordinary `fish` ingredient,
+  weight and food values, so existing cooking recipes work. Players keep a bounded fishing record
+  (kept, released, best length). Size is descriptive and a personal record, not extra food portions.
+- Quick and interactive catches share persisted **fishing pressure** at each location: keeping a fish
+  adds 1 up to 6, applying a bite-roll penalty; pressure recovers by 1 per game hour. Releasing a fish
+  adds no pressure. Weather, time of day, flooded streams, tackle and survival skill also affect bites.
+  The panel reflects actual conditions, uses reduced-motion preferences and offers ordinary focusable
+  buttons and labeled meters; its animations and countdowns never decide or submit gameplay actions.
 - New recipes: campfire, bone knife, hide vest, fishing line. Hides, bones and feathers sell to traders.
 
 Named meals in `camp-kitchen.ts` include mushroom barley pot, mushroom egg skillet, leftover

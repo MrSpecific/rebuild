@@ -25,6 +25,7 @@ import { sheltered } from "./shelter";
 import { idleSince, passiveEnergySince } from "./idle";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
+import { fishingView, type FishingView } from "./fishing";
 import { careKind, conditionWord } from "./upkeep";
 import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
 import { alliesOf, targetMark, type TargetMark } from "./targets";
@@ -90,6 +91,7 @@ export interface PanelView {
   /** Weapons at hand, to change to. */
   weapons: WeaponChoice[];
   radio?: RadioView;
+  fishing?: FishingView;
   loot?: LootView;
   money: { id: string; text: string; amount: number }[];
   weight: number;
@@ -137,6 +139,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
   if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: `use ${key}` });
+  if (caps.has("fishing")) out.unshift({ label: "Go fishing", cmd: "fish spot" });
   const care = careKind(i);
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
@@ -151,7 +154,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   return out;
 }
 
-export function panelView(s: AreaState, me: Entity, now: number): PanelView {
+export function panelView(s: AreaState, me: Entity, now: number, realNow = now): PanelView {
   const roots = s.contents(me.id).filter(e => e.kind === "item");
   const bags = roots.filter(e => e.container);
   const carried = [...roots, ...bags.flatMap(b => s.contents(b.id).filter(e => e.kind === "item"))];
@@ -214,6 +217,7 @@ export function panelView(s: AreaState, me: Entity, now: number): PanelView {
     weapons: weaponChoices(s, me, now),
     loot: lootView(s, me),
     radio: radioView(s, me, now),
+    fishing: fishingView(s, me, now, realNow),
     money,
     weight: Math.round(s.carried(me.id) * 10) / 10,
     capacity: s.capacity(me),
