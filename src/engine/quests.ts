@@ -307,8 +307,11 @@ export function questProgress(
 
 /** Recorded objectives done; collected items must still be held at turn-in. */
 export function objectivesMet(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): boolean {
+  const supplies = new Map<string, number>();
+  for (const o of def.objectives) if (o.type === "collect") supplies.set(o.template, (supplies.get(o.template) ?? 0) + o.count);
+  if ([...supplies].some(([template, count]) => countHeld(template) < count)) return false;
   return def.objectives.every((o, i) => {
-    if (o.type === "collect") return countHeld(o.template) >= o.count;
+    if (o.type === "collect") return true;
     if (o.type === "visit" || o.type === "world_flag") return (prog.counts[i] ?? 0) >= 1;
     return (prog.counts[i] ?? 0) >= o.count;
   });

@@ -1031,7 +1031,15 @@ open. The GM sees `deals_with_actor` on each NPC.
 Handing over: `give X to Y`, `give Y X`, `give X` (when it's plain who is waiting for it), "here's the X" and a
 reply in conversation all do the same thing (`giftWords`, `handsOver`, `owedNow`). Giving a job's giver what they
 asked for hands the job in (`handIn` in dialog.ts), and they won't take part of it. `wouldDo` in content.ts lists
-things as good as the one asked for. Someone waiting on a promise stays where it was made until it's due. Turning up
+things as good as the one asked for. Supply requests also accept planks or bundles of ten wooden shafts/sticks
+for each armful of firewood, fabric patches for rags, paracord for rope, cord for sewing thread, fasteners for
+nails, copper coils for wire, clean dressings for bandages, and working lighters or flint and steel for matches.
+These substitutions are directional and specific to supply requests, not blanket recipe/device compatibility.
+`supplies.ts` shares condition checks, bundle accounting and item allocation between promises, the journal,
+collection jobs and NPC cooking fuel. Partial stick donations persist; jobs reserve each physical item only
+once, prefer exact supplies, and consume only the pieces required. Empty food containers and spent tools don't
+fulfill requests for their contents or function. Conversations explain alternatives and offer the actual held
+item. Someone waiting on a promise stays where it was made until it's due. Turning up
 late with it still counts, and bringing it after they've given up wins back half the goodwill. `quests` lists
 promises too, from notes kept on the player.
 

@@ -326,6 +326,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "light <lantern or flashlight>", does: "switch a portable light on; oil lights need an ignition source. Use toggles the light; douse turns it off" },
       { usage: "light torch, light fire", does: "light a torch (lighter, matches, flint or a fire here), or build a campfire" },
       { usage: "burn <thing>", does: "feed a campfire (fuel keeps it going), or burn something up" },
+      { usage: "stoke fire [with <quantity> <wood>]", does: "feed your campfire using firewood, planks or small sticks from your pack or nearby; 'stoke fire with 2 planks' chooses the fuel. A well-fed fire refuses excess wood" },
+      { usage: "bundle [quantity | all] planks / sticks", does: "prepare firewood: one plank or ten small sticks makes an armful. Try 'bundle 3 planks' or 'bundle 20 sticks'; materials can be in your pack or loose nearby" },
       { usage: "burn area, set fire to the place", does: "set the whole place alight (asks first; it hurts everyone here and can spread)" },
       { usage: "douse / extinguish [torch | fire]", does: "put out a torch or campfire; water knocks back a burning area" },
       { usage: "warm up", does: "warm yourself at a fire: the cold stops making you hungry" },

@@ -91,6 +91,17 @@ describe("NPC food routines", () => {
     expect(s.here().filter(e => e.template === "campfire")).toHaveLength(1);
   });
 
+  it("uses a donated plank and a bundle of sticks as cooking fuel, leaving spare sticks", () => {
+    const { s, n, give, step } = setup();
+    give("raw_meat"); give("plank"); give("wood_shaft", 13);
+    step();
+    expect(s.countOf(n.id, "plank")).toBe(0);
+    expect(s.countOf(n.id, "wood_shaft")).toBe(3);
+    expect(s.here().filter(e => e.template === "campfire")).toHaveLength(1);
+    step(); step();
+    expect(s.countOf(n.id, "raw_meat")).toBe(0);
+  });
+
   it.each([false, true])("does not light an unsafe fire indoors or in heavy rain (outdoors=%s)", outdoor => {
     const { s, give, step } = setup({ outdoor });
     if (outdoor) s.weather = { condition: "storm", tempC: 8, windKph: 40, source: "procedural" };

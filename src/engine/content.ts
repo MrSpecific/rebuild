@@ -412,7 +412,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   firewood: {
     kind: "item", name: "an armful of firewood", keywords: ["firewood", "wood", "sticks", "kindling"],
-    desc: "Dry sticks and broken pallet slats.", item: { weight: 2, value: 1 },
+    desc: "Dry sticks and broken pallet slats. 'build fire' starts a campfire; 'stoke fire' keeps one burning.", item: { weight: 2, value: 1 },
     attrs: { tags: ["fuel", "material", "flammable"] },
   },
   // ---------- Tools and odds and ends for the environment ----------
@@ -564,7 +564,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   plank: {
     kind: "item", name: "a wooden plank", keywords: ["plank", "board", "boards", "timber"],
-    desc: "A long board pulled off a fence or a floor.",
+    desc: "A long board pulled off a fence or a floor. Useful for repairs, or 'bundle planks' to break it down into firewood.",
     item: { weight: 4, value: 2 }, attrs: { tags: ["material", "fuel:2", "flammable"] },
   },
   tarp: {

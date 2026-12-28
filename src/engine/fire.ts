@@ -59,6 +59,22 @@ export function createCampfire(s: AreaState, now: number): Entity {
   ] };
   return fire;
 }
+
+/** Remaining space for fuel, in game hours. Static hearths do not need consumable fuel. */
+export function fireFuelRoom(s: AreaState, fire: Entity, now: number): number {
+  if (!fire.attrs?.fire || !fire.decay) return 0;
+  const duration = (fire.decay.stages[0]?.hours ?? 0) * HOUR;
+  if (now >= fire.decay.startedAt + duration) return 0;
+  return Math.max(0, (now + duration - fire.decay.startedAt) / HOUR);
+}
+
+/** Fuel extends the existing fire, including its ash stage, and persists with the entity. */
+export function feedCampfire(s: AreaState, fire: Entity, hours: number, now: number): boolean {
+  if (hours <= 0 || hours > fireFuelRoom(s, fire, now) + 1e-6) return false;
+  fire.decay!.startedAt += hours * HOUR;
+  s.touch(fire);
+  return true;
+}
 export function areaBurning(s: AreaState, now: number): boolean {
   return !!s.fire && now < s.fire.until;
 }
@@ -141,8 +157,7 @@ export function burnItem(s: AreaState, me: Entity, it: Entity, now: number): Out
   const fire = campfireHere(s);
   if (fire && fuelOf(it) > 0) {
     const hours = fuelOf(it) * s.config.fire.fuelHours * 1;
-    if (fire.decay) fire.decay.startedAt = Math.min(now + s.config.cooking.campfireHours * HOUR, fire.decay.startedAt + hours * HOUR);
-    s.touch(fire);
+    if (!feedCampfire(s, fire, hours, now)) return out.to(me.id, "The fire doesn't need that much fuel yet. Let it burn down a little first.");
     useUp(s, it);
     return out.to(me.id, `You feed ${shortName(it)} to the fire. It crackles up, good for about ${hours} more hour${hours === 1 ? "" : "s"}.`)
       .room(`${me.name} feeds the fire.`, me.id);

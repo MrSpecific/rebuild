@@ -95,7 +95,13 @@ export { COMMON_NEEDS } from "./npc-needs";
 export const qtyName = (template: string, qty: number) => {
   const t = TEMPLATES[template];
   if (qty === 1) return t?.name ?? template;
-  if (!Number.isInteger(qty)) return `${Math.round(qty * 100)}% of ${t?.name ?? template}`;
+  if (!Number.isInteger(qty)) {
+    if (template === "firewood") {
+      const armfuls = Math.floor(qty), sticks = Math.round((qty - armfuls) * 10);
+      return `${armfuls ? `${armfuls} armful${armfuls === 1 ? "" : "s"} of firewood and ` : ""}${sticks} small stick${sticks === 1 ? "" : "s"}`;
+    }
+    return `${roundSupply(qty)} × ${t?.name ?? template}`;
+  }
   const kw = t?.keywords[0] ?? template;
   return `${qty} ${/(s|wood|scrap|meat|water|feed|grain|fish|ammo)$/.test(kw) ? kw : `${kw}s`}`;
 };

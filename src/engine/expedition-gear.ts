@@ -26,7 +26,7 @@ export const CLOTHING: Record<string, Template> = {
   thermal_trousers: clothing("a pair of thermal trousers", ["thermal trousers", "thermal pants", "thermals"], "Quilted cold-weather trousers with repaired cuffs.", "legs", 1.5, 0.8, 22),
   // Pieces: what big materials are cut into (materials.ts).
   wood_shaft: {
-    kind: "item", name: "straight wooden shafts", keywords: ["shafts", "shaft", "wooden shafts", "sticks", "stick"], desc: "Cut to length and shaved straight. Give them points and they're arrows.",
+    kind: "item", name: "straight wooden shafts", keywords: ["shafts", "shaft", "wooden shafts", "sticks", "stick"], desc: "Cut to length and shaved straight. Give them points and they're arrows. 'bundle sticks' gathers ten into an armful of firewood; 'stoke fire with sticks' feeds a campfire directly.",
     item: { weight: 0.03, value: 0.2, qty: 1 }, attrs: { tags: ["material", "flammable"] },
   },
   arrowhead: {

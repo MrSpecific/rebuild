@@ -26,7 +26,7 @@ import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
-  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, strenuousCraft, carvingTargets,
+  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, strenuousCraft, carvingTargets, campWood,
 } from "./commands";
 import { isLongTrip, ownTrip, tripOf } from "./trips";
 import { canJourneyStop, restOf } from "./journeys";
@@ -36,7 +36,8 @@ import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "./content";
 import { cookingYield } from "./cooking-yield";
 import { CURRENCIES, accepted, balance, choosePayment, currencyOfTemplate, priceText, worthHere } from "./currencies";
 import { dealFactor, priceFor, restock, stockOf } from "./economy";
-import { campfireHere, flammable, igniter } from "./fire";
+import { campfireHere, fireFuelRoom, flammable, igniter } from "./fire";
+import { supplyBundle } from "./supplies";
 import { fishingView, fishingWater } from "./fishing";
 import { floodShut } from "./ground";
 import { HELP_TOPICS } from "./help";
@@ -449,6 +450,9 @@ const KINDS = {
     : !!e.trap && !v.s.area.safe && !v.s.here().some((i) => i.trap?.armed && i.trap.owner === v.me.id)))),
   armedTraps: (v) => v.of(v.s.here().filter((e) => e.trap?.armed), (e) => e.trap!.owner === v.me.id),
   burnable: (v) => v.about((e) => e.kind === "item" && flammable(e) && !e.attrs?.lit && !breakInProblem(v.s, v.me, e) && (!!campfireHere(v.s) || !!igniter(v.s, v.me, e)), true),
+  bundleWood: (v) => campWoodOptions(v, false),
+  stokeWood: (v) => campWoodOptions(v, true),
+  stokeFires: (v) => campWoodOptions(v, true).length ? words("fire") : [],
   worn: (v) => v.carried((e) => Number(e.attrs?.worn ?? 0) > 0 && !!maxDurability(e) && toolsFor(v.s, v.me, "repair").some((x) => x !== e)),
   dull: (v) => care(v, "blade"),
   fouled: (v) => care(v, "gun"),
@@ -607,6 +611,20 @@ function waterFillTargets(v: View): PickOption[] {
     ...(empty.length > 1 ? [{ label: "All empty water bottles", fill: "water bottles" }] : [])];
 }
 
+function campWoodOptions(v: View, stoke: boolean): PickOption[] {
+  if (v.fighting || travelling(v)) return [];
+  const wood = campWood(v.s, v.me), fire = campfireHere(v.s);
+  if (stoke && (!fire || !fire.decay)) return [];
+  return ["firewood", "plank", "wood_shaft"].flatMap(template => {
+    if (!stoke && template === "firewood") return [];
+    const count = wood.filter(e => e.template === template).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
+    const qty = supplyBundle("firewood", template);
+    if (count < qty || stoke && fireFuelRoom(v.s, fire!, v.now) < (template === "plank" ? 2 : 1) * v.s.config.fire.fuelHours) return [];
+    const fill = template === "plank" ? "planks" : template === "wood_shaft" ? "sticks" : "firewood";
+    return [{ label: template === "wood_shaft" ? "Ten small sticks" : template === "plank" ? "A plank" : "An armful of firewood", fill }];
+  });
+}
+
 /** By command. Its aliases and synonyms (synonyms.ts) follow unless they have a line of their own. */
 const KIND_OF: Record<string, string> = {
   fish: "fishing",
@@ -622,6 +640,7 @@ const KIND_OF: Record<string, string> = {
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
   eat: "edible", drink: "drinkable", use: "usable", fill: "fillable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",
   set: "traps", disarm: "armedTraps", burn: "burnable", repair: "worn", sharpen: "dull", hone: "dull", whet: "dull", clean: "fouled", wax: "frayed", maintain: "neglected",
+  stoke: "stokeFires", bundle: "bundleWood",
   carve: "carcasses", butcher: "carcasses", gut: "carcasses", dress: "carcasses", skin: "skins", radio: "radios",
   craft: "crafts", build: "buildings", recipes: "recipeBooks", cook: "cooking", brew: "brewing", distill: "distilling", preserve: "preserving",
   dismantle: "ownBuilt", break: "breakable", reinforce: "propped",
@@ -632,6 +651,8 @@ const KIND_OF: Record<string, string> = {
 };
 /** Openings of more than one word that mean something of their own. */
 const PHRASE_KINDS: Record<string, string> = {
+  "stoke fire with": "stokeWood", "stoke the fire with": "stokeWood", "stoke campfire with": "stokeWood",
+  "stoke fire using": "stokeWood", "feed fire with": "stokeWood", "feed the fire with": "stokeWood",
   "steal from": "pockets", "go to": "destinations", "trade with": "traders", "search for": "resources", "look for": "resources", "listen to": "talkers",
   "look in": "containers", "look inside": "containers", "look into": "containers", "l in": "containers", "l inside": "containers", "l into": "containers",
   "help on": "helpTopics", "help for": "helpTopics", "help with": "helpTopics", "help about": "helpTopics",

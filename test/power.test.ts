@@ -161,6 +161,7 @@ describe("the people who want them", () => {
       const tracks = [undefined, Object.keys(q.endings!)[0]].map((ending) => {
         const contest = Object.values(CONTESTS).find((c) => JSON.stringify(q).includes(c.contest![0]!.track) || JSON.stringify(q).includes(c.contest![1]!.track))!;
         const { s, p } = setup(Object.keys(contest.stages.open!.props!)[0]!, { [`plot:${contest.id}`]: "open" });
+        for (const objective of q.objectives) if (objective.type === "collect") s.give(p, objective.template, T0, objective.count);
         const out = (startQuest(q, p), finishQuest(s, p, q, T0, ending));
         const ev = out.events.find((e) => e.type === "aid");
         expect(ev, `${id}/${ending}`).toBeDefined();

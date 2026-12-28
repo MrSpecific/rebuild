@@ -1,6 +1,6 @@
 /** Shared, purpose-specific supply matching for errands, jobs and NPC provisions. */
 import { can } from "./capabilities";
-import { wouldDo } from "./content";
+import { TEMPLATES, wouldDo } from "./content";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -13,7 +13,8 @@ export function supplyBundle(request: string, template: string): number {
 
 export function supplyUnits(request: string, item: Entity): number {
   if (item.fixed || !item.template || !wouldDo(request).includes(item.template)) return 0;
-  if (item.portions && item.portions.remaining <= 0) return 0;
+  // An empty container can be the request itself; only consumable contents need portions.
+  if (TEMPLATES[request]?.food && item.portions && item.portions.remaining <= 0) return 0;
   if (item.durability !== undefined && Number(item.attrs?.worn ?? 0) >= item.durability) return 0;
   if (request === "matches" && !can(item, "ignite")) return 0;
   if ((request === "canned_food" || request === "water_bottle") &&

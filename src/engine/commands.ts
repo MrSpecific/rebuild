@@ -123,6 +123,7 @@ import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinf
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, floodLine, footing, groundLine } from "./ground";
 import { burnArea, burnItem, campfireHere, createCampfire, douse, fireNote, lightTorch, warmUp } from "./fire";
+import { bundleWood, stokeFire, usableWood } from "./woodcraft";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, isBody, minutesUntilWake, newId, stackLabels } from "./state";
@@ -4182,6 +4183,21 @@ const setTrap: Handler = (s, me, args, ctx) => setFieldTrap(s, me, args.trim(), 
 const disarmTrap: Handler = (s, me, args) => disarmFieldTrap(s, me, args.trim());
 const warmCmd: Handler = (s, me, _a, ctx) => warmUp(s, me, ctx.now);
 
+/** Wood in your pack or loose within sight; other people's belongings stay theirs. */
+export function campWood(s: AreaState, me: Entity): Entity[] {
+  return usableWood(s, me, [...carriedBy(s, me), ...visible(s, me).filter(e => e.loc.area === s.area.id)]);
+}
+const stokeCmd: Handler = (s, me, args, ctx) => {
+  if (inFight(s, me, ctx.now)) return say("Get clear of the fight before tending the fire.", me);
+  if (onRoad(s, me)) return say("Stop your journey before tending a campfire.", me);
+  return stokeFire(s, me, campWood(s, me), args, ctx.now);
+};
+const bundleCmd: Handler = (s, me, args, ctx) => {
+  if (inFight(s, me, ctx.now)) return say("Get clear of the fight before bundling wood.", me);
+  if (onRoad(s, me)) return say("Stop your journey before bundling wood.", me);
+  return bundleWood(s, me, campWood(s, me), args, ctx.now);
+};
+
 // ---------- Building ----------
 
 const dismantleCmd: Handler = (s, me, args, ctx) => dismantle(s, me, args, ctx.now);
@@ -4694,6 +4710,7 @@ export const COMMANDS: Record<string, Handler> = {
   set: setTrap, deploy: setTrap, disarm: disarmTrap,
   build: craft, light: lightCmd, ignite: lightCmd, kindle: lightCmd,
   burn: burnCmd, torch: burnCmd, douse: douseCmd, extinguish: douseCmd, snuff: douseCmd, quench: douseCmd, warm: warmCmd,
+  stoke: stokeCmd, bundle: bundleCmd,
   // Bookmarks and routes back to them (bookmarks.ts). Also wraps "go" so "go to <bookmark>" works.
   ...bookmarkCommands(move, resolveExit),
   // Range, cover, reloading, switching and dual-wielding (tactics.ts).
@@ -4832,7 +4849,7 @@ const QUIET_HANDLERS = new Set([
 
 const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
-  "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
+  "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "stoke", "bundle", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
