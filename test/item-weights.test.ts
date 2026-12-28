@@ -86,12 +86,12 @@ describe("stockpile weight revision", () => {
   });
 
   it.each([["water_bottle", 0.8, 0.6], ["murky_water", 0.8, 0.6], ["canteen", 1.44, 1.14],
-    ["fuel_can", 3.2, 2.4], ["oil_can", 0.4, 0.3], ["lighter_fluid", 0.12, 0.09]])("reduces %s contents by a quarter for new and saved items", (id, previous, current) => {
+    ["fuel_can", 3.2, 2.4], ["oil_can", 0.4, 0.3], ["lighter_fluid", 0.12, 0.09]] as const)("reduces %s contents by a quarter for new and saved items", (id, previous, current) => {
     const { s, me } = setup();
     expect(TEMPLATES[id]!.item!.weight).toBe(current);
-    const item = s.give(me, id as string, NOW);
+    const item = s.give(me, id, NOW);
     const food = structuredClone(item.food), value = item.item!.value, empty = item.portions?.emptyWeight;
-    item.item = { ...item.item!, weight: previous as number, weightVersion: 2 };
+    item.item = { ...item.item!, weight: previous, weightVersion: 2 };
     s.add(item);
     expect(item.item.weight).toBe(current);
     expect(item.portions?.emptyWeight).toBe(empty);

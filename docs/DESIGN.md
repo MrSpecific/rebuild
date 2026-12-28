@@ -507,6 +507,10 @@ equipped with `wield` and `wear`. Stackable items (scrap, ammo) merge. Recipes
 a tool), and a water filter cartridge that needs two people. Scrap is the
 currency.
 
+Weight revision 3 reduces drink contents and common liquid fuels/oils by 25%, preserving modeled
+empty-container weights. Catalog items and older saves use the same one-time migration, including
+partly used canteens and reusable bottles; servings, hydration, prices and solid supplies are unchanged.
+
 ### Hunting, butchering, cooking and fishing
 
 Drinks use per-serving game hydration values, upgraded once for older saved contents while preserving

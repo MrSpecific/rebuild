@@ -51,7 +51,7 @@ describe("lighter inventory", () => {
     bottle.portions = { ...bottle.portions!, remaining: 2, emptyWeight: 0.3 };
     const restored = JSON.parse(JSON.stringify(bottle));
     s.add(restored);
-    expect(restored.item.weight).toBeCloseTo(1.04);
+    expect(restored.item.weight).toBeCloseTo(0.84);
     expect(restored.portions.emptyWeight).toBeCloseTo(0.24);
     expect(restored.portions.remaining).toBe(2);
     const once = JSON.stringify(restored);
