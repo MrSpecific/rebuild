@@ -1,4 +1,5 @@
 import { advanceBleeding } from "./bleeding";
+import { advanceLocalOpportunities } from "./local-opportunities";
 import { FACTION_POSTS } from "./territory";
 import { TEMPLATES } from "./content";
 import { advanceHygiene, hygieneHealing } from "./hygiene";
@@ -305,6 +306,7 @@ export function onWildlifeKilled(state: AreaState, spawnedBy: string | undefined
 export function advance(state: AreaState, now: number): Out {
   const out = new Out();
   state.now = now;
+  advanceLocalOpportunities(state, now);
   const cycle = dayCycle(now);
   if (state.dayPhase && state.dayPhase !== cycle.phase && state.area.outdoor && state.onlinePlayers().length) out.room(dayCycle(now, wildHere(state.area, state.zones)).text);
   // Indoors nobody sees the sun go down, only that they can't see.

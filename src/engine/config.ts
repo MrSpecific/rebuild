@@ -5,6 +5,8 @@
 import type { Handling } from "./types";
 
 export interface GameConfig {
+  /** Shared, finite discoveries from actual local weather and terrain. */
+  localOpportunities: { enabled: boolean; chance: number; checkHours: number; lifetimeHours: number; renewHours: number };
   progression: {
     skillCap: number; skillXpStep: number; earlyLevels: number; levelsPerPower: number; lateLevelsPerPower: number; lateGrowth: number; practiceCooldownSeconds: number;
     successXp: number; failureXp: number; characterXpPerSkillLevel: number; statCap: number;
@@ -860,6 +862,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     passingChance: 0.6, repeatHours: 8, bloodDays: 4, bloodDaysIndoors: 10, casingDays: 5, brokenDays: 7, nameDays: 21, safeDays: 0.5,
     battleDeaths: 3, askDays: 3, aftermathDays: 21,
   },
+  localOpportunities: { enabled: true, chance: 0.3, checkHours: 6, lifetimeHours: 24, renewHours: 72 },
   gm: {
     enabled: true,
     model: "claude-haiku-5-5",

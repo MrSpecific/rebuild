@@ -1,4 +1,5 @@
 import { ensurePersona } from "./npc-personalities";
+import { withLocalOpportunities, type LocalOpportunityBook } from "./local-opportunities";
 import { ensureNpcIdentity } from "./npc-identities";
 import { rollInventory } from "./npc-inventory";
 // In-memory state of one area, plus helpers. The host loads it from storage,
@@ -93,6 +94,7 @@ export class AreaState {
   scene: Record<string, string> = {};
   /** When once-per-area scenery actions were last done (action key → game time). */
   sceneDone: Record<string, number> = {};
+  localOpportunities: LocalOpportunityBook = {};
   /** How much is left to find here, per search tier or resource (regrows over time). */
   pools: Record<string, number> = {};
   poolsAt?: number;
@@ -120,6 +122,7 @@ export class AreaState {
   initialized = false;
 
   meta(): {
+    localOpportunities?: LocalOpportunityBook;
     territory?: AreaState["territory"]; presenceOps?: string[];
     timber?: AreaState["timber"];
     wildlifeSigns?: WildlifeSign[];
@@ -132,6 +135,7 @@ export class AreaState {
     gmPending?: GmPending[]; efforts?: Record<string, Effort>; lastOccupiedAt?: number;
   } {
     return {
+      localOpportunities: this.localOpportunities,
       territory: this.territory, presenceOps: this.presenceOps,
       timber: this.timber,
       wildlifeSigns: this.wildlifeSigns,
@@ -173,6 +177,8 @@ export class AreaState {
     this.gmPending = m.gmPending ?? [];
     this.efforts = m.efforts ?? {};
     this.lastOccupiedAt = m.lastOccupiedAt;
+    this.localOpportunities = m.localOpportunities ?? {};
+    this.area = withLocalOpportunities(this);
   }
 
   constructor(

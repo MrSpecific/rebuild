@@ -200,13 +200,14 @@ export function actionsOf(s: AreaState, me: Entity, sc: Scenery, verb?: string):
 }
 
 function doneKey(sc: Scenery, i: number): string {
-  return `${sceneKey(sc)}:${i}`;
+  return `${sc.instance ?? sceneKey(sc)}:${i}`;
 }
 
 /** Pure prerequisites shared by command execution and recent-action shortcuts. */
 export function sceneAttemptBlocked(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction, now: number): string | undefined {
+  if (sc.instance?.startsWith("local:") && (s.localOpportunities.active?.id !== sc.instance || s.localOpportunities.active.expires <= now)) return "That opportunity is no longer here.";
   if (a.light && !lightHere(s, now)) return "It's too dark for that work. Bring a working light or wait for daylight.";
-  const retry = (me.attrs?.sceneRetries as Record<string, number> | undefined)?.[`${s.area.id}:${sceneKey(sc)}`];
+  const retry = (me.attrs?.sceneRetries as Record<string, number> | undefined)?.[`${s.area.id}:${sc.instance ?? sceneKey(sc)}`];
   if (a.check && retry !== undefined && retry > now) return `You need to recover and reassess before trying that again (${Math.ceil((retry - now) / 60_000)} game minutes).`;
   if (a.energy && (me.needs?.energy ?? 100) < a.energy) return `You need ${a.energy} energy for that. Rest first.`;
   const missing = a.materials?.filter(m => s.countOf(me.id, m.template) < m.qty);
@@ -327,7 +328,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
       if (check.retryMinutes) {
         const attrs = me.attrs ??= {};
         const retries = Object.fromEntries(Object.entries((attrs.sceneRetries as Record<string, number> | undefined) ?? {}).filter(([, until]) => until > now));
-        retries[`${s.area.id}:${sceneKey(sc)}`] = now + check.retryMinutes * 60_000;
+        retries[`${s.area.id}:${sc.instance ?? sceneKey(sc)}`] = now + check.retryMinutes * 60_000;
         attrs.sceneRetries = retries;
         s.touch(me);
         out.to(me.id, `Reassess for ${check.retryMinutes} game minutes before another risky attempt here.`);
@@ -382,7 +383,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     else (me.attrs!.sceneDone as Record<string, number>)[`${s.area.id}:${key}`] = now;
     s.touch(me);
   }
-  out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), action: a.verbs[0], actionIndex: i, set: a.set } });
+  out.event({ type: "take", at: now, actor: me.id, text: `${name}: ${a.label.toLowerCase()} (${sceneKey(sc)})`, data: { scenery: sceneKey(sc), instance: sc.instance, action: a.verbs[0], actionIndex: i, set: a.set } });
   // Offer only newly unlocked steps; selecting one still runs its ordinary command and checks.
   if (a.set || a.worldFlag) {
     const options = sceneMenuOptions(s, me, sc).filter((option) => !beforeOptions.has(option.cmd));

@@ -501,6 +501,10 @@ currency.
 
 ### Hunting, butchering, cooking and fishing
 
+Shared [procedural local opportunities](PROCEDURAL-OPPORTUNITIES.md) turn observed weather and
+terrain into finite windfall, water and salvage interactions. They use ordinary scenery actions,
+persist across visits, and expose their current shared state through descriptions and NPC conversation.
+
 - `tracks` / `track [animal]` reads evidence without attacking or creating wildlife. Light, survival skill, and weather affect what you learn; saved signs can outlast an animal's departure.
 - `hunt [animal]` (or `stalk` to approach quietly): with nothing in sight, a tracking roll (d20 + wits + 1 per groupmate vs
   `hunting.trackDc`) draws an animal from the area's wildlife population, if any is left; otherwise you're told the

@@ -12,6 +12,7 @@
  * - askedOf() and noteAsked(): what this player has already asked this person, so it can be shown.
  */
 import { HOUR } from "./config";
+import { localOpportunityPoint } from "./local-opportunities";
 import { TEMPLATES } from "./content";
 import type { Backstory } from "./dialog";
 import { backgroundFor } from "./npc-backgrounds";
@@ -169,6 +170,8 @@ export function grievance(npc: Entity, p: Entity, now: number): string[] {
 /** Things to ask because of now. Safe for people with a written character of their own. */
 export function momentPoints(s: AreaState, p: Entity, npc: Entity, now: number): Point[] {
   const m = moment(s, now), out: Point[] = [];
+  const opportunity = localOpportunityPoint(s, now);
+  if (opportunity) out.push(opportunity);
   const encounter = encounterPoint(s, npc, p, now);
   if (encounter) out.push(encounter);
   const add = (x: Moment, id: string, weight: number, says = x.says) => out.push({ intent: `pt:now:${id}`, text: wording(npc, x.id, x.ask), says, now: true, weight });

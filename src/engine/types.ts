@@ -230,6 +230,8 @@ export interface Finds {
 }
 
 export interface Scenery {
+  /** Persistent instance identity for generated scenery; commands still use its ordinary keywords. */
+  instance?: string;
   /** Authored public services become available only after their shared repair state is met. */
   waterSource?: { when?: string; quality: "clean" | "raw" };
   cookingWhen?: string;
@@ -695,7 +697,7 @@ export interface RememberedAction {
   label: string;
   area: AreaId;
   target?: EntityId;
-  scenery?: { key: string; action: number };
+  scenery?: { key: string; action: number; instance?: string };
 }
 
 export interface PlayerProps {

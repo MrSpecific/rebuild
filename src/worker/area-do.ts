@@ -1,4 +1,5 @@
 import { rebalanceItemWeight } from "../engine/item-weights";
+import { withLocalOpportunities } from "../engine/local-opportunities";
 import { deployGroup, type Deployment } from "../engine/territory-groups";
 import { observeTerritory, reportsOf, serviceRank, unitOf } from "../engine/territory";
 import { ensureBackstory } from "../engine/dialog";
@@ -176,7 +177,7 @@ export class AreaDO extends DurableObject<Env> {
   /** A room as world plots and fires have left it. */
   private asNow(def: AreaDef): AreaDef {
     const s = this.state!;
-    return dressed(asItIs(def, s.worldFlags, gameNow(s.config)), s.worldFlags);
+    return withLocalOpportunities(s, dressed(asItIs(def, s.worldFlags, gameNow(s.config)), s.worldFlags));
   }
 
   private neighbours(): Record<string, string> {

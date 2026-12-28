@@ -4864,9 +4864,9 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
   if (action.scenery) {
     const sc = s.area.scenery?.find(sc => sceneKey(sc) === action.scenery!.key);
     const a = sc?.actions?.[action.scenery.action];
-    if (!sc || !a || !holds(s, me, a.when) || sceneAttemptBlocked(s, me, sc, a, now)) return false;
+    if (!sc || !a || sc.instance !== action.scenery.instance || !holds(s, me, a.when) || sceneAttemptBlocked(s, me, sc, a, now)) return false;
     if (a.once) {
-      const key = `${sceneKey(sc)}:${action.scenery.action}`;
+      const key = `${sc.instance ?? sceneKey(sc)}:${action.scenery.action}`;
       const book = a.once === "area" ? s.sceneDone : me.attrs?.sceneDone as Record<string, number> | undefined;
       const last = book?.[`${s.area.id}:${key}`] ?? book?.[key];
       if (last !== undefined && (!a.every || now - last < a.every * HOUR)) return false;
@@ -5087,7 +5087,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
       const event = scene.events.find(event => event.data?.scenery);
       if (event && !me.attrs?.pending) {
         me.player!.repeatAction = { line: input, label: input, area: s.area.id,
-          scenery: { key: String(event.data!.scenery), action: Number(event.data!.actionIndex) } };
+          scenery: { key: String(event.data!.scenery), action: Number(event.data!.actionIndex),
+            ...(typeof event.data!.instance === "string" ? { instance: event.data!.instance } : {}) } };
         s.touch(me);
       }
     }
