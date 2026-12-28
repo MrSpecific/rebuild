@@ -1,4 +1,4 @@
-import { appreciateConcession, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
+import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe } from "./battles";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
@@ -4405,7 +4405,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
   const { now } = ctx;
   if (sub === "negotiate") return negotiateCart(s, me, t, cart, rest, now);
   if (!isShopkeeper(t)) return personalTradeCommand(s, me, t, cart, sub, rest, now);
-  const done = (text: string) => { s.touch(me); return say(`${text}\n${cartTotal(s, me, cart, t, now)}`, me); };
+  const done = (text: string) => { if (cart.negotiated && cart.negotiated.key !== cartKey(cart)) delete cart.negotiated; s.touch(me); return say(`${text}\n${cartTotal(s, me, cart, t, now)}`, me); };
   if (sub === "quantity") {
     // Absolute quantities make coalesced/repeated requests safe. The trader and acknowledgement
     // keep an old response or a delayed edit from changing a different shopping session.

@@ -86,11 +86,13 @@ describe("absolute shop quantities", () => {
     expect(run("trade confirm for usd").messages.map(m => m.text).join(" ")).toContain("no longer have the selected quantity");
     expect(stack.item!.qty).toBe(2);
     quantity("sell", stack.id, 2); expect(view().sellCount).toBe(2);
-    // No money left: increasing the selection must fail atomically; reducing it must still work.
+    // No money left: choices stay editable; settlement requires an explicit concession.
     npc.attrs!.purse = { left: 0, at: NOW };
     stack.item!.qty = 8;
     quantity("sell", stack.id, 7);
-    expect(view().quantityAck!.error).toBeDefined(); expect(view().sellCount).toBe(2);
+    expect(view().quantityAck!.error).toBeUndefined(); expect(view().sellCount).toBe(7);
+    expect(run("trade confirm for usd").messages.map(m => m.text).join(" ")).toContain("Accept $0");
+    expect(stack.item!.qty).toBe(8);
     quantity("sell", stack.id, 1); expect(view().sellCount).toBe(1);
   });
 });

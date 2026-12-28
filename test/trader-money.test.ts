@@ -112,20 +112,20 @@ describe("the shop window", () => {
     expect(balance(s, me, "usd")).toBe(had + got - paid);
   });
 
-  it("won't take on more than the trader can pay for, unless you're buying enough to cover it", () => {
+  it("keeps offers beyond the trader budget selected so purchases can cover the difference", () => {
     const { s, me, t, run } = setup("scavenger", ["pistol"]);
     s.consume(me.id, "dollars", balance(s, me, "usd"));
     s.give(me, "laptop", T0); s.give(me, "first_aid_kit", T0); s.give(me, "dollars", T0, 400);
     const laptop = priceFor(s, t, "laptop", "sell", undefined, me);
     t.attrs!.purse = { left: laptop / 2, at: T0 };
     run("trade");
-    expect(run("trade sell laptop")).toContain("to spend");
+    expect(run("trade sell laptop")).toContain("You'll sell");
     const view = () => tradeView(s, me, T0, T0) as never as { sellCount: number; purse: string; wants: string; yours: { name: string; tooMuch: boolean }[] };
-    expect(view().sellCount).toBe(0);
+    expect(view().sellCount).toBe(1);
     expect(view().yours.find((y) => y.name.includes("laptop"))!.tooMuch).toBe(true);
     expect(view().purse).toMatch(/^\$\d+$/);
     run("trade buy pistol");
-    expect(run("trade sell laptop")).toContain("You'll sell");
+    expect(view().sellCount).toBe(1);
     const text = run("trade confirm");
     expect(text).toMatch(/Sold .*laptop/); expect(text).toMatch(/Bought .*pistol/);
     expect(s.countOf(me.id, "pistol")).toBe(1);

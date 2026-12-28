@@ -1,4 +1,4 @@
-import { appreciateConcession, cartDiscount, settlement } from "./trade-terms";
+import { appreciateConcession, cartKey, cartDiscount, settlement } from "./trade-terms";
 import { relationship } from "./relationships";
 import { HOUR } from "./config";
 import { showMenu } from "./menus";
@@ -88,7 +88,7 @@ function moveMoney(s: AreaState, from: Entity, to: Entity, id: string, qty: numb
 
 export function personalTradeCommand(s: AreaState, me: Entity, npc: Entity, cart: NpcCart, sub: string, rest: string, now: number): Out {
   const say = (text: string) => new Out().to(me.id, text);
-  const done = (text: string) => { s.touch(me); return say(text); };
+  const done = (text: string) => { if (cart.negotiated && cart.negotiated.key !== cartKey(cart)) delete cart.negotiated; s.touch(me); return say(text); };
   if (["close", "cancel", "stop", "decline"].includes(sub)) { delete me.attrs!.cart; return done(`You finish trading with ${npc.name}.`); }
   if (sub === "clear") { cart.buy = {}; cart.sell = []; return done("You clear your choices."); }
   const edit = sub === "quantity" ? /^#(\S+) ([a-zA-Z0-9-]{1,64}) (buy|sell) #(\S+) (\d+)$/.exec(rest) : undefined;

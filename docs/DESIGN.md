@@ -1259,13 +1259,24 @@ All of these are pure engine modules with tests; tunables are in `config.ts` und
   (defaults 120/150 uses); anything heavy can be wielded as a makeshift weapon (12 uses); `repair` with duct
   tape, nails or wire, fully at a workbench.
 - **Trading** (`trade.ts`, NPC cart in `commands.ts`, `bargaining`): a trader window with a cart and running
-  total (sells settle first, then buys); two-sided player trades where any change clears both acceptances and
+  total (the entire NPC cart is validated before any goods or money move); two-sided player trades where any change clears both acceptances and
   the swap is checked and done all at once; `give` to a player is an offer they `accept` or `decline`.
   `status.trade` drives a self-contained panel in the client. The
   [inventory and shop controls](INVENTORY-AND-SHOPS.md) use exact item identities,
   responsive cards, bag and equipment metadata, and explicit checkout currencies.
   Inventory buttons execute normal commands directly; shop changes build a cart
   for confirmation. Unfulfilled purchases remain selected after partial checkout.
+  Merchant cash does not limit selecting sale quantities; personal buyers still decline goods they do
+  not need. `trade-terms.ts` nets the selected currencies, including automatic payment credited by
+  the offered goods. Insufficient cash leaves the whole cart untouched. An explicit `less <amount>`
+  confirmation accepts the current reduced payout, rechecking funds and belongings before transfer.
+  The panel states both the payout and the amount forgone; no shortfall is silently accepted.
+  A real concession worth at least three value units can earn 1–5 opinion, at most once per NPC/player
+  per game day; failed goodwill rolls also use that opportunity. Purchases can be negotiated 5–30%
+  down through bartering, persuasion or coercion, with harder checks for larger discounts. Intimidation
+  costs opinion. Offers last an hour, belong to the exact cart, end on edits, and cannot be rerolled by
+  reopening a window. One attempt per NPC/player per game hour; confirmation remains separate.
+
 - **Find-then-use**: crafting counts materials in your pack, any bag you carry and on the ground here, says how many
   you have and where to get more; commands that act on carried things pick a loose item up first.
   `test/chains.test.ts` runs the common chains end to end.

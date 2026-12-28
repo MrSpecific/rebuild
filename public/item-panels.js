@@ -277,6 +277,7 @@ export function mountShop(root, send) {
   const negotiate = el("div", null, "shop-negotiation"), approach = el("select"), percent = el("select");
   approach.setAttribute("aria-label", "Negotiation approach"); percent.setAttribute("aria-label", "Requested discount");
   approach.append(option("Barter", "barter"), option("Persuade", "persuade"), option("Intimidate", "intimidate"));
+  approach.value = "barter";
   percent.append(...[5, 10, 15, 20, 25, 30].map(n => option(`${n}% off`, String(n)))); percent.value = "10";
   const ask = button("Make offer", () => { telling = true; execute(`trade negotiate ${approach.value} ${percent.value}`, "Negotiate this cart"); });
   const terms = el("small");

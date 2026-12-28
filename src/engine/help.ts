@@ -202,6 +202,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "money", title: "Money", blurb: "buying, selling, barter, work",
     entries: [
       { usage: "trade [npc]", does: "ask a shopkeeper or willing traveller to trade: pick quantities, review the total, then 'trade confirm'. Ordinary people trade spare belongings and can spend only money they carry" },
+      { usage: "trade negotiate barter|persuade|intimidate <percent>", does: "ask for 5–30% off the purchases in your selected cart. Skills, their opinion and the size of the discount affect success; intimidation costs goodwill. One attempt per merchant per game hour" },
+      { usage: "trade confirm for <currency> less <amount>", does: "explicitly accept their available payout when they cannot cover your sales. The cart shows exactly what you give up; a meaningful concession may earn goodwill" },
       { usage: "trade <player>", does: "ask a player to trade; both offer things and money, both 'trade accept', and it swaps at once" },
       { usage: "deal <player>", does: "same as trade" },
       { usage: "decline", does: "turn down an item someone holds out to you (or a party invite)" },

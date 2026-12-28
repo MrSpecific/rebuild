@@ -43,6 +43,32 @@ function setup() {
   return { root, panel, send, view, button, summary };
 }
 describe("trade window balance", () => {
+  it("labels the exact reduced payout and sends it only after an explicit acceptance", () => {
+    const x = setup();
+    x.view.buyCount = 0; x.view.sellCount = 1;
+    Object.assign(x.view.money[0], { buy: "$0", sell: "$25" });
+    Object.assign(x.view.money[0].amounts, { buy: 0, sell: 25, npcFunds: 5, npcCanCoverNet: false });
+    x.panel.update(x.view); x.button("Check out").fire("click");
+    const accept = x.button("Accept $5 instead of $25");
+    expect(accept.hidden).toBe(false); expect(x.send).not.toHaveBeenCalled();
+    expect(x.root.textContent).toContain("You give up $20");
+    accept.fire("click");
+    expect(x.send).toHaveBeenLastCalledWith("trade confirm for usd less 5", expect.any(String));
+    x.panel.destroy();
+  });
+
+  it("offers an explicit skill approach and percentage without confirming the purchase", () => {
+    const x = setup(); x.view.negotiationReady = true; x.panel.update(x.view);
+    x.button("Check out").fire("click");
+    const selectors = x.root.querySelectorAll(".shop-negotiation")[0].querySelectorAll("select");
+    selectors[0].value = "persuade"; selectors[1].value = "15";
+    x.button("Make offer").fire("click");
+    expect(x.send).toHaveBeenLastCalledWith("trade negotiate persuade 15", expect.any(String));
+    x.view.negotiationReady = false; x.view.discount = 15; x.panel.update(x.view);
+    expect(x.button("Make offer").disabled).toBe(true);
+    expect(x.root.textContent).toContain("15% off these purchases");
+    x.panel.destroy();
+  });
   it("shows the balance on Buy and Sell without opening checkout, and compares currencies", () => {
     const x = setup();
     expect(x.root.querySelectorAll(".shop-finish")[0].hidden).toBe(true);
