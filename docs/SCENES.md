@@ -22,6 +22,14 @@ People the player has dealt with, or was introduced to in the last few hours, go
 with a name is "a scavenger named Ione". Anyone hurt, tied up or unconscious is always told apart.
 So a description's first sentence should be able to stand alone.
 
+The main weather sentence uses `weatherProse` in `scenes.ts`, shared by `look`, arrivals and
+the weather command. Rain describes the actual surface (grass, leaves, sand, boards, stone,
+pavement, or a neutral fallback), with lying snow taking precedence. Fog, snowfall and heat
+also distinguish wooded places from open ground. Covered places keep precipitation outside;
+unlit places use sensations instead of visible detail. Wording is stable for the current
+place and conditions and consumes no gameplay randomness. Arrival weather still follows
+the existing suppression of unchanged conditions.
+
 ## Rewording (`SWAPS`)
 
 Phrases of the world's descriptions that depend on the hour or the weather, each with other ways to

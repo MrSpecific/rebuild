@@ -6,7 +6,8 @@ import { applyGmEffects, gmContext } from "../src/engine/gm";
 import { emptyBook, gmAllow } from "../src/engine/gm-prompt";
 import { kill } from "../src/engine/combat";
 import { plain } from "../src/engine/markup";
-import { HAS, LINES, SWAPS, asItReads, fits, markNotes, moment, recordMarks, sceneLines } from "../src/engine/scenes";
+import { HAS, LINES, SWAPS, asItReads, fits, markNotes, moment, recordMarks, sceneLines, weatherProse } from "../src/engine/scenes";
+import { mulberry32 } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
 import { leaveTrace } from "../src/engine/traces";
 import type { AreaDef } from "../src/engine/types";
@@ -28,6 +29,51 @@ function place(now: number, condition: string, area: Partial<AreaDef> = {}, grou
 }
 
 describe("rewording what isn't so", () => {
+  it.each([
+    ["grass", /grass/], ["leaves", /leaves/], ["dirt", /mud/], ["sand", /sand/],
+    ["gravel", /gravel|stones/], ["stone", /stone/], ["boards", /boards/],
+    ["pavement", /pavement/], ["ground", /ground|steady wash/],
+  ] as const)("grounds rain in the actual %s surface", (surface, expected) => {
+    const { s, run } = place(NOON, "rain", { name: "Test place", desc: "An open place.", surface });
+    expect(weatherProse(s)).toMatch(expected);
+    expect(run("weather")).toContain(weatherProse(s));
+    expect(run("look")).toContain(weatherProse(s));
+    if (surface !== "pavement") expect(weatherProse(s)).not.toMatch(/pavement|street|asphalt|ruins/);
+  });
+
+  it("describes rain on lying snow and falling snow over a meadow", () => {
+    const { s } = place(NOON, "rain", { name: "Open Meadow", desc: "A grassy meadow." }, { snowCm: 5 });
+    expect(weatherProse(s)).toContain("snow");
+    expect(weatherProse(s)).not.toContain("grass");
+    s.weather!.condition = "snow";
+    expect(weatherProse(s)).toContain("white ground");
+    s.ground!.snowCm = 0;
+    expect(weatherProse(s)).toBe("Snow drifts down toward the grass");
+  });
+
+  it.each(["fog", "snow", "heatwave"])("describes %s in the woods without inventing a street", condition => {
+    const { s } = place(NOON, condition, { name: "Cedar Woods", desc: "Tall trees over fallen leaves." });
+    expect(weatherProse(s)).toMatch(/trees|trunks/);
+    expect(weatherProse(s)).not.toMatch(/street|asphalt|pavement|ruins/);
+  });
+
+  it("keeps rain outside shelter and prose independent of gameplay randomness", () => {
+    const { s } = place(NOON, "rain", { within: "under a bridge" }, { snowCm: 8 });
+    expect(weatherProse(s)).toContain("past the edge of the roof");
+    expect(weatherProse(s)).not.toContain("fallen snow");
+    s.area.within = undefined;
+    s.rng = mulberry32(23);
+    const control = mulberry32(23), first = weatherProse(s);
+    for (let i = 0; i < 20; i++) expect(weatherProse(s)).toBe(first);
+    expect(s.rng.next()).toBe(control.next());
+  });
+
+  it.each(["rain", "snow", "fog"])("uses sensations rather than visible detail for %s in unlit woods", condition => {
+    const { s } = place(MIDNIGHT, condition, { name: "Cedar Woods", desc: "Trees above fallen leaves.", tags: [] });
+    expect(weatherProse(s)).toContain("in the dark");
+    expect(weatherProse(s)).not.toMatch(/outlines|white ground|dimples|beads/);
+  });
+
   it("only says the awnings drip when it's raining, and puts the crow to bed at night", () => {
     expect(asItReads(place(NOON, "rain").s, NOON)).toBe(STREET);
     const dry = asItReads(place(NOON, "clear").s, NOON);

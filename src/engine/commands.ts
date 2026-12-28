@@ -78,7 +78,7 @@ import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kin
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
 import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
-import { asItReads, markNotes, sceneLines } from "./scenes";
+import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
 import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
 import { seenNotes } from "./lasting";
@@ -418,16 +418,7 @@ export function itemLabel(i: Entity): string {
 export function weatherLine(s: AreaState): string {
   const w = s.weather;
   if (!w) return "";
-  const feel: Record<string, string> = {
-    clear: "The sky is clear", cloudy: "Grey clouds hang low", fog: "Fog swallows the far end of the street",
-    drizzle: "A thin drizzle falls", rain: "Rain hammers the broken pavement", storm: "A storm howls overhead",
-    snow: "Snow drifts down through the ruins", heatwave: "Heat shimmers off the asphalt",
-  };
-  const under: Record<string, string> = {
-    drizzle: "A thin drizzle falls, out past the edge of the roof", rain: "Rain comes down hard, out past the edge of the roof",
-    storm: "A storm howls outside, and some of it gets in", snow: "Snow drifts down, out past the edge of the roof",
-  };
-  return `${(coverOf(s.area) === "covered" ? under[w.condition] : undefined) ?? feel[w.condition] ?? "The weather is strange"}. (${tempText(w.tempC)}, wind ${Math.round(w.windKph * 0.621)} mph)`;
+  return `${weatherProse(s)}. (${tempText(w.tempC)}, wind ${Math.round(w.windKph * 0.621)} mph)`;
 }
 
 /** "28°F (-2°C)" */

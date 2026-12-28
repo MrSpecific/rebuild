@@ -13,6 +13,14 @@ const meal = (name: string, key: string, desc: string, nutrition: number, water:
 });
 
 export const CAMP_KITCHEN_MEALS: Record<string, Template> = {
+  mushroom_barley_pot: meal("a bowl of mushroom barley pot", "mushroom barley pot", "Cultivated mushrooms and barley in a dark, savory broth, with soft leek between the grains.", 36, 24, 16, 0.55, 7, "comfort_food"),
+  mushroom_egg_skillet: meal("a serving of mushroom egg skillet", "mushroom egg skillet", "Browned oyster mushrooms folded into just-set egg. Small crisp edges give way to a soft middle.", 32, 6, 16, 0.3, 7),
+  leftover_meat_pilaf: meal("a bowl of leftover meat pilaf", "leftover meat pilaf", "Already-cooked game warmed through with grain and sweet onion. The grains catch the savory juices.", 44, 18, 20, 0.5, 8, "hearty_meal"),
+  meat_leek_broth: meal("a bowl of meat leek broth", "meat leek broth", "Thin pieces of cooked game and tender leek in a clear broth. Light enough to sip between mouthfuls.", 28, 30, 13, 0.55, 6, "comfort_food"),
+  tomato_poached_eggs: meal("a serving of tomato poached eggs", "tomato poached eggs", "Eggs set gently in tomatoes and onion, with smoky paprika through the sauce.", 34, 14, 16, 0.4, 7),
+  squash_corn_chowder: meal("a bowl of squash corn chowder", "squash corn chowder", "Soft squash thickens a milky broth dotted with sweetcorn. A few kernels still pop under the spoon.", 34, 26, 15, 0.55, 7, "comfort_food"),
+  apricot_seed_bites: meal("a serving of apricot seed bites", "apricot seed bites", "Chopped apricots and pumpkin kernels pressed into toasted peanut-butter bites. Chewy, compact walking food.", 30, -3, 20, 0.2, 7, "trail_fuel"),
+  cabbage_buckwheat_pan: meal("a serving of cabbage buckwheat pan", "cabbage buckwheat pan", "Toasted buckwheat and ribbons of cabbage with browned onion. The cabbage stays a little sweet against the nutty grain.", 36, 10, 17, 0.45, 7, "hearty_meal"),
   meat_barley_stew: meal("a bowl of meat and barley stew", "meat barley stew", "Tender game, barley, carrot and onion in a thick broth. A substantial supper after a long day.", 52, 24, 20, 0.65, 9, "hearty_meal"),
   camp_meat_chili: meal("a bowl of camp meat chili", "camp meat chili", "Game and beans simmered with tomatoes and cumin. The pot stretches a small cut of meat into meals to share.", 42, 12, 19, 0.5, 8, "hearty_meal"),
   hunter_skewers: meal("a serving of hunter's skewers", "hunter skewers", "Small pieces of game and onion browned over the fire, with a smoky paprika crust. Compact but a little drying.", 38, -2, 18, 0.32, 8),
@@ -43,6 +51,14 @@ const recipe = (id: string, uses: string[], servings = 2, aliases: string[] = []
   id, keywords: [id.replace(/_/g, " "), ...aliases], makes: id, uses, servings, desc: CAMP_KITCHEN_MEALS[id]!.desc,
 });
 export const CAMP_KITCHEN_RECIPES: CookingRecipe[] = [
+  recipe("mushroom_barley_pot", ["cultivated_mushrooms", "barley_grits", "leek", "water_bottle"]),
+  recipe("mushroom_egg_skillet", ["cultivated_mushrooms", "egg", "egg", "cooking_fat"]),
+  recipe("leftover_meat_pilaf", ["cooked_meat", "grain", "onion", "water_bottle"]),
+  recipe("meat_leek_broth", ["cooked_meat", "leek", "water_bottle"]),
+  recipe("tomato_poached_eggs", ["egg", "egg", "canned_tomatoes", "onion", "smoked_paprika"]),
+  recipe("squash_corn_chowder", ["winter_squash", "canned_corn", "powdered_milk", "water_bottle"], 3),
+  recipe("apricot_seed_bites", ["dried_apricots", "pumpkin_kernels", "peanut_butter"], 3),
+  recipe("cabbage_buckwheat_pan", ["cabbage", "buckwheat", "onion", "cooking_fat", "water_bottle"]),
   recipe("meat_barley_stew", ["raw_meat", "barley_grits", "carrot", "onion", "water_bottle"], 2, ["meat and barley stew"]),
   recipe("camp_meat_chili", ["raw_meat", "canned_food", "canned_tomatoes", "ground_cumin", "water_bottle"], 3, ["meat chili"]),
   recipe("hunter_skewers", ["raw_meat", "onion", "cooking_fat", "smoked_paprika"], 2, ["hunter's skewers"]),

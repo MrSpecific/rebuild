@@ -72,6 +72,53 @@ export function fits(m: Set<string>, when: string): boolean {
 
 // ---------- Rewording what isn't so ----------
 
+/** Weather belongs to this terrain; selection stays stable and never consumes gameplay randomness. */
+export function weatherProse(s: AreaState): string {
+  const condition = s.weather?.condition;
+  if (!condition) return "";
+  const ordinary: Record<string, string> = {
+    clear: "The sky is clear", cloudy: "Grey clouds hang low", fog: "Fog limits the view",
+    drizzle: "A thin drizzle falls", rain: "Rain comes down steadily", storm: "A storm howls overhead",
+    snow: "Snow drifts down", heatwave: "The heat is oppressive",
+  };
+  if (coverOf(s.area) === "covered") {
+    const under: Record<string, string> = {
+      drizzle: "A thin drizzle falls, out past the edge of the roof", rain: "Rain comes down hard, out past the edge of the roof",
+      storm: "A storm howls beyond the shelter", snow: "Snow drifts down, out past the edge of the roof",
+    };
+    return under[condition] ?? ordinary[condition] ?? "The weather is strange";
+  }
+  if (!s.area.outdoor) return ordinary[condition] ?? "The weather is strange";
+  const surface = surfaceScene(s), words = `${s.area.name} ${s.area.desc}`;
+  const trees = HAS.trees.test(words) || !!s.area.tags?.includes("forest");
+  const pick = (lines: readonly string[]) => prosePick(`${s.area.id}:${condition}:${surface.noun}`, lines);
+  if (lightNow(s, s.now).level === "dark") {
+    if (condition === "rain") return trees ? "Rain rustles through the trees in the dark" : "Rain patters around you in the dark";
+    if (condition === "snow") return "Snow brushes cold against you in the dark";
+    if (condition === "fog") return "The fog feels damp and close in the dark";
+  }
+  if (condition === "rain") {
+    if (surface.snow) return pick(["Rain dimples the fallen snow", "Rain patters onto the snow underfoot"]);
+    const rain: Record<typeof surface.base, string[]> = {
+      grass: ["Rain swishes through the grass", "Rain beads on the grass and shakes free"],
+      leaves: ["Rain patters through the fallen leaves", "Rain ticks against the leaves underfoot"],
+      dirt: ["Rain stipples the mud", "Rain gathers in the hollows of the muddy ground"],
+      sand: ["Rain darkens the sand", "Rain speckles the sand underfoot"],
+      gravel: ["Rain rattles against the gravel", "Rain patters over the loose stones"],
+      stone: ["Rain splashes against the stone", "Rain runs over the uneven stone"],
+      boards: ["Rain drums on the boards", "Rain taps the boards and runs between them"],
+      pavement: ["Rain hisses against the pavement", "Rain splashes across the pavement"],
+      floor: ["Rain comes down steadily"], ground: ["Rain patters over the ground", "Rain falls in a steady wash"],
+    };
+    return pick(rain[surface.base]);
+  }
+  if (condition === "fog") return trees ? pick(["Fog softens the outlines of the trees", "The farther trunks fade into fog"])
+    : surface.base === "pavement" ? "Fog hides the farther stretch of pavement" : "Fog closes off the distance";
+  if (condition === "snow") return trees ? "Snow drifts between the trees" : surface.snow ? "More snow settles over the white ground" : `Snow drifts down toward ${surface.noun}`;
+  if (condition === "heatwave") return trees ? "The air feels heavy with heat among the trees" : "Heat presses down over the open ground";
+  return ordinary[condition] ?? "The weather is strange";
+}
+
 interface Swap { was: RegExp; now: [when: string, text: string][] }
 
 /** Phrases of the world's descriptions that depend on the hour or the weather. The first that fits is used. */

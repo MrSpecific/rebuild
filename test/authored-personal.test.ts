@@ -172,6 +172,9 @@ describe("returning to a conversation", () => {
     ["who_kofi_asante", "kofi_labels", "help"],
     ["who_marguerite_sloane", "marguerite_rowing", "nervous"],
     ["who_wilhelmina_oakes", "wilhelmina_seats", "seat"],
+    ["who_amos_reddick", "amos_letters", "readback"],
+    ["who_carol_lindgren", "carol_supper", "texture"],
+    ["who_clementine_archer", "clementine_quiet", "company"],
   ] as const;
 
   it.each(callbacks)("lets %s recall either actual answer when the player types the offered About option", (template, id, pathId) => {
@@ -229,6 +232,7 @@ describe("returning to a conversation", () => {
   it.each([
     ["who_dizzy", "dizzy_advice", "advice", "quiet", "dizzy_riverwalk", "pdx_esplanade"],
     ["who_wilhelmina_oakes", "wilhelmina_seats", "seat", "window", "wilhelmina_garden", "pdx_lan_su"],
+    ["who_clementine_archer", "clementine_quiet", "company", "quiet", "clementine_pond", "pdx_tanner_springs"],
   ])("grounds %s's private retreat in the earlier answer and a real map destination", (template, id, path, response, next, place) => {
     const g = setup(template!);
     const topic = AUTHORED_PERSONAL_TOPICS[template!]!.find(t => t.id === next)!;
@@ -241,4 +245,17 @@ describe("returning to a conversation", () => {
     expect(getArea(place!)).toBeDefined();
     expect(g.state().choices).toContainEqual({ text: `Show me the way to ${getArea(place!)!.name}.`, intent: `cmd:route ${getArea(place!)!.name}` });
   });
+});
+
+it("lets the player cook the supper Carol describes using the ingredients she names", () => {
+  const g = setup("who_carol_lindgren");
+  g.s.area.tags!.push("fire");
+  g.branch("personal:carol_supper");
+  expect(g.pick(":listen")).toContain("Cultivated mushrooms, barley grits, one leek and filtered water");
+  expect(g.pick(":thanks")).toContain("cook mushroom barley pot");
+  expect(g.s.contents(g.npc.id).some(e => e.template === "cultivated_mushrooms")).toBe(true);
+  g.run("bye");
+  for (const id of ["cultivated_mushrooms", "barley_grits", "leek", "water_bottle"]) g.s.give(g.p, id, NOW);
+  expect(g.run("cook mushroom barley pot")).toContain("2 servings");
+  expect(g.s.countOf(g.p.id, "mushroom_barley_pot")).toBe(2);
 });

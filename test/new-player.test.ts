@@ -1,6 +1,7 @@
 // Rough edges found by playing from the start as someone new.
 import { describe, expect, it } from "vitest";
 import { HOUR, withConfig } from "../src/engine/config";
+import { weatherLine } from "../src/engine/commands";
 import { arrive, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
@@ -46,7 +47,8 @@ describe("a new player's first hour", () => {
     };
     expect(walk()).not.toContain("The sky is clear");
     b.s.weather = { ...b.s.weather!, condition: "rain" };
-    expect(walk()).toContain("Rain hammers");
+    expect(weatherLine(b.s)).toMatch(/^Rain /);
+    expect(walk()).toContain(weatherLine(b.s));
   });
 
   it("takes what's lying about with take all, but leaves the dead where they are", () => {

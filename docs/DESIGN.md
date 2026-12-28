@@ -514,6 +514,13 @@ currency.
 - `fish` works in areas tagged `water`, with a per-area cooldown; a crafted fishing line adds +5.
 - New recipes: campfire, bone knife, hide vest, fishing line. Hides, bones and feathers sell to traders.
 
+Named meals in `camp-kitchen.ts` include mushroom barley pot, mushroom egg skillet, leftover
+meat pilaf, meat leek broth, tomato poached eggs, squash corn chowder, apricot seed bites and
+cabbage buckwheat pan. They use existing portion consumption and meal benefits; the recipe
+book displays food, water, energy and any temporary effect per serving. The two leftover
+recipes require cooked meat. Mushroom dishes require `cultivated_mushrooms`, stocked through
+the pantry and food traders, and never substitute the potentially poisonous `pale_mushrooms`.
+
 ### Synonyms
 
 `src/engine/synonyms.ts` is a plain data file: multi-word PHRASES ("pick up", "knock out", "light a fire"),
@@ -1132,6 +1139,10 @@ paths. Without a recorded answer, the NPC uses its own resume line or the ordina
 bridge. Exact typed `About …` options work for authored characters as well as generated people.
 Dizzy, Kofi, Marguerite and Wilhelmina have individual threads in `city-neighbors-personal.ts`;
 Dizzy's Esplanade walk and Wilhelmina's Lan Su visit depend on an earlier choice and earned rapport.
+`west-hills-personal.ts` adds Amos's name tags, Carol's platform cooking and Clementine's
+chair-side conversations, with callbacks to the listener's own answers. Carol's instructions
+name usable recipes and their actual ingredients. Clementine's Tanner Springs recommendation
+requires both an earlier conversation choice and rapport, then supports map discovery and routing.
 
 - The words are in `talk-lives.ts` (history, trade, faction, small talk) and `talk-moments.ts` (hour,
   weather, place, feelings, openers). `Template.asks` gives one kind of person their own questions.

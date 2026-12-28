@@ -8,6 +8,7 @@ const clothing = (name: string, keywords: string[], desc: string, slot: GearSlot
   ({ kind: "item", name, keywords, desc, item: { weight, value }, wearable: { slot, carry: 0 }, attrs: { insulation } });
 
 export const PANTRY_ADDITIONS: Record<string, Template> = {
+  cultivated_mushrooms: food("a punnet of cultivated mushrooms", ["cultivated mushrooms", "oyster mushrooms"], "Firm oyster mushrooms from a tended growing bed, packed in folded paper. These are edible cooking mushrooms, distinct from unidentified pale caps found in the wild.", 14, 6, 4, 0.25, 4),
   canned_lentils: food("a can of lentils", ["lentils", "canned lentils", "can", "tin"], "Brown lentils in a little broth. Ready to eat cold, or stretch into a pot of soup.", 32, 8, 11, 0.7, 4),
   canned_chickpeas: food("a can of chickpeas", ["chickpeas", "canned chickpeas", "garbanzos", "can", "tin"], "Round chickpeas under a faded blue label. Firm enough to fry, soft enough to eat straight from the tin.", 34, 5, 12, 0.7, 4),
   canned_tomatoes: food("a can of chopped tomatoes", ["canned tomatoes", "chopped tomatoes", "tomatoes", "can", "tin"], "Chopped tomatoes in bright red juice. A little acidity makes a plain meal feel less plain.", 16, 14, 5, 0.6, 3),

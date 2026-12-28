@@ -1,7 +1,7 @@
 // Walking in tells you the conditions, the ways on and who's there; `look` tells you the rest.
 import { describe, expect, it } from "vitest";
 import { firstSentence } from "../src/engine/arrival";
-import { describeRoom } from "../src/engine/commands";
+import { describeRoom, weatherLine } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
 import { arrive, handle, initArea, newPlayer } from "../src/engine/engine";
 import { plain, t } from "../src/engine/markup";
@@ -50,8 +50,13 @@ describe("the place", () => {
     expect(walkIn()).toContain("The sky is clear");
     expect(walkIn()).not.toContain("The sky is clear");
     s.weather = { ...s.weather!, condition: "rain" };
-    expect(walkIn()).toContain("Rain hammers");
-    expect(walkIn()).not.toContain("strutting");
+    const rain = weatherLine(s);
+    expect(rain).toMatch(/^Rain /);
+    expect(walkIn()).toContain(rain);
+    const again = walkIn();
+    expect(again).not.toContain(rain);
+    expect(again).not.toContain("strutting");
+    expect(look()).toContain(rain);
     expect(look()).toContain("strutting");
   });
 

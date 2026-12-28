@@ -2,6 +2,7 @@
 
 import type { Soul } from "./soul";
 import { GUS_PERSONAL, PIP_PERSONAL } from "./city-personal";
+import { AMOS_PERSONAL, CAROL_PERSONAL, CLEMENTINE_PERSONAL } from "./west-hills-personal";
 
 export const WEST_NORTH_PEOPLE: Soul[] = [
   {
@@ -46,6 +47,7 @@ export const WEST_NORTH_PEOPLE: Soul[] = [
   },
   {
     id: "who_amos_reddick", at: "pdx_hoyt", where: "in Hoyt Arboretum", name: "Amos Reddick", words: ["forester", "tagger", "arborist"],
+    personal: AMOS_PERSONAL,
     desc: "A long, stooped man with a hammer in his belt and a satchel that clinks. He's fixing a small metal tag to a sapling. Up close it doesn't say what kind of tree it is.",
     stats: [15, 13, 11, 14, 14], idle: ["stamps a letter into a tag, checks it, and stamps the next", "puts his palm flat on a trunk, as if taking its temperature", "reads a tag aloud, under his breath"],
     day: [[7, 12, "stamping letters into a strip of tin, one tap at a time"], [12, 18, "digging a hole for a sapling with its roots in a wet sack"], [18, 22, "walking the ridge with a lantern, reading tags"], [22, 7, "whittling stakes beside a very small fire"]],
@@ -62,8 +64,9 @@ export const WEST_NORTH_PEOPLE: Soul[] = [
   },
   {
     id: "who_carol_lindgren", at: "pdx_max_station", where: "on the platform, two hundred and sixty feet down", name: "Carol Lindgren", words: ["deep carol", "deep", "driver", "tunneler"],
+    personal: CAROL_PERSONAL,
     desc: "Pale as a mushroom, in a train driver's jacket, with pupils like saucers. There's a lamp by her chair with a cloth over it, for guests.",
-    stats: [13, 11, 13, 14, 15], carries: ["pale_mushrooms"], idle: ["tilts her head at a sound you don't hear", "puts the cloth back over the lamp, politely", "taps the rail with a wrench and waits for the answer"],
+    stats: [13, 11, 13, 14, 15], carries: ["cultivated_mushrooms"], idle: ["tilts her head at a sound you don't hear", "puts the cloth back over the lamp, politely", "taps the rail with a wrench and waits for the answer"],
     day: [[7, 13, "tending trays of mushrooms by feel"], [13, 20, "walking the eastbound tunnel, one hand on the wall"], [20, 24, "oiling a train that hasn't moved in years"], [0, 7, "sitting in the driver's seat with the doors open"]],
     voice: "Very soft, precise, funny in the dark. Says 'up there' the way people say 'abroad'. She/her.",
     summary: "Drove the Blue Line, was in the tunnel when it stopped, and found she didn't mind.",
@@ -78,6 +81,7 @@ export const WEST_NORTH_PEOPLE: Soul[] = [
   },
   {
     id: "who_clementine_archer", at: "pdx_nw_23rd", where: "in the shop with the mirror on NW 23rd", name: "Clementine Archer", words: ["clem", "hairdresser", "barber", "stylist"],
+    personal: CLEMENTINE_PERSONAL,
     desc: "A tall woman with immaculate silver braids and scissors in a holster. She's looked at your hair, and she's said nothing, and you've never felt so judged or so forgiven.",
     stats: [12, 9, 14, 10, 15], idle: ["snips the air twice, thinking", "turns a mirror so you don't have to look in it", "sweeps, unhurriedly, with her eyes on the street"],
     day: [[8, 12, "cutting a soldier's hair and not asking which soldier's"], [12, 18, "listening, with scissors", "taking three years off an old man with a razor"], [18, 21, "sweeping up and sorting the hair by color, for pillows"], [21, 8, "braiding by a bottle-lantern, for the pleasure of it"]],

@@ -30,6 +30,39 @@ function setup(fire = true) {
 }
 
 describe("expanded camp cooking", () => {
+  it("does not substitute poisonous pale mushrooms for cultivated cooking mushrooms", () => {
+    const { s, me, run } = setup();
+    for (const id of ["pale_mushrooms", "barley_grits", "leek", "water_bottle"]) s.give(me, id, NOW);
+    const before = structuredClone(s.contents(me.id));
+    expect(run("cook mushroom barley pot")).toContain("No ingredients used");
+    expect(s.contents(me.id)).toEqual(before);
+    s.give(me, "cultivated_mushrooms", NOW);
+    expect(run("cook mushroom barley pot")).toContain("2 servings");
+    expect(s.countOf(me.id, "pale_mushrooms")).toBe(1);
+    expect(s.countOf(me.id, "cultivated_mushrooms")).toBe(0);
+    const bowl = s.contents(me.id).find(e => e.template === "mushroom_barley_pot")!;
+    me.needs = { ...me.needs!, hunger: 80, thirst: 70, energy: 40 };
+    expect(run(`eat #${bowl.id}`)).toContain("You eat");
+    expect(me.needs.hunger).toBe(44);
+    expect(me.needs.thirst).toBe(46);
+    expect(me.needs.energy).toBe(56);
+    expect(hasStatus(me, "comfort_food", NOW)).toBe(true);
+    expect(hasStatus(me, "poisoned", NOW)).toBe(false);
+  });
+
+  it.each(["leftover_meat_pilaf", "meat_leek_broth"])("uses cooked leftovers rather than raw meat for %s", id => {
+    const { s, me, run } = setup(), recipe = CAMP_KITCHEN_RECIPES.find(r => r.id === id)!;
+    for (const ingredient of recipe.uses.filter(i => i !== "cooked_meat")) s.give(me, ingredient, NOW);
+    s.give(me, "raw_meat", NOW);
+    const before = structuredClone(s.contents(me.id));
+    expect(run(`cook ${recipe.keywords[0]}`)).toContain("No ingredients used");
+    expect(s.contents(me.id)).toEqual(before);
+    s.give(me, "cooked_meat", NOW);
+    expect(run(`cook ${recipe.keywords[0]}`)).toContain("2 servings");
+    expect(s.countOf(me.id, "cooked_meat")).toBe(0);
+    expect(s.countOf(me.id, "raw_meat")).toBe(1);
+  });
+
   it("filters the recipe book by ingredients and benefits and shows per-serving effects", () => {
     const { run } = setup(false);
     const meat = run("cook recipes raw meat");
