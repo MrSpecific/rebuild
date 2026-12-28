@@ -4,7 +4,7 @@ import { conditions } from "./conditions";
 import { MINUTE } from "./config";
 import { COOKS, TEMPLATES } from "./content";
 import { createCampfire, wetHere } from "./fire";
-import { fishingBlocked, fishingPressure, noteFishTaken } from "./fishing";
+import { catchFor, fishingBlocked, fishingPressure, noteFishTaken } from "./fishing";
 import { cookingFireHere, lightHere, wear } from "./interact";
 import { protectedPickup } from "./loot";
 import { ambientAction } from "./narration";
@@ -90,7 +90,7 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
     if (wood) s.consume(n.id, "firewood", wood);
     if (wood < 2) s.consume(n.id, "plank", 2 - wood);
     const fire = createCampfire(s, now);
-    say(["arranges the gathered wood in a small fire ring and gets a cooking fire going"]);
+    say(["arranges wood in a small fire ring and gets a cooking fire going"]);
     record("craft", "built a cooking fire", fire.id);
     return out;
   }
@@ -123,11 +123,13 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
     const roll = s.rng.die(20) + mod(n.stats?.wits ?? 10) + skillBonus(s, n, "survival")
       + (qualityOf(ingredient!, "fishing") >= 3 ? 8 : 5) + conditions(s, now).fish - Math.floor(fishingPressure(s, now));
     if (roll < s.config.fishing.dc) { say(["draws in the line without a fish and packs the tackle away"]); return out; }
-    const fish = s.give(n, "fish", now);
+    const caught = catchFor(s, "near"), fish = s.give(n, "fish", now);
+    fish.name = caught.name; fish.desc = `${caught.lengthCm} cm from ${caught.place}. Freshly caught; better cooked.`;
+    fish.attrs = { ...fish.attrs, catch: { ...caught, at: now } }; s.touch(fish);
     noteFishTaken(s, now); wear(s, n, ingredient!, out);
     practice(s, n, "survival", now, out);
     say([`lands ${fish.name} and packs it away to cook`]);
-    record("take", `caught ${fish.name}`, fish.id);
+    out.event({ type: "take", at: now, actor: n.id, target: fish.id, text: `${n.name} caught ${fish.name}`, data: { action: "fish", lengthCm: caught.lengthCm } });
   } else {
     const candidates = finds(s, plan.resource, now, plan.resource !== "wood" && (held.some(raw) || !cookingFireHere(s) && !canBuild(s)));
     const roll = s.rng.die(20) + mod(n.stats?.wits ?? 10) + skillBonus(s, n, "survival") + conditions(s, now).search;

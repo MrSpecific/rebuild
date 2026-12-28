@@ -118,13 +118,16 @@ describe("NPC food routines", () => {
     expect(s.pools["tier:easy"]).toBe(0);
   });
 
-  it("fishes with actual tackle, waits for the catch, and increases shared fishing pressure", () => {
-    const { s, n, give, step, now } = setup({ name: "River bank", tags: ["lit", "water"] });
+  it.each([["River bank", "river fish"], ["Lake shore", "freshwater fish"], ["Coastal beach", "coastal fish"]])("fishes with actual tackle and shares fishing pressure at %s", (place, fishKind) => {
+    const { s, n, give, step, now } = setup({ name: place, tags: ["lit", "water"] });
     expect(npcFoodPlan(s, n, NOW)).toBeUndefined();
     give("fishing_line");
     step(); expect(s.countOf(n.id, "fish")).toBe(0);
     const caught = step();
     expect(s.countOf(n.id, "fish")).toBe(1);
+    const fish = s.held(n.id).find(e => e.template === "fish")!;
+    expect(fish.name).toContain(fishKind);
+    expect(fish.attrs?.catch).toMatchObject({ place, at: now() });
     expect(caught.events.some(e => /caught/.test(e.text ?? ""))).toBe(true);
     expect(fishingPressure(s, now())).toBe(1);
     expect(n.npc!.mind!.hunger).toBe(95);

@@ -87,7 +87,7 @@ export function advanceFishing(s: AreaState, now: number, realNow: number, out: 
   }
 }
 
-function catchFor(s: AreaState, depth: "near" | "deep"): FishingCatch {
+export function catchFor(s: AreaState, depth: "near" | "deep"): FishingCatch {
   const waters = fishingWater(s.area)!;
   const lengthCm = (depth === "deep" ? 28 : 16) + s.rng.die(depth === "deep" ? 24 : 16);
   const kind = waters === "river" ? "river fish" : waters === "still" ? "freshwater fish" : waters === "coast" ? "coastal fish" : "fish";
