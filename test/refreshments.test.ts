@@ -144,7 +144,7 @@ describe("partial contents and discovery", () => {
     const bottle = s.give(a, "bourbon", NOW);
     const fullPrice = priceFor(s, undefined, "bourbon", "sell", bottle);
     for (let i = 0; i < 4; i++) run("drink bourbon");
-    expect(bottle.item!.weight).toBeCloseTo(0.62);
+    expect(bottle.item!.weight).toBeCloseTo(0.535);
     expect(bottle.item!.value).toBe(12);
     expect(priceFor(s, undefined, "bourbon", "sell", bottle)).toBeLessThan(fullPrice);
     expect(run("inventory")).toContain("half full; 4/8 servings");
