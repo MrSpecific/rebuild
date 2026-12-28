@@ -234,6 +234,8 @@ export interface Scenery {
   instance?: string;
   /** Authored public services become available only after their shared repair state is met. */
   waterSource?: { when?: string; quality: "clean" | "raw" };
+  /** A maintained stove, range or cooking hearth available to people here. */
+  cooking?: boolean;
   cookingWhen?: string;
   name: string;
   /** Words that find it, including role synonyms (ferryman, boatman, fisherman). */

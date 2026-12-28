@@ -148,7 +148,7 @@ export const GORGE_AREAS: AreaDef[] = [
     environment: { treeCover: 0, building: { kind: "public", material: "wood", condition: "intact", floors: 1 } },
     scenery: [
       sc("the prize ribbons", ["ribbons", "prizes", "walls"], "Blue, red and white ribbons going back eighty years: BEST PIE, LARGEST PUMPKIN, FINEST EWE. The fair still happens, smaller."),
-      sc("the kitchen", ["kitchen", "stove", "dishes"], "A big farm kitchen, a wood range, a mountain of dishes. Help, and you eat."),
+      { ...sc("the kitchen", ["kitchen", "stove", "dishes"], "A big farm kitchen, a wood range, a mountain of dishes. Help, and you eat. The hot range is available for cooking your own ingredients."), cooking: true },
     ],
     finds: TOWN,
   }),
@@ -262,7 +262,7 @@ export const GORGE_AREAS: AreaDef[] = [
     environment: { treeCover: 0, building: { kind: "commercial", material: "masonry", condition: "intact", floors: 3 } },
     spawns: [{ template: "gorge_lodge_keeper", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
-      sc("the great fireplace", ["fireplace", "fire", "hearth", "stone"], "A fireplace you could stand in, fieldstone to the ceiling, a fire going day and night."),
+      { ...sc("the great fireplace", ["fireplace", "fire", "hearth", "stone"], "A fireplace you could stand in, fieldstone to the ceiling, a fire going day and night. A cooking grate at one side is kept clear for travelers' food."), cooking: true },
       sc("the dining room", ["dining room", "tables", "stew", "travellers"], "Long tables, travellers from every direction, bowls of stew and talk of the road."),
       { name: "the guest book", keywords: ["guest book", "book", "register"], desc: "A fat guest book on a stand by the door.", read: "Names, dates, where from and where to. 'Portland to Hood River, for apples.' 'Stevenson to Portland, for my sister.' 'The dam, for work.' Someone has written: 'Perdition trail is passable. Don't tell the keeper I went.'" },
     ],
@@ -494,6 +494,7 @@ export const GORGE_AREAS: AreaDef[] = [
     scenery: [
       sc("the booths", ["booths", "counter", "river people"], "Red vinyl booths, a long counter of stools. Everyone's talking about water levels."),
       { name: "the board", keywords: ["board", "notes", "who's going where"], desc: "A corkboard by the door, thick with notes.", read: "NEED: HANDS FOR THE PADDLEWHEEL, WOOD PAID IN PASSAGE. GOING: HOOD RIVER THURSDAY, ROOM FOR TWO. WARNING: TOLL UP AGAIN. FOUND: ONE BOOT. LOST: THE OTHER BOOT." },
+      { name: "the cooking stove", keywords: ["cooking stove", "stove", "grill", "hob"], cooking: true, desc: "A maintained woodstove stands where the old grill used to be. There is room on the hot iron to cook your own ingredients between the café's pans." },
     ],
     finds: TOWN,
   }),

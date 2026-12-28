@@ -25,6 +25,7 @@ import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
 import { personText } from "./pronouns";
 import { npcConversation } from "./npc-conversations";
+import { cancelNpcFood, npcFoodPlan, provisionNpc, readyNpcFood } from "./npc-provisions";
 import { consumePortions, portionCount } from "./portions";
 import { recordWildlifeSign } from "./wildlife";
 import { beginConcealment, canSee, checkObservers, concealed } from "./stealth";
@@ -229,6 +230,7 @@ interface Seen {
   outnumbered: number;
   threatened: boolean;
   food?: Entity;
+  provisions?: ReturnType<typeof npcFoodPlan>;
   loot?: Entity;
   prey?: Entity;
   leader?: Entity;
@@ -248,7 +250,9 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const hp = npc.stats ? npc.stats.hp / npc.stats.maxHp : 1;
   const threatened = here.some((e) => awake(e) && e.attrs?.target === npc.id) ||
     (prof.personality.bravery < 0.5 && here.some((e) => e.kind === "npc" && awake(e) && attitudeOf(e, npc) === "hostile" && e.npc?.role !== npc.npc?.role && !e.conditions?.bound));
-  const food = state.contents(npc.id).find((i) => i.food && portionCount(i) > 0);
+  const person = isPerson(npc);
+  const food = state.held(npc.id).find(i => person ? readyNpcFood(i) : i.food && portionCount(i) > 0);
+  const provisions = person && !food && m.hunger > 40 && !threatened ? npcFoodPlan(state, npc, now) : undefined;
   const loot = here.find((e) => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && !e.attrs?.yields && !protectedPickup(state, e, now));
   const prey = npc.npc?.role === "predator" ? here.find((e) => e.kind === "npc" && awake(e) && e.npc?.role === "prey") : undefined;
   const leader = here.find((e) => e.kind === "npc" && awake(e) && !e.conditions?.bound && e.npc?.template === npc.npc?.template &&
@@ -259,7 +263,7 @@ function look(state: AreaState, npc: Entity, now: number): Seen {
   const promised = waiting(npc, now);
   const holding = !!promised && (promised.area ? promised.area === state.area.id : m.home === state.area.id);
   return {
-    hpFrac: hp, outnumbered: outnumbered(state, npc, now), threatened, food, loot, prey, leader, company,
+    hpFrac: hp, outnumbered: outnumbered(state, npc, now), threatened, food, provisions, loot, prey, leader, company,
     playersHere: state.onlinePlayers().filter((p) => p.loc.area === state.area.id && canSee(state, npc, p, now)).length,
     atHome: m.home === state.area.id, trail: m.trail?.length ?? 0, promised: !!promised,
     canMove: prof.roams && !npc.npc?.owner && !holding && now - (m.movedAt ?? -Infinity) >= minStay && exitsFor(state, npc).length > 0,
@@ -277,7 +281,7 @@ function score(kind: GoalKind, s: Seen, m: Mind, p: Personality, npc: Entity, ma
     case "flee": return (m.fear / 100) * (1.2 - p.bravery) + (s.hpFrac < 0.35 ? 0.8 - p.bravery * 0.5 : 0) + (s.threatened ? 0.2 * (1 - p.bravery) : 0)
       + Math.min(2, s.outnumbered) * 0.15;
     case "rest": return s.hpFrac < 0.7 ? (1 - s.hpFrac) * 0.8 : 0.02;
-    case "eat": return (s.food || ["prey", "livestock"].includes(npc.npc?.role ?? "")) && m.hunger > 40 ? m.hunger / 100 : 0;
+    case "eat": return (s.food || s.provisions || ["prey", "livestock"].includes(npc.npc?.role ?? "")) && m.hunger > 40 ? m.hunger / 100 : 0;
     case "scavenge": return s.loot ? 0.3 + p.greed * 0.5 : (m.hunger > 60 && !s.food ? 0.45 : 0);
     case "wander": return s.canMove && !s.promised ? p.wanderlust * (m.boredom / 100) : 0;
     case "patrol": return s.canMove && !s.promised ? p.aggression * 0.2 + p.wanderlust * (m.boredom / 120) : 0;
@@ -295,8 +299,8 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
   if (npc.attrs?.presenceUnit) return new Out();
   const out = new Out();
   const cfg = state.config.minds;
-  if (!cfg.enabled || !npc.npc || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) return out;
-  if (inBattle(npc)) return out; // Later.
+  if (!cfg.enabled || !npc.npc || !isAlive(npc) || !isAwake(npc, now) || npc.conditions?.bound) { cancelNpcFood(state, npc); return out; }
+  if (inBattle(npc)) { cancelNpcFood(state, npc); return out; } // Later.
   const m = ensureMind(state, npc, now);
   if (m.thoughtAt !== undefined && realNow - m.thoughtAt < cfg.thinkEveryMs) return out;
   m.thoughtAt = realNow + Math.round(state.rng.next() * cfg.thinkEveryMs * 0.5);
@@ -306,6 +310,7 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
   const prof = profileOf(npc);
   const seen = look(state, npc, now);
   const inFight = !!state.get(npc.attrs?.target as string | undefined)?.loc && state.get(npc.attrs?.target as string)!.loc.area === state.area.id;
+  if (inFight || seen.threatened) cancelNpcFood(state, npc);
 
   if (m.leaving) {
     // Trouble cuts a goodbye short.
@@ -335,6 +340,7 @@ export function think(state: AreaState, npc: Entity, now: number, realNow: numbe
       }
     }
   }
+  if (m.goal?.kind !== "eat") cancelNpcFood(state, npc);
   return out.merge(act(state, npc, m.goal?.kind ?? "idle", seen, now, realNow));
 }
 
@@ -359,13 +365,21 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       return out.merge(moveNpc(state, npc, exit, now, "flees"));
     }
     case "eat": {
+      if (seen.threatened || npc.attrs?.target && state.get(npc.attrs.target as string)?.loc.area === state.area.id) return out;
       if (seen.food) {
+        cancelNpcFood(state, npc);
         const drinks = !!seen.food.food && (seen.food.food.drink || !seen.food.food.nutrition);
-        consumePortions(state, seen.food);
-        m.hunger = 0;
-        feel(state, npc, cfg.moodEat, `ate ${seen.food.name}`, now);
-        out.room(`${name} ${drinks ? "drinks" : "eats"} ${seen.food.name}.`);
-        out.event({ type: "eat", at: now, actor: npc.id, text: `${npc.name} ate ${seen.food.name}` });
+        const meal = seen.food.name, nutrition = seen.food.food?.nutrition ?? 0;
+        if (!consumePortions(state, seen.food)) return out;
+        m.hunger = isPerson(npc) ? Math.max(0, m.hunger - nutrition) : 0;
+        feel(state, npc, cfg.moodEat, `ate ${meal}`, now);
+        if (isPerson(npc)) {
+          const line = ambientAction(state, npc, [`eats ${meal}`], realNow);
+          if (line) out.room(line);
+        } else out.room(`${name} ${drinks ? "drinks" : "eats"} ${meal}.`);
+        out.event({ type: "eat", at: now, actor: npc.id, text: `${npc.name} ate ${meal}` });
+      } else if (seen.provisions) {
+        return out.merge(provisionNpc(state, npc, seen.provisions, now, realNow));
       } else if (["prey", "livestock"].includes(npc.npc?.role ?? "")) {
         m.hunger = 0;
         if (state.rng.next() < 0.5) {

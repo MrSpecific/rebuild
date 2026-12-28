@@ -12,6 +12,7 @@ import { AreaState } from "../src/engine/state";
 import { hasStatus } from "../src/engine/statuses";
 import type { AreaDef, Entity } from "../src/engine/types";
 import { panelView } from "../src/engine/ui";
+import { commandWords, pickerTargets, verbTargets } from "../src/engine/commands";
 
 const NOW = 1000 * HOUR;
 function setup(more: Partial<AreaDef> = {}) {
@@ -27,6 +28,96 @@ function setup(more: Partial<AreaDef> = {}) {
 }
 
 describe("reusable plastic bottles", () => {
+  it.each(["fill water bottles", "fill bottles", "refill water bottles", "fill all my water bottles from cistern"])("fills every empty bottle with local clean water: %s", line => {
+    const { s, p, give, run } = setup({ scenery: [{ name: "a cistern", keywords: ["cistern"], desc: "Clean water." }] });
+    const full = give("empty_plastic_bottle");
+    run(`fill #${full.id}`);
+    const untouched = structuredClone(full);
+    const a = give("empty_plastic_bottle"), b = give("empty_plastic_bottle");
+    const pack = give("backpack"); b.loc = { in: pack.id };
+    const result = run(line);
+    expect(result).toContain("2 of 2 empty bottles");
+    expect(result).toContain("clean water");
+    for (const bottle of [a, b]) {
+      expect(s.get(bottle.id)).toBe(bottle);
+      expect(bottle.template).toBe("water_bottle");
+      expect(portionCount(bottle)).toBe(1);
+      expect(bottle.attrs?.effects).toBeUndefined();
+    }
+    expect(full).toEqual(untouched);
+    expect(s.held(p.id).filter(e => e.attrs?.plasticBottle)).toHaveLength(3);
+    expect(run(line)).toContain("already full");
+  });
+
+  it("recognizes a singular water bottle even when an empty bottle no longer has water keywords", () => {
+    const { give, run } = setup({ scenery: [{ name: "a cistern", keywords: ["cistern"], desc: "Clean water." }] });
+    const full = give("empty_plastic_bottle"); run(`fill #${full.id}`);
+    const empty = give("empty_plastic_bottle");
+    expect(run("fill water bottle")).toContain("clean water");
+    expect(portionCount(empty)).toBe(1);
+  });
+
+  it("stops a batch at the finite clean supply instead of switching to untreated water", () => {
+    const { s, give, run } = setup({ tags: ["lit", "water"] });
+    const barrel = s.spawn("rain_barrel", { area: s.area.id }, NOW, { attrs: { water: 1 } });
+    const a = give("empty_plastic_bottle"), b = give("empty_plastic_bottle");
+    const result = run("fill water bottles");
+    expect(result).toContain("1 of 2 empty bottles");
+    expect(result).toContain("dry");
+    expect(barrel.attrs!.water).toBe(0);
+    expect(a.template).toBe("water_bottle");
+    expect(portionCount(b)).toBe(0);
+  });
+
+  it("explains missing containers, missing water and unknown targets without suggesting kill", () => {
+    const { give, run } = setup();
+    expect(run("fill")).toContain("Fill which container");
+    expect(run("fill water bottles")).toContain("need an empty plastic bottle");
+    expect(run("fill shoes")).toContain("don't have a refillable");
+    const empty = give("empty_plastic_bottle");
+    expect(run("fill water bottles")).toContain("no water");
+    expect(run("fill water bottles from missing spring")).toContain("no water or drink by that name");
+    expect(portionCount(empty)).toBe(0);
+  });
+
+  it("keeps untreated water risks when filling multiple bottles", () => {
+    const { give, run } = setup({ tags: ["lit", "water"] });
+    const a = give("empty_plastic_bottle"), b = give("empty_plastic_bottle");
+    expect(run("fill water bottles")).toContain("untreated");
+    for (const bottle of [a, b]) {
+      expect(bottle.template).toBe("murky_water");
+      expect(bottle.attrs?.effects).toBeDefined();
+    }
+  });
+
+  it("doesn't fill bottles while incapacitated", () => {
+    const { s, p, give, run } = setup();
+    const barrel = s.spawn("rain_barrel", { area: s.area.id }, NOW, { attrs: { water: 2 } });
+    const a = give("empty_plastic_bottle"), b = give("empty_plastic_bottle");
+    p.conditions = { unconsciousUntil: NOW + HOUR };
+    run("fill water bottles");
+    expect(portionCount(a) + portionCount(b)).toBe(0);
+    expect(barrel.attrs!.water).toBe(2);
+  });
+
+  it("completes fill with containers that can use the available water", () => {
+    const { s, p, give, run } = setup();
+    give("empty_plastic_bottle"); give("empty_plastic_bottle");
+    const canteen = give("canteen"); setCanteen(s, canteen, 1, false);
+    give("flashlight");
+    expect(commandWords()).toContain("fill");
+    expect(verbTargets().fill).toBe("fillable");
+    expect(pickerTargets(s, p, NOW).fillable).toEqual([]);
+    const barrel = s.spawn("rain_barrel", { area: s.area.id }, NOW, { attrs: { water: 4 } });
+    const suggestions = pickerTargets(s, p, NOW).fillable!;
+    expect(suggestions.some(o => o.fill === "water bottles")).toBe(true);
+    expect(suggestions.some(o => o.fill.includes("canteen"))).toBe(true);
+    expect(suggestions.some(o => o.fill.includes("flashlight"))).toBe(false);
+    run("fill water bottles"); run("fill canteen");
+    expect(barrel.attrs!.water).toBe(0);
+    expect(pickerTargets(s, p, NOW).fillable).toEqual([]);
+  });
+
   it.each([[0.74, 1], [0.75, 0], [0.99, 0]])("recovers a usable water bottle at roll %s", (roll, count) => {
     const { s, p, give, run } = setup();
     const water = give("water_bottle"); s.rng.next = () => roll;

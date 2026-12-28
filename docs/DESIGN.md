@@ -951,6 +951,17 @@ Mood moves with being hurt, gifts (food counts double), eating, chatting and see
 prices and the chance of an attack. Admins: `@mind`, `@goal`, `@mood`. The game master may only set a goal or nudge
 mood (`npc_goal`, `npc_mood`), clamped.
 
+Human NPC food routines (`npc-provisions.ts`) prefer safe, ready food from their actual carried inventory.
+Drinks do not satisfy hunger, and raw meat/fish are cooked before eating. Hunger falls by the serving's
+nutrition. Preparation takes game time and rechecks the ingredients, heat and tools when it finishes;
+combat, unconsciousness, moving away or losing supplies interrupts it without creating a meal.
+Hungry NPCs can gather firewood, build the same finite-lived campfire as players outdoors in suitable
+weather, forage edible plants, search local food tables, or fish with carried tackle. These spend the
+shared search/resource pools or add fishing pressure, and respect player pickup protection. Failed
+attempts have a retry delay. Ambient narration uses the existing room/idle throttles, while completed
+actions are logged with the actual item. Maintained business kitchens use scenery `cooking: true`;
+`cookingWhen` can restrict them to a repaired/open state. Both players and NPCs use that heat.
+
 ### Reputation (src/engine/reputation.ts, src/engine/word.ts)
 Players carry a short list of deeds (`player.deeds`, at most 24): `violence` (attacking or killing someone who
 meant no harm, or someone's animal), `protection` (fighting raiders or predators, or fighting back), `kindness`

@@ -175,7 +175,7 @@ export function resourcesOf(a: AreaDef): string[] {
 }
 
 /** Templates for a resource here. */
-function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[] {
+export function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[] {
   if (r === "food") {
     const tables = findsOf(a);
     return TIERS.flatMap((tier) => tables[tier].filter(isFood).map((template) => ({ template, tier })));

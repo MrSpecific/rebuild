@@ -143,8 +143,29 @@ function bottleUse(t: Try): Out | undefined {
   if (!pour && !fill) return undefined;
   const bottles = held(t).filter(e => e.attrs?.plasticBottle).sort((a, b) => portionCount(a) - portionCount(b));
   const key = pour ? pour[2] : fill![1];
-  const bottle = key ? t.s.find(article(key), bottles) : bottles[0];
-  if (!bottle && !pour && !/^(?:(?:empty|plastic|water)\s+)*bottle$/.test(article(key!))) return undefined;
+  const bottleWords = /^(?:(?:empty|plastic|water)\s+)*bottle$/;
+  if (fill && /^(?:all(?: (?:my|the))? )?(?:(?:empty|plastic|water)\s+)*bottles$/.test(article(key!))) {
+    const no = busy(t);
+    if (no) return no;
+    const empty = bottles.filter(b => !portionCount(b));
+    if (!empty.length) return say(t, bottles.length ? "Your bottles are already full. Nothing filled." : "You need an empty plastic bottle. You can often keep one after finishing bottled water.");
+    // Keep drawing from the same finite source; don't silently switch to river water when it runs dry.
+    const barrel = !fill[2] ? barrelWith(t.s) : undefined;
+    const source = fill[2] ?? (barrel ? `#${barrel.id}` : undefined);
+    const out = new Out();
+    let filled = 0;
+    for (const bottle of empty) {
+      const result = bottleUse({ ...t, line: `fill #${bottle.id}${source ? ` from ${source}` : ""}` })!;
+      if (!portionCount(bottle)) { out.merge(result); break; }
+      if (!filled) out.messages.push(...result.messages);
+      out.events.push(...result.events);
+      filled++;
+    }
+    if (filled) out.prepend(t.me.id, `You fill ${filled} of ${empty.length} empty ${empty.length === 1 ? "bottle" : "bottles"}.`);
+    return out;
+  }
+  const bottle = key && !bottleWords.test(article(key)) ? t.s.find(article(key), bottles) : bottles[0];
+  if (!bottle && !pour && !bottleWords.test(article(key!))) return undefined;
   const no = busy(t);
   if (no) return no;
   if (!bottle) return say(t, "You need an empty plastic bottle. You can often keep one after finishing bottled water.");

@@ -16,6 +16,8 @@ import { onJourney } from "./trips";
 import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { searchableWater } from "./natural-water";
+import { affordanceTools } from "./affordances";
+import { catchmentsHere } from "./rain-catchments";
 import { lookupArea, findRoute } from "./bookmarks";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
@@ -190,9 +192,15 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   const found = near.filter((n) => subject.has(n.area));
   const lines: string[] = [];
   const put = (ways: string[], n: Nearby) => fresh(s, p, npc, ways).replace("{place}", n.area.name).replace("{way}", way(n.steps));
-  if (here && subject.has(here)) lines.push(subject.id === "danger" ? "Right here, if you're not careful." : `There's ${subject.what} right here.`);
-  if (here && subject.id === "water" && subject.has(here) && !here.tags?.includes("water")) lines.push("Try searching for water here. Boil or purify what you gather.");
-  const share = attitude === "friendly" ? 2 : 1;
+  // Local advice can use the live scene (including repaired taps and collected rainwater).
+  // Searchable woodland water isn't the same as an exposed source that can fill containers.
+  const collected = subject.id === "water" && catchmentsHere(s).some(b => Number(b.attrs?.water ?? 0) >= 1);
+  const source = subject.id === "water" ? collected ? "clean" : affordanceTools.waterHere(s) ?? (s.area.tags?.includes("water") ? "raw" : undefined) : undefined;
+  if (subject.id === "water") {
+    if (source) lines.push(`There's ${source === "clean" ? "clean water" : "water"} right here. You can fill a bottle or canteen${collected ? " from the collected rainwater, while it lasts" : " here"}.${source === "raw" ? " Boil or purify it before drinking." : ""}`);
+    else if (searchableWater(s.area)) lines.push("Try searching for water here. Boil or purify what you gather.");
+  } else if (here && subject.has(here)) lines.push(subject.id === "danger" ? "Right here, if you're not careful." : `There's ${subject.what} right here.`);
+  const share = source ? 0 : attitude === "friendly" ? 2 : 1;
   for (const n of found.slice(0, share)) {
     lines.push(subject.id === "danger"
       ? put(["Stay out of {place} ({way}) unless you're looking for a fight.", "I don't go near {place}. That's {way}. Nor should you.", "{place}, {way}. People go in louder than they come out."], n)
@@ -201,8 +209,8 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   if (!lines.length) lines.push(subject.id === "danger" ? fresh(s, p, npc, ["It's been quiet, near as I can tell. Doesn't last.", "Nowhere close. Everywhere else.", "Not round here. Touch wood."])
     : fresh(s, p, npc, ["Can't think of anywhere close for {it}. You'll have to look further out.", "For {it}? Not near here. I'd have been there already.", "If I knew where to get {it}, I wouldn't be standing here."]).replace("{it}", subject.label));
   // Said once, not after every answer.
-  if (attitude === "neutral" && found.length > share && !relationship(npc, p)?.talk?.told.some((x) => SUBJECTS.some((y) => y.id === x))) lines.push(fresh(s, p, npc, ["There's more, but I don't know you that well.", "I know another place. I'll keep that one to myself for now.", "That's the one I tell people about."]));
-  return tell(subject.id, lines.join(" "), subject.id === "danger" ? undefined : found[0]?.area);
+  if (!source && attitude === "neutral" && found.length > share && !relationship(npc, p)?.talk?.told.some((x) => SUBJECTS.some((y) => y.id === x))) lines.push(fresh(s, p, npc, ["There's more, but I don't know you that well.", "I know another place. I'll keep that one to myself for now.", "That's the one I tell people about."]));
+  return tell(subject.id, lines.join(" "), subject.id === "danger" || source ? undefined : found[0]?.area);
 }
 
 /** The nearest place with trouble in it, for rumours. */

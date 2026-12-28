@@ -5,7 +5,7 @@ import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from 
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
-import { sceneryCookingHere } from "./interact";
+import { cookingFireHere } from "./interact";
 import { activeFishing, fishingBlocked, fishingCommand, fishingPressure, noteFishTaken } from "./fishing";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
@@ -122,7 +122,7 @@ import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structuresHere, structureProblem } from "./building";
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, floodLine, footing, groundLine } from "./ground";
-import { burnArea, burnItem, campfireHere, douse, fireNote, lightTorch, warmUp } from "./fire";
+import { burnArea, burnItem, campfireHere, createCampfire, douse, fireNote, lightTorch, warmUp } from "./fire";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
 import { AreaState, Out, capitalize, fuzzyWord, matchTier, downedHelp, isAlive, isAwake, isBody, minutesUntilWake, newId, stackLabels } from "./state";
@@ -1800,7 +1800,7 @@ function hasBlade(s: AreaState, me: Entity): Entity | undefined {
 
 export function hasFire(s: AreaState): boolean {
   // A fire is a state, not a capability: a burnt-out campfire keeps its template but loses attrs.fire.
-  return sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some((e) => e.attrs?.fire);
+  return cookingFireHere(s);
 }
 
 const onRoad = (s: AreaState, me: Entity) => { const trip = tripOf(s, me); return !!trip && trip.goal.kind !== "shift"; };
@@ -2214,6 +2214,9 @@ const use: Handler = (s, me, args, ctx) => {
 const radio: Handler = (s, me, args, ctx) => radioCommand(s, me, args, ctx.now, ctx.realNow);
 const transmit: Handler = (s, me, args, ctx) => radioCommand(s, me, `say ${args}`, ctx.now, ctx.realNow);
 const terrain: Handler = (s, me) => say(environmentText(s.area, s.zones.find(z => z.id === s.area.zone)), me);
+const fill: Handler = (s, me, args, ctx) => useGear(s, me, `fill ${args}`, ctx.now, ctx.realNow, {
+  blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: line => runCommand(s, me, line, ctx),
+}) ?? say(args.trim() ? "You don't have a refillable bottle or canteen by that name." : "Fill which container? Try 'fill water bottles' or 'fill canteen'.", me);
 const refill: Handler = (s, me, args, { now }) => {
   const item = s.find(args.trim(), carriedBy(s, me));
   if (!item) return say("Refill which light or lighter? Carry it and the matching fuel or battery first.", me);
@@ -4070,16 +4073,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
   if (TEMPLATES[r.makes]?.attrs?.structure) {
     made = placeStructure(s, me, r.makes, dir, now, placed);
   } else if (r.place) {
-    made = s.spawn(r.makes, { area: s.area.id }, now);
-    if (r.makes === "campfire") {
-      made.decay = {
-        startedAt: now,
-        stages: [
-          { name: made.name, desc: made.desc, hours: s.config.cooking.campfireHours },
-          { name: "a heap of smouldering ashes", desc: "The fire has burned down to ashes.", hours: 2 },
-        ],
-      };
-    }
+    made = r.makes === "campfire" ? createCampfire(s, now) : s.spawn(r.makes, { area: s.area.id }, now);
   } else {
     made = s.give(me, r.makes, now, YIELDS[r.id]);
   }
@@ -4655,7 +4649,7 @@ export const COMMANDS: Record<string, Handler> = {
   regions, travel, visit, friend, friends: friend,
   inventory, inv: inventory, i: inventory, score, stats: score, sc: score,
   say: sayCmd, "'": sayCmd, emote, ":": emote, me: emote, whisper, shout, yell: shout, tell, mail,
-  radio, transmit, terrain, environment: terrain, refill,
+  radio, transmit, terrain, environment: terrain, fill, refill,
   get: take, take, pick: take, steal, pickpocket: steal, accuse, confront: accuse, distract: distractCmd,
   threaten: threatenCmd, intimidate: threatenCmd, coerce: threatenCmd, menace: threatenCmd, extort: threatenCmd, mug: threatenCmd, rob: threatenCmd,
   calm: calmCmd, persuade: calmCmd, reassure: calmCmd, haggle: haggleCmd, negotiate: haggleCmd, bargain: haggleCmd,

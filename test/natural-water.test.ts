@@ -3,6 +3,9 @@ import { setWorldLookup } from "../src/engine/bookmarks";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { gossipAnswer } from "../src/engine/gossip";
+import { setCanteen } from "../src/engine/gear-uses";
+import { affordanceTools } from "../src/engine/affordances";
+import { portionCount } from "../src/engine/portions";
 import { protectedPickup } from "../src/engine/loot";
 import { plain } from "../src/engine/markup";
 import { canForageWater } from "../src/engine/natural-water";
@@ -28,6 +31,85 @@ function setup(def = woods) {
 const water = { target: { kind: "resource", id: "water" } } as const;
 
 describe("water in natural areas", () => {
+  it.each(["gorge_latourell", "gorge_wahkeena"])("recognizes the actual waterfall's aliases for refills and NPC advice at %s", id => {
+    setWorldLookup(getArea);
+    const { s, p, run } = setup(getArea(id)!);
+    expect(s.area.tags ?? []).not.toContain("water");
+    expect(affordanceTools.waterHere(s)).toBe("raw");
+    const canteen = s.give(p, "canteen", NOW);
+    setCanteen(s, canteen, 0, false);
+    expect(pickerTargets(s, p, NOW).fillable?.some(o => /canteen/.test(o.label))).toBe(true);
+    run(`fill #${canteen.id}`);
+    expect(portionCount(canteen)).toBe(3);
+    expect(canteen.attrs?.effects).toBeDefined();
+    setCanteen(s, canteen, 0, false);
+    run("fill canteen from falls");
+    expect(portionCount(canteen)).toBe(3);
+    const bottle = s.give(p, "empty_plastic_bottle", NOW);
+    expect(words(run("fill water bottles"))).toContain("untreated");
+    expect(bottle.template).toBe("murky_water");
+    const n = s.spawn("survivor", { area: s.area.id }, NOW);
+    const answer = words(gossipAnswer(s, n, p, "water", NOW)!);
+    expect(answer).toContain("fill a bottle or canteen");
+    expect(answer).toContain("Boil or purify");
+    expect(answer).not.toMatch(/searching for water|Crown Point|Your best bet/);
+  });
+
+  it("keeps search-only woodland water separate from a refillable source", () => {
+    const { s, p, run } = setup(woods);
+    const canteen = s.give(p, "canteen", NOW);
+    setCanteen(s, canteen, 0, false);
+    expect(searchMenu(s)).toContainEqual({ label: "Look for water", cmd: "search for water" });
+    expect(affordanceTools.waterHere(s)).toBeUndefined();
+    expect(words(run("fill canteen"))).toContain("no water here");
+    expect(portionCount(canteen)).toBe(0);
+    const n = s.spawn("survivor", { area: s.area.id }, NOW);
+    const answer = words(gossipAnswer(s, n, p, "water", NOW)!);
+    expect(answer).toContain("searching for water");
+    expect(answer).not.toContain("fill a bottle");
+  });
+
+  it("uses the current repair state for refill advice instead of treating a broken tap as water", () => {
+    const { s, p, run } = setup({ ...woods, outdoor: false, tags: ["lit"], scenery: [{
+      name: "the cistern tap", keywords: ["tap", "water"], desc: "A repaired tap supplies treated water.",
+      waterSource: { when: "pump=fixed", quality: "clean" },
+    }] });
+    const canteen = s.give(p, "canteen", NOW);
+    setCanteen(s, canteen, 0, false);
+    const n = s.spawn("survivor", { area: s.area.id }, NOW);
+    expect(words(gossipAnswer(s, n, p, "water", NOW)!)).not.toContain("fill a bottle");
+    expect(words(run("fill canteen from tap"))).toContain("no water source");
+    s.scene.pump = "fixed";
+    expect(affordanceTools.waterHere(s)).toBe("clean");
+    expect(words(gossipAnswer(s, n, p, "water", NOW + HOUR)!)).toContain("clean water right here");
+    run("fill canteen from tap");
+    expect(portionCount(canteen)).toBe(3);
+    expect(canteen.attrs?.effects).toBeUndefined();
+  });
+
+  it("does not mistake a dry fountain's secondary water alias for available water", () => {
+    const { s, p, run } = setup({ ...woods, tags: ["lit"], scenery: [{
+      name: "the courtyard", keywords: ["courtyard", "fountain", "water"], desc: "The fountain is dry.",
+    }] });
+    const bottle = s.give(p, "empty_plastic_bottle", NOW);
+    expect(affordanceTools.waterHere(s)).toBeUndefined();
+    expect(words(run("fill bottle from fountain"))).toContain("no water");
+    expect(portionCount(bottle)).toBe(0);
+    s.weather = { condition: "rain", tempC: 9, windKph: 5, source: "procedural" };
+    expect(affordanceTools.waterHere(s)).toBe("clean");
+    expect(words(run("fill bottle from fountain"))).toContain("clean water");
+    expect(portionCount(bottle)).toBe(1);
+  });
+
+  it("only recommends collected rainwater while there is enough left to fill a bottle", () => {
+    const { s, p } = setup({ ...woods, outdoor: false, tags: ["lit"] });
+    const barrel = s.spawn("rain_barrel", { area: s.area.id }, NOW, { attrs: { water: 1 } });
+    const n = s.spawn("survivor", { area: s.area.id }, NOW);
+    expect(words(gossipAnswer(s, n, p, "water", NOW)!)).toContain("collected rainwater, while it lasts");
+    barrel.attrs!.water = 0;
+    expect(words(gossipAnswer(s, n, p, "water", NOW + HOUR)!)).not.toContain("fill a bottle");
+  });
+
   it("makes woods, wetland and wooded nature areas searchable, while respecting dry terrain and author overrides", () => {
     for (const def of [woods, { ...woods, tags: ["forest"] }, { ...woods, tags: [], environment: { terrain: "wetlands" as const } },
       { ...woods, tags: [], environment: { treeCover: 0.7, buildingDensity: 0.05 } }]) {

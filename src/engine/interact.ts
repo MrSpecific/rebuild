@@ -51,7 +51,10 @@ export function toolQuality(e: Entity, need: string): number {
 }
 
 /** A fire here (campfire, burning area, or a lit torch someone holds) can light things. */
-export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => !!sc.cookingWhen && holds(s, undefined, sc.cookingWhen));
+export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => (sc.cooking || !!sc.cookingWhen) && holds(s, undefined, sc.cookingWhen));
+
+/** Controlled cooking heat; a burning building is not a kitchen. */
+export const cookingFireHere = (s: AreaState): boolean => sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some(e => !!e.attrs?.fire);
 
 export function fireHere(s: AreaState): boolean {
   return sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || !!s.fire || s.here().some((e) => e.attrs?.fire);

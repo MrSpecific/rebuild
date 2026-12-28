@@ -49,6 +49,16 @@ export function wetHere(s: AreaState): boolean {
 export function campfireHere(s: AreaState): Entity | undefined {
   return s.here().find((e) => e.template === "campfire" && e.attrs?.fire);
 }
+
+/** The same finite-lived cooking fire, whether assembled by a player or an NPC. */
+export function createCampfire(s: AreaState, now: number): Entity {
+  const fire = s.spawn("campfire", { area: s.area.id }, now);
+  fire.decay = { startedAt: now, stages: [
+    { name: fire.name, desc: fire.desc, hours: s.config.cooking.campfireHours },
+    { name: "a heap of smouldering ashes", desc: "The fire has burned down to ashes.", hours: 2 },
+  ] };
+  return fire;
+}
 export function areaBurning(s: AreaState, now: number): boolean {
   return !!s.fire && now < s.fire.until;
 }

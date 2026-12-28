@@ -61,7 +61,7 @@ export const HOOD_AREAS: AreaDef[] = [
     id: "or_timberline_hall", name: "The Timberline great hall", outdoor: false,
     desc: "A three-storey hexagonal hall round a stone chimney with fires on every side, carved wooden furniture, handwoven rugs and wrought iron everywhere. Travellers sleep in the rooms upstairs and eat at long tables down here, and the lodge's keepers run it as an inn.",
     spawns: [{ template: "or_lodge_host", max: 1, respawnMinutes: 30 }],
-    scenery: [sc("the great chimney", ["chimney", "fireplace", "fire", "hearth"], "A stone chimney ninety feet high with a fireplace on each of its sides, always lit."), sc("the carvings", ["carvings", "newel posts", "animals", "rugs"], "Owls, bears and beavers carved on the newel posts, rugs woven from old uniforms.")],
+    scenery: [{ ...sc("the great chimney", ["chimney", "fireplace", "fire", "hearth"], "A stone chimney ninety feet high with a fireplace on each of its sides, always lit. A grate beside the inn's pots is available for cooking travelers' food."), cooking: true }, sc("the carvings", ["carvings", "newel posts", "animals", "rugs"], "Owls, bears and beavers carved on the newel posts, rugs woven from old uniforms.")],
     environment: indoor("public", "masonry", 3), finds: { easy: ["rag", "firewood"], medium: ["canned_food", "lamp_oil"], hard: ["wool_sweater"] },
   }),
   hoodRoom(H, 45.3411, -121.705, {

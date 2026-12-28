@@ -311,9 +311,11 @@ export const affordanceTools = {
   /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */
   waterHere(s: AreaState, query?: string): "clean" | "raw" | undefined {
     const q = query?.replace(/^(?:the|a|an)\s+/, "");
-    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && (sc.waterSource ? holds(s, undefined, sc.waterSource.when) : kindsOf(sc, "")[0] === "water" && !dryBasin(s, sc))
+    // The same scenery may be called "the falls" first and "pool" or "water" later.
+    // Use all its interaction aliases, as drinking and washing already do.
+    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && (sc.waterSource ? holds(s, undefined, sc.waterSource.when) : kindsOf(sc, sc.keywords.join(" ")).includes("water") && !dryBasin(s, sc))
       && (!q || q === "water" || sc.keywords.includes(q) || sc.name.toLowerCase().includes(q)));
-    return wet.some((sc) => sc.waterSource ? sc.waterSource.quality === "clean" : clean({ s, sc, word: "" } as Act)) ? "clean" : wet.length ? "raw" : undefined;
+    return wet.some((sc) => sc.waterSource ? sc.waterSource.quality === "clean" : clean({ s, sc, word: sc.keywords.join(" ") } as Act)) ? "clean" : wet.length ? "raw" : undefined;
   },
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
   /** Anyone who lives here sees it, and says so. */

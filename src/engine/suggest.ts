@@ -12,6 +12,8 @@ import { searchableNpc } from "./loot";
  * finding out by trying (what scenery does, a secret use for an item) aren't offered.
  */
 import { combatTargets } from "./actions";
+import { affordanceTools } from "./affordances";
+import { catchmentsHere } from "./rain-catchments";
 import { hasFlag } from "./dialog";
 import { PRONOUNS } from "./pronouns";
 import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
@@ -438,8 +440,9 @@ const KINDS = {
   edible: (v) => v.carried((e) => portionCount(e) > 0 && (!!e.medicine || (!!e.food && !can(e, "drink")) || (!e.food && curesOf(e, v.me, v.now).length > 0))),
   drinkable: (v) => v.carried((e) => portionCount(e) > 0 && !e.medicine && !!e.food && can(e, "drink")),
   usable: (v) => v.carried((e) => repeatApplicable(v.s, v.me, { line: `use #${e.id}`, label: "", area: v.s.area.id }, v.now)),
-  refillable: (v) => v.carried((e) => (e.lamp ? e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) && v.s.countOf(v.me.id, e.lamp.refill) > 0
-    : !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 ? v.s.countOf(v.me.id, String(e.attrs.refillWith)) > 0 : !!e.attrs?.plasticBottle && !portionCount(e))),
+  fillable: waterFillTargets,
+  refillable: (v) => [...waterFillTargets(v), ...v.carried((e) => (e.lamp ? e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) && v.s.countOf(v.me.id, e.lamp.refill) > 0
+    : !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 && v.s.countOf(v.me.id, String(e.attrs.refillWith)) > 0))],
   lamps: (v) => v.about((e) => (e.lamp ? !e.lamp.on && e.lamp.charge > 0 && (!e.lamp.flame || !!igniter(v.s, v.me, e)) : !!e.attrs?.torch && !e.attrs.lit && !!igniter(v.s, v.me, e)), true),
   litLamps: (v) => v.about((e) => !!(e.lamp?.on || e.attrs?.lit || e.attrs?.fire), true),
   traps: (v) => ((v.me.needs?.energy ?? 100) < 5 ? [] : v.carried((e) => (e.template === "snare_kit" ? !!v.s.area.outdoor && !v.s.here().some((i) => i.template === "snare" && i.attrs?.by === v.me.name)
@@ -596,6 +599,14 @@ const teas = (v: View): PickOption[] => (ingredientCount(v.s, v.me, "water_bottl
 
 // ---------- Which command picks from what ----------
 
+function waterFillTargets(v: View): PickOption[] {
+  if (v.fighting || travelling(v) || canAct(v.s, v.me, v.now) ||
+    !(affordanceTools.waterHere(v.s) || v.s.area.tags?.includes("water") || catchmentsHere(v.s).some(b => Number(b.attrs?.water ?? 0) >= 1))) return [];
+  const empty = v.held.filter(e => e.attrs?.plasticBottle && !portionCount(e));
+  return [...v.carried(e => !!e.attrs?.plasticBottle && !portionCount(e) || e.template === "canteen" && portionCount(e) < (e.portions?.total ?? 0)),
+    ...(empty.length > 1 ? [{ label: "All empty water bottles", fill: "water bottles" }] : [])];
+}
+
 /** By command. Its aliases and synonyms (synonyms.ts) follow unless they have a line of their own. */
 const KIND_OF: Record<string, string> = {
   fish: "fishing",
@@ -609,7 +620,7 @@ const KIND_OF: Record<string, string> = {
   take: "takeable", collect: "offered", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", throw: "throwable",
   loot: "lootable", open: "closed", close: "opened", shut: "opened", drag: "draggable", claim: "claimable", unclaim: "claimed", force: "forceable",
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
-  eat: "edible", drink: "drinkable", use: "usable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",
+  eat: "edible", drink: "drinkable", use: "usable", fill: "fillable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",
   set: "traps", disarm: "armedTraps", burn: "burnable", repair: "worn", sharpen: "dull", hone: "dull", whet: "dull", clean: "fouled", wax: "frayed", maintain: "neglected",
   carve: "carcasses", butcher: "carcasses", gut: "carcasses", dress: "carcasses", skin: "skins", radio: "radios",
   craft: "crafts", build: "buildings", recipes: "recipeBooks", cook: "cooking", brew: "brewing", distill: "distilling", preserve: "preserving",

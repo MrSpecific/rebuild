@@ -458,7 +458,7 @@
   .quick button:hover:not(:disabled) { border-color: var(--accent); }
   .quick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .quick button:disabled { opacity: .5; }
-  .quick:empty { display: none; }
+  .quick:not(:has(button:not(.hidden))) { display: none; }
   /* With a mouse and keyboard the bar holds only the ways out, and wraps instead of scrolling. */
   @media not (pointer: coarse) {
     .quick { flex-wrap: wrap; }
