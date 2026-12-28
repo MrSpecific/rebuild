@@ -9,6 +9,7 @@
  * - Nothing here is advertised in menus or help. A refusal says what's in the way ("It's locked"),
  *   not what to type: players work out the rest.
  */
+import { observes } from "./witnesses";
 import { nookIn, shut } from "./shelter";
 import { barrierOn } from "./building";
 import { HOUR, MINUTE } from "./config";
@@ -22,7 +23,7 @@ import { can } from "./capabilities";
 import { hearthScenery, waterScenery } from "./place-features";
 import { campfireHere, wetHere } from "./fire";
 import { washAt } from "./hygiene-actions";
-import { holds, actionsOf, fireHere, sceneryCookingHere, sceneryWater, sceneDesc, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
+import { holds, actionsOf, fireHere, sceneryCookingHere, sceneryWater, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { around, t as mk } from "./markup";
 import { feel } from "./minds";
@@ -187,7 +188,7 @@ function kindsOf(sc: Scenery, query: string): Kind[] {
   // What the player called it counts first: the seawall is also "the river".
   const asked = KINDS.filter(([, re, not]) => re.test(query) && !not?.test(name)).map(([k]) => k);
   const plain = KINDS.filter(([, re, not]) => re.test(name) && !not?.test(name)).map(([k]) => k);
-  return [...new Set<Kind>([...(waterScenery(sc) ? ["water" as const] : []), ...(hearthScenery(sc) ? ["hearth" as const] : []), ...asked, ...plain])];
+  return [...new Set<Kind>([...asked, ...(waterScenery(sc) ? ["water" as const] : []), ...(hearthScenery(sc) ? ["hearth" as const] : []), ...plain])];
 }
 
 function hash(text: string): number {
@@ -423,7 +424,7 @@ export function found(a: Act, items: [string, number][], title: string): void {
 /** People who live here don't like their things being broken or taken. Returns true if someone minded. */
 export function minded(a: Act, what: string, said: string[], delta = -8): boolean {
   const who = a.s.here().find((e) => e.npc && e.kind === "npc" && isAlive(e) && isAwake(e, a.now) && !e.conditions?.bound
-    && ["peaceful", "honorable", "pragmatic"].includes(moralsOf(e)) && e.npc.temper !== "aggressive" && attitudeOf(e, a.me) !== "friendly" && canSee(a.s, e, a.me, a.now));
+    && ["peaceful", "honorable", "pragmatic"].includes(moralsOf(e)) && e.npc.temper !== "aggressive" && attitudeOf(e, a.me) !== "friendly" && observes(a.s, e, a.me, a.now));
   if (!who) return false;
   regard(a.s, who, a.me, `saw ${a.me.name} ${what}`, delta, a.now);
   a.out.room(`${capitalize(who.name)} ${varyLine(a.s, who, "minded", said)}`);

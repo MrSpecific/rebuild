@@ -3,6 +3,7 @@
  * end they die), food and water given to them count, and whoever left them there answers for it.
  * What else becomes of them (friends come looking, they work a hand loose) is the game master's call.
  */
+import { witnessesOf } from "./witnesses";
 import { HOUR } from "./config";
 import { isAnimal } from "./world-actions";
 import { consumePortions, portionCount } from "./portions";
@@ -17,6 +18,8 @@ const ASK_AGAIN_HOURS = 12;
 /** Tie someone up. Everyone tied up has needs from here on, whatever they're made from. */
 export function tieUp(s: AreaState, who: Entity, by: string, now: number, post?: string): void {
   who.conditions = { ...who.conditions, bound: true, boundBy: by, boundAt: now, ...(post ? { boundTo: post } : {}) };
+  const actor = s.playerByName(by);
+  (who.attrs ??= {}).bindingWitnessed = !!actor && witnessesOf(s, actor, now, who).length > 0;
   who.needs ??= { hunger: Math.min(60, Math.round(who.npc?.mind?.hunger ?? 20)), thirst: 20 };
   s.touch(who);
 }
@@ -89,7 +92,7 @@ export function askFate(s: AreaState, who: Entity, by: Entity, now: number, out:
   out.host.push({ type: "gm", player: by.name, text: `(left bound) ${by.name} has just tied up ${who.name} (${who.id}). Decide whether anything comes of it if they are left here.`, beat: true });
 }
 
-/** Back where you left someone to die: from now on, people know. */
+/** Returning to a captive corpse records private history unless the binding was witnessed. */
 export function reckon(s: AreaState, p: Entity, now: number): Out {
   const out = new Out();
   for (const c of s.here()) {
@@ -97,7 +100,7 @@ export function reckon(s: AreaState, p: Entity, now: number): Out {
     delete c.attrs.leftToDieBy;
     s.touch(c);
     const was = String(c.attrs.wasName ?? "someone");
-    recordDeed(s, p, "violence", `left ${plainly(was)} tied up to die`, -12, now);
+    recordDeed(s, p, "violence", `left ${plainly(was)} tied up to die`, -12, now, !c.attrs.bindingWitnessed);
     out.to(p.id, `${capitalize(was)} is where you left them. The rope is still tight.`);
     out.event({ type: "gm", at: now, actor: p.id, target: c.id, text: `${p.name} came back to find ${was} dead, still tied up` });
   }
@@ -108,5 +111,6 @@ export function reckon(s: AreaState, p: Entity, now: number): Out {
 export function blame(s: AreaState, dead: Entity, corpse: Entity): void {
   if (!dead.conditions?.bound || !dead.conditions.boundBy || isAnimal(dead)) return;
   (corpse.attrs ??= {}).leftToDieBy = dead.conditions.boundBy;
+  corpse.attrs.bindingWitnessed = dead.attrs?.bindingWitnessed === true;
   s.touch(corpse);
 }

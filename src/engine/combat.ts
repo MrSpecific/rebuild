@@ -1,3 +1,4 @@
+import { witnessesOf } from "./witnesses";
 import { tripOf, onJourney } from "./trips";
 import { pronoun } from "./pronouns";
 import { firearmBalance, weaponDamage } from "./ballistics";
@@ -516,6 +517,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   const cfg = state.config;
   const credit = creditFor(state, target, now, by);
   const { subject, participants } = encounterFacts(state, target, now, by);
+  const witnesses = by ? witnessesOf(state, by, now, target).map(w => w.id) : [];
   if (target.kind === "npc" && by && cause === "killed") onKilled(state, target, by, now);
   if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
@@ -545,7 +547,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
     text: `${target.name} ${cause}${by ? ` by ${by.name}` : ""}; corpse left`,
     data: {
       template: target.template, faction: target.attrs?.faction, cause, spawnedBy: target.npc?.spawnedBy,
-      corpse: corpse.id, credit: credit.map((c) => c.id), subject, participants,
+      corpse: corpse.id, credit: credit.map((c) => c.id), subject, participants, witnesses,
     },
   });
   return out;

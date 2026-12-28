@@ -132,6 +132,40 @@ function badge(n) {
   const how = n.how ?? "been";
   return `<svg class="mark ${how}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="${SHAPES[shapeOf(n)]}" transform="translate(5 5) scale(.583)"/></svg>`;
 }
+/** Advance from a server snapshot using elapsed local time, avoiding client/server clock differences. */
+export function travelProgress(travel, elapsedMs = 0) {
+  if (!travel) return;
+  const remaining = Math.max(0, travel.remainingMs - (travel.paused ? 0 : Math.max(0, elapsedMs)));
+  const fraction = travel.paused ? travel.fraction : Math.max(travel.fraction, Math.min(1, 1 - remaining / Math.max(1, travel.totalMs)));
+  const position = travel.from + (travel.to - travel.from) * fraction;
+  const completion = travel.returning ? 1 - position / Math.max(Number.EPSILON, travel.returnFrom ?? travel.from) : position;
+  return { fraction, remaining, position, completion: Math.max(0, Math.min(1, completion)) };
+}
+
+/** Use the same map projection for both endpoints; unrelated schematic sheets never share coordinates. */
+export function travelPosition(view, travel, elapsedMs = 0) {
+  if (!view || !travel) return;
+  if (view.region !== travel.origin.region && view.region !== travel.destination.region) return;
+  const point = endpoint => {
+    const node = view.nodes.find(n => n.id === endpoint.id || n.room === endpoint.id);
+    if (node) return node;
+    const p = view.projection, c = endpoint.coords;
+    return view.surveyed && p && c ? { x: (c.lon - p.lon) * p.xPerLon, y: (c.lat - p.lat) * p.yPerLat } : undefined;
+  };
+  if (!view.surveyed && (travel.origin.region !== view.region || travel.destination.region !== view.region)) return;
+  const origin = point(travel.origin), destination = point(travel.destination);
+  if (!origin || !destination) return;
+  const progress = travelProgress(travel, elapsedMs), t = progress.position;
+  return { ...progress, origin, destination, x: origin.x + (destination.x - origin.x) * t, y: origin.y + (destination.y - origin.y) * t };
+}
+
+export function travelLabel(travel, elapsedMs = 0) {
+  if (!travel) return "";
+  const p = travelProgress(travel, elapsedMs), name = travel.returning ? travel.origin.name : travel.destination.name;
+  const seconds = Math.ceil(p.remaining / 1000), time = seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
+  return `${travel.paused ? "Paused" : travel.returning ? "Returning" : "Travelling"} · ${name} · ${Math.floor(p.completion * 100)}%${travel.paused ? "" : ` · ${time} left`}`;
+}
+
 const icon = (id, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
 /**
@@ -151,6 +185,11 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       <button type="button" class="map-btn fine" data-do="out" aria-label="Zoom out" title="Zoom out">${icon("minus")}</button>
       <button type="button" class="map-btn" data-do="here" aria-label="Where you are" title="Where you are">${icon("locate")}</button>
     </div>
+    <div class="map-travel" hidden>
+      <span class="map-travel-label"></span>
+      <progress max="1" value="0" aria-label="Journey progress"></progress>
+      <button type="button" data-do="back">Turn back</button>
+    </div>
     <section class="map-card" aria-live="polite" hidden></section>
     <section class="map-list" aria-label="Places you know" hidden>
       <div class="map-find"><input type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false">
@@ -167,6 +206,29 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
   let cx = 0, cy = 0, k = 0.4;
   let picked, route, rivers = [], bodies = [], works = [], roads = [], spacing = [], filter = "all", framed = false, theme = THEMES.dark;
   let hits = [];
+  let travelling, travelAt = 0, travelTimer, followTravel = true;
+  const positionNow = () => travelPosition(view, travelling, Date.now() - travelAt);
+  function travel(next) {
+    if (!travelling && next) followTravel = true;
+    travelling = next; travelAt = Date.now();
+    clearTimeout(travelTimer);
+    refreshTravel();
+  }
+  function refreshTravel() {
+    const banner = $(".map-travel"), elapsed = Date.now() - travelAt;
+    banner.hidden = !travelling;
+    if (travelling) {
+      $(".map-travel-label").textContent = travelLabel(travelling, elapsed);
+      $(".map-travel progress").value = travelProgress(travelling, elapsed).completion;
+      $('[data-do="back"]').hidden = !travelling.canTurnBack;
+      if (!travelling.paused && travelProgress(travelling, elapsed).remaining > 0) travelTimer = setTimeout(refreshTravel, 250);
+    }
+    if (root.getClientRects().length) {
+      const point = positionNow();
+      if (followTravel && point) { cx = point.x; cy = point.y; }
+      draw();
+    }
+  }
 
   // ---------- Taking a new map ----------
 
@@ -200,6 +262,8 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
 
   const nodeById = (id) => view?.nodes.find((n) => n.id === id);
   function centre() {
+    const travellingAt = positionNow();
+    if (travellingAt) return travellingAt;
     const n = nodeById(view.current);
     if (n) return n;
     const all = view.nodes;
@@ -349,7 +413,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     // Buildings on the corners, then the marks.
     const marks = [];
     for (const { n } of nodesHere) {
-      const x = X(n.x), y = Y(n.y), here = n.id === view.current;
+      const x = X(n.x), y = Y(n.y), here = !travelling && n.id === view.current;
       if (here || n.id === picked || n.id === view.heading || n.bookmark || n.intel || !n.minor) { marks.push({ n, x, y, here }); continue; }
       if (n.kind === "corner") {
         if (n.how && k > 0.15) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fillStyle = theme.path; ctx.fill(); }
@@ -396,6 +460,20 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     }
     names(plain);
     builtNames();
+    const moving = positionNow();
+    if (moving) {
+      ctx.save();
+      ctx.strokeStyle = theme.route; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(X(moving.origin.x), Y(moving.origin.y)); ctx.lineTo(X(moving.destination.x), Y(moving.destination.y)); ctx.stroke();
+      ctx.setLineDash([]);
+      const start = travelling.returning
+        ? { x: moving.origin.x + (moving.destination.x - moving.origin.x) * travelling.from, y: moving.origin.y + (moving.destination.y - moving.origin.y) * travelling.from }
+        : moving.origin;
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(start.x), Y(start.y)); ctx.lineTo(X(moving.x), Y(moving.y)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(moving.x), Y(moving.y), 8, 0, Math.PI * 2); ctx.fillStyle = theme.here; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = theme.halo; ctx.stroke();
+      ctx.restore();
+    }
     edging();
     root.dataset.zoom = k.toFixed(4);
   }
@@ -621,7 +699,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     about.className = "map-about"; acts.className = "map-acts";
     about.append(line("what", view.zones[n.zone]));
     if (n.intel) about.append(line("intel", intelText(n.intel)));
-    const here = n.id === view.current;
+    const here = !travelling && n.id === view.current;
     if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
     if (view.current && !here && n.steps !== 1) acts.append(button(`Head there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }, "main"));
     acts.append(button(n.bookmark ? "Rename" : "Bookmark", () => {
@@ -684,7 +762,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       name.textContent = n.bookmark && n.bookmark !== n.name ? `★ ${n.bookmark}` : n.bookmark ? `★ ${n.name}` : n.name;
       small.textContent = (n.bookmark && n.bookmark !== n.name ? n.name : view.zones[n.zone]) + (view.gateways?.some(g => g.from === n.id) ? " · route to another region" : "");
       if (n.intel) small.textContent += ` · ${n.intel.disposition}: ${n.intel.label}${n.intel.stale ? " (old report)" : ""}`;
-      much.textContent = n.id === view.current ? "here" : n.steps ? moves(n) : "";
+      much.textContent = !travelling && n.id === view.current ? "here" : n.steps ? moves(n) : "";
       name.append(small);
       b.append(name, much);
       return b;
@@ -701,8 +779,9 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     draw();
   }
   const actions = {
+    back: () => { if (travelling?.canTurnBack) run("turn back"); },
     in: () => zoom(1.5), out: () => zoom(1 / 1.5),
-    here: () => { if (view?.current) glide(centre(), Math.max(k, 0.25)); else if (view) ask({ type: "map" }); },
+    here: () => { followTravel = true; if (view?.current || positionNow()) glide(centre(), Math.max(k, 0.25)); else if (view) ask({ type: "map" }); },
     list: () => { closeCard(); listing.hidden = false; filter = "all"; find.value = ""; rows(); if (!matchMedia("(pointer: coarse)").matches) find.focus(); },
     unlist: () => { listing.hidden = true; draw(); },
     grow: () => {
@@ -711,7 +790,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     },
   };
   root.addEventListener("click", (ev) => { const b = ev.target.closest?.("[data-do]"); if (b && view) actions[b.dataset.do](); });
-  regionSel.addEventListener("change", () => { closeCard(); ask({ type: "map", region: regionSel.value }); });
+  regionSel.addEventListener("change", () => { followTravel = false; closeCard(); ask({ type: "map", region: regionSel.value }); });
   find.addEventListener("input", rows);
   root.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") {
@@ -720,7 +799,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     }
     if (ev.target !== canvas) return;
     const by = { ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60] }[ev.key];
-    if (by) { cx += by[0] / k; cy += by[1] / k; draw(); ev.preventDefault(); }
+    if (by) { followTravel = false; cx += by[0] / k; cy += by[1] / k; draw(); ev.preventDefault(); }
     if (ev.key === "+" || ev.key === "=") zoom(1.5);
     if (ev.key === "-") zoom(1 / 1.5);
   });
@@ -739,7 +818,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     if (!t) return;
     const p = at(ev), rest = [...touches].filter(([id]) => id !== ev.pointerId).map(([, o]) => o);
     if (!moved && !rest.length && Math.hypot(p.x - t.x0, p.y - t.y0) < 7) return;
-    moved = true;
+    moved = true; followTravel = false;
     if (rest.length) {
       const o = rest[0], was = Math.hypot(t.x - o.x, t.y - o.y) || 1, now = Math.hypot(p.x - o.x, p.y - o.y) || 1;
       zoom(now / was, (p.x + o.x) / 2, (p.y + o.y) / 2);
@@ -781,5 +860,5 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     glide({ x: n.x, y: n.y + card.offsetHeight / 2 / at }, at);
   }
 
-  return { update, describe, show, has: (room, name) => !!nodeFor(room, name), loading: () => root.classList.add("loading") };
+  return { update, travel, describe, show, has: (room, name) => !!nodeFor(room, name), loading: () => root.classList.add("loading") };
 }

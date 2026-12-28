@@ -4,13 +4,13 @@ import { addStatus, hasStatus, removeStatus } from "./statuses";
 import { isAlive, isAwake, Out, type AreaState } from "./state";
 import { reveal } from "./stealth";
 import { cancelCompression } from "./bleeding";
-import { sceneryWater } from "./interact";
-import { waterScenery } from "./place-features";
+import { sceneryWater, sceneDesc } from "./interact";
+import { waterScenery, waterReachable } from "./place-features";
 import { wetHere } from "./fire";
 import { tripOf } from "./trips";
 import type { Entity } from "./types";
 
-export interface WashingWater { name: string; bath: boolean; swim: boolean; clean: boolean; cold: boolean; dry?: boolean }
+export interface WashingWater { name: string; bath: boolean; swim: boolean; clean: boolean; cold: boolean; dry?: boolean; unavailable?: string }
 /** Facilities are authored. Ordinary accessible water scenery supports a quick wash only. */
 export function washingWater(s: AreaState, query = ""): WashingWater | undefined {
   const q = query.toLowerCase().replace(/^(?:in|at|with|from|using)\s+(?:the\s+)?/, "").replace(/^the\s+/, "").trim();
@@ -21,7 +21,9 @@ export function washingWater(s: AreaState, query = ""): WashingWater | undefined
   const sc = matching.find(sc => sceneryWater(s, sc, wetHere(s))) ?? matching[0];
   if (!sc) return;
   const water = sceneryWater(s, sc, wetHere(s));
-  return { name: sc.name, bath: false, swim: false, clean: water === "clean", cold: false, dry: !water };
+  return { name: sc.name, bath: false, swim: false, clean: water === "clean", cold: false, dry: !water,
+    ...(!water && !waterReachable(sc, sceneDesc(s, sc)) ? { unavailable: "You can see the water, but cannot safely reach it from here." }
+      : !water && sc.waterSource ? { unavailable: "That water source is not available yet. Check what needs repairing first." } : {}) };
 }
 
 function blocked(s: AreaState, me: Entity, now: number, realNow: number, fighting: boolean): string | undefined {
@@ -43,7 +45,7 @@ function done(s: AreaState, me: Entity, now: number, realNow: number, out: Out, 
 export function washAt(s: AreaState, me: Entity, mode: "wash" | "bathe" | "swim", source: WashingWater, now: number, realNow: number, fighting = false): Out {
   const out = new Out(), why = blocked(s, me, now, realNow, fighting);
   if (why) return out.to(me.id, why);
-  if (source.dry) return out.to(me.id, "There's no water here to wash with; the basin is dry.");
+  if (source.dry) return out.to(me.id, source.unavailable ?? "There's no water here to wash with; the basin is dry.");
   if (mode === "bathe" && !source.bath) return out.to(me.id, "You can wash here, but there's no suitable place for a full bath. Try the wash tubs at the Pump House Yard.");
   if (mode === "swim") {
     if (!source.swim) return out.to(me.id, "This isn't a suitable swimming spot. The sheltered bathing steps at River Landing have a marked swimming area.");

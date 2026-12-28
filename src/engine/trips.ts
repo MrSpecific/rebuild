@@ -21,18 +21,30 @@ export type TripGoal =
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
 export interface TravelNeeds { energy: number; hunger: number; thirst: number }
 export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel;
+  /** Current leg on the original route: 0 is departure, 1 is destination. */
+  leg?: { from: number; to: number };
+  returnFrom?: number;
   journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; area?: import("./types").AreaDef; description?: string } };
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
 export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && trip.goal.kind !== "shift" && trip.goal.kind !== "flee"; };
 
+export const tripFraction = (trip: Trip, realNow?: number): number => realNow === undefined
+  ? trip.progress?.fraction ?? 0
+  : Math.min(1, Math.max(0, (realNow - (trip.until - trip.total)) / Math.max(1, trip.total)));
+export const routePosition = (trip: Trip, realNow?: number): number => {
+  const from = trip.leg?.from ?? trip.journey?.covered ?? 0, to = trip.leg?.to ?? 1;
+  return from + (to - from) * tripFraction(trip, realNow);
+};
+export const returning = (trip: Trip | undefined): boolean => trip?.leg?.to === 0;
+
 /** Apply only the newly travelled fraction. Food and drink remain useful; never reset arrival needs. */
 export function advanceTrips(s: AreaState, realNow: number): void {
   for (const owner of s.here()) {
     const trip = ownTrip(s, owner), progress = trip?.progress;
     if (!trip || !progress) continue;
-    const fraction = Math.min(1, Math.max(0, (realNow - (trip.until - trip.total)) / trip.total));
+    const fraction = tripFraction(trip, realNow);
     const delta = fraction - progress.fraction;
     if (delta <= 0) continue;
     for (const [id, cost] of Object.entries(progress.people)) {
@@ -112,5 +124,5 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 }
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
-const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume|continue)\b|\?)/i;
+const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume|continue)\b|\?)/i;
 export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line);

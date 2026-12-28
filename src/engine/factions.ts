@@ -273,7 +273,7 @@ export const STANDING = {
   /** What their own people's hurts cost. */
   struck: -5,
   killed: -20,
-  killedUnseen: -4,
+  killedUnseen: 0,
   robbed: -8,
   /** A job done for one of them, when the job doesn't say. */
   job: 10,
@@ -361,8 +361,9 @@ export function judgeDeed(s: AreaState, p: Entity, kind: DeedKind, delta: number
 
 /** A player struck, robbed or killed one of theirs. Self-defence costs half. */
 export function wronged(s: AreaState, victim: Entity, by: Entity, how: "struck" | "killed" | "killedUnseen" | "robbed", now: number, theyStarted = false): void {
+  if (how === "killedUnseen") return;
   const f = factionOf(victim);
-  if (f && by.player) shiftStanding(s, by, f.id, STANDING[how] * (theyStarted ? 0.5 : 1), now, how !== "killedUnseen");
+  if (f && by.player) shiftStanding(s, by, f.id, STANDING[how] * (theyStarted ? 0.5 : 1), now);
 }
 
 /** How a faction's standing colours one member's opinion of a player. */

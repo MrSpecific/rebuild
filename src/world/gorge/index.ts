@@ -276,7 +276,7 @@ export const GORGE_AREAS: AreaDef[] = [
       trail("up", "gorge_multnomah_top", "up eleven switchbacks to the top of the falls"),
     ],
     scenery: [
-      sc("the upper falls", ["upper falls", "falls", "water", "spray"], "Five hundred feet of water dropping right before your face. The bridge trembles with it."),
+      { ...sc("the upper falls", ["upper falls", "falls", "water", "spray"], "Five hundred feet of water dropping right before your face. The bridge trembles with it. The rushing water is out of reach beyond the rail."), waterSource: { quality: "raw", accessible: false } },
       sc("the bridge rail", ["rail", "bridge", "railing"], "A low concrete rail, slick with spray. Don't lean on it."),
     ],
     finds: { easy: ["feather"], medium: ["water_bottle"], hard: ["dollars"] },

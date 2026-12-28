@@ -26,7 +26,8 @@ function crafts(s: AreaState, p: Entity, n = 5, offset = 0) {
   const events: GameEvent[] = Array.from({ length: n }, (_, i) => ({ type: "craft", actor: p.id, target: `made-${i + offset}`, at: NOW + i + offset, text: `${p.name} made a tool` }));
   recordPlayerActivity(s, events); return events;
 }
-function death(s: AreaState, p: Entity, animal = false) {
+function death(s: AreaState, p: Entity, animal = false, witnessed = true) {
+  if (witnessed) s.spawn("scavenger", { area: s.area.id }, NOW);
   const n = s.spawn(animal ? "rabbit" : "survivor", { area: s.area.id }, NOW);
   const out = kill(s, n, NOW, p);
   recordPlayerActivity(s, out.events);
@@ -146,6 +147,16 @@ describe("occasional personal moments", () => {
 });
 
 describe("contacts grounded in player history", () => {
+  it("keeps unwitnessed deaths private and rejects revenge contacts based on them", () => {
+    const { s, p } = setup(), f = death(s, p, false, false);
+    expect(f.witnesses).toEqual([]);
+    expect(activityContext(p, NOW + HOUR).leads).toEqual([]);
+    expect(apply(s, p, [contact(f.id)], true).refused).toHaveLength(1);
+    expect(s.here().some(n => contactOf(n))).toBe(false);
+    // A persisted legacy event without witness evidence cannot manufacture a lead either.
+    delete f.witnesses;
+    expect(apply(s, p, [contact(f.id)]).refused).toHaveLength(1);
+  });
   it("creates a real shared NPC, records the relationship, follows ordinary routes and exposes a conversation", () => {
     const { s, p } = setup(), f = death(s, p);
     expect(apply(s, p, [contact(f.id)], true).refused).toEqual([]);

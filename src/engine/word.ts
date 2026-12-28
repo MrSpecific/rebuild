@@ -142,12 +142,6 @@ function allusions(s: AreaState, d: Deed, how: Distance, tone: Tone, code: Moral
   const them = those(who, n);
   const Teller = ARTICLE.test(who) ? `Some ${who.replace(ARTICLE, "")}` : who;
 
-  if (d.unseen) {
-    return [
-      `They found ${many(who, n)} dead ${at}. You'd have been through there about then.`,
-      `Somebody killed ${many(who, n)} ${at}, and nobody saw who. People wonder, that's all.`,
-    ];
-  }
   if (code === "ruthless") {
     if (d.kind === "protection") return tone === "bad" ? [`${n > 1 ? "A few of ours" : "One of ours"} didn't come back. I think you know why.`, `I knew ${them}. Keep that in mind.`] : [];
     if (d.kind === "violence" && tone === "good") return ["You're not as soft as you look, from what I'm told.", `I know what you did ${at}. We might get along.`];
@@ -199,7 +193,7 @@ export function remark(s: AreaState, npc: Entity, p: Entity, now: number): strin
   const deeds = heardAbout(npc, p, now, s.area.zone);
   if (deedsOf(p).some((d) => d.told !== undefined && now - d.told < WORD.quietFor)) return undefined;
   const needed = WORD.reserved - (WORD.reserved - WORD.chatty) * profileOf(npc).personality.sociability;
-  const pick = deeds.find(({ d, v }) => Math.abs(v) >= (d.unseen ? needed * REPUTATION.unseenWeight : needed) && !rel.raised?.includes(d.first ?? d.at));
+  const pick = deeds.find(({ d, v }) => Math.abs(v) >= needed && !rel.raised?.includes(d.first ?? d.at));
   if (!pick) return undefined;
   const { d, v } = pick;
   const options = allusions(s, d, distance(d, s.area.id, s.area.zone), v > 0 ? "good" : "bad", moralsOf(npc), attitudeOf(npc, p, now) === "friendly" && knows(npc, p));
@@ -264,8 +258,6 @@ export function reputationReport(s: AreaState, p: Entity, now: number): string {
     if (local.length) lines.push(`They say you ${retellAll(s, local, true)}.`);
     if (far.length) lines.push(`Word has come from further off that you ${retellAll(s, far, true)}.`);
   }
-  const secret = known.find((d) => d.unseen && reach(d, id, zone, now) > 0);
   lines.push(...standingLines(p, now));
-  if (secret) lines.push(`Nobody knows who killed ${many(actOf(secret).who, secret.count)}${secret.area === id ? "" : ` ${where(s, secret, "near")}`}. They wonder.`);
   return lines.join(" ");
 }

@@ -294,6 +294,7 @@ describe("trading, in conversation", () => {
     expect(other.run(`talk #${other.npc.id}`)).not.toMatch(TRADE);
     const { s, me, npc, run } = setup("scavenger");
     expect(willTrade(npc, me, T0)).toBe(true);
+    s.area = { ...s.area, tags: [...(s.area.tags ?? []), "lit"] }; // The victim sees who attacked.
     onAssault(s, npc, me, T0);
     expect(willTrade(npc, me, T0)).toBe(false);
     expect(run(`talk #${npc.id}`)).not.toMatch(TRADE);

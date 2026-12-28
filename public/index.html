@@ -1439,7 +1439,7 @@
   const SHORT = { north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw", up: "up", down: "dn", in: "in", out: "out" };
 
   // The map draws itself (map.js); this hands it what the server sends.
-  let mapPanel, lastMap;
+  let mapPanel, lastMap, lastTravel, lastTravelAt = 0;
   import("/map.js").then((mod) => {
     mapPanel = mod.mountMap($("mapWrap"), {
       run: send,
@@ -1449,6 +1449,7 @@
       titled: (name) => { $("mapTitle").textContent = `MAP · ${name.toUpperCase()}`; },
     });
     if (lastMap) mapPanel.update(lastMap);
+    mapPanel.travel(lastTravel ? { ...lastTravel, remainingMs: Math.max(0, lastTravel.remainingMs - (lastTravel.paused ? 0 : Date.now() - lastTravelAt)) } : undefined);
   });
 
   let journalPanel, lastJobs;
@@ -1839,9 +1840,9 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false, fishing = false) {
+  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false, fishing = false, travel) {
     const moves = fightMoves(fight);
-    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing]);
+    const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing, !!travel, travel?.canTurnBack]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick"), commands = $("quickCommands");
@@ -1857,7 +1858,8 @@
       commands.appendChild(b);
       return b;
     };
-    if (longJourney) {
+    if (longJourney || travel && !travel.paused) {
+      if (travel?.canTurnBack) add("Turn back", "turn back", null);
       for (const [label, cmd, icon] of [["Stop", "stop", null], ["Look", "look", "eye"], ["Pack", "inventory", "pack"], ["Help", "help", "help"]]) add(label, cmd, icon);
       bar.scrollLeft = 0;
       return;
@@ -1867,7 +1869,10 @@
       bar.scrollLeft = 0;
       return;
     }
-    if (journeyStop) add("Resume journey", "journey resume", null);
+    if (journeyStop) {
+      add("Resume journey", "journey resume", null);
+      if (travel?.canTurnBack && !fight) add("Turn back", "turn back", null);
+    }
     if (fishing && !fight) add("Fish", "fish spot", null);
     if (sneaking) add("Stop sneaking", "stop sneaking", "eye");
     if (fight?.cover) {
@@ -1990,7 +1995,8 @@
       }
       else if (m.type === "status") {
         status(m);
-        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop, !!m.panel?.fishing);
+        drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop, !!m.panel?.fishing, m.travel);
+        lastTravel = m.travel; lastTravelAt = Date.now(); mapPanel?.travel(m.travel);
         latestActionStatus = m;
         lootPicker?.update(m.panel?.loot);
         radioControls?.update(m.panel?.radio);

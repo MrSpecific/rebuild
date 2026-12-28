@@ -60,6 +60,7 @@ export function recordEncounters(s: AreaState, events: readonly GameEvent[], now
     const corpse = kind === "kill" ? s.get(event.data?.corpse as string | undefined) : undefined;
     const participants = (event.data?.participants as EncounterPerson[] | undefined) ?? [person(actor)];
     for (const npc of witnesses) {
+      if (kind === "kill" && Array.isArray(event.data?.witnesses) && !event.data.witnesses.includes(npc.id) && npc.id !== actor.id) continue;
       if (npc.id !== actor.id && !canSee(s, npc, actor, now) || (corpse ?? target) && !canSee(s, npc, (corpse ?? target)!, now)) continue;
       const recent = blows(npc).filter(b => event.at >= b.at && event.at - b.at <= 10 * MINUTE && (b.actor.id === subject.id || b.target.id === subject.id));
       const players = [...new Set([...participants.filter(p => p.player).map(p => p.id), ...(actor.player ? [actor.id] : []),

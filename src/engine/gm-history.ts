@@ -10,6 +10,8 @@ export type ActivityKind = "hunting" | "killing" | "butchering" | "cooking" | "c
 export interface ActivityFact {
   id: string; at: number; area: string; place: string; kind: ActivityKind;
   text: string; subject?: EncounterSubject; template?: string;
+  /** Identifying witnesses captured at the event, not inferred later from proximity. */
+  witnesses?: string[];
 }
 export interface PlayerHistory {
   facts: ActivityFact[];
@@ -48,6 +50,7 @@ export function recordPlayerActivity(s: AreaState, events: readonly GameEvent[])
     h.facts = [...h.facts.filter(f => e.at - f.at <= AGE), {
       id, at: e.at, area: s.area.id, place: s.area.name, kind, text: clean(e.text),
       ...(subject ? { subject: structuredClone(subject) } : {}),
+      ...(e.type === "death" ? { witnesses: Array.isArray(e.data?.witnesses) ? [...e.data.witnesses] as string[] : [] } : {}),
       ...(target?.template ? { template: target.template } : {}),
     }].slice(-LIMIT);
     h.total++;
@@ -63,7 +66,7 @@ export function activityContext(p: Entity, now: number) {
     patterns: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
     recent: facts.slice(-12),
     /** Kept separate so a busy crafter's unresolved death doesn't vanish from context immediately. */
-    leads: facts.filter(f => !h?.used.includes(f.id)).filter(f => f.kind === "killing").slice(-3),
+    leads: facts.filter(f => !h?.used.includes(f.id)).filter(f => f.kind === "killing" && f.witnesses?.length).slice(-3),
     used: h?.used ?? [],
   };
 }

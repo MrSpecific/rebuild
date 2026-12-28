@@ -4,7 +4,7 @@ import { lightHere } from "./interact";
 import { varyLine } from "./narration";
 import { baseSurface, prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
-import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, type Trip } from "./trips";
+import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
@@ -17,7 +17,7 @@ export function journeyRoute(origin: string, destination: string, fraction: numb
   const forward = origin < destination, position = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
   return { route: JSON.stringify([origin, destination].sort()), position: forward ? position : 1 - position };
 }
-export const journeyFraction = (trip: Trip): number => (trip.journey?.covered ?? 0) + (1 - (trip.journey?.covered ?? 0)) * (trip.progress?.fraction ?? 0);
+export const journeyFraction = routePosition;
 const offerWords = (offer: NonNullable<NonNullable<Trip["journey"]>["offer"]>) => offer.area
   ? offer.description ?? "You notice a stopping place just off the route."
   : sighting(offer.kind);
@@ -33,6 +33,56 @@ export function journeySceneDescription(s: AreaState): string {
 }
 const detailsEvery = (seed: string) => prosePick(seed, [28_000, 34_000, 41_000]);
 const waterRoute = (s: AreaState, trip: Trip) => trip.goal.kind === "way" && s.area.exits.find(x => x.dir === (trip.goal as { dir: string }).dir)?.kind === "boat";
+
+export function turnBackProblem(s: AreaState, p: Entity, realNow: number): string | undefined {
+  const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
+  if (!trip?.destination || trip.goal.kind === "shift" || trip.goal.kind === "flee") return "You are not travelling anywhere to turn back from.";
+  if (rest ? rest.leader !== p.id : ownTrip(s, p) !== trip) return "Ask whoever is leading this journey to turn back.";
+  if (returning(trip)) return "You are already on your way back.";
+  if (!rest && realNow >= trip.until) return "You are already arriving. Set off back from there.";
+  const origin = rest ? lookupArea(trip.area) : s.area;
+  if (trip.goal.kind === "way" && origin?.exits.find(x => x.dir === (trip.goal as { dir: string }).dir)?.kind === "boat") return "This crossing must reach its landing before you can head back.";
+}
+
+/** Retrace the distance already covered, keeping costs already paid and charging for the return leg. */
+function reversedTrip(old: Trip, realNow: number): Trip {
+  const trip = structuredClone(old), position = routePosition(old, realNow);
+  const span = Math.abs((old.leg?.to ?? 1) - (old.leg?.from ?? old.journey?.covered ?? 0));
+  const scale = span > 0 ? position / span : 0;
+  trip.total = Math.max(1, Math.round(old.total * scale));
+  trip.until = realNow + trip.total;
+  trip.leg = { from: position, to: 0 };
+  trip.returnFrom = position;
+  if (trip.progress) {
+    trip.progress.fraction = 0;
+    for (const cost of Object.values(trip.progress.people)) {
+      cost.energy *= scale; cost.hunger *= scale; cost.thirst *= scale;
+    }
+  }
+  if (trip.journey) {
+    trip.journey.seed += `:back:${realNow}`;
+    trip.journey.nextDetail = realNow + detailsEvery(trip.journey.seed);
+    trip.journey.encounterAt = realNow + trip.total / 2;
+    delete trip.journey.offer; delete trip.journey.discovering;
+  }
+  return trip;
+}
+
+export function turnBack(s: AreaState, p: Entity, realNow: number): Out {
+  const problem = turnBackProblem(s, p, realNow);
+  if (problem) return new Out().to(p.id, problem);
+  if (restOf(p)) return resumeJourney(s, p, realNow, false, true);
+  advanceTrips(s, realNow);
+  const old = ownTrip(s, p)!, people = s.here().filter(e => tripOf(s, e) === old);
+  const trip = reversedTrip(old, realNow);
+  p.attrs!.trip = trip;
+  for (const member of people) {
+    delete member.attrs?.heading;
+    s.touch(member);
+  }
+  return new Out().to(people.map(e => e.id), `You turn back toward ${s.area.name}. About ${realTravelTime(trip.total)} to retrace your steps.`);
+}
+
 function memory(s: AreaState, p: Entity, trip: Trip): NonNullable<Trip["journey"]> {
   if (!trip.journey) {
     const start = trip.until - trip.total, seed = `${p.id}:${trip.area}:${trip.destination}:${start}`;
@@ -64,9 +114,9 @@ export function journeyDetail(s: AreaState, p: Entity): string {
 export function journeyLook(s: AreaState, p: Entity): string | undefined {
   const trip = tripOf(s, p);
   if (!trip || trip.goal.kind === "shift") return;
-  const to = trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
+  const to = returning(trip) ? s.area.name : trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
   const offer = trip.journey?.offer;
-  return `On the way${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}`;
+  return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) ? " Use 'turn back' to return the way you came." : ""}`;
 }
 const sighting = (kind: StopKind) => ({
   rest: "There is room to step clear of the route.", shelter: "A small, roofless maintenance building stands just off the route.",
@@ -158,14 +208,16 @@ export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: S
 }
 
 /** Rescale only unpaid needs. Time spent stopped cannot consume the remaining route. */
-export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping = false): Out {
+export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping = false, back = false): Out {
   const saved = restOf(p), out = new Out();
   if (!s.area.journeyStop || !saved || saved.stop !== s.area.id) return out.to(p.id, "You have no paused journey here.");
   const group = saved.leader === p.id ? s.here().filter(e => restOf(e)?.stop === saved.stop && restOf(e)?.leader === p.id && isAlive(e) && isAwake(e, s.now) && !e.conditions?.bound) : [p];
   if (!group.includes(p)) return out.to(p.id, "You cannot set off right now.");
   const rides = s.here().filter(e => group.some(p => p.attrs?.riding === e.id));
   if (rides.some(ride => s.here().some(e => e.attrs?.riding === ride.id && !group.includes(e)))) return out.to(p.id, "Everyone aboard must be ready before you pull away.");
-  const trip = structuredClone(saved.trip), fraction = trip.progress?.fraction ?? 0;
+  let trip = structuredClone(saved.trip);
+  const fraction = trip.progress?.fraction ?? 0;
+  trip.leg = { from: journeyFraction(saved.trip), to: saved.trip.leg?.to ?? 1 };
   trip.total = saved.remaining; trip.until = realNow + saved.remaining;
   if (trip.progress) {
     trip.progress.people = Object.fromEntries(Object.entries(trip.progress.people).filter(([id]) => group.some(e => e.id === id)).map(([id, cost]) => [id, { energy: cost.energy * (1 - fraction), hunger: cost.hunger * (1 - fraction), thirst: cost.thirst * (1 - fraction) }]));
@@ -178,12 +230,14 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
     trip.journey.encounterAt = realNow + Math.max(0, saved.trip.journey!.encounterAt - (saved.trip.until - saved.remaining));
     delete trip.journey.offer;
   }
+  if (back) trip = reversedTrip(trip, realNow);
   for (const e of [...rides, ...group]) {
+    if (back) delete e.attrs?.heading;
     if (e.player && e !== p && !e.attrs?.riding) { e.player.following = p.name; delete e.player.followingNpc; }
     if (e === p && saved.leader !== p.id && e.player) delete e.player.following;
     // Keep journeyRest until the receiving area accepts the transfer, so failures are retryable.
     out.transfers.push({ entity: e.id, to: trip.area, journey: { resume: trip, leader: p.id } });
-    if (e.player) out.to(e.id, `${escaping ? "You break away and regain the route." : "You pick up the journey where you left off."} About ${realTravelTime(saved.remaining)} remain.`);
+    if (e.player) out.to(e.id, `${back ? "You rejoin the route and turn back toward " + (lookupArea(trip.area)?.name ?? "where you set off") + "." : escaping ? "You break away and regain the route." : "You pick up the journey where you left off."} About ${realTravelTime(trip.total)} remain.`);
     s.touch(e);
   }
   return out;

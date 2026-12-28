@@ -1,7 +1,7 @@
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe } from "./battles";
-import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
+import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney, turnBack } from "./journeys";
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
@@ -78,7 +78,7 @@ import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
-import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, type Trip, type LongTravel } from "./trips";
+import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
 import { traceNotes } from "./traces";
@@ -1068,7 +1068,14 @@ const travel: Handler = (s, me, args, ctx) => {
 export function finishTrip(s: AreaState, me: Entity, now: number, realNow: number): Out {
   const trip = ownTrip(s, me);
   if (trip && realNow < trip.until) return new Out();
+  const returningWith = trip && returning(trip) ? s.here().filter(p => tripOf(s, p) === trip) : [];
   endTrip(s, me);
+  if (returningWith.length) {
+    const out = new Out();
+    for (const p of returningWith) { s.touch(p); out.to(p.id, `You arrive back at ${s.area.name}.`); }
+    out.host.push({ type: "heading", player: me.id });
+    return out;
+  }
   if (!trip || canAct(s, me, now)) return new Out();
   const ctx: Ctx = { now, realNow, trips: "end", completedTrip: trip };
   const { goal } = trip;
@@ -4976,6 +4983,13 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
 export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Out {
   let input = clean(line).trim();
   if (!input) return new Out();
+  if (/^(?:turn (?:back|around)|journey (?:back|turn back))$/i.test(input)) {
+    const blocked = canAct(s, me, ctx.now); if (blocked) return say(blocked, me);
+    if (restOf(me) && inFight(s, me, ctx.now)) return say("Get clear of the fight first, or 'flee' to escape onto the route.", me);
+    const out = turnBack(s, me, ctx.realNow);
+    if (returning(ownTrip(s, me))) out.host.push({ type: "heading", player: me.id });
+    return out;
+  }
   if (/^(?:journey(?:\s.*)?|resume|continue journey)$/i.test(input)) {
     const blocked = canAct(s, me, ctx.now); if (blocked) return say(blocked, me);
     const action = input.toLowerCase().replace(/^journey\s*/, "");
@@ -5198,5 +5212,5 @@ export function completionWords(s: AreaState, me: Entity): string[] {
 
 /** Command words Tab can complete at the start of a line. */
 export function commandWords(): string[] {
-  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "journey", "resume", "scout", "intel", "strategy", "faction", "help", "who", "news", "dye", "redye", "repaint", "ride", "drive", "row", "board", "mount", "dismount", "wash", "rinse", "bathe", "swim", "dry", "haircut", "shave"])].filter((w) => w.length > 1).sort();
+  return [...new Set([...Object.keys(COMMANDS), ...Object.keys(DIRS), "journey", "turn back", "resume", "scout", "intel", "strategy", "faction", "help", "who", "news", "dye", "redye", "repaint", "ride", "drive", "row", "board", "mount", "dismount", "wash", "rinse", "bathe", "swim", "dry", "haircut", "shave"])].filter((w) => w.length > 1).sort();
 }

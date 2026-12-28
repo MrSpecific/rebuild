@@ -18,7 +18,7 @@ beforeAll(() => setWorldLookup(getArea));
 
 const T0 = 1_000 * HOUR + 12 * HOUR;
 function area(id = "fields") {
-  const s = new AreaState(getArea(id)!, withConfig(), mulberry32(7));
+  const s = new AreaState({ ...getArea(id)!, tags: [...(getArea(id)!.tags ?? []), "lit"] }, withConfig(), mulberry32(7));
   s.zones = ZONES;
   initArea(s, T0);
   for (const e of s.here()) if (e.kind === "npc") s.remove(e.id);
@@ -163,6 +163,7 @@ describe("word: how it comes out", () => {
   it("tells several killings as one story, without what they looked like", () => {
     const s = area();
     const ana = player(s, "Ana");
+    npc(s, "scavenger"); // Someone must identify the killer for the story to spread.
     for (let i = 0; i < 3; i++) {
       const r = npc(s, "raider");
       onAssault(s, r, ana, T0 + i * MINUTE);
@@ -206,16 +207,16 @@ describe("word: how it comes out", () => {
     expect(said.split("\n").filter((l) => l.includes("Old Town")).join()).not.toMatch(/killed|survivor/);
   });
 
-  it("a killing nobody saw is only a suspicion, and stays local", () => {
+  it("a killing nobody saw creates no reputation or suspicion", () => {
     const s = area();
     const ana = player(s, "Ana");
     const victim = npc(s, "survivor");
     onAssault(s, victim, ana, T0);
     kill(s, victim, T0 + MINUTE, ana);
     expect(deedsOf(ana)).toMatchObject([{ unseen: true, text: expect.stringMatching(/^killed /) }]);
-    expect(heardOf(npc(s, "scavenger"), ana, "pragmatic", T0 + HOUR).score).toBeGreaterThan(-10);
+    expect(heardOf(npc(s, "scavenger"), ana, "pragmatic", T0 + HOUR).score).toBe(0);
     expect(heardOf(strangerIn("river_landing"), ana, "pragmatic", T0 + 20 * HOUR).score).toBe(0);
-    expect(reputationReport(s, ana, T0 + HOUR)).toMatch(/Nobody knows who killed/);
+    expect(reputationReport(s, ana, T0 + HOUR)).not.toMatch(/killed|wonder/);
   });
 
   it("with a witness it's known, and the killing replaces the attack", () => {

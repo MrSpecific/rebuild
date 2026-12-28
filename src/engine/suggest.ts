@@ -29,7 +29,7 @@ import {
   repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, strenuousCraft, carvingTargets, campWood,
 } from "./commands";
 import { isLongTrip, ownTrip, tripOf } from "./trips";
-import { canJourneyStop, restOf } from "./journeys";
+import { canJourneyStop, restOf, turnBackProblem } from "./journeys";
 import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "./content";
@@ -537,11 +537,11 @@ const KINDS = {
   // --- Getting about
   journeys: (v) => {
     const trip = ownTrip(v.s, v.me), saved = restOf(v.me), realNow = Date.now();
-    if (saved && saved.stop === v.s.area.id) return words("status", ...(!v.fighting ? ["resume"] : []));
+    if (saved && saved.stop === v.s.area.id) return words("status", ...(!v.fighting ? ["resume", ...(!turnBackProblem(v.s, v.me, realNow) ? ["back"] : [])] : []));
     if (!tripOf(v.s, v.me)) return [];
     const boat = trip?.goal.kind === "way" && v.s.area.exits.some(x => x.dir === (trip.goal as { dir: string }).dir && x.kind === "boat");
     const ridersReady = !v.s.here().some(e => tripOf(v.s, e) === trip && e.attrs?.riding && v.s.here().some(other => other.attrs?.riding === e.attrs!.riding && tripOf(v.s, other) !== trip));
-    return words("status", ...(trip && trip.until > realNow && canJourneyStop(trip) && !boat && ridersReady ? ["stop"] : []),
+    return words("status", ...(!turnBackProblem(v.s, v.me, realNow) ? ["back"] : []), ...(trip && trip.until > realNow && canJourneyStop(trip) && !boat && ridersReady ? ["stop"] : []),
       ...(trip?.journey?.offer && trip.journey.offer.expires > realNow ? ["pass"] : []));
   },
   exits: (v) => exits(v),

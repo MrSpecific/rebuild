@@ -14,6 +14,7 @@
  * PvP, not on safe ground, never in your own party. Even then it's one small thing or a little
  * money, not again for a while, and never anything worn or in hand. Company makes them harder marks.
  */
+import { observes, witnessesOf } from "./witnesses";
 import { currencyOfTemplate, fmt } from "./currencies";
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
@@ -129,11 +130,9 @@ export function lootedPerson(s: AreaState, me: Entity, mark: Entity, item: Entit
   const worth = goods.reduce((n, i) => n + (i.item?.value ?? 0) * (i.item?.qty ?? 1), 0);
   const already = out.events.some(e => e.data?.theft && e.data?.victim === mark.id);
   if (!already) {
-    if (isAwake(mark, now) && canSee(s, mark, me, now)) caughtStealing(s, mark, me, now, worth);
+    if (observes(s, mark, me, now)) caughtStealing(s, mark, me, now, worth);
     else {
-      const observers = s.here().filter(w => w.id !== me.id && w.id !== mark.id && isAlive(w) && isAwake(w, now)
-        && w.conditions?.resting !== "sleep" && !w.conditions?.bound && canSee(s, w, me, now) && canSee(s, w, mark, now)
-        && (w.player?.online || mindedPerson(w)));
+      const observers = witnessesOf(s, me, now, mark);
       for (const w of observers) {
         if (w.player) out.to(w.id, `You see ${me.name} take ${item.name} from ${mark.name}.`);
         else if (["peaceful", "honorable"].includes(moralsOf(w))) {
@@ -198,7 +197,7 @@ function rollFor(s: AreaState, me: Entity, mark: Entity, now: number, extra: num
 /** Everyone else who could have seen it. Raiders don't tell. */
 function witnesses(s: AreaState, me: Entity, mark: Entity, roll: Roll, what: string, worth: number, now: number, out: Out): void {
   let told = false;
-  for (const w of s.here()) {
+  for (const w of witnessesOf(s, me, now, mark)) {
     if (w.id === me.id || w.id === mark.id || w.id === roll.helper?.id || !w.stats || !isAlive(w) || !isAwake(w, now) || w.conditions?.resting === "sleep" || !canSee(s, w, me, now)) continue;
     if (w.kind === "player" ? !w.player?.online : !mindedPerson(w) || distractedBy(s, w, me, now)) continue;
     const friend = w.kind === "player" && !!me.player?.group && w.player?.group === me.player.group;

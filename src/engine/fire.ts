@@ -16,6 +16,7 @@
  *
  * Everything is lazy: elapsed game time is worked out when the area next runs (see sim.advance).
  */
+import { witnessesOf } from "./witnesses";
 import { breakInProblem } from "./bases";
 import { HOUR, MINUTE } from "./config";
 import { fireHere, needText, shortName, toolsFor, wear } from "./interact";
@@ -211,7 +212,7 @@ export function burnArea(s: AreaState, me: Entity, now: number, realNow: number)
   out.merge(startAreaFire(s, now, n, me.name));
   out.event({ type: "fire", at: now, actor: me.id, text: `${me.name} set ${s.area.name} on fire` });
   const b = buildingHere(s);
-  if (b) recordDeed(s, me, "violence", `set fire to ${b.name}`, s.config.fire.building.arsonDeed, now);
+  if (b) recordDeed(s, me, "violence", `set fire to ${b.name}`, s.config.fire.building.arsonDeed, now, !witnessesOf(s, me, now).length);
   return out;
 }
 

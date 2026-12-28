@@ -45,16 +45,16 @@ describe("journey scenes", () => {
     try {
       const h = setup(), trip = forceScene(h, "natural");
       const choices = () => pickerTargets(h.s, h.p, NOW).journeys.map(o => o.fill);
-      expect(choices()).toEqual(["status", "stop"]);
+      expect(choices()).toEqual(["status", "back", "stop"]);
       journeyTurns(h.s, NOW + 30_000);
-      expect(choices()).toEqual(["status", "stop", "pass"]);
+      expect(choices()).toEqual(["status", "back", "stop", "pass"]);
       const follower = newPlayer(h.s, "Bo", NOW); login(h.s, follower.id, NOW, NOW); follower.player!.following = h.p.name;
       expect(pickerTargets(h.s, follower, NOW).journeys.map(o => o.fill)).toEqual(["status"]);
       h.s.area.exits[0]!.kind = "boat";
       expect(choices()).not.toContain("stop");
       delete h.s.area.exits[0]!.kind;
       const out = h.run("journey stop", 31_000), { target, p } = enter(h.s, out.transfers[0]!);
-      expect(pickerTargets(target, p, NOW).journeys.map(o => o.fill)).toEqual(["status", "resume"]);
+      expect(pickerTargets(target, p, NOW).journeys.map(o => o.fill)).toEqual(["status", "resume", "back"]);
       const raider = target.spawn("raider", { area: target.area.id }, NOW); raider.attrs!.target = p.id;
       expect(pickerTargets(target, p, NOW).journeys.map(o => o.fill)).toEqual(["status"]);
       expect(trip.journey?.offer).toBeUndefined();

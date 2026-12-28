@@ -45,7 +45,7 @@ export function jobSupply(id: string): boolean {
     && (!!e.food || e.item.qty !== undefined || (e.attrs?.tags as string[] | undefined)?.some(t => ["material", "fuel"].includes(t)) === true);
 }
 
-function source(p: Entity, id: string, now: number) { return activityHistory(p)?.facts.find(f => f.id === id && now >= f.at && now - f.at <= 30 * 24 * HOUR); }
+function source(p: Entity, id: string, now: number) { return activityHistory(p)?.facts.find(f => f.id === id && (f.kind !== "killing" || !!f.witnesses?.length) && now >= f.at && now - f.at <= 30 * 24 * HOUR); }
 function useSource(s: AreaState, p: Entity, id: string): void {
   const h = activityHistory(p)!;
   h.used = [...h.used.filter(x => x !== id), id].slice(-64);

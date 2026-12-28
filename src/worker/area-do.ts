@@ -21,7 +21,7 @@ import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from 
 import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
-import { mapView, placeCard, type World } from "../world/map";
+import { mapView, travelView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
 import { headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
 import { guideHint, takeGuide } from "../engine/guide";
@@ -328,7 +328,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
-      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), journeyStop: !!s.area.journeyStop,
+      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), travel: travelView(this.worldNow(), s, p, Date.now()), journeyStop: !!s.area.journeyStop,
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };

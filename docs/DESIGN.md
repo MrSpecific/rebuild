@@ -540,6 +540,15 @@ persist across visits, and expose their current shared state through description
   fresh. A groupmate helping adds a cut of meat.
 - `cook` needs a fire: camp cookfires (areas tagged `fire`) or a campfire built from two armfuls of firewood
   (`build fire`), which burns for `cooking.campfireHours`. Raw meat and fish become much better food.
+- **Usable described features:** `place-features.ts` recognizes water/falls aliases and clearly working cooking
+  facilities. Plain room prose can supply an inspectable target for an explicitly local flowing stream/waterfall
+  or burning cooking hearth when no corresponding scenery was authored. It does not read signs, views or exit
+  descriptions as local resources, and a bare kitchen or cold stove does not imply heat. Authored `cooking`,
+  `cookingWhen`, and `waterSource` metadata take precedence; `waterSource.accessible: false` marks a visible source
+  beyond reach. Current scenery states and shared repair flags govern filling, drinking and washing together.
+  A legacy `water` tag supplies water only if there is no described source; it cannot bypass a dry, locked or
+  inaccessible source. Natural water remains untreated, and bathing/swimming still require appropriate facilities.
+  Inspection explains usable water and cooking heat, and NPC advice and cooking routines use the same live checks.
 - `stoke fire` feeds a finite campfire with available firewood, a plank or ten small sticks. Players can
   choose fuel and quantities (`stoke fire with 2 planks`, `stoke fire with 5 sticks`). A plank adds twice
   `fire.fuelHours`, an armful adds that duration, and individual sticks add one tenth. The saved decay timer
@@ -984,7 +993,13 @@ Repeats in one zone within 24 hours become one story with a count, and a killing
 Everyone awake who sees it happen remembers it at once, judged by their moral code, and the victim's friends and
 people of the same role and code take it personally. Word then spreads: the rest of the zone hears after 30 minutes
 (at 80%), other zones hear only of big deeds (8 or more) after 12 hours (at 40%), and everything fades with a
-two-week half-life. Killing someone harmless with nobody else there leaves only suspicion (20%, that zone only).
+two-week half-life. Unwitnessed acts are private history: no suspicion, reputation, faction penalty or credit,
+rumor, or revenge lead. `witnessesOf` requires a living, awake observer in the same location, light,
+and visibility of actor and victim; sleeping/offline observers and animals cannot report. A surviving
+assault victim remembers an identified attacker privately, but public assault consequences require an
+independent witness, so a later unwitnessed killing does not leave an orphaned faction penalty.
+Death events retain identifying witness IDs before the corpse replaces the victim; encounter dialogue and
+GM contacts use that evidence rather than a later sighting of the player. Prior witnessed acts remain known.
 A stranger's opinion of a player is their base opinion plus what they've heard (capped at plus or minus 40; half as
 much once they've dealt with the player themselves). Raiders read it the other way.
 

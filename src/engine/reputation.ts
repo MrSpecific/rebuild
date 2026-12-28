@@ -22,7 +22,7 @@ export interface Deed {
   first?: number;
   /** How many times, when more than one ("a few raiders"). */
   count?: number;
-  /** Nobody saw who did it. People nearby may wonder; nobody knows. */
+  /** Private history only: nobody identified the actor. Never spreads or changes opinion. */
   unseen?: true;
   /** When somebody last brought it up with the player, so the next person doesn't. */
   told?: number;
@@ -43,8 +43,6 @@ export const REPUTATION = {
   zoneWeight: 0.8,
   farDelay: 12 * HOUR,
   farWeight: 0.4,
-  /** Something bad happened and nobody saw who: how much suspicion falls on whoever did it, nearby only. */
-  unseenWeight: 0.2,
   /** Only deeds at least this big travel beyond their zone. */
   farMin: 8,
   halfLife: 14 * 24 * HOUR,
@@ -99,9 +97,9 @@ export function recordDeed(s: AreaState, p: Entity, kind: DeedKind, text: string
 }
 
 /** Take back one of a deed: a worse version of the same story has replaced it. */
-export function dropDeed(p: Entity, kind: DeedKind, text: string, delta: number, since: number): void {
+export function dropDeed(p: Entity, kind: DeedKind, text: string, delta: number, since: number, unseenOnly = false): void {
   const deeds = deedsOf(p);
-  const d = deeds.find((x) => x.kind === kind && x.text === text && x.at >= since);
+  const d = deeds.find((x) => x.kind === kind && x.text === text && x.at >= since && (!unseenOnly || x.unseen));
   if (!d) return;
   if ((d.count ?? 1) > 1) {
     d.count!--;
@@ -119,7 +117,7 @@ export function zoneOf(areaId: string | undefined): string | undefined {
 export function reach(d: Deed, area: string | undefined, zone: string | undefined, now: number): number {
   const age = now - (d.first ?? d.at);
   if (age < 0) return 0;
-  if (d.unseen) return d.area === area || (!!zone && d.zone === zone && age >= REPUTATION.zoneDelay) ? REPUTATION.unseenWeight : 0;
+  if (d.unseen) return 0;
   if (d.area === area) return 1;
   if (zone && d.zone === zone) return age >= REPUTATION.zoneDelay ? REPUTATION.zoneWeight : 0;
   if (Math.abs(d.delta) >= REPUTATION.farMin && age >= REPUTATION.farDelay) return REPUTATION.farWeight;

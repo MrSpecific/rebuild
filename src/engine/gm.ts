@@ -1,3 +1,4 @@
+import { witnessesOf } from "./witnesses";
 import { describePersona } from "./npc-personalities";
 import { personalHistoryOpen } from "./personal-dialog";
 // The Game Master contract. Anything the rules engine doesn't understand goes
@@ -308,7 +309,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         carried,
         also_carried,
         notes: notesOf(actor),
-        known_for: actor.player?.deeds?.length ? [...actor.player.deeds].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => retell(d)) : undefined,
+        known_for: actor.player?.deeds?.length ? actor.player.deeds.filter(d => !d.unseen).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => retell(d)) : undefined,
         conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,
       },
       entities: others.map((e) => {
@@ -624,7 +625,7 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         const last = actor.attrs?.deedAt;
         if (typeof last === "number" && now - last < 6 * HOUR) return "people are still talking about the last thing";
         const size = Math.max(1, Math.min(6, Math.round(Number(fx.size) || 3)));
-        recordDeed(s, actor, fx.kind === "violence" ? "violence" : "kindness", text, fx.kind === "violence" ? -size : size, now);
+        recordDeed(s, actor, fx.kind === "violence" ? "violence" : "kindness", text, fx.kind === "violence" ? -size : size, now, !witnessesOf(s, actor, now).length);
         (actor.attrs ??= {}).deedAt = now;
         return undefined;
       }

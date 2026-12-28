@@ -111,12 +111,13 @@ describe("fire in a building", () => {
     expect(flags(advance(s, T0 + HOUR))).toEqual([]);
   });
 
-  it("setting one alight on purpose goes on your name", () => {
+  it.each([false, true])("arson affects reputation only with a witness (witnessed=%s)", witnessed => {
     const s = room(tall().ground[0]!), a = join(s);
+    if (witnessed) s.spawn("survivor", { area: s.area.id }, T0);
     s.give(a, "lighter", T0);
     for (let i = 0; i < 2; i++) handle(s, a.id, "burn building", { now: T0, realNow: T0 + i * 1000 });
     expect(s.fire).toBeDefined();
-    expect(a.player!.deeds?.some((d) => /set fire to/.test(d.text))).toBe(true);
+    expect(a.player!.deeds?.find((d) => /set fire to/.test(d.text))?.unseen).toBe(witnessed ? undefined : true);
   });
 });
 

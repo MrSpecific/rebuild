@@ -13,6 +13,9 @@ import { heardOf } from "../engine/hearsay";
 import { mapIntel, type MapIntel } from "../engine/territory";
 import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
+import { returning, tripOf, tripFraction } from "../engine/trips";
+import { restOf, turnBackProblem } from "../engine/journeys";
+import type { AreaState } from "../engine/state";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
 import { guessKind, placeOf, regionOf, PLACE_KINDS, type PlaceDef, type PlaceKind } from "./atlas";
 import { BODIES, WATERS } from "./waters";
@@ -157,6 +160,8 @@ export interface MapView {
   zones: string[];
   /** Real distances (there's a scale to draw), or laid out from the exits. */
   surveyed: boolean;
+  /** Geographic projection used for live route endpoints, including across map sheets. */
+  projection?: { lat: number; lon: number; xPerLon: number; yPerLat: number };
   nodes: MapNode[];
   edges: MapEdge[];
   stubs: MapStub[];
@@ -181,6 +186,29 @@ export interface World {
   get(id: string): AreaDef | undefined;
   zones: Zone[];
   all(): AreaDef[];
+}
+
+export interface TravelView {
+  origin: { id: string; name: string; region: string; coords?: { lat: number; lon: number } };
+  destination: TravelView["origin"];
+  from: number; to: number; returnFrom?: number; fraction: number; totalMs: number; remainingMs: number;
+  paused: boolean; returning: boolean; canTurnBack: boolean;
+}
+
+/** Only route endpoints and its clock; never reveal unseen places, inhabitants, or encounter contents. */
+export function travelView(w: World, s: AreaState, p: Entity, realNow: number): TravelView | undefined {
+  const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
+  if (!trip?.destination || trip.goal.kind === "shift" || trip.goal.kind === "flee") return;
+  const endpoint = (id: string): TravelView["origin"] => {
+    const a = id === s.area.id ? s.area : w.get(id), place = a && placeFor(a);
+    return { id: place?.id ?? id, name: a?.name ?? s.neighbourNames[id] ?? "the destination",
+      region: zoneRegion(w.zones.find(z => z.id === a?.zone)), coords: place?.coords ?? a?.coords };
+  };
+  return { origin: endpoint(trip.area), destination: endpoint(trip.destination),
+    from: trip.leg?.from ?? trip.journey?.covered ?? 0, to: trip.leg?.to ?? 1, returnFrom: trip.returnFrom,
+    fraction: rest ? tripFraction(trip) : tripFraction(trip, realNow),
+    totalMs: trip.total, remainingMs: rest ? rest.remaining : Math.max(0, trip.until - realNow),
+    paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow) };
 }
 
 export type How = "been" | "seen" | "heard" | "passed";
@@ -224,6 +252,7 @@ export function zoneLabel(name: string): string {
 /** Where each place of a region goes, in metres from the middle, and how to place anything else on it. */
 interface Sheet {
   surveyed: boolean;
+  projection?: MapView["projection"];
   at(place: PlaceDef): Point | undefined;
   project(c: { lat: number; lon: number }): Point;
 }
@@ -240,7 +269,7 @@ function sheetFor(w: World, region: string): Sheet {
     x: (c.lon - mid.lon) * M_LON * Math.cos((mid.lat * Math.PI) / 180),
     y: -(c.lat - mid.lat) * M_LAT,
   });
-  if (surveyed) return { surveyed, project, at: (p) => p.coords && project(p.coords) };
+  if (surveyed) return { surveyed, project, projection: { ...mid, xPerLon: M_LON * Math.cos(mid.lat * Math.PI / 180), yPerLat: -M_LAT }, at: (p) => p.coords && project(p.coords) };
   const pos = layoutRegion(zones, rooms);
   return { surveyed, project, at: (p) => pos[p.id] && { x: pos[p.id]!.x * STEP_M, y: pos[p.id]!.y * STEP_M } };
 }
@@ -380,7 +409,7 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
 
   // ---- How to get to each from here, over ways they know
   const view: MapView = {
-    region: shown, regionName: nameOf(shown), zones: zoneNames, surveyed: sheet.surveyed, nodes, edges, stubs, gateways,
+    region: shown, regionName: nameOf(shown), zones: zoneNames, surveyed: sheet.surveyed, projection: sheet.projection, nodes, edges, stubs, gateways,
     water: sheet.surveyed ? (WATERS[shown] ?? []).map((r) => ({
       name: r.name,
       line: r.line.map(([lat, lon, wide]) => { const q = sheet.project({ lat, lon }); return [Math.round(q.x), Math.round(q.y), wide]; }),
