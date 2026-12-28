@@ -1,3 +1,4 @@
+import { socialFriction } from "./social-friction";
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { reportToTell, territoryAnswer } from "./territory-talk";
 import { encounterPoint, noteEncounterHeard } from "./encounters";
@@ -498,6 +499,13 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
     logTalk(p, `${c.name}: ${o.answer}`);
   }
   for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);
+  const offence = (o.do ?? []).reduce((n, fx) => n + ("trust" in fx ? Math.min(0, fx.trust) : 0), 0);
+  if (npc && offence < 0) {
+    const reaction = socialFriction(s, p, npc, now, { key: `authored:${c.id}:${st.node}:${index}`, text: o.text,
+      severity: Math.min(3, Math.ceil(-offence / 2)), delta: Math.max(-8, offence) });
+    out.merge(reaction.out);
+    if (reaction.ended) return out;
+  }
   if (o.to) out.merge(showNode(s, p, c, npc, o.to));
   else {
     delete p.attrs!.dialog;

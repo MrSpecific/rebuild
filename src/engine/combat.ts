@@ -616,6 +616,20 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (state.area.safe || !npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   if (isStunned(npc, now)) return out;
   const cfg = state.config;
+  const talkReaction = npc.npc.mind?.reaction;
+  if (talkReaction?.fromTalk) {
+    if (talkReaction.until <= now) {
+      if (npc.attrs?.target === talkReaction.target) delete npc.attrs.target;
+      delete npc.npc.mind!.reaction;
+      state.touch(npc);
+    } else if (!talkReaction.ready && npc.attrs?.target === talkReaction.target) {
+      // The spoken warning must leave a full normal combat interval to react.
+      talkReaction.ready = true;
+      (npc.attrs ??= {}).lastAttackAt = realNow;
+      state.touch(npc);
+      return out;
+    }
+  }
   if (hasStatus(npc, "knocked_down", now)) {
     // Getting up takes their turn.
     const last = npc.attrs?.lastAttackAt as number | undefined;
@@ -676,9 +690,10 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   const fresh = npc.attrs.target !== target.id && target.kind === "player";
   npc.attrs.target = target.id;
   state.touch(npc);
-  const response = battle ? "lethal" : relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
+  const reaction = npc.npc.mind?.reaction;
+  const response = battle ? "lethal" : reaction?.target === target.id && reaction.until > now ? reaction.kind : relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
   if (response === "flee" || response === "guard") {
-    if (npc.npc.mind) npc.npc.mind.reaction = { target: target.id, kind: response, until: now + SOCIAL_RULES.reactionTime };
+    if (npc.npc.mind && !reaction?.fromTalk) npc.npc.mind.reaction = { target: target.id, kind: response, until: now + SOCIAL_RULES.reactionTime };
     if (response === "flee") return out.merge(fleeThreat(state, npc, now, realNow));
     out.room(`${capitalize(npc.name)} ${varyLine(state, npc, "guard-response", [
       `keeps a defensive guard against ${target.name}, without striking back`,

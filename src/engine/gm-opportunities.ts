@@ -1,3 +1,4 @@
+import { socialFriction } from "./social-friction";
 /** Small, persistent story hooks backed by actual events and actual inventories. */
 import { HOUR } from "./config";
 import { TEMPLATES } from "./content";
@@ -23,6 +24,8 @@ export interface StoryContact {
   intent: "revenge" | "work" | "gratitude"; subject?: string; subjectName?: string;
   cause: string; place: string; at: number;
   jobOffered?: boolean;
+  /** A finite confrontation: re-opening the menu cannot reroll or farm goodwill. */
+  confrontation?: "open" | "heard" | "rejected";
 }
 export interface PersonalJob {
   id: string; event: string; npc: string; name: string; area: string; place: string;
@@ -116,7 +119,7 @@ export function opportunityReplies(npc: Entity, p: Entity, now: number): { text:
 }
 
 export function opportunities(s: AreaState, p: Entity, args: string, now: number): Out {
-  const out = new Out(), [action, id] = args.trim().split(/\s+/);
+  const out = new Out(), [action, id, response] = args.trim().split(/\s+/);
   if (!action) {
     const open = jobs(p).filter(j => j.expires > now && ["offered", "accepted"].includes(j.state));
     if (!open.length) return out.to(p.id, "You have no personal job offers or unfinished personal jobs.");
@@ -126,14 +129,43 @@ export function opportunities(s: AreaState, p: Entity, args: string, now: number
       { label: `${j.state === "offered" ? "Decline" : "Abandon"}: ${j.title}`, cmd: `opportunities decline ${j.id}` },
     ]) }));
   }
-  if (action === "contact") {
+  if (action === "contact" || action === "answer") {
     const npc = s.get(id), link = npc && contactOf(npc);
     if (!usable(s, p, npc, now) || link?.player !== p.id) return out.to(p.id, "That person isn't here to talk.");
+    if (link.intent === "revenge") {
+      if (npc.attrs?.target === p.id) return out.to(p.id, `${npc.name} is no longer listening. You need to get clear or defend yourself.`);
+      if (action === "answer") {
+        const answers = {
+          listen: { text: "I won't ask you to forgive me. I'll listen to what you have to say.", reply: `Then listen. ${link.subjectName ?? "They"} mattered to someone. I needed you to hear that.`, severity: -3, delta: 3 },
+          boundary: { text: "I won't threaten you. But I need some distance.", reply: "Distance, then. That doesn't mean this is settled.", severity: -1, delta: 0 },
+          dismiss: { text: "They deserved it. Get over it.", reply: "You don't get to decide what they meant to me.", severity: 3, delta: -8 },
+          threaten: { text: "Keep following me and you'll join them.", reply: "So that's your answer.", severity: 4, delta: -12 },
+        };
+        const answer = answers[response as keyof typeof answers];
+        if (link.confrontation !== "open" || !answer) return out.to(p.id, "That part of the conversation is over. Speak to them again to see where things stand.");
+        link.confrontation = answer.severity > 0 ? "rejected" : "heard";
+        delete p.attrs?.menu; delete p.attrs?.dialog;
+        s.touch(npc); s.touch(p);
+        out.to(p.id, `You: "${answer.text}"
+${npc.name}: "${answer.reply}"`);
+        return out.merge(socialFriction(s, p, npc, now, { key: `revenge:${link.event}`, ...answer }).out);
+      }
+      if (link.confrontation && link.confrontation !== "open") return out.to(p.id, `${npc.name}: "${link.confrontation === "heard" ? "I heard you. I still need time. Don't expect us to be friends." : "I remember what you said about them. Choose your next words carefully."}"`);
+      link.confrontation = "open";
+      s.touch(npc); s.touch(p);
+    } else if (action === "answer") return out.to(p.id, "They haven't asked you for that answer.");
     const connection = link.relation === "client" ? `I've been looking for someone with your experience. I heard about your work at ${link.place}.`
       : `${link.subjectName} was ${link.relation === "sibling" ? "my sibling" : "someone I knew"}. They died at ${link.place}. I'm told you killed them.`;
     const want = link.intent === "revenge" ? "I followed your trail. I want you to explain what happened before I decide what comes next."
       : link.intent === "work" ? "There's work I think you could help with." : "I wanted to thank you in person.";
-    return out.to(p.id, `${npc.name}: "${connection} ${want}"`);
+    const title = `${npc.name}: "${connection} ${want}"`;
+    if (link.intent !== "revenge") return out.to(p.id, title);
+    return out.to(p.id, showMenu(p, { title, options: [
+      { label: "I won't ask you to forgive me. I'll listen to what you have to say.", cmd: `opportunities answer ${npc.id} listen` },
+      { label: "I won't threaten you. But I need some distance.", cmd: `opportunities answer ${npc.id} boundary` },
+      { label: "They deserved it. Get over it.", cmd: `opportunities answer ${npc.id} dismiss` },
+      { label: "Keep following me and you'll join them.", cmd: `opportunities answer ${npc.id} threaten` },
+    ], hint: "You can also leave. This person remembers why they came looking for you." }));
   }
   const job = jobs(p).find(j => j.id === id);
   if (!job || job.expires <= now || !["offered", "accepted"].includes(job.state)) return out.to(p.id, "That offer is no longer open.");

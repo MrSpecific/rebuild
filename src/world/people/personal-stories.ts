@@ -58,6 +58,21 @@ export const ANNEX_PERSONAL: Record<string, PersonalTopic[]> = {
 };
 
 export const MAVIS_PERSONAL = [personalStory({
+  id: "mavis_pockets", kind: "values", subject: "what Mavis leaves in pockets", place: "pump_yard",
+  question: "What do you do with things people leave in their pockets?",
+  opening: "Turn the pocket out over its own shirt. Coins, buttons, folded paper. Especially folded paper. Washing a letter feels worse than losing a sock.",
+  listen: ["Do you read the letters to find their owners?", "No. The shirt already has a mark. If it doesn't, I ask about the shirt. People shouldn't have to tell me their business to get clean clothes."],
+  differ: ["I'd look for a name if there wasn't a mark.", "On the outside, maybe. I can wait before I unfold anything. Most people come back for their only spare shirt."],
+  thanks: "Thank you. Mark the shirt, empty the pockets. That's most of my speech done.",
+  follow: { id: "claim", ask: "What if two people claim the same thing?",
+    reply: "I ask separately what was in the pocket. Quietly. No point announcing the answer across the pump yard.",
+    next: ["And if neither can remember?", "Then I keep it aside. They can be annoyed with me for an afternoon. Better than giving someone's letter away because I wanted the argument finished."],
+    responses: [
+      ["I'd wait until they could identify it.", "Good. If I'm ever the one rushing, remind me I said that.", 1],
+      ["I'd read it out. Someone would recognize it.", "And everyone else would hear it. No. Don't do that with anything I've put aside.", -3],
+    ],
+  },
+}), personalStory({
   id: "mavis_dominoes", kind: "likes", subject: "Mavis's domino games",
   question: "What do you do while the washing soaks?",
   opening: "Dominoes, if I can get someone to sit down. Oren takes so long deciding that I get the whole wash hung before he plays.",
@@ -84,6 +99,21 @@ export const MAVIS_PERSONAL = [personalStory({
 })];
 
 export const LEON_PERSONAL = [personalStory({
+  id: "leon_old_arrows", kind: "values", subject: "directions Leon will put his name to", place: "school_yard",
+  question: "How do you decide which directions to paint?",
+  opening: "Walk the route first, if I can. An old arrow can be beautifully painted and still send someone to a locked gate.",
+  listen: ["What if you can't check it yourself?", "I ask who actually went there, and when. Heard it's open isn't the same as went through this morning. I leave the board blank if that's all I've got."],
+  differ: ["A rough direction is better than nothing.", "Sometimes. Then say it's rough. It's the confident arrow that bothers me. People trust it because somebody took the trouble to paint it."],
+  thanks: "If you find one of mine pointing the wrong way, come back to the school yard and tell me which one.",
+  follow: { id: "correction", ask: "Does it bother you to repaint your own work?",
+    reply: "The sanding does. Being corrected is cheaper than having someone follow a mistake all afternoon.",
+    next: ["Would you cross it out while you waited for paint?", "Absolutely. Big cross, charcoal if necessary. It doesn't have to look finished to stop being misleading."],
+    responses: [
+      ["I'd want to know what you haven't checked.", "Then I'll say. You can make your own decision with the gaps left visible.", 1],
+      ["I'd leave it up until the replacement looked right.", "I like a neat board too. Not enough to keep sending people the wrong way.", 0],
+    ],
+  },
+}), personalStory({
   id: "leon_letters", kind: "values", subject: "Leon's lettering",
   question: "Why paint the same word on those scraps?",
   opening: "Spacing. You can draw every letter right and still make the word look wrong. This one says water. That one says wa ter, which isn't much use to anybody.",
@@ -110,6 +140,21 @@ export const LEON_PERSONAL = [personalStory({
 })];
 
 export const OREN_PERSONAL = [personalStory({
+  id: "oren_questions", kind: "values", subject: "the questions Oren asks at the desk", place: "camp_bunker",
+  question: "Do you ask everyone where they've come from?",
+  opening: "I used to start with that. Now I ask whether they need to sit down. People tell you more once they stop thinking you're about to turn them away.",
+  listen: ["What if they don't want to tell you anything?", "Then we discuss the chair. Whether it wobbles. I don't need a life story to point someone toward a place to rest."],
+  differ: ["I'd want to know who I was letting in.", "So do I. I can ask what they need without demanding everything they've lived through. There's usually time for another question."],
+  thanks: "You're welcome to sit at the bunker desk without bringing me an interesting story. I should probably say that more often.",
+  follow: { id: "silence", ask: "What do you do when someone just sits there?",
+    reply: "Try not to fill every quiet patch. I find that difficult. I'll be halfway through a question before I remember they haven't asked for one.",
+    next: ["How do you know when to try again?", "I ask whether they'd prefer company or quiet. Very advanced technique. Took me years to think of using the actual words."],
+    responses: [
+      ["I'd appreciate being asked.", "Then I'll ask you too. Even if I think I know the answer.", 1],
+      ["I'd keep questioning them until they explained themselves.", "Not at my desk. Being tired isn't an offense they need to explain.", -3],
+    ],
+  },
+}), personalStory({
   id: "oren_quiet", kind: "likes", subject: "company on Oren's night desk",
   question: "Does it get lonely at the night desk?",
   opening: "Sometimes. People apologize for stopping to talk, then I keep them there asking about their day. Very unfair of me.",

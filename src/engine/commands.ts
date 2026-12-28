@@ -1,3 +1,4 @@
+import { npcBearing } from "./npc-context";
 import { battleFoe } from "./battles";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
@@ -1255,6 +1256,8 @@ const look: Handler = (s, me, args, ctx) => {
   }
   const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, personText(t, t.desc), identityAppearance(t),
     t.player || t.npc?.identity ? pronounLine(t) : ""];
+  const bearing = npcBearing(s, t, me, now);
+  if (bearing) lines.push(personText(t, bearing));
   if (t.player) lines.push(hygieneDescription(t));
   if (isRide(t)) return say([...lines, rideDetails(s, me, t).join(" ")].join("\n"), me);
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {

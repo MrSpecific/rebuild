@@ -633,7 +633,7 @@ export interface Mind {
   relationships?: Record<EntityId, Relationship>;
   /** Promises, debts and favours with players (see deals.ts). */
   deals?: import("./deals").Deal[];
-  reaction?: { target: EntityId; kind: ThreatResponse; until: number };
+  reaction?: { target: EntityId; kind: ThreatResponse; until: number; fromTalk?: boolean; ready?: boolean };
   /** Saying goodbye before moving on (leaving.ts): where to, and how long they'll wait for an answer. */
   leaving?: { to: AreaId; until: number };
   /** Talked into staying a little longer, until this game time; and only once per stop. */
@@ -666,6 +666,8 @@ export interface Relationship {
   name: string;
   kind: "player" | "npc";
   opinion: number;
+  /** Verbal friction decays; recent accepted choices cannot repeatedly reroll a confrontation. */
+  friction?: { score: number; at: number; recent: { key: string; at: number }[] };
   /** Branch progress is per NPC/player pair. Earned goodwill is capped and never resets on replay. */
   personalTalk?: { earned: number; threads: Record<string, PersonalThread> };
   lastSeenAt: number;

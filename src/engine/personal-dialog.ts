@@ -1,3 +1,4 @@
+import { socialFriction } from "./social-friction";
 import { logTalk, optionLine, responseCue, type DialogState } from "./dialog";
 import { t as mk } from "./markup";
 import { AUTHORED_PERSONAL_TOPICS, ensurePersona, personaTopics, personalOpening, personalTopicOpen, PERSONAL_VOICES, type PersonalTopic } from "./npc-personalities";
@@ -127,7 +128,12 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       thread.lastReply = line = edge.reply;
       if (edge.explore) thread.explored = [...new Set([...(thread.explored ?? []), edge.explore])];
       if (edge.response) (thread.responses ??= {})[edge.response.path] = edge.response.id;
-      remember(s, npc, p, now, "conversation", `${p.name}, about ${topic.subject}: "${edge.text}"`, delta);
+      if (delta < 0 || ["apologize", "accept"].includes(action ?? "")) {
+        const reaction = socialFriction(s, p, npc, now, { key: `personal:${topic.id}:${expected}:${action}`, text: edge.text,
+          severity: delta < 0 ? Math.min(3, Math.ceil(-delta / 2)) : -2, delta });
+        if (reaction.ended) return out.to(p.id, `${capitalize(npc.name)}: "${line}"`).merge(reaction.out);
+        out.merge(reaction.out);
+      } else remember(s, npc, p, now, "conversation", `${p.name}, about ${topic.subject}: "${edge.text}"`, delta);
     }
   }
   noteAsked(s, npc, p, `personal:${topic.id}`, now);

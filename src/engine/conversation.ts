@@ -1,3 +1,5 @@
+import { socialFriction } from "./social-friction";
+import { currentConversationLines } from "./npc-context";
 import { CEASEFIRE, answerBattle, battleHere, battleWords, callTruce, fighting } from "./battles";
 import { reportToTell, territoryAnswer } from "./territory-talk";
 import { personalConversation, personalOptions } from "./personal-dialog";
@@ -423,7 +425,11 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
 
   if (intent === "passing" || intent === "threat" || intent === "pay") {
     if (aggressive) return parley(s, p, npc, intent, now);
-    return say(intent === "threat" ? "There's no call for that." : intent === "pay" ? "Keep it. You'll need it more than me." : "Then pass. Nobody's stopping you.");
+    if (intent === "threat") {
+      const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text: raw || "Walk away, or you'll regret it.", severity: 3, delta: -6 });
+      return reaction.ended ? reaction.out : reaction.out.merge(say("Choose your next words carefully."));
+    }
+    return say(intent === "pay" ? "Keep it. You'll need it more than me." : "Then pass. Nobody's stopping you.");
   }
   if (intent === "bye") {
     endDialog(s, p);
@@ -445,6 +451,8 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   switch (intent) {
     case "hello": return say(attitude === "hostile" ? "What?" : attitude === "friendly" ? `Hello, ${p.name}.` : "Hello.", v("more"));
     case "how": {
+      const current = currentConversationLines(s, npc, p, now);
+      if (current.length) return say(fresh(s, p, npc, current));
       const mood = npc.npc?.mind?.mood ?? 0;
       const hungry = (npc.npc?.mind?.hunger ?? 0) >= 60;
       return say(fresh(s, p, npc, hungry ? ["Hungry, mostly. I need to find something to eat.", "I could use a meal. It's hard to think about much else.", "I'll feel better once I've eaten."]
@@ -456,6 +464,7 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     case "doing": return say(doingLine(s, npc, now) ?? "Nothing urgent. I've got time to talk.");
     case "thanks": return say(attitude === "hostile" ? "Hm." : fresh(s, p, npc, ["You're welcome.", "Any time.", "Glad I could help.", "No trouble."]));
     case "sorry": {
+      socialFriction(s, p, npc, now, { key: "spoken:sorry", text: "I'm sorry.", severity: -2 });
       // Meaning it counts for something, once.
       if (!askedAlready && opinionOf(npc, p, now) < 0) relationship(npc, p)!.opinion += TALK_POOL.startOver;
       return say(attitude === "hostile" ? fresh(s, p, npc, ["It'll take more than an apology.", "I don't want to talk about it right now.", "I've heard you. I still need some distance."])
@@ -703,7 +712,7 @@ const QUESTION = /^(?:so,?\s+|and\s+|but\s+|well,?\s+|hey,?\s+)?(?:who|what|what
 const SPOKEN = /^(?:i|i'm|im|i'll|ill|i've|i'd|we|we're|we'll|you|you're|your|my|it|it's|its|that|that's|this|there|they|please|yes|yeah|yep|sure|ok|okay|no|nope|nah|thanks|thank|sorry|show me|maybe|because|just|never|not|nice|good|great|hello|hi|hey|howdy|easy|let me)\b/i;
 
 const MEANINGS: [Intent, RegExp][] = [
-  ["threat", /\b(back off|walk away|regret (it|this)|or else|get out of my way|leave me alone)\b/i],
+  ["threat", /\b(back off|walk away|regret (it|this)|or else|get out of my way)\b/i],
   ["passing", /\b(passing through|no trouble|not looking for (a )?(fight|trouble)|don'?t want (any )?(trouble|a fight)|mean no harm|calm down|take it easy|easy (now|there))\b/i],
   ["pay", /\b(let me (pay|buy my way)|i'?ll pay you|take my money)\b/i],
   ["me", /\b(think|make) of me\b|\b(say|says|saying|said|hear|heard|know|told|talk|talking)\b.*\babout me\b|\bheard of me\b|\bmy reputation\b|\bdo you (like|trust|hate) me\b/i],
@@ -727,6 +736,7 @@ const MEANINGS: [Intent, RegExp][] = [
 
 /** What someone meant, when it's something anyone would understand. */
 export function meaningOf(text: string): string | undefined {
+  if (/^(?:please[ ,]+)?(?:back off|walk away|leave me alone|get out of my way)[.!? ]*$/i.test(text.trim())) return "passing";
   if (/\b(?:seen|heard|any|about|where|news|reports?)\b.*\b(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?)\b/i.test(text)) return "ask:field reports";
   if (/\bwhat (?:do you like|do you enjoy)\b/i.test(text)) return "personal:likes";
   if (/\bwhere\b.*\b(clear your head|go to unwind|get some peace)\b/i.test(text)) return "personal:retreat";
@@ -806,6 +816,14 @@ function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | und
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
+  if (npc && meaning === "threat") {
+    const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text, severity: 3, delta: -6 });
+    return reaction.ended ? reaction.out : reaction.out.merge(showNode(s, p, c, npc, state.node, true));
+  }
+  if (npc && meaning === "how") {
+    const lines = currentConversationLines(s, npc, p, now);
+    if (lines.length) return new Out().to(p.id, `${speaker(npc, p)}: ${speech(fresh(s, p, npc, lines))}`).merge(showNode(s, p, c, npc, state.node, true));
+  }
   const trade = meaning === "cmd:list" && npc ? tradeOffer(npc, p, now, s) : undefined;
   if (trade) {
     return getDownTo(s, p, npc, trade.intent.slice(4));

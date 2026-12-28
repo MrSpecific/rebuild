@@ -1,4 +1,5 @@
 import { ambientLines } from "./narration";
+import { coverOf } from "./shelter";
 import { encounterExchange } from "./encounters";
 import { attitudeOf } from "./relationships";
 import { talkingTo } from "./leaving";
@@ -55,12 +56,20 @@ export function npcConversation(s: AreaState, one: Entity, two: Entity, now: num
   const options = own.map(x => ({ key: `exchange:${x.id}`, text: render(x.a === one.template ? one : two, x.a === one.template ? two : one, x.lines) }));
   if (!own.length) {
     // Small exchanges anchored to conditions both people can actually observe.
-    if (s.area.outdoor && ["rain", "storm"].includes(s.weather?.condition ?? "")) options.push({ key: "exchange:rain", text: render(one, two,
+    const exposed = s.area.outdoor && coverOf(s.area) !== "covered";
+    if (exposed && ["rain", "storm"].includes(s.weather?.condition ?? "")) options.push({ key: "exchange:rain", text: render(one, two,
       ["Is the rain easing? I keep thinking it is.", "Still coming down. I think we've just got used to the noise."]) });
-    if (s.area.outdoor && (s.weather?.windKph ?? 0) >= 30) options.push({ key: "exchange:wind", text: render(one, two,
+    if (exposed && (s.weather?.windKph ?? 0) >= 30) options.push({ key: "exchange:wind", text: render(one, two,
       ["Sorry, I lost the end of that in the wind.", "I'll wait. No point shouting it three times."]) });
-    if (two.stats && two.stats.hp < two.stats.maxHp * 0.5) options.push({ key: "exchange:hurt", text: render(one, two,
-      ["You look hurt. Want me to give you some room?", "Yes. Just don't crowd me for a minute."]) });
+    if (exposed && s.weather?.condition === "snow") options.push({ key: "exchange:snow", text: render(one, two,
+      ["Can we talk somewhere out of the snow?", "Yes. We don't have to finish this standing here."]) });
+    for (const [speaker, listener] of [[one, two], [two, one]]) {
+      if (speaker.stats && speaker.stats.hp < speaker.stats.maxHp * 0.5) options.push({ key: "exchange:hurt", text: render(listener, speaker,
+        ["You look hurt. Want me to give you some room?", "Yes. Just don't crowd me for a minute."]) });
+      if ((speaker.npc?.mind?.hunger ?? 0) >= 60) options.push({ key: "exchange:hungry", text: render(speaker, listener,
+        ["Can we leave this until I've eaten? I'm having trouble following you.", (listener.npc?.mind?.hunger ?? 0) >= 60
+          ? "Me too. Let's worry about a meal first." : "Of course. We can pick it up later."]) });
+    }
     if (one.npc?.role === "trader" && Array.isArray(one.attrs?.sells) && one.attrs.sells.length) options.push({ key: "exchange:browsing", text: render(one, two,
       ["Looking for anything in particular?", "Just checking what you've got. I'll ask if I need a price."]) });
   }
