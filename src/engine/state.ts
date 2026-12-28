@@ -29,6 +29,7 @@ import { rebalanceBeverage, repairWaterName } from "./beverage-balance";
 import { ensurePersonalSupplies } from "./npc-pockets";
 import { plainName } from "./character-names";
 import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "./item-weights";
+import { withDescriptionFeatures } from "./place-features";
 
 let idCounter = 0;
 export function newId(prefix = "e"): EntityId {
@@ -193,7 +194,7 @@ export class AreaState {
     public config: GameConfig = DEFAULT_CONFIG,
     public rng: Rng = mulberry32(Date.now() & 0xffffffff),
     public quests: Record<string, QuestDef> = QUESTS,
-  ) {}
+  ) { this.area = withDescriptionFeatures(area); }
 
   // ---------- Lookup ----------
 

@@ -195,7 +195,7 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   // Local advice can use the live scene (including repaired taps and collected rainwater).
   // Searchable woodland water isn't the same as an exposed source that can fill containers.
   const collected = subject.id === "water" && catchmentsHere(s).some(b => Number(b.attrs?.water ?? 0) >= 1);
-  const source = subject.id === "water" ? collected ? "clean" : affordanceTools.waterHere(s) ?? (s.area.tags?.includes("water") ? "raw" : undefined) : undefined;
+  const source = subject.id === "water" ? collected ? "clean" : affordanceTools.waterHere(s) : undefined;
   if (subject.id === "water") {
     if (source) lines.push(`There's ${source === "clean" ? "clean water" : "water"} right here. You can fill a bottle or canteen${collected ? " from the collected rainwater, while it lasts" : " here"}.${source === "raw" ? " Boil or purify it before drinking." : ""}`);
     else if (searchableWater(s.area)) lines.push("Try searching for water here. Boil or purify what you gather.");

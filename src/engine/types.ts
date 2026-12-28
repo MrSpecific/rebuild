@@ -233,7 +233,7 @@ export interface Scenery {
   /** Persistent instance identity for generated scenery; commands still use its ordinary keywords. */
   instance?: string;
   /** Authored public services become available only after their shared repair state is met. */
-  waterSource?: { when?: string; quality: "clean" | "raw" };
+  waterSource?: { when?: string; quality: "clean" | "raw"; /** Visible but not reachable from this room. */ accessible?: boolean };
   /** A maintained stove, range or cooking hearth available to people here. */
   cooking?: boolean;
   cookingWhen?: string;

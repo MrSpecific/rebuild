@@ -4,6 +4,8 @@ import { addStatus, hasStatus, removeStatus } from "./statuses";
 import { isAlive, isAwake, Out, type AreaState } from "./state";
 import { reveal } from "./stealth";
 import { cancelCompression } from "./bleeding";
+import { sceneryWater } from "./interact";
+import { waterScenery } from "./place-features";
 import { wetHere } from "./fire";
 import { tripOf } from "./trips";
 import type { Entity } from "./types";
@@ -14,11 +16,12 @@ export function washingWater(s: AreaState, query = ""): WashingWater | undefined
   const q = query.toLowerCase().replace(/^(?:in|at|with|from|using)\s+(?:the\s+)?/, "").replace(/^the\s+/, "").trim();
   const site = s.area.bathing;
   if (site && (!q || q === "water" || site.keywords.some(k => k === q) || site.name.toLowerCase() === q)) return { name: site.name, bath: true, swim: !!site.swim, clean: !!site.clean, cold: !!site.cold };
-  const sources = (s.area.scenery ?? []).filter(sc => !sc.talk?.length && /\b(?:water|river|stream|pond|pool|fountain|rain barrel|rain barrels|cistern|well|tap)\b/i.test(`${sc.name} ${sc.keywords.join(" ")}`));
-  const sc = sources.find(sc => !q || q === "water" || sc.keywords.some(k => k.toLowerCase() === q) || sc.name.toLowerCase().replace(/^the /, "") === q);
+  const sources = (s.area.scenery ?? []).filter(waterScenery);
+  const matching = sources.filter(sc => !q || q === "water" || sc.keywords.some(k => k.toLowerCase() === q) || sc.name.toLowerCase().replace(/^the /, "") === q);
+  const sc = matching.find(sc => sceneryWater(s, sc, wetHere(s))) ?? matching[0];
   if (!sc) return;
-  return { name: sc.name, bath: false, swim: false, clean: /rain barrel|cistern|tap/i.test(sc.name), cold: false,
-    dry: /\bdry\b/i.test(sc.desc) && !wetHere(s) };
+  const water = sceneryWater(s, sc, wetHere(s));
+  return { name: sc.name, bath: false, swim: false, clean: water === "clean", cold: false, dry: !water };
 }
 
 function blocked(s: AreaState, me: Entity, now: number, realNow: number, fighting: boolean): string | undefined {

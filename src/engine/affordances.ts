@@ -19,9 +19,10 @@ import { takePerch } from "./perch";
 import { heightOf, lookAbroad, canLookOut, sightRange } from "./vantage";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
+import { hearthScenery, waterScenery } from "./place-features";
 import { campfireHere, wetHere } from "./fire";
 import { washAt } from "./hygiene-actions";
-import { holds, actionsOf, fireHere, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
+import { holds, actionsOf, fireHere, sceneryCookingHere, sceneryWater, sceneDesc, exitOpen, lightHere, sceneEntrance, sceneKey, sceneVerb, shortName, toolsFor, wear } from "./interact";
 import { offerLoot } from "./loot";
 import { around, t as mk } from "./markup";
 import { feel } from "./minds";
@@ -76,7 +77,7 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
   ["dumpster", /\b(dumpsters?|bins?|trash|garbage|skips?)\b/, /record|apple|bruised|feed|market/],
   ["hive", /\b(hives?|beehives?)\b/],
   ["coop", /\b(chickens?|coop|hens|nest boxes|egg basket|eggs)\b/],
-  ["water", /\b(water|pools?|puddles?|ponds?|creek|streams?|rivers?|willamette|columbia|channel|lagoon|lakes?|slough|fountains?|rain barrels?|cistern|water tank)\b/, /copper|street/],
+  ["water", /\b(water|waterfalls?|water falls|falls|cascades?|pools?|puddles?|ponds?|creek|streams?|rivers?|willamette|columbia|channel|lagoon|lakes?|slough|fountains?|rain barrels?|cistern|water tank)\b/, /copper|street/],
   ["fruit", /\b(apples?|apple trees?|figs?|fig tree|cherry|cherries|orchards?|hazelnuts?|pears?|plums?)\b/, /market|store|bins|stand|counter|shelves|jars/],
   ["garden", /\b(vegetables?|tomatoes|beans|corn|cabbages?|potatoes|raised beds|gardens?|pumpkins?)\b/, /market|store|bins|stand|pews|jars|shelves|sand|courtyard|church/],
   ["tree", /\b(trees?|maples?|elms?|firs?|cottonwoods|redwoods?|oaks?|willows)\b/],
@@ -186,7 +187,7 @@ function kindsOf(sc: Scenery, query: string): Kind[] {
   // What the player called it counts first: the seawall is also "the river".
   const asked = KINDS.filter(([, re, not]) => re.test(query) && !not?.test(name)).map(([k]) => k);
   const plain = KINDS.filter(([, re, not]) => re.test(name) && !not?.test(name)).map(([k]) => k);
-  return [...new Set([...asked, ...plain])];
+  return [...new Set<Kind>([...(waterScenery(sc) ? ["water" as const] : []), ...(hearthScenery(sc) ? ["hearth" as const] : []), ...asked, ...plain])];
 }
 
 function hash(text: string): number {
@@ -310,12 +311,15 @@ export const affordanceTools = {
   isBooks: (sc: Scenery) => kindsOf(sc, "")[0] === "books" && !sc.talk?.length,
   /** Water in the scenery here that isn't a dry basin: safe to drink, or not. */
   waterHere(s: AreaState, query?: string): "clean" | "raw" | undefined {
-    const q = query?.replace(/^(?:the|a|an)\s+/, "");
-    // The same scenery may be called "the falls" first and "pool" or "water" later.
-    // Use all its interaction aliases, as drinking and washing already do.
-    const wet = (s.area.scenery ?? []).filter((sc) => !sc.talk?.length && (sc.waterSource ? holds(s, undefined, sc.waterSource.when) : kindsOf(sc, sc.keywords.join(" ")).includes("water") && !dryBasin(s, sc))
-      && (!q || q === "water" || sc.keywords.includes(q) || sc.name.toLowerCase().includes(q)));
-    return wet.some((sc) => sc.waterSource ? sc.waterSource.quality === "clean" : clean({ s, sc, word: sc.keywords.join(" ") } as Act)) ? "clean" : wet.length ? "raw" : undefined;
+    const q = query?.toLowerCase().replace(/^(?:the|a|an)\s+/, "");
+    const sources = (s.area.scenery ?? []).filter(waterScenery);
+    const matching = sources.filter(sc => !q || q === "water" || sc.keywords.some(k => k.toLowerCase() === q) || sc.name.toLowerCase().includes(q));
+    const water = matching.map(sc => sceneryWater(s, sc, wetHere(s))).filter(Boolean);
+    if (water.includes("clean")) return "clean";
+    if (water.length) return "raw";
+    // Legacy water-tagged rooms without a described source still support water access.
+    // An explicit dry, locked or distant source must not be bypassed by the tag.
+    return !sources.length && (!q || q === "water") && s.area.tags?.includes("water") ? "raw" : undefined;
   },
   isWater: (sc: Scenery, query: string) => kindsOf(sc, query)[0] === "water",
   /** Anyone who lives here sees it, and says so. */
@@ -610,12 +614,12 @@ function dryBasin(s: AreaState, sc: Scenery): boolean {
   return /\bdry\b/i.test(sc.desc) || /fountain[^.]*\bdry\b/i.test(s.area.desc);
 }
 function noWater(a: Act): boolean {
-  if (!dryBasin(a.s, a.sc)) return false;
-  tell(a, pickLine(a, "dry", ["Bone dry. Leaves, and a bird's nest where the water came out.", "There hasn't been water in it for years, except what falls from the sky."]));
+  if (sceneryWater(a.s, a.sc, wetHere(a.s))) return false;
+  tell(a, "There is no accessible water here right now. The source may be dry, out of reach, or need repair.");
   return true;
 }
 
-const clean = (a: Act) => /rain barrel|cistern|water tank/.test(a.sc.name) || (/fountain/.test(`${a.sc.name} ${a.word}`) && wetHere(a.s));
+const clean = (a: Act) => sceneryWater(a.s, a.sc, wetHere(a.s)) === "clean";
 
 function drink(a: Act): Out {
   if (noWater(a)) return a.out;
@@ -835,7 +839,7 @@ export function heardFromAfar(s: AreaState, now: number): string | undefined {
 // ---------- Fire and light ----------
 
 function lightHearth(a: Act): Out {
-  if (campfireHere(a.s) || a.s.here().some((e) => e.attrs?.fire)) return tell(a, "It's already burning.");
+  if (sceneryCookingHere(a.s) || campfireHere(a.s) || a.s.here().some((e) => e.attrs?.fire)) return tell(a, "It's already burning.");
   const src = toolsFor(a.s, a.me, "ignite")[0];
   const wood = ["firewood", "plank"].find((id) => a.s.countOf(a.me.id, id) > 0);
   if (!wood) return tell(a, "Cold ashes, and nothing in it to burn.");

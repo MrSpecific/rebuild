@@ -605,7 +605,7 @@ const teas = (v: View): PickOption[] => (ingredientCount(v.s, v.me, "water_bottl
 
 function waterFillTargets(v: View): PickOption[] {
   if (v.fighting || travelling(v) || canAct(v.s, v.me, v.now) ||
-    !(affordanceTools.waterHere(v.s) || v.s.area.tags?.includes("water") || catchmentsHere(v.s).some(b => Number(b.attrs?.water ?? 0) >= 1))) return [];
+    !(affordanceTools.waterHere(v.s) || catchmentsHere(v.s).some(b => Number(b.attrs?.water ?? 0) >= 1))) return [];
   const empty = v.held.filter(e => e.attrs?.plasticBottle && !portionCount(e));
   return [...v.carried(e => !!e.attrs?.plasticBottle && !portionCount(e) || e.template === "canteen" && portionCount(e) < (e.portions?.total ?? 0)),
     ...(empty.length > 1 ? [{ label: "All empty water bottles", fill: "water bottles" }] : [])];

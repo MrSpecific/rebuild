@@ -42,8 +42,12 @@ describe("searching incapacitated NPCs", () => {
     expect((g.p.attrs!.menu as { options: string[] }).options).toContain(`search #${g.n.id}`);
     const awake = g.s.spawn("survivor", { area: g.s.area.id }, NOW); awake.name = "Awake neighbor";
     const options = pickerTargets(g.s, g.p, NOW).searches;
-    expect(options.some(o => o.label.includes(g.n.name))).toBe(true);
-    expect(options.some(o => o.label.includes(awake.name))).toBe(false);
+    // Display labels capitalize and shorten randomized NPC names. Check the actual command target.
+    const choice = options.find(o => g.s.find(o.fill, g.s.here()) === g.n);
+    expect(choice).toBeDefined();
+    expect(options.some(o => g.s.find(o.fill, g.s.here()) === awake)).toBe(false);
+    g.run(`search ${choice!.fill}`);
+    expect(g.view()!.items.map(i => i.id).sort()).toEqual([g.knife.id, g.armor.id, g.bag.id].sort());
   });
 
   it("takes the exact selected gear, removes its equipment slot and records actual theft", () => {

@@ -186,8 +186,7 @@ function bottleUse(t: Try): Out | undefined {
   if (pour) return say(t, "You don't have that drink here to bottle. Nothing used.");
   const barrel = source && isCatchment(source) ? source : !sourceKey ? barrelWith(t.s) : undefined;
   if (barrel && Number(barrel.attrs?.water ?? 0) < 1) return say(t, "That rain catchment is dry. Nothing filled.");
-  const water = barrel ? "clean" : affordanceTools.waterHere(t.s, sourceKey)
-    ?? ((!sourceKey || sourceKey === "water") && t.s.area.tags?.includes("water") ? "raw" : undefined);
+  const water = barrel ? "clean" : affordanceTools.waterHere(t.s, sourceKey);
   if (!water) return say(t, sourceKey ? "There's no water or drink by that name here. Nothing filled." : "There's no water here to fill the bottle. You can also fill it with a drink you're carrying.");
   const id = water === "raw" ? "murky_water" : "water_bottle";
   fillPlasticBottle(bottle, { ...TEMPLATES[id]!, template: id });
@@ -213,7 +212,7 @@ function fillCanteen(t: Try): Out | undefined {
     setCanteen(t.s, c, portionCount(c) + drawFrom(t.s, barrel, room), raw);
     return did(t, say(t, "You fill the canteen from the collected rainwater."), "filled a canteen from collected rainwater", c);
   }
-  const water = affordanceTools.waterHere(t.s, sourceKey) ?? ((!sourceKey || sourceKey === "water") && t.s.area.tags?.includes("water") ? "raw" : undefined);
+  const water = affordanceTools.waterHere(t.s, sourceKey);
   if (!water) return say(t, sourceKey ? "There is no water source by that name here. Nothing filled." : catchmentsHere(t.s).length ? "The rain catchments are dry. Wait for rain or find another water source." : "There's no water here.");
   setCanteen(t.s, c, c.portions!.total, water === "raw" || isRaw(c));
   const out = say(t, water === "raw" ? "You push the canteen under and watch the bubbles. What goes in is the colour of weak tea." : "You fill the canteen to the neck. Clear as anything.");
@@ -357,7 +356,7 @@ function waterCrops(t: Try): Out | undefined {
   const src = own(t, "murky_water") ?? canteens.find(isRaw) ?? (barrel ? undefined : canteens[0] ?? own(t, "water_bottle"));
   if (src) consumePortions(t.s, src);
   else if (barrel) drawFrom(t.s, barrel, 1);
-  else if (!affordanceTools.waterHere(t.s) && !t.s.area.tags?.includes("water")) return say(t, "You've no water to give it.");
+  else if (!affordanceTools.waterHere(t.s)) return say(t, "You've no water to give it.");
   const crop = cropIn(box)!;
   crop.wateredUntil = t.now + GEAR.wateredHours * HOUR;
   crop.tended = (crop.tended ?? 0) + 1;

@@ -20,6 +20,7 @@ import { shiftAll } from "./factions";
 import { aid } from "./story";
 import { traceLooks } from "./traces";
 import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
+import { describedCooking, dryWater, waterReachable, waterScenery } from "./place-features";
 
 // ---------- Tools ----------
 
@@ -51,7 +52,19 @@ export function toolQuality(e: Entity, need: string): number {
 }
 
 /** A fire here (campfire, burning area, or a lit torch someone holds) can light things. */
-export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => (sc.cooking || !!sc.cookingWhen) && holds(s, undefined, sc.cookingWhen));
+export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => {
+  if (sc.cookingWhen) return sc.cooking !== false && holds(s, undefined, sc.cookingWhen);
+  return sc.cooking ?? describedCooking(sc, sceneDesc(s, sc));
+});
+
+/** The same source and shared repair state for filling, drinking and washing. */
+export function sceneryWater(s: AreaState, sc: Scenery, raining = false): "clean" | "raw" | undefined {
+  if (sc.talk?.length || !waterScenery(sc) || !waterReachable(sc, sceneDesc(s, sc))) return;
+  if (sc.waterSource) return holds(s, undefined, sc.waterSource.when) ? sc.waterSource.quality : undefined;
+  const fountain = /fountain/i.test(`${sc.name} ${sc.keywords.join(" ")}`);
+  if (dryWater(sc, sceneDesc(s, sc)) && !(fountain && raining)) return;
+  return /rain barrel|cistern|water tank/i.test(sc.name) || fountain && raining ? "clean" : "raw";
+}
 
 /** Controlled cooking heat; a burning building is not a kitchen. */
 export const cookingFireHere = (s: AreaState): boolean => sceneryCookingHere(s) || !!s.area.tags?.includes("fire") || s.here().some(e => !!e.attrs?.fire);

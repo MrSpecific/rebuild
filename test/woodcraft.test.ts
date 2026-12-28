@@ -43,7 +43,7 @@ describe("preparing wood", () => {
 
   it.each(["bundle 0 planks", "bundle -1 planks", "bundle 1.5 planks", "bundle 1001 planks", "bundle 3 planks", "bundle 11 sticks", "bundle arrows", "bundle firewood"])("doesn't consume anything for %s", command => {
     const { s, p, run } = setup();
-    s.give(p, "plank", NOW, 2); s.give(p, "wood_shaft", NOW, 12); s.give(p, "arrow", NOW, 5);
+    s.give(p, "plank", NOW, 2); s.give(p, "wood_shaft", NOW, 12); s.give(p, "field_arrow", NOW, 5);
     const before = JSON.stringify(s.held(p.id).map(e => [e.id, e.item?.qty]));
     run(command);
     expect(JSON.stringify(s.held(p.id).map(e => [e.id, e.item?.qty]))).toBe(before);

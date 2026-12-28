@@ -540,6 +540,16 @@ persist across visits, and expose their current shared state through description
   fresh. A groupmate helping adds a cut of meat.
 - `cook` needs a fire: camp cookfires (areas tagged `fire`) or a campfire built from two armfuls of firewood
   (`build fire`), which burns for `cooking.campfireHours`. Raw meat and fish become much better food.
+- `stoke fire` feeds a finite campfire with available firewood, a plank or ten small sticks. Players can
+  choose fuel and quantities (`stoke fire with 2 planks`, `stoke fire with 5 sticks`). A plank adds twice
+  `fire.fuelHours`, an armful adds that duration, and individual sticks add one tenth. The saved decay timer
+  extends without resetting elapsed time; a full fire refuses excess fuel rather than consuming it. Static
+  hearths are already tended. `feed fire`, `tend fire` and `add wood to the fire` are aliases.
+- `bundle planks` prepares one armful of firewood per plank; `bundle sticks` gathers ten shafts/sticks per
+  armful. Quantities and `all` work (`bundle 3 planks`, `bundle all sticks` leaves spare sticks). Only carried
+  items and accessible, visible loose wood are used. Neither action uses equipment, arrows, fixed scenery,
+  another person's inventory or contents of ground containers. Both require being clear of combat and stopped;
+  autocomplete and `help fire` show the available actions. Bundling is one-way preparation, with no crafting XP.
 - `fish` remains a quick attempt at suitable natural water; a crafted fishing line adds +5. Water barrels,
   wash tubs and fountains aren't fishing spots. Frozen edges, travel and combat prevent casting.
 - **Interactive fishing:** the waterside **Fish** button or `fish spot` opens a compact panel with an
