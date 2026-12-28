@@ -75,7 +75,7 @@ export const GORGE_AREAS: AreaDef[] = [
     scenery: [
       sc("the shelves", ["shelves", "honey", "salt", "boots", "dried fish"], "Shelves of trade goods with prices in three currencies: dollars, scrap, and 'ask'."),
       { name: "the Gorge map", keywords: ["map", "gorge map", "wall"], desc: "A big map drawn on butcher paper: the river, the falls, the dam, the bridge, Hood River. Notes in many hands.", read: "Notes on the map: VISTA HOUSE - GOOD WATCH. MULTNOMAH LODGE - BEDS, FAIR. DAM - ASK THE KEEPER. BRIDGE OF THE GODS - TOLL, PAY IT. HOOD RIVER - APPLES!! Someone has added in pencil near Multnomah Falls: old Perdition trail, still there if you look." },
-      sc("the woodstove", ["woodstove", "stove", "chairs"], "A pot-bellied stove, a ring of chairs, a kettle. The best place to hear news from up the river."),
+      { ...sc("the woodstove", ["woodstove", "stove", "chairs", "fire"], "A pot-bellied stove, a ring of chairs, a kettle. The fire stays lit, with room on top for a cooking pot. The best place to hear news from up the river."), cooking: true },
     ],
     finds: TOWN,
   }),

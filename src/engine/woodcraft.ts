@@ -1,6 +1,7 @@
 /** Preparing and tending a camp uses real, accessible wood, never arbitrary flammable gear. */
 import { breakInProblem } from "./bases";
 import { HOUR } from "./config";
+import { sceneryCookingHere } from "./interact";
 import { campfireHere, feedCampfire, fireFuelRoom } from "./fire";
 import { supplyBundle, supplyItems, supplyUnits } from "./supplies";
 import { AreaState, Out } from "./state";
@@ -63,7 +64,9 @@ export function stokeFire(s: AreaState, me: Entity, pool: Entity[], args: string
   const match = /^(?:(?:the\s+)?(?:fire|campfire|cookfire|bonfire))?(?:\s*(?:with|using)\s+(.+))?$/i.exec(args.trim());
   if (!match) return out.to(me.id, "Try 'stoke fire' or 'stoke fire with 2 planks'.");
   const fire = campfireHere(s);
-  if (!fire) return out.to(me.id, "There's no burning campfire here to stoke. 'build fire' starts a new one.");
+  if (!fire) return out.to(me.id, sceneryCookingHere(s) || s.area.tags?.includes("fire")
+    ? "The cooking fire here is already tended; it doesn't need your wood."
+    : "There's no burning campfire here to stoke. 'build fire' starts a new one.");
   if (!fire.decay) return out.to(me.id, "That fire is already tended; it doesn't need your wood.");
   if (now >= fire.decay.startedAt + (fire.decay.stages[0]?.hours ?? 0) * HOUR) return out.to(me.id, "The fire has burned out. 'build fire' starts a new one.");
   const wood = usableWood(s, me, pool);

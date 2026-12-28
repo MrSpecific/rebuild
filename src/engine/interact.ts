@@ -52,17 +52,18 @@ export function toolQuality(e: Entity, need: string): number {
 }
 
 /** A fire here (campfire, burning area, or a lit torch someone holds) can light things. */
-export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => {
+export function cookingAt(s: AreaState, sc: Scenery): boolean {
   if (sc.cookingWhen) return sc.cooking !== false && holds(s, undefined, sc.cookingWhen);
   return sc.cooking ?? describedCooking(sc, sceneDesc(s, sc));
-});
+}
+export const sceneryCookingHere = (s: AreaState): boolean => (s.area.scenery ?? []).some(sc => cookingAt(s, sc));
 
 /** The same source and shared repair state for filling, drinking and washing. */
 export function sceneryWater(s: AreaState, sc: Scenery, raining = false): "clean" | "raw" | undefined {
   if (sc.talk?.length || !waterScenery(sc) || !waterReachable(sc, sceneDesc(s, sc))) return;
   if (sc.waterSource) return holds(s, undefined, sc.waterSource.when) ? sc.waterSource.quality : undefined;
   const fountain = /fountain/i.test(`${sc.name} ${sc.keywords.join(" ")}`);
-  if (dryWater(sc, sceneDesc(s, sc)) && !(fountain && raining)) return;
+  if ((dryWater(sc, sceneDesc(s, sc)) || fountain && /fountain[^.]*\bdry\b/i.test(s.area.desc)) && !(fountain && raining)) return;
   return /rain barrel|cistern|water tank/i.test(sc.name) || fountain && raining ? "clean" : "raw";
 }
 
@@ -261,7 +262,10 @@ export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOpt
 /** Look at scenery: its current description, and what you could do. */
 export function lookScenery(s: AreaState, me: Entity, sc: Scenery): Out {
   const out = new Out();
-  const head = `${mk(sc.talk?.length ? "npc" : "item", capitalize(sc.name))}\n${[sceneDesc(s, sc), ...traceLooks(s, sceneKey(sc))].join(" ")}`;
+  const water = sceneryWater(s, sc);
+  const tips = [water ? `You can fill containers here or wash. ${water === "raw" ? "Boil or purify the water before drinking." : "The water is clean."}` : "",
+    cookingAt(s, sc) ? "The cooking heat is available. 'cook recipes' shows what you can prepare here." : ""].filter(Boolean);
+  const head = `${mk(sc.talk?.length ? "npc" : "item", capitalize(sc.name))}\n${[sceneDesc(s, sc), ...traceLooks(s, sceneKey(sc)), ...tips].join(" ")}`;
   const opts = sceneMenuOptions(s, me, sc);
   if (!opts.length) return out.to(me.id, head);
   return out.to(me.id, `${head}\n${showMenu(me, { title: mk("sys", "You could:"), options: opts })}`);

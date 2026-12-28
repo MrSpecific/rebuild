@@ -2,7 +2,7 @@
 import type { AreaDef, Scenery } from "./types";
 
 const WATER = /\b(water|waterfalls?|water falls|falls|cascades?|pools?|ponds?|creeks?|streams?|rivers?|willamette|columbia|lagoon|lakes?|slough|fountains?|rain barrels?|cistern|water tank|wells?|springs?)\b/i;
-const VIEW = /\b(view|viewpoint|overlook|observation|rail|railing|balcony|platform|map|chart|sign|painting|mural|photograph|stepping stones|ladder)\b/i;
+const VIEW = /\b(view|viewpoint|overlook|observation|windows?|rail|railing|balcony|platform|bridge|map|chart|sign|painting|mural|photograph|stepping stones|ladder)\b/i;
 const REMOTE = /\b(out of reach|inaccessible|in the distance|far below|far off|distant|not a route into the water|cannot reach|can't reach|behind (?:a |the )?locked)\b/i;
 const HEARTH = /\b(cookfires?|campfires?|cooking fires?|fireplaces?|hearths?|wood ?stoves?|stoves?|ranges?|brick ovens?|fire pits?|fire rings?|fire barrels?)\b/i;
 const COLD = /\b(cold|unlit|extinguished|burned out|burnt out|broken|disconnected|abandoned|disused|derelict|stripped|no fuel|no power|out of fuel)\b/i;
@@ -29,7 +29,7 @@ export function hearthScenery(sc: Scenery): boolean {
 export function describedCooking(sc: Scenery, desc = sc.desc): boolean {
   if (sc.talk?.length || VIEW.test(sc.name) || REMOTE.test(desc) || COLD.test(desc)) return false;
   if (!HEARTH.test(`${sc.name} ${sc.keywords.join(" ")} ${desc}`) && !/\bkitchen\b/i.test(sc.name)) return false;
-  return /\b(?:you (?:can|could) cook here|working (?:stove|range|kitchen)|(?:lit|burning|hot|crackling|glowing) (?:\w+ ){0,2}(?:fire|hearth|stove|range|coals)|(?:fire|stove|hearth|coals)\b[^.!?;]{0,35}\b(?:burns|burning|crackles|glows|never goes out)|(?:communal|shared|field) kitchen|cooking fire)\b/i.test(`${sc.name}. ${desc}`);
+  return /\b(?:you (?:can|could) cook here|working (?:stove|range|kitchen)|(?:lit|burning|hot|crackling|glowing) (?:\w+ ){0,2}(?:fire|hearth|stove|range|coals)|(?:fire|fireplace|stove|hearth|coals)\b[^.!?;]{0,35}\b(?:burns|burning|crackles|glows|never goes out|always going)|(?:communal|shared|field) kitchen|cooking fire)\b/i.test(`${sc.name}. ${desc}`);
 }
 
 /** Add a target only for an explicit local feature lacking authored scenery. Never read signs or exit descriptions. */
@@ -46,7 +46,7 @@ export function withDescriptionFeatures(area: AreaDef): AreaDef {
     }
   }
   if (!scenery.some(hearthScenery) && !area.tags?.includes("fire")) {
-    const desc = sentences.find(desc => describedCooking({ name: "the cooking fire", keywords: ["fire"], desc }) && !/\b(?:cold|unlit|abandoned|stripped)\b/i.test(area.desc));
+    const desc = sentences.find(desc => describedCooking({ name: "the described feature", keywords: [], desc }) && !/\b(?:cold|unlit|abandoned|stripped)\b/i.test(area.desc));
     if (desc) {
       scenery.push({ name: "the cooking hearth", keywords: ["hearth", "fire", "kitchen", "cooking fire"], desc, cooking: true });
       changed = true;

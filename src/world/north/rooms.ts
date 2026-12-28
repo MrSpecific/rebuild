@@ -105,7 +105,7 @@ export const NORTH_AREAS: AreaDef[] = [
     spawns: [{ template: "wa_militia_captain", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the war room table", ["table", "plans", "bridges", "drawings"], "Pencil plans of the Interstate Bridge and the I-205 bridge, every sentry post marked, every container numbered."),
-      sc("the woodstove", ["woodstove", "stove", "fire"], "A cast-iron stove with a kettle on it and four pairs of wet socks drying on the rail."),
+      { ...sc("the woodstove", ["woodstove", "stove", "fire"], "A cast-iron stove with a kettle on it and four pairs of wet socks drying on the rail. The fire is kept lit; a clear plate beside the kettle is available for cooking."), cooking: true },
     ],
     finds: TOWN,
   }),
@@ -447,7 +447,7 @@ export const NORTH_AREAS: AreaDef[] = [
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the timber roof", ["roof", "dome", "trusses", "timber"], "A web of curved wooden beams overhead, smoke-blackened round the hole in the top."),
-      sc("the tent town", ["tents", "sheds", "town", "cookfires"], "Streets of tents and shacks laid out on the arena floor, with names chalked on the posts."),
+      { ...sc("the tent town", ["tents", "sheds", "town", "cookfires", "fire"], "Streets of tents and shacks laid out on the arena floor, with names chalked on the posts. Tended cookfires in metal braziers give everyone somewhere to heat a meal."), cooking: true },
     ],
     finds: TOWN,
   }),

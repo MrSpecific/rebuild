@@ -839,6 +839,7 @@ export function heardFromAfar(s: AreaState, now: number): string | undefined {
 // ---------- Fire and light ----------
 
 function lightHearth(a: Act): Out {
+  if (a.sc.cookingWhen && !holds(a.s, a.me, a.sc.cookingWhen)) return tell(a, "That cooking facility isn't working yet. Check what needs repairing first.");
   if (sceneryCookingHere(a.s) || campfireHere(a.s) || a.s.here().some((e) => e.attrs?.fire)) return tell(a, "It's already burning.");
   const src = toolsFor(a.s, a.me, "ignite")[0];
   const wood = ["firewood", "plank"].find((id) => a.s.countOf(a.me.id, id) > 0);

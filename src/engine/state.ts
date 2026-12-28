@@ -186,7 +186,7 @@ export class AreaState {
     this.lastOccupiedAt = m.lastOccupiedAt;
     this.localOpportunities = m.localOpportunities ?? {};
     this.fishery = m.fishery;
-    this.area = withLocalOpportunities(this);
+    this.area = withDescriptionFeatures(withLocalOpportunities(this));
   }
 
   constructor(
