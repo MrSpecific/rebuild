@@ -129,6 +129,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "distract <name>", does: "hold someone's attention" },
       { usage: "accuse <name>", does: "have it out with whoever took something of yours" },
       { usage: "loot <corpse>", does: "choose items to take from a body" },
+      { usage: "search <NPC>, loot <NPC>", does: "search an unconscious or bound NPC's actual belongings, including equipped gear. Choose what to take or leave everything. Witnesses may notice theft; waking or leaving removes those pickup choices" },
       { usage: "collect <numbers> / all / none", does: "choose from discovered items: 'collect 1, 3', 'collect all', or 'collect none'. The pickup panel has checkboxes and buttons; unclaimed items stay where they are" },
       { usage: "open / close <container>", does: "open or shut it" },
       { usage: "drag <thing> <direction>", does: "haul something heavy (or someone)" },

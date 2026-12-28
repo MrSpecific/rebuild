@@ -45,10 +45,11 @@ function setup() {
 describe("trade window balance", () => {
   it("labels the exact reduced payout and sends it only after an explicit acceptance", () => {
     const x = setup();
-    x.view.buyCount = 0; x.view.sellCount = 1;
+    x.view.buyCount = 0; x.view.sellCount = 1; x.view.stock[0].inCart = 0;
     Object.assign(x.view.money[0], { buy: "$0", sell: "$25" });
     Object.assign(x.view.money[0].amounts, { buy: 0, sell: 25, npcFunds: 5, npcCanCoverNet: false });
     x.panel.update(x.view); x.button("Check out").fire("click");
+    x.button("$25").fire("click"); // Receiving currency is an explicit choice.
     const accept = x.button("Accept $5 instead of $25");
     expect(accept.hidden).toBe(false); expect(x.send).not.toHaveBeenCalled();
     expect(x.root.textContent).toContain("You give up $20");

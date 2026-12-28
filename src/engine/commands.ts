@@ -65,10 +65,10 @@ import { guardAt, shuns } from "./factions";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
 import { combatTargets } from "./actions";
 import { callForHelp, hiding } from "./bystanders";
-import { offerLoot, offeredItem, releasePickup, respectPlayerItem } from "./loot";
+import { searchableNpc, offerLoot, offeredItem, releasePickup, respectPlayerItem } from "./loot";
 import { recordAmbientActivity, varyLine } from "./narration";
 import { remark, reputationReport } from "./word";
-import { distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
+import { lootedPerson, distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
 import { boughtBack, catchEye, confront, knownThief, ownGoods } from "./thieves";
 import { affordance } from "./affordances";
 import { hygieneAction } from "./hygiene-actions";
@@ -1300,6 +1300,7 @@ const look: Handler = (s, me, args, ctx) => {
   }
   lines.push(...seenNotes(t));
   if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t), wildlifeDetails(t, now));
+  if (searchableNpc(t, now)) lines.push(`You can search their belongings: ${mk("cmd", `search #${t.id}`)}. Taking them counts as theft.`);
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
   return say(lines.filter(Boolean).join("\n"), me);
@@ -1571,11 +1572,12 @@ function searchTarget(q: string): SearchOpts["target"] | undefined {
 const search: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx;
   let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
-  if (a && s.find(a, visible(s, me))?.container) return loot(s, me, args, ctx, "loot");
+  const personOrBox = a && s.find(a, visible(s, me));
+  if (personOrBox && (personOrBox.container || personOrBox.kind === "npc" || personOrBox.kind === "player")) return loot(s, me, args, ctx, "loot");
   if (inFight(s, me, now)) return say("Not now!", me);
   const busy = me.attrs?.searching as { until: number } | undefined;
   if (busy) return say(`You're in the middle of a careful search (about ${Math.max(1, Math.ceil((busy.until - realNow) / 1000))} seconds left). 'stop' to give up.`, me);
-  if (!a) return new Out().to(me.id, showMenu(me, { title: `Search ${s.area.name} how?${scarcityNote(s, now) ? ` ${mk("sys", scarcityNote(s, now))}` : ""}`, options: searchMenu(s), hint: "Or 'search for' something." }));
+  if (!a) return new Out().to(me.id, showMenu(me, { title: `Search ${s.area.name} how?${scarcityNote(s, now) ? ` ${mk("sys", scarcityNote(s, now))}` : ""}`, options: [...visible(s, me).filter(e => searchableNpc(e, now)).slice(0, 3).map(e => ({ label: `Search ${e.name}’s belongings`, cmd: `search #${e.id}` })), ...searchMenu(s)], hint: "Or 'search for' something." }));
   const careful = CAREFUL_WORDS.test(a);
   CAREFUL_WORDS.lastIndex = 0;
   const chop = a.startsWith("chop:");
@@ -2176,15 +2178,18 @@ const fish: Handler = (s, me, args, ctx) => {
 
 const loot: Handler = (s, me, args, ctx) => {
   // Plain 'loot' goes to a body that still has something on it.
-  const bodies = args.trim() ? [] : visible(s, me).filter((e) => isRemains(e) && s.contents(e.id).length);
+  const bodies = args.trim() ? [] : visible(s, me).filter((e) => (isRemains(e) || searchableNpc(e, ctx.now)) && s.contents(e.id).length)
+    .sort((a, b) => Number(isRemains(b)) - Number(isRemains(a)));
   const source = bodies[0] ?? s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
   if (!source) return say("You don't see that here.", me);
   if (source.container?.closed) return say(`${capitalize(source.name)} is closed. Open it first.`, me);
   if (source.container && stashLock(source, me)) return say(stashLock(source, me)!, me);
-  if (!source.container && !(source.kind === "npc" && (!isAwake(source, ctx.now) || source.conditions?.bound))) return say("You can't loot that.", me);
+  if (source.kind === "player") return say("You can't search another player's belongings this way.", me);
+  if (source.kind === "npc" && !searchableNpc(source, ctx.now)) return say(`${capitalize(source.name)} is awake and won't let you search their belongings.`, me);
+  if (!source.container && !searchableNpc(source, ctx.now)) return say("You can't loot that.", me);
   const items = s.contents(source.id).filter(e => e.kind === "item" && !e.fixed);
   if (!items.length) return say(`There's nothing to take from ${source.name}.`, me);
-  const out = new Out(); offerLoot(s, me, items, out, `From ${source.name}`); return out;
+  const out = new Out(); offerLoot(s, me, items, out, searchableNpc(source, ctx.now) ? `Belongings of ${source.name} — taking them counts as theft` : `From ${source.name}`); return out;
 };
 
 const use: Handler = (s, me, args, ctx) => {
@@ -2317,6 +2322,10 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
     out.to(me.id, stashLock(from, me)!);
     return false;
   }
+  if (from?.kind === "npc" && (!searchableNpc(from, now) || from.loc.area !== s.area.id || !canSee(s, me, from, now) || item.loc.in !== from.id)) {
+    out.to(me.id, "They are no longer available to search. Their belongings stay with them.");
+    return false;
+  }
   const need = item.item?.liftPeople ?? 1;
   let helpers: Entity[] = [];
   if (need > 1) {
@@ -2326,11 +2335,13 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
       return false;
     }
   }
+  if (from?.equipment) s.unequipIfNeeded(from.id, item.id);
+  if (from?.kind === "npc") lootedPerson(s, me, from, item, now, out);
   releasePickup(s, item.id);
   const offer = me.player?.lootOffer;
   if (offer?.choices.some((c) => c.id === item.id)) offer.taken = true;
   // Merge stackables.
-  const stack = item.item?.qty !== undefined ? s.contents(me.id).find((c) => c.template === item.template && c.id !== item.id) : undefined;
+  const stack = from?.kind !== "npc" && !item.attrs?.stolen && item.item?.qty !== undefined ? s.contents(me.id).find((c) => c.template === item.template && c.id !== item.id && !c.attrs?.stolen) : undefined;
   if (stack?.item && item.item) {
     stack.item.qty = (stack.item.qty ?? 1) + (item.item.qty ?? 1);
     s.touch(stack);
@@ -2350,7 +2361,7 @@ function takeOne(s: AreaState, me: Entity, item: Entity, from: Entity | undefine
     out.to(me.id, `You take ${itemLabel(item)}${fromText}.`);
     out.room(`${me.name} takes ${itemLabel(item)}${fromText}.`, me.id);
   }
-  out.event({ type: "take", at: now, actor: me.id, target: item.id, text: `${me.name} took ${item.name}${fromText}` });
+  if (!out.events.some(e => e.type === "take" && e.target === item.id && e.data?.theft)) out.event({ type: "take", at: now, actor: me.id, target: item.id, text: `${me.name} took ${item.name}${fromText}` });
   return true;
 }
 
@@ -2413,7 +2424,6 @@ const take: Handler = (s, me, args, ctx, verb) => {
     const opts = !from && pitchDark(s) ? [] : namesOf(pool.filter((e) => e.kind === "item" && !e.fixed));
     return say(`You don't see "${what}"${from ? ` in ${from.name}` : " here"}.${opts.length ? `\n${mk("sys", `You could take: ${stackLabels(opts).join(", ")}.`)}` : ""}`, me);
   }
-  if (from?.equipment) s.unequipIfNeeded(from.id, item.id);
   takeOne(s, me, item, from, out, now);
   return out;
 };
@@ -2429,7 +2439,7 @@ const steal: Handler = (s, me, args, ctx, verb) => {
   const mark = who ? s.find(who, people) : undefined;
   const trader = traderHere(s, me) ?? people.find((e) => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, ctx.now));
   if (mark && (m || matchTier(mark, who) >= 3 || verb === "pickpocket")) {
-    if (mark.kind === "npc" && isAlive(mark) && (!isAwake(mark, ctx.now) || mark.conditions?.bound)) return take(s, me, `${what || "all"} from ${who}`, ctx, "take");
+    if (searchableNpc(mark, ctx.now)) return what ? take(s, me, `${what} from #${mark.id}`, ctx, "take") : loot(s, me, `#${mark.id}`, ctx, "loot");
     const ware = what && mark === trader && !s.find(what, s.contents(mark.id)) ? wareOf(mark, what) : undefined;
     return ware ? shoplift(s, me, mark, ware, ctx.now) : pickPocket(s, me, mark, what, ctx.now);
   }
@@ -2485,7 +2495,6 @@ const collect: Handler = (s, me, args, ctx) => {
     groups.set(source?.id ?? "", group);
     if (takeOne(s, me, item, source, out, ctx.now, group.taken)) {
       reveal(s, me);
-      if (source?.equipment) s.unequipIfNeeded(source.id, item.id);
     }
   }
   for (const { source, taken } of groups.values()) if (taken.length) {

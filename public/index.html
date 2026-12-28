@@ -440,6 +440,8 @@
   .quick { display: flex; gap: .4rem; padding: .4rem .6rem; overflow-x: auto; border-top: 1px solid var(--line); background: var(--panel);
     scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .quick::-webkit-scrollbar { display: none; }
+  #quickCommands { display: contents; }
+  .quick .linebtn { width: auto; height: auto; margin-right: 0; }
   .quick button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; min-width: 44px;
     padding: 0 .7rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .9rem; }
   .quick button.dir { color: var(--c-dir); font-weight: bold; }
@@ -544,7 +546,7 @@
   /* Nothing open (no fight, repeat menu folded): no strip at all. */
   #actions:not(:has(.open)) { border-top-color: transparent; }
   #combatDrawer.open > .combatClip { padding-top: .4rem; }
-  /* The repeat menu folds down into the command line's toggle button. */
+  /* The repeat menu folds down into the quick-action toggle button. */
   #repeatDrawer { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility 0s .22s; }
   #repeatDrawer.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .22s ease, visibility 0s; }
   #repeatDrawer > .repeatClip { min-height: 0; overflow: hidden; }
@@ -963,14 +965,17 @@
         <p id="actionHint"></p>
       </div></div></div>
     </section>
-    <div id="quick" class="quick" role="toolbar" aria-label="Quick actions"></div>
+    <div id="quick" class="quick" role="toolbar" aria-label="Quick actions">
+      <div id="quickCommands"></div>
+      <button type="button" id="combatToggle" class="linebtn hidden" aria-expanded="false" aria-controls="combatDrawer" title="Show targeting and attack controls" aria-label="Show targeting and attack controls"><svg class="i"><use href="#i-sword"/></svg>Target</button>
+      <button type="button" id="actionsToggle" class="linebtn hidden" aria-expanded="false" aria-controls="repeatDrawer" title="Show repeat actions"><svg class="i"><use href="#i-repeat"/></svg>Repeat<i class="badge" aria-hidden="true"></i></button>
+    </div>
     <section id="trade" hidden role="dialog" aria-label="Trade"></section>
     <form id="cmd" autocomplete="off">
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
       <span id="coolText" aria-live="off"></span>
       <button type="button" id="radioToggle" class="linebtn" hidden aria-expanded="false" aria-controls="radioControls"><svg class="i"><use href="#i-radio"/></svg><i class="badge" aria-hidden="true"></i></button>
-      <button type="button" id="actionsToggle" class="linebtn hidden" aria-expanded="false" aria-controls="repeatDrawer" title="Show repeat actions"><svg class="i"><use href="#i-repeat"/></svg><i class="badge" aria-hidden="true"></i></button>
       <div id="cool" aria-hidden="true"></div>
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
     </form>
@@ -1567,8 +1572,16 @@
     if (!c) return;
     $("actions").classList.toggle("hidden", !c.area || c.recovery !== undefined);
     $("actionsToggle").classList.toggle("hidden", !c.area || c.recovery !== undefined);
-    const drawer = $("combatDrawer"), showCombat = c.combatVisible();
-    if (!showCombat && drawer.contains(document.activeElement)) document.activeElement.blur();
+    const activeCombat = !!latestActionStatus?.panel?.fight?.foes?.length;
+    const drawer = $("combatDrawer"), toggle = $("combatToggle"), showCombat = c.combatVisible(activeCombat);
+    toggle.classList.toggle("hidden", !c.area || c.recovery !== undefined || activeCombat || !!latestActionStatus?.journeyMs);
+    toggle.setAttribute("aria-expanded", String(showCombat));
+    toggle.title = showCombat ? "Hide targeting and attack controls" : "Show targeting and attack controls";
+    toggle.setAttribute("aria-label", toggle.title);
+    if (!showCombat && drawer.contains(document.activeElement)) {
+      if (!toggle.classList.contains("hidden")) toggle.focus({ preventScroll: true });
+      else document.activeElement.blur();
+    }
     drawer.classList.toggle("open", showCombat);
     drawer.inert = !showCombat;
     drawer.setAttribute("aria-hidden", String(!showCombat));
@@ -1625,7 +1638,7 @@
       : !c.canAct ? "Actions unavailable while incapacitated or bound."
       : left > 0 ? `${c.readyWhy === "searching" ? "Searching" : c.readyWhy === "stunned" ? "Stunned" : c.readyWhy === "switching" ? "Switching" : "Recovering"} · ${(left / 1000).toFixed(1)}s`
       : target ? `${target.name}${target.maxHp ? ` · HP ${target.hp}/${target.maxHp}` : ""}`
-      : c.combatVisible() && c.chosen ? "Choose another target to attack." : "";
+      : c.combatVisible(!!latestActionStatus?.panel?.fight?.foes?.length) && c.chosen ? "Choose another target to attack." : "";
   }
   /** What holds the action buttons back: being on your way somewhere doesn't. */
   const holdUp = (s) => (["travelling", "working"].includes(s.readyWhy) ? [0, ""] : [s.readyInMs, s.readyWhy]);
@@ -1654,7 +1667,12 @@
   });
   $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack()));
   $("repeatAction").addEventListener("click", () => sendAction(actionControls?.repeatLast()));
-  // The repeat menu shows or hides from the button on the command line (remembered; folded at first).
+  $("combatToggle").addEventListener("click", () => {
+    if (!actionControls || latestActionStatus?.panel?.fight?.foes?.length) return;
+    actionControls.toggleCombat();
+    renderActions();
+  });
+  // The repeat menu shows or hides from the last quick-action button (remembered; folded at first).
   function setRepeatOpen(open, save) {
     const d = $("repeatDrawer"), t = $("actionsToggle");
     if (!open && d.contains(document.activeElement)) t.focus({ preventScroll: true });
@@ -1826,8 +1844,8 @@
     const key = JSON.stringify([exits, moves, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing]);
     if (key === lastWays) return;
     lastWays = key;
-    const bar = $("quick");
-    bar.textContent = "";
+    const bar = $("quick"), commands = $("quickCommands");
+    commands.textContent = "";
     const add = (label, cmd, ic, cls) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -1836,7 +1854,7 @@
       b.append(label);
       b.title = cmd;
       b.addEventListener("click", () => { if (cmd === "inventory") { showTab("pack"); sheet(true); } else send(cmd); });
-      bar.appendChild(b);
+      commands.appendChild(b);
       return b;
     };
     if (longJourney) {
@@ -1857,10 +1875,10 @@
       behind.className = "behind";
       behind.append(iconEl("shield", "sm"), "In cover");
       behind.title = `Behind ${fight.cover}`;
-      bar.appendChild(behind);
+      commands.appendChild(behind);
     }
     for (const [label, cmd, ic, side] of moves) add(label, cmd, ic, side ? `move ${side}` : "move");
-    if (moves.length || fight?.cover || sneaking) { const sep = document.createElement("span"); sep.className = "sep"; bar.appendChild(sep); bar.scrollLeft = 0; }
+    if (moves.length || fight?.cover || sneaking) { const sep = document.createElement("span"); sep.className = "sep"; commands.appendChild(sep); bar.scrollLeft = 0; }
     const ORDER = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down", "in", "out"];
     const ways = [...exits].sort((a, b) => ORDER.indexOf(a.dir) - ORDER.indexOf(b.dir));
     for (const x of ways) {
@@ -1873,7 +1891,7 @@
       if (x.lead) { b.classList.add("lead"); b.prepend(iconEl("person", "mark who")); }
       if (x.back) { b.classList.add("back"); b.append(iconEl("back", "way")); }
     }
-    if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; bar.appendChild(sep); }
+    if (ways.length) { const sep = document.createElement("span"); sep.className = "sep touch"; commands.appendChild(sep); }
     for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");
     add("Help", "help", "help", "touch");
     // More ways than fit on a phone: bring a marked one into view.

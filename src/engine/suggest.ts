@@ -1,3 +1,4 @@
+import { searchableNpc } from "./loot";
 /**
  * What the command line suggests: for each command, only what it would really work on, here and now.
  *
@@ -323,7 +324,7 @@ const KINDS = {
     const busy = tradeOf(v.s, v.me);
     return v.who((e) => (e.kind === "player" ? isAwake(e, v.now) && (!tradeOf(v.s, e) && !busy || !!busy && tradeOf(v.s, e) === busy) : !busy && canTrade(v.s, e, v.me, v.now) && !hiding(e)));
   },
-  pockets: (v) => (v.fighting ? [] : v.who((e) => v.up(e) && !e.conditions?.bound && (e.kind === "player" ? !playerProblem(v.s, v.me, e, v.now) : mindedPerson(e) && !e.npc!.owner))),
+  pockets: (v) => (v.fighting ? [] : v.who((e) => searchableNpc(e, v.now) || v.up(e) && !e.conditions?.bound && (e.kind === "player" ? !playerProblem(v.s, v.me, e, v.now) : mindedPerson(e) && !e.npc!.owner))),
   accusable: (v) => v.who((e) => hears(v, e)),
   distractible: (v) => v.who((e) => !!e.npc && mindedPerson(e) && v.up(e) && e.conditions?.resting !== "sleep" && !e.attrs?.target && !heldAgainst(e, v.me, v.now)),
   coercible: (v) => v.who((e) => hears(v, e) && (hostile(v, e) || !v.fighting && v.now - (relationship(e, v.me)?.leanedAt ?? -Infinity) >= COERCION.every * HOUR)),
@@ -546,7 +547,7 @@ const KINDS = {
   rowable: (v) => rides(v, "row"),
   rideable: (v) => rides(v, "ride"),
   boardable: (v) => rides(v, "board"),
-  searches: (v) => [{ label: "A quick look around", fill: "around" }, { label: "A careful search", fill: "carefully" }, ...resourcesOf(v.s.area).map((r) => ({ label: `For ${RESOURCES[r]!.label}`, fill: `for ${r}` }))],
+  searches: (v) => [...v.who(e => searchableNpc(e, v.now)), { label: "A quick look around", fill: "around" }, { label: "A careful search", fill: "carefully" }, ...resourcesOf(v.s.area).map((r) => ({ label: `For ${RESOURCES[r]!.label}`, fill: `for ${r}` }))],
   resources: (v) => resourcesOf(v.s.area).map((r) => ({ label: capitalize(RESOURCES[r]!.label), fill: r })),
 
   // --- Yourself and your company

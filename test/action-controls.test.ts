@@ -11,6 +11,33 @@ function setup(v = view()) {
 const repeat = (line = "attack #a", target: string | undefined = "a") => ({ line, label: line, combat: !!target, available: true, target });
 
 describe("mobile action controls", () => {
+  it("toggles targeting outside combat without selecting a target or sending an attack", () => {
+    const c = setup(view({ targets: enemies.map(t => ({ ...t, hostile: false, friendly: true })) }));
+    expect(c.combatVisible()).toBe(false);
+    c.toggleCombat();
+    expect(c.combatVisible()).toBe(true);
+    expect(c.selected).toBe("");
+    expect(c.busy).toBe(false);
+    expect(c.attack(1000)).toBeUndefined();
+    c.update(view({ targets: [] }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(true);
+    c.toggleCombat();
+    expect(c.combatVisible()).toBe(false);
+  });
+
+  it("keeps an outside-combat choice across updates but forces controls open during a fight", () => {
+    const c = setup();
+    c.toggleCombat();
+    c.update(view(), 0, "", 1000);
+    expect(c.combatVisible()).toBe(false);
+    expect(c.combatVisible(true)).toBe(true);
+    expect(c.combatVisible(false)).toBe(false);
+    c.update(view({ recovery: [{ label: "Wake up", cmd: "wake" }] }), 0, "", 1000);
+    expect(c.combatVisible(true)).toBe(false);
+    c.update(view({ area: "road" }), 0, "", 1000);
+    expect(c.combatVisible()).toBe(true);
+  });
+
   it("closes combat controls during recovery and restores them on the next awake update", () => {
     const c = setup(view({ selected: "a", repeat: repeat() }));
     expect(c.combatVisible()).toBe(true);

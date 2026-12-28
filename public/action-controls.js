@@ -8,6 +8,7 @@ export class ActionControls {
     this.targets = [];
     this.selected = "";
     this.chosen = false;
+    this.combatOpen = null;
     /** The target went (dead, fled) rather than being let go: whoever comes for you next takes their place. */
     this.lost = false;
     this.serverSelection = undefined;
@@ -26,6 +27,7 @@ export class ActionControls {
     if (!view) { this.fresh = false; return; }
     if (view.area !== this.area) {
       this.area = view.area; this.selected = ""; this.chosen = this.lost = false;
+      this.combatOpen = null;
       this.serverSelection = undefined; this.repeat = undefined; this.recent = [];
     }
     this.targets = view.targets;
@@ -79,9 +81,11 @@ export class ActionControls {
     this.select(target.id);
     return target;
   }
-  combatVisible() {
-    return this.recovery === undefined && this.targets.some(t => !t.friendly || t.id === this.selected);
+  combatVisible(activeCombat = false) {
+    return this.recovery === undefined && (activeCombat ||
+      (this.combatOpen ?? this.targets.some(t => !t.friendly || t.id === this.selected)));
   }
+  toggleCombat() { this.combatOpen = !this.combatVisible(); }
   remaining(now = Date.now()) { return Math.max(0, this.readyAt - now); }
   blocked(combat, now = Date.now()) {
     return !this.connected || !this.fresh || this.busy || !this.canAct ||

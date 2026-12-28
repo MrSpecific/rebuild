@@ -23,7 +23,8 @@ import { around, t as mk } from "./markup";
 import { feel } from "./minds";
 import { varyLine } from "./narration";
 import { practice, skillPower } from "./progression";
-import { caughtStealing, forgiveTheft, heldAgainst, moralsOf, responseOf } from "./relationships";
+import { caughtStealing, forgiveTheft, heldAgainst, moralsOf, responseOf, remember } from "./relationships";
+import { recordDeed } from "./reputation";
 import { mod } from "./rng";
 import { statusMod } from "./statuses";
 import { canSee, reveal } from "./stealth";
@@ -114,6 +115,39 @@ export function regained(s: AreaState, p: Entity, item: Entity): boolean {
   s.touch(item);
   s.touch(p);
   return true;
+}
+
+/** A successful physical pickup, not a pocket roll. An unconscious victim cannot identify an unseen thief. */
+export function lootedPerson(s: AreaState, me: Entity, mark: Entity, item: Entity, now: number, out: Out): void {
+  if (!isAlive(mark) || !mindedPerson(mark) || mark.npc?.owner === me.name) return;
+  const goods = [item, ...s.held(item.id)].filter(i => !regained(s, me, i));
+  if (!goods.length) return;
+  for (const i of goods) {
+    (i.attrs ??= {}).stolen ??= { from: mark.id, name: mark.name, at: now } satisfies Stolen;
+    s.touch(i);
+  }
+  const worth = goods.reduce((n, i) => n + (i.item?.value ?? 0) * (i.item?.qty ?? 1), 0);
+  const already = out.events.some(e => e.data?.theft && e.data?.victim === mark.id);
+  if (!already) {
+    if (isAwake(mark, now) && canSee(s, mark, me, now)) caughtStealing(s, mark, me, now, worth);
+    else {
+      const observers = s.here().filter(w => w.id !== me.id && w.id !== mark.id && isAlive(w) && isAwake(w, now)
+        && w.conditions?.resting !== "sleep" && !w.conditions?.bound && canSee(s, w, me, now) && canSee(s, w, mark, now)
+        && (w.player?.online || mindedPerson(w)));
+      for (const w of observers) {
+        if (w.player) out.to(w.id, `You see ${me.name} take ${item.name} from ${mark.name}.`);
+        else if (["peaceful", "honorable"].includes(moralsOf(w))) {
+          remember(s, w, me, now, "saw", `Saw ${me.name} take belongings from the helpless ${mark.name}`, -10);
+          out.to(me.id, `${capitalize(w.name)} notices you taking ${mark.name}'s belongings.`);
+        }
+      }
+      if (observers.some(w => w.npc && ["peaceful", "honorable"].includes(moralsOf(w))) && moralsOf(mark) !== "ruthless") {
+        recordDeed(s, me, "theft", `were seen taking belongings from ${mark.name}`, -8, now, false);
+      }
+    }
+  }
+  out.event({ type: "take", at: now, actor: me.id, target: item.id, text: `${me.name} stole ${item.name} from ${mark.name}`,
+    data: { theft: true, victim: mark.id, template: item.template, mark: mark.template, credit: [me.id] } });
 }
 
 /** Things that could be slipped away from someone: not worn, not in hand, not big. */

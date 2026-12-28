@@ -93,31 +93,38 @@ class Element {
 it("redraws quick actions on sleep, knockout and recovery even when the exits and fight haven't changed", () => {
   const html = readFileSync("public/index.html", "utf8");
   const code = html.slice(html.indexOf("  const QUICK ="), html.indexOf("\n  drawQuick();"));
-  const bar = new Element(), send = vi.fn();
-  const ctx = { $: () => bar, document: { createElement: () => new Element() },
+  const bar = new Element(), commandList = new Element(), targetToggle = new Element(), repeatToggle = new Element(), send = vi.fn();
+  bar.append(commandList, targetToggle, repeatToggle);
+  const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() },
     fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
   const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean) => void;
   const exits = [{ dir: "north", to: "Road" }];
-  const commands = () => bar.children.filter((e): e is Element => e instanceof Element).map(e => e.title).filter(Boolean);
+  const commands = () => commandList.children.filter((e): e is Element => e instanceof Element).map(e => e.title).filter(Boolean);
   draw(exits);
   const normal = commands();
   expect(normal).toContain("search"); expect(normal).toContain("Go north to Road"); expect(normal).toContain("reload");
   for (const [label, cmd] of [["Wake up", "wake"], ["Wait to recover", "wait"], ["Get up", "stand"]]) {
     draw(exits, undefined, [{ label: label!, cmd: cmd! }]);
     expect(commands()).toEqual([cmd]);
-    (bar.children[0] as Element).click!();
+    (commandList.children[0] as Element).click!();
     expect(send).toHaveBeenLastCalledWith(cmd);
   }
   draw(exits, undefined, []);
-  expect(bar.children).toEqual([]);
+  expect(commandList.children).toEqual([]);
   draw(exits);
   expect(commands()).toEqual(normal);
   draw(exits, undefined, undefined, true, true);
   expect(commands()).toEqual(["stop", "look", "inventory", "help"]);
-  (bar.children[0] as Element).click!();
+  (commandList.children[0] as Element).click!();
   expect(send).toHaveBeenLastCalledWith("stop");
-  (bar.children[2] as Element).click!();
+  (commandList.children[2] as Element).click!();
   expect(ctx.showTab).toHaveBeenCalledWith("pack");
   draw(exits, undefined, undefined, false, false);
   expect(commands()).toEqual(normal);
+  // Redrawing commands must preserve the menu buttons, their state and their listeners.
+  expect(bar.children).toEqual([commandList, targetToggle, repeatToggle]);
+  const quickMarkup = html.slice(html.indexOf('<div id="quick"'), html.indexOf('<section id="trade"'));
+  expect(quickMarkup).toMatch(/id="quickCommands"[\s\S]*id="combatToggle"[\s\S]*id="actionsToggle"/);
+  const promptMarkup = html.slice(html.indexOf('<form id="cmd"'), html.indexOf('</form>', html.indexOf('<form id="cmd"')));
+  expect(promptMarkup).not.toContain('id="actionsToggle"');
 });

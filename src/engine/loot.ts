@@ -9,6 +9,9 @@ import { canSee } from "./stealth";
 import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
+/** Sleeping players and awake people are not loot containers. */
+export const searchableNpc = (e: Entity, now: number): boolean => e.kind === "npc" && isAlive(e) && (!isAwake(e, now) || !!e.conditions?.bound);
+
 export interface LootChoice {
   id: string;
   from?: string;
@@ -69,8 +72,9 @@ export function offeredItem(s: AreaState, me: Entity, choice: LootChoice): Entit
   if (!choice.from) return item.loc.area === s.area.id && canSee(s, me, item, s.now) ? item : undefined;
   const source = s.get(choice.from);
   if (!source || item.loc.in !== source.id || source.container?.closed) return;
+  if (source.kind === "player" || source.kind === "npc" && !searchableNpc(source, s.now)) return;
   if (source.container?.group && source.container.group !== me.player?.group) return;
-  if (!source.container && !(source.kind === "npc" && (!isAwake(source, s.now) || source.conditions?.bound))) return;
+  if (!source.container && !searchableNpc(source, s.now)) return;
   if (!(source.loc.area === s.area.id && canSee(s, me, source, s.now)) && !atHand(s, me).includes(source)) return;
   return item;
 }
@@ -82,12 +86,14 @@ export function lootView(s: AreaState, me: Entity): LootView | undefined {
   const items = offer.choices.flatMap((choice, i) => {
     const item = offeredItem(s, me, choice);
     if (!item) return [];
+    const source = choice.from ? s.get(choice.from) : undefined;
+    const equipped = source?.equipment && [source.equipment.weapon, source.equipment.offhand, source.equipment.armor, ...Object.values(source.equipment.gear ?? {})].includes(item.id);
     return [{ id: item.id, number: i + 1, name: `${(item.item?.qty ?? 1) > 1 ? `${item.item!.qty} × ` : ""}${displayItem(item)}`,
-      description: [item.desc, itemHandling(item)?.description].filter(Boolean).join(" "), source: choice.from ? s.get(choice.from)!.name : "On the ground",
+      description: [equipped ? "Currently equipped." : "", source?.kind === "npc" ? "Taking belongings that aren't yours counts as theft." : "", item.desc, itemHandling(item)?.description].filter(Boolean).join(" "), source: source?.name ?? "On the ground",
       weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item), handling: itemHandling(item), vs: markOf(against(item)) }];
   });
   if (!items.length) return;
-  return { id: offer.id, title: offer.title, items, taken: !!offer.taken, canTake: isAlive(me) && isAwake(me, s.now) && !me.conditions?.bound,
+  return { id: offer.id, title: offer.title, items, taken: !!offer.taken, canTake: isAlive(me) && isAwake(me, s.now) && me.conditions?.resting !== "sleep" && !me.conditions?.bound,
     weight: Math.round(s.carried(me.id) * 10) / 10, capacity: s.capacity(me) };
 }
 

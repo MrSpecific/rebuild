@@ -306,6 +306,14 @@ numbers are game balance values; gun bashes use blunt melee damage.
 
 - **NPCs never kill players.** At 0 HP a player is **downed** for 10 game minutes, NPCs leave them alone, and a friend can `revive` them at half HP.
 - **NPCs die** and leave a corpse holding their belongings. `subdue` knocks them out instead, so they can be tied up, questioned (later, by the GM) or let go.
+  Unconscious or bound NPCs can also be searched through `search <NPC>`, `loot <NPC>`, inspection links,
+  and search suggestions. The loot picker lists actual carried and equipped instances without spawning
+  extra pocket loot or taking anything automatically. `steal from <NPC>` previews those choices;
+  naming an item or `all` explicitly takes it. Successful pickups clear the victim's equipment slots,
+  preserve nested contents and stack identity, and mark stolen goods. Recovering the player's own
+  stolen equipment is not theft. Witnesses can react, but an unconscious victim does not acquire
+  knowledge of an unseen thief. Every pickup rechecks location and incapacitation; waking up,
+  moving away or losing the item to another player invalidates it. This does not expose player inventories.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
 - `flee` runs through a random exit on d20 + agility vs 8.
 
