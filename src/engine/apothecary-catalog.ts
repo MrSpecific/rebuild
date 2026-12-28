@@ -41,8 +41,8 @@ export const CAMP_BREWS: Record<string, Template> = {
   orchard_cider: bottle("orchard cider", "A tart cider made from the camp's dried fruit stores. Each serving adds one intoxication stack.", 4, 1),
   honey_mead: bottle("honey mead", "A mellow honey brew. Each serving adds one intoxication stack.", 4, 1),
   camp_root_beer: bottle("camp root beer", "A nonalcoholic camp brew with a dark, earthy sweetness. Soothes for one game hour.", 4),
-  camp_spirit: bottle("camp spirit", "A clear camp spirit. Each serving adds two intoxication stacks and increases thirst.", 2, 2),
-  orchard_spirit: bottle("orchard spirit", "A fruit-scented camp spirit. Each serving adds two intoxication stacks and increases thirst.", 2, 2),
+  camp_spirit: bottle("camp spirit", "A clear camp spirit. Each serving adds two intoxication stacks.", 2, 2),
+  orchard_spirit: bottle("orchard spirit", "A fruit-scented camp spirit. Each serving adds two intoxication stacks.", 2, 2),
   herbal_essence: {
     ...supply("herbal essence", "A fictional concentrated crafting ingredient for focus draughts and trail tonics. Not a drink."),
     name: "a vial of herbal essence", portions: { remaining: 2, total: 2, emptyWeight: 0.02 }, item: { weight: 0.15, value: 8 },

@@ -51,11 +51,12 @@ describe("ordinary NPC willingness to trade", () => {
 
   it("offers a personal conversation option, but respects refusal, aggression, animals and incapacitation", () => {
     const { s, npc, me, run } = setup();
-    expect(tradeOffer(npc, me, NOW)?.intent).toBe(`cmd:trade #${npc.id}`);
-    expect(run(`talk #${npc.id}`)).toContain(tradeOffer(npc, me, NOW)!.text);
+    s.give(npc, "dollars", NOW, 5);
+    expect(tradeOffer(npc, me, NOW, s)?.intent).toBe(`cmd:trade #${npc.id}`);
+    expect(run(`talk #${npc.id}`)).toContain(tradeOffer(npc, me, NOW, s)!.text);
     expect(run("1")).toContain("compare supplies");
     npc.attrs!.personalTrade = false;
-    expect(tradeOffer(npc, me, NOW)).toBeUndefined();
+    expect(tradeOffer(npc, me, NOW, s)).toBeUndefined();
     npc.attrs!.personalTrade = true; npc.npc!.temper = "aggressive";
     expect(willTrade(npc, me, NOW)).toBe(false);
     npc.npc!.temper = "defensive";
@@ -66,9 +67,12 @@ describe("ordinary NPC willingness to trade", () => {
 
   it("opens from a conversation command or a named request without turning the NPC into a shopkeeper", () => {
     const { s, npc, run, open, view } = setup();
+    expect(open()).toContain("isn't willing to trade");
+    expect(view()).toBeUndefined();
+    s.give(npc, "dollars", NOW, 5);
     const before = s.entities.size;
     expect(open()).toContain("nothing spare"); expect(view().personal).toBe(true);
-    expect(view().purse).toBe("no money to spare"); expect(view().stock).toEqual([]);
+    expect(view().purse).toBe("$5"); expect(view().stock).toEqual([]);
     run("trade close"); expect(run("trade with Fen")).toContain("compare supplies");
     expect(s.entities.size).toBe(before); expect(npc.npc!.role).toBe("survivor");
     expect(npc.attrs!.stock).toBeUndefined(); expect(npc.attrs!.purse).toBeUndefined(); expect(npc.attrs!.sells).toBeUndefined();
@@ -169,6 +173,7 @@ describe("real belongings and money", () => {
 
   it("doesn't invent money, refuses unwanted goods, and caps useful purchases", () => {
     const { s, me, npc, open, qty, run, view } = setup();
+    s.give(npc, "knife", NOW); // A spare permits bartering even though they have no cash.
     const food = s.give(me, "canned_food", NOW, 5);
     const items = ["rope", "rag", "bourbon", "leather_jacket"].map(id => s.give(me, id, NOW));
     open();

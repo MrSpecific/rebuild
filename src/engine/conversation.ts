@@ -225,7 +225,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   first.push(...opportunityReplies(npc, p, now), ...runReplies(s, npc, p, now));
   const moments = momentPoints(s, p, npc, now);
   // They might not like you, and still like your money.
-  const trade = tradeOffer(npc, p, now), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];
+  const trade = tradeOffer(npc, p, now, s), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];
   if (attitude === "hostile") {
     // Someone this set against you isn't going to chat.
     return [...first, ...offer(npc, p, now, [
@@ -806,7 +806,7 @@ function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | und
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
-  const trade = meaning === "cmd:list" && npc ? tradeOffer(npc, p, now) : undefined;
+  const trade = meaning === "cmd:list" && npc ? tradeOffer(npc, p, now, s) : undefined;
   if (trade) {
     return getDownTo(s, p, npc, trade.intent.slice(4));
   }

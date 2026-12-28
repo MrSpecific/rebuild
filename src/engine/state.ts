@@ -24,7 +24,9 @@ import type {
 import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
-import { qualityRank } from "./quality";
+import { QUALITY, qualityRank } from "./quality";
+import { rebalanceBeverage, repairWaterName } from "./beverage-balance";
+import { ensurePersonalSupplies } from "./npc-pockets";
 import { plainName } from "./character-names";
 import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "./item-weights";
 
@@ -291,6 +293,8 @@ export class AreaState {
     ensureBackstory(e);
     ensurePersona(e);
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
+    rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale);
+    repairWaterName(e);
     this.entities.set(e.id, e);
     this.removed.delete(e.id);
     this.dirty.add(e.id);
@@ -347,6 +351,7 @@ export class AreaState {
       }
     }
     for (const item of rollInventory(randomInventory ?? [], this.rng)) this.give(e, item.template, now, item.qty);
+    ensurePersonalSupplies(this, e, now);
     return e;
   }
 

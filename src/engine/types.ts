@@ -446,6 +446,8 @@ export interface Armor {
 export interface Food {
   nutrition: number;
   water: number;
+  /** One-time beverage balance migration; copied with bottled contents. */
+  hydrationVersion?: number;
   drink?: boolean;
   energy?: number;
   caffeine?: boolean;

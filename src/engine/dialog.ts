@@ -347,7 +347,7 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 /** What else you could say to a written character, because of the hour, the weather, or how things are between you. */
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
-  const trade = tradeOffer(npc, p, now), runs = runReplies(s, npc, p, now);
+  const trade = tradeOffer(npc, p, now, s), runs = runReplies(s, npc, p, now);
   const report = reportToTell(npc, p, now);
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.

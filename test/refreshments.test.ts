@@ -70,7 +70,7 @@ describe("drinks, medicines and brewing", () => {
     run("drink bourbon"); expect(a.statuses!.tipsy!.stacks).toBe(2);
     run("drink bourbon"); expect(a.statuses!.tipsy!.stacks).toBe(3);
     expect(statusMod(a, "attack", NOW)).toBe(-3);
-    expect(a.needs!.thirst).toBe(76);
+    expect(a.needs!.thirst).toBe(40);
     expect(hasStatus(a, "tipsy", NOW + 2 * HOUR)).toBe(false);
   });
 
@@ -270,7 +270,7 @@ describe("energy supplies", () => {
     expect(out).toContain("Energy +22");
     expect(out).toContain("HP +5");
     expect(a.stats!.hp).toBe(a.stats!.maxHp - 5);
-    expect(a.needs).toMatchObject({ energy: 42, thirst: 28, hunger: 75 });
+    expect(a.needs).toMatchObject({ energy: 42, thirst: 13, hunger: 75 });
     expect(s.get(bottle.id)).toBeUndefined();
     a.stats!.hp = a.stats!.maxHp - 1;
     a.needs = { energy: 99, thirst: 1, hunger: 1 };
@@ -285,7 +285,7 @@ describe("energy supplies", () => {
     const bottle = s.give(a, "bottled_sweet_tea", NOW);
     applyQuality(bottle, "legendary", 20, "search");
     a.stats!.hp = 1;
-    expect(itemRatings(bottle)).toMatchObject({ energy: 44, healing: 10, hydration: 64 });
+    expect(itemRatings(bottle)).toMatchObject({ energy: 44, healing: 10, hydration: 94 });
     run(`drink #${bottle.id}`);
     expect(a.needs!.energy).toBe(64);
     expect(a.stats!.hp).toBe(11);

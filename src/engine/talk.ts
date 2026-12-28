@@ -24,7 +24,7 @@ import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, 
 import { COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS, type Moment } from "./talk-moments";
 import type { Entity } from "./types";
 import { knows } from "./word";
-import { isShopkeeper, willTrade } from "./trade-access";
+import { isShopkeeper, canTrade } from "./trade-access";
 import { encounterPoint, encounterOpening, noteEncounterHeard } from "./encounters";
 export { willTrade } from "./trade-access";
 
@@ -102,8 +102,8 @@ export function core(npc: Entity, id: keyof typeof CORE_ASKS, who = ""): string 
 }
 
 /** The way into trading with this person, the same for everyone who trades. */
-export function tradeOffer(npc: Entity, p: Entity, now: number): { text: string; intent: `cmd:${string}` } | undefined {
-  return willTrade(npc, p, now) ? { text: isShopkeeper(npc) ? core(npc, "sells") : wording(npc, "personal-trade", [
+export function tradeOffer(npc: Entity, p: Entity, now: number, s: AreaState): { text: string; intent: `cmd:${string}` } | undefined {
+  return canTrade(s, npc, p, now) ? { text: isShopkeeper(npc) ? core(npc, "sells") : wording(npc, "personal-trade", [
     "Anything in your pack you'd be willing to trade?", "Want to see if we have anything we could trade?", "Could you spare anything for a fair trade?",
   ]), intent: `cmd:trade #${npc.id}` } : undefined;
 }

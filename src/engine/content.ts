@@ -1,4 +1,5 @@
 import { PACK_ITEMS, PACK_RECIPES, registerPackShops } from "./pack-catalog";
+import { rebalanceBeverage } from "./beverage-balance";
 import { PRESERVED_FOODS } from "./preservation-catalog";
 import { CAMP_KITCHEN_MEALS, CAMP_KITCHEN_RECIPES } from "./camp-kitchen";
 import { ENERGY_SNACKS, ENERGY_SNACK_STOCK } from "./energy-snacks";
@@ -956,3 +957,4 @@ export function wouldDo(template: string): string[] {
 }
 
 rebalanceCatalogWeights(TEMPLATES);
+for (const item of Object.values(TEMPLATES)) rebalanceBeverage(item);

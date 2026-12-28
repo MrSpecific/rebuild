@@ -1,4 +1,7 @@
 import { rebalanceItemWeight } from "../engine/item-weights";
+import { rebalanceBeverage, repairWaterName } from "../engine/beverage-balance";
+import { QUALITY } from "../engine/quality";
+import { ensurePersonalSupplies } from "../engine/npc-pockets";
 import { withLocalOpportunities } from "../engine/local-opportunities";
 import { deployGroup, type Deployment } from "../engine/territory-groups";
 import { observeTerritory, reportsOf, serviceRank, unitOf } from "../engine/territory";
@@ -128,11 +131,14 @@ export class AreaDO extends DurableObject<Env> {
       const e = JSON.parse(r.data) as Entity;
       s.entities.set(e.id, e);
       if (rebalanceItemWeight(e)) s.touch(e);
+      if (rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale)) s.touch(e);
+      if (repairWaterName(e)) s.touch(e);
       if (ensureBackstory(e)) s.touch(e);
       if (ensureNpcIdentity(e, e.template ? TEMPLATES[e.template] : undefined)) s.touch(e);
     }
     const meta = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'state'").toArray()[0]?.value;
     s.loadMeta(meta ? JSON.parse(meta) : undefined);
+    for (const npc of [...s.entities.values()]) ensurePersonalSupplies(s, npc, gameNow(cfg));
     this.state = s;
     await this.refresh(true);
     await this.syncCharacterNames();

@@ -14,8 +14,7 @@ import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
 import { modLines, modifyGear } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
-import { willTrade } from "./talk";
-import { isShopkeeper } from "./trade-access";
+import { isShopkeeper, canTrade } from "./trade-access";
 import { personalTradeCommand, personalTradeView } from "./personal-trade";
 import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
@@ -2843,6 +2842,8 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   const energyChange = Math.round((n.energy - energyBefore) * 10) / 10;
   const energyText = overate ? ` You were already full; overeating leaves you sluggish. Energy -${-energyChange}.`
     : energy && energyChange > 0 ? ` Energy +${energyChange}${n.energy === 100 ? " (fully restored)" : ""}.` : "";
+  const thirstRestored = Math.round((thirstBefore - n.thirst) * 10) / 10;
+  const waterText = thirstRestored > 0 && (i.food.drink || verb === "drink") ? ` Thirst -${thirstRestored}${n.thirst === 0 ? " (quenched)" : ""}.` : "";
   s.touch(me);
   // Read before the last mouthful: an emptied canteen forgets what was in it.
   const effects = (i.attrs?.effects as { status: string; chance?: number }[] | undefined) ?? [];
@@ -2853,7 +2854,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   const finish = varyLine(s, me, v, v === "drink"
     ? ["You take a few steady swallows.", "You finish with a last careful sip.", "You pause a moment after drinking.", "You swallow and take a breath."]
     : ["You take your time over the last mouthful.", "You finish eating and brush your hands clean.", "You eat steadily, wasting nothing.", "You pause between mouthfuls to look around."]);
-  const out = new Out().to(me.id, `You ${v} ${serving.portions ? "one serving from " : ""}${serving.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${energyText}`).room(`${me.name} ${v}s ${serving.portions ? "from " : ""}${serving.name}.`, me.id)
+  const out = new Out().to(me.id, `You ${v} ${serving.portions ? "one serving from " : ""}${serving.name}. ${finish}${i.portions && s.get(i.id) ? ` ${portionText(i)}.` : ""}${waterText}${energyText}`).room(`${me.name} ${v}s ${serving.portions ? "from " : ""}${serving.name}.`, me.id)
     .event({ type: v === "drink" ? "drink" : "eat", at: now, actor: me.id, text: `${me.name} consumed ${serving.name}` });
   if (serving.food!.healing && me.stats) {
     const before = me.stats.hp;
@@ -3536,7 +3537,7 @@ const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, a
 
 const list: Handler = (s, me, args, { now, realNow }) => {
   const named = args.trim() ? s.find(args.trim(), visible(s, me).filter(e => !!e.npc)) : undefined;
-  if (named && !isShopkeeper(named)) return willTrade(named, me, now) ? openCart(s, me, named, now, realNow) : say(`${capitalize(named.name)} isn't willing to trade with you right now.`, me);
+  if (named && !isShopkeeper(named)) return canTrade(s, named, me, now) ? openCart(s, me, named, now, realNow) : say(`${capitalize(named.name)} isn't willing to trade with you right now.`, me);
   const active = cartOf(s, me);
   if (!args.trim() && active && !isShopkeeper(active.t)) return personalTradeCommand(s, me, active.t, active.cart, "show", "", now);
   const t = traderHere(s, me);
@@ -4363,7 +4364,7 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
     const who = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
     if (!who) return say(`There's nobody called "${args.trim()}" here to trade with.`, me);
     if (who.kind === "player") return playerTrade(s, me, "", "", realNow, who);
-    if (!willTrade(who, me, now) || hiding(who)) return say(`${capitalize(who.name)} isn't willing to trade with you right now.`, me);
+    if (!canTrade(s, who, me, now) || hiding(who)) return say(`${capitalize(who.name)} isn't willing to trade with you right now.`, me);
     return openCart(s, me, who, now, realNow);
   }
   if (c) return cartCommand(s, me, c.cart, c.t, sub, rest, ctx, verb);
@@ -4377,7 +4378,7 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
   // A request from someone here? Open it.
   const asked = Object.values(s.trades).find((x) => x.b.toLowerCase() === me.name.toLowerCase());
   if (asked) return playerTrade(s, me, "", "", realNow, s.playerByName(asked.a));
-  const willing = visible(s, me).filter(npc => willTrade(npc, me, now) && !hiding(npc));
+  const willing = visible(s, me).filter(npc => canTrade(s, npc, me, now) && !hiding(npc));
   if (willing.length === 1) return openCart(s, me, willing[0]!, now, realNow);
   if (willing.length) return say(`Who would you like to trade with? ${willing.map(npc => `${npc.name}: ${mk("cmd", `trade #${npc.id}`)}`).join(", ")}`, me);
   return say("Trade with whom? 'trade <name>' for another player, or 'trade' where there's a trader.", me);
@@ -4407,7 +4408,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     const fail = (error: string) => { cart.quantityAck!.error = error; return say(error, me); };
     const quantity = Number(amount);
     if (!Number.isSafeInteger(quantity) || quantity > s.config.trade.quantityLimit) return fail(`Choose a quantity from 0 to ${s.config.trade.quantityLimit}.`);
-    if (!willTrade(t, me, now)) return fail(`${capitalize(t.name)} isn't trading with you right now.`);
+    if (!canTrade(s, t, me, now)) return fail(`${capitalize(t.name)} isn't trading with you right now.`);
     if (side === "buy") {
       if (!(t.attrs!.sells as string[]).includes(id!) || !TEMPLATES[id!]) return fail("That item is no longer for sale.");
       const left = Math.max(0, Math.floor(stockOf(s, t, id!)));
@@ -5134,10 +5135,13 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (REVEALING_HANDLERS.has(h)) reveal(s, me);
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const previousRepeat = me.player?.repeatAction;
+    // Resolve before consumption removes an item or turns its bottle into an empty vessel.
+    const repeatLabel = input.replace(/#([\w:-]+)/g, (ref, id: string) => s.get(id)?.name ?? ref)
+      .replace(/\b\w+_\w+\b/g, id => TEMPLATES[id]?.name ?? id);
     const out = h(s, me, args, ctx, verb);
     // Remember resolved menu commands, never raw menu numbers or informational recipe lists.
     if (REPEATABLE_HANDLERS.has(h) && me.player?.repeatAction === previousRepeat && !me.attrs?.pending && !me.attrs?.menu && !/^(recipes|list|help)$/i.test(args.trim())) {
-      me.player!.repeatAction = { line: input, label: input, area: s.area.id };
+      me.player!.repeatAction = { line: input, label: repeatLabel, area: s.area.id };
       s.touch(me);
     }
     if (picked) out.messages.unshift(...picked.messages);

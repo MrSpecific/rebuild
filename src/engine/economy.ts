@@ -26,7 +26,7 @@ import { profileOf } from "./minds";
 import { skillEdge } from "./progression";
 import { opinionOf, SOCIAL_RULES } from "./relationships";
 import { tasteFactor } from "./trader-tastes";
-import { ENERGY_REFRESHMENT_STOCK, ENERGY_STARTER_STOCK, REFRESHMENT_STOCK } from "./refreshments";
+import { BEERS, ENERGY_REFRESHMENT_STOCK, ENERGY_STARTER_STOCK, REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
 import { EVERYDAY_SPECIALIST_STOCK, EVERYDAY_STARTER_STOCK, EVERYDAY_STOCK } from "./everyday-catalog";
 import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-catalog";
@@ -55,7 +55,7 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
 
 /** What the trader where new players land carries: food, drink, clothes and tools for a first week. */
 export const STARTER_STOCK = [
-  ...PANTRY_FOODS, "water_bottle", "grain", "cola", "root_beer", "ground_coffee", "herbal_tea", "lager",
+  ...PANTRY_FOODS, "water_bottle", "grain", "cola", "root_beer", "ground_coffee", "herbal_tea", "lager", "pilsner", "pale_ale", "amber_ale", "wheat_beer", "stout",
   "bandage", "aspirin", "knife", "ammo_9mm", "whetstone",
   "backpack", "satchel", "belt_pouch", "wool_beanie", "wool_gloves", "flannel_shirt", "canvas_coat", "hiking_boots",
   "rope", "paracord", "fishing_line", "fish_hook", "firewood", "lighter", "sewing_kit", "led_flashlight", "battery_cells",
@@ -219,6 +219,21 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (packs && !attrs.packStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...packs])];
     attrs.packStockV1 = true;
+    s.touch(trader);
+  }
+  // Existing food stalls and bars get a small, stable selection; specialized shops keep their identity.
+  if (!attrs.beerSelectionV1 && Array.isArray(attrs.sells)) {
+    const sells = attrs.sells as string[];
+    const foodShop = sells.filter(id => (TEMPLATES[id]?.food?.nutrition ?? 0) >= 10).length >= 3;
+    const drinksShop = sells.some(id => !!TEMPLATES[id]?.food?.alcohol);
+    if (trader.template === "scavenger" || foodShop || drinksShop) {
+      let seed = 0;
+      for (const ch of `${trader.template}:${trader.name}`) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+      const added = trader.template === "scavenger" ? (s.area.starter ? ["lager", "pilsner", "pale_ale", "amber_ale", "wheat_beer", "stout"] : BEERS)
+        : [0, 3, 6, 9].map(offset => BEERS[(seed + offset) % BEERS.length]!);
+      attrs.sells = [...new Set([...sells, ...added])];
+    }
+    attrs.beerSelectionV1 = true;
     s.touch(trader);
   }
   const last = (attrs.stockAt as number | undefined) ?? now;

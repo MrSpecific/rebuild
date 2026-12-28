@@ -257,7 +257,7 @@ export function followUp(s: AreaState, npc: Entity, p: Entity, now: number, opts
     if (now > deal.due) {
       close(s, npc, deal);
       const debt = deal.kind === "debt";
-      adjustOpinion?.(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${deal.template}`}`, now);
+      adjustOpinion?.(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${qtyName(deal.template ?? "supplies", 1)}`}`, now);
       feel(s, npc, -10, `${p.name} let me down`, now);
       recordDeed(s, p, "word", debt ? `skipped out on a debt to ${commonName(npc)}` : `broke their word to ${commonName(npc)}`, debt ? -12 : -8, now);
       const ruthless = npc.npc.moralCode === "ruthless" || npc.npc.temper === "aggressive";

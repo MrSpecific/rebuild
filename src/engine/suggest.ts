@@ -57,7 +57,7 @@ import { curesOf, hasStatus } from "./statuses";
 import { sneaking, stealthReady } from "./stealth";
 import { PHRASES, STYLE_VERBS, VERBS } from "./synonyms";
 import { cannotPair, coverHere, loadedIn, offhandOf, opponents, rangeBetween, weaponTraits } from "./tactics";
-import { willTrade } from "./talk";
+import { canTrade } from "./trade-access";
 import { mindedPerson, playerProblem } from "./theft";
 import { BREWS } from "./refreshments";
 import { covers, purseOf } from "./trader-tastes";
@@ -321,7 +321,7 @@ const KINDS = {
     ...scenes(v, (x) => !!x.talk?.length, (w) => findScenery(v.s, w, true))],
   traders: (v) => {
     const busy = tradeOf(v.s, v.me);
-    return v.who((e) => (e.kind === "player" ? isAwake(e, v.now) && (!tradeOf(v.s, e) && !busy || !!busy && tradeOf(v.s, e) === busy) : !busy && willTrade(e, v.me, v.now) && !hiding(e)));
+    return v.who((e) => (e.kind === "player" ? isAwake(e, v.now) && (!tradeOf(v.s, e) && !busy || !!busy && tradeOf(v.s, e) === busy) : !busy && canTrade(v.s, e, v.me, v.now) && !hiding(e)));
   },
   pockets: (v) => (v.fighting ? [] : v.who((e) => v.up(e) && !e.conditions?.bound && (e.kind === "player" ? !playerProblem(v.s, v.me, e, v.now) : mindedPerson(e) && !e.npc!.owner))),
   accusable: (v) => v.who((e) => hears(v, e)),

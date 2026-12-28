@@ -344,6 +344,9 @@ export const REFRESHMENTS: Record<string, Template> = {
     [
       ["lager", "lager", "Clean, crisp lager with a pale gold colour."],
       ["pilsner", "pilsner", "A dry, bright pilsner with a grassy hop bite."],
+      ["brown_ale", "brown ale", "A mellow brown ale with toasted bread and nutty malt notes."],
+      ["red_ale", "red ale", "A copper-red ale with biscuit malt and a lightly roasted finish."],
+      ["dark_lager", "dark lager", "A smooth dark lager with toasted malt and a clean finish."],
       [
         "pale_ale",
         "pale ale",
@@ -595,6 +598,9 @@ export const COFFEE_STOCK = [
 export const BEERS = [
   "lager",
   "pilsner",
+  "brown_ale",
+  "red_ale",
+  "dark_lager",
   "pale_ale",
   "ipa",
   "stout",
