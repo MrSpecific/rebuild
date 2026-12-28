@@ -20,6 +20,7 @@ import { canSee } from "./stealth";
 import { capitalize, isAlive, type AreaState } from "./state";
 import type { Entity } from "./types";
 import { looksNow } from "./variety";
+import { personText } from "./pronouns";
 
 /** How long (game time) someone stays familiar without being mentioned. */
 export const FAMILIAR_FOR = 4 * HOUR;
@@ -120,7 +121,7 @@ export function personal(s: AreaState, viewerId: string, text: string, now: numb
   for (const [id, f] of met) if (!here.has(id) && !who.has(f.name.toLowerCase())) add(id, f.name, f.title, () => f.short);
   if (!who.size) return text;
 
-  const described = (id: string) => { const d = s.get(id)?.desc; return !!d && text.includes(d); };
+  const described = (id: string) => { const e = s.get(id); return !!e?.desc && text.includes(personText(e, e.desc)); };
   const room = text.includes("⟦title|");
   const names = [...who.keys()].sort((a, b) => b.length - a.length).map(escape);
   return text.replace(new RegExp(`(?<![\\w'-])(?:${names.join("|")})(?![\\w-])(,)?`, "gi"), (m, _comma: string | undefined, at: number) => {

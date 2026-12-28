@@ -150,9 +150,16 @@ describe("long travel with recovery stops", () => {
     expect(p.needs!.energy).toBe(s.config.trips.longTravel.arrivalEnergy);
   });
 
-  it.each(["hunger", "thirst", "fare", "tool", "combat"])("doesn't bypass the %s requirement", blocker => {
+  it.each(["hunger", "thirst"] as const)("keeps a route to supplies available at maximum %s", need => {
+    const { s, a, type, end } = setup();
+    a.needs![need] = 100;
+    type("east");
+    expect(ownTrip(s, a)).toBeDefined();
+    expect(end().transfers[0]?.to).toBe("camp_square");
+  });
+
+  it.each(["fare", "tool", "combat"])("doesn't bypass the %s requirement", blocker => {
     const { s, a, road, type } = setup();
-    if (blocker === "hunger" || blocker === "thirst") a.needs![blocker] = 100;
     if (blocker === "fare") road.fare = { template: "coin", qty: 100_000 };
     if (blocker === "tool") road.requires = "saw";
     if (blocker === "combat") s.spawn("feral_dog", { area: s.area.id }, T0).attrs!.target = a.id;

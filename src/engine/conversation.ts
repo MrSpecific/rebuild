@@ -33,6 +33,7 @@ import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
 import { doingLine, feel, moodWord, profileOf } from "./minds";
 import { varyLine } from "./narration";
+import { isPronounQuestion } from "./pronouns";
 import { servicesOf } from "./npc-services";
 import { practice, skillPower } from "./progression";
 import { canSee } from "./stealth";
@@ -46,6 +47,7 @@ import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Relationship } from "./types";
 import { ASK_ABOUT } from "./talk-moments";
 import { runReplies } from "./runs";
+import { opportunityReplies } from "./gm-opportunities";
 import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, repeatable, shuffled, theirs, unheard, wording, hash, TALK_POOL, tradeOffer } from "./talk";
 import { listName } from "./variety";
 import { firstPerson, voiceOf, type Voice } from "./voices";
@@ -220,7 +222,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
     const what = x.qty > 1 ? qtyName(x.items[0]!.template!, x.qty) : x.items[0]!.name;
     first.push({ text: x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, intent: `cmd:${x.run}` });
   }
-  first.push(...runReplies(s, npc, p, now));
+  first.push(...opportunityReplies(npc, p, now), ...runReplies(s, npc, p, now));
   const moments = momentPoints(s, p, npc, now);
   // They might not like you, and still like your money.
   const trade = tradeOffer(npc, p, now), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];
@@ -528,6 +530,7 @@ function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
 
 /** Local knowledge, then the game master (with an in-character shrug if it can't answer). */
 function askAbout(s: AreaState, p: Entity, npc: Entity, topic: string, now: number, raw: string): Out {
+  if (isPronounQuestion(topic)) return discuss(s, p, npc, topic, undefined, now).merge(reply(s, p, npc, now, undefined));
   const known = gossipAnswer(s, npc, p, topic, now);
   if (known) {
     const key = known.about;

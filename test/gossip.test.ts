@@ -5,6 +5,7 @@ import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { feel } from "../src/engine/minds";
 import { plain } from "../src/engine/markup";
 import { mulberry32 } from "../src/engine/rng";
+import { resourcesOf } from "../src/engine/scavenge";
 import { AreaState } from "../src/engine/state";
 import type { Entity, Outcome } from "../src/engine/types";
 import { ZONES, getArea } from "../src/world/world";
@@ -48,7 +49,7 @@ describe("local knowledge", () => {
       destination = getArea(exit!.to)!;
     }
     expect(destination.name).toBe(directions![1]);
-    expect(destination.tags).toContain("water");
+    expect(resourcesOf(destination)).toContain("water");
   });
 
   it("names places nearby and how to get there", () => {

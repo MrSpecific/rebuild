@@ -12,6 +12,7 @@ import { priceFor } from "./economy";
 import { fireHere, lightHere } from "./interact";
 import { around, t as mk } from "./markup";
 import { moodWord } from "./minds";
+import { agree, pronoun } from "./pronouns";
 import { SKILLS, skillPower } from "./progression";
 import { mod } from "./rng";
 import { RESOURCES, resourcesOf, scarcityNote } from "./scavenge";
@@ -45,13 +46,13 @@ export function sizeUp(s: AreaState, me: Entity, t: Entity, now: number): string
   }
   const ails = statusView(s, t, now).filter((c) => c.kind === "debuff" && c.id !== "unconscious").map((c) => c.name);
   if (t.stats.hp < t.stats.maxHp || ails.length) {
-    lines.push(`${person ? woundWords(t, false) : woundWords(t, false).replace("They're", "It's")}${ails.length ? ` ${capitalize(wordList(ails))}.` : ""}`);
+    lines.push(`${woundWords(t, false)}${ails.length ? ` ${capitalize(wordList(ails))}.` : ""}`);
   }
   if (!isAwake(t, now)) return lines;
-  if (person && t.npc?.mind) lines.push(`They seem ${moodWord(t.npc.mind.mood)}.`);
+  if (person && t.npc?.mind) lines.push(`${agree(t, "seems", "seem")} ${moodWord(t.npc.mind.mood)}.`);
   if (t.npc && !t.npc.owner && (["raider", "guard", "predator"].includes(t.npc.role ?? "") || attitudeOf(t, me, now) === "hostile")) {
     const odds = might(s, t) / Math.max(1, might(s, me));
-    lines.push(odds > 1.8 ? "You wouldn't bet on yourself." : odds > 0.8 ? "It would be a close thing, if it came to that." : "You could take them, if it came to that.".replace("them", person ? "them" : "it"));
+    lines.push(odds > 1.8 ? "You wouldn't bet on yourself." : odds > 0.8 ? "It would be a close thing, if it came to that." : `You could take ${pronoun(t, "object")}, if it came to that.`);
   }
   if (t.npc?.tameWith && !t.npc.owner && skillPower(s, me, "animals") >= 1) lines.push(`It might come round for ${TEMPLATES[t.npc.tameWith]?.name ?? "something to eat"}.`);
   return lines;

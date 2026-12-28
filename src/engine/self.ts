@@ -7,6 +7,7 @@
  */
 import { SKILLS, skillLevel } from "./progression";
 import { hygieneDescription } from "./hygiene";
+import { contractedBe, pronoun, pronounLine } from "./pronouns";
 import { TEMPLATES } from "./content";
 import { capitalize, isAwake, minutesUntilWake, type AreaState } from "./state";
 import { statusView } from "./statuses";
@@ -38,7 +39,7 @@ const GOOD = 6, LEARNING = 3;
 const how = (n: number) => HOW.find(([at]) => n >= at)!;
 
 const list = (x: string[], and = "and") => (x.length < 3 ? x.join(` ${and} `) : `${x.slice(0, -1).join(", ")}, ${and} ${x.at(-1)}`);
-const theirs = (text: string, you: boolean) => (you ? text : text.replace(/\byour\b/g, "their"));
+const theirs = (text: string, you: boolean, e: Entity) => (you ? text : text.replace(/\byour\b/g, pronoun(e, "determiner")));
 
 export function buildWords(e: Entity): string[] {
   return (Object.keys(BUILD) as Stat[]).flatMap((k) => BUILD[k].find(([n]) => (e.stats?.[k] ?? 0) >= n)?.[1] ?? []);
@@ -48,16 +49,16 @@ export function buildWords(e: Entity): string[] {
 export function describe(s: AreaState, e: Entity, you: boolean, skills?: Skill[]): string | undefined {
   const known = (skills ?? (Object.keys(SKILLS) as Skill[])).map((k) => ({ k, n: skillLevel(s, e, k) })).filter((x) => x.n >= GOOD).sort((a, b) => b.n - a.n);
   const withs = known.filter((x) => WITH[x.k]);
-  const words = (xs: typeof withs) => list(xs.map((x) => theirs(WITH[x.k]!, you)));
+  const words = (xs: typeof withs) => list(xs.map((x) => theirs(WITH[x.k]!, you, e)));
   const parts = [
     ...HOW.flatMap(([, word]) => {
       const xs = withs.slice(0, 4).filter((x) => how(x.n)[1] === word);
       return xs.length ? [`${word} with ${words(xs)}`] : [];
     }),
     ...buildWords(e),
-    ...known.filter((x) => ARE[x.k]).slice(0, 4).map((x) => how(x.n)[2] + theirs(ARE[x.k]!, you)),
+    ...known.filter((x) => ARE[x.k]).slice(0, 4).map((x) => how(x.n)[2] + theirs(ARE[x.k]!, you, e)),
   ];
-  return parts.length ? `${you ? "You're" : "They're"} ${list(parts)}.` : undefined;
+  return parts.length ? `${you ? "You're" : contractedBe(e)} ${list(parts)}.` : undefined;
 }
 
 /** You, as you'd put it yourself. */
@@ -71,7 +72,7 @@ export function describeSelf(s: AreaState, me: Entity): string {
 /** Wounds, in words. */
 export function woundWords(e: Entity, you: boolean): string {
   const p = e.stats ? e.stats.hp / e.stats.maxHp : 1;
-  const be = you ? "You're" : "They're";
+  const be = you ? "You're" : contractedBe(e);
   return p >= 1 ? `${be} unhurt.` : p >= 0.75 ? `${be} scratched and bruised, nothing worse.` : p >= 0.5 ? `${be} hurt, and it shows.` : p >= 0.25 ? `${be} badly hurt.` : `${be} barely standing.`;
 }
 
@@ -89,6 +90,7 @@ export function lookAtSelf(s: AreaState, me: Entity, now: number): string {
   const worn = [...new Set([mine(eq.armor), ...Object.values(eq.gear ?? {}).map(mine)])].filter((e): e is Entity => !!e).map((e) => e.name);
   const on = statusView(s, me, now).map((x) => x.name);
   return [
+    pronounLine(me),
     isAwake(me, now) ? "" : `You're out cold, and will be for about ${minutesUntilWake(s, me, now)} minutes.`,
     describeSelf(s, me),
     hygieneDescription(me, true, now),

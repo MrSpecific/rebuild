@@ -3,6 +3,7 @@ import { isWorn } from "./carry";
 import { hygieneDescription } from "./hygiene";
 import { displayItem } from "./portions";
 import { describe, woundWords } from "./self";
+import { agree, pronounLine } from "./pronouns";
 import { isAlive, isAwake, type AreaState } from "./state";
 import { stackedNames } from "./stacks";
 import { RADIO_BANDS, RADIO_COOLDOWN_MS, radioLink, radioRange, radiosHeld, selectedRadio } from "./radio";
@@ -30,8 +31,8 @@ export function friendOverview(s: AreaState, p: Entity, now: number): FriendOver
   });
   return {
     name: p.name, online: !!p.player?.online,
-    appearance: [p.desc, describe(s, p, false), hygieneDescription(p, false, now)].filter(Boolean).join(" "),
-    condition: !isAlive(p) ? "They are dead." : !isAwake(p, now) ? "They are unconscious." : `${woundWords(p, false)}${p.conditions?.resting === "sleep" ? " They are asleep." : ""}`,
+    appearance: [p.desc, pronounLine(p), describe(s, p, false), hygieneDescription(p, false, now)].filter(Boolean).join(" "),
+    condition: !isAlive(p) ? `${agree(p, "is", "are")} dead.` : !isAwake(p, now) ? `${agree(p, "is", "are")} unconscious.` : `${woundWords(p, false)}${p.conditions?.resting === "sleep" ? ` ${agree(p, "is", "are")} asleep.` : ""}`,
     hands: labels(hands), worn: labels(worn), carrying: labels(items.filter(e => !hands.includes(e) && !worn.includes(e))),
     radio: { available: false, reason: "Select and switch on a charged transmitting radio to check contact." },
   };
@@ -52,12 +53,12 @@ export function friendRadioProbe(s: AreaState, p: Entity, now: number, realNow: 
 export function friendRadioReception(s: AreaState, p: Entity, tx: RadioTransmission, origin: AreaDef, distanceKm: number, now: number): FriendOverview["radio"] {
   const no = (reason: string) => ({ available: false, reason });
   if (!p.player?.online) return no("Offline — leave a message instead.");
-  if (!isAlive(p) || !isAwake(p, now) || p.conditions?.resting === "sleep") return no("They aren't awake to hear a radio.");
+  if (!isAlive(p) || !isAwake(p, now) || p.conditions?.resting === "sleep") return no(`${agree(p, "isn't", "aren't")} awake to hear a radio.`);
   const listening = radiosHeld(s, p).filter(e => e.radio!.on && e.radio!.charge > 0);
-  if (!listening.length) return no("They have no powered radio at hand.");
+  if (!listening.length) return no(`${agree(p, "has", "have")} no powered radio at hand.`);
   if (!listening.some(e => e.radio!.band === tx.band && e.radio!.channel === tx.channel)) {
     const channels = [...new Set(listening.map(e => `${RADIO_BANDS[e.radio!.band]} channel ${e.radio!.channel}`))];
-    return no(`Different band or channel. They are listening on ${channels.join(", ")}.`);
+    return no(`Different band or channel. ${agree(p, "is", "are")} listening on ${channels.join(", ")}.`);
   }
   const link = radioLink(tx, origin, s.area, distanceKm, s.weather);
   if (link.quality === "lost") return no("Out of radio range at your current power and conditions.");

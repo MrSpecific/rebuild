@@ -1,6 +1,7 @@
 /** Gameplay balance, not a medical simulation. Old saves start clean with ordinary-length hair. */
 import type { AreaState } from "./state";
 import type { Entity, Hygiene } from "./types";
+import { agree, contractedBe, pronoun } from "./pronouns";
 
 export const HYGIENE = { dirtPerActiveHour: 2, searchDirt: 5, grimyAt: 70, hairMmPerHour: 0.02, actionCooldownMs: 15_000 };
 export function hygieneOf(e: Entity): Hygiene { return e.hygiene ?? { dirt: 0, blood: 0, hairMm: 80 }; }
@@ -23,9 +24,9 @@ export function hairWords(e: Entity): string {
 }
 export function hygieneDescription(e: Entity, self = false, now = e.updatedAt): string {
   if (!e.player) return "";
-  const h = hygieneOf(e), be = self ? "You're" : "They're";
+  const h = hygieneOf(e), be = self ? "You're" : contractedBe(e);
   const grime = h.dirt >= 70 ? "thick with grime" : h.dirt >= 25 ? "dirty" : h.dirt >= 5 ? "a little dusty" : "clean";
-  return `${be} ${grime}${h.blood >= 50 ? " and heavily bloodstained" : h.blood >= 10 ? " and bloodstained" : h.blood > 0 ? " with a few blood spots" : ""}. ${self ? "You have" : "They have"} ${hairWords(e)}.${(e.statuses?.wet?.until ?? 0) > now ? ` ${self ? "Your" : "Their"} clothes are soaked.` : ""}${(e.statuses?.chilled?.until ?? 0) > now ? ` ${be} shivering.` : ""}`;
+  return `${be} ${grime}${h.blood >= 50 ? " and heavily bloodstained" : h.blood >= 10 ? " and bloodstained" : h.blood > 0 ? " with a few blood spots" : ""}. ${self ? "You have" : agree(e, "has", "have")} ${hairWords(e)}.${(e.statuses?.wet?.until ?? 0) > now ? ` ${self ? "Your" : pronoun(e, "determiner", true)} clothes are soaked.` : ""}${(e.statuses?.chilled?.until ?? 0) > now ? ` ${be} shivering.` : ""}`;
 }
 export function hygieneChips(e: Entity): { id: string; name: string; kind: "status" | "debuff"; note: string }[] {
   if (!e.player) return [];

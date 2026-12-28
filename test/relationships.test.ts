@@ -5,6 +5,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
+import { pronounsOf } from "../src/engine/pronouns";
 import { describeMind, setGoal, think } from "../src/engine/minds";
 import { NPC_CATALOG } from "../src/engine/npc-catalog";
 import { SOCIAL_RULES, attitudeOf, moralsOf, opinionOf, relationship, responseOf } from "../src/engine/relationships";
@@ -47,7 +48,7 @@ describe("NPC codes and personal responses", () => {
     expect(run("look").messages.some((m) => m.text.includes(`⟦hostile|${capitalize(medic.name)}`))).toBe(true);
     expect(relationship(medic, a)?.memories.at(-1)).toMatchObject({ kind: "attack", at: NOW });
     expect(actionView(s, a, NOW).targets.find((t) => t.id === medic.id)?.hostile).toBe(true);
-    expect(text(run("look medic"))).toContain("all of their attention is on you");
+    expect(text(run("look medic"))).toContain(`all of ${pronounsOf(medic).determiner} attention is on you`);
     expect(text(run("talk medic"))).toContain("isn't going to talk to you");
   });
 
@@ -134,7 +135,7 @@ describe("gifts and durable relationships", () => {
       expect(text(run("give bandage to mercenary", NOW + i * (SOCIAL_RULES.giftInterval + 1)))).toMatch(LIKED);
     }
     expect(attitudeOf(merc, a)).toBe("friendly"); expect(attitudeOf(merc, other)).toBe("neutral");
-    expect(text(run("look mercenary", NOW + HOUR))).toContain("Their shoulders come down");
+    expect(text(run("look mercenary", NOW + HOUR))).toContain(`${capitalize(pronounsOf(merc).determiner)} shoulders come down`);
     expect(relationship(merc, a)?.memories.filter((m) => m.kind === "gift")).toHaveLength(2);
   });
 

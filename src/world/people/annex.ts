@@ -27,6 +27,7 @@ export const ANNEX_PEOPLE: Soul[] = [
       ["What do you read when you're off duty?", `"Mysteries. Bad ones too. I complain about the ending to Rosa, and then she borrows them."`],
     ],
     topics: [
+      [["cardigan", "button", "sister"], `"My sister knitted this after I came out as trans. She got one button wrong and offered to redo it. I like being able to find the right buttonhole without looking."`],
       [["annex", "neighbors", "rosa"], `"Rosa is across the passage. Dev is west, and Kit is through his room. If you go out by the garden, you come through to the chapel."`],
       [["damp", "books", "drying"], `"Leave those open, please. I keep thinking they must be dry by now, and then I touch the middle pages."`],
     ],

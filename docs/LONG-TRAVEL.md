@@ -4,6 +4,8 @@ An overland road, regional `travel`, or friend `visit` can exceed available ener
 
 Hunger, thirst and energy change progressively, including while idle or disconnected. Eating, drinking and radio use do not interrupt travel; longer journeys also allow small handcrafts and simple cooking using carried supplies. Durable alarms finish journeys after a server restart. The arrival rechecks the route, requirements and a visited friend's location. Costs already paid are never charged again.
 
+Prolonged hunger or thirst slows newly started journeys by 25%, then at most 75%, using the most affected party member's pace alongside carrying load. It never blocks the route to supplies. Ongoing journeys keep their saved deadline and finish even if needs worsen or the player disconnects. Online travellers receive paced needs reminders and can eat or drink while moving; offline time adds no extra strain timer.
+
 ## On the route
 
 Departure-area NPC chatter, local broadcasts and automatic replies do not reach travellers. They cannot overhear local rumors or be targeted by NPCs left behind. `look` describes the journey rather than listing the departure room. Companions still share the trip, and direct messages and radio traffic remain available.

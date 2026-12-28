@@ -568,6 +568,10 @@ export interface GameConfig {
     prices: { input: number; output: number; cacheRead: number; cacheWrite: number };
     /** The share of monthlyUsd that scenes nobody asked for (world moments, aftermaths) may be asked within. */
     quietShare: number;
+    /** Personal follow-ups: chance per batch of completed actions, and real-time spacing. */
+    activityChance: number;
+    activityMinActions: number;
+    activityCooldownMinutes: number;
     /** Thinking effort: low keeps replies quick and cheap. */
     effort: "low" | "medium" | "high";
     maxTokens: number;
@@ -861,6 +865,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     model: "claude-haiku-5-5",
     monthlyUsd: 5,
     quietShare: 0.6,
+    activityChance: 0.12,
+    activityMinActions: 5,
+    activityCooldownMinutes: 15,
     prices: { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125 },
     effort: "low",
     maxTokens: 2000,

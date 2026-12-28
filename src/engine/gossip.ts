@@ -15,6 +15,7 @@ import { fighting } from "./battles";
 import { onJourney } from "./trips";
 import { MINUTE } from "./config";
 import { TEMPLATES } from "./content";
+import { searchableWater } from "./natural-water";
 import { lookupArea, findRoute } from "./bookmarks";
 import { t as mk } from "./markup";
 import { feel, moodWord } from "./minds";
@@ -51,7 +52,7 @@ interface Subject {
 const spawnRoles = (a: AreaDef) => (a.spawns ?? []).map((sp) => TEMPLATES[sp.template]?.npc).filter((n): n is NonNullable<typeof n> => !!n);
 
 export const SUBJECTS: Subject[] = [
-  { id: "water", label: "water", words: ["water", "drink", "thirsty", "well", "pump", "river"], has: (a) => !!a.tags?.includes("water"), what: "water" },
+  { id: "water", label: "water", words: ["water", "drink", "thirsty", "well", "pump", "river"], has: searchableWater, what: "water" },
   { id: "food", label: "food", words: ["food", "eat", "hungry", "meal", "groceries"], has: (a) => !!a.tags?.includes("loot:food") || !!a.tags?.includes("fire"), what: "something to eat" },
   { id: "shelter", label: "shelter", words: ["shelter", "sleep", "rest", "safe", "bed", "camp"], has: (a) => !!a.safe || !!a.tags?.includes("shelter"), what: "a safe place to rest" },
   { id: "medicine", label: "medicine", words: ["medicine", "medical", "doctor", "bandage", "bandages", "pills", "hurt", "wounds", "clinic"], has: (a) => !!a.tags?.includes("loot:medical"), what: "medical supplies" },
@@ -190,6 +191,7 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   const lines: string[] = [];
   const put = (ways: string[], n: Nearby) => fresh(s, p, npc, ways).replace("{place}", n.area.name).replace("{way}", way(n.steps));
   if (here && subject.has(here)) lines.push(subject.id === "danger" ? "Right here, if you're not careful." : `There's ${subject.what} right here.`);
+  if (here && subject.id === "water" && subject.has(here) && !here.tags?.includes("water")) lines.push("Try searching for water here. Boil or purify what you gather.");
   const share = attitude === "friendly" ? 2 : 1;
   for (const n of found.slice(0, share)) {
     lines.push(subject.id === "danger"

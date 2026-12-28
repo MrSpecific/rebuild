@@ -44,7 +44,8 @@ export function mountRadioControls(root, send, opener) {
   const shell = el("div", "radio-shell"), head = el("div", "radio-head"), name = el("div", "radio-name"), title = el("strong"), radios = el("select"), status = el("span", "radio-status"), toggle = button("Power on", "radio-power");
   const headActions = el("div", "radio-head-actions"), listen = button("Listen");
   radios.setAttribute("aria-label", "Radio"); status.setAttribute("role", "status");
-  name.append(title, radios, status); headActions.append(listen, toggle); head.append(name, headActions);
+  const meta = el("div", "radio-meta");
+  name.append(title, radios, meta); headActions.append(listen, toggle); head.append(name, headActions);
   const readout = el("div", "radio-readout"), frequency = el("div", "radio-frequency"), band = el("span", "radio-caption"), tuner = el("div", "radio-tuner"), channelLabel = el("label", "radio-channel"), channel = el("input"), previous = button("−", "radio-step"), next = button("+", "radio-step");
   channel.type = "number"; channel.inputMode = "numeric"; channel.min = "1"; channel.step = "1"; channel.setAttribute("aria-label", "Channel");
   previous.setAttribute("aria-label", "Previous channel"); previous.title = "Previous channel";
@@ -54,18 +55,24 @@ export function mountRadioControls(root, send, opener) {
   powerOptions.setAttribute("role", "group"); powerOptions.setAttribute("aria-label", "Transmit power");
   low.setAttribute("aria-label", "Low transmit power"); low.title = "Low power · save battery";
   high.setAttribute("aria-label", "High transmit power"); high.title = "High power · more range";
-  powerOptions.append(low, high); powerField.append(el("span", "radio-caption", "Transmit power"), powerOptions);
+  powerOptions.append(low, high); powerField.append(el("span", "radio-caption", "Power"), powerOptions);
   const batteryBox = el("div", "radio-battery"), charge = el("span"), meter = el("meter"), battery = button("Replace battery", "radio-small"), tuneHint = el("small", "radio-tune-hint");
   tuneHint.id = `${root.id || "radio"}-tune-hint`; tuneHint.setAttribute("role", "status"); tuneHint.hidden = true; channel.setAttribute("aria-describedby", tuneHint.id);
   meter.min = 0; meter.max = 100; meter.low = 20; meter.high = 50; meter.optimum = 100; meter.setAttribute("aria-label", "Battery charge");
-  batteryBox.append(charge, meter, battery); readout.append(frequency, powerField, batteryBox, tuneHint);
-  const activity = el("section", "radio-activity"), activityHead = el("div", "radio-section-head"), scan = button("Scan channels", "radio-scan"), scanStatus = el("p", "radio-hint"), signals = el("div", "radio-signals");
-  activityHead.append(el("strong", "", "Channel activity"), scan); scanStatus.setAttribute("role", "status"); activity.append(activityHead, scanStatus, signals);
-  const history = el("details", "radio-history"), summary = el("summary", "", "Received traffic"), inbox = el("div", "radio-inbox"); history.append(summary, inbox);
+  batteryBox.append(meter, charge); meta.append(status, batteryBox);
+  const activity = el("section", "radio-activity"), scan = button("Scan", "radio-scan"), scanStatus = el("p", "radio-hint"), signals = el("div", "radio-signals");
+  scan.setAttribute("aria-label", "Scan channels"); scan.title = "Scan channels";
+  readout.append(frequency, powerField, scan, tuneHint);
+  scanStatus.setAttribute("role", "status"); activity.append(scanStatus, signals);
+  const traffic = el("details", "radio-traffic"), trafficSummary = el("summary"), trafficCount = el("span", "radio-traffic-count");
+  trafficSummary.append(el("span", "", "Traffic"), trafficCount);
+  trafficCount.setAttribute("role", "status");
+  const history = el("section", "radio-history"), summary = el("div", "radio-history-title", "Received traffic"), inbox = el("div", "radio-inbox"); history.append(summary, inbox);
   const form = el("form", "radio-compose"), message = el("input"), transmit = el("button", "radio-transmit", "Transmit"), composeHint = el("small", "radio-hint");
-  message.type = "text"; message.maxLength = 280; message.autocomplete = "off"; message.enterKeyHint = "send"; message.placeholder = "Hold the channel. Say something useful…"; message.setAttribute("aria-label", "Radio message");
+  message.type = "text"; message.maxLength = 280; message.autocomplete = "off"; message.enterKeyHint = "send"; message.placeholder = "Message on this channel…"; message.setAttribute("aria-label", "Radio message");
   transmit.type = "submit"; form.append(message, transmit, composeHint);
-  shell.append(head, readout, activity, history, form); root.replaceChildren(shell);
+  traffic.append(trafficSummary, activity, history, battery);
+  shell.append(head, readout, form, traffic); root.replaceChildren(shell);
   let radioKey = "", channelKey = "", signalKey = "", inboxKey = "";
   const clearTuneHint = () => { tuneHint.hidden = true; tuneHint.textContent = ""; channel.setAttribute("aria-invalid", "false"); };
   const render = () => {
@@ -82,14 +89,15 @@ export function mountRadioControls(root, send, opener) {
     radios.hidden = single; title.hidden = !single; title.textContent = r ? bareName(r.name) : "";
     if (document.activeElement !== radios) radios.value = r?.id ?? "";
     radios.disabled = state.blocked(); headActions.hidden = !r; readout.hidden = !r;
-    activity.hidden = !r || r.band === "weather"; form.hidden = !r?.canTransmit;
+    activity.hidden = !r || r.band === "weather"; scan.hidden = activity.hidden; form.hidden = !r?.canTransmit;
+    traffic.hidden = !r || r.band === "weather" && !view.inbox?.length && !r.canReplaceBattery;
     history.hidden = !view.inbox?.length;
     const wait = Math.max(0, (view.readyAt - now) / 1000);
     const weak = r?.on && r.canTransmit && r.charge < Math.max(1, Math.ceil(r.watts / 2));
     status.textContent = !state.connected ? "Disconnected" : !view.canAct ? "Cannot operate right now" : scanning ? "Sweeping channels…" : !r ? "Choose a set to begin" : !r.on ? "Powered off" : "Receiver on";
     if (!r) return;
     band.textContent = r.band;
-    charge.textContent = `${r.charge}% battery`; meter.value = r.charge; battery.hidden = !r.canReplaceBattery;
+    charge.textContent = `${r.charge}%`; charge.title = `Battery charge: ${r.charge}%`; meter.value = r.charge; battery.hidden = !r.canReplaceBattery;
     const nextKey = `${r.id}:${r.channel}:${r.channels}`;
     if (channelKey !== nextKey || document.activeElement !== channel && tuneHint.hidden) channel.value = String(r.channel);
     if (channelKey !== nextKey) { channelKey = nextKey; clearTuneHint(); }
@@ -103,9 +111,13 @@ export function mountRadioControls(root, send, opener) {
     }
     toggle.textContent = r.on ? "Power off" : "Power on"; toggle.setAttribute("aria-pressed", String(r.on)); toggle.disabled = !state.allowed(r.on ? "off" : "on");
     listen.textContent = r.band === "weather" ? "Bulletin" : "Listen"; listen.disabled = !state.allowed("listen"); battery.disabled = !state.allowed("battery");
-    scan.textContent = scanning ? "Scanning…" : "Scan channels"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(!!scanning));
+    scan.textContent = scanning ? "Scan…" : "Scan"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(!!scanning));
     const result = view.scan;
     scanStatus.textContent = scanning ? "Checking for receivable transmissions…" : scanNotice || (result?.error ?? (!r.on ? "Power on to scan. Previous results stay in your notes." : !result ? "Scan for recent signals and tune to an active channel." : result.signals.length ? `Scanned ${signalAge(result.at, now)} · activity from the last 10 minutes, not guaranteed live.` : "No recent signals reached this location. Try another location or scan again later."));
+    const count = scanning ? "Scanning…" : scanNotice ? "Scan timed out" : result?.error ? "Scan unavailable" :
+      [result ? `${result.signals.length} channel${result.signals.length === 1 ? "" : "s"}` : "Not scanned", view.inbox?.length ? `${view.inbox.length} received` : ""].filter(Boolean).join(" · ");
+    if (trafficCount.textContent !== count) trafficCount.textContent = count;
+    trafficCount.title = scanStatus.textContent;
     const resultKey = JSON.stringify([r.id, result, Math.floor(now / 60_000)]);
     if (signalKey !== resultKey) {
       signalKey = resultKey;
@@ -124,7 +136,9 @@ export function mountRadioControls(root, send, opener) {
       inbox.replaceChildren(...(view.inbox ?? []).map(x => { const row = el("div", "radio-receipt"); row.append(el("small", "radio-caption", `CH ${x.channel} · ${x.from} · ${signalAge(x.at, now)}${x.quality === "scratchy" ? " · static" : ""}`), el("p", "", x.text)); return row; }));
     }
     message.disabled = !state.connected || !view.canAct; transmit.disabled = !state.allowed("say", message.value);
-    composeHint.textContent = !r.on ? "Power on before transmitting." : weak ? "Battery too low. Try low power or replace it." : wait > 0 ? `Channel clears in ${Math.ceil(wait)}s` : `${r.watts} W · about ${r.rangeKm} km before terrain losses · ${message.value.length}/280`;
+    message.placeholder = `Message on channel ${r.channel}…`;
+    composeHint.textContent = !r.on ? "Power on to transmit." : weak ? "Low battery. Lower power or replace it." : wait > 0 ? `Channel clears in ${Math.ceil(wait)}s` : `${r.watts} W · ~${r.rangeKm} km · ${message.value.length}/280`;
+    composeHint.title = "Estimated range before terrain losses. Messages can be up to 280 characters.";
   };
   const stopSweep = () => {
     clearInterval(scanTimer); clearTimeout(scanTimeout); scanning = undefined;

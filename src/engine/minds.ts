@@ -23,6 +23,7 @@ import { setOff, stillLeaving, talkingTo } from "./leaving";
 import { attack } from "./combat";
 import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
+import { personText } from "./pronouns";
 import { npcConversation } from "./npc-conversations";
 import { consumePortions, portionCount } from "./portions";
 import { recordWildlifeSign } from "./wildlife";
@@ -74,10 +75,10 @@ const DEFAULT_PROFILE = PROFILES.survivor!;
 
 /** Things people say or do when idle, by role (templates can add their own with npc.idle). */
 const IDLE: Record<string, string[]> = {
-  raider: ["spits on the ground", "studies a fresh scrape on their knuckles", "laughs at something only they heard", "eyes your pack", "rolls their shoulders", "scans the way in"],
-  survivor: ["hums tunelessly", "checks their boots for holes", "rubs a tired shoulder", "reties a stubborn bootlace", "brushes dust from a sleeve", "pauses to listen"],
-  trader: ["rearranges their wares", "polishes a tin can until it shines", "checks a price scratched on a label", "straightens a leaning pile of goods", "counts stock under their breath", "folds a scrap of wrapping paper"],
-  guard: ["watches the approach", "shifts their weight from one foot to the other", "adjusts their armband", "checks the way behind them", "works a stiff shoulder", "tilts their head toward a distant sound"],
+  raider: ["spits on the ground", "studies a fresh scrape on {their} knuckles", "laughs at something only {subject} heard", "eyes your pack", "rolls {their} shoulders", "scans the way in"],
+  survivor: ["hums tunelessly", "checks {their} boots for holes", "rubs a tired shoulder", "reties a stubborn bootlace", "brushes dust from a sleeve", "pauses to listen"],
+  trader: ["rearranges {their} wares", "polishes a tin can until it shines", "checks a price scratched on a label", "straightens a leaning pile of goods", "counts stock under {their} breath", "folds a scrap of wrapping paper"],
+  guard: ["watches the approach", "shifts {their} weight from one foot to the other", "adjusts {their} armband", "checks the way behind {object}", "works a stiff shoulder", "tilts {their} head toward a distant sound"],
   predator: ["sniffs the air", "growls low", "circles restlessly", "goes still, listening", "tests a scent near the ground", "shakes dust from its coat"],
   prey: ["nibbles at weeds", "freezes, ears up", "grooms itself", "sniffs the ground", "takes a few cautious steps", "looks up sharply, then settles"],
   livestock: ["pecks at the dirt", "clucks contentedly", "fluffs up", "scratches at the ground", "tilts its head to inspect a speck", "shakes out its feathers"],
@@ -350,7 +351,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       const exits = exitsFor(state, npc);
       const exit = state.rng.pick(exits);
       if (!exit || !profileOf(npc).roams) {
-        const line = ambientAction(state, npc, ["cowers, looking for a way out", "cowers with their arms held close", "cowers, keeping a wary eye on the threat"], realNow);
+        const line = ambientAction(state, npc, ["cowers, looking for a way out", "cowers with {their} arms held close", "cowers, keeping a wary eye on the threat"], realNow);
         if (line) out.room(line);
         return out;
       }
@@ -441,7 +442,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
       return out;
     case "rest":
       if (!m.goal?.note) {
-        out.room(`${name} ${varyLine(state, npc, "rest", ["sits down to catch their breath", "settles down and rests their tired legs", "sits carefully, easing a sore shoulder"])}.`);
+        out.room(`${name} ${personText(npc, varyLine(state, npc, "rest", ["sits down to catch {their} breath", "settles down and rests {their} tired legs", "sits carefully, easing a sore shoulder"]))}.`);
         if (m.goal) m.goal.note = "resting";
       }
       return out;
@@ -488,7 +489,7 @@ export function fleeThreat(state: AreaState, npc: Entity, now: number, realNow: 
   const animal = ["prey", "predator", "livestock"].includes(npc.npc?.role ?? "");
   const line = ambientAction(state, npc, animal
     ? ["backs into a corner, looking for a way out", "cowers low; the escape route is blocked", "paces nervously, unable to get away"]
-    : ["cowers behind a raised guard, unable to escape", "backs away and shields themselves; the way out is blocked", "looks for an escape while guarding against another blow"], realNow);
+    : ["cowers behind a raised guard, unable to escape", "backs away and shields {self}; the way out is blocked", "looks for an escape while guarding against another blow"], realNow);
   if (line) out.room(line);
   return out;
 }

@@ -39,8 +39,12 @@ import { retell } from "./word";
 import { addStatus } from "./statuses";
 import { carryOut, find, gainStanding, hand, makeNoise, npcGive, npcStance, part, passWay, putUp, relieve, tally, vitals, waysFor, worth, writeDown, type GmAct, type RunLine } from "./gm-acts";
 import { plainName } from "./character-names";
-import { currencyOfTemplate } from "./currencies";
+import { balance, currencyOfTemplate } from "./currencies";
 import { gearHolding, isWorn } from "./carry";
+import { activityContext } from "./gm-history";
+import { contactOf, introduceContact, jobSupply, offerPersonalJob, type OpportunityEffect } from "./gm-opportunities";
+import { onJourney } from "./trips";
+import { pronounsOf, type Pronouns } from "./pronouns";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
 export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing",
@@ -49,6 +53,9 @@ export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival"
 /** Effects that can stand alone or sit inside a roll's outcome. */
 export type GmSimpleEffect =
   | GmAct
+  | OpportunityEffect
+  /** Discover a real hidden exit after a successful perception/investigation roll. */
+  | { type: "reveal_way"; dir: Direction }
   | { type: "narrate"; to: "actor" | "room"; text: string }
   | { type: "set_condition"; target: string; condition: "bound" | "unconscious"; value: boolean; minutes?: number }
   | { type: "damage"; target: string; amount: number; why?: string }
@@ -147,7 +154,7 @@ export interface GmRequest {
   context: {
     area: { id: string; name: string; desc: string; tags: string[]; /** Who holds sway here, what drives them, and what they make of the actor. */ factions?: { name: string; wants: string; because: string; player: string }[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[]; /** Named things here that can be acted on. */ scenery?: string[]; /** Work under way that takes several goes. */ efforts?: Record<string, unknown>[]; /** What is already set to happen. */ coming?: string[]; /** What everyone around here is caught up in. */ going_on?: string[]; /** Shared efforts an act of help can count toward. */ tracks?: string[] };
     actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: GmCarried[]; /** Names of what didn't fit in `carried`. */ also_carried?: string; notes?: Record<string, unknown>; known_for?: string[]; conversation?: string[] };
-    entities: { id: string; name: string; kind: string; state: string; holds?: string[]; notes?: Record<string, unknown>; mind?: Record<string, unknown> }[];
+    entities: { id: string; name: string; kind: string; state: string; pronouns?: Pronouns; holds?: string[]; notes?: Record<string, unknown>; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
     /** Older things that mattered here, oldest first. */
     history?: string[];
@@ -155,6 +162,12 @@ export interface GmRequest {
     time?: string;
     actor_is?: string;
     light?: string;
+    /** Private factual context, not knowledge automatically shared by every NPC. */
+    activity?: ReturnType<typeof activityContext>;
+    personal_jobs?: import("./gm-opportunities").PersonalJob[];
+    discoverable_ways?: { dir: Direction; dc: number; desc?: string }[];
+    job_supplies?: string[];
+    actor_pronouns?: Pronouns;
   };
 }
 
@@ -304,10 +317,11 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
           id: e.id,
           name: e.name,
           kind: e.kind,
+          pronouns: e.kind !== "item" ? pronounsOf(e) : undefined,
           state: stateWords(e, now),
           holds: holds?.length ? holds : undefined,
           notes: notesOf(e),
-          mind: e.kind === "npc" && e.npc && !isAnimal(e) ? { ...describeMind(state, e, now), ...whoTheyAre(e, actor, now), deals_with_actor: dealsForGm(e, actor, now) } : undefined,
+          mind: e.kind === "npc" && e.npc && !isAnimal(e) ? { ...describeMind(state, e, now), ...whoTheyAre(e, actor, now), identity: e.npc.identity, deals_with_actor: dealsForGm(e, actor, now), story_contact: contactOf(e), job_funds_dollars: balance(state, e, "usd") } : undefined,
         };
       }),
       recent: recent.slice(-20),
@@ -316,6 +330,12 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
       time: dayCycle(now).phase,
       actor_is: placeWords(state, actor),
       light: lightWords(state, now),
+      activity: activityContext(actor, now),
+      actor_pronouns: pronounsOf(actor),
+      personal_jobs: actor.player?.personalJobs?.filter(j => j.expires > now && ["offered", "accepted"].includes(j.state)),
+      discoverable_ways: state.area.exits.filter(x => x.hidden).map(x => ({ dir: x.dir, dc: x.hidden!.dc, desc: x.desc })),
+      job_supplies: ["firewood", "raw_meat", "scrap", "rag", "plank", "wild_greens", ...state.held(actor.id).map(e => e.template ?? "")]
+        .filter((id, i, all) => all.indexOf(id) === i && jobSupply(id)).slice(0, 20),
     },
   };
 }
@@ -420,6 +440,7 @@ function rollEffect(s: AreaState, actor: Entity, fx: GmRoll, now: number, out: O
  */
 export function applyGmEffects(s: AreaState, actor: Entity | undefined, request: string, effects: GmEffect[], now: number, opts: { quiet?: boolean; by?: string; /** Nobody was here when it happened: no telling, only what it leaves. */ unseen?: boolean; /** Runs a line as the actor. Without it, effects that need their commands are refused. */ run?: RunLine } = {}): GmApplied {
   const cfg = s.config.gm;
+  const personalMoment = opts.quiet && request.startsWith("(personal moment)");
   effects = aftermathOnly(s, request, effects);
   let spawns = 0;
   let builds = 0;
@@ -442,6 +463,7 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
     if (!fx || typeof fx !== "object") return "not an effect";
     switch (fx.type) {
       case "narrate": {
+        if (personalMoment && refused.some(fx => ["introduce_contact", "offer_job"].includes(fx.type))) return "the personal hook did not happen as proposed";
         const text = cleanText(fx.text, 700);
         if (!text) return "empty narration";
         if (opts.unseen) return "nobody was there to see";
@@ -635,6 +657,34 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
         return actor ? gainStanding(s, actor, fx, now, got, out) : "nobody to think of";
       case "journal":
         return actor ? writeDown(s, actor, cleanText(fx.text, 200), now, got) : "nobody to write it";
+      case "reveal_way": {
+        if (!actor || opts.quiet) return "needs an actor investigating";
+        const exit = s.area.exits.find(x => x.dir === fx.dir && x.hidden);
+        if (!exit) return "no hidden way there";
+        if (got.won < exit.hidden!.dc) return "needs a successful roll at the exit's difficulty";
+        const found = ((actor.attrs ??= {}).foundExits as string[] | undefined) ?? [];
+        const key = `${s.area.id}:${exit.dir}`;
+        if (found.includes(key)) return "already discovered";
+        actor.attrs.foundExits = [...found, key];
+        s.touch(actor);
+        out.to(actor.id, `You find a hidden way ${t("dir", exit.dir)}${exit.desc ? `: ${exit.desc}` : ""}.`);
+        got.spoke = true;
+        return undefined;
+      }
+      case "offer_job": {
+        if (!actor) return "a job needs the actor";
+        const why = offerPersonalJob(s, actor, fx, now, out);
+        if (!why) got.spoke = true;
+        return why;
+      }
+      case "introduce_contact": {
+        if (!actor) return "a contact needs the actor";
+        if (spawns >= cfg.maxSpawns) return "too many arrivals";
+        if (s.here().filter(e => e.npc && e.attrs?.gm_spawned && isAlive(e)).length >= cfg.maxSpawnedHere) return "this place is crowded enough";
+        const why = introduceContact(s, actor, fx, now, out);
+        if (!why) { spawns++; got.spoke = true; }
+        return why;
+      }
       case "advance_plot":
         return "plots move only through their own triggers";
       case "tune_item":
@@ -707,6 +757,17 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
   };
 
   if (actor && (actor.loc.area !== s.area.id || !s.get(actor.id))) return { out, applied, refused: [{ type: "all", why: "actor left" }] };
+  if (personalMoment) {
+    if (!actor?.player?.online || !isAlive(actor) || !isAwake(actor, now) || actor.conditions?.bound || actor.conditions?.resting || onJourney(s, actor)
+      || actor.attrs?.target || s.here().some(e => isAlive(e) && e.attrs?.target === actor.id)) return { out, applied, refused: [{ type: "all", why: "not a good moment anymore" }] };
+    let hooks = 0;
+    effects = effects.filter(fx => {
+      if (fx?.type === "narrate") return true;
+      if (["introduce_contact", "offer_job"].includes(fx?.type) && hooks++ === 0) return true;
+      refused.push({ type: fx?.type ?? "?", why: "personal moments only introduce people or optional opportunities" });
+      return false;
+    }).sort((a, b) => Number(a.type === "narrate") - Number(b.type === "narrate"));
+  }
 
   const schedule = (fx: GmSchedule) => {
     if (schedules >= 1) return refused.push({ type: "schedule", why: "one consequence per answer" });

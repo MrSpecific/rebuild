@@ -12,6 +12,7 @@
  */
 import { combatTargets } from "./actions";
 import { hasFlag } from "./dialog";
+import { PRONOUNS } from "./pronouns";
 import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
 import { baseHere, breakInProblem, claimProblem, stashLock } from "./bases";
 import { bookmarksOf, lookupArea } from "./bookmarks";
@@ -306,6 +307,7 @@ type Rule = (v: View, add: (name: string, list: PickOption[]) => string) => Pick
 
 /** What each kind offers. A rule with a second half puts that list in with `add` and names it in `then`. */
 const KINDS = {
+  pronouns: () => Object.entries(PRONOUNS).map(([fill, p]) => ({ label: p.label, fill })),
   // --- People and animals
   talkers: (v) => [...v.who((e) => hears(v, e) && (!refusingGifts(e, v.me, v.now) || e.npc!.temper === "aggressive" && relationship(e, v.me)?.lastAttackedAt === undefined)),
     ...scenes(v, (x) => !!x.talk?.length, (w) => findScenery(v.s, w, true))],
@@ -587,6 +589,7 @@ const teas = (v: View): PickOption[] => (ingredientCount(v.s, v.me, "water_bottl
 
 /** By command. Its aliases and synonyms (synonyms.ts) follow unless they have a line of their own. */
 const KIND_OF: Record<string, string> = {
+  pronouns: "pronouns",
   talk: "talkers", trade: "traders", steal: "pockets", accuse: "accusable", distract: "distractible", threaten: "coercible", calm: "calmable",
   attack: "foes", target: "foes", trip: "trippable", advance: "distant", rush: "rushable", shoot: "shootable", fire: "shootable", snipe: "shootable",
   pet: "animals", tame: "tameable", heel: "mine", follow: "followable", lose: "following", tell: "hearers", whisper: "hearers", encourage: "cheerable",
@@ -670,7 +673,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
 }
 
 /** What they can still do flat on their back or tied up. */
-const ANY_STATE = new Set(["things", "containers", "helpTopics", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
+const ANY_STATE = new Set(["pronouns", "things", "containers", "helpTopics", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
 
 export type Suggestions = Record<keyof typeof KINDS | "idle", PickOption[]> & Record<string, PickOption[]>;
 

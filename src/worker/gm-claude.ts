@@ -93,7 +93,7 @@ export class ClaudeGameMaster implements GameMaster {
     if (msg.stop_reason === "max_tokens") return fallback("answer cut off", usage);
     const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     const effects = parseGmOutput(text);
-    if (!effects?.length) return fallback("unreadable answer", usage);
+    if (!effects || !effects.length && !req.text.startsWith("(personal moment)")) return fallback("unreadable answer", usage);
     return { effects, usage };
   }
 }

@@ -6,6 +6,7 @@ import { priceFor } from "../src/engine/economy";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { setGazetteer } from "../src/engine/hearsay";
 import { plain } from "../src/engine/markup";
+import { pronounsOf } from "../src/engine/pronouns";
 import { SKILLS, skillLevel, powerThreshold, skillXp } from "../src/engine/progression";
 import { heldAgainst, opinionOf, relationship } from "../src/engine/relationships";
 import { deedsOf } from "../src/engine/reputation";
@@ -334,7 +335,7 @@ describe("describing yourself, and inspecting", () => {
     const dull = as(ana, "inspect raider");
     expect(dull).toContain("muscled");
     expect(dull).not.toContain("locks");
-    expect(dull).toMatch(/bet on yourself|close thing|could take them/);
+    expect(["bet on yourself", "close thing", `could take ${pronounsOf(r).object}`].some(words => dull.includes(words))).toBe(true);
     level(ana, "perception", 6);
     const before = JSON.stringify([...s.entities.values()].filter((e) => e.id !== ana.id));
     expect(as(ana, "inspect raider")).toContain("locks");

@@ -81,6 +81,16 @@ describe("the output schema fits the API's published limits", () => {
 });
 
 describe("when the API won't take the schema", () => {
+  it("lets a personal moment deliberately do nothing without producing fallback narration", async () => {
+    const { cfg, req } = request();
+    const gm = new ClaudeGameMaster(cfg, "test-key", async () => reply('{"effects":[]}'));
+    const quiet = await gm.decide({ ...req, text: "(personal moment) Consider a follow-up." });
+    expect(quiet.effects).toEqual([]);
+    expect(quiet.fallback).toBeUndefined();
+    expect(quiet.usage?.inputTokens).toBe(10);
+    expect((await gm.decide(req)).fallback).toBe("unreadable answer");
+  });
+
   it("asks again in words, reads a fenced answer, and stops sending the schema", async () => {
     const { cfg, req } = request();
     const formats: unknown[] = [];

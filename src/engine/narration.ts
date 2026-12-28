@@ -2,6 +2,7 @@
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 import { onJourney } from "./trips";
+import { personText } from "./pronouns";
 
 /** Prefer unseen choices, then the least recent. Small pools cycle without consecutive repeats. */
 export function varyLine(s: AreaState, owner: Entity, key: string, options: readonly string[]): string {
@@ -82,6 +83,6 @@ export function ambientLines(s: AreaState, speakers: Entity[], options: readonly
 
 /** Paces actions through the same room-wide memory as paired conversations. */
 export function ambientAction(s: AreaState, npc: Entity, actions: readonly string[], realNow: number, other?: Entity): string | undefined {
-  const render = (action: string) => `${npc.name.replace(/^./, c => c.toUpperCase())} ${action.replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
+  const render = (action: string) => `${npc.name.replace(/^./, c => c.toUpperCase())} ${personText(npc, action).replace(/\{other\}/g, other?.name ?? "someone nearby")}.`.replace(/([.!?]["”])\.$/, "$1");
   return ambientLines(s, [npc], actions.map(action => ({ key: `action:${action.toLowerCase().replace(/\s+/g, " ").trim()}`, text: render(action) })), realNow, other?.player ? other : undefined);
 }

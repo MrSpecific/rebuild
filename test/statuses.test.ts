@@ -3,6 +3,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { npcTurn } from "../src/engine/combat";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
+import { pronounsOf } from "../src/engine/pronouns";
 import { scripted, type Rng } from "../src/engine/rng";
 import { advanceEntity } from "../src/engine/sim";
 import { AreaState, Out } from "../src/engine/state";
@@ -61,7 +62,7 @@ describe("buffs, debuffs and statuses", () => {
     expect(hasStatus(r, "knocked_down", T0)).toBe(true);
     expect(r.attrs?.target).toBe(a.id);
     const o = npcTurn(s, r, T0, T0 + 60_000);
-    expect(o.messages.map((m) => plain(m.text)).join("\n")).toContain("back to their feet");
+    expect(o.messages.map((m) => plain(m.text)).join("\n")).toContain(`back to ${pronounsOf(r).determiner} feet`);
     expect(hasStatus(r, "knocked_down", T0)).toBe(false);
   });
 

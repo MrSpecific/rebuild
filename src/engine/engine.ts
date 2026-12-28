@@ -12,6 +12,7 @@ import { onArrive, think } from "./minds";
 import { greetArrival } from "./gossip";
 import { followUp, forgetPromises } from "./deals";
 import { applyGmEffects, catchUp, type GmApplied, type GmEffect } from "./gm";
+import { considerPersonalMoment, recordPlayerActivity } from "./gm-history";
 import { reckon } from "./captives";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
@@ -79,7 +80,8 @@ export function visitedAreas(p: Entity | undefined): string[] {
 const present = (state: AreaState) => state.onlinePlayers().filter((p) => !p.attrs?.afar);
 
 /** Quest progress, wildlife bookkeeping and plot forwarding for whatever just happened. */
-function postprocess(state: AreaState, out: Out, realNow?: number): Out {
+function postprocess(state: AreaState, out: Out, realNow?: number, personalMoments = true): Out {
+  if (personalMoments) recordPlayerActivity(state, out.events);
   for (const p of present(state)) updateNeedPressure(state, p, state.now, out);
   recordEncounters(state, out.events, state.now);
   // Whoever saw a fight decides what to do about it.
@@ -123,6 +125,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number): Out {
   noteSneakEnds(state, out);
   seeOff(state, out);
   if (realNow !== undefined) reactToEncounters(state, state.now, realNow, out);
+  if (personalMoments && realNow !== undefined) for (const p of present(state)) considerPersonalMoment(state, p, state.now, realNow, out);
   const heard = overhear(state, out);
   const travelling = state.onlinePlayers().filter(p => onJourney(state, p)).map(p => p.id);
   for (const message of heard.messages) if (message.to === "room") message.except = [...new Set([...(message.except ?? []), ...travelling])];
@@ -230,7 +233,10 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const out = catchUp(state, ctx.now);
   const me = state.get(playerId);
   if (!me) return out;
-  if (canJourneyStop(tripOf(state, me)) && !keepsWalking(line) && !/^\s*(?:stop|cancel|journey|resume|continue journey|travel|visit|go|walk|rush|sneak|north|south|east|west|northeast|northwest|southeast|southwest|n|s|e|w|ne|nw|se|sw)\b/i.test(line)) {
+  // Menu selections have the same travel rules as the command they represent.
+  const menu = me.attrs?.menu as { options: string[] } | undefined;
+  const effectiveLine = /^\s*\d+\.?\s*$/.test(line) ? menu?.options[parseInt(line, 10) - 1] ?? line : line;
+  if (canJourneyStop(tripOf(state, me)) && !keepsWalking(effectiveLine) && !/^\s*(?:stop|cancel|journey|resume|continue journey|travel|visit|go|walk|rush|sneak|north|south|east|west|northeast|northwest|southeast|southwest|n|s|e|w|ne|nw|se|sw)\b/i.test(effectiveLine)) {
     return postprocess(state, out.to(me.id, "You are still on the route. Use 'stop' to explore or do that at a journey stop."), ctx.realNow);
   }
   // Recover missed arrivals and old saves before dialogue evaluates quest-ready choices.
@@ -241,7 +247,7 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   const trip = me.attrs?.trip;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   // Still the trip they were on before this (setting off always makes a new one): most things mean stopping to do them.
-  if (trip && me.attrs?.trip === trip && !keepsWalking(line)) endTrip(state, me);
+  if (trip && me.attrs?.trip === trip && !keepsWalking(effectiveLine)) endTrip(state, me);
   for (const { p, tier } of loads) {
     const after = burdenOf(state, p).tier;
     if (after !== tier) out.to(p.id, after ? burdenNote(state, p) : "Your load is comfortable again. You can move and attack at your normal speed.");
@@ -254,7 +260,8 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
 export function gmTurn(state: AreaState, me: Entity, request: string, effects: GmEffect[], ctx: Ctx, quiet = false): GmApplied {
   const run = (line: string) => runCommand(state, me, line, { now: ctx.now, realNow: ctx.realNow });
   const r = applyGmEffects(state, me, request, effects, ctx.now, { quiet, run });
-  r.out = postprocess(state, r.out, ctx.realNow);
+  if (!quiet) recordPlayerActivity(state, r.out.events);
+  r.out = postprocess(state, r.out, ctx.realNow, false);
   return r;
 }
 

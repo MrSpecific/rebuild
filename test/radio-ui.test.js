@@ -22,13 +22,28 @@ function setup() {
   const root = new Node(), opener = new Node("button"), send = vi.fn(() => true), panel = mountRadioControls(root, send, opener);
   const view = { selected: "radio-1", canAct: true, readyAt: 0, sets: [{ id: "radio-1", name: "a field radio", band: "FRS/GMRS", channel: 1, channels: 22, on: true, charge: 75, power: "high", watts: 5, rangeKm: 6.7, canTransmit: true, canReplaceBattery: false }] };
   panel.connection(true); panel.update(view);
-  const button = label => root.querySelectorAll("button").find(b => b.textContent === label);
+  const button = label => root.querySelectorAll("button").find(b => b.textContent === label || b.attributes["aria-label"] === label);
   const input = label => root.querySelectorAll("input").find(n => n.attributes["aria-label"] === label);
   const scan = { radio: "radio-1", band: "personal", at: 100_001, signals: [{ channel: 3, quality: "clear", strength: 75, at: 99_000, from: "Mara", text: "At the pump yard. <script>alert(1)</script>" }] };
   return { root, send, panel, view, scan, button, input };
 }
 
 describe("radio panel interactions", () => {
+  it("keeps transmission ahead of folded traffic, preserving drafts and the chosen disclosure state", () => {
+    const x = setup(), shell = x.root.children[0], form = x.root.querySelectorAll("form")[0];
+    const traffic = x.root.querySelectorAll("details")[0], message = x.input("Radio message");
+    expect(traffic.open).toBeFalsy();
+    expect(shell.children.indexOf(form)).toBeLessThan(shell.children.indexOf(traffic));
+    message.value = "At the bridge"; message.focus(); message.fire("input");
+    const inbox = Array.from({ length: 20 }, (_, n) => ({ channel: 1, from: `Scout ${n}`, text: "The route is clear.", at: 99_000, quality: "clear" }));
+    x.panel.update({ ...x.view, scan: x.scan, inbox });
+    expect(traffic.open).toBeFalsy(); expect(traffic.children[0].textContent).toContain("1 channel · 20 received");
+    expect(message.value).toBe("At the bridge"); expect(document.activeElement).toBe(message);
+    traffic.open = true; x.panel.refresh(); x.panel.update({ ...x.view, scan: x.scan, inbox });
+    expect(traffic.open).toBe(true); expect(message.value).toBe("At the bridge");
+    form.fire("submit"); expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 say At the bridge", expect.any(String));
+  });
+
   it("visually sweeps every channel, wraps, and returns to the starting channel on silence", () => {
     const x = setup(), channel = x.input("Channel");
     const view = { ...x.view, sets: [{ ...x.view.sets[0], channel: 20 }] };
@@ -85,8 +100,8 @@ describe("radio panel interactions", () => {
   it("shows scan progress, renders real results safely and tunes the exact set", () => {
     const x = setup(); x.button("Scan channels").fire("click");
     expect(x.send).toHaveBeenCalledWith("radio #radio-1 scan", expect.any(String));
-    expect(x.button("Scanning…").disabled).toBe(true);
-    x.panel.update({ ...x.view }); expect(x.button("Scanning…").disabled).toBe(true);
+    expect(x.button("Scan channels").disabled).toBe(true);
+    x.panel.update({ ...x.view }); expect(x.button("Scan channels").disabled).toBe(true);
     x.panel.update({ ...x.view, scan: x.scan });
     const signal = x.root.querySelectorAll("button").find(b => b.dataset.channel === "3");
     expect(signal.textContent).toContain("Mara"); expect(signal.textContent).toContain("<script>");

@@ -9,7 +9,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   highway_bandit: {
     randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a highway bandit", keywords: ["bandit", "highway bandit", "robber", "highwayman"],
-    desc: "A road thief in a patched jacket, watching both your pack and the nearest escape route. Easy pickings interest them more than a fair fight.",
+    desc: "A road thief in a patched jacket, watching both your pack and the nearest escape route. Easy pickings interest {object} more than a fair fight.",
     stats: stats(16, 11, 14, 10, 12),
     npc: { role: "raider", temper: "aggressive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.25, greed: 0.9 },
       talk: ['"Stop there. Leave something for us, and you can pass."', '"Keep your hands where I can see them. What have you got in the bag?"', '"You can argue, or you can get back on the road. Your choice."'], idle: ["measures the distance to the nearest exit", "rubs a thumb along a knife handle"],
@@ -31,7 +31,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   ash_zealot: {
     randomInventory: ENEMY_PACKS.brewing,
     kind: "npc", name: "an Ash Circle zealot", keywords: ["zealot", "ash zealot", "ash circle", "cultist"],
-    desc: "Ash circles mark a weatherproof cloak. They call the old world a mistake and treat anyone crossing their claimed ground as an enemy.",
+    desc: "Ash circles mark a weatherproof cloak. {Subject} {verb:calls|call} the old world a mistake and {verb:treats|treat} anyone crossing {their} claimed ground as an enemy.",
     stats: stats(20, 12, 13, 12, 10),
     npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", threatResponse: "lethal", personality: { bravery: 1, greed: 0.1, sociability: 0.1 },
       talk: ['"Stay outside the marks. I won\'t ask again."', '"We cleared this ground. You don\'t get to claim it."', '"You can keep your money. Turn around."'], idle: ["renews an ash circle on the floor", "murmurs a private vow"],
@@ -41,7 +41,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   rogue_sentry: {
     randomInventory: ENEMY_PACKS.medical,
     kind: "npc", name: "a rogue checkpoint sentry", keywords: ["sentry", "checkpoint sentry", "rogue sentry", "soldier"],
-    desc: "A faded armband claims authority nobody recognizes. They enforce their checkpoint with force, but refuse to finish a helpless opponent.",
+    desc: "A faded armband claims authority nobody recognizes. {Subject} {verb:enforces|enforce} {their} checkpoint with force, but {verb:refuses|refuse} to finish a helpless opponent.",
     stats: stats(22, 13, 12, 14, 13),
     npc: { role: "guard", temper: "aggressive", moralCode: "honorable", threatResponse: "retaliate", roams: false, personality: { bravery: 0.85 },
       talk: ['"Stop at the marker. Nobody said you could cross."', '"Back up. Slowly. Keep your hands in sight."', '"This road is closed. You need to find another way."'], idle: ["checks a boundary marker", "adjusts a faded checkpoint armband"],
@@ -59,7 +59,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   },
   field_medic: {
     kind: "npc", name: "a field medic", keywords: ["medic", "field medic", "healer"],
-    desc: "A white cloth marks a worn medical satchel. They keep a stout stick for parrying, but will not use it to hurt another person.",
+    desc: "A white cloth marks a worn medical satchel. {Subject} {verb:keeps|keep} a stout stick for parrying, but will not use it to hurt another person.",
     stats: stats(22, 10, 15, 12, 16),
     npc: { role: "survivor", temper: "defensive", moralCode: "peaceful", threatResponse: "guard", baseOpinion: 25, roams: false,
       personality: { bravery: 0.8, sociability: 0.85, aggression: 0 },
@@ -74,7 +74,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   },
   drifter: {
     kind: "npc", name: "a wary drifter", keywords: ["drifter", "traveller", "wanderer"],
-    desc: "A traveller with a carefully repaired pack. They keep their distance until they know whether a stranger means trouble.",
+    desc: "A traveller with a carefully repaired pack. {Subject} {verb:keeps|keep} {their} distance until {subject} {verb:knows|know} whether a stranger means trouble.",
     stats: stats(14, 9, 14, 11, 12),
     npc: { role: "survivor", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", personality: { bravery: 0.15, sociability: 0.55 },
       talk: ["\"Hello. I'm keeping a little distance, if you don't mind.\"", "\"I'm happy to talk for a while. It's been a quiet walk.\"", "\"I check the pack before every trip. There always seems to be another seam to mend.\""], idle: ["checks the straps of a repaired pack", "studies the roads out"] },
@@ -83,7 +83,7 @@ export const NPC_CATALOG: Record<string, Template> = {
   },
   freelance_mercenary: {
     kind: "npc", name: "a freelance mercenary", keywords: ["mercenary", "freelance mercenary", "contractor"],
-    desc: "A former escort guard between contracts. They keep their word and their weapon close, and prefer a bruised attacker to another corpse.",
+    desc: "A former escort guard between contracts. {Subject} {verb:keeps|keep} {their} word and {their} weapon close, and {verb:prefers|prefer} a bruised attacker to another corpse.",
     stats: stats(24, 14, 13, 13, 12),
     npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: true, personality: { bravery: 0.85, greed: 0.55, sociability: 0.6 },
       talk: ["\"I used to escort caravans. I'm between jobs at the moment.\"", "\"I like to know what's expected before I agree to anything. Saves arguments later.\"", "\"A quiet trip is a good trip, as far as I'm concerned.\""],

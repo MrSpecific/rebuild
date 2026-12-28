@@ -526,6 +526,9 @@ export interface PersonalThread {
 }
 
 export interface NpcBrain {
+  identity?: import("./npc-identities").NpcIdentity;
+  /** A new person connected to a recorded player event, retained across travel. */
+  storyContact?: import("./gm-opportunities").StoryContact;
   /** aggressive: attacks players on sight. defensive: fights back. passive: flees. */
   temper: "aggressive" | "defensive" | "passive";
   /** Template this NPC came from (for respawn bookkeeping). */
@@ -740,6 +743,9 @@ export interface PlayerProps {
   deeds?: import("./reputation").Deed[];
   /** What they've seen and done (see journal.ts). */
   journal?: import("./journal").Note[];
+  /** Bounded, private facts used for personal GM follow-ups. */
+  activity?: import("./gm-history").PlayerHistory;
+  personalJobs?: import("./gm-opportunities").PersonalJob[];
   /** Where they stand with each faction (see factions.ts). */
   standing?: import("./factions").Standings;
   /** Enlisted faction; access to reports/orders is checked against current standing. */
@@ -755,6 +761,8 @@ export interface Decay {
 }
 
 export interface Entity {
+  /** Explicit language preferences; separate from any identity or appearance. */
+  pronouns?: import("./pronouns").Pronouns;
   /** Templates only: things to ask this kind of person, and their possible answers. Each of them settles on one (talk.ts). */
   asks?: [ask: string, says: string, ...more: string[]][];
   id: EntityId;

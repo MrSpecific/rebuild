@@ -706,7 +706,7 @@ export const TEMPLATES: Record<string, Template> = {
   // ---------- NPCs: people ----------
   survivor: {
     kind: "npc", name: "a ragged survivor", keywords: ["survivor", "stranger", "refugee"],
-    desc: "Someone thin and watchful, wrapped in a tarp. They look like they'd talk.",
+    desc: "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk.",
     stats: npcStats(10, 9, 11, 10, 11),
     npc: {
       temper: "passive", role: "survivor", moralCode: "pragmatic", threatResponse: "flee",
@@ -755,7 +755,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   scavenger: {
     kind: "npc", name: "a wandering scavenger", keywords: ["scavenger", "trader", "merchant"],
-    desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see their wares.",
+    desc: "A hunched figure with a shopping cart heaped with salvage. Type 'list' to see {their} wares.",
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Hello. Looking to trade? You're welcome to look through what I've brought.\"", "\"I buy hides and scrap as well as selling supplies. We might be able to work something out.\"", "\"The cart's easier than carrying everything. Until I reach a set of steps, anyway.\"", "\"I sort things as I go. Otherwise I forget what's under the last load.\""] },
     needs: { hunger: 10, thirst: 10 },

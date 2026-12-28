@@ -27,7 +27,7 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   salvage_mechanic: {
     kind: "npc", name: "a salvage mechanic", keywords: ["salvage mechanic", "mechanic", "repairer"],
-    desc: "Grease-blackened cuffs, a carefully organized tool roll, and a habit of listening to machinery before touching it. They trade parts and repair supplies.",
+    desc: "Grease-blackened cuffs, a carefully organized tool roll, and a habit of listening to machinery before touching it. {Subject} {verb:trades|trade} parts and repair supplies.",
     stats: stats(21, 13, 10, 13, 15), skills: skills({ crafting: 7, perception: 3, melee: 2 }),
     npc: { role: "trader", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.65, greed: 0.5, sociability: 0.6 },
       talk: ["\"Hello. Looking for parts, or have you got something that needs repair?\"", "\"I've got repair kits and spare fittings. You're welcome to look through the stock.\"", "\"I used to throw these little fittings away. Now I spend half my time sorting them.\"", "\"A repair's easier before the damage spreads. I can have a look if you need me to.\""], idle: ["sorts fittings into labeled tins", "checks the teeth of a battered wrench", "wipes oil from a tool roll"] },
@@ -36,7 +36,7 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   itinerant_tailor: {
     kind: "npc", name: "an itinerant tailor", keywords: ["itinerant tailor", "tailor", "clothier"],
-    desc: "A pincushion is strapped over one wrist. Their bundles contain warm clothing, spare fabric, and thread sorted by color.",
+    desc: "A pincushion is strapped over one wrist. {Their} bundles contain warm clothing, spare fabric, and thread sorted by color.",
     stats: stats(15, 9, 14, 10, 14), skills: skills({ crafting: 6, perception: 3, hearing: 3 }),
     npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 10, personality: { bravery: 0.2, sociability: 0.8, aggression: 0 },
       talk: ["\"Hello. I have warm clothes, and I can help with repairs.\"", "\"I've got thread and patches if you'd rather mend it yourself.\"", "\"I keep the small offcuts. There's usually a cuff or a pocket that needs one.\"", "\"It's nice seeing something I mended still being worn. Makes the work feel worthwhile.\""], idle: ["sorts thread by the window", "mends a cuff with small, even stitches", "shakes dust from a folded scarf"] },
@@ -45,7 +45,7 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   camp_cook: {
     kind: "npc", name: "a caravan cook", keywords: ["caravan cook", "cook", "chef"],
-    desc: "A soot-dark apron hangs over a patched coat. They keep portions covered, knives clean, and a strict count of the camp's remaining food.",
+    desc: "A soot-dark apron hangs over a patched coat. {Subject} {verb:keeps|keep} portions covered, knives clean, and a strict count of the camp's remaining food.",
     stats: stats(20, 12, 11, 13, 13), skills: skills({ cooking: 7, survival: 4, melee: 2 }),
     npc: { role: "trader", temper: "defensive", moralCode: "honorable", threatResponse: "guard", roams: false, baseOpinion: 25, personality: { bravery: 0.6, sociability: 0.9, greed: 0.3 },
       talk: ["\"Looking for a meal? I've got food to trade, and ingredients if you're doing your own cooking.\"", "\"I count the portions before I pack up. It's easier than discovering I'm short at the next stop.\"", "\"Beans and potatoes keep me busy enough. I like having a little seasoning when I can find it.\"", "\"I don't mind cooking for a crowd. It's the washing up afterward that takes all evening.\""], idle: ["counts covered food portions", "scrapes the bottom of a cooking pot", "checks a pouch of dried herbs"] },
@@ -63,16 +63,16 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   radio_tinker: {
     kind: "npc", name: "a radio tinker", keywords: ["radio tinker", "tinker", "technician"],
-    desc: "A collection of salvaged receivers hangs from their pack. They trade working lights, radio parts, and batteries, and keep a personal-channel radio switched on.",
+    desc: "A collection of salvaged receivers hangs from {their} pack. {Subject} {verb:trades|trade} working lights, radio parts, and batteries, and {verb:keeps|keep} a personal-channel radio switched on.",
     stats: stats(16, 9, 12, 10, 17), skills: skills({ crafting: 7, hearing: 6, perception: 4 }),
     npc: { role: "trader", temper: "passive", moralCode: "pragmatic", threatResponse: "flee", roams: false, personality: { bravery: 0.25, sociability: 0.75, wanderlust: 0.9 },
-      talk: ["\"Hello. I trade radios, lights, and batteries. Have a look if you need anything.\"", "\"Higher power uses more charge. I try to keep a spare battery with me.\"", "\"I'm usually listening on personal channel one. It's worth trying if you need to reach me.\"", "\"I like hearing a clear voice after working on a set. That's the part I don't get tired of.\""], idle: ["listens to a brief burst of static", "turns an empty battery pack over in their hands", "checks a receiver against a handwritten list"] },
+      talk: ["\"Hello. I trade radios, lights, and batteries. Have a look if you need anything.\"", "\"Higher power uses more charge. I try to keep a spare battery with me.\"", "\"I'm usually listening on personal channel one. It's worth trying if you need to reach me.\"", "\"I like hearing a clear voice after working on a set. That's the part I don't get tired of.\""], idle: ["listens to a brief burst of static", "turns an empty battery pack over in {their} hands", "checks a receiver against a handwritten list"] },
     inventory: ["gmrs_radio", "radio_battery", "led_flashlight", "copper_coil"],
     attrs: { catalogTalk: true, services: ["recharge"], faction: "independent", radioOperator: true, sells: ["frs_radio", "gmrs_radio", "ham_handheld", "weather_radio", "radio_battery", "battery_cells", "led_flashlight", "headlamp", "led_module", "copper_coil"] },
   },
   caravan_guard: {
     kind: "npc", name: "a caravan guard", keywords: ["caravan guard", "escort guard", "escort"],
-    desc: "An old convoy badge is stitched to a protective jacket. They watch the approaches while everyone else counts supplies.",
+    desc: "An old convoy badge is stitched to a protective jacket. {Subject} {verb:watches|watch} the approaches while everyone else counts supplies.",
     stats: stats(25, 14, 12, 14, 13), skills: skills({ melee: 5, marksmanship: 4, perception: 6, hearing: 4 }),
     npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: false, baseOpinion: 20, personality: { bravery: 0.85, sociability: 0.6 },
       talk: ["\"Hello. Are you traveling with anyone?\"", "\"I watch the approaches while the others sort the supplies. We take turns when we can.\"", "\"Please keep your weapon lowered while we're talking.\"", "\"I like seeing a group arrive together. There's less to worry about when everyone's accounted for.\""], idle: ["checks the road beyond the camp", "counts arrivals against an escort list", "adjusts a scuffed convoy badge"] },
@@ -81,7 +81,7 @@ export const NEW_NPCS: Record<string, Template> = {
   },
   trail_ranger: {
     kind: "npc", name: "a trail ranger", keywords: ["trail ranger", "ranger", "warden"],
-    desc: "A faded trail-service patch survives on a carefully mended coat. They notice tracks, broken branches, and people trying too hard to be quiet.",
+    desc: "A faded trail-service patch survives on a carefully mended coat. {Subject} {verb:notices|notice} tracks, broken branches, and people trying too hard to be quiet.",
     stats: stats(23, 12, 14, 13, 16), skills: skills({ survival: 7, perception: 7, hearing: 5, stealth: 4, marksmanship: 3 }),
     npc: { role: "guard", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: false, baseOpinion: 20, personality: { bravery: 0.8, wanderlust: 0.8, sociability: 0.5 },
       talk: ["\"Hello. How was the trail coming in?\"", "\"I try to keep track of which paths people are using. They change more often than you'd think.\"", "\"I still stop to look at tracks. Sometimes I forget what I was on my way to do.\"", "\"I'm glad when people leave a patch of berries for whoever comes next.\""], idle: ["studies a fresh track", "tests the wind with a lifted hand", "watches a distant gap in the grass"] },

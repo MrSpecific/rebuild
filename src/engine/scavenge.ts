@@ -19,6 +19,7 @@ import { CRAFTED_MEDICINES } from "./apothecary-catalog";
  * against easy 6 / medium 13 / hard 18. Darkness, weather and lying snow count against it (conditions.ts).
  */
 import { roofed } from "./shelter";
+import { canForageWater } from "./natural-water";
 import { conditions } from "./conditions";
 import { spotCaches } from "./bases";
 import { gearBonus } from "./carry";
@@ -161,7 +162,7 @@ export function resourcesOf(a: AreaDef): string[] {
   const loot = (t: string) => tags.has(`loot:${t}`);
   const out: string[] = [...food];
   if (a.outdoor || loot("supplies") || loot("scrap") || tags.has("shelter")) out.push("wood");
-  if (tags.has("water")) out.push("water");
+  if (tags.has("water") || canForageWater(a)) out.push("water");
   if (a.outdoor && (tags.has("wild") || tags.has("water"))) out.push("plants", "bones", "stone");
   if (a.outdoor && tags.has("wild")) out.push("medicine");
   if (loot("medical")) out.push("medicine");
@@ -181,6 +182,8 @@ function resourceFinds(a: AreaDef, r: string): { template: string; tier: Tier }[
   }
   const own = a.finds?.resources?.[r];
   if (own) return own.map((template, i) => ({ template, tier: (["easy", "medium", "hard"] as Tier[])[Math.min(i, 2)]! }));
+  // A good woodland search still gathers untreated water, not a magically sealed bottle.
+  if (r === "water" && canForageWater(a) && !a.tags?.includes("water")) return [{ template: "murky_water", tier: "easy" }];
   if (r === "medicine" && a.tags?.includes("loot:medical")) {
     const tables = findsOf(a);
     return [...RESOURCES.medicine!.finds, ...TIERS.flatMap((tier) => tables[tier].filter((id) => TEMPLATES[id]?.medicine).map((template) => ({ template, tier })))];
@@ -200,6 +203,7 @@ export function findsOf(a: AreaDef): Record<Tier, string[]> {
   if (!tags.length) tags.push("general");
   const merged: Record<Tier, string[]> = { easy: [], medium: [], hard: [] };
   for (const t of tags) for (const tier of ["easy", "medium", "hard"] as Tier[]) merged[tier].push(...(FIND_TABLES[t]?.[tier] ?? []));
+  if (canForageWater(a) && !merged.easy.includes("murky_water")) merged.easy.push("murky_water");
   for (const tier of ["easy", "medium", "hard"] as Tier[]) if (a.finds?.[tier]) merged[tier] = a.finds[tier]!;
   return merged;
 }
@@ -214,10 +218,11 @@ export function resourceFromWords(q: string): string | undefined {
 
 // ---------- What's left ----------
 
-const CAP: Record<string, number> = { easy: 6, medium: 3, hard: 1, res: 5 };
-const REGROW: Record<string, number> = { easy: 1, medium: 0.3, hard: 0.04, res: 0.5 };
+const CAP: Record<string, number> = { easy: 6, medium: 3, hard: 1, res: 5, water: 8 };
+const REGROW: Record<string, number> = { easy: 1, medium: 0.3, hard: 0.04, res: 0.5, water: 1 };
 
 function poolKind(key: string): string {
+  if (key === "res:water") return "water";
   return key.startsWith("res:") ? "res" : key.slice(5);
 }
 
@@ -273,6 +278,7 @@ function giveFound(s: AreaState, me: Entity, tpl: string, now: number, out: Out,
   discoverPortions(s, got);
   practice(s, me, "survival", now, out);
   out.to(me.id, mk("good", `${how} ${qty > 1 ? `${qty} ${displayItem(got)}` : displayItem(got)}!`));
+  if (tpl === "murky_water") out.to(me.id, "This water is untreated. Boil or purify it before drinking.");
   return got;
 }
 
@@ -336,9 +342,10 @@ export function doSearch(s: AreaState, me: Entity, opts: SearchOpts, now: number
     const sorted = [...candidates].sort((x, y) => TIERS.indexOf(x.tier) - TIERS.indexOf(y.tier));
     // Water's easy to come by when it's falling out of the sky, or lying about frozen.
     const wetFind = opts.target.kind === "resource" && opts.target.id === "water" && !roofed(s) && (/rain|storm|drizzle|snow/.test(s.weather?.condition ?? "") || (s.ground?.snowCm ?? 0) >= 3 || (s.ground?.wetMm ?? 0) >= 4);
+    const waterBonus = opts.target.kind === "resource" && opts.target.id === "water" && canForageWater(a) ? 2 : 0;
     let best = -99;
     changeHygiene(s, me, HYGIENE.searchDirt * (opts.careful ? 2 : 1));
-    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB + (wetFind ? 6 : 0), now));
+    for (let i = 0; i < rolls; i++) best = Math.max(best, roll(s, me, 2 + careful + toolB + waterBonus + (wetFind ? 6 : 0), now));
     let hit = sorted.find((c) => best >= DC[c.tier] && left(s, c.key, now) >= 1);
     if (hit && opts.target.kind === "resource" && (opts.target.id === "food" || opts.target.id === "medicine")) {
       const tier = hit.tier;

@@ -1,4 +1,5 @@
 import { ensurePersona } from "./npc-personalities";
+import { ensureNpcIdentity } from "./npc-identities";
 import { rollInventory } from "./npc-inventory";
 // In-memory state of one area, plus helpers. The host loads it from storage,
 // the engine mutates it, and the host saves whatever is marked dirty.
@@ -275,6 +276,7 @@ export class AreaState {
   }
 
   add(e: Entity): Entity {
+    ensureNpcIdentity(e, e.template ? TEMPLATES[e.template] : undefined);
     ensureBackstory(e);
     ensurePersona(e);
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);

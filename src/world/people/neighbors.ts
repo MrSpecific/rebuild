@@ -63,7 +63,8 @@ export const NEIGHBOR_PEOPLE: Soul[] = [
       ]],
       ["Do the annex residents help?", `"Nell checks the words. Dev checks whether the board will stay up. Kit tells me the arrows look like little rakes, which I didn't need to know."`],
     ],
-    topics: [[["sign", "signs", "arrows"], `"I check the route before I paint the arrow. A neat sign pointing the wrong way is still my mistake."`], [["mavis", "washing"], `"Mavis is at the pump yard, south of here. The blue lettering on her domino box was my doing. The rules are entirely her responsibility."`]],
+    topics: [[["sign", "signs", "arrows"], `"I check the route before I paint the arrow. A neat sign pointing the wrong way is still my mistake."`], [["mavis", "washing"], `"Mavis is at the pump yard, south of here. The blue lettering on her domino box was my doing. The rules are entirely her responsibility."`],
+      [["your name", "own sign"], `"When I came out as trans, I painted myself a little LEON board. Mavis said the spacing was off. She was right. I've redone it twice since."`]],
     ties: [{ who: "Mavis Chen", how: "wants to paint the light through her washing lines" }, { who: "Nell Mercer", how: "asks her to proofread signs before painting" }],
   },
   {

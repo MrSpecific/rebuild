@@ -9,6 +9,7 @@ import { favourFromGift, onGiven, setOpinionHook } from "./deals";
 import { jot } from "./journal";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
+import { personText } from "./pronouns";
 import { factionOf, factionPull, shiftStanding, wronged } from "./factions";
 import { canSee } from "./stealth";
 import { deedFactor, dropDeed, heardOf, recordDeed, type DeedKind } from "./reputation";
@@ -259,16 +260,16 @@ export function relationshipLine(npc: Entity, other: Entity): string {
     return { friendly: "It's easy around you.", neutral: "It's keeping an eye on you.", hostile: "It doesn't want you any closer." }[attitude];
   }
   const sort: Record<Exclude<MoralCode, "feral">, string> = {
-    peaceful: "Not the fighting kind, by the look of them.",
-    honorable: "They look like they'd finish a fight, but not start one.",
-    pragmatic: "They check the way out every so often, out of habit.",
-    ruthless: "They look like they've hurt people and slept fine after.",
+    peaceful: "Not the fighting kind, by the look of {object}.",
+    honorable: "{Subject} {verb:looks|look} ready to finish a fight, but not start one.",
+    pragmatic: "{Subject} {verb:checks|check} the way out every so often, out of habit.",
+    ruthless: "{Subject} {verb:looks|look} like {subject} {have} hurt people and slept fine after.",
   };
-  const manner = npc.attrs?.target === other.id ? "Right now all of their attention is on you."
-    : heldAgainst(npc, other, npc.updatedAt) !== undefined ? "They're keeping their things well away from you."
-    : attitude === "friendly" ? "Their shoulders come down when they see it's you."
-    : attitude === "hostile" ? "They want you gone, and don't mind you knowing it."
-    : rel && rel.opinion <= -10 ? "They're civil with you, and no more than that."
-    : rel?.memories.some((m) => m.kind !== "heard") ? "They know your face." : "";
-  return [sort[code], manner].filter(Boolean).join(" ");
+  const manner = npc.attrs?.target === other.id ? "Right now all of {their} attention is on you."
+    : heldAgainst(npc, other, npc.updatedAt) !== undefined ? "{Subject} {be} keeping {their} things well away from you."
+    : attitude === "friendly" ? "{Their} shoulders come down when {subject} {verb:sees|see} it's you."
+    : attitude === "hostile" ? "{Subject} {verb:wants|want} you gone, and {verb:doesn't|don't} mind you knowing it."
+    : rel && rel.opinion <= -10 ? "{Subject} {be} civil with you, and no more than that."
+    : rel?.memories.some((m) => m.kind !== "heard") ? "{Subject} {verb:knows|know} your face." : "";
+  return personText(npc, [sort[code], manner].filter(Boolean).join(" "));
 }

@@ -90,7 +90,7 @@ connected elsewhere, 4002 not in this area.
 
 ### 2.2 Moving between areas
 
-1. The engine validates the exit (energy, hunger, people needed) and returns a `Transfer` for the player and anyone following them.
+1. The engine validates the exit (energy, tools, people needed) and returns a `Transfer` for the player and anyone following them.
 2. The source DO extracts the entity with everything it carries (`AreaState.extract`) and calls `receive()` on the destination DO over RPC. The destination places the bundle, marks the player in transit, and announces the arrival. If the destination fails, the bundle is put back and the player is told to try again.
 3. The source updates the WorldDO location, sends `{type:"moved"}` and closes the socket with code **4000**.
 4. The client reconnects at once with the same token. The Worker looks up the new area and routes there; the destination sees an online player arriving and shows the room.
@@ -253,7 +253,10 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `idle.needsMult` / `needsCap` | 0.4 / 60 | hunger and thirst rise at 40% speed while idle or away, and stop at 60 (below the warning at 70) |
 | `energy.perMove` (+`outdoorExtra`) | 2 (+1) | energy per step |
 | `energy.restPerHour` / `sleepPerHour` | 40 / 60 | recovery; x1.5 indoors or in a safe area |
-| `energy.minToMove` / `tooHungryToMove` | 5 / 95 | below or above these you must stop |
+| `energy.minToMove` | 5 | ordinary steps require rest below this; hunger/thirst never block movement |
+| `needs.slowAfterMinutes` / `restrictAfterMinutes` | 30 / 90 | continuous game minutes hungry/thirsty before slowed movement / restricted strenuous work |
+| `needs.criticalAt` | 90 | halves those grace periods at critical hunger/thirst |
+| `needs.remindEveryMinutes` / `noticeGapMinutes` | 20 / 5 | repeat cadence / minimum gap for escalating notices, in game minutes |
 | `explore.searchCooldownMinutes` | 120 | per player per area, game minutes |
 | `health.regenPerHour` | 6 | HP per game hour (+10 while asleep) |
 | `knockout.playerMinutes` / `npcMinutes` | 10 / 120 | game minutes down |
@@ -279,11 +282,12 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 ### 7.1 Vitals: health, hunger, thirst, energy
 
 - **Health** regenerates while not starving, faster asleep. Level-ups raise max HP and heal fully.
-- **Hunger and thirst** rise per game hour (faster outdoors in cold or heat). Above 70 you get a warning and a small combat penalty.
-- **Energy** drains slowly while awake, and each step costs energy (more outdoors). Below 25 you are warned and fight worse.
-- **Forced stops.** Slow travel needs breaks: with energy under 5, or hunger or thirst at 95+, you cannot walk on (and cannot follow your group) until you `rest`, `sleep`, `eat` or `drink`. Resting and sleeping restore energy, better under a roof or in a safe area; moving or fighting ends it.
-- **Search and forage.** `search` (also `forage`, `scavenge`, `explore`) rolls d20 + wits modifier + 1 per groupmate present against DC 9, and draws from a loot table picked by the area's `loot:*` tags (food, medical, tools, weapons, supplies, water, wild...). Each player can search each area once per 120 game minutes, so exploring new places pays.
-- **Offline.** Needs pause while you are logged out; you come back as you left.
+- **Hunger and thirst** rise per game hour (faster outdoors in cold or heat). At 70 you get a warning and a small combat penalty. Staying above that level for 30 game minutes makes new travel take 25% longer and attack recovery 15% longer. At 90 minutes those penalties reach a capped 75% and 35%; rushing, starting a new work shift, and heavy crafting must wait. At a need level of 90+, both grace periods halve. The worse need determines the penalty; hunger and thirst do not multiply each other. Load penalties still apply separately.
+- **Energy** drains slowly while awake, and each step costs energy (more outdoors). Below 25 you are warned and fight worse. Tiredness also gets paced reminders, with rest as its recovery action.
+- **Recovery remains possible.** Hunger and thirst never prohibit walking, long travel or escape. Search, forage, fishing, hunting/defense, trading, cooking, basic handcrafts, food/water recipes and building a campfire, rain barrel or snare remain available. Existing work shifts can finish and pay out. The extra strain eases as the corresponding need improves; getting below 70 clears its exposure timer immediately. Energy under 5 still requires `rest` or `sleep` before ordinary steps, and long journeys can add recovery stops. Resting and sleeping restore energy, better under a roof or in a safe area; moving or fighting ends it.
+- **Reminders** arrive at most once per 20 game minutes (five real minutes at default time scale), or at a new severity after at least five game minutes. Hunger, thirst and fatigue share one message budget. Notices vary, offer clickable carried food/water when available, and never catch up as a burst after a missed tick. The status panel explains active strain and restrictions.
+- **Search and forage.** `search` (also `forage`, `scavenge`, `explore`) rolls against easy/medium/hard finds (DC 6/13/18), with bonuses for wits, survival, companions, familiarity and equipment. `find water` works in suitable outdoor woodland, wild and wetland areas even without a water tag, with a +2 terrain bonus. Default easy finds there also include untreated water; authored resource lists and loot tiers retain their overrides. Arid, alpine, coastal and explicitly dry terrain do not gain automatic water sources. Gathered woodland water needs boiling or purification. Water's shared search pool holds eight opportunities and recovers one per game hour (other resource pools retain five and half an opportunity per hour). Search menus, autocomplete and NPC directions reflect this availability.
+- **Offline.** Ordinary needs use gentle idle recovery; paid travel needs continue on their existing schedule. Strain timers and warnings pause while logged out, survive saves/transfers, and resume without adding offline time. Sleeping suppresses reminders. Trips already underway keep their arrival deadline even if needs worsen; slower pacing applies when setting off again.
 
 Planned: spoilage of raw food, sickness, temperature and clothing, campfires.
 
@@ -863,6 +867,27 @@ shows "UNCONSCIOUS ~N min".
 
 ## 12d. NPC minds, conversations, money and missions
 
+### Identity and pronouns (src/engine/pronouns.ts, src/engine/npc-identities.ts)
+Players can use `pronouns` for a choice menu or set them directly (`pronouns she/her`,
+`pronouns they/them`, `pronouns he/they`, `pronouns name`). Custom forms use
+`pronouns custom ey em eir eirs emself plural`; the final word controls verb agreement.
+Mixed sets use the first set in deterministic narration. Settings are free to change even
+when incapacitated or travelling, persist with the character, and appear in inspection,
+friend overviews and GM context. Older player saves default to singular they.
+
+NPC identity is separate from personality, ability, faction and moral code. Existing authored
+pronouns come from explicit voice labels. A selection of named characters has authored gender
+and heritage details; trans history stays in biography and optional conversation, not visual
+inspection. Generic human NPCs get persistent identities from independent hashes of their IDs:
+a cast-design mix of 44% women, 44% men and 12% nonbinary people, with trans and varied heritage
+backgrounds across all roles. These are writing weights, not claims about local demographics.
+Migration fills absent fields once; animals retain their own neutral grammar.
+
+Shared narration uses explicit `{subject}`, `{object}`, `{their}`, `{theirs}`, `{self}`,
+`{be}`, `{have}`, `{do}`, `{was}` placeholders and `{verb:checks|check}` for singular/plural
+agreement. Capitalized placeholders capitalize the result. Literal dialogue is never rewritten:
+an NPC's references to somebody else must retain that person's pronouns.
+
 ### NPC minds (src/engine/minds.ts)
 Each NPC has a personality (bravery, greed, sociability, wanderlust, aggression, base mood), drives (hunger,
 boredom, fear), a mood from -100 to 100 with its last five reasons, and one goal at a time: flee, eat, scavenge,
@@ -1195,6 +1220,7 @@ the published schema limits.
 - Lines that begin like a command but say more than it covers ("dig out the old cellar", "tie a rope across the path to trip people"). `src/engine/beyond.ts` looks at what the command answered: if it only failed to match the words, and the line is elaborate, the whole line goes to the GM, with the command's own refusal as the fallback. Real refusals (no fire, no rope, not safe), typos and simple misses ("take lamp") stay with the engine and cost nothing.
 - Captives: tying someone up asks once, quietly ("(left bound)"), whether anything will come of leaving them there.
 - World moments: when a player arrives alone at a place that has been empty of people for `gm.beatEmptyHours` (12), there is a `gm.beatChance` (25%) chance of a `{type: "gm", beat: true}` request whose text starts "(world moment)". The GM sets a small scene. Beats are silent when there is no key, no budget, or the call fails; they count against the same budget.
+- Personal moments: `gm-history.ts` keeps up to 64 factual activities from the last 30 game days on the player, across saves and area transfers. Completed crafting, cooking, hunting, human NPC kills, butchering, helping, trading and arrivals count; chat, failed attacks and GM-generated follow-ups do not. After five new activities, a check starts at 12%, increasing by 3.5 percentage points for each repetition beyond two in the strongest activity, capped at 65%. A failed check consumes that batch; idle ticks never keep rolling. Checks are at least two real minutes apart and successful requests fifteen real minutes apart (`gm.activityChance`, `gm.activityMinActions`, `gm.activityCooldownMinutes`). Travel, sleep, combat, offline players and competing GM requests defer the check. These calls use the existing quiet-call budget and may deliberately return no effects.
 - Later: explicit `do <text>` and `gm <question>` commands, and beats on plot stage changes.
 - Never for anything the rules handle: moving, looking, talking, items, combat rounds, trading.
 
@@ -1208,6 +1234,7 @@ about 3-5K tokens:
 - `context.entities`: everything visible here as `{id, name, kind, state}` (state like `bound`, `unconscious`, `ok`).
 - `context.recent`: the last 20 events from the area log.
 - `context.weather`: current condition.
+- `context.activity`: bounded recent facts with stable event ids, activity counts and unresolved human-death leads. Private GM knowledge, not something every NPC automatically knows. `personal_jobs` lists current offers and accepted jobs; NPC context includes actual dollars available for payment and any persistent story connection.
 - `text`: the player's request, treated as untrusted.
 
 Also in it: what the actor carries, scenery that can be acted on, changes people
@@ -1246,6 +1273,9 @@ schemas with more than 24 optional fields; `test/gm-schema.test.ts` holds the li
 | `noise` | `kind`: heard next door, like any other |
 | `standing` | `faction` (present here), `delta` up to `gm.maxStanding`, every `gm.standingHours` |
 | `journal` | `text`: a line in the actor's journal |
+| `reveal_way` | `dir`: an existing hidden exit, after a successful roll at least as difficult as its discovery DC. Does not bypass locks, fares or other prerequisites |
+| `introduce_contact` | `event`, `template`, `name`, `relation` (`sibling`, `associate`, `client`), `intent` (`revenge`, `work`, `gratitude`). Creates a shared NPC tied to a real unused activity; family/associate and revenge hooks require a recorded human NPC death. The new relationship is authored now, not a claim about previously established relationships. Spawn caps apply. They follow normal routes for up to a game day, begin with an explanation rather than an attack, and retain their connection in conversation/context |
+| `offer_job` | `event`, `npc`, `title`, `text`, `item`, `qty` (1–10), `dollars` (1–50): an optional supply job tied to actual activity. Requires a willing, living giver with enough real money. `opportunities` opens accept/decline/hand-in/abandon choices, also reachable from conversation and `quests`. Maximum three open jobs; offers expire after seven game days; no penalty for declining or abandoning. Completion rechecks both inventories, transfers real supplies and money once, and refuses without taking supplies when payment is unavailable |
 | `set_attr` | `target`, `key`, `value`, optional `seen` (what others notice when they look). A note the GM reads back later; an empty value clears it, six per entity |
 | `change_place` | `key`, `text` (one sentence everyone reads here), optional `scenery`, `days` (up to `gm.maxChangeDays`). Same key replaces, empty text undoes; `gm.maxPlaceChanges` per place |
 | `block_way` | `dir`, `what`: a weak barricade (`gm.blockHp`) with nothing to salvage |

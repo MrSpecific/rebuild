@@ -7,6 +7,7 @@ import { FENCE_PREMIUM, dealFactor, onBought, onSold, priceFor } from "../src/en
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { mannerOf } from "../src/engine/haggle";
 import { plain } from "../src/engine/markup";
+import { agree } from "../src/engine/pronouns";
 import { ensureMind } from "../src/engine/minds";
 import { skillThreshold } from "../src/engine/progression";
 import { relationship, remember } from "../src/engine/relationships";
@@ -46,7 +47,8 @@ describe("a trader's money", () => {
     while (sold < 60 && !/to spend/.test(reply = run("sell first aid kit"))) sold++;
     expect(sold).toBeGreaterThan(0);
     expect(sold).toBeLessThan(20);
-    expect(reply).toMatch(/They have .* to spend/);
+    expect(reply).toContain(agree(t, "has", "have"));
+    expect(reply).toMatch(/ to spend\./);
     const left = purseOf(s, t, T0), had = balance(s, me, "usd");
     expect(run("sell first aid kit")).toMatch(/to spend/);
     expect(balance(s, me, "usd")).toBe(had);

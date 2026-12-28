@@ -5,6 +5,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer, tick } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
+import { pronounsOf } from "../src/engine/pronouns";
 import { hearNoise } from "../src/engine/noise";
 import { opinionOf, relationship } from "../src/engine/relationships";
 import { mulberry32, scripted, type Rng } from "../src/engine/rng";
@@ -126,14 +127,14 @@ describe("bystanders get out of the way", () => {
     expect(standOf(trader)?.as).toBe("hide");
     expect(coverOf(s, trader)).toBeDefined();
     expect(o.host).toContainEqual(expect.objectContaining({ type: "noise", kind: "cry", areas: ["road"] }));
-    expect(text(run("list"))).toMatch(/isn't putting their head up/);
+    expect(text(run("list"))).toContain(`isn't putting ${pronounsOf(trader).determiner} head up`);
     expect(text(run("look"))).toMatch(/keeping down behind/);
     s.remove(raider.id);
     s.remove(drifter.id);
     for (let i = 0; i < 12; i++) turn();
     expect(standOf(trader)).toBeUndefined();
     expect(coverOf(s, trader)).toBeUndefined();
-    expect(text(run("list"))).not.toMatch(/putting their head up/);
+    expect(text(run("list"))).not.toContain(`putting ${pronounsOf(trader).determiner} head up`);
   });
 
   it("with no way out, they stay and make themselves small", () => {

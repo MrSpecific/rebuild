@@ -1,4 +1,5 @@
 import { tripOf, onJourney } from "./trips";
+import { pronoun } from "./pronouns";
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { advanceBleeding, cancelCompression } from "./bleeding";
 import { changeHygiene } from "./hygiene";
@@ -621,7 +622,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
     removeStatus(state, npc, "knocked_down");
     (npc.attrs ??= {}).lastAttackAt = realNow;
-    out.room(`${capitalize(npc.name)} scrambles back to their feet.`);
+    out.room(`${capitalize(npc.name)} scrambles back to ${pronoun(npc, "determiner")} feet.`);
     return out;
   }
   // NPCs pace themselves, so fights give players time to react, flee or call friends.
@@ -681,7 +682,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     if (response === "flee") return out.merge(fleeThreat(state, npc, now, realNow));
     out.room(`${capitalize(npc.name)} ${varyLine(state, npc, "guard-response", [
       `keeps a defensive guard against ${target.name}, without striking back`,
-      `keeps their guard raised and tells ${target.name} to stop`,
+      `keeps ${pronoun(npc, "determiner")} guard raised and tells ${target.name} to stop`,
       `steps back from ${target.name}, ready to parry another blow`,
     ])}.`);
     return out;

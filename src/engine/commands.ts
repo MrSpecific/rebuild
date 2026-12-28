@@ -22,6 +22,8 @@ import { cookingYield } from "./cooking-yield";
 
 import { conditions } from "./conditions";
 import { CHARACTER_NAME_HELP, characterNameProblem, joinNames, normalizeCharacterName } from "./character-names";
+import { agree, parsePronouns, personText, pronoun, pronounLine, pronounsOf } from "./pronouns";
+import { identityAppearance } from "./npc-identities";
 import { npcServiceCommand, serviceHint, serviceProviders, serviceCompletions } from "./npc-services";
 import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildlifeSlots, wildlifeTrackOptions } from "./wildlife";
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
@@ -93,6 +95,7 @@ import { CHARACTERS } from "./characters";
 import { characterFor, discuss, handIn, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
 import { aloud, askPerson, chooseReply, hear, partnerOf, talkWith } from "./conversation";
 import { owedNow, promisesOf, qtyName } from "./deals";
+import { opportunities, personalJobLines } from "./gm-opportunities";
 import { jot } from "./journal";
 import { journalText } from "./journal-view";
 import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "./trader-tastes";
@@ -1259,7 +1262,8 @@ const look: Handler = (s, me, args, ctx) => {
     if (told) return say(told, me);
     return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
-  const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, t.desc];
+  const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, personText(t, t.desc), identityAppearance(t),
+    t.player || t.npc?.identity ? pronounLine(t) : ""];
   if (t.player) lines.push(hygieneDescription(t));
   if (isRide(t)) return say([...lines, rideDetails(s, me, t).join(" ")].join("\n"), me);
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
@@ -1356,7 +1360,7 @@ const score: Handler = (s, me, _a, { now }) => {
   const st = me.stats!;
   const p = me.player!;
   return say([
-    `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP). ${describeSelf(s, me)}`,
+    `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP). ${pronounLine(me)} ${describeSelf(s, me)}`,
     `HP ${Math.round(st.hp)}/${st.maxHp}   ${needsWords(s, me)}`,
     concealed(s, me, now) ? `You are ${me.concealment!.mode}; detection is checked separately by each observer.` : "",
     statusLine(s, me, now),
@@ -1811,7 +1815,7 @@ export const lightMeal = (recipe: CookingRecipe): boolean => recipe.uses.length 
 export const lightCraft = (recipe: Recipe): boolean => !recipe.place && !recipe.fire && !recipe.station && (recipe.people ?? 1) <= 1
   && recipe.uses.length <= 6 && (TEMPLATES[recipe.makes]?.item?.weight ?? Infinity) <= 1 && !isBatch(recipe.makes);
 /** Fire, water collection and a simple food trap remain recovery options even when weakened. */
-export const strenuousCraft = (recipe: Recipe): boolean => !lightCraft(recipe) && !["campfire", "rain_barrel", "snare"].includes(recipe.makes);
+export const strenuousCraft = (recipe: Recipe): boolean => !lightCraft(recipe) && !TEMPLATES[recipe.makes]?.food && !["campfire", "rain_barrel", "snare"].includes(recipe.makes);
 
 const hunt: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
@@ -2889,7 +2893,7 @@ function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
   if (t.kind !== "player") return undefined;
   if (!me.player?.pvp) return "You haven't opted into PvP. Type 'pvp on' if you really want to fight other players.";
   if (!t.player?.pvp) return `${t.name} hasn't opted into PvP.`;
-  if (me.player.group && me.player.group === t.player.group) return "They're in your group!";
+  if (me.player.group && me.player.group === t.player.group) return `${agree(t, "is", "are")} in your group!`;
   return undefined;
 }
 
@@ -3167,7 +3171,7 @@ const revive: Handler = (s, me, args, { now }) => {
   const learned = new Out();
   practice(s, me, "medicine", now, learned);
   return learned
-    .to(me.id, `You haul ${t.name} to their feet.`)
+    .to(me.id, `You haul ${t.name} to ${pronoun(t, "determiner")} feet.`)
     .to(t.id, `${me.name} drags you back to consciousness. You're up!`)
     .room(`${me.name} revives ${t.name}.`, me.id, t.id)
     .merge(grantXp(s, me, 5, " for saving a friend"))
@@ -3285,7 +3289,7 @@ const follow: Handler = (s, me, args) => {
       cur = s.playerByName(next);
     }
     if (t.player?.noFollow && (!p.group || p.group !== t.player.group)) return say(`${t.name} doesn't want company right now.`, me);
-    if (followersOf(s, t).length >= max) return say(`${t.name} already has a crowd behind them.`, me);
+    if (followersOf(s, t).length >= max) return say(`${t.name} already has a crowd behind ${pronoun(t, "object")}.`, me);
     stopFollowing(s, me, out);
     p.following = t.name;
     s.touch(me);
@@ -3333,7 +3337,7 @@ const lose: Handler = (s, me, args) => {
   for (const f of targets) {
     if (f.kind === "player") {
       stopFollowing(s, f, out);
-      out.to(f.id, `${me.name} waves you off. You stop following them.`);
+      out.to(f.id, `${me.name} waves you off. You stop following ${pronoun(me, "object")}.`);
     } else {
       setGoal(s, f, "idle", 0, { by: "player" });
     }
@@ -3355,7 +3359,7 @@ const nofollow: Handler = (s, me, args) => {
   for (const f of followersOf(s, me)) {
     if (f.kind !== "player" || (p.group && f.player?.group === p.group)) continue;
     stopFollowing(s, f, out);
-    out.to(f.id, `${me.name} doesn't want company. You stop following them.`);
+    out.to(f.id, `${me.name} doesn't want company. You stop following ${pronoun(me, "object")}.`);
     out.to(me.id, `${f.name} stops following you.`);
   }
   return out;
@@ -3447,7 +3451,7 @@ const talk: Handler = (s, me, args, ctx) => {
       ? `${capitalize(t.name)} perks up at your voice. Try 'heel ${t.keywords[0]}' or 'stay ${t.keywords[0]}'.`
       : `${capitalize(t.name)} ${t.npc?.role === "predator" ? "watches you warily" : "pauses to listen"}, but can't answer in words.`, me);
   }
-  if (hiding(t)) return say(`${capitalize(t.name)} shakes their head at you, and stays down.`, me);
+  if (hiding(t)) return say(`${capitalize(t.name)} shakes ${pronoun(t, "determiner")} head at you, and stays down.`, me);
   if (knownThief(s, me, t)) return confront(s, me, t, now);
   const seen = catchEye(s, me, t, now);
   if (seen) return seen;
@@ -3506,7 +3510,7 @@ const quests: Handler = (s, me, _args, { now }) => {
     const { due, late } = runTimes(prog, now);
     if (due || late) lines.push(late ? "It's late." : `It's wanted ${due}.`);
   }
-  lines.push(...promisesOf(me, now));
+  lines.push(...promisesOf(me, now), ...personalJobLines(me, now));
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
   if (done.length) lines.push(`[done] ${done.join(", ")}`);
   return say(lines.join("\n"), me);
@@ -3526,7 +3530,7 @@ function noTrade(s: AreaState, me: Entity): Out {
   const wronged = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && heldAgainst(e, me, s.now) !== undefined);
   const cold = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && shuns(e, me, s.now));
   const down = visible(s, me).find((e) => e.npc?.role === "trader" && hiding(e));
-  if (down) return say(`${capitalize(down.name)} isn't putting their head up to sell you anything. Not until this is over.`, me);
+  if (down) return say(`${capitalize(down.name)} isn't putting ${pronoun(down, "determiner")} head up to sell you anything. Not until this is over.`, me);
   if (cold && !wronged) return say(`${capitalize(cold.name)} looks through you. Your money's no good here.`, me);
   return say(wronged ? `${capitalize(wronged.name)} won't deal with a thief.` : "There's nobody here to trade with.", me);
 }
@@ -3703,7 +3707,7 @@ function affordable(s: AreaState, trader: Entity, prices: number[], now: number)
 
 /** The trader can't pay that much. */
 function cantPay(s: AreaState, me: Entity, t: Entity, now: number): string {
-  return `${capitalize(t.name)} ${varyLine(s, me, "trader-short", ["counts what's in the tin, and shakes their head.", "turns the thing over, wants it, and puts it back in your hands.", "blows out their cheeks. \"Not today. Not with what I've got.\""])} They have ${purseText(s, t, now)} to spend.`;
+  return `${capitalize(t.name)} ${personText(t, varyLine(s, me, "trader-short", ["counts what's in the tin, and shakes {their} head.", "turns the thing over, wants it, and puts it back in your hands.", "blows out {their} cheeks. \"Not today. Not with what I've got.\""]))} ${agree(t, "has", "have")} ${purseText(s, t, now)} to spend.`;
 }
 
 /** A bare 'sell': the loose things in your pack, with what you'd get for one. */
@@ -3785,7 +3789,7 @@ const appraise: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (t) restock(s, t, now);
   const v = priceFor(s, t, i.template ?? "", "sell", i, me);
-  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}${covers(s, t, v, now) ? "" : `, if they had it. They have ${purseText(s, t, now)} to spend`}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
+  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}${covers(s, t, v, now) ? "" : `, if ${pronoun(t, "subject")} had it. ${agree(t, "has", "have")} ${purseText(s, t, now)} to spend`}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
 };
 
 /** Swap something of yours for something of theirs, settling the difference in money. */
@@ -3807,7 +3811,7 @@ const barter: Handler = (s, me, args, { now }) => {
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
   const give = priceFor(s, t, mine.template ?? "", "sell", mine, me);
   const want = priceFor(s, t, id, "buy", undefined, me);
-  if (give > want && !covers(s, t, give - want, now)) return say(`${capitalize(t.name)} can't make the change. They have ${purseText(s, t, now)} to spend.`, me);
+  if (give > want && !covers(s, t, give - want, now)) return say(`${capitalize(t.name)} can't make the change. ${agree(t, "has", "have")} ${purseText(s, t, now)} to spend.`, me);
   if (!currency && accepted(s, t).length > 1 && (want > give || give - want >= 0.5)) {
     return tradeMoneyMenu(s, me, t, now, `barter #${mine.id} for #${id}`, `Trade ${mine.name} for ${TEMPLATES[id]!.name}: ${want > give ? "how will you pay the difference?" : "how would you like your change?"}`, [Math.abs(want - give)], want > give ? "pay" : "get");
   }
@@ -3855,7 +3859,7 @@ const exchange: Handler = (s, me, args, { now }) => {
   if (!wFrom || !wTo) return say(`${capitalize(t.name)} won't deal in ${!wFrom ? from.plural : to.plural}.`, me);
   const got = Math.floor((n * wFrom * (1 - s.config.money.exchangeSpread)) / wTo);
   if (got < 1) return say(`${capitalize(fmt(from.id, n))} isn't enough to get a single ${to.name}.`, me);
-  if (!covers(s, t, got * wTo, now)) return say(`${capitalize(t.name)} hasn't got that much to change. They have ${purseText(s, t, now)}.`, me);
+  if (!covers(s, t, got * wTo, now)) return say(`${capitalize(t.name)} hasn't got that much to change. ${agree(t, "has", "have")} ${purseText(s, t, now)}.`, me);
   s.consume(me.id, from.template, n);
   receive(s, me, to.id, got, now);
   changePurse(s, t, n * wFrom - got * wTo, now);
@@ -4644,12 +4648,27 @@ const renameCharacter: Handler = (s, me, args) => {
   return out;
 };
 
+const setPronouns: Handler = (s, me, args) => {
+  if (!args.trim()) {
+    s.touch(me);
+    return say(showMenu(me, { title: `Your pronouns: ${pronounsOf(me).label}. You can change these whenever you like.`,
+      options: ["they/them", "she/her", "he/him", "she/they", "he/they", "xe/xem", "ze/hir", "it/its", "name"].map(p => ({ label: p === "name" ? "Use my name" : p, cmd: `pronouns ${p}` })),
+      hint: "Or type 'pronouns <set>'. For mixed sets, narration uses the first set. Custom: pronouns custom <subject> <object> <their> <theirs> <self> <singular|plural>." }), me);
+  }
+  const choice = parsePronouns(args);
+  if (!choice) return say("Use 'pronouns' to choose, or e.g. 'pronouns she/her'. Custom sets need five short word forms and 'singular' or 'plural' for verb agreement: pronouns custom ey em eir eirs emself plural.", me);
+  me.pronouns = choice;
+  s.touch(me);
+  return say(`Your pronouns are now ${choice.label}.`, me);
+};
+
 /** 'deliver', and the 'courier ...' that the replies about carrying things stand for (runs.ts). */
 const errand: Handler = (s, me, args, ctx, verb) =>
   verb === "courier" ? courier(s, me, args, ctx.now) : args.trim() ? give(s, me, args, ctx, "give") : deliver(s, me, ctx.now);
 
 export const COMMANDS: Record<string, Handler> = {
   rename: renameCharacter,
+  pronouns: setPronouns,
   quit: leaveGame, logout: leaveGame, save: leaveGame,
   look: look, l: look, examine: look, x: look, exa: look,
   go: move, walk: move, flee,
@@ -4678,6 +4697,7 @@ export const COMMANDS: Record<string, Handler> = {
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
   deliver: errand, courier: errand,
+  opportunities: (s, me, args, { now }) => opportunities(s, me, args, now),
   talk, ask: talk, accept, quests, quest: quests, journal: diary, diary, missions: quests, mission: quests, tasks: quests,
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work, shift,
@@ -4837,11 +4857,11 @@ const QUIET_HANDLERS = new Set([
   "reputation", "skills", "quests", "journal", "recipes", "weather", "time", "credits", "effects",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
-  "group", "psay", "friend", "followers", "read", "courier", "deliver", "rest", "wake", "stop",
+  "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "stop",
   "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
-const FREE_WHEN_DOWN = new Set(["shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
+const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
   "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
@@ -4957,11 +4977,12 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
       if (m && DIRS[m[2]!]) { recipe = findRecipe(m[1]!); dir = DIRS[m[2]!]; }
     }
     if (!recipe || structureProblem(s, recipe.makes, dir, me) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
+    if (strenuousNeedProblem(s, me) && strenuousCraft(recipe)) return false;
     if (recipe.station && !s.here().some(e => e.template === recipe!.station)) return false;
     return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
-  if (h === work) return !shiftOf(me) && workAt(s.area).length > 0;
+  if (h === work) return !strenuousNeedProblem(s, me) && !shiftOf(me) && workAt(s.area).length > 0;
   return h === COMMANDS.observe;
 }
 
