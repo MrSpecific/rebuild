@@ -1,4 +1,5 @@
 /** Food routines use actual belongings, cooking heat and the same shared pools as players. */
+import { consumeSupplies, countSupplies, planSupplies, supplyUnits } from "./supplies";
 import { findWith, qualityOf } from "./capabilities";
 import { conditions } from "./conditions";
 import { MINUTE } from "./config";
@@ -26,7 +27,7 @@ const food = (e: Pick<Entity, "food" | "medicine">) => !!e.food && e.food.nutrit
 const raw = (e: Entity) => !!COOKS[e.template ?? ""] && portionCount(e) > 0;
 export const readyNpcFood = (e: Entity): boolean => food(e) && portionCount(e) > 0 && !raw(e) && !harmful(e);
 const usableFood = (e: Entity) => readyNpcFood(e) || raw(e);
-const fuel = (s: AreaState, n: Entity) => s.countOf(n.id, "firewood") + s.countOf(n.id, "plank");
+const fuel = (s: AreaState, n: Entity) => countSupplies(s.held(n.id), "firewood");
 const canBuild = (s: AreaState) => s.area.outdoor && !wetHere(s) && !s.fire;
 const loose = (s: AreaState, n: Entity, now: number, fits: (e: Entity) => boolean) => s.here().find(e => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && fits(e) && canSee(s, n, e, now) && !protectedPickup(s, e, now));
 
@@ -53,7 +54,7 @@ export function npcFoodPlan(s: AreaState, n: Entity, now: number): Plan | undefi
   if (lying) return { kind: "pickup", item: lying.id };
   if (ingredient && canBuild(s)) {
     if (fuel(s, n) >= 2) return { kind: "fire" };
-    const wood = loose(s, n, now, e => ["firewood", "plank"].includes(e.template ?? ""));
+    const wood = loose(s, n, now, e => supplyUnits("firewood", e) > 0);
     if (wood) return { kind: "pickup", item: wood.id };
     if (lightHere(s, now) && finds(s, "wood", now).length) return { kind: "gather", resource: "wood" };
   }
@@ -86,9 +87,8 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
   }
   if (plan.kind === "fire") {
     if (cookingFireHere(s) || !canBuild(s) || fuel(s, n) < 2) return out;
-    const wood = Math.min(2, s.countOf(n.id, "firewood"));
-    if (wood) s.consume(n.id, "firewood", wood);
-    if (wood < 2) s.consume(n.id, "plank", 2 - wood);
+    const plan = planSupplies(s.held(n.id), new Map([["firewood", 2]]));
+    consumeSupplies(s, [n], plan.takes);
     const fire = createCampfire(s, now);
     say(["arranges wood in a small fire ring and gets a cooking fire going"]);
     record("craft", "built a cooking fire", fire.id);

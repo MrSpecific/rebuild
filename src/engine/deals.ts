@@ -10,8 +10,9 @@
  * from asking a friendly trader for a loan, from a gift that landed when
  * someone was in need, or from the game master.
  */
+import { roundSupply, supplyItems, supplyUnits } from "./supplies";
 import { HOUR, MINUTE } from "./config";
-import { TEMPLATES, wouldDo } from "./content";
+import { TEMPLATES } from "./content";
 import { t as mk } from "./markup";
 import { ensureMind, feel } from "./minds";
 import { commonName } from "./naming";
@@ -94,6 +95,7 @@ export { COMMON_NEEDS } from "./npc-needs";
 export const qtyName = (template: string, qty: number) => {
   const t = TEMPLATES[template];
   if (qty === 1) return t?.name ?? template;
+  if (!Number.isInteger(qty)) return `${Math.round(qty * 100)}% of ${t?.name ?? template}`;
   const kw = t?.keywords[0] ?? template;
   return `${qty} ${/(s|wood|scrap|meat|water|feed|grain|fish|ammo)$/.test(kw) ? kw : `${kw}s`}`;
 };
@@ -101,8 +103,7 @@ export const qtyName = (template: string, qty: number) => {
 /** The player's things that would settle a deal, or go toward it. */
 export function heldFor(s: AreaState, p: Entity, deal: Deal): Entity[] {
   if (deal.kind === "favour" || !deal.template) return [];
-  const ids = wouldDo(deal.template);
-  return s.held(p.id).filter((e) => !e.fixed && !!e.template && ids.includes(e.template)).sort((a, b) => ids.indexOf(a.template!) - ids.indexOf(b.template!));
+  return supplyItems(s.held(p.id), deal.template);
 }
 
 /** What this person is waiting for that the player has on them, and the command that hands it over. */
@@ -111,7 +112,8 @@ export function owedNow(s: AreaState, npc: Entity, p: Entity): { deal: Deal; ite
     const items = heldFor(s, p, deal);
     if (!items.length) return [];
     const same = items.filter((e) => e.template === items[0]!.template).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
-    const qty = Math.min(same, (deal.qty ?? 1) - (deal.got ?? 0));
+    const left = roundSupply((deal.qty ?? 1) - (deal.got ?? 0));
+    const qty = Math.min(items[0]!.item?.qty ?? same, Math.ceil(roundSupply(left / supplyUnits(deal.template!, items[0]!))));
     return [{ deal, items, qty, run: `give ${qty} #${items[0]!.id} to #${npc.id}` }];
   });
 }
@@ -132,7 +134,7 @@ function setNotes(s: AreaState, p: Entity, next: PromiseNote[]): void {
 /** Bring the player's note of a deal up to date. */
 function noteDeal(s: AreaState, npc: Entity, p: Entity, deal: Deal): void {
   if (deal.kind === "favour" || !deal.template) return;
-  const note: PromiseNote = { id: deal.id, npc: npc.id, name: npc.name, kind: deal.kind, template: deal.template, left: (deal.qty ?? 1) - (deal.got ?? 0), due: deal.due, area: s.area.id, place: s.area.name };
+  const note: PromiseNote = { id: deal.id, npc: npc.id, name: npc.name, kind: deal.kind, template: deal.template, left: roundSupply((deal.qty ?? 1) - (deal.got ?? 0)), due: deal.due, area: s.area.id, place: s.area.name };
   const old = notes(p).find((n) => n.id === deal.id);
   if (old && JSON.stringify(old) === JSON.stringify(note)) return;
   setNotes(s, p, [...notes(p).filter((n) => n.id !== deal.id), note]);
@@ -197,17 +199,18 @@ const line = (npc: Entity, text: string) => `${mk("friendly", capitalize(npc.nam
 export const hoursText = (ms: number) => (ms < 90 * MINUTE ? "within the hour" : ms < 20 * HOUR ? `in about ${Math.round(ms / HOUR)} hours` : ms < 36 * HOUR ? "by tomorrow" : `in ${Math.round(ms / (24 * HOUR))} days`);
 
 /** The player handed something over: count it toward what they owe. */
-export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string | undefined, qty: number, now: number): Out {
+export function onGiven(s: AreaState, npc: Entity, p: Entity, item: Entity, qty: number, now: number): Out {
   const out = new Out();
+  const template = item.template;
   if (!template) return out;
   for (const deal of dealsWith(npc, p)) {
-    if (deal.kind === "favour" || !deal.template || !wouldDo(deal.template).includes(template) || !deal.qty) continue;
-    deal.got = (deal.got ?? 0) + qty;
+    if (deal.kind === "favour" || !deal.template || !supplyUnits(deal.template, item) || !deal.qty) continue;
+    deal.got = roundSupply((deal.got ?? 0) + qty * supplyUnits(deal.template, item));
     if (deal.kind === "debt") changePurse(s, npc, qty * (TEMPLATES[template]?.item?.value ?? 0), now);
     s.touch(npc);
     if (deal.got < deal.qty) {
       noteDeal(s, npc, p, deal);
-      out.to(p.id, line(npc, `That's ${deal.got} of ${deal.qty}. I'm counting.`));
+      out.to(p.id, line(npc, Number.isInteger(deal.got) ? `That's ${deal.got} of ${deal.qty}. I'm counting.` : `That helps. I still need ${qtyName(deal.template, roundSupply(deal.qty - deal.got))}.`));
       return out;
     }
     close(s, npc, deal);
@@ -223,7 +226,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, template: string |
   const broken = rel?.memories.find((m) => {
     const about = m.kind === "deal" ? /broke their word(?: about (.+))?$/.exec(m.text) : null;
     const promised = about?.[1] && (TEMPLATES[about[1]] ? about[1] : Object.entries(TEMPLATES).find(([, t]) => t.name === about[1])?.[0]);
-    return !!about && (about[1] ? promised ? wouldDo(promised) : [] : COMMON_NEEDS).includes(template);
+    return !!about && (about[1] ? !!promised && supplyUnits(promised, item) > 0 : COMMON_NEEDS.some(t => supplyUnits(t, item) > 0));
   });
   if (!rel || !broken) return out;
   rel.memories = rel.memories.filter((m) => m !== broken);

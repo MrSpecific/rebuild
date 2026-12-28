@@ -221,7 +221,7 @@ export function receiveGift(s: AreaState, npc: Entity, from: Entity, item: Entit
   const side = improves && from.kind === "player" ? factionOf(npc) : undefined;
   if (side) shiftStanding(s, from, side.id, Math.max(1, Math.round(delta / 6)), now);
   // Count it toward anything they owe.
-  const owed = onGiven(s, npc, from, item.template, Math.max(1, qty), now);
+  const owed = onGiven(s, npc, from, item, Math.max(1, qty), now);
   if (owed.messages.length) out.merge(owed);
   else if (improves) {
     out.to(from.id, `${capitalize(npc.name)} ${varyLine(s, from, "gift:liked", feral ? ["takes it, and stays closer than before.", "eats out of your hand, more or less."] : ["looks at it, then at you, and smiles.", "wasn't expecting that. \"Thank you. Really.\"", "turns it over twice and tucks it somewhere safe. \"That's kind of you.\""])}`);

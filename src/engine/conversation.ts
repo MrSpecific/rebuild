@@ -22,6 +22,7 @@ import { backgroundFor } from "./npc-backgrounds";
 import { ruinsNear } from "./ruins";
 import { HOUR, MINUTE } from "./config";
 import { CHARACTERS } from "./characters";
+import { supplyBundle, supplyItems } from "./supplies";
 import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
@@ -503,13 +504,16 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
       const need = needOf(npc, now);
       const item = TEMPLATES[need.template]!;
       tell(s, npc, p, "need");
-      const have = s.countOf(p.id, need.template) > 0;
+      const available = supplyItems(s.held(p.id), need.template)[0];
+      const qty = available ? Math.min(available.item?.qty ?? 1, supplyBundle(need.template, available.template!)) : 0;
+      const alternatives = need.template === "firewood" ? "A plank works too, or ten small sticks for each armful."
+        : wouldDo(need.template).length > 1 ? `I can also use ${wouldDo(need.template).slice(1, 4).map(t => TEMPLATES[t]!.name).join(" or ")}.` : "";
       const rest = choicesFor(s, p, npc, now).filter((c) => c.intent !== "need");
       const offer: Choice[] = [
-        ...(have ? [{ text: `Here, take ${item.name}.`, intent: `cmd:give 1 #${s.held(p.id).find((e) => e.template === need.template)!.id} to #${npc.id}` }] : []),
+        ...(available ? [{ text: `Here, take ${qty === 1 ? available.name : qtyName(available.template!, qty)}.`, intent: `cmd:give ${qty} #${available.id} to #${npc.id}` }] : []),
         { text: `I'll bring you ${item.name}.`, intent: `bring:${need.template}` },
       ];
-      return reply(s, p, npc, now, speech(need.why, fresh(s, p, npc, ["If you come across {it}, I'd appreciate it.", "I could use {it}, if you find any.", "Could you bring me {it}?", "{it} would help."]).replace(/^\{it\}/, capitalize(item.name)).replace("{it}", item.name)), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
+      return reply(s, p, npc, now, speech(need.why, alternatives, fresh(s, p, npc, ["If you come across {it}, I'd appreciate it.", "I could use {it}, if you find any.", "Could you bring me {it}?", "{it} would help."]).replace(/^\{it\}/, capitalize(item.name)).replace("{it}", item.name)), [...offer, ...rest].slice(0, TALK_RULES.maxOptions));
     }
   }
   if (intent.startsWith("bring:")) {

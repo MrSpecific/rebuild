@@ -946,9 +946,17 @@ export const COOKING_RECIPES: CookingRecipe[] = [
     desc: "Bind crushed crackers with peanut butter and toast into cakes." },
 ];
 
-/** Things as good as what was asked for: a can of food is a can of food, whatever's in it. */
+/** Directional substitutes for supply requests, not universal recipe or device compatibility. */
 const AS_GOOD: Record<string, string[]> = {
   canned_food: ["canned_soup", "canned_peaches", "canned_sardines", ...CANNED_ADDITIONS],
+  firewood: ["plank", "wood_shaft"],
+  rag: ["fabric_patch"],
+  rope: ["paracord"],
+  sewing_thread: ["cord_length"],
+  nails: ["fasteners"],
+  wire: ["copper_coil"],
+  bandage: ["gauze_roll", "field_dressing"],
+  matches: ["lighter", "zippo_lighter", "flint"],
 };
 
 /** The item asked for, then anything that would do as well. */

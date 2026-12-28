@@ -4,7 +4,7 @@
  * reports back, with a little extra experience for having done it together.
  */
 import { TEMPLATES } from "./content";
-import { wouldDo } from "./content";
+import { consumeSupplies, planSupplies } from "./supplies";
 import { t as mk } from "./markup";
 import { STANDING, shiftAll, shiftStanding } from "./factions";
 import { jot } from "./journal";
@@ -29,10 +29,17 @@ export function crewFor(s: AreaState, p: Entity, def: QuestDef): Entity[] {
   })];
 }
 
-/** How many of an item the player and their crew have between them. */
+function collectionNeeds(def: QuestDef): Map<string, number> {
+  const needs = new Map<string, number>();
+  for (const o of def.objectives) if (o.type === "collect") needs.set(o.template, (needs.get(o.template) ?? 0) + o.count);
+  return needs;
+}
+
+/** How many of an item the player and their crew can allocate to this job. */
 export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: string) => number {
   if (def.run) return () => (crewFor(s, p, def).some((who) => cargoOf(s, who, def.id)) ? 1 : 0);
-  return (t) => crewFor(s, p, def).reduce((n, who) => n + wouldDo(t).reduce((m, id) => m + s.countOf(who.id, id), 0), 0);
+  const plan = planSupplies(crewFor(s, p, def).flatMap(who => s.held(who.id)), collectionNeeds(def));
+  return t => plan.have.get(t) ?? 0;
 }
 
 /** Take a job on, for yourself and any party members here who could. */
@@ -58,13 +65,10 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
   const def = { ...job, ...(ending ? job.endings?.[ending] : {}) };
   const out = new Out();
   const crew = crewFor(s, p, def);
-  for (const o of def.objectives) {
-    if (def.run || o.type !== "collect") continue;
-    let left = o.count;
-    for (const who of crew) for (const id of wouldDo(o.template)) {
-      const n = Math.min(left, s.countOf(who.id, id));
-      if (n > 0 && s.consume(who.id, id, n)) left -= n;
-    }
+  if (!def.run) {
+    const plan = planSupplies(crew.flatMap(who => s.held(who.id)), collectionNeeds(def));
+    if (!plan.ready) return out.to(p.id, "You don't have all the supplies for that job yet.");
+    consumeSupplies(s, crew, plan.takes);
   }
   for (const who of crew) {
     const cargo = def.run && cargoOf(s, who, def.id);

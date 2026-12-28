@@ -6,7 +6,7 @@
  */
 import { headingOf, lookupArea, passedRooms } from "./bookmarks";
 import { HOUR } from "./config";
-import { wouldDo } from "./content";
+import { countSupplies } from "./supplies";
 import { dayCycle } from "./daylight";
 import { hoursText, openPromises, qtyName } from "./deals";
 import { heardOf, placeAt } from "./hearsay";
@@ -80,7 +80,7 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
     });
   }
   for (const n of openPromises(p, now)) {
-    const have = Math.min(n.left, wouldDo(n.template).reduce((sum, id) => sum + s.countOf(p.id, id), 0));
+    const have = Math.min(n.left, countSupplies(s.held(p.id), n.template));
     const late = n.due !== undefined && now > n.due, go = goTo([n.area]);
     jobs.push({
       id: n.id, kind: n.kind === "debt" ? "debt" : "promise",
