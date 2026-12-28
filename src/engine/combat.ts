@@ -698,7 +698,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     out.room(`${capitalize(npc.name)} ${varyLine(state, npc, "guard-response", [
       `keeps a defensive guard against ${target.name}, without striking back`,
       `keeps ${pronoun(npc, "determiner")} guard raised and tells ${target.name} to stop`,
-      `steps back from ${target.name}, ready to parry another blow`,
+      `steps back from ${target.name}, ready to parry`,
     ])}.`);
     return out;
   }

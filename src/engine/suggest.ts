@@ -491,7 +491,7 @@ const KINDS = {
 
   // --- Money
   wares: (v) => waresOf(v, (w) => w.afford),
-  sellable: (v) => { const t = v.stall, mine = new Set(t ? sellable(v.s, v.me) : []); return v.carried((e) => mine.has(e) && covers(v.s, t!, offerFor(v, e), v.now)); },
+  sellable: (v) => { const t = v.stall, mine = new Set(t ? sellable(v.s, v.me) : []); return v.carried((e) => mine.has(e) && (!!v.me.attrs?.cart || covers(v.s, t!, offerFor(v, e), v.now))); },
   valuable: (v) => v.carried((e) => { const c = currencyOfTemplate(e.template); return !!e.item && !isCargo(e) && (!c || worthHere(v.s, c.id, v.now) > 0); }),
   /** Only swaps that settle whichever way the difference falls. */
   barterable: (v, add) => {

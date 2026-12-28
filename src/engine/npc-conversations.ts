@@ -1,5 +1,5 @@
 import { ambientLines } from "./narration";
-import { coverOf } from "./shelter";
+import { placeOf } from "./shelter";
 import { encounterExchange } from "./encounters";
 import { attitudeOf } from "./relationships";
 import { talkingTo } from "./leaving";
@@ -56,14 +56,14 @@ export function npcConversation(s: AreaState, one: Entity, two: Entity, now: num
   const options = own.map(x => ({ key: `exchange:${x.id}`, text: render(x.a === one.template ? one : two, x.a === one.template ? two : one, x.lines) }));
   if (!own.length) {
     // Small exchanges anchored to conditions both people can actually observe.
-    const exposed = s.area.outdoor && coverOf(s.area) !== "covered";
+    const exposed = placeOf(s, one).cover === "open" && placeOf(s, two).cover === "open";
     if (exposed && ["rain", "storm"].includes(s.weather?.condition ?? "")) options.push({ key: "exchange:rain", text: render(one, two,
       ["Is the rain easing? I keep thinking it is.", "Still coming down. I think we've just got used to the noise."]) });
     if (exposed && (s.weather?.windKph ?? 0) >= 30) options.push({ key: "exchange:wind", text: render(one, two,
       ["Sorry, I lost the end of that in the wind.", "I'll wait. No point shouting it three times."]) });
     if (exposed && s.weather?.condition === "snow") options.push({ key: "exchange:snow", text: render(one, two,
       ["Can we talk somewhere out of the snow?", "Yes. We don't have to finish this standing here."]) });
-    for (const [speaker, listener] of [[one, two], [two, one]]) {
+    for (const [speaker, listener] of [[one, two], [two, one]] as const) {
       if (speaker.stats && speaker.stats.hp < speaker.stats.maxHp * 0.5) options.push({ key: "exchange:hurt", text: render(listener, speaker,
         ["You look hurt. Want me to give you some room?", "Yes. Just don't crowd me for a minute."]) });
       if ((speaker.npc?.mind?.hunger ?? 0) >= 60) options.push({ key: "exchange:hungry", text: render(speaker, listener,

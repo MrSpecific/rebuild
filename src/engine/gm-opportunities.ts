@@ -139,11 +139,13 @@ export function opportunities(s: AreaState, p: Entity, args: string, now: number
           listen: { text: "I won't ask you to forgive me. I'll listen to what you have to say.", reply: `Then listen. ${link.subjectName ?? "They"} mattered to someone. I needed you to hear that.`, severity: -3, delta: 3 },
           boundary: { text: "I won't threaten you. But I need some distance.", reply: "Distance, then. That doesn't mean this is settled.", severity: -1, delta: 0 },
           dismiss: { text: "They deserved it. Get over it.", reply: "You don't get to decide what they meant to me.", severity: 3, delta: -8 },
-          threaten: { text: "Keep following me and you'll join them.", reply: "So that's your answer.", severity: 4, delta: -12 },
+          threaten: { text: "Keep following me and you'll join them.", reply: "So that's your answer.", severity: 4, delta: -12, threat: true },
         };
         const answer = answers[response as keyof typeof answers];
         if (link.confrontation !== "open" || !answer) return out.to(p.id, "That part of the conversation is over. Speak to them again to see where things stand.");
         link.confrontation = answer.severity > 0 ? "rejected" : "heard";
+        const goal = npc.npc!.mind?.goal;
+        if (answer.severity <= 0 && goal?.kind === "follow" && goal.target === p.id) delete npc.npc!.mind!.goal;
         delete p.attrs?.menu; delete p.attrs?.dialog;
         s.touch(npc); s.touch(p);
         out.to(p.id, `You: "${answer.text}"

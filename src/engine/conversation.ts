@@ -426,7 +426,7 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   if (intent === "passing" || intent === "threat" || intent === "pay") {
     if (aggressive) return parley(s, p, npc, intent, now);
     if (intent === "threat") {
-      const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text: raw || "Walk away, or you'll regret it.", severity: 3, delta: -6 });
+      const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text: raw || "Walk away, or you'll regret it.", severity: 3, delta: -6, threat: true });
       return reaction.ended ? reaction.out : reaction.out.merge(say("Choose your next words carefully."));
     }
     return say(intent === "pay" ? "Keep it. You'll need it more than me." : "Then pass. Nobody's stopping you.");
@@ -817,7 +817,7 @@ function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | und
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
   if (npc && meaning === "threat") {
-    const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text, severity: 3, delta: -6 });
+    const reaction = socialFriction(s, p, npc, now, { key: "spoken:threat", text, severity: 3, delta: -6, threat: true });
     return reaction.ended ? reaction.out : reaction.out.merge(showNode(s, p, c, npc, state.node, true));
   }
   if (npc && meaning === "how") {

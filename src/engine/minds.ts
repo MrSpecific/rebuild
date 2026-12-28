@@ -489,7 +489,7 @@ export function fleeThreat(state: AreaState, npc: Entity, now: number, realNow: 
   const animal = ["prey", "predator", "livestock"].includes(npc.npc?.role ?? "");
   const line = ambientAction(state, npc, animal
     ? ["backs into a corner, looking for a way out", "cowers low; the escape route is blocked", "paces nervously, unable to get away"]
-    : ["cowers behind a raised guard, unable to escape", "backs away and shields {self}; the way out is blocked", "looks for an escape while guarding against another blow"], realNow);
+    : ["cowers behind a raised guard, unable to escape", "backs away and shields {self}; the way out is blocked", "looks for an escape while keeping a guard raised"], realNow);
   if (line) out.room(line);
   return out;
 }

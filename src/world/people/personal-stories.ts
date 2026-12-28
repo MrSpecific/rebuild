@@ -58,7 +58,7 @@ export const ANNEX_PERSONAL: Record<string, PersonalTopic[]> = {
 };
 
 export const MAVIS_PERSONAL = [personalStory({
-  id: "mavis_pockets", kind: "values", subject: "what Mavis leaves in pockets", place: "pump_yard",
+  id: "mavis_pockets", kind: "values", subject: "what Mavis leaves in pockets",
   question: "What do you do with things people leave in their pockets?",
   opening: "Turn the pocket out over its own shirt. Coins, buttons, folded paper. Especially folded paper. Washing a letter feels worse than losing a sock.",
   listen: ["Do you read the letters to find their owners?", "No. The shirt already has a mark. If it doesn't, I ask about the shirt. People shouldn't have to tell me their business to get clean clothes."],
@@ -99,7 +99,7 @@ export const MAVIS_PERSONAL = [personalStory({
 })];
 
 export const LEON_PERSONAL = [personalStory({
-  id: "leon_old_arrows", kind: "values", subject: "directions Leon will put his name to", place: "school_yard",
+  id: "leon_old_arrows", kind: "values", subject: "directions Leon will put his name to",
   question: "How do you decide which directions to paint?",
   opening: "Walk the route first, if I can. An old arrow can be beautifully painted and still send someone to a locked gate.",
   listen: ["What if you can't check it yourself?", "I ask who actually went there, and when. Heard it's open isn't the same as went through this morning. I leave the board blank if that's all I've got."],
@@ -140,7 +140,7 @@ export const LEON_PERSONAL = [personalStory({
 })];
 
 export const OREN_PERSONAL = [personalStory({
-  id: "oren_questions", kind: "values", subject: "the questions Oren asks at the desk", place: "camp_bunker",
+  id: "oren_questions", kind: "values", subject: "the questions Oren asks at the desk",
   question: "Do you ask everyone where they've come from?",
   opening: "I used to start with that. Now I ask whether they need to sit down. People tell you more once they stop thinking you're about to turn them away.",
   listen: ["What if they don't want to tell you anything?", "Then we discuss the chair. Whether it wobbles. I don't need a life story to point someone toward a place to rest."],

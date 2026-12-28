@@ -1,6 +1,6 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
-import { tradeBalance } from "./trade-balance.js";
+import { reducedPayout, tradeBalance } from "./trade-balance.js";
 export { stackSales } from "./shop-quantities.js";
 export class PanelGate {
   constructor() { this.connected = false; this.fresh = false; this.busy = false; }
@@ -269,8 +269,21 @@ export function mountShop(root, send) {
     return { box, show(options, chosen) { row.replaceChildren(...options.map(([id, text]) => { const b = button(text, () => { pick(id); pay(); controls(); }); b.setAttribute("aria-pressed", String(id === chosen)); return b; })); } }; };
   const paying = choice("Pay with", id => { payment = id; }), getting = choice("Get paid in", id => { payout = id; });
   const confirm = button("Confirm", () => { const cmd = checkoutCommand(view, payment, payout); if (cmd) { telling = true; execute(cmd, "Confirm shop cart"); } }, "go");
+  const acceptLess = button("Accept reduced payout", () => {
+    const offer = reducedPayout(view, payment, payout), cmd = checkoutCommand(view, payment, payout);
+    if (offer && cmd) { telling = true; execute(`${cmd} less ${offer.amount}`, offer.label); }
+  });
+  const concession = el("small");
+  const negotiate = el("div", null, "shop-negotiation"), approach = el("select"), percent = el("select");
+  approach.setAttribute("aria-label", "Negotiation approach"); percent.setAttribute("aria-label", "Requested discount");
+  approach.append(option("Barter", "barter"), option("Persuade", "persuade"), option("Intimidate", "intimidate"));
+  percent.append(...[5, 10, 15, 20, 25, 30].map(n => option(`${n}% off`, String(n)))); percent.value = "10";
+  const ask = button("Make offer", () => { telling = true; execute(`trade negotiate ${approach.value} ${percent.value}`, "Negotiate this cart"); });
+  const terms = el("small");
+  negotiate.append(approach, percent, ask, terms);
   const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
-  foot.append(balanceBox, bar, paying.box, getting.box, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
+  finish.append(acceptLess, concession);
+  foot.append(balanceBox, bar, paying.box, getting.box, negotiate, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
   function tell(text) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
@@ -305,6 +318,16 @@ export function mountShop(root, send) {
     close.disabled = gate.blocked() || pending; clear.disabled = gate.blocked() || pending || !any;
     confirm.disabled = gate.blocked() || pending || invalid || !checkoutCommand(view, payment, payout);
     confirm.textContent = pending ? "Updating…" : "Confirm";
+    const reduction = pending ? undefined : reducedPayout(view, payment, payout);
+    acceptLess.hidden = !reduction; concession.hidden = !reduction;
+    if (reduction) { acceptLess.textContent = reduction.label; concession.textContent = reduction.detail; }
+    acceptLess.disabled = gate.blocked() || pending || invalid || !reduction;
+    negotiate.hidden = tab !== "cart" || !counts.buy;
+    ask.disabled = gate.blocked() || pending || invalid || view?.negotiationReady === false;
+    approach.disabled = percent.disabled = ask.disabled;
+    terms.textContent = view?.discount ? `${view.discount}% off these purchases. Changing items ends the offer.`
+      : view?.negotiationReady === false ? "They've considered your offer. You can try again in a game hour."
+      : "Larger discounts are harder to win. Intimidation can hurt your relationship.";
     foot.hidden = !any; bar.hidden = tab === "cart"; finish.hidden = tab !== "cart";
     paying.box.hidden = pending || tab !== "cart" || !view?.buyCount; getting.box.hidden = pending || tab !== "cart" || !view?.sellCount;
     sum.textContent = [counts.buy ? `Buying ${counts.buy}` : "", counts.sell ? `${counts.buy ? "selling" : "Selling"} ${counts.sell}` : ""].filter(Boolean).join(", ") + (pending ? " · Updating…" : "");

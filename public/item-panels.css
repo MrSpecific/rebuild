@@ -206,3 +206,7 @@
 /* Keep the item silhouette and its hand requirement readable together, including narrow rows. */
 .item-handling { display: inline-flex; align-items: center; gap: .2em; white-space: nowrap; vertical-align: middle; }
 .item-handling .i { flex: none; width: 1.1em; height: 1.1em; }
+
+.shop-negotiation { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block: .5rem; }
+.shop-negotiation small, .shop-finish small { flex-basis: 100%; opacity: .8; }
+.shop-negotiation[hidden] { display: none; }

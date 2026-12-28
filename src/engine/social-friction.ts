@@ -11,14 +11,14 @@ export function tensionWith(npc: Entity, p: Entity, now: number): number {
 
 /** Call only for a validated choice. Ordinary disagreement has severity zero, and never rolls. */
 export function socialFriction(s: AreaState, p: Entity, npc: Entity, now: number,
-  choice: { key: string; text: string; severity: number; delta?: number }): { out: Out; ended: boolean } {
+  choice: { key: string; text: string; severity: number; delta?: number; threat?: boolean }): { out: Out; ended: boolean } {
   const out = new Out();
   if (!npc.npc || s.get(npc.id) !== npc || [p, npc].some(e => e.loc.area !== s.area.id || !isAlive(e) || !isAwake(e, now) || e.conditions?.bound)) return { out, ended: false };
   const previous = relationship(npc, p)?.friction;
   const recent = (previous?.recent ?? []).filter(x => now - x.at < SOCIAL_RULES.reactionTime);
   if (recent.some(x => x.key === choice.key)) return { out, ended: false };
   const before = opinionOf(npc, p, now);
-  const rel = remember(s, npc, p, now, choice.severity >= 3 ? "threat" : "conversation", `${p.name}: "${choice.text}"`, choice.delta ?? 0);
+  const rel = remember(s, npc, p, now, choice.threat ? "threat" : "conversation", `${p.name}: "${choice.text}"`, choice.delta ?? 0);
   const score = Math.min(10, Math.max(0, tensionWith(npc, p, now) + choice.severity));
   rel.friction = { score, at: now, recent: [...recent, { key: choice.key, at: now }].slice(-12) };
   s.touch(npc);
@@ -31,7 +31,7 @@ export function socialFriction(s: AreaState, p: Entity, npc: Entity, now: number
   const chance = Math.min(0.9, Math.max(0, choice.severity * 0.1 + score * 0.035 + (wary ? 0.2 : 0) + (revenge ? 0.3 : 0) - (before >= 20 ? 0.3 : 0)));
   const name = capitalize(npc.name);
   if (!eligible || s.area.safe || s.rng.next() >= chance) {
-    out.to(p.id, `${name}: "${revenge ? "Don't talk about them like that. I'm trying to hear you out." : score >= 4 ? "Enough. You're pushing your luck with me." : "Don't push it. We can talk without that."}"`);
+    out.to(p.id, `${name}: "${revenge && choice.key.startsWith("revenge:") ? "Don't talk about them like that. I'm trying to hear you out." : score >= 4 ? "Enough. You're pushing your luck with me." : "Don't push it. We can talk without that."}"`);
     return { out, ended: false };
   }
   const kind = responseOf(npc), mind = ensureMind(s, npc, now);

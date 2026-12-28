@@ -35,7 +35,9 @@ describe("personal trade resources", () => {
     s.give(npc, "dollars", NOW, 5); expect(canTrade(s, npc, p, NOW)).toBe(true);
     expect(tradeOffer(npc, p, NOW, s)).toBeDefined();
     for (const i of s.contents(npc.id).filter(i => i.template === "dollars")) s.remove(i.id);
-    s.give(npc, "rope", NOW); expect(canTrade(s, npc, p, NOW)).toBe(true);
+    // Even a materials enthusiast has a genuine surplus beyond their eight-item reserve.
+    for (let i = 0; i < 9; i++) s.give(npc, "rope", NOW);
+    expect(canTrade(s, npc, p, NOW)).toBe(true);
   });
 
   it("also hides exhausted shopkeepers until stock or spending money is available", () => {

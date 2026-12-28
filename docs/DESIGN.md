@@ -1181,6 +1181,23 @@ chair-side conversations, with callbacks to the listener's own answers. Carol's 
 name usable recipes and their actual ingredients. Clementine's Tanner Springs recommendation
 requires both an earlier conversation choice and rapport, then supports map discovery and routing.
 
+Mavis, Leon and Oren also discuss pocket privacy, checking directions and giving tired strangers
+space. Disagreement can stay neutral; dismissing a personal boundary costs goodwill. Accepted
+negative personal choices, negative-trust authored replies and explicit spoken threats feed
+`social-friction.ts`. Friction is per listener, decays over time and remembers recent choice keys
+to prevent repeated clicks from rerolling a confrontation. Wary people and actual revenge contacts
+are more likely to react; friendship makes escalation less likely. Safe areas remain safe, and an
+NPC's existing guard/flee/retaliate/lethal response still governs what happens. Verbal confrontations
+use ordinary combat pacing, including a full initial response interval, and do not fabricate an
+assault record. Respecting a boundary or apologizing can cool tension without erasing history.
+
+Revenge contacts offer a finite, persisted conversation about their recorded victim and place.
+Listening or asking for distance ends their pursuit goal; dismissing the loss or threatening them
+can provoke a fight. Returning to the menu preserves the outcome. `npc-context.ts` supplies current
+injury, hunger, shelter-aware weather and relationship cues to both generated and authored dialogue;
+inspection reflects current tension or a defensive stance using the NPC's pronouns. NPC exchanges
+can likewise acknowledge actual hunger, injuries or snow while retaining ambient pacing and deduplication.
+
 - The words are in `talk-lives.ts` (history, trade, faction, small talk) and `talk-moments.ts` (hour,
   weather, place, feelings, openers). `Template.asks` gives one kind of person their own questions.
   `when` uses the tags of `moment()` in scenes.ts.

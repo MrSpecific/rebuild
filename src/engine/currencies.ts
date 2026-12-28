@@ -114,23 +114,23 @@ export type Payment = { parts: Part[] } | { error: string };
  * the first currency taken here that covers it; else a mix (local favourite first, then the rest).
  * Trade commands ask the player to choose before using this automatic fallback.
  */
-export function choosePayment(s: AreaState, me: Entity, value: number, now: number, trader?: Entity, prefer?: string): Payment {
+export function choosePayment(s: AreaState, me: Entity, value: number, now: number, trader?: Entity, prefer?: string, available: (id: string) => number = id => balance(s, me, id)): Payment {
   const ok = accepted(s, trader);
   if (prefer && prefer !== "auto") {
     if (!ok.some(([id]) => id === prefer)) return { error: `They don't take ${CURRENCIES[prefer]?.plural ?? prefer} here. They take ${ok.map(([id]) => CURRENCIES[id]!.plural).join(", ")}.` };
     const amount = amountFor(s, value, prefer, now, "pay", trader);
-    if (balance(s, me, prefer) < amount) return { error: `That's ${fmt(prefer, amount)}, and you have ${fmt(prefer, balance(s, me, prefer))}.` };
+    if (available(prefer) < amount) return { error: `That's ${fmt(prefer, amount)}, and you have ${fmt(prefer, available(prefer))}.` };
     return { parts: [{ id: prefer, amount }] };
   }
   for (const [id] of ok) {
     const amount = amountFor(s, value, id, now, "pay", trader);
-    if (balance(s, me, id) >= amount) return { parts: [{ id, amount }] };
+    if (available(id) >= amount) return { parts: [{ id, amount }] };
   }
   let left = value;
   const parts: Part[] = [];
   for (const [id] of ok) {
     const w = worthHere(s, id, now, trader);
-    const use = Math.min(balance(s, me, id), Math.max(0, Math.ceil(left / w - 0.05)));
+    const use = Math.min(available(id), Math.max(0, Math.ceil(left / w - 0.05)));
     if (use <= 0) continue;
     parts.push({ id, amount: use });
     left -= use * w;

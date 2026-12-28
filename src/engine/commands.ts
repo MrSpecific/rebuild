@@ -1,3 +1,4 @@
+import { appreciateConcession, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe } from "./battles";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney } from "./journeys";
@@ -15,7 +16,7 @@ import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
 import { modLines, modifyGear } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
-import { isShopkeeper, canTrade } from "./trade-access";
+import { isShopkeeper, canTrade, willTrade } from "./trade-access";
 import { personalTradeCommand, personalTradeView } from "./personal-trade";
 import { cookingYield } from "./cooking-yield";
 // Command parser and handlers. Every command is deterministic and needs no LLM.
@@ -4277,8 +4278,8 @@ const repairCmd: Handler = (s, me, args, ctx) => {
 
 // ---------- Trade window ----------
 
-export interface NpcCart { npc: string; buy: Record<string, number>; /** One entry per selected unit, including stack units. */ sell: string[]; quantityAck?: { id: string; error?: string } }
-const TRADE_SUBS = new Set(["quantity", "buy", "sell", "offer", "add", "put", "remove", "withdraw", "back", "takeback", "accept", "ok", "deal", "confirm", "cancel", "close", "stop", "decline", "clear", "show", "view"]);
+export interface NpcCart { negotiated?: { key: string; percent: number; until: number }; npc: string; buy: Record<string, number>; /** One entry per selected unit, including stack units. */ sell: string[]; quantityAck?: { id: string; error?: string } }
+const TRADE_SUBS = new Set(["negotiate", "quantity", "buy", "sell", "offer", "add", "put", "remove", "withdraw", "back", "takeback", "accept", "ok", "deal", "confirm", "cancel", "close", "stop", "decline", "clear", "show", "view"]);
 
 function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefined {
   const cart = me.attrs?.cart as NpcCart | undefined;
@@ -4296,12 +4297,14 @@ function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefi
 export interface NpcTradeView {
   kind: "npc";
   personal?: boolean;
+  discount?: number;
+  negotiationReady?: boolean;
   with: string;
   npc: string;
   quantityLimit: number;
   quantityAck?: { id: string; error?: string };
   money: { id: string; name: string; symbol?: string; have: string; buy: string; sell: string;
-    amounts?: { buy: number; sell: number; have: number; npcCanCoverNet: boolean; npcCanCoverSales?: boolean } }[];
+    amounts?: { buy: number; sell: number; have: number; npcCanCoverNet: boolean; npcCanCoverSales?: boolean; npcFunds?: number; npcBudget?: number; rate?: number } }[];
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
@@ -4320,6 +4323,7 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   if (!c) return playerTradeView(s, me, realNow);
   const { cart, t } = c;
   if (!isShopkeeper(t)) return personalTradeView(s, me, t, cart, now);
+  const discount = cartDiscount(cart, now);
   const sells = t.attrs!.sells as string[], against = comparer(s, me);
   const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
@@ -4328,12 +4332,12 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
     .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
   const money = accepted(s, t).map(([id]) => {
-    const buy = Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v, id, now, "pay", t), 0), 0);
+    const buy = Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v * (1 - discount), id, now, "pay", t), 0), 0);
     const sales = cartSales(s, me, t, cart), sell = sales.reduce((sum, x) => sum + amountFor(s, x.price, id, now, "get", t), 0);
     return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),
-      amounts: { buy, sell, have: balance(s, me, id), npcCanCoverNet: covers(s, t, sales.reduce((n, x) => n + x.price, 0) - cartBuys(s, me, t, cart), now) } };
+      amounts: { buy, sell, have: balance(s, me, id), npcFunds: spareTradeMoney(s, t, me, id, now), npcBudget: purseOf(s, t, now), rate: worthHere(s, id, now, t), npcCanCoverNet: sell - buy <= spareTradeMoney(s, t, me, id, now) } };
   });
-  return { kind: "npc", with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
+  return { kind: "npc", discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
 }
 
@@ -4349,7 +4353,7 @@ function cartBuys(s: AreaState, me: Entity, t: Entity, cart: NpcCart): number {
 }
 
 function cartTotal(s: AreaState, me: Entity, cart: NpcCart, t: Entity, now: number): string {
-  const payV = cartBuys(s, me, t, cart);
+  const payV = cartBuys(s, me, t, cart) * (1 - cartDiscount(cart, now));
   const getV = cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0);
   if (!payV && !getV) return "Nothing chosen yet.";
   const parts = [payV ? `you pay ${priceText(s, payV, now, t)}` : "", getV ? `you get ${priceText(s, getV, now, t, "get")}` : ""].filter(Boolean);
@@ -4399,6 +4403,7 @@ function openCart(s: AreaState, me: Entity, t: Entity, now: number, realNow: num
 
 function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: string, rest: string, ctx: Ctx, verb: string): Out {
   const { now } = ctx;
+  if (sub === "negotiate") return negotiateCart(s, me, t, cart, rest, now);
   if (!isShopkeeper(t)) return personalTradeCommand(s, me, t, cart, sub, rest, now);
   const done = (text: string) => { s.touch(me); return say(`${text}\n${cartTotal(s, me, cart, t, now)}`, me); };
   if (sub === "quantity") {
@@ -4429,11 +4434,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
       let remaining = quantity;
       const chosen = copies.flatMap(i => { const n = Math.min(remaining, i.count); remaining -= n; return Array<string>(n).fill(i.id); });
       cart.sell = [...previous.filter(id => !ids.has(id)), ...chosen];
-      if (quantity > copies.reduce((n, i) => n + i.inCart, 0)
-        && cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) > purseOf(s, t, now) + cartBuys(s, me, t, cart) + 0.05) {
-        cart.sell = previous;
-        return fail(`${capitalize(t.name)} can't afford that quantity. Choose fewer items.`);
-      }
+
     }
     return done("Updated your cart.");
   }
@@ -4442,7 +4443,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     s.touch(me);
     return say(`You finish trading with ${t.name}.`, me);
   }
-  if (sub === "clear") { cart.buy = {}; cart.sell = []; return done("You clear your choices."); }
+  if (sub === "clear") { cart.buy = {}; cart.sell = []; delete cart.negotiated; return done("You clear your choices."); }
   if (sub === "buy") {
     const m = /^(\d+)\s+(.+)$/.exec(rest) ?? /^(.+?)\s+(\d+)$/.exec(rest)?.slice(0, 3).reverse() as RegExpExecArray | undefined;
     const n = m ? Math.max(1, Math.min(20, Number(m[1]))) : 1;
@@ -4464,10 +4465,6 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     }
     if (s.contents(i.id).length) return say("Empty it first.", me);
     cart.sell.push(i.id);
-    if (cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) > purseOf(s, t, now) + cartBuys(s, me, t, cart) + 0.05) {
-      cart.sell.pop();
-      return say(cantPay(s, me, t, now), me);
-    }
     return done(`You'll sell ${i.name}.`);
   }
   if (sub === "remove" || sub === "withdraw" || sub === "back" || sub === "takeback") {
@@ -4478,6 +4475,9 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     return say("That isn't in this trade.", me);
   }
   if (sub === "confirm" || sub === "accept" || sub === "ok" || sub === "deal") {
+    const lessMatch = /\s+less (\d+)$/.exec(rest);
+    const acceptLess = lessMatch ? Number(lessMatch[1]) : undefined;
+    if (lessMatch) rest = rest.slice(0, lessMatch.index);
     const match = /^(?:with\s+(\S+))?(?:\s*for\s+(\S+))?$/.exec(rest.trim());
     if (!match) return say("Use 'trade confirm with <currency> for <currency>'.", me);
     const payment = match[1] === "auto" ? "auto" : match[1] ? currencyFromWord(match[1])?.id : undefined;
@@ -4497,75 +4497,40 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
       if (!item || !s.held(me.id).includes(item) || s.contents(id).length) return say("An item selected for sale has moved or is no longer empty. Clear or update your cart first.", me);
       if (cart.sell.filter(x => x === id).length > (item.item?.qty ?? 1)) return say("You no longer have the selected quantity. Update your cart first.", me);
     }
-    const out = new Out();
-    let worth = 0;
-    // Bought and sold in passes: what you sell can pay for what you buy, and what you pay goes in their purse
-    // to buy more of yours. If both sides can settle the whole cart, only the difference has to change hands.
-    const cur = payoutCurrency(s, t, payout), sales = cartSales(s, me, t, cart), buys = cartBuys(s, me, t, cart);
-    const sum = (values: number[], side: "pay" | "get") => values.reduce((n, v) => n + amountFor(s, v, cur, now, side, t), 0);
-    const quoted = Object.entries(cart.buy).map(([id, n]) => ({ n, prices: purchasePrices(s, me, t, id, n) }));
-    const settles = (payment ?? cur) === cur && quoted.every((q) => q.prices.length === q.n)
-      && covers(s, t, sales.reduce((n, x) => n + x.price, 0) - buys, now)
-      && balance(s, me, cur) + sum(sales.map((x) => x.price), "get") >= sum(quoted.flatMap((q) => q.prices), "pay");
-    const sold = new Map<string, { names: string[]; got: number }>(), bought = new Map<string, { n: number; spent: Record<string, number> }>();
-    const failed = new Map<string, string>();
-    let owed = 0; // what they've promised beyond what's in the purse, until you've paid for your side
-    for (let moved = true; moved;) {
-      moved = false;
-      for (const id of [...cart.sell]) {
-        const i = s.get(id)!;
-        const price = priceFor(s, t, i.template ?? "", "sell", i, me);
-        if (!settles && !covers(s, t, price, now)) continue;
-        const got = amountFor(s, price, cur, now, "get", t);
-        s.unequipIfNeeded(me.id, i.id);
-        s.consumeItem(me.id, i);
-        receive(s, me, cur, got, now);
-        onSold(s, t, i.template ?? "");
-        const has = purseOf(s, t, now);
-        owed += Math.max(0, price - has);
-        changePurse(s, t, -Math.min(price, has), now);
-        worth += i.item?.value ?? 0;
-        const row = sold.get(i.name) ?? { names: [], got: 0 };
-        row.names.push(i.name); row.got += got;
-        sold.set(i.name, row);
-        cart.sell.splice(cart.sell.indexOf(id), 1);
-        moved = true;
-      }
-      for (const [id, n] of Object.entries(cart.buy)) {
-        let k = 0;
-        failed.delete(id);
-        for (; k < n; k++) {
-          if (!(t.attrs!.sells as string[]).includes(id) || stockOf(s, t, id) < 1) { failed.set(id, `${TEMPLATES[id]?.name ?? id} is unavailable; it remains in your cart.`); break; }
-          const price = priceFor(s, t, id, "buy", undefined, me);
-          const p = choosePayment(s, me, price, now, t, payment);
-          if ("error" in p) { failed.set(id, `Couldn't afford ${n - k > 1 ? `${n - k} more ` : ""}${TEMPLATES[id]!.name}: ${p.error}`); break; }
-          pay(s, me, p);
-          s.give(me, id, now);
-          onBought(s, t, id);
-          const settled = Math.min(owed, price);
-          owed -= settled;
-          changePurse(s, t, price - settled, now);
-          worth += TEMPLATES[id]!.item?.value ?? 0;
-          const row = bought.get(id) ?? { n: 0, spent: {} };
-          row.n++;
-          for (const x of p.parts) row.spent[x.id] = (row.spent[x.id] ?? 0) + x.amount;
-          bought.set(id, row);
-          moved = true;
-        }
-        if (k === n) delete cart.buy[id]; else cart.buy[id] = n - k;
-      }
+    if (!cart.sell.length && !Object.keys(cart.buy).length) return say("Nothing to trade yet. Pick something to buy or sell first.", me);
+    if (!willTrade(t, me, now)) return say(`${t.name} isn't willing to trade with you right now.`, me);
+    const discount = cartDiscount(cart, now), cur = payoutCurrency(s, t, payout);
+    const sales = cartSales(s, me, t, cart);
+    const quoted = Object.entries(cart.buy).map(([id, n]) => ({ id, n, prices: purchasePrices(s, me, t, id, n).map(v => v * (1 - discount)) }));
+    if (quoted.some(q => !Number.isSafeInteger(q.n) || q.n < 1 || q.prices.length !== q.n || !(t.attrs!.sells as string[]).includes(q.id))) return say("Stock has changed. Update your cart before confirming; you keep everything.", me);
+    const plan = settlement(s, me, t, quoted.flatMap(q => q.prices), sales.map(x => x.price), payment ?? cur, cur, now, acceptLess);
+    if (plan.error || !plan.transfers) {
+      if (plan.short !== undefined) return new Out().to(me.id, showMenu(me, { title: plan.error!, options: [{ label: `Accept ${fmt(cur, plan.short)} and give up the unpaid balance`, cmd: `trade confirm with ${payment ?? cur} for ${cur} less ${plan.short}` }] }));
+      return say(plan.error!, me);
     }
-    // One line for each kind of thing, however many changed hands.
-    const lines = [
-      ...[...sold.values()].map((x) => `Sold ${stackLabels(x.names).join(", ")} for ${fmt(cur, x.got)}.`),
-      ...[...bought].map(([id, x]) => `Bought ${x.n > 1 ? `${x.n} x ` : ""}${TEMPLATES[id]!.name} for ${spentText(x.spent)}.`),
-      ...failed.values(),
-      ...(cart.sell.length ? [`${cantPay(s, me, t, now)} You keep ${stackLabels(cart.sell.map((id) => s.get(id)!.name)).join(", ")}.`] : []),
-    ];
-    s.touch(me);
-    traded(s, me, worth, now, out);
-    if (!lines.length) return say("Nothing to trade yet. Pick something to buy or sell first.", me);
+    const out = new Out(), sold = new Map<string, { names: string[]; got: number }>();
+    let worth = 0;
+    for (const { item, price } of sales) {
+      const row = sold.get(item.name) ?? { names: [], got: 0 };
+      row.names.push(item.name); row.got += amountFor(s, price, cur, now, "get", t); sold.set(item.name, row);
+      worth += item.item?.value ?? 0;
+      s.unequipIfNeeded(me.id, item.id); s.consumeItem(me.id, item); onSold(s, t, item.template ?? "");
+    }
+    for (const q of quoted) for (let i = 0; i < q.n; i++) { s.give(me, q.id, now); onBought(s, t, q.id); worth += TEMPLATES[q.id]!.item?.value ?? 0; }
+    let valueChange = 0;
+    for (const [id, n] of plan.transfers) {
+      if (n > 0) pay(s, me, { parts: [{ id, amount: n }] });
+      else if (n < 0) receive(s, me, id, -n, now);
+      valueChange += n * worthHere(s, id, now, t);
+    }
+    changePurse(s, t, valueChange, now);
+    const lines = plan.forgone ? [`You accept ${fmt(cur, Math.max(0, -(plan.transfers.get(cur) ?? 0)))} for the balance and give up ${priceText(s, plan.forgone, now, t, "get")}.`]
+      : [...sold.values()].map(x => `Sold ${stackLabels(x.names).join(", ")} for ${fmt(cur, x.got)}.`);
+    for (const q of quoted) lines.push(`Bought ${q.n > 1 ? `${q.n} x ` : ""}${TEMPLATES[q.id]!.name} for ${payment === "auto" ? "the agreed automatic payment" : fmt(payment ?? cur, q.prices.reduce((n, v) => n + amountFor(s, v, payment ?? cur, now, "pay", t), 0))}.`);
+    cart.buy = {}; cart.sell = []; delete cart.negotiated; delete me.attrs?.menu; s.touch(me);
     out.to(me.id, `${lines.join("\n")}\nYou have ${mk("item", walletShort(s, me))}.`).room(`${me.name} trades with ${t.name}.`, me.id);
+    traded(s, me, worth, now, out);
+    appreciateConcession(s, me, t, plan.forgone, now, out);
     out.event({ type: "give", at: now, actor: me.id, target: t.id, text: `${me.name} traded with ${t.name}`, data: { trade: "window" } });
     return out;
   }

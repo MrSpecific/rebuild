@@ -61,6 +61,28 @@ describe("NPC conversations with relevant replies", () => {
     expect(npcConversation(s, a, b, NOW, NOW)).toContain("Is the rain easing?");
   });
 
+  it("discusses actual hunger with a reply that reflects whether the listener is hungry too", () => {
+    const { s, a, b } = setup("school_reading", "survivor", "survivor");
+    s.weather = undefined;
+    a.npc!.mind!.hunger = 80; b.npc!.mind!.hunger = 80;
+    const line = npcConversation(s, a, b, NOW, NOW)!;
+    expect(line).toContain("until I've eaten");
+    expect(line).toContain("Me too. Let's worry about a meal first.");
+    expect(npcConversation(s, b, a, NOW, NOW + 5_000)).toBeUndefined();
+  });
+
+  it("notices either participant's wounds and does not describe snow falling through a roof", () => {
+    const { s, a, b } = setup("school_reading", "survivor", "survivor");
+    s.area.outdoor = true; s.area.within = "under a roof";
+    s.weather = { condition: "snow", tempC: -2, windKph: 0, source: "procedural" };
+    expect(npcConversation(s, a, b, NOW, NOW)).toBeUndefined();
+    a.stats!.hp = 1;
+    const line = npcConversation(s, a, b, NOW, NOW)!;
+    expect(line).toContain(`${capitalize(b.name)}: "You look hurt.`);
+    expect(line).toContain(`${capitalize(a.name)}: "Yes. Just don't crowd me`);
+    expect(line).not.toContain("snow");
+  });
+
   it.each(["hostile_listener", "bound", "hurt_fear", "fighting", "elsewhere", "talking"])("does not recruit an unavailable listener: %s", reason => {
     const { s, a, b, player } = setup();
     if (reason === "hostile_listener") remember(s, b, a, NOW, "conversation", "leave me alone", -100);

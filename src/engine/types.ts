@@ -686,6 +686,8 @@ export interface Relationship {
   /** When they last gave this person something out of goodwill (gm-acts.ts). */
   gaveAt?: number;
   parleyAt?: number;
+  negotiatedAt?: number;
+  concededAt?: number;
   /** Frightened into something (coercion.ts), and talked round when low: when. */
   leanedAt?: number;
   calmedAt?: number;
