@@ -94,7 +94,7 @@ describe("talking to anyone", () => {
     const { s, me, npc, run, pick, word } = setup();
     ensureMind(s, npc, T0).hunger = 80;
     const t = run(`talk ${word}`) && run("do you need any help?");
-    expect(t).toContain("haven't eaten");
+    expect(t).toContain("I'm hungry");
     pick(t, "I'll bring you");
     expect(npc.npc!.mind!.deals).toMatchObject([{ kind: "promise", player: me.id, template: "canned_food" }]);
     expect(run("do you need anything?")).toContain("already said");
@@ -181,7 +181,7 @@ describe("plain speech", () => {
     expect(firstPerson(line)).toBe(line);
   });
   it.each([
-    ["who are you?", "who"], ["what's your name", "who"], ["where are you from?", "story"], ["do you need any help?", "need"],
+    ["who are you?", "who"], ["what's your name", "who"], ["where are you from?", "home"], ["do you need any help?", "need"],
     ["I'm looking for work", "need"], ["heard any news?", "news"], ["what are you selling?", "cmd:list"], ["I don't want any trouble", "passing"],
     ["how are you", "how"], ["what are you looking for?", "need"], ["what are you hoping for?", "want"], ["where is the bridge?", undefined],
   ])("understands '%s'", (line, meaning) => expect(meaningOf(line)).toBe(meaning));

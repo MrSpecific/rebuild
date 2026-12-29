@@ -56,7 +56,7 @@ const spawnRoles = (a: AreaDef) => (a.spawns ?? []).map((sp) => TEMPLATES[sp.tem
 
 export const SUBJECTS: Subject[] = [
   { id: "water", label: "water", words: ["water", "drink", "thirsty", "well", "pump", "river"], has: searchableWater, what: "water" },
-  { id: "food", label: "food", words: ["food", "eat", "hungry", "meal", "groceries"], has: (a) => !!a.tags?.includes("loot:food") || !!a.tags?.includes("fire"), what: "something to eat" },
+  { id: "food", label: "food", words: ["food", "eat", "hungry", "meal", "groceries"], has: (a) => !!a.tags?.includes("loot:food"), what: "something to eat" },
   { id: "shelter", label: "shelter", words: ["shelter", "sleep", "rest", "safe", "bed", "camp"], has: (a) => !!a.safe || !!a.tags?.includes("shelter"), what: "a safe place to rest" },
   { id: "medicine", label: "medicine", words: ["medicine", "medical", "doctor", "bandage", "bandages", "pills", "hurt", "wounds", "clinic"], has: (a) => !!a.tags?.includes("loot:medical"), what: "medical supplies" },
   { id: "salvage", label: "salvage", words: ["salvage", "scrap", "loot", "scavenging", "supplies", "parts"], has: (a) => !!a.tags?.some((t) => t === "loot:scrap" || t === "loot:supplies"), what: "decent salvage" },
@@ -189,7 +189,7 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
   // A subject?
   if (!subject) return undefined;
   if (attitude === "hostile") return refuse();
-  const here = lookupArea(s.area.id);
+  const here = s.area;
   const found = near.filter((n) => subject.has(n.area));
   const lines: string[] = [];
   const put = (ways: string[], n: Nearby) => fresh(s, p, npc, ways).replace("{place}", n.area.name).replace("{way}", way(n.steps));
@@ -202,6 +202,8 @@ export function gossipAnswer(s: AreaState, npc: Entity, p: Entity, topic: string
     if (source) lines.push(`There's ${source === "clean" ? "clean water" : "water"} right here. You can fill a bottle or canteen${collected ? " from the collected rainwater, while it lasts" : " here"}.${source === "raw" ? " Boil or purify it before drinking." : ""}`);
     else if (searchableWater(s.area)) lines.push("Try searching for water here. Boil or purify what you gather.");
   } else if (localHeat) lines.push("There's cooking heat right here. You can prepare a meal here.");
+  else if (subject.id === "food" && subject.has(here)) lines.push("You could search for food here. I can’t promise what you’ll find.");
+  else if (subject.id === "food" && cookingFireHere(s)) lines.push("You can cook here if you have ingredients. I don’t know where you can find a ready meal nearby.");
   else if (here && subject.has(here)) lines.push(subject.id === "danger" ? "Right here, if you're not careful." : `There's ${subject.what} right here.`);
   const share = source || localHeat ? 0 : attitude === "friendly" ? 2 : 1;
   for (const n of found.slice(0, share)) {

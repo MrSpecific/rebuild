@@ -45,6 +45,10 @@ export interface Backstory {
   generated?: { version: number; profile: string };
   /** One or two sentences: who they are now. */
   summary: string;
+  /** Explicit biographical answers. A current home is not evidence of birthplace. */
+  origin?: string;
+  family?: string;
+  occupation?: string;
   /** Things that happened to them. */
   past: string[];
   wants: string[];

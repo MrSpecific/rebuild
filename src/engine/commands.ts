@@ -95,7 +95,7 @@ import { consumeIngredients, consumePortions, displayItem, ingredientCount, port
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, discuss, handIn, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
-import { aloud, askPerson, chooseReply, hear, partnerOf, talkWith } from "./conversation";
+import { aloud, askPerson, chooseReply, hear, meaningOf, partnerOf, talkWith } from "./conversation";
 import { owedNow, promisesOf, qtyName } from "./deals";
 import { opportunities, personalJobLines } from "./gm-opportunities";
 import { jot } from "./journal";
@@ -3480,6 +3480,12 @@ const talk: Handler = (s, me, args, ctx) => {
   if (wontTalk(t, me, now)) return say(`${capitalize(t.name)} isn't going to talk to you. Not after that.`, me);
   const character = characterFor(CHARACTERS, t);
   if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
+  if (character && topic !== undefined && ["home", "family", "occupation"].includes(meaningOf(topic) ?? "")) {
+    const current = me.attrs?.dialog as DialogState | undefined;
+    if (current?.with !== t.id || current.char !== character.id) showNode(s, me, character, t, character.start, true);
+    const answer = askPerson(s, me, t, topic, now);
+    return "run" in answer ? runCommand(s, me, answer.run, ctx) : answer;
+  }
   if (topic !== undefined && !character && !topicIsBusiness(topic)) {
     const answer = askPerson(s, me, t, topic, now);
     return "run" in answer ? runCommand(s, me, answer.run, ctx) : answer;

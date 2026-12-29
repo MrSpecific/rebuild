@@ -14,6 +14,12 @@ When adding content:
 - Write memories and their answers as complete sentences. A follow-up must be answerable from the selected memory, with no reference to a different variant.
 - Treat biographical anecdotes as character history, not live world reports. Directions, dangers, supplies, and encounters still need evidence from the existing world systems.
 - Use condition predicates for weather and setting. Being near a chimney does not establish a fire, and a porch does not establish a person sitting on it.
-- Use the existing personal-topic system for branching opinions and player-choice callbacks. Work recollections provide lighter, stable follow-up questions.
+- Use the existing personal-topic system for branching opinions. Work recollections also offer a small response menu: listen, ask how to help now, or dismiss the story. The last response is stored per listener, survives reloads, and can prompt one later callback. Replaying a consumed or mismatched response cannot earn trust or repeat a penalty. Hostility blocks personal disclosures and response acceptance.
 
-Regression coverage is in `test/npc-working-lives.test.ts`, alongside the existing conversation, scene, and occupational-consistency suites.
+Home, family, present occupation, training history, and current activity are distinct questions. Explicit `Backstory.origin` and `Backstory.family` answers are optional; do not derive birthplace from the NPC's current `mind.home`. A friendly NPC without an origin can identify their current base, using a real area name, while keeping their earlier home private. Missing family facts produce an on-topic privacy response. Authored character menus and secrets remain intact when answering these questions. Clear semantic questions take precedence over fuzzy menu matching; offered questions can still be selected exactly.
+
+An offer to help opens the existing supply-request system, without creating a promise until the player accepts one. Runtime requests check the NPC's held inventory, equivalent supplies, empty containers, and ready food. They skip supplies already available, and can decline help when stocked. Everyday request wording expresses intended uses, not invented damaged possessions, completed jobs, or supplies recently consumed. Actual delivery uses the existing deal system and its relationship rewards.
+
+For conversation review, run `node --import tsx scripts/conversation-playtest.ts`. It prints complete friendly, wary, hostile, and authored-character conversations, using the same command handler as the game. It does not contact a server or modify a saved world.
+
+Regression coverage is in `test/npc-working-lives.test.ts` and `test/conversation-coherence.test.ts`, alongside the existing conversation, scene, and occupational-consistency suites.

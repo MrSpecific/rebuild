@@ -1,5 +1,6 @@
 import { socialFriction } from "./social-friction";
 import { currentConversationLines } from "./npc-context";
+import { readyNpcFood } from "./npc-provisions";
 import { CEASEFIRE, answerBattle, battleHere, battleWords, callTruce, fighting } from "./battles";
 import { reportToTell, territoryAnswer } from "./territory-talk";
 import { personalConversation, personalOptions } from "./personal-dialog";
@@ -22,7 +23,7 @@ import { backgroundFor } from "./npc-backgrounds";
 import { ruinsNear } from "./ruins";
 import { HOUR, MINUTE } from "./config";
 import { CHARACTERS } from "./characters";
-import { supplyBundle, supplyItems } from "./supplies";
+import { countSupplies, supplyBundle, supplyItems } from "./supplies";
 import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
@@ -86,8 +87,8 @@ export const PARLEY = {
 };
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
-type Intent = "who" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
+type Intent = "who" | "home" | "family" | "occupation" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
 
 export interface Choice {
   text: string;
@@ -97,6 +98,7 @@ export interface Choice {
 }
 
 const COMMAND = /^cmd:/;
+const bareWords = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
 function record(npc: Entity, p: Entity): NonNullable<Relationship["talk"]> | undefined {
   const rel = relationship(npc, p);
@@ -128,12 +130,18 @@ function speech(...parts: (string | undefined)[]): string {
 // ---------- What they know and need ----------
 
 /** Urgent needs take priority; other requests stay stable for the game day, including after reload. */
-export function needOf(npc: Entity, now: number): { template: string; why: string } {
-  if ((npc.npc?.mind?.hunger ?? 0) >= TALK_RULES.hungryAt) return { template: "canned_food", why: "I haven't eaten properly in a while." };
-  if (npc.stats && npc.stats.hp < npc.stats.maxHp * 0.8) return { template: "bandage", why: "I'm hurt. It's not as bad as it looks, but it's not good." };
+export function needOf(npc: Entity, now: number): { template: string; why: string };
+export function needOf(npc: Entity, now: number, s: AreaState): { template: string; why: string } | undefined;
+export function needOf(npc: Entity, now: number, s?: AreaState): { template: string; why: string } | undefined {
+  const held = s?.held(npc.id);
+  const missing = (template: string) => !held || countSupplies(held, template) < 1;
+  if ((npc.npc?.mind?.hunger ?? 0) >= TALK_RULES.hungryAt && missing("canned_food") && !held?.some(readyNpcFood)) return { template: "canned_food", why: "I could use something ready to eat. I'm hungry." };
+  if (npc.stats && npc.stats.hp < npc.stats.maxHp * 0.8 && missing("bandage")) return { template: "bandage", why: "I'm hurt. A clean dressing would help." };
+  const needs = NPC_NEEDS.filter(need => missing(need.template) && (need.template !== "canned_food" || !held?.some(readyNpcFood)));
+  if (!needs.length) return;
   const day = Math.floor(now / (24 * HOUR));
-  let roll = hash(`${npc.id}:need:${day}`) % NPC_NEEDS.reduce((total, need) => total + need.weight, 0);
-  const need = NPC_NEEDS.find(need => (roll -= need.weight) < 0)!;
+  let roll = hash(`${npc.id}:need:${day}`) % needs.reduce((total, need) => total + need.weight, 0);
+  const need = needs.find(need => (roll -= need.weight) < 0)!;
   return { template: need.template, why: need.why[hash(`${npc.id}:${need.template}:why:${day}`) % need.why.length]! };
 }
 
@@ -144,7 +152,7 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
     const died = /^saw (.+) die$/.exec(m.text);
     const hurt = /^hurt by (.+)$/.exec(m.text);
     if (died) out.push(`I watched ${plainly(died[1]!)} die. It doesn't leave you.`);
-    if (hurt && hurt[1] !== p.name) out.push(`${capitalize(plainly(hurt[1]!))} went for me. I've still got the bruises.`);
+    if (hurt && hurt[1] !== p.name) out.push(`${capitalize(plainly(hurt[1]!))} went for me. I haven't forgotten it.`);
   }
   for (const [id, rel] of Object.entries(npc.npc?.mind?.relationships ?? {})) {
     if (id === p.id) continue;
@@ -162,8 +170,8 @@ function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
   else if (s.burntAt !== undefined && now - s.burntAt < 7 * 24 * HOUR) out.push("There was a fire through here not long ago. You can still smell it.");
   const lost = ruinsNear(s)[0];
   if (lost) out.push(`${capitalize(lost.b.name)}${lost.b.at ? ` over at ${lost.b.at}` : ""} burned right down. ${lost.ruin.by ? `They're saying it was ${lost.ruin.by}.` : "Nobody knows who left a fire going."}`);
-  if (s.worldFlags.camp_pump_oiled) out.push("Someone oiled the pump over at Camp Square. You can hear it running from the road.");
-  if (s.worldFlags.chapel_bell_repaired) out.push("The chapel bell's ringing again. I stood and listened to the whole thing.");
+  if (s.worldFlags.camp_pump_oiled) out.push("Word is the pump over at Camp Square has been oiled.");
+  if (s.worldFlags.chapel_bell_repaired) out.push("I've heard the chapel bell has been repaired.");
   (s.area.spawns ?? []).forEach((sp, i) => {
     const left = s.populations[i];
     if (TEMPLATES[sp.template]?.npc?.role === "prey" && left !== undefined && left < sp.max * 0.4) out.push("Game's getting thin around here. Somebody's hunting it out.");
@@ -333,7 +341,18 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const welcome = known && lately && !hostile ? fresh(s, p, npc, voice.back).replace(/\{name\}/g, p.name) : undefined;
   const asked = rec.sentTo && ((p.attrs?.visited as string[] | undefined) ?? []).includes(rec.sentTo.id) ? `Did you find ${rec.sentTo.name} all right?` : undefined;
   const heard = remark(s, npc, p, now);
-  const line = heard || (asked && lately) ? undefined : (lately ? storyAsk(s, p, npc) : undefined) ?? opening(s, p, npc, own, now);
+  const memory = rec.recollection;
+  const callback = lately && !hostile && !heard && !asked && memory?.response && !memory.recalled
+    && ownPoints(npc, p).some(point => point.intent === memory.key)
+    && !currentConversationLines(s, npc, p, now).length
+    ? memory.response === "listen" ? "I appreciated you listening last time. Some things are easier to talk about once you've started."
+      : memory.response === "help" ? "You offered to help when we last talked. I appreciated that."
+      : "Last time, you didn't want to hear about my past. Let's stick to what you need today."
+    : undefined;
+  if (callback) { memory!.recalled = true; s.touch(npc); }
+  const line = heard || (asked && lately) ? undefined : hostile && npc.npc?.temper !== "aggressive"
+    ? fresh(s, p, npc, ["Say what you came to say. Keep it brief.", "What do you want from me?", "We can talk. That doesn't mean we're on good terms."])
+    : callback ?? (lately ? storyAsk(s, p, npc) : undefined) ?? opening(s, p, npc, own, now);
   const more = !line && !asked && !heard ? fresh(s, p, npc, voice.more) : undefined;
   // Someone new gets a look before the first words.
   const intro = !known ? `${firstLook(npc)}\n` : "";
@@ -411,17 +430,70 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
   const story = npc.attrs?.backstory as Backstory | undefined;
-  const say = (...parts: (string | undefined)[]) => reply(s, p, npc, now, speech(...parts));
+  const say = (...parts: (string | undefined)[]) => {
+    const line = speech(...parts);
+    const state = p.attrs?.dialog as DialogState | undefined;
+    const character = state?.char && CHARACTERS[state.char];
+    if (character && state) {
+      logTalk(p, `${npc.name}: ${line}`);
+      return new Out().to(p.id, `${speaker(npc, p)}: ${line}`).merge(showNode(s, p, character, npc, state.node, true));
+    }
+    return reply(s, p, npc, now, line);
+  };
   const v = (key: keyof Omit<typeof voice, "note">) => fresh(s, p, npc, voice[key]).replace(/\{name\}/g, p.name);
   const aggressive = npc.npc?.temper === "aggressive" && attitude === "hostile";
   const askedAlready = askedOf(npc, p, intent, now);
+  if (intent.startsWith("recollect:")) {
+    const [, response, key] = /^recollect:(listen|help|dismiss):(.+)$/.exec(intent) ?? [];
+    const memory = record(npc, p)?.recollection;
+    if (!memory || memory.response || memory.key !== key || !ownPoints(npc, p).some(point => point.intent === key)) return say("Let's leave that where it is.");
+    if (attitude === "hostile") return say("I've said enough. Leave it.");
+    memory.response = response as "listen" | "help" | "dismiss";
+    s.touch(npc);
+    if (response === "help") return respond(s, p, npc, "need", now);
+    if (response === "dismiss") {
+      const reaction = socialFriction(s, p, npc, now, { key: `recollection:${key}`, text: raw || "That doesn't matter to me.", severity: 2, delta: -4 });
+      return reaction.ended ? reaction.out : reaction.out.merge(say("All right. I won't go into it again."));
+    }
+    interested(npc, p, 2);
+    return say(fresh(s, p, npc, ["Thanks for hearing me out. I don't always find it easy to explain.", "I'm glad you let me finish. It still matters to me.", "Thanks. It helps to have someone listen."]));
+  }
   const point = intent.startsWith("pt:") ? [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === intent) : undefined;
   const line = point && answer(s, p, npc, point);
   if (!intent.startsWith("bring:")) noteAsked(s, npc, p, intent, now);
   if (intent.startsWith("pt:")) {
     if (!line) return say(v("more")); // The moment's gone.
+    if (intent.startsWith("pt:memory:") && attitude === "hostile") return say("I've said enough. Leave it.");
     if (!askedAlready && !point!.now) interested(npc, p, 1);
+    if (intent.startsWith("pt:memory:")) {
+      const rec = record(npc, p)!;
+      if (rec.recollection?.key !== intent) rec.recollection = { key: intent };
+      s.touch(npc);
+      if (!rec.recollection.response) return reply(s, p, npc, now, speech(line), [
+        { text: "Thanks for telling me. I'm listening.", intent: `recollect:listen:${intent}` },
+        { text: "Is there anything I can help you with now?", intent: `recollect:help:${intent}` },
+        { text: "That doesn't matter to me.", intent: `recollect:dismiss:${intent}` },
+      ]);
+    }
     return say(askedAlready && !point!.now ? v("repeat") : undefined, line);
+  }
+
+  if (intent === "home" || intent === "family" || intent === "occupation") {
+    if (attitude === "hostile") return say("I'm not telling you about my life.");
+    const close = attitude === "friendly" || (record(npc, p)?.times ?? 0) >= TALK_RULES.closeTimes;
+    if (intent !== "occupation" && !close) return say(intent === "family" ? "My family's private. I don't know you well enough for that." : "I'd rather not say where I come from until I know you better.");
+    const authored = Object.values(CHARACTERS).find(c => npc.template && c.appliesTo.templates?.includes(npc.template))?.backstory;
+    const facts = authored?.summary === story?.summary ? { ...authored, ...story } : story;
+    tell(s, npc, p, intent);
+    if (intent === "occupation") {
+      tell(s, npc, p, "who");
+      return say(facts?.occupation ?? whoLine(npc, voice, s, p));
+    }
+    if (intent === "family") return say(facts?.family ?? "I'd rather keep my family out of this. Some things I keep to myself.");
+    if (facts?.origin) return say(facts.origin);
+    const home = npc.npc?.mind?.home;
+    const place = home === s.area.id ? s.area : home ? lookupArea(home) : undefined;
+    return say(place ? `I keep my old home to myself. These days, I'm based at ${place.name}.` : "I'd rather not get into where I grew up. We can talk about how I learned my work, if you like.");
   }
 
   if (intent === "passing" || intent === "threat" || intent === "pay") {
@@ -501,7 +573,8 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
       if (attitude === "hostile") return say("From you? No.");
       const open = dealsWith(npc, p).find((d) => d.kind !== "favour");
       if (open) return say(`You already said you'd ${open.kind === "debt" ? open.text.replace(/^pay me/, "pay me") : open.text}. That'll do for now.`);
-      const need = needOf(npc, now);
+      const need = needOf(npc, now, s);
+      if (!need) return say("I'm all right for supplies just now. Thanks for offering.");
       const item = TEMPLATES[need.template]!;
       tell(s, npc, p, "need");
       const available = supplyItems(s.held(p.id), need.template)[0];
@@ -721,10 +794,13 @@ const MEANINGS: [Intent, RegExp][] = [
   ["pay", /\b(let me (pay|buy my way)|i'?ll pay you|take my money)\b/i],
   ["me", /\b(think|make) of me\b|\b(say|says|saying|said|hear|heard|know|told|talk|talking)\b.*\babout me\b|\bheard of me\b|\bmy reputation\b|\bdo you (like|trust|hate) me\b/i],
   ["who", /\bwho (are|r) (you|u)\b|\b(your|ur) name\b|\bcall you\b|\bintroduce yourself\b/i],
-  ["loss", /\bwho hurt you\b|\bwhat happened to you\b|\byour (family|husband|wife|partner|kids|children|people)\b|\b(did|have) you (lose|lost) (anyone|someone|anybody)\b|\bhow did you (survive|make it)\b/i],
+  ["home", /\bwhere (?:are|r|were) you from\b|\bwhere did you (?:grow up|come from)\b|\byour (?:hometown|home town|birthplace)\b/i],
+  ["family", /\byour (?:family|husband|wife|partner|kids|children|parents|siblings|brother|sister)\b|\b(?:have|had) (?:any )?(?:family|children|siblings)\b/i],
+  ["occupation", /\bwhat do you do(?: for (?:work|a living))?[?.! ]*$|\bwhat(?:'s| is) your (?:job|occupation|trade)[?.! ]*$/i],
+  ["loss", /\bwho hurt you\b|\bwhat happened to you\b|\byour people\b|\b(did|have) you (lose|lost) (anyone|someone|anybody)\b|\bhow did you (survive|make it)\b/i],
   ["fear", /\b(afraid|scared|scares you|frightens you|your fears?|you fear)\b/i],
   ["doing", /\bwhat (are|r) you (doing|up to)\b/i],
-  ["story", /\b(about|describe) yourself\b|\bwhat (did|do) you do\b|\byour (story|past|history|life|background)\b|\bwhere (are|r|were) you from\b|\bwho were you\b|\bwhat were you\b/i],
+  ["story", /\b(about|describe) yourself\b|\bwhat did you do\b|\byour (story|past|history|life|background)\b|\bwho were you\b|\bwhat were you\b/i],
   ["need", /\bwhat are you looking for\b|\b(do )?you need\b|\bneed (any |some )?(help|a hand|anything)\b|\b(can|could|may) i help\b|\banything i can (do|help)\b|\b(any|have|got|looking for|need|want) (some )?(work|a job|jobs)\b/i],
   ["want", /\bwhat (do|are) you (want|after|looking for|hoping)\b|\byour (plans?|dreams?|goals?)\b|\blooking for (something|someone|anything|anyone)\b/i],
   ["cmd:list", /\bwhat (are|do) you (sell|selling)\b|\b(have|got) (anything |something )?(for sale|to sell|to trade)\b|\bshow me (your|the) (goods|wares|stock)\b|\bcan i (buy|trade)\b/i],
@@ -740,6 +816,8 @@ const MEANINGS: [Intent, RegExp][] = [
 
 /** What someone meant, when it's something anyone would understand. */
 export function meaningOf(text: string): string | undefined {
+  if (/^(?:home|hometown|birthplace)[.? ]*$/i.test(text.trim())) return "home";
+  if (/^(?:family|parents|siblings|children)[.? ]*$/i.test(text.trim())) return "family";
   if (/^(?:please[ ,]+)?(?:back off|walk away|leave me alone|get out of my way)[.!? ]*$/i.test(text.trim())) return "passing";
   if (/\b(?:seen|heard|any|about|where|news|reports?)\b.*\b(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?)\b/i.test(text)) return "ask:field reports";
   if (/\bwhat (?:do you like|do you enjoy)\b/i.test(text)) return "personal:likes";
@@ -801,12 +879,13 @@ function closest(text: string, options: (string | undefined)[]): number | undefi
 }
 
 /** The authored reply they typed, by its number. */
-function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string): number | undefined {
-  const n = closest(text, [...(state.options ?? []).map((index) => {
+function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, exact = false): number | undefined {
+  const options = [...(state.options ?? []).map((index) => {
     const o = c.nodes[state.node]?.options[index];
     return o && check(s, p, c, npc, o.when) ? o.text : undefined;
-  }), ...(state.extras ?? []).map((x) => x.text)]);
-  return n === undefined ? undefined : n + 1;
+  }), ...(state.extras ?? []).map((x) => x.text)];
+  const n = exact ? options.findIndex(option => option && bareWords(option) === bareWords(text)) : closest(text, options);
+  return n === undefined || n < 0 ? undefined : n + 1;
 }
 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
@@ -818,6 +897,9 @@ function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | und
   const personal = npc && personalOptions(s, p, npc, now).find(x => x.text.toLowerCase() === text.trim().toLowerCase());
   if (npc && personal) return personalConversation(s, p, npc, personal.intent, now);
   if (meaning === "bye") return choose(s, p, CHARACTERS, 0, now);
+  const exact = matchingOption(s, p, c, npc, state, text, true);
+  if (exact) return dealt(s, p, state, exact) ?? choose(s, p, CHARACTERS, exact, now);
+  if (npc && (meaning === "home" || meaning === "family" || meaning === "occupation")) return respond(s, p, npc, meaning, now, text);
   const n = matchingOption(s, p, c, npc, state, text);
   if (n) return dealt(s, p, state, n) ?? choose(s, p, CHARACTERS, n, now);
   if (npc && meaning === "threat") {
@@ -866,8 +948,8 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
   if (handed) return handed;
   if (partner) {
     // Word for word what's on offer, however it's punctuated.
-    const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
-    const exact = [...(partner.state.choices ?? []), ...(partner.state.extras ?? [])].find((c) => !COMMAND.test(c.intent) && bare(c.text) === bare(said));
+    const available = partner.npc && !partner.char ? [...ownPoints(partner.npc, p), ...momentPoints(s, p, partner.npc, now)] : [];
+    const exact = [...(partner.state.choices ?? []), ...(partner.state.extras ?? []), ...available].find((c) => !COMMAND.test(c.intent) && bareWords(c.text) === bareWords(said));
     if (exact && partner.npc && partner.char && exact.intent.startsWith("personal:")) return personalConversation(s, p, partner.npc, exact.intent, now);
     if (exact && partner.npc && !partner.char) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
     if (partner.npc?.npc?.mind?.leaving && RUDE.test(said)) return act(s, p, partner.npc, "leave:rude", now, undefined, said);
@@ -880,7 +962,7 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     if (promised) return promised.merge(reply(s, p, partner.npc!, now, undefined));
     // Close to one of the replies on offer: that one, unless it plainly means something else.
     const offered = closest(said, (partner.state.choices ?? []).map((c) => c.text));
-    if (offered !== undefined && (!meaning || /^(?:pt:|cmd:trade)/.test(partner.state.choices![offered]!.intent))) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);
+    if (offered !== undefined && !meaning) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);
     return act(s, p, partner.npc!, (meaning ?? `ask:${said}`) as Intent, now, undefined, said);
   }
   // Not talking to anyone yet: a clear question is put to the person named, or the only one here.
@@ -914,8 +996,8 @@ export function aloud(out: Out, p: Entity): Out {
 /** 'ask <someone> about <topic>' for anyone without an authored tree. */
 export function askPerson(s: AreaState, p: Entity, npc: Entity, topic: string, now: number): Out | Run {
   const t = topic.toLowerCase();
-  const meaning = /^(who|name)\b/.test(t) ? "who" : /\b(history|past|yourself|themsel(f|ves)|himself|herself|story|life|before)\b/.test(t) ? "story"
+  const meaning = meaningOf(topic) ?? (/^(who|name)\b/.test(t) ? "who" : /\b(history|past|yourself|themsel(f|ves)|himself|herself|story|life|before)\b/.test(t) ? "story"
     : /^(needs?|help|work|jobs?)$/.test(t) ? "need" : /^(plans?|wants?|dreams?)$/.test(t) ? "want" : /^(fears?)$/.test(t) ? "fear"
-    : /\b(family|loss|lost)\b/.test(t) ? "loss" : meaningOf(topic) ?? `ask:${topic}`;
+    : /\b(loss|lost)\b/.test(t) ? "loss" : `ask:${topic}`);
   return act(s, p, npc, meaning as Intent, now, undefined, topic);
 }
