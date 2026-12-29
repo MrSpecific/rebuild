@@ -23,7 +23,8 @@ export function streetBetween(a, b) {
 /** The marks shown for a filter and a search, nearest (in moves, then metres) first. */
 export function intelText(intel) {
   if (!intel) return "";
-  return `${intel.label} · ${intel.disposition} · ${intel.state}${intel.stale ? " · needs checking" : ""}. ${intel.report}. ${intel.source}; ${intel.ageHours} game hours old.`;
+  const age = intel.ageHours < 1 ? "less than an hour old" : `${intel.ageHours} hour${intel.ageHours === 1 ? "" : "s"} old`;
+  return `${intel.label} · ${intel.disposition} · ${intel.state}${intel.stale ? " · needs checking" : ""}. ${intel.report}. ${intel.source}; ${age}.`;
 }
 const INTEL_COLOURS = { hostile: "#d45c51", friendly: "#398777", neutral: "#ba8a34", clear: "#7c8996" };
 

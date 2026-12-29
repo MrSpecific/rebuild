@@ -249,7 +249,7 @@ export const FIRST_PERSON: Record<string, string> = {
   "strangers who smile too much": "People who act like we're old friends before they know anything about me. It makes me wonder what they want.",
 };
 
-/** A line of generated history in the first person; anything unlisted is turned around as best we can. */
+/** Convert old subjectless biography fragments; complete authored sentences keep their speakers. */
 export function firstPerson(text: string): string {
   const key = text.trim().replace(/\.$/, "");
   const known = FIRST_PERSON[key] ?? FIRST_PERSON[key.charAt(0).toLowerCase() + key.slice(1)]
@@ -257,6 +257,12 @@ export function firstPerson(text: string): string {
   if (known) return known;
   // Authored speech may mention other people. Do not turn their pronouns into the speaker's.
   if (/^(?:I|we|my|our)\b/i.test(key)) return /[.!?]$/.test(key) ? key : `${key}.`;
-  const turned = key.replace(/\btheir\b/g, "my").replace(/\bthemselves\b/g, "myself").replace(/\bthem\b/g, "me").replace(/^Has\b/, "Have");
-  return `${/^[A-Z]?[a-z]*(ed|ent|ept|ost|as|ook|ade|an)\b/.test(turned) ? `I ${turned.charAt(0).toLowerCase()}${turned.slice(1)}` : turned.charAt(0).toUpperCase() + turned.slice(1)}.`;
+  if (/^(?:Lost|Left|Kept|Worked|Lived|Grew|Had|Has|Was|Survived)\b/i.test(key)) {
+    // Only the first fragment belongs to the implicit speaker. Later sentences can describe others.
+    const end = key.search(/[.!?]/), first = end < 0 ? key : key.slice(0, end), rest = end < 0 ? "" : key.slice(end);
+    const turned = first.replace(/\btheir\b/g, "my").replace(/\bthemselves\b/g, "myself").replace(/\bthem\b/g, "me").replace(/^Has\b/i, "have");
+    const spoken = `I ${turned.charAt(0).toLowerCase()}${turned.slice(1)}${rest}`;
+    return /[.!?]$/.test(spoken) ? spoken : `${spoken}.`;
+  }
+  return /[.!?]$/.test(key) ? key : `${key}.`;
 }

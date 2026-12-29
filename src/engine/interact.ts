@@ -225,7 +225,7 @@ export function sceneAttemptBlocked(s: AreaState, me: Entity, sc: Scenery, a: Sc
   if (sc.instance?.startsWith("local:") && (s.localOpportunities.active?.id !== sc.instance || s.localOpportunities.active.expires <= now)) return "That opportunity is no longer here.";
   if (a.light && !lightHere(s, now)) return "It's too dark for that work. Bring a working light or wait for daylight.";
   const retry = (me.attrs?.sceneRetries as Record<string, number> | undefined)?.[`${s.area.id}:${sc.instance ?? sceneKey(sc)}`];
-  if (a.check && retry !== undefined && retry > now) return `You need to recover and reassess before trying that again (${Math.ceil((retry - now) / 60_000)} game minutes).`;
+  if (a.check && retry !== undefined && retry > now) return `You need to recover and reassess before trying that again (${Math.ceil((retry - now) / 60_000)} minutes).`;
   if (a.energy && (me.needs?.energy ?? 100) < a.energy) return `You need ${a.energy} energy for that. Rest first.`;
   const missing = a.materials?.filter(m => s.countOf(me.id, m.template) < m.qty);
   if (missing?.length) return `You need to carry ${missing.map(m => `${m.qty} × ${TEMPLATES[m.template]?.name ?? m.template}`).join(", ")}. Components are used only when the work succeeds.`;
@@ -351,7 +351,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
         retries[`${s.area.id}:${sc.instance ?? sceneKey(sc)}`] = now + check.retryMinutes * 60_000;
         attrs.sceneRetries = retries;
         s.touch(me);
-        out.to(me.id, `Reassess for ${check.retryMinutes} game minutes before another risky attempt here.`);
+        out.to(me.id, `Reassess for ${check.retryMinutes} minutes before another risky attempt here.`);
       }
       if (tool && !a.needs?.consume) wear(s, me, tool, out);
       out.room(`${me.name} struggles with ${the}.`, me.id);

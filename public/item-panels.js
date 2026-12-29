@@ -328,7 +328,7 @@ export function mountShop(root, send) {
     ask.disabled = gate.blocked() || pending || invalid || view?.negotiationReady === false;
     approach.disabled = percent.disabled = ask.disabled;
     terms.textContent = view?.discount ? `${view.discount}% off these purchases. Changing items ends the offer.`
-      : view?.negotiationReady === false ? "They've considered your offer. You can try again in a game hour."
+      : view?.negotiationReady === false ? "They've considered your offer. You can try again in an hour."
       : "Larger discounts are harder to win. Intimidation can hurt your relationship.";
     foot.hidden = !any; bar.hidden = tab === "cart"; finish.hidden = tab !== "cart";
     paying.box.hidden = pending || tab !== "cart" || !view?.buyCount; getting.box.hidden = pending || tab !== "cart" || !view?.sellCount;

@@ -29,6 +29,11 @@ export function t(kind: Tag, text: string | number): string {
   return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
 }
 
+/** A readable action whose exact command stays in metadata, never in the visible label. */
+export function commandLink(command: string, label: string): string {
+  return `${OPEN}cmd#${encodeURIComponent(command)}|${clean(label)}${CLOSE}`;
+}
+
 /** Somebody to talk to, by entity id ("" for a group). With no id it's an ordinary tag. */
 export function person(kind: Tag, text: string, id: string | undefined): string {
   return id === undefined ? t(kind, text) : `${OPEN}${kind}#${id}|${clean(text)}${CLOSE}`;

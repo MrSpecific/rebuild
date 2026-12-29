@@ -1,7 +1,7 @@
 /** Persistent, paced reminders and bounded strain from leaving basic needs unanswered. */
 import { MINUTE } from "./config";
 import { can } from "./capabilities";
-import { around, t } from "./markup";
+import { around, commandLink, t } from "./markup";
 import { isAlive, isAwake, type AreaState, type Out } from "./state";
 import type { Entity, NeedPressure, Needs } from "./types";
 
@@ -58,11 +58,11 @@ function recoveryHint(s: AreaState, e: Entity, needs: Need[]): string {
     && !(i.attrs?.effects as { status: string }[] | undefined)?.some(effect => ["sick", "poisoned"].includes(effect.status));
   if (needs.includes("thirst")) {
     const drink = held.find(i => can(i, "drink") && (i.food?.water ?? 0) > 0 && ready(i));
-    if (drink) actions.push(t("cmd", `drink #${drink.id}`));
+    if (drink) actions.push(commandLink(`drink #${drink.id}`, `drink ${drink.name}`));
   }
   if (needs.includes("hunger")) {
     const food = held.find(i => i.food && i.food.nutrition > 0 && !can(i, "drink") && ready(i));
-    if (food) actions.push(t("cmd", `eat #${food.id}`));
+    if (food) actions.push(commandLink(`eat #${food.id}`, `eat ${food.name}`));
   }
   if (needs.includes("energy")) actions.push(t("cmd", "rest"));
   return actions.length ? `You can ${actions.join(" or ")}.` : "Check your pack, search for supplies, trade, or keep walking to somewhere you can get help.";

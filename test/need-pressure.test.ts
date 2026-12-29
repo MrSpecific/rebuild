@@ -4,6 +4,7 @@ import { advance, endOfTrip, handle, initArea, login, logout, newPlayer } from "
 import { pickerTargets, travelBlock, journeyProblem } from "../src/engine/commands";
 import { needStrain, needMoveMultiplier, updateNeedPressure } from "../src/engine/need-pressure";
 import { plain } from "../src/engine/markup";
+import { portionCount } from "../src/engine/portions";
 import { AreaState, Out } from "../src/engine/state";
 import { attackRecoveryMs } from "../src/engine/switching";
 import { statusView } from "../src/engine/statuses";
@@ -30,12 +31,35 @@ function setup() {
 }
 
 describe("sustained hunger and thirst", () => {
+  it.each([ ["canned_food", "eat", "hunger"], ["water_bottle", "drink", "thirst"] ] as const)("names %s in reminders while targeting the exact copy", (template, verb, need) => {
+    const h = setup();
+    for (const i of h.s.held(h.p.id)) h.s.remove(i.id);
+    const first = h.s.give(h.p, template, NOW), second = h.s.give(h.p, template, NOW);
+    h.p.needs![need] = 80;
+    const notice = h.check().messages.map(m => m.text).join("\n");
+    expect(plain(notice)).toContain(`You can ${verb} ${first.name}.`);
+    expect(plain(notice)).not.toMatch(/#[a-z0-9]+/);
+    const link = /⟦cmd#([^|]+)\|([^⟦⟧]+)⟧/.exec(notice)!;
+    const command = decodeURIComponent(link[1]!);
+    expect(command).toBe(`${verb} #${first.id}`);
+    const before = portionCount(first), untouched = portionCount(second);
+    h.run(command);
+    expect(h.s.get(first.id) ? portionCount(first) : 0).toBe(before - 1);
+    expect(portionCount(second)).toBe(untouched);
+    // Old links must never silently consume another identically named item.
+    h.s.remove(first.id);
+    h.run(command);
+    expect(portionCount(second)).toBe(untouched);
+  });
+
   it("paces and escalates reminders, includes real supplies, and never emits a catch-up backlog", () => {
     const h = setup(); h.p.needs!.hunger = h.p.needs!.thirst = 80;
     const water = h.s.held(h.p.id).find(i => i.template === "water_bottle")!;
     const first = h.check();
     expect(first.messages).toHaveLength(1); expect(text(first)).toContain("stomach growls");
-    expect(first.messages[0]!.text).toContain(`⟦cmd|drink #${water.id}⟧`);
+    expect(text(first)).toContain(`drink ${water.name}`);
+    expect(text(first)).not.toContain("#");
+    expect(first.messages[0]!.text).toContain(`⟦cmd#${encodeURIComponent(`drink #${water.id}`)}|drink ${water.name}⟧`);
     expect(needStrain(h.s, h.p)).toBe(0);
     expect(h.check(1).messages).toHaveLength(0);
     expect(text(h.check(20))).toContain("hollow feeling");

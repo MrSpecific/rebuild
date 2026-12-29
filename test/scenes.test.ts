@@ -79,7 +79,7 @@ describe("rewording what isn't so", () => {
     const dry = asItReads(place(NOON, "clear").s, NOON);
     expect(dry).not.toContain("Rain drips");
     expect(dry).toContain("hang faded and dry");
-    expect(asItReads(place(NOON, "clear", {}, { snowCm: 10 }).s, NOON)).toContain("sags under its load of snow");
+    expect(asItReads(place(NOON, "clear", {}, { snowCm: 10 }).s, NOON)).toContain("Snow rests along the edges");
     expect(asItReads(place(MIDNIGHT, "clear").s, MIDNIGHT)).toContain("A crow is asleep");
   });
 

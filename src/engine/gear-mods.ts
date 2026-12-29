@@ -17,7 +17,7 @@ import { RECIPES, TEMPLATES } from "./content";
 import { cleanName, type StatKey } from "./freecraft";
 import { maxDurability, shortName, wear } from "./interact";
 import { wareKind } from "./listing";
-import { t as mk } from "./markup";
+import { commandLink, t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
 import { practice, skillBonus, skillPower } from "./progression";
 import { QUALITY, addToDice, averageRoll, canGrade, qualityRank, raiseQuality } from "./quality";
@@ -814,7 +814,7 @@ function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
   if (page > 0) shown.push({ label: "Previous upgrades", cmd: `modify #${item.id} page ${page}` });
   if (page + 1 < pages) shown.push({ label: "More upgrades", cmd: `modify #${item.id} page ${page + 2}` });
   s.touch(me);
-  return new Out().to(me.id, showMenu(me, { title: [`${capitalize(shortName(item))}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}:`, ...lines].join("\n"), options: shown, hint: `${more}${more ? " " : ""}For parts and tradeoffs: 'modify #${item.id} catalog'.` }));
+  return new Out().to(me.id, showMenu(me, { title: [`${capitalize(shortName(item))}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}:`, ...lines].join("\n"), options: shown, hint: `${more}${more ? " " : ""}For parts and tradeoffs, choose 'All compatible upgrades and requirements'.` }));
 }
 
 // ---------- In their own words ----------
@@ -873,7 +873,7 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   const unless = (go: () => Out): Out => { const no = busy(); return no ? new Out().to(me.id, no) : go(); };
   const attempt = (item: Entity, verb: string, partWords: string, given?: Entity): Out | undefined => {
     const exact = partWords.startsWith("=") ? MODS.find(m => m.id === partWords.slice(1)) : MODS.find(m => m.words.includes(partWords));
-    if (exact && !exact.fits(item)) return unless(() => new Out().to(me.id, `That upgrade doesn't fit ${the(item)}. Use 'modify #${item.id} catalog' to see compatible options.`));
+    if (exact && !exact.fits(item)) return unless(() => new Out().to(me.id, `That upgrade doesn't fit ${the(item)}. ${commandLink(`modify #${item.id} catalog`, `See compatible upgrades for ${the(item)}`)}.`));
     if (partWords.startsWith("=") && exact) return unless(() => doMod(s, me, item, exact, undefined, now));
     const said = partWords.split(/[^a-z-]+/).filter(Boolean);
     // "nails and tape": the first thing named is the part.
@@ -917,7 +917,7 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
         const material = thing(s, me, requested, e => e.id !== target.id);
         const color = palette.find(c => requested === c || requested === `${c} ${verb}` || requested === `${c} fabric dye` || requested === `${c} spray paint`
           || material?.template === (dye ? dyeMaterial(c) : paintMaterial(c)));
-        if (!color) return new Out().to(me.id, `${dye ? "Dye" : "Paint"} colors: ${palette.join(", ")}. Use '${verb} #${target.id} ${palette[0]}'.`);
+        if (!color) return new Out().to(me.id, `${dye ? "Dye" : "Paint"} colors: ${palette.join(", ")}. Try ${commandLink(`${verb} #${target.id} ${palette[0]}`, `${verb} ${target.name} ${palette[0]}`)}.`);
         return doMod(s, me, target, MODS.find(m => m.id === `${verb}_${color}`)!, material, now);
       });
     }

@@ -70,7 +70,7 @@ describe("expanded camp cooking", () => {
     expect(meat).toContain("cook shepherds skillet");
     expect(meat).not.toContain("cook blackberry milk pudding");
     expect(meat).toContain("Per serving: 52 food, +24 water, +20 energy");
-    expect(meat).toContain("hearty meal (120 game minutes)");
+    expect(meat).toContain("hearty meal (120 minutes)");
     expect(run("recipes cooking raw meat")).toBe(meat);
     const trail = run("cook recipes trail fuel");
     expect(trail).toContain("cook cranberry trail cakes");
@@ -86,7 +86,14 @@ describe("expanded camp cooking", () => {
     expect(run("cook jerky")).toContain("empty drying rack");
     expect(s.countOf(me.id, "raw_meat")).toBe(2);
     const rack = s.spawn("drying_rack", { area: s.area.id }, NOW);
-    expect(run("cook dried game jerky")).toContain("Ready in 12 game hours");
+    expect(run("cook dried game jerky")).toContain("Ready in 12 hours");
+    for (const line of ["look", "preserve status", `inspect #${rack.id}`]) {
+      const description = run(line);
+      expect(description).toContain("12 hours remaining");
+      expect(description).toContain(`Collect dried jerky from ${rack.name}`);
+      expect(description).not.toContain(rack.id);
+      expect(description).not.toContain("cmd#");
+    }
     expect(s.countOf(me.id, "raw_meat")).toBe(0);
     expect(salt.portions!.remaining).toBe(3);
     expect(rack.preservation!.readyAt).toBe(NOW + 12 * HOUR);

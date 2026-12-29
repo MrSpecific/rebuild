@@ -160,7 +160,7 @@ export function qualityDetails(e: Entity): string[] {
   }
   if (e.weapon) lines.push(`Average base damage: ${r.damage} (before combat modifiers).`);
   const firearm = e.weapon && firearmBalance(e.weapon);
-  if (firearm) lines.push(`Gunshot: bypasses ${firearm.armorPen} ordinary armor soak; ballistic protection still applies. ${Math.round(firearm.bleedChance * 100)}% bleeding chance before armor, losing ${firearm.bleedPerMinute} HP per game minute until treated or clotted.`);
+  if (firearm) lines.push(`Gunshot: bypasses ${firearm.armorPen} ordinary armor soak; ballistic protection still applies. ${Math.round(firearm.bleedChance * 100)}% bleeding chance before armor, losing ${firearm.bleedPerMinute} HP per minute until treated or clotted.`);
   if (e.attrs?.heals) lines.push(`Healing: ${e.attrs.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
   if (r.energy) lines.push(`Energy: restores ${r.energy} per serving.`);

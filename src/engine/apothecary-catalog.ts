@@ -21,13 +21,13 @@ const remedy = (name: string, desc: string, effect: string, sideEffect?: string,
   medicine: { effect, ...(sideEffect ? { sideEffect } : {}), ...(cures ? { cures } : {}) },
 });
 export const CRAFTED_MEDICINES: Record<string, Template> = {
-  mending_salve: remedy("mending salve", "Mending: recover 2 HP per game hour for two hours; does not stop bleeding.", "mending"),
-  cooling_salve: remedy("cooling salve", "Clears the burned status and soothes you for one game hour.", "soothed", undefined, ["burned"]),
-  clearing_draught: remedy("clearing draught", "Clears the poisoned status and grants settled stomach for 90 game minutes.", "settled_stomach", undefined, ["poisoned"]),
-  recovery_tonic: remedy("recovery tonic", "Clears the sick status and grants mending for two game hours.", "mending", undefined, ["sick"]),
-  focus_draught: remedy("focus draught", "For one game hour: +2 search and +1 wits, with tunnel vision (-1 defense).", "focused", "tunnel_vision"),
-  trail_tonic: remedy("trail tonic", "For two game hours: +2 endurance and +4 energy per hour, with dry mouth (+6 thirst per hour).", "enduring", "dry_mouth"),
-  guard_balm: remedy("guard balm", "For one game hour: +2 defense, with stiffness (-1 agility).", "guarded", "stiff"),
+  mending_salve: remedy("mending salve", "Mending: recover 2 HP per hour for two hours; does not stop bleeding.", "mending"),
+  cooling_salve: remedy("cooling salve", "Clears the burned status and soothes you for one hour.", "soothed", undefined, ["burned"]),
+  clearing_draught: remedy("clearing draught", "Clears the poisoned status and grants settled stomach for 90 minutes.", "settled_stomach", undefined, ["poisoned"]),
+  recovery_tonic: remedy("recovery tonic", "Clears the sick status and grants mending for two hours.", "mending", undefined, ["sick"]),
+  focus_draught: remedy("focus draught", "For one hour: +2 search and +1 wits, with tunnel vision (-1 defense).", "focused", "tunnel_vision"),
+  trail_tonic: remedy("trail tonic", "For two hours: +2 endurance and +4 energy per hour, with dry mouth (+6 thirst per hour).", "enduring", "dry_mouth"),
+  guard_balm: remedy("guard balm", "For one hour: +2 defense, with stiffness (-1 agility).", "guarded", "stiff"),
   calming_draught: remedy("calming draught", "Clears caffeine jitters and soothes you for one hour, but causes 90 minutes of drowsiness (-1 attack and search).", "soothed", "drowsy", ["jitters"]),
 };
 const bottle = (name: string, desc: string, servings: number, alcohol = 0): Template => ({
@@ -40,7 +40,7 @@ export const CAMP_BREWS: Record<string, Template> = {
   camp_ale: bottle("camp ale", "A cloudy amber camp brew. Each serving adds one intoxication stack.", 4, 1),
   orchard_cider: bottle("orchard cider", "A tart cider made from the camp's dried fruit stores. Each serving adds one intoxication stack.", 4, 1),
   honey_mead: bottle("honey mead", "A mellow honey brew. Each serving adds one intoxication stack.", 4, 1),
-  camp_root_beer: bottle("camp root beer", "A nonalcoholic camp brew with a dark, earthy sweetness. Soothes for one game hour.", 4),
+  camp_root_beer: bottle("camp root beer", "A nonalcoholic camp brew with a dark, earthy sweetness. Soothes for one hour.", 4),
   camp_spirit: bottle("camp spirit", "A clear camp spirit. Each serving adds two intoxication stacks.", 2, 2),
   orchard_spirit: bottle("orchard spirit", "A fruit-scented camp spirit. Each serving adds two intoxication stacks.", 2, 2),
   herbal_essence: {

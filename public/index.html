@@ -967,7 +967,6 @@
     </section>
     <div id="quick" class="quick" role="toolbar" aria-label="Quick actions">
       <div id="quickCommands"></div>
-      <button type="button" id="combatToggle" class="linebtn hidden" aria-expanded="false" aria-controls="combatDrawer" title="Show targeting and attack controls" aria-label="Show targeting and attack controls"><svg class="i"><use href="#i-sword"/></svg>Target</button>
       <button type="button" id="actionsToggle" class="linebtn hidden" aria-expanded="false" aria-controls="repeatDrawer" title="Show repeat actions"><svg class="i"><use href="#i-repeat"/></svg>Repeat<i class="badge" aria-hidden="true"></i></button>
     </div>
     <section id="trade" hidden role="dialog" aria-label="Trade"></section>
@@ -975,6 +974,7 @@
       <span>&gt;</span>
       <input id="line" aria-label="Command" placeholder="type 'help'" spellcheck="false" autocapitalize="off">
       <span id="coolText" aria-live="off"></span>
+      <button type="button" id="combatToggle" class="linebtn hidden" aria-expanded="false" aria-controls="combatDrawer" title="Show targeting and attack controls" aria-label="Show targeting and attack controls"><svg class="i" aria-hidden="true"><use href="#i-sword"/></svg></button>
       <button type="button" id="radioToggle" class="linebtn" hidden aria-expanded="false" aria-controls="radioControls"><svg class="i"><use href="#i-radio"/></svg><i class="badge" aria-hidden="true"></i></button>
       <div id="cool" aria-hidden="true"></div>
       <div id="picker" role="listbox" aria-label="Choose a target"></div>
@@ -1229,7 +1229,8 @@
         span.type = "button";
         span.addEventListener("click", () => { if (!span.disabled) send(body.toLowerCase()); });
       } else if (m[1] === "cmd") {
-        span.addEventListener("click", () => send(body));
+        // Labeled commands keep exact targets separate from their visible text and echo.
+        span.addEventListener("click", () => send(id === undefined ? body : decodeURIComponent(id), body));
       } else if (id !== undefined) {
         // A span, not a button: a long name has to wrap with its line.
         span.classList.add("t-who");

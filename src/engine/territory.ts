@@ -106,7 +106,7 @@ export function positionText(p: Position): string {
 }
 export function reportLine(report: IntelReport, speaker: Entity, now: number): string {
   const hours = Math.max(0, Math.floor((now - report.at) / HOUR));
-  const when = hours ? `${hours} game hour${hours === 1 ? "" : "s"} ago` : "less than a game hour ago";
+  const when = hours ? `${hours} hour${hours === 1 ? "" : "s"} ago` : "less than an hour ago";
   const source = report.observerId === speaker.id ? "I saw this" : `${report.observer} saw this; the report reached me through ${report.via}`;
   return `At ${report.name}, ${positionText(report)}. ${source} ${when}.${hours >= TERRITORY.staleHours ? " It needs checking again." : ""}`;
 }

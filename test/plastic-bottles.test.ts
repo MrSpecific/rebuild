@@ -121,11 +121,13 @@ describe("reusable plastic bottles", () => {
   it.each([[0.74, 1], [0.75, 0], [0.99, 0]])("recovers a usable water bottle at roll %s", (roll, count) => {
     const { s, p, give, run } = setup();
     const water = give("water_bottle"); s.rng.next = () => roll;
-    run(`drink #${water.id}`);
+    const drank = run(`drink #${water.id}`);
     expect(s.get(water.id)).toBeUndefined();
     expect(s.countOf(p.id, "empty_plastic_bottle")).toBe(count);
     if (count) {
       const empty = s.held(p.id)[0]!;
+      expect(drank).toContain(`drop ${empty.name}`);
+      expect(drank).not.toContain(empty.id);
       expect(empty.item!.weight).toBe(0.02);
       expect(run(`drop #${empty.id}`)).toContain("drop");
       expect(empty.loc.area).toBe(s.area.id);

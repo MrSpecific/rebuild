@@ -26,17 +26,17 @@ export const MOMENTS: Moment[] = [
     "Much better hearing it from in here.", "I'm glad I don't have to go straight back out.", "It's coming down steadily. I might wait a while.", "I'd almost stopped noticing it until you said that.", "It's easier to talk when we're not trying to keep dry.", "I hope it eases before the next stretch."] },
   { id: "storm", when: "storm", ask: ["Will this get worse?", "Some storm."], says: [
     "Hard to tell. I wouldn't count on it passing quickly.", "I'm leaving anything that can wait until it's over.", "That last burst was close. I'd rather stay sheltered.", "I keep hoping for a break in it."] },
-  { id: "snow", when: "snow|lying", ask: ["How are you managing with the snow?", "Coping with the cold?"], says: [
+  { id: "snow", when: "snow|lying out", ask: ["How are you managing with the snow?", "Coping with the cold?"], says: [
     "I'm managing, but I'd be glad of some warmth.", "I've been taking more breaks than usual.", "It makes every trip take longer.", "It's harder to tell what's underfoot once the snow covers it.", "All right so far. I'm trying to keep my things dry."] },
   { id: "cold", when: "cold !snow !lying", ask: ["Feeling the cold?", "Cold today, isn't it?"], says: [
     "Yes. My hands haven't warmed up properly.", "It's the damp that gets into everything.", "I've been thinking about a warm drink.", "I'd be happy to sit somewhere warmer for a bit."] },
   { id: "heat", when: "heatwave", ask: ["How do you stand this heat?", "Hot, isn't it?"], says: [
     "I'm doing things more slowly today.", "I've been stopping for water whenever I can.", "A cold drink would be very welcome.", "I'm leaving the heavier work until it's cooler."] },
-  { id: "fog", when: "fog", ask: ["What's out there in the fog?", "I can't see ten feet."], says: [
+  { id: "fog", when: "fog out", ask: ["What's out there in the fog?", "I can't see ten feet."], says: [
     "I can't make much out either.", "I'd rather wait for a clearer view before moving on.", "It makes familiar places look strange.", "It's easy to miss a turning in this.", "Beyond the nearest shapes, I'd be guessing.", "I'm taking my time. I don't want to lose the route."] },
   { id: "wind", when: "windy out", ask: ["Some wind today.", "Hard to hear over this wind."], says: [
     "I've been checking that nothing's coming loose.", "It hasn't given us much of a break.", "That's what bothers me. I can't hear anyone approaching.", "I'm getting tired of bracing against it.", "Sorry, I missed the end of that.", "I'm keeping a hand on anything loose."] },
-  { id: "fine", when: "bright day mild !heatwave", ask: ["Nice day, for once.", "At least the sun's out."], says: [
+  { id: "fine", when: "bright day mild !heatwave out", ask: ["Nice day, for once.", "At least the sun's out."], says: [
     "Yes. I'm glad to have a little time outside.", "I've been looking forward to weather like this.", "It makes the day's work a bit easier.", "Good weather for getting things dry.", "It's pleasant to stand and talk without getting cold.", "I'm enjoying it while it's here."] },
   { id: "dry", when: "parched", ask: ["When did it last rain?", "Everything's so dry."], says: [
     "It's been a while. I haven't kept track of the days.", "Long enough that a bit of rain would be welcome.", "I keep looking for clouds, but that hasn't helped much.", "I never thought I'd miss being damp."] },
@@ -44,7 +44,7 @@ export const MOMENTS: Moment[] = [
     "It can feel a bit closed in. I step outside when I can.", "Quiet enough. I don't mind that.", "I lose track of the time when I stay in too long."] },
   { id: "water", when: "water out", ask: ["Do you like being near the water?", "What do you make of this spot?"], says: [
     "I like having something to watch while I take a break.", "It's a good place to stop for a little while.", "I usually find myself looking at the water rather than getting on with things.", "I like it. I still keep my belongings well back from the edge."] },
-  { id: "roof", when: "roof", ask: ["Do you like it up here?", "How is it up here?"], says: [
+  { id: "roof", when: "roof out", ask: ["Do you like it up here?", "How is it up here?"], says: [
     "Usually. The wind can make it less pleasant.", "I like having a little distance from everything below.", "I come up when I want a bit of space."] },
 ];
 
@@ -56,12 +56,12 @@ export const OPENERS: { when: string; says: string[] }[] = [
   { when: "day", says: ["Hello. Something on your mind?", "Good to see someone. How are you getting on?", "I've got a moment if you want to talk.", "Hello. Did you want to ask me something?"] },
   { when: "drizzle|rain|storm out", says: ["Hello. I'll be glad when this eases.", "Not much chance of staying dry out here. What did you need?", "Have you been out in this long?"] },
   { when: "drizzle|rain|storm in", says: ["Hello. Good to be inside today.", "I'm glad to be out of that rain.", "Come to wait out the weather?"] },
-  { when: "snow|lying", says: ["Hello. How are you managing with the snow?", "Cold going today. What did you need?", "I'm ready for some warmer weather. How about you?"] },
+  { when: "snow|lying out", says: ["Hello. How are you managing with the snow?", "Cold going today. What did you need?", "I'm ready for some warmer weather. How about you?"] },
   { when: "cold", says: ["Hello. Keeping warm enough?", "Cold today. Did you want to talk?"] },
   { when: "heatwave", says: ["Hello. I'm taking things slowly in this heat.", "It's a hot one. What can I help with?"] },
-  { when: "fog", says: ["Hello. I could barely make you out.", "I heard someone, but couldn't tell who it was."] },
+  { when: "fog out", says: ["Hello. I could barely make you out.", "I heard someone, but couldn't tell who it was."] },
   { when: "windy out", says: ["You'll have to speak up a little.", "Give me a moment to turn out of this wind. There, go ahead."] },
-  { when: "bright day mild", says: ["Good day to be outside, isn't it?", "I'm glad to have a bit of sun today."] },
+  { when: "bright day mild out", says: ["Good day to be outside, isn't it?", "I'm glad to have a bit of sun today."] },
 ];
 
 /** What they notice about whoever's in front of them. */

@@ -1,6 +1,7 @@
 import { recoveryLeft } from "./switching";
 import { respectPlayerItem } from "./loot";
 import { HOUR } from "./config";
+import { durationWords } from "./duration";
 import { TEMPLATES } from "./content";
 import { fireHere, toolsFor, wear } from "./interact";
 import { placeStructure } from "./building";
@@ -28,7 +29,7 @@ export function advanceLamp(s: AreaState, item: Entity, now: number, out?: Out):
 
 export function lampDetails(item: Entity): string {
   const lamp = item.lamp!;
-  return `Light: ${lamp.on ? "on" : "off"}; ${Math.ceil(lamp.charge)}% ${lamp.flame ? "fuel" : "battery"} (${(lamp.hours * lamp.charge / 100).toFixed(1)} game hours remaining). Refill with ${TEMPLATES[lamp.refill]?.name ?? lamp.refill}.`;
+  return `Light: ${lamp.on ? "on" : "off"}; ${Math.ceil(lamp.charge)}% ${lamp.flame ? "fuel" : "battery"} (${lamp.charge > 0 ? `${durationWords(lamp.hours * lamp.charge / 100 * 60)} remaining` : "empty"}). Refill with ${TEMPLATES[lamp.refill]?.name ?? "compatible fuel or batteries"}.`;
 }
 
 export function switchLamp(s: AreaState, me: Entity, item: Entity, on: boolean, now: number): Out {

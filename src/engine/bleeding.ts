@@ -35,7 +35,7 @@ export function compressWound(s: AreaState, e: Entity, now: number): Out {
   if (e.attrs?.searching) delete e.attrs.searching;
   wound.compression = { since: now, until: now + s.config.combat.compressionMinutes * MINUTE };
   s.touch(e);
-  return out.to(e.id, `You hold pressure on your wound. Keep still for ${s.config.combat.compressionMinutes} game minutes; moving or fighting interrupts it.`);
+  return out.to(e.id, `You hold pressure on your wound. Keep still for ${s.config.combat.compressionMinutes} minutes; moving or fighting interrupts it.`);
 }
 
 /** Fixed game-time checks, persisted on the wound; more commands never grant more rolls. */

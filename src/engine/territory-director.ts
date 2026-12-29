@@ -12,7 +12,7 @@ export function planDeployment(home: string, target: string, mode: OperationMode
   const post = FACTION_POSTS[home] && Object.values(FACTION_POSTS).find(p => p.faction === source?.controller);
   if (!post || source?.state !== "held") return "The post cannot spare a group while it is lost or contested.";
   if (home === target || !get(target)) return "Choose another nearby location.";
-  if (Number(flags[`presence:reserve:${post.faction}`] ?? 0) > now) return "The faction's reserve is already committed. Try again after six game hours.";
+  if (Number(flags[`presence:reserve:${post.faction}`] ?? 0) > now) return "The faction's reserve is already committed. Try again after six hours.";
   const route = roadRoute(home, target, get);
   if (!route?.length) return "There is no ordinary road route within three moves.";
   if (mode === "raid" || mode === "reinforce") {

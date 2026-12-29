@@ -5,6 +5,8 @@ import { consumeIngredients, ingredientCount } from "./portions";
 import { practice } from "./progression";
 import { AreaState, Out } from "./state";
 import type { Entity } from "./types";
+import { commandLink } from "./markup";
+import { durationWords } from "./duration";
 
 export const productionRecipe = (recipes: ProductionRecipe[], q: string) => recipes.find(r => r.id === q.replace(/_/g, " "));
 const accessible = (s: AreaState, me: Entity, template: string) => [...s.held(me.id), ...s.here()]
@@ -15,10 +17,10 @@ export function productionRecipes(s: AreaState, me: Entity, distill = false): st
   return [distill ? "Distillation: keep a camp still carried or loose here, and work beside a fire." : "Fermentation: one empty crock carried or loose here per batch; no fire needed.",
     ...(distill ? DISTILLATIONS : FERMENTATIONS).map(r => {
       const ingredients = needsOf(r).map(n => `${n.qty} ${TEMPLATES[n.id]!.keywords[0]} (have ${ingredientCount(s, me, n.id)})`).join(" + ");
-      return `  ${distill ? "distill" : "brew"} ${r.id}: ${ingredients} → ${TEMPLATES[r.makes]!.portions!.total} servings${r.hours ? ` after ${r.hours} game hours` : ""}.`;
+      return `  ${distill ? "distill" : "brew"} ${r.id}: ${ingredients} → ${TEMPLATES[r.makes]!.portions!.total} servings${r.hours ? ` after ${durationWords(r.hours * 60)}` : ""}.`;
     }),
     "Ingredients use servings from your pack, worn bags, or loose supplies here.",
-    ...(distill ? [] : ["Check 'brew status'; 'brew collect' bottles a ready batch. With several crocks, use 'brew collect #<crock id>'."]),
+    ...(distill ? [] : ["Check 'brew status'; 'brew collect' bottles a ready batch. With several crocks, choose a batch from 'brew status'."]),
   ].join("\n");
 }
 
@@ -28,20 +30,20 @@ export function fermentationDetails(item: Entity, now: number): string {
   if (!batch) return "Crock: empty; ready for 'brew <recipe>'.";
   const recipe = productionRecipe(FERMENTATIONS, batch.recipe);
   const left = Math.ceil((batch.readyAt - now) / MINUTE);
-  return `Crock: ${recipe?.id ?? batch.recipe}; ${left > 0 ? `${left} game minutes remaining` : "ready to bottle"}. Collect with 'brew collect #${item.id}'.`;
+  return `Crock: ${recipe?.id ?? batch.recipe}; ${left > 0 ? `${durationWords(left)} remaining` : "ready to bottle"}. ${commandLink(`brew collect #${item.id}`, `Collect ${recipe?.id ?? batch.recipe} from ${item.name}`)}.`;
 }
 
 /** Readiness is derived from a saved game timestamp, including while offline or travelling. */
 export function ferment(s: AreaState, me: Entity, q: string, now: number): Out | undefined {
   const reply = (text: string) => new Out().to(me.id, text);
   const crocks = accessible(s, me, "fermentation_crock");
-  if (q === "status") return reply(crocks.length ? crocks.map(e => `#${e.id}: ${fermentationDetails(e, now)}`).join("\n") : "No fermentation crock here. Craft or buy one, then try 'brew recipes'.");
+  if (q === "status") return reply(crocks.length ? crocks.map(e => `${e.name}: ${fermentationDetails(e, now)}`).join("\n") : "No fermentation crock here. Craft or buy one, then try 'brew recipes'.");
   if (/^collect(?:\s|$)/.test(q)) {
     const key = q.slice(7).trim();
     const batches = crocks.filter(e => e.fermentation);
     const ready = batches.filter(e => e.fermentation!.readyAt <= now);
     const choices = key ? crocks.filter(e => e.id === key.replace(/^#/, "") || e.keywords.includes(key)) : ready.length ? ready : batches;
-    if (choices.length > 1) return reply(`Choose a crock: ${choices.map(e => `'brew collect #${e.id}'`).join(", ")}. Nothing used.`);
+    if (choices.length > 1) return reply(`Choose a crock: ${choices.map(e => commandLink(`brew collect #${e.id}`, `${e.name} (${e.fermentation?.recipe ?? "empty"})`)).join(", ")}. Nothing used.`);
     const crock = choices[0];
     if (!crock?.fermentation) return reply("No matching batch. Try 'brew status'.");
     if (crock.fermentation.readyAt > now) return reply(fermentationDetails(crock, now));
@@ -63,7 +65,7 @@ export function ferment(s: AreaState, me: Entity, q: string, now: number): Out |
   consumeIngredients(s, me, needsOf(recipe));
   crock.fermentation = { recipe: recipe.id, readyAt: now + recipe.hours! * HOUR };
   s.touch(crock);
-  return reply(`You start ${recipe.id} in the crock. Ready in ${recipe.hours} game hours. ${fermentationDetails(crock, now)}`)
+  return reply(`You start ${recipe.id} in the crock. Ready in ${durationWords(recipe.hours! * 60)}. ${fermentationDetails(crock, now)}`)
     .room(`${me.name} starts a batch of ${recipe.id}.`, me.id)
     .event({ type: "craft", at: now, actor: me.id, target: crock.id, text: `${me.name} started brewing ${recipe.id}` });
 }

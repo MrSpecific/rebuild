@@ -104,7 +104,7 @@ import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "
 import { onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
-import { around, clean, person, t as mk, type Tag } from "./markup";
+import { around, clean, commandLink, person, t as mk, type Tag } from "./markup";
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
@@ -274,7 +274,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const people = things.filter((e) => e.kind === "player" && !seated(e));
   const npcs = things.filter((e) => e.kind === "npc" && !isRide(e) && !seated(e));
   const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
-  if (lit) for (const l of structureLines(s, me)) lines.push(mk("desc", l));
+  if (lit) for (const l of structureLines(s, me)) lines.push(around("desc", l));
   const npcLines = new Map<string, { kind: Tag; n: number; doing?: string; talk?: string }>();
   for (const n of npcs) {
     const label = npcLabel(s, n, me, now);
@@ -1308,7 +1308,7 @@ const look: Handler = (s, me, args, ctx) => {
   }
   lines.push(...seenNotes(t));
   if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t), wildlifeDetails(t, now));
-  if (searchableNpc(t, now)) lines.push(`You can search their belongings: ${mk("cmd", `search #${t.id}`)}. Taking them counts as theft.`);
+  if (searchableNpc(t, now)) lines.push(`You can search their belongings: ${commandLink(`search #${t.id}`, `search ${t.name}`)}. Taking them counts as theft.`);
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
   return say(lines.filter(Boolean).join("\n"), me);
@@ -2007,7 +2007,7 @@ function cookingRecipes(s: AreaState, me: Entity, filter = ""): string {
     const meal = TEMPLATES[r.makes]!, food = meal.food!;
     const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
     const effects = ((meal.attrs?.effects ?? []) as { status: string }[]).map(e => STATUSES[e.status]).filter(e => !!e)
-      .map(e => `${e.name} (${e.minutes} game minutes): ${e.note}`);
+      .map(e => `${e.name} (${e.minutes} minutes): ${e.note}`);
     return { ready, text: `  ${mk("cmd", `cook ${r.keywords[0]}`)} (${cookingYield(r)}): ${parts.join(", ")}\n    Per serving: ${food.nutrition} food, ${signed(food.water)} water, ${signed(food.energy ?? 0)} energy.${effects.length ? ` ${effects.join(" ")}` : ""}` };
   });
   const block = (title: string, list: { text: string }[]) => list.length ? [mk("head", title), ...list.map((l) => l.text)] : [];
@@ -2901,7 +2901,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   if (["water_bottle", "murky_water"].includes(serving.template ?? "") && !serving.attrs?.plasticBottle && (!serving.portions || serving.portions.remaining === 1)
     && s.rng.next() < BOTTLE_RECOVERY_CHANCE) {
     const bottle = s.give(me, "empty_plastic_bottle", now);
-    out.to(me.id, `The bottle and cap are still usable. You keep an empty plastic bottle; refill it, or 'drop #${bottle.id}'.`);
+    out.to(me.id, `The bottle and cap are still usable. You keep an empty plastic bottle; refill it, or ${commandLink(`drop #${bottle.id}`, `drop ${bottle.name}`)}.`);
   } else if (serving.attrs?.plasticBottle && !portionCount(i)) {
     out.to(me.id, "You screw the cap back onto the empty plastic bottle. It's ready to refill.");
   }
@@ -4413,7 +4413,7 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
   if (asked) return playerTrade(s, me, "", "", realNow, s.playerByName(asked.a));
   const willing = visible(s, me).filter(npc => canTrade(s, npc, me, now) && !hiding(npc));
   if (willing.length === 1) return openCart(s, me, willing[0]!, now, realNow);
-  if (willing.length) return say(`Who would you like to trade with? ${willing.map(npc => `${npc.name}: ${mk("cmd", `trade #${npc.id}`)}`).join(", ")}`, me);
+  if (willing.length) return say(`Who would you like to trade with? ${willing.map(npc => commandLink(`trade #${npc.id}`, `trade with ${npc.name}`)).join(", ")}`, me);
   return say("Trade with whom? 'trade <name>' for another player, or 'trade' where there's a trader.", me);
 };
 

@@ -56,24 +56,24 @@ export const STATUSES: Record<string, StatusDef> = {
   hearty_meal: {
     name: "hearty meal", kind: "buff", minutes: 120, stacking: "refresh", mods: { end: 1 }, perHour: { hunger: -2 },
     replaces: ["comfort_food", "trail_fuel"],
-    note: "+1 endurance and 2 less hunger per game hour. Replaces other special meal benefits.",
+    note: "+1 endurance and 2 less hunger per hour. Replaces other special meal benefits.",
     start: "That substantial meal should keep you going.", end: "The hearty meal's extra sustenance fades.",
   },
   comfort_food: {
     name: "comfort food", kind: "buff", minutes: 90, stacking: "refresh", perHour: { hp: 1, energy: 2 },
     replaces: ["hearty_meal", "trail_fuel"],
-    note: "Recover 1 HP and 2 energy per game hour; does not stop bleeding. Replaces other special meal benefits.",
+    note: "Recover 1 HP and 2 energy per hour; does not stop bleeding. Replaces other special meal benefits.",
     start: "A familiar, comforting meal helps you settle.", end: "The comfort of the meal fades.",
   },
   trail_fuel: {
     name: "trail fuel", kind: "buff", minutes: 180, stacking: "refresh", perHour: { energy: 3, thirst: 2 },
     replaces: ["hearty_meal", "comfort_food"],
-    note: "+3 energy and +2 thirst per game hour. Replaces other special meal benefits; bring water.",
+    note: "+3 energy and +2 thirst per hour. Replaces other special meal benefits; bring water.",
     start: "The dense trail food gives you a steady reserve of energy.", end: "The trail food's extra energy has run its course.",
   },
   mending: {
     name: "mending", kind: "buff", minutes: 120, stacking: "refresh", perHour: { hp: 2 },
-    note: "Recover 2 HP per game hour; does not stop bleeding.", start: "Your wounds feel less raw.", end: "The mending effect fades.",
+    note: "Recover 2 HP per hour; does not stop bleeding.", start: "Your wounds feel less raw.", end: "The mending effect fades.",
   },
   focused: {
     name: "focused", kind: "buff", minutes: 60, stacking: "refresh", mods: { search: 2, wits: 1 },
@@ -81,7 +81,7 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   enduring: {
     name: "enduring", kind: "buff", minutes: 120, stacking: "refresh", mods: { end: 2 }, perHour: { energy: 4 },
-    note: "+2 endurance and +4 energy per game hour.", start: "You find a steadier pace.", end: "The tonic's endurance boost fades.",
+    note: "+2 endurance and +4 energy per hour.", start: "You find a steadier pace.", end: "The tonic's endurance boost fades.",
   },
   guarded: {
     name: "guarded", kind: "buff", minutes: 60, stacking: "refresh", mods: { defense: 2 },
@@ -93,7 +93,7 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   dry_mouth: {
     name: "dry mouth", kind: "debuff", minutes: 120, stacking: "refresh", perHour: { thirst: 6 },
-    note: "The tonic dries you out: +6 thirst per game hour.", start: "Your mouth feels dry.", end: "Your mouth no longer feels so dry.",
+    note: "The tonic dries you out: +6 thirst per hour.", start: "Your mouth feels dry.", end: "Your mouth no longer feels so dry.",
   },
   stiff: {
     name: "stiff", kind: "debuff", minutes: 60, stacking: "refresh", mods: { agi: -1 },
@@ -101,7 +101,7 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   exposed: {
     name: "exposed after rushing", kind: "debuff", minutes: 1, stacking: "refresh", mods: { defense: -2 },
-    note: "A committed rush leaves you exposed: -2 defense for one game minute.",
+    note: "A committed rush leaves you exposed: -2 defense for one minute.",
     start: "Your rush leaves you exposed (-2 defense).", end: "You recover your guard after rushing.",
   },
   caffeinated: {
@@ -139,7 +139,7 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   soothed: {
     name: "soothed", kind: "buff", minutes: 60, stacking: "refresh", perHour: { energy: 2 },
-    note: "A soothing drink: recover 2 extra energy per game hour.", start: "You take a quiet breath.", end: "The soothing feeling fades.",
+    note: "A soothing drink: recover 2 extra energy per hour.", start: "You take a quiet breath.", end: "The soothing feeling fades.",
   },
   knocked_down: {
     name: "knocked down", kind: "debuff", minutes: 2, stacking: "refresh",
@@ -202,16 +202,16 @@ export const STATUSES: Record<string, StatusDef> = {
   },
   refreshed: {
     name: "refreshed", kind: "buff", minutes: 60, stacking: "refresh", perHour: { energy: 2 },
-    note: "Clean, for once: recover 2 extra energy per game hour.", start: "You feel fresher.", end: "The day has settled on you again.",
+    note: "Clean, for once: recover 2 extra energy per hour.", start: "You feel fresher.", end: "The day has settled on you again.",
   },
   wet: {
     name: "wet", kind: "status", minutes: 30, stacking: "refresh",
-    note: "Soaked skin and clothes. Air-dries in 30 game minutes; 'dry off' with a towel or rag, or warm up at a fire.",
+    note: "Soaked skin and clothes. Air-dries in 30 minutes; 'dry off' with a towel or rag, or warm up at a fire.",
     start: "Water drips from your clothes.", end: "Your clothes have dried out.",
   },
   chilled: {
     name: "chilled", kind: "debuff", minutes: 45, stacking: "refresh", mods: { agi: -1 }, perHour: { energy: -4 },
-    note: "Cold water leaves you shivering: -1 agility and 4 energy lost per game hour. Warm up by a fire.",
+    note: "Cold water leaves you shivering: -1 agility and 4 energy lost per hour. Warm up by a fire.",
     start: "The cold water leaves you shivering.", end: "The shivering eases.",
   },
   lucky: {

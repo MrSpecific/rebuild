@@ -16,6 +16,7 @@ import { localOpportunityPoint } from "./local-opportunities";
 import { TEMPLATES } from "./content";
 import type { Backstory } from "./dialog";
 import { backgroundFor } from "./npc-backgrounds";
+import { WORK_MOMENTS } from "./npc-working-lives";
 import { FACTIONS, STANDING, factionOf, regionHere, standingOf } from "./factions";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship } from "./relationships";
 import { fits, moment } from "./scenes";
@@ -96,6 +97,12 @@ export function wording(npc: Entity, id: string, asks: readonly string[]): strin
   return asks[hash(`${npc.id}:${id}`) % asks.length]!;
 }
 export function core(npc: Entity, id: keyof typeof CORE_ASKS, who = ""): string {
+  const story = npc.attrs?.backstory as Backstory | undefined;
+  if (story?.generated && story.generated.profile !== "general") {
+    // These histories describe learning a trade and a remembered day, not necessarily loss or arrival here.
+    if (id === "story") return wording(npc, id, ["How did you learn your trade?", "How did you get started with that work?", "What was it like when you were learning?"]);
+    if (id === "loss") return wording(npc, id, ["Is there a day from that work you still remember?", "Any particular memory that stays with you?", "What's a story from those days you don't mind telling?"]);
+  }
   // You don't ask somebody's name when you can see you've been told it.
   const asks = id === "who" && !/^(?:a|an|the|some)\b/i.test(npc.name) ? CORE_ASKS.who.slice(0, 2) : CORE_ASKS[id];
   return wording(npc, id, asks).replace("{who}", who);
@@ -175,8 +182,11 @@ export function momentPoints(s: AreaState, p: Entity, npc: Entity, now: number):
   const encounter = encounterPoint(s, npc, p, now);
   if (encounter) out.push(encounter);
   const add = (x: Moment, id: string, weight: number, says = x.says) => out.push({ intent: `pt:now:${id}`, text: wording(npc, x.id, x.ask), says, now: true, weight });
+  const profile = backgroundFor(npc, TEMPLATES[npc.template ?? ""]);
+  const work = profile && WORK_MOMENTS[profile.id]?.find(x => fits(m, x.when));
+  if (work) add(work, `work:${profile!.id}:${work.id}`, 68);
   // One or two about the hour and the weather, not the whole almanac.
-  shuffled(MOMENTS.filter((x) => fits(m, x.when)), `${npc.id}:${Math.floor(now / TALK_POOL.renews)}`, (x) => x.id).slice(0, 2).forEach((x, i) => add(x, x.id, 58 - i * 24));
+  shuffled(MOMENTS.filter((x) => fits(m, x.when)), `${npc.id}:${Math.floor(now / TALK_POOL.renews)}`, (x) => x.id).slice(0, work ? 1 : 2).forEach((x, i) => add(x, x.id, 58 - i * 24));
   const attitude = attitudeOf(npc, p, now), o = opinionOf(npc, p, now);
   if (attitude === "friendly") shuffled(FRIENDLY, npc.id, (x) => x.id).slice(0, 4).forEach((x, i) => out.push({ intent: `pt:friend:${x.id}`, text: wording(npc, x.id, x.ask), says: x.says, weight: 62 - i * 9 }));
   else if (o <= TALK_POOL.cool) {
@@ -214,6 +224,12 @@ export function ownPoints(npc: Entity, p: Entity): Point[] {
   const trade = TEMPLATES[npc.template ?? ""]?.asks ?? TRADE_TALK[npc.template ?? ""] ?? (profile ? [] : ROLE_TALK[role] ?? []);
   shuffled(trade.map((qa, i) => ({ qa, i })), npc.id, (x) => x.qa[0]).forEach(({ qa, i }, n) => out.push(of(`trade:${i}`, qa, 66 - n * 13)));
   if (profile) shuffled(profile.topics.map((qa, i) => ({ qa, i })), npc.id, x => x.qa[0]).forEach(({ qa, i }, n) => out.push({ ...of(`work:${profile.id}:${i}`, qa, 73 - n * 8), rotates: true }));
+  if (profile && told.includes("loss")) {
+    for (const [index, memory] of (profile.recollections ?? []).entries()) {
+      if (memory.event !== story?.past[1]) continue;
+      for (const [i, qa] of memory.followups.entries()) out.push(of(`memory:${profile.id}:${index}:${i}`, qa, 84 - i * 8));
+    }
+  }
   if (own) shuffled((MEMBER_TALK[own.id] ?? []).map((qa, i) => ({ qa, i })), npc.id, (x) => x.qa[0]).forEach(({ qa, i }, n) => out.push(of(`member:${i}`, qa, 60 - n * 14)));
   if (moralsOf(npc) !== "ruthless") shuffled(SMALL_TALK, npc.id, (x) => x.id).slice(0, TALK_POOL.small).forEach(({ id, qa }, n) => out.push(of(`small:${id}`, qa, 54 - n * 8)));
   return out;

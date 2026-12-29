@@ -132,7 +132,7 @@ describe("rumors are carried encounters", () => {
     // A second conversation goes through the listener, preserving the first observer.
     delete p.attrs!.territoryIntel;
     const answer = territoryAnswer(next, p, listener, NOW + 2 * HOUR);
-    expect(text(answer)).toContain("2 game hours ago");
+    expect(text(answer)).toContain("2 hours ago");
     expect(reportsOf(p).field).toMatchObject({ observerId: witness.id, at: original.at, hops: 2, source: "rumor" });
     expect(p.attrs!.heard).toMatchObject({ field: listener.name });
     expect(reportToTell(listener, p, NOW + 3 * HOUR)).toBeUndefined();

@@ -93,8 +93,8 @@ class Element {
 it("redraws quick actions on sleep, knockout and recovery even when the exits and fight haven't changed", () => {
   const html = readFileSync("public/index.html", "utf8");
   const code = html.slice(html.indexOf("  const QUICK ="), html.indexOf("\n  drawQuick();"));
-  const bar = new Element(), commandList = new Element(), targetToggle = new Element(), repeatToggle = new Element(), send = vi.fn();
-  bar.append(commandList, targetToggle, repeatToggle);
+  const bar = new Element(), commandList = new Element(), repeatToggle = new Element(), send = vi.fn();
+  bar.append(commandList, repeatToggle);
   const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() },
     fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
   const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean, journeyStop?: boolean, fishing?: boolean, travel?: { paused: boolean; canTurnBack: boolean }) => void;
@@ -127,9 +127,11 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   draw(exits, undefined, undefined, false, false);
   expect(commands()).toEqual(normal);
   // Redrawing commands must preserve the menu buttons, their state and their listeners.
-  expect(bar.children).toEqual([commandList, targetToggle, repeatToggle]);
+  expect(bar.children).toEqual([commandList, repeatToggle]);
   const quickMarkup = html.slice(html.indexOf('<div id="quick"'), html.indexOf('<section id="trade"'));
-  expect(quickMarkup).toMatch(/id="quickCommands"[\s\S]*id="combatToggle"[\s\S]*id="actionsToggle"/);
+  expect(quickMarkup).toMatch(/id="quickCommands"[\s\S]*id="actionsToggle"/);
+  expect(quickMarkup).not.toContain('id="combatToggle"');
   const promptMarkup = html.slice(html.indexOf('<form id="cmd"'), html.indexOf('</form>', html.indexOf('<form id="cmd"')));
   expect(promptMarkup).not.toContain('id="actionsToggle"');
+  expect(promptMarkup).toMatch(/id="combatToggle"[^>]*><svg[^>]*>[\s\S]*?<\/svg><\/button>\s*<button[^>]*id="radioToggle"/);
 });

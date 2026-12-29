@@ -70,7 +70,7 @@ export const REEDBANK_GEAR: Record<string, Template> = {
   },
   river_lantern: {
     kind: "item", name: "a caged river lantern", keywords: ["river lantern", "caged lantern"],
-    desc: "An oil light inside a wire cage. Needs ignition to light and lamp oil to refill; a full reservoir lasts ten game hours.",
+    desc: "An oil light inside a wire cage. Needs ignition to light and lamp oil to refill; a full reservoir lasts ten hours.",
     item: { weight: 0.65, value: 18 }, lamp: { on: false, charge: 100, hours: 10, refill: "lamp_oil", flame: true },
   },
 };

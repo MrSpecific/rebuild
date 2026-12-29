@@ -23,7 +23,7 @@ export function negotiateCart(s: AreaState, p: Entity, npc: Entity, cart: NpcCar
   if (!match) return out.to(p.id, "Use 'trade negotiate barter|persuade|intimidate 5|10|15|20|25|30' for a percentage off this cart's purchases.");
   if (!willTrade(npc, p, now) || !Object.values(cart.buy).some(n => n > 0)) return out.to(p.id, "Choose something to buy from a willing trader first.");
   const rel = relationship(npc, p) ?? remember(s, npc, p, now, "conversation", "Discussed a trade.", 0);
-  if (rel.negotiatedAt !== undefined && now - rel.negotiatedAt < HOUR) return out.to(p.id, "They've already considered your offer. Try again in a game hour; changing the cart won't give another attempt.");
+  if (rel.negotiatedAt !== undefined && now - rel.negotiatedAt < HOUR) return out.to(p.id, "They've already considered your offer. Try again in an hour; changing the cart won't give another attempt.");
   const manner = match[1]!, percent = Number(match[2]), hard = manner === "intimidate";
   const skill: Skill = hard ? "coercion" : manner === "persuade" ? "persuasion" : "bartering";
   const ability = hard ? Math.max(p.stats?.str ?? 10, p.stats?.wits ?? 10) : p.stats?.wits ?? 10;

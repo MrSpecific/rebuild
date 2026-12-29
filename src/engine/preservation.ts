@@ -11,6 +11,8 @@ import { PRESERVATION_RECIPES, PRESERVATION_STATIONS } from "./preservation-cata
 import { practice } from "./progression";
 import { Out, type AreaState } from "./state";
 import type { Entity } from "./types";
+import { commandLink } from "./markup";
+import { durationWords } from "./duration";
 
 export function preservationNote(e: Entity, now: number): string | undefined {
   if (!PRESERVATION_STATIONS[e.template ?? ""]) return undefined;
@@ -18,7 +20,7 @@ export function preservationNote(e: Entity, now: number): string | undefined {
   const owner = e.attrs?.by ? ` (${e.attrs.by}'s)` : "";
   if (!batch) return `${e.name}${owner}: empty. Use 'preserve recipes' to choose a batch.`;
   const minutes = Math.ceil((batch.readyAt - now) / MINUTE);
-  return `${e.name}${owner}: ${batch.recipe}, ${minutes > 0 ? `${minutes} game minutes remaining` : "ready to collect"}. 'Preserve collect #${e.id}'.`;
+  return `${e.name}${owner}: ${batch.recipe}, ${minutes > 0 ? `${durationWords(minutes)} remaining` : "ready to collect"}. ${commandLink(`preserve collect #${e.id}`, `Collect ${batch.recipe} from ${e.name}`)}.`;
 }
 const allowed = (me: Entity, e: Entity) => !e.attrs?.by || e.attrs.by === me.name || !!e.attrs.group && e.attrs.group === me.player?.group;
 
@@ -29,7 +31,7 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
   const stations = s.here().filter(e => PRESERVATION_STATIONS[e.template ?? ""]);
   if (!q || ["recipes", "list", "help"].includes(q)) return say([
     "Leave a batch at a built station, then return to collect it. One batch per station; ingredients and smoker fuel are paid up front.",
-    ...PRESERVATION_RECIPES.map(r => `preserve ${r.id}: ${r.uses.map(n => `${n.qty} ${TEMPLATES[n.id]!.keywords[0]} (have ${ingredientCount(s, me, n.id)})`).join(" + ")} → ${r.yield} × ${TEMPLATES[r.makes]!.name}; ${r.hours} game hours in ${TEMPLATES[r.station]!.name}.`),
+    ...PRESERVATION_RECIPES.map(r => `preserve ${r.id}: ${r.uses.map(n => `${n.qty} ${TEMPLATES[n.id]!.keywords[0]} (have ${ingredientCount(s, me, n.id)})`).join(" + ")} → ${r.yield} × ${TEMPLATES[r.makes]!.name}; ${durationWords(r.hours * 60)} in ${TEMPLATES[r.station]!.name}.`),
     "Use 'preserve status' or 'preserve collect'. With several stations, name one: 'preserve smoked fish in #<station id>'.",
   ].join("\n"));
   if (q === "status") return say(stations.length ? stations.map(e => preservationNote(e, now)).join("\n") : "No preservation stations here. Build a smoker, drying rack, or pickling vat.");
@@ -45,7 +47,7 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
     const key = collect[2], own = stations.filter(e => allowed(me, e));
     const ready = own.filter(e => e.preservation && e.preservation.readyAt <= now);
     const choices = key ? [s.find(key, stations)].filter((e): e is Entity => !!e) : collect[1] === "collect" && ready.length ? ready : own.filter(e => e.preservation);
-    if (choices.length > 1) return say(`Choose a station: ${choices.map(e => `preserve ${collect[1]} #${e.id}`).join("; ")}. Nothing changed.`);
+    if (choices.length > 1) return say(`Choose a station: ${choices.map(e => commandLink(`preserve ${collect[1]} #${e.id}`, `${collect[1]} ${e.preservation!.recipe} from ${e.name}`)).join("; ")}. Nothing changed.`);
     const e = choices[0];
     if (!e?.preservation) return say("No matching batch here. Check 'preserve status'.");
     if (!allowed(me, e)) return say("That batch belongs to someone else.");
@@ -75,7 +77,7 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
   if (!station.attrs?.by) Object.assign(station.attrs ??= {}, { by: me.name, group: me.player?.group });
   s.touch(station);
   if (ignition) wear(s, me, ignition, out);
-  return say(`You prepare the ${recipe.id} and load ${station.name}. Ready in ${recipe.hours} game hours; you can leave it working and come back.`)
+  return say(`You prepare the ${recipe.id} and load ${station.name}. Ready in ${durationWords(recipe.hours * 60)}; you can leave it working and come back.`)
     .room(`${me.name} starts a batch of ${recipe.id}.`, me.id)
     .event({ type: "craft", at: now, actor: me.id, target: station.id, text: `${me.name} started preserving ${recipe.id}` });
 }

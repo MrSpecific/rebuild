@@ -40,7 +40,7 @@ describe("the map in the browser", () => {
   it("labels old intelligence with disposition, source and age", () => {
     const text = intelText({ label: "Rust Gang position", disposition: "hostile", state: "held", stale: true, report: "Two fighters at the bridge", source: "Heard via Mara; witnessed by Jules", ageHours: 13 });
     expect(text).toContain("hostile"); expect(text).toContain("needs checking");
-    expect(text).toContain("witnessed by Jules"); expect(text).toContain("13 game hours old");
+    expect(text).toContain("witnessed by Jules"); expect(text).toContain("13 hours old");
     expect(intelText(undefined)).toBe("");
   });
   it("names a street from the corners at each end", () => {

@@ -1,5 +1,6 @@
 import type { Entity } from "./types";
 import type { QA } from "./talk-lives";
+import { WORKING_LIVES } from "./npc-working-lives";
 
 export interface NpcBackground {
   id: string;
@@ -10,10 +11,13 @@ export interface NpcBackground {
   wants: string[];
   fears: string[];
   topics: QA[];
+  /** Follow-ups are available only for the remembered event this NPC actually has disclosed. */
+  recollections?: { event: string; followups: QA[] }[];
 }
 
 /** Occupational facts belong together. These are not interchangeable former lives. */
 export const NPC_BACKGROUNDS: NpcBackground[] = [
+  ...WORKING_LIVES,
   {
     id: "sailor", matches: /\b(sailor|seaman|submariner|deckhand|boatswain)\b/,
     identity: ["I'm part of the crew. Deck work and watches, mostly.", "I'm a sailor. There's always something aboard that needs doing.", "I work aboard. Loading, maintenance, standing watch. Depends on the day."],
@@ -30,7 +34,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   {
     id: "fisher", matches: /\b(fisher|fisherman|fisherwoman|angler|netter)\b/,
     identity: ["I fish when conditions allow, and mend gear when they don't.", "Fishing's my work. Some days the mending takes longer.", "I make my living fishing. You learn to come home with less than you hoped."],
-    past: ["I started fishing with borrowed gear. I was more worried about losing it than catching anything.", "I learned from people who fished this water before I did. Most of the useful advice was about when to pack up.", "I've spent years fishing. I still have days when I come back wondering what I missed."],
+    past: ["I started fishing with borrowed gear. I was more worried about losing it than catching anything.", "I learned from people who'd been fishing for years. Most of the useful advice was about when to pack up.", "I've spent years fishing. I still have days when I come back wondering what I missed."],
     history: ["I once lost a whole day's catch through a split in a basket. I check the bottom before I leave now.", "Someone lent me dry gloves after a miserable morning. I brought them back with a fish, once I finally caught one.", "I spent an afternoon clearing rubbish from a snag. Got my line back, along with three that weren't mine."],
     wants: ["I'd like to replace the worn parts of my gear before they fail.", "I'd like a catch big enough to share without worrying about tomorrow.", "I'd like a dry place to keep the spare line."],
     fears: ["I worry about getting caught out by rising water.", "I don't like a bank that crumbles underfoot.", "I worry about losing someone who follows me too close to the water."],
@@ -92,11 +96,18 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
 ];
 
+const BACKGROUND_PRIORITY = [...NPC_BACKGROUNDS.filter(p => p.id === "radio"),
+  ...NPC_BACKGROUNDS.filter(p => p.id !== "radio" && p.id !== "salvager"), ...NPC_BACKGROUNDS.filter(p => p.id === "salvager")];
+
 /** Use catalog identity, never incidental possessions or something mentioned in dialogue. */
 export function backgroundFor(npc: Entity, catalog?: { name: string; keywords: string[] }): NpcBackground | undefined {
   if (!npc.npc || npc.npc.role === "raider") return undefined;
   const source = catalog ?? npc;
-  const identity = `${npc.template?.replace(/_/g, " ") ?? ""} ${source.name} ${source.keywords.join(" ")}`.toLowerCase();
-  // Radio tinker is more specific than the generic repair trade.
-  return NPC_BACKGROUNDS.find(p => p.id === "radio" && p.matches.test(identity)) ?? NPC_BACKGROUNDS.find(p => p.matches.test(identity));
+  // A shore medic may have "sailor" as an alias. Their actual job title wins over that alias.
+  // Prefer specialist trades to "scavenger", which is also a keyword on many specialists.
+  for (const identity of [source.name, npc.template?.replace(/_/g, " ") ?? "", source.keywords.join(" ")]) {
+    const found = BACKGROUND_PRIORITY.find(p => p.matches.test(identity.toLowerCase()));
+    if (found) return found;
+  }
+  return undefined;
 }

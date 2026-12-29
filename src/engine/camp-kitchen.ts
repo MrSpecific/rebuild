@@ -3,9 +3,9 @@ import type { CookingRecipe, Template } from "./content";
 
 type MealEffect = "hearty_meal" | "comfort_food" | "trail_fuel";
 const benefits: Record<MealEffect, string> = {
-  hearty_meal: "Hearty meal: +1 endurance and hunger falls by 2 per game hour for two hours.",
-  comfort_food: "Comfort food: recover 1 HP and 2 energy per game hour for ninety game minutes; does not stop bleeding.",
-  trail_fuel: "Trail fuel: recover 3 energy per game hour for three hours, but thirst rises by 2 per hour.",
+  hearty_meal: "Hearty meal: +1 endurance and hunger falls by 2 per hour for two hours.",
+  comfort_food: "Comfort food: recover 1 HP and 2 energy per hour for ninety minutes; does not stop bleeding.",
+  trail_fuel: "Trail fuel: recover 3 energy per hour for three hours, but thirst rises by 2 per hour.",
 };
 const meal = (name: string, key: string, desc: string, nutrition: number, water: number, energy: number, weight: number, value: number, effect?: MealEffect): Template => ({
   kind: "item", name, keywords: [key, "food"], desc: `${desc}${effect ? ` ${benefits[effect]} Only one special meal benefit can be active at a time.` : ""}`,

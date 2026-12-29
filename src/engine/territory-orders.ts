@@ -55,13 +55,13 @@ export function territoryCommand(s: AreaState, p: Entity, verb: string, args: st
     if (rank !== "scout" && rank !== "officer") return out.to(p.id, "Field intelligence requires trusted-scout standing (50).");
     const reports = Object.values(readIntel(s.worldFlags, service)).sort((a, b) => b.at - a.at);
     for (const report of reports) learnReport(s, p, { ...report, source: "faction", via: FACTIONS[service]!.name, receivedAt: now }, out);
-    out.to(p.id, reports.length ? `Field intelligence — dated reports, not a live border map:\n${reports.slice(0, 20).map(r => `${r.name}: ${positionText(r)}. ${Math.max(0, Math.floor((now - r.at) / HOUR))} game hours old; witness ${r.observer}.`).join("\n")}` : "No field reports have reached this faction yet. Scouts and returning patrols bring them in; you can submit your own with 'intel report'.");
+    out.to(p.id, reports.length ? `Field intelligence — dated reports, not a live border map:\n${reports.slice(0, 20).map(r => `${r.name}: ${positionText(r)}. ${Math.max(0, Math.floor((now - r.at) / HOUR))} hours old; witness ${r.observer}.`).join("\n")}` : "No field reports have reached this faction yet. Scouts and returning patrols bring them in; you can submit your own with 'intel report'.");
     if (rank === "officer") out.to(p.id, "Strategy: scout to verify reports, patrol a route, reinforce a position, or raid a nearby hostile position. Deployments use a limited reserve and real roads.");
     return out;
   }
   if (rank !== "officer") return out.to(p.id, "Deployment requests require officer standing (70).");
   const order = /^(scout|patrol|reinforce|raid)\s+(.+)$/i.exec(args.trim());
-  if (!order) return out.to(p.id, "Use 'strategy scout|patrol|reinforce|raid <known location>'. One deployment per faction every six game hours.");
+  if (!order) return out.to(p.id, "Use 'strategy scout|patrol|reinforce|raid <known location>'. One deployment per faction every six hours.");
   const known = new Set([...(p.attrs?.visited as string[] ?? []), ...Object.keys(p.attrs?.heard as Record<string, string> ?? {}), ...Object.keys(reportsOf(p))]);
   const needle = order[2]!.toLowerCase();
   const hits = [...known].filter(id => id.toLowerCase() === needle || lookupArea(id)?.name.toLowerCase() === needle);

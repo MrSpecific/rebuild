@@ -37,7 +37,10 @@ describe("searching incapacitated NPCs", () => {
 
   it("offers search through inspection, the search menu and autocomplete, using the right NPC", () => {
     const g = setup();
-    expect(g.text(`inspect #${g.n.id}`)).toContain(`search #${g.n.id}`);
+    const inspected = g.run(`inspect #${g.n.id}`).messages.map(m => m.text).join("\n");
+    expect(plain(inspected)).toContain(`search ${g.n.name}`);
+    expect(plain(inspected)).not.toContain(g.n.id);
+    expect(inspected).toContain(`⟦cmd#${encodeURIComponent(`search #${g.n.id}`)}|`);
     expect(g.text("search")).toContain("belongings");
     expect((g.p.attrs!.menu as { options: string[] }).options).toContain(`search #${g.n.id}`);
     const awake = g.s.spawn("survivor", { area: g.s.area.id }, NOW); awake.name = "Awake neighbor";
