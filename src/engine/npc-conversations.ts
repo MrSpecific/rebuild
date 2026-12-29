@@ -1,6 +1,8 @@
 import { ambientLines } from "./narration";
 import { placeOf } from "./shelter";
 import { encounterExchange } from "./encounters";
+import { npcActivity } from "./npc-activity";
+import { stockOf } from "./economy";
 import { attitudeOf } from "./relationships";
 import { talkingTo } from "./leaving";
 import { canSee } from "./stealth";
@@ -55,6 +57,10 @@ export function npcConversation(s: AreaState, one: Entity, two: Entity, now: num
     && (x.a === one.template && x.b === two.template || x.a === two.template && x.b === one.template));
   const options = own.map(x => ({ key: `exchange:${x.id}`, text: render(x.a === one.template ? one : two, x.a === one.template ? two : one, x.lines) }));
   if (!own.length) {
+    for (const [worker, listener] of [[one, two], [two, one]] as const) {
+      const activity = npcActivity(s, worker, now);
+      if (activity) options.push({ key: `exchange:work:${activity.key}`, text: render(listener, worker, activity.exchange) });
+    }
     // Small exchanges anchored to conditions both people can actually observe.
     const exposed = placeOf(s, one).cover === "open" && placeOf(s, two).cover === "open";
     if (exposed && ["rain", "storm"].includes(s.weather?.condition ?? "")) options.push({ key: "exchange:rain", text: render(one, two,
@@ -66,11 +72,11 @@ export function npcConversation(s: AreaState, one: Entity, two: Entity, now: num
     for (const [speaker, listener] of [[one, two], [two, one]] as const) {
       if (speaker.stats && speaker.stats.hp < speaker.stats.maxHp * 0.5) options.push({ key: "exchange:hurt", text: render(listener, speaker,
         ["You look hurt. Want me to give you some room?", "Yes. Just don't crowd me for a minute."]) });
-      if ((speaker.npc?.mind?.hunger ?? 0) >= 60) options.push({ key: "exchange:hungry", text: render(speaker, listener,
+      if ((speaker.npc?.mind?.hunger ?? 0) >= 60 && !npcActivity(s, speaker, now)) options.push({ key: "exchange:hungry", text: render(speaker, listener,
         ["Can we leave this until I've eaten? I'm having trouble following you.", (listener.npc?.mind?.hunger ?? 0) >= 60
           ? "Me too. Let's worry about a meal first." : "Of course. We can pick it up later."]) });
     }
-    if (one.npc?.role === "trader" && Array.isArray(one.attrs?.sells) && one.attrs.sells.length) options.push({ key: "exchange:browsing", text: render(one, two,
+    if (one.npc?.role === "trader" && Array.isArray(one.attrs?.sells) && one.attrs.sells.some(id => stockOf(s, one, String(id)) >= 1)) options.push({ key: "exchange:browsing", text: render(one, two,
       ["Looking for anything in particular?", "Just checking what you've got. I'll ask if I need a price."]) });
   }
   return ambientLines(s, [one, two], options, realNow);

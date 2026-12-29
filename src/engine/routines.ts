@@ -8,6 +8,7 @@
  */
 import { TEMPLATES } from "./content";
 import { dayCycle } from "./daylight";
+import { npcActivity } from "./npc-activity";
 import { isAlive, isAwake, type AreaState } from "./state";
 import type { Entity, RoutinePart } from "./types";
 
@@ -29,6 +30,8 @@ export function pastime(s: AreaState, npc: Entity, now: number): string | undefi
   const st = npc.npc?.mind?.stand;
   if (st?.as === "hide" && isAlive(npc) && isAwake(npc, now)) return st.behind ? `keeping down behind ${st.behind}` : "keeping well out of it";
   if (st) return undefined;
+  const activity = npcActivity(s, npc, now);
+  if (activity) return activity.doing;
   const day = TEMPLATES[npc.template ?? ""]?.npc?.day;
   if (!day || !npc.npc || npc.npc.owner || !isAlive(npc) || !isAwake(npc, now)) return undefined;
   if (npc.conditions?.bound || npc.conditions?.resting || (npc.conditions?.stunnedUntil ?? 0) > now) return undefined;

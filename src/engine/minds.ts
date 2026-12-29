@@ -25,6 +25,7 @@ import { t } from "./markup";
 import { ambientAction, varyLine } from "./narration";
 import { personText } from "./pronouns";
 import { npcConversation } from "./npc-conversations";
+import { contextualIdleActions, npcActivity, traderCallActions } from "./npc-activity";
 import { cancelNpcFood, npcFoodPlan, provisionNpc, readyNpcFood } from "./npc-provisions";
 import { consumePortions, portionCount } from "./portions";
 import { recordWildlifeSign } from "./wildlife";
@@ -76,22 +77,16 @@ const DEFAULT_PROFILE = PROFILES.survivor!;
 
 /** Things people say or do when idle, by role (templates can add their own with npc.idle). */
 const IDLE: Record<string, string[]> = {
-  raider: ["spits on the ground", "studies a fresh scrape on {their} knuckles", "laughs at something only {subject} heard", "eyes your pack", "rolls {their} shoulders", "scans the way in"],
-  survivor: ["hums tunelessly", "checks {their} boots for holes", "rubs a tired shoulder", "reties a stubborn bootlace", "brushes dust from a sleeve", "pauses to listen"],
-  trader: ["rearranges {their} wares", "polishes a tin can until it shines", "checks a price scratched on a label", "straightens a leaning pile of goods", "counts stock under {their} breath", "folds a scrap of wrapping paper"],
-  guard: ["watches the approach", "shifts {their} weight from one foot to the other", "adjusts {their} armband", "checks the way behind {object}", "works a stiff shoulder", "tilts {their} head toward a distant sound"],
+  raider: ["rolls {their} shoulders", "scans the way in", "pauses, listening before moving again"],
+  survivor: ["hums a few quiet notes, then stops", "rubs a tired shoulder", "pauses to listen"],
+  trader: ["stretches {their} fingers", "shifts {their} weight and looks around", "rubs the bridge of {their} nose"],
+  guard: ["watches the approach", "shifts {their} weight from one foot to the other", "checks the way behind {object}", "works a stiff shoulder"],
   predator: ["sniffs the air", "growls low", "circles restlessly", "goes still, listening", "tests a scent near the ground", "shakes dust from its coat"],
   prey: ["nibbles at weeds", "freezes, ears up", "grooms itself", "sniffs the ground", "takes a few cautious steps", "looks up sharply, then settles"],
   livestock: ["pecks at the dirt", "clucks contentedly", "fluffs up", "scratches at the ground", "tilts its head to inspect a speck", "shakes out its feathers"],
 };
 
 const SOCIAL_PLAYER = ["nods to {other}", "raises a hand in greeting to {other}", "gives {other} a brief, tired smile", "asks {other} how the road has been", "remarks to {other} that it's good to have company", "offers {other} a few words of encouragement"];
-const TRADE_CALLS = [
-  "calls out, \"I've got supplies to trade. Come and have a look.\"",
-  "says, \"You're welcome to look through the stock before you move on.\"",
-  "calls out, \"Buying salvage. Selling supplies. We can work something out.\"",
-  "waves toward the stock. \"Something useful for the road?\"",
-];
 
 const GOAL_SAYS: Partial<Record<GoalKind, string[]>> = {
   patrol: ["\"Making my rounds. I can talk for a moment.\"", "\"Keeping an eye on the approaches. It's my turn on watch.\"", "\"Checking whether anything has changed since I last came through.\""],
@@ -213,6 +208,8 @@ export function describeMind(state: AreaState, npc: Entity, now: number): Record
 export function doingLine(state: AreaState, npc: Entity, now: number): string | undefined {
   if (!npc.npc || !isPerson(npc)) return undefined;
   const m = ensureMind(state, npc, now);
+  const activity = npcActivity(state, npc, now);
+  if (activity) return varyLine(state, npc, `work:${activity.key}`, activity.answers);
   const options = m.goal ? GOAL_SAYS[m.goal.kind] : undefined;
   return options ? varyLine(state, npc, `goal:${m.goal!.kind}`, options) : undefined;
 }
@@ -426,7 +423,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
     }
     case "trade":
       if (state.rng.next() < cfg.idleChatter * 2) {
-        const line = ambientAction(state, npc, TRADE_CALLS, realNow);
+        const line = ambientAction(state, npc, traderCallActions(state, npc, now), realNow);
         if (line) out.room(line);
       }
       return out;
@@ -468,7 +465,7 @@ function act(state: AreaState, npc: Entity, goal: GoalKind, seen: Seen, now: num
         out.room("Something shifts among the nearby cover.");
         return out;
       }
-      const lines = [...(npc.npc?.idle ?? []), ...(npc.attrs?.ride ? [] : IDLE[npc.npc?.role ?? ""] ?? [])];
+      const lines = [...contextualIdleActions(state, npc, now), ...(npc.npc?.idle ?? []), ...(npc.attrs?.ride ? [] : IDLE[npc.npc?.role ?? ""] ?? [])];
       const line = ambientAction(state, npc, lines, realNow);
       if (line) out.room(t("npc", line));
       return out;

@@ -2,6 +2,7 @@ import { ENEMY_PACKS } from "./npc-inventory";
 import { ENEMY_HOMES, ENEMY_NPCS } from "./enemy-expansion";
 import { REEDBANK_NPCS, REEDBANK_HOMES } from "./reedbank-npcs";
 import { ORCHARD_NPCS, ORCHARD_HOMES } from "./orchard-npcs";
+import { ROADSIDE_ADVERSARIES, ROADSIDE_ADVERSARY_HOMES } from "./roadside-adversaries";
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
 import type { Template } from "./content";
 import { DEFAULT_CONFIG } from "./config";
@@ -239,6 +240,7 @@ export const NEW_NPCS: Record<string, Template> = {
   ...ORCHARD_NPCS,
   ...REEDBANK_NPCS,
   ...ENEMY_NPCS,
+  ...ROADSIDE_ADVERSARIES,
 };
 
 export type EncounterHabitat = "settlement" | "road" | "industrial" | "water" | "wild" | "ruins";
@@ -273,6 +275,7 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   ...REEDBANK_HOMES,
   rattlesnake: { area: "water_tower", habitats: ["wild", "ruins"], wildlife: 1, respawnMinutes: 720 },
   ...ENEMY_HOMES,
+  ...ROADSIDE_ADVERSARY_HOMES,
 };
 
 const NPCS_BY_AREA = new Map<string, string[]>();

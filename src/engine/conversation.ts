@@ -36,6 +36,7 @@ import { hearsay, remark } from "./word";
 import { lookupArea } from "./bookmarks";
 import { plain, t as mk } from "./markup";
 import { doingLine, feel, moodWord, profileOf } from "./minds";
+import { npcActivity } from "./npc-activity";
 import { varyLine } from "./narration";
 import { isPronounQuestion } from "./pronouns";
 import { servicesOf } from "./npc-services";
@@ -279,7 +280,9 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
     if (!dealsWith(npc, p).some((d) => d.kind === "promise")) add(core(npc, attitude === "friendly" ? "needfriend" : "need"), "need", 62);
     const side = factionPoint(s, npc);
     if (side) add(side.text, side.intent as Intent, factionOf(npc) ? 68 : 46);
-    if (npc.npc?.mind?.goal) add(core(npc, "doing"), "doing", 36);
+    const activity = npcActivity(s, npc, now);
+    if (activity) add(activity.question, "doing", 90);
+    else if (npc.npc?.mind?.goal) add(core(npc, "doing"), "doing", 36);
     if (p.player?.deeds?.length) add(core(npc, "me"), "me", 44);
     const other = s.here().find((e) => e.id !== npc.id && e.id !== p.id && isTalker(e) && isAlive(e) && canSee(s, p, e, now));
     if (other) add(core(npc, "other", other.name), `ask:${other.name}`, 48);
@@ -799,7 +802,7 @@ const MEANINGS: [Intent, RegExp][] = [
   ["occupation", /\bwhat do you do(?: for (?:work|a living))?[?.! ]*$|\bwhat(?:'s| is) your (?:job|occupation|trade)[?.! ]*$/i],
   ["loss", /\bwho hurt you\b|\bwhat happened to you\b|\byour people\b|\b(did|have) you (lose|lost) (anyone|someone|anybody)\b|\bhow did you (survive|make it)\b/i],
   ["fear", /\b(afraid|scared|scares you|frightens you|your fears?|you fear)\b/i],
-  ["doing", /\bwhat (are|r) you (doing|up to)\b/i],
+  ["doing", /\bwhat (are|r) you (doing|up to|cooking|making|fishing for)\b|\bam i interrupting\b|^any (?:luck|bites)[?.! ]*$/i],
   ["story", /\b(about|describe) yourself\b|\bwhat did you do\b|\byour (story|past|history|life|background)\b|\bwho were you\b|\bwhat were you\b/i],
   ["need", /\bwhat are you looking for\b|\b(do )?you need\b|\bneed (any |some )?(help|a hand|anything)\b|\b(can|could|may) i help\b|\banything i can (do|help)\b|\b(any|have|got|looking for|need|want) (some )?(work|a job|jobs)\b/i],
   ["want", /\bwhat (do|are) you (want|after|looking for|hoping)\b|\byour (plans?|dreams?|goals?)\b|\blooking for (something|someone|anything|anyone)\b/i],

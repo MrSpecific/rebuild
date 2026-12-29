@@ -66,7 +66,7 @@ export function roadsideEnemies(s: AreaState, participants: Entity[], seed: stri
   let hash = 2166136261;
   for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
   const rng = mulberry32(hash);
-  const candidates = (level <= 1 ? ["raider"] : ["raider", "roadside_cutpurse", "highway_bandit", "supply_raider", "road_marauder", "road_marksman", "rust_enforcer"])
+  const candidates = (level <= 1 ? ["raider"] : ["raider", "roadside_cutpurse", "highway_bandit", "supply_raider", "road_marauder", "road_marksman", "rust_enforcer", "verge_cutpurse", "pass_ambusher", "camp_plunderer"])
     .filter(id => scalableEnemy(id) && Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0);
   const id = chooseEncounter(candidates, level, rng);
   return id ? Array.from({ length: encounterCount(id, level, rng) }, () => id) : [];

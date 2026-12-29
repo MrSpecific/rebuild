@@ -26,7 +26,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AreaDO", "WorldDO"] }],
   "vars": {
-    "PUBLIC_APP_URL": "https://rebuild.willchristenson.com",
+    "PUBLIC_APP_URL": "https://rebuild.crosstheboard.org",
     // Set a sender on your verified Resend domain. Store RESEND_API_KEY with wrangler secret put.
     "EMAIL_FROM": "info@rebuild.crosstheboard.org",
     // "procedural" (offline, free) or "open-meteo" (real-world weather where areas have coordinates).

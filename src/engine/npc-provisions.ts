@@ -31,6 +31,16 @@ const fuel = (s: AreaState, n: Entity) => countSupplies(s.held(n.id), "firewood"
 const canBuild = (s: AreaState) => s.area.outdoor && !wetHere(s) && !s.fire;
 const loose = (s: AreaState, n: Entity, now: number, fits: (e: Entity) => boolean) => s.here().find(e => e.kind === "item" && !e.fixed && !e.container && (e.item?.weight ?? 1) <= 10 && fits(e) && canSee(s, n, e, now) && !protectedPickup(s, e, now));
 
+/** Read-only evidence for conversation and inspection; stale work must not become a story. */
+export function activeNpcFoodWork(s: AreaState, n: Entity, now: number): Work | undefined {
+  const work = n.attrs?.npcFoodWork as Work | undefined;
+  if (!work || work.area !== s.area.id || n.loc.area !== s.area.id || n.npc?.mind?.goal?.kind !== "eat") return;
+  const item = "item" in work ? s.held(n.id).find(e => e.id === work.item) : undefined;
+  if (work.kind === "cook") return item && raw(item) && cookingFireHere(s) ? work : undefined;
+  if (work.kind === "fish") return item && findWith([item], "fishing") && !fishingBlocked(s, n, now) ? work : undefined;
+  if (work.kind === "gather") return lightHere(s, now) && finds(s, work.resource, now).length ? work : undefined;
+}
+
 function finds(s: AreaState, resource: Resource, now: number, onlyReady = false) {
   if (!resourcesOf(s.area).includes(resource)) return [];
   return resourceFinds(s.area, resource).filter(f => {
