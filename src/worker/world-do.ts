@@ -12,6 +12,7 @@ import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../eng
 import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
 import type { Deployment } from "../engine/territory-groups";
 import { RADIO_SCAN_WINDOW_MS, scanSignals, type RadioActivity } from "../engine/radio-signals";
+import { radioLink } from "../engine/radio";
 import type { RadioBand, WeatherReport, AreaDef } from "../engine/types";
 import { AccountEmail, LINK_ERROR } from "./account-email";
 import { emailReady, normalizeEmail, tokenDigest } from "./email";
@@ -767,7 +768,8 @@ export class WorldDO extends DurableObject<Env> {
       .filter(row => {
         const target = getArea(row.area) ?? this.journeyArea(row.area);
         const km = target && areaDistanceKm(origin, target, areas);
-        return km !== undefined && km <= tx.rangeKm * 1.5;
+        // Optimistic receiver weather here; the destination applies its actual local weather.
+        return !!target && km !== undefined && radioLink(tx, origin, target, km).quality !== "lost";
       });
     // Everyone can listen, but only one remote NPC station gets the conversational turn.
     const replyArea = destinations.find(row => npcAreas.includes(row.area))?.area;

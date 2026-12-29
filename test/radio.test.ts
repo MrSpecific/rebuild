@@ -165,6 +165,34 @@ describe("radio operation", () => {
 
 describe("radio signal model", () => {
   const tx: RadioTransmission = { from: "Ash", sender: "p:ash", origin: "a", band: "personal", channel: 1, rangeKm: 10, text: "Bring food and clean water" };
+  it("boosts existing radios at both power settings without changing battery use or receive-only sets", () => {
+    const { s, me } = setup(), item = s.give(me, "frs_radio", NOW), r = item.radio!;
+    const charge = r.charge;
+    r.powerW = r.maxPowerW;
+    const high = radioRange(item);
+    expect(high).toBeCloseTo(1.25 * r.rangePerWattKm * Math.sqrt(r.maxPowerW));
+    r.powerW = r.maxPowerW / 4;
+    expect(radioRange(item)).toBeCloseTo(high / 2);
+    expect(r.charge).toBe(charge);
+    r.maxPowerW = 0;
+    expect(radioRange(item)).toBe(0);
+  });
+
+  it("makes higher ground and upper floors useful symmetrically, without an unlimited or plateau bonus", () => {
+    const low = area("low"), high = area("high", { environment: { elevationM: 900, treeCover: 0, buildingDensity: 0 } });
+    const flat = radioLink(tx, low, low, 14);
+    expect(flat.quality).toBe("lost");
+    expect(radioLink(tx, high, low, 14).quality).not.toBe("lost");
+    expect(radioLink(tx, high, low, 14)).toEqual(radioLink(tx, low, high, 14));
+    expect(radioLink(tx, high, high, 14)).toEqual(flat);
+    const roof = area("roof", { environment: { elevationM: 0, heightAboveGroundM: 100, treeCover: 0, buildingDensity: 0 } });
+    expect(radioLink(tx, low, roof, 14).quality).not.toBe("lost");
+    const absurd = area("absurd", { environment: { elevationM: 1e9, heightAboveGroundM: 1e9, treeCover: 0, buildingDensity: 0 } });
+    expect(radioLink(tx, low, absurd, 14).rangeKm).toBe(25);
+    high.environment!.terrain = "underground";
+    expect(radioLink(tx, high, low, 14).quality).toBe("lost");
+    expect(radioLink({ ...tx, rangeKm: NaN }, low, low, 0).quality).toBe("lost");
+  });
   it("loses strength with distance, buildings, forests, hills and storms; fog alone is not a wall", () => {
     const a = area("a"), b = area("b"), clear = radioLink(tx, a, b, 2);
     expect(radioLink(tx, a, b, 5).strength).toBeLessThan(clear.strength);

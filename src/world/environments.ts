@@ -1,4 +1,4 @@
-/** Authored gameplay profiles; elevations and cover are approximate world-building values. */
+/** Authored cover and fallback elevations. Real-coordinate areas receive cached terrain samples in world.ts. */
 import type { EnvironmentProfile } from "../engine/types";
 
 export const REGION_ENVIRONMENTS: Record<string, Partial<EnvironmentProfile>> = {

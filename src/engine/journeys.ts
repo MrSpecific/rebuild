@@ -1,10 +1,12 @@
 /** Short-lived roadside scenes. Route clocks and paid needs survive every stop. */
 import { lookupArea } from "./bookmarks";
+import { environmentOf } from "./environment";
+import { roadsideEnemies } from "./encounter-scaling";
 import { lightHere } from "./interact";
 import { varyLine } from "./narration";
 import { baseSurface, prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
-import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, type Trip } from "./trips";
+import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
@@ -116,13 +118,17 @@ export function journeyLook(s: AreaState, p: Entity): string | undefined {
   if (!trip || trip.goal.kind === "shift") return;
   const to = returning(trip) ? s.area.name : trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
   const offer = trip.journey?.offer;
-  return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) ? " Use 'turn back' to return the way you came." : ""}`;
+  return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) && !waterRoute(s, trip) ? " Use 'turn back' to return the way you came." : ""}`;
 }
 const sighting = (kind: StopKind) => ({
   rest: "There is room to step clear of the route.", shelter: "A small, roofless maintenance building stands just off the route.",
   natural: "A low outcrop offers a sheltered hollow beside the route.", friendly: "A traveller resting beside the route raises an open hand.",
-  hostile: "An armed raider watches the route from cover. You have room to keep your distance.", ambush: "A raider steps into your path, weapon raised. You have to stop!",
+  hostile: "Someone armed watches the route from cover. You have room to keep your distance.", ambush: "An armed figure steps into your path, blocking the route. You have to stop!",
 })[kind];
+
+function canCreateRoadside(s: AreaState, trip: Trip, kind: StopKind | "none"): boolean {
+  return kind !== "hostile" && kind !== "ambush" || roadsideEnemies(s, s.onlinePlayers().filter(e => tripOf(s, e) === trip), trip.journey?.seed ?? trip.area).length > 0;
+}
 
 export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopKind): AreaDef {
   const m = memory(s, p, trip), destination = trip.destination!;
@@ -134,13 +140,17 @@ export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopK
     : rocky ? "Low rocks fold around a shallow hollow just clear of the route. The lee of the outcrop offers a little shelter from the wind."
       : "A narrow patch of ground lies just clear of the route. You can set your belongings down here without blocking the way.";
   const dest = lookupArea(destination), fraction = journeyFraction(trip);
+  const originEnvironment = environmentOf(s.area), destinationEnvironment = dest ? environmentOf(dest) : originEnvironment;
   const coords = s.area.coords && dest?.coords ? { lat: s.area.coords.lat + (dest.coords.lat - s.area.coords.lat) * fraction, lon: s.area.coords.lon + (dest.coords.lon - s.area.coords.lon) * fraction } : s.area.coords;
   return { id, name: names[kind], desc: `${desc} This is a temporary stop along your journey. Use 'journey resume' when you are ready to leave.`,
     journeyStop: { origin: trip.area, destination, fraction, kind }, outdoor: true, region: s.area.region, zone: s.area.zone, coords,
     surface: building ? "stone" : rocky ? "dirt" : baseSurface(s.area) === "floor" ? "ground" : baseSurface(s.area),
-    environment: { ...s.area.environment, building: undefined }, tags: ["road"], exits: [],
+    environment: { ...originEnvironment, building: undefined, heightAboveGroundM: 0,
+      elevationM: Math.round(originEnvironment.elevationM + (destinationEnvironment.elevationM - originEnvironment.elevationM) * fraction),
+      elevationSource: { kind: "route" } }, tags: ["road"], exits: [],
     scenery: [{ name: feature, keywords: feature.split(" "), desc }],
-    fixtures: kind === "friendly" ? ["survivor"] : kind === "hostile" || kind === "ambush" ? ["raider"] : [],
+    fixtures: kind === "friendly" ? ["survivor"] : kind === "hostile" || kind === "ambush"
+      ? roadsideEnemies(s, s.onlinePlayers().filter(e => tripOf(s, e) === trip), id) : [],
     finds: { easy: building ? ["scrap", "rag"] : rocky ? ["flint"] : [], medium: building ? ["wire"] : [], hard: [], resources: {} },
   };
 }
@@ -166,6 +176,7 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   if (leader !== p) return out.to(p.id, "Ask whoever is leading this journey to stop.");
   if (waterRoute(s, trip)) return out.to(p.id, "There is nowhere to step off during this crossing. Wait for the landing.");
   if (realNow >= trip.until) return out.to(p.id, "You are already reaching the end of this journey.");
+  trip.progress ??= { long: isLongTrip(trip), fraction: tripFraction(trip, realNow), people: {} };
   advanceTrips(s, realNow);
   const people = s.here().filter(e => tripOf(s, e) === trip);
   const rides = s.here().filter(e => people.some(p => p.attrs?.riding === e.id));
@@ -175,6 +186,10 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   const chosen = kind ?? (m.offer && realNow <= m.offer.expires ? m.offer.kind : "rest");
   delete m.offer;
   delete m.discovering;
+  if (!shared && !canCreateRoadside(s, trip, chosen)) {
+    s.touch(p);
+    return out.to(p.id, "The route is quiet now. You keep travelling.");
+  }
   m.stops++;
   const area = shared ?? makeJourneyStop(s, p, trip, chosen);
   for (const member of people) {
@@ -199,6 +214,7 @@ export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: S
     if (here.route !== there.route || Math.abs(here.position - there.position) > 0.2) return out;
     m.offer = { kind: stop.kind, area, description, expires: Math.min(trip.until, realNow + 20_000) };
   } else {
+    if (!canCreateRoadside(s, trip, kind)) return out;
     if (kind === "ambush") return stopJourney(s, p, realNow, kind);
     if (kind === "none") return out;
     m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };
@@ -216,8 +232,8 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
   const rides = s.here().filter(e => group.some(p => p.attrs?.riding === e.id));
   if (rides.some(ride => s.here().some(e => e.attrs?.riding === ride.id && !group.includes(e)))) return out.to(p.id, "Everyone aboard must be ready before you pull away.");
   let trip = structuredClone(saved.trip);
-  const fraction = trip.progress?.fraction ?? 0;
-  trip.leg = { from: journeyFraction(saved.trip), to: saved.trip.leg?.to ?? 1 };
+  const fraction = tripFraction(trip, trip.until - saved.remaining);
+  trip.leg = { from: routePosition(saved.trip, saved.trip.until - saved.remaining), to: saved.trip.leg?.to ?? 1 };
   trip.total = saved.remaining; trip.until = realNow + saved.remaining;
   if (trip.progress) {
     trip.progress.people = Object.fromEntries(Object.entries(trip.progress.people).filter(([id]) => group.some(e => e.id === id)).map(([id, cost]) => [id, { energy: cost.energy * (1 - fraction), hunger: cost.hunger * (1 - fraction), thirst: cost.thirst * (1 - fraction) }]));
@@ -261,6 +277,7 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
         out.host.push({ type: "journey-discover", player: p.id, seed: m.seed, kind, origin: trip.area, destination: trip.destination!, fraction: journeyFraction(trip), seen: m.seen ?? [] });
         continue;
       }
+      if (!canCreateRoadside(s, trip, kind)) continue;
       if (kind === "ambush") { out.merge(stopJourney(s, p, realNow, kind)); continue; }
       if (kind !== "none") {
         m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };

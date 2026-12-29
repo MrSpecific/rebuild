@@ -14,6 +14,20 @@ Every 28–41 real seconds, an online traveller may receive one short route deta
 
 On routes of at least 45 seconds, one procedural opportunity may appear: a roofless maintenance hut, a sheltered rocky hollow, a resting traveller, a watched bend, or an ambush. The selection and opportunity time persist with the trip. Optional sightings last up to 20 seconds; `journey stop` investigates and `journey pass` leaves them behind. Ignoring them continues travel. An ambush moves the player into a real scene with an armed NPC; it is never triggered for an offline player or retroactively after arrival.
 
+## Turning back and map progress
+
+`turn back` (also `turn around` or `journey back`) retraces the distance covered so far. It is available in the
+quick actions and the map's travel display, including at a roadside stop. Going 40% of the way and turning
+back takes another 40% of the original travel time and pays the return leg's needs; nothing already spent
+is refunded. Repeating the command leaves the return deadline unchanged. A following party turns together
+under its leader. A scheduled boat crossing must reach its landing first, and combat at a stop requires an
+escape before returning. Return travel continues while idle or disconnected.
+
+The map shows a moving position, route progress and time remaining. It follows the traveller until the player
+pans the map; the locate button follows again. Stopping freezes the marker, and resuming or returning preserves
+the position. Known or geographically placed endpoints can be interpolated; routes between separate schematic
+maps show the travel summary without inventing coordinates. Temporary stops remain off the permanent map.
+
 ## Stopping and resuming
 
 `stop` on a longer land route pauses in a temporary roadside area. Ordinary short steps still cancel without creating a stop. A boat crossing must reach its landing. A following party stops together; the leader controls the stop. Shared vehicles require everyone aboard to be travelling together.

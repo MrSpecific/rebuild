@@ -6,6 +6,16 @@ The readout combines channel tuning, Low/High transmit-power buttons and the bat
 
 Switching, tuning, listening and transmitting have brief, state-aware narration. An unpowered set stays silent, repeated settings do not narrate a new action, and a drained transmitter falls quiet. Listening recalls real received traffic rather than inventing voices; these descriptions add no automatic chatter.
 
+## Range and elevation
+
+Open-country range is `1.25 × rangePerWattKm × sqrt(powerW)`: a 25% increase for existing and new sets, at either power setting, with unchanged battery costs. The panel and status text report this boosted base range.
+
+Endpoint ground elevations come from the offline terrain cache described in [ELEVATIONS.md](ELEVATIONS.md). Relative high ground improves reception in either direction; being on a plateau does not earn a bonus solely for its altitude above sea level. Occupied upper floors and observation decks give a separate benefit. Ground elevation and structure height are distinct, so mountain summits are not counted twice and a tower lobby does not receive its roof's advantage.
+
+The elevation multiplier is `min(2.5, 1 + 0.45 × sqrt(ground difference / 100 m) + 0.25 × sqrt(max occupied structure height / 10 m))`. Underground endpoints receive no height bonus. Trees, hills, mountains, walls, surrounding buildings and severe weather still reduce effective range. This is a bounded gameplay approximation using the two endpoints, not a terrain-profile line-of-sight simulation; intervening ridgelines, repeaters and ionospheric propagation are not modeled.
+
+Live delivery, scanning, NPC traffic and friend radio checks use the same link calculation. Host routing uses an optimistic version without receiver weather, then the receiving area applies its actual weather. There is no separate distance cutoff that can discard an otherwise receivable elevated signal.
+
 ## Scanning
 
 `radio scan` checks actual transmissions from the last ten **real minutes**, across the selected radio's band. Results include channel, speaker, received words, signal strength, clarity and original transmission time. The scan itself does not spend transmission charge or change channels.

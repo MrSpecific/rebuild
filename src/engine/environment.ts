@@ -19,7 +19,8 @@ export function environmentText(area: AreaDef, zone?: Zone): string {
   const e = environmentOf(area, zone), words = (s: string) => s.replace(/_/g, " ");
   const cover = (n: number) => `${Math.round(n * 100)}%`;
   return `${area.name}: ${words(e.terrain)} terrain, ${words(e.biome)} biome.\n`
-    + `Tree cover ${cover(e.treeCover)}; building density ${cover(e.buildingDensity)}; water cover ${cover(e.waterCover)}. Elevation about ${e.elevationM} m.`
+    + `Tree cover ${cover(e.treeCover)}; building density ${cover(e.buildingDensity)}; water cover ${cover(e.waterCover)}. Ground elevation about ${Math.round(e.elevationM)} m above sea level${e.elevationSource && e.elevationSource.kind !== "terrain" ? " (estimated)" : ""}.`
+    + (e.heightAboveGroundM ? ` You are about ${Math.round(e.heightAboveGroundM)} m above the ground.` : "")
     + (e.building ? `\nBuilding: ${e.building.condition} ${e.building.material} ${e.building.kind}, ${e.building.floors} floor${e.building.floors === 1 ? "" : "s"}.` : "");
 }
 
@@ -30,6 +31,7 @@ export function environmentIssues(e: Partial<EnvironmentProfile> | undefined): s
     if (e[key] !== undefined && (!Number.isFinite(e[key]) || e[key]! < 0 || e[key]! > 1)) issues.push(`${key} must be between 0 and 1`);
   }
   if (e.elevationM !== undefined && !Number.isFinite(e.elevationM)) issues.push("elevationM must be finite");
+  if (e.heightAboveGroundM !== undefined && (!Number.isFinite(e.heightAboveGroundM) || e.heightAboveGroundM < 0)) issues.push("heightAboveGroundM must be finite and nonnegative");
   if (e.building && (!Number.isInteger(e.building.floors) || e.building.floors < 1)) issues.push("building floors must be a positive integer");
   return issues;
 }

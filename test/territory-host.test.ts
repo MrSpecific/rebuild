@@ -10,6 +10,9 @@ import { HOUR, MINUTE } from "../src/engine/config";
 import { FACTION_POSTS, type IntelReport, type Position } from "../src/engine/territory";
 import { intelKey, positionKey, positionsIn, readIntel, roadRoute } from "../src/engine/territory-orders";
 import { getArea } from "../src/world/world";
+import * as catalog from "../src/world/world";
+import { areaDistanceKm } from "../src/engine/environment";
+import { radioLink } from "../src/engine/radio";
 import type { RadioTransmission } from "../src/engine/types";
 
 const databases: DatabaseSync[] = [];
@@ -115,6 +118,22 @@ describe("persistent faction simulation", () => {
 });
 
 describe("radio transport and channel activity", () => {
+  it("routes and scans elevated signals beyond the former 1.5-times range cutoff", async () => {
+    const h = host(), realLookup = catalog.getArea, realAreas = catalog.allAreas();
+    const origin = { ...getArea("camp_square")!, coords: { lat: 45, lon: -122 }, environment: { elevationM: 900, treeCover: 0, buildingDensity: 0 } };
+    const target = { ...getArea("pump_yard")!, coords: { lat: 45, lon: -121.8 }, environment: { elevationM: 0, treeCover: 0, buildingDensity: 0 } };
+    vi.spyOn(catalog, "getArea").mockImplementation(id => id === origin.id ? origin : id === target.id ? target : realLookup(id));
+    vi.spyOn(catalog, "allAreas").mockImplementation(() => realAreas.map(a => a.id === origin.id ? origin : a.id === target.id ? target : a));
+    h.world.registerRadioReceivers(target.id, [{ band: "personal", channel: 1 }]);
+    const receive = vi.spyOn(h.area(target.id), "hearRadio").mockResolvedValue();
+    const tx: RadioTransmission = { sender: "npc:watch", from: "Watch", origin: origin.id, band: "personal", channel: 1, rangeKm: 10, text: "Checking the valley." };
+    const km = areaDistanceKm(origin, target, [])!;
+    expect(km).toBeGreaterThan(tx.rangeKm * 1.5);
+    expect(radioLink(tx, origin, target, km).quality).not.toBe("lost");
+    await h.world.relayRadio(tx);
+    expect(receive).toHaveBeenCalledOnce();
+    expect(h.world.scanRadio(target.id, "personal", 22)).toHaveLength(1);
+  });
   it("lets all stations receive an NPC call but only one station answer", async () => {
     const h = host(), stations = ["pump_yard", "camp_square"];
     const receivers = stations.map(area => {

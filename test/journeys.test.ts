@@ -40,6 +40,16 @@ function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[num
 }
 
 describe("journey scenes", () => {
+  it("does not narrate or force an ambush when its enemy spawns are disabled", () => {
+    const h = setup();
+    for (const id of Object.keys(TEMPLATES)) h.s.worldFlags[`spawn:${id}`] = 0;
+    forceScene(h, "ambush");
+    const out = journeyTurns(h.s, NOW + 30_000);
+    expect(out.transfers).toEqual([]);
+    expect(words(out)).not.toContain("armed figure");
+    expect(ownTrip(h.s, h.p)).toBeDefined();
+    expect(stopJourney(h.s, h.p, NOW + 31_000, "ambush").transfers).toEqual([]);
+  });
   it("suggests journey actions for the current leader, sighting, crossing and stop", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(NOW + 30_000);
     try {
@@ -131,6 +141,16 @@ describe("journey scenes", () => {
     expect(stop.exits).toEqual([]);
     expect(areaDistanceKm(h.s.area, stop, [h.s.area, destination, stop])).toBeCloseTo(1);
     expect(areaDistanceKm(stop, destination, [h.s.area, destination, stop])).toBeCloseTo(3);
+  });
+
+  it("interpolates roadside elevation without carrying a departure rooftop or surveyed claim along", () => {
+    const h = setup(), trip = ownTrip(h.s, h.p)!;
+    h.s.area.environment = { elevationM: 100, heightAboveGroundM: 60, elevationSource: { kind: "terrain", dataset: "ned10m" } };
+    trip.destination = "wa_artist_point"; trip.progress!.fraction = 0.5;
+    const stop = makeJourneyStop(h.s, h.p, trip, "rest");
+    expect(stop.environment).toMatchObject({ elevationM: Math.round((100 + getArea("wa_artist_point")!.environment!.elevationM!) / 2),
+      heightAboveGroundM: 0, elevationSource: { kind: "route" } });
+    expect(stop.environment!.building).toBeUndefined();
   });
 
   it("keeps departure chatter from travellers without silencing people who stayed", () => {

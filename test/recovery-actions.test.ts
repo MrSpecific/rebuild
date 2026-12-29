@@ -97,7 +97,7 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   bar.append(commandList, targetToggle, repeatToggle);
   const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() },
     fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
-  const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean) => void;
+  const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean, journeyStop?: boolean, fishing?: boolean, travel?: { paused: boolean; canTurnBack: boolean }) => void;
   const exits = [{ dir: "north", to: "Road" }];
   const commands = () => commandList.children.filter((e): e is Element => e instanceof Element).map(e => e.title).filter(Boolean);
   draw(exits);
@@ -115,6 +115,11 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   expect(commands()).toEqual(normal);
   draw(exits, undefined, undefined, true, true);
   expect(commands()).toEqual(["stop", "look", "inventory", "help"]);
+  draw(exits, undefined, undefined, false, false, false, false, { paused: false, canTurnBack: true });
+  expect(commands()).toEqual(["turn back", "stop", "look", "inventory", "help"]);
+  (commandList.children[0] as Element).click!(); expect(send).toHaveBeenLastCalledWith("turn back");
+  draw(exits, undefined, undefined, false, false, false, false, { paused: false, canTurnBack: false });
+  expect(commands()).not.toContain("turn back");
   (commandList.children[0] as Element).click!();
   expect(send).toHaveBeenLastCalledWith("stop");
   (commandList.children[2] as Element).click!();

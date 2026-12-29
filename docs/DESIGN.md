@@ -105,6 +105,13 @@ the costs already paid. Looking, eating, drinking, radio use and checking your p
 land route, `stop` enters a temporary roadside scene and `journey resume` restores only the remaining time and needs.
 Travellers on the same route can discover the same saved scene, sharing its NPCs and remaining supplies while keeping
 their own journeys. Empty scenes remain discoverable for 30 real minutes; occupied scenes survive disconnects.
+`turn back` starts a return leg whose duration and needs budget match the distance already covered,
+including prior stops. The leader redirects followers/passengers; a ferry must reach its landing. A return
+finishes at the original area without executing the outward movement, and survives disconnect/restart.
+`Trip.leg` stores segment positions on the original route, while `returnFrom` preserves return progress across pauses.
+Status packets include `TravelView`: route endpoints, leg position, remaining time and permission to turn back.
+The map interpolates a live marker and shows progress/ETA without marking destinations visited; paused trips freeze.
+Geographic endpoints share the selected sheet's projection, never coordinates from different schematic sheets.
 Short steps still cancel in place. See [LONG-TRAVEL.md](LONG-TRAVEL.md) for encounters, narration and cleanup.
 Followers and passengers see the same bar. Rooms indoors, the doors
 into them, fleeing and walking out of a fight are still at once, and so is anything that runs commands

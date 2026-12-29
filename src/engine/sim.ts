@@ -1,6 +1,8 @@
 import { advanceBleeding } from "./bleeding";
 import { advanceLocalOpportunities } from "./local-opportunities";
 import { FACTION_POSTS } from "./territory";
+import { chooseEncounter, encounterLevel, enemyExtraSlots, enemyTier, ENCOUNTER_SCALING, scalableEnemy } from "./encounter-scaling";
+import { encounterPool } from "./npc-encounters";
 import { TEMPLATES } from "./content";
 import { advanceHygiene, hygieneHealing } from "./hygiene";
 import { noticeUrination } from "./urination";
@@ -255,6 +257,7 @@ export function respawn(state: AreaState, now: number, out: Out): void {
   if (state.fire) return; // nobody walks into that
   const spawns = state.area.spawns ?? [];
   const keyOf = (s: Spawner, i: number) => `${state.area.id}:${s.story ? `${s.story}:${s.template}` : i}`;
+  const level = encounterLevel(state);
   sendHome(state, new Set(spawns.map(keyOf)), now, out);
   spawns.forEach((s, i) => {
     const key = keyOf(s, i);
@@ -269,6 +272,9 @@ export function respawn(state: AreaState, now: number, out: Out): void {
     }
     const mult = Number(state.worldFlags[`spawn:${s.template}`] ?? 1);
     let cap = Math.round(s.max * mult);
+    const baseCap = cap;
+    const scaling = !state.area.safe && !s.wildlife && !s.story && !post && scalableEnemy(s.template) && cap > 0 && level > 1;
+    if (scaling) cap += enemyExtraSlots(s.template, level);
     if (s.wildlife) cap = Math.min(cap, Math.floor(state.populations[i] ?? s.wildlife.capacity));
     const forget = state.config.minds.awayForgetHours * HOUR;
     for (const [id, a] of Object.entries(state.away)) if (now - a.at > forget) delete state.away[id];
@@ -281,11 +287,21 @@ export function respawn(state: AreaState, now: number, out: Out): void {
     const due = last === undefined ? cap - alive : Math.floor((now - last) / (s.respawnMinutes * MINUTE));
     const n = Math.min(cap - alive, due);
     if (n <= 0) return;
+    const faction = TEMPLATES[s.template]?.attrs?.faction;
+    const candidates = scaling ? [...new Set([s.template, ...encounterPool(state, true), ...(faction === "rust_gang" ? ["rust_enforcer"] : [])])]
+      .filter(id => scalableEnemy(id) && TEMPLATES[id]?.attrs?.faction === faction && Number(state.worldFlags[`spawn:${id}`] ?? 1) > 0
+        && enemyTier(id) >= enemyTier(s.template)) : [s.template];
     for (let k = 0; k < n; k++) {
-      const e = state.spawn(s.template, { area: state.area.id }, now);
+      if (scaling && alive + k >= baseCap && [...state.entities.values()].filter(e => e.npc && !e.npc.owner && isAlive(e) && scalableEnemy(e.template ?? "")).length
+        + Object.values(state.away).length >= ENCOUNTER_SCALING.maxLocalEnemies) break;
+      // Tougher replacements use ordinary slots; extra bodies are deliberately the weaker opponents.
+      const choices = scaling && alive + k >= baseCap ? candidates.filter(id => enemyTier(id) <= 2) : candidates;
+      const template = scaling ? chooseEncounter(choices, level, state.rng) : s.template;
+      if (!template) break;
+      const e = state.spawn(template, { area: state.area.id }, now);
       e.npc!.spawnedBy = key;
       if (last !== undefined) out.room(`${capitalize(e.name)} appears.`);
-      out.event({ type: "spawn", at: now, target: e.id, text: `${e.name} appeared`, data: { template: s.template } });
+      out.event({ type: "spawn", at: now, target: e.id, text: `${e.name} appeared`, data: { template } });
     }
     state.spawnClock[i] = now;
   });

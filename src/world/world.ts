@@ -1,4 +1,5 @@
 import { registerPackShops } from "../engine/pack-catalog";
+import { withElevation } from "./elevations";
 import { ACTIVITY_AREAS, withCampActivities } from "./camp-activities";
 import { SCHOOL_ANNEX_AREAS } from "./school-annex";
 import { INTERREGIONAL_AREAS, withInterregionalRoad } from "./interregional";
@@ -1016,6 +1017,8 @@ for (const z of ZONES) {
 // People come last, once the ground they stand on is settled.
 /** Hand-written people whose room has gone. */
 export const MISSING_PEOPLE = withPeople(AREAS);
+// Include generated crossings, buildings and transport rooms as well as hand-authored places.
+for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
 
 // ---------- Building while the game runs (builder.ts) ----------
 
@@ -1041,7 +1044,7 @@ function applyBuildOp(op: BuildOp): boolean {
   seedPlaces(res.places);
   for (const r of res.rooms) {
     const zone = ZONES.find((z) => z.id === r.zone);
-    AREAS.set(r.id, { ...r, environment: environmentOf(r, zone) });
+    AREAS.set(r.id, withElevation(r, zone));
   }
   for (const { room, exit } of res.exits) {
     const a = AREAS.get(room);
@@ -1080,7 +1083,7 @@ export function allAreas(): AreaDef[] {
  */
 export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, areas: AreaDef[]): void {
   if (!areas.length) return;
-  for (const a of areas) AREAS.set(a.id, { ...a, zone: zone.id, environment: environmentOf(a, { ...zone, hub: zone.hub ?? areas[0]!.id }) });
+  for (const a of areas) AREAS.set(a.id, withElevation({ ...a, zone: zone.id }, { ...zone, hub: zone.hub ?? areas[0]!.id }));
   const hub = zone.hub ?? areas[0]!.id;
   const hubArea = AREAS.get(hub)!;
   AREAS.set(hub, { ...hubArea, safe: true });
@@ -1092,7 +1095,7 @@ export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, are
 export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
   for (const [id, a] of AREAS) {
     if (a.zone === zoneId) {
-      AREAS.set(id, { ...a, coords: { lat, lon } });
+      AREAS.set(id, withElevation({ ...a, coords: { lat, lon } }, ZONES.find(z => z.id === zoneId)));
       if (BASE_AREAS.has(id)) BASE_AREAS.set(id, AREAS.get(id)!);
     }
   }

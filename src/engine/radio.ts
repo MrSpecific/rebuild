@@ -16,11 +16,13 @@ export const RADIO_BANDS: Record<RadioBand, string> = {
 };
 export const RADIO_COOLDOWN_MS = 3000;
 export const RADIO_MESSAGE_LIMIT = 280;
+export const RADIO_RANGE_BOOST = 1.25;
+export const RADIO_MAX_HEIGHT_GAIN = 2.5;
 
 export function radiosHeld(s: AreaState, me: Entity): Entity[] { return s.outOrWorn(me.id).filter(e => !!e.radio); }
 export function radioRange(item: Entity): number {
   const r = item.radio;
-  return r ? r.rangePerWattKm * Math.sqrt(Math.max(0, Math.min(r.powerW, r.maxPowerW))) : 0;
+  return r ? RADIO_RANGE_BOOST * r.rangePerWattKm * Math.sqrt(Math.max(0, Math.min(r.powerW, r.maxPowerW))) : 0;
 }
 function weatherFactor(w?: WeatherReport): number {
   if (!w) return 1;
@@ -38,10 +40,16 @@ export interface RadioLink { rangeKm: number; strength: number; quality: "clear"
 /** First pass: obstruction at both endpoints; no repeaters, intermediate ridgelines or ionosphere model yet. */
 export function radioLink(tx: RadioTransmission, origin: AreaDef, destination: AreaDef, distanceKm: number, weather?: WeatherReport): RadioLink {
   const a = environmentOf(origin), b = environmentOf(destination);
-  const height = 1 + Math.min(0.5, Math.max(0, a.elevationM, b.elevationM) / 1000);
+  // Endpoint approximation: relative high ground and occupied structure height aid reception.
+  // Equal-height plateaus get no sea-level bonus; being under a mountain is not a lookout.
+  const groundDifference = Number.isFinite(a.elevationM) && Number.isFinite(b.elevationM) ? Math.abs(a.elevationM - b.elevationM) : 0;
+  const structure = (e: EnvironmentProfile) => Number.isFinite(e.heightAboveGroundM) ? Math.max(0, e.heightAboveGroundM ?? 0) : 0;
+  const height = a.terrain === "underground" || b.terrain === "underground" ? 1
+    : Math.min(RADIO_MAX_HEIGHT_GAIN, 1 + 0.45 * Math.sqrt(groundDifference / 100)
+      + 0.25 * Math.sqrt(Math.max(structure(a), structure(b)) / 10));
   const rangeKm = tx.rangeKm * Math.sqrt(obstruction(a, tx.band) * obstruction(b, tx.band))
     * Math.min(weatherFactor(tx.weather), weatherFactor(weather)) * height;
-  const strength = !Number.isFinite(distanceKm) || distanceKm < 0 || rangeKm <= 0 ? 0
+  const strength = !Number.isFinite(distanceKm) || distanceKm < 0 || !Number.isFinite(rangeKm) || rangeKm <= 0 ? 0
     : Math.max(0, Math.min(1, 1 - distanceKm / rangeKm));
   return { rangeKm, strength, quality: strength >= 0.45 ? "clear" : strength >= 0.12 ? "scratchy" : "lost" };
 }

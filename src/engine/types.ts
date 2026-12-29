@@ -98,8 +98,15 @@ export interface EnvironmentProfile {
   treeCover: number;
   buildingDensity: number;
   waterCover: number;
-  /** Game-world elevation above sea level; authored estimates, not survey data. */
+  /** Ground elevation in metres above sea level. See elevationSource for measured/estimated origin. */
   elevationM: number;
+  elevationSource?: {
+    kind: "terrain" | "nearby" | "regional" | "route";
+    dataset?: "ned10m" | "srtm90m";
+    sample?: Coordinates;
+  };
+  /** Occupied height above the ground, separate from terrain and gameplay sight bonuses. */
+  heightAboveGroundM?: number;
   /** The building occupied by this area, distinct from surrounding building density. */
   building?: {
     kind: "residential" | "commercial" | "industrial" | "public" | "bunker" | "vehicle";

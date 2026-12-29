@@ -173,6 +173,21 @@ describe("watching the surroundings", () => {
     expect(canSee(s, me, npc, NOW)).toBe(true); expect(me.concealment).toBeDefined(); expect(me.skills?.perception).toBeDefined();
   });
 
+  it("a veteran can attract a bounded group sharing the same cooldown and spawn identity", () => {
+    const { s, me, run } = setup(); me.player!.xp = 19 * s.config.xp.perLevel; s.rng = rng([0]);
+    const first = run("shout hello");
+    const group = s.here().filter(e => e.npc);
+    expect(group).toHaveLength(4);
+    expect(text(first)).toContain("A group of 4 approaches");
+    expect(first.events.filter(e => e.type === "spawn")).toHaveLength(4);
+    expect(new Set(group.map(e => e.npc!.spawnedBy))).toEqual(new Set(["yard:encounter"]));
+    expect(group.every(e => e.attrs?.target === me.id)).toBe(true);
+    expect(attacks(first)).toEqual([]);
+    const loaded = reload(s); loaded.rng = rng([0]);
+    handle(loaded, me.id, "shout hello", { now: NOW + WORLD_ACTIONS.encounterInterval, realNow: NOW });
+    expect(loaded.here().filter(e => e.npc)).toHaveLength(4);
+  });
+
   it("an occasional visitor can appear, but one visitor and its travel record cap further encounters", () => {
     const { s, me, run } = setup({ safe: true }); s.rng = rng([0.99, 0]);
     const first = run("observe around"); const npc = s.here().find(e => e.npc)!;

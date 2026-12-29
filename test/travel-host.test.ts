@@ -55,6 +55,24 @@ async function setup() {
 }
 
 describe("offline travel host", () => {
+  it("publishes progress and completes a return after disconnect and restart at the original location", async () => {
+    const h = await setup(), now = gameNow(h.s.config), realNow = Date.now();
+    startTrip(h.s, h.p, { kind: "way", dir: "north", verb: "go" }, 100_000, realNow, { destination: "pump_yard", progress: { long: true, fraction: 0, people: { [h.p.id]: { energy: 40, hunger: 10, thirst: 12 } } } });
+    await inside(h.server).process(handle(h.s, h.p.id, "look", { now, realNow, trips: "start" }), h.p.id);
+    const status = (h.socket.send as ReturnType<typeof vi.fn>).mock.calls.map(args => JSON.parse(args[0])).filter(m => m.type === "status").at(-1);
+    expect(status.travel).toMatchObject({ fraction: 0, totalMs: 100_000, remainingMs: 100_000, canTurnBack: true });
+    vi.setSystemTime(realNow + 30_000);
+    await inside(h.server).process(handle(h.s, h.p.id, "turn back", { now, realNow: Date.now(), trips: "start" }), h.p.id);
+    const back = ownTrip(h.s, h.p)!;
+    expect(back.until).toBe(realNow + 60_000);
+    await h.server.webSocketClose(h.socket); h.stores.get(h.origin)!.sockets.length = 0;
+    await h.flush(); h.areas.delete(h.origin);
+    vi.setSystemTime(back.until); await h.area(h.origin).alarm(); await h.flush();
+    const source = inside(h.area(h.origin)).state, restored = source.get(h.p.id)!;
+    expect(restored.player!.online).toBe(false); expect(ownTrip(source, restored)).toBeUndefined();
+    expect(h.saved.db.prepare("SELECT area, online FROM locations WHERE name = 'ana'").get()).toMatchObject({ area: h.origin, online: 0 });
+    expect(h.areas.has("pump_yard")).toBe(false);
+  });
   it("persists a temporary stop across disconnect and restart, resumes the paid route and retires the empty scene", async () => {
     const h = await setup(), now = gameNow(h.s.config), zone = ZONES.find(z => z.id !== h.s.area.zone)!;
     h.s.give(h.p, "frs_radio", now).radio!.on = true;

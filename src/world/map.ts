@@ -206,7 +206,7 @@ export function travelView(w: World, s: AreaState, p: Entity, realNow: number): 
   };
   return { origin: endpoint(trip.area), destination: endpoint(trip.destination),
     from: trip.leg?.from ?? trip.journey?.covered ?? 0, to: trip.leg?.to ?? 1, returnFrom: trip.returnFrom,
-    fraction: rest ? tripFraction(trip) : tripFraction(trip, realNow),
+    fraction: tripFraction(trip, rest ? trip.until - rest.remaining : realNow),
     totalMs: trip.total, remainingMs: rest ? rest.remaining : Math.max(0, trip.until - realNow),
     paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow) };
 }

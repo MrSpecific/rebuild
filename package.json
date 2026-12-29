@@ -8,6 +8,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "world:import": "tsx scripts/import-osm.ts",
+    "world:elevations": "node --import tsx scripts/import-elevations.ts",
     "smoke": "node scripts/smoke.mjs",
     "dialog": "tsx scripts/dialog.ts",
     "playtest": "tsx scripts/playtest.ts",

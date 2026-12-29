@@ -8,6 +8,7 @@ import { offerLoot } from "./loot";
 import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { encounterPool } from "./npc-encounters";
+import { chooseEncounter, encounterCount, encounterLevel } from "./encounter-scaling";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
 import { practice, skillBonus, skillPower } from "./progression";
 import { attitudeOf, refusingGifts, rememberPet } from "./relationships";
@@ -77,7 +78,7 @@ export function petAnimal(s: AreaState, me: Entity, animal: Entity, now: number,
   return out;
 }
 
-/** At most one incidental visitor from this area, including visitors currently wandering elsewhere. */
+/** At most one incidental group from this area, including members currently wandering elsewhere. */
 function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy: boolean, sound = "shout"): Out {
   const out = new Out();
   if ((noisy && s.area.safe) || cooling(s.interactionClock.encounter, now, WORLD_ACTIONS.encounterInterval)) return out;
@@ -94,18 +95,22 @@ function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy
   s.interactionClock.encounter = now;
   if (s.rng.next() >= (noisy ? 0.3 : 0.2)) return out;
   const candidates = encounterPool(s, noisy);
-  const template = s.rng.pick(candidates);
+  const level = encounterLevel(s);
+  const template = chooseEncounter(candidates, level, s.rng);
   if (!template) return out;
   const hostile = TEMPLATES[template]!.npc!.temper === "aggressive";
   const route = s.rng.pick(paths.filter(x => !hostile || !s.neighbourSafe[x.to]));
   if (!route) return out;
-  const npc = s.spawn(template, { area: s.area.id }, now);
-  npc.npc!.spawnedBy = key;
-  const mind = ensureMind(s, npc, now); mind.home = s.area.id; mind.movedAt = now;
-  s.touch(npc);
-  out.room(`${capitalize(npc.name)} approaches from the ${route.dir}${noisy ? `, drawn by the ${sound === "shout" ? "shouting" : sound}` : " while you watch the surroundings"}.`);
-  if (noisy) alarm(s, npc, me, now, realNow, out, sound);
-  out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} approached`, data: { template, interaction: noisy ? "shout" : "observe" } });
+  const count = encounterCount(template, level, s.rng, WORLD_ACTIONS.maxNearbyNpcs - living.length);
+  for (let i = 0; i < count; i++) {
+    const npc = s.spawn(template, { area: s.area.id }, now);
+    npc.npc!.spawnedBy = key;
+    const mind = ensureMind(s, npc, now); mind.home = s.area.id; mind.movedAt = now;
+    s.touch(npc);
+    if (i === 0) out.room(`${count > 1 ? `A group of ${count}` : capitalize(npc.name)} approaches from the ${route.dir}${noisy ? `, drawn by the ${sound === "shout" ? "shouting" : sound}` : " while you watch the surroundings"}.`);
+    if (noisy) alarm(s, npc, me, now, realNow, out, sound);
+    out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} approached`, data: { template, interaction: noisy ? "shout" : "observe" } });
+  }
   return out;
 }
 
