@@ -9,7 +9,7 @@ import { showMenu, type MenuOption } from "./menus";
 import { consumePortions, portionCount } from "./portions";
 import { improveMade, skillBonus } from "./progression";
 import { qualityRank } from "./quality";
-import { attitudeOf, heldAgainst, opinionOf, refusingGifts } from "./relationships";
+import { attitudeOf, heldAgainst, opinionOf, refusingGifts, relationship, remember } from "./relationships";
 import { canSee } from "./stealth";
 import { AreaState, Out, capitalize, isAlive, isAwake, matchTier, newId } from "./state";
 import type { Entity } from "./types";
@@ -144,6 +144,12 @@ export function serviceCompletions(s: AreaState, me: Entity, now: number): { lab
     .map(c => ({ label: `${SERVICES[service].name}${c.words ? `: ${c.label}` : ""} — ${npc.name}`, fill: `${service}${c.words ? ` ${c.words}` : ""} at ${npc.name}` }))));
 }
 
+/** Conversation offers only work the provider can currently do with this player's belongings. */
+export function hasServiceWork(s: AreaState, me: Entity, npc: Entity, service: Service, now: number): boolean {
+  return servicesOf(npc).includes(service) && !providerProblem(s, me, npc, now)
+    && choices(s, me, npc, service, now).some(c => typeof plan(s, me, npc, { provider: npc.id, service, target: c.target }, now) !== "string");
+}
+
 function terms(s: AreaState, npc: Entity, p: Plan, now: number): string {
   return JSON.stringify([p.description, p.value, accepted(s, npc).map(([id]) => [id, amountFor(s, p.value, id, now, "pay", npc)])]);
 }
@@ -190,6 +196,11 @@ function finish(s: AreaState, me: Entity, npc: Entity, p: Plan, currency: string
   }
   if (p.recipe) for (let n = 0; n < p.recipe.servings; n++) improveMade(s, npc, s.give(me, p.recipe.makes, now), "cooking");
   if (p.item) s.touch(p.item);
+  const rel = relationship(npc, me) ?? remember(s, npc, me, now, "conversation", `Completed ${p.service} for ${me.name}.`, 0);
+  const receipts = rel.services ??= {};
+  receipts[p.service] = { count: (receipts[p.service]?.count ?? 0) + 1, at: now,
+    item: p.item?.name ?? (p.recipe ? TEMPLATES[p.recipe.makes]!.name : "your wounds") };
+  s.touch(npc);
   s.touch(me);
   return new Out().to(me.id, `${capitalize(npc.name)} completes the work: ${p.description}. You pay ${paidText(payment.parts)}.`)
     .room(`${me.name} pays ${npc.name} for ${SERVICES[p.service].name.toLowerCase()}.`, me.id)

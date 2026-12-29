@@ -296,7 +296,7 @@ type Offer = Choice & { weight: number };
 function offer(npc: Entity, p: Entity, now: number, pool: Offer[], most: number): Choice[] {
   const seen = new Set<string>();
   const all = pool.filter((x) => !seen.has(x.intent) && !!seen.add(x.intent))
-    .map((x) => ({ ...x, asked: !COMMAND.test(x.intent) && !repeatable(x.text) && x.intent !== "sorry" && askedOf(npc, p, x.intent, now), weight: x.weight + hash(`${npc.id}:${x.intent}`) % 16 }));
+    .map((x) => ({ ...x, asked: x.asked ?? (!COMMAND.test(x.intent) && !repeatable(x.text) && x.intent !== "sorry" && askedOf(npc, p, x.intent, now)), weight: x.weight + hash(`${npc.id}:${x.intent}`) % 16 }));
   // Business doesn't use up the questions.
   const business = all.filter((x) => COMMAND.test(x.intent)).sort((a, b) => b.weight - a.weight);
   const news = [...business, ...all.filter((x) => !x.asked && !COMMAND.test(x.intent)).sort((a, b) => b.weight - a.weight).slice(0, most)];

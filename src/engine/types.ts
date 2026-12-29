@@ -536,6 +536,8 @@ export interface PersonalThread {
   explored?: string[];
   /** Completed follow-up path -> stable response ID (or legacy numeric index). */
   responses?: Record<string, string>;
+  /** A practical offer remembers which completed work predates this conversation. */
+  outcome?: { baseline: number; done?: { item: string; at: number }; acknowledged?: boolean };
 }
 
 export interface NpcBrain {
@@ -679,6 +681,8 @@ export interface Relationship {
   friction?: { score: number; at: number; recent: { key: string; at: number }[] };
   /** Branch progress is per NPC/player pair. Earned goodwill is capped and never resets on replay. */
   personalTalk?: { earned: number; threads: Record<string, PersonalThread> };
+  /** Latest completed service of each kind, per provider/customer. Quotes never create receipts. */
+  services?: Partial<Record<import("./npc-services").Service, { count: number; item: string; at: number }>>;
   lastSeenAt: number;
   lastAttackedAt?: number;
   /** They were already hostile when the other first struck: self-defence, not violence. */

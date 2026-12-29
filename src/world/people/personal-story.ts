@@ -8,7 +8,7 @@ interface Followup {
   /** Give responses stable IDs when another story will recall the choice. */
   responses: [statement: string, answer: string, goodwill: number, id?: string, recall?: string][];
 }
-export type PersonalStory = Pick<PersonalTopic, "id" | "kind" | "subject" | "question" | "opening" | "continues" | "place"> & {
+export type PersonalStory = Pick<PersonalTopic, "id" | "kind" | "subject" | "question" | "opening" | "continues" | "place" | "voice" | "practical"> & {
   listen: [question: string, answer: string];
   differ: [statement: string, answer: string];
   thanks: string;
@@ -24,6 +24,7 @@ export function personalStory(s: PersonalStory): PersonalTopic {
     ...(s.resume ? { resume: s.resume } : {}),
     challenge: s.differ[0], challenged: s.differ[1], ...(s.continues ? { continues: s.continues } : {}),
     ...(s.place ? { place: s.place } : {}),
+    ...(s.voice ? { voice: s.voice } : {}), ...(s.practical ? { practical: s.practical } : {}),
     followups: followups.map(f => ({ id: f.id, ask: f.ask, reply: spoken(f.reply),
       next: { ask: f.next[0], reply: spoken(f.next[1]) },
       responses: f.responses.map(([text, reply, delta, id, recall]) => ({ ...(id ? { id } : {}), text, reply: spoken(reply), delta,

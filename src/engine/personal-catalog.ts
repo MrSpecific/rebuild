@@ -1,8 +1,9 @@
 import { AUTHORED_PERSONAL_TOPICS, PERSONAL_TOPICS, type PersonalTopic } from "./npc-personalities";
 import { PERSONAL_FOLLOWUPS } from "./personal-followups";
+import { SPECIALIST_PERSONAL_TOPICS } from "./specialist-conversations";
 
 /** Validate saved intent IDs and cross-story references before content reaches a world. */
-export function validatePersonalTopics(catalog = AUTHORED_PERSONAL_TOPICS, templates?: readonly string[], areas?: readonly string[]): string[] {
+export function validatePersonalTopics(catalog = { ...AUTHORED_PERSONAL_TOPICS, ...SPECIALIST_PERSONAL_TOPICS }, templates?: readonly string[], areas?: readonly string[]): string[] {
   const issues: string[] = [], ids = new Set<string>();
   const validId = /^[a-z][a-z0-9_]*$/;
   const paths = (t: PersonalTopic) => t.followups ?? PERSONAL_FOLLOWUPS[t.id] ?? [];
@@ -41,6 +42,17 @@ export function validatePersonalTopics(catalog = AUTHORED_PERSONAL_TOPICS, templ
             if (!reply[style]?.trim()) issues.push(`${at}: missing ${style} reply`);
           }
         }
+      }
+      if (t.voice) for (const [key, line] of Object.entries(t.voice)) {
+        if (!line.trim()) issues.push(`${where}: empty connective voice ${key}`);
+      }
+      const practical = t.practical;
+      if (practical) {
+        const path = paths(t).find(p => p.id === practical.path);
+        if (!path?.responses.some(r => r.id === practical.response)) issues.push(`${where}: missing practical response ${practical.path}/${practical.response}`);
+        if (!["repair", "reinforce", "cook", "treat", "recharge"].includes(practical.service)) issues.push(`${where}: unknown practical service`);
+        if (!practical.offer.trim() || !practical.callback.trim()) issues.push(`${where}: empty practical outcome text`);
+        if (!practical.callback.includes("{item}")) issues.push(`${where}: practical callback needs the actual item`);
       }
       const c = t.continues;
       if (!c) continue;

@@ -10,6 +10,8 @@ import type { Entity, PersonalThread } from "./types";
 import { voiceId } from "./voices";
 import { lookupArea } from "./bookmarks";
 import { learnPlaces, placeAt } from "./hearsay";
+import { SPECIALIST_PERSONAL_TOPICS } from "./specialist-conversations";
+import { hasServiceWork } from "./npc-services";
 
 function prepare(s: AreaState, npc: Entity) {
   const before = npc.npc?.persona;
@@ -34,17 +36,21 @@ const remainingFollowups = (topic: PersonalTopic, thread: PersonalThread) => fol
 export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: number) {
   const profile = prepare(s, npc);
   if (!profile || attitudeOf(npc, p, now) === "hostile") return [];
-  const threads = relationship(npc, p)?.personalTalk?.threads ?? {};
-  const authored = AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [];
+  const rel = relationship(npc, p), threads = rel?.personalTalk?.threads ?? {};
+  const authored = [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [], ...SPECIALIST_PERSONAL_TOPICS[npc.template ?? ""] ?? []];
   return personaTopics(npc, p).filter(t => (!t.place || lookupArea(t.place)) && personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now))).flatMap(t => {
     const thread = threads[t.id];
-    const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t, thread).length);
+    const pending = t.practical && thread?.outcome && !thread.outcome.acknowledged;
+    const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t, thread).length && !pending);
     if (finished) return [];
     const voice = PERSONAL_VOICES[t.id];
     const openings = [personalOpening(t, threads), voice?.terse, voice?.conversational].filter((line): line is string => !!line);
     const newToPlayer = unheard(p, openings).length === openings.length;
-    const weight = thread ? 88 : !newToPlayer ? 35 : authored.includes(t) ? 82 : 70;
-    return [{ text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight, asked: !!thread }];
+    const receipt = t.practical && rel?.services?.[t.practical.service];
+    const completed = pending && thread?.node === "shared" && (thread.outcome?.done || receipt && receipt.count > thread.outcome!.baseline);
+    // Completed work is a new thing to discuss, even when its original topic was already asked.
+    const weight = completed ? 125 : thread ? 88 : !newToPlayer ? 35 : authored.includes(t) ? 82 : 70;
+    return [{ text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight, asked: !!thread && !completed }];
   });
 }
 
@@ -63,6 +69,11 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   const rel = relationship(npc, p) ?? remember(s, npc, p, now, "conversation", "Started getting to know each other.", 0);
   const personal = rel.personalTalk ??= { earned: 0, threads: {} };
   const thread = personal.threads[topic.id] ??= { node: "start" };
+  const practical = topic.practical;
+  const receipt = practical && rel.services?.[practical.service];
+  if (thread.outcome && !thread.outcome.done && receipt && receipt.count > thread.outcome.baseline) {
+    thread.outcome.done = { item: receipt.item, at: receipt.at };
+  }
   const style = profile.speech ?? "measured";
   const variant = PERSONAL_VOICES[topic.id];
   const say = (terse: string, conversational: string, measured: string) => style === "terse" ? terse : style === "conversational" ? conversational : measured;
@@ -73,14 +84,15 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   let line = thread.lastReply ?? opening;
   if (!expected && thread.node === "shared") {
     const more = remainingFollowups(topic, thread).length > 0;
-    const bridge = more ? recall ?? topic.resume : undefined;
+    const bridge = more || thread.outcome && !thread.outcome.acknowledged
+      ? recall ?? topic.resume ?? topic.voice?.more : topic.voice?.done;
     line = bridge ?? fresh(s, p, npc, more
       ? style === "terse" ? ["What else did you want to know?", "Go on. What were you wondering?"]
         : style === "conversational" ? ["Was there something else you wanted to ask about it?", "Sure, we can talk about that a bit more. What were you wondering?"]
         : ["What else would you like to know?", "Was there another part you wanted to ask about?"]
       : ["I think that's all I have to say about it for now.", "Nothing more comes to mind just now."]);
   }
-  else if (!expected && ["done", "repaired"].includes(thread.node)) line = fresh(s, p, npc, ["I'd rather leave that where we left it.", "Let's leave that subject alone for now."]);
+  else if (!expected && ["done", "repaired"].includes(thread.node)) line = topic.voice?.done ?? fresh(s, p, npc, ["I'd rather leave that where we left it.", "Let's leave that subject alone for now."]);
   type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string; explore?: string; response?: { path: string; id: string } };
   const followups = (): Edge[] => remainingFollowups(topic, thread).map(path => ({
     text: path.ask, action: `explore_${path.id}`, to: `more_${path.id}`, delta: 0, reply: path.reply[style], explore: path.id,
@@ -90,7 +102,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       case "start": return [
         { text: topic.support, action: "listen", to: "detail", delta: 2, reply: style === "terse" ? variant?.briefDetail ?? topic.detail : topic.detail },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
-        { text: "I don't see why that matters.", action: "dismiss", to: "closed", delta: -4, reply: say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
+        { text: "I don't see why that matters.", action: "dismiss", to: "closed", delta: -4, reply: topic.voice?.dismiss ?? say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
       ];
       case "detail": return [
         { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: topic.acknowledge ?? say("Sure.", "Thanks for listening. I don't get to talk about that much.", "You're welcome.") },
@@ -98,20 +110,24 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
         ...followups(),
       ];
       case "difference": return [
-        { text: "Fair enough. We don't have to agree.", action: "accept", to: "shared", delta: 1, reply: say("No. We don't.", "That's fine by me. We can leave it there.", "Fair enough.") },
-        { text: "I still think you're wrong.", action: "press", to: "closed", delta: -2, reply: say("Enough.", "I heard you the first time. Can we leave it now?", "I don't want to argue about it.") },
+        { text: "Fair enough. We don't have to agree.", action: "accept", to: "shared", delta: 1, reply: topic.voice?.accept ?? say("No. We don't.", "That's fine by me. We can leave it there.", "Fair enough.") },
+        { text: "I still think you're wrong.", action: "press", to: "closed", delta: -2, reply: topic.voice?.press ?? say("Enough.", "I heard you the first time. Can we leave it now?", "I don't want to argue about it.") },
       ];
       case "closed": return [
-        { text: "That came out badly. I'm sorry.", action: "apologize", to: "repaired", delta: 1, reply: say("All right. Leave it there.", "Thanks for saying that. I'd rather talk about something else now.", "Thank you. I'd still rather leave it for now.") },
-        { text: "All right, I'll leave it alone.", action: "leave", to: "done", delta: 0, reply: say("Good.", "Thanks. Anyway, what else is on your mind?", "All right.") },
+        { text: "That came out badly. I'm sorry.", action: "apologize", to: "repaired", delta: 1, reply: topic.voice?.apologize ?? say("All right. Leave it there.", "Thanks for saying that. I'd rather talk about something else now.", "Thank you. I'd still rather leave it for now.") },
+        { text: "All right, I'll leave it alone.", action: "leave", to: "done", delta: 0, reply: topic.voice?.leave ?? say("Good.", "Thanks. Anyway, what else is on your mind?", "All right.") },
       ];
-      case "shared": return followups();
+      case "shared": return [
+        ...(thread.outcome?.done && !thread.outcome.acknowledged ? [{ text: "Thanks. That helped.", action: "acknowledge_work", to: "shared" as const, delta: 0,
+          reply: practical?.after ?? say("Good. Glad it helped.", "I'm glad we could get that sorted out.", "You're welcome. I'm glad it was useful.") }] : []),
+        ...followups(),
+      ];
       default: {
         const path = followupsFor(topic).find(path => node === `more_${path.id}` || node === `more_${path.id}_detail`);
         if (!path) return [];
         if (node === `more_${path.id}`) return [
           { text: path.next.ask, action: "follow", to: `more_${path.id}_detail`, delta: 1, reply: path.next.reply[style] },
-          { text: "That's all I wanted to ask about that.", action: "leave", to: "shared", delta: 0, reply: say("All right.", "Sure. What else did you want to ask?", "Of course.") },
+          { text: "That's all I wanted to ask about that.", action: "leave", to: "shared", delta: 0, reply: topic.voice?.more ?? say("All right.", "Sure. What else did you want to ask?", "Of course.") },
         ];
         return path.responses.map((response, i) => ({ text: response.text, action: `respond_${response.id ?? i}`, to: "shared", delta: response.delta, reply: response.reply[style],
           response: { path: path.id, id: response.id ?? String(i) } }));
@@ -128,6 +144,10 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       thread.lastReply = line = edge.reply;
       if (edge.explore) thread.explored = [...new Set([...(thread.explored ?? []), edge.explore])];
       if (edge.response) (thread.responses ??= {})[edge.response.path] = edge.response.id;
+      if (practical && edge.response?.path === practical.path && edge.response.id === practical.response && !thread.outcome) {
+        thread.outcome = { baseline: rel.services?.[practical.service]?.count ?? 0 };
+      }
+      if (action === "acknowledge_work" && thread.outcome?.done) thread.outcome.acknowledged = true;
       if (delta < 0 || ["apologize", "accept"].includes(action ?? "")) {
         const reaction = socialFriction(s, p, npc, now, { key: `personal:${topic.id}:${expected}:${action}`, text: edge.text,
           severity: delta < 0 ? Math.min(3, Math.ceil(-delta / 2)) : -2, delta });
@@ -136,12 +156,18 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       } else remember(s, npc, p, now, "conversation", `${p.name}, about ${topic.subject}: "${edge.text}"`, delta);
     }
   }
+  if (practical && thread.node === "shared" && thread.outcome?.done && !thread.outcome.acknowledged) {
+    line = practical.callback.replaceAll("{item}", thread.outcome.done.item);
+  }
   noteAsked(s, npc, p, `personal:${topic.id}`, now);
   s.touch(npc);
   const replies = edges(thread.node);
   const cue = responseCue(replies.length);
   const choices = replies.map(e => ({ text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}` }));
-  if (!choices.length) {
+  if (practical && thread.node === "shared" && thread.outcome && !thread.outcome.done && hasServiceWork(s, p, npc, practical.service, now)) {
+    choices.push({ text: practical.offer, intent: `cmd:service ${practical.service} at #${npc.id}` });
+  }
+  if (!replies.length) {
     const continuation = personaTopics(npc, p).find(t => t.continues?.topic === topic.id && !personal.threads[t.id]
       && personalTopicOpen(t, personal.threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now)));
     // This reply may have earned the rapport that opens a memory for the first time.

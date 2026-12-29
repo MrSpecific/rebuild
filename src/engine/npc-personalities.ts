@@ -1,6 +1,7 @@
 import type { Entity, NpcPersona, PersonalThread } from "./types";
 import type { PersonalFollowup } from "./personal-followups";
 import { CHARACTERS } from "./characters";
+import { SPECIALIST_PERSONAL_TOPICS } from "./specialist-conversations";
 
 export type PersonalKind = "likes" | "dislikes" | "values" | "history";
 export interface PersonalTopic {
@@ -15,6 +16,10 @@ export interface PersonalTopic {
   continues?: { topic: string; path: string; openings: Record<string, string> };
   /** A real destination disclosed by this conversation; enables map discovery and directions. */
   place?: string;
+  /** Small connective replies can carry the author's voice as well as the main story. */
+  voice?: Partial<Record<"dismiss" | "accept" | "press" | "apologize" | "leave" | "more" | "done", string>>;
+  /** An explicit follow-up response opens an ordinary, priced service menu. */
+  practical?: { path: string; response: string; service: import("./npc-services").Service; offer: string; callback: string; after?: string };
 }
 /** Registered with the world's named people; never assigned to unrelated NPCs. */
 export const AUTHORED_PERSONAL_TOPICS: Record<string, readonly PersonalTopic[]> = {};
@@ -147,10 +152,11 @@ export function personaTopics(npc: Entity, listener?: Entity): PersonalTopic[] {
   const persona = npc.npc?.persona;
   const named = Object.values(CHARACTERS).some(c => c.appliesTo.templates?.includes(npc.template ?? ""));
   const threads = listener ? npc.npc?.mind?.relationships?.[listener.id]?.personalTalk?.threads ?? {} : {};
-  return persona ? [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [],
+  const specialist = SPECIALIST_PERSONAL_TOPICS[npc.template ?? ""] ?? [];
+  return persona ? [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [], ...specialist,
     // A named person's written life takes precedence over interchangeable anecdotes.
     // Existing conversations remain resumable for the listener who started them.
-    ...PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id) && ((!named && t.id !== "walking") || threads[t.id]))] : [];
+    ...PERSONAL_TOPICS.filter(t => persona[t.kind].includes(t.id) && ((!named && !specialist.length && t.id !== "walking") || threads[t.id]))] : [];
 }
 
 export function personalTopicOpen(topic: PersonalTopic, threads: Record<string, PersonalThread>): boolean {
