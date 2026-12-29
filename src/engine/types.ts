@@ -102,7 +102,7 @@ export interface EnvironmentProfile {
   elevationM: number;
   elevationSource?: {
     kind: "terrain" | "nearby" | "regional" | "route";
-    dataset?: "ned10m" | "srtm90m";
+    dataset?: "ned10m" | "srtm90m" | "estimate";
     sample?: Coordinates;
   };
   /** Occupied height above the ground, separate from terrain and gameplay sight bonuses. */

@@ -19,7 +19,7 @@ export function environmentText(area: AreaDef, zone?: Zone): string {
   const e = environmentOf(area, zone), words = (s: string) => s.replace(/_/g, " ");
   const cover = (n: number) => `${Math.round(n * 100)}%`;
   return `${area.name}: ${words(e.terrain)} terrain, ${words(e.biome)} biome.\n`
-    + `Tree cover ${cover(e.treeCover)}; building density ${cover(e.buildingDensity)}; water cover ${cover(e.waterCover)}. Ground elevation about ${Math.round(e.elevationM)} m above sea level${e.elevationSource && e.elevationSource.kind !== "terrain" ? " (estimated)" : ""}.`
+    + `Tree cover ${cover(e.treeCover)}; building density ${cover(e.buildingDensity)}; water cover ${cover(e.waterCover)}. Ground elevation about ${Math.round(e.elevationM)} m above sea level${e.elevationSource && (e.elevationSource.kind !== "terrain" || e.elevationSource.dataset === "estimate") ? " (estimated)" : ""}.`
     + (e.heightAboveGroundM ? ` You are about ${Math.round(e.heightAboveGroundM)} m above the ground.` : "")
     + (e.building ? `\nBuilding: ${e.building.condition} ${e.building.material} ${e.building.kind}, ${e.building.floors} floor${e.building.floors === 1 ? "" : "s"}.` : "");
 }

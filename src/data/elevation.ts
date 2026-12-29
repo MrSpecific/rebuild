@@ -1,7 +1,8 @@
 import type { Coordinates } from "../engine/types";
 
 export const ELEVATION_ENDPOINT = "https://api.opentopodata.org/v1/ned10m,srtm90m";
-export interface ElevationSample { elevationM: number; dataset: "ned10m" | "srtm90m" }
+/** "estimate": a hand estimate standing in until the next import replaces it (see docs/ELEVATIONS.md). */
+export interface ElevationSample { elevationM: number; dataset: "ned10m" | "srtm90m" | "estimate" }
 export interface ElevationCache {
   source: string;
   updatedAt: string;

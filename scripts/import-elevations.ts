@@ -23,7 +23,8 @@ async function main() {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error(`Invalid coordinates: ${a.id}`);
     unique.set(elevationKey(a.coords), a.coords);
   }
-  const pending = [...unique].filter(([key]) => args.includes("--refresh") || !cache.points[key]);
+  // Hand estimates ("estimate") are always replaced by a real sample.
+  const pending = [...unique].filter(([key]) => args.includes("--refresh") || !cache.points[key] || cache.points[key]!.dataset === "estimate");
   console.log(`${unique.size} coordinate pairs; ${pending.length} need elevation samples.`);
   for (let i = 0; i < pending.length; i += 100) {
     const coords = pending.slice(i, i + 100).map(([, c]) => c);
