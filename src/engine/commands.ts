@@ -108,6 +108,7 @@ import { around, clean, commandLink, person, t as mk, type Tag } from "./markup"
 import { listName } from "./variety";
 import { partyCommand } from "./parties";
 import { HELP_TOPICS, entryWords, findEntry, findTopic, helpEntry, helpOverview, helpTopic } from "./help";
+import { allCarried, bagContents, picksFrom, moveItems, sortBags } from "./bags";
 import { SLOT_NAMES, burdenOf, burdenNote, atHand, gearFor, gearHolding, gearRefuses, isWorn, wornGear, shieldOf, quickToReach } from "./carry";
 import { STATUSES, addStatus, blockedBy, curesOf, endByCommand, hasStatus, removeStatus, statusMod, statusView } from "./statuses";
 import { aimAt, parseAim } from "./longshot";
@@ -1232,6 +1233,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (c) {
       if (!c.container && c.kind !== "npc") return say(`You can't look inside ${c.name}.`, me);
       if (c.container?.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
+      if (c.container) return say(bagContents(s, me, c, itemLabel), me);
       const inside = s.contents(c.id);
       return say(inside.length ? `${capitalize(c.name)} contains: ${inside.map(itemLabel).join(", ")}.` : `${capitalize(c.name)} is empty.`, me);
     }
@@ -1325,6 +1327,7 @@ const inventory: Handler = (s, me, args) => {
     const everything = s.held(me.id).filter((i) => i.kind === "item" && !currencyOfTemplate(i.template));
     const hits = everything.filter((i) => (kind ? wareKind(i.template, i) === kind.id : matchTier(i, asked) > 0));
     if (!hits.length) return say(kind ? `You have nothing like that: no ${kind.id === "other" ? "odds and ends" : kind.id}.` : `You aren't carrying any "${asked}".`, me);
+    if (hits.length === 1 && hits[0]!.container && !hits[0]!.container.closed) return say(bagContents(s, me, hits[0]!, itemLabel), me);
     const where = (i: Entity) => (i.loc.in !== me.id ? ` (in ${s.get(i.loc.in!)!.name})` : i.id === eq.weapon ? " (wielded)" : i.id === eq.offhand ? " (off hand)" : i.id === eq.armor || isWorn(me, i) ? " (worn)" : "");
     return say([mk("head", kind ? capitalize(kind.id) : `Matching "${asked}"`), ...stackedNames(hits, itemLabel, where).map((l) => `  ${l}`)].join("\n"), me);
   }
@@ -1341,8 +1344,11 @@ const inventory: Handler = (s, me, args) => {
     const head = `  ${capitalize(g.name)} ${SLOT_NAMES[g.wearable!.slot]} (+${g.wearable!.carry} carry; ${s.carried(g.id).toFixed(1)}/${g.container?.capacity ?? 0} inside${g.wearable!.quick ? ", quick to reach" : ""}):`;
     return [head, ...(inside.length ? stackedNames(inside, itemLabel).map((l) => `      ${l}`) : ["      (empty)"])];
   });
+  // A bag you carry without wearing it holds things too.
+  const bagLines = loose.filter((b) => b.container && s.contents(b.id).length).flatMap((b) => b.container!.closed ? [`  ${capitalize(b.name)} (closed)`]
+    : [`  ${capitalize(b.name)} (not worn; ${s.carried(b.id).toFixed(1)}/${b.container!.capacity} inside):`, ...stackedNames(s.contents(b.id), itemLabel).map((l) => `      ${l}`)]);
   const w = s.carried(me.id).toFixed(1);
-  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines, burdenNote(s, me)].filter(Boolean).join("\n")}`, me);
+  return say(`You are carrying (${w}/${s.capacity(me)} weight):\n${[...lines, ...gearLines, ...bagLines, burdenNote(s, me)].filter(Boolean).join("\n")}`, me);
 };
 
 function statusLine(s: AreaState, me: Entity, now: number): string {
@@ -2408,6 +2414,9 @@ const take: Handler = (s, me, args, ctx, verb) => {
     }
     if (from.container?.closed) return say(`${capitalize(from.name)} is closed. 'open ${from.keywords[0]}' first.`, me);
     pool = s.contents(from.id);
+    // Your own bag: anything from one thing to a handful, and nothing more to carry.
+    const mine = from.loc.in === me.id && from.container && what !== "all" ? picksFrom(s, what, pool) : [];
+    if (mine.length) return moveItems(s, me, mine, undefined, now, itemLabel);
   } else {
     pool = visible(s, me).filter((e) => e.kind === "item");
   }
@@ -2565,26 +2574,12 @@ const put: Handler = (s, me, args, ctx) => {
   if (c.loc.in && c.loc.in !== me.id && gearHolding(s, me, c)) return say(`${capitalize(c.name)} is inside your gear; take it out first.`, me);
   if (c.container.closed) return say(`${capitalize(c.name)} is closed. 'open ${c.keywords[0]}' first.`, me);
   if (stashLock(c, me)) return say(stashLock(c, me)!, me);
-  const items = m[1] === "all" ? carriedBy(s, me).filter((i) => i.id !== c.id && i.loc.in === me.id && !isWorn(me, i) && !gearRefuses(c, i) && i.id !== me.equipment?.weapon && i.id !== me.equipment?.armor) : [s.find(m[1]!, carriedBy(s, me).filter((i) => i.id !== c.id))].filter((x): x is Entity => !!x);
-  if (!items.length) return say(m[1] === "all" ? `Nothing else of yours fits in ${c.name}.` : "You aren't carrying that.", me);
-  const out = new Out();
-  for (const i of items) {
-    if (i.id === c.id || i.loc.in === c.id) continue;
-    if (isWorn(me, i)) { out.to(me.id, `You're wearing ${i.name}; take it off first.`); continue; }
-    const no = gearRefuses(c, i);
-    if (no) { out.to(me.id, no); continue; }
-    const w = (i.item?.weight ?? 0) * (i.item?.qty ?? 1) + s.carried(i.id);
-    if (s.carried(c.id) + w > c.container.capacity) {
-      out.to(me.id, `${capitalize(c.name)} is full.`);
-      break;
-    }
-    s.unequipIfNeeded(me.id, i.id);
-    i.loc = { in: c.id };
-    s.touch(i);
-    out.to(me.id, `You put ${itemLabel(i)} in ${c.name}.`).room(`${me.name} puts ${itemLabel(i)} in ${c.name}.`, me.id);
-    out.event({ type: "put", at: now, actor: me.id, target: i.id, text: `${me.name} put ${i.name} in ${c.name}` });
-  }
-  return out;
+  const inUse = [me.equipment?.weapon, me.equipment?.offhand, me.equipment?.armor];
+  const picks = m[1] === "all"
+    ? s.contents(me.id).filter((i) => i.kind === "item" && i.id !== c.id && !isWorn(me, i) && !gearRefuses(c, i) && !inUse.includes(i.id)).map((item) => ({ item, qty: item.item?.qty ?? 1 }))
+    : picksFrom(s, m[1]!, allCarried(s, me).filter((i) => i.id !== c.id));
+  if (!picks.length) return say(m[1] === "all" ? `Nothing else of yours fits in ${c.name}.` : "You aren't carrying that.", me);
+  return moveItems(s, me, picks, c, now, itemLabel);
 };
 
 /** Pack something into the gear you're wearing: the most fitting bag with room. */
@@ -5137,6 +5132,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
   if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
+  const sorted = sortBags(s, me, verb, args, ctx.now, itemLabel);
+  if (sorted) { recordActivity(s, me, ctx.now, true); return sorted; }
   const h = COMMANDS[verb];
   if (h) {
     if (!QUIET_HANDLERS.has(h)) cancelCompression(s, me, undefined, ctx.now);

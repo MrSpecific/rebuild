@@ -144,6 +144,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       { usage: "wear <bag>", does: "one per slot (back, shoulder, waist, chest, hip); worn, it lets you carry more" },
       { usage: "stow <item>", does: "pack something into what you're wearing ('stow all')" },
+      { usage: "look in <bag>", does: "what's in it and how full it is" },
+      { usage: "put <items> in <bag>, get <items> from <bag>", does: "'put 3 rags in satchel', 'get all from backpack'" },
+      { usage: "move <items> to <bag>, unpack <item or bag>, empty <bag> [into <bag>]", does: "sort things from bag to bag" },
       { usage: "remove <bag>", does: "take it off (and lose its carry bonus)" },
     ],
     notes: ["Carrying capacity is a comfortable load, not a pickup limit. Above it, movement and attack recovery take longer; inventory and the overburdened status show the penalties. Drop or store items, or wear a better pack, to recover. Containers still have firm storage limits.", "What's in worn gear is at hand. Belts, holsters and rigs are quick in a fight; a backpack takes a moment."],

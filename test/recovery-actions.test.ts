@@ -70,7 +70,7 @@ describe("recovery shortcuts", () => {
     expect(panel.items.length).toBeGreaterThan(0);
     for (const item of panel.items) {
       expect(item.actions).toEqual([{ label: "Inspect", cmd: `inspect #${item.id}` }]);
-      expect(item.destinations).toEqual([]);
+      expect(item.fits).toEqual([]); expect(item.movable).toBeUndefined();
     }
   });
 });
