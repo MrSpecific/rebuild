@@ -13,7 +13,7 @@ export class PanelGate {
 export function inventoryMatches(item, filter, query, kind = "all") {
   if (kind !== "all" && (kind === "equipped" ? !item.slot : item.kind !== kind)) return false;
   const selected = filter === "all" || filter === "equipped" && !!item.slot || filter === "loose" && !item.slot && item.location.name === "Loose items" || item.location.id === filter;
-  return selected && `${item.name} ${item.slot || ""} ${item.location.name} ${item.kind || ""} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase());
+  return selected && `${item.name} ${item.slot || ""} ${item.location.name} ${item.kind || ""} ${item.ammo || ""} ${item.tags.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase());
 }
 const total = (items, of) => items.reduce((n, i) => n + of(i), 0);
 /** One row per thing, however many copies and wherever they are. What you wear or wield keeps its own row. */
@@ -173,6 +173,7 @@ export function mountInventory(root, send) {
           damage.title = `${item.damage.dice} base damage per ${item.damage.per}, including quality and weapon modifications; before character bonuses, armor and critical hits.`;
           under.append(damage);
         }
+        if (item.ammo) under.append(el("span", `Ammo: ${item.ammo}`));
         if (item.slot) under.append(el("span", item.slot, "invtag"));
         if (item.storage) under.append(el("span", `${item.storage.used}/${item.storage.capacity} inside`));
         if (note) under.append(el("span", note));

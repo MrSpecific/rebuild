@@ -56,6 +56,8 @@ export interface InvItem {
   handling?: ItemHandling;
   /** Effective base damage, including ammunition balance and item grade/mods. */
   damage?: { dice: string; average: number; per: "shot" | "hit" };
+  /** Human-readable compatible ammunition, from this weapon's current configuration. */
+  ammo?: string;
   /** Items with the same key are one row: what they're called together, and what sets this copy apart (see stacks.ts). */
   stack: { key: string; name: string; note: string };
   /** Better or worse than what you're using (see compare.ts). */
@@ -190,6 +192,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
       destinations, wielded: wielded || undefined, worn: worn || undefined,
       kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling, stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
       damage: i.weapon ? { dice: weaponDamage(i.weapon), average: averageRoll(weaponDamage(i.weapon)), per: i.weapon.ranged ? "shot" : "hit" } : undefined,
+      ammo: i.weapon?.ammo ? TEMPLATES[i.weapon.ammo]?.name ?? "ammunition" : undefined,
       vs: markOf(against(i)),
       weight: (i.item?.weight ?? 0) * count,
       tags: [
