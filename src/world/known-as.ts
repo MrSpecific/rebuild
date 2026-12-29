@@ -9,6 +9,18 @@ import { allPlaces } from "./atlas";
 
 /** By the id of any room in the place. */
 export const KNOWN_AS: Record<string, string[]> = {
+  wa_roza: ["Roza", "Roza Recreation Site"],
+  wa_yakima_sportsman: ["Yakima Sportsman", "Yakima Sportsman State Park"],
+  wa_sappho: ["Sappho", "Sappho Junction"],
+  wa_bogachiel_park: ["Bogachiel State Park"],
+  wa_queets_bridge: ["Queets", "Queets Bridge"],
+  wa_brooks_memorial: ["Brooks Memorial"],
+  or_monroe: ["Monroe, Oregon", "Monroe in Oregon"],
+  or_peoria_park: ["Peoria", "Peoria County Park"],
+  or_finley_refuge: ["Finley Refuge", "William L. Finley Refuge"],
+  or_harrisburg_riverfront: ["Harrisburg", "Harrisburg Riverfront"],
+  or_orchard_point: ["Orchard Point", "Fern Ridge Reservoir"],
+  or_alton_baker: ["Alton Baker", "Alton Baker Park"],
   wa_westport_light: ["Westport Light", "Westport Light Trail"],
   wa_twin_harbors: ["Twin Harbors"],
   wa_grayland_beach: ["Grayland Beach", "Grayland"],
