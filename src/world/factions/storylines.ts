@@ -287,9 +287,9 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
       dust: { id: "dust", text: "", next: [{ to: "arrived", when: { type: "time", hours: 5 * DAY } }] },
       arrived: {
         id: "arrived",
-        text: "The rest of the Mexican column has come in off the high plain and parked at the Riverside off-ramp. They're feeding everyone who walks up. They're also nearly out of fuel, and Depot Nine has twenty thousand gallons and a sign.",
+        text: "The rest of the Mexican column has come in off the high plain and parked at the Plymouth off-ramp. They're feeding everyone who walks up. They're also nearly out of fuel, and Depot Nine has twenty thousand gallons and a sign.",
         measure: { track: "bread", lines: ["The kitchen's cooking for six hundred on what it brought.", "There are sacks coming up the ramp on people's shoulders.", "There's a bean pot going in every town on the road."] },
-        announce: "A line of green relief trucks turns off the Interstate. Drivers park along the shoulder while the kitchen crew begins setting up a serving area.",
+        announce: "A line of green relief trucks turns off I-84. Drivers park along the shoulder while the kitchen crew begins setting up a serving area.",
         flags: { "price:canned_food": 0.85 },
         signs: {
           i_column: "New trucks have come in, and the two lines are four. Two small girls who've never met are already fighting over the swing.",
@@ -328,7 +328,7 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
         id: "standoff",
         text: "The column asked the depot for diesel. The depot closed the road. There are four hundred families on one side of the wire and a town's winter on the other, and two chairs in the middle.",
         measure: { track: "talk", lines: ["Nobody's sat in the chairs.", "They've got as far as shouting politely.", "They're arguing about the wording, which is a good sign."] },
-        announce: "The Interstate is shut. Wire at one end, trucks at the other, and nobody on it but a dog.",
+        announce: "I-84 is shut. Wire at one end, trucks at the other, and nobody on it but a dog.",
         flags: { "economy:prices": 1.15 },
         signs: {
           i_depot_gate: "Concrete blocks have been dragged across the road. Every gun behind them is pointing slightly to one side.",
@@ -351,9 +351,9 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
       },
       fed: {
         id: "fed",
-        text: "The column stayed to cook. There are kitchens in Old Town, Riverside and down in the marsh, corn planted along the median, and food is cheap. The trucks haven't moved in a while. The list on the tailgate is still four hundred and six.",
+        text: "The column stayed to cook. There are kitchens in Echo, Umatilla and down in the marsh, corn planted along the median, and food is cheap. The trucks haven't moved in a while. The list on the tailgate is still four hundred and six.",
         measure: { track: "talk", lines: ["Nobody has asked Depot Nine again.", "The depot staff have agreed to another meeting.", "Both sides are checking a proposed fuel allocation."] },
-        announce: "Field kitchens are serving along the Interstate tonight. Local volunteers and column crews are sharing the work.",
+        announce: "Field kitchens are serving along I-84 tonight. Local volunteers and column crews are sharing the work.",
         flags: { "economy:prices": 0.85, "price:canned_food": 0.6, "price:grain": 0.7 },
         credit: {
           track: "bread", from: "Doña Chela", xp: 80, deed: "worked in the Mexican column's kitchen",
@@ -379,7 +379,7 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
       turned: {
         id: "turned",
         text: "The column's gone from the road. Most of it went in the night, on foot, along the railway, with the children on handcarts. A rearguard has stayed with the kitchen and the trucks that won't run. The road's open. The depot's still full.",
-        announce: "The wire's been pulled aside, and the Interstate is open. There's a line of green trucks on the shoulder with nobody in them, and one kitchen, with its light on.",
+        announce: "The wire's been pulled aside, and I-84 is open. There's a line of green trucks on the shoulder with nobody in them, and one kitchen, with its light on.",
         flags: { "economy:prices": 1.05, "price:canned_food": 1.2 },
         credit: {
           track: "roadblock", from: "the warrant officer", xp: 80, deed: "held the road at Depot Nine",
@@ -401,7 +401,7 @@ export const HEARTLAND_PLOTS: Record<string, PlotDef> = {
       leaving: {
         id: "leaving",
         text: "The column's going home. Depot Nine has written off nine thousand gallons to 'evaporation', and three hundred and ninety people have got into the trucks. Sixteen of them have got out again, and stayed. The kitchen's been left with a rearguard and a good deal of corn.",
-        announce: "Horns, all along the Interstate, truck after truck. The column's going south. People have come out to the bridges to throw things: apples, mostly, and hats.",
+        announce: "Horns, all along I-84, truck after truck. The column's going south. People have come out to the bridges to throw things: apples, mostly, and hats.",
         flags: { "price:canned_food": 0.9 },
         credit: {
           track: "talk", from: "Captain Reyes", xp: 100, deed: "talked the road open for the Mexican column",

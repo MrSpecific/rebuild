@@ -48,8 +48,8 @@ describe("Reedbank Reach", () => {
   });
 
   it.each([
-    ["fish_market", "east", "rb_causeway", "west", 0.5, 2],
-    ["stilt_village", "southeast", "rb_levee", "northwest", 0.75, 3],
+    ["fish_market", "east", "rb_causeway", "west", 0.25, 1],
+    ["stilt_village", "northeast", "rb_levee", "southwest", 0.5, 2],
   ] as const)("travels between %s and the new district without replacing older exits", (from, dir, to, back, hours, km) => {
     expect(getArea(from)!.exits.find(x => x.dir === dir)).toMatchObject({ to, overland: { hours }, distanceKm: km });
     expect(getArea(to)!.exits.find(x => x.dir === back)).toMatchObject({ to: from, overland: { hours }, distanceKm: km });

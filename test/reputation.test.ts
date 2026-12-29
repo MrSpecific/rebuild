@@ -203,8 +203,8 @@ describe("word: how it comes out", () => {
     recordDeed(s, ana, "violence", "killed a survivor", -40, T0);
     const there = travel(ana, "river_landing");
     const said = talkTo(there, ana, npc(there, "field_medic"), T0 + 20 * HOUR);
-    expect(said).toMatch(/Old Town/);
-    expect(said.split("\n").filter((l) => l.includes("Old Town")).join()).not.toMatch(/killed|survivor/);
+    expect(said).toMatch(/Echo/);
+    expect(said.split("\n").filter((l) => l.includes("Echo")).join()).not.toMatch(/killed|survivor/);
   });
 
   it("a killing nobody saw creates no reputation or suspicion", () => {

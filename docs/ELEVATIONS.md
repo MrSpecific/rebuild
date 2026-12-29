@@ -1,6 +1,6 @@
 # Location elevations
 
-Every catalog area has an explicit ground elevation in metres above sea level and provenance in `environment.elevationSource`. The 2,273 real-coordinate locations share 1,628 sampled coordinate pairs in `src/world/elevations.json`. The 105 fictional Heartland locations have no real coordinates; their authored elevations remain explicitly labeled regional estimates. They are not represented as surveyed places.
+Every catalog area has an explicit ground elevation in metres above sea level and provenance in `environment.elevationSource`. The 2,273 real-coordinate locations share 1,628 sampled coordinate pairs in `src/world/elevations.json`. The old Heartland is now the real Columbia Plateau (see PLATEAU.md). Points marked `"dataset": "estimate"` are hand estimates waiting for the next import, which always replaces them; they show as "(estimated)".
 
 ## Sources and accuracy
 

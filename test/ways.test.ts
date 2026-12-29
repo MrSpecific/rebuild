@@ -30,13 +30,13 @@ describe("ways to go are buttons", () => {
     expect(setup("camp_square").run(line)).toContain(north);
   });
 
-  it.each([["rush", "rush north"], ["regions", "travel riverside"]])("'%s' offers '%s'", (line, button) => {
+  it.each([["rush", "rush north"], ["regions", "travel umatilla"]])("'%s' offers '%s'", (line, button) => {
     expect(setup("camp_square").run(line)).toContain(`⟦dir|${button}⟧`);
   });
 
   it("'travel nowhere' offers regions, once the world says it isn't a friend's name", () => {
     const { s, a } = setup("camp_square");
-    expect(handle(s, a.id, "travel nowhere", { now: T0, realNow: T0 }).host).toContainEqual(expect.objectContaining({ type: "visit", to: "nowhere", miss: expect.stringContaining("⟦dir|travel riverside⟧") }));
+    expect(handle(s, a.id, "travel nowhere", { now: T0, realNow: T0 }).host).toContainEqual(expect.objectContaining({ type: "visit", to: "nowhere", miss: expect.stringContaining("⟦dir|travel umatilla⟧") }));
   });
 
   it("asks which way to drag or build with buttons that finish the job", () => {

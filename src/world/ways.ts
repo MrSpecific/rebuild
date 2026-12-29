@@ -19,15 +19,15 @@ const boat: Way = { kind: "boat" };
 const long = (hours: number, kind: Exit["kind"] = "overland"): Way => ({ kind, overland: { hours } });
 
 export const MORE_WAYS: WayLink[] = [
-  // ---- Old Town ----
+  // ---- Echo (zone oldtown) ----
   ["pharmacy", "west", "pump_yard", "east", "out the pharmacy's back door into the pump yard", "through the back door of the pharmacy", road],
   ["school_yard", "southeast", "pharmacy", "northwest", "through the hole in the schoolyard fence to the back of the pharmacy", "across the back lot to the school yard", trail],
   ["church", "northeast", "pump_yard", "southwest", "out through the churchyard gate to the pump yard", "through the churchyard gate", road],
   ["warehouse", "northwest", "i_onramp", "southeast", "out the loading dock and up the embankment to the on-ramp", "down the embankment to the warehouse loading dock", trail],
   ["warehouse", "south", "water_tower", "north", "along the drainage ditch to the water tower", "along the drainage ditch to the warehouse yard", trail],
-  // ---- Riverside, the Interstate, the Marsh ----
+  // ---- Umatilla, I-84 and the Umatilla River marsh ----
   ["fish_market", "northwest", "under_bridge", "southeast", "along the mudbank to the shadows under the bridge", "along the mudbank to the fish market", trail],
-  ["i_truck_wreck", "northeast", "i_offramp", "southeast", "on up the far carriageway to the off-ramp", "back down the far carriageway to the jack-knifed truck", long(2)],
+  ["i_truck_wreck", "north", "i_offramp", "southeast", "on up the far carriageway of I-82, over the river to the Plymouth off-ramp", "back down the far carriageway of I-82 to the jack-knifed truck", long(5.25)],
   ["stilt_village", "southwest", "reeds", "east", "by punt through the channels to the reeds", "by punt through the channels to the stilt village", boat],
   ["drowned_mall", "northeast", "river_landing", "southwest", "by punt up the flooded channel to the river landing", "by punt down the flooded channel to the drowned mall", boat],
   // ---- Portland ----

@@ -121,7 +121,7 @@ export const POSTS: Record<string, Post> = {
   },
   // ---------- The heartland ----------
   old_town: {
-    who: "who_agnes_merrow", name: "Agnes Merrow", at: "church", where: "at St. Brigid's, in Old Town", town: "Old Town", to: ["rest_stop", "cedar_vale"],
+    who: "who_agnes_merrow", name: "Agnes Merrow", at: "church", where: "at St. Brigid's, in Echo", town: "Echo", to: ["rest_stop", "cedar_vale"],
     out: "\"One writes to the last address,\" says Agnes Merrow, tying the string, \"and one doesn't expect anything. That's called good manners. I have two pounds on it, all the same, with the verger.\" They're for {town}.",
     in: "She takes them over to the wall, to the list, and goes down it with a finger. At the fourth letter the finger stops. She uncaps the pen. It's ink, not pencil. She doesn't make any fuss about it, and she has to have two goes at putting the cap back.",
   },

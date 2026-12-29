@@ -1,5 +1,5 @@
 // Regions further out, pushing the map's edges: the Willamette Valley (valley.ts), Mount
-// Hood and The Dalles (hood.ts), the Olympic Peninsula and Grays Harbor (olympic.ts), over the Cascades and into British Columbia (cascades.ts).
+// Hood and The Dalles (hood.ts), the Olympic Peninsula and Grays Harbor (olympic.ts), over the Cascades and into British Columbia (cascades.ts), and east along the Columbia Plateau to Pendleton, Walla Walla and the Tri-Cities (plateau.ts).
 // Each part exports zones, rooms, ways, ways in, places, people and jobs; this file gathers them.
 
 import type { Template } from "../../engine/content";
@@ -12,6 +12,7 @@ import * as hood from "./hood";
 import * as olympic from "./olympic";
 import * as cascades from "./cascades";
 import * as valley from "./valley";
+import * as plateau from "./plateau";
 
 interface Part { zones: Zone[]; areas: AreaDef[]; ways: NorthWay[]; entrances: NorthWay[]; places: PlaceSeed[]; placeOf: Record<string, string>;
   templates: Record<string, Template>; quests: Record<string, QuestDef>; characters: Record<string, CharacterDef> }
@@ -25,6 +26,8 @@ const PARTS: Part[] = [
     templates: olympic.OLYMPIC_TEMPLATES, quests: olympic.OLYMPIC_QUESTS, characters: olympic.OLYMPIC_CHARACTERS },
   { zones: cascades.CASCADES_ZONES, areas: cascades.CASCADES_AREAS, ways: cascades.CASCADES_WAYS, entrances: cascades.CASCADES_ENTRANCES, places: cascades.CASCADES_PLACES, placeOf: cascades.CASCADES_PLACE_OF,
     templates: cascades.CASCADES_TEMPLATES, quests: cascades.CASCADES_QUESTS, characters: cascades.CASCADES_CHARACTERS },
+  { zones: plateau.PLATEAU_ZONES, areas: plateau.PLATEAU_AREAS, ways: plateau.PLATEAU_WAYS, entrances: plateau.PLATEAU_ENTRANCES, places: plateau.PLATEAU_PLACES, placeOf: plateau.PLATEAU_PLACE_OF,
+    templates: plateau.PLATEAU_TEMPLATES, quests: plateau.PLATEAU_QUESTS, characters: plateau.PLATEAU_CHARACTERS },
 ];
 
 export const OUTWARD_ZONES = PARTS.flatMap((p) => p.zones);

@@ -45,14 +45,14 @@ describe("Bramble Hollow", () => {
   });
 
   it.each([
-    ["cv_gardens", "east", "bh_lane", "west", 1, 4],
-    ["siding", "north", "bh_towpath", "south", 0.75, 3],
+    ["i_truck_wreck", "northwest", "bh_lane", "southeast", 2, 8],
+    ["siding", "south", "bh_towpath", "northwest", 3, 12],
   ] as const)("travels from %s with a matching return route and preserves prior exits", (from, dir, to, back, hours, km) => {
     expect(getArea(from)!.exits.find(x => x.dir === dir)).toMatchObject({ to, overland: { hours }, distanceKm: km });
     expect(getArea(to)!.exits.find(x => x.dir === back)).toMatchObject({ to: from, overland: { hours }, distanceKm: km });
     expect(setup(from).act(dir).transfers).toContainEqual(expect.objectContaining({ to }));
     expect(setup(to).act(back).transfers).toContainEqual(expect.objectContaining({ to: from }));
-    expect(getArea(from)!.exits.some(x => x.to === (from === "siding" ? "rail_yard" : "cv_workshop"))).toBe(true);
+    expect(getArea(from)!.exits.some(x => x.to === (from === "siding" ? "rail_yard" : "i_rest_stop"))).toBe(true);
   });
 
   it("maps distinct rooms and reveals only visited places plus adjacent stubs", () => {

@@ -32,7 +32,7 @@ export interface RegionDef {
 
 export const REGIONS: RegionDef[] = [
   { id: "pacific_northwest", name: "The Pacific Northwest", desc: "Rain, rivers and forest, volcanoes on the horizon, and Portland at the meeting of the Willamette and the Columbia." },
-  { id: "heartland", name: "The Heartland", desc: "Small towns strung along the old interstate, river bottoms and marsh, and long empty roads between." },
+  { id: "heartland", name: "The Columbia Plateau", desc: "Sagebrush, wheat and irrigated farms east of The Dalles: small towns strung along I-84 and the Columbia, from Biggs and Boardman to Umatilla, Hermiston and Echo, and up to the mill town of Pilot Rock in the Blue Mountain foothills." },
 ];
 
 export type PlaceKind =

@@ -209,7 +209,7 @@ export function confront(s: AreaState, me: Entity, npc: Entity, now: number): Ou
   sellOn(s, now);
   const mine = holdings(s, npc).filter((h) => h.taken.from === me.id);
   if (!mine.length) {
-    if ((npc.attrs?.sold as string[] | undefined)?.includes(me.id)) return out.to(me.id, `${name} turns out their pockets. "Sold it. There's someone with a lamp, down in the tunnels under Old Town. They might still have it."`);
+    if ((npc.attrs?.sold as string[] | undefined)?.includes(me.id)) return out.to(me.id, `${name} turns out their pockets. "Sold it. There's someone with a lamp, down in the tunnels under Echo. They might still have it."`);
     feel(s, npc, -3, `accused by ${me.name}`, now);
     return out.to(me.id, `${name} ${varyLine(s, npc, "accused", ["spreads their hands. \"Search me. Actually, don't.\"", "looks at you as if you'd spat. \"I never touched a thing of yours.\"", "says, \"You've got the wrong person.\""])}`);
   }

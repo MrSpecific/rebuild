@@ -14,8 +14,8 @@ describe("the regions further out", () => {
     expect(MISSING_OUTWARD_WAYS).toEqual([]);
   });
 
-  it("are in the Pacific Northwest, described, with somewhere to go", () => {
-    for (const z of OUTWARD_ZONES) expect(ZONES.find((x) => x.id === z.id)?.region).toBe("pacific_northwest");
+  it("are in the Pacific Northwest or on the Columbia Plateau, described, with somewhere to go", () => {
+    for (const z of OUTWARD_ZONES) expect(ZONES.find((x) => x.id === z.id)?.region).toBe(z.region === "heartland" ? "heartland" : "pacific_northwest");
     for (const a of ours) {
       expect(a.desc.length, a.id).toBeGreaterThanOrEqual(100);
       expect(a.scenery?.length, a.id).toBeGreaterThan(0);

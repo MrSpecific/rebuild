@@ -50,7 +50,7 @@ describe("travel between every region", () => {
       hours += exit.overland!.hours;
       expect(b.exits.find(e => e.to === a.id)?.overland).toEqual(exit.overland);
     }
-    expect(hours).toBe(24);
+    expect(hours).toBe(40.25);
     for (const a of INTERREGIONAL_AREAS) {
       expect(a.safe).toBe(true);
       expect(a.tags).toEqual(expect.arrayContaining(["shelter", "fire", "water"]));
@@ -60,7 +60,7 @@ describe("travel between every region", () => {
 
   it("lets an ordinary rested player actually walk each leg in either direction", () => {
     const pairs = REGIONAL_ROAD.slice(1).map((id, i) => [REGIONAL_ROAD[i]!, id]);
-    const roads: string[][] = [...pairs, ["long_road_west", "long_road_ridge"], ["long_road_ridge", "long_road_east"]];
+    const roads: string[][] = [...pairs, ["long_road_west", "long_road_ridge"], ["long_road_ridge", "long_road_roosevelt"], ["long_road_roosevelt", "long_road_pass"]];
     for (const [a, b] of roads) for (const [from, to] of [[a, b], [b, a]]) {
       const s = new AreaState(getArea(from!)!, withConfig(), mulberry32(3));
       s.zones = ZONES; initArea(s, NOW);
@@ -87,7 +87,7 @@ describe("travel between every region", () => {
 
   it("shows the crossing on each map sheet and gives a movement button only at its actual exit", () => {
     const there = mapView(world, who(["or_the_dalles"]), "or_the_dalles");
-    expect(there.gateways).toContainEqual(expect.objectContaining({ via: "or_the_dalles", to: "long_road_west", region: "heartland", dir: "northeast", step: "northeast", hours: 6 }));
+    expect(there.gateways).toContainEqual(expect.objectContaining({ via: "or_the_dalles", to: "long_road_west", region: "heartland", dir: "northeast", step: "northeast", hours: 7.25 }));
     expect(there.regions.some(r => r.id === "heartland")).toBe(true);
     const away = mapView(world, who(["or_the_dalles", "pdx_pioneer_square"]), "pdx_pioneer_square");
     expect(away.gateways!.find(g => g.to === "long_road_west")!.step).toBeUndefined();

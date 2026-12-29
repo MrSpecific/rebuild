@@ -1,11 +1,11 @@
-/** Fictional Heartland orchard district; geography and travel times are authored game values. */
+/** Bramble Hollow, an orchard and melon co-op on the edge of Hermiston, between Stanfield and the river (see plateau.ts). */
 import type { AreaDef, Exit, Scenery, Zone } from "../engine/types";
 import type { PlaceSeed } from "./atlas";
 
 export const BRAMBLE_HOLLOW_ZONE: Zone = {
-  id: "bramble_hollow", name: "Bramble Hollow", region: "heartland", hub: "bh_market",
-  desc: "An orchard cooperative between Cedar Vale and the river railway, with a preserving kitchen, a working cooperage, and a brewhouse above a willow creek.",
-  environment: { terrain: "hills", biome: "temperate_forest", treeCover: 0.55, buildingDensity: 0.06, waterCover: 0.04, elevationM: 80 },
+  id: "bramble_hollow", name: "Hermiston", region: "heartland", hub: "bh_market",
+  desc: "Bramble Hollow, an orchard and melon cooperative on the south edge of Hermiston, between Stanfield and the river railway, with a preserving kitchen, a working cooperage, and a brewhouse above a willow creek.",
+  environment: { terrain: "plains", biome: "grassland", treeCover: 0.35, buildingDensity: 0.06, waterCover: 0.04, elevationM: 140 },
 };
 export const BRAMBLE_HOLLOW_PLACES: PlaceSeed[] = [
   { id: "bh_commons", name: "Bramble Hollow Cooperative", kind: "plaza" },
@@ -24,10 +24,10 @@ const donation = (key: string, desc: string, give: { template: string; qty?: num
 });
 
 export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
-  room("bh_lane", "Bramble Lane", "Wind-bent apple trees shelter a cart lane. Cedar Vale lies west beyond the fields. The cooperative market is east, fruit rows north, and a shaded path descends south to the creek. A route sign is nailed to a fence post.", true, {
+  room("bh_lane", "Bramble Lane", "Wind-bent apple trees shelter a cart lane on the south side of Hermiston. The Stanfield road runs southeast past melon fields. The cooperative market is east, fruit rows north, and a shaded path descends south to the creek. A route sign is nailed to a fence post.", true, {
     pos: { x: -2, y: 0 }, tags: ["wild"],
-    exits: [{ dir: "west", to: "cv_gardens", kind: "overland", overland: { hours: 1 }, distanceKm: 4 }, { dir: "east", to: "bh_market", kind: "road" }, { dir: "north", to: "bh_orchard", kind: "trail" }, { dir: "south", to: "bh_creek", kind: "trail" }],
-    scenery: [{ name: "the route sign", keywords: ["sign", "route sign", "post", "fence"], desc: "A weathered board carries three clear arrows.", read: "CEDAR VALE west: one hour. BRAMBLE MARKET east: kitchen, beds, fruit and tools. RIVERSIDE RAIL SIDING: follow the creek loop east, then take the towpath south. Bring drinking water." }],
+    exits: [{ dir: "southeast", to: "i_truck_wreck", kind: "overland", overland: { hours: 2 }, distanceKm: 8, desc: "the Stanfield road" }, { dir: "east", to: "bh_market", kind: "road" }, { dir: "north", to: "bh_orchard", kind: "trail" }, { dir: "south", to: "bh_creek", kind: "trail" }],
+    scenery: [{ name: "the route sign", keywords: ["sign", "route sign", "post", "fence"], desc: "A weathered board carries three clear arrows.", read: "STANFIELD TRUCK STOP southeast: two hours. BRAMBLE MARKET east: kitchen, beds, fruit and tools. UMATILLA AND THE RIVER: follow the creek loop east, then take the towpath north. Bring drinking water." }],
     finds: { easy: ["firewood", "rag"], medium: ["orchard_apple", "blackberries"], hard: ["pruning_knife"] },
   }),
   room("bh_market", "Bramble Hollow Market", "A covered courtyard smells of apples and woodsmoke. An orchard keeper arranges the day's harvest. The kitchen opens off the courtyard; the cooperage is east, the hive path north, and Bramble Lane west. A noticeboard carries the day's work.", true, {
@@ -121,24 +121,24 @@ export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
       ] }],
     finds: { easy: ["rag", "scrap"], medium: ["fasteners", "plank", "glass_jar"], hard: ["pruning_knife"] },
   }),
-  room("bh_towpath", "Orchard Towpath", "An old freight path follows the creek toward the railway. The brewhouse stands north and the packing shed west. A short track climbs up onto a sunny ridge; south, the path reaches Riverside's rail siding. A distance marker leans beside the track.", true, {
+  room("bh_towpath", "Orchard Towpath", "An old freight path follows the creek toward the railway. The brewhouse stands north and the packing shed west. A short track climbs up onto a sunny ridge; northwest, the old freight line runs to the river and over the bridge to the Plymouth siding. A distance marker leans beside the track.", true, {
     place: "bh_water", pos: { x: 4, y: 3 }, tags: ["wild"], environment: { terrain: "plains", treeCover: 0.3, elevationM: 65 },
-    exits: [{ dir: "north", to: "bh_brewhouse", kind: "door" }, { dir: "west", to: "bh_packing", kind: "door" }, { dir: "up", to: "bh_lookout", kind: "trail" }, { dir: "south", to: "siding", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3 }],
-    scenery: [{ name: "the distance marker", keywords: ["marker", "distance marker", "track"], desc: "A stone marked with a rail-wheel symbol.", read: "RIVERSIDE EAST SIDING south: three-quarters of an hour. BRAMBLE HOLLOW market: through the cooperage northwest. CEDAR VALE: west through the hollow, then along Bramble Lane." }],
+    exits: [{ dir: "north", to: "bh_brewhouse", kind: "door" }, { dir: "west", to: "bh_packing", kind: "door" }, { dir: "up", to: "bh_lookout", kind: "trail" }, { dir: "northwest", to: "siding", kind: "overland", overland: { hours: 3 }, distanceKm: 12, desc: "the freight line to the river" }],
+    scenery: [{ name: "the distance marker", keywords: ["marker", "distance marker", "track"], desc: "A stone marked with a rail-wheel symbol.", read: "PLYMOUTH EAST SIDING northwest, over the river: three hours. BRAMBLE HOLLOW market: through the cooperage northwest. STANFIELD: west through the hollow, then southeast along Bramble Lane." }],
     finds: { easy: ["firewood", "rag"], medium: ["blackberries", "paracord"], hard: ["pruning_knife"] },
   }),
   room("bh_lookout", "Sunlit Orchard Ridge", "The orchard rows, patched roofs, and silver bend of the creek lie below. Railway embankments show through the trees to the south. The path down returns to the towpath. A weathered bench faces the afternoon light.", true, {
     place: "bh_water", pos: { x: 6, y: 3 }, tags: ["wild"], environment: { terrain: "hills", treeCover: 0.1, elevationM: 135 },
     exits: [{ dir: "down", to: "bh_towpath", kind: "trail" }],
     spawns: [{ template: "great_horned_owl", max: 1, respawnMinutes: 180, wildlife: { capacity: 2 } }],
-    scenery: [{ name: "the ridge bench", keywords: ["bench", "ridge", "view"], desc: "A sheltered side of the bench holds a carved route reminder.", read: "Two ways home: west to Cedar Vale, south to the river railway. Neither needs a toll or a key." }],
-    views: { west: "The creek loop and cooperative roofs sit below the fruit rows.", south: "Rails catch the light between trees toward Riverside." },
+    scenery: [{ name: "the ridge bench", keywords: ["bench", "ridge", "view"], desc: "A sheltered side of the bench holds a carved route reminder.", read: "Two ways home: the lane to Stanfield, the freight line north to the river. Neither needs a toll or a key." }],
+    views: { west: "The creek loop and cooperative roofs sit below the fruit rows.", north: "Rails catch the light between the trees, running north toward Umatilla and the river." },
   }),
 ];
 
 const ENTRANCES: Record<string, { exit: Exit; text: string }> = {
-  cv_gardens: { exit: { dir: "east", to: "bh_lane", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "Bramble Lane to the orchard cooperative" }, text: "Bramble Lane runs east to Bramble Hollow, an orchard cooperative one hour away." },
-  siding: { exit: { dir: "north", to: "bh_towpath", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3, desc: "the freight path to Bramble Hollow" }, text: "A freight path runs north toward Bramble Hollow's orchards, three-quarters of an hour away." },
+  i_truck_wreck: { exit: { dir: "northwest", to: "bh_lane", kind: "overland", overland: { hours: 2 }, distanceKm: 8, desc: "the Hermiston road to the orchard co-op" }, text: "The Hermiston road runs northwest to Bramble Hollow, an orchard co-op two hours away." },
+  siding: { exit: { dir: "south", to: "bh_towpath", kind: "overland", overland: { hours: 3 }, distanceKm: 12, desc: "the freight line over the river to Hermiston" }, text: "The freight line runs south over the river to Bramble Hollow's orchards at Hermiston, three hours away." },
 };
 export function withBrambleHollowEntrance(area: AreaDef): AreaDef {
   const link = ENTRANCES[area.id];

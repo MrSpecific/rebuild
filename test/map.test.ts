@@ -41,7 +41,7 @@ describe("a player's map", () => {
     const v = mapView(world, who({ visited: ["camp_square", "main_street"] }), "main_street");
     expect(ids(v).filter((id) => !v.nodes.find((n) => n.id === id)!.how)).toEqual(["camp_square", "main_street"]);
     expect(v.current).toBe("main_street");
-    expect(v.surveyed).toBe(false);
+    expect(v.surveyed).toBe(true);
     // Every exit has a name on it, so what it leads to is on the map, without a word about it.
     const next = v.nodes.find((n) => n.id === "pharmacy")!;
     expect(next).toMatchObject({ how: "passed", step: "north", steps: 1 });
@@ -152,7 +152,7 @@ describe("a player's map", () => {
 
 describe("the rivers", () => {
   // Metres from the edge of the nearest water: negative is under it.
-  const dry = (c: { lat: number; lon: number }) => fromWater("pacific_northwest", c);
+  const dry = (c: { lat: number; lon: number }) => Math.min(fromWater("pacific_northwest", c), fromWater("heartland", c));
   const placed = allPlaces().filter((p) => p.coords);
 
   it("run under the bridges", () => {

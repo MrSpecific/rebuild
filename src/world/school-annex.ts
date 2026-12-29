@@ -3,7 +3,7 @@ import type { AreaDef } from "../engine/types";
 const room = (id: string, name: string, desc: string, rest: Omit<AreaDef, "id" | "name" | "desc" | "region" | "zone">): AreaDef =>
   ({ id, name, desc, zone: "oldtown", region: "oldtown", ...rest });
 
-/** Reoccupied rooms in the existing Old Town school, rather than another remote settlement. */
+/** Reoccupied rooms in the existing Echo school, rather than another remote settlement. */
 export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
   room("school_annex", "School Annex Passage", "Coats hang from the low hooks outside the former classrooms. A strip of green paint marks the way back east to the school yard. The reading room is north, the mending room south, and the repair room west. A notice has been pinned over the old lesson timetable.", {
     outdoor: false, safe: true, tags: ["shelter", "lit"],

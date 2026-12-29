@@ -44,7 +44,7 @@ export const PIP_ARBORETUM = story({
 export const DOT_REST_STOP = story({
   id: "dot_rest_stop", kind: "history", subject: "Dot getting away from the desk", place: "i_rest_stop",
   question: "Where do you go when you've had enough of the motel?",
-  opening: "Mile 40 Rest Stop, just east of here. Sit near the cook and let somebody else do the talking. Not exactly peace and quiet. A very good change of subject, though.",
+  opening: "The Stanfield truck stop, just east of here. Sit near the cook and let somebody else do the talking. Not exactly peace and quiet. A very good change of subject, though.",
   listen: ["Do you leave somebody at the desk?", "I wait until someone can keep an eye on the keys. Then I tell them I'm only next door and spend five minutes trying not to come straight back."],
   differ: ["I'd want silence after listening to guests all day.", "I don't need silence. I need a conversation in which nobody expects me to find them a towel."],
   thanks: "East out of the motel. You can trade at the rest stop too. Just don't volunteer me to carry anything back.",

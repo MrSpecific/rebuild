@@ -4,8 +4,8 @@ import type { PlaceSeed } from "./atlas";
 
 export const REEDBANK_ZONE: Zone = {
   id: "reedbank", name: "Reedbank Reach", region: "heartland", hub: "rb_quay",
-  desc: "A working river quay linked by raised paths to Riverside and the marsh, with net workshops, a communal kitchen, reed beds, and an old pumping station.",
-  environment: { terrain: "wetlands", biome: "wetland", waterCover: 0.35, treeCover: 0.2, buildingDensity: 0.1, elevationM: 18 },
+  desc: "A working quay on the Columbia below McNary Dam, linked by raised paths to Umatilla and the marsh, with net workshops, a communal kitchen, reed beds, and an old pumping station.",
+  environment: { terrain: "wetlands", biome: "wetland", waterCover: 0.35, treeCover: 0.2, buildingDensity: 0.1, elevationM: 90 },
 };
 export const REEDBANK_PLACES: PlaceSeed[] = [
   { id: "rb_commons", name: "Reedbank Quay", kind: "dock" },
@@ -21,10 +21,10 @@ const cache = (key: string, desc: string, give: { template: string; qty?: number
 });
 
 export const REEDBANK_AREAS: AreaDef[] = [
-  room("rb_causeway", "Reedbank Causeway", "A raised gravel path crosses the low ground. Riverside's fish market lies west; the working quay is east. Paths turn north toward a quiet fishing bank and south into the reed beds. A route sign stands above the flood line.", true, {
+  room("rb_causeway", "Reedbank Causeway", "A raised gravel path crosses the low ground below McNary Dam. Umatilla's fish market lies west; the working quay is east. Paths turn north toward a quiet fishing bank and south into the reed beds. A route sign stands above the flood line.", true, {
     pos: { x: -2, y: 0 }, tags: ["water", "wild"], environment: { elevationM: 22, waterCover: 0.2 },
-    exits: [{ dir: "west", to: "fish_market", kind: "overland", overland: { hours: 0.5 }, distanceKm: 2 }, { dir: "east", to: "rb_quay", kind: "road" }, { dir: "north", to: "rb_fishbank", kind: "trail" }, { dir: "south", to: "rb_reedbeds", kind: "trail" }],
-    scenery: [{ name: "the route sign", keywords: ["sign", "route sign", "flood line"], desc: "Arrows and journey times cut into a high wooden post.", read: "RIVERSIDE fish market west: half an hour. REEDBANK QUAY east: supplies, meals and beds. STILT VILLAGE: follow the southern boardwalk to the levee, then northwest. The raised paths require no boat or toll." }],
+    exits: [{ dir: "west", to: "fish_market", kind: "overland", overland: { hours: 0.25 }, distanceKm: 1 }, { dir: "east", to: "rb_quay", kind: "road" }, { dir: "north", to: "rb_fishbank", kind: "trail" }, { dir: "south", to: "rb_reedbeds", kind: "trail" }],
+    scenery: [{ name: "the route sign", keywords: ["sign", "route sign", "flood line"], desc: "Arrows and journey times cut into a high wooden post.", read: "UMATILLA fish market west: a quarter of an hour. REEDBANK QUAY east: supplies, meals and beds. STILT VILLAGE: follow the southern boardwalk to the levee, then southwest. The raised paths require no boat or toll." }],
     finds: { easy: ["firewood", "rag"], medium: ["cork_float", "paracord"], hard: ["marlinspike"] },
   }),
   room("rb_quay", "Reedbank Quay", "A high timber quay overlooks the slow river. A Reedbank chandler keeps supplies beneath a broad awning. The cookhouse opens off the quay, the net workshop stands east, and the causeway runs west. A work notice hangs beside the awning.", true, {
@@ -107,23 +107,23 @@ export const REEDBANK_AREAS: AreaDef[] = [
       { name: "the tended beds", keywords: ["beds", "watercress beds", "pools"], desc: "The cooperative gathers its extra greens into the harvest basket. The boardwalk keeps feet clear of the growing plants." }],
     finds: { easy: ["reed_bundle", "murky_water"], medium: ["watercress", "fish"], hard: ["fishing_creel"] },
   }),
-  room("rb_levee", "Reedbank Levee", "The raised bank divides open water from the low meadows. The sluice walk runs north, the boardwalk west, and a firm embankment trail leads northwest toward the stilt village. Steps climb to a small viewing platform.", true, {
+  room("rb_levee", "Reedbank Levee", "The raised bank divides open water from the low meadows. The sluice walk runs north, the boardwalk west, and a firm embankment trail leads southwest toward the stilt village in the Umatilla bottoms. Steps climb to a small viewing platform.", true, {
     place: "rb_wetlands", pos: { x: 4, y: 3 }, tags: ["water", "wild"], environment: { terrain: "plains", treeCover: 0.05, waterCover: 0.35, elevationM: 25 },
-    exits: [{ dir: "north", to: "rb_sluice", kind: "trail" }, { dir: "west", to: "rb_boardwalk", kind: "trail" }, { dir: "up", to: "rb_watch", kind: "climb" }, { dir: "northwest", to: "stilt_village", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3 }],
-    scenery: [{ name: "the embankment trail", keywords: ["trail", "embankment", "steps"], desc: "The route stays on raised ground. The stilt village is three-quarters of an hour northwest; no boat is required." }],
+    exits: [{ dir: "north", to: "rb_sluice", kind: "trail" }, { dir: "west", to: "rb_boardwalk", kind: "trail" }, { dir: "up", to: "rb_watch", kind: "climb" }, { dir: "southwest", to: "stilt_village", kind: "overland", overland: { hours: 0.5 }, distanceKm: 2 }],
+    scenery: [{ name: "the embankment trail", keywords: ["trail", "embankment", "steps"], desc: "The route stays on raised ground. The stilt village is half an hour southwest; no boat is required." }],
     finds: { easy: ["firewood", "rag"], medium: ["cork_float", "paracord"], hard: ["wool_watchcap"] },
   }),
   room("rb_watch", "Levee Viewing Platform", "The river bends around a low green island. Raised paths, wetland pools, and the quay's rooflines are visible from here. The steps lead back down to the levee. A bench carries a short carved route note.", true, {
     place: "rb_wetlands", pos: { x: 4, y: 4 }, tags: ["wild"], environment: { treeCover: 0, waterCover: 0, elevationM: 32 },
     exits: [{ dir: "down", to: "rb_levee", kind: "climb" }],
-    scenery: [{ name: "the carved bench", keywords: ["bench", "route note", "note", "steps"], desc: "Someone has cut the return routes where resting travelers can read them.", read: "RIVERSIDE: causeway west of the quay. MARSH: northwest from the levee. Kitchen and beds at the quay. Both roads home stay above the low channels." }],
-    views: { west: "The quay and causeway link the working buildings to Riverside.", north: "The old pumping station stands above the sluice crossing." },
+    scenery: [{ name: "the carved bench", keywords: ["bench", "route note", "note", "steps"], desc: "Someone has cut the return routes where resting travelers can read them.", read: "UMATILLA: causeway west of the quay. MARSH: southwest from the levee. Kitchen and beds at the quay. Both roads home stay above the low channels." }],
+    views: { west: "The quay and causeway link the working buildings to Umatilla.", east: "McNary Dam closes off the river upstream, a long grey wall with its spillway gates rusted shut.", north: "The old pumping station stands above the sluice crossing." },
   }),
 ];
 
 const ENTRANCES: Record<string, { exit: Exit; text: string }> = {
-  fish_market: { exit: { dir: "east", to: "rb_causeway", kind: "overland", overland: { hours: 0.5 }, distanceKm: 2, desc: "the raised causeway to Reedbank Reach" }, text: "A raised causeway runs east to Reedbank Reach, half an hour away." },
-  stilt_village: { exit: { dir: "southeast", to: "rb_levee", kind: "overland", overland: { hours: 0.75 }, distanceKm: 3, desc: "the embankment trail to Reedbank Reach" }, text: "An embankment trail leads southeast to Reedbank Reach, three-quarters of an hour away." },
+  fish_market: { exit: { dir: "east", to: "rb_causeway", kind: "overland", overland: { hours: 0.25 }, distanceKm: 1, desc: "the raised causeway to Reedbank Reach" }, text: "A raised causeway runs east toward McNary Dam and Reedbank Reach, a quarter of an hour away." },
+  stilt_village: { exit: { dir: "northeast", to: "rb_levee", kind: "overland", overland: { hours: 0.5 }, distanceKm: 2, desc: "the embankment trail to Reedbank Reach" }, text: "An embankment trail leads northeast to Reedbank Reach on the Columbia, half an hour away." },
 };
 export function withReedbankEntrance(area: AreaDef): AreaDef {
   const link = ENTRANCES[area.id];

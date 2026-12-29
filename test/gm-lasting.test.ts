@@ -154,7 +154,7 @@ describe("narration", () => {
     const tell = (text: string) => applyGmEffects(s, ana, "x", [{ type: "narrate", to: "actor", text }], T0).out.messages[0]!.text;
     expect(tell("Boot prints lead north, then fade.")).toContain("lead ⟦dir|north⟧,");
     expect(tell("A north wind cuts across to the north wall.")).not.toContain("⟦dir");
-    expect(tell("The road leads southeast.")).not.toContain("⟦dir");
+    expect(tell("The road leads southwest.")).not.toContain("⟦dir");
   });
 });
 

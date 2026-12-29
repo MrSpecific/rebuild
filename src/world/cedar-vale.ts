@@ -1,11 +1,11 @@
-/** A fictional Heartland district. Distances and terrain are authored gameplay values. */
+/** Pilot Rock, a mill town in the Blue Mountain foothills south of Pendleton (see plateau.ts). The settlement keeps its own name, Cedar Vale. */
 import type { AreaDef, EnvironmentProfile, Exit, Scenery, Zone } from "../engine/types";
 import type { PlaceSeed } from "./atlas";
 
 export const CEDAR_VALE_ZONE: Zone = {
-  id: "cedar_vale", name: "Cedar Vale", region: "heartland", hub: "cv_square",
-  desc: "A mill settlement between Old Town's fields and the interstate: communal kitchens, terraced gardens, a quiet reservoir, and a lumber mill being reclaimed one room at a time.",
-  environment: { terrain: "hills", biome: "temperate_forest", treeCover: 0.65, buildingDensity: 0.08, waterCover: 0.05, elevationM: 95 },
+  id: "cedar_vale", name: "Pilot Rock", region: "heartland", hub: "cv_square",
+  desc: "Cedar Vale, the mill settlement at Pilot Rock in the Blue Mountain foothills, a long day south of Echo and Stanfield: communal kitchens, terraced gardens, a quiet reservoir, and a lumber mill being reclaimed one room at a time.",
+  environment: { terrain: "hills", biome: "temperate_forest", treeCover: 0.45, buildingDensity: 0.08, waterCover: 0.05, elevationM: 500 },
 };
 
 const building = (kind: NonNullable<EnvironmentProfile["building"]>["kind"], floors = 1): Partial<EnvironmentProfile> => ({
@@ -28,12 +28,12 @@ export const CEDAR_VALE_PLACES: PlaceSeed[] = [
 ];
 
 export const CEDAR_VALE_AREAS: AreaDef[] = [
-  room("cv_lane", "Cedar Lane", "Windbreaks of cedar shelter a rutted lane. Old Town lies north across the fields; chimney smoke rises from a settlement to the south. A painted sign stands at the fork.", true, {
+  room("cv_lane", "Cedar Lane", "Windbreaks of cedar shelter a rutted lane on the edge of Pilot Rock. Echo is a long day northwest down Butter Creek; chimney smoke rises from the settlement to the south. A painted sign stands at the fork.", true, {
     pos: { x: 0, y: -2 },
-    exits: [{ dir: "north", to: "fields", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "the lane back to Old Town" }, { dir: "south", to: "cv_square", kind: "road" }, { dir: "east", to: "cv_canal", kind: "trail" }, { dir: "southwest", to: "cv_infirmary", kind: "door" }],
+    exits: [{ dir: "northwest", to: "fields", kind: "overland", overland: { hours: 10.25 }, distanceKm: 40, desc: "Butter Creek road, down out of the hills to Echo" }, { dir: "south", to: "cv_square", kind: "road" }, { dir: "east", to: "cv_canal", kind: "trail" }, { dir: "southwest", to: "cv_infirmary", kind: "door" }],
     tags: ["wild"], environment: { terrain: "plains", treeCover: 0.5, elevationM: 70 },
     spawns: [{ template: "traveling_courier", max: 1, respawnMinutes: 90 }],
-    scenery: [{ name: "the painted sign", keywords: ["sign", "fork", "directions"], desc: "White arrows on a board salvaged from a fence.", read: "CEDAR VALE south. INFIRMARY southwest. WATERWORKS east along the canal. OLD TOWN north: one hour on foot. The mill road and ridge trail reach the Starlite Motel: bring food, water, and a light." }],
+    scenery: [{ name: "the painted sign", keywords: ["sign", "fork", "directions"], desc: "White arrows on a board salvaged from a fence.", read: "CEDAR VALE south. INFIRMARY southwest. WATERWORKS east along the canal. ECHO northwest down Butter Creek: ten hours on foot. The mill road and ridge trail reach US 395, McKay Creek and Pendleton: bring food, water, and a light." }],
     finds: { easy: ["firewood", "rag"], medium: ["paracord", "dried_apples"], hard: ["hiking_boots"] },
   }),
   room("cv_square", "Cedar Vale Commons", "A brick oven warms a square of patched timber houses. A caravan escort watches the approaches. The hall is open to visitors; a workshop stands east and an infirmary west. The old mill road starts south.", true, {
@@ -109,12 +109,12 @@ export const CEDAR_VALE_AREAS: AreaDef[] = [
     exits: [{ dir: "west", to: "cv_reservoir", kind: "trail", distanceKm: 1.2 }, { dir: "down", to: "cv_switchbacks", kind: "trail", distanceKm: 0.8 }],
     spawns: [{ template: "trail_ranger", max: 1, respawnMinutes: 90 }],
     scenery: [stash("weatherproof box", "the weatherproof box", "An emergency supply box beneath a broad bench. Its catches have survived the weather.", "Inside are a weather receiver, a battery pack, and a folded tarp.", [{ template: "weather_radio" }, { template: "radio_battery" }, { template: "tarp" }], ["box", "bench"]),
-      { name: "the route plaque", keywords: ["plaque", "routes"], desc: "A scratched metal plaque shows the ridge paths.", read: "Reservoir west. Mill road down, then west. Starlite Motel down, then east: one hour. High ground gives radios a clearer path; weather and transmitter power still matter." }],
-    views: { view: "Cedar Vale's roofs cluster below. Beyond the mill, the interstate cuts a pale line through the trees.", east: "The motel's skeletal sign breaks the eastern treeline." },
+      { name: "the route plaque", keywords: ["plaque", "routes"], desc: "A scratched metal plaque shows the ridge paths.", read: "Reservoir west. Mill road down, then west. McKay Creek and Pendleton down, then north along US 395. High ground gives radios a clearer path; weather and transmitter power still matter." }],
+    views: { view: "Cedar Vale's roofs cluster below. Beyond the mill, US 395 cuts a pale line north through the pines toward Pendleton.", east: "The Blue Mountains rise dark and timbered to the east." },
   }),
-  room("cv_switchbacks", "Cedar Ridge Switchbacks", "The path zigzags through firs and mossy rock. One branch climbs to the observation platform; another descends west to the mill road. East, a long forestry track reaches the Starlite Motel.", true, {
+  room("cv_switchbacks", "Cedar Ridge Switchbacks", "The path zigzags through pines and mossy rock. One branch climbs to the observation platform; another descends west to the mill road. A forestry track drops to US 395, the road north to McKay Creek and Pendleton.", true, {
     place: "cv_ridge", pos: { x: 7, y: -1 }, tags: ["wild"], environment: { terrain: "hills", treeCover: 0.9, elevationM: 170 },
-    exits: [{ dir: "up", to: "cv_lookout", kind: "trail", distanceKm: 0.8 }, { dir: "west", to: "cv_mill_road", kind: "trail", distanceKm: 1.2 }, { dir: "east", to: "i_motel", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "the forestry track to the Starlite Motel" }],
+    exits: [{ dir: "up", to: "cv_lookout", kind: "trail", distanceKm: 0.8 }, { dir: "west", to: "cv_mill_road", kind: "trail", distanceKm: 1.2 }],
     spawns: [{ template: "coyote", max: 1, respawnMinutes: 100, wildlife: { capacity: 3 } }, { template: "rabbit", max: 2, respawnMinutes: 45, wildlife: { capacity: 6 } }],
     finds: { easy: ["firewood", "feather"], medium: ["medicinal_herbs", "dried_apples"], hard: ["paracord"] },
   }),
@@ -172,13 +172,12 @@ export const CEDAR_VALE_AREAS: AreaDef[] = [
 ];
 
 const ENTRANCES: Record<string, Exit> = {
-  fields: { dir: "south", to: "cv_lane", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "Cedar Lane to Cedar Vale" },
-  i_motel: { dir: "west", to: "cv_switchbacks", kind: "overland", overland: { hours: 1 }, distanceKm: 4, desc: "the forestry track to Cedar Vale" },
+  fields: { dir: "southeast", to: "cv_lane", kind: "overland", overland: { hours: 10.25 }, distanceKm: 40, desc: "Butter Creek road up to Pilot Rock" },
 };
 
 /** Append only: existing exits, spawners, and scenery keep their saved identities. */
 export function withCedarValeEntrance(area: AreaDef): AreaDef {
   const exit = ENTRANCES[area.id];
   if (!exit) return area;
-  return { ...area, exits: [...area.exits, exit], desc: `${area.desc} ${area.id === "fields" ? "South, Cedar Lane leads to the mill settlement of Cedar Vale." : "A forestry track runs west from the motel toward Cedar Vale's ridge."}` };
+  return { ...area, exits: [...area.exits, exit], desc: `${area.desc} ${"Southeast, the Butter Creek road climbs for a long day to Pilot Rock, the mill town in the foothills."}` };
 }

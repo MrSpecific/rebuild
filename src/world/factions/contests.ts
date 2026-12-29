@@ -570,7 +570,7 @@ const LIST: Contest[] = [
         },
       },
       firm: {
-        text: "The Starlite is the best stop on the Interstate. The relief column has handed the running of it to people who live nearby, and buses of families leave for the south every week.",
+        text: "The Starlite is the best stop on I-84. The relief column has handed the running of it to people who live nearby, and buses of families leave for the south every week.",
         announce: "The Starlite Motel is running itself now, with local people in charge, and the relief column has started a weekly truck to the south.",
         signs: {
           i_motel: "The neon is lit: STARL TE. Somebody small runs along the upstairs balcony, shrieking, with somebody smaller after them. On the desk there's a book where people can leave their names, if they'd like to be found.",
@@ -616,8 +616,8 @@ const LIST: Contest[] = [
         },
       },
       firm: {
-        text: "The Continuity controls the Interstate from the Starlite Motel. Bandits have gone, trucks run on time, and people on the wrong list are taken off the road at night.",
-        announce: "The Continuity is patrolling the Interstate from the Starlite Motel. The road's safe to drive after dark. Carry your papers.",
+        text: "The Continuity controls I-84 from the Starlite Motel. Bandits have gone, trucks run on time, and people on the wrong list are taken off the road at night.",
+        announce: "The Continuity is patrolling I-84 from the Starlite Motel. The road's safe to drive after dark. Carry your papers.",
         signs: {
           i_motel: "The car park is full of green trucks. Upstairs, three of the rooms have had their door handles turned round, so that they lock from the outside.",
           i_rest_stop: "Soldiers are checking papers at the pumps. It's quick and polite, and nobody is talking.",
@@ -631,7 +631,7 @@ const LIST: Contest[] = [
           del_cruz: ["\"Eleven of our passengers are up there,\" says Cruz. \"The captain writes to them every day. The corporal delivers the letters himself.\""],
         },
       },
-      thanks: { from: "Corporal Dean Hatch", line: "The register at the Starlite is up and running. We found somebody's boy with it last week, alive. You had a part in that.", deed: "helped the Continuity set up its checkpoint on the Interstate", xp: 60, items: ["ration_pack", "led_flashlight"] },
+      thanks: { from: "Corporal Dean Hatch", line: "The register at the Starlite is up and running. We found somebody's boy with it last week, alive. You had a part in that.", deed: "helped the Continuity set up its checkpoint on I-84", xp: 60, items: ["ration_pack", "led_flashlight"] },
       loss: { from: "Corporal Dean Hatch", line: "We've been moved off the Starlite. I brought the register with me. I'd like to go back and do it properly, if you'd lend a hand." },
     },
   },

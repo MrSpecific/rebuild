@@ -277,8 +277,8 @@ export const FACTION_QUESTS: Record<string, QuestDef> = {
   },
   fac_receipts: {
     id: "fac_receipts", title: "Received with Thanks", giver: "mex_captain", returnTo: "Captain Reyes is with the trucks, up the shoulder from the off-ramp.",
-    offer: "\"We have four hundred and six passengers and fuel to move about half of them,\" says Reyes. \"Depot Nine is by the Old Town ramp. They've delayed answering our request. I need to know what they actually have.\" They close the map case. \"Check the inventory. Don't take anything or threaten anyone. Bring the figures to me.\"",
-    reminder: "\"The fuel ledger is inside Depot Nine, by the Old Town ramp. I need the amount recorded there.\"",
+    offer: "\"We have four hundred and six passengers and fuel to move about half of them,\" says Reyes. \"Depot Nine is by the Echo ramp. They've delayed answering our request. I need to know what they actually have.\" They close the map case. \"Check the inventory. Don't take anything or threaten anyone. Bring the figures to me.\"",
+    reminder: "\"The fuel ledger is inside Depot Nine, by the Echo ramp. I need the amount recorded there.\"",
     complete: "\"Twenty-one thousand gallons.\" Reyes writes down your report. That night they authorize four trucks to collect fuel without the depot's consent. A depot attendant is restrained and later released; no shots are fired. Reyes signs the inventory of what was taken. \"This gets our passengers moving. It also leaves someone else short. My name goes on the order.\"",
     objectives: [{ type: "visit", area: "i_depot_store", label: "Find out how much fuel Depot Nine is holding" }],
     rewards: { xp: 110, items: ["canteen", "bean_stew", "bean_stew"], standing: { mexico: 18, continuity: -16, council: 3 }, deed: "found the Mexican column its fuel" },
@@ -521,7 +521,7 @@ const CAST: CharacterDef[] = [
     id: "mex_captain", name: "Captain Reyes", templates: ["mex_captain"],
     voice: "Courteous and direct. Gives specific answers, admits uncertainty, and takes responsibility for decisions. Occasional dry humor; does not turn every difficult subject into a joke.",
     backstory: {
-      summary: "Leads the Mexican relief column up the Interstate, to bring people home.",
+      summary: "Leads the Mexican relief column up I-84, to bring people home.",
       past: ["Coordinated transport and supply deliveries during flood relief in Tabasco.", "Left with forty trucks and orders for ninety days.", "Has a sister who packed apples somewhere up here. Still asks at every farm."],
       wants: ["fuel for the road south", "their sister"], fears: ["arriving with fewer than they left with", "the day the soldiers have to use the rifles for bread"],
       secrets: [{ text: "\"I found the farm. In the spring. There's a cross, and it has her handwriting on it, because she'd made it for somebody else.\" Reyes looks at the trucks. \"So she was alive, to make it. So I keep asking.\"", trust: 5 }],

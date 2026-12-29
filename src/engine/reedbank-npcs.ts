@@ -15,7 +15,7 @@ export const REEDBANK_NPCS: Record<string, Template> = {
     desc: "A stock ledger hangs from a cord around their wrist. They sell the small, ordinary things that make a day beside the river possible.",
     stats: stats(19, 11, 12, 12, 15), skills: skills({ crafting: 4, survival: 5, perception: 3 }),
     npc: { role: "trader", temper: "defensive", moralCode: "honorable", threatResponse: "guard", roams: false, baseOpinion: 15, personality: { bravery: 0.6, greed: 0.4, sociability: 0.8 },
-      talk: ['"List has line, lights, baskets, and warm layers. A creel leaves both hands free."', '"Riverside is west along the causeway. The southeast levee reaches the stilt village."', '"The cookhouse is open. Drink treated water; the river only looks clean."'],
+      talk: ['"List has line, lights, baskets, and warm layers. A creel leaves both hands free."', '"Umatilla is west along the causeway. The levee path southwest reaches the stilt village."', '"The cookhouse is open. Drink treated water; the river only looks clean."'],
       idle: ["checks a float against a pencilled inventory", "shields a ledger page from the wind", "straightens a row of lanterns"] },
     inventory: ["bank_handline", "marlinspike", "water_bottle"],
     attrs: { faction: "riverfolk", sells: [...Object.keys(REEDBANK_GEAR), "paracord", "fish_hook", "lamp_oil", "matches", "water_bottle"],

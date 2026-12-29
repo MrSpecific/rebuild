@@ -38,7 +38,7 @@ const LIST: Strength[] = [
     steady: "The Commons is getting by. There's enough in the pots, most days, and usually somebody to wash them.",
     strong: {
       text: "The Commons is doing well. It has opened two more kitchens across the river, and its people are turning up wherever there's a roof to mend.",
-      announce: "The Commons has opened a kitchen on Pioneer Square and another in Old Town. Nobody was asked for permission, and there's soup.",
+      announce: "The Commons has opened a kitchen on Pioneer Square and another in Echo. Nobody was asked for permission, and there's soup.",
       signs: {
         pdx_pioneer_square: "Three trestle tables and a pot stand at the edge of the bricks. There's a stack of bowls, and nobody guarding it.",
         pdx_old_town: "A shop doorway has been turned into a kitchen, with its door laid flat for a counter.",
@@ -215,7 +215,7 @@ const LIST: Strength[] = [
     steady: "The relief column is managing. There's food on the griddle, and the trucks start if you ask them nicely.",
     strong: {
       text: "The relief column is well supplied. It's feeding towns off the highway, mending the road as it goes, and sending somebody home nearly every week.",
-      announce: "The Mexican relief column has set up a second kitchen in Old Town, and its engineers are mending the Interstate.",
+      announce: "The Mexican relief column has set up a second kitchen in Echo, and its engineers are mending I-84.",
       signs: {
         camp_square: "A green awning has been put up at the side of the square, and there's a smell of hot corn.",
         i_rest_stop: "Soldiers in shirtsleeves are filling potholes by the pumps, with a great deal of advice from the cook.",
@@ -225,8 +225,8 @@ const LIST: Strength[] = [
       talk: ["Two soldiers fixed the pump and then stayed for cards. They cheat. They're lovely.", "I didn't want a foreign army feeding me. I still don't, really. I went back for seconds."],
     },
     great: {
-      text: "The relief column has made the heartland's roads work again. Some of its soldiers have married here. The captain keeps being asked to stay and run things, and keeps saying no.",
-      announce: "The heartland towns have asked the Mexican relief column to stay for good. Captain Reyes has asked for time to think, and for somebody to take the kitchen off her hands.",
+      text: "The relief column has made the plateau's roads work again. Some of its soldiers have married here. The captain keeps being asked to stay and run things, and keeps saying no.",
+      announce: "The plateau towns have asked the Mexican relief column to stay for good. Captain Reyes has asked for time to think, and for somebody to take the kitchen off her hands.",
       signs: {
         camp_square: "The awning has become a building. A class is doing sums in two languages on the wall.",
         i_rest_stop: "The potholes are gone. A bus with a hand-painted SUR on the front is waiting for its last few passengers.",

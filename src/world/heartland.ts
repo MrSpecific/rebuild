@@ -1,4 +1,4 @@
-// The Heartland's people and stories: Old Town, Riverside, the Interstate, the Marshes and Cedar
+// The plateau's people and stories (once the Heartland): Echo, Umatilla, I-84, the marsh and Cedar
 // Vale. How plots work: src/engine/quests.ts and src/engine/story.ts; how to write one: the notes
 // at the top of src/world/portland/storylines.ts. The people here are registered into the shared
 // catalogs when the world loads, and put in their rooms by withHeartlandPeople().
@@ -38,7 +38,7 @@ const TEMPLATES_HERE: Record<string, Template> = {
     stats: stats(14, 10, 12, 12, 15),
     npc: {
       temper: "defensive", role: "survivor", moralCode: "pragmatic", baseOpinion: 5, roams: false, attack: { damage: "1d6", verb: "swings a tyre iron at", styles: ["bash"] },
-      talk: ["\"A road's only a road if something moves on it.\"", "\"Forty miles. We used to do it with one hand, eating a sandwich.\""],
+      talk: ["\"A road's only a road if something moves on it.\"", "\"Twenty-five miles, Echo to the river. We used to do it with one hand, eating a sandwich.\""],
     },
     attrs: { quests: ["hl_the_route"] },
   },
@@ -159,7 +159,7 @@ const PEOPLE: Person[] = [
     ],
     topics: [
       { keywords: ["convoy", "trucks", "truck"], says: ["\"One convoy is worth forty people with backpacks. It's arithmetic.\""] },
-      { keywords: ["road", "route", "interstate"], says: ["\"South to Old Town, north to the river. Forty miles, most of it parked on.\""] },
+      { keywords: ["road", "route", "interstate"], says: ["\"South to Echo, north to the river. Twenty-five miles, most of it parked on.\""] },
     ],
   },
   {
@@ -183,7 +183,7 @@ const PEOPLE: Person[] = [
     quests: [
       ["hl_under_the_floor", {
         ask: "What is the Ash Circle keeping, and where?",
-        pitch: "\"Oil, I think. They carry lamps in and never carry them out. There's a crypt under the chapel in Old Town, and I don't like how my own cellar smells either.\"",
+        pitch: "\"Oil, I think. They carry lamps in and never carry them out. There's a crypt under the chapel in Echo, and I don't like how my own cellar smells either.\"",
         status: "\"The crypt at St. Brigid's, and the cellar under my saw hall. Look. Don't argue with anyone.\"",
         ready: "Odile reads your face. \"That much?\"",
         handIn: "I've seen what they're storing.",
@@ -224,15 +224,15 @@ const QUESTS_HERE: Record<string, QuestDef> = {
   },
   hl_the_route: {
     id: "hl_the_route", title: "End to End", giver: "hl_pilar",
-    returnTo: "Talk to Pilar at the Mile 40 Rest Stop.",
+    returnTo: "Talk to Pilar at the Stanfield truck stop.",
     during: { plot: "hl_long_haul", stages: ["parked", "stripped"], over: ["rolling", "ambush", "home", "burnt"], lapse: "The convoy has its answer about the road by now." },
-    offer: "\"The overpass at Old Town, the on-ramp above it, and the off-ramp down to the river. Tell me what's blocking what. Don't tell me it's fine. Nothing's fine. Tell me how wide.\"",
+    offer: "\"The overpass at Echo, the on-ramp above it, and the off-ramp down to the river. Tell me what's blocking what. Don't tell me it's fine. Nothing's fine. Tell me how wide.\"",
     reminder: "\"Overpass, on-ramp, off-ramp. In widths, please.\"",
     complete: "Pilar inks three gaps onto her forearm, between the wrist and the elbow. \"Eleven feet, nine, and 'tight'. I can work with 'tight'.\"",
     objectives: [
       { type: "visit", area: "overpass", label: "Measure the overpass" },
       { type: "visit", area: "i_onramp", label: "Measure the on-ramp" },
-      { type: "visit", area: "i_offramp", label: "Measure the Riverside off-ramp" },
+      { type: "visit", area: "i_offramp", label: "Measure the Plymouth off-ramp" },
     ],
     rewards: { xp: 90, items: ["work_gloves", "canned_coffee"], aid: { track: "trucks", points: 4 } },
   },
@@ -394,7 +394,7 @@ const PLOTS_HERE: Record<string, PlotDef> = {
     stages: {
       parked: {
         id: "parked",
-        text: "Pilar, at Mile 40, says three of the trucks would run again if people would stop living in the parts.",
+        text: "Pilar, at Stanfield, says three of the trucks would run again if people would stop living in the parts.",
         measure: { track: "trucks", lines: ["So far it's a list.", "One of them has coughed.", "Two engines turn over, and the third is thinking about it."] },
         signs: { i_rest_stop: "Three of the semis have their hoods up, and a hand-lettered timetable is taped to the nearest, with no times on it." },
         props: {
@@ -424,9 +424,9 @@ const PLOTS_HERE: Record<string, PlotDef> = {
             "\"Fuel, belts, wire, tape, anything with a charge in it. I've got drivers. I've got a road, sort of. What I haven't got is a truck in one piece.\"",
             "\"I've written the timetable. I've left the times off. I'm not a dreamer.\"",
           ],
-          old_tom: ["\"Woman up at Mile 40 wants to drive trucks to my gate.\" Tom spits. \"I've swept it twice.\""],
+          old_tom: ["\"Woman up at Stanfield wants to drive trucks to my gate.\" Tom spits. \"I've swept it twice.\""],
         },
-        talk: ["They're mending trucks up at Mile 40. I'll believe it when one runs me over.", "Imagine it. Oranges."],
+        talk: ["They're mending trucks up at Stanfield. I'll believe it when one runs me over.", "Imagine it. Oranges."],
         takes: [{ to: ["hl_pilar"], track: "trucks", thanks: "crosses a line off the list, hard enough to tear it.", items: TRUCK_GIFTS }],
         next: [
           { to: "rolling", when: { type: "aid", track: "trucks", need: 16 } },
@@ -437,7 +437,7 @@ const PLOTS_HERE: Record<string, PlotDef> = {
         id: "stripped",
         text: "Somebody stripped Pilar's trucks in the night, down to the wing mirrors. She has started again from the list.",
         measure: { track: "trucks", lines: ["The list is longer than it was.", "Some of the parts have come back, with no explanations.", "She's sleeping in the cab now, with a tyre iron."] },
-        announce: "The trucks at Mile 40 were stripped in the night. Pilar has sharpened a pencil and started again.",
+        announce: "The trucks at Stanfield were stripped in the night. Pilar has sharpened a pencil and started again.",
         signs: { i_rest_stop: "Three semis stand on blocks with their hoods up and nothing underneath." },
         asks: { hl_pilar: ["\"They left the timetable. That's what gets me. They read it, and they left it.\" She holds out a fresh list."] },
         talk: ["If anybody tries to sell you a fan belt, ask where they got it.", "Whoever did it, they're wearing somebody's Christmas on their feet."],
@@ -449,11 +449,11 @@ const PLOTS_HERE: Record<string, PlotDef> = {
       },
       rolling: {
         id: "rolling",
-        text: "The convoy is running between Old Town and the river. Three trucks, one timetable, and it's only ever a day late.",
+        text: "The convoy is running between Echo and the river. Three trucks, one timetable, and it's only ever a day late.",
         announce: "Engines on the interstate, and for once people are running towards them. The convoy is rolling.",
         flags: { "economy:prices": 0.85 },
         credit: {
-          track: "trucks", from: "Pilar, at Mile 40", xp: 90, deed: "got the convoy moving",
+          track: "trucks", from: "Pilar, at Stanfield", xp: 90, deed: "got the convoy moving",
           line: "There's a new line inked on Pilar's forearm, right at the crook of the elbow. It has your name on it, and a time. You're expected for dinner.", items: ["orange_juice", "ground_coffee"],
         },
         signs: {
@@ -462,14 +462,14 @@ const PLOTS_HERE: Record<string, PlotDef> = {
           rail_yard: "Fresh tyre tracks cross the yard, three trucks wide.",
         },
         spawns: { camp_square: [{ template: "caravan_guard", max: 1, respawnMinutes: 90 }] },
-        asks: { hl_pilar: ["\"Eleven minutes late out of Old Town. ELEVEN.\" She has never looked happier."] },
+        asks: { hl_pilar: ["\"Eleven minutes late out of Echo. ELEVEN.\" She has never looked happier."] },
         talk: ["I had an orange. I cried like a baby.", "Set my watch by it. Well. My calendar."],
         next: [{ to: "ambush", when: { type: "time", hours: 8 * DAY } }],
       },
       ambush: {
         id: "ambush",
-        text: "Marauders have the convoy boxed in at the Riverside off-ramp. The drivers have locked their doors and are waiting for somebody.",
-        announce: "The convoy didn't arrive. It's boxed in at the Riverside off-ramp, and the drivers are leaning on their horns.",
+        text: "Marauders have the convoy boxed in at the Plymouth off-ramp. The drivers have locked their doors and are waiting for somebody.",
+        announce: "The convoy didn't arrive. It's boxed in at the Plymouth off-ramp, and the drivers are leaning on their horns.",
         flags: { "economy:prices": 1.1 },
         signs: { i_offramp: "Three trucks stand nose to tail between two rows of burning tyres, their horns going, on and off, like cattle." },
         spawns: { i_offramp: [{ template: "road_marauder", max: 3, respawnMinutes: 20 }] },
@@ -486,7 +486,7 @@ const PLOTS_HERE: Record<string, PlotDef> = {
         announce: "The convoy is through! All three trucks, all the drivers, and somebody's dog.",
         flags: { "economy:prices": 0.8, "spawn:road_marauder": 0.4 },
         credit: {
-          track: "fight", from: "Pilar, at Mile 40", xp: 110, deed: "broke the ambush on the convoy",
+          track: "fight", from: "Pilar, at Stanfield", xp: 110, deed: "broke the ambush on the convoy",
           line: "All three drivers have written to you, on the back of one timetable. The handwriting is terrible. You can make out 'thank' and 'dog'.", items: ["first_aid_kit"],
         },
         signs: {
@@ -500,7 +500,7 @@ const PLOTS_HERE: Record<string, PlotDef> = {
       burnt: {
         id: "burnt",
         text: "The marauders burned the convoy. The drivers walked home along the river, and the shelves are thin again.",
-        announce: "There's a column of black smoke over the Riverside off-ramp. The horns have stopped.",
+        announce: "There's a column of black smoke over the Plymouth off-ramp. The horns have stopped.",
         flags: { "economy:prices": 1.2 },
         signs: { i_offramp: "Three burnt-out trucks block the ramp. A dog's lead is tied to one door handle, cut through." },
         asks: { hl_pilar: ["\"They all walked back,\" says Pilar. \"Every one. Trucks are trucks.\" She is looking at the arm with the map on it. \"Give me a week.\""] },

@@ -167,7 +167,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
         options: [{ text: "Three fewer raiders at the overpass.", do: [{ turn_in: "the_rust_gang" }, { trust: 2 }, { mood: 15 }] }],
       },
       marsh: {
-        says: ["\"Stilt village has gone quiet. A month, no word. Ferry from Riverside, or the levee path under the bridge.\""],
+        says: ["\"Stilt village has gone quiet. A month, no word. Ferry from Umatilla, or the levee path under the bridge.\""],
         options: [{ text: "I'll go and look.", do: [{ offer_quest: "word_from_the_marsh" }] }, { text: "Maybe later.", to: "hello" }],
       },
       marsh_done: {
@@ -268,10 +268,10 @@ export const CHARACTERS: Record<string, CharacterDef> = {
       { keywords: ["needs", "plans"], says: ["\"Meat that isn't rat. That trailer open. A radio, so I've got someone to shout at besides this grill, the miserable, ungrateful... sorry. Hungry?\""] },
       { keywords: ["cooking", "cook", "grill", "fire"], says: ["\"Bring raw meat or fish and 'cook all' here. The grill's always hot. Out on the road, two armfuls of wood make a campfire.\""] },
       { keywords: ["trailer", "truck", "supplies"], says: ["\"Truck east of here. Pry the hasp or pick the lock if it's shut; if it's already open, just go 'in' and check the pallet cartons. Talk to me about the job, even if you've already been inside.\""] },
-      { keywords: ["routes", "riverside", "old town"], says: ["\"Riverside north, Old Town south. Both long walks. Eat and drink before you leave, and don't walk past a place to rest.\""] },
+      { keywords: ["routes", "riverside", "old town", "umatilla", "echo"], says: ["\"Umatilla north, Echo south. Both long walks. Eat and drink before you leave, and don't walk past a place to rest.\""] },
     ],
     backstory: {
-      summary: "Runs the grill at the Mile 40 rest stop and hears every rumour on the interstate.",
+      summary: "Runs the grill at the Stanfield truck stop and hears every rumour on the interstate.",
       past: ["Was a short-order cook at this very truck stop.", "Never left. The world came to the grill instead."],
       wants: ["meat that isn't rat", "the trailer east cracked open", "a radio"],
       fears: ["running out of fuel for the grill"],

@@ -53,16 +53,18 @@ describe("Cedar Vale district", () => {
   });
 
   it("connects to both existing districts with matching return journeys and keeps old exits", () => {
-    for (const [from, dir, to, back] of [["fields", "south", "cv_lane", "north"], ["i_motel", "west", "cv_switchbacks", "east"]]) {
+    // Pilot Rock: a long day down Butter Creek to Echo, and US 395 north to McKay Creek and Pendleton.
+    for (const [from, dir, to, back] of [["fields", "southeast", "cv_lane", "northwest"]]) {
       const source = getArea(from!)!, destination = getArea(to!)!;
-      expect(source.exits.find(x => x.dir === dir)).toMatchObject({ to, overland: { hours: 1 }, distanceKm: 4 });
-      expect(destination.exits.find(x => x.dir === back)).toMatchObject({ to: from, overland: { hours: 1 }, distanceKm: 4 });
+      expect(source.exits.find(x => x.dir === dir)).toMatchObject({ to, overland: { hours: 10.25 }, distanceKm: 40 });
+      expect(destination.exits.find(x => x.dir === back)).toMatchObject({ to: from, overland: { hours: 10.25 }, distanceKm: 40 });
       const { a, act } = setup(from!);
       expect(act(dir!).transfers).toContainEqual(expect.objectContaining({ to }));
       expect(a.needs!.energy).toBeLessThan(100);
     }
     expect(getArea("fields")!.exits.map(x => x.to)).toEqual(expect.arrayContaining(["feed_store", "water_tower", "ditch_orchard"]));
-    expect(getArea("i_motel")!.exits.map(x => x.to)).toEqual(expect.arrayContaining(["i_rest_stop", "i_motel_roof"]));
+    expect(getArea("cv_switchbacks")!.exits.map(x => x.to)).toContain("or_mckay_refuge");
+    expect(getArea("or_mckay_refuge")!.exits.map(x => x.to)).toContain("cv_switchbacks");
   });
 
   it("offers loops between the reservoir, mill and hub, with no resource-gated way home", () => {
@@ -183,6 +185,6 @@ describe("Cedar Vale district", () => {
     expect(rooms()).toHaveLength(18);
     expect(placeOf("cv_cellar")!.id).toBe("cv_mill");
     expect(getArea("fields")!.exits.filter(x => x.to === "cv_lane")).toHaveLength(1);
-    expect(getArea("i_motel")!.exits.filter(x => x.to === "cv_switchbacks")).toHaveLength(1);
+    expect(getArea("cv_switchbacks")!.exits.filter(x => x.to === "or_mckay_refuge")).toHaveLength(1);
   });
 });

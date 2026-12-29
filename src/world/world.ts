@@ -3,6 +3,7 @@ import { withElevation } from "./elevations";
 import { ACTIVITY_AREAS, withCampActivities } from "./camp-activities";
 import { SCHOOL_ANNEX_AREAS } from "./school-annex";
 import { INTERREGIONAL_AREAS, withInterregionalRoad } from "./interregional";
+import { withPlateauCoords } from "./plateau";
 import { REEDBANK_AREAS, REEDBANK_ZONE, REEDBANK_PLACES, withReedbankEntrance } from "./reedbank";
 import { BRAMBLE_HOLLOW_AREAS, BRAMBLE_HOLLOW_ZONE, BRAMBLE_HOLLOW_PLACES, withBrambleHollowEntrance } from "./bramble-hollow";
 // The world: regions (zones) and their areas. Hand-built Heartland districts
@@ -236,7 +237,7 @@ const OLD_TOWN: AreaDef[] = [
     id: "overpass", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "The Overpass",
     desc: "A highway overpass, half collapsed. Rust Gang graffiti covers every pillar. A warehouse squats to the " +
-      "east behind a jammed roller shutter, and a ramp climbs north onto the interstate.",
+      "east behind a jammed roller shutter, and a ramp climbs north onto I-84. A maintenance track runs northwest up to the highway yard.",
     exits: [
       { dir: "west", to: "main_street" },
       { dir: "north", to: "i_onramp", kind: "road" },
@@ -279,8 +280,8 @@ const RIVERSIDE: AreaDef[] = [
     id: "river_landing", zone: "riverside", region: "riverside", outdoor: true, safe: true,
     name: "River Landing",
     bathing: { name: "the sheltered bathing steps", keywords: ["steps", "bathing steps", "river", "water", "swimming area"], swim: true, cold: true },
-    desc: "A floating village of lashed-together barges moored under a dead bridge. Fishing nets dry on the rails, " +
-      "and a ferryman calls out the day's catch. Steps lead into a sheltered inlet, with a rope marking a short swimming circuit ('swim'). His ferry runs south to the marshes; the fish market is east along the moorings.",
+    desc: "A floating village of lashed-together barges moored along the Columbia at Umatilla, under a dead bridge. Fishing nets dry on the rails, " +
+      "and a ferryman calls out the day's catch. Steps lead into a sheltered inlet, with a rope marking a short swimming circuit ('swim'). His ferry runs round the point and up the flooded Umatilla River to the marshes; the fish market is east along the moorings.",
     exits: [
       { dir: "north", to: "old_bridge" },
       { dir: "in", to: "barge_hall" },
@@ -299,7 +300,7 @@ const RIVERSIDE: AreaDef[] = [
         desc: "A broad, sun-cured man in a rubber apron, standing on the deck of a flat ferry barge. He takes 2 scrap a head for the run south to the marshes ('south').",
         talk: [
           "\"Pike, carp, and something with too many fins. Day's catch is at the market, east.\"",
-          "\"Ferry runs south to the marsh villages. Two scrap a head, and you bail if it leaks.\"",
+          "\"Ferry runs up the Umatilla to the marsh villages. Two scrap a head, and you bail if it leaks.\"",
           "\"Dogs on the bridge again. If you cross, cross in a group.\"",
           "\"Under the bridge there's a ladder down to the levee path. Long walk to the marsh, but it's free.\"",
         ],
@@ -319,7 +320,7 @@ const RIVERSIDE: AreaDef[] = [
   {
     id: "old_bridge", zone: "riverside", region: "riverside", outdoor: true,
     name: "The Old Bridge",
-    desc: "Four lanes of cracked concrete arc over brown water. Packs of dogs den in the abandoned cars, and deer " +
+    desc: "The old Umatilla Bridge: a mile of cracked concrete over the Columbia, Oregon at the south end and Washington at the north. Packs of dogs den in the abandoned cars, and deer " +
       "cross at dawn. A maintenance ladder leads down under the deck.",
     exits: [
       { dir: "south", to: "river_landing" },
@@ -336,7 +337,7 @@ const RIVERSIDE: AreaDef[] = [
     id: "rail_yard", zone: "riverside", region: "riverside", outdoor: true,
     name: "Rail Yard",
     desc: "Rows of rusted boxcars, some pried open, some still sealed. Raider sign is chalked on the nearest one. " +
-      "A signal box perches above the tracks, a rolling gate spans the east spur, and the access road runs west toward the interstate.",
+      "This is Plymouth, on the Washington bank. A signal box perches above the tracks, a rolling gate spans the east spur, and the access road runs west to I-82.",
     exits: [
       { dir: "south", to: "old_bridge" },
       { dir: "up", to: "signal_box", kind: "climb", desc: "the signal box ladder" },
@@ -423,7 +424,7 @@ const RIVERSIDE: AreaDef[] = [
       {
         name: "the locomotive", keywords: ["locomotive", "engine", "cab", "loco", "clipboard", "manifest"],
         desc: "A diesel locomotive, paint blistered, the cab door ajar. A clipboard hangs inside.",
-        read: "The driver's clipboard. Manifest for relief train 4471: water, tinned food, field dressings, for the Riverside shelter. Scrawled at the bottom: 'Shelter gone. Bridge crowded. Told to wait here. Waiting.'",
+        read: "The driver's clipboard. Manifest for relief train 4471: water, tinned food, field dressings, for the Umatilla shelter. Scrawled at the bottom: 'Shelter gone. Bridge crowded. Told to wait here. Waiting.'",
         actions: [{
           verbs: ["search", "check", "rummage"], label: "Search the cab", once: "area", every: 72,
           give: { template: "bandage" },
@@ -435,7 +436,7 @@ const RIVERSIDE: AreaDef[] = [
 ];
 
 
-// ---------- More of Old Town ----------
+// ---------- More of Echo (zone oldtown) ----------
 const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "church", zone: "oldtown", region: "oldtown", outdoor: false, safe: true,
@@ -458,7 +459,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "bell_tower", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Bell Tower",
-    desc: "Wind whistles through the louvres. From up here you can see the whole of Old Town, the river to the north-east and the interstate's grey ribbon.",
+    desc: "Wind whistles through the louvres. From up here you can see the whole of Echo, the Umatilla River bending past its west side, and I-84's grey ribbon to the north.",
     exits: [{ dir: "down", to: "church", kind: "climb" }],
     tags: ["loot:general"],
     scenery: [{
@@ -560,7 +561,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   },
 ];
 
-// ---------- More of Riverside ----------
+// ---------- More of Umatilla ----------
 const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "fish_market", zone: "riverside", region: "riverside", outdoor: true, safe: true,
@@ -669,36 +670,36 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "under_bridge", zone: "riverside", region: "riverside", outdoor: true,
     name: "Under the Bridge",
-    desc: "Pigeons and shadows under the deck. A levee path runs off south through the reeds, a long walk toward the marshes.",
+    desc: "Pigeons and shadows under the south end of the deck, where it comes down onto the Oregon bank. A levee path runs off south along the Umatilla River into the flooded bottoms.",
     exits: [
       { dir: "up", to: "old_bridge", kind: "climb", desc: "the maintenance ladder" },
-      { dir: "south", to: "reeds", kind: "overland", overland: { hours: 2 }, desc: "the levee path" },
+      { dir: "south", to: "reeds", kind: "overland", overland: { hours: 0.75 }, desc: "the levee path" },
     ],
     tags: ["water", "loot:scrap"],
   },
 ];
 
-// ---------- The Interstate ----------
+// ---------- I-84 and I-82 ----------
 const INTERSTATE: AreaDef[] = [
   {
     id: "i_onramp", zone: "interstate", region: "oldtown", outdoor: true,
     name: "Interstate On-Ramp",
-    desc: "The ramp climbs out of Old Town onto six lanes of dead traffic. North, the highway runs on for hours toward a rest stop.",
+    desc: "The ramp climbs out of Echo onto I-84's four lanes of dead traffic. Northwest, the highway runs on over the sage toward the Stanfield truck stop. West, a fenced highway maintenance yard sits beside the interchange.",
     exits: [
       { dir: "south", to: "overpass", kind: "road" },
-      { dir: "north", to: "i_rest_stop", kind: "overland", overland: { hours: 2 }, desc: "the highway" },
+      { dir: "north", to: "i_rest_stop", kind: "overland", overland: { hours: 1.25 }, desc: "I-84 to Stanfield" },
     ],
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 60 }],
     tags: ["loot:scrap"],
   },
   {
     id: "i_rest_stop", zone: "interstate", region: "oldtown", outdoor: true, safe: true,
-    name: "Mile 40 Rest Stop",
+    name: "Stanfield Truck Stop",
     desc: "A truck stop turned trading post: a ring of semis, a diesel generator, and a cook who never stops talking. " +
       "A motel is west, a jack-knifed truck east, and the highway runs on north and south.",
     exits: [
-      { dir: "south", to: "i_onramp", kind: "overland", overland: { hours: 2 }, desc: "the highway back toward Old Town" },
-      { dir: "north", to: "i_offramp", kind: "overland", overland: { hours: 2 }, desc: "the highway toward Riverside" },
+      { dir: "south", to: "i_onramp", kind: "overland", overland: { hours: 1.25 }, desc: "I-84 back toward Echo" },
+      { dir: "north", to: "i_offramp", kind: "overland", overland: { hours: 5 }, desc: "I-82 north through Hermiston, over the Columbia to Plymouth" },
       { dir: "west", to: "i_motel" },
       { dir: "east", to: "i_truck_wreck" },
     ],
@@ -716,7 +717,7 @@ const INTERSTATE: AreaDef[] = [
         name: "the cook", keywords: ["cook", "chef", "woman", "man", "talker"],
         desc: "An apron over a flak vest, a spatula in each hand. The grill never goes out.",
         talk: [
-          "\"Two hours north and you're at the Riverside off-ramp. Two hours south, Old Town. Eat first.\"",
+          "\"Five hours up I-82 and you're over the river at Plymouth. An hour and a bit back down I-84, Echo. Eat first.\"",
           "\"Motel's picked over, but nobody checks the ice machine.\"",
           "\"That truck east? Raiders tried to tow it. Bring a crowbar if it's still locked; if not, go straight in.\"",
         ],
@@ -748,9 +749,9 @@ const INTERSTATE: AreaDef[] = [
       read: "S AR I E. STARLITE, once. Someone has added in marker: 'NO VACANCY (EVER)'.",
     }],
     views: {
-      north: "The highway runs north toward the Riverside off-ramp, empty but for a burnt-out bus.",
-      south: "South, the highway bends back toward Old Town. Smoke rises from the rest stop's grill.",
-      view: "The highway both ways, grey and empty, and the rest stop's smoke curling up.",
+      north: "I-82 runs north toward Hermiston and the river, empty but for a burnt-out bus.",
+      south: "Southeast, I-84 bends back toward Echo. Smoke rises from the truck stop's grill.",
+      view: "The highway both ways, grey and empty, the Blue Mountains blue along the southeast, and the truck stop's smoke curling up.",
     },
   },
   {
@@ -813,23 +814,23 @@ const INTERSTATE: AreaDef[] = [
   },
   {
     id: "i_offramp", zone: "interstate", region: "riverside", outdoor: true,
-    name: "Riverside Off-Ramp",
-    desc: "The highway sweeps down toward the river. An access road runs east into the rail yard.",
+    name: "Plymouth Off-Ramp",
+    desc: "I-82 comes down off the Umatilla Bridge onto the Washington bank at Plymouth. An access road runs east into the rail yard.",
     exits: [
-      { dir: "south", to: "i_rest_stop", kind: "overland", overland: { hours: 2 }, desc: "the highway" },
+      { dir: "south", to: "i_rest_stop", kind: "overland", overland: { hours: 5 }, desc: "I-82 back over the river and south to Stanfield" },
       { dir: "east", to: "rail_yard", kind: "road" },
     ],
     tags: ["loot:scrap"],
   },
 ];
 
-// ---------- The Marshes ----------
+// ---------- The Umatilla Bottoms ----------
 const MARSH: AreaDef[] = [
   {
     id: "marsh_jetty", zone: "marsh", region: "riverside", outdoor: true,
     name: "Marsh Jetty",
     desc: "A rickety jetty where the ferry ties up. Stilt houses stand east over the water; the reeds roll away south; " +
-      "to the west a drowned shopping mall rises out of the swamp.",
+      "to the west a drowned shopping centre on the old 395 strip rises out of the swamp. The Umatilla River backed up over these bottoms and never went down.",
     exits: [
       { dir: "north", to: "river_landing", kind: "boat", desc: "the ferry back upriver", fare: { template: "scrap", qty: 2, waivedBy: "ferry_pass" } },
       { dir: "east", to: "stilt_village" },
@@ -856,7 +857,7 @@ const MARSH: AreaDef[] = [
     desc: "Reeds taller than you, and channels of black water. Ducks and rabbits everywhere, if you're quiet. " +
       "The levee path runs north, a long walk back to the bridge.",
     exits: [
-      { dir: "north", to: "under_bridge", kind: "overland", overland: { hours: 2 }, desc: "the levee path" },
+      { dir: "north", to: "under_bridge", kind: "overland", overland: { hours: 0.75 }, desc: "the levee path" },
       { dir: "northeast", to: "marsh_jetty", kind: "trail" },
     ],
     spawns: [
@@ -890,7 +891,7 @@ const MARSH: AreaDef[] = [
     scenery: [{
       name: "the shop signs", keywords: ["signs", "sign", "shop signs", "shops", "shopfronts"],
       desc: "Plastic signs over drowned shopfronts: a shoe store, a pharmacy, a phone shop, a food court.",
-      read: "SOLE MATES. RIVERSIDE PHARMACY (someone has painted EMPTY over it). CELL CITY. And the food court, under a hand-painted arrow: 'DRY UPSTAIRS'.",
+      read: "SOLE MATES. UMATILLA PHARMACY (someone has painted EMPTY over it). CELL CITY. And the food court, under a hand-painted arrow: 'DRY UPSTAIRS'.",
     }],
   },
   {
@@ -910,20 +911,20 @@ export const FIRST_STARTS = ["pdx_downtown", "oldtown", "pdx_hills", "riverside"
 
 export const ZONES: Zone[] = [
   {
-    id: "oldtown", name: "Old Town", hub: "camp_square",
-    desc: "A walled survivor camp in the ruins of a small town. Good for new arrivals: work, trade and friends.",
+    id: "oldtown", name: "Echo", hub: "camp_square",
+    desc: "A walled survivor camp in Echo, a small farm town on the Umatilla River just off I-84. Good for new arrivals: work, trade and friends.",
   },
   {
-    id: "riverside", name: "Riverside", hub: "river_landing",
-    desc: "A floating barge village by a dead bridge. Fishing, dogs and boxcars full of secrets.",
+    id: "riverside", name: "Umatilla", hub: "river_landing",
+    desc: "A floating barge village on the Columbia at Umatilla, by the dead bridge to Plymouth on the Washington side. Fishing, dogs and boxcars full of secrets.",
   },
   {
-    id: "interstate", name: "The Interstate", hub: "i_rest_stop",
-    desc: "A truck-stop trading post halfway between Old Town and Riverside. Long walks, locked trailers, good trade.",
+    id: "interstate", name: "I-84 and I-82", hub: "i_rest_stop",
+    desc: "The interstates across the sage: a truck-stop trading post at Stanfield, between Echo and Umatilla, where I-82 leaves I-84 for the river. Long walks, locked trailers, good trade.",
   },
   {
-    id: "marsh", name: "The Marshes", hub: "stilt_village",
-    desc: "Stilt houses, reeds full of game and a drowned mall. Reach it by ferry from Riverside, or the long levee path.",
+    id: "marsh", name: "The Umatilla Bottoms", hub: "stilt_village",
+    desc: "Where the Umatilla River backed up and never went down: stilt houses, reeds full of game and a drowned shopping centre. Reach it by ferry from Umatilla, or the levee path.",
   },
 ];
 // Portland, Oregon: real places (src/world/portland).
@@ -970,6 +971,9 @@ for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERR
   const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withCampActivities(withEnvironmentalEncounters(a))))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
   AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
 }
+
+// The old heartland, on the real Columbia Plateau (src/world/plateau.ts), before any way is joined by bearing.
+withPlateauCoords(AREAS);
 
 // Roads out of Portland into the Gorge: the Portland end of each.
 for (const [from, exit] of GORGE_LINKS) {

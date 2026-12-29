@@ -98,7 +98,7 @@ export const CONTRABAND_RUNS = runs(
       sold: {
         who: "pdx_fence", hand: "It isn't syrup. I think you know people who'd want it.",
         complete: "The lamp-keeper takes the cork out of one, puts it back, and lines all twenty-four up along the counter by the lamps, so that they glow. \"I know exactly who'd want it,\" they say. \"I could tell you their names. I could tell you what they sold me first, and what they sold me last.\" They pay you. They leave the slips of paper in. \"Somebody took trouble over those.\"",
-        pays: { xp: 40, usd: 380, deed: "", misdeed: { text: "sold poppy to the cellars under Old Town", delta: -16 } },
+        pays: { xp: 40, usd: 380, deed: "", misdeed: { text: "sold poppy to the cellars under Echo", delta: -16 } },
       },
     },
     after: {
@@ -202,7 +202,7 @@ export const CONTRABAND_RUNS = runs(
   // ---------- The heartland ----------
   {
     id: "run_blankets", title: "Shrinkage", from: "cont_warrant", cargo: "run_blankets", hours: 96,
-    to: "who_agnes_merrow", toName: "Agnes Merrow", at: "church", where: "at St. Brigid's, in Old Town", label: "Take the lost bale to Agnes Merrow at St. Brigid's",
+    to: "who_agnes_merrow", toName: "Agnes Merrow", at: "church", where: "at St. Brigid's, in Echo", label: "Take the lost bale to Agnes Merrow at St. Brigid's",
     ask: "Do you ever lose anything out of here?",
     offer: "\"Lose.\" The warrant officer moves a pawn, and looks at it. \"No. It's two years, and I've never lost a teaspoon. I'm told that in a depot this size you'd expect a bale a year, though. Shrinkage. There's a column for it. It's been empty, and it looks odd.\" They get up, in their slippers, and stand next to a bale of blankets with their back to it. \"There's a lady keeps a church, I believe, and it's got a cold floor. I'm going to look at this wall for a bit.\"",
     what: "\"I couldn't say. I'm looking at the wall.\"", hand: "I found some blankets. Nobody's lost them.",

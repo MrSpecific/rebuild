@@ -20,7 +20,7 @@ const CROSSINGS: [string, string, Water["kind"], string][] = [
   ["pdx_oaks_bottom", "pdx_ross_island", "river", "Holgate Channel"],
   ["pdx_kelley_point", "pdx_houseboats", "river", "the Columbia"],
   ["pdx_sauvie_farms", "pdx_sauvie_lake", "river", "the lake"],
-  // Riverside and the marshes
+  // Umatilla and the Umatilla River marsh
   ["river_landing", "marsh_jetty", "river", "the river"],
   ["under_bridge", "reeds", "stream", "the marsh"],
   ["marsh_jetty", "drowned_mall", "stream", "the marsh"],

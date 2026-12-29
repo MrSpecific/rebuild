@@ -2,10 +2,10 @@
 import type { EnvironmentProfile } from "../engine/types";
 
 export const REGION_ENVIRONMENTS: Record<string, Partial<EnvironmentProfile>> = {
-  oldtown: { terrain: "urban", biome: "temperate_forest", treeCover: 0.2, buildingDensity: 0.55, elevationM: 45 },
-  riverside: { terrain: "plains", biome: "temperate_forest", treeCover: 0.3, buildingDensity: 0.2, waterCover: 0.4, elevationM: 10 },
-  interstate: { terrain: "plains", biome: "grassland", treeCover: 0.1, buildingDensity: 0.12, elevationM: 65 },
-  marsh: { terrain: "wetlands", biome: "wetland", treeCover: 0.2, buildingDensity: 0.05, waterCover: 0.7, elevationM: 3 },
+  oldtown: { terrain: "urban", biome: "grassland", treeCover: 0.15, buildingDensity: 0.45, elevationM: 195 },
+  riverside: { terrain: "plains", biome: "grassland", treeCover: 0.2, buildingDensity: 0.2, waterCover: 0.4, elevationM: 90 },
+  interstate: { terrain: "plains", biome: "arid", treeCover: 0.05, buildingDensity: 0.12, elevationM: 180 },
+  marsh: { terrain: "wetlands", biome: "wetland", treeCover: 0.2, buildingDensity: 0.05, waterCover: 0.7, elevationM: 95 },
   pdx_downtown: { terrain: "urban", biome: "temperate_forest", treeCover: 0.12, buildingDensity: 0.9, elevationM: 20 },
   pdx_eastside: { terrain: "industrial", biome: "temperate_forest", treeCover: 0.15, buildingDensity: 0.7, elevationM: 15 },
   pdx_hills: { terrain: "hills", biome: "temperate_forest", treeCover: 0.75, buildingDensity: 0.1, elevationM: 200 },

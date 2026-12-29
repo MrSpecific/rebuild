@@ -14,7 +14,7 @@ export const ORCHARD_NPCS: Record<string, Template> = {
     stats: { hp: 18, maxHp: 18, str: 11, agi: 12, end: 13, wits: 15 }, skills: skills("survival", 6),
     npc: { role: "trader", temper: "passive", moralCode: "peaceful", threatResponse: "flee", roams: false, baseOpinion: 20,
       personality: { bravery: 0.3, greed: 0.2, sociability: 0.85 },
-      talk: ['"List shows the fruit I can spare. The kitchen turns it into something that travels."', '"Cedar Vale is west along the orchard lane. The towpath reaches the rail siding south of here."', '"Take the windfalls from the collection basket. Leave the green fruit on the branches."'],
+      talk: ['"List shows the fruit I can spare. The kitchen turns it into something that travels."', '"Bramble Lane goes southeast to the Stanfield truck stop. The towpath follows the old freight line north to the river."', '"Take the windfalls from the collection basket. Leave the green fruit on the branches."'],
       idle: ["turns a bruised apple over in one hand", "checks a tree number in a pocket notebook", "reties a folded paper fruit bag"] },
     inventory: ["pruning_knife", "orchard_apron", "orchard_apple"],
     attrs: { faction: "independent", sells: [...Object.keys(ORCHARD_FRUIT), "gathering_basket", "pruning_knife", "honey"],

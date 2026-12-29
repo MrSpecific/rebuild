@@ -157,9 +157,9 @@ export const SUPPLY_RUNS = runs(
   // ---------- The heartland ----------
   {
     id: "run_nets", title: "Forty Feet of Net", from: "hl_jonah", cargo: "run_nets", every: 72, hours: 72,
-    to: "who_solomon_reed", toName: "Solomon Reed", at: "fish_market", where: "in his smoke at the fish market, in Riverside", label: "Take the net to Solomon Reed at the fish market",
+    to: "who_solomon_reed", toName: "Solomon Reed", at: "fish_market", where: "in his smoke at the fish market, in Umatilla", label: "Take the net to Solomon Reed at the fish market",
     ask: "Whose net's that?",
-    offer: "\"Solomon Reed's. Riverside.\" Jonah runs a yard of it through his fingers with his eyes on the path. \"It's done. It's been done a week. I'd take it myself.\" He doesn't say why he hasn't, and you notice he's sitting where he can see both ways out. \"You'd be doing me a favour. If anyone asks who mended it, somebody mended it.\"",
+    offer: "\"Solomon Reed's. Umatilla.\" Jonah runs a yard of it through his fingers with his eyes on the path. \"It's done. It's been done a week. I'd take it myself.\" He doesn't say why he hasn't, and you notice he's sitting where he can see both ways out. \"You'd be doing me a favour. If anyone asks who mended it, somebody mended it.\"",
     what: "\"Net. There's nothing in it. That's how you can tell it's mended.\"", hand: "Your net's done.",
     complete: "Solomon finds one of the knots and leans in close to it, smoke rolling off him. \"I know that knot,\" he says, after some time. \"There was a boy used to work the bridge who tied it like that.\" He looks at you, and you look at the fish. \"Well,\" says Solomon. \"Somebody mended it. Have a trout.\"",
     pays: { xp: 40, usd: 40, items: ["reed_smoked_fish"], deed: "carried nets for the river people" },
