@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rebuild",
   "main": "src/worker/index.ts",
+  // Reduce parsing/startup CPU for the world catalog; keep readable production stack traces.
+  "minify": true,
+  "upload_source_maps": true,
   "compatibility_date": "2026-12-01",
   // Served at the custom domain, with the workers.dev address kept as a fallback.
   // The custom domain needs willchristenson.com to be a zone on the same Cloudflare account.

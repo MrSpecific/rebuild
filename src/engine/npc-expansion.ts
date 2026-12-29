@@ -275,12 +275,21 @@ export const NPC_HOMES: Record<string, { area: string; habitats: EncounterHabita
   ...ENEMY_HOMES,
 };
 
+const NPCS_BY_AREA = new Map<string, string[]>();
+for (const [template, home] of Object.entries(NPC_HOMES)) {
+  const residents = NPCS_BY_AREA.get(home.area) ?? [];
+  residents.push(template); NPCS_BY_AREA.set(home.area, residents);
+}
+
 /** Append these after existing spawners: saved population/cooldown keys use their indices. */
 export function additionalNpcSpawns(area: string): Spawner[] {
-  return Object.entries(NPC_HOMES).filter(([, home]) => home.area === area).map(([template, home]) => ({
-    template, max: 1, respawnMinutes: home.respawnMinutes ?? (home.wildlife ? 120 : NEW_NPCS[template]!.npc!.temper === "aggressive" ? 150 : 240),
-    ...(home.wildlife ? { wildlife: { capacity: home.wildlife } } : {}),
-  }));
+  return (NPCS_BY_AREA.get(area) ?? []).map(template => {
+    const home = NPC_HOMES[template]!;
+    return {
+      template, max: 1, respawnMinutes: home.respawnMinutes ?? (home.wildlife ? 120 : NEW_NPCS[template]!.npc!.temper === "aggressive" ? 150 : 240),
+      ...(home.wildlife ? { wildlife: { capacity: home.wildlife } } : {}),
+    };
+  });
 }
 const NAMES = ["Ada", "Bex", "Cleo", "Dara", "Emil", "Finch", "Gus", "Hollis", "Idris", "Joss", "Kit", "Len", "Mina", "Nell", "Orin", "Petra", "Reed", "Sana", "Teo", "Vale"];
 export const NPC_VARIETY: Record<string, VarietyTable> = Object.fromEntries(Object.entries(NEW_NPCS).map(([id, npc]) => [id, {

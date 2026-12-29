@@ -10,7 +10,7 @@
 // lines picked by a stable hash of its id, so the same corner always reads the same.
 
 import { bearing, distanceM } from "../../data/places";
-import type { AreaDef, Direction, Exit, Finds, Scenery } from "../../engine/types";
+import type { AreaDef, Coordinates, Direction, Exit, Finds, Scenery } from "../../engine/types";
 import { seedPlaces, type PlaceKind } from "../atlas";
 import { BACKS, INTERIORS, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
 import { PDX_REGION } from "./util";
@@ -662,6 +662,21 @@ const LANDMARK_M = 400;
 /** Open-air places that are reached by a stair from somewhere, but stand on the street themselves. */
 const ON_THE_STREET = ["pdx_skidmore"];
 
+/** Reject distant corners cheaply before trigonometry/allocation. The generous latitude/longitude
+ * bounds enclose the search circle across Portland; exact distances and stable tie order are unchanged.
+ */
+function nearCorners(corners: Corner[], at: Coordinates, metres: number): { c: Corner; d: number }[] {
+  const lat = metres / 110_000, lon = lat / Math.cos((Math.abs(at.lat) + lat) * Math.PI / 180);
+  const near: { c: Corner; d: number }[] = [];
+  for (const c of corners) {
+    const coords = c.def.coords!;
+    if (Math.abs(coords.lat - at.lat) > lat || Math.abs(coords.lon - at.lon) > lon) continue;
+    const d = distanceM(at, coords);
+    if (d <= metres) near.push({ c, d });
+  }
+  return near.sort((a, b) => a.d - b.d);
+}
+
 /**
  * Build every corner, link them along their streets, and join the hand-built landmarks to their
  * nearest corners. Returns the new rooms; the landmark rooms passed in get exits added in place
@@ -669,11 +684,12 @@ const ON_THE_STREET = ["pdx_skidmore"];
  */
 export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   const corners: Corner[] = [];
+  const cornerIds = new Set<string>();
   for (const g of GRIDS) {
     for (let ai = 0; ai < g.avenues.length; ai++) {
       for (let si = 0; si < g.streets.length; si++) {
         const c = makeCorner(g, ai, si);
-        if (c && !corners.some((x) => x.def.id === c.def.id)) corners.push(c);
+        if (c && !cornerIds.has(c.def.id)) { corners.push(c); cornerIds.add(c.def.id); }
       }
     }
   }
@@ -711,10 +727,7 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   for (const id of ON_THE_STREET) inner.delete(id);
   const join = (lm: AreaDef) => {
     if (!lm.coords || inner.has(lm.id) || !lm.id.startsWith("pdx_")) return;
-    const near = corners
-      .map((c) => ({ c, d: distanceM(lm.coords!, c.def.coords!) }))
-      .filter((x) => x.d <= LANDMARK_M)
-      .sort((p, q) => p.d - q.d);
+    const near = nearCorners(corners, lm.coords, LANDMARK_M);
     let linked = 0;
     for (const { c } of near) {
       if (linked >= 2) break;
@@ -808,12 +821,8 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
       rooms.push(up);
     }
     // Out the back: on to the nearest other corner.
-    const others = corners
-      .filter((o) => o !== c)
-      .map((o) => ({ o, d: distanceM(backRoom.coords!, o.def.coords!) }))
-      .filter((x) => x.d < 320)
-      .sort((p, r) => p.d - r.d);
-    for (const { o } of others) {
+    const others = nearCorners(corners, backRoom.coords!, 320).filter(x => x.c !== c && x.d < 320);
+    for (const { c: o } of others) {
       if (link(backRoom, o.def, `through to ${o.def.name}`, `through a gap to the back of ${title}`)) break;
     }
     out.push(...rooms);
@@ -844,13 +853,10 @@ function hiddenLanes(corners: Corner[], rooms: AreaDef[]): void {
     if (!r.id.endsWith("_back") || !r.outdoor) continue;
     const h = hash(`lane:${r.id}`);
     if (h % LANE_ODDS !== 0) continue;
-    const near = corners
-      .filter((o) => !r.exits.some((x) => x.to === o.def.id) && o.def.id !== r.place?.replace(/_(ne|nw|se|sw)$/, ""))
-      .map((o) => ({ o, d: distanceM(r.coords!, o.def.coords!) }))
-      .filter((x) => x.d < 400)
-      .sort((p, q) => p.d - q.d);
+    const near = nearCorners(corners, r.coords!, 400)
+      .filter(({ c: o, d }) => d < 400 && !r.exits.some(x => x.to === o.def.id) && o.def.id !== r.place?.replace(/_(ne|nw|se|sw)$/, ""));
     const [there, here] = LANES[(h >>> 5) % LANES.length]!;
-    for (const { o } of near) {
+    for (const { c: o } of near) {
       if (link(r, o.def, `${there} to ${o.def.name}`, `${here}, to ${r.name}`, { kind: "trail", hidden: { dc: 12 + ((h >>> 9) % 3) } })) break;
     }
   }
@@ -867,12 +873,9 @@ const BACK_WAY_M = 900;
 function backWays(corners: Corner[], rooms: AreaDef[]): void {
   for (const r of rooms) {
     if (!r.id.endsWith("_back") || r.exits.some((x) => !x.hidden && x.to.startsWith("pdx_x_") && !x.to.startsWith(r.place ?? "-"))) continue;
-    const near = corners
-      .filter((o) => !r.exits.some((x) => x.to === o.def.id))
-      .map((o) => ({ o, d: distanceM(r.coords!, o.def.coords!) }))
-      .filter((x) => x.d < BACK_WAY_M)
-      .sort((p, q) => p.d - q.d);
-    for (const { o } of near) {
+    const near = nearCorners(corners, r.coords!, BACK_WAY_M)
+      .filter(({ c: o, d }) => d < BACK_WAY_M && !r.exits.some(x => x.to === o.def.id));
+    for (const { c: o } of near) {
       if (link(r, o.def, `on through the yards to ${o.def.name}`, `through the yards to ${r.name}`)) break;
     }
   }
