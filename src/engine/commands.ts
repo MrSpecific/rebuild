@@ -1580,7 +1580,8 @@ function searchTarget(q: string): SearchOpts["target"] | undefined {
 const search: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx;
   let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
-  const personOrBox = a && s.find(a, visible(s, me));
+  // "search for food" is a search for food, not a search of somebody who answers to "food".
+  const personOrBox = a && !/^for\s/.test(a) && s.find(a, visible(s, me));
   if (personOrBox && (personOrBox.container || personOrBox.kind === "npc" || personOrBox.kind === "player")) return loot(s, me, args, ctx, "loot");
   if (inFight(s, me, now)) return say("Not now!", me);
   const busy = me.attrs?.searching as { until: number } | undefined;
