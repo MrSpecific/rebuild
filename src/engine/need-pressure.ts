@@ -65,7 +65,7 @@ function recoveryHint(s: AreaState, e: Entity, needs: Need[]): string {
     if (food) actions.push(commandLink(`eat #${food.id}`, `eat ${food.name}`));
   }
   if (needs.includes("energy")) actions.push(t("cmd", "rest"));
-  return actions.length ? `You can ${actions.join(" or ")}.` : "Check your pack, search for supplies, trade, or keep walking to somewhere you can get help.";
+  return actions.length ? `You can ${actions.join(" or ")}.` : `Check your ${commandLink("inventory", "pack")}, ${commandLink("search", "search for supplies")}, ${commandLink("trade", "trade")}, or keep walking to somewhere you can get help.`;
 }
 
 /** Freeze the exposure clock across logout/login and offline simulation; preserve existing strain. */

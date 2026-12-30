@@ -1,3 +1,4 @@
+import { commandLink } from "./markup";
 import { cancelCompression } from "./bleeding";
 import type { Hooks } from "./affordances";
 import { spendEnergy } from "./commands";
@@ -27,13 +28,13 @@ export function woodcutting(s: AreaState, me: Entity, line: string, now: number,
   const blocked = hooks.blocked();
   if (blocked) return say(blocked);
   if (hooks.fighting()) return say("You can't work on timber in the middle of a fight.");
-  if (tree && !timberLeft(s)) return say("There are no suitable standing dead trees left to cut here. You can still search for loose firewood.");
-  if (!tree && !log) return say("You need a cut log here or in your pack. Fell a small dead tree to get logs.");
+  if (tree && !timberLeft(s)) return say(`There are no suitable standing dead trees left to cut here. You can still ${commandLink("find wood", "search for loose firewood")}.`);
+  if (!tree && !log) return say(`You need a cut log here or in your pack. ${commandLink("fell tree", "Fell a small dead tree")} to get logs.`);
   const sawing = !tree && process![1] === "saw";
   const tool = toolsFor(s, me, sawing ? "saw" : "chop")[0];
   if (!tool) return say(sawing ? "You need a wood saw to cut a log into planks." : "You need a hatchet or a woodcutting axe for that.");
   const cost = tree ? 6 : 4;
-  if ((me.needs?.energy ?? 100) < cost) return say("You're too tired for woodcutting. Rest a little first.");
+  if ((me.needs?.energy ?? 100) < cost) return say(`You're too tired for woodcutting. ${commandLink("rest", "Rest")} a little first.`);
   cancelCompression(s, me, undefined, now);
   if (me.attrs?.searching) { delete me.attrs.searching; s.touch(me); }
   spendEnergy(s, me, cost, out);

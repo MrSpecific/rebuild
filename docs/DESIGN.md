@@ -867,6 +867,15 @@ with a dark and a light palette (Theme button, remembered per browser). Small
 icons (◆ room, ⇄ exits, ⚔ hostile, ☺ friendly, ★ XP) are CSS-only. `plain()`
 strips tags for tests and logs, and `ansi()` colours them for a future SSH front end.
 
+Suggested next actions use `t("cmd", command)` for literal commands such as
+`find wood`, or `commandLink(command, label)` when readable text should target an
+exact item. Missing-material hints, nearby tools, recipe help and water-treatment
+prompts use these links. They run through the same command handler as typed input;
+the client supports clicking, Enter and Space, with a visible keyboard focus ring.
+Tag suggestions where they are authored rather than guessing actions from quoted
+NPC speech or player text. Use `around()` when styling text that already contains
+links so the command metadata survives.
+
 **Tab completion.** After "Did you mean 'stab'?", Tab fills in the corrected
 command (keeping the target). Otherwise Tab completes the first word from the
 command list (sent once on connect). Commands with structured targets use only their filtered picker;

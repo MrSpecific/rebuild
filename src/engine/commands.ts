@@ -2092,8 +2092,8 @@ function cookingRecipes(s: AreaState, me: Entity, filter = ""): string {
   const block = (title: string, list: { text: string }[]) => list.length ? [mk("head", title), ...list.map((l) => l.text)] : [];
   return [...block("You can cook now", lines.filter((l) => l.ready)), ...block(lines.some((l) => l.ready) ? "You also know" : "Meals you know", lines.filter((l) => !l.ready)),
     ...(lines.length ? [] : ["No meals match that filter."]),
-    "Filter by meal, ingredient or benefit: 'cook recipes meat' or 'cook recipes trail fuel'.",
-    "To dry raw meat into jerky, use 'cook jerky' at a drying rack with salt. For all timed batches: 'preserve recipes'.",
+    `Filter by meal, ingredient or benefit: '${mk("cmd", "cook recipes meat")}' or '${mk("cmd", "cook recipes trail fuel")}'.`,
+    `To dry raw meat into jerky, use '${mk("cmd", "cook jerky")}' at a drying rack with salt. For all timed batches: '${mk("cmd", "preserve recipes")}'.`,
     ...(onRoad(s, me) ? ["On a long journey, simple meals use carried ingredients, one firewood per batch and an ignition tool. Larger meals and preservation need a proper stop."] : hasFire(s) ? [] : ["You need a fire to cook on."])].join("\n");
 }
 
@@ -2151,10 +2151,10 @@ const cook: Handler = (s, me, args, ctx) => {
   let recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
   const combination = recipe ? undefined : mealFromIngredients(q);
   if (combination) {
-    if (combination.problem) return say(`${combination.problem} Try 'cook recipes'. No ingredients used.`, me);
+    if (combination.problem) return say(`${combination.problem} Try '${mk("cmd", "cook recipes")}'. No ingredients used.`, me);
     const made = combination.matches.length || road ? undefined : improvise(s, me, combination.named ?? [], now);
     if (made) return made;
-    if (!combination.matches.length) return say("You don't know a meal using that combination. Try 'cook recipes' for ingredients that go together. No ingredients used.", me);
+    if (!combination.matches.length) return say(`You don't know a meal using that combination. Try '${mk("cmd", "cook recipes")}' for ingredients that go together. No ingredients used.`, me);
     if (combination.matches.length > 1) return say(`Those ingredients could make more than one meal. Choose ${combination.matches.map((r) => `'cook ${r.keywords[0]}'`).join(" or ")}. No ingredients used.`, me);
     recipe = combination.matches[0];
   }
@@ -2217,11 +2217,11 @@ const brew: Handler = (s, me, args, { now }) => {
   const batch = ferment(s, me, q, now);
   if (batch) return batch;
   const candidates = BREWS.filter((r) => r.id === q || r.ingredient === q.replace(/\s+/g, "_") || (q === "coffee" && r.id.includes("coffee")) || (q === "tea" && r.id.includes("tea")));
-  if (!candidates.length) return say("You don't know how to brew that. Try 'brew recipes'.", me);
+  if (!candidates.length) return say(`You don't know how to brew that. Try '${mk("cmd", "brew recipes")}'.`, me);
   const ready = candidates.filter((r) => ingredientCount(s, me, r.ingredient) > 0);
   if (q === "tea" && ready.length > 1) return say(`Choose ${ready.map((r) => `'brew ${r.id}'`).join(" or ")}. Nothing used.`, me);
   const recipe = ready[0] ?? candidates[0]!;
-  if (!hasFire(s)) return say("You need a fire to brew. Use a camp's cookfire or 'build fire'.", me);
+  if (!hasFire(s)) return say(`You need a fire to brew. Use a camp's cookfire or '${mk("cmd", "build fire")}'.`, me);
   const needs = [{ id: recipe.ingredient, qty: 1 }, { id: "water_bottle", qty: 1 }];
   const missing = needs.filter((n) => ingredientCount(s, me, n.id) < n.qty);
   if (missing.length) return say(`To brew ${recipe.id}, you need ${missing.map((n) => ingredientName(n.id, n.qty)).join(" and ")}. No ingredients used.`, me);
@@ -2254,7 +2254,7 @@ const fish: Handler = (s, me, args, ctx) => {
   out.room(`${me.name} casts a line into the water.`, me.id);
   if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
     practice(s, me, "survival", now, out, false);
-    return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : " (A fishing line would help: 'craft line'.)"}`);
+    return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : ` (A fishing line would help: '${mk("cmd", "craft line")}'.)`}`);
   }
   const f = s.give(me, "fish", now);
   noteFishTaken(s, now);
@@ -2293,7 +2293,7 @@ const use: Handler = (s, me, args, ctx) => {
   if (i.armor) return wield(s, me, args, ctx, "wear");
   if (can(i, "fishing")) return fish(s, me, "", ctx, "fish");
   if (i.template === "firewood") return craft(s, me, "fire", ctx, "craft");
-  return say(`You're not sure how to use ${i.name}. Try 'look ${i.keywords[0]}' or 'recipes'.`, me);
+  return say(`You're not sure how to use ${i.name}. Try '${commandLink(`look #${i.id}`, `look ${i.keywords[0] ?? i.name}`)}' or '${mk("cmd", "recipes")}'.`, me);
 };
 
 // ---------- Communication ----------
@@ -3217,7 +3217,7 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
     b = lying;
   }
   if (target.npc && target.attrs?.target === me.id && isAwake(target, now) && !target.conditions?.bound) return say(`${capitalize(target.name)} won't let you get that close.`, me);
-  if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: 'craft bandage'.`, me);
+  if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: '${mk("cmd", "craft bandage")}'.`, me);
   if (b.portions) consumePortions(s, b);
   else s.consumeItem(me.id, b);
   const injured = target.stats.hp < target.stats.maxHp || !!target.conditions?.bleeding;
@@ -4148,9 +4148,9 @@ function takeFromGround(s: AreaState, t: string, n: number): void {
 /** " ('find wood' turns it up)" or " ('craft rope')": where a missing material comes from. */
 function whereToGet(t: string): string {
   const res = Object.entries(RESOURCES).find(([, r]) => r.finds.some((f) => f.template === t));
-  if (res) return ` ('find ${res[1].words[0]}' turns it up)`;
+  if (res) return ` ('${mk("cmd", `find ${res[1].words[0]}`)}' turns it up)`;
   const rec = RECIPES.find((x) => x.makes === t);
-  if (rec) return ` ('craft ${rec.keywords[0]}')`;
+  if (rec) return ` ('${mk("cmd", `craft ${rec.keywords[0]}`)}')`;
   return "";
 }
 
@@ -4180,11 +4180,11 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
     if (isCapability(t)) {
       if (!findWith(carriedBy(s, me), t)) {
         const lying = s.here().find((e) => e.kind === "item" && !e.fixed && can(e, t));
-        missing.push(`${CAPABILITIES[t].label} (kept)${lying ? `: ${lying.name} is right here` : ""}`);
+        missing.push(`${CAPABILITIES[t].label} (kept)${lying ? `: ${brief ? lying.name : commandLink(`take #${lying.id}`, lying.name)} is right here` : ""}`);
       }
     } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${groundCount(s, t) ? ` (one is on the ground here)` : ""}`);
   }
-  if (r.fire && !hasFire(s)) missing.push("a fire");
+  if (r.fire && !hasFire(s)) missing.push(brief ? "a fire" : commandLink("build fire", "a fire"));
   if (brief && r.station && !s.here().some((e) => e.template === r.station)) missing.push(TEMPLATES[r.station]?.name ?? r.station);
   if (brief && (r.people ?? 1) > s.groupmatesHere(me).length + 1) missing.push(`${r.people} people`);
   return missing;
@@ -4227,7 +4227,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
     return recipes(s, me, "", { now, realNow: 0 }, "recipes");
   }
   if (r.station && !s.here().some((e) => e.template === r!.station)) {
-    return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that.`, me);
+    return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that${whereToGet(r.station)}.`, me);
   }
   const problem = structureProblem(s, r.makes, dir, me);
   if (problem) return say(problem, me);

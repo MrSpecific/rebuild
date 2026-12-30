@@ -1,3 +1,4 @@
+import { commandLink } from "./markup";
 import { preserve, preservationNote } from "./preservation";
 import { respectPlayerItem } from "./loot";
 /**
@@ -176,7 +177,7 @@ function weatherWater(t: Try): Out | undefined {
   t.s.touch(t.me);
   const text = melting ? `You gather snow in the pot and ${boiled ? "bring it to a boil" : "melt it over the heat"}, then pour a drink into your container.`
     : "You take a little time to catch a drink of rainwater in your container.";
-  return did(t, say(t, `${text} ${raw ? "The water is untreated; boil or purify it before drinking." : "The boiled water is safe to drink."}`), melting ? "melted snow for water" : "collected rainwater", target);
+  return did(t, say(t, `${text} ${raw ? `The water is untreated; ${commandLink("boil water", "boil")} or ${commandLink(`purify #${target.id}`, "purify it")} before drinking.` : "The boiled water is safe to drink."}`), melting ? "melted snow for water" : "collected rainwater", target);
 }
 
 function bottleUse(t: Try): Out | undefined {
@@ -234,7 +235,7 @@ function bottleUse(t: Try): Out | undefined {
   fillPlasticBottle(bottle, { ...TEMPLATES[id]!, template: id });
   if (barrel) drawFrom(t.s, barrel, 1);
   t.s.touch(bottle);
-  return did(t, say(t, water === "raw" ? "You fill the plastic bottle and screw on the cap. The water is untreated; purify or boil it before drinking." : "You fill the plastic bottle with clean water and screw on the cap."), "filled a plastic bottle", bottle);
+  return did(t, say(t, water === "raw" ? `You fill the plastic bottle and screw on the cap. The water is untreated; ${commandLink(`purify #${bottle.id}`, "purify")} or ${commandLink("boil water", "boil it")} before drinking.` : "You fill the plastic bottle with clean water and screw on the cap."), "filled a plastic bottle", bottle);
 }
 
 function fillCanteen(t: Try): Out | undefined {
