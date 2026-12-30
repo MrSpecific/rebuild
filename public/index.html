@@ -391,6 +391,18 @@
   /* ---------- Quick actions (touch screens) ---------- */
   #interactionPanels { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
   #out { min-height: min(120px, 20dvh); }
+  /* Text further down than they've read. It floats over the last line, so nothing moves when it comes and goes. */
+  #below { position: relative; flex: none; height: 0; z-index: 2; }
+  #below button { position: absolute; right: .7rem; bottom: .5rem; display: inline-flex; align-items: center; gap: .4rem; min-width: 40px; min-height: 40px;
+    max-width: calc(100% - 1.4rem); padding: 0 .7rem; justify-content: center; font: inherit; font-size: .85rem; color: var(--fg); background: var(--panel);
+    border: 1px solid var(--accent); border-radius: 20px; box-shadow: 0 2px 10px rgb(0 0 0 / .35); cursor: pointer; touch-action: manipulation; }
+  #below button[hidden] { display: none; }
+  #below button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #below .i { flex: none; }
+  #below button:not(.fight) .i { transform: rotate(90deg); }
+  #below span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #below span:empty { display: none; }
+  #below .fight { border: 2px solid var(--c-dmg); color: var(--c-dmg); font-weight: bold; animation: fadeUp .18s ease-out; }
   #radioControls { flex: none; order: -1; background: var(--panel); border-top: 1px solid var(--line); }
   #radioControls [hidden] { display: none !important; }
   .radio-shell { display: grid; gap: .4rem; padding: .5rem .65rem; max-width: 48rem; margin: auto; }
@@ -1013,6 +1025,7 @@
       <span class="spin" aria-hidden="true"></span><strong>Connecting to the world…</strong>
       <span class="lines" aria-hidden="true"><i class="skel" style="width:40%"></i><i class="skel" style="width:95%"></i><i class="skel" style="width:80%"></i><i class="skel" style="width:60%"></i></span>
     </div></main>
+    <div id="below"><button type="button" id="moreBelow" hidden><svg class="i"><use href="#i-chev"/></svg><span></span></button></div>
     <div id="interactionPanels">
       <section id="lootPicker" hidden aria-labelledby="lootTitle"></section>
       <section id="radioControls" hidden aria-label="Radio"></section>
@@ -1287,7 +1300,56 @@
     }
   }
 
+  // ---------- Where the text is scrolled to ----------
+  // New text is followed down only as far as its own first line: anything longer than the screen is read
+  // from the top. Whoever is partway through it, or looking back, is left there until they do something.
+  let following = true;          // the last line is in view
+  let from = null, fromAt = 0;   // the first thing they haven't had a chance to read
+  let news = null, blow = null;  // the first line, and the latest of a fight, to come in out of sight
+  const SAME_MOMENT = 1500;      // lines this close together are read as one
+  const leftBelow = () => out.scrollHeight - out.scrollTop - out.clientHeight;
+  const inView = (line) => line.getBoundingClientRect().bottom <= out.getBoundingClientRect().bottom + 4;
+  const topOf = (line) => line.getBoundingClientRect().top - out.getBoundingClientRect().top + out.scrollTop - 6;
+  function follow() {
+    const end = out.scrollHeight - out.clientHeight;
+    out.scrollTop = Math.max(out.scrollTop, from?.isConnected ? Math.min(end, topOf(from)) : end);
+    scrolled();
+  }
+  function scrolled() {
+    following = leftBelow() < 12;
+    if (following || (news && (!news.isConnected || inView(news)))) news = null;
+    if (following || (blow && (!blow.isConnected || inView(blow)))) blow = null;
+    const b = $("moreBelow"), said = blow ? blow.textContent.trim() : news ? "New" : "";
+    b.hidden = following;
+    b.classList.toggle("fight", !!blow);
+    if (b.lastElementChild.textContent !== said) b.lastElementChild.textContent = said;
+    b.setAttribute("aria-label", blow ? `${said} Go to it` : news ? "Go to what's new" : "Read on");
+    b.firstElementChild.firstElementChild.setAttribute("href", blow ? "#i-sword" : "#i-chev");
+  }
+  /** Something has just been printed. `was`: they were at the end of the text before it. */
+  function printed(line, where, was) {
+    if (where === "block") { from = line; fromAt = Date.now(); follow(); return; }
+    if (was) {
+      if (!from?.isConnected || Date.now() - fromAt > SAME_MOMENT) {
+        from = where === "reply" && block?.childElementCount === 2 ? block : line; // with the command it answers
+        fromAt = Date.now();
+      }
+      follow();
+    }
+    if (following || inView(line)) return;
+    if (/\bb-(?:hurt|dodge|warn)\b/.test(line.className)) blow = line;
+    if (Date.now() - fromAt > SAME_MOMENT) news ??= line;
+    scrolled();
+  }
+  function readOn(by) { out.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+  const page = () => Math.max(40, out.clientHeight - 50);
+  out.addEventListener("scroll", scrolled, { passive: true });
+  // Panels opening under the text, or the phone's keyboard, mustn't hide the end of it from someone who was there.
+  new ResizeObserver(() => { if (following) follow(); else scrolled(); }).observe(out);
+  $("moreBelow").addEventListener("click", () => readOn(blow || news ? topOf(blow || news) - out.scrollTop : page()));
+
   function print(text, cls, where) {
+    const was = following;
     $("boot")?.remove();
     if (where === "reply" && picked) {
       const said = `⟦say|You: "${picked}"⟧`;
@@ -1368,8 +1430,9 @@
       if (where === "event" && pending && pending === out.lastElementChild) out.insertBefore(div, pending);
       else out.appendChild(div);
     }
-    while (out.childNodes.length > 600) out.removeChild(out.firstChild);
-    out.scrollTop = out.scrollHeight;
+    // Trimming the top would shift the page under someone reading, so that waits a while.
+    while (out.childNodes.length > (was ? 600 : 1500)) out.removeChild(out.firstChild);
+    printed(where === "block" ? block : div, where, was);
   }
 
   function bar(label, value, max, invert, ic, key, recovering = false) {
@@ -2110,7 +2173,6 @@
     const fit = () => {
       document.documentElement.style.setProperty("--vvh", `${Math.round(visualViewport.height)}px`);
       window.scrollTo(0, 0);
-      out.scrollTop = out.scrollHeight;
     };
     visualViewport.addEventListener("resize", fit);
     fit();
@@ -2576,6 +2638,8 @@
   input.addEventListener("input", () => { cycle = null; pickIdx = -1; dismissedPick = null; renderPicker(); });
   input.addEventListener("blur", () => setTimeout(closePicker, 150));
   input.addEventListener("keydown", (e) => {
+    // The command line keeps the focus, so these would do nothing by themselves.
+    if (e.key === "PageDown" || e.key === "PageUp") { readOn(e.key === "PageDown" ? page() : -page()); e.preventDefault(); return; }
     if (pick) {
       // Enter from either end, then wrap around while moving through suggestions.
       const last = pick.options.length - 1;

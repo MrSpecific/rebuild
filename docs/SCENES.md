@@ -125,3 +125,10 @@ stashes there. How it's *told* is separate, and safe to add to:
   (`light.ts` goes by words like "dim", "aisles" and "stairwell"). `test/portland-variety.test.ts` checks
   the light, and how often anything repeats.
 - Mark a use `empty` if it could only be true where nobody lives or works.
+
+## Reading from the top
+
+The page follows new text down only as far as its first unread line, so anything longer than the screen starts at its
+top (`follow` in `public/index.html`). Someone partway through, or looking back, isn't moved by what comes in; a button
+over the last line says there's more, and shows the latest blow if they're being attacked. Any command of theirs brings
+them down to it. Never set `out.scrollTop` anywhere else.
