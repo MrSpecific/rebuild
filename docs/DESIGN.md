@@ -1088,6 +1088,31 @@ one means nobody hears.
 Adding a faction: an entry in `FACTIONS`, people with `attrs.faction`, somewhere for them to live. Its `because`
 should make a decent person hesitate. If it can't, it's a monster and belongs in the wildlife.
 
+### Families: grief, revenge and thanks (src/engine/kin.ts, src/engine/kin-words.ts)
+What a player does to somebody can matter to somebody else. `kinHears` files a `Matter` on the player
+(`player.kin`, so it travels) when a person is killed, hurt or robbed, or saved, patched up, spared, freed or helped.
+Whose family it is comes from `Backstory.ties` with `kin` set (`src/world/people/bonds.ts`); strained ties without
+`kin` are left out, and rivals never avenge or thank anybody. People without a name turn out to have family some of
+the time (`KIN.chance`), and whoever fits is given the part when the player meets them.
+
+Word takes time (`near`, `region`, `far`). Then somebody walks up, once, or says it first when spoken to. How they
+take it depends on their temper (`temperOf`: soft, cold, fierce), who started it, and the answer: the truth, a lie, an
+apology, money now or within the week (a `deal` with `amends`), or nothing. A lie is harder to believe than the truth
+and can come out later. Nobody knows who did an unseen killing, so the family only asks whether you've seen them, and
+not with the body lying there. That is the one way an unwitnessed act can come back, and only if the player says so.
+Refused, a proud family makes it a feud: they find you in the open, speak first, and can be paid, talked down,
+beaten and let live, or killed, which brings at most one more (`hunters`). Everything lapses after 30 days.
+Whatever was settled, somebody whose family you killed is never warm on seeing you again (`grieves`).
+
+Thanks work the same way round: families come to say so and offer something, people you saved step in beside you,
+and people you spared mostly leave you alone (`mercy`, `truce`). None of it is announced as a score.
+`SECRETS` holds back pairs whose tie is a story still to be found out. The game master sees `actor.families`.
+Numbers are in `KIN`; words are by temper, with placeholders explained at the top of `kin-words.ts`.
+
+**Something to get back** (src/engine/scores.ts, `SCORES`): now and then somebody who knows the player asks them to
+fetch a keepsake from a person elsewhere. The holder has their own account of it (a gift, need, a debt, spite). The
+player can ask, buy, take it, keep it, or leave it, and tell the truth or not on going back.
+
 ### Deals: promises, debts and favours (src/engine/deals.ts)
 An NPC keeps its deals with players in its mind (at most 6, 3 open per player), so they persist and travel with
 it. A **promise** comes from plain speech said to someone ("I'll bring you two firewood tomorrow"; "tonight",

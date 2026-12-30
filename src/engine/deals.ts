@@ -17,6 +17,7 @@ import { t as mk } from "./markup";
 import { ensureMind, feel } from "./minds";
 import { commonName } from "./naming";
 import { recordDeed } from "./reputation";
+import { amendsBroken, amendsPaid } from "./kin";
 import { COMMON_NEEDS } from "./npc-needs";
 import { AreaState, Out, capitalize, isAlive, isAwake, newId } from "./state";
 import { changePurse, covers } from "./trader-tastes";
@@ -36,6 +37,8 @@ export interface Deal {
   at: number;
   due?: number;
   remindedAt?: number;
+  /** Paid for something done to one of their family: which (kin.ts). */
+  amends?: string;
   /** Where it was agreed. Someone waiting on a promise stays around here. */
   area?: string;
 }
@@ -166,7 +169,7 @@ export function promisesOf(p: Entity, now: number): string[] {
 }
 
 /** Add a deal after checking it makes sense. Returns the deal, or why not. */
-export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKind; text?: string; template?: string; qty?: number; hours?: number }, now: number): Deal | string {
+export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKind; text?: string; template?: string; qty?: number; hours?: number; amends?: string }, now: number): Deal | string {
   if (!npc.npc || p.kind !== "player") return "not a person and a player";
   if (!["promise", "debt", "favour"].includes(d.kind)) return "unknown kind of deal";
   if (d.template !== undefined && TEMPLATES[d.template]?.kind !== "item") return `no such item ${d.template}`;
@@ -178,7 +181,7 @@ export function makeDeal(s: AreaState, npc: Entity, p: Entity, d: { kind: DealKi
   if (same) return "already agreed";
   const hours = Math.max(DEALS.minHours, Math.min(DEALS.maxHours, d.hours ?? DEALS.defaultHours));
   const text = (d.text?.trim() || (d.template ? `bring me ${qtyName(d.template, qty!)}` : "helped me")).slice(0, 100);
-  const deal: Deal = { id: newId("d"), player: p.id, playerName: p.name, kind: d.kind, text, template: d.template, qty, got: 0, at: now, due: d.kind === "favour" ? undefined : now + hours * HOUR, area: s.area.id };
+  const deal: Deal = { id: newId("d"), player: p.id, playerName: p.name, kind: d.kind, text, template: d.template, qty, got: 0, at: now, due: d.kind === "favour" ? undefined : now + hours * HOUR, area: s.area.id, ...(d.amends ? { amends: d.amends } : {}) };
   const m = ensureMind(s, npc, now);
   m.deals = [...(m.deals ?? []), deal];
   // Room for new deals: drop the oldest favours first, then the oldest anything.
@@ -224,7 +227,7 @@ export function onGiven(s: AreaState, npc: Entity, p: Entity, item: Entity, qty:
     adjustOpinion?.(s, npc, p, late ? Math.round(DEALS.keptOpinion / 2) : DEALS.keptOpinion, `${p.name} ${deal.kind === "debt" ? "paid back what they owed" : "kept their word"}`, now);
     feel(s, npc, 8, `${p.name} came through`, now);
     recordDeed(s, p, "word", `kept their word to ${commonName(npc)}`, late ? 3 : 6, now);
-    out.to(p.id, line(npc, deal.kind === "debt" ? (late ? "Late, but paid. We're square." : "Paid in full. We're square, and I'll remember you're good for it.") : (late ? "Took you long enough. Still, you came through." : "You came through. I won't forget that.")));
+    out.to(p.id, line(npc, deal.amends ? amendsPaid(s, p, npc, deal.amends, now) : deal.kind === "debt" ? (late ? "Late, but paid. We're square." : "Paid in full. We're square, and I'll remember you're good for it.") : (late ? "Took you long enough. Still, you came through." : "You came through. I won't forget that.")));
     return out;
   }
   // Too late for the promise, but not too late to turn up with it.
@@ -270,6 +273,7 @@ export function followUp(s: AreaState, npc: Entity, p: Entity, now: number, opts
       adjustOpinion?.(s, npc, p, debt ? DEALS.brokenOpinion - 10 : DEALS.brokenOpinion, `${p.name} ${debt ? "never paid me back" : `broke their word about ${qtyName(deal.template ?? "supplies", 1)}`}`, now);
       feel(s, npc, -10, `${p.name} let me down`, now);
       recordDeed(s, p, "word", debt ? `skipped out on a debt to ${commonName(npc)}` : `broke their word to ${commonName(npc)}`, debt ? -12 : -8, now);
+      if (deal.amends) { out.to(p.id, line(npc, amendsBroken(s, p, npc, deal.amends, now))); continue; }
       const ruthless = npc.npc.moralCode === "ruthless" || npc.npc.temper === "aggressive";
       if (debt && ruthless && !s.area.safe) {
         (npc.attrs ??= {}).target = p.id;

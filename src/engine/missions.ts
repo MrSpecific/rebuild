@@ -12,6 +12,7 @@ import { POWER, lend } from "./power";
 import { grantXp } from "./progression";
 import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress, startQuest, type QuestDef } from "./quests";
 import { onHelped } from "./relationships";
+import { kinOfHears } from "./kin";
 import { recordDeed } from "./reputation";
 import { cargoOf, takeRun } from "./runs";
 import { AreaState, Out } from "./state";
@@ -100,7 +101,10 @@ export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number
   // What it did for each faction, whoever was thanked: a job done together is still one job.
   lend(me, def.rewards.standing ?? (typeof side === "string" ? { [side]: STANDING.job } : undefined), POWER.perStanding / shares, out, now);
   const deed = jobDeed(def);
-  if (deed) onHelped(s, me, deed, now);
+  if (deed) {
+    onHelped(s, me, deed, now);
+    if (!def.rewards.misdeed) kinOfHears(s, me, def.giver, "helped", now);
+  }
   if (def.rewards.misdeed) recordDeed(s, me, "word", def.rewards.misdeed.text, def.rewards.misdeed.delta, now);
   if (def.rewards.usd) {
     const share = Math.max(1, Math.round(def.rewards.usd / shares));

@@ -19,6 +19,7 @@ import { backgroundFor } from "./npc-backgrounds";
 import { WORK_MOMENTS } from "./npc-working-lives";
 import { FACTIONS, STANDING, factionOf, regionHere, standingOf } from "./factions";
 import { attitudeOf, heldAgainst, moralsOf, opinionOf, relationship } from "./relationships";
+import { grieves, kinPoints } from "./kin";
 import { fits, moment } from "./scenes";
 import { AreaState } from "./state";
 import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, TRADE_TALK, WANT_TALK, type QA } from "./talk-lives";
@@ -179,8 +180,10 @@ export function momentPoints(s: AreaState, p: Entity, npc: Entity, now: number):
   const m = moment(s, now), out: Point[] = [];
   const opportunity = localOpportunityPoint(s, now);
   if (opportunity) out.push(opportunity);
-  const encounter = encounterPoint(s, npc, p, now);
+  // Nobody asks a father what he made of the fight his son died in.
+  const encounter = grieves(p, npc) ? undefined : encounterPoint(s, npc, p, now);
   if (encounter) out.push(encounter);
+  out.push(...kinPoints(s, npc, p, now));
   const add = (x: Moment, id: string, weight: number, says = x.says) => out.push({ intent: `pt:now:${id}`, text: wording(npc, x.id, x.ask), says, now: true, weight });
   const profile = backgroundFor(npc, TEMPLATES[npc.template ?? ""]);
   const work = profile && WORK_MOMENTS[profile.id]?.find(x => fits(m, x.when));

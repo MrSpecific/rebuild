@@ -41,7 +41,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
       wants: ["clean water for everyone in camp", "a proper filter system", "to know what happened to Jonah"],
       fears: ["cholera", "the pump failing in winter"],
       secrets: [{ text: "\"Jonah's not dead. I'd know. Tom thinks I'm a fool for saying it. Someone at the rest stop said they saw a man with his limp.\"", trust: 3 }],
-      ties: [{ who: "Old Tom", how: "trusts him with her life, argues with him daily" }, { who: "the Rust Gang", how: "hates them" }],
+      ties: [{ who: "Old Tom", how: "trusts him with her life, argues with him daily", id: "old_tom" }, { who: "the Rust Gang", how: "hates them" }],
     },
     start: "hello",
     nodes: {
@@ -132,7 +132,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
       secrets: [{ text: "\"I knew Rusty, the gang's boss, before. Arrested him twice. Let him go the second time. That's on me.\"", trust: 4 }],
       family: "My daughter lives at the stilt village. And Mara is family to me, near enough.",
       occupation: "I guard the gate at Camp Square. Before that, I spent thirty years as a sheriff's deputy.",
-      ties: [{ who: "Mara", how: "family, near enough" }, { who: "the stilt village", how: "his daughter lives there" }],
+      ties: [{ who: "Mara", how: "family, near enough", id: "mara" }, { who: "the stilt village", how: "his daughter lives there", id: "hl_ruth", kin: "daughter" }],
     },
     start: "hello",
     nodes: {

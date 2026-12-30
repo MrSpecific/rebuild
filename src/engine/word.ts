@@ -14,6 +14,7 @@
 import { lookupArea } from "./bookmarks";
 import { HOUR } from "./config";
 import { factionNotice, factionSays, standingLines } from "./factions";
+import { familyTalk } from "./kin";
 import { profileOf } from "./minds";
 import { commonName, plainly } from "./naming";
 import { varyLine } from "./narration";
@@ -190,6 +191,8 @@ export function remark(s: AreaState, npc: Entity, p: Entity, now: number): strin
   if (!rel || p.kind !== "player") return undefined;
   const side = factionSays(s, npc, p, now);
   if (side) return side;
+  const family = familyTalk(s, npc, p, now);
+  if (family) return family;
   const deeds = heardAbout(npc, p, now, s.area.zone);
   if (deedsOf(p).some((d) => d.told !== undefined && now - d.told < WORD.quietFor)) return undefined;
   const needed = WORD.reserved - (WORD.reserved - WORD.chatty) * profileOf(npc).personality.sociability;

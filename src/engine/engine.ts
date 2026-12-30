@@ -43,6 +43,8 @@ import { observeTerritory } from "./territory";
 import { establishPost, presenceTurns } from "./territory-groups";
 import { exchangeReports } from "./territory-talk";
 import { manhunt, moveOn } from "./factions";
+import { kinApproach, kinEvents, kinHunt, kinWaits } from "./kin";
+import { scoreArrives } from "./scores";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
 import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
@@ -94,6 +96,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
   recordEncounters(state, out.events, state.now);
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
+  out.merge(kinEvents(state, out.events, state.now));
   out.merge(battleNews(state, out.events, state.now));
   observeTerritory(state, state.now, out);
   noticeAnimals(state, state.now);
@@ -315,6 +318,7 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
   }
   sellOn(state, now);
   out.merge(firstView(state, p, now));
+  out.merge(kinApproach(state, p, now));
   out.merge(greetArrival(state, p, now));
   const cfg = state.config.gm;
   const last = state.lastOccupiedAt;
@@ -344,7 +348,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!npc.npc?.mind?.deals?.length) continue;
     for (const p of state.onlinePlayers()) if (isAwake(p, now) && !onJourney(state, p)) out.merge(followUp(state, npc, p, now));
   }
-  out.merge(wayVisitors(state, now)).merge(moveOn(state, now)).merge(runBattle(state, now));
+  out.merge(wayVisitors(state, now)).merge(kinWaits(state, now)).merge(moveOn(state, now)).merge(runBattle(state, now));
   out.merge(stopsRunOut(state, now));
   out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));
@@ -396,7 +400,7 @@ export function arrive(state: AreaState, id: string, now: number, fromDir?: Dire
     if (shiftOf(who) && shiftOf(who)!.area !== state.area.id) out.merge(settle(state, who, now));
     return postprocess(state, out);
   }
-  if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
+  if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now)).merge(kinHunt(state, who, now)).merge(scoreArrives(state, who, now));
   const battle = who?.player ? stumble(state, who, now) : undefined;
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
   endTrip(state, who);

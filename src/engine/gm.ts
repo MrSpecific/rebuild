@@ -35,6 +35,7 @@ import { isAnimal } from "./world-actions";
 import { factionBrief } from "./factions";
 import { aid, localTracks, storyBrief } from "./story";
 import { GUARDS, blockWay, changePlace, effortsFor, guardHolds, noteKey, notesOf, setNote, work, type Guard } from "./lasting";
+import { kinBrief } from "./kin";
 import { regard } from "./relationships";
 import { recordDeed } from "./reputation";
 import { retell } from "./word";
@@ -155,7 +156,7 @@ export interface GmRequest {
   /** Compact context: the area, who and what is here, recent events. */
   context: {
     area: { id: string; name: string; desc: string; tags: string[]; /** Who holds sway here, what drives them, and what they make of the actor. */ factions?: { name: string; wants: string; because: string; player: string }[]; ways?: string[]; /** What people have done to the place lately. */ changes?: string[]; /** Named things here that can be acted on. */ scenery?: string[]; /** Work under way that takes several goes. */ efforts?: Record<string, unknown>[]; /** What is already set to happen. */ coming?: string[]; /** What everyone around here is caught up in. */ going_on?: string[]; /** Shared efforts an act of help can count toward. */ tracks?: string[] };
-    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: GmCarried[]; /** Names of what didn't fit in `carried`. */ also_carried?: string; notes?: Record<string, unknown>; known_for?: string[]; conversation?: string[] };
+    actor: { id: string; name: string; hp: string; stats: Record<string, number>; needs?: Record<string, number>; conditions: string; carried: GmCarried[]; /** Names of what didn't fit in `carried`. */ also_carried?: string; notes?: Record<string, unknown>; known_for?: string[]; families?: string[]; conversation?: string[] };
     entities: { id: string; name: string; kind: string; state: string; pronouns?: Pronouns; holds?: string[]; notes?: Record<string, unknown>; mind?: Record<string, unknown> }[];
     recent: GameEvent[];
     /** Older things that mattered here, oldest first. */
@@ -312,6 +313,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         carried,
         also_carried,
         notes: notesOf(actor),
+        families: kinBrief(actor).length ? kinBrief(actor) : undefined,
         known_for: actor.player?.deeds?.length ? actor.player.deeds.filter(d => !d.unseen).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 4).map((d) => retell(d)) : undefined,
         conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,
       },

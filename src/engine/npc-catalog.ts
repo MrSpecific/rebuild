@@ -4,6 +4,28 @@ import { NEW_NPCS } from "./npc-expansion";
 import type { Template } from "./content";
 const stats = (hp: number, str: number, agi: number, end: number, wits: number) => ({ hp, maxHp: hp, str, agi, end, wits });
 
+/** Nobody finds these standing about: they come when there's a reason (kin.ts, scores.ts). */
+export const NPC_CALLERS: Record<string, Template> = {
+  /** Only ever placed by scores.ts: whoever has the thing somebody wants back. */
+  keepsake_holder: {
+    kind: "npc", name: "a weathered drifter", keywords: ["drifter", "stranger"],
+    desc: "Everything {subject} {verb:owns|own} is on {their} back or within reach of {their} hand, and {subject} {verb:watches|watch} the road as though it might bring somebody.",
+    stats: stats(12, 10, 11, 11, 10),
+    npc: { role: "survivor", temper: "defensive", moralCode: "pragmatic", threatResponse: "retaliate", roams: false, personality: { bravery: 0.5, aggression: 0.4, greed: 0.5, sociability: 0.4 }, attack: { damage: "1d4", verb: "swings at", styles: ["bash"] },
+      talk: ['"I\'m not stopping long."', '"You can sit, if you want. I don\'t own the ground."', '"I had a house with a blue door. I think about the door more than the house."'], idle: ["looks up at every noise"] },
+    inventory: ["water_bottle", "jerky"],
+  },
+  /** Only ever placed by kin.ts: somebody from a family the player wronged. */
+  avenger: {
+    kind: "npc", name: "a hard-eyed traveler", keywords: ["traveler", "stranger", "avenger"],
+    desc: "Dust to the knees, and a pack with very little in it. {Subject} {verb:has|have} come a long way on foot, and {verb:doesn't|don't} look as though {subject} thought about the way back.",
+    stats: stats(17, 12, 12, 13, 10),
+    npc: { role: "survivor", temper: "defensive", moralCode: "honorable", threatResponse: "retaliate", roams: false, personality: { bravery: 0.9, aggression: 0.6, greed: 0.1, sociability: 0.3 }, attack: { damage: "1d5", verb: "swings at", styles: ["bash"] },
+      talk: ['"I don\'t have anything else to say to you."', '"I should have stayed at home."'], idle: ["looks back along the road"] },
+    wield: "hatchet", inventory: ["water_bottle", "trail_mix"],
+  },
+};
+
 export const NPC_CATALOG: Record<string, Template> = {
   ...NEW_NPCS,
   highway_bandit: {

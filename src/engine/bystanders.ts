@@ -25,6 +25,7 @@ import { playerLevel } from "./quality";
 import { mod } from "./rng";
 import { skillPower } from "./progression";
 import { moralsOf, opinionOf, relationship } from "./relationships";
+import { kinBond } from "./kin";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { canSee } from "./stealth";
 import { coverHere, enterCover, leaveCover, opponents, setRange } from "./tactics";
@@ -111,6 +112,7 @@ export function whoStarted(s: AreaState, a: Entity, b: Entity, now: number): Ent
 function bond(w: Entity, x: Entity, now: number): number {
   let n = clamp(opinionOf(w, x, now), -60, 60);
   if (x.kind !== "npc") return n;
+  n += kinBond(w, x);
   const mine = factionOf(w), theirs = factionOf(x);
   if (mine && theirs) n += mine.id === theirs.id ? BYSTANDERS.faction : (mine.ties[theirs.id] ?? 0) * BYSTANDERS.faction;
   if (moralsOf(w) === "ruthless" && moralsOf(x) === "ruthless" && w.npc?.role === x.npc?.role) n += BYSTANDERS.pack;

@@ -9,6 +9,7 @@ import { HOUR } from "./config";
 import { countSupplies } from "./supplies";
 import { dayCycle } from "./daylight";
 import { hoursText, openPromises, qtyName } from "./deals";
+import { openScores } from "./scores";
 import { heardOf, placeAt } from "./hearsay";
 import { notesOf, type Note, type NoteKind } from "./journal";
 import { t as mk } from "./markup";
@@ -90,6 +91,10 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
       ...(have >= n.left ? { ready: true as const } : {}),
       ...(late ? { late: true as const } : n.due !== undefined ? { due: hoursText(n.due - now) } : {}), ...(go ? { go } : {}),
     });
+  }
+  for (const x of openScores(p, now)) {
+    const go = goTo([x.ready ? x.from : x.area]);
+    jobs.push({ id: x.id, kind: "job", title: x.title, about: x.about, goals: [], back: x.back, ...(x.ready ? { ready: true as const } : {}), ...(go ? { go } : {}) });
   }
   // What can be handed in comes first; otherwise in the order they were taken on.
   jobs.sort((a, b) => Number(!!b.ready) - Number(!!a.ready));

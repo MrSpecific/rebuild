@@ -691,7 +691,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   }
   if (battle) target = battle.foe;
   if (!target) {
-    const remembered = state.here().filter((p) => grudge(npc, p, now) && attitudeOf(npc, p) === "hostile" && valid(p));
+    const remembered = state.here().filter((p) => grudge(npc, p, now) && attitudeOf(npc, p) === "hostile" && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p));
     target = remembered[0];
     if (!target && npc.npc.temper === "aggressive" && !npc.npc.mind?.stand) { // One already content to watch stays out of it for now.
       const players = state.onlinePlayers().filter((p) => attitudeOf(npc, p) !== "friendly" && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p) && isAwake(p, now));

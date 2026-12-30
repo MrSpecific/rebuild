@@ -719,6 +719,8 @@ export interface Relationship {
   haggle?: { at: number; until: number; off: number };
   /** Last patched up by them. */
   treatedAt?: number;
+  /** What they have to be grateful to them for (kin.ts). */
+  owed?: import("./kin").Owed[];
   memories: { at: number; kind: "attack" | "gift" | "conversation" | "pet" | "heard" | "saw" | "deal" | "theft" | "threat" | "care"; text: string; delta: number }[];
 }
 
@@ -773,6 +775,10 @@ export interface PlayerProps {
   recentActions?: RememberedAction[];
   /** What this player has done that people talk about (see reputation.ts). */
   deeds?: import("./reputation").Deed[];
+  /** Whose families have something to say to them (see kin.ts). */
+  kin?: import("./kin").Matter[];
+  /** Things they've said they'd get back for somebody (see scores.ts). */
+  scores?: import("./scores").Score[];
   /** What they've seen and done (see journal.ts). */
   journal?: import("./journal").Note[];
   /** Bounded, private facts used for personal GM follow-ups. */

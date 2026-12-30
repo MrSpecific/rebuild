@@ -31,6 +31,8 @@ import { hearsay, knows, noticeStranger } from "./word";
 import { canSee } from "./stealth";
 import { fresh } from "./talk";
 import { voiceId, voiceOf } from "./voices";
+import { grieves } from "./kin";
+import { GRIEF_RETURN } from "./kin-words";
 import { HOSTILE_RETURN_LINES, recognitionLines, renderRecognition, THEFT_RETURN_LINES } from "./recognition";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { AreaDef, Entity } from "./types";
@@ -278,7 +280,9 @@ export function greetArrival(s: AreaState, p: Entity, now: number): Out {
     const a = attitudeOf(npc, p, now);
     let line: string | undefined;
     const recognition = (options: readonly string[]) => renderRecognition(varyLine(s, p, `greet:${npc.id}`, options), npc, p);
-    if (a === "friendly") {
+    if (grieves(p, npc) && a !== "hostile") {
+      line = recognition(GRIEF_RETURN);
+    } else if (a === "friendly") {
       line = recognition(recognitionLines(npc, "friendly"));
     } else if (a === "hostile" && rel.opinion <= SOCIAL_RULES.hostileAt) {
       line = recognition(heldAgainst(npc, p, now) !== undefined ? THEFT_RETURN_LINES : HOSTILE_RETURN_LINES);

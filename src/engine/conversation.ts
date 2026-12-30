@@ -45,6 +45,8 @@ import { canSee } from "./stealth";
 import { canOffer, objectivesMet, questLog, questStatus } from "./quests";
 import { finishQuest, questHeld } from "./missions";
 import { factionOf } from "./factions";
+import { accused, answerKin, kinMeaning, rememberedGood } from "./kin";
+import { answerScore, scoreOffer } from "./scores";
 import { rumours, storyAsk } from "./story";
 import { SOCIAL_RULES, attitudeOf, moralsOf, opinionOf, relationship, rememberConversation } from "./relationships";
 import { mod } from "./rng";
@@ -91,7 +93,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "home" | "family" | "occupation" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `tell:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `tell:${string}` | `kin:${string}` | `score:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
 
 export interface Choice {
   text: string;
@@ -256,6 +258,8 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   const tip = tipOffer(s, p, npc, now);
   if (tip) pool.push({ ...tip, weight: 113 });
   const add = (text: string, intent: Intent, weight: number) => { pool.push({ text, intent, weight }); };
+  const score = scoreOffer(s, p, npc, now);
+  if (score) pool.push({ ...score, weight: 104 });
   if (servicesOf(npc).length) add(core(npc, "services"), `cmd:services ${kw}`, 112);
   // What the player looks like they need.
   const needs = p.needs;
@@ -382,7 +386,8 @@ export function talkWith(s: AreaState, p: Entity, npc: Entity, now: number): Out
   const hail = (next: string | undefined) => (welcome && next ? welcome.replace(/(?<=[.!]) [^.!?]*\?$/, "") : welcome);
   const wonders = known && !hostile && !heard && !asked && !callback && !aboutYou ? theirQuestion(s, p, npc, undefined, now) : undefined;
   if (wonders) return asks(s, p, npc, wonders.q.id, speech(hail(wonders.line), wonders.line), now);
-  const line = heard || (asked && lately) ? undefined : hostile && npc.npc?.temper !== "aggressive"
+  const spared = hostile && !heard && (relationship(npc, p)?.truceUntil ?? 0) > now ? rememberedGood(s, p, npc, now) : undefined;
+  const line = heard || (asked && lately) ? undefined : spared ? spared : hostile && npc.npc?.temper !== "aggressive"
     ? fresh(s, p, npc, ["Say what you came to say. Keep it brief.", "What do you want from me?", "We can talk. That doesn't mean we're on good terms."])
     : callback ?? aboutYou ?? (lately ? storyAsk(s, p, npc) : undefined) ?? opening(s, p, npc, own, now);
   const more = !line && !asked && !heard ? fresh(s, p, npc, voice.more) : undefined;
@@ -463,6 +468,9 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   }
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   if (intent.startsWith("tell:")) return passOn(s, p, npc, intent, now);
+  if (intent.startsWith("kin:") || intent.startsWith("score:")) return aboutFamily(s, p, npc, intent, now);
+  const family = kinMeaning(p, intent, raw);
+  if (family) return aboutFamily(s, p, npc, family, now);
   if (intent.startsWith("yours:")) return answered(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
@@ -542,8 +550,9 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     return say(intent === "pay" ? "Keep it. You'll need it more than me." : "Then pass. Nobody's stopping you.");
   }
   if (intent === "bye") {
+    const cold = attitude === "hostile" || accused(p);
     endDialog(s, p);
-    return new Out().to(p.id, attitude === "hostile" ? `${capitalize(npc.name)} watches you go.` : `${speaker(npc, p)}: ${speech(v("bye"))}`);
+    return new Out().to(p.id, cold ? `${capitalize(npc.name)} watches you go.` : `${speaker(npc, p)}: ${speech(v("bye"))}`);
   }
   if (PERSONAL.includes(intent)) {
     if (attitude === "hostile" && !(aggressive && (relationship(npc, p)?.truceUntil ?? 0) > now)) return say("I've got nothing to say to you.");
@@ -663,6 +672,16 @@ function passOn(s: AreaState, p: Entity, npc: Entity, intent: string, now: numbe
   if (!heard) return carryOn(s, p, npc, speech("I'd heard. Thank you, though."), now);
   interested(npc, p, TALK_RULES.interest);
   return (heard.more.length ? reply(s, p, npc, now, speech(heard.line), tipChoices(heard.more)) : carryOn(s, p, npc, speech(heard.line), now)).merge(heard.out);
+}
+
+/** What the player says to somebody whose family they've hurt, or helped (kin.ts). */
+function aboutFamily(s: AreaState, p: Entity, npc: Entity, intent: string, now: number): Out {
+  const r = intent.startsWith("score:") ? answerScore(s, p, npc, intent, now) : answerKin(s, p, npc, intent, now);
+  if (r.left) {
+    endDialog(s, p);
+    return (r.line ? new Out().to(p.id, `${speaker(npc, p)}: ${speech(r.line)}`) : new Out()).merge(r.out);
+  }
+  return new Out().merge(r.out).merge(r.choices?.length ? reply(s, p, npc, now, speech(r.line), r.choices) : carryOn(s, p, npc, r.line && speech(r.line), now));
 }
 
 /** The player has answered something they were asked. An answer can be a question of its own ("Where can I find food?"). */

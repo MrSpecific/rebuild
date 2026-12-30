@@ -79,7 +79,7 @@ const PEOPLE: Person[] = [
       wants: ["clean water under the houses", "her father to visit, just once", "a bridge with no third plank"],
       fears: ["the marsh going bad", "having to lead people out again"],
       secrets: [{ text: "\"I stopped sending word to Dad on purpose. If he thought we were in trouble he'd come, on that hip, by the levee path. So I let him think we were rude.\"", trust: 3 }],
-      ties: [{ who: "Old Tom", how: "his daughter, and as stubborn" }, { who: "Jonah", how: "keeps his secret" }],
+      ties: [{ who: "Old Tom", how: "his daughter, and as stubborn", id: "old_tom", kin: "father" }, { who: "Jonah", how: "keeps his secret" }],
     },
     hello: ["\"You made it over the bridges dry. That's half the interview.\"", "Ruth ties off a line and looks you over. \"Well? Who's chasing you?\""],
     warm: "\"There's a hammock with your name on it. Not really. But there could be.\"",

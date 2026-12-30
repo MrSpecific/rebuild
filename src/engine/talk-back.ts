@@ -12,6 +12,7 @@
 import { HOUR, MINUTE } from "./config";
 import type { Backstory, DialogState } from "./dialog";
 import { attitudeOf, opinionOf, relationship } from "./relationships";
+import { rememberedGood } from "./kin";
 import { fits, moment } from "./scenes";
 import type { AreaState } from "./state";
 import { fresh, hash, shuffled, TALK_POOL } from "./talk";
@@ -359,6 +360,8 @@ export function hearAnswer(s: AreaState, p: Entity, npc: Entity, intent: string,
 /** Another day, something you told them comes back up. Each thing once. */
 export function recalled(s: AreaState, p: Entity, npc: Entity, now: number): string | undefined {
   if (attitudeOf(npc, p, now) === "hostile" || opinionOf(npc, p, now) <= TALK_POOL.cool) return undefined;
+  const good = rememberedGood(s, p, npc, now);
+  if (good) return good;
   for (const [id, y] of Object.entries(yoursOf(npc, p))) {
     const lines = y.is && !y.back && now - y.at >= TALK_BACK.recall ? answersTo(id).find((a) => a.id === y.is)?.later : undefined;
     if (!lines?.length) continue;

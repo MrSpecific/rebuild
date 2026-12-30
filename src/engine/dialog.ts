@@ -373,7 +373,7 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.
   const tip = tipOffer(s, p, npc, now);
-  const about = momentPoints(s, p, npc, now).filter(x => ["pt:now:wrong", "pt:startover"].includes(x.intent) && !askedOf(npc, p, x.intent, now));
+  const about = momentPoints(s, p, npc, now).filter(x => (["pt:now:wrong", "pt:startover"].includes(x.intent) || x.intent.startsWith("pt:kin:")) && !askedOf(npc, p, x.intent, now));
   return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: `What did you hear about ${report.name}?`, intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 

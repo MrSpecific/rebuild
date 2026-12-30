@@ -7,6 +7,7 @@ import { portionCount } from "./portions";
 import { AreaState, Out, capitalize, isAwake } from "./state";
 import { favourFromGift, onGiven, setOpinionHook } from "./deals";
 import { jot } from "./journal";
+import { kinHears } from "./kin";
 import { commonName } from "./naming";
 import { varyLine } from "./narration";
 import { personText } from "./pronouns";
@@ -123,7 +124,10 @@ export function onAssault(s: AreaState, npc: Entity, by: Entity, now: number): O
     const kind = deedKindFor(npc, !!entry.theyStarted);
     // The victim remembers privately; an independent witness makes this public.
     const unseen = !seenBy(s, npc, by, now);
-    if (kind === "violence" && !taken) recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now, unseen, factionOf(npc)?.id);
+    if (kind === "violence" && !taken) {
+      recordDeed(s, by, "violence", `attacked ${commonName(npc)}`, ATTACKED, now, unseen, factionOf(npc)?.id);
+      kinHears(s, by, npc, "hurt", now);
+    }
     if (kind && !unseen) wronged(s, npc, by, "struck", now, !!entry.theyStarted);
     if (kind && !taken) witnessed(s, by, npc, kind, kind === "violence" ? -15 : 6, kind === "violence" ? `saw ${by.name} attack ${commonName(npc)}` : `saw ${by.name} stand up to ${commonName(npc)}`, now);
   }
@@ -160,6 +164,7 @@ export function caughtStealing(s: AreaState, npc: Entity, by: Entity, now: numbe
   entry.stole = { at: now, worth: Math.max(owed, worth) };
   if (moralsOf(npc) === "ruthless") return; // Nobody else minds a thief robbed.
   recordDeed(s, by, "theft", `were caught stealing from ${commonName(npc)}`, -8, now, false, factionOf(npc)?.id);
+  kinHears(s, by, npc, "robbed", now);
   wronged(s, npc, by, "robbed", now);
   witnessed(s, by, npc, "theft", -10, `saw ${by.name} steal from ${commonName(npc)}`, now);
 }
@@ -194,6 +199,7 @@ export function onKilled(s: AreaState, victim: Entity, by: Entity, now: number):
     return;
   }
   recordDeed(s, by, kind, `killed ${who}`, delta, now, !seen, factionOf(victim)?.id);
+  kinHears(s, by, victim, "killed", now, { started: theyStarted, unseen: !seen });
   wronged(s, victim, by, seen ? "killed" : "killedUnseen", now, theyStarted);
   witnessed(s, by, victim, kind, kind === "violence" ? -25 : 8, `saw ${by.name} kill ${who}`, now);
 }

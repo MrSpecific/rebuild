@@ -15,7 +15,7 @@ import { CANNED_ADDITIONS, EVERYDAY_ITEMS, EVERYDAY_MEALS, EVERYDAY_RECIPES, EVE
 import { GARDEN_MEALS, HOMESTEAD_ITEMS, HOMESTEAD_RECIPES, HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import { APOTHECARY_ITEMS, APOTHECARY_RECIPES, APOTHECARY_STOCK, APOTHECARY_SPECIALIST_STOCK } from "./apothecary-catalog";
 import type { Entity, Skill } from "./types";
-import { NPC_CATALOG } from "./npc-catalog";
+import { NPC_CALLERS, NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
@@ -220,6 +220,13 @@ export const TEMPLATES: Record<string, Template> = {
     kind: "item", name: "a peanut oat cake", keywords: ["cake", "cakes", "peanut oat cake", "food"],
     desc: "Crumbled oat crackers bound with peanut butter and toasted at the fire. Dense, nutty walking food; bring water.",
     item: { weight: 0.3, value: 5 }, food: { nutrition: 40, water: -5, energy: 18 },
+  },
+  /** Named and described when it's placed (scores.ts). */
+  keepsake: {
+    kind: "item", name: "a keepsake", keywords: ["keepsake"],
+    desc: "Small, worn, and worth nothing to anybody but whoever it belonged to.",
+    item: { weight: 0.1, value: 2 },
+    attrs: { tags: ["keepsake"] },
   },
   jerky: {
     kind: "item", name: "a strip of dog jerky", keywords: ["jerky", "meat", "food"],
@@ -778,6 +785,7 @@ export const TEMPLATES: Record<string, Template> = {
     attrs: { radioOperator: true, quests: ["the_rust_gang"] },
   },
   ...NPC_CATALOG,
+  ...NPC_CALLERS,
   ...REFRESHMENTS,
   ...FIELD_GEAR,
   ...FIREARMS,

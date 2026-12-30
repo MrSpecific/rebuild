@@ -66,6 +66,8 @@ import { knownInDark, lightNow, moonText, skyFrom, voiceInDark } from "./light";
 import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./shelter";
 import { guardAt, shuns } from "./factions";
 import { attitudeOf, heldAgainst, onAssault, receiveGift, refusingGifts, relationship, relationshipLine, rememberConversation } from "./relationships";
+import { freed, kinTalk } from "./kin";
+import { openScores, scoreTalk } from "./scores";
 import { combatTargets } from "./actions";
 import { callForHelp, hiding } from "./bystanders";
 import { searchableNpc, offerLoot, offeredItem, releasePickup, respectPlayerItem } from "./loot";
@@ -3186,12 +3188,13 @@ const free: Handler = (s, me, args, { now }) => {
   }
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
   if (!t?.conditions?.bound) return say("Nobody like that is tied up here.", me);
+  const by = t.conditions.boundBy;
   untie(s, t);
   s.give(me, "rope", now);
   const out = new Out().to(me.id, `You untie ${t.name} and coil up the rope.`).room(`${me.name} unties ${t.name}.`, me.id)
     .event({ type: "free", at: now, actor: me.id, target: t.id, text: `${me.name} freed ${t.name}` });
   if (t.attrs?.target === me.id) delete t.attrs.target;
-  return out;
+  return out.merge(freed(s, me, t, by, now));
 };
 
 const bandage: Handler = (s, me, args, ctx) => bandageWith(s, me, args, ctx);
@@ -3592,6 +3595,8 @@ const talk: Handler = (s, me, args, ctx) => {
   if (seen) return seen;
   if (wontTalk(t, me, now)) return say(`${capitalize(t.name)} isn't going to talk to you. Not after that.`, me);
   const character = characterFor(CHARACTERS, t);
+  const family = topic === undefined ? kinTalk(s, me, t, now) ?? scoreTalk(s, me, t, now) : undefined;
+  if (family) return family;
   if (topic && /^(services|service)$/i.test(topic)) return npcServiceCommand(s, me, `#${t.id}`, ctx, true);
   if (character && topic !== undefined && ["home", "family", "occupation"].includes(meaningOf(topic) ?? "")) {
     const current = me.attrs?.dialog as DialogState | undefined;
@@ -3651,7 +3656,7 @@ const quests: Handler = (s, me, _args, { now }) => {
     const { due, late } = runTimes(prog, now);
     if (due || late) lines.push(late ? "It's late." : `It's wanted ${due}.`);
   }
-  lines.push(...promisesOf(me, now), ...personalJobLines(me, now));
+  lines.push(...openScores(me, now).map((x) => `${x.title}. ${x.about} ${x.back}`), ...promisesOf(me, now), ...personalJobLines(me, now));
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
   if (done.length) lines.push(`[done] ${done.join(", ")}`);
   return say(lines.join("\n"), me);
