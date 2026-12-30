@@ -36,7 +36,7 @@ maps show the travel summary without inventing coordinates. Temporary stops rema
 
 `stop` on a longer land route pauses in a temporary roadside area. Ordinary short steps still cancel without creating a stop. A boat crossing must reach its landing. A following party stops together; the leader controls the stop. Shared vehicles require everyone aboard to be travelling together.
 
-Stops support the ordinary inventory, search, rest, cooking, conversation and combat commands. Sighted places have small search tables and a thing or two to open, dig up or read; an ordinary rest stop suits its surroundings but does not generate supplies. Friendly and hostile sightings create actual NPCs with inventory and ordinary interaction rules. NPCs do not follow the player back onto the route.
+Stops support the ordinary inventory, search, rest, cooking, conversation and combat commands. Sighted places have small search tables and a thing or two to open, dig up or read; an ordinary stop suits its surroundings and may turn out to have supplies, something to forage, water to fish or a visitor on the way (see [WAYSIDES.md](WAYSIDES.md)), at most once every three real minutes. Friendly and hostile sightings create actual NPCs with inventory and ordinary interaction rules. NPCs do not follow the player back onto the route.
 
 `journey resume` (also `resume`) returns to the route with only the remaining duration and unpaid needs budget. Resting or eating at the stop remains useful. The Resume Journey quick action appears at stops. A fight blocks a normal resumption; `flee` makes an escape roll before rejoining the route. The original route and destination are checked again at arrival.
 

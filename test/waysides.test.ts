@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES } from "../src/engine/content";
-import { HOUR, withConfig } from "../src/engine/config";
+import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { arrive, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { setWorldLookup } from "../src/engine/bookmarks";
-import { journeyTurns, makeJourneyStop, stopJourney } from "../src/engine/journeys";
+import { journeyTurns, makeJourneyStop, resumeJourney, stopJourney, wayVisitors } from "../src/engine/journeys";
 import { plain } from "../src/engine/markup";
 import { mulberry32, scripted } from "../src/engine/rng";
 import { pastime } from "../src/engine/routines";
+import { fishingWater } from "../src/engine/fishing";
 import { AreaState } from "../src/engine/state";
 import { ownTrip, startTrip } from "../src/engine/trips";
 import type { AreaDef } from "../src/engine/types";
-import { LEAVINGS, PLACES, buildWayside, countryAlong, placesFor, planWayside, sightWayside } from "../src/engine/waysides";
+import { LEAVINGS, PLACES, buildWayside, countryAlong, placesFor, planPause, planWayside, sightWayside } from "../src/engine/waysides";
 import { INTERACT_WORDS, PERSON_WORDS, validateWorld } from "../src/world/validate";
 import { ZONES, allAreas, getArea } from "../src/world/world";
 
@@ -85,7 +86,7 @@ describe("places along the way", () => {
     }
   });
 
-  it("gives nothing away for merely pausing", () => {
+  it("gives nothing away on an unlucky pause", () => {
     for (const { from, exit, to } of roads) {
       const s = state(from), c = countryAlong(s, to, 0.5, exit.kind === "trail");
       const room = buildWayside(planWayside(s, c, "rest", from.id + to.id), c, from.id, from, true);
@@ -171,5 +172,129 @@ describe("coming upon them", () => {
   it("builds the same stop however often it's asked", () => {
     const h = setup(100_000), plan = planWayside(h.s, countryAlong(h.s, getArea("pump_yard"), 0.5), "shelter", "same");
     expect(makeJourneyStop(h.s, h.p, h.trip, "shelter", plan)).toEqual(makeJourneyStop(h.s, h.p, h.trip, "shelter", plan));
+  });
+});
+
+describe("pulling over with nothing in sight", () => {
+  it("suits the country on every road, whatever it turns up", () => {
+    const tally: Record<string, number> = {}, issues = new Set<string>(), defs: { def: AreaDef; place: string }[] = [];
+    let n = 0;
+    for (const { from, exit, to } of roads) for (let i = 0; i < 3; i++) {
+      n++;
+      const s = state(from), c = countryAlong(s, to, 0.3, exit.kind === "trail"), seed = `${from.id}:${to.id}:pause:${i}`;
+      const water = !!from.tags?.includes("water"), plan = planPause(s, c, seed, [], { water, robbers: ["raider"] });
+      const room = buildWayside(plan, c, seed, from, !plan.luck), def = { ...room, id: seed, outdoor: true, region: from.region, exits: [] } as AreaDef;
+      tally[plan.luck ?? "nothing"] = (tally[plan.luck ?? "nothing"] ?? 0) + 1;
+      tally[plan.visitor?.kind ?? "nobody"] = (tally[plan.visitor?.kind ?? "nobody"] ?? 0) + 1;
+      if (!PLACES[plan.place]!.where.some(g => c.ground.has(g))) issues.add(`${plan.place} doesn't belong at ${from.id}`);
+      if (plan.luck === "fish") {
+        if (!fishingWater(def)) issues.add(`${plan.place}: can't fish there`);
+        if (!water && (c.ground.has("dry") || c.ground.has("town"))) issues.add(`${from.id}: a pond with no water near`);
+      }
+      if (plan.luck === "forage" && !room.scenery.some(sc => Object.values(LEAVINGS).some(l => l.grows && l.make((_, xs) => xs[0]!).name === sc.name))) issues.add(`${plan.place} (${[...c.ground]}): nothing growing`);
+      if (plan.luck === "forage" && !room.finds!.resources!.plants?.length) issues.add(`${plan.place}: nothing to forage for`);
+      if (plan.luck === "supplies" && ![...room.finds!.easy!, ...room.finds!.medium!].length) issues.add(`${plan.place}: nothing to search for`);
+      defs.push({ def, place: plan.place });
+    }
+    const place = new Map(defs.map(d => [d.def.id, d.place]));
+    for (const i of validateWorld(defs.map(d => d.def), [])) {
+      if (/reached from any region|could be stuck/.test(i)) continue;
+      const id = [...place.keys()].find(k => i.startsWith(`${k}: `));
+      if (id) issues.add(`${place.get(id)}: ${i.slice(id.length + 2)}`);
+    }
+    expect([...issues]).toEqual([]);
+    // Often nothing, usually nobody, and trouble only now and then.
+    expect(tally.nothing! / n).toBeGreaterThan(0.25); expect(tally.nothing! / n).toBeLessThan(0.5);
+    for (const k of ["supplies", "forage", "fish"]) expect(tally[k]! / n, k).toBeGreaterThan(0.08);
+    for (const k of ["traveller", "animal", "robbers"]) expect(tally[k]! / n, k).toBeGreaterThan(0.02);
+    expect(tally.nobody!).toBeGreaterThan(n * 0.4); expect(tally.robbers! / n).toBeLessThan(0.12);
+  }, 30_000);
+
+  it("offers no greens under snow and no fishing through ice", () => {
+    const found = new Set<string | undefined>();
+    for (let i = 0; i < 200; i++) {
+      const s = state(getArea("camp_square")!), c = { ...countryAlong(s, undefined, 0), ground: new Set(["woods"] as const), snow: true, ice: true };
+      found.add(planPause(s, c, `cold${i}`, [], { water: true, robbers: [] }).luck);
+    }
+    expect(found).toEqual(new Set([undefined, "supplies"]));
+  });
+
+  const road = (seed: string) => {
+    const s = state({ id: "camp_square", name: "A grassy road", desc: "Grass borders the route.", surface: "grass", outdoor: true, region: "r", exits: [{ dir: "north", to: "pump_yard", kind: "road", overland: { hours: 1 } }] });
+    initArea(s, NOW); const p = newPlayer(s, "Ana", NOW); login(s, p.id, NOW, NOW);
+    startTrip(s, p, { kind: "way", dir: "north", verb: "go" }, 100_000, NOW, { destination: "pump_yard", progress: { long: true, fraction: 0, people: {} } });
+    ownTrip(s, p)!.journey = { seed, stops: 0, nextDetail: NOW + 10 * HOUR, encounterAt: NOW + 10 * HOUR, checked: true };
+    return { s, p };
+  };
+
+  it("can't be farmed by stopping again and again, whoever leads", () => {
+    let lucky = 0;
+    for (let i = 0; i < 60; i++) {
+      const { s, p } = road(`farm${i}`);
+      const area = stopJourney(s, p, NOW + 20_000).transfers[0]!.journey!.area!;
+      if (area.finds!.easy!.length) lucky++;
+      const there = state(area); initArea(there, NOW); const q = there.receive(s.extract(p.id))!;
+      const t = resumeJourney(there, q, NOW + 25_000).transfers[0]!;
+      const back = s.receive(there.extract(q.id))!; back.attrs!.trip = t.journey!.resume; delete back.attrs!.journeyRest;
+      const again = stopJourney(s, back, NOW + 40_000).transfers[0]!.journey!.area!;
+      expect(again.finds!.easy).toEqual([]);
+      expect(again.scenery!.some(sc => sc.actions?.length)).toBe(false);
+      expect(again.journeyStop!.visitor).toBeUndefined();
+    }
+    expect(lucky).toBeGreaterThan(20);
+  });
+
+  const camp = (visitor: object) => {
+    const s = state({ id: "journey:v:1", name: "A stop", desc: "A stop.", outdoor: true, region: "r", exits: [], journeyStop: { origin: "camp_square", destination: "pump_yard", kind: "rest", visitor } } as unknown as AreaDef);
+    initArea(s, NOW); const p = newPlayer(s, "Ana", NOW); login(s, p.id, NOW, NOW); p.player!.activeAt = NOW + HOUR;
+    return { s, p, people: () => s.here().filter(e => e.npc) };
+  };
+
+  it("lets a traveller stop by, once, and go on again", () => {
+    const h = camp({ kind: "traveller", templates: ["survivor"], after: 2 });
+    expect(wayVisitors(h.s, NOW).messages).toEqual([]);
+    expect(wayVisitors(h.s, NOW + MINUTE).messages).toEqual([]);
+    expect(words(wayVisitors(h.s, NOW + 2 * MINUTE))).toMatch(/comes along the route, sees you, and stops/);
+    expect(h.people()).toHaveLength(1);
+    expect(words(wayVisitors(h.s, NOW + 5 * MINUTE))).toBe("");
+    expect(words(wayVisitors(h.s, NOW + 30 * MINUTE))).toMatch(/goes on along the route/);
+    expect(h.people()).toHaveLength(0);
+    expect(wayVisitors(h.s, NOW + 60 * MINUTE).messages).toEqual([]);
+  });
+
+  it("doesn't walk off in the middle of a conversation", () => {
+    const h = camp({ kind: "traveller", templates: ["survivor"], after: 0 });
+    wayVisitors(h.s, NOW); const npc = h.people()[0]!;
+    handle(h.s, h.p.id, `talk #${npc.id}`, { now: NOW + 25 * MINUTE, realNow: NOW });
+    wayVisitors(h.s, NOW + 26 * MINUTE); expect(h.people()).toHaveLength(1);
+    wayVisitors(h.s, NOW + 40 * MINUTE); expect(h.people()).toHaveLength(0);
+  });
+
+  it("warns of robbers before they arrive, in time to leave", () => {
+    const h = camp({ kind: "robbers", templates: ["raider", "raider"], after: 1 });
+    wayVisitors(h.s, NOW);
+    expect(words(wayVisitors(h.s, NOW + MINUTE))).toMatch(/weapon/); expect(h.people()).toHaveLength(0);
+    expect(wayVisitors(h.s, NOW + 1.5 * MINUTE).messages).toEqual([]);
+    expect(words(wayVisitors(h.s, NOW + 2 * MINUTE))).toMatch(/come at you/);
+    expect(h.people().map(e => e.attrs!.target)).toEqual([h.p.id, h.p.id]);
+  });
+
+  it("leaves people alone who are asleep, offline or away", () => {
+    for (const how of ["sleep", "offline", "idle"]) {
+      const h = camp({ kind: "robbers", templates: ["raider"], after: 0 });
+      if (how === "sleep") h.p.conditions = { ...h.p.conditions, resting: "sleep" };
+      if (how === "offline") h.p.player!.online = false;
+      if (how === "idle") h.p.player!.activeAt = NOW - 5 * HOUR;
+      for (let m = 0; m < 10; m++) expect(wayVisitors(h.s, NOW + m * MINUTE).messages, how).toEqual([]);
+      expect(h.people(), how).toHaveLength(0);
+    }
+  });
+
+  it("brings animals, with a warning only if they're dangerous", () => {
+    const h = camp({ kind: "animal", templates: ["coyote"], after: 0 });
+    expect(words(wayVisitors(h.s, NOW))).toMatch(/circling|growl/);
+    expect(words(wayVisitors(h.s, NOW + MINUTE))).toMatch(/coyote comes straight at you/i);
+    const tame = camp({ kind: "animal", templates: ["deer"], after: 0 });
+    expect(words(wayVisitors(tame.s, NOW))).toMatch(/deer wanders into view/i);
   });
 });

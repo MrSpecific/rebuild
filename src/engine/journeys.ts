@@ -1,5 +1,8 @@
 /** Short-lived roadside scenes. Route clocks and paid needs survive every stop. */
 import { lookupArea } from "./bookmarks";
+import { MINUTE } from "./config";
+import { TEMPLATES } from "./content";
+import { idleSince } from "./idle";
 import { environmentOf } from "./environment";
 import { roadsideEnemies } from "./encounter-scaling";
 import { lightHere } from "./interact";
@@ -8,7 +11,7 @@ import { prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
-import { WAYSIDE_MEMORY, buildWayside, countryAlong, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
+import { WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
 export interface JourneyRest { trip: Trip; leader: string; stop: string; remaining: number }
@@ -130,11 +133,23 @@ function countryOf(s: AreaState, trip: Trip): RouteCountry {
   const goal = trip.goal, way = goal.kind === "way" ? s.area.exits.find(x => x.dir === goal.dir) : undefined;
   return countryAlong(s, trip.destination ? lookupArea(trip.destination) : undefined, journeyFraction(trip), way?.kind === "trail");
 }
+const lately = (p: Entity) => (p.attrs?.waysides as string[] | undefined) ?? [];
+/**
+ * Pulling over with nothing in sight. It may turn out to be worth it, but not again for a while, so
+ * stopping every few steps isn't a way to live. Everyone who stopped shares the wait.
+ */
+function pauseHere(s: AreaState, p: Entity, trip: Trip, people: Entity[], seed: string, realNow: number): WaysidePlan | undefined {
+  const { pauseMs, dangerMs } = s.config.trips.sights;
+  if (people.some(e => realNow - Number(e.attrs?.pausedAt ?? -Infinity) < pauseMs)) return;
+  for (const e of people) { (e.attrs ??= {}).pausedAt = realNow; s.touch(e); }
+  const dest = trip.destination ? lookupArea(trip.destination) : undefined;
+  const near = dest && journeyFraction(trip) >= 0.5 ? dest : s.area;
+  const robbers = trip.total >= dangerMs ? roadsideEnemies(s, people.filter(e => e.player?.online), seed) : [];
+  return comeUpon(s, p, trip, "rest", seed, planPause(s, countryOf(s, trip), seed, lately(p), { water: !!near.tags?.includes("water"), robbers }));
+}
 /** Settle on a place for them to come upon, and don't bring the same sort round again too soon. */
-function comeUpon(s: AreaState, p: Entity, trip: Trip, kind: StopKind, seed: string): WaysidePlan {
-  const lately = (p.attrs?.waysides as string[] | undefined) ?? [];
-  const plan = planWayside(s, countryOf(s, trip), kind, seed, lately);
-  (p.attrs ??= {}).waysides = [...lately.filter(id => id !== plan.place), plan.place].slice(-WAYSIDE_MEMORY);
+function comeUpon(s: AreaState, p: Entity, trip: Trip, kind: StopKind, seed: string, plan = planWayside(s, countryOf(s, trip), kind, seed, lately(p))): WaysidePlan {
+  (p.attrs ??= {}).waysides = [...lately(p).filter(id => id !== plan.place), plan.place].slice(-WAYSIDE_MEMORY);
   s.touch(p);
   return plan;
 }
@@ -153,11 +168,12 @@ export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopK
   const id = `journey:${m.seed}:${m.stops}`;
   const dest = lookupArea(destination), fraction = journeyFraction(trip), country = countryOf(s, trip);
   const settled = plan ?? comeUpon(s, p, trip, kind, id);
-  const room = buildWayside(settled, country, id, fraction >= 0.5 && dest ? dest : s.area, kind === "rest");
+  const room = buildWayside(settled, country, id, fraction >= 0.5 && dest ? dest : s.area, kind === "rest" && !settled.luck);
   const originEnvironment = environmentOf(s.area), destinationEnvironment = dest ? environmentOf(dest) : originEnvironment;
   const coords = s.area.coords && dest?.coords ? { lat: s.area.coords.lat + (dest.coords.lat - s.area.coords.lat) * fraction, lon: s.area.coords.lon + (dest.coords.lon - s.area.coords.lon) * fraction } : s.area.coords;
   return { ...room, id, outdoor: true, region: s.area.region, zone: s.area.zone, coords, exits: [],
     journeyStop: { origin: trip.area, destination, fraction, kind, wayside: settled.place, look: settled.look,
+      ...(settled.visitor ? { visitor: settled.visitor } : {}),
       ...(settled.company.kind === "people" && settled.company.hurt ? { hurt: true } : {}) },
     environment: { ...room.environment, building: undefined, heightAboveGroundM: 0,
       elevationM: Math.round(originEnvironment.elevationM + (destinationEnvironment.elevationM - originEnvironment.elevationM) * fraction),
@@ -171,17 +187,71 @@ export function prepareJourneyStop(s: AreaState): void {
   const stop = s.area.journeyStop;
   if (!stop) return;
   for (const npc of s.here().filter(e => e.npc)) {
-    if (stop.kind === "friendly" && (stop.hurt || npc.template === "survivor" || npc.template === "drifter")) {
-      const from = lookupArea(stop.destination)?.name, back = from ? `"I've come from ${from}. It took longer than I meant it to."` : undefined;
-      npc.npc!.talk = stop.hurt
-        ? ['"I came down badly on my side. I can breathe. I just can\'t breathe and walk."', '"If you\'ve a bandage to spare I\'d take it. If you haven\'t, sit a minute anyway."', '"I\'ll get up in a bit. I\'ve been saying that since this morning."']
-        : ['"I stopped to get the weight off my shoulders. There\'s room, if you need the same."', '"I\'ve only just arrived myself. I couldn\'t tell you whose place this was."', ...(back ? [back] : [])];
-      npc.npc!.talkIn = undefined;
-      s.give(npc, "water_bottle", s.now); s.give(npc, "trail_mix", s.now);
-      if (stop.hurt && npc.stats) npc.stats.hp = Math.max(1, Math.round(npc.stats.maxHp * 0.6));
-    }
+    if (stop.kind === "friendly") settleTraveller(s, npc, stop.hurt);
     s.touch(npc);
   }
+}
+
+function settleTraveller(s: AreaState, npc: Entity, hurt = false): void {
+  if (!hurt && npc.template !== "survivor" && npc.template !== "drifter") return;
+  const from = lookupArea(s.area.journeyStop!.destination)?.name, back = from ? `"I've come from ${from}. It took longer than I meant it to."` : undefined;
+  npc.npc!.talk = hurt
+    ? ['"I came down badly on my side. I can breathe. I just can\'t breathe and walk."', '"If you\'ve a bandage to spare I\'d take it. If you haven\'t, sit a minute anyway."', '"I\'ll get up in a bit. I\'ve been saying that since this morning."']
+    : ['"I stopped to get the weight off my shoulders. There\'s room, if you need the same."', '"I\'ve only just arrived myself. I couldn\'t tell you whose place this was."', ...(back ? [back] : [])];
+  npc.npc!.talkIn = undefined;
+  s.give(npc, "water_bottle", s.now); s.give(npc, "trail_mix", s.now);
+  if (hurt && npc.stats) npc.stats.hp = Math.max(1, Math.round(npc.stats.maxHp * 0.6));
+}
+
+/** Whoever comes along while people are stopped here: once per stop, with a moment's warning if they mean harm. */
+export function wayVisitors(s: AreaState, now: number): Out {
+  const out = new Out(), visitor = s.area.journeyStop?.visitor, clock = s.interactionClock;
+  if (!visitor) return out;
+  if (clock["stop:came"] !== undefined) return passThrough(s, now);
+  // Nobody is robbed while they're away from the keyboard, asleep or out cold.
+  const alert = s.onlinePlayers().filter(p => isAlive(p) && isAwake(p, now) && p.conditions?.resting !== "sleep" && idleSince(s, p, now) === undefined);
+  if (!alert.length) return out;
+  const since = clock["stop:since"] ??= now;
+  if (now < since + visitor.after * MINUTE || s.here().some(e => e.npc && isAlive(e) && s.get(e.attrs?.target as string)?.loc.area === s.area.id)) return out;
+  const pick = <T>(what: string, xs: readonly T[]) => prosePick(`${s.area.id}:${what}`, xs);
+  const harm = TEMPLATES[visitor.templates[0]!]?.npc?.temper === "aggressive", dark = !lightHere(s, now);
+  if (harm && clock["stop:warned"] === undefined) {
+    clock["stop:warned"] = now;
+    return out.room(visitor.kind === "animal" ? pick("near", ["Something is circling, just out of sight.", "You hear a growl, not far off."])
+      : dark ? pick("near", ["You hear boots on the route, and a voice telling another to hush.", "A light bobs along the route, then goes out."].slice(visitor.templates.length > 1 ? 0 : 1))
+        : pick("near", ["Someone has left the route and is coming your way, weapon out.", "You catch the glint of a weapon. Someone is working their way toward you."]));
+  }
+  if (harm && now < clock["stop:warned"]! + MINUTE) return out;
+  clock["stop:came"] = now;
+  const came = visitor.templates.filter(id => Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0).map(id => s.spawn(id, { area: s.area.id }, now));
+  if (!came.length) return out;
+  for (const npc of came) {
+    if (visitor.kind === "traveller") { settleTraveller(s, npc); (npc.attrs ??= {}).passing = now + pick("stay", [10, 14, 20]) * MINUTE; }
+    else if (harm) (npc.attrs ??= {}).target = alert[0]!.id;
+    s.touch(npc);
+    out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} came by` });
+  }
+  const names = came.map(e => e.name), who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!, many = names.length > 1;
+  const Who = who[0]!.toUpperCase() + who.slice(1);
+  return out.room(visitor.kind === "traveller" ? `${Who} ${many ? "come" : "comes"} along the route, ${many ? "see" : "sees"} you, and ${many ? "stop" : "stops"}.`
+    : visitor.kind === "animal" ? `${Who} ${harm ? "comes straight at you" : "wanders into view"}.`
+      : `${Who} ${many ? "come" : "comes"} at you from the route.`);
+}
+
+/** A traveller who stopped by goes on their way, unless somebody here has given them a reason to stay. */
+function passThrough(s: AreaState, now: number): Out {
+  const out = new Out();
+  for (const e of s.here()) {
+    const until = e.npc ? e.attrs?.passing : undefined;
+    if (typeof until !== "number" || now < until || !isAlive(e) || !isAwake(e, now) || e.conditions?.bound) continue;
+    if (e.npc!.owner || e.npc!.mind?.deals?.length || e.npc!.mind?.goal?.kind === "follow" || s.get(e.attrs?.target as string)?.loc.area === s.area.id) continue;
+    // Not in the middle of a conversation.
+    if (Object.values(e.npc!.mind?.relationships ?? {}).some(r => now - (r.talk?.last ?? -Infinity) < 4 * MINUTE)) continue;
+    out.room(`${e.name[0]!.toUpperCase()}${e.name.slice(1)} nods to you and goes on along the route.`);
+    out.event({ type: "despawn", at: now, target: e.id, text: `${e.name} moved on` });
+    s.remove(e.id);
+  }
+  return out;
 }
 
 export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: StopKind): Out {
@@ -206,7 +276,7 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
     return out.to(p.id, "The route is quiet now. You keep travelling.");
   }
   m.stops++;
-  const area = shared ?? makeJourneyStop(s, p, trip, chosen, chosen === "rest" ? undefined : plan);
+  const area = shared ?? makeJourneyStop(s, p, trip, chosen, chosen === "rest" ? pauseHere(s, p, trip, people, `${m.seed}:pause:${m.stops}`, realNow) : plan);
   for (const member of people) {
     (member.attrs ??= {}).journeyRest = { trip: structuredClone(trip), leader: p.id, stop: area.id, remaining: Math.max(1, trip.until - realNow) } satisfies JourneyRest;
     endTrip(s, member); s.touch(member);

@@ -46,7 +46,7 @@ import { manhunt, moveOn } from "./factions";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
 import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
-import { canJourneyStop, journeyTurns, prepareJourneyStop } from "./journeys";
+import { canJourneyStop, journeyTurns, prepareJourneyStop, wayVisitors } from "./journeys";
 import { pauseNeedPressure, updateNeedPressure } from "./need-pressure";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
 import { broughtIn, draggedIn, foundAtLogin, isDown, rescues, wokeTo } from "./rescue";
@@ -344,7 +344,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
     if (!npc.npc?.mind?.deals?.length) continue;
     for (const p of state.onlinePlayers()) if (isAwake(p, now) && !onJourney(state, p)) out.merge(followUp(state, npc, p, now));
   }
-  out.merge(moveOn(state, now)).merge(runBattle(state, now));
+  out.merge(wayVisitors(state, now)).merge(moveOn(state, now)).merge(runBattle(state, now));
   out.merge(stopsRunOut(state, now));
   out.merge(thiefTurns(state, now));
   out.merge(noticeLosses(state, now));

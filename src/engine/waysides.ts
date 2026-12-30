@@ -23,11 +23,13 @@ export type WaysideKind = "rest" | "shelter" | "natural";
 /** Who's there. "hurt" and "pair" are travellers; an animal is named by its template. */
 export type WaysideCompany = { kind: "none" } | { kind: "people"; templates: string[]; hurt?: boolean } | { kind: "animal"; template: string };
 /** Settled when it's sighted, so what they find is what they were told of. */
-export interface WaysidePlan { place: string; look: string; company: WaysideCompany }
+export interface WaysidePlan { place: string; look: string; company: WaysideCompany; /** What a plain pause turned out to be good for; without it there's only somewhere to sit. */ luck?: "supplies" | "forage" | "fish"; visitor?: WaysideVisitor }
+/** Somebody, or something, on their way here. `after` is game minutes from when a player first stopped. */
+export interface WaysideVisitor { kind: "traveller" | "animal" | "robbers"; templates: string[]; after: number }
 
 type Ground = "town" | "farm" | "dry" | "woods" | "high" | "wet" | "coast";
 type Trait = "road" | "built" | "wild" | "damp" | "farm" | "camp";
-export interface RouteCountry { ground: Set<Ground>; /** A road cars used, and not a footpath. */ road: boolean; zone: string; env: EnvironmentProfile; /** Snow lies on the ground. */ snow?: boolean }
+export interface RouteCountry { ground: Set<Ground>; /** A road cars used, and not a footpath. */ road: boolean; zone: string; env: EnvironmentProfile; /** Snow lies on the ground. */ snow?: boolean; /** Water has iced over at the edge, so there is no fishing. */ ice?: boolean }
 
 /** The country partway along: that of whichever end is nearer. */
 export function countryAlong(s: AreaState, dest: AreaDef | undefined, fraction: number, path = false): RouteCountry {
@@ -47,7 +49,7 @@ export function countryAlong(s: AreaState, dest: AreaDef | undefined, fraction: 
     if (env.biome === "arid" || env.biome === "grassland" && !trees) ground.add("dry");
     if (!trees && !ground.has("high") && !ground.has("coast")) ground.add("farm");
   }
-  return { ground, road: !path, zone: near.zone ?? "", env, snow: (s.ground?.snowCm ?? 0) >= 1 };
+  return { ground, road: !path, zone: near.zone ?? "", env, snow: (s.ground?.snowCm ?? 0) >= 1, ice: !!s.ground?.ice && (s.weather?.tempC ?? 0) <= 0 };
 }
 
 // ---------- Scenery with one thing to do to it ----------
@@ -76,6 +78,8 @@ interface Place {
   tags?: string[];
   scenery: Scenery[];
   finds?: Finds;
+  /** Somewhere to put a line in. Needs the "water" tag as well. */
+  fish?: boolean;
   flammable?: boolean;
 }
 
@@ -308,7 +312,7 @@ export const PLACES: Record<string, Place> = {
     scenery: [plain("the billboard", ["billboard", "advertisements"], "INJURED? it asks, over most of a hamburger."), plain("the bench seat", ["bench seat", "seat", "bench"], "Out of a van, springs and all.")],
   },
   bridge_foot: {
-    kind: "natural", where: ["farm", "woods", "wet", "high"], traits: ["damp", "road"], surface: "gravel", within: "under the bridge", tags: ["water"], on: "road",
+    kind: "natural", where: ["farm", "woods", "wet", "high"], traits: ["damp", "road"], surface: "gravel", within: "under the bridge", tags: ["water"], fish: true, on: "road",
     look: ["a way down to a creek under the road", "a small bridge with dry ground beneath it"], names: ["Under a creek bridge"],
     desc: [["The road crosses a creek here, and there's a dry shelf of gravel underneath.", "Under the bridge the creek runs along one side and leaves the other side dry."],
       ["Someone has stacked stones into a low wall against the draft.", "Swallows' nests line the beams, wall to wall."]],
@@ -417,7 +421,7 @@ export const PLACES: Record<string, Place> = {
       plain("the hard hat", ["hard hat", "hat", "nest"], "Three eggshells, a long time empty.")], finds: WILD,
   },
   creek: {
-    kind: "natural", where: ["woods", "farm", "high", "wet"], traits: ["wild", "damp"], surface: "gravel", tags: ["water"],
+    kind: "natural", where: ["woods", "farm", "high", "wet"], traits: ["wild", "damp"], surface: "gravel", tags: ["water"], fish: true,
     look: ["a creek with a gravel bank", "a bend in a creek, with room to sit"], names: ["A bend in a creek"],
     desc: [["The creek bends here and has left a bank of clean gravel on the inside.", "A log has fallen across the creek, and the water has dug a pool under it."],
       ["Willows lean over the far side.", "Someone has set flat stones across for stepping."]],
@@ -432,7 +436,7 @@ export const PLACES: Record<string, Place> = {
     scenery: [plain("the boulder", ["boulder", "rock"], "Its shady side is furred with lichen.")], finds: STONES,
   },
   tarn: {
-    kind: "natural", where: ["high"], traits: ["wild", "damp"], surface: "grass",
+    kind: "natural", where: ["high"], traits: ["wild", "damp"], surface: "grass", tags: ["water"], fish: true,
     look: ["a small, dark pond in a dip of the pass", "a pond no bigger than a barn, with grass to its edge"], names: ["A pond on the pass"],
     desc: [["The pond fills a dip in the ground and reflects whatever the sky is doing.", "Short grass runs down to black water with no stream in or out."],
       ["Deer paths come down to it from three sides.", "Small stunted firs stand around it like people waiting to be asked."]],
@@ -449,7 +453,7 @@ export const PLACES: Record<string, Place> = {
     finds: { easy: ["feather", "reed_bundle"], medium: ["cork_float"], hard: [] },
   },
   causeway: {
-    kind: "rest", where: ["wet"], traits: ["damp"], surface: "gravel", tags: ["water"],
+    kind: "rest", where: ["wet"], traits: ["damp"], surface: "gravel", tags: ["water"], fish: true,
     look: ["a wide spot on a causeway, with water both sides", "a pull-off between two sloughs"], names: ["A wide spot on the causeway"],
     desc: [["The causeway widens for a few paces, and there's still water on either hand.", "Two sloughs come up to the road here and almost touch."],
       ["The tops of fence posts march out into one of them and go under.", "Frogs go quiet when you stop, and start again when you've been forgotten."]],
@@ -463,7 +467,7 @@ export const PLACES: Record<string, Place> = {
     scenery: [plain("the painted birds", ["painted birds", "birds"], "Twelve ducks, nearly all of them brown."), plain("the reeds", ["reeds", "marsh"], "Higher than your head, and never quite still.")],
   },
   beaver_pond: {
-    kind: "natural", where: ["wet", "woods"], traits: ["wild", "damp"], surface: "dirt", tags: ["water"],
+    kind: "natural", where: ["wet", "woods"], traits: ["wild", "damp"], surface: "dirt", tags: ["water"], fish: true,
     look: ["a pond backed up behind a beaver dam", "a flooded hollow full of dead standing trunks"], names: ["Beside a beaver dam"],
     desc: [["Beavers have dammed the stream, and the pond behind it has drowned a stand of trees.", "The dam is as long as a bus and better built than most houses."],
       ["Stumps along the bank are gnawed to points.", "A culvert pokes out of the dam, where a road crew tried to argue with it."]],
@@ -471,6 +475,30 @@ export const PLACES: Record<string, Place> = {
       { verbs: ["gather", "take"], label: "Gather the loose cuttings on the bank", energy: 2, text: "Already cut to length. You leave the dam itself alone.", give: { template: "firewood", qty: 2 } }),
       { ...plain("the pond", ["pond", "water"], "Brown and still, with a chevron of ripples crossing it now and then."), waterSource: { quality: "raw" } }],
     finds: { easy: ["murky_water", "firewood"], medium: ["reed_bundle", "willow_rods"], hard: [], resources: { water: ["murky_water"], wood: ["firewood"] } },
+  },
+  fishing_hole: {
+    kind: "natural", where: ["woods", "farm", "wet", "high"], traits: ["wild", "damp", "camp"], surface: "dirt", tags: ["water"], fish: true,
+    look: ["a deep pool under a cut bank", "a slow, dark stretch of creek with a worn place on the bank"], names: ["A fishing hole"],
+    desc: [["The creek slows here and goes deep and green under a cut bank.", "The bank has been worn bare in one spot, just above the deepest part of the creek."],
+      ["A forked stick is still pushed into the mud, at the right angle to hold a rod.", "A bucket with no bottom has been turned over for a seat."]],
+    scenery: [{ ...plain("the pool", ["pool", "creek", "water"], "You can't see the bottom. Something down there turns over, and is gone."), waterSource: { quality: "raw" } }, plain("the bank", ["bank", "cut bank"], "Undercut, with roots hanging into the water.")],
+    finds: { easy: ["murky_water", "firewood"], medium: ["watercress", "cork_float"], hard: ["fishing_line"], resources: { water: ["murky_water"], wood: ["firewood"] } },
+  },
+  stock_pond: {
+    kind: "natural", where: ["farm", "dry"], traits: ["farm", "damp"], surface: "dirt", tags: ["water"], fish: true,
+    look: ["a stock pond with trampled edges", "a round pond scraped out for cattle"], names: ["A stock pond"],
+    desc: [["The pond was dug for cattle, and the ground all round it is pocked with old hoofprints.", "A bulldozer made this pond in an afternoon, and left the spoil in a ring around it."],
+      ["A plank runs out over the water and stops.", "Whoever farmed here put bluegill in it, and they have done better than the cattle."]],
+    scenery: [{ ...plain("the pond", ["pond", "stock pond", "water"], "Brown, with rings spreading on it where something has come up."), waterSource: { quality: "raw" } }, plain("the plank", ["plank", "jetty"], "It bounces, but it holds.")],
+    finds: { easy: ["murky_water"], medium: ["reed_bundle", "wire"], hard: ["fishing_line"], resources: { water: ["murky_water"] } },
+  },
+  park_pond: {
+    kind: "natural", where: ["town"], traits: ["damp", "camp"], surface: "grass", tags: ["water"], fish: true,
+    look: ["a pond in what used to be a small park", "a park pond, its railing down on one side"], names: ["A park pond"],
+    desc: [["The park has gone to long grass, but the pond in the middle of it is as full as ever.", "The railing has fallen into the pond along one side, so you can walk right down to it."],
+      ["A sign says NO FISHING. Someone has propped their rod against it often enough to wear a groove.", "One pedal boat, shaped like a swan, has run aground on the far side."]],
+    scenery: [{ ...plain("the pond", ["pond", "water"], "Green at the edges. The carp in it have had nobody to bother them."), waterSource: { quality: "raw" } }, plain("the sign", ["sign"], "NO FISHING. NO SWIMMING. NO MODEL BOATS BEFORE TEN.")],
+    finds: { easy: ["murky_water", "scrap"], medium: ["wild_greens", "root_beer"], hard: ["fish_hook"], resources: { water: ["murky_water"], plants: ["wild_greens"] } },
   },
   hunting_camp: {
     kind: "shelter", where: ["woods", "high", "wet"], traits: ["camp", "wild"], surface: "dirt", within: "under the camp's canvas", flammable: true,
@@ -483,10 +511,10 @@ export const PLACES: Record<string, Place> = {
     finds: { easy: ["bone", "rag"], medium: ["paracord", "jerky"], hard: ["hunting_knife"] },
   },
   drift_beach: {
-    kind: "natural", where: ["coast"], traits: ["wild", "damp"], surface: "sand",
+    kind: "natural", where: ["coast"], traits: ["wild", "damp"], surface: "sand", tags: ["water"], fish: true,
     look: ["a pocket of beach heaped with driftwood", "a cove, its top end jammed with logs"], names: ["A driftwood cove"],
     desc: [["The storms have thrown whole trees up here and bleached them white.", "The cove is small and steep, and the driftwood at the top of it is stacked like a wall."],
-      ["Somebody has built a hut of the smaller pieces, the size for a child.", "A ship's hatch cover has washed in among the logs."]],
+      ["Somebody has built a hut of the smaller pieces, too low to stand up in.", "A ship's hatch cover has washed in among the logs."]],
     scenery: [once("drift", "the driftwood", ["driftwood", "logs", "wood"], "Silver on top, and dry underneath.", "You've had the dry pieces. The rest would take a team of horses.",
       { verbs: ["gather", "take"], label: "Pull out the dry pieces", energy: 3, text: "You tug out what isn't pinned.", give: [{ template: "firewood", qty: 2 }, { template: "rope" }] }),
       plain("the driftwood hut", ["driftwood hut", "hut"], "Three feet high, with a shell over the door.")],
@@ -547,6 +575,12 @@ export const LEAVINGS: Record<string, Leaving> = {
     { verbs: ["gather", "take"], label: "Pick the pale mushrooms", energy: 1, text: "You twist them off at the base. You're fairly sure.", give: { template: "pale_mushrooms" } }, "Pale mushrooms stand in a row along a rotted log.") },
   herbs: { fits: ["wild", "farm"], grows: true, not: ["town"], make: () => once("herbs", "the yarrow", ["yarrow", "herb patch"], "Flat heads and feathery leaves, more than one plant's worth.", "You've left the roots. It'll come back.",
     { verbs: ["gather", "take"], label: "Cut some of the yarrow", energy: 1, text: "You take the leaves and leave the roots.", give: { template: "medicinal_herbs" } }, "A patch of yarrow has come up here.") },
+  nettles: { fits: ["wild", "farm", "damp"], grows: true, not: ["dry", "coast"], make: p => once("nettles", "the nettles", ["nettles", "nettle bed"], "Waist high and in good health. They're food, if you're quick with your fingers.", "You've had all the young tops off the nettles.",
+    { verbs: ["gather", "take"], label: "Pinch off the young tops", energy: 1, text: "You get stung twice, which is about the going rate.", give: { template: "wild_greens", qty: p("greens", [2, 3]) } }, "Nettles have come up thick here.") },
+  wild_onions: { fits: ["wild", "farm"], grows: true, not: ["town", "woods", "wet"], make: () => once("shoots", "the wild onions", ["wild onions", "green shoots"], "A scatter of thin green shoots. Crush one and it smells of supper.", "There's nothing left of the wild onions but the smell.",
+    { verbs: ["dig", "gather"], label: "Dig up the wild onions", energy: 1, text: "Small, and a lot of digging for each one.", give: { template: "wild_greens", qty: 2 } }, "Thin green shoots of wild onion have come up here.") },
+  tackle: { fits: ["damp"], make: p => once("tackle", "the tobacco tin", ["tobacco tin", "tin"], "A flat tin, pushed under a root where the damp wouldn't get to it.", "The tobacco tin is empty. It still smells of worms.",
+    { verbs: ["open", "take"], label: "Open the tobacco tin", text: "Somebody's fishing things, wound up tidily for next time.", give: p("in", [[{ template: "fishing_line" }], [{ template: "fishing_line" }, { template: "fish_hook" }]]) }, "A tobacco tin has been tucked under a root.") },
   cairn: { fits: ["wild"], not: ["town", "wet"], make: () => once("cairn", "the cairn", ["cairn", "stacked stones"], "Knee high and built with care. One of the lower stones doesn't carry any weight.", "The cairn's hiding place is empty. You put the stone back.",
     { verbs: ["open", "pull"], label: "Slide out the loose stone", text: "There's a tin behind it, left for whoever needed it.", give: [{ template: "matches" }, { template: "oat_bar" }] }, "Someone has built a cairn here.") },
   mailbox: { fits: ["farm", "road"], not: ["town"], make: p => { const n1 = p("n1", STREET_NAMES), n2 = p("n2", STREET_NAMES); return { name: "the mailbox", keywords: ["mailbox", "letter"], desc: `A mailbox on a post, its flag still up. ${n2.toUpperCase()}, it says, in stick-on letters. There's one letter in it.`,
@@ -612,6 +646,43 @@ export function planWayside(s: AreaState, c: RouteCountry, kind: "rest" | "shelt
   return { place, look: pick("look", PLACES[place]!.look), company };
 }
 
+/** What a plain pause might turn up, and who might come by. Repeats make a thing likelier. */
+export const PAUSES = [undefined, undefined, undefined, undefined, "supplies", "supplies", "supplies", "forage", "forage", "fish", "fish"] as const;
+export const VISITORS = [undefined, undefined, undefined, undefined, undefined, "traveller", "traveller", "traveller", "animal", "danger"] as const;
+
+/** Pulling over with nothing in sight: often just a place to sit, sometimes better or worse than that. */
+export function planPause(s: AreaState, c: RouteCountry, seed: string, avoid: readonly string[] = [], near: { water: boolean; robbers: string[] } = { water: false, robbers: [] }): WaysidePlan {
+  const pick = <T>(what: string, xs: readonly T[]) => prosePick(`${seed}:${what}`, xs);
+  const plan = planWayside(s, c, "rest", seed, avoid);
+  const suits = (test: (p: Place) => unknown) => {
+    const all = placesFor(c, "any").filter(id => test(PLACES[id]!)), fresh = all.filter(id => !avoid.includes(id));
+    return fresh.length ? fresh : all;
+  };
+  // In dry country and in town there has to be water marked nearby before there's a pond to fish.
+  const fishing = c.ice ? [] : near.water || !c.ground.has("dry") && !c.ground.has("town") ? suits(p => p.fish) : [];
+  let luck = pick("luck", PAUSES);
+  if (luck === "fish" && !fishing.length || luck === "forage" && c.snow) luck = "supplies";
+  if (luck) {
+    const could = luck === "fish" ? fishing : luck === "forage" ? suits(p => p.kind === "natural" && (p.traits.includes("wild") || p.traits.includes("farm"))) : suits(p => p.finds);
+    if (could.length) { plan.luck = luck; plan.place = pick("lucky", could); plan.look = pick("look", PLACES[plan.place]!.look); }
+  }
+  const roll = pick("visitor", VISITORS), after = pick("after", [1, 2, 3, 4, 6]);
+  const beasts = [...new Set([...c.ground].flatMap(g => ANIMALS[g]))].filter(id => allowed(s, id));
+  const savage = (id: string) => TEMPLATES[id]!.npc!.temper === "aggressive";
+  if (roll === "traveller") {
+    const met = planWayside(s, c, "friendly", seed).company;
+    if (met.kind === "people" && !met.hurt) plan.visitor = { kind: "traveller", templates: met.templates, after };
+  } else if (roll === "animal") {
+    const tame = beasts.filter(id => !savage(id));
+    if (tame.length) plan.visitor = { kind: "animal", templates: [pick("animal", tame)], after };
+  } else if (roll === "danger") {
+    const wild = beasts.filter(savage), robbed = near.robbers.length && (!wild.length || pick("danger", [true, false]));
+    if (robbed) plan.visitor = { kind: "robbers", templates: near.robbers, after };
+    else if (wild.length) plan.visitor = { kind: "animal", templates: [pick("savage", wild)], after };
+  }
+  return plan;
+}
+
 /** How it looks from the route, before anybody decides to stop. */
 export function sightWayside(plan: WaysidePlan, kind: string, seed: string, seeing: "clear" | "dark" | "fog"): string {
   const first = seeing === "dark" ? `In the dark beside the route you can just make out ${plan.look}.`
@@ -633,28 +704,33 @@ export function buildWayside(plan: WaysidePlan, c: RouteCountry, seed: string, o
   const place = PLACES[plan.place] ?? PLACES.sign_shrine!;
   const pick: Choose = (what, xs) => prosePick(`${seed}:${what}`, xs);
   const [open, rest] = place.desc;
-  // Pausing anywhere costs nothing, so it finds a place to sit and never supplies.
+  // An unlucky pause finds a place to sit and nothing else.
   const own: Scenery[] = bare ? place.scenery.map(({ actions: _a, states: _s, ...sc }) => sc) : [...place.scenery];
+  let growing = false;
   if (!bare) {
     const taken = new Set(own.flatMap(sc => [...sc.keywords, ...sc.name.split(" ")]));
-    for (let i = 0, want = pick("left", [0, 1, 1, 1, 2, 2]); i < want; i++) {
+    for (let i = 0, want = pick("left", plan.luck === "supplies" || plan.luck === "forage" ? [1, 1, 2] : [0, 1, 1, 1, 2, 2]); i < want; i++) {
       const could = Object.keys(LEAVINGS).filter(id => {
         const l = LEAVINGS[id]!;
-        return !(l.grows && c.snow) && l.fits.some(f => place.traits.includes(f)) && !l.not?.some(g => c.ground.has(g)) && !l.make(pick).keywords.some(k => k.split(" ").some(w => taken.has(w)));
+        return !(l.grows && c.snow) && !(plan.luck === "forage" && i === 0 && !l.grows) && l.fits.some(f => place.traits.includes(f)) && !l.not?.some(g => c.ground.has(g)) && !l.make(pick).keywords.some(k => k.split(" ").some(w => taken.has(w)));
       });
-      if (!could.length) break;
-      const sc = LEAVINGS[pick(`left${i}`, could)]!.make(pick);
+      if (!could.length) continue;
+      const leaving = LEAVINGS[pick(`left${i}`, could)]!, sc = leaving.make(pick);
+      growing ||= !!leaving.grows;
       own.push(sc);
       for (const k of sc.keywords) for (const w of k.split(" ")) taken.add(w);
     }
   }
   const surface = place.surface ?? (baseSurface(origin) === "floor" ? "ground" : baseSurface(origin));
+  const finds: Finds = structuredClone(bare || !place.finds ? { easy: [], medium: [], hard: [], resources: {} } : { easy: [], medium: [], hard: [], resources: {}, ...place.finds });
+  // Where something edible has come up, 'forage' ought to find it.
+  if (growing) finds.resources!.plants ??= ["wild_greens"];
   return {
     name: pick("name", place.names), desc: `${open[Math.max(0, place.look.indexOf(plan.look))] ?? open[0]!} ${pick("rest", rest)}`, surface,
     ...(place.within ? { within: place.within } : {}), ...(place.flammable ? { flammable: true } : {}),
     tags: [...new Set(["road", ...(place.traits.includes("wild") || !place.traits.includes("road") && !c.ground.has("town") ? ["wild"] : []), ...(place.tags ?? [])])],
     scenery: own.map(sc => structuredClone(sc)),
-    finds: structuredClone(bare || !place.finds ? { easy: [], medium: [], hard: [], resources: {} } : { easy: [], medium: [], hard: [], resources: {}, ...place.finds }),
+    finds,
     // Between towns there are no streets to light, and nothing to fell under a roof.
     environment: { ...c.env, ...(c.ground.has("town") ? {} : { buildingDensity: Math.min(c.env.buildingDensity, 0.05) }), ...(place.within ? { treeCover: Math.min(c.env.treeCover, 0.4) } : {}) },
     ...(plan.company.kind === "people" ? { fixtures: plan.company.templates } : {}),
