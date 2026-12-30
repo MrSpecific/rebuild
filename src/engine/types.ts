@@ -981,6 +981,26 @@ export interface WeatherReport {
   windKph: number;
   /** Rain or snow falling, in millimetres of water an hour, when known. */
   mm?: number;
+  /** Optional live-model details. Older saves and procedural skies need none of these. */
+  weatherCode?: number;
+  feelsLikeC?: number;
+  gustKph?: number;
+  windDirectionDeg?: number;
+  cloudCoverPct?: number;
+  visibilityM?: number;
+  /** Model valid time and fetch time, both real-world epoch milliseconds. */
+  observedAt?: number;
+  fetchedAt?: number;
+  stale?: boolean;
+  /** Predictions only; never used as observed rain or snow on the ground. */
+  forecast?: WeatherForecastHour[];
   /** Where the data came from: "procedural" or "open-meteo". */
   source: string;
+}
+
+export interface WeatherForecastHour {
+  at: number;
+  condition: WeatherReport["condition"];
+  tempC: number;
+  precipitationChance?: number;
 }

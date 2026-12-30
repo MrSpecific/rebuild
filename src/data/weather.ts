@@ -6,8 +6,8 @@
 //   jar or donations are fine). A commercial game needs a paid plan.
 // - Free tier limits: 600 calls/min, 5,000/hour, 10,000/day, 300,000/month,
 //   per IP / application. Cloudflare Workers are limited per Cloudflare user.
-//   We cache per ~1 km cell (coords rounded to 2 decimals) for 30 minutes, so a
-//   handful of regions stays far below these limits.
+//   We cache per ~1 km cell (coords rounded to 2 decimals) for 15 minutes, with a bounded in-memory cache. Account for active
+//   cells and the provider's variable/day weighting when budgeting API use.
 // - Data is licensed CC BY 4.0: credit "Weather data by Open-Meteo.com"
 //   (https://open-meteo.com/) somewhere players can see it (e.g. a `credits` command).
 // - Endpoint: GET https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..
@@ -18,6 +18,8 @@
 
 import type { SkyHour } from "../engine/ground";
 import type { Coordinates, WeatherReport } from "../engine/types";
+
+export const WEATHER_REFRESH_MS = 15 * 60_000;
 
 export const OPEN_METEO_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)";
 
@@ -164,7 +166,7 @@ export function proceduralHistory(region: string, realMs: number, days = HISTORY
 
 /** Map an Open-Meteo WMO weather code to a game condition. */
 export function wmoToCondition(code: number, tempC: number): Condition {
-  if (tempC >= 35) return "heatwave";
+  if (tempC >= 35 && code <= 3) return "heatwave";
   if (code <= 1) return "clear";
   if (code <= 3) return "cloudy";
   if (code === 45 || code === 48) return "fog";
@@ -181,7 +183,9 @@ class MemoryCache implements WeatherCache {
     return this.map.get(key);
   }
   async put(key: string, value: string) {
+    this.map.delete(key);
     this.map.set(key, value);
+    if (this.map.size > 512) this.map.delete(this.map.keys().next().value!);
   }
 }
 
@@ -200,7 +204,7 @@ interface CacheEntry {
 
 export interface OpenMeteoOptions {
   fetch: FetchLike;
-  /** How long a fetched report is reused. Default 30 minutes. */
+  /** How long a fetched report is reused. Default 15 minutes. */
   ttlMs?: number;
   cache?: WeatherCache;
   /** After a failure, how long to serve procedural/stale weather before retrying. Default 5 minutes. */
@@ -223,7 +227,7 @@ export class OpenMeteoWeather {
 
   constructor(opts: OpenMeteoOptions) {
     this.fetch = opts.fetch;
-    this.ttlMs = opts.ttlMs ?? 30 * 60_000;
+    this.ttlMs = opts.ttlMs ?? WEATHER_REFRESH_MS;
     this.failTtlMs = opts.failTtlMs ?? 5 * 60_000;
     this.timeoutMs = opts.timeoutMs ?? 3_000;
     this.maxStaleMs = opts.maxStaleMs ?? 6 * HOUR_MS;
@@ -238,7 +242,7 @@ export class OpenMeteoWeather {
 
   /** The weather now and the hours that led up to it. Without real history, there is none to go on. */
   async sky(region: string, coords: Coordinates | undefined, realMs: number): Promise<{ report: WeatherReport; hours?: SkyHour[] }> {
-    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) {
+    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon) || Math.abs(coords.lat) > 90 || Math.abs(coords.lon) > 180) {
       return this.madeUp(region, realMs);
     }
     // Rounded to ~1 km: better cache hits, and no precise positions leave the server.
@@ -281,8 +285,8 @@ export class OpenMeteoWeather {
 
   /** Recent real data if we have it, otherwise procedural. */
   private staleOr(entry: CacheEntry, region: string, realMs: number): { report: WeatherReport; hours?: SkyHour[] } {
-    if (entry.report && entry.reportAt !== undefined && realMs - entry.reportAt < this.maxStaleMs) {
-      return { report: entry.report, hours: entry.hours };
+    if (entry.report && entry.reportAt !== undefined && realMs >= entry.reportAt && realMs - entry.reportAt < this.maxStaleMs) {
+      return { report: { ...entry.report, stale: true }, hours: entry.hours };
     }
     return this.madeUp(region, realMs);
   }
@@ -302,37 +306,85 @@ export class OpenMeteoWeather {
   private async fetchReport(lat: string, lon: string, realMs: number): Promise<{ report: WeatherReport; hours?: SkyHour[] }> {
     const url =
       `${this.endpoint}?latitude=${lat}&longitude=${lon}` +
-      `&current=temperature_2m,weather_code,wind_speed_10m` +
-      `&hourly=temperature_2m,precipitation,snowfall&past_days=${HISTORY_DAYS - 1}&forecast_days=1&timeformat=unixtime`;
+      "&current=temperature_2m,weather_code,wind_speed_10m,apparent_temperature,precipitation,wind_gusts_10m,wind_direction_10m,cloud_cover,visibility" +
+      `&hourly=temperature_2m,precipitation,snowfall,weather_code,precipitation_probability&past_days=${HISTORY_DAYS - 1}&forecast_days=2` +
+      "&timeformat=unixtime&timezone=GMT&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const res = await this.fetch(url, { signal: controller.signal });
       if (!res.ok) throw new Error(`open-meteo HTTP ${res.status}`);
       const body = (await res.json()) as {
-        current?: { temperature_2m?: unknown; weather_code?: unknown; wind_speed_10m?: unknown };
-        hourly?: { time?: unknown[]; temperature_2m?: unknown[]; precipitation?: unknown[]; snowfall?: unknown[] };
+        current?: Record<string, unknown>;
+        hourly?: Record<string, unknown[]>;
       };
       const cur = body?.current;
-      const tempC = Number(cur?.temperature_2m);
-      const code = Number(cur?.weather_code);
-      const wind = Number(cur?.wind_speed_10m);
-      if (!Number.isFinite(tempC) || !Number.isFinite(code)) throw new Error("open-meteo: bad response");
+      const tempC = numeric(cur?.temperature_2m, -100, 70);
+      const code = numeric(cur?.weather_code, 0, 99);
+      if (tempC === undefined || code === undefined || !Number.isInteger(code)) throw new Error("open-meteo: bad response");
+      const at = numeric(cur?.time, 0);
+      const observedAt = at === undefined ? undefined : at * 1000;
+      // An upstream stale/future payload isn't a successful refresh of the current sky.
+      if (observedAt !== undefined && (realMs - observedAt > 2 * HOUR_MS || observedAt - realMs > WEATHER_REFRESH_MS)) {
+        throw new Error("open-meteo: outdated current weather");
+      }
+      const precipitation = numeric(cur?.precipitation, 0);
+      const interval = numeric(cur?.interval, 1, 3600);
       const report: WeatherReport = {
         condition: wmoToCondition(code, tempC),
         tempC: Math.round(tempC * 10) / 10,
-        windKph: Number.isFinite(wind) ? Math.round(wind) : 0,
+        windKph: Math.round(numeric(cur?.wind_speed_10m, 0) ?? 0),
         source: "open-meteo",
+        weatherCode: code,
+        fetchedAt: realMs,
+        ...(observedAt !== undefined ? { observedAt } : {}),
+        // Current precipitation is accumulated over the current interval (normally 900s).
+        // The engine's mm field is a water-equivalent hourly rate, including snowfall.
+        ...(precipitation !== undefined && interval !== undefined ? { mm: precipitation * 3600 / interval } : {}),
       };
-      const past = body.hourly;
-      const hours = past?.time?.flatMap((at, i): SkyHour[] => {
-        const temp = past.temperature_2m?.[i];
-        if (Number(at) * 1000 > realMs || typeof temp !== "number") return [];
-        return [{ tempC: temp, mm: Number(past.precipitation?.[i] ?? 0) || 0, snow: Number(past.snowfall?.[i] ?? 0) > 0 }];
-      });
-      return { report, hours: hours?.length ? hours : undefined };
+      const details = {
+        feelsLikeC: numeric(cur?.apparent_temperature, -120, 90),
+        gustKph: numeric(cur?.wind_gusts_10m, 0),
+        windDirectionDeg: numeric(cur?.wind_direction_10m, 0, 360),
+        cloudCoverPct: numeric(cur?.cloud_cover, 0, 100),
+        visibilityM: numeric(cur?.visibility, 0),
+      };
+      Object.assign(report, Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)));
+      const hourly = body.hourly;
+      const history = new Map<number, SkyHour>();
+      const forecast: NonNullable<WeatherReport["forecast"]> = [];
+      if (Array.isArray(hourly?.time)) for (let i = 0; i < hourly.time.length; i++) {
+        const seconds = numeric(hourly.time[i], 0), temp = numeric(hourly.temperature_2m?.[i], -100, 70);
+        if (seconds === undefined || temp === undefined) continue;
+        const time = seconds * 1000;
+        if (time <= realMs) {
+          const mm = numeric(hourly.precipitation?.[i], 0), snow = numeric(hourly.snowfall?.[i], 0);
+          // Unknown is not dry: don't compress holes into a fictional continuous history.
+          if (mm !== undefined && snow !== undefined) history.set(time, { tempC: temp, mm, snow: snow > 0 });
+        } else if (time <= realMs + 6 * HOUR_MS) {
+          const weatherCode = numeric(hourly.weather_code?.[i], 0, 99);
+          if (weatherCode === undefined || !Number.isInteger(weatherCode)) continue;
+          const precipitationChance = numeric(hourly.precipitation_probability?.[i], 0, 100);
+          forecast.push({ at: time, tempC: temp, condition: wmoToCondition(weatherCode, temp),
+            ...(precipitationChance !== undefined ? { precipitationChance } : {}) });
+        }
+      }
+      if (forecast.length) report.forecast = forecast.sort((a, b) => a.at - b.at).slice(0, 6);
+      // Only use the contiguous run ending this hour. Never apply predictions to ground state.
+      const hours: SkyHour[] = [];
+      for (let time = Math.floor(realMs / HOUR_MS) * HOUR_MS; hours.length < HISTORY_DAYS * 24; time -= HOUR_MS) {
+        const hour = history.get(time);
+        if (!hour) break;
+        hours.unshift(hour);
+      }
+      return { report, hours: hours.length ? hours : undefined };
     } finally {
       clearTimeout(timer);
     }
   }
+}
+
+/** Nulls, numeric strings, infinities and out-of-range values are missing data, never zero. */
+function numeric(value: unknown, min = -Infinity, max = Infinity): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
 }
