@@ -281,6 +281,7 @@ export function lookScenery(s: AreaState, me: Entity, sc: Scenery): Out {
 /** Read a piece of scenery (logbooks, a sign, a list). */
 export function readScenery(s: AreaState, me: Entity, sc: Scenery, now: number): Out {
   const out = new Out();
+  if (sc.tideBoard && s.area.tide) return out.to(me.id, tideReport(s));
   if (!sc.read) return out.to(me.id, `There's nothing to read on ${sc.name.replace(/^(a|an) /, "the ")}.`);
   if (!lightHere(s)) return out.to(me.id, "It's too dark to read. You need a light: a torch, a fire, a flashlight.");
   out.to(me.id, `${mk("item", capitalize(sc.name))}\n${sc.read}`);

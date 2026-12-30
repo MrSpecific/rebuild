@@ -75,6 +75,7 @@ export const ROCK_AREAS: AreaDef[] = ROCK_SETTLEMENTS.flatMap(r => {
   const base = { outdoor: true, region: "coast", zone: mainland.zone, source: "hand:coast", exits: [], tide: { station: r.station } };
   return [{ ...base, id: r.id, name: r.name, desc: r.desc, coords: { lat: mainland.coords!.lat, lon: mainland.coords!.lon - 0.003 },
     tide: { station: r.station, isolated: true }, environment: { terrain: "coast", elevationM: 12, treeCover: 0.02, buildingDensity: 0.2 },
+    fixtures: ["or_salvage_trunk"],
     spawns: [{ template: r.npc, max: 1, respawnMinutes: 90 }],
     scenery: [
       { name: "the shared kitchen", keywords: ["kitchen", "stove", "cookhouse"], desc: "A maintained stove stands inside a windproof cookhouse. Residents and visitors share it, taking their own ingredients.", cooking: true },
@@ -94,12 +95,15 @@ export const ROCK_WAYS: NorthWay[] = ROCK_SETTLEMENTS.flatMap(r => [
   { a: `${r.id}_landing`, b: r.id, there: `the communal boat to ${r.name}`, back: "the communal boat to the mainland landing", kind: "boat" },
 ]);
 
-export const ROCK_TEMPLATES: Record<string, Template> = Object.fromEntries(ROCK_SETTLEMENTS.map(r => [r.npc, {
+export const ROCK_TEMPLATES: Record<string, Template> = {
+  or_salvage_trunk: { kind: "item", name: "a battered salvage trunk", keywords: ["trunk", "salvage trunk"], desc: "A sea-battered trunk hauled above the spray. The residents leave unclaimed salvage here for travellers. What is taken stays taken.", fixed: true, item: { weight: 12, value: 0 }, container: { capacity: 20 }, inventory: ["rope", "rag", "fish_hook"] },
+  ...Object.fromEntries(ROCK_SETTLEMENTS.map(r => [r.npc, {
   kind: "npc", name: r.person, keywords: [r.person.split(" ")[0]!.toLowerCase(), r.person.toLowerCase()], desc: r.look,
   pronouns: PRONOUNS[r.pronouns], stats: { hp: 18, maxHp: 18, str: 11, agi: 11, end: 12, wits: 14 },
   npc: { temper: "defensive", role: "survivor", moralCode: "honorable", roams: false, talk: [`"${r.hello}"`] },
   inventory: [...r.goods], attrs: { weight: 70 },
-} satisfies Template]));
+} satisfies Template])),
+};
 
 export const ROCK_CHARACTERS = Object.fromEntries(ROCK_SETTLEMENTS.map(r => [r.npc, person({
   id: r.npc, name: r.person, templates: [r.npc], voice: r.voice,

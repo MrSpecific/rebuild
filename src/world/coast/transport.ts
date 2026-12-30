@@ -1,3 +1,4 @@
+import { ROCK_SETTLEMENTS } from "./settlements";
 // Where boats can go and where rides turn up, on the coast and Sauvie Island. Plain data: the
 // transport rules (src/world/transport.ts and the engine) join it up. Each water's stops are rooms in
 // order along it; neighbours in the list are joined, and the distance comes from their coordinates.
@@ -5,6 +6,7 @@
 export type RideKind = "canoe" | "rowboat" | "skiff" | "horse" | "motorbike" | "car" | "pickup" | "van";
 
 export const COAST_WATERS: { water: string; stops: string[] }[] = [
+  ...ROCK_SETTLEMENTS.map(r => ({ water: `${r.name} landing channel`, stops: [r.shore, `${r.id}_landing`, r.id] })),
   { water: "the lower Columbia", stops: [
     "pdx_sauvie_reeder", "pdx_sauvie_collins", "pdx_sauvie_walton", "pdx_sauvie_warrior_rock", "or_st_helens", "or_rainier", "wa_longview_port",
     "or_westport", "wa_puget_island", "wa_cathlamet", "or_knappa", "or_tongue_point", "or_lightship", "or_astoria_waterfront",
