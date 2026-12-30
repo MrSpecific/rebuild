@@ -19,7 +19,7 @@
 import { witnessesOf } from "./witnesses";
 import { breakInProblem } from "./bases";
 import { HOUR, MINUTE } from "./config";
-import { fireHere, needText, shortName, toolsFor, wear } from "./interact";
+import { fireHere, sceneryCookingHere, needText, shortName, toolsFor, wear } from "./interact";
 import { t } from "./markup";
 import { destroyBarricade, isStructure, shelterHere } from "./building";
 import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
@@ -51,9 +51,31 @@ export function campfireHere(s: AreaState): Entity | undefined {
   return s.here().find((e) => e.template === "campfire" && e.attrs?.fire);
 }
 
+/** Capture controlled heat before lazy decay removes a fire. Overlapping fires never stack. */
+export function restingFireIntervals(s: AreaState): [number, number][] {
+  if (areaBurning(s, s.now)) return [];
+  if (s.area.tags?.includes("fire") || sceneryCookingHere(s)) return [[-Infinity, Infinity]];
+  const spans: [number, number][] = s.here().filter(e => e.attrs?.fire).map(e => [
+    typeof e.attrs?.litAt === "number" ? e.attrs.litAt : -Infinity,
+    e.decay ? e.decay.startedAt + (e.decay.stages[0]?.hours ?? 0) * HOUR : Infinity,
+  ]);
+  const merged: [number, number][] = [];
+  for (const span of spans.sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1);
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push(span);
+  }
+  return merged;
+}
+
+export const restingFireHours = (spans: [number, number][], from: number, to: number): number =>
+  spans.reduce((hours, [start, end]) => hours + Math.max(0, Math.min(to, end) - Math.max(from, start)) / HOUR, 0);
+
 /** The same finite-lived cooking fire, whether assembled by a player or an NPC. */
 export function createCampfire(s: AreaState, now: number): Entity {
   const fire = s.spawn("campfire", { area: s.area.id }, now);
+  // Fuel shifts decay.startedAt forward; the time it was actually lit must stay put.
+  fire.attrs!.litAt = now;
   fire.decay = { startedAt: now, stages: [
     { name: fire.name, desc: fire.desc, hours: s.config.cooking.campfireHours },
     { name: "a heap of smouldering ashes", desc: "The fire has burned down to ashes.", hours: 2 },

@@ -41,6 +41,29 @@ function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[num
 }
 
 describe("journey scenes", () => {
+  it.each(["build fire", "build a campfire", "build bonfire"])("allows %s at a temporary stop, with real fuel and a shared cooking fire", command => {
+    const h = setup(), stop = h.run("journey stop", 30_000);
+    const { target, p } = enter(h.s, stop.transfers[0]!);
+    for (const npc of target.here()) if (npc.npc) target.remove(npc.id);
+    const run = (line: string) => handle(target, p.id, line, { now: NOW, realNow: NOW + 30_000 });
+    const rest = structuredClone(restOf(p));
+    expect(words(run(command))).toContain("you need");
+    expect(target.here().some(e => e.template === "campfire")).toBe(false);
+    target.give(p, "firewood", NOW, 2); target.give(p, "raw_meat", NOW);
+    expect(words(run(command))).toContain("You make");
+    expect(target.countOf(p.id, "firewood")).toBe(0);
+    const fire = target.here().find(e => e.template === "campfire")!;
+    expect(fire.attrs!.fire).toBe(true); expect(fire.decay).toBeDefined();
+    expect(words(run("sit by the fire"))).toContain("recover energy faster");
+    expect(p.conditions!.resting).toBe("rest");
+    expect(words(run("cook meat"))).toContain("cook");
+    expect(target.countOf(p.id, "cooked_meat")).toBeGreaterThan(0);
+    expect(words(run("build barricade"))).toContain("temporary stop");
+    expect(restOf(p)).toEqual(rest);
+    expect(run("journey resume").transfers.some(t => t.entity === p.id)).toBe(true);
+    expect(target.get(fire.id)).toBeDefined(); // A shared world object, left for later visitors.
+  });
+
   it("does not narrate or force an ambush when its enemy spawns are disabled", () => {
     const h = setup();
     for (const id of Object.keys(TEMPLATES)) h.s.worldFlags[`spawn:${id}`] = 0;

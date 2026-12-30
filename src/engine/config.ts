@@ -101,6 +101,8 @@ export interface GameConfig {
     /** Recovery per game hour while resting / sleeping. Sleeping indoors or in a safe place gets a bonus. */
     restPerHour: number;
     sleepPerHour: number;
+    /** Extra energy per game hour spent resting or sleeping beside a controlled fire. */
+    fireRestPerHour: number;
     shelterMult: number;
     /** Below this energy you can't keep walking: rest or sleep first. */
     minToMove: number;
@@ -797,6 +799,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     drainPerHour: 2,
     restPerHour: 40,
     sleepPerHour: 60,
+    fireRestPerHour: 10,
     shelterMult: 1.5,
     minToMove: 5,
     tooHungryToMove: 95,

@@ -139,7 +139,7 @@ import { mod, roll } from "./rng";
 import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structuresHere, structureProblem } from "./building";
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, floodLine, footing, groundLine } from "./ground";
-import { burnArea, burnItem, campfireHere, createCampfire, douse, fireNote, lightTorch, warmUp } from "./fire";
+import { burnArea, burnItem, campfireHere, createCampfire, douse, fireNote, lightTorch, warmUp, restingFireHours, restingFireIntervals } from "./fire";
 import { bundleWood, stokeFire, usableWood } from "./woodcraft";
 import { answerGift, giftFor, offerGift, playerTrade, playerTradeView, tradeOf, type TradeView } from "./trade";
 import { carveText, fadeWritings, readWritings, scrubCmd, signCmd, takeDownSign, writeCmd, writingNote } from "./writing";
@@ -1615,13 +1615,14 @@ const rest: Handler = (s, me, _a, { now }, verb) => {
   if (mode === "sleep") cancelCompression(s, me, undefined, now);
   me.conditions = { ...me.conditions, resting: mode };
   s.touch(me);
+  const fireside = restingFireHours(restingFireIntervals(s), now, now + 1) > 0 ? " The fire's warmth helps you recover energy faster." : "";
   const spot = moved ? placeOf(s, me) : undefined;
   if (spot?.spot && (attrs.nook || spot.cover === "inside")) {
     const where = spot.where.replace(/^inside /, "into "), get = spot.cover === "inside" ? "climb" : "get";
     const line = mode === "sleep" ? `You ${get} ${where}${spot.cover === "inside" ? ", find somewhere to stretch out," : ", out of the weather,"} and go to sleep.` : `You ${get} ${where} and sit down.`;
-    return new Out().to(me.id, line).room(`${me.name} ${get}s ${where} and ${mode === "sleep" ? "goes to sleep" : "sits down"}.`, me.id);
+    return new Out().to(me.id, line + fireside).room(`${me.name} ${get}s ${where} and ${mode === "sleep" ? "goes to sleep" : "sits down"}.`, me.id);
   }
-  const note = sheltered(s, me) ? "" : " (Out here in the open, you won't rest as well as under a roof.)";
+  const note = fireside || (sheltered(s, me) ? "" : " (Out here in the open, you won't rest as well as under a roof.)");
   return new Out()
     .to(me.id, mode === "sleep" ? `${varyLine(s, me, "sleep", ["You curl up and drift off to sleep.", "You settle in and let sleep take you.", "You lie down and close your eyes."])}${note}` : `${varyLine(s, me, "rest", ["You sit down to rest.", "You settle down and give your legs a break.", "You sit and ease the weight off your feet."])}${note}`)
     .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
@@ -5363,7 +5364,8 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     }
     return say(journeyLook(s, me) ?? (restOf(me) ? "Your journey is paused. Explore, rest, or use 'journey resume' to continue." : "You are not on a journey."), me);
   }
-  if (s.area.journeyStop && /^(?:travel|visit|go|walk|rush|sneak|navigate|goto|bookmark|base|build)\b/i.test(input)) return say("This is a temporary stop. Use 'journey resume' to rejoin your saved route, or 'flee' to escape danger.", me);
+  const buildingFire = /^build\s+(?:(?:a|the)\s+)?(?:fire|campfire|bonfire)\s*[.!?]?$/i.test(input);
+  if (s.area.journeyStop && !buildingFire && /^(?:travel|visit|go|walk|rush|sneak|navigate|goto|bookmark|base|build)\b/i.test(input)) return say("This is a temporary stop. You can 'build fire' and rest here. Use 'journey resume' to rejoin your saved route, or 'flee' to escape danger.", me);
   recordAmbientActivity(s, me, ctx.realNow);
   recordActivity(s, me, ctx.now);
   if ((me.attrs?.menu || me.attrs?.serviceQuote) && /^(cancel|nevermind|never mind|nvm)$/i.test(input)) {

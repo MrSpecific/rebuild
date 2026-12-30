@@ -25,8 +25,8 @@ import { kill, makeCorpse } from "./combat";
 import { isBody, isAwake, AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity, Spawner } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
-import { advanceFire } from "./fire";
-import { placeOf, sheltered } from "./shelter";
+import { advanceFire, restingFireHours, restingFireIntervals } from "./fire";
+import { placeOf } from "./shelter";
 import { lightHere } from "./interact";
 import { advanceStructures } from "./building";
 import { advanceGear } from "./gear-uses";
@@ -37,7 +37,7 @@ import { tripOf } from "./trips";
 import { carryOff } from "./rescue";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
-export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
+export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out, fires = restingFireIntervals(state)): void {
   const cfg = state.config;
   const hours = (now - e.updatedAt) / HOUR;
   if (hours <= 0) return;
@@ -124,19 +124,24 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     if (e.kind === "player") {
       const ec = cfg.energy;
       const mode = e.conditions?.resting;
-      // A roof, a safe camp, or a campfire to sleep by.
-      const dry = sheltered(state, e);
+      // Shelter is continuous; a fire only helps for the part of this interval it burned.
+      const dry = placeOf(state, e).cover !== "open" || !!state.area.safe;
       // Bedding or a warm cloak helps a little, most of all sleeping rough.
       const warmth = mode ? Math.min(3, Math.max(0, ...state.held(e.id).map((i) => typeof i.attrs?.warmth === "number" ? i.attrs.warmth : 0))) : 0;
-      const bedding = 1 + warmth * (dry ? 0.05 : 0.1);
-      const rate = mode === "sleep" ? ec.sleepPerHour * (dry ? ec.shelterMult : 1) * bedding
-        : mode === "rest" ? ec.restPerHour * (dry ? ec.shelterMult : 1) * bedding
-        : -ec.drainPerHour;
+      const restRate = (byFire: boolean) => {
+        const sheltered = dry || byFire, bedding = 1 + warmth * (sheltered ? 0.05 : 0.1);
+        return !mode ? -ec.drainPerHour : (mode === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) * bedding
+          + (byFire ? ec.fireRestPerHour : 0);
+      };
+      const rate = restRate(false), fireRate = restRate(true);
       const enBefore = e.needs.energy ?? 100;
       const recoveryFrom = passiveEnergySince(state, e, now);
       const recoveryHours = recoveryFrom === undefined ? 0 : Math.max(0, (now - Math.max(start, recoveryFrom)) / HOUR);
-      const active = Math.max(0, Math.min(100, enBefore + (rate - climate.energyDrain) * (hours - recoveryHours)));
-      e.needs.energy = Math.max(0, Math.min(100, active + (Math.max(rate, cfg.idle.energyPerHour) - climate.energyDrain) * recoveryHours));
+      const passiveFrom = now - recoveryHours * HOUR;
+      const active = Math.max(0, Math.min(100, enBefore + (rate - climate.energyDrain) * (hours - recoveryHours)
+        + (fireRate - rate) * restingFireHours(fires, start, passiveFrom)));
+      e.needs.energy = Math.max(0, Math.min(100, active + (Math.max(rate, cfg.idle.energyPerHour) - climate.energyDrain) * recoveryHours
+        + (Math.max(fireRate, cfg.idle.energyPerHour) - Math.max(rate, cfg.idle.energyPerHour)) * restingFireHours(fires, passiveFrom, now)));
       if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start) && !coldHurt) {
         addHp(e, ec.sleepHealPerHour * (hours - starvingHours) * hygieneHealing(e));
       }
@@ -340,6 +345,7 @@ export function advance(state: AreaState, now: number): Out {
   state.dayPhase = cycle.phase;
   weatherMarks(state, now);
   advanceWildlife(state, now);
+  const fires = restingFireIntervals(state);
   // Top-level and nested entities alike (corpses inside nothing, items in corpses).
   for (const e of [...state.entities.values()]) {
     if (!state.entities.has(e.id)) continue; // removed by an earlier step (decayed away)
@@ -347,7 +353,7 @@ export function advance(state: AreaState, now: number): Out {
     // Reminders should not wait for the coarser needs-simulation interval.
     noticeUrination(state, e, now, out);
     if (now - e.updatedAt < MINUTE && !e.decay) continue;
-    advanceEntity(state, e, now, out);
+    advanceEntity(state, e, now, out, fires);
   }
   advanceFire(state, now, out);
   settleRuin(state, now, out);
