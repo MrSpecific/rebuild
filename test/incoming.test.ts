@@ -56,6 +56,7 @@ describe("a shot from hiding", () => {
 
   it("says what a bullet hits, never that it's a bullet, and hurts without a name", () => {
     const { s, ash, foe, heard, roll } = setup();
+    roll(1);
     const miss = heard(attack(s, foe("winchester_94"), ash, NOW, { style: "shoot" }), ash);
     expect(miss).toMatch(/window|[Gg]lass|wall|Dirt|ear/);
     expect(miss.split("That's when")[0]).not.toMatch(/raider|bullet/);
@@ -64,7 +65,6 @@ describe("a shot from hiding", () => {
     const hit = other.heard(attack(other.s, other.foe("winchester_94"), other.ash, NOW, { style: "shoot" }), other.ash);
     expect(hit).toMatch(/: \d+ damage! .*\(\d+\/500 hp\)/);
     expect(hit.split("That's when")[0]).not.toMatch(/raider/);
-    void roll;
   });
 
   it("is named when they can see who it is", () => {

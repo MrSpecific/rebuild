@@ -7,6 +7,7 @@ import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { pronounsOf } from "../src/engine/pronouns";
 import { describeMind, setGoal, think } from "../src/engine/minds";
+import { RANKED_HABITATS } from "../src/engine/enemy-ranks";
 import { NPC_CATALOG } from "../src/engine/npc-catalog";
 import { SOCIAL_RULES, attitudeOf, moralsOf, opinionOf, relationship, responseOf } from "../src/engine/relationships";
 import { scripted } from "../src/engine/rng";
@@ -114,14 +115,16 @@ describe("NPC codes and personal responses", () => {
     }
   });
 
-  it("a cowardly bandit can threaten strangers but flees after they fight back", () => {
+  it("a cowardly bandit can threaten strangers but flees once they get hurt", () => {
     const { s, a, spawn, run } = setup(); const bandit = spawn("highway_bandit");
     expect(npcTurn(s, bandit, NOW, NOW).messages.some((m) => m.text.includes("⟦beat#warn|"))).toBe(true);
     expect(blows(npcTurn(s, bandit, NOW + 6000, NOW + 6000), bandit.id)).toHaveLength(1);
     s.rng = scripted([1]);
-    const counter = run(`attack #${bandit.id}`, NOW + 12000);
+    expect(run(`attack #${bandit.id}`, NOW + 12000).transfers).toEqual([]); // Not at the first swing.
+    bandit.stats!.hp = Math.floor(bandit.stats!.maxHp / 2);
+    const counter = run(`attack #${bandit.id}`, NOW + 24000);
     expect(counter.transfers.some((t) => t.entity === bandit.id)).toBe(true);
-    expect(relationship(bandit, a)?.lastAttackedAt).toBe(NOW + 12000);
+    expect(relationship(bandit, a)?.lastAttackedAt).toBe(NOW + 24000);
   });
 });
 
@@ -217,7 +220,7 @@ describe("expanded NPC catalog", () => {
     const spawns = new Set(allAreas().flatMap((a) => a.spawns?.map((x) => x.template) ?? []));
     const codes = new Set(), responses = new Set();
     for (const id of Object.keys(NPC_CATALOG)) {
-      expect(spawns.has(id), id).toBe(true);
+      expect(spawns.has(id) || !!RANKED_HABITATS[id]?.length, id).toBe(true);
       const npc = s.spawn(id, { area: s.area.id }, NOW);
       codes.add(moralsOf(npc)); responses.add(responseOf(npc));
       for (const loot of npc.npc!.loot ?? []) expect(TEMPLATES[loot], loot).toBeDefined();

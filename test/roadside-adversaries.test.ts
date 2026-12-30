@@ -2,15 +2,16 @@ import { describe, expect, it } from "vitest";
 import { HOUR, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import type { Backstory } from "../src/engine/dialog";
-import { enemyTier, encounterCount, encounterWeight, roadsideEnemies } from "../src/engine/encounter-scaling";
+import { enemyTier, encounterParty, encounterWeight, roadsideEnemies } from "../src/engine/encounter-scaling";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { encounterPool } from "../src/engine/npc-encounters";
 import { ROADSIDE_ADVERSARIES, ROADSIDE_ADVERSARY_HOMES } from "../src/engine/roadside-adversaries";
 import { relationship } from "../src/engine/relationships";
-import { scripted } from "../src/engine/rng";
+import { mulberry32, scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { getArea, ZONES } from "../src/world/world";
+import { xpForLevel } from "../src/engine/progression";
 
 const NOW = 1012 * HOUR;
 const ids = Object.keys(ROADSIDE_ADVERSARIES);
@@ -70,14 +71,14 @@ describe("new hostile corridor inhabitants", () => {
     expect(gun.weapon!.ammo).toBe("ammo_12g");
     expect(s.countOf(n.id, gun.weapon!.ammo!)).toBe(3);
     expect(enemyTier("pass_ambusher")).toBeGreaterThan(enemyTier("verge_cutpurse"));
-    expect(encounterCount("pass_ambusher", 20, scripted([1]))).toBe(1);
-    expect(encounterCount("verge_cutpurse", 20, scripted([1]))).toBe(4);
+    expect(encounterParty("pass_ambusher", 9, mulberry32(1))).toHaveLength(1);
+    expect(encounterParty("verge_cutpurse", 20, mulberry32(1))).toHaveLength(4);
     expect(encounterWeight("pass_ambusher", 20)).toBeGreaterThan(encounterWeight("pass_ambusher", 1));
   });
 
   it("includes road-appropriate newcomers in shared higher-level travel encounters", () => {
     const { s, p } = setup("verge_cutpurse");
-    p.player!.xp = 19 * s.config.xp.perLevel;
+    p.player!.xp = xpForLevel(s.config, 20);
     const found = new Set<string>();
     for (let i = 0; i < 200; i++) for (const id of roadsideEnemies(s, [p], `new-roster:${i}`)) found.add(id);
     expect(found.has("verge_cutpurse")).toBe(true);

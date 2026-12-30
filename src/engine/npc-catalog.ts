@@ -1,5 +1,6 @@
 import { ENEMY_PACKS } from "./npc-inventory";
 /** Distinct encounters, with equipment, principles and personal responses to danger. */
+import { RANKED_ENEMIES } from "./enemy-ranks";
 import { NEW_NPCS } from "./npc-expansion";
 import type { Template } from "./content";
 const stats = (hp: number, str: number, agi: number, end: number, wits: number) => ({ hp, maxHp: hp, str, agi, end, wits });
@@ -28,6 +29,7 @@ export const NPC_CALLERS: Record<string, Template> = {
 
 export const NPC_CATALOG: Record<string, Template> = {
   ...NEW_NPCS,
+  ...RANKED_ENEMIES,
   highway_bandit: {
     randomInventory: ENEMY_PACKS.traveler,
     kind: "npc", name: "a highway bandit", keywords: ["bandit", "highway bandit", "robber", "highwayman"],

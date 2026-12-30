@@ -96,7 +96,35 @@ export function skillEdge(s: AreaState, e: Entity, skill: Skill): number {
 export function skillPower(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillEdge(s, e, skill) + 1e-9); }
 export function skillBonus(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillPower(s, e, skill) / 2); }
 
-export function levelFor(s: AreaState, xp: number): number { return 1 + Math.floor(xp / s.config.xp.perLevel); }
+/**
+ * Character levels: 100 XP to level 2, then every level is 50 XP further than the last (150, 200, 250...), with no cap.
+ * Early levels come quickly, and later ones are something you've worked for.
+ */
+export function xpForLevel(cfg: AreaState["config"], level: number): number {
+  const n = Math.max(0, level - 1);
+  return n * cfg.xp.perLevel + n * (n - 1) / 2 * cfg.xp.stepGrowth;
+}
+export function levelFor(s: AreaState, xp: number): number {
+  const { perLevel: a, stepGrowth: g } = s.config.xp;
+  if (!(xp > 0)) return 1;
+  if (!g) return 1 + Math.floor(xp / a);
+  // Solve n*a + n(n-1)/2*g = xp for whole steps taken.
+  let level = 1 + Math.floor((g / 2 - a + Math.sqrt((a - g / 2) ** 2 + 2 * g * xp)) / g);
+  while (xpForLevel(s.config, level + 1) <= xp) level++;
+  while (level > 1 && xpForLevel(s.config, level) > xp) level--;
+  return level;
+}
+
+/** Which curve a player's XP is counted on. Saves from before every step was longer keep their level, and how far through it they were. */
+export const XP_CURVE = 2;
+export function keepLevel(cfg: AreaState["config"], p: Entity): boolean {
+  if (!p.player || p.player.xpCurve === XP_CURVE) return false;
+  const old = Number.isFinite(p.player.xp) ? Math.max(0, p.player.xp) / 100 : 0, level = 1 + Math.floor(old);
+  const from = xpForLevel(cfg, level);
+  p.player.xp = Math.floor(from + (old % 1) * (xpForLevel(cfg, level + 1) - from));
+  p.player.xpCurve = XP_CURVE;
+  return true;
+}
 
 /** Each new character level grows the most-practiced eligible stat; no-history saves grow endurance. */
 export function grantXp(s: AreaState, p: Entity, gain: number, note: string | undefined = ""): Out {
@@ -121,8 +149,8 @@ export function grantXp(s: AreaState, p: Entity, gain: number, note: string | un
     }
     p.statPractice = {};
     p.stats.maxHp += 4 * (after - before) + (gains.end ?? 0) * s.config.health.hpPerEnd;
-    p.stats.hp = p.stats.maxHp;
-    p.stats.hpCarry = 0;
+    // A second wind, not a cure.
+    if (p.stats.hp > 0) p.stats.hp = Math.min(p.stats.maxHp, p.stats.hp + Math.round(p.stats.maxHp * s.config.health.levelUpHeal));
     const growth = Object.entries(gains).map(([stat, n]) => `${stat.toUpperCase()} +${n}`).join(", ");
     out.to(p.id, t("xp", `*** You reach level ${after}! ${growth ? `Your practice pays off: ${growth}. ` : ""}Max HP ${p.stats.maxHp}. ***`));
     jot(p, { at: s.now, kind: "self", text: `Reached level ${after}`, area: s.area.id });
@@ -141,9 +169,10 @@ export function practice(s: AreaState, e: Entity, skill: Skill, now: number, out
   const before = skillLevel(s, e, skill);
   // The people of the world get better at things too, but only so far.
   const most = Math.max(skillXp(s, e, skill), skillThreshold(s, e.player ? cfg.skillCap : cfg.earlyLevels));
-  const gain = success ? cfg.successXp : cfg.failureXp;
+  // The better a player is, the less one more go teaches them.
+  const gain = Math.round((success ? cfg.successXp : cfg.failureXp) / (e.player ? 1 + before / cfg.practiceHalvesAt : 1) * 100) / 100;
   (e.skills ??= {})[skill] = { xp: Math.min(most, skillXp(s, e, skill) + gain), practicedAt: now };
-  if (e.player) (e.statPractice ??= {})[SKILLS[skill].stat] = Math.min(10_000, (e.statPractice?.[SKILLS[skill].stat] ?? 0) + gain);
+  if (e.player) (e.statPractice ??= {})[SKILLS[skill].stat] = Math.min(10_000, (e.statPractice?.[SKILLS[skill].stat] ?? 0) + (success ? cfg.successXp : cfg.failureXp));
   const after = skillLevel(s, e, skill);
   if (after > before && e.player) {
     out.to(e.id, `Your ${SKILLS[skill].name} improves to ${after}.`);
@@ -160,7 +189,7 @@ export function skillsText(s: AreaState, e: Entity): string {
   const fresh = all.filter((x) => x.xp <= 0).map((x) => SKILLS[x.skill].name);
   const st = e.stats;
   return [
-    ...worked.map(({ skill, xp, level }) => `${SKILLS[skill].name}: ${level}/${cap}${level >= cap ? " (mastered)" : ` (${xp - skillThreshold(s, level)}/${skillThreshold(s, level + 1) - skillThreshold(s, level)} to next)`}`),
+    ...worked.map(({ skill, xp, level }) => `${SKILLS[skill].name}: ${level}/${cap}${level >= cap ? " (mastered)" : ` (${Math.floor(xp - skillThreshold(s, level))}/${skillThreshold(s, level + 1) - skillThreshold(s, level)} to next)`}`),
     ...(fresh.length ? [`${worked.length ? "Not yet tried" : "Nothing practised yet"}: ${fresh.join(", ")}.`] : []),
     ...(st ? [`STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`] : []),
   ].join("\n");

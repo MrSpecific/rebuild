@@ -40,6 +40,7 @@ import { recordMarks } from "./scenes";
 import { advanceFishing } from "./fishing";
 import { recordEncounters, reactToEncounters } from "./encounters";
 import { bystanders, settleDown } from "./bystanders";
+import { battleSwings } from "./squads";
 import { battleNews, runBattle, stumble } from "./battles";
 import { observeTerritory } from "./territory";
 import { establishPost, presenceTurns } from "./territory-groups";
@@ -58,6 +59,7 @@ import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { chaseArrives, chasing, noneThere, onTheWay, shotLanded, takeShot, type Landed, type LongshotRequest, type Shot } from "./longshot";
 import { plainName } from "./character-names";
+import { XP_CURVE } from "./progression";
 import type { Direction, Entity, Outcome } from "./types";
 
 export { AreaState } from "./state";
@@ -98,6 +100,8 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
   recordEncounters(state, out.events, state.now);
   // Whoever saw a fight decides what to do about it.
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
+  // And whoever's losing it.
+  if (realNow !== undefined) out.merge(battleSwings(state, out.events, state.now, realNow, out));
   out.merge(kinEvents(state, out.events, state.now));
   out.merge(battleNews(state, out.events, state.now));
   observeTerritory(state, state.now, out);
@@ -173,7 +177,7 @@ export function newPlayer(state: AreaState, name: string, now: number, account =
     needs: { hunger: 10, thirst: 10, energy: 100 },
     conditions: {},
     equipment: {},
-    player: { online: false, pvp: false, xp: 0, home: state.area.id },
+    player: { online: false, pvp: false, xp: 0, xpCurve: XP_CURVE, home: state.area.id },
     attrs: {},
   });
   // A generous starting kit.

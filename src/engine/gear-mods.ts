@@ -20,7 +20,7 @@ import { wareKind } from "./listing";
 import { commandLink, t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
 import { practice, skillBonus, skillPower } from "./progression";
-import { QUALITY, addToDice, averageRoll, canGrade, qualityRank, raiseQuality } from "./quality";
+import { QUALITY, addToDice, averageRoll, canGrade, playerLevel, qualityRank, raiseQuality } from "./quality";
 import { mod as statBonus } from "./rng";
 import type { Sight } from "./optics";
 import { batchOf, offcuts, takeBit } from "./materials";
@@ -772,7 +772,7 @@ function improve(s: AreaState, me: Entity, item: Entity, wanted: Entity | undefi
   if (!ok) return out.to(me.id, `You go over ${the(item)} for a long while, and end up about where you started. Some of the ${bare(part!)} is gone.`);
   const was = item.name;
   const value = part!.item?.value ?? 0;
-  underMods(item, () => raiseQuality(item, 1 + Math.floor((me.player?.xp ?? 0) / s.config.xp.perLevel), value * f.need.n!));
+  underMods(item, () => raiseQuality(item, playerLevel(s, me), value * f.need.n!));
   s.touch(item);
   return out.to(me.id, `You take ${was} apart, put right everything that ever annoyed you about it, and put it back together. ${mk("good", `${capitalize(shortName(item))}: ${QUALITY[item.quality!.tier].label.toLowerCase()} work.`)}`)
     .room(`${me.name} works on ${was} for a long while.`, me.id)

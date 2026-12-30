@@ -552,6 +552,9 @@ export interface PersonalThread {
   outcome?: { baseline: number; done?: { item: string; at: number }; acknowledged?: boolean };
 }
 
+/** brute: slow, heavy blows. skirmisher: in and out. shooter: aims. defender: hard to hit. trickster: dirty. soldier: a bit of everything. medic: patches the others up. */
+export type FightStyle = "brawler" | "brute" | "skirmisher" | "shooter" | "defender" | "trickster" | "soldier" | "medic";
+
 export interface NpcBrain {
   identity?: import("./npc-identities").NpcIdentity;
   /** A new person connected to a recorded player event, retained across travel. */
@@ -579,6 +582,14 @@ export interface NpcBrain {
   produces?: { template: string; everyHours: number; max: number; lastAt?: number };
   /** Natural weapon, e.g. teeth. Used when no weapon is equipped. */
   attack?: Weapon & { verb: string };
+  /** How dangerous they are, 1 (easy) to 5 (deadly). Left out: worked out from what they are (threat.ts). */
+  threat?: number;
+  /** How well they fight alongside others, 0 (a crowd) to 3 (a trained squad). Left out: goes by who they're with (threat.ts). */
+  drill?: number;
+  /** How they like to fight (squads.ts). Left out: goes by their build and weapon. */
+  style?: FightStyle;
+  /** The others look to this one. */
+  leads?: true;
   /** Extra discovery on a credited player kill; belongings still remain in the corpse. */
   loot?: string[];
   /** Whether it wanders between areas (default from its role's profile in minds.ts). */
@@ -774,8 +785,9 @@ export interface PlayerProps {
   invitedTo?: string;
   /** Last area for respawn after death. */
   home?: AreaId;
-  /** Experience, simple for now. */
+  /** Experience. Levels are read off it (progression.ts), and `xpCurve` says which curve it was counted on. */
   xp: number;
+  xpCurve?: number;
   combatTarget?: { id: EntityId; area: AreaId };
   /** Most recent attackers first, bounded to eight identities; includes missed attacks. */
   recentAttackers?: { id: EntityId; area: AreaId; at: number }[];
@@ -878,7 +890,7 @@ export interface Entity {
 export type EventType =
   | "enter" | "leave" | "say" | "emote" | "take" | "drop" | "put" | "give"
   | "equip" | "unequip" | "eat" | "drink" | "use"
-  | "attack" | "miss" | "knockout" | "death" | "wake" | "bind" | "free"
+  | "attack" | "miss" | "knockout" | "death" | "rout" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
   | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid" | "power";
 

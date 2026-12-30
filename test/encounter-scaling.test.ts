@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withConfig, HOUR, MINUTE } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { initArea, login, newPlayer } from "../src/engine/engine";
-import { chooseEncounter, encounterCount, encounterLevel, encounterWeight, enemyTier, roadsideEnemies } from "../src/engine/encounter-scaling";
+import { chooseEncounter, encounterLevel, encounterParty, encounterWeight, enemyTier, roadsideEnemies } from "../src/engine/encounter-scaling";
 import { mulberry32, scripted } from "../src/engine/rng";
 import { respawn } from "../src/engine/sim";
 import { AreaState, Out } from "../src/engine/state";
@@ -10,6 +10,7 @@ import { startTrip } from "../src/engine/trips";
 import { FACTION_POSTS } from "../src/engine/territory";
 import "../src/world/world";
 import type { AreaDef } from "../src/engine/types";
+import { xpForLevel } from "../src/engine/progression";
 
 const NOW = 1000 * HOUR;
 function setup(level = 1, extra: Partial<AreaDef> = {}) {
@@ -17,7 +18,7 @@ function setup(level = 1, extra: Partial<AreaDef> = {}) {
     tags: ["road", "lit"], exits: [{ dir: "east", to: "elsewhere", kind: "road" }], ...extra }, withConfig({ minds: { enabled: false } }), mulberry32(9));
   initArea(s, NOW);
   const p = newPlayer(s, "Ana", NOW); login(s, p.id, NOW);
-  p.player!.xp = (level - 1) * s.config.xp.perLevel;
+  p.player!.xp = xpForLevel(s.config, level);
   return { s, p };
 }
 const enemies = (s: AreaState) => s.here().filter(e => e.npc);
@@ -26,7 +27,8 @@ const spawn = { template: "raider", max: 1, respawnMinutes: 60 };
 describe("level-aware enemy composition", () => {
   it("increasingly favors stronger authored opponents without excluding weak ones", () => {
     expect(enemyTier("rust_enforcer")).toBeGreaterThan(enemyTier("roadside_cutpurse"));
-    expect(encounterWeight("rust_enforcer", 1)).toBe(1);
+    expect(encounterWeight("rust_enforcer", 1)).toBe(0); // Nobody new to the road meets one on it.
+    expect(encounterWeight("raider", 1)).toBe(1);
     expect(encounterWeight("rust_enforcer", 20)).toBeGreaterThan(encounterWeight("rust_enforcer", 10));
     expect(encounterWeight("rust_enforcer", 20)).toBeGreaterThan(encounterWeight("roadside_cutpurse", 20));
     expect(encounterWeight("survivor", 100)).toBe(1);
@@ -35,7 +37,8 @@ describe("level-aware enemy composition", () => {
       for (let i = 0; i < 2000; i++) counts[chooseEncounter(["roadside_cutpurse", "rust_enforcer"], level, rng) === "rust_enforcer" ? "strong" : "weak"]++;
       return counts;
     };
-    expect(draws(20).strong).toBeGreaterThan(draws(1).strong + 200);
+    expect(draws(1).strong).toBe(0);
+    expect(draws(20).strong).toBeGreaterThan(draws(20).weak);
     expect(draws(20).weak).toBeGreaterThan(100);
     expect(encounterWeight("rust_enforcer", 10_000)).toBe(encounterWeight("rust_enforcer", 20));
   });
@@ -43,16 +46,24 @@ describe("level-aware enemy composition", () => {
   it("makes weaker enemies more likely to arrive in larger groups, with finite limits", () => {
     const sample = (id: string, level: number) => {
       const rng = mulberry32(43);
-      return Array.from({ length: 1000 }, () => encounterCount(id, level, rng));
+      return Array.from({ length: 1000 }, () => encounterParty(id, level, rng).length);
     };
     const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
     expect(new Set(sample("raider", 1))).toEqual(new Set([1]));
     expect(mean(sample("raider", 20))).toBeGreaterThan(mean(sample("raider", 10)));
-    expect(mean(sample("roadside_cutpurse", 20))).toBeGreaterThan(mean(sample("rust_enforcer", 20)));
+    expect(mean(sample("roadside_cutpurse", 9))).toBeGreaterThan(mean(sample("rust_enforcer", 9)));
     expect(Math.max(...sample("raider", 10_000))).toBeLessThanOrEqual(4);
-    expect(encounterCount("raider", 20, scripted([1]), 2)).toBe(2);
-    expect(encounterCount("raider", 20, scripted([1]), 0)).toBe(0);
-    for (const id of ["survivor", "deer", "feral_dog"]) expect(encounterCount(id, 20, scripted([1]))).toBe(1);
+    expect(encounterParty("raider", 20, scripted([1]), { room: 2 })).toHaveLength(2);
+    expect(encounterParty("raider", 20, scripted([1]), { room: 0 })).toEqual([]);
+    for (const id of ["survivor", "deer", "feral_dog"]) expect(encounterParty(id, 20, scripted([1]))).toEqual([id]);
+  });
+
+  it("sends mixed groups who'd really be together, led by whoever leads them, and more for a party", () => {
+    const rng = mulberry32(44), squads = Array.from({ length: 300 }, () => encounterParty("deserter_sergeant", 25, rng));
+    expect(squads.every(x => x[0] === "deserter_sergeant" && x.length <= 4)).toBe(true);
+    expect(new Set(squads.flat()).size).toBeGreaterThan(2);
+    const size = (people: number) => Array.from({ length: 300 }, () => encounterParty("raider", 8, rng, { people }).length).reduce((a, b) => a + b, 0);
+    expect(size(3)).toBeGreaterThan(size(1));
   });
 
   it("protects mixed-level audiences and excludes offline, idle and travelling players", () => {
@@ -83,9 +94,10 @@ describe("level-aware enemy composition", () => {
     expect(enemies(stop).map(e => e.id)).toEqual(ids);
     expect(enemies(stop).map(e => e.template)).toEqual(roster);
     p.player!.xp = 0;
-    expect(roadsideEnemies(s, [p], "another-scene")).toEqual(["raider"]);
-    s.worldFlags["spawn:raider"] = 0;
-    expect(roadsideEnemies(s, [p], "another-scene")).toEqual([]);
+    const [first, ...more] = roadsideEnemies(s, [p], "another-scene");
+    expect(more).toEqual([]); expect(enemyTier(first!)).toBeLessThanOrEqual(2);
+    s.worldFlags[`spawn:${first}`] = 0;
+    expect(roadsideEnemies(s, [p], "another-scene")).not.toContain(first);
   });
 });
 
@@ -94,7 +106,7 @@ describe("bounded shared enemy respawns", () => {
     const { s, p } = setup(); s.area.spawns = [spawn]; s.rng = scripted([1]);
     respawn(s, NOW, new Out());
     const original = enemies(s)[0]!, stats = structuredClone(original.stats);
-    p.player!.xp = 19 * s.config.xp.perLevel;
+    p.player!.xp = xpForLevel(s.config, 20);
     respawn(s, NOW + MINUTE, new Out());
     expect(enemies(s)).toHaveLength(1);
     respawn(s, NOW + HOUR, new Out());

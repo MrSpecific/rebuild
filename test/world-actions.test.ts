@@ -6,7 +6,7 @@ import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { fleeThreat } from "../src/engine/minds";
-import { powerThreshold } from "../src/engine/progression";
+import { powerThreshold, xpForLevel } from "../src/engine/progression";
 import { attitudeOf, onAssault, relationship } from "../src/engine/relationships";
 import type { Rng } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
@@ -152,7 +152,7 @@ describe("noise reactions", () => {
 describe("watching the surroundings", () => {
   it("spots graded loot on the ground, uses shared search stock, and never auto-picks it up", () => {
     const { s, me, run } = setup({ finds: { easy: [], medium: [], hard: ["backpack"] } });
-    me.player!.xp = s.config.xp.perLevel * 19; s.interactionClock.encounter = NOW;
+    me.player!.xp = xpForLevel(s.config, 20); s.interactionClock.encounter = NOW;
     const template = JSON.stringify(TEMPLATES.backpack); s.rng = rng([0]);
     const result = run("observe"); const item = s.here().find(e => e.template === "backpack")!;
     expect(text(result)).toContain("haven't picked it up"); expect(text(result)).toContain("collect all");
@@ -174,7 +174,7 @@ describe("watching the surroundings", () => {
   });
 
   it("a veteran can attract a bounded group sharing the same cooldown and spawn identity", () => {
-    const { s, me, run } = setup(); me.player!.xp = 19 * s.config.xp.perLevel; s.rng = rng([0]);
+    const { s, me, run } = setup(); me.player!.xp = xpForLevel(s.config, 20); s.rng = rng([0]);
     const first = run("shout hello");
     const group = s.here().filter(e => e.npc);
     expect(group).toHaveLength(4);

@@ -6,6 +6,7 @@ import { AreaState } from "../src/engine/state";
 import { ownTrip, tripOf, startTrip, advanceTrips } from "../src/engine/trips";
 import { discoveredJourney, journeySceneDescription, journeyDetail, journeyTurns, makeJourneyStop, restOf, stopJourney, SIGHTS } from "../src/engine/journeys";
 import { ambientLines } from "../src/engine/narration";
+import { scalableEnemy } from "../src/engine/encounter-scaling";
 import { TEMPLATES } from "../src/engine/content";
 import { setWorldLookup } from "../src/engine/bookmarks";
 import { getArea } from "../src/world/world";
@@ -225,7 +226,7 @@ describe("journey scenes", () => {
     expect(journeyTurns(h.s, NOW + 30_000).transfers).toHaveLength(0);
     h.p.player!.online = true;
     const ambush = journeyTurns(h.s, NOW + 31_000);
-    expect(ambush.transfers[0]?.journey?.area?.fixtures).toContain("raider");
+    expect(ambush.transfers[0]?.journey?.area?.fixtures?.some(id => scalableEnemy(id))).toBe(true);
     const { target, p } = enter(h.s, ambush.transfers[0]!);
     const raider = target.here().find(e => e.npc)!; raider.attrs!.target = p.id;
     expect(words(handle(target, p.id, "journey resume", { now: NOW, realNow: NOW + 32_000 }))).toContain("Get clear");

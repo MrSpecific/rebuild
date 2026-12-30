@@ -292,7 +292,7 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 
 ### 7.1 Vitals: health, hunger, thirst, energy
 
-- **Health** regenerates while not starving, faster asleep. Level-ups raise max HP and heal fully.
+- **Health** regenerates while not starving, faster asleep. Level-ups raise max HP and heal 25% of it (`health.levelUpHeal`). Each level is 50 XP further than the last: 100, 150, 200 and on (`xpForLevel`). Players from before that kept their level once, by `keepLevel`.
 - **Hunger and thirst** rise per game hour (faster outdoors in cold or heat). At 70 you get a warning and a small combat penalty. Staying above that level for 30 game minutes makes new travel take 25% longer and attack recovery 15% longer. At 90 minutes those penalties reach a capped 75% and 35%; rushing, starting a new work shift, and heavy crafting must wait. At a need level of 90+, both grace periods halve. The worse need determines the penalty; hunger and thirst do not multiply each other. Load penalties still apply separately.
 - **Energy** drains slowly while awake, and each step costs energy (more outdoors). Below 25 you are warned and fight worse. Tiredness also gets paced reminders, with rest as its recovery action.
 - **Recovery remains possible.** Hunger and thirst never prohibit walking, long travel or escape. Search, forage, fishing, hunting/defense, trading, cooking, basic handcrafts, food/water recipes and building a campfire, rain barrel or snare remain available. Existing work shifts can finish and pay out. The extra strain eases as the corresponding need improves; getting below 70 clears its exposure timer immediately. Energy under 5 still requires `rest` or `sleep` before ordinary steps, and long journeys can add recovery stops. Resting and sleeping restore energy, better under a roof or in a safe area; moving or fighting ends it.
@@ -316,7 +316,7 @@ trader stock. Inspection shows ammo requirements and carried rounds. All combat
 numbers are game balance values; gun bashes use blunt melee damage.
 
 - **NPCs never kill players.** At 0 HP a player is **downed** for 10 game minutes, NPCs leave them alone, and a friend can `revive` them at half HP.
-- **NPCs die** and leave a corpse holding their belongings. `subdue` knocks them out instead, so they can be tied up, questioned (later, by the GM) or let go.
+- **NPCs die**, or now and then are only knocked out (7.2b), and leave a corpse holding their belongings. `subdue` knocks them out instead, so they can be tied up, questioned (later, by the GM) or let go.
   Unconscious or bound NPCs can also be searched through `search <NPC>`, `loot <NPC>`, inspection links,
   and search suggestions. The loot picker lists actual carried and equipped instances without spawning
   extra pocket loot or taking anything automatically. `steal from <NPC>` previews those choices;
@@ -331,7 +331,7 @@ numbers are game balance values; gun bashes use blunt melee damage.
   while there's another to use. Picking words never touches the dice. Lines end in an empty `beat` tag (markup.ts)
   that tells the page whose blow it was. A new animal attack verb needs a manner in `mannerOf`, or it reads as itself.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
-- `flee` runs through a random exit on d20 + agility vs 8.
+- `flee` runs through a random exit nobody is blocking on d20 + agility vs 8.
 
 **Attack styles and damage types.** The verb picks the style: `stab` (pierce),
 `slash`/`cut` (slash), `bash`/`club`/`smash` (blunt), `shoot` (ballistic),
@@ -472,6 +472,33 @@ gates cellar access and a repair/recovery chain; finite caches use the loot pick
 - Climbing up or looking out with a ranged weapon in hand lists the enemies in reach as buttons (`sights` host request).
 
 What a player is told about a shot at them goes by what they know (`incoming.ts`). Not knowing anyone is there, they get only what it does: "An arrow lodges in the wall next to you", "A windowpane breaks above your head", picked from the place's own scenery or the cover they're behind. Within ten game minutes of the last shot they know they're being shot at, but not by whom. If they can see the shooter, the shooter is named. Other players there who can't see the shooter get no name or direction either. Whoever fires from hiding in the same place is seen once the shot is away, as before. Things thrown from hiding work the same way.
+
+### 7.2b Enemies in a fight: threat, coordination, the swing
+
+`threat.ts` places every enemy from 1 (hungry scrapper) to 5 (deserter sergeant), with a **drill** from 0 (gets in its
+own way) to 3 (a trained squad), a fighting style and whether they lead. Set `threat`, `drill`, `style` and `leads` in a
+template's `npc`, or leave them to be worked out from its build and gear. Enemies for the ranks are in `enemy-ranks.ts`,
+with `PARTIES` saying who comes with whom. `squads.ts` does the rest, and its numbers are all in `SQUADS`:
+
+- **Moves.** Better enemies are quicker and surer, and use moves of their style. The big ones are shown a turn ahead
+  and have an answer: *aim* (hurt them, take cover, close in), *huge swing* (`retreat`, and they stagger), *flank* (hit
+  that one), *fall back* (don't let them recover), *drag* (hit whoever's dragging). Others are at once: covering fire,
+  grit in the eyes, springing back, dressing a wound, rallying.
+- **Room.** At most two blows in four seconds land on one player from different people, one while they're below level 3.
+- **The swing.** `swingFor` compares what each side has left and what it deals, tilted by who has gone down lately. When
+  a friend goes down, the rest may lose heart, more so if it was the leader or they're losing. A crowd scatters, mostly
+  leaving its fallen and sometimes dropping things. A drilled group signals, then goes together the turn after with
+  anybody who can't walk. No way out, and they falter. Seeing somebody off is worth half their XP, never on top of
+  beating them later.
+- **Ways out.** `blockedExits` says who stands in which. Trained people cover exits on purpose, a crowd only by its
+  size. One way is always open, first of all the one the player came in by. Getting past is agility and Athletics,
+  easier with `rush` and with each try, never below 10%. A failed try costs a turn. `flee` takes an open way. Sneaking
+  past unseen is unaffected.
+- **Knocked out.** A player's killing blow only puts a person out 35% of the time with something blunt, 10% with a
+  blade, 6% with a bullet, and people at their last can pass out from bleeding. It pays and counts like a killing, once.
+
+`npm run fights` plays typical fights for each level and reports how they go; `npm run fights -- 12 3 id,id` for one.
+Check it after changing any of these numbers. NPCs in a walk-in battle keep the rules in POWER.md.
 
 ### 7.3 NPCs and animals
 

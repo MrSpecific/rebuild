@@ -154,6 +154,23 @@ export const STATUSES: Record<string, StatusDef> = {
     note: "Somebody has hold of you: -4 to attack and defense, can't move. 'struggle' to break free.",
     start: "You're held fast!", end: "You're loose again.", endedBy: ["struggle"],
   },
+  pinned: {
+    name: "pinned down", kind: "debuff", minutes: 0.6, stacking: "refresh", mods: { attack: -2 },
+    note: "Somebody's keeping your head down: -2 to attack for a moment. Getting behind something ends it.",
+    start: "You keep your head down.", end: "The shooting lets up, and you can lift your head.",
+  },
+  gritty: {
+    name: "grit in your eyes", kind: "debuff", minutes: 0.6, stacking: "refresh", mods: { attack: -2 },
+    note: "Grit in your eyes: -2 to attack for a moment.", start: "Your eyes stream.", end: "You blink your eyes clear.",
+  },
+  rallied: {
+    name: "rallied", kind: "buff", minutes: 1.2, stacking: "refresh", mods: { attack: 1 },
+    note: "Steadied by whoever's in charge: +1 to attack.", start: "You steady.", end: "The moment passes.",
+  },
+  shaken: {
+    name: "shaken", kind: "debuff", minutes: 2, stacking: "refresh", mods: { attack: -2 },
+    note: "Losing heart: -2 to attack.", start: "Your nerve goes.", end: "You pull yourself together.",
+  },
   off_balance: {
     name: "off balance", kind: "debuff", minutes: 0.5, stacking: "refresh",
     mods: { defense: -2 },

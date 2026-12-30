@@ -12,6 +12,7 @@
     "smoke": "node scripts/smoke.mjs",
     "dialog": "tsx scripts/dialog.ts",
     "playtest": "tsx scripts/playtest.ts",
+    "fights": "tsx scripts/fights.ts",
     "check": "npm run typecheck && npm test",
     "deploy": "npm run check && cf deploy",
     "deploy:dry": "npm run check && cf deploy --dry-run",

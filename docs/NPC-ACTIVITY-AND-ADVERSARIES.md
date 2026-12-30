@@ -19,7 +19,7 @@ These are post-Collapse characters in the game, not claims about the real locati
 
 Each has three opening lines, a distinct occupation answer, two past experiences, a personal aim, a fear, and real carried supplies. Their backstories remain attached to the individual. Existing parley, trade, reputation, combat, food, and faction mechanics apply.
 
-All four have one initial home slot outside safe areas, with respawn intervals of five to eight hours on the world clock. They also join suitable habitat encounter pools, respecting disabled spawns and existing duplicate limits. The road-appropriate three join higher-level shared travel encounters; the river specialist stays out of the generic road roster. Existing level scaling favors stronger adversaries at higher levels and larger groups of weaker ones, without changing an already-spawned NPC's stats. First-level travel keeps its previous roster.
+All four have one initial home slot outside safe areas, with respawn intervals of five to eight hours on the world clock. They also join suitable habitat encounter pools, respecting disabled spawns and existing duplicate limits. The road-appropriate three join higher-level shared travel encounters; the river specialist stays out of the generic road roster. Existing level scaling favors stronger adversaries at higher levels and larger groups of weaker ones, without changing an already-spawned NPC's stats. First-level travel meets only the weakest. The fourteen ranked enemies in `enemy-ranks.ts` have no fixed homes and come only through encounters, travel and respawns.
 
 ## Verification
 

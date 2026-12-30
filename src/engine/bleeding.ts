@@ -1,4 +1,5 @@
 /** Persistent wound simulation. These rates and probabilities are game balance values. */
+import { knockOut } from "./combat";
 import { MINUTE } from "./config";
 import { changeHygiene } from "./hygiene";
 import { addHp, isAwake, Out, type AreaState } from "./state";
@@ -66,6 +67,13 @@ export function advanceBleeding(s: AreaState, e: Entity, start: number, now: num
   while (check <= end) {
     lose(check);
     if (s.rng.next() < clotChance(s, e, check)) { stop(false); return; }
+    // Somebody with nothing left to lose goes down from it. (Players only ever get as far as nearly.)
+    if (e.npc && e.stats.hp <= 1 && isAwake(e, check) && ["raider", "survivor", "trader", "guard"].includes(e.npc.role ?? "") && s.rng.next() < s.config.knockout.bleedsOut) {
+      const by = Object.entries((e.attrs?.hitBy as Record<string, number> | undefined) ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+      delete e.conditions!.bleeding;
+      out.merge(knockOut(s, e, now, s.get(by), "bleeding"));
+      return;
+    }
     check += step;
   }
   wound.nextClotAt = check;

@@ -23,9 +23,11 @@ import { wornGear, shieldOf } from "./carry";
 import { gradeDiscovery, lootProgress, playerLevel } from "./quality";
 import { triggerFieldTrap } from "./portable-gear";
 import { discoverPortions } from "./portions";
-import { fleeThreat, onDeath, onHurt } from "./minds";
+import { fleeThreat, onDeath, onHurt, profileOf } from "./minds";
 import { defends, wants, factionOf } from "./factions";
-import { battleBlow, battleTurn } from "./battles";
+import { battleBlow, battleTurn, inBattle } from "./battles";
+import { calledTarget, isPerson, paceOf, spoilIntent, squadTurn, squareUp, SQUADS } from "./squads";
+import { drillOf, threatOf } from "./threat";
 import { isAnimal } from "./world-actions";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { beat, t } from "./markup";
@@ -55,6 +57,8 @@ export interface AttackOptions {
   style?: AttackStyle;
   /** The extra strike with the off-hand weapon (dual-wielding). */
   offhand?: boolean;
+  /** A blow with everything behind it: hits harder, and may stagger. */
+  heavy?: boolean;
   /** How steady they'd got before striking, 0 to 1 (aiming.ts). */
   aim?: number;
   /** Shooting from another place (longshot.ts), with the attacker only standing in here. */
@@ -128,7 +132,12 @@ function guarding(state: AreaState, e: Entity, now: number): boolean {
 
 export function defenseOf(state: AreaState, e: Entity, now: number): number {
   if (!isAwake(e, now) || e.conditions?.bound) return 0;
-  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) + skillBonus(state, e, "athletics") - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now) + (guarding(state, e, now) ? 3 : 0);
+  return state.config.combat.baseDefense + mod(e.stats?.agi ?? 10) + skillBonus(state, e, "athletics") - armorOf(state, e).bulk + stanceOf(state, e).defense + statusMod(e, "defense", now) + (guarding(state, e, now) ? 3 : 0) + (training(e)?.defense ?? 0);
+}
+
+/** What practice at this has made of an enemy, over what their build and their weapon give them. Fighters in a battle are evenly matched. */
+function training(e: Entity): { attack: number; damage: number; defense: number } | undefined {
+  return e.kind === "npc" && !inBattle(e) && isPerson(e) ? SQUADS.training[threatOf(e) - 1] : undefined;
 }
 
 /** Allies (not the attacker) who hit this target within the assist window. */
@@ -309,7 +318,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now, attacker);
 
   const assisters = assistersOf(state, target, attacker, now);
-  const assist = Math.min(cc.assistCap, assisters.length * cc.assistBonus);
+  // Working together is a skill: a crowd of robbers gets nothing out of there being a crowd of them (squads.ts).
+  const assist = Math.min(cc.assistCap, assisters.length * (attacker.kind === "npc" && target.kind === "player" && !inBattle(attacker) ? SQUADS.assist[drillOf(attacker)]! : cc.assistBonus));
   // You can't hit what you can hardly see, unless it's right in front of you.
   let rangedPenalty = ranged && band !== "close" ? -conditions(state, now).shot : 0;
   if (ranged && !roofed(state) && state.weather?.condition === "storm") rangedPenalty += cfg.weather.stormRangedPenalty;
@@ -317,7 +327,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const skill = !ranged ? "melee" : traits.draw ? "archery" : "marksmanship";
   const d20 = state.rng.die(20);
   const aimed = Math.round((surprise ? cc.aim.unaware : cc.aim.hit) * (opts.aim ?? 0));
-  const attackMod = aimed + mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0) + (opts.afar?.bonus ?? 0)
+  const trained = target.kind === "player" ? training(attacker) : undefined;
+  const attackMod = aimed + (trained?.attack ?? 0) + mod(ranged ? stats.agi : stats.str) + (w.accuracy ?? 0) + sm.accuracy + assist + (opts.bonus ?? 0) + (opts.afar?.bonus ?? 0)
     + skillBonus(state, attacker, skill) + surprise
     + stanceOf(state, attacker).attack + statusMod(attacker, "attack", now) - needsPenalty(state, attacker) - rangedPenalty
     + rangeMod + (style === "shoot" ? upkeepAccuracy(item) : 0) - (opts.offhand ? Math.max(1, cc.offhandPenalty - (skillBonus(state, attacker, "melee") >= 2 ? 1 : 0)) : 0);
@@ -390,6 +401,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // A blow placed with care does the better of two rolls.
   let dmg = (steady ? Math.max(roll(state.rng, dmgExpr), roll(state.rng, dmgExpr)) : roll(state.rng, dmgExpr)) + (opts.offhand ? 0 : ranged ? (style === "shoot" && traits.draw ? Math.max(0, mod(stats.str)) : 0) : mod(stats.str));
   if (crit) dmg += roll(state.rng, dmgExpr);
+  if (opts.heavy) dmg += roll(state.rng, dmgExpr);
+  dmg += trained?.damage ?? 0;
   if (surprise && attacker.kind === "player") for (let i = 0; i < cfg.stealth.surpriseDice; i++) dmg += roll(state.rng, dmgExpr);
   if (!ranged && item && !natural) dmg += upkeepDamage(item);
   const resist = tArmor.resist[dtype] ?? 0;
@@ -410,6 +423,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   state.touch(target);
   if (target.kind === "npc") onHurt(state, target, attacker, now);
   spoilAim(state, target, out);
+  if (target.kind === "npc") spoilIntent(state, target, out);
 
   const critText = crit ? t("crit", " A critical hit!") : "";
   // Worth knowing when it's their gear that's stopping you.
@@ -474,12 +488,12 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     else reveal(state, attacker);
   }
   if (ts.hp <= 0 || wentUnder) {
-    if (target.kind === "player" || opts.subdue) out.merge(knockOut(state, target, now, attacker));
+    if (target.kind === "player" || opts.subdue || onlyStunned(state, target, attacker, dtype, helpless)) out.merge(knockOut(state, target, now, attacker, "blow"));
     else out.merge(kill(state, target, now, attacker));
     return finish();
   }
 
-  const stunChance = sm.stunChance + modStun + (crit && dtype === "blunt" ? 1 : 0);
+  const stunChance = sm.stunChance + modStun + (opts.heavy ? SQUADS.heavyStun : 0) + (crit && dtype === "blunt" ? 1 : 0);
   if (stunChance > 0 && state.rng.next() < stunChance) {
     const secs = cc.stunSeconds * (crit && dtype === "blunt" ? 2 : 1);
     target.conditions = { ...target.conditions, stunnedUntil: now + secs * 1000 * cfg.time.scale };
@@ -503,13 +517,20 @@ function encounterFacts(state: AreaState, target: Entity, now: number, by?: Enti
   return { subject, participants };
 }
 
+/** What would have killed them only puts them out, now and then: a club more often than a blade. Somebody already down isn't so lucky. */
+function onlyStunned(state: AreaState, target: Entity, by: Entity, type: DamageType, helpless: boolean): boolean {
+  if (helpless || !by.player || !isPerson(target)) return false;
+  const c = state.config.knockout.insteadOfDeath;
+  return state.rng.next() < (type === "blunt" ? c.blunt : type === "ballistic" ? c.shot : c.other);
+}
+
 export function knockOut(state: AreaState, target: Entity, now: number, by?: Entity, cause: "blow" | "bleeding" = "blow"): Out {
   const out = new Out();
   const cfg = state.config.knockout;
   const minutes = target.kind === "player" ? cfg.playerMinutes : cfg.npcMinutes;
   target.stats!.hp = Math.max(0, target.stats!.hp);
   target.conditions = { ...target.conditions, unconsciousUntil: now + minutes * MINUTE };
-  if (target.attrs) for (const k of ["target", "downAlone", "mateNear", "rescue"]) delete target.attrs[k];
+  if (target.attrs) for (const k of ["target", "downAlone", "mateNear", "rescue", "intent", "leaving"]) delete target.attrs[k];
   delete target.concealment;
   leavePerch(state, target);
   if (target.attrs) { delete target.attrs.aim; delete target.attrs.heldBy; }
@@ -533,8 +554,15 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   } else {
     out.room(knockoutLine(state, target, by, cause) + beat("down"));
   }
+  // Beaten is beaten: it counts as much as a killing, once.
+  const credit = target.kind === "npc" ? creditFor(state, target, now, by) : [], before = !!target.attrs?.beaten;
+  if (credit.length) {
+    rollLoot(state, target, target, credit);
+    defeatXp(state, target, credit, 1, out);
+    (target.attrs ??= {}).beaten = true;
+  }
   out.event({ type: "knockout", at: now, actor: by?.id, target: target.id, text: `${by?.name ?? "Something"} knocked out ${target.name}`,
-    data: encounterFacts(state, target, now, by) });
+    data: { ...encounterFacts(state, target, now, by), ...(target.kind === "npc" ? { template: target.template, faction: target.attrs?.faction, credit: credit.map((c) => c.id), ...(before ? { beaten: true } : {}) } : {}) } });
   // Aggressors forget a downed player.
   for (const e of state.here()) {
     if (e.attrs?.target === target.id) {
@@ -556,40 +584,52 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
   if (target.kind === "npc" && by && cause === "killed") onKilled(state, target, by, now);
   if (target.kind === "npc") onDeath(state, target, now);
   const corpse = makeCorpse(state, target, now);
-  // Roll once on death, using pre-reward levels. The shared corpse has the same loot for everyone.
-  const loot = target.npc?.loot ?? TEMPLATES[target.template ?? ""]?.npc?.loot;
-  if (target.kind === "npc" && !target.npc?.owner && loot?.length && credit.length && cause === "killed") {
-    const level = Math.floor(credit.reduce((sum, p) => sum + playerLevel(state, p), 0) / credit.length);
-    const progress = lootProgress(level, state.config.loot);
-    const chance = cfg.loot.enemyChanceStart + (cfg.loot.enemyChanceEnd - cfg.loot.enemyChanceStart) * progress;
-    if (state.rng.next() < chance) {
-      const found = state.give(corpse, state.rng.pick(loot)!, now);
-      gradeDiscovery(state, found, level, "enemy");
-      discoverPortions(state, found);
-    }
-  }
+  if (cause === "killed") rollLoot(state, target, corpse, credit);
   out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : (by && cause === "killed" ? deathLine(state, target, by) : `${capitalize(target.name)} dies.`) + beat("down"));
 
-  const xp = Math.round((target.stats?.maxHp ?? 5) * cfg.xp.perHp);
-  for (const p of credit) {
-    if (!p.player) continue;
-    const others = credit.filter((c) => c.id !== p.id && c.kind === "player").length;
-    const gain = Math.round(xp * (1 + cfg.xp.groupBonusPerMember * others));
-    out.merge(grantXp(state, p, gain, others ? ` (group bonus x${others})` : ""));
-  }
+  defeatXp(state, target, credit, 1, out);
   out.event({
     type: "death", at: now, actor: by?.id, target: target.id,
     text: `${target.name} ${cause}${by ? ` by ${by.name}` : ""}; corpse left`,
     data: {
       template: target.template, faction: target.attrs?.faction, cause, spawnedBy: target.npc?.spawnedBy,
-      corpse: corpse.id, credit: credit.map((c) => c.id), subject, participants, witnesses,
+      corpse: corpse.id, credit: credit.map((c) => c.id), subject, participants, witnesses, ...(target.attrs?.beaten ? { beaten: true } : {}),
     },
   });
   return out;
 }
 
+/** Something extra on them, rolled once however they went down, using pre-reward levels. The shared body has the same for everyone. */
+function rollLoot(state: AreaState, target: Entity, into: Entity, credit: Entity[]): void {
+  const loot = target.npc?.loot ?? TEMPLATES[target.template ?? ""]?.npc?.loot, cfg = state.config;
+  if (target.kind !== "npc" || target.npc?.owner || !loot?.length || !credit.length || target.attrs?.beaten) return;
+  const level = Math.floor(credit.reduce((sum, p) => sum + playerLevel(state, p), 0) / credit.length);
+  const progress = lootProgress(level, cfg.loot);
+  // People with nothing have nothing; people who are good at this have done well out of it.
+  const chance = (cfg.loot.enemyChanceStart + (cfg.loot.enemyChanceEnd - cfg.loot.enemyChanceStart) * progress) * cfg.loot.byThreat[threatOf(target) - 1]!;
+  if (state.rng.next() >= chance) return;
+  const found = state.give(into, state.rng.pick(loot)!, state.now);
+  gradeDiscovery(state, found, level, "enemy");
+  discoverPortions(state, found);
+}
+
+/** XP for beating somebody: `share` of what they're worth, less whatever has been had for them already. */
+export function defeatXp(state: AreaState, target: Entity, credit: Entity[], share: number, out: Out, forWhat = ""): void {
+  const had = (target.attrs?.xpHad as number | undefined) ?? 0, cfg = state.config;
+  if (had >= share || !credit.length) return;
+  const xp = (target.stats?.maxHp ?? 5) * cfg.xp.perHp * (["prey", "predator", "livestock"].includes(target.npc?.role ?? "") ? 1 : cfg.xp.byThreat[threatOf(target) - 1]!) * (share - had);
+  (target.attrs ??= {}).xpHad = share;
+  state.touch(target);
+  for (const p of credit) {
+    if (!p.player) continue;
+    const others = credit.filter((c) => c.id !== p.id && c.kind === "player").length;
+    const notes = [forWhat && `for ${forWhat}`, others && `(group bonus x${others})`].filter(Boolean).join(" ");
+    out.merge(grantXp(state, p, Math.round(xp * (1 + cfg.xp.groupBonusPerMember * others)), notes ? ` ${notes}` : ""));
+  }
+}
+
 /** Killer, everyone who hit the target recently, and the killer's group members present. */
-function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): Entity[] {
+export function creditFor(state: AreaState, target: Entity, now: number, by?: Entity): Entity[] {
   const ids = new Set<string>();
   if (by) ids.add(by.id);
   const hitBy = (target.attrs?.hitBy as Record<string, number> | undefined) ?? {};
@@ -672,7 +712,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   if (hasStatus(npc, "knocked_down", now)) {
     // Getting up takes their turn.
     const last = npc.attrs?.lastAttackAt as number | undefined;
-    if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
+    if (last !== undefined && realNow - last < paceOf(state, npc) && realNow >= last) return out;
     removeStatus(state, npc, "knocked_down");
     (npc.attrs ??= {}).lastAttackAt = realNow;
     out.room(`${capitalize(npc.name)} scrambles back to ${pronoun(npc, "determiner")} feet.`);
@@ -680,7 +720,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   }
   // NPCs pace themselves, so fights give players time to react, flee or call friends.
   const last = npc.attrs?.lastAttackAt as number | undefined;
-  if (last !== undefined && realNow - last < cfg.combat.npcAttackCooldownMs && realNow >= last) return out;
+  if (last !== undefined && realNow - last < paceOf(state, npc) && realNow >= last) return out;
   const sparesHelpless = responseOf(npc) !== "lethal";
   const valid = (p: Entity | undefined): p is Entity =>
     !!p && p.id !== npc.id && !!p.stats && p.loc.area === state.area.id && isAlive(p) && !onJourney(state, p) &&
@@ -700,6 +740,9 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     return battle.out;
   }
   if (battle) target = battle.foe;
+  // Trained people go for whoever their leader is going for.
+  const called = target?.player && !npc.attrs?.leaving ? calledTarget(state, npc, now) : undefined;
+  if (called && called !== target && valid(called)) target = called;
   if (!target) {
     const remembered = state.here().filter((p) => grudge(npc, p, now) && attitudeOf(npc, p) === "hostile" && (relationship(npc, p)?.truceUntil ?? 0) <= now && valid(p));
     target = remembered[0];
@@ -731,7 +774,9 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   state.touch(npc);
   const reaction = npc.npc.mind?.reaction;
   const response = battle ? "lethal" : reaction?.target === target.id && reaction.until > now ? reaction.kind : relationship(npc, target)?.lastAttackedAt !== undefined ? responseOf(npc) : moralsOf(npc) === "honorable" ? "retaliate" : "lethal";
-  if (response === "flee" || response === "guard") {
+  // A robber who gets hit back doesn't run at the first bruise; how much they'll take depends on how brave they are.
+  const holds = response === "flee" && npc.npc.temper === "aggressive" && target.kind === "player" && npc.stats!.hp / npc.stats!.maxHp > 0.85 - profileOf(npc).personality.bravery * 0.5;
+  if ((response === "flee" && !holds) || response === "guard") {
     if (npc.npc.mind && !reaction?.fromTalk) npc.npc.mind.reaction = { target: target.id, kind: response, until: now + SOCIAL_RULES.reactionTime };
     if (response === "flee") return out.merge(fleeThreat(state, npc, now, realNow));
     out.room(`${capitalize(npc.name)} ${varyLine(state, npc, "guard-response", [
@@ -750,6 +795,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
     const said = turnLine(state, npc, target);
     out.to(target.id, t("bad", said.target) + beat("warn"));
     out.room(said.room, target.id);
+    squareUp(state, npc, target, now, out);
     return out;
   }
   const mine = weaponOf(state, npc);
@@ -763,8 +809,10 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
       return out;
     }
   }
+  const move = battle ? undefined : squadTurn(state, npc, target, now, realNow);
+  if (move?.out) return out.merge(move.out);
   // Shooters look for cover when they're being shot at from a distance.
-  if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && !battle && state.rng.next() < 0.35) {
+  if (mine.w.ranged && !coverOf(state, npc) && rangeBetween(state, npc, target, now) !== "close" && !battle && !move?.blow?.aim && state.rng.next() < 0.35) {
     const spot = coverHere(state);
     if (spot) {
       enterCover(state, npc, spot);
@@ -777,5 +825,9 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   // Among themselves people mostly stop at knocking each other down, and even the worst stop short with anyone the place would miss.
   const missed = target.npc?.role === "trader" || !/^(?:an?|some) /i.test(TEMPLATES[target.template ?? ""]?.name ?? target.name);
   const spares = target.kind === "npc" && moralsOf(target) !== "feral" && (moralsOf(npc) !== "ruthless" || missed);
-  return out.merge(attack(state, npc, target, now, response === "retaliate" ? { subdue: true, style: "unarmed" } : { subdue: spares, ...battleBlow(state, npc, target, moralsOf(npc)) }));
+  // Somebody who meant to rob you fights with what they brought. Somebody defending themselves only wants you to stop.
+  const stopsYou = response === "retaliate" && !(npc.npc.temper === "aggressive" && target.kind === "player");
+  out.merge(attack(state, npc, target, now, stopsYou ? { subdue: true, style: "unarmed" } : { ...move?.blow, subdue: spares, ...battleBlow(state, npc, target, moralsOf(npc)) }));
+  move?.after?.(out);
+  return out;
 }

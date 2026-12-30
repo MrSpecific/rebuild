@@ -324,7 +324,7 @@ export function questProgress(
     if (!def || prog.done) continue;
     def.objectives.forEach((o, i) => {
       const have = prog.counts[i] ?? 0;
-      if (o.type === "kill" && ev.type === "death" && ev.data?.template === o.template && have < o.count) {
+      if (o.type === "kill" && (ev.type === "death" || ev.type === "knockout") && !ev.data?.beaten && ev.data?.template === o.template && have < o.count) {
         const credited = (ev.data?.credit as string[] | undefined) ?? [];
         if (credited.includes(p.id)) {
           prog.counts[i] = have + 1;
@@ -572,7 +572,7 @@ export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: Ga
   let matched = false;
   for (let i = 0; i < stage.next.length; i++) {
     const { when } = stage.next[i]!;
-    if (when.type !== "count" || !ev || ev.type !== when.event) continue;
+    if (when.type !== "count" || !ev || counted(ev) !== when.event) continue;
     if (when.template && ev.data?.template !== when.template) continue;
     if (when.faction && ev.data?.faction !== when.faction) continue;
     counts[i] = (counts[i] ?? 0) + 1;
@@ -609,10 +609,13 @@ export function advancePlot(def: PlotDef, state: PlotState, now: number, ev?: Ga
 }
 
 /** Does any plot care about this event? Lets areas avoid forwarding noise. */
+/** Somebody put out of the fight counts the same as somebody killed, once. */
+const counted = (ev: GameEvent): GameEvent["type"] | undefined => (ev.type !== "death" && ev.type !== "knockout" ? ev.type : ev.data?.beaten ? undefined : "death");
+
 export function plotsCareAbout(plots: Record<string, PlotDef>, ev: GameEvent): boolean {
   return Object.values(plots).some((p) => (!!p.power && !!powerOf(ev, p.power)) ||
     Object.values(p.stages).some((s) =>
-      s.next.some((n) => n.when.type === "count" ? n.when.event === ev.type && (!n.when.template || n.when.template === ev.data?.template)
+      s.next.some((n) => n.when.type === "count" ? n.when.event === counted(ev) && (!n.when.template || n.when.template === ev.data?.template)
         : n.when.type === "aid" && ev.type === "aid" && (n.when.track === ev.data?.track || (!!n.when.over && n.when.over === ev.data?.track))),
     ),
   );

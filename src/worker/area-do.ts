@@ -65,6 +65,7 @@ import { TEMPLATES } from "../engine/content";
 import { reloading } from "../engine/tactics";
 import { strikeView } from "../engine/ways";
 import { levelFor, readyIn } from "../engine/combat";
+import { keepLevel } from "../engine/progression";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
 import { jot } from "../engine/journal";
@@ -164,6 +165,7 @@ export class AreaDO extends DurableObject<Env> {
     for (const r of this.sql.exec<{ data: string }>("SELECT data FROM entities")) {
       const e = JSON.parse(r.data) as Entity;
       s.entities.set(e.id, e);
+      if (keepLevel(cfg, e)) s.touch(e);
       if (rebalanceItemWeight(e)) s.touch(e);
       if (rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale)) s.touch(e);
       if (repairWaterName(e)) s.touch(e);

@@ -12,6 +12,7 @@ import { AreaState } from "../src/engine/state";
 import { hasStatus } from "../src/engine/statuses";
 import { panelView } from "../src/engine/ui";
 import type { Entity } from "../src/engine/types";
+import { xpForLevel } from "../src/engine/progression";
 
 const NOW = 1_000 * HOUR;
 function setup(level = 1, rng: Rng = scripted([20])) {
@@ -21,7 +22,7 @@ function setup(level = 1, rng: Rng = scripted([20])) {
   const a = newPlayer(s, "Ana", NOW);
   login(s, a.id, NOW);
   for (const e of s.contents(a.id)) s.remove(e.id);
-  a.player!.xp = (level - 1) * s.config.xp.perLevel;
+  a.player!.xp = xpForLevel(s.config, level);
   const run = (line: string, who: Entity = a) => handle(s, who.id, line, { now: NOW, realNow: NOW }).messages
     .filter((m) => Array.isArray(m.to) && m.to.includes(who.id)).map((m) => plain(m.text)).join("\n");
   const item = (id: string, tier: QualityTier = "common") => {

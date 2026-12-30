@@ -1,5 +1,6 @@
 /** Incidental visitors reuse the authored catalog without bypassing wildlife populations. */
 import { TEMPLATES } from "./content";
+import { RANKED_HABITATS } from "./enemy-ranks";
 import { environmentOf } from "./environment";
 import { NEW_NPCS, NPC_HOMES, type EncounterHabitat } from "./npc-expansion";
 import { isAlive, type AreaState } from "./state";
@@ -40,7 +41,8 @@ export function encounterPool(s: AreaState, noisy: boolean): string[] {
     if (noisy && npc.temper !== "aggressive" || s.area.safe && npc.temper === "aggressive") return false;
     return !(hasTrader && npc.role === "trader");
   }).map(([id]) => id);
-  return [...new Set([...base, ...additions, ...street])].filter(id => TEMPLATES[id]?.npc
+  const ranked = s.area.safe ? [] : Object.keys(RANKED_HABITATS).filter(id => RANKED_HABITATS[id]!.some(h => habitats.has(h)));
+  return [...new Set([...base, ...additions, ...street, ...ranked])].filter(id => TEMPLATES[id]?.npc
     && Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0
     && !present.some(npc => npc.template === id));
 }

@@ -173,7 +173,7 @@ describe("firearm balance", () => {
     s.give(target, "ammo_9mm", NOW, 10);
     target.conditions = {}; p.conditions = { bound: true }; p.equipment = {};
     p.stats!.hp = p.stats!.maxHp = 100;
-    expect(damage(attack(s, target, p, NOW, { style: "shoot" }))).toBe(16);
+    expect(damage(attack(s, target, p, NOW, { style: "shoot" }))).toBe(16 + 1); // One more for a raider's practice at it (squads.ts).
     expect(p.conditions.bleeding!.perMinute).toBe(0.75);
   });
 

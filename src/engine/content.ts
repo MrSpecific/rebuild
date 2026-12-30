@@ -33,6 +33,8 @@ export interface Template extends Omit<Entity, "id" | "loc" | "updatedAt" | "tem
   /** Templates to create and equip. */
   wield?: string;
   wear?: string;
+  /** Worn or held besides the armor: a shield, a helmet. */
+  gear?: string[];
   /** Some of these carry a gun: the chance, the guns to pick from, and how many rounds they have on them. */
   sidearm?: { chance: number; guns: string[]; rounds?: [number, number] };
 }

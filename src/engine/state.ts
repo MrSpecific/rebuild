@@ -1,3 +1,4 @@
+import { keepLevel } from "./progression";
 import { ensurePersona } from "./npc-personalities";
 import { withLocalOpportunities, type LocalOpportunityBook } from "./local-opportunities";
 import { ensureNpcIdentity } from "./npc-identities";
@@ -293,6 +294,7 @@ export class AreaState {
     ensureNpcIdentity(e, e.template ? TEMPLATES[e.template] : undefined);
     ensureBackstory(e);
     ensurePersona(e);
+    keepLevel(this.config, e);
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
     rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale);
     repairWaterName(e);
@@ -314,7 +316,7 @@ export class AreaState {
   spawn(templateId: string, loc: Entity["loc"], now: number, extra: Partial<Entity> = {}): Entity {
     const t = TEMPLATES[templateId];
     if (!t) throw new Error(`Unknown template ${templateId}`);
-    const { inventory, randomInventory, wield, wear, sidearm, asks: _asks, ...rest } = structuredClone(t);
+    const { inventory, randomInventory, wield, wear, gear, sidearm, asks: _asks, ...rest } = structuredClone(t);
     const e: Entity = {
       ...rest,
       id: newId(t.kind === "npc" ? "n" : "i"),
@@ -339,6 +341,10 @@ export class AreaState {
     if (wear) {
       const a = this.spawn(wear, { in: e.id }, now);
       e.equipment = { ...e.equipment, armor: a.id };
+    }
+    for (const id of gear ?? []) {
+      const g = this.spawn(id, { in: e.id }, now), slot = g.wearable?.slot;
+      if (slot) e.equipment = { ...e.equipment, gear: { ...e.equipment?.gear, [slot]: g.id } };
     }
     // Some carry a gun: it goes in their hand, and whatever they'd have swung stays in the pack for later.
     if (sidearm && sidearm.guns.length && this.rng.next() < sidearm.chance) {

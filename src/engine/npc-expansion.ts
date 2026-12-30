@@ -2,6 +2,7 @@ import { ENEMY_PACKS } from "./npc-inventory";
 import { ENEMY_HOMES, ENEMY_NPCS } from "./enemy-expansion";
 import { REEDBANK_NPCS, REEDBANK_HOMES } from "./reedbank-npcs";
 import { ORCHARD_NPCS, ORCHARD_HOMES } from "./orchard-npcs";
+import { RANKED_ENEMIES } from "./enemy-ranks";
 import { ROADSIDE_ADVERSARIES, ROADSIDE_ADVERSARY_HOMES } from "./roadside-adversaries";
 /** Authored encounter types. Game statistics and skills are deliberately varied by role. */
 import type { Template } from "./content";
@@ -295,8 +296,8 @@ export function additionalNpcSpawns(area: string): Spawner[] {
   });
 }
 const NAMES = ["Ada", "Bex", "Cleo", "Dara", "Emil", "Finch", "Gus", "Hollis", "Idris", "Joss", "Kit", "Len", "Mina", "Nell", "Orin", "Petra", "Reed", "Sana", "Teo", "Vale"];
-export const NPC_VARIETY: Record<string, VarietyTable> = Object.fromEntries(Object.entries(NEW_NPCS).map(([id, npc]) => [id, {
+export const NPC_VARIETY: Record<string, VarietyTable> = Object.fromEntries(Object.entries({ ...NEW_NPCS, ...RANKED_ENEMIES }).map(([id, npc]) => [id, {
   noun: npc.name.replace(/^(a|an) /, ""),
-  looks: NPC_HOMES[id]!.wildlife ? [["young", "watchful", "lean", "mud-streaked", "wary"]] : [["tall", "stocky", "wiry", "slight"], ["weathered", "freckled", "grey-haired", "sunburnt"]],
-  ...(NPC_HOMES[id]!.wildlife ? {} : { namedChance: 0.65, names: NAMES }),
+  looks: NPC_HOMES[id]?.wildlife ? [["young", "watchful", "lean", "mud-streaked", "wary"]] : [["tall", "stocky", "wiry", "slight"], ["weathered", "freckled", "grey-haired", "sunburnt"]],
+  ...(NPC_HOMES[id]?.wildlife ? {} : { namedChance: 0.65, names: NAMES }),
 }]));

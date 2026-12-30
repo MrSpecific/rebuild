@@ -4,7 +4,7 @@ import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { arrive, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
 import { ensureMind, setGoal, think } from "../src/engine/minds";
-import { practice, powerThreshold, skillLevel, skillPower, skillThreshold, skillXp } from "../src/engine/progression";
+import { keepLevel, levelFor, practice, xpForLevel, powerThreshold, skillLevel, skillPower, skillThreshold, skillXp } from "../src/engine/progression";
 import { scripted } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
 import { beginConcealment, canSee, checkObservers, concealed, detect } from "../src/engine/stealth";
@@ -39,9 +39,9 @@ describe("use-based skills and stat growth", () => {
     expect(text(out)).toContain("Stealth improves");
     expect(a.statPractice!.agi).toBe(16);
     for (let i = 6; i < 300; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
-    expect(skillLevel(s, a, "stealth")).toBeGreaterThan(30);
+    expect(skillLevel(s, a, "stealth")).toBeGreaterThan(25);
     expect(skillLevel(s, a, "stealth")).toBeLessThan(45);
-    for (let i = 300; i < 6000; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
+    for (let i = 300; i < 15000; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
     expect(skillLevel(s, a, "stealth")).toBe(100);
     expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 100));
   });
@@ -71,15 +71,51 @@ describe("use-based skills and stat growth", () => {
     const { s, a } = setup();
     a.statPractice = { agi: 30, wits: 10 };
     const oldHp = a.stats!.maxHp;
-    grantXp(s, a, s.config.xp.perLevel * 2);
+    grantXp(s, a, xpForLevel(s.config, 3));
     expect(a.stats!.agi).toBe(13);
     expect(a.stats!.wits).toBe(13);
     expect(a.stats!.maxHp).toBe(oldHp + 8);
     expect(a.statPractice).toEqual({});
     a.stats!.agi = 30; a.statPractice = { agi: 100, str: 20 };
-    grantXp(s, a, s.config.xp.perLevel);
+    a.stats!.hp = 5;
+    grantXp(s, a, xpForLevel(s.config, 4) - a.player!.xp);
     expect(a.stats!.agi).toBe(30); expect(a.stats!.str).toBe(13);
+    // A quarter of it back, not all of it.
+    expect(a.stats!.hp).toBe(5 + Math.round(a.stats!.maxHp * 0.25));
+    a.stats!.hp = a.stats!.maxHp - 1;
+    grantXp(s, a, xpForLevel(s.config, 5) - a.player!.xp);
     expect(a.stats!.hp).toBe(a.stats!.maxHp);
+  });
+
+  it("asks more of each level than the last", () => {
+    const { s } = setup(), at = (level: number) => xpForLevel(s.config, level);
+    expect([1, 2, 3, 4, 5].map(at)).toEqual([0, 100, 250, 450, 700]);
+    for (let level = 1; level < 200; level++) {
+      expect(at(level + 2) - at(level + 1)).toBeGreaterThan(at(level + 1) - at(level));
+      expect(levelFor(s, at(level))).toBe(level);
+      expect(levelFor(s, at(level + 1) - 1)).toBe(level);
+    }
+    expect(levelFor(s, -5)).toBe(1);
+  });
+
+  it("keeps the level of players saved before the steps grew, once", () => {
+    const { s, a } = setup();
+    delete a.player!.xpCurve; a.player!.xp = 1250; // Level 13, half way to 14.
+    const hp = a.stats!.maxHp;
+    expect(keepLevel(s.config, a)).toBe(true);
+    expect(levelFor(s, a.player!.xp)).toBe(13);
+    expect(a.player!.xp).toBe((xpForLevel(s.config, 13) + xpForLevel(s.config, 14)) / 2);
+    const xp = a.player!.xp;
+    expect(keepLevel(s.config, a)).toBe(false);
+    s.add(a);
+    expect(a.player!.xp).toBe(xp); expect(a.stats!.maxHp).toBe(hp);
+  });
+
+  it("teaches a practised hand less each time", () => {
+    const { s, a } = setup();
+    a.skills = { melee: { xp: skillThreshold(s, 25) } };
+    practice(s, a, "melee", NOW, new Out());
+    expect(skillXp(s, a, "melee")).toBeCloseTo(skillThreshold(s, 25) + 1.5);
   });
 
   it("gives old players a safe default and old NPCs appropriate senses", () => {

@@ -23,7 +23,8 @@ Players see a **level**, 0 to 100. The dice see **power**: a point every 3 level
 
 Only practice is saved, so the curve (`progression` in config.ts) can change without touching anybody's save. Power up
 to 10 takes exactly what it did when 10 was the most there was. NPCs' skills are written as power (`powerThreshold`),
-and NPCs stop improving by practice at level 30.
+and NPCs stop improving by practice at level 30. For players, practice gains less as the skill rises: half as much at
+level 25, a third at 50 (`progression.practiceHalvesAt`).
 
 ## The skills
 

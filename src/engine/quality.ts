@@ -2,6 +2,7 @@
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { SLOT_NAMES } from "./carry";
 import type { GameConfig } from "./config";
+import { levelFor } from "./progression";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
 import { consumableEnergy } from "./nutrition";
@@ -19,7 +20,7 @@ export const QUALITY = {
 } as const;
 
 export function qualityRank(e: Entity): number { return QUALITY[e.quality?.tier ?? "common"].rank; }
-export function playerLevel(s: AreaState, e: Entity): number { return 1 + Math.floor((e.player?.xp ?? 0) / s.config.xp.perLevel); }
+export function playerLevel(s: AreaState, e: Entity): number { return levelFor(s, e.player?.xp ?? 0); }
 export function lootProgress(level: number, cfg: GameConfig["loot"]): number {
   return Math.max(0, Math.min(1, (level - 1) / Math.max(1, cfg.levelCap - 1)));
 }

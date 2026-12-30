@@ -8,7 +8,7 @@ import { offerLoot } from "./loot";
 import { ensureMind, fleeThreat, profileOf } from "./minds";
 import { varyLine } from "./narration";
 import { encounterPool } from "./npc-encounters";
-import { chooseEncounter, encounterCount, encounterLevel } from "./encounter-scaling";
+import { chooseEncounter, encounterParty, encounterLevel } from "./encounter-scaling";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
 import { practice, skillBonus, skillPower } from "./progression";
 import { attitudeOf, refusingGifts, rememberPet } from "./relationships";
@@ -101,15 +101,17 @@ function encounter(s: AreaState, me: Entity, now: number, realNow: number, noisy
   const hostile = TEMPLATES[template]!.npc!.temper === "aggressive";
   const route = s.rng.pick(paths.filter(x => !hostile || !s.neighbourSafe[x.to]));
   if (!route) return out;
-  const count = encounterCount(template, level, s.rng, WORLD_ACTIONS.maxNearbyNpcs - living.length);
-  for (let i = 0; i < count; i++) {
-    const npc = s.spawn(template, { area: s.area.id }, now);
+  const party = encounterParty(template, level, s.rng, { room: WORLD_ACTIONS.maxNearbyNpcs - living.length, people: s.onlinePlayers().length,
+    allowed: id => Number(s.worldFlags[`spawn:${id}`] ?? 1) > 0 });
+  const count = party.length;
+  for (const [i, id] of party.entries()) {
+    const npc = s.spawn(id, { area: s.area.id }, now);
     npc.npc!.spawnedBy = key;
     const mind = ensureMind(s, npc, now); mind.home = s.area.id; mind.movedAt = now;
     s.touch(npc);
     if (i === 0) out.room(`${count > 1 ? `A group of ${count}` : capitalize(npc.name)} approaches from the ${route.dir}${noisy ? `, drawn by the ${sound === "shout" ? "shouting" : sound}` : " while you watch the surroundings"}.`);
     if (noisy) alarm(s, npc, me, now, realNow, out, sound);
-    out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} approached`, data: { template, interaction: noisy ? "shout" : "observe" } });
+    out.event({ type: "spawn", at: now, target: npc.id, text: `${npc.name} approached`, data: { template: id, interaction: noisy ? "shout" : "observe" } });
   }
   return out;
 }

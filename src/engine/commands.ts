@@ -1,7 +1,7 @@
 import { freshCorpse } from "./corpse-weather";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
-import { battleFoe } from "./battles";
+import { battleFoe, inBattle } from "./battles";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney, turnBack } from "./journeys";
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
@@ -46,6 +46,8 @@ import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, curre
 import { HOUR, MINUTE } from "./config";
 import { aim, aimOf, inHand, useAim } from "./aiming";
 import { grapple, grip, holderOf, holding, letGo, struggle } from "./grappling";
+import { blockedWays, pushPast } from "./squads";
+import { drillOf, threatOf } from "./threat";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
 import { packOrder, stackKey, stackName, stackedNames } from "./stacks";
@@ -53,7 +55,7 @@ import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from 
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
-import { improveMade, practice, skillBonus, skillPower, skillsText, skillEdge } from "./progression";
+import { improveMade, practice, skillBonus, skillPower, skillsText, skillEdge, xpForLevel } from "./progression";
 import { calm, demand, threaten } from "./coercion";
 import { haggle, mannerOf, traded } from "./haggle";
 import { hack } from "./hacking";
@@ -495,6 +497,7 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
     x.overland ? riding ? `${shortHours(riding.hours)} by ${riding.noun}` : `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
     long ? `recovery stops · about ${realTravelTime(wayMs(s, me, x, "go") + long.extraMs)} real time` : "",
     guardAt(s, me, x, s.now) ? "guarded" : "",
+    blockedExits(s, me, s.now)[x.dir] ? "blocked" : "",
     x.kind === "climb" ? "climb" : x.kind === "boat" && !x.overland && !x.afloat ? "ferry" : "",
     barrierOn(s, x) ? (barrierOn(s, x)!.b.door ? (mayPass(s, me, barrierOn(s, x)!.b) ? "door" : "locked door") : mayPass(s, me, barrierOn(s, x)!.b) ? "your barricade" : "barricaded") : "",
   ].filter(Boolean).join(", ");
@@ -636,7 +639,16 @@ const move: Handler = (s, me, args, ctx, verb) => {
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
   if (!travelPaid(me, ctx) && extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
   // Anyone who'd be turned back finds out now, not at the end of a walk.
-  const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
+  // Somebody standing in the way is dealt with here, before a step of it is taken. Getting by unseen is another matter: they only stop who they see.
+  const shoved = ctx.trips === "end" || going.ride ? undefined : pushPast(s, me, exit, now, knownExits(s, me), wayBack(s, me), verb === "rush");
+  if (shoved) {
+    const wait = queueNext(s, me, ctx.realNow, `${verb} ${dir}`, `make for the way ${dir}`);
+    if (wait) return wait;
+    (me.attrs ??= {}).lastAttackAt = ctx.realNow;
+    reveal(s, me);
+    if (shoved.failed) return heldUp(s, me, shoved.by, dir, ctx);
+  }
+  const turnedBack = !!shoved || !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
   const ms = (ctx.trips === "start" || long) && !turnedBack && (!inFight(s, me, now) || travelLoad(s, me) > 1) ? wayMs(s, me, exit, quietly && verb !== "haul" ? "sneak" : verb) + (long?.extraMs ?? 0) : 0;
   if (ms) {
     const people = [...new Set([me, ...followersOf(s, me), ...(going.ride ? ridersOf(s, going.ride) : [])])]
@@ -661,6 +673,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
     }
   }
   const out = new Out();
+  if (shoved) out.to(me.id, `You get past ${shoved.by.name}.`).room(`${me.name} gets past ${shoved.by.name}.`, me.id);
   if (exit.needsPeople) {
     const helpers = s.groupmatesHere(me);
     if (helpers.length + 1 < exit.needsPeople) {
@@ -758,6 +771,19 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   return out;
 };
+
+/** Who's standing in which of the ways out of here, and the chance of getting past them (squads.ts). */
+export function blockedExits(s: AreaState, me: Entity, now: number): ReturnType<typeof blockedWays> {
+  return blockedWays(s, me, now, knownExits(s, me), wayBack(s, me));
+}
+
+/** They got in the way, and it cost a moment. */
+function heldUp(s: AreaState, me: Entity, by: Entity, dir: string, ctx: Ctx): Out {
+  const out = say(mk("bad", `You make for the way ${dir}, but ${by.name} gets in front of you.`), me).room(`${me.name} makes for the way ${dir}, but ${by.name} gets in front of them.`, me.id);
+  practice(s, me, "athletics", ctx.now, out, false);
+  for (const n of s.here()) if (n.attrs?.target === me.id) out.merge(npcTurn(s, n, ctx.now, ctx.realNow));
+  return out;
+}
 
 /** Somebody going this way in or on something: what it costs them, which isn't much. */
 function rideAlong(s: AreaState, p: Entity, exit: Exit, now: number, out: Out, quietly = false, ctx?: Ctx): void {
@@ -901,7 +927,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     return out;
   }
   if (how === "dragged") {
-    out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? s.playerByName(by)?.id : undefined, e.id);
+    out.room(`${capitalize(by ?? "someone")} drags ${e.name} in${from}.`, by ? s.playerByName(by)?.id : undefined, e.id);
     return out;
   }
   const ridden = ridesIn(s, e, from);
@@ -947,7 +973,9 @@ const flee: Handler = (s, me, _a, ctx) => {
   const mounted = rideOf(s, me);
   const exits = (mounted ? knownExits(s, me) : s.area.exits).filter((x) => !x.needsPeople && !floodShut(s, x));
   const byRide = mounted ? exits.filter((x) => exitOpen(s, x, me) && !barrierOn(s, x) && setOffWith(s, me, x).ride) : [];
-  const exit = s.rng.pick(byRide.length ? byRide : exits);
+  // Running, you go where they aren't. There's always somewhere.
+  const held = byRide.length ? {} : blockedExits(s, me, ctx.now), clear = exits.filter((x) => !held[x.dir]);
+  const exit = s.rng.pick(byRide.length ? byRide : clear.length ? clear : exits);
   if (!exit) return say("There's nowhere to run!", me);
   const load = burdenOf(s, me).moveMultiplier;
   if (ctx.trips === "start" && load > 1) {
@@ -1391,7 +1419,7 @@ const score: Handler = (s, me, _a, { now }) => {
   const st = me.stats!;
   const p = me.player!;
   return say([
-    `${me.name}, level ${levelFor(s, p.xp)} (${p.xp} XP). ${pronounLine(me)} ${describeSelf(s, me)}`,
+    `${me.name}, level ${levelFor(s, p.xp)} (${xpForLevel(s.config, levelFor(s, p.xp) + 1) - p.xp} XP to the next). ${pronounLine(me)} ${describeSelf(s, me)}`,
     `HP ${Math.round(st.hp)}/${st.maxHp}   ${needsWords(s, me)}`,
     concealed(s, me, now) ? `You are ${me.concealment!.mode}; detection is checked separately by each observer.` : "",
     statusLine(s, me, now),
@@ -3106,6 +3134,11 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
     } else if (!t.npc?.skittish) {
       out.merge(npcTurn(s, t, now, realNow));
     }
+  }
+  // Anybody else good enough at this doesn't wait to be asked.
+  for (const e of s.here()) {
+    if (e === t || e.kind !== "npc" || e.attrs?.target !== me.id || !isAlive(e) || !isAwake(e, now) || e.conditions?.bound || inBattle(e) || threatOf(e) < 3 && drillOf(e) < 2) continue;
+    if (!out.transfers.some((x) => x.entity === e.id)) out.merge(npcTurn(s, e, now, realNow));
   }
   return out;
 }

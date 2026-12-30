@@ -9,7 +9,10 @@ export interface GameConfig {
   localOpportunities: { enabled: boolean; chance: number; checkHours: number; lifetimeHours: number; renewHours: number };
   progression: {
     skillCap: number; skillXpStep: number; earlyLevels: number; levelsPerPower: number; lateLevelsPerPower: number; lateGrowth: number; practiceCooldownSeconds: number;
-    successXp: number; failureXp: number; characterXpPerSkillLevel: number; statCap: number;
+    successXp: number; failureXp: number;
+    /** A player learns half as much from each go at this skill level (a third at twice it, and so on). */
+    practiceHalvesAt: number;
+    characterXpPerSkillLevel: number; statCap: number;
   };
   stealth: {
     durationMinutes: number; retrySeconds: number; detectionSeconds: number;
@@ -39,6 +42,8 @@ export interface GameConfig {
     /** Absolute chances; the remaining probability is common. */
     start: { fine: number; superior: number; exceptional: number; superb: number; legendary: number };
     end: { fine: number; superior: number; exceptional: number; superb: number; legendary: number };
+    /** Times that chance, by the enemy's threat, 1 to 5. */
+    byThreat: number[];
     enemyChanceStart: number;
     enemyChanceEnd: number;
   };
@@ -246,6 +251,8 @@ export interface GameConfig {
     /** Base HP and HP per point of endurance above 10. */
     baseHp: number;
     hpPerEnd: number;
+    /** Share of max HP that reaching a new level gives back. */
+    levelUpHeal: number;
   };
   combat: {
     /** Real ms between a player's attacks. */
@@ -348,6 +355,10 @@ export interface GameConfig {
   knockout: {
     /** Game minutes an NPC stays unconscious after being subdued. */
     npcMinutes: number;
+    /** Chance that a player's killing blow only knocks a person out, by what kind of blow it was. */
+    insteadOfDeath: { blunt: number; other: number; shot: number };
+    /** Chance, at each check of a bad wound, that a person with almost nothing left passes out. */
+    bleedsOut: number;
     /** Game minutes a downed player stays down before getting up on their own. */
     playerMinutes: number;
     /** HP a downed player gets back when they get up alone. */
@@ -389,7 +400,11 @@ export interface GameConfig {
     perHp: number;
     /** Every group member present gets full XP, times (1 + this * others present). */
     groupBonusPerMember: number;
+    /** XP from level 1 to 2, and how much further each level after that is than the one before. */
     perLevel: number;
+    stepGrowth: number;
+    /** What an enemy's threat, 1 to 5, does to what they're worth. */
+    byThreat: number[];
   };
   pvp: {
     /** Game minutes you stay flagged hostile after attacking a player. */
@@ -713,7 +728,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
-  progression: { skillCap: 100, skillXpStep: 10, earlyLevels: 30, levelsPerPower: 3, lateLevelsPerPower: 10, lateGrowth: 1.03, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, characterXpPerSkillLevel: 3, statCap: 30 },
+  progression: { skillCap: 100, skillXpStep: 10, earlyLevels: 30, levelsPerPower: 3, lateLevelsPerPower: 10, lateGrowth: 1.03, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, practiceHalvesAt: 25, characterXpPerSkillLevel: 3, statCap: 30 },
   stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3, surpriseDice: 1, shotLoud: 8, shotOpen: 5 },
   conditions: {
     dark: { sight: -5, search: -4, track: -4, shot: -3 },
@@ -755,7 +770,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     pickupGraceSeconds: 120,
     start: { fine: 0.10, superior: 0.02, exceptional: 0, superb: 0, legendary: 0 },
     end: { fine: 0.35, superior: 0.24, exceptional: 0.04, superb: 0.018, legendary: 0.002 },
-    enemyChanceStart: 0.35, enemyChanceEnd: 0.65,
+    byThreat: [0.4, 1, 1.15, 1.35, 1.5], enemyChanceStart: 0.35, enemyChanceEnd: 0.65,
   },
   time: { scale: 4, tickMs: 6000 },
   needs: {
@@ -815,7 +830,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   follow: { maxFollowers: 8 },
   statusRules: { wellFedBelow: 20, tripDc: 11, encourageCooldownMinutes: 30 },
   explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3, carefulSeconds: 20 },
-  health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2 },
+  health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2, levelUpHeal: 0.25 },
   combat: {
     attackCooldownMs: 1500,
     switching: {
@@ -876,6 +891,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   knockout: {
     npcMinutes: 120,
+    insteadOfDeath: { blunt: 0.35, other: 0.1, shot: 0.06 },
+    bleedsOut: 0.5,
     playerMinutes: 10,
     playerWakeHp: 5,
     reviveFraction: 0.5,
@@ -885,7 +902,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   death: { playerDropsInventory: false },
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
-  xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
+  xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100, stepGrowth: 50, byThreat: [1, 1, 1.15, 1.4, 1.7] },
   pvp: { hostileMinutes: 30, fightMinutes: 4 },
   trade: { quantityLimit: 1000, markup: 1.5, buyback: 0.5, stockTarget: 4, evenStock: false, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1,
     purse: { base: 30, perDearest: 0.4, varies: 0.25, fence: 1.5, refillHours: 24 } },
