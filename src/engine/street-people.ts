@@ -12,6 +12,7 @@
  */
 import type { Template } from "./content";
 import type { EncounterHabitat } from "./npc-expansion";
+import { countryPeople } from "./street-people-country";
 import type { RoutinePart } from "./types";
 import type { VarietyTable } from "./variety";
 
@@ -24,7 +25,7 @@ export interface StreetPerson {
 }
 
 type Npc = NonNullable<Template["npc"]>;
-interface Sketch {
+export interface Sketch {
   noun: string;
   words?: string[];
   desc: string;
@@ -54,7 +55,8 @@ export const STREET_NAMES = [
 
 const BUILD = ["tall", "short", "stocky", "wiry", "lanky", "slight", "broad-shouldered", "round-faced", "long-legged", "stooped", "raw-boned", "barrel-chested"];
 
-const make = (d: Sketch): StreetPerson => {
+export type MakePerson = (d: Sketch) => StreetPerson;
+const make: MakePerson = (d) => {
   const [hp, str, agi, end, wits] = d.stats;
   const day: RoutinePart[] = d.day.map(([from, to, ...doing]) => ({ from, to, doing }));
   const last = d.noun.split(" ").pop()!;
@@ -481,6 +483,13 @@ export const STREET_PEOPLE: Record<string, StreetPerson> = {
     npc: { role: "raider", temper: "aggressive", moralCode: "ruthless", attack: { damage: "1d6", verb: "swings a hammer at", styles: ["bash"] } }, more: { inventory: ["scrap", "scrap", "canned_food"], attrs: { faction: "rust_gang" } },
   }),
 };
+
+/** Trades of the plateau, the coast and the mountains: never in the first pick of who stands where. */
+export const COUNTRY_PEOPLE: Record<string, StreetPerson> = countryPeople(make);
+for (const [id, p] of Object.entries(COUNTRY_PEOPLE)) {
+  if (STREET_PEOPLE[id]) throw new Error(`Two kinds of street people are called ${id}`);
+  STREET_PEOPLE[id] = p;
+}
 
 /** What ordinary survivors, traders and drifters do with a day; they had none of their own. */
 export const EVERYDAY: Record<string, RoutinePart[]> = Object.fromEntries(Object.entries({

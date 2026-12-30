@@ -12,7 +12,8 @@ import { covers, pastime } from "../src/engine/routines";
 import { AreaState } from "../src/engine/state";
 import { STREET_NAMES, STREET_PEOPLE } from "../src/engine/street-people";
 import { VARIETY } from "../src/engine/variety";
-import { PEOPLE, withPeople } from "../src/world/people";
+import { COUNTRY_PEOPLE } from "../src/engine/street-people";
+import { PEOPLE, passerBy, withPeople } from "../src/world/people";
 import { MISSING_PEOPLE, ZONES, allAreas, getArea } from "../src/world/world";
 import type { AreaDef } from "../src/engine/types";
 
@@ -113,6 +114,17 @@ describe("people on the street", () => {
       if (TEMPLATES[id]!.npc!.role !== "trader") continue;
       expect(a.spawns!.filter((s) => TEMPLATES[s.template]?.npc?.role === "trader"), a.id).toHaveLength(1);
     }
+  });
+
+  it("include trades of the plateau, coast and mountains, who stay out there and come last in the list", () => {
+    const country = street.filter((x) => COUNTRY_PEOPLE[x.id]);
+    expect(country.length).toBeGreaterThan(50);
+    for (const { a, id } of country) {
+      expect(COUNTRY_PEOPLE[id]!.zones!.test(a.zone!), `${id} in ${a.id}`).toBe(true);
+      expect(a.spawns!.at(-1)!.template, a.id).toBe(id);
+    }
+    // The first pick doesn't know about them, so nobody already on a corner is swapped for somebody else.
+    for (const a of allAreas()) expect(COUNTRY_PEOPLE[passerBy(a, []) ?? ""]).toBeUndefined();
   });
 
   it("can also wander in, but only where they belong", () => {

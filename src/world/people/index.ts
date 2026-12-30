@@ -9,26 +9,29 @@ import { CHARACTERS } from "../../engine/characters";
 import { TEMPLATES } from "../../engine/content";
 import type { EncounterHabitat } from "../../engine/npc-expansion";
 import { QUESTS } from "../../engine/quests";
-import { EVERYDAY, STREET_PEOPLE } from "../../engine/street-people";
+import { COUNTRY_PEOPLE, EVERYDAY, STREET_PEOPLE } from "../../engine/street-people";
 import { AUTHORED_PERSONAL_TOPICS } from "../../engine/npc-personalities";
 import type { AreaDef } from "../../engine/types";
 import { VARIETY } from "../../engine/variety";
 import { FACTION_PEOPLE, GORGE_PEOPLE, HEARTLAND_PEOPLE } from "./beyond";
 import { DOWNTOWN_PEOPLE } from "./downtown";
 import { EASTSIDE_PEOPLE } from "./eastside";
+import { OUTWARD_PEOPLE } from "./outward";
+import { PLATEAU_PEOPLE } from "./plateau";
 import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
 const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
-export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE];
+export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE, ...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE];
 
 const SOULS = ESTABLISHED_PEOPLE.map(soul);
 const NEIGHBORS = NEIGHBOR_PEOPLE.map(soul);
 const COAST_RESIDENTS = SOUTH_BEACH_PEOPLE.map(soul);
+const FURTHER_OUT = [...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE].map(soul);
 
 /** Put them in the shared catalogs. */
 export function registerPeople(): void {
-  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS, ...COAST_RESIDENTS]) {
+  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS, ...COAST_RESIDENTS, ...FURTHER_OUT]) {
     TEMPLATES[character.id] ??= template;
     CHARACTERS[character.id] ??= character;
     if (quest) QUESTS[quest.id] ??= quest;
@@ -95,10 +98,24 @@ export function passerBy(a: AreaDef, spawns: { template: string }[]): string | u
   if (hash(`${a.id}:passer`) % odds) return undefined;
   const ground = groundOf(a);
   const rough = !a.safe && hash(`${a.id}:trouble`) % TROUBLE === 0;
-  const pool = Object.entries(STREET_PEOPLE).filter(([, p]) =>
+  const pool = Object.entries(STREET_PEOPLE).filter(([id, p]) => !COUNTRY_PEOPLE[id] &&
     p.where.some((g) => ground.has(g)) && (!p.zones || p.zones.test(a.zone ?? "")) && (p.template.npc!.temper === "aggressive") === rough);
   if (!pool.length) return undefined;
   return pool[hash(`${a.id}:who`) % pool.length]![0];
+}
+
+/**
+ * One of the plateau's, the coast's or the mountains' own trades, for a room out there with nobody in it, or only
+ * one other person. About one room in two: these are the parts with the fewest people.
+ */
+export function countryPasserBy(a: AreaDef, spawns: { template: string }[]): string | undefined {
+  if (a.starter || !a.outdoor || spawns.filter((s) => isPerson(s.template)).length > 1) return undefined;
+  if (hash(`${a.id}:country`) % 2) return undefined;
+  const ground = groundOf(a);
+  const rough = !a.safe && hash(`${a.id}:trouble`) % TROUBLE === 0;
+  const pool = Object.entries(COUNTRY_PEOPLE).filter(([, p]) =>
+    p.where.some((g) => ground.has(g)) && p.zones!.test(a.zone ?? "") && (p.template.npc!.temper === "aggressive") === rough);
+  return pool.length ? pool[hash(`${a.id}:country who`) % pool.length]![0] : undefined;
 }
 
 /**
@@ -124,10 +141,14 @@ export function withPeople(areas: Map<string, AreaDef>): string[] {
     if (who) add(a, who, 240);
   }
   // New residents come after all established spawns; saved respawn keys use list positions.
-  for (const { character, at } of [...NEIGHBORS, ...COAST_RESIDENTS]) {
+  for (const { character, at } of [...NEIGHBORS, ...COAST_RESIDENTS, ...FURTHER_OUT]) {
     const a = areas.get(at);
     if (a) add(a, character.id, 240);
     else lost.push(`${character.id} at ${at}`);
+  }
+  for (const a of [...areas.values()]) {
+    const who = countryPasserBy(a, a.spawns ?? []);
+    if (who) add(a, who, 240);
   }
   return lost;
 }

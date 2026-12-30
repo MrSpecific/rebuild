@@ -115,6 +115,12 @@ read signs without attacking and `inspect <animal>` to learn its behavior.
 
 `npc.day` is a routine: parts of the day, each with one or more things to be doing, shown after the person's name in a room ("Adelaide Firth is here, stamping an envelope with great ceremony."). Cover all 24 hours. `pastime()` in `src/engine/routines.ts` picks one, and says nothing when they are hurt, tied, frightened, fighting, or away from home.
 
+Thirteen more trades live in `src/engine/street-people-country.ts` and keep to the dry plateau, the coast, the mountains or British Columbia: ranch hands, ditch riders, sheepherders, barge hands, clam diggers, shake splitters, mountain packers, newcomers in line at the border, cattle rustlers. `countryPasserBy()` puts them in about half the outdoor rooms there that have one person or nobody, after everyone else has been placed. `passerBy()` never picks them, so adding one doesn't change who stands on an existing corner. Add new trades to that file for the same reason.
+
+### Further out
+
+`src/world/people/plateau.ts` has eighteen people from Pilot Rock and Pendleton to the Walla Walla valley, the Tri-Cities and the caravan road; `outward.ts` has ten in the valley, the mountain, the Olympic coast, the Cascades and British Columbia. Each has a personal story, and ten have an errand. Several know each other: Ida Kessler and Thea Brandvold trade water levels, Kass Oyelaran and Norma Dietz are planning a turbine for a grain dryer, Dominic Ayala once stood outside Winnie Achterberg's lamp. Loose ends for later stories: the loaded trucks Wren Colby logs leaving Hanford at night, the polite recruiter Vic Amato moved nine people away from, the crack Gil Ferreira is watching in McNary's lower lock gate, and the grain Norma Dietz can't cover.
+
 ### Camp neighbors and personal conversations
 
 Three more residents share the camp's everyday work:
