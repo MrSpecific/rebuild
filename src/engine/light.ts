@@ -23,7 +23,7 @@ const ANIMALS = ["prey", "predator", "livestock"];
 /** How a room is lit from outside. */
 export type Glazing = "open" | "skylit" | "windows" | "few" | "none";
 export type LightLevel = "clear" | "dim" | "dark";
-export type LightSource = "sun" | "moon" | "fire" | "lamp" | "carried";
+export type LightSource = "sun" | "moon" | "fire" | "lamp" | "carried" | "lightning";
 
 export interface Light {
   level: LightLevel;
@@ -65,7 +65,11 @@ export function moonText(now: number): string {
 /** Light from the sky, 0 to 1: a clear noon is 1, a clear full moon about a third. */
 export function skyLight(s: AreaState, now: number): number {
   const cfg = s.config.light, cycle = dayCycle(now), w = s.weather;
-  const cloud = w ? cfg.cloud[w.condition] ?? 1 : 1;
+  const category = w ? cfg.cloud[w.condition] ?? 1 : 1;
+  const cloud = w?.cloudCoverPct === undefined ? category : Math.min(
+    ["clear", "cloudy", "heatwave"].includes(w.condition) ? 1 : category,
+    1 - Math.max(0, Math.min(100, w.cloudCoverPct)) / 100 * (1 - (cfg.cloud.cloudy ?? 0.3)),
+  );
   if (!cycle.dark) return (cycle.phase === "day" ? 1 : cfg.twilight) * (0.5 + cloud / 2);
   return (cfg.stars + cfg.moon * moonlit(now)) * cloud;
 }
@@ -83,6 +87,9 @@ export function keptLit(a: AreaDef): boolean {
 export function lightNow(s: AreaState, now = s.now): Light {
   const cfg = s.config.light, a = s.area, glazing = glazingOf(a), cycle = dayCycle(now);
   const sky = skyLight(s, now) * cfg.glazing[glazing];
+  if (s.weather?.condition === "storm" && (s.interactionClock["weather:flashUntil"] ?? 0) > now && cfg.glazing[glazing] > 0) {
+    return { level: "clear", from: "lightning", pitch: false, sky: Math.max(sky, cfg.clear), glazing };
+  }
   // However grim the weather, daytime is daytime for anywhere with a window.
   const natural: LightLevel = sky >= cfg.clear ? "clear" : sky >= cfg.dim || !cycle.dark && glazing !== "none" ? "dim" : "dark";
   const made = natural === "clear" && !cycle.dark ? undefined : madeLight(s, now);

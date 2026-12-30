@@ -1,5 +1,4 @@
 import { weatherChange } from "./weather-details";
-import { placeOf } from "./shelter";
 /**
  * What the weather leaves behind: snow lying, puddles, ice, dry spells, and water in the creeks
  * and rivers.
@@ -16,7 +15,7 @@ import { placeOf } from "./shelter";
  * at a price.
  */
 import { t as mk } from "./markup";
-import { roofed } from "./shelter";
+import { placeOf, roofed } from "./shelter";
 import { AreaState, Out } from "./state";
 import { traceKey } from "./traces";
 import { HOUR, type GameConfig } from "./config";
@@ -200,7 +199,8 @@ export function footing(s: AreaState): number {
   const cfg = s.config.ground;
   const snow = s.ground.snowCm < cfg.deepSnowCm / 2 ? 0 : Math.min(1, s.ground.snowCm / (cfg.deepSnowCm * 3));
   const mud = s.area.tags?.includes("wild") && !s.ground.ice && s.ground.wetMm >= 4 ? 0.25 : 0;
-  return 1 + Math.max(snow, mud);
+  const ice = s.ground.ice ? 0.3 : 0;
+  return 1 + Math.max(snow, mud, ice);
 }
 
 /** Too soaked or snowed under for the place itself to burn. */

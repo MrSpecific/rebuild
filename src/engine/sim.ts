@@ -1,3 +1,4 @@
+import { advanceCold, coldInjury, weatherExposure } from "./weather-exposure";
 import { advanceBleeding } from "./bleeding";
 import { advanceLocalOpportunities } from "./local-opportunities";
 import { FACTION_POSTS } from "./territory";
@@ -27,7 +28,6 @@ import { placeOf, sheltered } from "./shelter";
 import { lightHere } from "./interact";
 import { advanceStructures } from "./building";
 import { advanceGear } from "./gear-uses";
-import { coldProtection, gearBonus } from "./carry";
 import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince, passiveEnergySince } from "./idle";
@@ -43,6 +43,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   const travelling = !!tripOf(state, e)?.progress;
   if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline && !travelling) return advanceAway(state, e, now);
   const start = e.updatedAt;
+  const climate = weatherExposure(state, e, now, travelling);
+  const coldHurt = !!e.player && coldInjury(state, e, hours, climate.coldDamage);
   const beforeNeeds = e.needs && { ...e.needs };
   e.updatedAt = now;
   state.touch(e);
@@ -67,11 +69,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       hungerRate *= scale;
       thirstRate *= scale;
     }
-    const w = state.weather;
-    if (w && placeOf(state, e).cover !== "inside") {
-      if (w.tempC <= cfg.weather.coldBelowC && !hasStatus(e, "warm", now)) hungerRate *= 1 + (cfg.weather.coldHungerMult - 1) * (1 - coldProtection(state, e));
-      if (w.tempC >= cfg.weather.hotAboveC) thirstRate *= 1 + (cfg.weather.hotThirstMult - 1) * (1 - Math.min(0.9, gearBonus(state, e, "shade")));
-    }
+    hungerRate *= climate.hungerMult;
+    thirstRate *= climate.thirstMult;
     const before = { ...e.needs };
     // Time spent idle comes at the end of the stretch, and is easier on the body.
     const idleFrom = e.kind === "player" ? idleSince(state, e, now) : undefined;
@@ -89,7 +88,7 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     );
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
     const regenHours = hours - starvingHours;
-    if (regenHours > 0 && e.stats.hp > 0 && !healingStopped(e, start)) {
+    if (regenHours > 0 && e.stats.hp > 0 && !healingStopped(e, start) && !coldHurt) {
       addHp(e, cfg.health.regenPerHour * regenHours * hygieneHealing(e));
     }
     if (starvingHours > 0 && dmgRate > 0) {
@@ -130,9 +129,9 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
       const enBefore = e.needs.energy ?? 100;
       const recoveryFrom = passiveEnergySince(state, e, now);
       const recoveryHours = recoveryFrom === undefined ? 0 : Math.max(0, (now - Math.max(start, recoveryFrom)) / HOUR);
-      const active = Math.max(0, Math.min(100, enBefore + rate * (hours - recoveryHours)));
-      e.needs.energy = Math.min(100, active + Math.max(rate, cfg.idle.energyPerHour) * recoveryHours);
-      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start)) {
+      const active = Math.max(0, Math.min(100, enBefore + (rate - climate.energyDrain) * (hours - recoveryHours)));
+      e.needs.energy = Math.max(0, Math.min(100, active + (Math.max(rate, cfg.idle.energyPerHour) - climate.energyDrain) * recoveryHours));
+      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start) && !coldHurt) {
         addHp(e, ec.sleepHealPerHour * (hours - starvingHours) * hygieneHealing(e));
       }
       if (mode === "sleep" && enBefore < 100 && e.needs.energy >= 100) addStatus(state, e, "rested", now, out);
@@ -140,12 +139,13 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
         out.to(e.id, mode === "sleep" ? "You feel fully rested." : "You feel rested.");
       }
     }
-  } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp && !healingStopped(e, start)) {
+  } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp && !healingStopped(e, start) && !coldHurt) {
     addHp(e, cfg.health.regenPerHour * hours);
   }
 
   // ----- Buffs, debuffs and statuses -----
   advanceStatuses(state, e, start, now, out);
+  advanceCold(state, e, now, hours, out, travelling);
   updateNeedPressure(state, e, now, out, start, beforeNeeds);
 
   // Wounds keep progressing after combat, at persisted clot-check intervals.

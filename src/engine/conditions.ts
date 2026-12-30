@@ -40,6 +40,9 @@ const WHY: Record<string, { why?: string; cover?: string }> = {
   lying: { why: "The snow hides most of the ground." },
   deep: { why: "Whatever's here is under deep snow." },
   twilight: { cover: "The light's going, and you go with it." },
+  poorVisibility: { why: "The murk makes it hard to pick out a target.", cover: "The poor visibility hides your outline." },
+  denseFog: { why: "The dense fog swallows everything a short way ahead.", cover: "The fog swallows your outline." },
+  ice: { why: "The ice makes it hard to keep your footing." },
   wind: { cover: "The wind takes any sound you make." },
 };
 
@@ -57,6 +60,8 @@ export function conditionsNow(s: AreaState, now: number): string[] {
   if (cycle.dark) { out.push("quiet"); if (light.from && light.from !== "moon") out.push("lamplight"); }
   else if (cycle.phase !== "day") out.push("twilight");
   else if (!w || w.condition === "clear" || w.condition === "heatwave") out.push("bright");
+  if (w?.condition === "fog" && w.visibilityM !== undefined && w.visibilityM < 200) out.push("denseFog");
+  else if (w?.condition !== "fog" && w?.visibilityM !== undefined && w.visibilityM < 500) out.push("poorVisibility");
   if (roofed(s)) {
     // Under a bridge you hear it and can't see through it, but nothing lands on you or your tracks.
     if (w?.condition === "fog") out.push("fog");
@@ -65,6 +70,7 @@ export function conditionsNow(s: AreaState, now: number): string[] {
   }
   if (w && w.condition in WHY || w?.condition === "drizzle") out.push(w!.condition);
   if (w && weatherWind(w) >= 35 && w.condition !== "storm") out.push("wind");
+  if (g?.ice) out.push("ice");
   if (g && g.snowCm >= s.config.ground.deepSnowCm) out.push("deep");
   else if (g && g.snowCm >= 3) out.push("lying");
   else if (g && g.wetMm >= 4 && !g.ice) out.push("mud");

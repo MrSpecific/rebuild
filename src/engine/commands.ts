@@ -1316,7 +1316,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (t.radio) lines.push(radioStatus(t));
     if (t.lamp) lines.push(lampDetails(t));
     if (t.attrs?.serviceReinforced) lines.push("Tailor padding: +1 insulation" + (t.armor ? ", +1 damage absorption" : "") + ". Already reinforced; cannot be repeated.");
-    if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces extra cold hunger while worn.`);
+    if (t.attrs?.insulation) lines.push(`Insulation: ${t.attrs.insulation}; reduces cold exposure, fatigue, and extra hunger while worn.`);
     if (t.trap) lines.push(`Trap: ${t.trap.armed ? "armed here" : "packed; deploy with set"}.`);
     if (t.template === "fermentation_crock") lines.push(fermentationDetails(t, now));
     const preserved = preservationNote(t, now);
@@ -1445,7 +1445,7 @@ const inspect: Handler = (s, me, args, ctx) => {
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
   const action = item.lamp ? `light ${item.keywords[0]}` : item.trap ? `set ${item.keywords[0]}` : item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, itemHandling(item)?.description, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces extra cold hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return say([capitalize(item.name), item.desc, itemHandling(item)?.description, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces cold exposure, fatigue, and extra hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
 };
 
 /** 'compare hatchet with knife', or just 'compare hatchet' against what you have. */

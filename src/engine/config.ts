@@ -599,6 +599,10 @@ export interface GameConfig {
     coldHungerMult: number;
     hotThirstMult: number;
     stormRangedPenalty: number;
+    coldEnergyPerHour: number;
+    rainEnergyPerHour: number;
+    coldDamagePerHour: number;
+    coldGraceMinutes: number;
   };
   /** The game master: an LLM that handles what the rules don't (docs/DESIGN.md section 12). */
   /** How places read as the light, the weather and people change them (scenes.ts). */
@@ -720,6 +724,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     bright: { search: 1 },
     brightMoving: { sight: 1 },
     fog: { sight: -4, search: -2, shot: -3 },
+    poorVisibility: { sight: -3, search: -1, shot: -2 },
+    denseFog: { sight: -2, search: -1, shot: -2 },
+    ice: { shot: -1, track: -1 },
     drizzle: { sound: -1, fish: 1 },
     rain: { sight: -1, sound: -3, search: -2, track: -3, shot: -1, fish: 2 },
     // A storm's effect on shooting is weather.stormRangedPenalty.
@@ -926,7 +933,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     streamHalfLifeHours: 8, streamFloodMm: 34, riverHalfLifeHours: 40, riverFloodMm: 110,
     high: 0.65, trendHours: 6, fordEnergy: 12,
   },
-  weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2 },
+  weather: { coldBelowC: 3, hotAboveC: 32, coldHungerMult: 1.25, hotThirstMult: 1.5, stormRangedPenalty: 2, coldEnergyPerHour: 3, rainEnergyPerHour: 2, coldDamagePerHour: 2, coldGraceMinutes: 30 },
   scenes: {
     passingChance: 0.6, repeatHours: 8, bloodDays: 4, bloodDaysIndoors: 10, casingDays: 5, brokenDays: 7, nameDays: 21, safeDays: 0.5,
     battleDeaths: 3, askDays: 3, aftermathDays: 21,

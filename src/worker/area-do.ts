@@ -285,7 +285,7 @@ export class AreaDO extends DurableObject<Env> {
     } : undefined;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
-    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" || m.to === p.id))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
+    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id)))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
   }
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */

@@ -121,7 +121,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "use <item> [on <thing>]", does: "use something, or use it on something ('use pipe on boxcar')" },
       { usage: "refill <light or lighter>", does: "replace a portable light battery, top up lamp oil, or refill a Zippo; inspection shows the supply needed" },
       { usage: "wield <weapon>", does: "ready a weapon" },
-      { usage: "wear <clothing, armor or bag>", does: "put it on; clothing layers use separate slots and insulation reduces extra hunger from cold" },
+      { usage: "wear <clothing, armor or bag>", does: "put it on; clothing layers use separate slots and insulation protects against cold exposure and fatigue" },
       { usage: "remove <item>", does: "take it off or put it away" },
       { usage: "eat <food>, drink <drink>", does: "restore food, water and energy; eating when already full can cost energy. Bottles show servings left" },
       { usage: "fill water bottles / fill <bottle or canteen> [from <source>], bottle <drink>", does: "fill your empty bottles from local water, or refill a specific container; 'fill bottle with brewed tea' saves one serving of a drink. Untreated water still needs purifying; rain catchments have a limited supply" },

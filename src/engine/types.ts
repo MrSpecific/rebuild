@@ -396,6 +396,8 @@ export interface Conditions {
   stunnedUntil?: number;
   /** Resting (sitting) or asleep. Moving or fighting ends it. */
   resting?: "rest" | "sleep";
+  /** Accumulated insufficiently protected cold exposure, in game hours. */
+  coldExposure?: { hours: number; noticedAt?: number };
 }
 
 /** Persistent appearance, separate from wounds and short-lived status effects. */
@@ -802,6 +804,9 @@ export interface Decay {
   /** What this rots into, by stage. Each stage lasts `hours` of game time. */
   stages: { name: string; desc: string; hours: number }[];
   startedAt: number;
+  /** Corpse decay accumulated at the temperatures experienced; ordinary timers omit it. */
+  agedHours?: number;
+  agedAt?: number;
 }
 
 export interface Entity {

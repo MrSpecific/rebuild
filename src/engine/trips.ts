@@ -1,3 +1,4 @@
+import { weatherExposure } from "./weather-exposure";
 // Getting somewhere takes a moment of real time, shown on the bar over the command line.
 //
 // The route is checked on departure and arrival. Saved needs budgets are paid as time passes;
@@ -50,9 +51,11 @@ export function advanceTrips(s: AreaState, realNow: number): void {
     for (const [id, cost] of Object.entries(progress.people)) {
       const p = s.get(id);
       if (!p?.needs || p.loc.area !== s.area.id || tripOf(s, p) !== trip) continue;
-      p.needs.hunger = Math.min(100, p.needs.hunger + cost.hunger * delta);
-      p.needs.thirst = Math.min(100, p.needs.thirst + cost.thirst * delta);
-      p.needs.energy = Math.max(0, Math.min(100, (p.needs.energy ?? 100) - cost.energy * delta));
+      const climate = weatherExposure(s, p, s.now, true);
+      const hours = trip.total * delta * s.config.time.scale / 3_600_000;
+      p.needs.hunger = Math.min(100, p.needs.hunger + cost.hunger * delta * climate.hungerMult);
+      p.needs.thirst = Math.min(100, p.needs.thirst + cost.thirst * delta * climate.thirstMult);
+      p.needs.energy = Math.max(0, Math.min(100, (p.needs.energy ?? 100) - cost.energy * delta - climate.energyDrain * hours));
       s.touch(p);
     }
     progress.fraction = fraction;

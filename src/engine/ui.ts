@@ -1,3 +1,4 @@
+import { coldInjury, weatherExposure } from "./weather-exposure";
 import { changeable } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
 import { weaponDamage } from "./ballistics";
@@ -254,9 +255,12 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   const idle = idleSince(s, me, now) !== undefined;
   const passive = passiveEnergySince(s, me, now) !== undefined;
   let energyRate = passive && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (dry ? ec.shelterMult : 1) : -ec.drainPerHour;
+  const climate = weatherExposure(s, me, now);
+  energyRate -= climate.energyDrain;
   const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
   let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0
     : s.config.health.regenPerHour + (r === "sleep" ? ec.sleepHealPerHour : 0);
+  if (coldInjury(s, me, 0, climate.coldDamage)) hpRate = Math.min(0, hpRate) - climate.coldDamage;
   let hpBuff = false;
   for (const [id, status] of Object.entries(me.statuses ?? {})) {
     if (status.until <= now) continue;

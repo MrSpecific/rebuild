@@ -37,7 +37,7 @@ export function moment(s: AreaState, now: number): Set<string> {
   for (const tag of ["roof", "water"]) if (a.tags?.includes(tag)) out.add(tag);
   if (/\b(roof|top deck)\b/i.test(a.name)) out.add("roof");
   // What you see by, when it isn't the sky: "made" by anyone, "carried" by somebody here.
-  if (light.from && light.from !== "sun" && light.from !== "moon") out.add("made");
+  if (light.from && light.from !== "sun" && light.from !== "moon" && light.from !== "lightning") out.add("made");
   if (light.from === "fire") out.add("firelight");
   if (light.from === "carried") out.add("carried");
   // None of the sky gets down here, by eye or ear.

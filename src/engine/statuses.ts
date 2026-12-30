@@ -203,7 +203,7 @@ export const STATUSES: Record<string, StatusDef> = {
   warm: {
     name: "warm", kind: "buff", minutes: 120, stacking: "refresh",
     mods: { agi: 1 }, perHour: { energy: 3 },
-    note: "Warmed through by a fire: cold weather doesn't make you hungrier, +1 agility, and you recover a little energy.",
+    note: "Warmed through by a fire: protects against cold exposure and extra hunger, +1 agility, and you recover a little energy.",
     start: "Warmth soaks into your hands and bones.", end: "The fire's warmth has worn off.",
   },
   refreshed: {
