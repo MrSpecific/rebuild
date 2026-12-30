@@ -88,7 +88,7 @@ describe("Cedar Vale district", () => {
         expect(TEMPLATES[id]?.kind, `${a.id}: ${id}`).toBe("item");
       }
     }
-    expect(getArea("cv_lookout")!.environment!.elevationM).toBeGreaterThan(getArea("cv_reservoir")!.environment!.elevationM!);
+    expect(getArea("cv_lookout")!.environment!.elevationM).toBeGreaterThan(getArea("cv_square")!.environment!.elevationM! + 40);
     expect(getArea("cv_switchbacks")!.environment!.treeCover).toBeGreaterThan(getArea("cv_lookout")!.environment!.treeCover!);
     expect(getArea("cv_millpond")!.environment!.biome).toBe("wetland");
     expect(getArea("cv_cellar")!.environment!.terrain).toBe("underground");

@@ -51,6 +51,9 @@ export const PLATEAU_COORDS: Record<string, [number, number]> = {
   stilt_village: [45.912, -119.334],
   reeds: [45.905, -119.343],
   drowned_mall: [45.9125, -119.347],
+  // Pilot Rock: the ridge east of town really is higher than the square (579 m to 524 m).
+  cv_lookout: [45.4722, -118.8072],
+  cv_switchbacks: [45.4765, -118.818],
 };
 
 /** The zones of the plateau. */

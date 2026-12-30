@@ -1,6 +1,6 @@
 # Location elevations
 
-Every catalog area has an explicit ground elevation in metres above sea level and provenance in `environment.elevationSource`. The 2,273 real-coordinate locations share 1,628 sampled coordinate pairs in `src/world/elevations.json`. The old Heartland is now the real Columbia Plateau (see PLATEAU.md). Points marked `"dataset": "estimate"` are hand estimates waiting for the next import, which always replaces them; they show as "(estimated)".
+Every catalog area has an explicit ground elevation in metres above sea level and provenance in `environment.elevationSource`. The 2,273 real-coordinate locations share 1,628 sampled coordinate pairs in `src/world/elevations.json`. The old Heartland is now the real Columbia Plateau (see PLATEAU.md). Points marked `"dataset": "estimate"` are hand estimates waiting for the next import, which always replaces them; they show as "(estimated)". When Open Topo Data can't be reached, a good stand-in is the public [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (`s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png`, height = R×256 + G + B/256 − 32768); at zoom 14 they agree with NED 10 m to about a metre in the US. Record such values as `estimate` too, so the next import replaces them.
 
 ## Sources and accuracy
 
