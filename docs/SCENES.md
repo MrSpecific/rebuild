@@ -100,3 +100,28 @@ deaths in one place, a building burned down) it's asked for one sentence. The re
 21 game days instead of the engine's own mark. The same place asks once every 3 game days at most.
 Requests nobody typed, these and world moments, stop at 60% of the month's cap (`gm.quietShare`), so
 the rest is there for players.
+
+## Portland's streets, put together from parts
+
+About 1,800 rooms in Portland are put together rather than written one by one: the street corners, and
+the buildings on them with their insides, upper floors, roofs and back yards. What stands where is
+settled by a hash in `src/world/portland/streets.ts` and must not move, since people have bases and
+stashes there. How it's *told* is separate, and safe to add to:
+
+| To add | Where |
+| --- | --- |
+| something true of one street | `STREET_LINES` in `wording.ts` |
+| another way to say what's on a corner | `BUILDING_LINES` in `wording.ts` |
+| a small thing to notice, by kind of street or part of town | `DETAILS_BY_FEEL`, `DETAILS_BY_ZONE` in `wording.ts` |
+| another way to tell a building's front, inside, upstairs or roof | `WORDINGS` in `more-rooms.ts` |
+| another floor of a tall building, or another kind of place behind one | `FLOORS`, `MORE_BACKS` in `more-rooms.ts` |
+| what somebody did there since | `MORE_USES`, `BACK_NOTES` in `more-rooms.ts` |
+
+- `Deal` in `streets.ts` hands these out in turn, so all of them come up once before any comes up twice,
+  and neighbours differ. Adding one reshuffles who has which wording, floor and yard, but no way in or out.
+- The avenue, the street and the building take turns to open a corner's description, because the first
+  sentence is all that's shown on a first visit. Each has to make sense by itself.
+- A new wording has to be true of the scenery already there, and let in as much light as the first one
+  (`light.ts` goes by words like "dim", "aisles" and "stairwell"). `test/portland-variety.test.ts` checks
+  the light, and how often anything repeats.
+- Mark a use `empty` if it could only be true where nobody lives or works.

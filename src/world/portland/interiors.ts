@@ -7,6 +7,7 @@
 
 import type { EnvironmentProfile, Finds, Scenery } from "../../engine/types";
 import type { PlaceKind } from "../atlas";
+import { MORE_USES } from "./more-rooms";
 import type { Bit, Flavour } from "./streets";
 
 const sc = (name: string, keywords: string[], desc: string): Scenery => ({ name, keywords, desc });
@@ -47,7 +48,7 @@ export const INTERIORS: Record<string, Interior> = {
       scenery: [sc("the teller counters", ["counters", "teller", "glass", "windows"], "Marble counters behind bulletproof glass, the little slide-trays still in place. Someone has written PRICES HAVE CHANGED on the glass in lipstick."),
         sc("the cash machine", ["cash machine", "atm", "machine"], "A cash machine set into the marble. People have been at it with crowbars, and it has outlasted all of them."),
         sc("the elevator shafts", ["elevators", "elevator", "shafts", "doors"], "Brushed steel doors open on black shafts. Cables hang down into the dark. A cold draught comes up from the basement.")], finds: FIND_INSIDE },
-    up: { name: "Bank tower, upper offices", outdoor: false, desc: "Up the stairwell, an office floor of grey cubicles, windows out on two sides. The wind comes straight through.",
+    up: { name: "Bank tower, upper offices", outdoor: false, desc: "Up the stairs, an office floor of grey cubicles, windows out on two sides. The wind comes straight through.",
       scenery: [sc("the cubicles", ["cubicles", "desks", "partitions", "chairs"], "Grey fabric partitions in rows. Photos of somebody's children are still pinned up. Most of the chairs have gone for firewood."),
         sc("the view", ["view", "windows", "city", "bridges"], "Every bridge in the city, the river curling between them, and the mountains: Hood, St. Helens, and Adams far off, when the cloud allows.")], finds: FIND_INSIDE },
     tall: { min: 14, max: 30, floors: [
@@ -84,7 +85,7 @@ export const INTERIORS: Record<string, Interior> = {
     tall: { min: 4, max: 6, floors: [
       { name: "", desc: "Men's and women's coats, shoes in boxes to the ceiling, mirrors everywhere. Everything warm went long ago; the party clothes are all still here.",
         scenery: [sc("the mirrors", ["mirrors", "mirror", "fitting rooms"], "Full-length mirrors on every pillar. You look like someone who walked a long way.")] },
-      { name: "", desc: "The top floor: offices, a staff canteen, a stockroom. The canteen has become a kitchen for whoever lives in the store.",
+      { name: "", desc: "Staff only, it says. There are offices up here, a staff canteen, a stockroom. The canteen has become a kitchen for whoever lives in the store.",
         scenery: [{ ...sc("the canteen", ["canteen", "kitchen", "tables", "stove", "fire"], "A staff canteen with a tended woodstove in the old salad bar. A flat iron plate holds cooking pots."), cooking: true }] },
     ], roof: { name: "", desc: "The store's flat roof, the steel frame of its old lettering along the edge, ducts and skylights, and a view along the street both ways.",
       scenery: [sc("the skylights", ["skylights", "skylight", "ducts"], "Grimy skylights over the shop floors, a few smashed. Don't step on them.")] } },
@@ -352,15 +353,23 @@ export const BACKS: Record<string, RoomSpec[]> = {
   ],
 };
 
+/** `empty`: only somewhere nobody lives or works. A pub that's open hasn't had its wiring stripped. */
+export interface Use { text: string; scenery?: Scenery; empty?: true }
+
+/** Buildings with people going about their business in them, by scenery name. */
+export const LIVED_IN = new Set(["the cast-iron front", "the neon dragon", "the loft building", "the gallery", "the copper tanks", "the machine shop yard", "the corner store", "the bicycle shop", "the pub", "the record store", "the old bank",
+  "the chicken yard", "the church", "the Victorian house", "the corner market", "the hardware store", "the laundromat", "the coffee shop", "the apartment block", "the school"]);
+
 /** What people have made of a building's inside since: a line added to its description. */
-export const USES: { text: string; scenery?: Scenery }[] = [
+export const USES: Use[] = [
   { text: "" },
   { text: "" },
-  { text: "Someone has been sleeping here recently: a nest of blankets, a candle stub, a tin cup." },
-  { text: "It's been stripped: even the wiring is gone from the walls." },
-  { text: "Water has come in through the ceiling, and a dark pool has spread across the floor.", scenery: sc("the pool", ["pool", "water", "puddle"], "Grey rainwater, an inch deep, with a skin of dust. Don't drink it.") },
-  { text: "Chalk marks on the wall count days: a lot of them." , scenery: sc("the chalk marks", ["chalk", "marks", "tally"], "Tally marks in fives, dozens of rows. Somebody waited here a long time.") },
-  { text: "A trail of bootprints in the dust leads in and out again." },
+  { text: "Someone has been sleeping here recently: a nest of blankets, a candle stub, a tin cup.", empty: true },
+  { text: "It's been stripped: even the wiring is gone from the walls.", empty: true },
+  { text: "Water has come in through the ceiling, and a dark pool has spread across the floor.", scenery: sc("the pool", ["pool", "water", "puddle"], "Grey rainwater, an inch deep, with a skin of dust. Don't drink it."), empty: true },
+  { text: "Chalk marks on the wall count days: a lot of them." , scenery: sc("the chalk marks", ["chalk", "marks", "tally"], "Tally marks in fives, dozens of rows. Somebody waited here a long time."), empty: true },
+  { text: "A trail of bootprints in the dust leads in and out again.", empty: true },
+  ...MORE_USES,
 ];
 
 // ---------------------------------------------------------------------------

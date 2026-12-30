@@ -12,8 +12,10 @@
 import { bearing, distanceM } from "../../data/places";
 import type { AreaDef, Coordinates, Direction, Exit, Finds, Scenery } from "../../engine/types";
 import { seedPlaces, type PlaceKind } from "../atlas";
-import { BACKS, INTERIORS, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
+import { BACKS, INTERIORS, LIVED_IN, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
+import { BACK_NOTES, FLOORS, MORE_BACKS, WORDINGS, type Wordings } from "./more-rooms";
 import { PDX_REGION } from "./util";
+import { BUILDING_LINES, DETAILS_BY_FEEL, DETAILS_BY_ZONE, NORTHWEST_ROWS, SLABTOWN_ROWS, STREET_LINES } from "./wording";
 
 // ---------------------------------------------------------------------------
 // Streets
@@ -557,7 +559,45 @@ function slug(s: string) {
   return s.replace(/^[nesw]+_/, "").replace(/[^a-z0-9]+/g, "_");
 }
 
-function makeCorner(g: Grid, ai: number, si: number): Corner | undefined {
+/** Everything there is to say about a street, in this grid. */
+function linesOf(g: Grid, l: Line): string[] {
+  const rows = g.id === "nw" && g.streets.includes(l) && l.name !== "Burnside" ? (l.lines[0]!.includes("Slabtown") || l.name === "Thurman" ? SLABTOWN_ROWS : NORTHWEST_ROWS) : [];
+  return [...l.lines, ...(STREET_LINES[`${g.id}:${l.key}`] ?? []), ...rows.map((x) => x.replace("{st}", l.name))];
+}
+
+/**
+ * The line for one place along a street. Neighbours always differ, and so do the ones the street
+ * opens with (every third place), until they've all been used.
+ */
+const along = (lines: string[], place: number, shift = 0): string => lines[(Math.floor(place / 3) + (place % 3) + shift) % lines.length]!;
+
+/**
+ * Hands out wordings so that they're spread evenly over the city instead of falling as they may:
+ * a fresh one each time the same thing comes up, all of them once before any of them twice.
+ */
+class Deal {
+  private used = new Map<string, number>();
+  private count(key: string): number {
+    const n = this.used.get(key) ?? 0;
+    this.used.set(key, n + 1);
+    return n;
+  }
+  /** `turn` keeps two sets of wordings for the same building from always pairing up the same way. */
+  next<T>(key: string, xs: readonly T[], turn = 0): T {
+    const n = this.count(key);
+    return xs[(n + turn * Math.floor(n / xs.length)) % xs.length]!;
+  }
+  /** Whichever has been used least so far, from any mixture of lists. */
+  rarest(xs: Bit[], h: number): Bit {
+    const uses = (x: Bit) => this.used.get(`bit:${x.text}`) ?? 0;
+    const least = Math.min(...xs.map(uses)), free = xs.filter((x) => uses(x) === least);
+    const x = free[h % free.length]!;
+    this.count(`bit:${x.text}`);
+    return x;
+  }
+}
+
+function makeCorner(g: Grid, ai: number, si: number, deal: Deal): Corner | undefined {
   const at = g.at(ai, si);
   if (!at) return undefined;
   const av = g.avenues[ai]!, st = g.streets[si]!;
@@ -575,14 +615,20 @@ function makeCorner(g: Grid, ai: number, si: number): Corner | undefined {
   const other = BUILDINGS[av.feel === feel ? st.feel : av.feel];
   let b2 = pick(other, h, 5);
   if (b2 === b1) b2 = pick(BUILDINGS[feel], h + 1, 0);
-  const detail = pick(DETAILS, h, 9);
+  // What there is to use stays where it is; the rest is only colour, and dealt out evenly.
+  const kept = pick(DETAILS, h, 9);
+  const detail = kept.scenery ? kept : deal.rarest([...DETAILS.filter((x) => !x.scenery), ...DETAILS_BY_FEEL[feel], ...(DETAILS_BY_ZONE[zone] ?? [])], h);
   const c1 = pick(CORNERS, h, 13);
   const c2 = CORNERS[(CORNERS.indexOf(c1) + 1 + ((h >>> 17) % 3)) % 4]!;
+  const say = (bit: Bit, corner: Direction) => deal.next(bit.scenery?.name ?? bit.text, [bit.text, ...(BUILDING_LINES[bit.scenery?.name ?? ""] ?? [])]).replace("{corner}", corner);
+  // Corner by corner, the avenue, the street and the building take turns to come first: the first
+  // sentence is all somebody walking in for the first time reads, so a walk doesn't repeat itself.
+  const lead = (ai + si) % 3;
+  const avenue = along(linesOf(g, av), si + (ai % 3)), street = along(linesOf(g, st), ai + (si % 3) + 2, si * 3);
+  const building = say(b1, c1);
   const parts = [
-    `${pick(av.lines, h, 3)}`,
-    `${pick(st.lines, h, 7)}`,
-    b1.text.replace("{corner}", c1),
-    b2 !== b1 ? b2.text.replace("{corner}", c2) : "",
+    ...(lead === 0 ? [avenue, street, building] : lead === 1 ? [street, building, avenue] : [building, avenue, street]),
+    b2 !== b1 ? say(b2, c2) : "",
     detail.text,
   ].filter(Boolean);
   const scenery: Scenery[] = [];
@@ -684,11 +730,12 @@ function nearCorners(corners: Corner[], at: Coordinates, metres: number): { c: C
  */
 export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   const corners: Corner[] = [];
+  const deal = new Deal();
   const cornerIds = new Set<string>();
   for (const g of GRIDS) {
     for (let ai = 0; ai < g.avenues.length; ai++) {
       for (let si = 0; si < g.streets.length; si++) {
-        const c = makeCorner(g, ai, si);
+        const c = makeCorner(g, ai, si, deal);
         if (c && !cornerIds.has(c.def.id)) { corners.push(c); cornerIds.add(c.def.id); }
       }
     }
@@ -744,7 +791,7 @@ export function buildStreets(landmarks: AreaDef[]): AreaDef[] {
   for (const lm of landmarks) if (!entrance(lm)) join(lm);
   const defs = corners.map((c) => c.def);
   seedPlaces(defs.map((d) => ({ id: d.id, name: d.name, kind: "corner" })));
-  const buildings = buildBuildings(corners);
+  const buildings = buildBuildings(corners, deal);
   for (const lm of landmarks) if (entrance(lm)) join(lm);
   hiddenLanes(corners, buildings);
   backWays(corners, buildings);
@@ -772,7 +819,7 @@ const BUILDING_ODDS = 9;
  * inside, upstairs for taller buildings, and a way out the back to another corner, so a building
  * is a shortcut through the block and never a dead end.
  */
-function buildBuildings(corners: Corner[]): AreaDef[] {
+function buildBuildings(corners: Corner[], deal: Deal): AreaDef[] {
   const out: AreaDef[] = [];
   const seeds: { id: string; name: string; kind: PlaceKind }[] = [];
   for (const c of corners) {
@@ -784,6 +831,8 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
     const id = `${corner.id}_${Q[q]}`;
     const at = corner.coords!;
     const title = inner.title;
+    const what = c.building.scenery!.name;
+    const told = (part: keyof Wordings, desc: string, turn: number) => deal.next(`${what}:${part}`, [desc, ...(WORDINGS[what]?.[part] ?? [])], turn);
     const where = corner.name;
     const room = (suffix: string, spec: RoomSpec, outdoor: boolean, coords: { lat: number; lon: number }, extra: Partial<AreaDef> = {}): AreaDef => ({
       id: `${id}${suffix}`, name: `${spec.name}, ${where}`, desc: spec.desc, outdoor, zone: corner.zone, region: PDX_REGION, coords,
@@ -792,12 +841,13 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
       ...extra,
     });
     const frontAt = offset(at, BEARING[q]!, 30);
-    const front = room("", { name: `Outside ${title}`, desc: `${inner.front} The corner of ${where} is just ${back}.`, scenery: c.building.scenery ? [c.building.scenery] : [] }, true, frontAt, { finds: corner.finds });
-    const use = USES[(c.hash >>> 3) % USES.length]!;
+    const front = room("", { name: `Outside ${title}`, desc: `${told("front", inner.front, 0)} The corner of ${where} is just ${back}.`, scenery: c.building.scenery ? [c.building.scenery] : [] }, true, frontAt, { finds: corner.finds });
+    const uses = LIVED_IN.has(what) ? USES.filter((x) => !x.empty) : USES;
+    const use = inner.inside.outdoor ? USES[0]! : deal.next(uses === USES ? "use" : "use:lived in", uses);
     const stashKey = "stash";
     const prize = inner.stash.give[(c.hash >>> 11) % inner.stash.give.length]!;
-    const inside = room("_in", { ...inner.inside, desc: [inner.inside.desc, inner.inside.outdoor ? "" : use.text].filter(Boolean).join(" ") }, !!inner.inside.outdoor, frontAt);
-    if (use.scenery && !inner.inside.outdoor) inside.scenery!.push(use.scenery);
+    const inside = room("_in", { ...inner.inside, desc: [told("inside", inner.inside.desc, 1), use.text].filter(Boolean).join(" ") }, !!inner.inside.outdoor, frontAt);
+    if (use.scenery) inside.scenery!.push(use.scenery);
     inside.scenery!.push({
       name: inner.stash.name, keywords: inner.stash.keywords, desc: inner.stash.desc,
       states: [{ when: `${stashKey}=empty`, desc: `${cap(inner.stash.name)}: searched already, nothing left worth having.` }],
@@ -805,17 +855,18 @@ function buildBuildings(corners: Corner[]): AreaDef[] {
         set: { [stashKey]: "empty" }, give: { template: prize }, text: `You go through ${inner.stash.name} carefully, and find something worth keeping.`, room: `{name} searches ${inner.stash.name}.` }],
     });
     const kind = inner.building.kind;
-    const backs = BACKS[kind === "residential" ? "home" : kind === "industrial" ? "work" : "city"]!;
-    const bspec = backs[(c.hash >>> 7) % backs.length]!;
-    const backRoom = room("_back", { ...bspec, name: `${bspec.name} behind ${title}` }, true, offset(at, BEARING[q]!, 60), { finds: corner.finds });
+    const behind = kind === "residential" ? "home" : kind === "industrial" ? "work" : "city";
+    const bspec = deal.next(`back:${behind}`, [...BACKS[behind]!, ...MORE_BACKS[behind]!]);
+    const note = deal.next("back note", BACK_NOTES);
+    const backRoom = room("_back", { ...bspec, name: `${bspec.name} behind ${title}`, desc: [bspec.desc, note.text].filter(Boolean).join(" "), scenery: [...bspec.scenery, ...(note.scenery ? [note.scenery] : [])] }, true, offset(at, BEARING[q]!, 60), { finds: corner.finds });
     front.exits.push({ dir: back, to: corner.id, desc: `back to the corner of ${where}` }, { dir: "in", to: inside.id, desc: `into ${title}` });
     corner.exits.push({ dir: q, to: front.id, desc: `to ${title}` });
     inside.exits.push({ dir: "out", to: front.id, desc: "out the front" }, { dir: q, to: backRoom.id, desc: "through to the back" });
     backRoom.exits.push({ dir: back, to: inside.id, desc: `back inside ${title}` });
     const rooms = [front, inside, backRoom];
-    if (inner.tall) rooms.push(...floorsOf(inner, c, inside, room, frontAt));
+    if (inner.tall) rooms.push(...floorsOf(inner, c, inside, room, frontAt, told, deal));
     else if (inner.up) {
-      const up = room("_up", inner.up, !!inner.up.outdoor, frontAt);
+      const up = room("_up", { ...inner.up, desc: told("up", inner.up.desc, 2) }, !!inner.up.outdoor, frontAt);
       inside.exits.push({ dir: "up", to: up.id, desc: "upstairs" });
       up.exits.push({ dir: "down", to: inside.id, desc: "back down" });
       rooms.push(up);
@@ -896,8 +947,9 @@ function windowView(level: number): Scenery {
  * "_up" id that shorter buildings use), then the roof. Each floor is named by its number, has
  * windows, and is one of the building's rooms, so a fire or a lookout can treat it as such.
  */
-function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef, room: MakeRoom, at: { lat: number; lon: number }): AreaDef[] {
+function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef, room: MakeRoom, at: { lat: number; lon: number }, told: (part: keyof Wordings, desc: string, turn: number) => string, deal: Deal): AreaDef[] {
   const t = inner.tall!;
+  const floors = [...t.floors, ...(FLOORS[c.building.scenery!.name] ?? [])];
   const storeys = t.min + ((c.hash >>> 5) % (t.max - t.min + 1));
   const stops = Math.min(4, storeys - 1);
   const levels = Array.from({ length: stops }, (_, i) => (stops === 1 ? storeys : Math.round(2 + ((storeys - 2) * i) / (stops - 1))));
@@ -905,7 +957,7 @@ function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef,
   const out: AreaDef[] = [];
   let below = inside;
   levels.forEach((level, i) => {
-    const spec = i === 0 && inner.up ? inner.up : t.floors[(i - 1 + t.floors.length) % t.floors.length]!;
+    const spec = i === 0 && inner.up ? { ...inner.up, desc: told("up", inner.up.desc, 2) } : deal.next(`floor:${inner.title}`, floors);
     const r = room(i === 0 ? "_up" : `_f${level}`, { ...spec, name: `${label}, ${ord(level)} floor`, scenery: [...spec.scenery, windowView(level)] }, false, at, { tags: ["floor"] });
     below.exits.push({ dir: "up", to: r.id, desc: i === 0 ? "up the stairs" : `up the stairs to the ${ord(level)} floor` });
     r.exits.push({ dir: "down", to: below.id, desc: "down the stairs" });
@@ -913,7 +965,7 @@ function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef,
     below = r;
   });
   const roof = room("_roof", { ...t.roof, name: `${label} roof, above the ${ord(storeys)} floor` }, true, at, { tags: ["roof"] });
-  roof.desc = `${roof.desc} ${storeys > 10 ? "From up here you can see the whole city." : "From up here you can see over the neighbourhood's roofs."}`;
+  roof.desc = `${told("roof", t.roof.desc, 1)} ${storeys > 10 ? "From up here you can see the whole city." : "From up here you can see over the neighbourhood's roofs."}`;
   below.exits.push({ dir: "up", to: roof.id, desc: "up to the roof" });
   roof.exits.push({ dir: "down", to: below.id, desc: "back inside" });
   out.push(roof);

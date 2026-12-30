@@ -147,6 +147,13 @@ export const SWAPS: Swap[] = [
   { was: /Shafts of daylight catch dust above the saw beds\./, now: [["night", "Dust hangs above the saw beds."]] },
   { was: /Rain ticks on a repaired roof\./, now: [["wet"], ["snow|lying", "Snow lies on a repaired roof, and hushes everything under it."], ["dry", "The roof has been repaired, plank by plank."]].map(([w, t]) => [w!, t ?? "Rain ticks on a repaired roof."]) },
   { was: /East, a grey smudge of daylight; west, the station\./, now: [["night", "East, the way out, no lighter than the rest of it; west, the station."]] },
+  { was: /There are readers at the teller windows/, now: [["night", "There's nobody at the teller windows at this hour"]] },
+  { was: /people read at the counters/, now: [["night", "the counters are bare at this hour"]] },
+  { was: /and swallows in and out of them\./, now: [["night", "and swallows asleep along the cable trays."], ["cold", "and last summer's swallows' nests along the cable trays."]] },
+  { was: /with sparrows going through them/, now: [["night", "with sparrows roosting in what's left, all the way"]] },
+  { was: /and there's washing on most of them\./, now: [["hard", "and the washing on them is getting a second rinse."], ["lying|ice", "and the washing on them has frozen as stiff as doors."]] },
+  { was: /has hay drying on its railings\./, now: [["wet", "has hay on its railings, forgotten and getting wetter."], ["lying|snow", "has snow on its railings, on top of somebody's hay."]] },
+  { was: /has cats along its walls, one to a gatepost\./, now: [["wet|snow", "has no cats on its walls just now, only dry patches the shape of them."]] },
   { was: /People garden here in the mornings and argue about slugs\./, now: [["dawn", "People are out already with buckets, arguing about slugs."], ["lying", "The beds are under snow, and nobody has argued about slugs in days."]] },
 ];
 
