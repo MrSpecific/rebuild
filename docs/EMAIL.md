@@ -5,9 +5,9 @@ Rebuild can send a welcome/confirmation email and password-reset links. Email is
 ## Setup
 
 1. Verify a sending domain in Resend, then create an API key with permission to send emails from that domain.
-2. Set `EMAIL_FROM` in `wrangler.jsonc`, for example `Rebuild <hello@your-verified-domain.com>`.
+2. Set `EMAIL_FROM` in `cloudflare.config.ts`, for example `Rebuild <hello@your-verified-domain.com>`.
 3. Check `PUBLIC_APP_URL`. It is the trusted origin for all links; production requires HTTPS. The default is `https://rebuild.willchristenson.com`.
-4. Store the production key with `npx wrangler secret put RESEND_API_KEY`. Enter it at the prompt; do not commit it or put it in `wrangler.jsonc`.
+4. Store the production key with `npx cf workers secrets update RESEND_API_KEY --worker rebuild --type secret_text`. Enter it at the prompt; do not commit it or put it in `cloudflare.config.ts`.
 5. Run `npm run check`, then deploy when ready. This code change does not deploy or send live test emails.
 
 For local development, copy `.dev.vars.example` to `.dev.vars`, fill in the key and verified sender, and run `npm run dev`. Localhost HTTP is allowed for links. A real key sends real emails even during local development. Automated tests mock Resend and send nothing.

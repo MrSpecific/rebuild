@@ -23,7 +23,7 @@ export interface Env extends EmailConfig {
   CONFIG_JSON?: string;
   /** Comma-separated account names with admin powers. Empty = no admins. */
   ADMINS?: string;
-  /** Secret: Anthropic API key for the game master. Unset = offline fallback. Set with 'wrangler secret put'. */
+  /** Secret: Anthropic API key for the game master. Unset = offline fallback. How to set it: README, "Game master key and budget". */
   ANTHROPIC_API_KEY?: string;
 }
 

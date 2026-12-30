@@ -64,7 +64,7 @@ them; friends can revive you; PvP is opt-in.
                              Open-Meteo (optional, cached)   LLM API (later)
 ```
 
-Two Durable Object classes, both SQLite-backed (`wrangler.jsonc`, migration `v1`):
+Two Durable Object classes, both SQLite-backed (`exports` in `cloudflare.config.ts`):
 
 - **AreaDO**, one per area (`idFromName(areaId)`). It owns everything physically in the area, including the player entities standing there and everything they carry. A DO is single-threaded, so two players cannot pick up the same item, and broadcasting is a loop over `ctx.getWebSockets()`.
 - **WorldDO**, a single instance (`idFromName("world")`), for what spans areas: accounts, sessions, where each player is, mail, world plots and world flags. One object is plenty at this scale; it can be split later (accounts, mail, plots) without touching areas.
@@ -132,7 +132,7 @@ frozen.
 | Raw TCP / SSH | not possible on Workers; needs a bridge | native |
 | Cross-area queries | needs a global index (the WorldDO) | trivial: one database |
 | Global ticks | WorldDO alarm plus per-area alarms | a `setInterval` in one process |
-| Local development | `wrangler dev` emulates DOs well | simplest possible |
+| Local development | `cf dev` emulates DOs well | simplest possible |
 | Lock-in | DO APIs are Cloudflare-specific | portable |
 
 **Honest take.** A single VPS process is the simplest mental model for a MUD,
@@ -813,7 +813,7 @@ safe hub unless `hub` is given, and the region appears in the region picker.
 Weather for generated areas uses their real coordinates.
 
 **Pinning the starter regions.** Set `OLDTOWN_COORDS` or `RIVERSIDE_COORDS` to
-`"lat,lon"` in `wrangler.jsonc` or `.dev.vars` to give a hand-built region real
+`"lat,lon"` in `cloudflare.config.ts` or `.dev.vars` to give a hand-built region real
 coordinates, and so real weather when `WEATHER=open-meteo`.
 
 **Portland, Oregon** (`src/world/portland/`). The first real city, built by hand
@@ -1427,7 +1427,7 @@ set and the budget allows, otherwise `NullGameMaster`, which narrates that
 nothing happens.
 
 **Not yet tried against the real API.** Everything here is tested with simulated
-replies, including through `wrangler dev` against a stand-in API that enforces
+replies, including through the local dev server against a stand-in API that enforces
 the published schema limits.
 
 ### 12.1 When to invoke

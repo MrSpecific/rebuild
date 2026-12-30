@@ -13,12 +13,12 @@ actions comes later, behind a clean interface.
 
 ## Quick start
 
-You need Node 20 or later. `wrangler dev` runs the Worker and both Durable
+You need Node 22.19 or later. `cf dev` runs the Worker and both Durable
 Object classes locally, so no Cloudflare account is needed.
 
 ```sh
 npm install
-npm run dev            # wrangler dev, serves http://localhost:8787
+npm run dev            # cf dev, serves http://localhost:8787
 ```
 
 1. Open http://localhost:8787, pick a name and password (a new name creates a character), then pick a starting region.
@@ -554,10 +554,11 @@ scripts/import-osm.ts    npm run world:import: build a world file from OSM aroun
 scripts/dialog.ts        npm run dialog: list, show, check, play or scaffold characters
 scripts/playtest.ts      npm run playtest: every area x everyday commands, flags rough edges
 src/world/validate.ts    world consistency checks (also @check in game)
-scripts/smoke.mjs        two-player end-to-end check against wrangler dev
+scripts/smoke.mjs        two-player end-to-end check against `npm run dev`
 test/                    vitest suites (engine, weather, places) and an Overpass fixture
 docs/DESIGN.md           architecture and design
-wrangler.jsonc           Worker, assets, Durable Object bindings, vars
+cloudflare.config.ts     Worker name, domains, assets, Durable Objects, vars (read by cf)
+wrangler.config.ts       build settings only (minify, source maps)
 ```
 
 ## Hunting and cooking
@@ -642,7 +643,7 @@ See docs/DESIGN.md section 12e for how each works.
 Every game number (time scale, hunger and energy rates, knockout times,
 cooldowns, wildlife growth, trade prices and so on) lives in
 `src/engine/config.ts`. Override any of it without code changes through the
-`CONFIG_JSON` var in `wrangler.jsonc` (or `.dev.vars`), for example
+`CONFIG_JSON` var in `cloudflare.config.ts` (or `.dev.vars`), for example
 `{"time":{"scale":8},"travel":{"cooldownMinutes":10}}`.
 
 Other vars: `WEATHER` (`procedural`, the default, or `open-meteo` for real
@@ -716,13 +717,15 @@ open questions.
 
 The game runs at https://rebuild.willchristenson.com (a custom domain on the
 `rebuild` Worker), with the workers.dev address kept on as a fallback. Both are
-set in `wrangler.jsonc`.
+set in `cloudflare.config.ts`. Deploys use Cloudflare's `cf` CLI, which is installed with the
+project and has its own sign-in: run `npx cf auth login` once. Wrangler stays installed because `cf`
+builds with it, and because `npm run logs` uses it.
 
 | Command | What it does |
 | --- | --- |
-| `npm run whoami` | Shows which Cloudflare account wrangler is logged in to. If it's the wrong one: `npx wrangler logout`, then `npx wrangler login`. |
+| `npm run whoami` | Shows which Cloudflare account cf is signed in to. If it's the wrong one: `npx cf auth logout`, then `npx cf auth login`. |
 | `npm run check` | Type-checks and runs the tests. |
-| `npm run deploy:dry` | Checks, then builds the Worker without uploading it (output in `.wrangler/dry-run`). |
+| `npm run deploy:dry` | Checks, then builds the Worker without uploading it (output in `.cloudflare/output`). |
 | `npm run deploy` | Checks, then deploys. Stops without deploying if a type error or test fails. |
 | `npm run logs` | Streams live logs from the deployed Worker (Ctrl+C to stop). |
 
@@ -731,7 +734,7 @@ set in `wrangler.jsonc`.
 The game master needs an Anthropic API key, kept as a Worker secret (never in a file):
 
 ```sh
-npx wrangler secret put ANTHROPIC_API_KEY
+npx cf workers secrets update ANTHROPIC_API_KEY --worker rebuild --type secret_text
 ```
 
 For local play, put `ANTHROPIC_API_KEY=...` in `.dev.vars` (git-ignored). Without
@@ -742,7 +745,7 @@ player also gets a short cooldown and a daily limit (`gm` in `src/engine/config.
 `@gm` (admin) shows this month's spend, and `npm run logs` shows each call's cost.
 
 Durable Object data (accounts, areas, mail) survives deploys. Keep `ADMINS`
-empty in `wrangler.jsonc`; set it only in `.dev.vars` for local testing.
+empty in `cloudflare.config.ts`; set it only in `.dev.vars` for local testing.
 
 ## Status
 

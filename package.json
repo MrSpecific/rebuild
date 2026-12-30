@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "cf dev -- --persist-to .wrangler/state",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "world:import": "tsx scripts/import-osm.ts",
@@ -13,15 +13,16 @@
     "dialog": "tsx scripts/dialog.ts",
     "playtest": "tsx scripts/playtest.ts",
     "check": "npm run typecheck && npm test",
-    "deploy": "npm run check && wrangler deploy",
-    "deploy:dry": "npm run check && wrangler deploy --dry-run --outdir .wrangler/dry-run",
-    "profile:startup": "wrangler check startup --outfile .wrangler/startup.cpuprofile",
-    "logs": "wrangler tail",
-    "whoami": "wrangler whoami"
+    "deploy": "npm run check && cf deploy",
+    "deploy:dry": "npm run check && cf deploy --dry-run",
+    "profile:startup": "cf workers check --outfile .wrangler/startup.cpuprofile",
+    "logs": "wrangler tail rebuild",
+    "whoami": "cf auth whoami"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^22.20.8",
+    "cf": "^1.4.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0",
@@ -33,6 +34,7 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true,
-    "workerd@1.20261216.1": true
+    "workerd@1.20261216.1": true,
+    "workerd@1.20261217.1": true
   }
 }

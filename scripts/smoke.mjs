@@ -1,4 +1,4 @@
-// Two-player smoke test against a running `wrangler dev` (default http://127.0.0.1:8787).
+// Two-player smoke test against a running `npm run dev` (default http://127.0.0.1:8787).
 // Usage: node scripts/smoke.mjs [baseUrl]
 const base = process.argv[2] ?? "http://127.0.0.1:8787";
 const wsBase = base.replace(/^http/, "ws");
