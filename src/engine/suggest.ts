@@ -428,8 +428,8 @@ const KINDS = {
     const ways = exits(v), limit = v.s.capacity(v.me) * 2 * (1 + v.s.groupmatesHere(v.me).length);
     if (!ways.length) return [];
     const then = add("ways", ways);
-    return v.about((e) => e.kind !== "player" && !e.fixed && !v.held.includes(e) && (e.kind === "item" || helpless(v, e) || !isAlive(e))
-      && (e.item?.weight ?? Number(e.attrs?.weight ?? (e.stats?.maxHp ?? 10) * 3)) + v.s.carried(e.id) <= limit).map((o) => ({ ...o, fill: `${o.fill} `, then }));
+    return v.about((e) => !e.fixed && !v.held.includes(e) && (e.kind === "item" || (e.kind === "player" ? !isAwake(e, v.now) : helpless(v, e)) || !isAlive(e))
+      && (e.kind === "player" ? 0 : e.item?.weight ?? Number(e.attrs?.weight ?? (e.stats?.maxHp ?? 10) * 3)) + v.s.carried(e.id) <= limit).map((o) => ({ ...o, fill: `${o.fill} `, then }));
   },
   claimable: (v) => [...v.lying((e) => !!e.container && !!e.fixed && !e.container.owner && !e.container.group), ...(claimProblem(v.s, v.me, false) ? [] : [{ label: "This place, as your base", fill: "base" }])],
   claimed: (v) => v.lying((e) => !!e.container && !!e.fixed && !!(e.container.owner || e.container.group) && !stashLock(e, v.me)),

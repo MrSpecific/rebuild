@@ -885,7 +885,7 @@ export interface Transfer {
   to: AreaId;
   dir?: Direction;
   /** How a non-player arrives: dragged in by someone, or thrown. */
-  how?: "dragged" | "thrown" | "fallen" | "ridden";
+  how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued";
   by?: string;
   /** A player who isn't connected: they wake up there, rather than being online there now. */
   asleep?: boolean;
@@ -931,6 +931,8 @@ export type HostRequest =
   | { type: "longshot"; player: EntityId; line: string; areas: { id: AreaId; shot: import("./longshot").Shot }[] }
   /** Up high with a weapon that carries: which enemies in these places could be shot at from here? */
   | { type: "sights"; player: EntityId; shooter: Entity; areas: { id: AreaId; dir: Direction; m: number }[] }
+  /** A player in a party has gone down: tell the others, and find out if any of them could come. */
+  | { type: "down"; player: EntityId }
   /** A party command ('party invite Bo'), run by the World object where parties live. */
   | { type: "party"; player: string; args: string }
   /** A friend command ('friend Bo'), run by the World object where friendships live (friends.ts). */

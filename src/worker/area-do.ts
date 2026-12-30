@@ -34,7 +34,7 @@ import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
 import { isLongTrip, ownTrip, tripOf, onJourney } from "../engine/trips";
 import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
-import { AreaState, Out, minutesUntilWake } from "../engine/state";
+import { AreaState, Out, isAwake, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
 import { npcRadioReceivers, prepareRadioOperators } from "../engine/radio-encounters";
@@ -560,6 +560,13 @@ export class AreaDO extends DurableObject<Env> {
       case "news":
         reply(r.player, await world.news(this.state!.area.id));
         break;
+      case "down": {
+        const p = s.get(r.player);
+        if (!p?.player) break;
+        const near = await world.partyDown(p.id.slice(2), s.area.id, s.area.journeyStop ? undefined : s.area.name);
+        if (near && s.get(p.id) === p) { (p.attrs ??= {}).mateNear = true; s.touch(p); this.save(); }
+        break;
+      }
       case "party":
         await world.party(r.player, r.args);
         break;
@@ -847,7 +854,10 @@ export class AreaDO extends DurableObject<Env> {
       out = handle(s, id, "look", { now, realNow: Date.now() });
       delete p.attrs?.transitAt;
       s.touch(p);
+      const woke = !!p.attrs?.woke && isAwake(p, now) && !String(p.attrs.woke).startsWith("⟦");
       const w = welcome(s, id, now, Date.now());
+      // What they came round to, before the room they came round in.
+      out.messages.unshift(...w.messages.splice(0, woke ? 1 : 0));
       out.messages.push(...w.messages);
       out.events.push(...w.events);
       out.host.push(...w.host);
@@ -1068,7 +1078,7 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"]): Promise<void> {
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"]): Promise<void> {
     const s = await this.load(areaId, journey?.area);
     if (s.area.journeyStop?.closed) throw new Error("This journey stop has been left behind.");
     if (s.area.journeyStop) await worldStub(this.env).registerJourneyStop(s.area, bundle.some(e => !!e.player) || s.here().some(e => !!e.player));

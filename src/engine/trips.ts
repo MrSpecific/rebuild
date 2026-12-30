@@ -76,11 +76,11 @@ export function realTravelTime(ms: number): string {
 
 /** Real ms for one step out of doors, or a road this many hours long (at the pace they're going). */
 export function stepMs(cfg: GameConfig["trips"], pace: number, how: string): number {
-  const by = how === "sneak" ? cfg.sneak : how === "rush" ? cfg.rush : 1;
+  const by = how === "sneak" ? cfg.sneak : how === "rush" ? cfg.rush : how === "haul" ? cfg.haul : 1;
   return Math.round(Math.max(cfg.leastMs, cfg.stepMs * pace) * by);
 }
 export function roadMs(cfg: GameConfig["trips"], hours: number, how: string): number {
-  const by = how === "sneak" ? cfg.sneak : how === "rush" ? cfg.rush : 1;
+  const by = how === "sneak" ? cfg.sneak : how === "rush" ? cfg.rush : how === "haul" ? cfg.haul : 1;
   return Math.round(Math.min(cfg.mostMs, (cfg.roadMs + cfg.roadHourMs * Math.sqrt(hours)) * by));
 }
 

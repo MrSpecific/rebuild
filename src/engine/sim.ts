@@ -32,6 +32,7 @@ import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince, passiveEnergySince } from "./idle";
 import { tripOf } from "./trips";
+import { carryOff } from "./rescue";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
 export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out): void {
@@ -152,12 +153,14 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
 
   // ----- Waking up -----
   const until = e.conditions?.unconsciousUntil;
-  if (until !== undefined && until <= now) {
+  // Offline, it waits until they're back. With nobody about, they don't come round here at all.
+  if (until !== undefined && until <= now && !(e.kind === "player" && (!e.player?.online || carryOff(state, e, now, out)))) {
     delete e.conditions!.unconsciousUntil;
     if (e.stats && e.stats.hp <= 0) {
       e.stats.hp = e.kind === "player" ? cfg.knockout.playerWakeHp : 1;
       e.stats.hpCarry = 0;
     }
+    for (const k of ["downAlone", "mateNear", "rescue"]) delete e.attrs?.[k];
     if (e.kind === "player") out.to(e.id, "You groan and push yourself up off the ground.");
     out.room(
       e.conditions?.bound

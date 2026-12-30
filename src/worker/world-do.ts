@@ -582,6 +582,16 @@ export class WorldDO extends DurableObject<Env> {
     return partyOf(this.partyBook(), this.displayName(name))?.id ?? null;
   }
 
+  /** Someone in a party is out cold: tell the others who are online. How many of them are somewhere else, and could come? */
+  async partyDown(account: string, area: string, place?: string): Promise<number> {
+    const name = this.displayName(account);
+    const mates = (partyOf(this.partyBook(), name)?.members ?? []).map((m) => this.loc(this.accountKey(m)))
+      .filter((l) => !!l?.online && !!l.area && l.area !== area && l.display !== name);
+    const text = t("bad", place ? `${name} is down, out cold, at ${place}.` : `${name} is down, out cold, somewhere on the road.`) + (place ? ` ${t("cmd", `visit ${name}`)}` : "");
+    await Promise.all(mates.map((l) => areaStub(this.env, l!.area!).deliver([l!.display], text).catch(() => undefined)));
+    return mates.length;
+  }
+
   /** A party command from a player, wherever they are. */
   async party(player: string, args: string): Promise<void> {
     player = this.displayName(player);

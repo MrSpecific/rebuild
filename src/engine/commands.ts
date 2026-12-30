@@ -79,6 +79,8 @@ import { observeTerritory } from "./territory";
 import { territoryCommand } from "./territory-orders";
 import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
+import { nearestSafe } from "./rescue";
+import { recordDeed } from "./reputation";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
 import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, type Trip, type LongTravel } from "./trips";
@@ -621,12 +623,12 @@ const move: Handler = (s, me, args, ctx, verb) => {
   if ((long || recovering || exit.overland && ctx.completedTrip?.longTravel) && inFight(s, me, now)) return say("You can't take recovery stops in the middle of a fight. Get clear before setting off on that long road.", me);
   const tired = travelPaid(me, ctx) || going.ride && going.ride.attrs?.ride !== "canoe" && going.ride.attrs?.ride !== "rowboat" ? undefined : travelBlock(s, me, !!exit.overland);
   if (tired) return say(tired, me);
-  const extra = quietly ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
+  const extra = verb === "haul" ? s.config.energy.perMove + (s.area.outdoor ? s.config.energy.outdoorExtra : 0) : quietly ? s.config.stealth.sneakEnergy : verb === "rush" ? s.config.stealth.rushEnergy : 0;
   const moveCost = stepEnergy(s, me, exit) + roadHours(s, me, exit) * s.config.overland.energyPerHour;
   if (!travelPaid(me, ctx) && extra && (me.needs?.energy ?? 100) < extra + moveCost + s.config.energy.minToMove) return say(quietly && verb !== "sneak" ? "You're too tired to go on sneaking. Rest, or stop sneaking." : `You need more energy to ${verb} that way.`, me);
   // Anyone who'd be turned back finds out now, not at the end of a walk.
   const turnedBack = !!(exit.guarded && guardAt(s, me, exit, now)) || !!exit.needsPeople && s.groupmatesHere(me).length + 1 < exit.needsPeople;
-  const ms = (ctx.trips === "start" || long) && !turnedBack && (!inFight(s, me, now) || travelLoad(s, me) > 1) ? wayMs(s, me, exit, quietly ? "sneak" : verb) + (long?.extraMs ?? 0) : 0;
+  const ms = (ctx.trips === "start" || long) && !turnedBack && (!inFight(s, me, now) || travelLoad(s, me) > 1) ? wayMs(s, me, exit, quietly && verb !== "haul" ? "sneak" : verb) + (long?.extraMs ?? 0) : 0;
   if (ms) {
     const people = [...new Set([me, ...followersOf(s, me), ...(going.ride ? ridersOf(s, going.ride) : [])])]
       .filter(p => p.player?.online && isAwake(p, now) && !p.conditions?.bound);
@@ -736,7 +738,8 @@ const move: Handler = (s, me, args, ctx, verb) => {
       out.to(me.id, exit.kind === "boat" ? exit.overland ? "You're waved aboard for free." : "The ferryman waves you aboard for free." : "You're waved through for free.");
     }
     if (p !== me) out.to(p.id, `You follow ${me.name} ${dir}.`);
-    out.room(exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
+    const load = verb === "haul" && p === me ? s.get(me.attrs?.hauling as string | undefined) : undefined;
+    out.room(load ? `${p.name} drags ${load.name} away ${dir}.` : exit.kind ? `${p.name} ${EXIT_VERB[exit.kind][1]} ${dir}.` : `${p.name} ${ridesTo(s, p, exit) ? "rides off" : "leaves"} ${dir}.`, ...(load ? [load.id] : []), ...party.map((x) => x.id), ...s.onlinePlayers().filter((x) => !canSee(s, x, p, now)).map((x) => x.id));
     if (exit.kind && p === me && !setsOut) out.to(me.id, wayLine(exit));
     bikeStep(s, p, exit, now, out);
     if (exit.hidden && p.kind === "player") learnWayBack(s, p, exit);
@@ -871,7 +874,7 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
 }
 
 /** Called by the host after a player (or NPC) has been placed in this area. */
-export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string): Out {
+export function arrive(s: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string): Out {
   const out = new Out();
   const e = s.get(id);
   if (!e) return out;
@@ -889,7 +892,7 @@ export function arrive(s: AreaState, id: string, now: number, fromDir?: Directio
     return out;
   }
   if (how === "dragged") {
-    out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? `p:${by.toLowerCase()}` : undefined);
+    out.room(`${by ?? "Someone"} drags ${e.name} in${from}.`, by ? s.playerByName(by)?.id : undefined, e.id);
     return out;
   }
   const ridden = ridesIn(s, e, from);
@@ -1087,6 +1090,12 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
   if (goal.kind === "flee") return flee(s, me, "", ctx, "flee");
   if (goal.kind === "way") {
     if (trip.destination && knownExits(s, me).find(x => x.dir === goal.dir)?.to !== trip.destination) return say("The way changed while you were travelling. Choose your route again.", me);
+    if (goal.verb === "haul") {
+      const t = s.get(me.attrs?.hauling as string | undefined);
+      delete me.attrs?.hauling;
+      if (!t || t.loc.area !== s.area.id) return new Out();
+      return isAwake(t, now) ? say(`${t.name} is awake. You let go.`, me) : haul(s, me, t, goal.dir, ctx);
+    }
     return move(s, me, goal.dir, ctx, goal.verb);
   }
   return goal.kind === "travel" ? travel(s, me, goal.to, ctx, "travel") : visit(s, me, goal.to, ctx, "visit");
@@ -1694,6 +1703,8 @@ const find: Handler = (s, me, args, ctx, verb) => {
 
 const drag: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
+  const away = /^(.+?)\s+(?:in)?to\s+(?:safety|(?:somewhere|a|some)\s+safe(?:\s+place)?)$/i.exec(args.trim());
+  if (away) args = away[1]!;
   const words = args.trim().split(/\s+/);
   const last = (words[words.length - 1] ?? "").toLowerCase();
   const dir = DIRS[last];
@@ -1701,7 +1712,7 @@ const drag: Handler = (s, me, args, ctx, verb) => {
   if (!what) return ask(me, verb === "drag" ? "drag" : verb, `${capitalize(verb)} what?`);
   const t = s.find(what, visible(s, me));
   if (!t) return say(`You don't see "${what}" here.`, me);
-  if (t.kind === "player") return say("You can't drag other players around. Ask them to 'follow' you.", me);
+  if (t.kind === "player") return haul(s, me, t, away ? "safety" : dir, ctx);
   const movableNpc = t.kind === "npc" && (!isAwake(t, now) || t.conditions?.bound || !isAlive(t));
   if (t.kind === "npc" && !movableNpc) return say(`${capitalize(t.name)} won't let you push them around.`, me);
   if (t.fixed) return say(`${capitalize(t.name)} won't budge.`, me);
@@ -1727,6 +1738,50 @@ const drag: Handler = (s, me, args, ctx, verb) => {
   out.event({ type: "leave", at: now, actor: me.id, target: t.id, text: `${me.name} dragged ${t.name} ${dir}`, data: { to: exit.to } });
   return out;
 };
+
+/** Get a player who's out cold away from here: the same as walking, with more to carry. */
+function haul(s: AreaState, me: Entity, t: Entity, way: Direction | "safety" | undefined, ctx: Ctx): Out {
+  const { now } = ctx;
+  if (t.id === me.id) return say("You're already coming with you.", me);
+  if (isAwake(t, now)) return say(`${t.name} can walk. Ask them to 'follow' you.`, me);
+  if ((me.player?.hostileUntil ?? 0) > now && !(me.player!.group && me.player!.group === t.player?.group)) return say(`After what you've been up to, nobody's going to let you drag ${t.name} off.`, me);
+  if (inFight(s, me, now) && blockedBy(me, "flee", now)) return say("You can't get hold of them like this.", me);
+  let dir = way === "safety" ? undefined : way;
+  if (way === "safety") {
+    if (s.area.safe) return say("You're both somewhere safe already.", me);
+    dir = nearestSafe(s, me, now)?.first?.dir;
+    if (!dir) return say("You can't think of anywhere safe to go from here.", me);
+  }
+  if (!dir) return ask(me, `drag ${t.name}`, `Drag ${t.name} which way?\n${s.area.safe ? "" : `${mk("cmd", `drag ${t.name} to safety`)} `}${waysTo(s, me, `drag ${t.name}`)}`);
+  (me.attrs ??= {}).hauling = t.id;
+  const fresh = ownTrip(s, me)?.until;
+  const out = move(s, me, dir, ctx, "haul");
+  const trip = ownTrip(s, me);
+  const went = out.transfers.find((x) => x.entity === me.id);
+  if (!went) {
+    if (trip?.goal.kind === "way" && trip.goal.verb === "haul") {
+      if (trip.until !== fresh) {
+        out.to(me.id, `You get ${t.name} under the arms and start dragging.`).to(t.id, `${me.name} gets you under the arms and starts dragging.`)
+          .room(`${me.name} gets ${t.name} under the arms and starts dragging.`, me.id, t.id);
+      }
+    } else delete me.attrs.hauling;
+    return out;
+  }
+  delete me.attrs.hauling;
+  dismount(s, t, now);
+  endTrip(s, t);
+  s.touch(t);
+  // After whoever has hold of them, so they're there to be seen doing it.
+  out.transfers.push({ entity: t.id, to: went.to, dir, how: "dragged", by: me.name });
+  if (lookupArea(went.to)?.safe) {
+    const saved = me.attrs.savedAt as number | undefined;
+    if (saved !== undefined && now - saved < FIRST_AID.thanksHours * HOUR) return out;
+    me.attrs.savedAt = now;
+    out.merge(grantXp(s, me, s.config.knockout.rescue.dragXp, " for getting a friend to safety"));
+    recordDeed(s, me, "kindness", `dragged ${t.name} to safety`, FIRST_AID.deed, now);
+  } else me.attrs.woke = mk("cmd", `drag ${t.name} to safety`);
+  return out;
+}
 
 const throwCmd: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx;

@@ -1,5 +1,6 @@
 import { witnessesOf } from "./witnesses";
 import { tripOf, onJourney } from "./trips";
+import { company, downedChoices } from "./rescue";
 import { pronoun } from "./pronouns";
 import { firearmBalance, weaponDamage } from "./ballistics";
 import { advanceBleeding, cancelCompression } from "./bleeding";
@@ -495,7 +496,7 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   const minutes = target.kind === "player" ? cfg.playerMinutes : cfg.npcMinutes;
   target.stats!.hp = Math.max(0, target.stats!.hp);
   target.conditions = { ...target.conditions, unconsciousUntil: now + minutes * MINUTE };
-  if (target.attrs) delete target.attrs.target;
+  if (target.attrs) for (const k of ["target", "downAlone", "mateNear", "rescue"]) delete target.attrs[k];
   delete target.concealment;
   leavePerch(state, target);
   if (target.attrs) { delete target.attrs.aim; delete target.attrs.heldBy; }
@@ -504,7 +505,10 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
   const tName = capitalize(target.name);
   if (target.kind === "player") {
     out.to(target.id, `You collapse, the world going grey.\n${downedHelp(state, target, now)}`);
-    out.room(`${tName} collapses, unconscious!`, target.id);
+    const awake = company(state, target, now).map((p) => p.id);
+    out.room(`${tName} collapses, unconscious!`, target.id, ...awake);
+    if (awake.length) out.to(awake, `${tName} collapses, unconscious! ${downedChoices(target)}`);
+    if (target.player?.group) out.host.push({ type: "down", player: target.id });
     const lose = state.config.money.loseWhenDowned;
     for (const c of lose > 0 ? Object.values(CURRENCIES) : []) {
       const n = Math.floor(state.countOf(target.id, c.template) * lose);

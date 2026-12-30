@@ -268,6 +268,7 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `health.regenPerHour` | 6 | HP per game hour (+10 while asleep) |
 | `knockout.playerMinutes` / `npcMinutes` | 10 / 120 | game minutes down |
 | `knockout.reviveFraction` | 0.5 | HP restored when a friend revives you |
+| `knockout.rescue` | 1 / 6 min, 0.3 HP | how long a player lies there alone (or with party members online), and what they wake with |
 | `knockout.npcsSpareDowned` | true | NPCs never attack downed players |
 | `combat.attackCooldownMs` | 1500 | real ms between a player's attacks |
 | `combat.npcAttackCooldownMs` | 5000 | real ms between an NPC's attacks (ticks and counterattacks); an NPC warns before its first blow |
@@ -961,6 +962,27 @@ from `knockout.playerMinutes` and the time scale), who in their group can revive
 them, and what still works: look, score, say, shout, tell, mail, quests, wait. Any
 blocked command, `wait` and `score` repeat the updated estimate, and the status bar
 shows "UNCONSCIOUS ~N min".
+
+**Found and carried off (src/engine/rescue.ts).** What happens next depends on who's there:
+
+- *Nobody.* After `knockout.rescue.aloneMinutes` somebody finds them. They're moved to the nearest safe
+  place (`nearestSafe`: ways anyone could walk back by first, no gates, fares or hidden ways; not where a faction
+  is after them; somewhere with people over somewhere empty) and wake at `hpFraction` of their health, patched
+  up, untied and with hunger and thirst eased. The rescuer is a real person in that room, who remembers it. A
+  friendly person who was standing there when it happened does it instead, and goes back. Nothing is lost.
+- *Another player on their feet.* Nobody steps in while they're there. They can `revive` the player or drag them.
+  When they leave, the wait starts again. If nothing is done, the player gets up where they are after `playerMinutes`.
+- *Party members elsewhere* are told who's down and where (host request `down`), and the wait is `partyMinutes`.
+- *They log out while down:* they're found when they come back.
+
+`drag <name> <direction>`, or `drag <name> to safety` for the next step of the way, is an ordinary move with verb
+`haul`: twice as long, twice the energy, the same locks and guards. Arriving anywhere safe brings them round at
+`reviveFraction`. The first in a while is worth `dragXp` and a good deed. A player who has recently attacked
+someone can't drag anybody outside their party.
+
+The transfer is `how: "rescued"` or `"dragged"`. Whoever moves is still unconscious until the far end takes them in,
+so a failed move is tried again (three times, then they come round where they are). What they're told waits in
+`attrs.woke` until they've reconnected.
 
 ## 12d. NPC minds, conversations, money and missions
 

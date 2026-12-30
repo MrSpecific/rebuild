@@ -352,8 +352,21 @@ export interface GameConfig {
     playerMinutes: number;
     /** HP a downed player gets back when they get up alone. */
     playerWakeHp: number;
-    /** Fraction of max HP restored when an ally revives you. */
+    /** Fraction of max HP restored when an ally revives you, or drags you somewhere safe. */
     reviveFraction: number;
+    /** A player down with nobody there to help is found and carried to the nearest safe place (rescue.ts). */
+    rescue: {
+      /** Game minutes alone before somebody comes along. */
+      aloneMinutes: number;
+      /** The same, while anyone in their party is online and might get there first. */
+      partyMinutes: number;
+      /** Fraction of max HP they wake up with. */
+      hpFraction: number;
+      /** Hunger and thirst are brought down to this, if they're worse. */
+      needsAtMost: number;
+      /** XP for dragging somebody to safety. */
+      dragXp: number;
+    };
     /** NPCs never attack downed players. Set false for a harsher game. */
     npcsSpareDowned: boolean;
     /** Each tick, chance (0-1) that a hostile NPC with nobody awake to fight wanders off while a player lies downed here. */
@@ -479,6 +492,8 @@ export interface GameConfig {
     /** Sneaking and rushing take this many times as long. */
     sneak: number;
     rush: number;
+    /** And so does dragging somebody. */
+    haul: number;
   };
   overland: {
     /** Per game hour on an overland route: energy spent, hunger and thirst gained. */
@@ -849,6 +864,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     playerMinutes: 10,
     playerWakeHp: 5,
     reviveFraction: 0.5,
+    rescue: { aloneMinutes: 1, partyMinutes: 6, hpFraction: 0.3, needsAtMost: 60, dragXp: 10 },
     npcsSpareDowned: true,
     hostilesLeaveChance: 0.25,
   },
@@ -877,7 +893,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     poorest: 0.5, regular: 0.05, regularMost: 10, tip: 0.5, busyTips: 1.5, regard: 4, standing: 1,
   },
   npcs: { variety: true },
-  trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6,
+  trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6, haul: 2,
     longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 } },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {

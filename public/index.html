@@ -2050,7 +2050,7 @@
   function connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     if (!$("conn").classList.contains("moving")) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
-    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const mine = ws = new WebSocket(`${proto}://${location.host}/ws`);
     let opened = false;
     ws.onopen = () => {
       opened = true;
@@ -2063,7 +2063,12 @@
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if ((m.type === "out" && m.reply) || m.type === "status" || m.type === "error" || m.type === "moved") settle();
-      if (m.type === "moved") { setConn("moving", "Travelling"); mapPanel?.loading(); disableOldWays(); }
+      if (m.type === "moved") { setConn("moving", "Travelling"); mapPanel?.loading(); disableOldWays();
+        // The next room goes under whatever has happened since their last command, not back up beside it.
+        if (block && out.lastElementChild !== block) { block = document.createElement("section"); block.className = "block"; out.appendChild(block); }
+        // Someone who's said nothing here (carried, or just following) can wait many seconds for the old connection to close. Don't.
+        setTimeout(() => { if (ws === mine && !closing) { journalPanel?.lost(); connect(); } }, 50);
+      }
       if (m.type === "out") {
         print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
         if (m.reply) { sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); }
@@ -2102,6 +2107,7 @@
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {
+      if (ws !== mine) return; // already on the next one
       journalPanel?.lost();
       if (closing) return;
       settle();

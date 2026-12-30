@@ -135,7 +135,7 @@ export interface RouteStep {
 }
 
 /** How much a step "costs" when choosing a route: long roads and fares count extra. */
-function stepCost(x: Exit): number {
+export function stepCost(x: Exit): number {
   return 1 + (x.overland ? x.overland.hours * 3 : 0) + (x.fare ? 1 : 0) + (x.requires ? 2 : 0);
 }
 

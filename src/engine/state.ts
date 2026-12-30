@@ -530,6 +530,8 @@ export function minutesUntilWake(state: AreaState, e: Entity, now: number): numb
 export function downedHelp(state: AreaState, e: Entity, now: number): string {
   const m = minutesUntilWake(state, e, now);
   const friends = state.groupmatesHere(e).map((p) => p.name);
+  const others = state.onlinePlayers().some((p) => p.id !== e.id && isAwake(p, now));
+  if (!others && !state.area.safe) return "You're unconscious, and there's nobody here. Someone may come by.\nWhile you're down you can still: look, score, say, shout, tell, mail, quests, wait.";
   const help = friends.length
     ? `${friends.join(" and ")} ${friends.length > 1 ? "are" : "is"} right here and can 'revive ${e.name}'.`
     : "Anyone here can 'revive' you; 'shout' or 'tell' someone for help.";

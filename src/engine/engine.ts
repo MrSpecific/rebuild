@@ -48,6 +48,7 @@ import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips"
 import { canJourneyStop, journeyTurns, prepareJourneyStop } from "./journeys";
 import { pauseNeedPressure, updateNeedPressure } from "./need-pressure";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
+import { broughtIn, draggedIn, foundAtLogin, isDown, rescues, wokeTo } from "./rescue";
 import { sellOn, thiefTurns } from "./thieves";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { chaseArrives, chasing, noneThere, onTheWay, shotLanded, takeShot, type Landed, type LongshotRequest, type Shot } from "./longshot";
@@ -195,6 +196,7 @@ export function login(state: AreaState, playerId: string, now: number, realNow: 
   delete p.player.quietAt;
   state.touch(p);
   out.merge(catchUp(state, now));
+  foundAtLogin(state, p, now, out);
   out.merge(reckon(state, p, now));
   out.room(`${p.name} appears, shaking off the dust of the road.`, p.id);
   out.to(p.id, describeRoom(state, p, now));
@@ -299,7 +301,9 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
   const out = new Out();
   const p = state.get(id);
   if (!p?.player) return out;
-  if (onJourney(state, p)) return out;
+  const woke = wokeTo(state, p);
+  if (woke) out.to(p.id, woke);
+  if (onJourney(state, p) || isDown(p, now)) return out;
   recordAmbientActivity(state, p, realNow);
   for (const o of state.onlinePlayers()) if (o.id !== p.id) {
     if (jot(p, { at: now, kind: "person", text: o.name, player: o.name, area: state.area.id, ref: o.id })) state.touch(p);
@@ -353,6 +357,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
       state.remove(npc.id);
     }
   }
+  rescues(state, now, out);
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id) || npc.loc.area !== state.area.id) continue;
     if (out.transfers.some(t => t.entity === npc.id) || chasing(npc)) continue;
@@ -373,10 +378,19 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 }
 
 /** After the host places a transferred entity in this area. */
-export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden", by?: string): Outcome {
+export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string): Outcome {
   const out = catchUp(state, now);
   markVisited(state, state.get(id));
   const who = state.get(id);
+  // Out cold, somebody else's doing: nobody stops them, hunts them or hands them the news.
+  if (who?.player && (how === "rescued" || (how === "dragged" && isDown(who, now)))) {
+    endTrip(state, who);
+    delete who.player.lootOffer;
+    if (who.attrs?.perch) delete who.attrs.perch;
+    out.merge(how === "rescued" ? broughtIn(state, who, now) : arriveRaw(state, id, now, fromDir, how, by).merge(draggedIn(state, who, by, now)));
+    if (shiftOf(who) && shiftOf(who)!.area !== state.area.id) out.merge(settle(state, who, now));
+    return postprocess(state, out);
+  }
   if (who?.player) out.merge(reckon(state, who, now)).merge(manhunt(state, who, now));
   const battle = who?.player ? stumble(state, who, now) : undefined;
   if (who?.player?.lootOffer) delete who.player.lootOffer; // finds you walked away from are just things on the ground
