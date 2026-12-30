@@ -14,6 +14,7 @@ import { STREET_NAMES, STREET_PEOPLE } from "../src/engine/street-people";
 import { VARIETY } from "../src/engine/variety";
 import { COUNTRY_PEOPLE } from "../src/engine/street-people";
 import { PEOPLE, passerBy, withPeople } from "../src/world/people";
+import { KINFOLK } from "../src/world/people/kinfolk";
 import { MISSING_PEOPLE, ZONES, allAreas, getArea } from "../src/world/world";
 import type { AreaDef } from "../src/engine/types";
 
@@ -41,6 +42,10 @@ describe("people with names", () => {
       expect(CHARACTERS[p.id], p.id).toBeTruthy();
       expect(getArea(p.at)!.spawns!.filter((s) => s.template === p.id), p.id).toHaveLength(1);
     }
+  });
+
+  it("that came last are last in their rooms, so a saved world keeps everyone else's place", () => {
+    for (const p of KINFOLK) expect(getArea(p.at)!.spawns!.at(-1)!.template, p.id).toBe(p.id);
   });
 
   it("ask for things that exist, and pay in things that exist", () => {
@@ -116,12 +121,13 @@ describe("people on the street", () => {
     }
   });
 
-  it("include trades of the plateau, coast and mountains, who stay out there and come last in the list", () => {
+  it("include trades of the plateau, coast and mountains, who stay out there and come after everyone but the newest", () => {
+    const newest = new Set(KINFOLK.map((p) => p.id));
     const country = street.filter((x) => COUNTRY_PEOPLE[x.id]);
     expect(country.length).toBeGreaterThan(50);
     for (const { a, id } of country) {
       expect(COUNTRY_PEOPLE[id]!.zones!.test(a.zone!), `${id} in ${a.id}`).toBe(true);
-      expect(a.spawns!.at(-1)!.template, a.id).toBe(id);
+      expect(a.spawns!.filter((s) => !newest.has(s.template)).at(-1)!.template, a.id).toBe(id);
     }
     // The first pick doesn't know about them, so nobody already on a corner is swapped for somebody else.
     for (const a of allAreas()) expect(COUNTRY_PEOPLE[passerBy(a, []) ?? ""]).toBeUndefined();

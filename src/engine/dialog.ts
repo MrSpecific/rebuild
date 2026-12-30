@@ -58,9 +58,19 @@ export interface Backstory {
   fears: string[];
   /** Told only to players they trust this much (trust runs -10..10). */
   secrets?: { text: string; trust: number }[];
-  /** People and groups they have feelings about. */
-  ties?: { who: string; how: string }[];
+  /**
+   * People and groups they have feelings about. With an `id`, it's somebody in the world, and the tie is
+   * recorded on both of them (src/world/people/bonds.ts).
+   */
+  ties?: Tie[];
 }
+
+/** What somebody else is to you. */
+export type Kin = "brother" | "sister" | "sibling" | "twin" | "mother" | "father" | "son" | "daughter" | "child" | "wife" | "husband" | "ex" | "cousin"
+  | "aunt" | "uncle" | "niece" | "nephew" | "grandmother" | "grandfather" | "grandson" | "granddaughter";
+/** Close if it isn't said. Strained is family who've fallen out, and people with something unforgiven between them. */
+export type Feeling = "close" | "strained" | "rival";
+export interface Tie { who: string; how: string; /** Their character id. */ id?: string; kin?: Kin; feel?: Feeling }
 
 export type Condition = {
   mood_at_least?: number;

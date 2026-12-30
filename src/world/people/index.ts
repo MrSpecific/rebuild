@@ -16,22 +16,26 @@ import { VARIETY } from "../../engine/variety";
 import { FACTION_PEOPLE, GORGE_PEOPLE, HEARTLAND_PEOPLE } from "./beyond";
 import { DOWNTOWN_PEOPLE } from "./downtown";
 import { EASTSIDE_PEOPLE } from "./eastside";
+import { KINFOLK } from "./kinfolk";
+import { MORE_STORIES } from "./more-stories";
 import { OUTWARD_PEOPLE } from "./outward";
 import { PLATEAU_PEOPLE } from "./plateau";
 import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
-const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE];
-export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE, ...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE];
+const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE]
+  .map((p) => ({ ...p, ...MORE_STORIES[p.id] }));
+export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE, ...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE, ...KINFOLK];
 
 const SOULS = ESTABLISHED_PEOPLE.map(soul);
 const NEIGHBORS = NEIGHBOR_PEOPLE.map(soul);
 const COAST_RESIDENTS = SOUTH_BEACH_PEOPLE.map(soul);
 const FURTHER_OUT = [...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE].map(soul);
+const RELATIONS = KINFOLK.map(soul);
 
 /** Put them in the shared catalogs. */
 export function registerPeople(): void {
-  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS, ...COAST_RESIDENTS, ...FURTHER_OUT]) {
+  for (const { template, character, quest, personal } of [...SOULS, ...NEIGHBORS, ...COAST_RESIDENTS, ...FURTHER_OUT, ...RELATIONS]) {
     TEMPLATES[character.id] ??= template;
     CHARACTERS[character.id] ??= character;
     if (quest) QUESTS[quest.id] ??= quest;
@@ -149,6 +153,17 @@ export function withPeople(areas: Map<string, AreaDef>): string[] {
   for (const a of [...areas.values()]) {
     const who = countryPasserBy(a, a.spawns ?? []);
     if (who) add(a, who, 240);
+  }
+  return lost;
+}
+
+/** Family and unfinished business of people already here. They come after the markets, for the same reason. */
+export function withKinfolk(areas: Map<string, AreaDef>): string[] {
+  const lost: string[] = [];
+  for (const { character, at } of RELATIONS) {
+    const a = areas.get(at);
+    if (a) areas.set(at, { ...a, spawns: [...(a.spawns ?? []), { template: character.id, max: 1, respawnMinutes: 240 }] });
+    else lost.push(`${character.id} at ${at}`);
   }
   return lost;
 }

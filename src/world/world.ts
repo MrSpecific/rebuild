@@ -36,7 +36,8 @@ import { environmentOf } from "../engine/environment";
 import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
-import { registerPeople, withPeople } from "./people";
+import { registerPeople, withKinfolk, withPeople } from "./people";
+import { weaveBonds } from "./people/bonds";
 import { withMarkets } from "./markets";
 import { registerFirearmShops } from "../engine/firearms";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
@@ -962,6 +963,8 @@ for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], 
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 registerHeartland();
+/** Relationships with somebody who isn't in the world. */
+export const MISSING_BONDS = weaveBonds();
 rebalanceCatalogWeights(TEMPLATES);
 // Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
 registerRuns();
@@ -1023,10 +1026,11 @@ for (const z of ZONES) {
   if (hub) AREAS.set(z.hub, { ...hub, starter: true });
 }
 // People come last, once the ground they stand on is settled.
-/** Hand-written people whose room has gone. */
-export const MISSING_PEOPLE = withPeople(AREAS);
+const LOST_PEOPLE = withPeople(AREAS);
 /** Marketplaces whose room has gone. */
 export const MISSING_MARKETS = withMarkets(AREAS);
+/** Hand-written people whose room has gone. */
+export const MISSING_PEOPLE = [...LOST_PEOPLE, ...withKinfolk(AREAS)];
 // Include generated crossings, buildings and transport rooms as well as hand-authored places.
 for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
 

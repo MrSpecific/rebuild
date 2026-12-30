@@ -270,3 +270,21 @@ Optional comments are more likely from participants, share ambient cooldowns and
 the existing idle taper, and remember whom they have already told. Prose selection
 uses a separate stable selector, never the combat or loot RNG. No game master call
 is needed.
+
+## Who belongs to whom
+
+Relationships between people in the world are written in `src/world/people/bonds.ts`, one entry for each pair, with
+both sides. `weaveBonds()` records the tie on both of them (`Backstory.ties` in `src/engine/dialog.ts`: who, how, their
+character `id`, what `kin` they are, and whether it's `strained` or a `rival`), and adds to both conversations:
+
+- each can be asked about the other, in a question that doesn't give away the answer;
+- once one has told you their side, the other has something to say about it (`met`);
+- some have a message to carry (`word`). You offer, deliver it, and bring back what was said.
+
+Their lines are about the person and the past, never how they are today, because a player may just have changed that.
+`KIN_BACK` says what each side has to call the other, and `test/bonds.test.ts` carries every message end to end.
+
+The people in `kinfolk.ts` were written because somebody was already waiting for them, or hiding from them: Winnie's
+grandson, the family Hob sold a false map to, the sister of the man Dominic killed. They're placed after everybody
+else, markets included, so saved worlds keep their places. Add new ones to the end of that file, with a bond.
+`more-stories.ts` gives personal stories to people written before there were any.
