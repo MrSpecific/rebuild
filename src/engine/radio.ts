@@ -1,3 +1,4 @@
+import { forecastLine, weatherTexture } from "./weather-details";
 /** A playable radio prototype: shared channels, charge and deterministic endpoint signal loss. */
 import { groundWords } from "./ground";
 import { environmentOf } from "./environment";
@@ -173,7 +174,7 @@ export function radioCommand(s: AreaState, me: Entity, args: string, now: number
   if (!r.on || r.charge <= 0) return out.to(me.id, "Switch on a charged radio first: 'radio on'.");
   if (lower === "listen" || lower === "scan") {
     if (r.band === "weather") return out.to(me.id, s.weather
-      ? `The speaker carries a measured weather report. Weather bulletin: ${s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.${groundWords(s.ground).length ? ` Travellers are warned of ${groundWords(s.ground).join(", ")}.` : ""}`
+      ? `The speaker carries a measured weather report. Weather bulletin: ${weatherTexture(s.weather) ?? s.weather.condition}, ${Math.round(s.weather.tempC * 1.8 + 32)}°F (${s.weather.tempC}°C), wind ${Math.round(s.weather.windKph * 0.621)} mph.${s.weather.gustKph !== undefined && s.weather.gustKph > s.weather.windKph + 10 ? ` Gusts to ${Math.round(s.weather.gustKph * 0.621)} mph.` : ""}${s.weather.stale ? " This is the last available report; an update is overdue." : ` ${forecastLine(s.weather, realNow) ?? ""}`}${groundWords(s.ground).length ? ` Travellers are warned of ${groundWords(s.ground).join(", ")}.` : ""}`
       : "The weather channel hisses. No local bulletin is available yet.");
     if (lower === "scan") {
       const last = Number(me.attrs?.radioScanAt ?? -Infinity);

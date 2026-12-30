@@ -1,3 +1,4 @@
+import { weatherTexture } from "./weather-details";
 import { toldThem } from "./talk-back";
 import { witnessesOf } from "./witnesses";
 import { describePersona } from "./npc-personalities";
@@ -332,7 +333,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
       }),
       recent: recent.slice(-20),
       history: history.length ? history.map((e) => `${ago(now - e.at)}: ${e.text}`) : undefined,
-      weather: [state.weather?.condition, ...groundWords(state.ground)].filter(Boolean).join(", ") || undefined,
+      weather: [state.weather && (weatherTexture(state.weather) ?? state.weather.condition), state.weather?.stale ? "last available weather report; refresh unavailable" : undefined, ...groundWords(state.ground)].filter(Boolean).join(", ") || undefined,
       time: dayCycle(now).phase,
       actor_is: placeWords(state, actor),
       light: lightWords(state, now),

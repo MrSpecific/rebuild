@@ -783,7 +783,7 @@ deterministic, smooth noise function of region and hour, with seasons and a
 day/night cycle, so areas in a region agree without storing anything. With
 `WEATHER=open-meteo` and coordinates on an area, `OpenMeteoWeather` fetches
 current conditions from Open-Meteo, rounds coordinates to about 1 km (better
-cache hits, no precise positions sent), caches for 30 minutes, times out after
+cache hits, no precise positions sent), caches for 15 minutes, times out after
 3 s, and on failure serves stale or procedural weather and backs off for 5
 minutes. Weather affects hunger in cold, thirst in heat and ranged attacks in
 storms. Licensing (see the comments in `weather.ts`): the free API is for

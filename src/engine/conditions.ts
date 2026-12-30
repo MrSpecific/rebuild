@@ -57,7 +57,7 @@ export function conditionsNow(s: AreaState, now: number): string[] {
     if (w && (w.condition === "storm" || w.condition === "rain")) out.push("roofRain");
     return out;
   }
-  if (cycle.dark) { out.push("quiet"); if (light.from && light.from !== "moon") out.push("lamplight"); }
+  if (cycle.dark) { out.push("quiet"); if (light.from && light.from !== "moon" && light.from !== "lightning") out.push("lamplight"); }
   else if (cycle.phase !== "day") out.push("twilight");
   else if (!w || w.condition === "clear" || w.condition === "heatwave") out.push("bright");
   if (w?.condition === "fog" && w.visibilityM !== undefined && w.visibilityM < 200) out.push("denseFog");

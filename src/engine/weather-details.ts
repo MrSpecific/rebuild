@@ -45,13 +45,17 @@ export function forecastLine(w: WeatherReport, realNow: number): string | undefi
     snow: "snow", fog: "fog", heatwave: "oppressive heat",
   };
   const chance = next.precipitationChance === undefined ? "" : `; ${Math.round(next.precipitationChance)}% chance of precipitation`;
-  return `Forecast: ${labels[next.condition]} in roughly ${Math.max(1, Math.round((next.at - realNow) / 3_600_000))}h${chance}.`;
+  const hours = Math.max(1, Math.round((next.at - realNow) / 3_600_000));
+  return `Forecast: ${labels[next.condition]} in about ${hours === 1 ? "an hour" : `${hours} hours`}${chance}.`;
 }
 
 /** Only conspicuous changes interrupt the room; repeated samples and outage fallbacks stay quiet. */
 export function weatherChange(before: WeatherReport | undefined, after: WeatherReport): string | undefined {
   if (!before || before.source !== after.source || before.stale || after.stale) return;
   if (before.condition !== after.condition) {
+    if (["rain", "drizzle", "storm"].includes(before.condition) && ["clear", "cloudy"].includes(after.condition)) {
+      return after.condition === "clear" ? "The rain lets up, and the sky begins to clear." : "The rain lets up, leaving cloud overhead.";
+    }
     const changes: Record<WeatherReport["condition"], string> = {
       clear: "The sky opens up as the clouds clear.", cloudy: "Clouds spread across the sky.",
       drizzle: "A fine drizzle begins to settle through the air.", rain: "The rain picks up around you.",

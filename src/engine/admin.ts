@@ -57,7 +57,10 @@ export function advanceArea(s: AreaState, hours: number): void {
   const dt = hours * HOUR;
   for (const e of s.entities.values()) {
     e.updatedAt -= dt;
-    if (e.decay) e.decay.startedAt -= dt;
+    if (e.decay) {
+      e.decay.startedAt -= dt;
+      if (e.decay.agedAt !== undefined) e.decay.agedAt -= dt;
+    }
     if (e.conditions?.unconsciousUntil !== undefined) e.conditions.unconsciousUntil -= dt;
     if (e.conditions?.boundAt !== undefined) e.conditions.boundAt -= dt;
     if (e.npc?.produces?.lastAt !== undefined) e.npc.produces.lastAt -= dt;

@@ -55,6 +55,17 @@ describe("weather that changes play", () => {
     s.area.within = "under a roof";
     expect(text("weather")).toMatch(/beyond the shelter/);
   });
+  it("forecasts use the real clock and disappear during an outage", () => {
+    const { s, p } = setup();
+    const real = Date.UTC(2026, 11, 30, 12);
+    s.weather = { ...clear, source: "open-meteo", fetchedAt: real,
+      forecast: [{ at: real + HOUR, condition: "snow", tempC: -1, precipitationChance: 80 }] };
+    const report = () => handle(s, p.id, "weather", { now: NOON, realNow: real }).messages.map(m => m.text).join(" ");
+    expect(report()).toMatch(/Forecast: snow in about an hour; 80%/);
+    s.weather.stale = true;
+    expect(report()).not.toContain("Forecast:");
+    expect(report()).toContain("refresh unavailable");
+  });
   it("weather change notices go only to exposed people and repeated reports stay quiet", () => {
     const { s, p } = setup();
     expect(takeSky(s, { ...clear, condition: "rain" }, s.ground).messages[0]?.to).toEqual([p.id]);
@@ -88,7 +99,7 @@ describe("weather that changes play", () => {
   });
   it("worn insulation, shelter, and warming up protect against cold; packed clothing does not", () => {
     const { s, p, text } = setup({ ...clear, tempC: -8 });
-    const coat = s.give(p, "winter_coat", NOON); coat.attrs!.insulation = 6;
+    const coat = s.give(p, "winter_parka", NOON); coat.attrs!.insulation = 6;
     expect(weatherExposure(s, p, NOON).coldDamage).toBeGreaterThan(0);
     text(`wear #${coat.id}`);
     expect(weatherExposure(s, p, NOON).coldDamage).toBe(0);
@@ -96,7 +107,7 @@ describe("weather that changes play", () => {
     s.area.outdoor = false;
     expect(weatherExposure(s, p, NOON).energyDrain).toBe(0);
     s.area.outdoor = true;
-    p.statuses = { warm: { at: NOON, until: NOON + HOUR, stacks: 1 } };
+    p.statuses = { warm: { since: NOON, at: NOON, until: NOON + HOUR, stacks: 1 } };
     expect(weatherExposure(s, p, NOON).coldDamage).toBe(0);
   });
   it("a rain poncho reduces wet-weather fatigue and heat increases thirst during travel", () => {
@@ -178,6 +189,15 @@ describe("water from the weather", () => {
     expect(text(`melt snow into #${bottle.id}`)).toMatch(/melt it over the heat.*untreated/);
     expect(portionCount(bottle)).toBe(1);
     expect(text("boil water")).not.toMatch(/no dirty water/);
+    expect(bottle.attrs?.effects).toBeUndefined();
+  });
+  it("boiling snow produces safe water without an extra purification step", () => {
+    const { s, p, text } = setup();
+    s.ground!.snowCm = 5; s.area.tags!.push("fire");
+    s.give(p, "cooking_pot", NOON);
+    const bottle = s.give(p, "empty_plastic_bottle", NOON);
+    expect(text(`boil snow into #${bottle.id}`)).toContain("safe to drink");
+    expect(portionCount(bottle)).toBe(1);
     expect(bottle.attrs?.effects).toBeUndefined();
   });
 });

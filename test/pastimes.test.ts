@@ -96,7 +96,7 @@ describe("games between people", () => {
   });
 
   it("snow and rain are there to be played with", () => {
-    const { s, run, join } = place([]);
+    const { s, a, run, join } = place([]);
     const bo = join("Bo");
     expect(run("build snowman")).toContain("Out of what");
     s.weather = { condition: "snow", tempC: -2, windKph: 3, source: "procedural" };
@@ -107,8 +107,12 @@ describe("games between people", () => {
     run("kick snowman", bo);
     expect(run("look")).not.toContain("snowman");
     s.weather = { condition: "rain", tempC: 9, windKph: 3, source: "procedural" };
-    expect(run("catch rain")).toContain("a bottle of filtered water");
-    expect(run("catch rain")).toContain("already");
+    expect(run("catch rain")).toContain("empty bottle or a canteen");
+    const bottle = s.give(a, "empty_plastic_bottle", NOW);
+    expect(run("catch rain")).toContain("untreated");
+    expect(bottle.portions?.remaining).toBe(1);
+    s.give(a, "empty_plastic_bottle", NOW);
+    expect(run("catch rain")).toContain("takes a while");
   });
 });
 

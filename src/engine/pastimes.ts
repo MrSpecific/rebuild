@@ -6,7 +6,6 @@
 import { roofed } from "./shelter";
 import type { Hooks } from "./affordances";
 import { HOUR } from "./config";
-import { offerLoot } from "./loot";
 import { varyLine } from "./narration";
 import { practice, skillBonus } from "./progression";
 import { attitudeOf, moralsOf, regard } from "./relationships";
@@ -16,7 +15,7 @@ import { canSee } from "./stealth";
 import { leaveTrace, traceKey, traceOf } from "./traces";
 import type { Entity } from "./types";
 
-export const PASTIMES = { dareMs: 5 * 60_000, npcStake: 5, npcHours: 24, maxStake: 500, recordDays: 60, snowmanHours: 48, rainMinutes: 60 };
+export const PASTIMES = { dareMs: 5 * 60_000, npcStake: 5, npcHours: 24, maxStake: 500, recordDays: 60, snowmanHours: 48 };
 
 type Game = "arm" | "dice" | "cards";
 interface Dare { by: string; game: Game; stake: number; at: number }
@@ -49,7 +48,6 @@ export function pastime(s: AreaState, me: Entity, raw: string, now: number, real
   const sky = s.weather?.condition;
   // Lying snow does as well as falling snow.
   const snowy = (s.ground?.snowCm ?? 0) >= 3 ? "snow" : sky;
-  if (/^(?:catch|collect|gather) (?:some |the )?(?:rain|rain ?water)$/i.test(line)) return go(() => catchRain(s, me, now, sky));
   const ball = /^(?:throw|chuck|lob|hurl) (?:a )?snowballs?(?: at)?\s+(.+)$/i.exec(line);
   if (ball) return go(() => snowball(s, me, ball[1]!, now, snowy));
   if (/^(?:build|make) (?:a )?snow ?(?:man|woman|person)$/i.test(line)) return go(() => snowman(s, me, now, snowy));
@@ -152,16 +150,6 @@ function skipStone(s: AreaState, me: Entity, now: number): Out | undefined {
     return out.to(me.id, `You pick a flat one, and flick. ${capitalize(word)}${beaten}. You scratch it into the stone, so people know.`).room(`${me.name} skips a stone across the water: ${word}${best?.n ? ", a new best" : ""}!`, me.id);
   }
   return out.to(me.id, `You pick a flat one, and flick. ${capitalize(word)}.`).room(`${me.name} skips a stone across the water: ${word}.`, me.id);
-}
-
-function catchRain(s: AreaState, me: Entity, now: number, sky?: string): Out {
-  if (!sky || !["rain", "storm", "drizzle"].includes(sky)) return new Out().to(me.id, "You hold out your hands to a dry sky.");
-  if (sky === "drizzle") return new Out().to(me.id, "You stand there with your mouth open until you feel silly. It's barely spitting.");
-  if (traceOf(s, "sky", "caught", now)) return new Out().to(me.id, "Every awning's edge has something under it already, filling a drop at a time.");
-  leaveTrace(s, "sky", "caught", { at: now, until: now + PASTIMES.rainMinutes * 60_000 });
-  const out = new Out().to(me.id, "You prop an old bottle under a gutter's broken lip, and wait, and get wet. It fills.").room(`${me.name} stands under a gutter, catching rain.`, me.id);
-  offerLoot(s, me, [s.spawn("water_bottle", { area: s.area.id }, now)], out, "Caught");
-  return out;
 }
 
 function snowball(s: AreaState, me: Entity, q: string, now: number, sky?: string): Out {

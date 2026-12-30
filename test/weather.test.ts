@@ -146,3 +146,54 @@ describe("OpenMeteoWeather", () => {
     expect((await w.get("q", { lat: 1, lon: 1 }, T0)).source).toBe("procedural");
   });
 });
+
+describe("richer live weather", () => {
+  it("requests explicit units and converts interval precipitation to an hourly rate", async () => {
+    const fetch = okFetch({ current: { ...sample.current, precipitation: 0.6, apparent_temperature: 12.1,
+      wind_gusts_10m: 48.2, wind_direction_10m: 270, cloud_cover: 95, visibility: 180 } });
+    const report = await new OpenMeteoWeather({ fetch }).get("q", { lat: 45.5, lon: -122.7 }, T0);
+    expect(report).toMatchObject({ mm: 2.4, feelsLikeC: 12.1, gustKph: 48.2, windDirectionDeg: 270,
+      cloudCoverPct: 95, visibilityM: 180, observedAt: T0, fetchedAt: T0 });
+    expect(fetch.mock.calls[0]![0]).toContain("temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm");
+    expect(fetch.mock.calls[0]![0]).toContain("forecast_days=2");
+  });
+  it("keeps upcoming predictions separate from ground history and covers midnight", async () => {
+    const at = Date.UTC(2026, 6, 15, 23, 30);
+    const hour = Math.floor(at / HOUR) * HOUR;
+    const fetch = okFetch({ current: { ...sample.current, time: at / 1000 }, hourly: {
+      time: [-1, 0, 1, 2, 7].map(h => (hour + h * HOUR) / 1000), temperature_2m: [10, 11, 0, 0, 0],
+      precipitation: [0, 1, 30, 30, 30], snowfall: [0, 0, 20, 20, 20],
+      weather_code: [0, 63, 75, 75, 75], precipitation_probability: [0, 80, 95, 98, 99],
+    } });
+    const sky = await new OpenMeteoWeather({ fetch }).sky("q", { lat: 1, lon: 1 }, at);
+    expect(sky.hours).toEqual([{ tempC: 10, mm: 0, snow: false }, { tempC: 11, mm: 1, snow: false }]);
+    expect(sky.report.forecast).toHaveLength(2);
+    expect(sky.report.forecast![0]).toMatchObject({ at: hour + HOUR, condition: "snow", precipitationChance: 95 });
+  });
+  it("does not treat missing hourly measurements as dry hours or join across gaps", async () => {
+    const fetch = okFetch({ current: sample.current, hourly: {
+      time: [-2, -1, 0].map(h => T0 / 1000 + h * 3600), temperature_2m: [10, null, 10],
+      precipitation: [5, null, 1], snowfall: [0, null, 0],
+    } });
+    const sky = await new OpenMeteoWeather({ fetch }).sky("q", { lat: 1, lon: 1 }, T0);
+    expect(sky.hours).toEqual([{ tempC: 10, mm: 1, snow: false }]);
+  });
+  it("treats optional nulls as missing, rather than zero visibility or zero feels-like temperature", async () => {
+    const report = await new OpenMeteoWeather({ fetch: okFetch({ current: { ...sample.current,
+      visibility: null, apparent_temperature: null, cloud_cover: 101, precipitation: 2, interval: null } }) }).get("q", { lat: 1, lon: 1 }, T0);
+    expect(report.source).toBe("open-meteo");
+    for (const key of ["visibilityM", "feelsLikeC", "cloudCoverPct", "mm"]) expect(report).not.toHaveProperty(key);
+  });
+  it.each([null, "12", NaN, Infinity])("rejects an invalid required temperature (%s)", async value => {
+    const report = await new OpenMeteoWeather({ fetch: okFetch({ current: { ...sample.current, temperature_2m: value } }) }).get("q", { lat: 1, lon: 1 }, T0);
+    expect(report.source).toBe("procedural");
+  });
+  it("rejects outdated model reports and invalid coordinates", async () => {
+    const fetch = okFetch({ current: { ...sample.current, time: (T0 - 4 * HOUR) / 1000 } });
+    const w = new OpenMeteoWeather({ fetch });
+    expect((await w.get("q", { lat: 1, lon: 1 }, T0)).source).toBe("procedural");
+    fetch.mockClear();
+    expect((await w.get("q", { lat: 91, lon: 1 }, T0)).source).toBe("procedural");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

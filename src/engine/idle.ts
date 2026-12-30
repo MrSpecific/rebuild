@@ -55,6 +55,11 @@ export function advanceAway(s: AreaState, p: Entity, now: number): void {
   const hours = (now - start) / HOUR;
   if (hours <= 0) return;
   p.updatedAt = now;
+  const cold = p.conditions?.coldExposure;
+  if (cold) {
+    cold.hours = Math.max(0, cold.hours - hours * 2);
+    if (!cold.hours) delete p.conditions!.coldExposure;
+  }
   s.touch(p);
   if (!p.needs || !p.stats || !isAlive(p)) return;
   const cfg = s.config;

@@ -1,3 +1,4 @@
+import { roofed } from "./shelter";
 import { freshCorpse } from "./corpse-weather";
 import { searchableNpc } from "./loot";
 /**
@@ -397,7 +398,8 @@ const KINDS = {
   },
   offered: (v) => {
     const o = v.me.player?.lootOffer;
-    return !o || o.area !== v.s.area.id ? [] : [...o.choices.flatMap((c, i) => { const e = offeredItem(v.s, v.me, c); return e ? [{ label: `${i + 1}. ${itemLabel(e)}`, fill: String(i + 1) }] : []; }), ...words("all", "none")];
+    const pickup = !o || o.area !== v.s.area.id ? [] : [...o.choices.flatMap((c, i) => { const e = offeredItem(v.s, v.me, c); return e ? [{ label: `${i + 1}. ${itemLabel(e)}`, fill: String(i + 1) }] : []; }), ...words("all", "none")];
+    return [...pickup, ...weatherWaterOptions(v, false)];
   },
   carried: (v) => v.carried(() => true),
   givable: (v, add) => {
@@ -447,6 +449,7 @@ const KINDS = {
   drinkable: (v) => v.carried((e) => portionCount(e) > 0 && !e.medicine && !!e.food && can(e, "drink")),
   usable: (v) => v.carried((e) => repeatApplicable(v.s, v.me, { line: `use #${e.id}`, label: "", area: v.s.area.id }, v.now)),
   fillable: waterFillTargets,
+  snowWater: (v) => weatherWaterOptions(v, true),
   refillable: (v) => [...waterFillTargets(v), ...v.carried((e) => (e.lamp ? e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) && v.s.countOf(v.me.id, e.lamp.refill) > 0
     : !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 && v.s.countOf(v.me.id, String(e.attrs.refillWith)) > 0))],
   lamps: (v) => v.about((e) => (e.lamp ? !e.lamp.on && e.lamp.charge > 0 && (!e.lamp.flame || !!igniter(v.s, v.me, e)) : !!e.attrs?.torch && !e.attrs.lit && !!igniter(v.s, v.me, e)), true),
@@ -608,6 +611,15 @@ const teas = (v: View): PickOption[] => (ingredientCount(v.s, v.me, "water_bottl
 
 // ---------- Which command picks from what ----------
 
+function weatherWaterOptions(v: View, snow: boolean): PickOption[] {
+  if (v.fighting || travelling(v) || canAct(v.s, v.me, v.now) || roofed(v.s)) return [];
+  if (!v.held.some(e => (e.template === "canteen" || e.attrs?.plasticBottle) && portionCount(e) < (e.portions?.total ?? 0))) return [];
+  const since = v.me.attrs?.[snow ? "snowWaterAt" : "rainWaterAt"];
+  if (typeof since === "number" && v.now - since < (snow ? 5 : 10) * MINUTE) return [];
+  if (snow) return (v.s.ground?.snowCm ?? 0) >= 1 && hasFire(v.s) && [...v.held, ...v.s.here()].some(e => e.template === "cooking_pot" || e.attrs?.boilsWater === true) ? words("snow") : [];
+  return (v.s.weather?.tempC ?? 0) > 0 && ["rain", "drizzle", "storm"].includes(v.s.weather?.condition ?? "") ? words("rainwater") : [];
+}
+
 function waterFillTargets(v: View): PickOption[] {
   if (v.fighting || travelling(v) || canAct(v.s, v.me, v.now) ||
     !(affordanceTools.waterHere(v.s) || catchmentsHere(v.s).some(b => Number(b.attrs?.water ?? 0) >= 1))) return [];
@@ -640,7 +652,7 @@ const KIND_OF: Record<string, string> = {
   diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", tracks: "wildlifeSigns",
   services: "serviceProviders", service: "serviceOptions",
   look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable", help: "helpTopics", journey: "journeys",
-  take: "takeable", collect: "offered", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", empty: "fullBags", unpack: "fullBags", throw: "throwable",
+  take: "takeable", collect: "offered", melt: "snowWater", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", empty: "fullBags", unpack: "fullBags", throw: "throwable",
   loot: "lootable", open: "closed", close: "opened", shut: "opened", drag: "draggable", claim: "claimable", unclaim: "claimed", force: "forceable",
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
   eat: "edible", drink: "drinkable", use: "usable", fill: "fillable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",

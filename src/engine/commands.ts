@@ -4288,7 +4288,8 @@ const weather: Handler = (s, me, _a, { now, realNow }) => {
   const live = s.weather.source === "open-meteo";
   const age = s.weather.fetchedAt === undefined ? undefined : Math.max(0, Math.floor((realNow - s.weather.fetchedAt) / 60_000));
   const freshness = !live ? "" : s.weather.stale ? "; refresh unavailable, using the last report" : age === undefined ? "" : `; checked ${age === 0 ? "just now" : `${age} min ago`}`;
-  return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}${forecastLine(s.weather, realNow) ? `\n${forecastLine(s.weather, realNow)}` : ""}\n(source: ${live ? "real-world weather model by Open-Meteo.com" : s.weather.source === "admin" ? "world override" : "procedural"}${freshness})`, me);
+  const forecast = forecastLine(s.weather, realNow);
+  return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}${forecast ? `\n${forecast}` : ""}\n(source: ${live ? "real-world weather model by Open-Meteo.com" : s.weather.source === "admin" ? "world override" : "procedural"}${freshness})`, me);
 };
 
 const time: Handler = (s, me, _a, { now }) => {

@@ -45,8 +45,6 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   const travelling = !!tripOf(state, e)?.progress;
   if (e.kind === "player" && !e.player?.online && cfg.needs.pauseWhileOffline && !travelling) return advanceAway(state, e, now);
   const start = e.updatedAt;
-  const climate = weatherExposure(state, e, now, travelling);
-  const coldHurt = !!e.player && coldInjury(state, e, hours, climate.coldDamage);
   const beforeNeeds = e.needs && { ...e.needs };
   if (e.decay && isBody(e)) {
     e.decay.agedHours = corpseAgeHours(state, e, now);
@@ -62,6 +60,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   }
 
   if (!isAlive(e)) return;
+  const climate = e.stats ? weatherExposure(state, e, now, travelling) : { energyDrain: 0, coldDamage: 0, hungerMult: 1, thirstMult: 1 };
+  const coldHurt = !!e.player && coldInjury(state, e, hours, climate.coldDamage);
 
   // ----- Needs -----
   // Most NPCs look after themselves and have no needs of their own, until someone ties them up.

@@ -139,7 +139,7 @@ function drawFrom(s: AreaState, barrel: Entity, n: number): number {
 
 /** A small hand-gathered drink; larger unattended supplies belong in catchments. */
 function weatherWater(t: Try): Out | undefined {
-  const rain = /^(?:collect|catch|gather) rain(?:water| water)?(?: (?:in|into|with) (.+))?$/.exec(t.line);
+  const rain = /^(?:collect|catch|gather) (?:some |the )?rain(?:water| water)?(?: (?:in|into|with) (.+))?$/.exec(t.line);
   const snow = /^(?:melt|boil) (?:some |the )?snow(?: (?:in|into|with) (.+))?$/.exec(t.line);
   const fill = /^fill (.+?) (?:from|with) (rain(?:water| water)?|snow)$/.exec(t.line);
   if (!rain && !snow && !fill) return;
@@ -165,13 +165,18 @@ function weatherWater(t: Try): Out | undefined {
   if (typeof previous === "number" && t.now - previous < interval) return say(t, melting
     ? "Give yourself a little time to gather and melt another batch."
     : "It takes a while to catch another drink. A tarp catchment or rain barrel collects water while you do other things.");
-  if (target.template === "canteen") setCanteen(t.s, target, portionCount(target) + 1, true);
-  else { fillPlasticBottle(target, { ...TEMPLATES.murky_water!, template: "murky_water" }); t.s.touch(target); }
+  const boiled = melting && t.line.startsWith("boil ");
+  const raw = !boiled || isRaw(target);
+  if (target.template === "canteen") setCanteen(t.s, target, portionCount(target) + 1, raw);
+  else {
+    const template = raw ? "murky_water" : "water_bottle";
+    fillPlasticBottle(target, { ...TEMPLATES[template]!, template }); t.s.touch(target);
+  }
   (t.me.attrs ??= {})[attr] = t.now;
   t.s.touch(t.me);
-  const text = melting ? "You gather snow in the pot and melt it over the heat, then pour a drink into your container."
+  const text = melting ? `You gather snow in the pot and ${boiled ? "bring it to a boil" : "melt it over the heat"}, then pour a drink into your container.`
     : "You take a little time to catch a drink of rainwater in your container.";
-  return did(t, say(t, `${text} The water is untreated; boil or purify it before drinking.`), melting ? "melted snow for water" : "collected rainwater", target);
+  return did(t, say(t, `${text} ${raw ? "The water is untreated; boil or purify it before drinking." : "The boiled water is safe to drink."}`), melting ? "melted snow for water" : "collected rainwater", target);
 }
 
 function bottleUse(t: Try): Out | undefined {

@@ -1,6 +1,62 @@
 # Weather and fire that last
 
-Numbers are in `src/engine/config.ts` (`ground`, `conditions`, `fire.building`).
+Numbers are in `src/engine/config.ts` (`weather`, `ground`, `conditions`, `fire.building`).
+
+## Live weather and forecasts
+
+`cloudflare.config.ts` selects Open-Meteo for areas with coordinates. Reports refresh every
+15 real minutes; unlocated areas and unavailable/expired data use the deterministic fallback.
+The adapter keeps a bounded 512-cell cache, a 3-second timeout and failure backoff. Recent cached
+reports can bridge an outage for up to six hours and are labelled stale. No requests run at import.
+
+Open-Meteo supplies modelled current conditions, not local station observations. Along with the
+broad condition, the engine reads precipitation rate, WMO detail (showers, freezing rain, hail),
+feels-like temperature, gusts, direction, cloud cover and visibility. Current precipitation is
+converted from its reported interval to an hourly water-equivalent rate. Null measurements stay
+unknown. Old saves and procedural weather work without these optional fields.
+
+`weather` and the weather radio band include a short forecast when available. Forecast timestamps
+use the real clock; future rain and snow never enter ground history. The history adapter only
+accepts a contiguous valid hourly run ending at the current hour, and stale history keeps its original
+time anchor. Provider documentation: https://open-meteo.com/en/docs.
+
+Detailed weather reaches terrain-aware room descriptions, journey narration, NPC conversation
+context and the GM. Major changes notify exposed, stationary players once; repeated samples,
+initial loads and outage fallbacks do not produce repeated announcements.
+
+## Exposure, visibility and lightning
+
+- Reported dense fog and poor visibility reduce detection, search and ranged accuracy. Gusts count
+  toward wind penalties; ice increases walking effort and makes a stable shot harder. Shelter keeps
+  ice and falling precipitation effects out of covered rooms.
+- Cold and rain add energy drain. Worn insulation, dry cover, bedding and fires help. Insufficient
+  warmth accumulates exposure; after 30 game minutes it causes gradual HP loss and suppresses normal
+  healing. Warnings explain how to recover. Cold alone cannot take the last HP. Stationary offline
+  players retain their existing safe-rest behaviour; travel still progresses while disconnected.
+- Heat increases thirst, including incremental travel needs. Felt temperature and shade affect the
+  rate. Travel applies only the newly travelled fraction, so food and drinks remain useful.
+- During a storm the engine occasionally simulates a shared lightning flash, followed by thunder.
+  These are atmospheric events, not claims about individually observed API lightning strikes.
+  A flash supplies three real seconds of light through open sky or windows, enabling ordinary
+  inspection in the dark. Sealed rooms stay dark; travellers do not receive departure-room flashes.
+
+## Water and lasting evidence
+
+`collect rainwater [in <bottle or canteen>]` catches one drink during liquid rain. A ten-minute
+(game-time) gathering interval prevents repeated commands from instantly filling a stockpile.
+Rain barrels and tarp catchments remain the larger, unattended collection option.
+
+`melt snow [into <container>]` needs settled snow outdoors, a cooking pot/heat-safe vessel and a fire
+or working stove. It produces untreated water; `boil snow` boils the batch as well. A five-minute
+batch interval applies. Existing purification commands and container capacity rules still apply.
+Autocomplete offers these actions when their prerequisites are present.
+
+Exposed blood accumulates actual rain exposure: it fades, then is permanently washed away after
+six wet game hours. Dry weather cannot restore it, and a roof protects it. Freezing precipitation
+is not counted as liquid washing. Corpse decay tracks accumulated biological age: freezing slows
+it to 15%, chilly conditions to 40%, and hot conditions increase it to 150% of ordinary decay.
+Thawing never reverses decay. Butchering, wildlife scavenging and autocomplete all use the same
+freshness check; fires and other timed items keep their normal lifetimes.
 
 ## What the weather leaves (`src/engine/ground.ts`)
 
