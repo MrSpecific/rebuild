@@ -131,6 +131,8 @@ import { PHRASES, STYLE_VERBS, VERBS, canonicalize, normalizeTarget } from "./sy
 import { canOffer, questLog, questStatus } from "./quests";
 import { zoneOf } from "./reputation";
 import { questHeld, takeQuest } from "./missions";
+import { missionControl } from "./mission-controls";
+import { tradeMissionCommand } from "./trade-missions";
 import { courier, deliver, giveCargo, isCargo, openCargo, runTimes } from "./runs";
 import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
@@ -3768,23 +3770,30 @@ const accept: Handler = (s, me, _a, { now, realNow }) => {
   return takeQuest(s, me, def);
 };
 
-const quests: Handler = (s, me, _args, { now }) => {
+const quests: Handler = (s, me, args, { now }) => {
+  const control = /^(abandon|focus|unfocus|star|unstar)\s*(.*)$/i.exec(args.trim());
+  if (control) return missionControl(s, me, control[1] === "star" ? "focus" : control[1] === "unstar" ? "unfocus" : control[1]!, control[2]!, now);
   const log = questLog(me);
-  const lines: string[] = [], done: string[] = [];
-  for (const [id, prog] of Object.entries(log)) {
+  const lines: string[] = [], done: string[] = [], abandoned: string[] = [];
+  const focused = new Set((me.attrs?.focusedJobs as string[] | undefined) ?? []);
+  for (const [id, prog] of Object.entries(log).sort(([a], [b]) => Number(focused.has(b)) - Number(focused.has(a)))) {
     const def = s.quests[id];
     if (!def) continue;
+    if (prog.abandoned) { abandoned.push(def.title); continue; }
     if (prog.done) {
       done.push(prog.failed ? `${def.title} (lost)` : def.title);
       continue;
     }
-    lines.push(...questStatus(def, prog, questHeld(s, me, def)));
+    const status = questStatus(def, prog, questHeld(s, me, def));
+    if (focused.has(id)) status[0] = `★ ${status[0]}`;
+    lines.push(...status);
     const { due, late } = runTimes(prog, now);
     if (due || late) lines.push(late ? "It's late." : `It's wanted ${due}.`);
   }
   lines.push(...openScores(me, now).map((x) => `${x.title}. ${x.about} ${x.back}`), ...promisesOf(me, now), ...personalJobLines(me, now));
   if (!lines.length) lines.push("You have no jobs on. People you meet may have work.");
   if (done.length) lines.push(`[done] ${done.join(", ")}`);
+  if (abandoned.length) lines.push(`[abandoned] ${abandoned.join(", ")}`);
   return say(lines.join("\n"), me);
 };
 
@@ -5036,6 +5045,10 @@ export const COMMANDS: Record<string, Handler> = {
   deliver: errand, courier: errand,
   opportunities: (s, me, args, { now }) => opportunities(s, me, args, now),
   talk, ask: talk, accept, quests, quest: quests, journal: diary, diary, missions: quests, mission: quests, tasks: quests,
+  tradejob: (s, me, args, { now }) => tradeMissionCommand(s, me, args, now),
+  abandon: (s, me, args, { now }) => missionControl(s, me, "abandon", args, now),
+  focus: (s, me, args, { now }) => missionControl(s, me, "focus", args, now),
+  unfocus: (s, me, args, { now }) => missionControl(s, me, "unfocus", args, now),
   list, wares: list, shop: list, buy, purchase: buy, sell, trade: tradeCmd, deal: tradeCmd, decline: declineCmd, refuse: declineCmd, tame,
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work, shift,
   map: mapCmd, sharemap: (s, me, args) => shareMap(s, me, args), exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
@@ -5192,14 +5205,14 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 // These commands keep the player attentive while allowing energy recovery between inputs.
 const QUIET_HANDLERS = new Set([
   "look", "inspect", "inventory", "score", "compare", "terrain", "map", "exits", "wallet",
-  "reputation", "skills", "quests", "journal", "recipes", "weather", "tides", "tide", "time", "credits", "effects",
+  "reputation", "skills", "quests", "journal", "recipes", "weather", "tides", "tide", "time", "credits", "effects", "focus", "unfocus", "abandon",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
   "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "aid", "stop",
   "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
-const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
+const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "focus", "unfocus", "abandon", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
   "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "stoke", "bundle", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
 const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));

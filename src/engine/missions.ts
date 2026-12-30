@@ -18,6 +18,7 @@ import { cargoOf, hearLater, takeRun } from "./runs";
 import { AreaState, Out } from "./state";
 import { aid } from "./story";
 import type { Entity } from "./types";
+import { buyTradeMission, sellTradeMission, tradeHeld } from "./trade-missions";
 
 /** Extra experience, as a share of the job's, for finishing it with others. */
 export const TOGETHER_XP = 0.25;
@@ -38,6 +39,7 @@ function collectionNeeds(def: QuestDef): Map<string, number> {
 
 /** How many of an item the player and their crew can allocate to this job. */
 export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: string) => number {
+  if (def.trade) return t => t === def.trade!.template ? tradeHeld(s, p, def) : 0;
   if (def.run) return () => (crewFor(s, p, def).some((who) => cargoOf(s, who, def.id)) ? 1 : 0);
   const plan = planSupplies(crewFor(s, p, def).flatMap(who => s.held(who.id)), collectionNeeds(def));
   return t => plan.have.get(t) ?? 0;
@@ -45,6 +47,7 @@ export function questHeld(s: AreaState, p: Entity, def: QuestDef): (template: st
 
 /** Take a job on, for yourself and any party members here who could. */
 export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
+  if (def.trade) return buyTradeMission(s, p, def, s.now);
   if (def.run) return takeRun(s, p, def);
   const out = new Out();
   for (const who of [p, ...s.groupmatesHere(p).filter((m) => canOffer(def, m, s.worldFlags))]) {
@@ -63,6 +66,8 @@ export function takeQuest(s: AreaState, p: Entity, def: QuestDef): Out {
 
 /** Hand in a finished job for the whole crew, one way or another (`ending`). The caller has checked that it's ready. */
 export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number, ending?: string): Out {
+  if (job.trade) return sellTradeMission(s, p, job, now);
+  if (!questLog(p)[job.id] || questLog(p)[job.id]!.done) return new Out().to(p.id, "That mission is no longer active.");
   const def = { ...job, ...(ending ? job.endings?.[ending] : {}) };
   const out = new Out();
   const crew = crewFor(s, p, def);

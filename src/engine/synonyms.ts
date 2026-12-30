@@ -107,6 +107,9 @@ export const PHRASES: Record<string, string> = {
   "make a fire": "build fire",
   "make camp": "build fire",
   "abandon base": "base abandon",
+  "focus on": "focus",
+  "abandon mission": "abandon",
+  "abandon quest": "abandon",
   "leave base": "base abandon",
   "go home": "goto home",
   "go fishing": "fish",
@@ -153,7 +156,7 @@ export const VERBS: Record<string, string> = {
   pin: "grapple", wriggle: "struggle",
   murder: "attack", slay: "attack", assault: "attack", beat: "attack",
   restrain: "tie", truss: "tie", rope: "tie", release: "free", unbind: "free",
-  heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "wake", assist: "aid",
+  heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "wake", assist: "aid", star: "focus", unstar: "unfocus",
   run: "flee", escape: "flee", retreat: "flee",
   // Items
   swipe: "steal", filch: "steal", pilfer: "steal", nick: "steal", shoplift: "steal", pinch: "steal",

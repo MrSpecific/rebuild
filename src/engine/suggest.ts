@@ -1,4 +1,6 @@
 import { roofed } from "./shelter";
+import { jobsView } from "./journal-view";
+import { tradeMissionReplies } from "./trade-missions";
 import { freshCorpse } from "./corpse-weather";
 import { searchableNpc } from "./loot";
 /**
@@ -153,6 +155,7 @@ class View {
 
   /** All they could name, and all they hold. */
   get seen() { return this.once("seen", () => apparent(this.s, this.me)); }
+  get missions() { return this.once("missions", () => jobsView(this.s, this.me, this.now).jobs); }
   get held() { return this.once("held", () => carriedBy(this.s, this.me)); }
   get all() { return this.once("all", () => visible(this.s, this.me)); }
   get people() { return this.once("people", () => this.all.filter((e) => e.kind !== "item")); }
@@ -315,6 +318,11 @@ type Rule = (v: View, add: (name: string, list: PickOption[]) => string) => Pick
 
 /** What each kind offers. A rule with a second half puts that list in with `add` and names it in `then`. */
 const KINDS = {
+  tradingOrders: (v: View) => v.seen.filter(e => e.npc && v.up(e) && !e.conditions?.bound && e.conditions?.resting !== "sleep")
+    .flatMap(npc => tradeMissionReplies(v.s, npc, v.me, v.now).map(r => ({ label: r.text, fill: r.intent.slice("cmd:tradejob ".length) }))),
+  missions: (v: View) => v.missions.filter(j => !j.starred).map(j => ({ label: j.title, fill: j.id })),
+  starredMissions: (v: View) => v.missions.filter(j => j.starred).map(j => ({ label: j.title, fill: j.id })),
+  abandonable: (v: View) => v.missions.filter(j => j.abandon).map(j => ({ label: j.title, fill: j.id })),
   fishing: (v) => {
     // Real-clock deadlines are enforced by commands; suggestions never advance the cast.
     const view = fishingView(v.s, v.me, v.now, 0);
@@ -652,6 +660,7 @@ function campWoodOptions(v: View, stoke: boolean): PickOption[] {
 
 /** By command. Its aliases and synonyms (synonyms.ts) follow unless they have a line of their own. */
 const KIND_OF: Record<string, string> = {
+  focus: "missions", unfocus: "starredMissions", abandon: "abandonable", tradejob: "tradingOrders",
   fish: "fishing",
   pronouns: "pronouns",
   talk: "talkers", trade: "traders", steal: "pockets", accuse: "accusable", distract: "distractible", threaten: "coercible", calm: "calmable",
@@ -741,7 +750,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
 }
 
 /** What they can still do flat on their back or tied up. */
-const ANY_STATE = new Set(["pronouns", "things", "containers", "helpTopics", "helpOptions", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
+const ANY_STATE = new Set(["pronouns", "things", "containers", "helpTopics", "helpOptions", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks", "missions", "starredMissions", "abandonable"]);
 
 export type Suggestions = Record<keyof typeof KINDS | "idle", PickOption[]> & Record<string, PickOption[]>;
 

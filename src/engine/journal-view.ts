@@ -36,6 +36,9 @@ export interface JobView {
   with?: string[];
   due?: string;
   late?: true;
+  starred?: true;
+  /** Server-authorized command for deliberately closing this mission. */
+  abandon?: string;
   /** Somewhere they know that's the next place to go. */
   go?: { room: string; name: string; heading?: true };
 }
@@ -73,12 +76,12 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
     const ready = objectivesMet(def, prog, held);
     const mates = s.groupmatesHere(p).filter((m) => { const q = questLog(m)[id]; return q && !q.done; }).map((m) => m.name);
     const seen = inSight(def, (i) => goals[i]!.have >= goals[i]!.need);
-    const go = goTo(def.run ? [ready ? def.run.at : prog.from] : ready ? [prog.from] : seen.map((i) => { const o = def.objectives[i]!; return goals[i]!.have >= 1 ? undefined : o.type === "visit" ? o.area : o.type === "learn" ? o.at : o.type === "escort" ? o.to : undefined; }));
+    const go = goTo(def.trade ? [def.trade.at] : def.run ? [ready ? def.run.at : prog.from] : ready ? [prog.from] : seen.map((i) => { const o = def.objectives[i]!; return goals[i]!.have >= 1 ? undefined : o.type === "visit" ? o.area : o.type === "learn" ? o.at : o.type === "escort" ? o.to : undefined; }));
     jobs.push({
-      id, kind: "job", title: def.title, about: def.offer, goals: seen.map((i) => goals[i]!),
+      id, kind: "job", title: def.title, about: def.trade ? `${def.offer}\nPaid $${def.trade.buy}; sale price $${def.trade.sell}; potential profit $${def.trade.sell - def.trade.buy}. You can abandon and keep your goods, without a refund.` : def.offer, goals: seen.map((i) => goals[i]!), abandon: `abandon ${id}`,
       ...(def.returnTo ? { back: plainly(def.returnTo) } : {}),
       // Carrying something isn't finished until it's there.
-      ...(ready && (!def.run || def.run.at === s.area.id) ? { ready: true as const } : {}), ...runTimes(prog, now), ...(mates.length ? { with: mates } : {}), ...(go ? { go } : {}),
+      ...(ready && (!def.run || def.run.at === s.area.id) && (!def.trade || def.trade.at === s.area.id) ? { ready: true as const } : {}), ...runTimes(prog, now), ...(!def.trade && mates.length ? { with: mates } : {}), ...(go ? { go } : {}),
     });
   }
   for (const n of openPromises(p, now)) {
@@ -97,8 +100,10 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
     const go = goTo([x.ready ? x.from : x.area]);
     jobs.push({ id: x.id, kind: "job", title: x.title, about: x.about, goals: [], back: x.back, ...(x.ready ? { ready: true as const } : {}), ...(go ? { go } : {}) });
   }
-  // What can be handed in comes first; otherwise in the order they were taken on.
-  jobs.sort((a, b) => Number(!!b.ready) - Number(!!a.ready));
+  const focused = new Set((p.attrs?.focusedJobs as string[] | undefined) ?? []);
+  for (const job of jobs) if (focused.has(job.id)) job.starred = true;
+  // Stars take precedence over readiness; ties retain the original order.
+  jobs.sort((a, b) => Number(!!b.starred) - Number(!!a.starred) || Number(!!b.ready) - Number(!!a.ready));
   const deeds = deedsOf(p), notes = notesOf(p);
   return { jobs, pages: [notes.length, notes.at(-1)?.at ?? 0, deeds.length, deeds.reduce((n, d) => n + (d.count ?? 1), 0), Math.max(0, ...deeds.map((d) => d.at))].join(".") };
 }

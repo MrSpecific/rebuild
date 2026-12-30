@@ -61,6 +61,7 @@ import { hearTip, tipChoices, tipFrom, tipOffer, tipsFor } from "./tip-offs";
 import { TALK_BACK, answerFrom, hearAnswer, noteQuestion, noticeOf, recalled, theirQuestion, waitingOn, yourChoices } from "./talk-back";
 import { ASK_ABOUT } from "./talk-moments";
 import { runReplies } from "./runs";
+import { tradeMissionReplies } from "./trade-missions";
 import { opportunityReplies } from "./gm-opportunities";
 import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, repeatable, shuffled, theirs, unheard, wording, hash, TALK_POOL, tradeOffer } from "./talk";
 import { listName } from "./variety";
@@ -246,7 +247,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
     const what = x.qty > 1 ? qtyName(x.items[0]!.template!, x.qty) : x.items[0]!.name;
     first.push({ text: x.deal.kind === "debt" ? `Here's ${what}. That's what I owe you.` : `Here's ${what}, as promised.`, intent: `cmd:${x.run}` });
   }
-  first.push(...opportunityReplies(npc, p, now), ...runReplies(s, npc, p, now));
+  first.push(...opportunityReplies(npc, p, now), ...tradeMissionReplies(s, npc, p, now), ...runReplies(s, npc, p, now));
   const moments = momentPoints(s, p, npc, now);
   // They might not like you, and still like your money.
   const trade = tradeOffer(npc, p, now, s), dealing: Offer[] = trade ? [{ ...trade, weight: 130 }] : [];

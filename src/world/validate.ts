@@ -354,11 +354,20 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       if (o.type === "visit" && !byId.has(o.area)) issues.push(`quest ${q.id}: objective visits unknown area ${o.area}`);
       if (o.type === "world_flag" && !flagSetters.has(o.flag)) issues.push(`quest ${q.id}: objective waits on flag ${o.flag}, which nothing sets`);
     }
-    if (!q.run && !offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
+    if (!q.run && !q.trade && !offered.has(q.id) && !giverQuests.has(q.id)) issues.push(`quest ${q.id}: nobody offers it`);
     for (const r of q.requires ?? []) if (!QUESTS[r]) issues.push(`quest ${q.id}: requires unknown quest ${r}`);
     for (const r of [q.rewards, ...Object.values(q.endings ?? {}).map((e) => e.rewards)]) {
       for (const i of r.items ?? []) if (!TEMPLATES[i]) issues.push(`quest ${q.id}: rewards unknown ${i}`);
       issues.push(...strangers(`quest ${q.id}`, r.standing));
+    }
+    if (q.trade) {
+      const t = q.trade;
+      if (!byId.get(t.from)?.spawns?.some(x => x.template === q.giver)) issues.push(`trade mission ${q.id}: seller ${q.giver} isn't at ${t.from}`);
+      if (!byId.get(t.at)?.spawns?.some(x => x.template === t.to)) issues.push(`trade mission ${q.id}: buyer ${t.to} isn't at ${t.at}`);
+      if (t.from === t.at) issues.push(`trade mission ${q.id}: needs a different destination`);
+      if (!(TEMPLATES[q.giver]?.attrs?.sells as string[] | undefined)?.includes(t.template)) issues.push(`trade mission ${q.id}: seller doesn't stock ${t.template}`);
+      if (![t.count, t.buy, t.sell].every(n => Number.isSafeInteger(n) && n > 0) || t.sell <= t.buy) issues.push(`trade mission ${q.id}: invalid quantity or prices`);
+      if (q.objectives.length !== 1 || q.objectives[0]?.type !== "collect" || q.objectives[0].template !== t.template || q.objectives[0].count !== t.count) issues.push(`trade mission ${q.id}: objectives don't match the lot`);
     }
     if (q.run) {
       const run = q.run, stands = (t: string) => areas.some((a) => a.spawns?.some((x) => x.template === t));

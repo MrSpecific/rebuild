@@ -64,6 +64,20 @@ export interface QuestDef {
   returnTo?: string;
   /** Something to carry from the giver to somebody else (runs.ts). */
   run?: RunTerms;
+  /** An independently financed lot: buy here, then sell to a named buyer elsewhere. */
+  trade?: TradeTerms;
+}
+
+export interface TradeTerms {
+  from: string;
+  to: string;
+  toName: string;
+  at: string;
+  template: string;
+  count: number;
+  /** Agreed dollar totals for the whole lot, not per-item prices. */
+  buy: number;
+  sell: number;
 }
 
 /** Carrying something for somebody: what it is, who it's for, and what might go wrong with it. */
@@ -102,6 +116,8 @@ export interface QuestProgress {
   done?: boolean;
   /** Over, and not well: whoever it was about didn't make it. */
   failed?: boolean;
+  /** Deliberately closed without completing it; never prerequisite or reward credit. */
+  abandoned?: boolean;
   /** Which round of its world plot it was taken in, for quests with `during`. */
   round?: number;
   /** The room it was taken on in: whoever gave it is usually still there. */
@@ -297,6 +313,11 @@ export function nextStep(def: QuestDef, prog: QuestProgress): string[] {
 /** Current objectives and a concrete next step, shared by the journal and quest givers. */
 export function questStatus(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): string[] {
   const lines = [`${def.title}:`];
+  if (def.trade) {
+    const t = def.trade, have = Math.min(t.count, countHeld(t.template));
+    return [...lines, `  [${have >= t.count ? "x" : " "}] ${def.objectives[0]!.label} (${have}/${t.count})`,
+      `Paid $${t.buy}; buyer offers $${t.sell}. Potential profit: $${t.sell - t.buy}.`, def.returnTo ?? def.reminder];
+  }
   if (def.run) return [...lines, `  [ ] ${def.objectives[0]!.label}`, objectivesMet(def, prog, countHeld) ? def.returnTo! : def.reminder];
   const have = (i: number) => { const o = def.objectives[i]!; return o.type === "collect" ? countHeld(o.template) : prog.counts[i] ?? 0; };
   const needs = (i: number) => { const o = def.objectives[i]!; return isOnce(o) ? 1 : o.count; };

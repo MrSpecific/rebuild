@@ -103,6 +103,18 @@ export function mountJournal(root, { run, ask, leave = () => {}, findOnMap = () 
     }
     card.append(goals);
     if (j.back && j.ready) card.append(el("p", j.back, "jr-back"));
+    const controls = el("div", null, "jr-controls");
+    const star = button(j.starred ? "★ Starred" : "☆ Star", () => run(`${j.starred ? "unfocus" : "focus"} ${j.id}`, `${j.starred ? "unstar" : "focus on"} ${j.title}`), "jr-star");
+    star.dataset.jobAction = `star:${j.id}`;
+    star.setAttribute("aria-pressed", String(!!j.starred));
+    star.setAttribute("aria-label", `${j.starred ? "Unstar" : "Star"} ${j.title}`);
+    controls.append(star);
+    if (j.abandon) {
+      const abandon = button("Abandon…", () => run(j.abandon, `abandon ${j.title}`), "jr-abandon");
+      abandon.dataset.jobAction = `abandon:${j.id}`;
+      controls.append(abandon);
+    }
+    card.append(controls);
     if (j.go) {
       const b = button("", () => { leave(); run(`navigate to ${j.go.room}`, `navigate to ${midway(j.go.name)}`); }, "jr-go");
       b.append(icon("pin"), el("span", `${j.go.heading ? "Heading for" : "Head for"} ${midway(j.go.name)}`));
@@ -197,7 +209,7 @@ export function mountJournal(root, { run, ask, leave = () => {}, findOnMap = () 
     for (const b of tabs.children) b.setAttribute("aria-pressed", String(b.dataset.view === tab));
     count.textContent = jobs?.length ? String(jobs.length) : "";
     const was = document.activeElement, row = body.querySelector(".jr-kinds")?.scrollLeft;
-    const back = body.contains(was) && (was.dataset.kind ? `[data-kind="${was.dataset.kind}"]` : was.tagName === "SUMMARY" ? `[data-id="${CSS.escape(was.parentElement.dataset.id)}"] > summary` : "");
+    const back = body.contains(was) && (was.dataset.jobAction ? `[data-job-action="${CSS.escape(was.dataset.jobAction)}"]` : was.dataset.kind ? `[data-kind="${was.dataset.kind}"]` : was.tagName === "SUMMARY" ? `[data-id="${CSS.escape(was.parentElement.dataset.id)}"] > summary` : "");
     body.replaceChildren(...(tab === "jobs" ? drawJobs() : drawPages()));
     if (row) { const k = body.querySelector(".jr-kinds"); if (k) k.scrollLeft = row; }
     if (back) body.querySelector(back)?.focus({ preventScroll: true });

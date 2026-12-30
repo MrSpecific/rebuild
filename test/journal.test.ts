@@ -13,6 +13,9 @@ import { finishQuest, takeQuest } from "../src/engine/missions";
 import { PLOTS, QUESTS, questLog, startPlot } from "../src/engine/quests";
 import { recordDeed, REPUTATION } from "../src/engine/reputation";
 import { scripted } from "../src/engine/rng";
+import { pickerTargets } from "../src/engine/suggest";
+import { keepsWalking } from "../src/engine/trips";
+import { bringAlong, escortedBy } from "../src/engine/escorts";
 import { AreaState } from "../src/engine/state";
 import { getArea } from "../src/world/world";
 
@@ -33,6 +36,70 @@ function room(id = "camp_square", name = "Ana") {
 const texts = (list: { kind: string; text: string }[], kind: string) => list.filter((e) => e.kind === kind).map((e) => e.text);
 
 describe("jobs you have on", () => {
+  it("stars missions above ready jobs, persists the choice, and supports unstar and autocomplete", () => {
+    const { s, me, run } = room();
+    takeQuest(s, me, QUESTS.rats_in_the_pumphouse!);
+    takeQuest(s, me, QUESTS.the_rust_gang!);
+    questLog(me).rats_in_the_pumphouse!.counts = [3];
+    expect(jobsView(s, me, T0).jobs[0]!.id).toBe("rats_in_the_pumphouse");
+    expect(run("focus on the rust gang")).toContain("Focused: The Rust Gang");
+    me.attrs = JSON.parse(JSON.stringify(me.attrs));
+    expect(jobsView(s, me, T0).jobs[0]).toMatchObject({ id: "the_rust_gang", starred: true });
+    expect(pickerTargets(s, me, T0).starredMissions.map(x => x.fill)).toEqual(["the_rust_gang"]);
+    expect(run("quests").indexOf("★ The Rust Gang")).toBeLessThan(run("quests").indexOf("Rats in the Pump House"));
+    run("star the_rust_gang"); expect(me.attrs!.focusedJobs).toEqual(["the_rust_gang"]);
+    run("unstar the rust gang");
+    expect(jobsView(s, me, T0).jobs[0]!.id).toBe("rats_in_the_pumphouse");
+    expect(jobsView(s, me, T0).jobs.every(j => !j.starred)).toBe(true);
+    expect(pickerTargets(s, me, T0).starredMissions).toEqual([]);
+  });
+
+  it("asks which job when names overlap, and doesn't let stale focus or abandon choices reopen finished jobs", () => {
+    const { s, me, run } = room();
+    takeQuest(s, me, QUESTS.rats_in_the_pumphouse!); takeQuest(s, me, QUESTS.the_rust_gang!);
+    expect(run("focus the")).toContain("which mission?"); expect(me.attrs!.focusedJobs).toBeUndefined();
+    run("abandon rats_in_the_pumphouse");
+    expect(questLog(me).rats_in_the_pumphouse!.done).toBeUndefined();
+    run("2"); expect(questLog(me).rats_in_the_pumphouse!.done).toBeUndefined();
+    questLog(me).rats_in_the_pumphouse!.done = true;
+    expect(run("abandon rats_in_the_pumphouse confirm")).toContain("No matching active mission");
+    expect(run("focus rats_in_the_pumphouse")).toContain("No matching active mission");
+    expect(questLog(me).rats_in_the_pumphouse!.abandoned).toBeUndefined();
+  });
+
+  it("abandons only the player's share of a party mission and preserves their inventory", () => {
+    const { s, me, run } = room(); const friend = newPlayer(s, "Bo", T0); login(s, friend.id, T0);
+    me.player!.group = friend.player!.group = "friends";
+    takeQuest(s, me, QUESTS.rats_in_the_pumphouse!);
+    const before = s.held(me.id).map(i => i.id), xp = me.player!.xp;
+    run("abandon mission rats_in_the_pumphouse confirm");
+    expect(questLog(me).rats_in_the_pumphouse).toMatchObject({ done: true, abandoned: true, failed: true });
+    expect(questLog(friend).rats_in_the_pumphouse!.done).toBeUndefined();
+    expect(s.held(me.id).map(i => i.id)).toEqual(before); expect(me.player!.xp).toBe(xp);
+    expect(jobsView(s, me, T0).jobs).toEqual([]); expect(jobsView(s, friend, T0).jobs).toHaveLength(1);
+  });
+
+  it("journal controls are safe to use while travelling without making base actions travel-safe", () => {
+    for (const command of ["focus the_rust_gang", "unstar the_rust_gang", "abandon the_rust_gang confirm"]) expect(keepsWalking(command)).toBe(true);
+    expect(keepsWalking("abandon base")).toBe(false);
+  });
+
+  it("releases an abandoned escort, or lets a party member still doing the mission lead", () => {
+    for (const shared of [false, true]) {
+      const { s, me, run } = room();
+      const def = { ...QUESTS.the_rust_gang!, id: "escort_test", objectives: [{ type: "escort" as const, who: "survivor", to: "overpass", arrive: "Home at last.", label: "Escort a survivor" }] };
+      s.quests = { ...s.quests, [def.id]: def };
+      const mate = newPlayer(s, "Bo", T0); login(s, mate.id, T0);
+      if (shared) me.player!.group = mate.player!.group = "crew";
+      takeQuest(s, me, def); bringAlong(s, me, def.id, T0);
+      const npc = s.here().find(e => escortedBy(e, me))!;
+      expect(npc).toBeDefined(); run("abandon escort_test confirm");
+      expect(escortedBy(npc, me)).toBe(false);
+      expect(npc.npc!.mind?.goal?.target).toBe(shared ? mate.id : undefined);
+      expect(escortedBy(npc, mate)).toBe(shared);
+    }
+  });
+
   it("shows what's left to do, where to go next, and when it's ready", () => {
     const { s, me } = room();
     expect(jobsView(s, me, T0).jobs).toEqual([]);

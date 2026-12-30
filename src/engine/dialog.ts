@@ -28,6 +28,7 @@ import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from ".
 import { FACTIONS, shiftAll, standingOf } from "./factions";
 import { finishQuest, questHeld, takeQuest } from "./missions";
 import { giveCargoKind, runReplies } from "./runs";
+import { tradeMissionReplies } from "./trade-missions";
 import { bringAlong, learn } from "./escorts";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
@@ -377,7 +378,7 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 /** What else you could say to a written character, because of the hour, the weather, or how things are between you. */
 function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
   if (!npc) return [];
-  const trade = tradeOffer(npc, p, now, s), runs = runReplies(s, npc, p, now);
+  const trade = tradeOffer(npc, p, now, s), runs = [...tradeMissionReplies(s, npc, p, now), ...runReplies(s, npc, p, now)];
   const report = reportToTell(npc, p, now);
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.

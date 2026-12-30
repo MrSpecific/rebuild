@@ -36,6 +36,7 @@ import { environmentOf } from "../engine/environment";
 import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
+import { registerTradeMissions } from "./trade-missions";
 import { registerPeople, withKinfolk, withPeople } from "./people";
 import { weaveBonds } from "./people/bonds";
 import { registerNames } from "./people/called";
@@ -966,6 +967,7 @@ export const MISSING_NAMES = registerNames();
 rebalanceCatalogWeights(TEMPLATES);
 // Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
 registerRuns();
+registerTradeMissions();
 
 const AREAS = new Map<string, AreaDef>();
 for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...REGIONAL_AREAS, ...ROADSIDE_AREAS, ...SOUTH_BEACH_AREAS, ...ENCOUNTER_AREAS, ...ACTIVITY_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
