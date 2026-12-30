@@ -44,10 +44,10 @@ export const COAST_WRECKS = [
 export const WRECK_AREAS: AreaDef[] = COAST_WRECKS.flatMap(w => {
   const base = { outdoor: true, region: "coast", zone: w.zone, source: "hand:coast", exits: [], tide: { station: w.station } };
   const salvage: Scenery = { name: w.salvage, keywords: [...w.salvageKeys], desc: w.cacheDesc,
-    states: [{ when: "wreck_salvage=taken", desc: w.empty }],
+    states: [{ when: "wreck_salvage=taken", desc: w.empty }, ...(!w.tool ? [{ when: "!tide:exposed", desc: "Water washes through the loose debris. The boat reaches the upper wreck, but gathering here must wait for the low-tide window." }] : [])],
     actions: [{ verbs: w.tool ? ["pry", "force"] : ["collect", "gather"], label: w.tool ? `Pry open ${w.salvage}` : `Collect loose salvage from ${w.salvage}`,
-      ...(w.tool ? { needs: { item: "pry" } } : {}), energy: w.tool ? 4 : 2, once: "area", set: { wreck_salvage: "taken" },
-      text: "You work the usable pieces free and pack them. What remains is broken or spoiled.", repeatText: w.empty, give: w.goods.map(g => ({ ...g })) }] };
+      ...(w.tool ? { needs: { item: "pry" } } : { when: "tide:exposed", notYet: "The loose salvage is under water, or the tide is returning too soon. Use the boat to leave or wait for the next low-tide window." }), energy: w.tool ? 4 : 2, once: "area", set: { wreck_salvage: "taken" },
+      text: "You work the usable pieces free and set them within reach. Choose what to take; what remains in the wreck is broken or spoiled.", repeatText: w.empty, give: w.goods.map(g => ({ ...g })) }] };
   return [{ ...base, id: w.id, name: w.name, desc: w.desc, coords: { lat: w.lat, lon: w.lon }, tide: { station: w.station, isolated: true },
     environment: { terrain: "coast", treeCover: 0, buildingDensity: 0, elevationM: 2 },
     scenery: [

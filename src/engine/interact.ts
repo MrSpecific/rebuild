@@ -177,7 +177,8 @@ export function holds(s: AreaState, me: Entity | undefined, cond: string | undef
     const neg = c.startsWith("!");
     const body = neg ? c.slice(1) : c;
     let ok: boolean;
-    if (body === "lit") ok = lightHere(s);
+    if (body === "tide:exposed") ok = s.area.exits.some(x => !!x.tide && !tideShut(s, x));
+    else if (body === "lit") ok = lightHere(s);
     else if (body.startsWith("flag:")) {
       const [f, value] = body.slice(5).split("=") as [string, string?];
       ok = value !== undefined ? s.worldFlags[f] === value : !!s.worldFlags[f] || (!!me && hasFlag(me, f));
