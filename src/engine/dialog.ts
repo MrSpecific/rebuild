@@ -1,3 +1,4 @@
+import { tipOffer } from "./tip-offs";
 import { noteQuestion, recalled, theirQuestion, yourChoices } from "./talk-back";
 import { socialFriction } from "./social-friction";
 import { personalConversation, personalOptions } from "./personal-dialog";
@@ -361,8 +362,9 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
   const report = reportToTell(npc, p, now);
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.
+  const tip = tipOffer(s, p, npc, now);
   const about = momentPoints(s, p, npc, now).filter(x => ["pt:now:wrong", "pt:startover"].includes(x.intent) && !askedOf(npc, p, x.intent, now));
-  return [...runs, ...(trade ? [trade] : []), ...about, ...(report ? [{ text: `What did you hear about ${report.name}?`, intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
+  return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: `What did you hear about ${report.name}?`, intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
@@ -469,7 +471,7 @@ function wonders(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefin
   const back = theirQuestion(s, p, npc, undefined, now);
   if (!back) return undefined;
   noteQuestion(s, p, npc, back.q.id, now);
-  const choices = yourChoices(npc, p, back.q.id);
+  const choices = yourChoices(s, npc, p, back.q.id, now);
   p.attrs!.dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: st.since, log: st.log, choices } satisfies DialogState;
   logTalk(p, `${c.name}: ${back.line}`);
   return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, ""), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));

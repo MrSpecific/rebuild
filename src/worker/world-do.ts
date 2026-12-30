@@ -9,7 +9,7 @@ import { JOURNEY_MEMORY_MS, journeyRoute } from "../engine/journeys";
 import { prosePick } from "../engine/surfaces";
 import { FACTION_POSTS, TERRITORY, hostileFactions, type Position, type IntelReport } from "../engine/territory";
 import { positionKey, intelKey, positionsIn, readIntel, roadRoute } from "../engine/territory-orders";
-import { planDeployment, reserveUntil, type OperationMode } from "../engine/territory-director";
+import { planDeployment, tippedPlace, reserveUntil, type OperationMode } from "../engine/territory-director";
 import type { Deployment } from "../engine/territory-groups";
 import { RADIO_SCAN_WINDOW_MS, scanSignals, type RadioActivity } from "../engine/radio-signals";
 import { radioLink } from "../engine/radio";
@@ -916,11 +916,14 @@ export class WorldDO extends DurableObject<Env> {
       if (Number(this.flags()[`presence:reserve:${post.faction}`] ?? 0) > now) continue;
       const candidates = positions.filter(p => p.area !== home && now - p.at <= 12 * HOUR && roadRoute(home, p.area, getArea)?.length && !getArea(p.area)?.safe && !flags[`base:room:${p.area}`]);
       const vacant = candidates.find(p => p.state === "cleared" && p.vacantUntil !== undefined && p.vacantUntil <= now);
-      const enemy = candidates.find(p => p.controller && hostileFactions(post.faction, p.controller));
+      // Places a player told them about come first (tip-offs.ts).
+      const tip = tippedPlace(home, readIntel(this.flags(), post.faction), getArea, now);
+      const foes = candidates.filter(p => p.controller && hostileFactions(post.faction, p.controller));
+      const enemy = foes.find(p => p.area === tip) ?? foes[0];
       const routes = (getArea(home)?.exits ?? []).filter(x => roadRoute(home, x.to, getArea)?.length && roadRoute(x.to, home, getArea)?.length);
       const index = Math.floor(now / (6 * HOUR));
-      const target = vacant?.area ?? enemy?.area ?? routes[index % Math.max(1, routes.length)]?.to;
-      if (target) await this.orderPresence(home, target, vacant ? "reinforce" : enemy ? "raid" : index % 2 ? "scout" : "patrol");
+      const target = vacant?.area ?? enemy?.area ?? tip ?? routes[index % Math.max(1, routes.length)]?.to;
+      if (target) await this.orderPresence(home, target, vacant ? "reinforce" : enemy ? "raid" : tip || index % 2 ? "scout" : "patrol");
     }
   }
 

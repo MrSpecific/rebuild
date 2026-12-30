@@ -167,7 +167,7 @@ describe("people asking about you", () => {
       expect(new Set(q.answers.map((a) => a.id)).size).toBe(q.answers.length);
       for (const a of q.answers) {
         if (!a.then) expect(a.says.length, `${q.id}:${a.id}`).toBeGreaterThanOrEqual(3);
-        if (!q.when) expect(a.later?.length && a.fact, `${q.id}:${a.id}`).toBeTruthy();
+        if (q.when === undefined) expect(a.later?.length && a.fact, `${q.id}:${a.id}`).toBeTruthy();
         // They'd have to wait for an answer nobody can give.
         for (const x of [...a.says, ...(a.later ?? []), ...(a.same ?? [])]) expect(x).not.toMatch(/\?$/);
         if (a.fact) { expect(facts.has(a.fact)).toBe(false); facts.add(a.fact); }

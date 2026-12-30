@@ -14,6 +14,14 @@ Authored and general NPC conversations offer a report question when the NPC has 
 
 Reports received from NPCs reveal the named location on the player's map. The player sees only their own reports, never the server's current positions. Returning patrols and scouts bring their observations into faction briefings; reports passed to a defender at a held faction post also enter that faction's records.
 
+## Telling people what you've seen
+
+In any conversation with somebody who isn't hostile, a player can pass on what they know and the listener doesn't (`src/engine/tip-offs.ts`): their own sightings, reports they've heard, and dangerous animals they've come across. One thing to tell is offered as it is ("I saw three raiders at Union Station."); several open a short list. It can be typed too, but only matches real reports. People without a faction are offered things from the same region and the last 24 game hours; faction members, from anywhere in the last 72. Nobody is offered news of their own people at home. Now and then somebody asks whether you saw anyone on the way.
+
+The listener gets the same dated report, so it spreads and ages like any other. It carries the player's name as `tip`. Told at a faction's held post, it enters their briefings at once; told elsewhere, it gets there when somebody carries it. A faction checks the newest tipped place within its reach before its ordinary patrol routes, and prefers it when choosing which enemy position to raid (`tippedPlace`).
+
+A fresh firsthand report about a faction's enemies is worth 2 standing with that faction, at most 6 per game day. If one of the people it's about is in the room and awake, it costs 2 with them. `TIPS` holds the numbers. Dangerous animals are remembered in `attrs.animalsSeen`; whoever's been warned passes it on when asked about danger.
+
 ## Player controls
 
 - `scout`: record the visible force here, including an empty position. Requires light and being out of combat.

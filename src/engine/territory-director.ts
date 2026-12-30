@@ -1,6 +1,6 @@
 /** Deployment plans use real roads and recorded positions; reports are never created here. */
 import { HOUR } from "./config";
-import { FACTION_POSTS, TERRITORY, hostileFactions, type Position } from "./territory";
+import { FACTION_POSTS, TERRITORY, hostileFactions, type IntelReport, type Position } from "./territory";
 import { roadRoute } from "./territory-orders";
 import type { Deployment } from "./territory-groups";
 import type { AreaDef } from "./types";
@@ -29,5 +29,13 @@ export function planDeployment(home: string, target: string, mode: OperationMode
   return { id: `${home}:${mode}:${now}`, faction: post.faction, home, route,
     role: mode === "scout" ? "scout" : mode === "raid" ? "raiders" : "patrol",
     templates: Array.from({ length: mode === "scout" ? 1 : 2 }, (_, i) => post.templates[i % post.templates.length]!), at: now };
+}
+/**
+ * Where a faction goes because somebody told them to look: the newest word a player brought in about a place
+ * they can reach and come back from. Their own scouts' report is newer than the tip, and settles it.
+ */
+export function tippedPlace(home: string, intel: Record<string, IntelReport>, get: (id: string) => AreaDef | undefined, now: number): string | undefined {
+  return Object.values(intel).filter((r) => r.tip && r.area !== home && r.state !== "cleared" && now - r.at <= TERRITORY.staleHours * HOUR
+    && roadRoute(home, r.area, get)?.length && roadRoute(r.area, home, get)?.length).sort((a, b) => b.at - a.at)[0]?.area;
 }
 export function reserveUntil(now: number): number { return now + TERRITORY.orderHours * HOUR; }

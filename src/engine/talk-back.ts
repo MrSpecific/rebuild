@@ -16,6 +16,7 @@ import { fits, moment } from "./scenes";
 import type { AreaState } from "./state";
 import { fresh, hash, shuffled, TALK_POOL } from "./talk";
 import { NOTICES } from "./talk-moments";
+import { tipRecalled, tipsFor } from "./tip-offs";
 import type { Entity } from "./types";
 
 export const TALK_BACK = {
@@ -219,6 +220,12 @@ export const QUESTIONS: TheirQuestion[] = [
         says: ["I won't take it personally.", "That sounds tiring.", "And yet here you are, talking to me."],
         later: ["I know you don't trust people much. You keep coming back, though."] },
     ] },
+  // Answered with what they've really seen (tip-offs.ts), and only asked when there's something to tell.
+  { id: "seen", when: "", after: /^(?:news|doing|how|need|ask:|pt:now)/,
+    ask: ["Did you see anyone on your way here?", "Did you run into any trouble on the road?", "What was it like out there? Did you see anyone?"],
+    answers: [
+      { id: "none", text: "Nobody worth mentioning.", match: /^(?:no|nope|nobody|no one|nothing)\b/i, says: ["Good. I hope it stays that way.", "That's how I like it.", "I'm glad to hear it."] },
+    ] },
   { id: "bed", when: "dusk|night", after: /^(?:how|need|news|ask:|pt:now)/,
     ask: ["Have you got somewhere to sleep tonight?", "Where are you spending the night?"],
     answers: [
@@ -282,14 +289,15 @@ export function theirQuestion(s: AreaState, p: Entity, npc: Entity, after: strin
   if (now - Math.max(-Infinity, ...Object.values(lately)) < TALK_BACK.quiet) return undefined;
   const close = attitudeOf(npc, p, now) === "friendly" || talk.times >= 3;
   const m = moment(s, now), many = s.groupmatesHere(p).length > 0;
-  const could = QUESTIONS.filter((q) => (!yours[q.id] || (q.when && now - yours[q.id]!.at > 24 * HOUR))
+  const tips = () => tipsFor(s, p, npc, now).length > 0;
+  const could = QUESTIONS.filter((q) => (!yours[q.id] || (q.when !== undefined && now - yours[q.id]!.at > 24 * HOUR))
     && now - (lately[q.id] ?? -Infinity) >= TALK_BACK.same
-    && (!q.close || close) && (!q.when || fits(m, q.when)) && (q.id !== "company" || !many)
-    && (after ? q.after?.test(after) : q.cold || q.when));
+    && (!q.close || close) && (!q.when || fits(m, q.when)) && (q.id !== "seen" || tips()) && (q.id !== "company" || !many)
+    && (after ? q.after?.test(after) : q.cold || q.when !== undefined));
   // Some people ask as soon as they've answered. Others need a while.
   const keen = hash(`${npc.id}:asks:${Math.floor(now / TALK_BACK.each)}`) % 3 < TALK_BACK.curious;
   if (!could.length || !keen) return undefined;
-  const q = could.find((x) => x.when) ?? shuffled(could, npc.id, (x) => x.id)[0]!;
+  const q = could.find((x) => x.when !== undefined) ?? shuffled(could, npc.id, (x) => x.id)[0]!;
   return { q, line: fresh(s, p, npc, after ? q.ask : q.cold ?? q.ask) };
 }
 
@@ -304,13 +312,14 @@ export function noteQuestion(s: AreaState, p: Entity, npc: Entity, id: string, n
 }
 
 /** What the player can say to it: what they've told other people first, then a few more. */
-export function yourChoices(npc: Entity, p: Entity, id: string): { text: string; intent: string }[] {
+export function yourChoices(s: AreaState, npc: Entity, p: Entity, id: string, now: number): { text: string; intent: string }[] {
+  const seen = id === "seen" ? tipsFor(s, p, npc, now).slice(0, 3).map(({ text, intent }) => ({ text, intent })) : [];
   const all = answersTo(id), said = aboutOf(p)[id];
   const notice = id.startsWith("notice-");
   const some = notice || all.length <= TALK_BACK.shown ? all
     : shuffled(all, `${npc.id}:yours`, (x) => x.id).sort((a, b) => Number(b.id === said) - Number(a.id === said)).slice(0, TALK_BACK.shown);
-  return [...some.map((x) => ({ text: x.text, intent: `yours:${id}:${x.id}` })),
-    ...(notice || questionOf(id)?.when ? [] : [{ text: DECLINE.text, intent: `yours:${id}:-` }])];
+  return [...seen, ...some.map((x) => ({ text: x.text, intent: `yours:${id}:${x.id}` })),
+    ...(notice || questionOf(id)?.when !== undefined ? [] : [{ text: DECLINE.text, intent: `yours:${id}:-` }])];
 }
 
 /** The question waiting on the player's answer, if there is one. */
@@ -357,7 +366,7 @@ export function recalled(s: AreaState, p: Entity, npc: Entity, now: number): str
     s.touch(npc);
     return fresh(s, p, npc, lines);
   }
-  return undefined;
+  return tipRecalled(s, p, npc, now);
 }
 
 /** "used to teach", "came from back east": what this player has told this person about themselves. */

@@ -694,6 +694,8 @@ export interface Relationship {
   talk?: { times: number; last: number; told: string[]; /** What they've been asked, and when (talk.ts). */ asked?: Record<string, number>; sentTo?: { id: AreaId; name: string };
     /** The last occupational memory discussed with this listener; choices are consumed once. */
     recollection?: { key: string; response?: "listen" | "help" | "dismiss"; recalled?: boolean };
+    /** Places they were warned about by this person, to mention another day (tip-offs.ts). */
+    tips?: { place: string; at: number; how: "kept" | "ours" | "animals"; back?: boolean }[];
     /** What they've asked this person, the answer they got, and whether they've mentioned it since (talk-back.ts). */
     yours?: Record<string, { at: number; is?: string; back?: boolean }>;
   };

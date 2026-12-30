@@ -20,6 +20,8 @@ export interface IntelReport extends Position {
   /** Kept through every retelling; receivedAt is not a fresh sighting. */
   observer: string; observerId: string; receivedAt: number; via: string; hops: number;
   source: "seen" | "scouted" | "rumor" | "faction";
+  /** The player who brought it in, if one did (tip-offs.ts). Whoever's told goes to look there first. */
+  tip?: string;
 }
 export interface PresenceUnit { operation: string; faction: string; role: Force["role"]; route: string[]; nextAt: number; until: number; home: string }
 export const unitOf = (e: Entity): PresenceUnit | undefined => e.attrs?.presenceUnit as PresenceUnit | undefined;

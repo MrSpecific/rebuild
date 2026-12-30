@@ -1,3 +1,4 @@
+import { noticeAnimals } from "./tip-offs";
 import { burdenNote, burdenOf } from "./carry";
 import { cancelCompression } from "./bleeding";
 import { dropAim, keepsAim } from "./aiming";
@@ -93,6 +94,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
   out.merge(battleNews(state, out.events, state.now));
   observeTerritory(state, state.now, out);
+  noticeAnimals(state, state.now);
   for (const event of out.events) if (event.type === "death" && event.target) {
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
@@ -328,6 +330,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   const out = catchUp(state, now);
   out.merge(presenceTurns(state, now, realNow));
   observeTerritory(state, now, out);
+  noticeAnimals(state, now);
   out.merge(exchangeReports(state, now, realNow));
   out.merge(radioEncounters(state, now));
   if (state.onlinePlayers().length) state.lastOccupiedAt = now;

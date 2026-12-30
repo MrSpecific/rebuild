@@ -50,6 +50,7 @@ import { SOCIAL_RULES, attitudeOf, moralsOf, opinionOf, relationship, rememberCo
 import { mod } from "./rng";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import type { Entity, Relationship } from "./types";
+import { hearTip, tipChoices, tipFrom, tipOffer, tipsFor } from "./tip-offs";
 import { TALK_BACK, answerFrom, hearAnswer, noteQuestion, noticeOf, recalled, theirQuestion, waitingOn, yourChoices } from "./talk-back";
 import { ASK_ABOUT } from "./talk-moments";
 import { runReplies } from "./runs";
@@ -90,7 +91,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "home" | "family" | "occupation" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `tell:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
 
 export interface Choice {
   text: string;
@@ -251,6 +252,9 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   const pool: Offer[] = [...dealing, ...moments];
   const report = reportToTell(npc, p, now);
   if (report) pool.push({ text: `What did you hear about ${report.name}?`, intent: "ask:field reports", weight: 122 });
+  // What the player has seen that this person hasn't heard about.
+  const tip = tipOffer(s, p, npc, now);
+  if (tip) pool.push({ ...tip, weight: 113 });
   const add = (text: string, intent: Intent, weight: number) => { pool.push({ text, intent, weight }); };
   if (servicesOf(npc).length) add(core(npc, "services"), `cmd:services ${kw}`, 112);
   // What the player looks like they need.
@@ -321,7 +325,7 @@ function reply(s: AreaState, p: Entity, npc: Entity, now: number, line: string |
 /** They ask the player something, with the answers to pick from. Business can still go ahead of it. */
 function asks(s: AreaState, p: Entity, npc: Entity, id: string, line: string, now: number): Out {
   noteQuestion(s, p, npc, id, now);
-  const rest = choicesFor(s, p, npc, now), mine = yourChoices(npc, p, id);
+  const rest = choicesFor(s, p, npc, now), mine = yourChoices(s, npc, p, id, now);
   // A remark on how you look needn't be answered before you've asked their name.
   if (id.startsWith("notice-")) {
     const room = mine.some((x) => x.text.endsWith("?")) ? rest.filter((c) => !/^ask:(?:water|food|medicine|shelter)$/.test(c.intent)) : rest;
@@ -458,6 +462,7 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     return out.merge(reply(s, p, npc, now, undefined));
   }
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
+  if (intent.startsWith("tell:")) return passOn(s, p, npc, intent, now);
   if (intent.startsWith("yours:")) return answered(s, p, npc, intent, now);
   const voice = voiceOf(npc);
   const attitude = attitudeOf(npc, p, now);
@@ -633,28 +638,45 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
   return askAbout(s, p, npc, topic, now, raw || topic);
 }
 
+/** What they say next, and back to the replies there were: a written character's own, or the usual ones. */
+function carryOn(s: AreaState, p: Entity, npc: Entity, line: string | undefined, now: number): Out {
+  const char = characterFor(CHARACTERS, npc);
+  if (!char) return reply(s, p, npc, now, line);
+  const out = new Out();
+  if (line) {
+    logTalk(p, `${npc.name}: ${line}`);
+    out.to(p.id, `${speaker(npc, p)}: ${line}`);
+  }
+  return out.merge(showNode(s, p, char, npc, char.start, true));
+}
+
+/** The player tells them about somebody they've seen. With more than one thing to tell, it goes on until they're done. */
+function passOn(s: AreaState, p: Entity, npc: Entity, intent: string, now: number): Out {
+  if (intent === "tell:done") return carryOn(s, p, npc, speech(fresh(s, p, npc, ["Thank you. It helps to know.", "I'm glad you told me.", "All right. Keep your eyes open out there."])), now);
+  if (intent === "tell:more") {
+    const tips = tipsFor(s, p, npc, now);
+    if (!tips.length) return carryOn(s, p, npc, speech("I think I've heard it already. Thank you, though."), now);
+    return reply(s, p, npc, now, speech(fresh(s, p, npc, ["Go on. What did you see?", "I'd like to hear it.", "Tell me."])), tipChoices(tips));
+  }
+  record(npc, p);
+  const heard = hearTip(s, p, npc, intent, now);
+  if (!heard) return carryOn(s, p, npc, speech("I'd heard. Thank you, though."), now);
+  interested(npc, p, TALK_RULES.interest);
+  return (heard.more.length ? reply(s, p, npc, now, speech(heard.line), tipChoices(heard.more)) : carryOn(s, p, npc, speech(heard.line), now)).merge(heard.out);
+}
+
 /** The player has answered something they were asked. An answer can be a question of its own ("Where can I find food?"). */
 function answered(s: AreaState, p: Entity, npc: Entity, intent: string, now: number): Out {
-  const char = characterFor(CHARACTERS, npc);
-  const carryOn = (line: string | undefined): Out => {
-    if (!char) return reply(s, p, npc, now, line);
-    const out = new Out();
-    if (line) {
-      logTalk(p, `${npc.name}: ${line}`);
-      out.to(p.id, `${speaker(npc, p)}: ${line}`);
-    }
-    return out.merge(showNode(s, p, char, npc, char.start, true));
-  };
   const heard = attitudeOf(npc, p, now) === "hostile" ? undefined : hearAnswer(s, p, npc, intent, now);
-  if (!heard) return carryOn(speech(fresh(s, p, npc, voiceOf(npc).more)));
+  if (!heard) return carryOn(s, p, npc, speech(fresh(s, p, npc, voiceOf(npc).more)), now);
   if (heard.warm) interested(npc, p, TALK_BACK.answered);
   const known = heard.then ? gossipAnswer(s, npc, p, heard.then.slice(4), now) : undefined;
-  if (!known) return carryOn(speech(heard.line || fresh(s, p, npc, voiceOf(npc).shrug)));
+  if (!known) return carryOn(s, p, npc, speech(heard.line || fresh(s, p, npc, voiceOf(npc).shrug)), now);
   const rec = record(npc, p);
   if (known.about) tell(s, npc, p, known.about);
   if (known.sentTo && rec) { rec.sentTo = known.sentTo; s.touch(npc); }
   logTalk(p, plain(known.messages[0]!.text));
-  return known.merge(carryOn(undefined));
+  return known.merge(carryOn(s, p, npc, undefined, now));
 }
 
 function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
@@ -791,6 +813,11 @@ function getDownTo(s: AreaState, p: Entity, npc: Entity | undefined, run: string
 /** A number in a conversation. */
 export function chooseReply(s: AreaState, p: Entity, n: number, now: number): Out | Run {
   const state = p.attrs?.dialog as DialogState | undefined;
+  if (state && !state.choices) {
+    // Telling them something, from the end of a written character's replies.
+    const extra = state.extras?.[n - 1 - (state.options?.length ?? 0)], who = partnerOf(s, p, now)?.npc;
+    if (who && extra?.intent.startsWith("tell:")) return act(s, p, who, extra.intent as Intent, now, mk("say", `You: "${extra.text}"`));
+  }
   if (!state?.choices) return (state && partnerOf(s, p, now) && dealt(s, p, state, n)) ?? choose(s, p, CHARACTERS, n, now);
   const partner = partnerOf(s, p, now);
   if (!partner?.npc || !isAlive(p) || !isAwake(p, now)) {
@@ -1011,11 +1038,13 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     const available = partner.npc && !partner.char ? [...ownPoints(partner.npc, p), ...momentPoints(s, p, partner.npc, now)] : [];
     const exact = [...(partner.state.choices ?? []), ...(partner.state.extras ?? []), ...available].find((c) => !COMMAND.test(c.intent) && bareWords(c.text) === bareWords(said));
     if (exact && partner.npc && partner.char && exact.intent.startsWith("personal:")) return personalConversation(s, p, partner.npc, exact.intent, now);
-    if (exact && partner.npc && !partner.char) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
+    if (exact && partner.npc && (!partner.char || exact.intent.startsWith("tell:"))) return act(s, p, partner.npc, exact.intent as Intent, now, undefined, said);
     // They asked something, and this is the answer.
     const waiting = waitingOn(partner.state);
     const mine = waiting && partner.npc && !question && !["bye", "threat", "passing"].includes(meaning ?? "") && (spoken || SPOKEN.test(said) || said.split(/\s+/).length === 1) ? answerFrom(waiting, said) : undefined;
     if (mine) return act(s, p, partner.npc!, mine as Intent, now, undefined, said);
+    const tip = partner.npc && !partner.npc.npc?.mind?.leaving ? tipFrom(s, p, partner.npc, said, now) : undefined;
+    if (tip) return act(s, p, partner.npc!, tip as Intent, now, undefined, said);
     if (partner.npc?.npc?.mind?.leaving && RUDE.test(said)) return act(s, p, partner.npc, "leave:rude", now, undefined, said);
     if (!spoken && !question && !(SPOKEN.test(said) && (meaning || said.split(/\s+/).length > 2))) return undefined;
     // 'what is a crowbar' is still the inspect command.
