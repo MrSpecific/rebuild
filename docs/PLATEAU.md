@@ -46,3 +46,12 @@ the game shows estimated heights as "(estimated)" until then.
 - The Pilot Rock to Starlite Motel track was removed: Pilot Rock is now reached from Echo (Butter Creek) and Pendleton (US 395).
 - Bramble Hollow's lane now goes to the jack-knifed truck at Stanfield instead of Cedar Vale's gardens.
 - The Hanford gate is kept by the Continuity. Nobody goes in.
+
+## Over the Blue Mountains (src/world/outward/blues.ts)
+
+Added 2026-12-30. Three zones, all in the heartland region: the Blue Mountains (hub Meacham), the Grande Ronde valley (hub La Grande) and the Powder River country (hub Baker City). 20 rooms, five people with one job each (the pass keeper at Meacham, the elk hunter at Ukiah, the rail dispatcher at La Grande, the nurse at Hot Lake, the assayer at the Geiser Grand).
+
+Ways in: I-84 from Pendleton up Emigrant Hill to Deadman Pass (7 h), US 395 from the Pilot Rock mill yard to Ukiah (10 h), and Route 204 from Athena over Tollgate to Elgin (10 h, then 9 h). Ukiah joins the Grande Ronde by Route 244 and Lehman Hot Springs.
+
+Heights for the new spots, and for the moved Cedar Vale lookout and switchbacks, come from AWS Terrain Tiles and are kept as estimates until the next `npm run world:elevations`. The lookout now stands on the rise southeast of Pilot Rock (about 579 m, the square is 524 m), so the reservoir trail runs southeast.
+

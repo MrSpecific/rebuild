@@ -71,4 +71,16 @@ describe("the regions further out", () => {
     one("wa_sumas", "bc_abbotsford");
     one("wa_port_angeles", "bc_inner_harbour");
   });
+
+  it("join the Blue Mountains to Pendleton, Pilot Rock and Athena", () => {
+    const both = (a: string, b: string) => {
+      expect(getArea(a)?.exits.some((x) => x.to === b), `${a} -> ${b}`).toBe(true);
+      expect(getArea(b)?.exits.some((x) => x.to === a), `${b} -> ${a}`).toBe(true);
+    };
+    both("or_pendleton_main", "or_deadman_pass");
+    both("cv_mill_yard", "or_ukiah");
+    both("or_athena", "or_tollgate");
+    both("or_union", "or_north_powder");
+    expect(findRoute("or_baker_city", "or_pendleton_main")).toBeDefined();
+  });
 });
