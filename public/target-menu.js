@@ -33,6 +33,31 @@ export function healthBar(t) {
   return e;
 }
 
+/** How dangerous somebody looks: five little bars, the more the worse. */
+export function threatPips(t) {
+  if (!(t.threat >= 1)) return undefined;
+  const n = Math.min(5, Math.round(t.threat)), e = make("span", `threat t${n}`);
+  e.title = t.word ?? "";
+  e.setAttribute("role", "img");
+  e.setAttribute("aria-label", t.word ?? `danger ${n} of 5`);
+  for (let i = 0; i < 5; i++) e.append(make("i", i < n ? "on" : ""));
+  return e;
+}
+
+/** Everything else worth knowing about them, in a few words each. */
+export const notesFor = (t) => [t.leader && "leader", t.health !== "unhurt" && t.health, t.cover && `behind ${t.cover}`, t.held === "you" ? "in your grip" : t.held && "held", intent(t)].filter(Boolean);
+
+/** Which way the fight's going, -2 (lost) to 2 (won), as a line your side pushes across. */
+export function setTide(e, tide) {
+  e.classList.add("tide");
+  e.style.setProperty("--share", `${Math.max(6, Math.min(94, 50 + 22 * tide.value))}%`);
+  e.setAttribute("role", "img");
+  e.setAttribute("aria-label", `The fight: ${tide.word}`);
+  e.title = tide.word;
+  return e;
+}
+export const tideBar = (tide) => setTide(make("span"), tide);
+
 /** Names as they're shown: no "the", and numbered when two are the same. */
 export function labels(targets) {
   const seen = new Map();
@@ -61,8 +86,11 @@ export function mountTargets(button, menu, { icon, pick }) {
     r.addEventListener("click", () => choose(id));
     if (!t) { r.append(make("span", "wname", name)); return r; }
     const text = make("span", "wname", name);
-    const notes = [t.range, t.health && t.health !== "unhurt" ? t.health : "", t.cover ? `behind ${t.cover}` : "", intent(t)].filter(Boolean);
+    const pips = threatPips(t);
+    if (pips) text.append(pips);
+    const notes = [t.range, ...notesFor(t)].filter(Boolean);
     if (notes.length) text.append(make("small", "", notes.join(" · ")));
+    if (t.about) text.append(make("small", "about", t.about));
     const bar = healthOf(t) < 100 && healthBar(t);
     if (bar) text.append(bar);
     r.append(markFor(t, icon), text, make("span", `side ${stanceOf(t)}`, stanceOf(t)));
@@ -74,12 +102,15 @@ export function mountTargets(button, menu, { icon, pick }) {
     if (!list.length) close(false);
     button.replaceChildren(...(t ? [markFor(t, icon), make("span", "wname", names[at])] : [icon("eye"), make("span", "wname", "Choose a target")]));
     if (t) {
-      if (t.range) button.firstChild.nextSibling.append(make("small", "", ` ${t.range}`));
+      const name = button.firstChild.nextSibling, pips = threatPips(t);
+      if (t.range) name.append(make("small", "", ` ${t.range}`));
+      if (pips) name.append(pips);
+      if (t.about) name.append(make("small", "about", t.about));
       const bar = healthOf(t) < 100 && healthBar(t);
       if (bar) button.append(bar);
     }
     button.title = "Choose a target (Alt+T)";
-    button.setAttribute("aria-label", t ? `Target: ${[names[at], stanceOf(t), t.range, t.health, intent(t)].filter(Boolean).join(", ")}` : "Choose a target");
+    button.setAttribute("aria-label", t ? `Target: ${[names[at], stanceOf(t), t.word, t.range, t.health, t.about, intent(t)].filter(Boolean).join(", ")}` : "Choose a target");
     fill([...list.map((x, i) => row(x.id, x, names[i])), ...(t ? [row("", undefined, "No target")] : [])]);
   }
 
