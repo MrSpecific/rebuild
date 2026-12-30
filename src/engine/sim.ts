@@ -1,3 +1,5 @@
+import { weatherMarks } from "./scenes";
+import { corpseAgeHours } from "./corpse-weather";
 import { advanceCold, coldInjury, weatherExposure } from "./weather-exposure";
 import { advanceBleeding } from "./bleeding";
 import { advanceLocalOpportunities } from "./local-opportunities";
@@ -20,7 +22,7 @@ import { settleRuin } from "./ruins";
 import { dayCycle, wildHere } from "./daylight";
 import { HOUR, MINUTE } from "./config";
 import { kill, makeCorpse } from "./combat";
-import { isAwake, AreaState, Out, addHp, capitalize, isAlive } from "./state";
+import { isBody, isAwake, AreaState, Out, addHp, capitalize, isAlive } from "./state";
 import type { Entity, Spawner } from "./types";
 import { addStatus, advanceStatuses, hasStatus, healingStopped } from "./statuses";
 import { advanceFire } from "./fire";
@@ -46,6 +48,10 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
   const climate = weatherExposure(state, e, now, travelling);
   const coldHurt = !!e.player && coldInjury(state, e, hours, climate.coldDamage);
   const beforeNeeds = e.needs && { ...e.needs };
+  if (e.decay && isBody(e)) {
+    e.decay.agedHours = corpseAgeHours(state, e, now);
+    e.decay.agedAt = now;
+  }
   e.updatedAt = now;
   state.touch(e);
 
@@ -189,10 +195,11 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
 
 function advanceDecay(state: AreaState, e: Entity, now: number, out: Out): void {
   const d = e.decay!;
+  const ageAt = d.agedHours === undefined ? now : d.startedAt + d.agedHours * HOUR;
   let t = d.startedAt;
   for (const [idx, stage] of d.stages.entries()) {
     t += stage.hours * HOUR;
-    if (now < t) {
+    if (ageAt < t) {
       if (idx > 0 && e.attrs?.fire) {
         delete e.attrs.fire; // a campfire burned down
         state.touch(e);
@@ -331,6 +338,7 @@ export function advance(state: AreaState, now: number): Out {
   // Indoors nobody sees the sun go down, only that they can't see.
   else if (state.dayPhase && state.dayPhase !== cycle.phase && cycle.dark && !state.area.outdoor && !state.area.dark && state.onlinePlayers().length && !lightHere(state, now)) out.room("The last of the light goes, and the room goes with it.");
   state.dayPhase = cycle.phase;
+  weatherMarks(state, now);
   advanceWildlife(state, now);
   // Top-level and nested entities alike (corpses inside nothing, items in corpses).
   for (const e of [...state.entities.values()]) {

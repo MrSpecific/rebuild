@@ -1,3 +1,4 @@
+import { freshCorpse } from "./corpse-weather";
 import { protectedPickup } from "./loot";
 /** Species behavior and bounded, persistent evidence. Wildlife never spawns from food or tracks. */
 import { roofed } from "./shelter";
@@ -161,7 +162,7 @@ function meal(s: AreaState, animal: Entity, species: Species, now: number): { it
   if (food) return { item: food, carcass: false };
   if (species.diet === "grazer" || species.diet === "fish") return;
   const corpse = s.here().find(i => i.attrs?.was && WILDLIFE[String(i.attrs.was)] && !i.fixed && i.decay
-    && now - i.decay.startedAt < s.config.decay.corpseFreshHours * HOUR && Number((i.attrs.yields as Record<string, number> | undefined)?.raw_meat ?? 0) > 0);
+    && freshCorpse(s, i, now) && Number((i.attrs.yields as Record<string, number> | undefined)?.raw_meat ?? 0) > 0);
   return corpse ? { item: corpse, carcass: true } : undefined;
 }
 function clearWarning(s: AreaState, animal: Entity, state: AnimalState): void {

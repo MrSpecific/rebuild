@@ -23,6 +23,8 @@ export interface Trace {
   who?: string;
   /** Observed source and surface conditions when blood was deposited. */
   blood?: { activity: "fight" | "butcher" | "skin" | "knockout"; subject?: string; people: number; snowCm: number };
+  /** Rain exposure already applied to an outdoor stain. */
+  weathering?: { at: number; rainHours: number };
   /** What each person added, for things several people make: a mural, a pot of stew, a heave. */
   parts?: Part[];
 }

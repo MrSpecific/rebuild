@@ -14,7 +14,7 @@ export const catchmentWords = /^(?:(?:the|a|rain|tarp)\s+)*(?:barrel|catchment|c
 /** Intersect the time left unattended with the host's weather history, including dry spells. */
 export function rainHours(s: AreaState, from: number, now: number): number {
   if (roofed(s) || now <= from) return 0;
-  const wetNow = ["drizzle", "rain", "storm"].includes(s.weather?.condition ?? "");
+  const wetNow = (s.weather?.tempC ?? 1) > 0 && ["drizzle", "rain", "storm"].includes(s.weather?.condition ?? "");
   const history = s.rainHistory;
   if (!history) return wetNow ? Math.min(12, (now - from) / HOUR) : 0;
   let wet = 0;

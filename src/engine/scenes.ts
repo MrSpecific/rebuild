@@ -1,3 +1,4 @@
+import { rainHours } from "./rain-catchments";
 /**
  * How a place reads just now. The hand-written description stays as it is in the world data; what
  * people read is that, adjusted (docs/SCENES.md):
@@ -543,8 +544,9 @@ function markText(s: AreaState, kind: MarkKind, t: Trace, now: number, m: Set<st
   if (covered) return kind === "blood" && hours < DAY / HOUR ? "There's something dark under the snow, in one place." : undefined;
   if (kind === "blood") {
     const seed = `${s.area.id}:${t.at}:${hours < 2 ? "fresh" : hours < 24 ? "dry" : "old"}:${surface.noun}`;
-    if (surface.exposed && hours > 0.5 && (m.has("hard") || hours > 6 && (m.has("puddles") || m.has("wet")))) return hours < 6
-      ? `Rain is thinning the blood ${surface.on}, ${prosePick(seed, ["softening its edges", "breaking the stain into faint streaks", "washing the red away"])}.` : undefined;
+    const washed = (t.weathering?.rainHours ?? 0) + rainHours(s, t.weathering?.at ?? t.at, now);
+    if (surface.exposed && washed > 0.5) return washed < 6
+      ? m.has("wet") ? `Rain is thinning the blood ${surface.on}, ${prosePick(seed, ["softening its edges", "breaking the stain into faint streaks", "washing the red away"])}.` : `Rain has washed the blood ${surface.on} into faint streaks.` : undefined;
     if (surface.snow) return prosePick(seed, [
       `Fresh blood stands out against ${ground}${t.blood?.activity === "butcher" ? ", where a carcass was dressed" : ""}.`,
       `The snow is ${t.blood?.activity === "fight" || t.blood?.activity === "butcher" ? "trampled and bloody" : "spotted with blood"}${hours >= 2 ? "; the red has darkened" : ""}.`,
@@ -588,4 +590,15 @@ export function aftermathOnly(s: AreaState, request: string, effects: GmEffect[]
   if (!kind || !Array.isArray(effects)) return effects;
   const fx = effects.find((e) => e?.type === "change_place" && typeof e.text === "string" && e.text.trim());
   return fx?.type === "change_place" ? [{ type: "change_place", key: gmKey(kind), text: fx.text, days: Math.min(s.config.scenes.aftermathDays, fx.days || s.config.scenes.aftermathDays) }] : [];
+}
+
+/** Rain removes exposed blood permanently, rather than merely hiding it while the sky is wet. */
+export function weatherMarks(s: AreaState, now: number): void {
+  const t = markOf(s, "blood", now);
+  if (!t || !surfaceScene(s).exposed) return;
+  const from = t.weathering?.at ?? t.at;
+  if (now <= from) return;
+  const washed = (t.weathering?.rainHours ?? 0) + rainHours(s, from, now);
+  t.weathering = { at: now, rainHours: washed };
+  if (washed >= 6) t.until = Math.min(t.until, now);
 }

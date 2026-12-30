@@ -1,3 +1,4 @@
+import { freshCorpse } from "./corpse-weather";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe } from "./battles";
@@ -1973,7 +1974,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   const blade = hasBlade(s, me);
   if (!blade) return say(needMessage("blade", `${v} anything`), me);
   const y = t.attrs!.yields as Record<string, number>;
-  const fresh = !t.decay || now - t.decay.startedAt < s.config.decay.corpseFreshHours * HOUR;
+  const fresh = freshCorpse(s, t, now);
   const kinds = v === "skin" ? ["hide", "feather"] : Object.keys(y);
   const helpers = s.groupmatesHere(me);
   const got: string[] = [];

@@ -1,3 +1,4 @@
+import { freshCorpse } from "./corpse-weather";
 import { searchableNpc } from "./loot";
 /**
  * What the command line suggests: for each command, only what it would really work on, here and now.
@@ -596,7 +597,7 @@ function carcasses(v: View, keep: (part: string) => boolean): PickOption[] {
   if (travelling(v) || !findWith(v.held, "blade", v.me.equipment?.weapon)) return [];
   const pool = carvingTargets(v.s, v.me);
   return v.of(pool, (e) => {
-    const fresh = !v.s.config.hunting.meatOnlyWhenFresh || !e.decay || v.now - e.decay.startedAt < v.s.config.decay.corpseFreshHours * HOUR;
+    const fresh = !v.s.config.hunting.meatOnlyWhenFresh || freshCorpse(v.s, e, v.now);
     return v.seen.includes(e) && Object.entries(e.attrs!.yields as Record<string, number>).some(([k, n]) => !!TEMPLATES[k] && n > 0 && keep(k) && (k !== "raw_meat" || fresh));
   });
 }
