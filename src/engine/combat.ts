@@ -26,8 +26,10 @@ import { discoverPortions } from "./portions";
 import { fleeThreat, onDeath, onHurt } from "./minds";
 import { defends, wants, factionOf } from "./factions";
 import { battleBlow, battleTurn } from "./battles";
+import { isAnimal } from "./world-actions";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
-import { t } from "./markup";
+import { beat, t } from "./markup";
+import { armorNote, closeInLine, deathLine, fadingLine, hitLine, knockoutLine, missLine, parryLine, turnLine, type Blow } from "./fight-lines";
 import { varyLine } from "./narration";
 import { deadKeywords, deadName } from "./variety";
 import { addStatus, hasStatus, removeStatus, statusMod } from "./statuses";
@@ -64,6 +66,7 @@ const STYLE_TYPE: Record<AttackStyle, DamageType> = {
 };
 
 const YOU_VERB: Record<AttackStyle, string> = { stab: "stab", slash: "slash", bash: "bash", shoot: "shoot", throw: "hit", unarmed: "punch" };
+/** For the record of what happened, not for reading (fight-lines.ts). */
 const THEY_VERB: Record<AttackStyle, string> = { stab: "stabs", slash: "slashes", bash: "bashes", shoot: "shoots", throw: "hits", unarmed: "punches" };
 
 interface Wielded {
@@ -186,8 +189,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let blind: Entity[] = [];
   // What the bang does to everyone near is told after the shot itself.
   const bang = new Out();
+  // And what anybody learned from it, after that.
+  const learnt = new Out();
   const finish = () => {
     out.merge(bang);
+    out.merge(learnt);
     // They've no idea who it was, or their answer has to wait until they get there.
     if (opts.afar) return opts.afar.seen ? out.merge(onAssault(state, target, attacker, now)) : out;
     if (!unseen) reveal(state, attacker);
@@ -282,9 +288,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const up = perchOf(state, target);
     setRange(state, attacker, target, "close", now);
     if (target.kind === "npc" && attacker.kind === "player") (target.attrs ??= {}).target ??= attacker.id;
-    out.to(attacker.id, `You ${left ? `break from ${left} and ` : ""}${up ? `climb up ${up.name} after` : "close in on"} ${target.name}.`);
-    out.to(target.id, t("bad", `${capitalize(attacker.name)} ${up ? `comes up ${up.name} after` : attacker.kind === "npc" ? "charges" : "closes in on"} you!`));
-    out.room(`${capitalize(attacker.name)} ${up ? `climbs up ${up.name} after` : "closes in on"} ${target.name}.`, attacker.id, target.id);
+    const said = up || left ? undefined : closeInLine(state, attacker, target);
+    out.to(attacker.id, said?.attacker ?? `You ${left ? `break from ${left} and ` : ""}${up ? `climb up ${up.name} after` : "close in on"} ${target.name}.`);
+    out.to(target.id, t("bad", said?.target ?? `${capitalize(attacker.name)} ${up ? `comes up ${up.name} after` : "charges"} you!`) + beat("warn"));
+    out.room(said?.room ?? `${capitalize(attacker.name)} ${up ? `climbs up ${up.name} after` : "closes in on"} ${target.name}.`, attacker.id, target.id);
     return out;
   }
   if (!ranged) leaveCover(state, attacker);
@@ -325,8 +332,8 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   if ((shotFired || style === "throw") && target.player) (target.attrs ??= {}).shotAt = now;
   if (surprise) out.to(attacker.id, `You strike from concealment (+${surprise}).`);
   if (isAwake(target, now) && !target.conditions?.bound && target.npc?.owner !== attacker.name) {
-    practice(state, attacker, skill, now, out, hit);
-    practice(state, target, "athletics", now, out, !hit);
+    practice(state, attacker, skill, now, learnt, hit);
+    practice(state, target, "athletics", now, learnt, !hit);
   }
 
   if (target.conditions?.resting) {
@@ -346,20 +353,17 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   state.touch(target);
 
   const tName = target.name;
-  const aName = capitalize(attacker.name);
-  const withW = wName ? (style === "throw" ? ` with a thrown ${wName.replace(/^(a|an|the)\s+/, "")}` : ` with ${wName}`) : "";
   const teamNote = (assist ? ` (teamwork +${assist})` : "") + (aimed ? ` (aimed +${aimed})` : "");
-  const youV = natural && !opts.style ? natural.replace(/s$/, "").replace(/s at$/, " at") : YOU_VERB[style];
   const theyV = natural && !opts.style ? natural : THEY_VERB[style];
+  const blow: Blow = { attacker, target, style, weapon: w, name: wName, item, natural: opts.style && !isAnimal(attacker) ? undefined : natural };
 
   if (!hit) {
     const how = ranged ? "goes wide" : `${tName} dodges`;
-    const animal = ["prey", "predator", "livestock"].includes(target.npc?.role ?? "");
-    const dodge = tCover ? `it smacks into ${tCover.name}` : ranged ? "it goes wide" : animal ? "it darts aside" : "they dodge";
-    out.to(attacker.id, t("miss", `You ${youV.replace(/ at$/, "")} at ${tName}${withW}, but ${dodge}.${teamNote}`));
-    out.to(target.id, t("miss", knows !== "who" ? missedUnseen(state, target, knows, w, item, tCover?.name)
-      : `${aName} ${theyV.replace(/ at$/, "")} at you${withW}, but ${tCover ? `${tCover.name} takes it` : `you ${ranged ? "aren't hit" : "dodge"}`}.${shotFired && target.player && !tCover ? ` ${nearMiss(state, target, w, item)}` : ""}`));
-    out.room(`${aName} ${theyV.replace(/ at$/, "")} at ${tName}${withW} and ${ranged ? "misses" : "misses as they dodge"}.`, attacker.id, target.id, ...besides);
+    const said = missLine(state, blow, { fumble: d20 === 1, short: def - d20 - attackMod, cover: tCover?.name });
+    out.to(attacker.id, `${t("miss", `${said.attacker}.${teamNote}`)}${beat("miss")}`);
+    out.to(target.id, `${t("miss", knows !== "who" ? missedUnseen(state, target, knows, w, item, tCover?.name)
+      : `${said.target}.${shotFired && target.player && !tCover ? ` ${nearMiss(state, target, w, item)}` : ""}`)}${beat("dodge")}`);
+    out.room(`${said.room}.`, attacker.id, target.id, ...besides);
     if (besides.length) out.to(besides, seenFromBeside(state, tName, false, w, item));
     out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${attacker.name} missed ${tName} (${how})`, data: { style } });
     return finish();
@@ -373,9 +377,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + modSum(tWeapon, "parry") + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       wear(state, target, tWeapon, out);
-      out.to(attacker.id, `${capitalize(tName)} parries your ${style === "unarmed" ? "punch" : style} with ${tWeapon.name}!`);
-      out.to(target.id, `You parry ${attacker.name}'s attack with ${tWeapon.name}!`);
-      out.room(`${capitalize(tName)} parries ${attacker.name}'s attack.`, attacker.id, target.id);
+      const said = parryLine(state, blow, tWeapon.name);
+      out.to(attacker.id, `${said.attacker}.${beat("miss")}`);
+      out.to(target.id, `${said.target}!${beat("dodge")}`);
+      out.room(`${said.room}.`, attacker.id, target.id);
       out.event({ type: "miss", at: now, actor: attacker.id, target: target.id, text: `${tName} parried ${attacker.name}`, data: { parry: true } });
       return finish();
     }
@@ -399,18 +404,23 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   }
   dmg = Math.max(1, dmg - soak);
   const ts = target.stats!;
+  const before = ts.hp;
   ts.hp -= dmg;
   cancelCompression(state, target, out, now);
   state.touch(target);
   if (target.kind === "npc") onHurt(state, target, attacker, now);
   spoilAim(state, target, out);
 
-  const critText = crit ? " A critical hit!" : "";
-  const blockText = blocked ? ` (${tArmor.blocker!.name} takes some of it)` : "";
-  out.to(attacker.id, `You ${youV} ${tName}${withW} for ${t("good", `${dmg} damage`)}.${critText ? t("crit", critText) : ""}${blockText}${teamNote}`);
+  const critText = crit ? t("crit", " A critical hit!") : "";
+  // Worth knowing when it's their gear that's stopping you.
+  const gear = blocked ? tArmor.blocker : soak > 0 && soak * 2 >= unarmoredDamage ? tArmor.armor ?? tArmor.pieces[0] : undefined;
+  const gearNote = gear ? ` (${armorNote(state, blow, gear.name, blocked)})` : "";
+  const said = hitLine(state, blow, { dmg, crit, helpless });
+  const fading = (view: "attacker" | "target") => { const line = fadingLine(state, blow, before, view); return line && ` ${line}`; };
+  out.to(attacker.id, `${said.attacker}: ${t("good", `${dmg} damage`)}.${critText}${gearNote}${teamNote}${attacker.kind === "player" ? fading("attacker") : ""}${beat("hit")}`);
   const hurt = t("dmg", `${dmg} damage`);
-  out.to(target.id, `${knows !== "who" ? hitUnseen(state, target, knows, hurt, w, item) : `${aName} ${theyV} you${withW} for ${hurt}!`}${critText ? t("crit", critText) : ""}${blockText} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)`);
-  out.room(`${aName} ${theyV} ${tName}${withW}.${critText}`, attacker.id, target.id, ...besides);
+  out.to(target.id, `${knows !== "who" ? hitUnseen(state, target, knows, hurt, w, item) : `${said.target}: ${hurt}!`}${critText}${gearNote} (${Math.max(0, Math.round(ts.hp))}/${ts.maxHp} hp)${target.kind === "player" ? fading("target") : ""}${beat("hurt")}`);
+  out.room(`${said.room}.${critText}`, attacker.id, target.id, ...besides);
   if (besides.length) out.to(besides, seenFromBeside(state, tName, true, w, item));
   out.event({
     type: "attack", at: now, actor: attacker.id, target: target.id,
@@ -493,7 +503,7 @@ function encounterFacts(state: AreaState, target: Entity, now: number, by?: Enti
   return { subject, participants };
 }
 
-export function knockOut(state: AreaState, target: Entity, now: number, by?: Entity): Out {
+export function knockOut(state: AreaState, target: Entity, now: number, by?: Entity, cause: "blow" | "bleeding" = "blow"): Out {
   const out = new Out();
   const cfg = state.config.knockout;
   const minutes = target.kind === "player" ? cfg.playerMinutes : cfg.npcMinutes;
@@ -521,7 +531,7 @@ export function knockOut(state: AreaState, target: Entity, now: number, by?: Ent
       out.room(`${fmt(c.id, n)} spills from ${target.name}'s pockets.`);
     }
   } else {
-    out.room(`${tName} slumps to the ground, unconscious.`);
+    out.room(knockoutLine(state, target, by, cause) + beat("down"));
   }
   out.event({ type: "knockout", at: now, actor: by?.id, target: target.id, text: `${by?.name ?? "Something"} knocked out ${target.name}`,
     data: encounterFacts(state, target, now, by) });
@@ -558,7 +568,7 @@ export function kill(state: AreaState, target: Entity, now: number, by?: Entity,
       discoverPortions(state, found);
     }
   }
-  out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : `${capitalize(target.name)} dies.`);
+  out.room(cause === "starved" ? `${capitalize(target.name)} has died.` : (by && cause === "killed" ? deathLine(state, target, by) : `${capitalize(target.name)} dies.`) + beat("down"));
 
   const xp = Math.round((target.stats?.maxHp ?? 5) * cfg.xp.perHp);
   for (const p of credit) {
@@ -737,8 +747,9 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
       out.to(target.id, "You hear movement in nearby cover. Something is preparing to attack!");
       return out;
     }
-    out.to(target.id, `${capitalize(npc.name)} turns on you, ready to attack!`);
-    out.room(`${capitalize(npc.name)} turns on ${target.name}!`, target.id);
+    const said = turnLine(state, npc, target);
+    out.to(target.id, t("bad", said.target) + beat("warn"));
+    out.room(said.room, target.id);
     return out;
   }
   const mine = weaponOf(state, npc);

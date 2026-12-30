@@ -93,7 +93,7 @@ describe("aiming", () => {
     const h = setup(); const r = h.foe(); h.wield("glock_19", "ammo_9mm");
     h.run("aim knife at raider");
     const out = text(h.run(`attack #${r.id}`, 4000));
-    expect(out).toContain("thrown"); expect(out).toContain("aimed +4");
+    expect(out).toMatch(/throw|fling|let fly|hurl|glancing/); expect(out).toContain("aimed +4");
   });
   it("lets a nervous animal that sees it coming run", () => {
     const g = setup(1); g.wield("ruger_american", "ammo_308"); g.foe(20, "deer");
@@ -180,7 +180,7 @@ describe("the attack menu", () => {
       for (const [i] of strikeView(probe.s, probe.a, probe.real()).ways.entries()) {
         const g = setup(); if (id) g.wield(id, "ammo_9mm"); else delete g.a.equipment!.weapon; const f = g.foe();
         const w = strikeView(g.s, g.a, g.real()).ways[i]!;
-        expect(text(g.run(w.cmd.replace("{t}", `#${f.id}`))), w.id).toContain(f.name);
+        expect(text(g.run(w.cmd.replace("{t}", `#${f.id}`))), w.id).toMatch(new RegExp(f.name, "i"));
         expect((f.attrs?.hitBy as Record<string, number>)?.[g.a.id], w.id).toBeDefined();
       }
     }

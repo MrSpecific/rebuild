@@ -70,7 +70,7 @@ describe("a shot from hiding", () => {
   it("is named when they can see who it is", () => {
     const { s, ash, foe, heard } = setup();
     const said = heard(attack(s, foe("pdx_compound_bow", false), ash, NOW, { style: "shoot" }), ash);
-    expect(said).toMatch(/A gaunt raider shoots at you with .*, but you aren't hit\. (An arrow|Something)/);
+    expect(said).toMatch(/^A gaunt raider [^.]*\byou\b[^.]*\. (An arrow|Something)/m);
     expect(said).not.toMatch(/That's when/);
   });
 });
@@ -104,7 +104,7 @@ describe("something thrown from hiding", () => {
 
   it("is named when they can see who it is", () => {
     const seen = thrown("pdx_throwing_knife", 2, false).ash.join("\n");
-    expect(seen).toMatch(/A gaunt raider .*thrown throwing knife/);
+    expect(seen).toMatch(/A gaunt raider .*a throwing knife/);
     expect(seen).not.toMatch(/nowhere|That's when/);
   });
 });
@@ -148,7 +148,7 @@ describe("a shot from another place", () => {
     const x = setup();
     const said = x.heard(shotAt(x.s, from(x, "winchester_94", -99), ctx()).out, x.ash);
     expect(said).toMatch(/A shot cracks from the north, from high up/);
-    expect(said).toMatch(/Cy shoots at you/);
+    expect(said).toMatch(/Cy .*\byou\b/);
   });
 
   it("doesn't let the name slip through what anybody else does about it", () => {

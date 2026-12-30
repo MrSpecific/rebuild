@@ -4,8 +4,8 @@ import type { Entity } from "./types";
 import { onJourney } from "./trips";
 import { personText } from "./pronouns";
 
-/** Prefer unseen choices, then the least recent. Small pools cycle without consecutive repeats. */
-export function varyLine(s: AreaState, owner: Entity, key: string, options: readonly string[]): string {
+/** Prefer unseen choices, then the least recent. Small pools cycle without consecutive repeats. `keep`: how many to remember. */
+export function varyLine(s: AreaState, owner: Entity, key: string, options: readonly string[], keep = 3): string {
   const choices = [...new Set(options.filter(Boolean))];
   if (!choices.length) return "";
   const history = owner.narration ??= {};
@@ -20,7 +20,7 @@ export function varyLine(s: AreaState, owner: Entity, key: string, options: read
   for (const char of `${owner.id}:${key}:${previous.count}`) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
   const line = available[seed % available.length]!;
   delete history[key]; // Most recently used channels stay at the end for bounded eviction.
-  history[key] = { recent: [...previous.recent.filter((x) => x !== line), line].slice(-3), count: previous.count + 1 };
+  history[key] = { recent: [...previous.recent.filter((x) => x !== line), line].slice(-keep), count: previous.count + 1 };
   for (const old of Object.keys(history).slice(0, -24)) delete history[old];
   s.touch(owner);
   return line;

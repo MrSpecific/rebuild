@@ -325,6 +325,11 @@ numbers are game balance values; gun bashes use blunt melee damage.
   stolen equipment is not theft. Witnesses can react, but an unconscious victim does not acquire
   knowledge of an unseen thief. Every pickup rechecks location and incapacitation; waking up,
   moving away or losing the item to another player invalidates it. This does not expose player inventories.
+- **How it reads** (fight-lines.ts): combat.ts rolls, then asks for the words. Each line is written once with
+  slots and told three ways (whoever struck, whoever was struck, the room). Pools go by the manner of the blow and by
+  how much of the target's health it took; misses go by how near they were. A player's last 14 lines aren't repeated
+  while there's another to use. Picking words never touches the dice. Lines end in an empty `beat` tag (markup.ts)
+  that tells the page whose blow it was. A new animal attack verb needs a manner in `mannerOf`, or it reads as itself.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
 - `flee` runs through a random exit on d20 + agility vs 8.
 

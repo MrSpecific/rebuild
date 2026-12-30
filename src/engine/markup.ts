@@ -18,7 +18,9 @@ export type Tag =
   // it), a command word in the help pages (clickable: fills the input), an argument placeholder, and a heading.
   // "thing" is something here worth a look (clickable: looks at it).
   // "asked" is an option that has been picked before with this person.
-  | "opt" | "asked" | "branch" | "thing" | "cmd" | "verb" | "arg" | "head" | "note" | "fire";
+  | "opt" | "asked" | "branch" | "thing" | "cmd" | "verb" | "arg" | "head" | "note" | "fire"
+  // An empty tag that says what a line of a fight is to whoever reads it (see `beat`).
+  | "beat";
 
 const OPEN = "⟦";
 const CLOSE = "⟧";
@@ -28,6 +30,11 @@ const TAG_RE = /⟦([a-z]+)(?:#[^|⟦⟧]*)?\|([^⟦⟧]*)⟧/g;
 export function t(kind: Tag, text: string | number): string {
   return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
 }
+
+/** What a line of a fight is to its reader: their blow landing, one landing on them, either missing, somebody going down, a warning. */
+export type Beat = "hit" | "hurt" | "miss" | "dodge" | "down" | "warn";
+/** Ends a line of a fight. It has no text of its own; the web page styles the whole line by it. */
+export const beat = (kind: Beat): string => `${OPEN}beat#${kind}|${CLOSE}`;
 
 /** A readable action whose exact command stays in metadata, never in the visible label. */
 export function commandLink(command: string, label: string): string {

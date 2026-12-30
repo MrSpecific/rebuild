@@ -129,7 +129,7 @@ describe("picking things up and moving them", () => {
     s.give(a, "rag", T0);
     s.give(a, "rope", T0);
     const hit = seen(s, handle(s, a.id, `throw rope at ${dog.name.split(" ").slice(-2).join(" ")}`, ctx()), a.id);
-    expect(hit).toMatch(/thrown coil of nylon rope/);
+    expect(hit).toMatch(/a coil of nylon rope/);
     const o = handle(s, a.id, "throw rag west", ctx(T0 + 5000, T0 + 5000));
     expect(o.transfers[0]?.how).toBe("thrown");
   });
@@ -160,7 +160,7 @@ describe("attack styles and defenses", () => {
     dog.stats!.hp = dog.stats!.maxHp = 50; // survives both style checks
     s.rng = scripted([15, 3, 21, 21, 21]);
     const o = handle(s, a.id, "stab dog", ctx());
-    expect(seen(s, o, a.id)).toMatch(/You stab .*dog/);
+    expect(seen(s, o, a.id)).toMatch(/(?:You .*dog|^Your .*dog).*: \d+ damage/m);
     expect(o.events.find((e) => e.type === "attack")?.data?.style).toBe("stab");
     const o2 = handle(s, a.id, "bash dog", ctx(T0 + 5000, T0 + 5000));
     expect(seen(s, o2, a.id)).toContain("You can't bash with");
@@ -174,7 +174,7 @@ describe("attack styles and defenses", () => {
     handle(s, a.id, "wield knife", ctx());
     const o = handle(s, a.id, "punch dog", ctx());
     expect(o.events.find((e) => e.type === "attack")?.data?.style).toBe("unarmed");
-    expect(seen(s, o, a.id)).toMatch(/You punch/);
+    expect(seen(s, o, a.id)).not.toMatch(/knife/);
   });
 
   it("slashes can cause bleeding that a bandage stops, and bleeding never kills", () => {

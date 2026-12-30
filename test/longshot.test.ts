@@ -139,7 +139,7 @@ describe("shooting into another place", () => {
     rig(w.at("s1"), fixed(19));
     const xp = me.player!.xp, rounds = s.countOf(me.id, gun.weapon!.ammo!);
     const said = w.run(me, "shoot raider north");
-    expect(said).toMatch(/You shoot .*raider.* for \d+ damage/);
+    expect(said).toMatch(/raider.*: \d+ damage/);
     expect(w.at("s1").get(raider.id)).toBeUndefined();
     expect(w.at("s1").here().some((e) => /corpse|body/.test(e.name))).toBe(true);
     expect(me.player!.xp).toBeGreaterThan(xp);

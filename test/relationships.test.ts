@@ -116,7 +116,7 @@ describe("NPC codes and personal responses", () => {
 
   it("a cowardly bandit can threaten strangers but flees after they fight back", () => {
     const { s, a, spawn, run } = setup(); const bandit = spawn("highway_bandit");
-    expect(text(npcTurn(s, bandit, NOW, NOW))).toContain("ready to attack");
+    expect(npcTurn(s, bandit, NOW, NOW).messages.some((m) => m.text.includes("⟦beat#warn|"))).toBe(true);
     expect(blows(npcTurn(s, bandit, NOW + 6000, NOW + 6000), bandit.id)).toHaveLength(1);
     s.rng = scripted([1]);
     const counter = run(`attack #${bandit.id}`, NOW + 12000);

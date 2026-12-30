@@ -1237,6 +1237,8 @@
     for (const m of text.matchAll(TAG_RE)) {
       const id = m[2], body = m[3];
       if (m.index > last) div.append(text.slice(last, m.index));
+      // Says what the line is in a fight (your blow, one on you...), and prints nothing.
+      if (m[1] === "beat") { div.classList.add("beat", id); last = m.index + m[0].length; continue; }
       const option = m[1] === "opt" || m[1] === "asked" ? /^\s*(\d+)\)/.exec(body) : null;
       const span = document.createElement(option || m[1] === "dir" ? "button" : "span");
       span.className = m[1] === "asked" ? "t-opt t-asked" : `t-${m[1]}`;

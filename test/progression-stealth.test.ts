@@ -235,7 +235,7 @@ describe("concealment and opposing senses", () => {
     expect(panelView(s, a, NOW).statuses.some((chip) => chip.id === "concealment")).toBe(true);
     a.concealment!.observers[foe.id] = { at: NOW, detected: true };
     s.rng = scripted([20]);
-    expect(text(npcTurn(s, foe, NOW))).toContain("ready to attack");
+    expect(npcTurn(s, foe, NOW).messages.some((m) => m.text.includes("⟦beat#warn|"))).toBe(true);
     expect(npcTurn(s, foe, NOW + 10_000).events.some((e) => e.type === "attack")).toBe(true);
   });
 

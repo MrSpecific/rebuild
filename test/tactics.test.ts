@@ -58,7 +58,7 @@ describe("range", () => {
     expect(rangeBetween(s, ana, raider, T0)).toBe("near");
     raider.attrs!.target = ana.id;
     const turn = npcTurn(s, raider, T0, 50_000_000);
-    expect(plain(turn.messages.map((m) => m.text).join("\n"))).toMatch(/charges you/);
+    expect(plain(turn.messages.map((m) => m.text).join("\n"))).toMatch(/(?:charges|in on|at|rushes) you/);
     expect(hits(turn, raider.id)).toBe(0);
     expect(rangeBetween(s, ana, raider, T0)).toBe("close");
   });
@@ -68,7 +68,7 @@ describe("range", () => {
     const raider = foe();
     wield(s, ana, "knife");
     setRange(s, ana, raider, "near", T0);
-    expect(run("attack raider")).toMatch(/You close in on/);
+    expect(run("attack raider")).toMatch(/^You (?:close in on|cross|run at|cover the last)/m);
     expect(rangeBetween(s, ana, raider, T0)).toBe("close");
   });
 
