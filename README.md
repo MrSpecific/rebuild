@@ -737,6 +737,8 @@ The test sequencer starts the broad world scans early, even without a timing cac
 so small unit tests can fill the remaining worker slots. World validation reuses
 catalog indexes within each call and only applies plot changes to affected rooms;
 every plot stage still validates the entire world.
+Scene conditions also reuse bounded, lazily parsed syntax while evaluating the
+current weather and time on every call; they do not cache whether a line is true.
 
 ### Game master key and budget
 

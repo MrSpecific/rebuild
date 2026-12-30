@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateWorld } from "../src/world/validate";
 import { ZONES, allAreas } from "../src/world/world";
+import { CHARACTERS } from "../src/engine/characters";
 
 describe("world data", () => {
   it("is consistent: exits both ways, everything reachable, no traps, described people exist, items and recipes sound", () => {
@@ -43,5 +44,21 @@ describe("world data", () => {
     expect(text).toContain("waits on flag nobody_sets_this");
     expect(text).toContain('needs unknown "telepathy"');
     expect(text).toContain('"the levers" links to missing exit up');
+  });
+
+  it("rechecks changed dialogue flags instead of retaining a previous catalog snapshot", () => {
+    const choice = Object.values(CHARACTERS).flatMap(c => Object.values(c.nodes)).find(n => n.options.length)!.options[0]!;
+    const original = choice.do, flag = "validator_test_gate";
+    const areas = [{ id: "hub", name: "Hub", desc: "Quiet.", outdoor: true, region: "r", safe: true,
+      exits: [{ dir: "north" as const, to: "hub", opensWhen: `flag:${flag}`, closedMsg: "Shut." }] }];
+    const zones = [{ id: "z", name: "Z", desc: "", hub: "hub" }];
+    const missing = () => validateWorld(areas, zones).some(issue => issue.includes(`waits on flag ${flag}`));
+    try {
+      expect(missing()).toBe(true);
+      choice.do = [...(original ?? []), { flag }];
+      expect(missing()).toBe(false);
+      choice.do = original;
+      expect(missing()).toBe(true);
+    } finally { choice.do = original; }
   });
 });

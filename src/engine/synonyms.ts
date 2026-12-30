@@ -153,7 +153,7 @@ export const VERBS: Record<string, string> = {
   pin: "grapple", wriggle: "struggle",
   murder: "attack", slay: "attack", assault: "attack", beat: "attack",
   restrain: "tie", truss: "tie", rope: "tie", release: "free", unbind: "free",
-  heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "revive",
+  heal: "bandage", patch: "bandage", treat: "bandage", resuscitate: "revive", rouse: "wake", assist: "aid",
   run: "flee", escape: "flee", retreat: "flee",
   // Items
   swipe: "steal", filch: "steal", pilfer: "steal", nick: "steal", shoplift: "steal", pinch: "steal",

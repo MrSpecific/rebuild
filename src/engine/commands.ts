@@ -1380,6 +1380,9 @@ const look: Handler = (s, me, args, ctx) => {
   }
   lines.push(...seenNotes(t));
   if (t.npc) lines.push(relationshipLine(t, me), serviceHint(t), wildlifeDetails(t, now));
+  if (t.stats && t.kind !== "item" && isAlive(t) && (!isAwake(t, now) || t.conditions?.resting || t.conditions?.bound || t.conditions?.bleeding || t.stats.hp < t.stats.maxHp || hasStatus(t, "knocked_down", now))) {
+    lines.push(`You can offer help: ${commandLink(`aid #${t.id}`, `help ${t.name}`)}.`);
+  }
   if (searchableNpc(t, now)) lines.push(`You can search their belongings: ${commandLink(`search #${t.id}`, `search ${t.name}`)}. Taking them counts as theft.`);
   if (t.armor) lines.push(`Armor: absorbs ${t.armor.soak} damage per hit.`);
   if (t.item?.liftPeople) lines.push(`It would take ${t.item.liftPeople} people to carry.`);
@@ -1622,7 +1625,34 @@ const rest: Handler = (s, me, _a, { now }, verb) => {
     .room(mode === "sleep" ? `${me.name} lies down and falls asleep.` : `${me.name} sits down to rest.`, me.id);
 };
 
-const wake: Handler = (s, me, _a, { now }, verb) => {
+/** Nearby bodies, including the unconscious, but never an inventory item or someone out of sight. */
+function aidPeople(s: AreaState, me: Entity): Entity[] {
+  return apparent(s, me).filter(e => (e.kind === "npc" || e.kind === "player") && !!e.stats);
+}
+
+const wake: Handler = (s, me, args, ctx, verb) => {
+  const { now } = ctx, tw = targetWords(args);
+  if (!tw.self) {
+    const t = s.find(tw.q, aidPeople(s, me));
+    if (!t) return ask(me, "wake", "Wake whom?", args);
+    if (!isAlive(t)) return say(`${capitalize(t.name)} is dead. You can't wake ${pronoun(t, "object")}.`, me);
+    if (!isAwake(t, now)) return revive(s, me, `#${t.id}`, ctx, "revive");
+    if (t.npc && t.attrs?.target === me.id && !t.conditions?.bound) return say(`${capitalize(t.name)} won't let you get that close.`, me);
+    const sleeping = t.conditions?.resting === "sleep";
+    const fallen = hasStatus(t, "knocked_down", now);
+    if (!t.conditions?.resting && !fallen) return say(`${capitalize(t.name)} is awake already.`, me);
+    if (!sleeping && (t.conditions?.bound || hasStatus(t, "held", now))) return say(`Free ${t.name} before helping ${pronoun(t, "object")} up.`, me);
+    cancelCompression(s, me, undefined, now);
+    reveal(s, me);
+    const out = new Out();
+    if (t.conditions) delete t.conditions.resting;
+    // Waking a sleeper doesn't undo restraints or other combat conditions.
+    if (fallen && !sleeping) endByCommand(s, t, "stand", now, out);
+    s.touch(t);
+    return out.to(me.id, sleeping ? `You gently wake ${t.name}.` : `You help ${t.name} back to ${pronoun(t, "determiner")} feet.`)
+      .to(t.id, sleeping ? `${me.name} gently wakes you.` : `${me.name} helps you back to your feet.`)
+      .room(sleeping ? `${me.name} wakes ${t.name}.` : `${me.name} helps ${t.name} up.`, me.id, t.id);
+  }
   if (hasStatus(me, "knocked_down", now)) {
     const out = new Out();
     endByCommand(s, me, "stand", now, out);
@@ -1634,6 +1664,28 @@ const wake: Handler = (s, me, _a, { now }, verb) => {
   s.touch(me);
   return new Out().to(me.id, was === "sleep" ? "You wake and stretch." : "You get back on your feet.")
     .room(was === "sleep" ? `${me.name} wakes up.` : `${me.name} stands up.`, me.id);
+};
+
+/** Offer useful care without guessing which treatment the player meant. */
+const aid: Handler = (s, me, args, ctx) => {
+  const tw = targetWords(args);
+  const t = tw.self && args.trim() ? me : s.find(tw.q, aidPeople(s, me));
+  if (!t) return ask(me, "aid", "Help whom?", args, aidPeople(s, me).filter(isAlive).map(e => ({ label: e.name, cmd: `aid #${e.id}` })));
+  if (!isAlive(t)) return say(`${capitalize(t.name)} is dead. You can't help ${pronoun(t, "object")} recover.`, me);
+  if (/\bup\b/i.test(args)) {
+    if (tripOf(s, me)) return say("Stop travelling before helping someone up.", me);
+    return wake(s, me, t.id === me.id ? "me" : `#${t.id}`, ctx, "wake");
+  }
+  const target = t.id === me.id ? "me" : `#${t.id}`;
+  const approachable = !(t.npc && t.attrs?.target === me.id && isAwake(t, ctx.now) && !t.conditions?.bound);
+  const options = [{ label: `Check ${t.id === me.id ? "your" : `${t.name}'s`} condition`, cmd: `diagnose ${target}` }];
+  if (approachable && (!isAwake(t, ctx.now) || t.conditions?.resting === "sleep" ||
+      (t.conditions?.resting || hasStatus(t, "knocked_down", ctx.now)) && !t.conditions?.bound && !hasStatus(t, "held", ctx.now))) {
+    options.push({ label: !isAwake(t, ctx.now) || t.conditions?.resting === "sleep" ? `Wake ${t.name}` : `Help ${t.name} up`, cmd: `wake ${target}` });
+  }
+  if (approachable && (t.stats!.hp < t.stats!.maxHp || t.conditions?.bleeding)) options.push({ label: `Tend ${t.name}'s wounds`, cmd: `bandage ${target}` });
+  if (t.conditions?.bound || holderOf(s, t, ctx.now)?.id === me.id) options.push({ label: `Free ${t.name}`, cmd: `free ${target}` });
+  return new Out().to(me.id, showMenu(me, { title: `Help ${t.id === me.id ? "yourself" : t.name}`, options }));
 };
 
 const CAREFUL_WORDS = /\b(carefully|thoroughly|properly|everywhere|long|slowly|hard|methodically|careful|thorough)\b/g;
@@ -3269,8 +3321,10 @@ const bandage: Handler = (s, me, args, ctx) => bandageWith(s, me, args, ctx);
 
 function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selected?: Entity): Out {
   const tw = targetWords(args);
-  const target = tw.self ? me : s.find(tw.q, visible(s, me).filter((e) => e.kind !== "item"));
+  const target = tw.self ? me : s.find(tw.q, aidPeople(s, me));
   if (!target?.stats) return ask(me, "bandage", "Bandage whom? (yourself, or someone here)", args);
+  if (!isAlive(target)) return say(`${capitalize(target.name)} is dead. Bandaging won't bring ${pronoun(target, "object")} back.`, me);
+  if (target.npc && target.attrs?.target === me.id && isAwake(target, now) && !target.conditions?.bound) return say(`${capitalize(target.name)} won't let you get that close.`, me);
   let b = selected ?? findWith(carriedBy(s, me).sort((a, b) => qualityRank(b) - qualityRank(a)), "medical");
   const lying = b ? undefined : s.here().find((e) => e.kind === "item" && !e.fixed && can(e, "medical"));
   if (lying) {
@@ -3278,7 +3332,6 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
     s.touch(lying);
     b = lying;
   }
-  if (target.npc && target.attrs?.target === me.id && isAwake(target, now) && !target.conditions?.bound) return say(`${capitalize(target.name)} won't let you get that close.`, me);
   if (!b) return say(`${needMessage("medical", "bandage wounds")} Two rags make a bandage: '${mk("cmd", "craft bandage")}'.`, me);
   if (b.portions) consumePortions(s, b);
   else s.consumeItem(me.id, b);
@@ -3286,6 +3339,7 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
   let heal = roll(s.rng, String(b.attrs?.heals ?? "2d4+2")) + skillPower(s, me, "medicine");
   const helping = target.id !== me.id;
   if (helping) heal = Math.round(heal * 1.5); // Patching someone else up works better.
+  heal = Math.min(heal, target.stats.maxHp - target.stats.hp);
   target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + heal);
   const stoppedBleeding = !!target.conditions?.bleeding;
   if (target.conditions?.bleeding) delete target.conditions.bleeding;
@@ -3294,7 +3348,7 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
   if (helping) {
     out.to(me.id, `You bandage ${target.name}'s wounds (${mk("heal", `+${heal} HP`)}).`).to(target.id, `${me.name} bandages your wounds (${mk("heal", `+${heal} HP`)}).`)
       .room(`${me.name} bandages ${target.name}.`, me.id, target.id);
-    if (target.kind === "player") out.merge(grantXp(s, me, 3, " for helping"));
+    if (target.kind === "player" && injured) out.merge(grantXp(s, me, 3, " for helping"));
   } else {
     out.to(me.id, `You bandage yourself (${mk("heal", `+${heal} HP`)}).`).room(`${me.name} bandages their wounds.`, me.id);
   }
@@ -3368,17 +3422,21 @@ const encourage: Handler = (s, me, args, { now }) => {
 };
 
 const revive: Handler = (s, me, args, { now }) => {
-  const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind === "player"));
+  const t = s.find(targetWords(args).q, aidPeople(s, me));
   if (!t) return ask(me, "revive", "Revive whom?", args);
+  if (!isAlive(t)) return say(`${capitalize(t.name)} is dead. You can't revive ${pronoun(t, "object")}.`, me);
   if (isAwake(t, now)) return say(`${t.name} is awake already.`, me);
+  cancelCompression(s, me, undefined, now);
+  reveal(s, me);
   delete t.conditions!.unconsciousUntil;
+  delete t.conditions!.resting;
   t.stats!.hp = Math.max(t.stats!.hp, Math.ceil(t.stats!.maxHp * Math.min(1, s.config.knockout.reviveFraction + skillEdge(s, me, "medicine") * FIRST_AID.revivePerLevel)));
   s.touch(t);
   const learned = new Out();
   practice(s, me, "medicine", now, learned);
   return learned
-    .to(me.id, `You haul ${t.name} to ${pronoun(t, "determiner")} feet.`)
-    .to(t.id, `${me.name} drags you back to consciousness. You're up!`)
+    .to(me.id, `You help ${t.name} back to consciousness.`)
+    .to(t.id, `${me.name} brings you back to consciousness.`)
     .room(`${me.name} revives ${t.name}.`, me.id, t.id)
     .merge(grantXp(s, me, 5, " for saving a friend"))
     .event({ type: "wake", at: now, actor: me.id, target: t.id, text: `${me.name} revived ${t.name}` });
@@ -4972,7 +5030,7 @@ export const COMMANDS: Record<string, Handler> = {
   grapple: grappleCmd, wrestle: grappleCmd, tackle: grappleCmd, choke: grappleCmd, strangle: grappleCmd, throttle: grappleCmd,
   struggle: (s, me, _a, { now, realNow }) => struggle(s, me, now, realNow),
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
-  tie: bind, bind, untie: free, free, bandage, revive, pvp,
+  tie: bind, bind, untie: free, free, bandage, revive, aid, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
   heel, come: heel, stay: heel, claim, unclaim, force, base, bases: base,
   deliver: errand, courier: errand,
@@ -5137,7 +5195,7 @@ const QUIET_HANDLERS = new Set([
   "reputation", "skills", "quests", "journal", "recipes", "weather", "tides", "tide", "time", "credits", "effects",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
-  "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "stop",
+  "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "aid", "stop",
   "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
@@ -5392,8 +5450,13 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   }
   input = canonicalize(input, (v) => !!COMMANDS[v] || !!DIRS[v] || ["help", "?", "commands", "who", "news", "wait", "z"].includes(v));
   const sp = input.indexOf(" ");
-  const verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
+  let verb = (sp < 0 ? input : input.slice(0, sp)).toLowerCase();
   let args = sp < 0 ? "" : input.slice(sp + 1);
+  // Documentation keeps its existing topics. A named person opens contextual care instead.
+  if (verb === "help" && args.trim() && !findTopic(args.trim()) && !findEntry(args.trim())) {
+    const tw = targetWords(args);
+    if (tw.self || s.find(tw.q, aidPeople(s, me))) verb = "aid";
+  }
   if (verb === "pick" && args.startsWith("up ")) args = args.slice(3);
   if (verb === "knock" && args.startsWith("out ")) args = args.slice(4);
 

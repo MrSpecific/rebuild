@@ -368,7 +368,13 @@ const KINDS = {
   },
   bindable: (v) => (findWith(v.held, "binding") ? v.who((e) => isAlive(e) && (!isAwake(e, v.now) || holderOf(v.s, e, v.now)?.id === v.me.id) && !e.conditions?.bound && (e.kind !== "player" || !!v.me.player?.pvp)) : []),
   captives: (v) => v.who((e) => !!e.conditions?.bound || holderOf(v.s, e, v.now)?.id === v.me.id),
-  fallen: (v) => v.who((e) => e.kind === "player" && !isAwake(e, v.now)),
+  fallen: (v) => v.who((e) => !!e.stats && isAlive(e) && !isAwake(e, v.now)),
+  wakeable: (v) => [
+    ...(v.me.conditions?.resting || hasStatus(v.me, "knocked_down", v.now) ? [{ label: "Yourself", fill: "me" }] : []),
+    ...v.who(e => !!e.stats && isAlive(e) && (!isAwake(e, v.now) || !!e.conditions?.resting || hasStatus(e, "knocked_down", v.now)) &&
+      !(e.npc && e.attrs?.target === v.me.id && v.up(e) && !e.conditions?.bound) &&
+      (!v.up(e) || e.conditions?.resting === "sleep" || !e.conditions?.bound && !hasStatus(e, "held", v.now)))],
+  helpers: (v) => v.who(e => !!e.stats && isAlive(e)),
   invitable: (v) => invitable(v),
   wildlifeSigns: (v) => wildlifeTrackOptions(v.s, v.now),
   serviceProviders: (v) => v.of(serviceProviders(v.s, v.me, v.now), undefined, (e) => capitalize(e.name)),
@@ -380,6 +386,8 @@ const KINDS = {
     ...v.about((e) => v.held.includes(e))],
   containers: (v) => v.about(e => !!e.container && !e.container.closed && !stashLock(e, v.me) && (!travelling(v) || v.held.includes(e)), true),
   helpTopics: () => HELP_TOPICS.map(t => ({ label: t.title, fill: t.id })),
+  helpOptions: (v) => [...HELP_TOPICS.map(t => ({ label: t.title, fill: t.id })),
+    ...(!canAct(v.s, v.me, v.now) ? v.who(e => !!e.stats && isAlive(e)) : [])],
   comparable: (v) => { const against = comparer(v.s, v.me); return [...v.lying((e) => !!against(e)), ...v.carried((e) => !!against(e))]; },
   readable: (v) => [...v.about((e) => !!e.attrs?.text, true), ...(v.light ? scenes(v, (x) => !!x.read, (w) => (WRITING_WORDS.test(w) ? undefined : findScenery(v.s, w))) : []),
     ...(v.s.writings.length ? [{ label: "What's written here", fill: "writing" }] : [])],
@@ -649,9 +657,9 @@ const KIND_OF: Record<string, string> = {
   talk: "talkers", trade: "traders", steal: "pockets", accuse: "accusable", distract: "distractible", threaten: "coercible", calm: "calmable",
   attack: "foes", target: "foes", aim: "aimable", grapple: "grabbable", trip: "trippable", advance: "distant", rush: "rushable", shoot: "shootable", fire: "shootable", snipe: "shootable",
   pet: "animals", tame: "tameable", heel: "mine", follow: "followable", lose: "following", tell: "hearers", whisper: "hearers", encourage: "cheerable",
-  diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", tracks: "wildlifeSigns",
+  diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", wake: "wakeable", aid: "helpers", tracks: "wildlifeSigns",
   services: "serviceProviders", service: "serviceOptions",
-  look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable", help: "helpTopics", journey: "journeys",
+  look: "things", inspect: "things", compare: "comparable", read: "readable", scrub: "scrubbable", help: "helpOptions", journey: "journeys",
   take: "takeable", collect: "offered", melt: "snowWater", drop: "carried", give: "givable", put: "puttable", stash: "stashable", stow: "stowable", empty: "fullBags", unpack: "fullBags", throw: "throwable",
   loot: "lootable", open: "closed", close: "opened", shut: "opened", drag: "draggable", claim: "claimable", unclaim: "claimed", force: "forceable",
   wear: "wearable", equip: "equippable", wield: "weapons", hold: "weapons", switch: "weapons", dual: "offhand", remove: "equipped", reload: "reloadable",
@@ -719,7 +727,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!coverHere(v.s), "cover", "duck");
   no(!sneaking(v.me), "unsneak");
   no(!v.me.concealment, "unhide");
-  no(!v.me.conditions?.resting && !hasStatus(v.me, "knocked_down", v.now), "wake", "stand", "get_up");
+  no(!kinds.wakeable?.length, "wake", "stand", "get_up");
   no(!joinedParty(v), "psay");
   no(!rideOf(v.s, v.me), "dismount");
   no(!bookmarksOf(v.me).length, "unbookmark");
@@ -733,7 +741,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
 }
 
 /** What they can still do flat on their back or tied up. */
-const ANY_STATE = new Set(["pronouns", "things", "containers", "helpTopics", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
+const ANY_STATE = new Set(["pronouns", "things", "containers", "helpTopics", "helpOptions", "hearers", "players", "radioChannels", "radioMessages", "pvp", "nofollow", "bookmarks", "recipeBooks"]);
 
 export type Suggestions = Record<keyof typeof KINDS | "idle", PickOption[]> & Record<string, PickOption[]>;
 

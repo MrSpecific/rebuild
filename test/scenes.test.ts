@@ -103,6 +103,22 @@ describe("a line about something that's here", () => {
     expect(fits(m, "out night !clear")).toBe(false);
   });
 
+  it("keeps every authored condition correct as the moment changes and cached syntax is evicted", () => {
+    const conditions = new Set([...LINES.map(line => line.when), ...SWAPS.flatMap(swap => swap.now.map(([when]) => when)), "", " out", "out  wet", "!rain|snow"]);
+    for (const when of conditions) {
+      const words = [...new Set(when.split(" ").flatMap(word => word[0] === "!" ? [word.slice(1)] : word.split("|")))];
+      const moment = new Set<string>();
+      for (let mask = 0; mask < 2 ** words.length; mask++) {
+        moment.clear(); words.forEach((word, bit) => { if (mask & (1 << bit)) moment.add(word); });
+        const expected = when.split(" ").every(word => word[0] === "!" ? !moment.has(word.slice(1)) : word.split("|").some(w => moment.has(w)));
+        expect(fits(moment, when), when).toBe(expected);
+      }
+    }
+    for (let i = 0; i < 2050; i++) fits(new Set(), `generated_${i}`);
+    expect(fits(new Set(["out", "dusk"]), "out night|dusk !wet")).toBe(true);
+    expect(fits(new Set(["out", "dusk", "wet"]), "out night|dusk !wet")).toBe(false);
+  });
+
   it("only mentions what the place has, in weather it's having", () => {
     const { s, me } = place(NOON, "rain", {}, { wetMm: 6 });
     const said = sceneLines(s, me, NOON, false);
