@@ -22,6 +22,8 @@ export type TripGoal =
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
 export interface TravelNeeds { energy: number; hunger: number; thirst: number }
 export interface Trip { goal: TripGoal; /** Where they set off from. */ area: string; until: number; total: number; destination?: string; longTravel?: LongTravel;
+  /** Saved with the departure plan: sitting in a parked ride is not travelling aboard it. */
+  work?: Record<string, "riding" | "steering">;
   /** Current leg on the original route: 0 is departure, 1 is destination. */
   leg?: { from: number; to: number };
   returnFrom?: number;
@@ -30,6 +32,15 @@ export interface Trip { goal: TripGoal; /** Where they set off from. */ area: st
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
 export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && trip.goal.kind !== "shift" && trip.goal.kind !== "flee"; };
+export function travelWork(s: AreaState, p: Entity): "walking" | "riding" | "steering" {
+  const trip = tripOf(s, p);
+  if (!trip || trip.goal.kind === "shift" || trip.goal.kind === "flee") return "walking";
+  if (trip.work?.[p.id]) return trip.work[p.id]!;
+  // Ferry trips saved before work roles were recorded still have their actual crossing.
+  const goal = trip.goal;
+  const exit = goal.kind === "way" ? s.area.exits.find(x => x.dir === goal.dir) : undefined;
+  return exit?.kind === "boat" && !exit.afloat ? "riding" : "walking";
+}
 
 export const tripFraction = (trip: Trip, realNow?: number): number => realNow === undefined
   ? trip.progress?.fraction ?? 0
@@ -104,7 +115,7 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
 }
 
 /** Set off. Asking again for the way they're already going changes nothing. */
-export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination" | "progress"> = {}): { fresh: boolean } {
+export function startTrip(s: AreaState, me: Entity, goal: TripGoal, ms: number, realNow: number, details: Pick<Trip, "longTravel" | "destination" | "progress" | "work"> = {}): { fresh: boolean } {
   const was = ownTrip(s, me);
   const same = was && was.until > realNow && JSON.stringify(was.goal) === JSON.stringify(goal);
   if (!same && details.progress) {
@@ -128,4 +139,4 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
 const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume|continue)\b|\?)/i;
-export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line);
+export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line) || /^\s*(?:maintain|sharpen|hone|whet|clean|wax)\b/i.test(line);

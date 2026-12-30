@@ -88,9 +88,9 @@ import { changeHygiene, hygieneDescription } from "./hygiene";
 import { useGear } from "./gear-uses";
 import { nearestSafe } from "./rescue";
 import { recordDeed } from "./reputation";
-import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
+import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, ridingWork, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
-import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, type Trip, type LongTravel } from "./trips";
+import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, travelWork, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { forecastLine, windBearing } from "./weather-details";
 import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
@@ -663,7 +663,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
       return [p.id, { energy: long?.recoveries[p.id] ? (p.needs?.energy ?? 100) - long.arrivalEnergy : wayEnergy(s, p, exit) + (p === me ? extra : 0),
         hunger: s.config.overland.hungerPerHour * h, thirst: s.config.overland.thirstPerHour * h }];
     })) };
-    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow, { destination: exit.to, progress, ...(long ? { longTravel: long } : {}) });
+    const work: NonNullable<Trip["work"]> = {};
+    for (const p of people) {
+      const ride = carrying(s, p, exit);
+      if (ride && !quietly) work[p.id] = ridingWork(s, ride, p, ride === going.ride ? me.id : String(ride.attrs?.driver ?? p.id));
+      else if (exit.kind === "boat" && !exit.afloat) work[p.id] = "riding";
+    }
+    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow, { destination: exit.to, progress, work, ...(long ? { longTravel: long } : {}) });
     if (fresh && long) return say(`${wayLine(exit)} ${longTravelNotice(long, ms)}`, me);
     return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
   }
@@ -1053,7 +1059,8 @@ function startJourney(s: AreaState, me: Entity, goal: { kind: "travel" | "visit"
     energy: long ? (me.needs?.energy ?? 100) - long.arrivalEnergy : s.config.energy.travelCost * (trek?.effort ?? 1),
     hunger: s.config.energy.travelHunger * share, thirst: s.config.energy.travelHunger * share,
   } } };
-  const { fresh } = startTrip(s, me, goal, ms, realNow, { destination: to, progress, ...(long ? { longTravel: long } : {}) });
+  const work = trek ? Object.fromEntries([me, ...ridersOf(s, trek.ride)].map(p => [p.id, ridingWork(s, trek.ride, p, me.id)])) : {};
+  const { fresh } = startTrip(s, me, goal, ms, realNow, { destination: to, progress, work, ...(long ? { longTravel: long } : {}) });
   if (fresh && long) return say(`${settingOff(s, to, toward)} ${longTravelNotice(long, ms)}`, me);
   return fresh && !trek ? say(settingOff(s, to, toward), me) : new Out();
 }
@@ -1938,6 +1945,14 @@ export function cookingHeat(s: AreaState, me: Entity): boolean {
 export const lightMeal = (recipe: CookingRecipe): boolean => recipe.uses.length <= 4 && recipe.servings <= 3;
 export const lightCraft = (recipe: Recipe): boolean => !recipe.place && !recipe.fire && !recipe.station && (recipe.people ?? 1) <= 1
   && recipe.uses.length <= 6 && (TEMPLATES[recipe.makes]?.item?.weight ?? Infinity) <= 1 && !isBatch(recipe.makes);
+/** Seated work can use both hands, but still needs to fit in a lap and use no fixed facilities. */
+export const passengerCraft = (recipe: Recipe): boolean => !recipe.place && !recipe.fire && !recipe.station && (recipe.people ?? 1) <= 1
+  && recipe.uses.length <= 8 && (TEMPLATES[recipe.makes]?.item?.weight ?? Infinity) <= 2;
+export function travelCraftAllowed(s: AreaState, me: Entity, recipe: Recipe): boolean {
+  if (!onRoad(s, me)) return true;
+  const work = travelWork(s, me);
+  return work === "riding" ? passengerCraft(recipe) : work === "walking" && isLongTrip(tripOf(s, me)) && lightCraft(recipe);
+}
 /** Fire, water collection and a simple food trap remain recovery options even when weakened. */
 export const strenuousCraft = (recipe: Recipe): boolean => !lightCraft(recipe) && !TEMPLATES[recipe.makes]?.food && !["campfire", "rain_barrel", "snare"].includes(recipe.makes);
 
@@ -4161,11 +4176,20 @@ const tame: Handler = (s, me, args, ctx) => {
 
 // ---------- Crafting ----------
 
+function craftingRecipes(s: AreaState, me: Entity, args: string): string {
+  const work = travelWork(s, me), moving = onRoad(s, me);
+  if (moving && work === "steering") return "Your hands are needed for driving or rowing. Crafting can wait until you arrive or make a stop.";
+  if (moving && work === "walking" && !isLongTrip(tripOf(s, me))) return "Wait until you arrive to craft on a short trip. You're still on your way.";
+  const book = recipeBook(r => missingFor(s, me, r, true), /^(all|medicine|medicines|remedies)$/i.test(args.trim()),
+    r => travelCraftAllowed(s, me, r) && (!/^(medicine|medicines|remedies)$/i.test(args.trim()) || r.skill === "medicine"));
+  return moving && work === "riding" ? `You can work from your seat with carried supplies: try 'craft arrows', 'craft cordage', or sharpen, clean and wax your gear. Fire, workstations and larger projects need a proper stop.\n${book}` : book;
+}
+
 const recipes: Handler = (s, me, args) => say(
   /^(cooking|cook|food|meals)(?:\s|$)/i.test(args.trim()) ? cookingRecipes(s, me, args.trim().replace(/^(cooking|cook|food|meals)\s*/i, "")) :
   /^(brewing|brew)$/i.test(args.trim()) ? productionRecipes(s, me) :
   /^(distillation|distill)$/i.test(args.trim()) ? productionRecipes(s, me, true) :
-  recipeBook((r) => missingFor(s, me, r, true), /^(all|medicine|medicines|remedies)$/i.test(args.trim()), /^(medicine|medicines|remedies)$/i.test(args.trim()) ? r => r.skill === "medicine" : undefined),
+  craftingRecipes(s, me, args),
   me,
 );
 
@@ -4239,10 +4263,18 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
 
 const craft: Handler = (s, me, args, { now }, verb) => {
   if (onRoad(s, me)) {
-    if (!isLongTrip(tripOf(s, me))) return say("Wait until you arrive to craft on a short trip. You're still on your way.", me);
-    if (!args.trim() || /^(recipes|list|help)$/i.test(args.trim())) return say(recipeBook(r => missingFor(s, me, r, true), false, lightCraft), me);
+    const work = travelWork(s, me);
+    if (work === "steering") return say("Your hands are needed for driving or rowing. Wait until you arrive, or stop somewhere suitable, before crafting. Your journey continues.", me);
+    if (work !== "riding" && !isLongTrip(tripOf(s, me))) return say("Wait until you arrive to craft on a short trip. You're still on your way.", me);
+    if (!args.trim() || /^(recipes|list|help)$/i.test(args.trim())) return say(craftingRecipes(s, me, ""), me);
+    if (work === "riding") {
+      const batch = makeBatch(s, me, args, now);
+      if (batch) return batch;
+    }
     const recipe = findRecipe(args.trim().toLowerCase());
-    if (!recipe || !lightCraft(recipe)) return say("Only small handcrafts work during a long journey: no structures, workstations or fire. Your journey continues; 'stop' for larger work.", me);
+    if (!recipe || !travelCraftAllowed(s, me, recipe)) return say(work === "riding"
+      ? "Keep to work that fits in your lap: arrows, cordage and small handcrafts, or sharpen, clean and wax your gear. Larger work, fire and workstations need a proper stop. Your journey continues."
+      : "Only small handcrafts work during a long journey: no structures, workstations or fire. Your journey continues; 'stop' for larger work.", me);
   }
   const batch = makeBatch(s, me, args, now);
   if (batch) return batch;
@@ -4871,7 +4903,10 @@ const readCmd: Handler = (s, me, args, ctx) => {
 };
 
 /** 'sharpen knife', 'clean pistol', 'wax bow', 'maintain rifle' (upkeep.ts). */
-const maintainCmd: Handler = (s, me, args, ctx, verb) => maintain(s, me, args, verb, opponents(s, me, ctx.now).length > 0);
+const maintainCmd: Handler = (s, me, args, ctx, verb) => {
+  if (onRoad(s, me) && travelWork(s, me) !== "riding") return say("You need your hands for the journey. Wait until you arrive or make a stop to tend your gear. You're still on your way.", me);
+  return maintain(s, me, args, verb, opponents(s, me, ctx.now).length > 0);
+};
 
 const TACTICS = tacticsCommands({ wield: (s, me, a, c, v) => wieldBase(s, me, a, c as Ctx, v), unwield: (s, me, a, c, v) => unequipBase(s, me, a, c as Ctx, v) });
 

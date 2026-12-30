@@ -98,6 +98,13 @@ function setTank(s: AreaState, r: Entity, to: number): void {
 
 /** A skiff with nothing in the tank still has oars in the bottom. */
 const underPower = (s: AreaState, r: Entity) => kindOfRide(r).power === "fuel" && tankOf(s, r) > 0 && !missing(r).length;
+/** Horses carry their rider; drivers and everyone sharing the oars need their hands. */
+export function ridingWork(s: AreaState, r: Entity, p: Entity, driver: string): "riding" | "steering" {
+  const kind = kindOfRide(r);
+  if (kind.power === "stamina") return "riding";
+  if (kind.power === "arms" || kind.on === "water" && !underPower(s, r)) return "steering";
+  return p.id === driver ? "steering" : "riding";
+}
 export function pace(s: AreaState, r: Entity): { hours: number; effort: number } {
   const k = kindOfRide(r);
   if (k.on === "water" && !underPower(s, r)) return { hours: 1, effort: 1 / 3 / Math.max(1, ridersOf(s, r).filter((p) => isAwake(p, s.now) && !p.conditions?.bound).length) };

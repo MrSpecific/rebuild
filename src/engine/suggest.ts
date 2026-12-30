@@ -28,9 +28,9 @@ import { gearFor, gearHolding, gearRefuses, isWorn, shieldOf } from "./carry";
 import { CALM, COERCION } from "./coercion";
 import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
-  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, lightCraft, strenuousCraft, carvingTargets, campWood,
+  repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, travelCraftAllowed, strenuousCraft, carvingTargets, campWood,
 } from "./commands";
-import { isLongTrip, ownTrip, tripOf } from "./trips";
+import { ownTrip, tripOf, travelWork } from "./trips";
 import { canJourneyStop, restOf, turnBackProblem } from "./journeys";
 import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
@@ -285,14 +285,14 @@ const funds = (v: View) => accepted(v.s, v.stall).reduce((n, [id]) => n + balanc
 const offerFor = (v: View, i: Entity) => priceFor(v.s, v.stall, i.template ?? "", "sell", i, v.me);
 const waresOf = (v: View, ok: (w: View["wares"][number]) => boolean): PickOption[] => v.wares.filter(ok) .map((w) => w.option);
 const hurt = (e: Entity) => !!e.stats && isAlive(e) && (e.stats.hp < e.stats.maxHp || !!e.conditions?.bleeding);
-const care = (v: View, kind?: CareKind) => (v.fighting ? [] : v.carried((e) => !!careKind(e) && (!kind || careKind(e) === kind) && needsCare(v.s, v.me, e)));
+const care = (v: View, kind?: CareKind) => (v.fighting || travelling(v) && travelWork(v.s, v.me) !== "riding" ? [] : v.carried((e) => !!careKind(e) && (!kind || careKind(e) === kind) && needsCare(v.s, v.me, e)));
 const invitable = (v: View) => v.of(v.near.filter((p) => !v.me.player?.group || p.player?.group !== v.me.player.group));
 const joinedParty = (v: View) => !!v.me.player?.group;
 /** Something in hand that shoots, with something to put in it. */
 const gunReady = (v: View) => [v.me.equipment?.weapon, v.me.equipment?.offhand].some((id) => { const w = v.s.get(id)?.weapon; return !!w?.ranged && (!w.ammo || v.s.countOf(v.me.id, w.ammo) > 0); });
 /** The recipes that could be made this minute. */
 const travelling = (v: View) => { const trip = tripOf(v.s, v.me); return !!trip && trip.goal.kind !== "shift"; };
-const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => (!travelling(v) || isLongTrip(tripOf(v.s, v.me)) && lightCraft(r)) && (!strenuousNeedProblem(v.s, v.me) || !strenuousCraft(r)) && !missingFor(v.s, v.me, r, true).length));
+const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => travelCraftAllowed(v.s, v.me, r) && (!strenuousNeedProblem(v.s, v.me) || !strenuousCraft(r)) && !missingFor(v.s, v.me, r, true).length));
 const crafts = (v: View, building: boolean): PickOption[] => makeable(v).filter((r) => !building || r.place).flatMap((r) => {
   // Two recipes can make one thing: the words have to lead to this one.
   const fill = [plain(r.makes).toLowerCase(), ...r.keywords, r.id].find((w) => findRecipe(w) === r), label = TEMPLATES[r.makes]?.name ?? r.id;

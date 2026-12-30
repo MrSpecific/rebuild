@@ -18,6 +18,7 @@ import { wear } from "./interact";
 import { t as mk } from "./markup";
 import { practice } from "./progression";
 import type { Entity } from "./types";
+import { tripOf } from "./trips";
 
 /** Pieces to be had from one of each. The piece itself comes first, so odds and ends get used up. */
 export const PIECES = {
@@ -57,7 +58,8 @@ const plainName = (id: string) => (TEMPLATES[id]?.name ?? id).replace(/^(?:a|an|
 function sources(s: AreaState, me: Entity, kind: Piece, words = ""): { e: Entity; per: number }[] {
   const of = PIECES[kind].of as Record<string, number>;
   const said = (e: Entity) => Number(!!words && e.template !== PIECES[kind].piece && e.keywords.some((k) => new RegExp(`\\b${k}s?\\b`).test(words)));
-  return [...atHand(s, me), ...s.here().filter((e) => e.kind === "item" && !e.fixed)]
+  const trip = tripOf(s, me), travelling = !!trip && trip.goal.kind !== "shift";
+  return [...atHand(s, me), ...(travelling ? [] : s.here().filter((e) => e.kind === "item" && !e.fixed))]
     .filter((e) => TEMPLATES[e.template ?? ""] && of[e.template!])
     .map((e) => ({ e, per: of[e.template!]! }))
     .sort((a, b) => said(b.e) - said(a.e) || Number(b.per === 1) - Number(a.per === 1) || (a.e.item?.value ?? 0) / a.per - (b.e.item?.value ?? 0) / b.per);
