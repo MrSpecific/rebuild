@@ -67,7 +67,7 @@ export function useGear(s: AreaState, me: Entity, line: string, now: number, rea
   if (batch) return batch;
   const timber = woodcutting(s, me, t.line, now, hooks);
   if (timber) return timber;
-  for (const attempt of [bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
+  for (const attempt of [weatherWater, bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
     const out = attempt(t);
     if (out) return out;
   }
@@ -135,6 +135,43 @@ function drawFrom(s: AreaState, barrel: Entity, n: number): number {
   barrel.attrs!.water = Number(barrel.attrs!.water) - got;
   s.touch(barrel);
   return got;
+}
+
+/** A small hand-gathered drink; larger unattended supplies belong in catchments. */
+function weatherWater(t: Try): Out | undefined {
+  const rain = /^(?:collect|catch|gather) rain(?:water| water)?(?: (?:in|into|with) (.+))?$/.exec(t.line);
+  const snow = /^(?:melt|boil) (?:some |the )?snow(?: (?:in|into|with) (.+))?$/.exec(t.line);
+  const fill = /^fill (.+?) (?:from|with) (rain(?:water| water)?|snow)$/.exec(t.line);
+  if (!rain && !snow && !fill) return;
+  const melting = !!snow || fill?.[2] === "snow";
+  const no = busy(t);
+  if (no) return no;
+  if (roofed(t.s)) return say(t, "You need to be outside where the rain or snow can reach you.");
+  if (melting) {
+    if ((t.s.ground?.snowCm ?? 0) < 1) return say(t, "There's not enough settled snow here to gather for water.");
+    if (!boilingVessel(t)) return say(t, "You need a cooking pot or another heat-safe vessel to melt snow.");
+    if (!cookingFire(t.s)) return say(t, "You need a fire or a working stove to melt the snow.");
+  } else if (!(t.s.weather && t.s.weather.tempC > 0 && ["rain", "drizzle", "storm"].includes(t.s.weather.condition))) {
+    return say(t, "There's no liquid rain to collect here just now.");
+  }
+  const key = rain?.[1] ?? snow?.[1] ?? fill?.[1];
+  const containers = held(t).filter(e => e.template === "canteen" || e.attrs?.plasticBottle);
+  const target = key ? t.s.find(article(key), containers) : containers.find(e => portionCount(e) < (e.portions?.total ?? 0));
+  if (!target) return say(t, "Carry an empty bottle or a canteen with room for another drink.");
+  if (portionCount(target) >= (target.portions?.total ?? 0)) return say(t, "That container is already full.");
+  const attr = melting ? "snowWaterAt" : "rainWaterAt";
+  const previous = t.me.attrs?.[attr];
+  const interval = (melting ? 5 : 10) * MINUTE;
+  if (typeof previous === "number" && t.now - previous < interval) return say(t, melting
+    ? "Give yourself a little time to gather and melt another batch."
+    : "It takes a while to catch another drink. A tarp catchment or rain barrel collects water while you do other things.");
+  if (target.template === "canteen") setCanteen(t.s, target, portionCount(target) + 1, true);
+  else { fillPlasticBottle(target, { ...TEMPLATES.murky_water!, template: "murky_water" }); t.s.touch(target); }
+  (t.me.attrs ??= {})[attr] = t.now;
+  t.s.touch(t.me);
+  const text = melting ? "You gather snow in the pot and melt it over the heat, then pour a drink into your container."
+    : "You take a little time to catch a drink of rainwater in your container.";
+  return did(t, say(t, `${text} The water is untreated; boil or purify it before drinking.`), melting ? "melted snow for water" : "collected rainwater", target);
 }
 
 function bottleUse(t: Try): Out | undefined {

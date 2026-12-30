@@ -124,6 +124,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "wear <clothing, armor or bag>", does: "put it on; clothing layers use separate slots and insulation protects against cold exposure and fatigue" },
       { usage: "remove <item>", does: "take it off or put it away" },
       { usage: "eat <food>, drink <drink>", does: "restore food, water and energy; eating when already full can cost energy. Bottles show servings left" },
+      { usage: "collect rainwater [in <container>] / melt snow [into <container>]", does: "catch a drink during rain, or melt settled snow with a cooking pot and a fire; carry a bottle or canteen, then boil or purify the water" },
       { usage: "fill water bottles / fill <bottle or canteen> [from <source>], bottle <drink>", does: "fill your empty bottles from local water, or refill a specific container; 'fill bottle with brewed tea' saves one serving of a drink. Untreated water still needs purifying; rain catchments have a limited supply" },
       { usage: "use <medicine>", does: "use one serving for a temporary effect; the same effect won't stack. Look at medicines for details" },
       { usage: "hack <machine>", does: "get into an old computer, a ticket machine, a laptop; they need power" },

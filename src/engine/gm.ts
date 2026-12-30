@@ -232,7 +232,7 @@ export function placeWords(s: AreaState, who: Entity): string {
 }
 export function lightWords(s: AreaState, now: number): string {
   const l = lightNow(s, now);
-  return l.pitch ? "pitch dark; nobody can see anything" : l.level === "dark" ? "dark; shapes only" : `${l.level === "dim" ? "dim, " : ""}${{ sun: "daylight", moon: "moonlight", fire: "firelight", lamp: "lamplight", carried: "a light someone is carrying" }[l.from!]}`;
+  return l.pitch ? "pitch dark; nobody can see anything" : l.level === "dark" ? "dark; shapes only" : `${l.level === "dim" ? "dim, " : ""}${{ lightning: "a brief flash of lightning", sun: "daylight", moon: "moonlight", fire: "firelight", lamp: "lamplight", carried: "a light someone is carrying" }[l.from!]}`;
 }
 
 /** Short state words for the context bundle. */
