@@ -281,7 +281,12 @@ export function settleRuns(s: AreaState, p: Entity, now: number): Out {
 type Aftermath = { at: number; from: string; text: string };
 function later(p: Entity, def: QuestDef, ending: string, now: number): void {
   const a = def.run!.after?.[ending];
-  if (a) attrsOf(p).runAfter = [...((p.attrs!.runAfter as Aftermath[] | undefined) ?? []), { at: now + a.hours * HOUR, from: a.from, text: a.text }].slice(-6);
+  if (a) hearLater(p, a, now);
+}
+
+/** News that will find this player some game hours from now. */
+export function hearLater(p: Entity, a: { hours: number; from: string; text: string }, now: number): void {
+  attrsOf(p).runAfter = [...((p.attrs!.runAfter as Aftermath[] | undefined) ?? []), { at: now + a.hours * HOUR, from: a.from, text: a.text }].slice(-6);
 }
 
 // ---------- Looking inside ----------

@@ -15,7 +15,7 @@ import { notesOf, type Note, type NoteKind } from "./journal";
 import { t as mk } from "./markup";
 import { questHeld } from "./missions";
 import { runTimes } from "./runs";
-import { balance, helpersOn, objectivesMet, questLog, type PlotDef, type PlotState } from "./quests";
+import { balance, helpersOn, inSight, isOnce, objectivesMet, questLog, type PlotDef, type PlotState } from "./quests";
 import { deedsOf, type Deed } from "./reputation";
 import { capitalize, type AreaState } from "./state";
 import type { Entity } from "./types";
@@ -67,14 +67,15 @@ export function jobsView(s: AreaState, p: Entity, now: number): JobsView {
     if (!def || prog.done) continue;
     const held = questHeld(s, p, def);
     const goals = def.objectives.map((o, i) => {
-      const need = o.type === "visit" || o.type === "world_flag" ? 1 : o.count;
+      const need = isOnce(o) ? 1 : o.count;
       return { label: o.label, have: Math.min(need, o.type === "collect" ? held(o.template) : prog.counts[i] ?? 0), need };
     });
     const ready = objectivesMet(def, prog, held);
     const mates = s.groupmatesHere(p).filter((m) => { const q = questLog(m)[id]; return q && !q.done; }).map((m) => m.name);
-    const go = goTo(def.run ? [ready ? def.run.at : prog.from] : ready ? [prog.from] : def.objectives.map((o, i) => (o.type === "visit" && goals[i]!.have < 1 ? o.area : undefined)));
+    const seen = inSight(def, (i) => goals[i]!.have >= goals[i]!.need);
+    const go = goTo(def.run ? [ready ? def.run.at : prog.from] : ready ? [prog.from] : seen.map((i) => { const o = def.objectives[i]!; return goals[i]!.have >= 1 ? undefined : o.type === "visit" ? o.area : o.type === "learn" ? o.at : o.type === "escort" ? o.to : undefined; }));
     jobs.push({
-      id, kind: "job", title: def.title, about: def.offer, goals,
+      id, kind: "job", title: def.title, about: def.offer, goals: seen.map((i) => goals[i]!),
       ...(def.returnTo ? { back: plainly(def.returnTo) } : {}),
       // Carrying something isn't finished until it's there.
       ...(ready && (!def.run || def.run.at === s.area.id) ? { ready: true as const } : {}), ...runTimes(prog, now), ...(mates.length ? { with: mates } : {}), ...(go ? { go } : {}),

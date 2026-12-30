@@ -15,6 +15,7 @@ import { VARIETY } from "../src/engine/variety";
 import { COUNTRY_PEOPLE } from "../src/engine/street-people";
 import { PEOPLE, passerBy, withPeople } from "../src/world/people";
 import { KINFOLK } from "../src/world/people/kinfolk";
+import { MISSIONS } from "../src/world/missions";
 import { MISSING_PEOPLE, ZONES, allAreas, getArea } from "../src/world/world";
 import type { AreaDef } from "../src/engine/types";
 
@@ -122,7 +123,7 @@ describe("people on the street", () => {
   });
 
   it("include trades of the plateau, coast and mountains, who stay out there and come after everyone but the newest", () => {
-    const newest = new Set(KINFOLK.map((p) => p.id));
+    const newest = new Set([...KINFOLK, ...MISSIONS.flatMap((m) => m.people ?? [])].map((p) => p.id));
     const country = street.filter((x) => COUNTRY_PEOPLE[x.id]);
     expect(country.length).toBeGreaterThan(50);
     for (const { a, id } of country) {

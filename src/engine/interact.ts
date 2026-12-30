@@ -18,6 +18,8 @@ import { mod } from "./rng";
 import { AreaState, Out, capitalize } from "./state";
 import { shiftAll } from "./factions";
 import { aid } from "./story";
+import { bringAlong, learn } from "./escorts";
+import { questLog } from "./quests";
 import { traceLooks } from "./traces";
 import type { Entity, Exit, Scenery, SceneryAction, Skill } from "./types";
 import { describedCooking, dryWater, waterReachable, waterScenery } from "./place-features";
@@ -176,8 +178,11 @@ export function holds(s: AreaState, me: Entity | undefined, cond: string | undef
     let ok: boolean;
     if (body === "lit") ok = lightHere(s);
     else if (body.startsWith("flag:")) {
-      const f = body.slice(5);
-      ok = !!s.worldFlags[f] || (!!me && hasFlag(me, f));
+      const [f, value] = body.slice(5).split("=") as [string, string?];
+      ok = value !== undefined ? s.worldFlags[f] === value : !!s.worldFlags[f] || (!!me && hasFlag(me, f));
+    } else if (body.startsWith("job:")) {
+      const prog = me && questLog(me)[body.slice(4)];
+      ok = !!prog && !prog.done;
     } else {
       const [k, v] = body.split("=");
       ok = v === undefined ? !!s.scene[k!] : (s.scene[k!] ?? "") === v;
@@ -381,6 +386,12 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
   }
   if (a.aid) aid(s, me, a.aid.track, a.aid.points, out, now, true);
   if (a.standing) shiftAll(s, me, a.standing, now);
+  if (a.flag) learn(s, me, a.flag);
+  if (a.joins) out.merge(bringAlong(s, me, a.joins, now));
+  if (a.brings) {
+    out.room(a.brings.text);
+    for (let n = 0; n < a.brings.count; n++) s.spawn(a.brings.template, { area: s.area.id }, now);
+  }
   if (a.give) {
     const found: Entity[] = [];
     for (const gift of Array.isArray(a.give) ? a.give : [a.give]) {

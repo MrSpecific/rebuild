@@ -3649,7 +3649,7 @@ const quests: Handler = (s, me, _args, { now }) => {
     const def = s.quests[id];
     if (!def) continue;
     if (prog.done) {
-      done.push(def.title);
+      done.push(prog.failed ? `${def.title} (lost)` : def.title);
       continue;
     }
     lines.push(...questStatus(def, prog, questHeld(s, me, def)));

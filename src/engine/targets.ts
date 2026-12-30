@@ -20,7 +20,7 @@ const ANIMAL_ICONS: [icon: string, words: RegExp][] = [
   ["otter", /\botter/], ["seal", /\b(?:sea lion|seal|walrus)/], ["squirrel", /squirrel|chipmunk/], ["rabbit", /rabbit|\bhare\b|bunny/],
   ["beaver", /beaver/], ["raccoon", /raccoon|badger|skunk/], ["rat", /\brats?\b|muskrat|\bmouse\b|\bmice\b|opossum|nutria/],
   ["fox", /\bfox/], ["wolf", /coyote|wolf|wolves/], ["dog", /\bdogs?\b|hound|\bmutt\b|puppy/], ["bear", /\bbears?\b/],
-  ["boar", /\bboar|\bpigs?\b|\bhogs?\b|\bsow\b/], ["deer", /\bdeer\b|\belk\b|moose|\bstag\b/], ["horse", /horse|\bmares?\b|pony|mule|donkey/],
+  ["boar", /\bboar|\bpigs?\b|\bhogs?\b|\bsow\b/], ["deer", /\bdeer\b|\belk\b|moose|\bstag\b|\bgoats?\b/], ["horse", /horse|\bmares?\b|pony|mule|donkey/],
   ["snake", /snake|viper/], ["owl", /\bowl/], ["heron", /heron|crane|egret/], ["duck", /goose|geese|duck|swan/],
   ["chicken", /chicken|\bhen\b|rooster|turkey/], ["bird", /\bcrow|raven|gull|kingfisher|pigeon|hawk|eagle|\bbird/],
 ];

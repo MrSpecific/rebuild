@@ -11,6 +11,7 @@
  * the far end takes them in, so a failed one can simply be tried again. What they're told waits on
  * the player (`attrs.woke`), because their connection moves house along with them.
  */
+import { escortedBy } from "./escorts";
 import { lookupArea, stepCost } from "./bookmarks";
 import { inBattle } from "./battles";
 import { MINUTE } from "./config";
@@ -122,7 +123,7 @@ export function carryOff(s: AreaState, p: Entity, now: number, out: Out): boolea
   s.touch(p);
   // An animal at their heel isn't going to be left behind.
   for (const e of s.here()) {
-    if (e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === p.id && e.npc.owner === p.name && isAlive(e) && isAwake(e, now) && !e.conditions?.bound) out.transfers.push({ entity: e.id, to: to.id });
+    if (e.kind === "npc" && e.npc?.mind?.goal?.kind === "follow" && e.npc.mind.goal.target === p.id && (e.npc.owner === p.name || escortedBy(e, p)) && isAlive(e) && isAwake(e, now) && !e.conditions?.bound) out.transfers.push({ entity: e.id, to: to.id });
   }
   out.transfers.push({ entity: p.id, to: to.id, how: "rescued" });
   out.event({ type: "leave", at: now, target: p.id, text: `${p.name} was carried off to ${to.name}`, data: { to: to.id, rescued: true } });

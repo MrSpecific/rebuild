@@ -26,6 +26,7 @@ import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from ".
 import { FACTIONS, shiftAll, standingOf } from "./factions";
 import { finishQuest, questHeld, takeQuest } from "./missions";
 import { giveCargoKind, runReplies } from "./runs";
+import { bringAlong, learn } from "./escorts";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
@@ -106,6 +107,8 @@ export type DialogEffect =
   | { offer_quest: string }
   | { turn_in: string; ending?: string }
   | { standing: Record<string, number> }
+  /** Whoever this job (a quest id) has you walk somewhere comes along (escorts.ts). */
+  | { joins: string }
   | { reveal: number };
 
 export interface DialogOption {
@@ -196,7 +199,7 @@ export function check(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | un
   if (cond.mood_at_least !== undefined && mood < cond.mood_at_least) return false;
   if (cond.mood_below !== undefined && mood >= cond.mood_below) return false;
   if (cond.trust_at_least !== undefined && trustOf(p, c.id) < cond.trust_at_least) return false;
-  if (cond.quest_done && !log[cond.quest_done]?.done) return false;
+  if (cond.quest_done && (!log[cond.quest_done]?.done || log[cond.quest_done]!.failed)) return false;
   if (cond.quest_active && (!log[cond.quest_active] || log[cond.quest_active]!.done)) return false;
   if (cond.quest_incomplete) {
     const def = q(cond.quest_incomplete), prog = log[cond.quest_incomplete];
@@ -309,8 +312,9 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
     s.consume(p.id, "scrap", fx.charge);
     out.to(p.id, `You pay ${fx.charge} scrap.`);
   } else if ("flag" in fx) {
-    const flags = flagsOf(p);
-    if (!flags.includes(fx.flag)) attrs.flags = [...flags, fx.flag];
+    learn(s, p, fx.flag);
+  } else if ("joins" in fx) {
+    out.merge(bringAlong(s, p, fx.joins, now));
   } else if ("offer_quest" in fx) {
     const def = s.quests[fx.offer_quest];
     if (def && canOffer(def, p, s.worldFlags)) {

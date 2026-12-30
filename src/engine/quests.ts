@@ -20,7 +20,14 @@ export type Objective =
   | { type: "visit"; area: string; label: string }
   /** Clean thefts from NPCs (theft.ts), yours or ones you distracted for: only from these templates, if given. */
   | { type: "steal"; from?: string[]; count: number; label: string }
-  | { type: "world_flag"; flag: string; label: string };
+  | { type: "world_flag"; flag: string; label: string }
+  /** Something found out, said or done, by this player or a party member beside them: a flag set by a reply or by scenery. `at`: where. */
+  | { type: "learn"; flag: string; at?: string; label: string }
+  /** Somebody to walk there safely (escorts.ts). `arrive`: said when they get there, before they go their own way. */
+  | { type: "escort"; who: string; to: string; arrive: string; label: string };
+
+/** Things you do once, rather than so many of. */
+export const isOnce = (o: Objective): o is Exclude<Objective, { count: number }> => !("count" in o);
 
 export interface QuestDef {
   id: string;
@@ -33,8 +40,17 @@ export interface QuestDef {
   reminder: string;
   complete: string;
   objectives: Objective[];
+  /**
+   * A job in steps, done in this order as far as the player can see: only the one they're on, and
+   * what's behind them, is shown. One hint for each, in place of the reminder. A later step done early still counts.
+   */
+  steps?: string[];
+  /** Escorts: what's said if they die on the way. The job's over. */
+  lost?: string;
   /** flags: player flags set on completion (e.g. a free ferry pass). aid: counts toward a world plot's shared effort. */
-  rewards: { xp: number; scrap?: number; /** Dollars, shared between those who did it. */ usd?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number }; /** Who thinks better or worse of you for it (factions.ts). Unset: the giver's own people, a little better. */ standing?: Record<string, number>; /** What people hear you did, instead of helping the giver out. Empty: nothing. */ deed?: string; /** Something people think worse of you for. */ misdeed?: { text: string; delta: number } };
+  rewards: { xp: number; scrap?: number; /** Dollars, shared between those who did it. */ usd?: number; items?: string[]; flags?: string[]; aid?: { track: string; points: number }; /** Who thinks better or worse of you for it (factions.ts). Unset: the giver's own people, a little better. */ standing?: Record<string, number>; /** What people hear you did, instead of helping the giver out. Empty: nothing. */ deed?: string; /** Something people think worse of you for. */ misdeed?: { text: string; delta: number };
+    /** What the world looks like for it from now on: the last to finish decides. Read as "flag:<key>=<value>". `rooms`: where it shows. */ world?: { key: string; value: string; rooms: string[] };
+    /** What came of it: a note that finds the player some game hours later. */ later?: { hours: number; from: string; text: string } };
   /** Other ways to finish it: somebody else to hand it to, or something else to say. Chosen by the reply that turns it in. */
   endings?: Record<string, { complete: string; rewards: QuestDef["rewards"] }>;
   /**
@@ -84,6 +100,8 @@ export interface QuestProgress {
   /** Count per objective, by index. */
   counts: number[];
   done?: boolean;
+  /** Over, and not well: whoever it was about didn't make it. */
+  failed?: boolean;
   /** Which round of its world plot it was taken in, for quests with `during`. */
   round?: number;
   /** The room it was taken on in: whoever gave it is usually still there. */
@@ -214,7 +232,7 @@ export function canOffer(def: QuestDef, p: Entity, flags: Flags = {}): boolean {
     if (!def.during.stages.includes(String(flags[stageFlag(def.during.plot)] ?? ""))) return false;
     if (old && (!old.done || (old.round ?? 0) === Number(flags[roundFlag(def.during.plot)] ?? 0))) return false;
   } else if (old) return false;
-  return (def.requires ?? []).every((r) => log[r]?.done);
+  return (def.requires ?? []).every((r) => log[r]?.done && !log[r]!.failed);
 }
 
 /** Put a quest in a player's log. */
@@ -231,6 +249,17 @@ function lapsed(def: QuestDef, prog: QuestProgress, flags: Flags): boolean {
   return def.during.over.includes(String(stage)) || !def.during.keeps && (prog.round ?? 0) !== Number(flags[roundFlag(def.during.plot)] ?? 0);
 }
 
+/** Does this job wait for this player to find that out? Such flags are shared with party members on the same job. */
+export const awaits = (def: QuestDef, flag: string) => def.objectives.some((o) => o.type === "learn" && o.flag === flag);
+
+/** The objectives a player can see so far, by index. */
+export function inSight(def: QuestDef, met: (i: number) => boolean): number[] {
+  const all = def.objectives.map((_, i) => i);
+  if (!def.steps) return all;
+  const now = all.find((i) => !met(i)) ?? all.length;
+  return all.filter((i) => i <= now || met(i));
+}
+
 /** Recover durable exploration and world changes; never invent kill credit or replenish collected items. */
 export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity, areaId: string, worldFlags: Record<string, number | string | boolean> = {}, now?: number): string[] {
   const visited = new Set([...((p.attrs?.visited as string[] | undefined) ?? []), areaId]);
@@ -244,29 +273,40 @@ export function reconcileQuestProgress(defs: Record<string, QuestDef>, p: Entity
       lines.push(`[${def.title}] ${def.during!.lapse}`);
       continue;
     }
+    let moved = false;
     def.objectives.forEach((o, i) => {
       // Jobs that come round again ask you to go and look now, not to have been there once.
-      const met = o.type === "visit" ? (def.during ? o.area === areaId : visited.has(o.area)) : o.type === "world_flag" && !!worldFlags[o.flag];
+      const met = o.type === "visit" ? (def.during ? o.area === areaId : visited.has(o.area)) : o.type === "world_flag" ? !!worldFlags[o.flag] : o.type === "learn" && !!(p.attrs?.flags as string[] | undefined)?.includes(o.flag);
       if (!met || (prog.counts[i] ?? 0) >= 1) return;
       prog.counts[i] = 1;
+      moved = true;
       lines.push(`[${def.title}] ${o.label}: done${o.type === "visit" ? " (you've been there)" : ""}`);
     });
+    if (moved) lines.push(...nextStep(def, prog));
   }
   return lines;
+}
+
+/** What a job in steps wants next, once a step's behind you. */
+export function nextStep(def: QuestDef, prog: QuestProgress): string[] {
+  if (!def.steps) return [];
+  const i = def.objectives.findIndex((o, n) => (prog.counts[n] ?? 0) < (isOnce(o) ? 1 : o.count));
+  return i >= 0 ? [`[${def.title}] Next: ${def.objectives[i]!.label}.`] : def.returnTo ? [`[${def.title}] ${def.returnTo}`] : [];
 }
 
 /** Current objectives and a concrete next step, shared by the journal and quest givers. */
 export function questStatus(def: QuestDef, prog: QuestProgress, countHeld: (t: string) => number): string[] {
   const lines = [`${def.title}:`];
   if (def.run) return [...lines, `  [ ] ${def.objectives[0]!.label}`, objectivesMet(def, prog, countHeld) ? def.returnTo! : def.reminder];
-  def.objectives.forEach((o, i) => {
-    const n = o.type === "collect" ? countHeld(o.template) : prog.counts[i] ?? 0;
-    const need = o.type === "visit" || o.type === "world_flag" ? 1 : o.count;
+  const have = (i: number) => { const o = def.objectives[i]!; return o.type === "collect" ? countHeld(o.template) : prog.counts[i] ?? 0; };
+  const needs = (i: number) => { const o = def.objectives[i]!; return isOnce(o) ? 1 : o.count; };
+  inSight(def, (i) => have(i) >= needs(i)).forEach((i) => {
+    const o = def.objectives[i]!, n = have(i), need = needs(i);
     lines.push(`  ${n >= need ? "[x]" : "[ ]"} ${o.label} (${Math.min(n, need)}/${need})`);
   });
   lines.push(objectivesMet(def, prog, countHeld)
     ? `Ready to report back. ${def.returnTo ?? "Talk to the quest giver."}`
-    : def.reminder);
+    : def.steps?.[def.objectives.findIndex((_, i) => have(i) < needs(i))] ?? def.reminder);
   return lines;
 }
 
@@ -298,7 +338,7 @@ export function questProgress(
       }
       if (o.type === "visit" && ev.type === "enter" && ev.actor === p.id && areaId === o.area && have < 1) {
         prog.counts[i] = 1;
-        lines.push(`[${def.title}] ${o.label}: done`);
+        lines.push(`[${def.title}] ${o.label}: done`, ...nextStep(def, prog));
       }
     });
   }
@@ -312,7 +352,7 @@ export function objectivesMet(def: QuestDef, prog: QuestProgress, countHeld: (t:
   if ([...supplies].some(([template, count]) => countHeld(template) < count)) return false;
   return def.objectives.every((o, i) => {
     if (o.type === "collect") return true;
-    if (o.type === "visit" || o.type === "world_flag") return (prog.counts[i] ?? 0) >= 1;
+    if (isOnce(o)) return (prog.counts[i] ?? 0) >= 1;
     return (prog.counts[i] ?? 0) >= o.count;
   });
 }
@@ -651,5 +691,5 @@ function runOpen(def: QuestDef, p: Entity): boolean {
   if (old && !(old.done && run.every !== undefined && p.updatedAt - (old.doneAt ?? 0) >= run.every * HOUR)) return false;
   if (loss && p.updatedAt - loss.at < FORGIVES[loss.how] * HOUR) return false;
   if (((p.attrs?.runsDone as number | undefined) ?? 0) < (run.proven ?? 0)) return false;
-  return (def.requires ?? []).every((r) => log[r]?.done);
+  return (def.requires ?? []).every((r) => log[r]?.done && !log[r]!.failed);
 }

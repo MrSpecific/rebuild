@@ -183,7 +183,7 @@ describe("every authored quest can be handed in", () => {
     const [location, name] = (char && givers[char.id as keyof typeof givers])
       || [allAreas().find(a => a.spawns?.some(sp => sp.template === def.giver))!.id, TEMPLATES[def.giver]!.keywords[0]!];
     const f = setup(location);
-    questLog(f.p)[id] = { counts: def.objectives.map(o => o.type === "visit" || o.type === "world_flag" ? 1 : o.count) };
+    questLog(f.p)[id] = { counts: def.objectives.map(o => "count" in o ? o.count : 1) };
     const held: Record<string, number> = {};
     for (const o of def.objectives) if (o.type === "collect") {
       f.s.give(f.p, o.template, NOW, o.count); held[o.template] = f.s.countOf(f.p.id, o.template);

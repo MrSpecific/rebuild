@@ -14,7 +14,7 @@ import { canOffer, objectivesMet, questLog, questStatus, reconcileQuestProgress,
 import { onHelped } from "./relationships";
 import { kinOfHears } from "./kin";
 import { recordDeed } from "./reputation";
-import { cargoOf, takeRun } from "./runs";
+import { cargoOf, hearLater, takeRun } from "./runs";
 import { AreaState, Out } from "./state";
 import { aid } from "./story";
 import type { Entity } from "./types";
@@ -71,6 +71,11 @@ export function finishQuest(s: AreaState, p: Entity, job: QuestDef, now: number,
     if (!plan.ready) return out.to(p.id, "You don't have all the supplies for that job yet.");
     consumeSupplies(s, crew, plan.takes);
   }
+  const { world } = def.rewards;
+  if (world) {
+    s.worldFlags[world.key] = world.value;
+    out.host.push({ type: "flag", key: world.key, value: world.value, areas: world.rooms.filter((r) => r !== s.area.id) });
+  }
   for (const who of crew) {
     const cargo = def.run && cargoOf(s, who, def.id);
     if (cargo) s.remove(cargo.id);
@@ -123,6 +128,7 @@ export function questReward(s: AreaState, me: Entity, def: QuestDef, now: number
     const flags = ((me.attrs ??= {}).flags as string[] | undefined) ?? [];
     if (!flags.includes(f)) me.attrs.flags = [...flags, f];
   }
+  if (def.rewards.later) hearLater(me, def.rewards.later, now);
   out.merge(grantXp(s, me, def.rewards.xp, ` for completing "${def.title}"`));
   s.touch(me);
   return out;

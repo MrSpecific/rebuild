@@ -39,6 +39,7 @@ import { registerRuns } from "./runs";
 import { registerPeople, withKinfolk, withPeople } from "./people";
 import { weaveBonds } from "./people/bonds";
 import { withMarkets } from "./markets";
+import { registerMissions, withMissions } from "./missions";
 import { registerFirearmShops } from "../engine/firearms";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
@@ -965,6 +966,8 @@ for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_
 registerHeartland();
 /** Relationships with somebody who isn't in the world. */
 export const MISSING_BONDS = weaveBonds();
+// Longer jobs in steps, for people who are here by now: src/world/missions.
+export const MISSING_MISSION_PEOPLE = registerMissions();
 rebalanceCatalogWeights(TEMPLATES);
 // Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
 registerRuns();
@@ -1031,6 +1034,8 @@ const LOST_PEOPLE = withPeople(AREAS);
 export const MISSING_MARKETS = withMarkets(AREAS);
 /** Hand-written people whose room has gone. */
 export const MISSING_PEOPLE = [...LOST_PEOPLE, ...withKinfolk(AREAS)];
+// What the longer jobs need lying about, and the people in them.
+export const MISSING_MISSION_PLACES = withMissions(AREAS);
 // Include generated crossings, buildings and transport rooms as well as hand-authored places.
 for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
 

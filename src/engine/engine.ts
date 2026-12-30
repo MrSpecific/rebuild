@@ -20,6 +20,7 @@ import { reckon } from "./captives";
 import { HOUR } from "./config";
 import { npcTurn } from "./combat";
 import { arrive as arriveRaw, describeRoom, finishSearches, finishTrip, runCommand, type Ctx } from "./commands";
+import { escorts } from "./escorts";
 import { PLOTS, plotsCareAbout, questProgress, reconcileQuestProgress } from "./quests";
 import { advance, onWildlifeKilled } from "./sim";
 import { advanceAway, awaySummary } from "./idle";
@@ -134,6 +135,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
+  escorts(state, out, state.now);
   noteSneakEnds(state, out);
   seeOff(state, out);
   if (realNow !== undefined) reactToEncounters(state, state.now, realNow, out);

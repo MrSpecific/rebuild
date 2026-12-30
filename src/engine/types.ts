@@ -271,7 +271,7 @@ export interface Scenery {
 /**
  * One thing you can do to a piece of scenery. Conditions and results are small strings so areas
  * stay easy to write:
- * - when: "levers=oiled", "!trailer=open", "flag:ferry_pass", "lit" (a light source), several joined by ","
+ * - when: "levers=oiled", "!trailer=open", "flag:ferry_pass", "flag:dryer=on", "job:quest_id" (they're on it), "lit" (a light source), several joined by ","
  * - set: { levers: "oiled" } changes the area's scenery state (everyone sees it; saved with the area)
  */
 export interface SceneryAction {
@@ -318,6 +318,12 @@ export interface SceneryAction {
   aid?: { track: string; points: number };
   /** Who thinks better or worse of you for doing it (factions.ts). */
   standing?: Record<string, number>;
+  /** Something the player knows or has done from now on. Party members here on a job waiting for it have it too. */
+  flag?: string;
+  /** Whoever this job (a quest id) has you walk somewhere comes along (escorts.ts). */
+  joins?: string;
+  /** Who turns up because of it, and how. */
+  brings?: { template: string; count: number; text: string };
 }
 
 // ---------- Components ----------

@@ -740,6 +740,13 @@ faction holds keeps it strong, and how strong it is shows in signs, people, pric
 The game works all of this without the LLM. `storyBrief(s)` gives the GM the local state of things, and
 `aid()` lets an improvised act count toward an effort. Stages only move through their triggers.
 
+### Missions in steps (src/engine/escorts.ts, src/world/missions/)
+
+A quest with `steps` unfolds one objective at a time. Besides `kill`, `collect` and `visit`, an objective can be
+`learn` (a clue somebody told you or you found) or `escort` (walk somebody there alive). Each mission has two or
+three endings, which change a place for everyone and send the player a note later. How to write one:
+`docs/MISSIONS.md`.
+
 ### Carrying things for people (src/engine/runs.ts, src/world/runs/)
 
 The post, honest loads, and loads nobody will tell you the truth about. A run is a quest with `run` terms, whose cargo
