@@ -52,10 +52,11 @@ function conds(when: string | undefined): string[] {
 }
 
 /** A tool requirement must name something real, and some item must provide it. */
-function needIssues(where: string, need: string): string[] {
+function needIssues(where: string, need: string, supplied: Map<string, boolean>): string[] {
   if (TEMPLATES[need]) return [];
   if (!isCapability(need)) return [`${where} needs unknown "${need}"`];
-  const some = Object.values(TEMPLATES).some((t) => capsOf(t as Entity).has(need));
+  if (!supplied.has(need)) supplied.set(need, Object.values(TEMPLATES).some((t) => capsOf(t as Entity).has(need)));
+  const some = supplied.get(need);
   return some ? [] : [`${where} needs ${need}, but no item provides it`];
 }
 
@@ -124,18 +125,25 @@ function plotIssues(areas: Map<string, AreaDef>): string[] {
 
 /** Every version of the world the plots can make: the rooms each stage changes, as they are then. */
 export function stagedAreas(areas: AreaDef[]): { where: string; areas: AreaDef[] }[] {
-  return Object.values(PLOTS).flatMap((def) => Object.keys(def.stages).map((id) => ({
-    where: `${def.id}/${id}`, areas: areas.map((a) => dressed(a, { [stageFlag(def.id)]: id })),
-  })));
+  return Object.values(PLOTS).flatMap((def) => Object.entries(def.stages).map(([id, stage]) => {
+    const flags = { [stageFlag(def.id)]: id };
+    const touched = new Set([stage.signs, stage.props, stage.spawns].flatMap(x => Object.keys(x ?? {})));
+    // Each stage changes a handful of rooms. Keep the entire world in the check, but only dress those rooms.
+    return { where: `${def.id}/${id}`, areas: areas.map(a => touched.has(a.id) ? dressed(a, flags) : a) };
+  }));
 }
 
 export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const issues: string[] = [];
   const byId = new Map(areas.map((a) => [a.id, a]));
+  // Reuse indexes only within this validation: tests and the GM can change the catalogs between calls.
+  const characterJson = JSON.stringify(CHARACTERS), supplied = new Map<string, boolean>();
+  const interactWords = INTERACT_WORDS.map(word => ({ word, base: word.replace(/s$/, ""), mentioned: new RegExp(`\\b${word}\\b`), exit: new RegExp(`\\b${word.replace(/s$/, "")}`) }));
+  const personWords = PERSON_WORDS.map(word => ({ word, base: word.replace(/s$/, ""), mentioned: new RegExp(`\\b${word}\\b`), scenery: new RegExp(`\\b${word}('s|\\s+(sign|graffiti|cart|camp|nest|old))`) }));
   // Flags something can set: scenery actions (world flags) and dialogue effects (player flags).
   const flagSetters = new Set<string>([
     ...areas.flatMap((a) => (a.scenery ?? []).flatMap((sc) => (sc.actions ?? []).flatMap((act) => (act.worldFlag ? [act.worldFlag] : [])))),
-    ...[...JSON.stringify(CHARACTERS).matchAll(/"flag":"([^"]+)"/g)].map((m) => m[1]!),
+    ...[...characterJson.matchAll(/"flag":"([^"]+)"/g)].map((m) => m[1]!),
     ...Object.values(PLOTS).flatMap((p) => Object.values(p.stages).flatMap((st) => Object.keys(st.flags ?? {}))),
   ]);
 
@@ -149,6 +157,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   }
 
   for (const a of areas) {
+    const desc = a.desc.toLowerCase();
     for (const issue of environmentIssues(a.environment)) issues.push(`${a.id}: ${issue}`);
     const dirs = new Set<string>();
     for (const x of a.exits) {
@@ -185,18 +194,18 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       ...(a.fixtures ?? []).flatMap((f) => TEMPLATES[f]?.keywords ?? []),
     ]);
     const exitText = a.exits.map((x) => (x.desc ?? "").toLowerCase()).join(" ");
-    for (const w of INTERACT_WORDS) {
-      if (!new RegExp(`\\b${w}\\b`).test(a.desc.toLowerCase())) continue;
-      const base = w.replace(/s$/, "");
-      if (thingWords.has(w) || thingWords.has(base) || [...thingWords].some((k) => k.split(" ").includes(w) || k.split(" ").includes(base))) continue;
-      if (new RegExp(`\\b${base}`).test(exitText)) continue;
+    const thingTokens = new Set([...thingWords].flatMap(k => k.split(" ")));
+    for (const { word: w, base, mentioned, exit } of interactWords) {
+      if (!mentioned.test(desc)) continue;
+      if (thingWords.has(w) || thingWords.has(base) || thingTokens.has(w) || thingTokens.has(base)) continue;
+      if (exit.test(exitText)) continue;
       issues.push(`${a.id}: description mentions "${w}" but there's nothing here by that name to look at or use`);
     }
     // Scenery actions: known tools, items and entrances, and puzzle state that something can actually set.
     for (const sc of a.scenery ?? []) {
       if (sc.entrance && !a.exits.some((exit) => exit.dir === sc.entrance)) issues.push(`${a.id}: "${sc.name}" links to missing exit ${sc.entrance}`);
       for (const act of sc.actions ?? []) {
-        if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item));
+        if (act.needs) issues.push(...needIssues(`${a.id}: "${sc.name}" ${act.verbs[0]}`, act.needs.item, supplied));
         const where = `${a.id}: "${sc.name}" ${act.verbs[0]}`;
         issues.push(...strangers(where, act.standing));
         const seenMaterials = new Set<string>();
@@ -217,7 +226,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       }
     }
     for (const x of a.exits) {
-      if (x.requires) issues.push(...needIssues(`${a.id}: exit ${x.dir}`, x.requires));
+      if (x.requires) issues.push(...needIssues(`${a.id}: exit ${x.dir}`, x.requires, supplied));
       for (const c of conds(x.opensWhen)) {
         if (c.startsWith("flag:")) {
           if (!flagSetters.has(c.slice(5))) issues.push(`${a.id}: exit ${x.dir} waits on flag ${c.slice(5)}, which nothing sets`);
@@ -228,17 +237,15 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       if (x.opensWhen && !x.closedMsg) issues.push(`${a.id}: exit ${x.dir} can be closed but has no closedMsg`);
     }
     // People the description mentions must be meetable: an NPC that spawns here, or talkable scenery.
-    const desc = a.desc.toLowerCase();
     const npcWords = new Set((a.spawns ?? []).flatMap((sp) => TEMPLATES[sp.template]?.keywords ?? []));
     const talkWords = new Set((a.scenery ?? []).filter((x) => x.talk?.length).flatMap((x) => x.keywords));
     const sceneryWords = new Set((a.scenery ?? []).flatMap((x) => x.keywords));
-    for (const w of PERSON_WORDS) {
-      if (!new RegExp(`\\b${w}\\b`).test(desc)) continue;
-      const base = w.replace(/s$/, "");
+    for (const { word: w, base, mentioned, scenery } of personWords) {
+      if (!mentioned.test(desc)) continue;
       if (npcWords.has(w) || npcWords.has(base) || talkWords.has(w) || talkWords.has(base)) continue;
       // "Raider sign", "a trader's cart": only flag if nothing of the kind exists and it isn't scenery.
       if (sceneryWords.has(w)) continue;
-      if (new RegExp(`\\b${w}('s|\\s+(sign|graffiti|cart|camp|nest|old))`).test(desc)) continue;
+      if (scenery.test(desc)) continue;
       issues.push(`${a.id}: description mentions "${w}" but there's no such NPC or talkable scenery`);
     }
   }
@@ -249,8 +256,8 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   const reach = (starts: string[], ok: (x: Exit) => boolean, reverse = false) => {
     const seen = new Set(starts);
     const queue = [...starts];
-    while (queue.length) {
-      const id = queue.shift()!;
+    for (let head = 0; head < queue.length; head++) {
+      const id = queue[head]!;
       const nexts = reverse
         ? (into.get(id) ?? []).filter(({ x }) => ok(x)).map(({ from }) => from)
         : (byId.get(id)?.exits ?? []).filter(ok).map((x) => x.to);
@@ -362,7 +369,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       for (const i of Object.keys(run.inside?.items ?? {})) if (!TEMPLATES[i]) issues.push(`run ${q.id}: has unknown ${i} inside`);
       continue;
     }
-    for (const id of Object.keys(q.endings ?? {})) if (!JSON.stringify(CHARACTERS).includes(`"turn_in":"${q.id}","ending":"${id}"`)) issues.push(`quest ${q.id}: nobody finishes it with ${id}`);
+    for (const id of Object.keys(q.endings ?? {})) if (!characterJson.includes(`"turn_in":"${q.id}","ending":"${id}"`)) issues.push(`quest ${q.id}: nobody finishes it with ${id}`);
   }
   issues.push(...plotIssues(byId));
   issues.push(...validateCharacters(CHARACTERS, QUESTS, areas.flatMap((a) => (a.scenery ?? []).map((x) => x.keywords[0]!))));

@@ -4250,10 +4250,10 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
   for (const t of r.tools ?? []) {
     if (isCapability(t)) {
       if (!findWith(carriedBy(s, me), t)) {
-        const lying = s.here().find((e) => e.kind === "item" && !e.fixed && can(e, t));
+        const lying = !onRoad(s, me) && s.here().find((e) => e.kind === "item" && !e.fixed && can(e, t));
         missing.push(`${CAPABILITIES[t].label} (kept)${lying ? `: ${brief ? lying.name : commandLink(`take #${lying.id}`, lying.name)} is right here` : ""}`);
       }
-    } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${groundCount(s, t) ? ` (one is on the ground here)` : ""}`);
+    } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${!onRoad(s, me) && groundCount(s, t) ? ` (one is on the ground here)` : ""}`);
   }
   if (r.fire && !hasFire(s)) missing.push(brief ? "a fire" : commandLink("build fire", "a fire"));
   if (brief && r.station && !s.here().some((e) => e.template === r.station)) missing.push(TEMPLATES[r.station]?.name ?? r.station);

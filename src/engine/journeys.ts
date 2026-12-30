@@ -10,6 +10,7 @@ import { lightHere } from "./interact";
 import { varyLine } from "./narration";
 import { prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
+import { rideOf, ridingWork } from "./transport";
 import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
 import { WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
@@ -321,6 +322,11 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
   const rides = s.here().filter(e => group.some(p => p.attrs?.riding === e.id));
   if (rides.some(ride => s.here().some(e => e.attrs?.riding === ride.id && !group.includes(e)))) return out.to(p.id, "Everyone aboard must be ready before you pull away.");
   let trip = structuredClone(saved.trip);
+  // Seats and drivers can change at a stop; do not keep passenger privileges after dismounting.
+  trip.work = Object.fromEntries(group.flatMap(member => {
+    const ride = rideOf(s, member);
+    return ride ? [[member.id, ridingWork(s, ride, member, String(ride.attrs?.driver ?? p.id))]] : [];
+  }));
   const fraction = tripFraction(trip, trip.until - saved.remaining);
   trip.leg = { from: routePosition(saved.trip, saved.trip.until - saved.remaining), to: saved.trip.leg?.to ?? 1 };
   trip.total = saved.remaining; trip.until = realNow + saved.remaining;
