@@ -245,6 +245,8 @@ export interface Finds {
 }
 
 export interface Scenery {
+  /** Read from the current shared tide state, not fixed scenery prose. */
+  tideBoard?: boolean;
   /** Persistent instance identity for generated scenery; commands still use its ordinary keywords. */
   instance?: string;
   /** Authored public services become available only after their shared repair state is met. */

@@ -983,7 +983,7 @@ const flee: Handler = (s, me, _a, ctx) => {
     return resumeJourney(s, me, ctx.realNow, true);
   }
   const mounted = rideOf(s, me);
-  const exits = (mounted ? knownExits(s, me) : s.area.exits).filter((x) => !x.needsPeople && !floodShut(s, x));
+  const exits = (mounted ? knownExits(s, me) : s.area.exits).filter((x) => !x.needsPeople && !tideShut(s, x) && !floodShut(s, x));
   const byRide = mounted ? exits.filter((x) => exitOpen(s, x, me) && !barrierOn(s, x) && setOffWith(s, me, x).ride) : [];
   // Running, you go where they aren't. There's always somewhere.
   const held = byRide.length ? {} : blockedExits(s, me, ctx.now), clear = exits.filter((x) => !held[x.dir]);
@@ -5099,7 +5099,7 @@ function pickUpFirst(s: AreaState, me: Entity, h: Handler, verb: string, args: s
 // These commands keep the player attentive while allowing energy recovery between inputs.
 const QUIET_HANDLERS = new Set([
   "look", "inspect", "inventory", "score", "compare", "terrain", "map", "exits", "wallet",
-  "reputation", "skills", "quests", "journal", "recipes", "weather", "time", "credits", "effects",
+  "reputation", "skills", "quests", "journal", "recipes", "weather", "tides", "tide", "time", "credits", "effects",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
   "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "stop",

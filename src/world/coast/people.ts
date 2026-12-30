@@ -75,7 +75,7 @@ export const COAST_TEMPLATES: Record<string, Template> = {
     "Yellow oilskins, a peaked cap gone white with salt, a tide table in one pocket and a whistle on a cord. They run Newport's port from a shed on the bayfront and have opinions about every boat in it. Try 'talk harbourmaster'.",
     stats(15, 12, 11, 13, 14),
     { temper: "defensive", role: "guard", moralCode: "honorable", roams: false, attack: { damage: "1d6", verb: "swings a boathook at", styles: ["bash"] },
-      talk: ["\"High water at four. Bar's rough. Nobody goes out without telling me.\"", "\"We lost two boats to the wreckers last month. Two.\""] },
+      talk: ["\"Check the tide board before you leave. And tell someone where you're going.\"", "\"We lost two boats to the wreckers last month. Two.\""] },
     { attrs: { quests: ["or_the_wreckers"], weight: 80 } }),
   or_marine_biologist: body("the marine biologist", ["biologist", "scientist", "researcher"],
     "Fleece and waders and reading glasses on a string, a notebook full of tiny handwriting, and the glow of someone who's been counting sea stars for thirty years and is not about to stop. Try 'talk biologist'.",

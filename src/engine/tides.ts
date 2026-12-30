@@ -16,6 +16,12 @@ export function tideShut(s: AreaState, x: Exit, at = tideNow(s)): boolean {
   return false;
 }
 
+/** Small game bonus for a moving tide, never presented as measured currents. */
+export function tideFishingBonus(s: AreaState): number {
+  const station = s.area.tide?.station;
+  return station && Math.abs(tideHeight(s, station, tideNow(s) + 10 * MINUTE) - tideHeight(s, station)) > 0.04 ? 1 : 0;
+}
+
 export function tideLine(s: AreaState): string | undefined {
   const station = s.area.tide?.station;
   if (!station) return undefined;

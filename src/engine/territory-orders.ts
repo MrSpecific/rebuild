@@ -18,7 +18,7 @@ export function positionsIn(flags: Record<string, string | number | boolean>): P
 }
 /** Operations travel along ordinary, unguarded roads. Never bypass keys, ferries or story gates. */
 export function operationalExit(x: AreaDef["exits"][number]): boolean {
-  return !x.hidden && !x.opensWhen && !x.needsPeople && !x.requires && !x.fare && !x.guarded && !x.overland && !x.afloat && x.kind !== "boat";
+  return !x.tide && !x.hidden && !x.opensWhen && !x.needsPeople && !x.requires && !x.fare && !x.guarded && !x.overland && !x.afloat && x.kind !== "boat";
 }
 export function roadRoute(from: string, to: string, get: (id: string) => AreaDef | undefined, max = 3): string[] | undefined {
   const queue: { at: string; route: string[] }[] = [{ at: from, route: [] }], seen = new Set([from]);

@@ -1,4 +1,4 @@
-import { tideShut, tideRefusal } from "./tides";
+import { tideShut, tideRefusal, tideReport } from "./tides";
 /**
  * Doing things to the world: tools by capability (a pipe pries, badly; a crowbar pries well),
  * scenery with stateful, multi-step actions (oil the levers, then pull them), and exits that open
@@ -198,6 +198,7 @@ export function exitOpen(s: AreaState, x: Exit, me?: Entity): boolean {
 
 /** The scenery's description for its current state. */
 export function sceneDesc(s: AreaState, sc: Scenery): string {
+  if (sc.tideBoard && s.area.tide) return tideReport(s);
   return sc.states?.find((st) => holds(s, undefined, st.when))?.desc ?? sc.desc;
 }
 

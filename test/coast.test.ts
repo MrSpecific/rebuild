@@ -18,9 +18,9 @@ describe("west to Astoria and the Oregon coast", () => {
     for (const z of COAST_ZONES) expect(ZONES.find((x) => x.id === z.id)?.region).toBe("pacific_northwest");
     for (const a of ours) {
       expect(a, "registered").toBeDefined();
-      expect(a.coords!.lat, a.id).toBeGreaterThan(43.8);
+      expect(a.coords!.lat, a.id).toBeGreaterThan(41.9);
       expect(a.coords!.lat, a.id).toBeLessThan(46.4);
-      expect(a.coords!.lon, a.id).toBeGreaterThan(-124.2);
+      expect(a.coords!.lon, a.id).toBeGreaterThan(-124.7);
       expect(a.coords!.lon, a.id).toBeLessThan(-122.7);
       expect(a.desc.length, a.id).toBeGreaterThanOrEqual(100);
       expect(a.scenery?.length, a.id).toBeGreaterThan(0);

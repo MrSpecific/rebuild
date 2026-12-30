@@ -8,12 +8,21 @@ import type { PlaceSeed } from "../atlas";
 import { joinWay } from "../north/ways";
 import { COAST_ENTRANCES, COAST_WAYS, SAUVIE_WAYS } from "./ways";
 
-export { COAST_AREAS, COAST_ZONES, COAST_REGION } from "./rooms";
+import { COAST_AREAS as BASE_AREAS, COAST_ZONES as BASE_ZONES } from "./rooms";
+import { SOUTH_AREAS, SOUTH_ZONES, SOUTH_WAYS } from "./south";
+import { ROCK_AREAS, ROCK_WAYS, ROCK_TEMPLATES, ROCK_CHARACTERS, withCoastalTide } from "./settlements";
+export { COAST_REGION } from "./rooms";
+export const COAST_AREAS = [...BASE_AREAS, ...SOUTH_AREAS, ...ROCK_AREAS].map(withCoastalTide);
+export const COAST_ZONES = [...BASE_ZONES, ...SOUTH_ZONES];
 export { SAUVIE_MORE } from "./sauvie";
-export { COAST_CHARACTERS, COAST_QUESTS, COAST_TEMPLATES } from "./people";
+import { COAST_CHARACTERS as BASE_CHARACTERS, COAST_TEMPLATES as BASE_TEMPLATES } from "./people";
+export { COAST_QUESTS } from "./people";
+export const COAST_CHARACTERS = { ...BASE_CHARACTERS, ...ROCK_CHARACTERS };
+export const COAST_TEMPLATES = { ...BASE_TEMPLATES, ...ROCK_TEMPLATES };
 export { COAST_RIDES, COAST_WATERS } from "./transport";
 
 export const COAST_PLACES: PlaceSeed[] = [
+  ...[...SOUTH_AREAS, ...ROCK_AREAS].map(a => ({ id: a.id, name: a.name, kind: "shore" as const })),
   { id: "pdx_sauvie_stables", name: "Howell Territorial Park", kind: "farm" },
   { id: "pdx_sauvie_houseboats", name: "The Multnomah Channel houseboats", kind: "dock" },
   { id: "pdx_sauvie_warrior_rock", name: "Warrior Rock", kind: "landmark" },
@@ -52,6 +61,6 @@ export function withCoastPlace(a: AreaDef): AreaDef {
 /** Join every way west (and the ways in). Returns the ones that wouldn't fit. */
 export function withCoastWays(get: (id: string) => AreaDef | undefined, set: (a: AreaDef) => void): string[] {
   const failed: string[] = [];
-  for (const way of [...SAUVIE_WAYS, ...COAST_WAYS, ...COAST_ENTRANCES]) if (!joinWay(get, set, way)) failed.push(`${way.a} <-> ${way.b}`);
+  for (const way of [...SAUVIE_WAYS, ...COAST_WAYS, ...COAST_ENTRANCES, ...SOUTH_WAYS, ...ROCK_WAYS]) if (!joinWay(get, set, way)) failed.push(`${way.a} <-> ${way.b}`);
   return failed;
 }

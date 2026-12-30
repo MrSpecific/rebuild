@@ -1,0 +1,96 @@
+import type { AreaDef, Zone } from "../../engine/types";
+import type { NorthWay } from "../north/ways";
+
+const zone = "or_south_coast";
+export const SOUTH_ZONES: Zone[] = [{ id: zone, name: "The southern Oregon coast", hub: "or_bandon", region: "pacific_northwest",
+  coords: { lat: 43.119, lon: -124.414 },
+  desc: "Dunes give way to forested capes, fishing harbours and sea stacks. Highway 101 connects Coos Bay, Bandon, Port Orford, Gold Beach and Brookings; smaller paths lead down to communities on the rocks.",
+  environment: { terrain: "coast", biome: "temperate_forest", elevationM: 20, treeCover: 0.5, buildingDensity: 0.04, waterCover: 0.4 } }];
+
+const shore = (id: string, name: string, lat: number, lon: number, elevationM: number, desc: string, detail: string, station = "9431647"): AreaDef => ({
+  id, name, coords: { lat, lon }, outdoor: true, region: "coast", zone, source: "hand:coast", exits: [],
+  desc, tide: { station }, environment: { terrain: "coast", elevationM, treeCover: 0.25, buildingDensity: 0.08 },
+  scenery: [{ name: "the shoreline", keywords: ["shore", "shoreline", "sea", "view"], desc: detail }],
+  finds: { easy: ["firewood", "scrap"], medium: ["rope", "sea_salt"], hard: ["fishing_line"] },
+});
+
+export const SOUTH_AREAS: AreaDef[] = [
+  { ...shore("or_seal_rock", "Seal Rock", 44.498, -124.084, 12,
+    "Sandstone slopes down to dark offshore rocks, with spruce branches leaning out over the beach. Between breakers you can hear tools from a little settlement on the rock shelves. A path leads to its mainland boat landing.",
+    "Seabirds crowd the offshore rocks. A salvaged stairway on a nearer shelf leads to the settlement's raised timber platforms.", "9435380"), zone: "or_central_coast" },
+  shore("or_reedsport", "Reedsport", 43.702, -124.097, 6,
+    "Highway 101 crosses the Umpqua through a town of low workshops and houses tucked below wooded hills. Old mill yards have become sorting grounds for salvaged timber. The road west follows the estuary toward Winchester Bay.",
+    "The Umpqua broadens between muddy banks and broken mill pilings. Bundles of timber lie above the waterline.", "9432780"),
+  shore("or_winchester_bay", "Winchester Bay", 43.678, -124.175, 5,
+    "Fishing boats shelter inside the mouth of the Umpqua, their rigging rattling above a line of net sheds. The dunes rise behind the harbour. Someone has painted the road back to Reedsport on a piece of plywood nailed beside the slips.",
+    "Beyond the harbour wall, the Umpqua bar breaks white. The lighthouse stands on higher ground to the south.", "9432780"),
+  shore("or_north_bend", "North Bend", 43.407, -124.224, 18,
+    "The steel arches of the McCullough Bridge mark the northern entrance to Coos Bay. Below the road, empty yards hold stacks of lumber silvered by weather. People have moved into the sturdier houses above the waterfront.",
+    "The bay curls around muddy islands and industrial wharves; the bridge carries the north road over the channel.", "9432780"),
+  shore("or_coos_bay", "Coos Bay", 43.367, -124.213, 5,
+    "A boardwalk follows the bay past old storefronts and a tug resting beside the quay. Smoke leaks from a repair shed with its doors propped open. Inland, the streets climb quickly into a patchwork of houses and second-growth forest.",
+    "Working skiffs share the waterfront with boats that will never leave it. A chalkboard points west toward Charleston.", "9432780"),
+  shore("or_charleston", "Charleston harbour", 43.342, -124.321, 4,
+    "Crab pots are stacked almost roof-high beside the docks. Charleston still smells of bait, diesel and wet rope, though most of the boats now rely on sail or oars. The road toward Cape Arago passes a row of mended net racks.",
+    "Small boats sit inside the harbour's shelter. Farther out, the channel runs toward the Coos Bay bar.", "9432780"),
+  shore("or_cape_arago", "Cape Arago", 43.306, -124.401, 35,
+    "Spruce roots grip the edge of a headland above reefs and churning channels. The sea lions on the rocks can be heard long before they can be seen. An old picnic shelter offers a dry place to sort a pack before returning to Charleston.",
+    "Reefs break the ocean into strips of foam. Offshore rocks belong to seals and birds; there is no foot route to them.", "9432780"),
+  { ...shore("or_bandon", "Bandon's old town", 43.119, -124.414, 7,
+    "Low wooden storefronts line the south bank of the Coquille. Fishers patch gear along the boardwalk while travellers dry their socks on the backs of benches. The highway runs south; a smaller road follows the shore to Coquille Point.",
+    "The river mouth opens between two jetties. Beyond them, scattered sea stacks stand against the Pacific.", "9432780"), safe: true,
+    spawns: [{ template: "survivor", max: 2, respawnMinutes: 90 }] },
+  shore("or_coquille_point", "Coquille Point", 43.108, -124.435, 20,
+    "Steps descend from the bluff toward a beach scattered with rocks and narrow channels. Most of the stacks are crowded with nesting birds. On a nearer outcrop, a few families have built raised huts from timber brought down the Coquille.",
+    "The inhabited shelf is separate from the bird rocks. Its residents maintain a marked foot crossing and a boat landing.", "9432780"),
+  shore("or_cape_blanco", "Cape Blanco", 42.837, -124.564, 65,
+    "The lighthouse stands on a broad headland with almost nothing between its white walls and the wind. Grass lies flat along the path. A rutted access road returns to Highway 101, where walkers continue toward Port Orford or Bandon.",
+    "A pale tower, a low keeper's building and a sweep of ocean. The cliffs below offer no easy way down."),
+  { ...shore("or_port_orford", "Port Orford and Battle Rock", 42.743, -124.497, 15,
+    "Port Orford's streets end above an open roadstead, where boats have to be hauled out rather than left in a sheltered marina. Battle Rock rises beside the beach. Nearby, rebuilt stairs climb to a small settlement above an intertidal shelf.",
+    "Hauling gear creaks at the port. The rock settlement keeps its own small boat landing apart from the working dock."), safe: true },
+  shore("or_humbug", "Humbug Mountain", 42.679, -124.436, 16,
+    "The road bends into a sheltered valley below Humbug Mountain. Ferns fill the abandoned campsites and branches make a roof over the creek. Through the gap toward the sea, the wind pushes a thin ribbon of sand across the path.",
+    "A creek runs between the campsites toward the beach, with forest rising steeply on both sides."),
+  shore("or_ophir", "Ophir", 42.565, -124.397, 20,
+    "The highway passes a scattering of houses between wooded slopes and a long exposed beach. Someone has repaired a roadside shed into a place to wait out weather. Dry driftwood is stacked under its eaves, with a note asking visitors to replace what they burn.",
+    "The beach stretches away beneath low bluffs. The next headland interrupts the view toward Gold Beach."),
+  { ...shore("or_gold_beach", "Gold Beach and the Rogue mouth", 42.422, -124.418, 8,
+    "The Rogue spreads out beneath the arches of the Patterson Bridge before meeting the sea. Boats cluster along the southern bank. The old waterfront businesses have become workshops and storehouses, with a footpath connecting them to the highway.",
+    "River water meets the swell between the jetties. A road follows the Rogue inland; the coast highway continues south."), safe: true },
+  shore("or_cape_sebastian", "Cape Sebastian", 42.329, -124.426, 195,
+    "A forest path climbs away from the highway to a high overlook above the Pacific. Douglas firs give way to wind-shaped spruce near the edge. There is room behind the trees to rest, with the southern coastline visible between passing clouds.",
+    "The coastline bends south past beaches and dark headlands. The exposed cliff edge has no route down to the sea."),
+  shore("or_whaleshead", "Whaleshead Beach", 42.1444, -124.3548, 14,
+    "A steep approach ends on a beach backed by forest, part of the Samuel H. Boardman coast. Surf breaks around the offshore formations. On a smaller inshore shelf, patched roofs and a thin stovepipe mark another community of rock dwellers.",
+    "Whaleshead's larger offshore rock remains inaccessible on foot. A marked crossing reaches only the settlement's nearer shelf."),
+  shore("or_harris_beach", "Harris Beach", 42.07, -124.309, 22,
+    "Trails weave through the trees above a beach of small coves and offshore rocks. The old campground has become a stopping place for people walking between Brookings and Gold Beach. Blankets air over railings, and a cooking pot hangs under a shelter.",
+    "Bird Island lies offshore beyond the smaller rocks. It has no foot crossing; gulls and other seabirds occupy it."),
+  { ...shore("or_brookings", "Brookings and the Chetco harbour", 42.045, -124.268, 8,
+    "The Chetco enters the ocean between two jetties, with the harbour on its southern bank. Fishing sheds, patched houses and little gardens climb away from the water. Northbound travellers compare road conditions here before attempting the long coast beyond Harris Beach.",
+    "The Chetco bridge links the two banks. South of the harbour, the road continues to the Winchuck and the California line."), safe: true,
+    spawns: [{ template: "survivor", max: 2, respawnMinutes: 90 }] },
+  shore("or_crissey_field", "Crissey Field and the Winchuck", 41.997, -124.208, 5,
+    "At Oregon's southern edge, the Winchuck slips through a low spit toward the Pacific. The old visitor centre has boards over its broken windows and a sheltered porch. Footprints in the sand lead back toward Brookings and south toward California.",
+    "Dune grass surrounds the mouth of the Winchuck. A faded state-line sign stands beside the highway."),
+];
+
+const way = (a: string, b: string, there: string, back: string, kind: "road" | "trail" = "road"): NorthWay => ({ a, b, there, back, kind });
+export const SOUTH_WAYS: NorthWay[] = [
+  way("or_south_beach", "or_seal_rock", "south along 101 to Seal Rock", "north along 101 to South Beach"),
+  way("or_seal_rock", "or_waldport", "along the coast to Waldport", "up the coast to Seal Rock"),
+  ...["or_dunes", "or_reedsport", "or_north_bend", "or_coos_bay", "or_bandon", "or_port_orford", "or_humbug", "or_ophir", "or_gold_beach", "or_whaleshead", "or_harris_beach", "or_brookings", "or_crissey_field"].slice(1).map((b, i) => {
+    const a = ["or_dunes", "or_reedsport", "or_north_bend", "or_coos_bay", "or_bandon", "or_port_orford", "or_humbug", "or_ophir", "or_gold_beach", "or_whaleshead", "or_harris_beach", "or_brookings"][i]!;
+    return way(a, b, "south along the coast highway", "north along the coast highway");
+  }),
+  way("or_reedsport", "or_winchester_bay", "out to Winchester Bay", "back to Reedsport"),
+  way("or_winchester_bay", "or_north_bend", "past the dunes toward North Bend", "along the dune road to Winchester Bay"),
+  way("or_coos_bay", "or_charleston", "west to Charleston", "back around the bay"),
+  way("or_charleston", "or_cape_arago", "out to Cape Arago", "back to Charleston", "trail"),
+  way("or_bandon", "or_coquille_point", "out to Coquille Point", "back into Bandon", "trail"),
+  way("or_bandon", "or_cape_blanco", "along 101 and the Cape Blanco road", "back north toward Bandon"),
+  way("or_cape_blanco", "or_port_orford", "back to 101 and Port Orford", "out along the Cape Blanco road"),
+  way("or_gold_beach", "or_cape_sebastian", "up to the Cape Sebastian overlook", "down toward Gold Beach", "trail"),
+  way("or_cape_sebastian", "or_whaleshead", "back to the highway toward Whaleshead", "up the wooded path to Cape Sebastian", "trail"),
+];

@@ -1067,6 +1067,7 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
   const meaning = meaningOf(said);
   const handed = handsOver(s, p, said, partner, now);
   if (handed) return handed;
+  if (partner?.npc && question && /\b(tides?|crossings?)\b/i.test(said) && s.area.tide) return new Out().to(p.id, `${partner.npc.name}: "${tideLine(s)}"`);
   if (partner) {
     // Word for word what's on offer, however it's punctuated.
     const available = partner.npc && !partner.char ? [...ownPoints(partner.npc, p), ...momentPoints(s, p, partner.npc, now)] : [];
@@ -1122,6 +1123,7 @@ export function aloud(out: Out, p: Entity): Out {
 
 /** 'ask <someone> about <topic>' for anyone without an authored tree. */
 export function askPerson(s: AreaState, p: Entity, npc: Entity, topic: string, now: number): Out | Run {
+  if (/\b(tides?|crossings?)\b/i.test(topic) && s.area.tide) return new Out().to(p.id, `${npc.name}: "${tideLine(s)}"`);
   const t = topic.toLowerCase();
   const meaning = meaningOf(topic) ?? (/^(who|name)\b/.test(t) ? "who" : /\b(history|past|yourself|themsel(f|ves)|himself|herself|story|life|before)\b/.test(t) ? "story"
     : /^(needs?|help|work|jobs?)$/.test(t) ? "need" : /^(plans?|wants?|dreams?)$/.test(t) ? "want" : /^(fears?)$/.test(t) ? "fear"

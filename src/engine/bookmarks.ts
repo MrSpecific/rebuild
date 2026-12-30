@@ -202,6 +202,7 @@ export function describeRoute(steps: RouteStep[]): string {
   const dirs = steps.map((x) => x.dir);
   const notes: string[] = [];
   const hours = steps.reduce((h, x) => h + (x.exit.overland?.hours ?? 0), 0);
+  if (steps.some(x => x.exit.tide)) notes.push("check tides before the foot crossing");
   if (hours) notes.push(`about ${hours} hour${hours === 1 ? "" : "s"} on the road`);
   if (steps.some((x) => x.exit.fare)) notes.push("a fare to pay");
   const needs = [...new Set(steps.flatMap((x) => (x.exit.requires ? [x.exit.requires] : [])))];

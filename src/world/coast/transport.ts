@@ -25,10 +25,13 @@ export const COAST_WATERS: { water: string; stops: string[] }[] = [
   { water: "Grays Harbor", stops: ["wa_aberdeen", "wa_westport_harbor", "wa_ocean_shores"] },
   // British Columbia (outward/cascades.ts).
   { water: "the Fraser", stops: ["bc_fort_langley", "bc_new_westminster", "bc_steveston"] },
-  { water: "the Pacific coast", stops: ["wa_ilwaco", "or_astoria_waterfront", "or_garibaldi", "or_pacific_city", "or_depoe_bay", "or_newport_bayfront", "or_florence"] },
+  { water: "the Pacific coast", stops: ["wa_ilwaco", "or_astoria_waterfront", "or_garibaldi", "or_pacific_city", "or_depoe_bay", "or_newport_bayfront", "or_florence", "or_winchester_bay", "or_charleston", "or_bandon", "or_port_orford", "or_gold_beach", "or_brookings"] },
 ];
 
 export const COAST_RIDES: { area: string; ride: RideKind; price?: number; needs?: string[] }[] = [
+  { area: "or_charleston", ride: "skiff", price: 120 },
+  { area: "or_brookings", ride: "rowboat", price: 35 },
+  { area: "or_bandon", ride: "skiff", price: 120 },
   { area: "pdx_sauvie_stables", ride: "horse", price: 80 },
   { area: "pdx_sauvie_houseboats", ride: "canoe", price: 25 },
   { area: "pdx_sauvie_walton", ride: "car", needs: ["car_battery", "fan_belt"] },

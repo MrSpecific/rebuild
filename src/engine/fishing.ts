@@ -1,4 +1,4 @@
-import { tideLine } from "./tides";
+import { tideLine, tideFishingBonus } from "./tides";
 /** A server-owned cast, bite and landing loop. Client animations never decide the catch. */
 import { atHand } from "./carry";
 import { findWith, qualityOf } from "./capabilities";
@@ -159,7 +159,7 @@ export function fishingCommand(s: AreaState, p: Entity, args: string, now: numbe
     if (v.blocked) return out.to(p.id, v.blocked);
     const depth = cast[1] === "deep" ? "deep" : "near";
     const roll = s.rng.die(20) + mod(p.stats?.wits ?? 10) + skillBonus(s, p, "survival") + (qualityOf(gear!, "fishing") >= 3 ? 8 : 5)
-      + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - (depth === "deep" ? 3 : 0) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0);
+      + conditions(s, now).fish + (fishingWater(s.area) === "coast" ? tideFishingBonus(s) : 0) - Math.floor(fishingPressure(s, now)) - (depth === "deep" ? 3 : 0) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0);
     const biteAt = realNow + (s.config.fishing.biteSeconds + s.rng.die(5)) * 1000;
     const session: FishingSession = { id: newId("cast"), revision: 0, area: s.area.id, gear: gear!.id, phase: "waiting", cast: depth,
       biteAt, until: biteAt + s.config.fishing.hookSeconds * 1000, readyAt: realNow, willBite: roll >= s.config.fishing.dc,
