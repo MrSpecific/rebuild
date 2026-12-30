@@ -4,6 +4,7 @@ import { CHARACTERS } from "../src/engine/characters";
 import { HOUR, withConfig } from "../src/engine/config";
 import type { DialogState } from "../src/engine/dialog";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { SECRETS } from "../src/engine/kin";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
@@ -71,6 +72,14 @@ describe("who belongs to whom", () => {
     }
   });
 
+  it("keeps families who think each other lost from reacting until there's news, by a flag that gets set", () => {
+    const news = BONDS.map((b) => `news:${b.a.id}>${b.b.id}`);
+    for (const x of SECRETS.filter((x) => x.until.startsWith("news:"))) {
+      expect(news).toContain(x.until);
+      expect(x.until).toBe(`news:${x.pair.join(">")}`);
+    }
+  });
+
   it("doesn't pile up if it's put together twice", () => {
     const count = () => Object.values(CHARACTERS).reduce((n, c) => n + (c.backstory.ties?.length ?? 0) + c.nodes[c.start]!.options.length, 0);
     const before = count();
@@ -125,6 +134,7 @@ describe("carrying a message", () => {
     expect(g.visit(from)).not.toContain(w.back);
     expect(g.visit(to)).toContain(w.tell);
     expect(g.say(w.tell)).toContain(line(w.hears));
+    expect(g.p.attrs!.flags).toContain(`news:${b.a.id}>${b.b.id}`);
     expect(g.visit(to)).not.toContain(w.tell);
     expect(g.visit(from)).toContain(w.back);
     expect(g.say(w.back)).toContain(line(w.thanks));

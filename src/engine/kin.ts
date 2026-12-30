@@ -193,7 +193,11 @@ export function kinOfHears(s: AreaState, p: Entity, template: string, act: Act, 
 }
 
 /** Families who don't know about each other, until this player has carried the news (its flag). */
-const SECRETS: { pair: [string, string]; until: string }[] = [{ pair: ["mara", "hl_jonah"], until: "hl_jonah_home" }];
+export const SECRETS: { pair: [string, string]; until: string }[] = [{ pair: ["mara", "hl_jonah"], until: "hl_jonah_home" },
+  // These three pairs each think the other's lost (src/world/people/bonds.ts).
+  { pair: ["who_winnie_achterberg", "who_teddy_achterberg"], until: "news:who_winnie_achterberg>who_teddy_achterberg" },
+  { pair: ["who_moth", "who_avery_teal"], until: "news:who_moth>who_avery_teal" },
+  { pair: ["who_renata_flores", "who_hector_flores"], until: "news:who_renata_flores>who_hector_flores" }];
 const secret = (p: Entity, a: string, b: string) => SECRETS.some((x) => x.pair.includes(a) && x.pair.includes(b) && !((p.attrs?.flags as string[] | undefined) ?? []).includes(x.until));
 
 const RANK: Record<Act, number> = { killed: 3, hurt: 2, robbed: 1, saved: 3, freed: 2, patched: 2, spared: 2, helped: 1 };

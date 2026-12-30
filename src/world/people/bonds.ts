@@ -895,6 +895,8 @@ function weave(b: Bond, me: Side, them: Side): void {
   const name = other.name.toLowerCase().replace(/^the /, "").replace(/\W+/g, "_");
   const about = `about_${name}`, met = `met_${name}`;
   const word = b.word, sending = word && (word.from === "b" ? me === b.b : me === b.a), key = wordKey(b);
+  /** One of them has heard of the other from this player: people who thought each other gone can react from here (engine/kin.ts). */
+  const news = `news:${key}`;
   const heard = (who: Side, of: Side) => `heard:${who.id}>${of.id}`;
   const offer: DialogOption[] = word && sending ? [{ text: word.offer, answer: word.gives, to: c.start, when: { not_flag: `word:${key}` }, do: [{ flag: `word:${key}` }, { trust: 1 }] }] : [];
   const said = `said:${me.id}>${them.id}`;
@@ -907,10 +909,10 @@ function weave(b: Bond, me: Side, them: Side): void {
   start.options.push({ text: me.ask, to: about, do: [{ flag: heard(me, them) }], ...(me.trust !== undefined ? { when: trusted } : {}) });
   if (me.met) {
     c.nodes[met] = { says: [me.met[1]], options: [...(word?.known ? offer : []), back] };
-    start.options.push({ text: me.met[0], to: met, when: { flag: heard(them, me), ...trusted } });
+    start.options.push({ text: me.met[0], to: met, do: [{ flag: news }], when: { flag: heard(them, me), ...trusted } });
   }
   if (word && sending) start.options.push({ text: word.back, answer: word.thanks, to: c.start, when: { flag: `told:${key}`, not_flag: `back:${key}` }, do: [{ flag: `back:${key}` }, { trust: 2 }, { mood: 10 }] });
-  if (word && !sending) start.options.push({ text: word.tell, answer: word.hears, to: c.start, when: { flag: `word:${key}`, not_flag: `told:${key}` }, do: [{ flag: `told:${key}` }, { trust: 2 }, { mood: 10 }] });
+  if (word && !sending) start.options.push({ text: word.tell, answer: word.hears, to: c.start, when: { flag: `word:${key}`, not_flag: `told:${key}` }, do: [{ flag: news }, { flag: `told:${key}` }, { trust: 2 }, { mood: 10 }] });
   // "ask winnie about teddy". Somebody known only by their trade isn't a word people would use by accident, so they're left out.
   const names = other.name.startsWith("the ") ? [] : other.name.toLowerCase().split(" ").filter((w) => w.length > 2 && !["captain", "capitán", "marshal"].includes(w));
   const known = new Set((c.topics ?? []).flatMap((t) => t.keywords));
