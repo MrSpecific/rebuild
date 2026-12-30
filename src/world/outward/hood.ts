@@ -72,6 +72,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   hoodRoom(H, 45.2696, -121.7357, {
     id: "or_trillium_lake", name: "Trillium Lake", outdoor: true,
+    fishing: { habitat: "lake", species: ["rainbow_trout", "brook_trout"] },
     desc: "A small lake in a meadow south of Government Camp with the whole mountain reflected in it on still mornings, the picture on a thousand postcards. People fish from the old dock and camp in the trees, and the road on south towards Highway 26's long descent to the high desert starts here.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [sc("the reflection", ["reflection", "lake", "mountain"], "Mount Hood upside down in the water, perfect until a fish breaks it."), water("the lake", ["water", "shore", "dock"], "Clear, cold lake water.", "Clean and very cold.")],
@@ -150,6 +151,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   dryRoom(D, 45.1757, -121.0817, {
     id: "or_maupin", name: "Maupin and the Deschutes", outdoor: true,
+    fishing: { habitat: "river", species: ["redband_trout", "mountain_whitefish"] },
     desc: "Rafts and drift boats are pulled up on the bank at Maupin, at the bottom of the Deschutes canyon, where the river runs green and fast between brown cliffs. Highway 197 crosses here, north to The Dalles and south to the high desert, and the road west climbs to Mount Hood.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [sc("the rafts", ["rafts", "drift boats", "boats"], "Rafts and drift boats on the gravel, oars stacked against the shed."), water("the Deschutes", ["river", "deschutes", "rapids"], "A fast green river between canyon walls.", "Cold and clean.")],

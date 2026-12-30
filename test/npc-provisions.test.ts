@@ -129,7 +129,7 @@ describe("NPC food routines", () => {
     expect(s.pools["tier:easy"]).toBe(0);
   });
 
-  it.each([["River bank", "river fish"], ["Lake shore", "freshwater fish"], ["Coastal beach", "coastal fish"]])("fishes with actual tackle and shares fishing pressure at %s", (place, fishKind) => {
+  it.each([["River bank", "northern pikeminnow"], ["Lake shore", "rainbow trout"], ["Coastal beach", "sand sole"]])("fishes with actual tackle and shares fishing pressure at %s", (place, fishKind) => {
     const { s, n, give, step, now } = setup({ name: place, tags: ["lit", "water"] });
     expect(npcFoodPlan(s, n, NOW)).toBeUndefined();
     give("fishing_line");

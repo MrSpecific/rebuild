@@ -9,7 +9,7 @@ import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { cookingFireHere } from "./interact";
-import { activeFishing, fishingBlocked, fishingCommand, fishingPressure, noteFishTaken } from "./fishing";
+import { activeFishing, catchFor, fishingBlocked, fishingCommand, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
 import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
@@ -2361,14 +2361,16 @@ const fish: Handler = (s, me, args, ctx) => {
   if (last !== undefined && now - last < cfg.cooldownMinutes * MINUTE) return say("The fish here have gone quiet. Give it a little while.", me);
   fished[s.area.id] = now;
   const out = new Out();
+  const seated = me.conditions?.resting === "rest";
   spendEnergy(s, me, cfg.energyCost, out);
+  if (seated) (me.conditions ??= {}).resting = "rest";
   const line = findWith(carriedBy(s, me), "fishing");
   out.room(`${me.name} casts a line into the water.`, me.id);
   if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
     practice(s, me, "survival", now, out, false);
     return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : ` (A fishing line would help: '${mk("cmd", "craft line")}'.)`}`);
   }
-  const f = s.give(me, "fish", now);
+  const f = giveCaughtFish(s, me, catchFor(s, "near"), now);
   noteFishTaken(s, now);
   practice(s, me, "survival", now, out);
   out.event({ type: "take", at: now, actor: me.id, target: f.id, text: `${me.name} caught a fish` });

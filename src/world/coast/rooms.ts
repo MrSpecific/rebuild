@@ -530,6 +530,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.677, -124.079, {
     id: "or_yaquina_head", name: "Yaquina Head", outdoor: true,
+    fishing: { habitat: "rocky" },
     desc: "A long finger of black lava running out to sea, the tallest lighthouse in Oregon at its tip, white with a black lantern. Below the cliffs, cobble beaches rattle in the waves, the pools are full of life, and harbour seals sprawl on the rocks.",
     spawns: [{ template: "or_sea_lion", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [

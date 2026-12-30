@@ -158,6 +158,8 @@ export interface Coordinates {
 }
 
 export interface AreaDef {
+  /** Optional habitat/population overrides for a known fishery; absent uses local geography. */
+  fishing?: { habitat: import("./fishing-habitat").FishingHabitat | "none"; species?: string[] };
   /** Regional tide board; isolated sites cannot be reached by direct friend/zone travel. */
   tide?: { station: string; isolated?: boolean };
   /** An isolated journey stop, never registered as a permanent map location. */

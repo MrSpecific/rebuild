@@ -41,7 +41,7 @@ describe("interactive fishing", () => {
     expect(verbTargets().fish).toBe("fishing");
     expect(pickerTargets(x.s, x.p, NOW).fishing.map(a => a.fill)).toContain("cast near");
     x.command("cast");
-    expect(pickerTargets(x.s, x.p, NOW).fishing.map(a => a.fill)).toEqual(["spot", "stop"]);
+    expect(pickerTargets(x.s, x.p, NOW).fishing.map(a => a.fill)).toEqual(["spot", "wait", "reel", "recast", "stop"]);
     x.command("hook", fishingSession(x.p)!.biteAt);
     expect(pickerTargets(x.s, x.p, NOW).fishing.map(a => a.fill)).toEqual(["spot", "reel", "steady", "ease", "stop"]);
     const dry = setup("pump_yard");
@@ -68,7 +68,7 @@ describe("interactive fishing", () => {
     const v = fishingView(x.s, x.p, NOW, REAL + 100_000)!;
     expect(v.catch).toBeUndefined(); expect(v).not.toHaveProperty("willBite");
     expect(fishingSession(x.p)).toEqual(before);
-    expect(x.text("hook")).toContain("hasn't dipped");
+    expect(x.text("hook", REAL + 1000)).toContain("hasn't dipped");
   });
 
   it("uses real time for the bite, server revisions for replay protection and a one-second move delay", () => {
@@ -96,7 +96,7 @@ describe("interactive fishing", () => {
     handle(x.s, x.p.id, keep, { now: NOW, realNow: f.readyAt });
     expect(x.s.countOf(x.p.id, "fish")).toBe(1);
     const fish = x.s.held(x.p.id).find(e => e.template === "fish")!;
-    expect(fish.name).toContain("river fish");
+    expect(fish.name).toBe(f.catch.name); expect(f.catch.species).toBe("northern_pikeminnow");
     expect(fish.desc).toContain(x.s.area.name);
     expect(fish.attrs?.catch).toMatchObject({ lengthCm: f.catch.lengthCm, at: NOW });
     expect(x.p.attrs?.fishingLog).toEqual({ kept: 1, released: 0, bestCm: f.catch.lengthCm });
@@ -177,12 +177,12 @@ describe("interactive fishing", () => {
     expect(y.s.fishery?.pressure).toBe(6);
   });
 
-  it.each(["gear", "fight", "leave", "rest", "stop"])("ends the cast on %s", cause => {
+  it.each(["gear", "fight", "leave", "sleep", "stop"])("ends the cast on %s", cause => {
     const x = setup(); x.command("cast"); const f = fishingSession(x.p)!; const out = new Out();
     if (cause === "gear") x.s.remove(x.gear.id);
     if (cause === "fight") { const b = newPlayer(x.s, "Bea", NOW); b.player!.combatTarget = { id: x.p.id, area: x.s.area.id }; }
     if (cause === "leave") out.transfers.push({ entity: x.p.id, to: "camp_square" });
-    if (cause === "rest") (x.p.conditions ??= {}).resting = "rest";
+    if (cause === "sleep") (x.p.conditions ??= {}).resting = "sleep";
     if (cause === "stop") x.command("stop");
     advanceFishing(x.s, NOW, REAL + 1000, out);
     expect(f.phase).toBe("done"); expect(x.s.countOf(x.p.id, "fish")).toBe(0);
@@ -203,7 +203,10 @@ describe("interactive fishing", () => {
   it("uses a genuine failed roll instead of inventing a lost fish", () => {
     const x = setup(); x.s.config.fishing.dc = 100;
     x.command("cast"); const f = fishingSession(x.p)!;
-    expect(x.text("status", f.biteAt)).toContain("without a bite");
-    expect(f.phase).toBe("done"); expect(x.s.countOf(x.p.id, "fish")).toBe(0);
+    const firstCheck = f.biteAt;
+    x.command("status", firstCheck);
+    expect(f.phase).toBe("waiting"); expect(f.willBite).toBe(false); expect(f.biteAt).toBeGreaterThan(firstCheck);
+    expect(x.s.countOf(x.p.id, "fish")).toBe(0);
+    expect(f.note).not.toMatch(/fish (?:escapes|is gone|slips)/i);
   });
 });

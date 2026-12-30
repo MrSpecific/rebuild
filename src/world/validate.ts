@@ -15,6 +15,7 @@ import { DISTILLATIONS, FERMENTATIONS } from "../engine/apothecary-catalog";
 import { BREWS } from "../engine/refreshments";
 import { STATUSES } from "../engine/statuses";
 import { environmentIssues } from "../engine/environment";
+import { FISH_SPECIES, HABITAT_NAMES } from "../engine/fishing-habitat";
 import { SKILLS } from "../engine/progression";
 import type { AreaDef, Entity, Exit, Zone } from "../engine/types";
 
@@ -159,6 +160,10 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
   for (const a of areas) {
     const desc = a.desc.toLowerCase();
     for (const issue of environmentIssues(a.environment)) issues.push(`${a.id}: ${issue}`);
+    if (a.fishing) {
+      if (a.fishing.habitat !== "none" && !HABITAT_NAMES[a.fishing.habitat]) issues.push(`${a.id}: unknown fishing habitat`);
+      for (const species of a.fishing.species ?? []) if (!FISH_SPECIES[species]) issues.push(`${a.id}: unknown fish species ${species}`);
+    }
     const dirs = new Set<string>();
     for (const x of a.exits) {
       if (x.distanceKm !== undefined && (!Number.isFinite(x.distanceKm) || x.distanceKm <= 0)) issues.push(`${a.id}: exit ${x.dir} distanceKm must be positive`);

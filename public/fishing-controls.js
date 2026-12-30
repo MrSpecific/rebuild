@@ -75,7 +75,7 @@ export function mountFishingControls(root, send) {
     progress.meter.setAttribute("aria-valuetext", `${v.progress} percent reeled in`);
     let hint = v.blocked ?? "";
     if (state.blocked()) hint = !state.connected ? "Disconnected — reconnect to check your line." : !state.fresh ? "Waiting for a fresh view of the water…" : "Waiting for your move to settle…";
-    else if (v.stage === "waiting") hint = "Watch the float. Set the hook when it dips.";
+    else if (v.stage === "waiting") hint = "Leave the line out for a strike, or reel in and recast. You can rest while waiting.";
     else if (v.stage === "bite") hint = `Set the hook · ${Math.ceil(state.remaining("deadlineMs") / 1000)}s remaining`;
     else if (v.stage === "hooked") hint = state.remaining("actionWaitMs") > 0 ? "Let the line settle…" : `Keep tension above 0 and below 100 · ${Math.ceil(state.remaining("deadlineMs") / 1000)}s left`;
     else if (!hint && v.stage === "landed") hint = `Keep it for supper, or let it swim · ${Math.ceil(state.remaining("deadlineMs") / 1000)}s to decide`;

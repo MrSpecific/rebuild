@@ -5,7 +5,7 @@ import { conditions } from "./conditions";
 import { MINUTE } from "./config";
 import { COOKS, TEMPLATES } from "./content";
 import { createCampfire, wetHere } from "./fire";
-import { catchFor, fishingBlocked, fishingPressure, noteFishTaken } from "./fishing";
+import { catchFor, fishingBlocked, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
 import { cookingFireHere, lightHere, wear } from "./interact";
 import { protectedPickup } from "./loot";
 import { ambientAction } from "./narration";
@@ -133,9 +133,7 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
     const roll = s.rng.die(20) + mod(n.stats?.wits ?? 10) + skillBonus(s, n, "survival")
       + (qualityOf(ingredient!, "fishing") >= 3 ? 8 : 5) + conditions(s, now).fish - Math.floor(fishingPressure(s, now));
     if (roll < s.config.fishing.dc) { say(["draws in the line without a fish and packs the tackle away"]); return out; }
-    const caught = catchFor(s, "near"), fish = s.give(n, "fish", now);
-    fish.name = caught.name; fish.desc = `${caught.lengthCm} cm from ${caught.place}. Freshly caught; better cooked.`;
-    fish.attrs = { ...fish.attrs, catch: { ...caught, at: now } }; s.touch(fish);
+    const caught = catchFor(s, "near"), fish = giveCaughtFish(s, n, caught, now);
     noteFishTaken(s, now); wear(s, n, ingredient!, out);
     practice(s, n, "survival", now, out);
     say([`lands ${fish.name} and packs it away to cook`]);
