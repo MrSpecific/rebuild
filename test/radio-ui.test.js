@@ -29,6 +29,74 @@ function setup() {
 }
 
 describe("radio panel interactions", () => {
+  it("coalesces rapid taps and keeps the latest channel through slow or unrelated updates", () => {
+    const x = setup(), channel = x.input("Channel"), message = x.input("Radio message");
+    x.send.mockImplementation(() => { x.panel.pending(); return true; });
+    message.value = "At the bridge"; message.fire("input");
+    for (let i = 0; i < 9; i++) { x.button("+").fire("click"); vi.advanceTimersByTime(30); }
+    expect(channel.value).toBe("10"); expect(x.send).not.toHaveBeenCalled();
+    expect(x.button("Transmit").disabled).toBe(true);
+    vi.advanceTimersByTime(150);
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 10", expect.any(String));
+    for (let i = 0; i < 3; i++) x.button("+").fire("click");
+    expect(channel.value).toBe("13"); expect(channel.disabled).toBe(false);
+    x.panel.update(x.view); x.panel.refresh(); vi.advanceTimersByTime(1500);
+    expect(channel.value).toBe("13"); expect(x.send).toHaveBeenCalledTimes(1);
+    x.root.querySelectorAll("form")[0].fire("submit"); expect(x.send).toHaveBeenCalledTimes(1);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 10 }] }); vi.advanceTimersByTime(0);
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 13", expect.any(String));
+    expect(channel.value).toBe("13"); expect(x.button("Transmit").disabled).toBe(true);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 13 }] });
+    expect(x.button("Transmit").disabled).toBe(false); expect(message.value).toBe("At the bridge");
+    expect(message.placeholder).toBe("Message on channel 13…"); expect(vi.getTimerCount()).toBe(0);
+    x.root.querySelectorAll("form")[0].fire("submit");
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 say At the bridge", expect.any(String));
+  });
+
+  it("wraps at either end and avoids sending cancelled intermediate selections", () => {
+    const x = setup(), channel = x.input("Channel");
+    x.button("−").fire("click"); expect(channel.value).toBe("22");
+    x.button("+").fire("click"); expect(channel.value).toBe("1");
+    vi.advanceTimersByTime(200); expect(x.send).not.toHaveBeenCalled();
+    const weather = { ...x.view, sets: [{ ...x.view.sets[0], channels: 7, canTransmit: false, band: "weather" }] };
+    x.panel.update(weather); channel.focus();
+    channel.fire("keydown", { key: "ArrowDown" }); expect(channel.value).toBe("7");
+    vi.advanceTimersByTime(150); expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 7", expect.any(String));
+    channel.fire("keydown", { key: "ArrowUp" }); expect(channel.value).toBe("1");
+    vi.advanceTimersByTime(150); expect(x.send).toHaveBeenCalledTimes(1);
+    x.panel.update({ ...weather, sets: [{ ...weather.sets[0], channel: 7 }] }); vi.advanceTimersByTime(0);
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 1", expect.any(String));
+    x.panel.update(weather); expect(channel.value).toBe("1"); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["disconnect", "pending", "selection", "removed", "cannotAct"])("discards queued channel changes on %s", interruption => {
+    for (const inFlight of [false, true]) {
+      const x = setup(); x.button("+").fire("click");
+      if (inFlight) { vi.advanceTimersByTime(150); x.button("+").fire("click"); }
+      if (interruption === "disconnect") { x.panel.connection(false); x.panel.connection(true); }
+      if (interruption === "pending") x.panel.pending();
+      if (interruption === "selection") x.panel.update({ ...x.view, selected: "other", sets: [{ ...x.view.sets[0], id: "other", channel: 5 }] });
+      if (interruption === "removed") x.panel.update({ ...x.view, sets: [] });
+      if (interruption === "cannotAct") x.panel.update({ ...x.view, canAct: false });
+      vi.advanceTimersByTime(20_000); x.panel.update(x.view); vi.advanceTimersByTime(1000);
+      expect(x.send).toHaveBeenCalledTimes(inFlight ? 1 : 0);
+      expect(x.input("Channel").value).toBe("1"); expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  it("returns to the confirmed channel after failed sends or timeouts without replaying changes", () => {
+    const x = setup(); x.send.mockReturnValueOnce(false);
+    x.button("+").fire("click"); vi.advanceTimersByTime(150);
+    expect(x.input("Channel").value).toBe("1"); expect(x.button("+").disabled).toBe(false);
+    x.button("+").fire("click"); vi.advanceTimersByTime(150); x.button("+").fire("click");
+    vi.advanceTimersByTime(10_000);
+    expect(x.root.textContent).toContain("Couldn't confirm the channel");
+    expect(x.input("Channel").value).toBe("1"); expect(x.button("+").disabled).toBe(true);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 2 }] }); vi.advanceTimersByTime(1000);
+    expect(x.input("Channel").value).toBe("2"); expect(x.button("+").disabled).toBe(false);
+    expect(x.send).toHaveBeenCalledTimes(2); expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("keeps transmission ahead of folded traffic, preserving drafts and the chosen disclosure state", () => {
     const x = setup(), shell = x.root.children[0], form = x.root.querySelectorAll("form")[0];
     const traffic = x.root.querySelectorAll("details")[0], message = x.input("Radio message");
@@ -67,6 +135,7 @@ describe("radio panel interactions", () => {
     const signals = [3, 20, 22, 21].map(channel => ({ ...x.scan.signals[0], channel }));
     x.panel.update({ ...view, scan: { ...x.scan, signals } });
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 21", expect.any(String));
+    x.panel.update({ ...view, sets: [{ ...view.sets[0], channel: 21 }], scan: { ...x.scan, signals } });
     expect(x.send).toHaveBeenCalledTimes(2); expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -144,19 +213,20 @@ describe("radio panel interactions", () => {
     const x = setup(), channel = x.input("Channel");
     expect(x.root.querySelectorAll("select").map(n => n.attributes["aria-label"])).toEqual(["Radio"]);
     expect(channel.value).toBe("1"); expect(channel.max).toBe("22");
-    expect(x.button("−").disabled).toBe(true);
+    expect(x.button("−").disabled).toBe(false);
     x.button("+").fire("click");
-    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 2", expect.any(String));
-    x.button("+").fire("click"); expect(x.send).toHaveBeenCalledTimes(1);
-    // Only an acknowledged status changes the actual readout.
-    expect(channel.value).toBe("1");
-    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 2 }] });
     expect(channel.value).toBe("2");
+    x.button("+").fire("click"); expect(channel.value).toBe("3");
+    expect(x.send).not.toHaveBeenCalled(); vi.advanceTimersByTime(150);
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 3", expect.any(String));
+    expect(x.send).toHaveBeenCalledTimes(1);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 3 }] });
     channel.focus(); channel.value = "22"; channel.fire("keydown", { key: "Enter" });
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 22", expect.any(String));
     x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 22 }] });
-    expect(x.button("+").disabled).toBe(true);
+    expect(x.button("+").disabled).toBe(false);
     channel.fire("keydown", { key: "ArrowDown" });
+    expect(channel.value).toBe("21"); vi.advanceTimersByTime(150);
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 21", expect.any(String));
   });
 
@@ -172,6 +242,7 @@ describe("radio panel interactions", () => {
     channel.fire("keydown", { key: "Escape" });
     expect(channel.value).toBe("1"); expect(channel.attributes["aria-invalid"]).toBe("false");
     channel.value = "5"; channel.fire("keydown", { key: "ArrowUp" });
+    expect(channel.value).toBe("6"); vi.advanceTimersByTime(150);
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 6", expect.any(String));
   });
 
@@ -194,7 +265,7 @@ describe("radio panel interactions", () => {
     const view = { ...x.view, selected: weather.id, sets: [weather] };
     x.panel.update(view); expect(channel.value).toBe("7"); expect(channel.max).toBe("7");
     expect(x.root.querySelectorAll("div").find(n => n.className === "radio-power-field").hidden).toBe(true);
-    expect(x.button("Low").disabled).toBe(true); expect(x.button("+").disabled).toBe(true);
+    expect(x.button("Low").disabled).toBe(true); expect(x.button("+").disabled).toBe(false);
     x.panel.connection(false); x.panel.connection(true);
     channel.value = "3"; channel.fire("change"); expect(x.send).not.toHaveBeenCalled();
     x.panel.update(view); channel.value = "3"; channel.fire("change");

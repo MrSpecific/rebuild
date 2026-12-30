@@ -41,6 +41,8 @@ export function mountRadioControls(root, send, opener) {
   const button = (text, cls = "") => { const b = el("button", cls, text); b.type = "button"; return b; };
   const options = (select, rows) => select.replaceChildren(...rows.map(([value, text]) => { const o = el("option", "", text); o.value = value; return o; }));
   let open = localStorage.getItem("rebuild.radioOpen") === "1", sentAt, scanning, scanTimer, scanTimeout, scanNotice = "", dispatching = false;
+  let tuning, tuneTimer, tuneTimeout;
+  const TUNE_DELAY = 150;
   const shell = el("div", "radio-shell"), head = el("div", "radio-head"), name = el("div", "radio-name"), title = el("strong"), radios = el("select"), status = el("span", "radio-status"), toggle = button("Power on", "radio-power");
   const headActions = el("div", "radio-head-actions"), listen = button("Listen");
   radios.setAttribute("aria-label", "Radio"); status.setAttribute("role", "status");
@@ -48,8 +50,8 @@ export function mountRadioControls(root, send, opener) {
   name.append(title, radios, meta); headActions.append(listen, toggle); head.append(name, headActions);
   const readout = el("div", "radio-readout"), frequency = el("div", "radio-frequency"), band = el("span", "radio-caption"), tuner = el("div", "radio-tuner"), channelLabel = el("label", "radio-channel"), channel = el("input"), previous = button("−", "radio-step"), next = button("+", "radio-step");
   channel.type = "number"; channel.inputMode = "numeric"; channel.min = "1"; channel.step = "1"; channel.setAttribute("aria-label", "Channel");
-  previous.setAttribute("aria-label", "Previous channel"); previous.title = "Previous channel";
-  next.setAttribute("aria-label", "Next channel"); next.title = "Next channel";
+  previous.setAttribute("aria-label", "Previous channel"); previous.title = "Previous channel · wraps at the end";
+  next.setAttribute("aria-label", "Next channel"); next.title = "Next channel · wraps at the end";
   channelLabel.append(el("span", "", "CH"), channel); tuner.append(previous, channelLabel, next); frequency.append(band, tuner);
   const powerField = el("div", "radio-power-field"), powerOptions = el("div", "radio-power-options"), low = button("Low"), high = button("High");
   powerOptions.setAttribute("role", "group"); powerOptions.setAttribute("aria-label", "Transmit power");
@@ -75,6 +77,9 @@ export function mountRadioControls(root, send, opener) {
   shell.append(head, readout, form, traffic); root.replaceChildren(shell);
   let radioKey = "", channelKey = "", signalKey = "", inboxKey = "";
   const clearTuneHint = () => { tuneHint.hidden = true; tuneHint.textContent = ""; channel.setAttribute("aria-invalid", "false"); };
+  const canTune = () => !!state.selected() && state.connected && state.fresh && !!state.view?.canAct && !scanning && (!state.busy || !!tuning?.flight);
+  const allowed = (action, value = "") => !tuning && state.allowed(action, value);
+  const shownChannel = () => tuning?.target ?? state.selected()?.channel ?? 1;
   const render = () => {
     const view = state.view, r = state.selected(), now = Date.now();
     opener.hidden = !view?.sets.length; root.hidden = opener.hidden || !open;
@@ -88,30 +93,30 @@ export function mountRadioControls(root, send, opener) {
     const single = !!r && view.sets.length === 1;
     radios.hidden = single; title.hidden = !single; title.textContent = r ? bareName(r.name) : "";
     if (document.activeElement !== radios) radios.value = r?.id ?? "";
-    radios.disabled = state.blocked(); headActions.hidden = !r; readout.hidden = !r;
+    radios.disabled = state.blocked() || !!tuning; headActions.hidden = !r; readout.hidden = !r;
     activity.hidden = !r || r.band === "weather"; scan.hidden = activity.hidden; form.hidden = !r?.canTransmit;
     traffic.hidden = !r || r.band === "weather" && !view.inbox?.length && !r.canReplaceBattery;
     history.hidden = !view.inbox?.length;
     const wait = Math.max(0, (view.readyAt - now) / 1000);
     const weak = r?.on && r.canTransmit && r.charge < Math.max(1, Math.ceil(r.watts / 2));
-    status.textContent = !state.connected ? "Disconnected" : !view.canAct ? "Cannot operate right now" : scanning ? "Sweeping channels…" : !r ? "Choose a set to begin" : !r.on ? "Powered off" : "Receiver on";
+    status.textContent = !state.connected ? "Disconnected" : !view.canAct ? "Cannot operate right now" : scanning ? "Sweeping channels…" : tuning ? `Tuning to channel ${tuning.target}…` : !r ? "Choose a set to begin" : !r.on ? "Powered off" : "Receiver on";
     if (!r) return;
     band.textContent = r.band;
     charge.textContent = `${r.charge}%`; charge.title = `Battery charge: ${r.charge}%`; meter.value = r.charge; battery.hidden = !r.canReplaceBattery;
-    const nextKey = `${r.id}:${r.channel}:${r.channels}`;
-    if (channelKey !== nextKey || document.activeElement !== channel && tuneHint.hidden) channel.value = String(r.channel);
+    const shown = shownChannel(), nextKey = `${r.id}:${shown}:${r.channels}`;
+    if (channelKey !== nextKey || document.activeElement !== channel && tuneHint.hidden) channel.value = String(shown);
     if (channelKey !== nextKey) { channelKey = nextKey; clearTuneHint(); }
     if (scanning) channel.value = String(scanning.display);
-    readout.setAttribute("aria-busy", String(!!scanning));
-    channel.max = String(r.channels); channel.title = `Channel 1–${r.channels}. Type a number and press Enter.`; channel.disabled = state.blocked();
-    previous.disabled = !state.allowed("tune", r.channel - 1); next.disabled = !state.allowed("tune", r.channel + 1);
+    readout.setAttribute("aria-busy", String(!!scanning || !!tuning));
+    channel.max = String(r.channels); channel.title = `Channel 1–${r.channels}. Type a number and press Enter, or use arrow keys to cycle.`; channel.disabled = !canTune();
+    previous.disabled = next.disabled = !canTune() || r.channels < 2;
     powerField.hidden = !r.canTransmit;
     for (const [control, mode] of [[low, "low"], [high, "high"]]) {
-      control.setAttribute("aria-pressed", String(r.power === mode)); control.disabled = state.blocked() || !r.canTransmit;
+      control.setAttribute("aria-pressed", String(r.power === mode)); control.disabled = state.blocked() || !!tuning || !r.canTransmit;
     }
-    toggle.textContent = r.on ? "Power off" : "Power on"; toggle.setAttribute("aria-pressed", String(r.on)); toggle.disabled = !state.allowed(r.on ? "off" : "on");
-    listen.textContent = r.band === "weather" ? "Bulletin" : "Listen"; listen.disabled = !state.allowed("listen"); battery.disabled = !state.allowed("battery");
-    scan.textContent = scanning ? "Scan…" : "Scan"; scan.disabled = !state.allowed("scan"); activity.setAttribute("aria-busy", String(!!scanning));
+    toggle.textContent = r.on ? "Power off" : "Power on"; toggle.setAttribute("aria-pressed", String(r.on)); toggle.disabled = !allowed(r.on ? "off" : "on");
+    listen.textContent = r.band === "weather" ? "Bulletin" : "Listen"; listen.disabled = !allowed("listen"); battery.disabled = !allowed("battery");
+    scan.textContent = scanning ? "Scan…" : "Scan"; scan.disabled = !allowed("scan"); activity.setAttribute("aria-busy", String(!!scanning));
     const result = view.scan;
     scanStatus.textContent = scanning ? "Checking for receivable transmissions…" : scanNotice || (result?.error ?? (!r.on ? "Power on to scan. Previous results stay in your notes." : !result ? "Scan for recent signals and tune to an active channel." : result.signals.length ? `Scanned ${signalAge(result.at, now)} · activity from the last 10 minutes, not guaranteed live.` : "No recent signals reached this location. Try another location or scan again later."));
     const count = scanning ? "Scanning…" : scanNotice ? "Scan timed out" : result?.error ? "Scan unavailable" :
@@ -129,13 +134,13 @@ export function mountRadioControls(root, send, opener) {
         b.addEventListener("click", () => act("tune", x.channel)); return b;
       }));
     }
-    for (const b of signals.children) { b.disabled = !r.on || !state.allowed("tune", b.dataset.channel); b.setAttribute("aria-pressed", String(Number(b.dataset.channel) === r.channel)); }
+    for (const b of signals.children) { b.disabled = !r.on || !canTune() || Number(b.dataset.channel) === shown; b.setAttribute("aria-pressed", String(Number(b.dataset.channel) === r.channel)); }
     const logKey = JSON.stringify([view.inbox, Math.floor(now / 60_000)]);
     if (inboxKey !== logKey) {
       inboxKey = logKey; summary.textContent = `Received traffic · ${view.inbox?.length ?? 0}`;
       inbox.replaceChildren(...(view.inbox ?? []).map(x => { const row = el("div", "radio-receipt"); row.append(el("small", "radio-caption", `CH ${x.channel} · ${x.from} · ${signalAge(x.at, now)}${x.quality === "scratchy" ? " · static" : ""}`), el("p", "", x.text)); return row; }));
     }
-    message.disabled = !state.connected || !view.canAct; transmit.disabled = !state.allowed("say", message.value);
+    message.disabled = !state.connected || !view.canAct; transmit.disabled = !allowed("say", message.value);
     message.placeholder = `Message on channel ${r.channel}…`;
     composeHint.textContent = !r.on ? "Power on to transmit." : weak ? "Low battery. Lower power or replace it." : wait > 0 ? `Channel clears in ${Math.ceil(wait)}s` : `${r.watts} W · ~${r.rangeKm} km · ${message.value.length}/280`;
     composeHint.title = "Estimated range before terrain losses. Messages can be up to 280 characters.";
@@ -170,7 +175,48 @@ export function mountRadioControls(root, send, opener) {
       scanNotice = "The sweep timed out. Still on your original channel; try again."; render();
     }, 12_000);
   };
+  function cancelTune() {
+    clearTimeout(tuneTimer); clearTimeout(tuneTimeout); tuning = undefined;
+  }
+  function scheduleTune() {
+    clearTimeout(tuneTimer);
+    if (tuning && !tuning.flight) tuneTimer = setTimeout(flushTune, Math.max(0, tuning.due - Date.now()));
+  }
+  function flushTune() {
+    if (!tuning || tuning.flight || !canTune()) return;
+    const r = state.selected();
+    if (r.channel === tuning.target) { cancelTune(); render(); return; }
+    const request = state.command("tune", tuning.target);
+    if (!request) return;
+    tuning.flight = tuning.target;
+    tuneTimeout = setTimeout(() => {
+      cancelTune(); state.busy = false; state.fresh = false; render();
+      tuneHint.textContent = "Couldn't confirm the channel. Waiting for a fresh radio update."; tuneHint.hidden = false;
+    }, 10_000);
+    dispatching = true;
+    let sent;
+    try { sent = send(request.line, request.label); } finally { dispatching = false; }
+    if (sent === false) { cancelTune(); state.busy = false; }
+    render();
+  }
+  function tune(value, immediate = false) {
+    const r = state.selected();
+    if (!canTune() || !/^\d+$/.test(String(value)) || Number(value) < 1 || Number(value) > r.channels) return false;
+    clearTuneHint();
+    tuning ??= { id: r.id, channels: r.channels };
+    tuning.target = Number(value); tuning.due = Date.now() + (immediate ? 0 : TUNE_DELAY);
+    if (!tuning.flight && tuning.target === r.channel) cancelTune();
+    else if (immediate) { clearTimeout(tuneTimer); flushTune(); }
+    else scheduleTune();
+    render(); return true;
+  }
+  function stepChannel(step, current = shownChannel()) {
+    const r = state.selected(); if (!r) return;
+    tune(((current - 1 + step) % r.channels + r.channels) % r.channels + 1);
+  }
   const act = (action, value = "") => {
+    if (action === "tune") return tune(value, true);
+    if (tuning) return false;
     const request = state.command(action, value);
     if (!request) return false;
     if (action === "scan") startSweep();
@@ -184,26 +230,26 @@ export function mountRadioControls(root, send, opener) {
   opener.addEventListener("click", () => { open = !open; localStorage.setItem("rebuild.radioOpen", open ? "1" : "0"); render(); });
   radios.addEventListener("change", () => { radios.blur(); act("select", radios.value); });
   const commitChannel = () => {
-    const r = state.selected(); if (!r || state.blocked()) return;
+    const r = state.selected(); if (!r || !canTune()) return;
     if (!/^\d+$/.test(channel.value) || Number(channel.value) < 1 || Number(channel.value) > r.channels) {
       tuneHint.textContent = `Choose a whole channel from 1 to ${r.channels}.`; tuneHint.hidden = false; channel.setAttribute("aria-invalid", "true"); return;
     }
-    const value = Number(channel.value); clearTuneHint(); channel.value = String(r.channel);
+    const value = Number(channel.value); clearTuneHint();
     act("tune", value);
   };
   channel.addEventListener("change", commitChannel);
   channel.addEventListener("input", clearTuneHint);
   channel.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); commitChannel(); }
-    if (e.key === "Escape") { e.preventDefault(); clearTuneHint(); channel.value = String(state.selected()?.channel ?? ""); }
+    if (e.key === "Escape") { e.preventDefault(); clearTuneHint(); channel.value = String(shownChannel()); }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault(); clearTuneHint();
-      const current = /^\d+$/.test(channel.value) ? Number(channel.value) : state.selected()?.channel ?? 1;
-      act("tune", current + (e.key === "ArrowUp" ? 1 : -1));
+      const current = /^\d+$/.test(channel.value) ? Number(channel.value) : shownChannel();
+      stepChannel(e.key === "ArrowUp" ? 1 : -1, current);
     }
   });
-  previous.addEventListener("click", () => { clearTuneHint(); act("tune", (state.selected()?.channel ?? 1) - 1); });
-  next.addEventListener("click", () => { clearTuneHint(); act("tune", (state.selected()?.channel ?? 1) + 1); });
+  previous.addEventListener("click", () => stepChannel(-1));
+  next.addEventListener("click", () => stepChannel(1));
   low.addEventListener("click", () => act("power", "low")); high.addEventListener("click", () => act("power", "high"));
   toggle.addEventListener("click", () => act(state.selected()?.on ? "off" : "on"));
   listen.addEventListener("click", () => act("listen")); scan.addEventListener("click", () => act("scan")); battery.addEventListener("click", () => act("battery"));
@@ -215,6 +261,17 @@ export function mountRadioControls(root, send, opener) {
     if (view?.selected !== state.view?.selected) scanNotice = "";
     if (scanning && (view?.selected !== scanning.id || !view?.canAct || !r?.on || !r.charge || r.channel !== scanning.start || r.channels !== scanning.channels)) stopSweep();
     if (scanning && view?.scan?.radio === scanning.id && view.scan.at !== scanning.before) scanning.result = view.scan;
-    state.update(view); if (scanning) state.busy = true; render(); finishSweep();
-  }, connection(connected) { if (!connected) stopSweep(); state.connection(connected); render(); }, pending() { if (!dispatching) stopSweep(); state.busy = true; render(); }, refresh: render };
+    state.update(view);
+    if (tuning) {
+      if (!view?.canAct || view.selected !== tuning.id || !r || r.channels !== tuning.channels) cancelTune();
+      else if (tuning.flight && r.channel === tuning.flight) {
+        clearTimeout(tuneTimeout); tuning.flight = undefined;
+        if (r.channel === tuning.target) cancelTune(); else scheduleTune();
+      }
+    }
+    if (scanning || tuning?.flight) state.busy = true;
+    render(); finishSweep();
+  }, connection(connected) { if (!connected) { stopSweep(); cancelTune(); } state.connection(connected); render(); },
+  pending() { if (!dispatching) { stopSweep(); cancelTune(); } state.busy = true; render(); }, refresh: render,
+  destroy() { stopSweep(); cancelTune(); } };
 }
