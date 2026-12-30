@@ -57,7 +57,7 @@ describe("wmoToCondition", () => {
     [45, 5, "fog"], [48, 5, "fog"], [51, 10, "drizzle"], [57, 0, "drizzle"],
     [61, 10, "rain"], [65, 10, "rain"], [81, 10, "rain"], [71, -2, "snow"],
     [77, -2, "snow"], [86, -5, "snow"], [95, 25, "storm"], [99, 25, "storm"],
-    [0, 36, "heatwave"], [95, 35, "heatwave"],
+    [0, 36, "heatwave"], [95, 35, "storm"],
   ] as const)("code %i at %i°C -> %s", (code, temp, expected) => {
     expect(wmoToCondition(code, temp)).toBe(expected);
   });
@@ -67,7 +67,7 @@ function okFetch(body: unknown) {
   return vi.fn<FetchLike>(async () => ({ ok: true, status: 200, json: async () => body }));
 }
 
-const sample = { current: { time: "2026-07-15T12:00", interval: 900, temperature_2m: 18.4, weather_code: 63, wind_speed_10m: 12.6 } };
+const sample = { current: { time: T0 / 1000, interval: 900, temperature_2m: 18.4, weather_code: 63, wind_speed_10m: 12.6 } };
 
 describe("OpenMeteoWeather", () => {
   it("returns procedural weather without coords and does not fetch", async () => {
@@ -82,7 +82,7 @@ describe("OpenMeteoWeather", () => {
     const w = new OpenMeteoWeather({ fetch });
     const a = await w.get("r:45.5,-122.7", { lat: 45.51234, lon: -122.67891 }, T0);
     const b = await w.get("r:45.5,-122.7", { lat: 45.51234, lon: -122.67891 }, T0 + 10 * 60_000);
-    expect(a).toEqual({ condition: "rain", tempC: 18.4, windKph: 13, source: "open-meteo" });
+    expect(a).toEqual({ condition: "rain", tempC: 18.4, windKph: 13, source: "open-meteo", weatherCode: 63, observedAt: T0, fetchedAt: T0 });
     expect(b).toEqual(a);
     expect(fetch).toHaveBeenCalledTimes(1);
     const url = fetch.mock.calls[0]![0];
@@ -90,7 +90,7 @@ describe("OpenMeteoWeather", () => {
     expect(url).toContain("current=temperature_2m,weather_code,wind_speed_10m");
     expect(fetch.mock.calls[0]![1]?.signal).toBeDefined();
 
-    await w.get("r:45.5,-122.7", { lat: 45.51234, lon: -122.67891 }, T0 + 31 * 60_000);
+    await w.get("r:45.5,-122.7", { lat: 45.51234, lon: -122.67891 }, T0 + 16 * 60_000);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -133,7 +133,7 @@ describe("OpenMeteoWeather", () => {
     const w = new OpenMeteoWeather({ fetch });
     const first = await w.get("q", { lat: 1, lon: 1 }, T0);
     fail = true;
-    expect(await w.get("q", { lat: 1, lon: 1 }, T0 + 40 * 60_000)).toEqual(first);
+    expect(await w.get("q", { lat: 1, lon: 1 }, T0 + 40 * 60_000)).toEqual({ ...first, stale: true });
     expect(await w.get("q", { lat: 1, lon: 1 }, T0 + 7 * HOUR)).toEqual(proceduralWeather("q", T0 + 7 * HOUR));
   });
 

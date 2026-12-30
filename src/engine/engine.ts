@@ -1,3 +1,4 @@
+import { advanceLightning } from "./weather-events";
 import { noticeAnimals } from "./tip-offs";
 import { burdenNote, burdenOf } from "./carry";
 import { cancelCompression } from "./bleeding";
@@ -336,6 +337,7 @@ export function welcome(state: AreaState, id: string, now: number, realNow: numb
 export function tick(state: AreaState, now: number, realNow: number = now): Outcome {
   advanceTrips(state, realNow);
   const out = catchUp(state, now);
+  advanceLightning(state, now, out);
   out.merge(presenceTurns(state, now, realNow));
   observeTerritory(state, now, out);
   noticeAnimals(state, now);
