@@ -1262,6 +1262,7 @@
   }
   // Once you've moved, directions printed back there no longer mean the same thing.
   function disableOldWays() {
+    mapPanel?.navigation.invalidate();
     out.querySelectorAll("button.t-dir:not(:disabled)").forEach((button) => { button.disabled = true; });
     $("quick").querySelectorAll("button.dir").forEach((button) => { button.disabled = true; });
     lastWays = "";
@@ -1632,10 +1633,13 @@
       run: send,
       ask: tell,
       others: () => (targets.players ?? []).map((t) => t.label),
-      beforeMove: () => { if (narrow.matches) sheet(false); },
       titled: (name) => { $("mapTitle").textContent = `MAP · ${name.toUpperCase()}`; },
     });
     if (lastMap) mapPanel.update(lastMap);
+    mapPanel.navigation.connection(online() && !moving);
+    if (latestActionStatus) mapPanel.navigation.update(latestActionStatus, !pending);
+    if (pending) mapPanel.navigation.pending();
+    if (moving) mapPanel.navigation.invalidate();
     mapPanel.travel(lastTravel ? { ...lastTravel, remainingMs: Math.max(0, lastTravel.remainingMs - (lastTravel.paused ? 0 : Date.now() - lastTravelAt)) } : undefined);
   });
 
@@ -1731,6 +1735,7 @@
     return true;
   }
   function allPending() {
+    mapPanel?.navigation.pending();
     if (actionControls) actionControls.busy = true;
     inventoryPanel?.pending();
     shopPanel?.pending();
@@ -2191,6 +2196,7 @@
   // a lost connection, counts down to the next try and offers to try now.
   let retryTimer = 0, countdown = 0, wasLost = false;
   function setConn(state, text) {
+    mapPanel?.navigation.connection(state === "online");
     const up = state === "online" || moving;
     inventoryPanel?.connection(up);
     shopPanel?.connection(up);
@@ -2289,7 +2295,7 @@
       if (m.type === "out") heard(m);
       else if (m.type === "status") standing(m, mineYet);
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; if (document.activeElement === input) renderPicker(); }
-      else if (m.type === "error") print(m.text, "sys");
+      else if (m.type === "error") { mapPanel?.navigation.failed(); print(m.text, "sys"); sheetNote(m.text); }
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
       else if (m.type === "friends") drawFriends(m.view);
       else if (m.type === "friend-overview") friendsPanel?.overview(m.name, m.result);
@@ -2353,6 +2359,8 @@
   /** How things stand. When it isn't the answer to their last command yet, the buttons go on waiting for that. */
   function standing(m, answered) {
     status(m);
+    mapPanel?.navigation.update(m, answered);
+    if (moving) mapPanel?.navigation.invalidate();
     lastTravel = m.travel; lastTravelAt = Date.now(); mapPanel?.travel(m.travel);
     latestActionStatus = m;
     lootPicker?.update(m.panel?.loot);

@@ -7,6 +7,8 @@
  * corners that share a name are joined, so the names come from the corners themselves.
  */
 
+import { mountMapNavigation } from "./map-navigation.js";
+
 // ---------- Working out what to draw (pure, tested in test/map-client.test.ts) ----------
 
 const COMPASS_PREFIX = /^(?:[NS]?[EW]|[NS]) /;
@@ -186,10 +188,13 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       <button type="button" class="map-btn fine" data-do="out" aria-label="Zoom out" title="Zoom out">${icon("minus")}</button>
       <button type="button" class="map-btn" data-do="here" aria-label="Where you are" title="Where you are">${icon("locate")}</button>
     </div>
+    <div class="map-bottom" hidden>
     <div class="map-travel" hidden>
       <span class="map-travel-label"></span>
       <progress max="1" value="0" aria-label="Journey progress"></progress>
       <button type="button" data-do="back">Turn back</button>
+    </div>
+    <section class="map-navigation" aria-label="Navigation controls" hidden></section>
     </div>
     <section class="map-card" aria-live="polite" hidden></section>
     <section class="map-list" aria-label="Places you know" hidden>
@@ -201,6 +206,9 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     <div class="map-wait"><span class="spin" aria-hidden="true"></span></div>`;
   const $ = (s) => root.querySelector(s);
   const canvas = $("canvas"), ctx = canvas.getContext("2d"), card = $(".map-card"), listing = $(".map-list"), find = $(".map-find input"), regionSel = $(".map-region");
+  const syncBottom = () => { $(".map-bottom").hidden = $(".map-navigation").hidden && $(".map-travel").hidden; };
+  const navigation = mountMapNavigation($(".map-navigation"), run, ({ canSend }) => { $('[data-do="back"]').disabled = !canSend; syncBottom(); });
+  new ResizeObserver(() => root.style.setProperty("--map-bottom-height", `${$(".map-bottom").offsetHeight}px`)).observe($(".map-bottom"));
 
   let view, W = 0, H = 0;
   /** What's in the middle, and pixels to the metre. */
@@ -218,6 +226,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
   function refreshTravel() {
     const banner = $(".map-travel"), elapsed = Date.now() - travelAt;
     banner.hidden = !travelling;
+    syncBottom();
     if (travelling) {
       $(".map-travel-label").textContent = travelLabel(travelling, elapsed);
       $(".map-travel progress").value = travelProgress(travelling, elapsed).completion;
@@ -780,7 +789,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     draw();
   }
   const actions = {
-    back: () => { if (travelling?.canTurnBack) run("turn back"); },
+    back: () => { if (travelling?.canTurnBack) navigation.send("turn back"); },
     in: () => zoom(1.5), out: () => zoom(1 / 1.5),
     here: () => { followTravel = true; if (view?.current || positionNow()) glide(centre(), Math.max(k, 0.25)); else if (view) ask({ type: "map" }); },
     list: () => { closeCard(); listing.hidden = false; filter = "all"; find.value = ""; rows(); if (!matchMedia("(pointer: coarse)").matches) find.focus(); },
@@ -790,7 +799,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       b.setAttribute("aria-label", big ? "Smaller map" : "Bigger map"); b.title = big ? "Smaller map" : "Bigger map";
     },
   };
-  root.addEventListener("click", (ev) => { const b = ev.target.closest?.("[data-do]"); if (b && view) actions[b.dataset.do](); });
+  root.addEventListener("click", (ev) => { const b = ev.target.closest?.("[data-do]"); if (b && !b.disabled && view) actions[b.dataset.do](); });
   regionSel.addEventListener("change", () => { followTravel = false; closeCard(); ask({ type: "map", region: regionSel.value }); });
   find.addEventListener("input", rows);
   root.addEventListener("keydown", (ev) => {
@@ -861,5 +870,5 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     glide({ x: n.x, y: n.y + card.offsetHeight / 2 / at }, at);
   }
 
-  return { update, travel, describe, show, has: (room, name) => !!nodeFor(room, name), loading: () => root.classList.add("loading") };
+  return { update, travel, describe, show, navigation, has: (room, name) => !!nodeFor(room, name), loading: () => root.classList.add("loading") };
 }
