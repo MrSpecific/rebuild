@@ -4652,6 +4652,7 @@ function cartOf(s: AreaState, me: Entity): { cart: NpcCart; t: Entity } | undefi
 /** The window the client draws for trading with a trader. */
 export interface NpcTradeView {
   kind: "npc";
+  showEquipped: boolean;
   personal?: boolean;
   discount?: number;
   negotiationReady?: boolean;
@@ -4702,7 +4703,7 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   // The heading says whose it is, so a tab only does when two sell the same.
   const trades = stalls.map((e) => stallName(e, false)), tab = (e: Entity, i: number) => trades.indexOf(trades[i]!) === trades.lastIndexOf(trades[i]!) ? trades[i]! : stallName(e);
   const said = (ids: string[]) => ids.map((id) => TEMPLATES[id]!.name.replace(/^(?:a|an|the|some) /, "")).join(", ") || undefined;
-  return { kind: "npc", ...(stalls.length > 1 ? { stalls: stalls.map((e, i) => ({ name: tab(e, i), cmd: `trade #${e.id}`, open: e.id === t.id })) } : {}), fresh: said(news.fresh), short: said(news.short), discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
+  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, ...(stalls.length > 1 ? { stalls: stalls.map((e, i) => ({ name: tab(e, i), cmd: `trade #${e.id}`, open: e.id === t.id })) } : {}), fresh: said(news.fresh), short: said(news.short), discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
 }
 
@@ -4730,6 +4731,13 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
   const words = args.trim().split(/\s+/).filter(Boolean);
   const sub = (words[0] ?? "").toLowerCase();
   const rest = words.slice(1).join(" ");
+  if (sub === "equipment") {
+    if (!/^(show|hide)$/i.test(rest)) return say("Use 'trade equipment show' or 'trade equipment hide'.", me);
+    const show = rest.toLowerCase() === "show";
+    (me.attrs ??= {}).tradeShowEquipped = show;
+    s.touch(me);
+    return say(show ? "Equipped items are shown when choosing trade items." : "Equipped items are hidden unless already selected for trade.", me);
+  }
   const c = cartOf(s, me);
   if (sub && !TRADE_SUBS.has(sub)) {
     // 'trade Bo' or 'trade trader'

@@ -44,6 +44,14 @@ describe("resting beside a fire", () => {
     expect(g.p.needs!.energy).toBeCloseTo(40 * 0.25 + 70 * 0.25);
   });
 
+  it("keeps the bonus while sitting idle, but only until the fire burns out", () => {
+    const g = setup(), fire = createCampfire(g.s, NOW);
+    fire.decay!.stages[0]!.hours = 0.25;
+    g.p.player!.quietAt = NOW + 0.125 * HOUR;
+    g.step(1);
+    expect(g.p.needs!.energy).toBeCloseTo(70 * 0.25 + 40 * 0.75);
+  });
+
   it("stoking extends the heat without pretending the fire was lit later", () => {
     const g = setup(), fire = createCampfire(g.s, NOW); g.step(0.25);
     expect(feedCampfire(g.s, fire, 2, NOW + 0.25 * HOUR)).toBe(true);

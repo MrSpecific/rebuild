@@ -131,6 +131,14 @@ function kindPicker(label, pick) {
 const kindHeading = (kind, name) => { const h = el("h4", null, "inventory-group"); h.append(icon(name), title(kind)); return h; };
 const search = label => { const n = el("input"); n.type = "search"; n.placeholder = label; n.setAttribute("aria-label", label); return n; };
 
+/** Saved with the character; selected items always remain visible for review. */
+function equippedToggle(execute) {
+  let shown = false;
+  const node = button("Show equipped", () => execute(`trade equipment ${shown ? "hide" : "show"}`, `${shown ? "Hide" : "Show"} equipped items`), "shop-equipped");
+  node.title = "Include worn and wielded items. Items already selected for trade stay visible.";
+  return { node, update(value) { shown = !!value; node.setAttribute("aria-pressed", String(shown)); } };
+}
+
 /** What sits on the row itself: the one thing it's for. */
 export function mainActions(actions) {
   const own = actions.find(a => !/^(Inspect|Drop|Value|Look inside|Refill|Stow|Retrieve|Open bag|Sharpen|Clean|Wax)$/.test(a.label));
@@ -430,7 +438,8 @@ export function mountShop(root, send) {
   const stalls = el("div", null, "shop-stalls"); stalls.setAttribute("role", "group"); stalls.setAttribute("aria-label", "Stalls here"); stalls.hidden = true;
   const showStalls = list => { stalls.hidden = !list; stalls.replaceChildren(...(list ?? []).map(x => { const b = button(x.name, () => { if (!x.open) execute(x.cmd, `Go to ${x.name}`); }); b.setAttribute("aria-pressed", String(x.open)); return b; }));
     stalls.children[(list ?? []).findIndex(x => x.open)]?.scrollIntoView?.({ inline: "nearest", block: "nearest" }); };
-  const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, find, kinds.root);
+  const equipment = equippedToggle(execute);
+  const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, equipment.node, find, kinds.root);
   const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), sum = el("span");
   const toCart = button("Check out", () => { quantities.flush(); go("cart"); }, "go"); bar.append(sum, toCart);
   const balanceBox = el("div", null, "shop-balance"), balanceHead = el("div", null, "shop-balance-head"), compare = el("select");
@@ -481,6 +490,7 @@ export function mountShop(root, send) {
   }
   function controls() {
     const pending = quantities.pending(), counts = quantities.counts();
+    equipment.node.disabled = gate.blocked() || pending;
     const canEdit = gate.connected && gate.fresh && (!gate.busy || !!quantities.flight);
     for (const b of buttons) b.disabled = gate.blocked() || pending || b.dataset.unavailable === "true";
     for (const { node, row, step } of quantityControls) node.disabled = !canEdit
@@ -518,15 +528,17 @@ export function mountShop(root, send) {
     const typed = focused?.classList.contains("shop-quantity") && (!focused.value || !focused.validity.valid) ? focused.value : undefined;
     body.replaceChildren(); buttons = []; quantityControls = [];
     if (!view) return;
+    equipment.update(view.showEquipped); equipment.node.hidden = tab !== "sell";
     tabButtons.forEach((b, i) => { b.setAttribute("aria-pressed", String(["buy", "sell", "cart"][i] === tab)); b.textContent = i === 2 ? `Cart (${view.buyCount + view.sellCount})` : i === 0 ? "Buy" : "Sell"; });
-    const offered = tab === "buy" ? view.stock : tab === "sell" ? view.yours : [];
+    const available = i => i.buying || !i.equipped || view.showEquipped || quantities.value(i) > 0;
+    const offered = tab === "buy" ? view.stock : tab === "sell" ? quantities.rows().filter(i => !i.buying && available(i)) : [];
     const present = view.kinds.map(k => ({ ...k, count: offered.filter(i => i.kind === k.id).length })).filter(k => k.count);
     const only = present.some(k => k.id === kind) ? kind : "all"; // this side of the counter may have none
     kinds.show([{ id: "all", icon: "box", count: offered.length }, ...present], only);
     const wanted = tab === "cart" ? "" : query.value.trim().toLowerCase();
     const matches = i => (only === "all" || i.kind === only) && i.name.toLowerCase().includes(wanted);
     const rows = quantities.rows().filter(i => (tab === "cart" || (tab === "buy") === i.buying)
-      && matches(i) && (tab !== "cart" || quantities.value(i)));
+      && available(i) && matches(i) && (tab !== "cart" || quantities.value(i)));
     if (!rows.length) body.append(el("p", tab === "cart" ? "Your cart is empty." : "No matching items.", "item-note"));
     const rank = i => view.kinds.findIndex(k => k.id === i.kind);
     if (tab !== "cart") rows.sort((a, b) => rank(a) - rank(b));
@@ -547,7 +559,7 @@ export function mountShop(root, send) {
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
       under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} ${view.personal ? "to spare" : "left"}`
-        : `${dear ? "more than they can spend" : item.equipped ? "equipped" : view.personal ? `could use up to ${item.count}` : `you have ${item.count}`}`));
+        : [item.equipped ? "equipped" : "", dear ? "more than they can spend" : view.personal ? `could use up to ${item.count}` : `you have ${item.count}`].filter(Boolean).join(" · ")));
       if (item.handling) under.append(handlingBadge(item.handling));
       if (item.vs) under.append(mark(item.vs));
       name.append(under); about.append(icon(item.icon), name);
@@ -630,7 +642,8 @@ export function mountTrade(root, send) {
   finder.append(icon("search")); finder.setAttribute("aria-label", "Find something"); finder.setAttribute("aria-expanded", "false"); head.append(titles, finder, close);
   const deal = el("div", null, "deal"), mine = el("div"), theirs = el("div"); deal.append(mine, theirs);
   const kinds = kindPicker("Kinds of item", id => { kind = kind === id ? "all" : id; body.scrollTop = 0; render(); });
-  const tools = el("div", null, "shop-tools"), find = el("div", null, "shop-find"); find.append(query); tools.append(find, kinds.root);
+  const equipment = equippedToggle(execute);
+  const tools = el("div", null, "shop-tools"), find = el("div", null, "shop-find"); find.append(query); tools.append(equipment.node, find, kinds.root);
   const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), state = el("span");
   state.setAttribute("role", "status");
   const accept = button("Accept", () => { telling = true; execute("trade accept", "Accept the trade"); }, "go"); bar.append(state, accept); foot.append(bar);
@@ -643,6 +656,7 @@ export function mountTrade(root, send) {
   function execute(cmd, label) { tell(""); const sent = gate.run(send, cmd, label); controls(); return sent; }
   function controls() {
     for (const b of buttons) b.disabled = gate.blocked();
+    equipment.node.disabled = gate.blocked();
     close.disabled = gate.blocked();
     const any = !!view && !!(view.mine.length || view.theirs.length || view.myMoney.length || view.theirMoney.length);
     // Their side has only just changed: a tap meant for the old offer shouldn't take the new one.
@@ -665,10 +679,10 @@ export function mountTrade(root, send) {
     };
     for (const m of money) line("coin", m.text, "", own ? `trade remove ${m.name}` : "", !own && fresh.has(m.text), `Take back ${m.text}`);
     const rows = new Map();
-    for (const i of things) { const k = `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]); }
+    for (const i of things) { const k = `${i.stack.key}|${i.stack.note}|${!!i.equipped}`; rows.set(k, [...(rows.get(k) ?? []), i]); }
     for (const of of rows.values()) {
       const n = total(of, i => i.count), last = of.at(-1), name = listName(last.stack.name);
-      line(last.icon, n > 1 ? `${name} ×${n}` : name, sparing(last.stack.note), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`, own ? undefined : last.vs, last.handling);
+      line(last.icon, n > 1 ? `${name} ×${n}` : name, [last.equipped ? "equipped" : "", sparing(last.stack.note)].filter(Boolean).join(" · "), own ? `trade remove #${last.id}` : "", !own && of.some(i => fresh.has(i.id)), `Take back ${last.name}`, own ? undefined : last.vs, last.handling);
     }
     if (!things.length && !money.length) box.append(el("p", "Nothing yet", "item-note"));
   }
@@ -677,10 +691,12 @@ export function mountTrade(root, send) {
     if (!view) return;
     side(mine, "You give", view.mine, view.myMoney, view.youAccepted, true);
     side(theirs, `${view.with} gives`, view.theirs, view.theirMoney, view.theyAccepted, false);
-    const present = view.kinds.map(k => ({ ...k, count: view.pack.filter(i => i.kind === k.id).length })).filter(k => k.count);
+    equipment.update(view.showEquipped);
+    const pack = view.pack.filter(i => !i.equipped || view.showEquipped);
+    const present = view.kinds.map(k => ({ ...k, count: pack.filter(i => i.kind === k.id).length })).filter(k => k.count);
     if (view.wallet.length) present.unshift({ id: "money", icon: "coin" });
     const only = present.some(k => k.id === kind) ? kind : "all";
-    kinds.show([{ id: "all", icon: "pack", count: view.pack.length }, ...present], only);
+    kinds.show([{ id: "all", icon: "pack", count: pack.length }, ...present], only);
     const wanted = query.value.trim().toLowerCase();
     const group = (name, art) => { if (only === "all") body.append(kindHeading(name, art)); };
     const purse = view.wallet.filter(w => (only === "all" || only === "money") && w.name.includes(wanted));
@@ -697,7 +713,7 @@ export function mountTrade(root, send) {
       actions.append(amount, b); card.append(about, actions); body.append(card);
     }
     const rows = new Map();
-    for (const i of view.pack) {
+    for (const i of pack) {
       if (only !== "all" && i.kind !== only || !i.name.toLowerCase().includes(wanted)) continue;
       const k = i.equipped ? i.id : `${i.stack.key}|${i.stack.note}`; rows.set(k, [...(rows.get(k) ?? []), i]);
     }

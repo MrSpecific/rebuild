@@ -26,6 +26,39 @@ function setup() {
 }
 
 describe("trading", () => {
+  it("saves equipment visibility per character across shop visits and area transfers", () => {
+    const { s, ana, bo, run, real } = setup();
+    run(ana, "trade");
+    expect(tradeView(s, ana, T0, real())?.showEquipped).toBe(false);
+    s.dirty.clear();
+    expect(run(ana, "trade equipment show")).toContain("Equipped items are shown");
+    expect(s.dirty.has(ana.id)).toBe(true);
+    expect(tradeView(s, ana, T0, real())?.showEquipped).toBe(true);
+    run(bo, "trade"); expect(tradeView(s, bo, T0, real())?.showEquipped).toBe(false);
+    run(ana, "trade close"); run(ana, "trade");
+    expect(tradeView(s, ana, T0, real())?.showEquipped).toBe(true);
+    run(ana, "trade equipment invalid"); expect(ana.attrs?.tradeShowEquipped).toBe(true);
+    const destination = new AreaState(s.area, s.config, mulberry32(3));
+    initArea(destination, T0);
+    const arrived = destination.receive(JSON.parse(JSON.stringify(s.extract(ana.id))))!;
+    handle(destination, arrived.id, "trade", { now: T0, realNow: real() });
+    expect(tradeView(destination, arrived, T0, real())?.showEquipped).toBe(true);
+    handle(destination, arrived.id, "trade equipment hide", { now: T0, realNow: real() });
+    expect(tradeView(destination, arrived, T0, real())?.showEquipped).toBe(false);
+  });
+
+  it("changes player trade visibility without changing either offer or acceptance", () => {
+    const { s, ana, bo, run, real } = setup();
+    run(ana, "trade Bo"); run(bo, "trade Ana");
+    run(ana, "trade offer knife"); run(ana, "trade accept");
+    const before = structuredClone(s.trades);
+    run(ana, "trade equipment show");
+    expect(s.trades).toEqual(before);
+    expect(tradeView(s, ana, T0, real())?.showEquipped).toBe(true);
+    expect(tradeView(s, bo, T0, real())?.showEquipped).toBe(false);
+    run(ana, "trade equipment hide"); expect(s.trades).toEqual(before);
+  });
+
   it("trader window: pick, see totals, confirm sells then buys", () => {
     const { s, ana, run, real } = setup();
     expect(s.here().some((e) => e.npc?.role === "trader")).toBe(true);

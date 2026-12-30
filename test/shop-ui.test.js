@@ -45,6 +45,55 @@ function setup() {
   return { root, panel, send, view, button, summary };
 }
 describe("trade window balance", () => {
+  it("hides equipped sale items by default, saves the toggle, and keeps cart selections visible", () => {
+    const x = setup();
+    x.view.yours.push({ ...x.view.yours[0], id: "worn", name: "a worn pack", stack: "pack", equipped: true, count: 1, inCart: 0 });
+    x.panel.update(x.view); x.button("Sell").fire("click");
+    const cards = () => x.root.querySelectorAll(".tw-body")[0].textContent;
+    const toggle = x.button("Show equipped");
+    expect(toggle.hidden).toBe(false); expect(toggle.attributes["aria-pressed"]).toBe("false");
+    expect(cards()).not.toContain("Worn pack"); expect(cards()).toContain("Rope");
+    toggle.fire("click"); expect(x.send).toHaveBeenLastCalledWith("trade equipment show", "Show equipped items");
+    expect(cards()).not.toContain("Worn pack"); // Wait for the saved preference.
+    x.view.showEquipped = true; x.panel.update(x.view);
+    expect(cards()).toContain("Worn pack"); expect(toggle.attributes["aria-pressed"]).toBe("true");
+    toggle.fire("click"); expect(x.send).toHaveBeenLastCalledWith("trade equipment hide", "Hide equipped items");
+    x.view.showEquipped = false; x.view.yours[1].inCart = 1; x.view.sellCount = 2; x.panel.update(x.view);
+    expect(cards()).toContain("Worn pack"); expect(cards()).toContain("equipped");
+    x.button("Check out").fire("click"); expect(cards()).toContain("Worn pack"); expect(toggle.hidden).toBe(true);
+    x.panel.destroy();
+    x.panel = mountShop(x.root, x.send); x.panel.connection(true); x.panel.update({ ...x.view, showEquipped: true });
+    x.button("Sell").fire("click"); expect(x.button("Show equipped").attributes["aria-pressed"]).toBe("true");
+    x.panel.destroy();
+  });
+
+  it("does not interrupt pending quantity edits or change visibility on a rejected toggle", () => {
+    const x = setup(); x.button("Sell").fire("click");
+    const toggle = x.button("Show equipped");
+    x.send.mockReturnValueOnce(false); toggle.fire("click");
+    expect(toggle.attributes["aria-pressed"]).toBe("false"); expect(toggle.disabled).toBe(false);
+    x.send.mockClear();
+    x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "One more a rope").fire("click");
+    expect(toggle.disabled).toBe(true); toggle.fire("click");
+    expect(x.send).not.toHaveBeenCalled(); vi.advanceTimersByTime(250);
+    expect(x.send.mock.calls[0][0]).toMatch(/^trade quantity .* sell #rope-1 2$/);
+    x.panel.destroy();
+  });
+
+  it("filters the player trade pack while keeping both sides of the deal visible", () => {
+    const x = setup(); x.panel.destroy(); x.panel = mountTrade(x.root, x.send);
+    const item = { id: "knife", name: "a knife", kind: "weapons", icon: "blade", count: 1, equipped: true, stack: { key: "knife", name: "a knife", note: "sharp" } };
+    const view = { kind: "player", with: "Lee", mine: [item], theirs: [item], myMoney: [], theirMoney: [], wallet: [], pack: [{ ...item, id: "spare" }], kinds: [{ id: "weapons", icon: "blade" }] };
+    x.panel.connection(true); x.panel.update(view);
+    expect(x.root.querySelectorAll(".tw-body")[0].textContent).not.toContain("Knife");
+    expect(x.root.querySelectorAll(".deal")[0].textContent).toContain("Knifeequipped");
+    x.button("Show equipped").fire("click");
+    expect(x.send).toHaveBeenLastCalledWith("trade equipment show", "Show equipped items");
+    x.panel.update({ ...view, showEquipped: true });
+    expect(x.root.querySelectorAll(".tw-body")[0].textContent).toContain("Knife");
+    x.panel.destroy();
+  });
+
   it("labels the exact reduced payout and sends it only after an explicit acceptance", () => {
     const x = setup();
     x.view.buyCount = 0; x.view.sellCount = 1; x.view.stock[0].inCart = 0;

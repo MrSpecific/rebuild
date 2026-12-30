@@ -54,6 +54,7 @@ export interface TradeMoney { id: string; name: string; text: string }
 
 export interface TradeView {
   kind: "player";
+  showEquipped: boolean;
   with: string;
   mine: TradeThing[];
   theirs: TradeThing[];
@@ -250,6 +251,7 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
   const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => ({ id: c, name: CURRENCIES[c]!.plural, text: fmt(c, n) }));
   return {
     kind: "player",
+    showEquipped: me.attrs?.tradeShowEquipped === true,
     with: other,
     mine: named(mine.items),
     theirs: named(theirs.items),

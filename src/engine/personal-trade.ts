@@ -49,7 +49,7 @@ export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: N
       offer: priceText(s, offer, now, npc, "get"), tooMuch: offer > funds + total.buy - total.sell + 0.05 || !room,
       count: Math.min(count(i), room + selected), inCart: selected, equipped: equipped(me, i), vs: markOf(against(i)) };
   }).filter(i => i.count > 0);
-  return { kind: "npc", personal: true, discount: cartDiscount(cart, now) * 100, negotiationReady: relationship(npc, me)?.negotiatedAt === undefined || now - relationship(npc, me)!.negotiatedAt! >= HOUR, with: npc.name, npc: npc.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck,
+  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, personal: true, discount: cartDiscount(cart, now) * 100, negotiationReady: relationship(npc, me)?.negotiatedAt === undefined || now - relationship(npc, me)!.negotiatedAt! >= HOUR, with: npc.name, npc: npc.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck,
     money: ok.map(([id]) => {
       const buy = amountFor(s, total.buy, id, now, "pay", npc), sell = amountFor(s, total.sell, id, now, "get", npc);
       return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),

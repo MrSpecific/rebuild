@@ -218,6 +218,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "money", title: "Money", blurb: "buying, selling, barter, work",
     entries: [
       { usage: "trade [npc]", does: "ask a shopkeeper or willing traveller to trade: pick quantities, review the total, then 'trade confirm'. Ordinary people trade spare belongings and can spend only money they carry" },
+      { usage: "trade equipment show|hide", does: "set the trade window's Show equipped toggle. Equipped items start hidden; your choice is saved with your character. Items already selected for trade stay visible" },
       { usage: "trade negotiate barter|persuade|intimidate <percent>", does: "ask for 5–30% off the purchases in your selected cart. Skills, their opinion and the size of the discount affect success; intimidation costs goodwill. One attempt per merchant per hour" },
       { usage: "trade confirm for <currency> less <amount>", does: "explicitly accept their available payout when they cannot cover your sales. The cart shows exactly what you give up; a meaningful concession may earn goodwill" },
       { usage: "trade <player>", does: "ask a player to trade; both offer things and money, both 'trade accept', and it swaps at once" },
@@ -348,7 +349,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "warm up", does: "warm yourself at a fire: the cold stops making you hungry" },
       { usage: "ignite / kindle <thing>", does: "same as light" },
     ],
-    notes: ["A lit torch lights dark places and lasts a couple of hours (less in the rain), leaving charcoal.", "Resting by a campfire counts as shelter. Fire never kills a player outright, but it burns: get out."],
+    notes: ["A lit torch lights dark places and lasts a couple of hours (less in the rain), leaving charcoal.", "You can 'build fire' at a temporary journey stop with enough wood, then cook or rest before continuing. Sitting or sleeping beside a burning campfire restores energy faster, even somewhere already sheltered. Stoke it to keep the warmth going.", "Resting by a campfire counts as shelter. Fire never kills a player outright, but it burns: get out."],
   },
   {
     id: "writing", title: "Writing", blurb: "notes, graffiti, carvings, signs",

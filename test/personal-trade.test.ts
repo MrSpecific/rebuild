@@ -32,6 +32,15 @@ function setup() {
 }
 
 describe("ordinary NPC willingness to trade", () => {
+  it("shares the character's equipped-item visibility preference with shops and player trades", () => {
+    const { s, me, npc, run, open, view } = setup();
+    s.give(npc, "dollars", NOW, 10);
+    open(); expect(view().showEquipped).toBe(false);
+    run("trade equipment show"); expect(view().showEquipped).toBe(true);
+    expect(me.attrs?.tradeShowEquipped).toBe(true);
+    run("trade equipment hide"); expect(view().showEquipped).toBe(false);
+  });
+
   it("offers stable, common opportunities and makes friends substantially more willing", () => {
     const { npc, me } = setup(); delete npc.attrs!.personalTrade;
     let neutral = 0, friendly = 0, cold = 0;

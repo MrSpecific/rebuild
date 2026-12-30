@@ -107,6 +107,11 @@
 #trade header { flex-shrink: 0; }
 #trade header b { min-width: 0; overflow-wrap: anywhere; font-size: .95rem; }
 #trade .shop-tools { padding: .55rem .7rem; border-bottom: 1px solid var(--line); flex: none; }
+#trade .shop-equipped { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: .2rem .3rem; margin-top: .2rem; border-color: transparent; background: none; color: var(--dim); font-size: .78rem; }
+#trade .shop-equipped::before { content: ""; width: .75rem; height: .75rem; border: 1px solid currentColor; border-radius: 3px; }
+#trade .shop-equipped[aria-pressed="true"]::before { background: currentColor; box-shadow: inset 0 0 0 2px var(--panel); }
+#trade .shop-equipped[hidden] { display: none; }
+@media (pointer: coarse) { #trade .shop-equipped { min-height: 44px; } }
 /* A market: one tab for each stall, sliding sideways when there are more than fit. */
 #trade .shop-stalls { display: flex; gap: .4rem; padding: .5rem .7rem 0; overflow-x: auto; scrollbar-width: none; flex: none; }
 #trade .shop-stalls[hidden] { display: none; }
