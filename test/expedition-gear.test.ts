@@ -101,6 +101,19 @@ describe("expedition clothing, armor and materials", () => {
     for (const tool of recipe.tools ?? []) expect(s.countOf(me.id, tool === "blade" ? "knife" : tool === "hammer" ? "pipe" : tool === "repair" ? "repair_kit" : tool)).toBeGreaterThan(0);
   });
 
+  it("crafts a portable wire snare from wire alone, then deploys it outdoors", () => {
+    const { s, me, give, text } = setup(); s.area.dark = false;
+    give("wire");
+    expect(text("craft wire snare")).toContain("You make");
+    expect(s.countOf(me.id, "wire")).toBe(0);
+    expect(s.countOf(me.id, "snare_kit")).toBe(1);
+    expect(s.here().some(e => e.template === "snare")).toBe(false);
+    s.area.outdoor = true;
+    expect(text("set snare")).toContain("You set the snare");
+    expect(s.countOf(me.id, "snare_kit")).toBe(0);
+    expect(s.here().find(e => e.template === "snare")?.attrs?.by).toBe(me.name);
+  });
+
   it("does not consume partial recipe supplies and lets repair kits restore worn gear", () => {
     const { s, me, text, give } = setup(); s.area.dark = false;
     give("metal_plate");

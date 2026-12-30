@@ -16,7 +16,7 @@ import type { Entity } from "./types";
 
 export const tradeTerms = (def: QuestDef): string => {
   const t = def.trade!;
-  return `${t.count} × ${TEMPLATES[t.template]!.name}. Buy the lot for $${t.buy}; sell it to ${t.toName} for $${t.sell}. Potential profit: $${t.sell - t.buy}, before travel expenses. The goods are yours to use or keep; abandoning gives no refund or payout.`;
+  return `${t.count} × ${TEMPLATES[t.template]!.name}. Buy the lot for $${t.buy}; sell it to ${t.toName} for $${t.sell}. Potential profit: $${t.sell - t.buy}, before travel expenses. This is a one-time order. The goods are yours to use or keep; abandoning closes the order with no refund or payout.`;
 };
 
 /** Exact products in saleable condition, including stock packed in bags. */

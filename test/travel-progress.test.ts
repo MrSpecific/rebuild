@@ -10,6 +10,8 @@ import { plain } from "../src/engine/markup";
 import type { Outcome } from "../src/engine/types";
 import { setWorldLookup } from "../src/engine/bookmarks";
 import { getArea } from "../src/world/world";
+import { QUESTS, questLog } from "../src/engine/quests";
+import { takeQuest } from "../src/engine/missions";
 
 setWorldLookup(getArea);
 const NOW = 1000 * HOUR;
@@ -26,6 +28,18 @@ function setup(long = true, energy = 100) {
 }
 
 describe("travel in progress", () => {
+  it.each([false, true])("keeps %s long travel running while starring or abandoning missions", long => {
+    const { s, me, run, start } = setup(long);
+    takeQuest(s, me, QUESTS.the_rust_gang!);
+    const trip = start(); expect(trip).toBeDefined();
+    run("focus on the rust gang");
+    expect(me.attrs!.focusedJobs).toEqual(["the_rust_gang"]); expect(ownTrip(s, me)).toBe(trip);
+    run("unstar the rust gang"); expect(me.attrs!.focusedJobs).toEqual([]); expect(ownTrip(s, me)).toBe(trip);
+    run("abandon the_rust_gang"); expect(questLog(me).the_rust_gang!.done).toBeUndefined();
+    run("1"); expect(questLog(me).the_rust_gang!.abandoned).toBe(true); expect(ownTrip(s, me)).toBe(trip);
+    if (long) expect(text(run("abandon base"))).toContain("still on the route");
+  });
+
   it.each([false, true])("updates needs without idle recovery on %s long travel, and pays only once", long => {
     const { s, me, start, run, end } = setup(long);
     const trip = start(), budget = trip.progress!.people[me.id]!;

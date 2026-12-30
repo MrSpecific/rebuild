@@ -223,6 +223,14 @@ recorded in your travel history, including when accepting a quest or recovering 
 saved game. Reaccepting a stale offer never resets active or completed progress.
 Collected items must still be carried at hand-in; kill credit starts with the quest.
 
+Trading missions: named traders offer six wholesale orders between Portland, Troutdale,
+Pendleton and Walla Walla. Pay for a real lot from the seller's stock, then sell intact goods
+to the named buyer for the quoted price. Each order is personal and one-time; missing goods
+can be replaced. `abandon <mission>` confirms closing a mission without a reward or refund,
+leaving your goods and other party members' missions alone. The Journal also has an Abandon button.
+Use its star button or `focus <mission>` / `unfocus <mission>` to keep chosen jobs at the top;
+stars persist across reconnects. Definitions live in `src/world/trade-missions.ts`.
+
 The Sealed Trailer asks you to inspect its interior, even if someone else opened or
 looted it: `east`, open it if needed, `in`, then `out`, `west`, `talk cook`.
 Go By Train requires both visiting the clock tower and the sign actually being lit.

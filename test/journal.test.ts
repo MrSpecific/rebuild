@@ -14,7 +14,6 @@ import { PLOTS, QUESTS, questLog, startPlot } from "../src/engine/quests";
 import { recordDeed, REPUTATION } from "../src/engine/reputation";
 import { scripted } from "../src/engine/rng";
 import { pickerTargets } from "../src/engine/suggest";
-import { keepsWalking } from "../src/engine/trips";
 import { bringAlong, escortedBy } from "../src/engine/escorts";
 import { AreaState } from "../src/engine/state";
 import { getArea } from "../src/world/world";
@@ -77,11 +76,6 @@ describe("jobs you have on", () => {
     expect(questLog(friend).rats_in_the_pumphouse!.done).toBeUndefined();
     expect(s.held(me.id).map(i => i.id)).toEqual(before); expect(me.player!.xp).toBe(xp);
     expect(jobsView(s, me, T0).jobs).toEqual([]); expect(jobsView(s, friend, T0).jobs).toHaveLength(1);
-  });
-
-  it("journal controls are safe to use while travelling without making base actions travel-safe", () => {
-    for (const command of ["focus the_rust_gang", "unstar the_rust_gang", "abandon the_rust_gang confirm"]) expect(keepsWalking(command)).toBe(true);
-    expect(keepsWalking("abandon base")).toBe(false);
   });
 
   it("releases an abandoned escort, or lets a party member still doing the mission lead", () => {

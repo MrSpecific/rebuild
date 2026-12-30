@@ -33,12 +33,12 @@ export const TRADE_MISSIONS: Record<string, QuestDef> = {};
 
 export function registerTradeMissions(): void {
   Object.assign(TRADE_MISSIONS, Object.fromEntries(orders.map(o => [o.id, {
-  id: o.id, title: o.title, giver: o.giver, trade: o.trade, offer: o.offer, complete: o.complete,
-  reminder: `${o.trade.toName} is buying ${o.trade.count} × ${TEMPLATES[o.trade.template]?.name ?? o.trade.template} for $${o.trade.sell} at ${o.destination}.`,
-  returnTo: `Talk to ${o.trade.toName} at ${o.destination} to sell the lot.`,
-  objectives: [{ type: "collect", template: o.trade.template, count: o.trade.count, label: `Keep ${o.trade.count} × ${TEMPLATES[o.trade.template]?.name ?? o.trade.template} for ${o.trade.toName}` }],
-  rewards: { xp: 35, deed: "" },
-} satisfies QuestDef])));
+    id: o.id, title: o.title, giver: o.giver, trade: o.trade, offer: o.offer, complete: o.complete,
+    reminder: `${o.trade.toName} is buying ${o.trade.count} × ${TEMPLATES[o.trade.template]!.name} for $${o.trade.sell} at ${o.destination}.`,
+    returnTo: `Talk to ${o.trade.toName} at ${o.destination} to sell the lot.`,
+    objectives: [{ type: "collect", template: o.trade.template, count: o.trade.count, label: `Keep ${o.trade.count} × ${TEMPLATES[o.trade.template]!.name} for ${o.trade.toName}` }],
+    rewards: { xp: 35, deed: "" },
+  } satisfies QuestDef])));
   Object.assign(QUESTS, TRADE_MISSIONS);
   for (const def of Object.values(TRADE_MISSIONS)) {
     const attrs = TEMPLATES[def.giver]?.attrs;

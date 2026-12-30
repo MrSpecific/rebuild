@@ -93,5 +93,5 @@ export const EXPEDITION_RECIPES: Recipe[] = [
   { id: "electric_lantern", keywords: ["electric lantern", "camping lantern"], makes: "electric_lantern", uses: ["led_module", "copper_coil", "glass_jar", "battery_cells"], tools: ["repair"], desc: "Assemble a camping light from recovered electrical components." },
   { id: "noise_trap", keywords: ["noise trap", "alarm trap"], makes: "noise_trap", uses: ["scrap", "wire", "fasteners"], desc: "Craft a single-use salvage alarm. Deploy it with 'set noise trap'." },
   { id: "caltrops", keywords: ["caltrops", "caltrop"], makes: "caltrops", uses: ["scrap", "metal_plate"], tools: ["hammer"], desc: "Craft a single-use obstacle pouch. Deploy it with 'set caltrops'." },
-  { id: "snare_kit", keywords: ["snare kit", "portable snare"], makes: "snare_kit", uses: ["wire", "leather_strip"], desc: "Pack a portable wildlife snare. 'set snare' deploys it outdoors." },
+  { id: "snare_kit", keywords: ["snare kit", "portable snare", "wire snare"], makes: "snare_kit", uses: ["wire"], desc: "Coil wire into a portable wildlife snare. 'set snare' deploys it outdoors." },
 ];
