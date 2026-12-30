@@ -2,7 +2,11 @@ import { socialFriction } from "./social-friction";
 import { currentConversationLines } from "./npc-context";
 import { readyNpcFood } from "./npc-provisions";
 import { CEASEFIRE, answerBattle, battleHere, battleWords, callTruce, fighting } from "./battles";
-import { reportToTell, territoryAnswer } from "./territory-talk";
+import { followUps, howTheyKnow, reportQuestion } from "./sightings";
+import { hasWord, reportToTell, territoryAnswer, wordOf } from "./territory-talk";
+import { reportsOf } from "./territory";
+import { regionHere } from "./factions";
+import { encounterLines, encountersOf } from "./encounters";
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { ensureBackstory } from "./dialog";
 import { backgroundFor } from "./npc-backgrounds";
@@ -93,7 +97,7 @@ export const PARLEY = {
 
 /** What a reply means. "ask:x" is a question about x; "cmd:x" is the same as typing x. */
 type Intent = "who" | "home" | "family" | "occupation" | "story" | "loss" | "want" | "fear" | "news" | "need" | "how" | "doing" | "me" | "found" | "notfound"
-  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `tell:${string}` | `kin:${string}` | `score:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
+  | "hello" | "thanks" | "sorry" | "yes" | "no" | "passing" | "threat" | "pay" | "bye" | `recollect:${string}` | `yours:${string}` | `tell:${string}` | `sure:${string}` | `kin:${string}` | `score:${string}` | `personal:${string}` | `bring:${string}` | `pt:${string}` | `ask:${string}` | `cmd:${string}` | `leave:${Parting}` | `battle:${string}`;
 
 export interface Choice {
   text: string;
@@ -153,10 +157,13 @@ export function needOf(npc: Entity, now: number, s?: AreaState): { template: str
 /** News, all of it true: what they've been through, who crossed them, and the state of the place. */
 function news(s: AreaState, npc: Entity, p: Entity, now: number): string[] {
   const out: string[] = [];
+  // Fights and hunts they saw that this player wasn't part of.
+  const seen = encountersOf(npc, now).filter((m) => !m.players.includes(p.id));
+  for (const m of seen.slice(-2).reverse()) out.push(encounterLines(npc, m, p, now)[1]!);
   for (const m of npc.npc?.mind?.memories ?? []) {
     const died = /^saw (.+) die$/.exec(m.text);
     const hurt = /^hurt by (.+)$/.exec(m.text);
-    if (died) out.push(`I watched ${plainly(died[1]!)} die. It doesn't leave you.`);
+    if (died && !seen.some((x) => plainly(x.subject.name) === plainly(died[1]!))) out.push(`I watched ${plainly(died[1]!)} die. It doesn't leave you.`);
     if (hurt && hurt[1] !== p.name) out.push(`${capitalize(plainly(hurt[1]!))} went for me. I haven't forgotten it.`);
   }
   for (const [id, rel] of Object.entries(npc.npc?.mind?.relationships ?? {})) {
@@ -253,7 +260,7 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   const cool = opinionOf(npc, p, now) <= TALK_POOL.cool;
   const pool: Offer[] = [...dealing, ...moments];
   const report = reportToTell(npc, p, now);
-  if (report) pool.push({ text: `What did you hear about ${report.name}?`, intent: "ask:field reports", weight: 122 });
+  if (report) pool.push({ text: reportQuestion(npc, report), intent: "ask:field reports", weight: 122 });
   // What the player has seen that this person hasn't heard about.
   const tip = tipOffer(s, p, npc, now);
   if (tip) pool.push({ ...tip, weight: 113 });
@@ -461,10 +468,16 @@ function respond(s: AreaState, p: Entity, npc: Entity, intent: Intent, now: numb
     if (r) return (r.out ?? new Out()).merge(r.talk ? reply(s, p, npc, now, speech(r.talk.line), r.talk.choices) : new Out());
   }
   if (intent.startsWith("battle:")) return reply(s, p, npc, now, undefined);
-  if (intent === "news" && reportToTell(npc, p, now) || intent === "ask:field reports" || /^(?:ask:)?(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/.test(intent)) {
-    const out = territoryAnswer(s, p, npc, now);
-    for (const message of out.messages) logTalk(p, message.text);
-    return out.merge(reply(s, p, npc, now, undefined));
+  if (intent === "news" && reportToTell(npc, p, now) || intent === "ask:field reports" || /^(?:ask:)?(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory)$/.test(intent) || /^(?:ask:)?danger$/.test(intent) && hasWord(npc, p, now)) {
+    if (attitudeOf(npc, p, now) === "hostile") return territoryAnswer(s, p, npc, now).merge(reply(s, p, npc, now, undefined));
+    const out = new Out(), { line, report } = wordOf(s, p, npc, now, out);
+    const rest = choicesFor(s, p, npc, now), next = report ? followUps(npc, report, regionHere(s)).filter((x) => !rest.some((c) => c.intent === x.intent)) : [];
+    return reply(s, p, npc, now, speech(line), [...next, ...rest].slice(0, TALK_RULES.maxOptions)).merge(out);
+  }
+  if (intent.startsWith("sure:")) {
+    const report = reportsOf(npc)[intent.slice(5)];
+    const rest = choicesFor(s, p, npc, now), next = report ? followUps(npc, report, regionHere(s)).filter((x) => x.intent !== intent && !rest.some((c) => c.intent === x.intent)) : [];
+    return reply(s, p, npc, now, report && speech(howTheyKnow(s, npc, p, report, now)), [...next, ...rest].slice(0, TALK_RULES.maxOptions));
   }
   if (intent.startsWith("personal:")) return personalConversation(s, p, npc, intent, now);
   if (intent.startsWith("tell:")) return passOn(s, p, npc, intent, now);

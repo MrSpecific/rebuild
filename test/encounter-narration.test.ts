@@ -52,7 +52,9 @@ describe("first-hand encounter memories", () => {
     expect(watched).toMatchObject({ participated: false, foughtBack: true, hurt: false });
     expect(encounterLines(a, assisted, p).join(" ")).toMatch(/receiving end|blow on me/);
     expect(encounterLines(b, watched, p).join(" ")).toContain("I watched it happen");
-    expect(encounterLines(a, assisted, p).join(" ")).toContain("Elk Meadow");
+    // Nobody names the place they're standing in.
+    expect(encounterLines(a, assisted, p).join(" ")).not.toContain("Elk Meadow");
+    expect(encounterLines({ ...a, loc: { area: "elsewhere" } }, assisted, p).join(" ")).toContain("Elk Meadow");
     const deer = npc("deer"); slay(deer, NOW + MINUTE);
     const quiet = encountersOf(a, NOW + MINUTE).at(-1)!;
     expect(quiet.foughtBack).toBe(false);
@@ -156,7 +158,7 @@ describe("first-hand encounter memories", () => {
     const { s, p, a, npc, slay } = setup();
     s.weather!.condition = "snow"; s.ground!.snowCm = 8;
     slay(npc("deer"));
-    s.area.name = "Main Street"; s.weather!.condition = "clear"; s.ground!.snowCm = 0;
+    s.area.name = "Main Street"; a.loc = { area: "elsewhere" }; s.weather!.condition = "clear"; s.ground!.snowCm = 0;
     const said = encounterLines(a, encountersOf(a, NOW)[0]!, p).join(" ");
     expect(said).toContain("Elk Meadow"); expect(said).not.toContain("Main Street");
     expect(encountersOf(a, NOW)[0]!.surface.snow).toBe(true);
@@ -168,7 +170,7 @@ describe("first-hand encounter memories", () => {
     const newcomer = npc();
     const first = npcConversation(s, a, newcomer, NOW, NOW)!;
     expect(first).toContain(deer.name.replace(/^a /, "the "));
-    expect(first).toContain("That happened at Elk Meadow?");
+    expect(first).toMatch(/That was here\? I must have missed it|I hadn't heard about that/);
     expect(encountersOf(newcomer, NOW)).toEqual([]);
     expect(npcConversation(s, a, newcomer, NOW, NOW + 5 * MINUTE)).toBeUndefined();
   });

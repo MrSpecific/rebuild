@@ -2,7 +2,8 @@ import { tipOffer } from "./tip-offs";
 import { noteQuestion, recalled, theirQuestion, yourChoices } from "./talk-back";
 import { socialFriction } from "./social-friction";
 import { personalConversation, personalOptions } from "./personal-dialog";
-import { reportToTell, territoryAnswer } from "./territory-talk";
+import { reportQuestion } from "./sightings";
+import { hasWord, reportToTell, territoryAnswer } from "./territory-talk";
 import { encounterPoint, noteEncounterHeard } from "./encounters";
 import { isPronounQuestion, pronounsOf, voicePronouns } from "./pronouns";
 /**
@@ -239,7 +240,7 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
     }
     return new Out().to(p.id, `${who.name}: "I didn't see enough to tell you what happened."`);
   }
-  if ("kind" in who && /^(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/i.test(topic.trim())) return territoryAnswer(s, p, who, now);
+  if ("kind" in who && /^(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/i.test(topic.trim()) && (!/^danger$/i.test(topic.trim()) || hasWord(who, p, now))) return territoryAnswer(s, p, who, now);
   const npc = "kind" in who ? who : undefined;
   if (npc && ensureBackstory(npc)) s.touch(npc);
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
@@ -378,7 +379,7 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
   // crowd out the written person's own questions at every encounter.
   const tip = tipOffer(s, p, npc, now);
   const about = momentPoints(s, p, npc, now).filter(x => (["pt:now:wrong", "pt:startover"].includes(x.intent) || x.intent.startsWith("pt:kin:")) && !askedOf(npc, p, x.intent, now));
-  return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: `What did you hear about ${report.name}?`, intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
+  return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: reportQuestion(npc, report), intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */

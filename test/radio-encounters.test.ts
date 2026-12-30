@@ -52,7 +52,7 @@ describe("live NPC radio encounters", () => {
     target.s.now = NOW + MINUTE;
     receiveRadio(target.s, call, source.s.area, 0.5);
     expect(reportsOf(target.npc).camp).toMatchObject({ at: report.at, observerId: report.observerId, hops: 1 });
-    expect(transmissions(radioEncounters(target.s, NOW + MINUTE))[0]?.text).toContain("copied your report");
+    expect(transmissions(radioEncounters(target.s, NOW + MINUTE))[0]?.text).toMatch(/copied your report about|Heard you, |Got that about /);
     expect(transmissions(radioEncounters(source.s, NOW + 30 * MINUTE))[0]?.intent).not.toBe("report");
   });
 

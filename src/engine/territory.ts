@@ -25,7 +25,7 @@ export interface IntelReport extends Position {
 }
 export interface PresenceUnit { operation: string; faction: string; role: Force["role"]; route: string[]; nextAt: number; until: number; home: string }
 export const unitOf = (e: Entity): PresenceUnit | undefined => e.attrs?.presenceUnit as PresenceUnit | undefined;
-export const factionName = (id: string): string => FACTIONS[id]?.name ?? (id === "unaffiliated" ? "unaffiliated raiders" : id);
+export const factionName = (id: string): string => FACTIONS[id]?.name ?? (id === "unaffiliated" ? "raiders" : id);
 export function forceFaction(e: Entity): string | undefined {
   if (!e.npc || e.npc.owner || !["guard", "raider"].includes(e.npc.role ?? "") && !unitOf(e)) return;
   return unitOf(e)?.faction ?? factionOf(e)?.id ?? (e.npc.role === "raider" ? "unaffiliated" : undefined);
@@ -97,20 +97,18 @@ export function observeTerritory(s: AreaState, now: number, out: Out, scout?: En
     const report: IntelReport = { ...local, revision: s.territory!.revision, observer: observer.name, observerId: observer.id,
       source: observer === scout ? "scouted" : "seen", hops: 0, receivedAt: now, via: observer.name };
     if (observer.player) {
-      if (learnReport(s, observer, report, out) && (changed || observer === scout)) out.to(observer.id, `Map updated: ${positionText(report)} at ${s.area.name}.`);
+      if (learnReport(s, observer, report, out) && (changed || observer === scout)) out.to(observer.id, `Map updated: ${s.area.name}, ${positionText(report)}.`);
     } else rememberReport(s, observer, report);
   }
 }
+const ROLE: Record<Force["role"], [string, string]> = { garrison: ["fighter", "fighters"], raiders: ["fighter", "fighters"], patrol: ["on patrol", "on patrol"], scout: ["scout", "scouts"] };
+/** For the map and briefings, where the numbers matter. What people say is in sightings.ts. */
 export function positionText(p: Position): string {
-  if (p.state === "cleared") return "the position was cleared; no armed group was seen holding it";
-  const groups = p.forces.map(f => `${f.count} ${f.role === "scout" ? "scout" : f.role === "patrol" ? "patrol member" : "fighter"}${f.count === 1 ? "" : "s"} from ${factionName(f.faction)}`).join("; ");
-  return p.controller ? `${factionName(p.controller)} ${p.state === "contested" ? "hold a contested position" : p.base ? "hold a base" : "hold the position"}${groups ? ` (${groups})` : ""}` : `passing forces (${groups})`;
-}
-export function reportLine(report: IntelReport, speaker: Entity, now: number): string {
-  const hours = Math.max(0, Math.floor((now - report.at) / HOUR));
-  const when = hours ? `${hours} hour${hours === 1 ? "" : "s"} ago` : "less than an hour ago";
-  const source = report.observerId === speaker.id ? "I saw this" : `${report.observer} saw this; the report reached me through ${report.via}`;
-  return `At ${report.name}, ${positionText(report)}. ${source} ${when}.${hours >= TERRITORY.staleHours ? " It needs checking again." : ""}`;
+  if (p.state === "cleared") return "nobody holding it";
+  const groups = (of?: string) => p.forces.map(f => f.faction === "unaffiliated" ? `${f.count} raider${f.count === 1 ? "" : "s"}`
+    : `${f.count} ${ROLE[f.role][f.count === 1 ? 0 : 1]}${f.faction === of ? "" : ` from ${factionName(f.faction)}`}`).join(", ");
+  if (!p.controller) return `${groups()} passing through`;
+  return `${p.state === "contested" ? "being fought over, held by" : p.base ? "a base held by" : "held by"} ${factionName(p.controller)}${p.forces.length ? ` (${groups(p.controller)})` : ""}`;
 }
 export function shareReport(s: AreaState, from: Entity, to: Entity, report: IntelReport, now: number, out: Out): boolean {
   if (report.hops >= TERRITORY.maxHops) return false;

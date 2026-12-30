@@ -4,7 +4,8 @@ import { TEMPLATES } from "./content";
 import { varyLine } from "./narration";
 import { attitudeOf, rememberConversation } from "./relationships";
 import { factionOf } from "./factions";
-import { FACTION_POSTS, TERRITORY, hostileFactions, rememberReport, reportLine, reportsOf, unitOf } from "./territory";
+import { FACTION_POSTS, TERRITORY, hostileFactions, rememberReport, reportsOf, unitOf } from "./territory";
+import { radioReport } from "./sightings";
 import { radioRange, radiosHeld, receiveRadio } from "./radio";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import type { Entity, RadioTransmission } from "./types";
@@ -98,7 +99,7 @@ export function radioEncounters(s: AreaState, now: number): Out {
     const attitude = attitudeOf(npc, sender), question = pending.text.toLowerCase();
     let line: string;
     if (pending.npc) {
-      line = pending.reportName ? `${pending.name}, copied your report about ${pending.reportName}. I'll pass it on here at ${s.area.name}.`
+      line = pending.reportName ? varyLine(s, npc, "radio:copied", [`${pending.name}, copied your report about ${pending.reportName}. I'll pass it on here at ${s.area.name}.`, `Heard you, ${pending.name}. ${pending.reportName}. I'll tell people at ${s.area.name}.`, `${s.area.name} here. Got that about ${pending.reportName}. Thank you, ${pending.name}.`])
         : pending.intent === "request" ? `${pending.name}, I heard your call. I'm at ${s.area.name}; I can't promise help from here.`
         : `${pending.name}, receiving you at ${s.area.name}. ${unitOf(npc)?.role === "scout" ? "Still scouting the route." : "Keeping an ear on this channel."}`;
     } else if (attitude === "hostile") line = varyLine(s, npc, "radio:refusal", ["I know that voice. Stay off my channel.", "Nothing for you. Don't come looking for me."]);
@@ -129,7 +130,7 @@ export function radioEncounters(s: AreaState, now: number): Out {
     if (report) {
       (npc.attrs ??= {}).radioReported = { ...sent, [report.area]: fingerprint(report) };
       npc.attrs.radioReported = Object.fromEntries(Object.entries(npc.attrs.radioReported as Record<string, string>).slice(-12));
-      transmit(s, npc, transmitter(s, npc)!, reportLine(report, npc, now), now, out, { intent: "report", report });
+      transmit(s, npc, transmitter(s, npc)!, radioReport(s, npc, report, now), now, out, { intent: "report", report });
       return out;
     }
     const injured = !!npc.stats && npc.stats.hp < npc.stats.maxHp / 2;

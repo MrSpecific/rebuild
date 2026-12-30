@@ -10,12 +10,13 @@ import { lookupArea } from "./bookmarks";
 import { HOUR, MINUTE } from "./config";
 import { FACTIONS, factionOf, shiftStanding } from "./factions";
 import { t as mk } from "./markup";
-import { commonName } from "./naming";
+import { commonName, plainly } from "./naming";
 import { attitudeOf, relationship } from "./relationships";
+import { howMany, kindFor, seenBy, whenWords, type Kind } from "./sightings";
 import { canSee } from "./stealth";
 import { Out, capitalize, isAlive, isAwake, type AreaState } from "./state";
 import { fresh } from "./talk";
-import { FACTION_POSTS, TERRITORY, factionName, forceFaction, hostileFactions, reportsOf, shareReport, type Force, type IntelReport } from "./territory";
+import { FACTION_POSTS, TERRITORY, factionName, forceFaction, hostileFactions, reportsOf, shareReport, type IntelReport } from "./territory";
 import { reportsToTell } from "./territory-talk";
 import type { Entity } from "./types";
 import { pluralOf } from "./word";
@@ -68,25 +69,16 @@ export function noticeAnimals(s: AreaState, now: number): void {
 
 export interface Tip { intent: string; text: string; place: string; at: number; report?: IntelReport; animals?: AnimalSighting; weight: number }
 
-const NUMBERS = ["no", "one", "two", "three", "four", "five", "six"];
-const several = (n: number) => NUMBERS[n] ?? "a lot of";
-
-/** "two fighters from the Rust Gang", "a Redoubt patrol". */
-function group(f: Force): string {
-  if (f.faction === "unaffiliated") return f.count === 1 ? "a raider" : `${several(f.count)} raiders`;
-  const who = factionName(f.faction);
-  if (f.role === "patrol") return `a patrol from ${who}`;
-  if (f.role === "scout") return f.count === 1 ? `a scout from ${who}` : `scouts from ${who}`;
-  return f.count === 1 ? `someone armed from ${who}` : `${several(f.count)} fighters from ${who}`;
-}
-const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0] ?? "nobody");
-
-function wordsFor(r: IntelReport, mine: boolean, now: number): string {
-  const who = and(r.forces.map(group));
-  if (r.state === "cleared") return mine ? `There's nobody holding ${r.name} any more.` : `I heard nobody's holding ${r.name} any more.`;
-  if (r.state === "contested") return mine ? `They ${now - r.at < 3 * HOUR ? "are" : "were"} fighting over ${r.name}. I saw ${who}.` : `I heard there was fighting over ${r.name}.`;
-  const one = r.forces.length === 1 && /^(?:a|someone) (?!lot)/.test(who);
-  return mine ? `I saw ${who} at ${r.name}.` : `I heard there ${one ? "was" : "were"} ${who} at ${r.name}.`;
+function wordsFor(p: Entity, npc: Entity, r: IntelReport, now: number): string {
+  const mine = r.observerId === p.id, yours = factionOf(npc)?.id;
+  const { who, plural, holder } = seenBy(r, { yours, ours: p.player?.serviceFaction, counted: mine });
+  // How long ago only matters once it's been a while.
+  const when = now - r.at < 3 * HOUR ? "" : ` ${whenWords(r.at, now)}`, was = plural ? "were" : "was";
+  if (r.state === "cleared") return mine ? `There's nobody holding ${r.name}${when ? `. I was there${when}` : " any more"}.` : `I heard nobody's holding ${r.name} any more.`;
+  if (r.state === "contested") return mine ? `${when ? `There was fighting over ${r.name}${when}` : `They're fighting over ${r.name}`}. I saw ${who}.` : `I heard there was fighting over ${r.name}${when}.`;
+  const held = r.state === "held" && holder && r.controller !== yours;
+  if (mine) return held && !r.base ? `${capitalize(holder)} are holding ${r.name}. I saw ${who} there${when}.` : `I saw ${who} at ${r.name}${when}.`;
+  return `${r.hops > 1 || r.via !== r.observer ? "I heard" : `${capitalize(plainly(r.via))} told me`} there ${was} ${who} at ${r.name}${when}.`;
 }
 
 /** Would this person want to know? Not that their own people are at home, or that a quiet neighbour is. */
@@ -110,12 +102,12 @@ export function tipsFor(s: AreaState, p: Entity, npc: Entity, now: number): Tip[
   for (const r of reportsToTell(p, npc, now)) {
     if (r.area === s.area.id || r.observerId === npc.id || r.via === npc.name || now - r.at > (own ? TIPS.faction : TIPS.news) || !near(r.area)) continue;
     const weight = concerns(npc, r);
-    if (weight) out.push({ intent: `tell:${r.area}`, text: wordsFor(r, r.observerId === p.id, now), place: r.name, at: r.at, report: r, weight });
+    if (weight) out.push({ intent: `tell:${r.area}`, text: wordsFor(p, npc, r, now), place: r.name, at: r.at, report: r, weight });
   }
   for (const a of Object.values(animalsOf(p))) {
     const known = animalsOf(npc)[a.area];
     if (a.area === s.area.id || known && known.at >= a.at - 6 * HOUR || now - a.at > TIPS.news || lookupArea(a.area)?.region !== s.area.region) continue;
-    out.push({ intent: `tell:~${a.area}`, text: `Watch out at ${a.name}. I saw ${a.count > 1 ? `${several(a.count)} ${pluralOf(a.what.replace(/^(?:an?|the) /i, ""))}` : a.what} there.`, place: a.name, at: a.at, animals: a, weight: 2 });
+    out.push({ intent: `tell:~${a.area}`, text: `Watch out at ${a.name}. I saw ${a.count > 1 ? `${howMany(a.count)} ${pluralOf(a.what.replace(/^(?:an?|the) /i, ""))}` : a.what} there.`, place: a.name, at: a.at, animals: a, weight: 2 });
   }
   return out.sort((a, b) => b.weight - a.weight || b.at - a.at);
 }
@@ -146,38 +138,46 @@ export function tipFrom(s: AreaState, p: Entity, npc: Entity, said: string, now:
 
 // ---------- What they make of it ----------
 
-type Kind = "enemy" | "raiders" | "contested" | "cleared" | "friends" | "others" | "animals";
-const SAYS: Record<Kind, string[]> = {
-  enemy: ["At {place}? That's closer than I'd like. Thank you for bringing it to us.", "How long ago? No, never mind, you've told me enough. We'll want to look into {place}.", "That's newer than anything we had about {place}. Thank you.", "I'm glad you came to us with it. I'll pass it on.", "So that's where they've got to. All right. Thank you."],
-  raiders: ["At {place}? I was thinking of going that way. I won't now.", "Thank you. I'd sooner hear it from you than find out.", "I'll keep clear of {place}, then.", "I know people who use that road. I'll let them know.", "That's not good news, but I'm glad to have it."],
-  contested: ["Then I'll stay well away from {place} until it's settled.", "I hope whoever lives near {place} got out of the way.", "Fighting, over {place}. I'd like one week without it.", "Thank you for the warning. I'll tell people to go another way."],
-  cleared: ["Nobody at all? It won't stay empty for long.", "That's the best thing I've heard today.", "So the way past {place} is open again. For now, anyway.", "Good. People will want to know that."],
+const SAYS: Record<Kind | "animals", string[]> = {
+  enemy: ["At {place}? That's closer than I'd like. Thank you for bringing it to us.", "How long ago? No, never mind, you've told me enough. We'll want to look into {place}.", "That's newer than anything we had about {place}. Thank you.", "I'm glad you came to us with it. I'll pass it on.", "So that's where they've got to. All right. Thank you.", "I'll see that it reaches the right people.", "We'd wondered about {place}. Now we know."],
+  danger: ["At {place}? I was thinking of going that way. I won't now.", "Thank you. I'd sooner hear it from you than find out.", "I'll keep clear of {place}, then.", "I know people who use that road. I'll let them know.", "That's not good news, but I'm glad to have it.", "I'll tell the others. Nobody should be walking into that.", "Did they see you? No, you'd have said. Thank you."],
+  fight: ["Then I'll stay well away from {place} until it's settled.", "I hope whoever lives near {place} got out of the way.", "Fighting, over {place}. I'd like one week without it.", "Thank you for the warning. I'll tell people to go another way."],
+  clear: ["Nobody at all? It won't stay empty for long.", "That's the best thing I've heard today.", "So the way past {place} is open again. For now, anyway.", "Good. People will want to know that."],
+  ours: ["Good. I like to know they're all right."],
   friends: ["I'm glad they're about. It makes the roads easier.", "Good. We don't always hear from them.", "They're decent people, mostly. Thank you for saying."],
   others: ["I hadn't heard they were out that way. Thank you.", "I'd like to know what they want with {place}.", "All right. I'll bear that in mind if I'm near {place}."],
   animals: ["At {place}? I'll carry something heavy if I have to go by.", "Thank you. I'd have walked straight into that.", "They were bound to turn up somewhere. I'll go the long way round.", "I'll tell anyone I see heading for {place}."],
 };
+/** When it isn't the first they've heard about the place, they say so, and what they'd thought until now. */
+const KNEW = {
+  same: ["Still there, then? I'd heard that {when}.", "That's what I was told {when}. So nothing's changed.", "I had the same {when}. It's good to have it confirmed."],
+  empty: ["That's what I heard {when}. Still nobody, then.", "So it's still empty. I'd been told that {when}."],
+  gone: ["They've gone? The last I heard, {them} had it.", "I'd still have gone round. The last I knew, {them} had it."],
+  taken: ["That's changed, then. The last I heard, {them} had it.", "So {them} lost it. I hadn't heard."],
+  new: ["The last I heard, there was nobody there.", "It was empty {when}, or so I was told."],
+};
+/** What they'd heard before, set against what they've just been told. */
+function compared(s: AreaState, p: Entity, npc: Entity, before: IntelReport | undefined, r: IntelReport, now: number): string | undefined {
+  if (!before || now - before.at > TIPS.faction) return undefined;
+  const who = (x: IntelReport) => x.controller ?? x.forces[0]?.faction;
+  const same = before.state === r.state && who(before) === who(r);
+  const which = same ? r.state === "cleared" ? "empty" : "same" : before.state === "cleared" ? "new" : !before.controller ? undefined : r.state === "cleared" ? "gone" : r.controller && r.controller !== before.controller ? "taken" : undefined;
+  const own = factionOf(npc)?.id;
+  return which && fresh(s, p, npc, KNEW[which]).replace("{when}", whenWords(before.at, now)).replace("{them}", before.controller === own ? "we" : factionName(before.controller ?? "unaffiliated"));
+}
 const LATER: Record<"kept" | "ours" | "animals", string[]> = {
   kept: ["I've stayed away from {place} since you told me about it.", "I've been careful around {place}. I'm grateful you said something."],
   ours: ["What you told us about {place} was taken seriously. I thought you should know.", "I wrote down what you said about {place}. It isn't often people bother to tell us."],
   animals: ["I took the long way past {place}, like you said. I didn't get bitten.", "I've been watching for teeth around {place}, thanks to you."],
 };
 
-function kindOf(npc: Entity, t: Tip): Kind {
-  const r = t.report, own = factionOf(npc)?.id;
-  if (!r) return "animals";
-  if (r.state === "contested" || r.state === "cleared") return r.state;
-  const others = r.forces.filter((f) => f.faction !== own);
-  if (own && others.some((f) => hostileFactions(own, f.faction))) return "enemy";
-  if (others.some((f) => f.faction === "unaffiliated" || f.aggressive)) return "raiders";
-  return own && others.every((f) => (FACTIONS[own]?.ties[f.faction] ?? 0) >= 0.3) ? "friends" : "others";
-}
-
 /** They've been told. `more` is what's left to tell. Undefined if it's no longer so, or they know already. */
 export function hearTip(s: AreaState, p: Entity, npc: Entity, intent: string, now: number): { line: string; more: Tip[]; out: Out } | undefined {
   const tip = tipsFor(s, p, npc, now).find((t) => t.intent === intent);
   if (!tip) return undefined;
-  const out = new Out(), kind = kindOf(npc, tip), own = factionOf(npc)?.id;
-  const lines = [fresh(s, p, npc, SAYS[kind]).replaceAll("{place}", tip.place)];
+  const out = new Out(), kind = tip.report ? kindFor(npc, tip.report) : "animals", own = factionOf(npc)?.id;
+  const knew = tip.report && compared(s, p, npc, reportsOf(npc)[tip.report.area], tip.report, now);
+  const lines = [...(knew ? [knew] : []), ...(knew && kind !== "enemy" ? [fresh(s, p, npc, ["Thank you for telling me.", "It's good to know.", "I'll pass that on."])] : [fresh(s, p, npc, SAYS[kind]).replaceAll("{place}", tip.place)])];
   if (now - tip.at >= TERRITORY.staleHours * HOUR) lines.push(fresh(s, p, npc, ["It's a while ago now, though. They may have moved on.", "That's old news by now, but it's better than none."]));
   if (tip.animals) keepAnimals(s, npc, { ...animalsOf(npc), [tip.animals.area]: { ...tip.animals, by: p.name } });
   else {
@@ -190,7 +190,7 @@ export function hearTip(s: AreaState, p: Entity, npc: Entity, intent: string, no
     credit(s, p, npc, tip.report!, now, out);
   }
   const talk = relationship(npc, p)?.talk;
-  if (talk && kind !== "cleared" && kind !== "friends") {
+  if (talk && !["clear", "friends", "ours"].includes(kind)) {
     talk.tips = [...(talk.tips ?? []).filter((x) => x.place !== tip.place), { place: tip.place, at: now, how: (kind === "animals" ? "animals" : own ? "ours" : "kept") as keyof typeof LATER }].slice(-6);
   }
   return { line: lines.join(" "), more: tipsFor(s, p, npc, now), out };
@@ -227,5 +227,5 @@ export function tipRecalled(s: AreaState, p: Entity, npc: Entity, now: number): 
 /** A warning they were given about animals, for anyone who asks where not to go. */
 export function animalWarning(npc: Entity, p: Entity, now: number): string | undefined {
   const a = Object.values(animalsOf(npc)).filter((x) => x.by && x.by !== p.name && now - x.at < TIPS.news).sort((x, y) => y.at - x.at)[0];
-  return a && `${a.by} told me to watch out at ${a.name}. There ${a.count > 1 ? `were ${several(a.count)} ${pluralOf(a.what.replace(/^(?:an?|the) /i, ""))}` : `was ${a.what}`} there, last anyone saw.`;
+  return a && `${a.by} told me to watch out at ${a.name}. There ${a.count > 1 ? `were ${howMany(a.count)} ${pluralOf(a.what.replace(/^(?:an?|the) /i, ""))}` : `was ${a.what}`} there, last anyone saw.`;
 }

@@ -2,8 +2,10 @@
 import { HOUR, MINUTE } from "./config";
 import { factionOf } from "./factions";
 import { lightNow } from "./light";
+import { plainly } from "./naming";
 import { ambientLines } from "./narration";
 import { attitudeOf, moralsOf } from "./relationships";
+import { whenWords } from "./sightings";
 import { canSee } from "./stealth";
 import { capitalize, isAlive, isAwake, type AreaState, type Out } from "./state";
 import { prosePick, surfaceScene, type SurfaceScene } from "./surfaces";
@@ -86,20 +88,23 @@ export function recordEncounters(s: AreaState, events: readonly GameEvent[], now
   }
 }
 
-function details(memory: EncounterMemory): string[] {
-  const s = memory.surface;
-  const lines = [`That was at ${memory.place}.`];
-  if (s.snow) lines.push(`There was snow underfoot at ${memory.place}.`);
-  else if (s.base === "grass") lines.push(`It happened out in the grass at ${memory.place}.`);
-  else if (s.base === "dirt" && s.wet) lines.push(`It was muddy underfoot at ${memory.place}.`);
-  if (s.exposed && ["rain", "storm", "drizzle"].includes(memory.weather ?? "")) lines.push(`It was raining at ${memory.place} when it happened.`);
-  if (s.exposed && memory.weather === "snow") lines.push(`Snow was falling at ${memory.place} when it happened.`);
+/** Where, when and in what weather. Standing on the spot, nobody names it. */
+function details(memory: EncounterMemory, here: boolean, now?: number): string[] {
+  const s = memory.surface, at = here ? "" : ` at ${memory.place}`;
+  const when = now === undefined || now - memory.at < 2 * HOUR ? "" : ` ${whenWords(memory.at, now)}`;
+  const lines = here ? [`That was right here${when}.`, ...(when ? [`It happened here${when}.`] : [])] : [`That was at ${memory.place}${when}.`, `It happened over at ${memory.place}${when}.`];
+  if (s.snow) lines.push(`There was snow on the ground${at}.`);
+  else if (s.base === "grass") lines.push(here ? "It was out there in the grass." : `It happened out in the grass at ${memory.place}.`);
+  else if (s.base === "dirt" && s.wet) lines.push(`It was all mud${at}.`);
+  if (s.exposed && ["rain", "storm", "drizzle"].includes(memory.weather ?? "")) lines.push(`It was raining${at} when it happened.`);
+  if (s.exposed && memory.weather === "snow") lines.push(`It was snowing${at} when it happened.`);
   return lines;
 }
 
 /** Assemble an observation, personal involvement and local detail; each part needs its own evidence. */
-export function encounterLines(npc: Entity, m: EncounterMemory, listener?: Entity): string[] {
-  const subject = the(m.subject.name), actor = m.actor.id === npc.id ? "I" : m.actor.id === listener?.id ? "You" : capitalize(m.actor.name);
+export function encounterLines(npc: Entity, m: EncounterMemory, listener?: Entity, now?: number): string[] {
+  const it = m.subject.animal ? "it" : "them", It = m.subject.animal ? "It" : "They";
+  const subject = the(plainly(m.subject.name)), actor = m.actor.id === npc.id ? "I" : m.actor.id === listener?.id ? "You" : capitalize(m.actor.name);
   const actorInSentence = m.actor.id === npc.id ? "I" : m.actor.id === listener?.id ? "you" : m.actor.name;
   const alongside = !!listener && m.foughtWith.includes(listener.id);
   const carved = m.kind === "skin" || m.kind === "butcher";
@@ -107,8 +112,8 @@ export function encounterLines(npc: Entity, m: EncounterMemory, listener?: Entit
     `${actor} ${m.kind === "skin" ? "skinned" : "butchered"} ${subject}.`,
     m.actor.id === npc.id ? `I worked on ${subject}.` : `I saw ${actorInSentence} working on ${subject}.`,
   ] : m.kind === "knockout" ? [
-    `${actor} knocked ${subject} out.${m.ally ? " That was one of ours." : m.threat ? " That stopped the attack." : " I saw the last blow."}`,
-    `${capitalize(subject)} went down unconscious when ${actorInSentence} struck.${m.foughtBack ? " I'd seen it fighting back." : ""}`,
+    `${actor} knocked ${subject} out.${m.ally ? " That was one of ours." : m.threat ? " That was the end of it." : ""}`,
+    `${capitalize(subject)} went down unconscious when ${actorInSentence} struck.${m.foughtBack ? ` I'd seen ${it} fighting back.` : ""}`,
   ] : m.ally ? [
     `${subject[0]!.toUpperCase() + subject.slice(1)} was one of ours. I saw what happened.`,
     `I knew which side ${subject} was on. I'm not going to cheer about that death.`,
@@ -123,20 +128,20 @@ export function encounterLines(npc: Entity, m: EncounterMemory, listener?: Entit
     `${m.meat} piece${m.meat === 1 ? "" : "s"} of meat came off that carcass.`,
     `${actor} got meat out of it${m.fresh ? " while it was still fresh" : ""}.`,
   ] : [m.kind === "skin" ? `${actor} worked the carcass for what it had left.` : `There wasn't any meat in what ${actorInSentence} took.`]
-    : m.ally ? ["Don't ask me to celebrate it."] : m.hurt ? ["It landed a blow on me before it went down.", "I was on the receiving end of that fight too."]
+    : m.ally ? ["Don't ask me to celebrate it."] : m.hurt ? [`${It} landed a blow on me before ${it === "it" ? "it" : "they"} went down.`, "I was on the receiving end of that fight too."]
       : m.participated ? alongside ? ["I was fighting alongside you.", "I attacked it too."] : ["I was in that fight too."]
       : m.subject.animal && !m.foughtBack ? ["I didn't see it fight back."] : ["I watched it happen."];
   const tone = moralsOf(npc);
   if (m.kind === "kill" && !m.ally && !m.subject.animal && !m.threat && tone === "peaceful") personal.push("I'd rather not see another killing.");
   return [0, 1, 2].map(i => [prosePick(`${npc.id}:${m.id}:open:${i}`, openings),
     ...(i !== 1 ? [prosePick(`${npc.id}:${m.id}:part:${i}`, personal)] : []),
-    ...(i !== 0 ? [prosePick(`${npc.id}:${m.id}:place:${i}`, details(m))] : [])].join(" "));
+    ...(i !== 0 ? [prosePick(`${npc.id}:${m.id}:place:${i}`, details(m, npc.loc.area === m.area, now))] : [])].join(" "));
 }
 
 export function encounterPoint(s: AreaState, npc: Entity, player: Entity, now: number, kind?: EncounterMemory["kind"] | "combat") {
   const m = encountersOf(npc, now).filter(m => m.players.includes(player.id) && (!kind || (kind === "combat" ? m.kind === "kill" || m.kind === "knockout" : m.kind === kind))).at(-1);
-  return m && { intent: `pt:encounter:${m.id}`, text: m.kind === "kill" || m.kind === "knockout" ? `What did you make of the fight with ${the(m.subject.name)}?` : `About ${the(m.subject.name)} ${m.actor.id === player.id ? "I" : m.actor.name} ${m.kind === "skin" ? "skinned" : "butchered"}...`,
-    says: encounterLines(npc, m, player), now: true, weight: m.participated ? 134 : 121 };
+  return m && { intent: `pt:encounter:${m.id}`, text: m.kind === "kill" || m.kind === "knockout" ? `What did you make of the fight with ${the(plainly(m.subject.name))}?` : `About ${the(plainly(m.subject.name))} ${m.actor.id === player.id ? "I" : m.actor.name} ${m.kind === "skin" ? "skinned" : "butchered"}...`,
+    says: encounterLines(npc, m, player, now), now: true, weight: m.participated ? 134 : 121 };
 }
 
 export function noteEncounterHeard(s: AreaState, npc: Entity, player: Entity, intent: string): void {
@@ -148,7 +153,7 @@ export function encounterOpening(s: AreaState, npc: Entity, player: Entity, now:
   const m = encountersOf(npc, now).filter(m => m.players.includes(player.id) && !m.saidTo.includes(player.id)).at(-1);
   if (!m) return;
   noteEncounterHeard(s, npc, player, `pt:encounter:${m.id}`);
-  return prosePick(`${npc.id}:${m.id}:greeting`, encounterLines(npc, m, player));
+  return prosePick(`${npc.id}:${m.id}:greeting`, encounterLines(npc, m, player, now));
 }
 
 /** Optional reactions share the room's existing cooldown and idle taper. At most one line per pass. */
@@ -165,7 +170,7 @@ export function reactToEncounters(s: AreaState, now: number, realNow: number, ou
       const player = s.onlinePlayers().find(p => m.players.includes(p.id) && !m.saidTo.includes(p.id) && !p.attrs?.afar
         && !s.get(p.player?.combatTarget?.id) && canSee(s, npc, p, now) && canSee(s, p, npc, now) && attitudeOf(npc, p, now) !== "hostile");
       if (!player) continue;
-      const words = prosePick(`${npc.id}:${m.id}:reaction`, encounterLines(npc, m, player));
+      const words = prosePick(`${npc.id}:${m.id}:reaction`, encounterLines(npc, m, player, now));
       const line = ambientLines(s, [npc], [{ key: `encounter:${m.id}`, text: `${capitalize(npc.name)} says to ${player.name}, "${words}"` }], realNow, player);
       if (!line) continue;
       noteEncounterHeard(s, npc, player, `pt:encounter:${m.id}`);
@@ -180,8 +185,10 @@ export function encounterExchange(s: AreaState, one: Entity, two: Entity, now: n
   const m = encountersOf(one, now).filter(m => !m.exchanged).at(-1);
   if (!m) return;
   const shared = encountersOf(two, now).find(x => x.id === m.id);
-  const first = prosePick(`${one.id}:${m.id}:exchange`, encounterLines(one, m));
-  const response = shared ? shared.participated ? "I was in it too. I haven't forgotten." : "I saw it too." : `That happened at ${m.place}?`;
+  const first = prosePick(`${one.id}:${m.id}:exchange`, encounterLines(one, m, undefined, now));
+  const here = m.area === s.area.id;
+  const response = prosePick(`${two.id}:${m.id}:response`, shared ? shared.participated ? ["I was in it too. I haven't forgotten.", "I know. I was next to you."] : ["I saw it too.", "I was watching. I saw the same."]
+    : [here ? "That was here? I must have missed it." : `That happened at ${m.place}?`, "I hadn't heard about that.", ...(m.ally ? ["I'm sorry. Did you know them well?"] : m.hurt ? ["Are you all right?"] : m.subject.animal ? [] : ["Was anybody else hurt?"])]);
   const text = `${capitalize(one.name)}: "${first}"\n${capitalize(two.name)}: "${response}"`;
   const line = ambientLines(s, [one, two], [{ key: `encounter:${m.id}`, text }], realNow);
   if (line) { m.exchanged = true; s.touch(one); if (shared) { shared.exchanged = true; s.touch(two); } }
