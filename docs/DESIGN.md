@@ -330,6 +330,9 @@ numbers are game balance values; gun bashes use blunt melee damage.
   how much of the target's health it took; misses go by how near they were. A player's last 14 lines aren't repeated
   while there's another to use. Picking words never touches the dice. Lines end in an empty `beat` tag (markup.ts)
   that tells the page whose blow it was. A new animal attack verb needs a manner in `mannerOf`, or it reads as itself.
+- **How it's going** (battle-signs.ts, from squads.ts): the player is told once when a fight turns dire (with a clear way out,
+  if others are blocked) and once when they turn it round. The page draws the swing as the line over the fight controls,
+  each enemy's danger as five bars with what they're about to do beneath, a mark on ways out somebody's standing in, and Run when it's dire.
 - **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
 - `flee` runs through a random exit nobody is blocking on d20 + agility vs 8.
 

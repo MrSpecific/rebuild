@@ -41,6 +41,7 @@ import { advanceFishing } from "./fishing";
 import { recordEncounters, reactToEncounters } from "./encounters";
 import { bystanders, settleDown } from "./bystanders";
 import { battleSwings } from "./squads";
+import { battleSigns } from "./battle-signs";
 import { battleNews, runBattle, stumble } from "./battles";
 import { observeTerritory } from "./territory";
 import { establishPost, presenceTurns } from "./territory-groups";
@@ -102,6 +103,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
   if (realNow !== undefined) out.merge(bystanders(state, out.events, state.now, realNow, out));
   // And whoever's losing it.
   if (realNow !== undefined) out.merge(battleSwings(state, out.events, state.now, realNow, out));
+  if (realNow !== undefined) battleSigns(state, out, state.now);
   out.merge(kinEvents(state, out.events, state.now));
   out.merge(battleNews(state, out.events, state.now));
   observeTerritory(state, state.now, out);

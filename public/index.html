@@ -1608,6 +1608,7 @@
   function fightMoves(f, gun, held, mainReloads) {
     if (!f) return [];
     return [
+      f.tide?.dire && !held && f.foes.length && ["Run", "flee", "boot", "guard"],
       held && ["Break free", "struggle", "hands-two"],
       f.canReload && !mainReloads && [gun?.canReload ? `Reload ${gun.ready}/${gun.size}` : "Reload", "reload", "ammo"],
       !held && f.foes.some((x) => x.range !== "close") && ["Advance", "advance", "advance"],

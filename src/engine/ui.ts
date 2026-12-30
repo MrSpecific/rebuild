@@ -1,3 +1,4 @@
+import { foeSigns, tideView } from "./battle-signs";
 import { coldInjury, weatherExposure } from "./weather-exposure";
 import { changeable } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
@@ -78,7 +79,10 @@ export interface InvItem {
 
 /** The fight you're in: who, how far, who's behind cover, and what's in your hands. */
 export interface FightView {
-  foes: ({ id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string; /** By you, or by somebody else. */ held?: "you" | "other" } & Partial<TargetMark>)[];
+  foes: ({ id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string; /** By you, or by somebody else. */ held?: "you" | "other";
+    /** How dangerous, 1 to 5, and in a word; and what they look about to do. */ threat?: number; word?: string; leader?: true; about?: string } & Partial<TargetMark>)[];
+  /** Who's winning, -2 to 2, from your side. */
+  tide?: { value: number; word: string; dire?: true };
   /** Who's on your side in it, and who they're going for. */
   allies?: ({ id: string; name: string; health: string } & Partial<TargetMark>)[];
   /** What you're crouched behind. */
@@ -224,7 +228,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
   const items = rows.sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn)); // the rest is in pack order already
   const w = s.weather;
   return {
-    fight: fightView(s, me, now),
+    fight: fightView(s, me, now, realNow),
     weapons: weaponChoices(s, me, now),
     loot: lootView(s, me),
     radio: radioView(s, me, now),
@@ -284,15 +288,16 @@ function healthWord(e: Entity): string {
 }
 
 /** Only while there's a fight on (or you're sheltering behind something). */
-export function fightView(s: AreaState, me: Entity, now: number): FightView | undefined {
+export function fightView(s: AreaState, me: Entity, now: number, realNow = now): FightView | undefined {
   const foes = opponents(s, me, now).filter((f) => canSee(s, me, f, now));
   const mine = coverOf(s, me);
   if (!foes.length && !mine) return undefined;
   const view: FightView = {
     foes: foes.map((f) => {
       const voice = voiceInDark(s, me, f, now);
-      return { id: f.id, name: voice ?? shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: voice ? undefined : coverOf(s, f)?.name, held: ((by) => by && (by.id === me.id ? "you" : "other"))(holderOf(s, f, now)), health: voice ? "" : healthWord(f), ...targetMark(s, me, f, now) };
+      return { id: f.id, name: voice ?? shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: voice ? undefined : coverOf(s, f)?.name, held: ((by) => by && (by.id === me.id ? "you" : "other"))(holderOf(s, f, now)), health: voice ? "" : healthWord(f), ...targetMark(s, me, f, now), ...(voice || f.kind !== "npc" ? {} : foeSigns(s, me, f, now, realNow)) };
     }),
+    tide: tideView(s, me, now),
     allies: foes.length ? alliesOf(s, me, now).filter((a) => !foes.includes(a)).map((a) => ({ id: a.id, name: shortName(s, me, a, now), health: healthWord(a), ...targetMark(s, me, a, now) })) : undefined,
     cover: mine?.name,
   };

@@ -10,8 +10,8 @@
  *   a drilled group pulls back together and takes its own with it.
  * - Ways out: enemies who are up and looking stand in some of them (`blockedExits`). There is always one left open.
  *
- * Enemies between battles only: fighters in a walk-in battle (battles.ts) have their own rules. What's said is kept to
- * one plain line for each thing, in SAY.
+ * Enemies between battles only: fighters in a walk-in battle (battles.ts) have their own rules. What's said is in
+ * fight-lines.ts.
  */
 import { inBattle } from "./battles";
 import { barrierOn, mayPass } from "./building";
@@ -21,7 +21,8 @@ import { exitOpen } from "./interact";
 import { beat, t as mk } from "./markup";
 import { exitsFor, moveNpc, profileOf } from "./minds";
 import { levelFor, skillBonus } from "./progression";
-import { personText } from "./pronouns";
+import { personText, pronoun } from "./pronouns";
+import { tacticLine } from "./fight-lines";
 import { attitudeOf, moralsOf, relationship } from "./relationships";
 import { mod } from "./rng";
 import { canSee } from "./stealth";
@@ -106,26 +107,13 @@ export function leaderOf(squad: Entity[]): Entity | undefined {
 // ---------- What's said ----------
 
 const he = (npc: Entity, line: string) => personText(npc, line);
-const SAY: Record<Kind, (n: Entity, who?: string) => [you: string, room: string]> = {
-  aim: (n, w) => [he(n, `steadies {their} weapon on you, taking careful aim.`), he(n, `takes careful aim at ${w}.`)],
-  windup: (n, w) => [he(n, `draws back for a huge swing at you.`), he(n, `draws back for a huge swing at ${w}.`)],
-  flank: (n, w) => [he(n, `slips round to get behind you.`), he(n, `slips round behind ${w}.`)],
-  fallback: (n) => [he(n, `falls back behind the others, bleeding.`), he(n, `falls back behind the others.`)],
-  drag: (n, w) => [he(n, `gets ${w} under the arms and starts to drag.`), he(n, `gets ${w} under the arms and starts to drag.`)],
-  pin: (n, w) => [he(n, `fires past you, again and again, keeping your head down.`), he(n, `keeps ${w} pinned down with shot after shot.`)],
-  rally: (n) => [he(n, `shouts the others back into line.`), he(n, `shouts the others back into line.`)],
-  grit: (n, w) => [he(n, `flings a handful of grit in your face!`), he(n, `flings a handful of grit in ${w}'s face.`)],
-  spring: (n) => [he(n, `springs back out of reach.`), he(n, `springs back out of reach.`)],
-  patch: (n, w) => [he(n, w ? `ties off ${w}'s wound.` : `gets a dressing on {their} own wound.`), he(n, w ? `ties off ${w}'s wound.` : `gets a dressing on {their} own wound.`)],
-  withdraw: (n) => [he(n, `signals the others to pull back.`), he(n, `signals the others to pull back.`)],
-  run: (n) => [he(n, `has had enough, and runs for it.`), he(n, `has had enough, and runs for it.`)],
-  falter: (n) => [he(n, `looks for a way out, finds none, and falters.`), he(n, `looks for a way out, finds none, and falters.`)],
-  abandon: (n, w) => [he(n, `leaves ${w} lying there.`), he(n, `leaves ${w} lying there.`)],
-};
-function tell(s: AreaState, out: Out, npc: Entity, kind: Kind, target?: Entity, about = target?.name): void {
-  const [you, room] = SAY[kind](npc, about), name = capitalize(npc.name), warn = ["aim", "windup", "flank", "grit", "pin"].includes(kind);
-  if (target?.player) out.to(target.id, warn ? mk("warn", `${name} ${you}`) + beat("warn") : `${name} ${you}`);
-  out.room(`${name} ${room}`, ...(target?.player ? [target.id] : []));
+/** The words are in fight-lines.ts. `about`: whoever or whatever else is in it. */
+function tell(s: AreaState, out: Out, npc: Entity, kind: Kind | "backing", target?: Entity, about?: Entity | string): void {
+  const x = typeof about === "string" ? about : about?.name, xo = typeof about === "object" ? pronoun(about, "object") : undefined;
+  const said = tacticLine(s, npc, kind, target, { weapon: weaponOf(s, npc).name || undefined, x, xo });
+  const warn = ["aim", "windup", "flank", "grit", "pin"].includes(kind);
+  if (target?.player) out.to(target.id, warn ? mk("warn", said.target) + beat("warn") : said.target);
+  out.room(said.room, ...(target?.player ? [target.id] : []));
 }
 
 // ---------- Intents ----------
@@ -195,14 +183,15 @@ export function squadTurn(s: AreaState, npc: Entity, target: Entity, now: number
   if (i?.kind === "aim" && gun && band !== "close" && i.target === target.id) return { blow: { aim: 1 }, after: () => struck(s, npc, realNow) };
   if (i?.kind === "windup" && i.target === target.id) {
     if (band !== "close") {
-      out.to(target.id, mk("good", `${capitalize(npc.name)} swings at where you were, and staggers after it.`)).room(`${capitalize(npc.name)} swings at nothing, and staggers after it.`, target.id);
+      const said = tacticLine(s, npc, "whiff", target);
+      out.to(target.id, mk("good", said.target)).room(said.room, target.id);
       addStatus(s, npc, "off_balance", now, undefined, { quiet: true });
       return spent();
     }
     return { blow: { heavy: true, bonus: 1 }, after: () => struck(s, npc, realNow) };
   }
   if (i?.kind === "flank" && i.target === target.id && band === "close") return { blow: { bonus: SQUADS.flank }, after: () => struck(s, npc, realNow) };
-  if (i?.kind === "fallback") { heal(s, npc); tell(s, out, npc, "patch"); return spent(); }
+  if (i?.kind === "fallback") { heal(s, npc); tell(s, out, npc, "patch", undefined, `${pronoun(npc, "determiner")} own`); return spent(); }
 
   const since = (key: string) => realNow - ((a[key] as number | undefined) ?? -Infinity);
   // Looking after their own.
@@ -210,7 +199,7 @@ export function squadTurn(s: AreaState, npc: Entity, target: Entity, now: number
     const worst = [npc, ...mates].filter((m) => hpShare(m) < 0.6).sort((x, y) => hpShare(x) - hpShare(y))[0];
     if (worst) {
       a.patchedAt = realNow; a.patches = ((a.patches as number | undefined) ?? 0) + 1;
-      heal(s, worst); tell(s, out, npc, "patch", undefined, worst === npc ? undefined : worst.name);
+      heal(s, worst); tell(s, out, npc, "patch", undefined, worst === npc ? `${pronoun(npc, "determiner")} own` : `${worst.name}'s`);
       return spent();
     }
   }
@@ -368,14 +357,14 @@ function pullBack(s: AreaState, team: Entity[], head: Entity, why: Why, now: num
     tell(s, out, head, "falter"); return out;
   }
   if (team.length > 1) tell(s, out, head, "withdraw");
-  else out.room(he(head, `${capitalize(head.name)} starts backing toward the way out, still facing you.`));
+  else tell(s, out, head, "backing", s.get(head.attrs?.target as string | undefined));
   const hands = [...team].sort((a, b) => hpShare(b) - hpShare(a));
   for (const e of team) { (e.attrs ??= {}).leaving = { why, dir: exit.dir, at: now } satisfies Leaving; forget(s, e); s.touch(e); }
   for (const mate of fallenHere(s, head, now)) {
     const e = hands.find((h) => !h.attrs!.intent);
     if (!e || s.rng.next() >= dragsChance(e)) continue;
     intend(s, e, "drag", mate.id, realNow, 60_000);
-    tell(s, out, e, "drag", undefined, mate.name);
+    tell(s, out, e, "drag", undefined, mate);
   }
   return out;
 }
@@ -399,7 +388,7 @@ export function run(s: AreaState, npc: Entity, why: Why, now: number): Out {
   if (!exit) { addStatus(s, npc, "shaken", now, undefined, { quiet: true }); tell(s, out, npc, "falter"); return out; }
   tell(s, out, npc, "run");
   const down = fallenHere(s, npc, now)[0], takes = !!down && s.rng.next() < dragsChance(npc);
-  if (down && !takes) tell(s, out, npc, "abandon", undefined, down.name);
+  if (down && !takes) tell(s, out, npc, "abandon", undefined, down);
   // Running, you drop things.
   const loose = s.contents(npc.id).filter((x) => x.item && !Object.values(npc.equipment ?? {}).includes(x.id) && !Object.values(npc.equipment?.gear ?? {}).includes(x.id));
   if (loose.length && s.rng.next() < SQUADS.drops) {

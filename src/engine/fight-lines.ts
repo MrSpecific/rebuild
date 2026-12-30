@@ -171,7 +171,7 @@ const HIT: Record<Manner, Record<Weight, Pool>> = {
       "{A} [hit|hits] {T} in the {part}, and the crack of it rolls away",
     ],
     heavy: [
-      "{A} [shoot|shoots] {T} square in the {part}, and it nearly takes {to} off {tp} feet",
+      "{A} [shoot|shoots] {T} in the {part}, and it nearly takes {to} off {tp} feet",
       "{A} [fire|fires] {w}, and the shot punches right through {T's} {part}",
       "{A} [put|puts] one dead centre, and {T} <fold|folds> around it",
       "The shot hits {T} like a hammer and throws {to} back a step",
@@ -417,7 +417,7 @@ export interface Told { attacker: string; target: string; room: string }
 interface Parts { w?: string; cover?: string; part?: string; d?: string; own?: string }
 function fill(line: string, a: Entity, tgt: Entity, view: keyof Told, p: Parts): string {
   const youA = view === "attacker", youT = view === "target";
-  const possessive = (e: Entity) => `${e.name}${/s$/i.test(e.name) ? "'" : "'s"}`;
+  const possessive = (e: Entity) => `${e.name}'s`;
   const many = youT || pronounsOf(tgt).plural;
   // With more than one of them about, "her pipe" could be anybody's.
   const w = p.w && !p.w.startsWith("=") && !youA && !line.includes("{A}") ? `${possessive(a)} ${p.w}` : plainPossessed(p.w, a, youA), d = plainPossessed(p.d, tgt, youT);
@@ -537,3 +537,44 @@ export function turnLine(s: AreaState, npc: Entity, target: Entity): Told {
 export function closeInLine(s: AreaState, attacker: Entity, target: Entity): Told {
   return tell(varyLine(s, attacker.kind === "player" ? attacker : target, "fight:close", CLOSE_IN[attacker.kind === "player" ? "you" : "they"]), { attacker, target } as Blow, {});
 }
+
+/** What enemies do besides hit you (squads.ts). {T} is who it's done to, {X} somebody or something else in it. */
+export type Tactic = "aim" | "windup" | "flank" | "fallback" | "drag" | "pin" | "rally" | "grit" | "spring" | "patch" | "withdraw" | "run" | "falter" | "abandon" | "backing" | "whiff";
+const TACTICS: Record<Tactic, Pool> = {
+  aim: ["{A} [steady|steadies] {w} on {T}, taking careful aim", "{A} [stop|stops] moving, [let|lets] out a breath, and [sight|sights] on {T}", "{A} [settle|settles] into a crouch and [draw|draws] a bead on {T}", "{A} [track|tracks] {T} along {w}, in no hurry at all", "{A} [brace|braces] {w} and [line|lines] {T} up"],
+  windup: ["{A} [draw|draws] back for a huge swing at {T}", "{A} [plant|plants] both feet and [haul|hauls] {w} right back", "{A} [raise|raises] {w} high over {T}", "{A} [coil|coils] up to put everything into the next one", "{A} [roll|rolls] {ap} shoulders and [heave|heaves] {w} up for a killing blow at {T}"],
+  flank: ["{A} [slip|slips] round to get behind {T}", "{A} [circle|circles] wide, out of the corner of {T's} eye", "{A} [edge|edges] round toward {T's} back", "{A} [let|lets] the others keep {T} busy and [work|works] round the side"],
+  fallback: ["{A} [fall|falls] back behind the others, bleeding", "{A} [stumble|stumbles] out of reach, holding {ap} side", "{A} [give|gives] ground and [let|lets] the others close up in front", "{A} [back|backs] off, one hand pressed to the wound"],
+  drag: ["{A} [get|gets] {X} under the arms and [start|starts] to drag", "{A} [grab|grabs] {X} by the collar and [haul|hauls]", "{A} [stoop|stoops] for {X} and [take|takes] hold of both wrists", "{A} won't leave {X}, and [start|starts] pulling"],
+  pin: ["{A} [fire|fires] past {T}, again and again, keeping {tp} head down", "{A} [put|puts] shot after shot into everything round {T}", "{A} [keep|keeps] {T} pinned with one shot after another", "{A} [shoot|shoots] every time {T} <look|looks> up"],
+  rally: ["{A} [shout|shouts] the others back into line", "\"Hold together!\" {A} [bark|barks], and the others do", "{A} [point|points], [call|calls] names, and the rest close up", "{A} [steady|steadies] the others with a word"],
+  grit: ["{A} [fling|flings] a handful of grit in {T's} face", "{A} [kick|kicks] dirt up into {T's} eyes", "{A} [scoop|scoops] up a fistful of dust and [throw|throws] it at {T}"],
+  spring: ["{A} [spring|springs] back out of reach", "{A} [hop|hops] clear before {T} can answer", "{A} [dance|dances] away again, light on {ap} feet", "{A} [is|is] gone from there before {T} can turn"],
+  patch: ["{A} [tie|ties] off {X} wound", "{A} [press|presses] a dressing onto {X} wound and [bind|binds] it tight", "{A} [wind|winds] a strip of cloth round {X} wound"],
+  withdraw: ["{A} [signal|signals] the others to pull back", "\"That's enough. Out, all of you!\" {A} [start|starts] waving the others off", "{A} [whistle|whistles] twice, and the others begin to give ground", "{A} [look|looks] at who's left and [call|calls] it off"],
+  run: ["{A} [have|has] had enough, and [run|runs] for it", "{A} [look|looks] round, [see|sees] how it's going, and [bolt|bolts]", "{ap'} nerve goes, and {A} [run|runs]", "{A} [turn|turns] and [run|runs] without looking back"],
+  falter: ["{A} [look|looks] for a way out, [find|finds] none, and [falter|falters]", "{A} [back|backs] up until there's nowhere left to back to", "{A} [glance|glances] about for some way out of this, and there isn't one"],
+  abandon: ["{A} [leave|leaves] {X} lying there", "{A} [step|steps] right over {X}", "{A} [look|looks] at {X}, and [leave|leaves] {Xo} to it"],
+  backing: ["{A} [start|starts] backing toward the way out, still facing {T}", "{A} [give|gives] ground a step at a time, eyes on {T}"],
+  whiff: ["{A} [swing|swings] at where {T} <were|was>, and [stagger|staggers] after it", "{A} [put|puts] everything into it, and {T} <aren't|isn't> there any more"],
+};
+/** Somebody's move, as told to whoever it's aimed at and to everybody else. `x`: what or who else is in it. */
+export function tacticLine(s: AreaState, npc: Entity, kind: Tactic, target: Entity | undefined, more: { weapon?: string; x?: string; xo?: string } = {}): { target: string; room: string } {
+  const reader = target?.player ? target : s.onlinePlayers()[0] ?? npc;
+  const w = more.weapon ? plainWeapon(more.weapon) : undefined;
+  const pool = agrees(TACTICS[kind], w?.short).filter((l) => (w || !l.includes("{w}")) && (target || !/\{(?:T|tp)/.test(l)));
+  const line = varyLine(s, reader, `fight:${kind}`, pool.length ? pool : TACTICS[kind]);
+  const say = (view: "target" | "room") => {
+    const said = fill(line.replaceAll("{ap'}", pronoun(npc, "determiner", true)), npc, target ?? npc, view, { w: w && (w.own ? `=${more.weapon}` : w.short) })
+      .replaceAll("{Xo}", more.xo ?? "them").replaceAll("{X}", more.x ?? "them");
+    return `${said}.`;
+  };
+  return { target: say("target"), room: say("room") };
+}
+
+/** How it's going, said to the player when it turns. {way}: a way out nobody's standing in. */
+export const TIDE = {
+  dire: ["Things are looking dire. Maybe it's time to run.", "You're losing this. There's no shame in getting out.", "This is going badly, and it isn't getting better. Leaving looks good.", "You can see how this ends if you stay.", "It might be time to be somewhere else."],
+  won: ["You've got the better of them now, and they know it.", "It's turning your way.", "They've stopped pushing. This one's yours if you want it.", "You can feel the fight going out of them."],
+  way: ["The way {way} is still clear.", "Nobody's covering the way {way}.", "There's still a gap {way}."],
+} as const;

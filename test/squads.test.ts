@@ -52,11 +52,11 @@ describe("the wider range of enemies", () => {
 describe("moves", () => {
   it("shows a huge swing a turn ahead, and it hits air if you've backed off", () => {
     const { s, me, npcs: [brute] } = yard(["pit_fighter"], { next: 0 });
-    expect(said(squadTurn(s, brute!, me, NOW, REAL)?.out)).toContain("huge swing at you");
+    expect(squadTurn(s, brute!, me, NOW, REAL)?.out?.messages.some((m) => m.text.includes("⟦beat#warn|"))).toBe(true);
     expect(intent(brute!)).toBe("windup");
     setRange(s, brute!, me, "near", NOW);
     const next = squadTurn(s, brute!, me, NOW, REAL + 3000)!;
-    expect(next.blow).toBeUndefined(); expect(said(next.out)).toContain("where you were");
+    expect(next.blow).toBeUndefined(); expect(said(next.out)).toMatch(/where you were|you aren't there/);
     expect(hasStatus(brute!, "off_balance", NOW)).toBe(true);
   });
   it("lands harder if you stayed for it", () => {
@@ -87,7 +87,7 @@ describe("losing heart", () => {
     const { s, me, npcs: [a, b] } = yard(["raider", "raider"], { next: 0.21 });
     const down = knockOut(s, a!, NOW, me), out = fell(s, a!, me, down);
     expect(out.transfers.map((x) => x.entity)).toEqual([b!.id]);
-    expect(said(out)).toContain("runs for it"); expect(said(out)).toContain("lying there");
+    expect(said(out)).toMatch(/runs|bolts/); expect(said(out)).toMatch(/lying there|right over|leaves \S+ to it/);
     expect(out.events.find((e) => e.type === "rout")).toMatchObject({ actor: b!.id, data: { why: "friends" } });
   });
   it("a trained squad pulls back together and drags its own away, unless you stop them", () => {

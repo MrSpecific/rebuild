@@ -1,3 +1,4 @@
+import { plainly } from "./naming";
 import { freshCorpse } from "./corpse-weather";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
@@ -506,7 +507,9 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
 /** The ways out of here, for the client's direction buttons. */
 export interface ExitView { dir: Direction; to?: string; note?: string; back?: true;
   /** The next step to where they're navigating, and the way after whoever they follow (guide.ts). */
-  next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir"> }
+  next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir">;
+  /** An enemy standing in it. */
+  held?: { by: string; odds: number } }
 export function exitsView(s: AreaState, me: Entity): ExitView[] {
   const back = wayBack(s, me);
   // The way to somewhere is worked out over land.
@@ -515,7 +518,8 @@ export function exitsView(s: AreaState, me: Entity): ExitView[] {
     const { dir: way, ...about } = marks[key] ?? {};
     return way === dir ? { [key]: about } : {};
   };
-  return knownExits(s, me).map((x) => ({ dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}), ...mark("next", x.dir), ...mark("lead", x.dir) }));
+  const held = blockedExits(s, me, s.now);
+  return knownExits(s, me).map((x) => ({ ...(held[x.dir] ? { held: { ...held[x.dir]!, by: plainly(held[x.dir]!.by) } } : {}), dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}), ...mark("next", x.dir), ...mark("lead", x.dir) }));
 }
 
 /** The exit that leads where you just were, if one does: ways don't always run straight, and some only run one way. */
@@ -775,6 +779,13 @@ const move: Handler = (s, me, args, ctx, verb) => {
 /** Who's standing in which of the ways out of here, and the chance of getting past them (squads.ts). */
 export function blockedExits(s: AreaState, me: Entity, now: number): ReturnType<typeof blockedWays> {
   return blockedWays(s, me, now, knownExits(s, me), wayBack(s, me));
+}
+
+/** A way out with nobody standing in it: the way they came, if that's one. */
+export function wayOutOf(s: AreaState, me: Entity): Direction | undefined {
+  const held = blockedExits(s, me, s.now), back = wayBack(s, me);
+  const clear = knownExits(s, me).filter((x) => !held[x.dir] && !x.needsPeople && !x.requires && !x.fare && exitOpen(s, x, me) && !floodShut(s, x) && !barrierOn(s, x));
+  return (clear.find((x) => x === back) ?? clear[0])?.dir;
 }
 
 /** They got in the way, and it cost a moment. */
