@@ -87,6 +87,7 @@ import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kin
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
 import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
+import { forecastLine, windBearing } from "./weather-details";
 import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
 import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
@@ -430,7 +431,11 @@ export function itemLabel(i: Entity): string {
 export function weatherLine(s: AreaState): string {
   const w = s.weather;
   if (!w) return "";
-  return `${weatherProse(s)}. (${tempText(w.tempC)}, wind ${Math.round(w.windKph * 0.621)} mph)`;
+  const feels = w.feelsLikeC !== undefined && Math.abs(w.feelsLikeC - w.tempC) >= 3 ? `, feels like ${tempText(w.feelsLikeC)}` : "";
+  const bearing = w.windDirectionDeg !== undefined && w.windKph >= 3 ? ` from ${windBearing(w.windDirectionDeg)}` : "";
+  const gusts = w.gustKph !== undefined && w.gustKph >= w.windKph + 10 ? `, gusting ${Math.round(w.gustKph * 0.621)} mph` : "";
+  const visibility = w.visibilityM !== undefined && w.visibilityM < 1000 ? `, visibility about ${Math.max(10, Math.round(w.visibilityM / 10) * 10)} m` : "";
+  return `${weatherProse(s)}. (${tempText(w.tempC)}${feels}, wind ${Math.round(w.windKph * 0.621)} mph${bearing}${gusts}${visibility})`;
 }
 
 /** "28°F (-2°C)" */
@@ -4271,7 +4276,7 @@ const craft: Handler = (s, me, args, { now }, verb) => {
 
 // ---------- World ----------
 
-const weather: Handler = (s, me, _a, { now }) => {
+const weather: Handler = (s, me, _a, { now, realNow }) => {
   const at = placeOf(s, me);
   if (at.cover === "inside") {
     const loud = s.weather && { rain: "Rain is drumming on something overhead.", storm: "There's a storm going on out there. You can feel it in the walls.", drizzle: "It might be raining. It's hard to be sure.", snow: "It's very quiet outside." }[s.weather.condition as string];
@@ -4279,7 +4284,10 @@ const weather: Handler = (s, me, _a, { now }) => {
     return say(seen ?? `You're ${at.where}. ${lightNow(s, now).glazing === "none" || underground(s.area) ? "The weather could be doing anything." : loud ?? "Nothing much to hear from outside."}`, me);
   }
   if (!s.weather) return say("Hard to tell what the sky is doing.", me);
-  return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}\n(source: ${s.weather.source === "open-meteo" ? "real-world weather by Open-Meteo.com" : "procedural"})`, me);
+  const live = s.weather.source === "open-meteo";
+  const age = s.weather.fetchedAt === undefined ? undefined : Math.max(0, Math.floor((realNow - s.weather.fetchedAt) / 60_000));
+  const freshness = !live ? "" : s.weather.stale ? "; refresh unavailable, using the last report" : age === undefined ? "" : `; checked ${age === 0 ? "just now" : `${age} min ago`}`;
+  return say(`${[weatherLine(s), groundLine(s)].filter(Boolean).join(" ")}${forecastLine(s.weather, realNow) ? `\n${forecastLine(s.weather, realNow)}` : ""}\n(source: ${live ? "real-world weather model by Open-Meteo.com" : s.weather.source === "admin" ? "world override" : "procedural"}${freshness})`, me);
 };
 
 const time: Handler = (s, me, _a, { now }) => {

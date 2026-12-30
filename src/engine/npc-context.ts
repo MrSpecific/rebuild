@@ -1,3 +1,4 @@
+import { weatherWind } from "./weather-details";
 import { personText } from "./pronouns";
 /** Read-only present-tense details. No invented possessions, witnesses, or past events. */
 import { placeOf } from "./shelter";
@@ -18,9 +19,11 @@ export function currentConversationLines(s: AreaState, npc: Entity, p: Entity, n
   const weather = placeOf(s, npc).cover === "open" ? s.weather?.condition : undefined;
   const terse = npc.npc.persona?.speech === "terse";
   const needs = hungry ? (terse ? "Need a meal." : "I keep losing track of what I'm saying. I need something to eat.") : "";
-  const surroundings = weather === "snow" ? ["Hard to settle with snow coming down around us.", "I'd like to finish talking before the snow gets any worse."]
+  const surroundings = weather && (s.weather?.weatherCode === 66 || s.weather?.weatherCode === 67) ? ["Freezing rain. I'd rather be under a roof before we go on.", "Mind your footing if this rain starts to freeze on things."]
+    : weather && s.weather?.visibilityM !== undefined && s.weather.visibilityM < 200 ? ["Stay close if you're heading out. I can barely see past you.", "Can't see much in this. I'd rather wait for a better view before moving on."]
+    : weather === "snow" ? ["Hard to settle with snow coming down around us.", "I'd like to finish talking before the snow gets any worse."]
     : weather === "rain" || weather === "storm" ? ["I'll be happier when I'm out of this rain.", "Can we find somewhere dry to finish this conversation?"]
-    : placeOf(s, npc).cover === "open" && (s.weather?.windKph ?? 0) >= 30 ? ["If I miss a word, it's the wind. You'll have to speak up.", "Hard to hear you over this wind."] : [];
+    : placeOf(s, npc).cover === "open" && s.weather && weatherWind(s.weather) >= 30 ? ["If I miss a word, it's the wind. You'll have to speak up.", "Hard to hear you over this wind."] : [];
   if (surroundings.length) return surroundings.map(line => [needs, line].filter(Boolean).join(" "));
   return hungry ? [needs, "A meal first, then I'll be better company."] : [];
 }

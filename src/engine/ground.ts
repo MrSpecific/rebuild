@@ -1,3 +1,5 @@
+import { weatherChange } from "./weather-details";
+import { placeOf } from "./shelter";
 /**
  * What the weather leaves behind: snow lying, puddles, ice, dry spells, and water in the creeks
  * and rivers.
@@ -168,6 +170,10 @@ export function floodLine(s: AreaState): string | undefined {
 export function takeSky(s: AreaState, weather: WeatherReport, ground: Ground | undefined): Out {
   const out = new Out();
   const before = s.ground;
+  const change = weatherChange(s.weather, weather);
+  if (change && s.area.outdoor && !roofed(s)) {
+    for (const player of s.onlinePlayers()) if (placeOf(s, player).cover === "open") out.to(player.id, change);
+  }
   s.weather = weather;
   s.ground = ground;
   // A snowman stands as long as there's snow for it to stand in, and no longer.

@@ -16,7 +16,7 @@ import { lookoutReport } from "../engine/vantage";
 import { nextChase, sighted, sightedText, type Landed, type Shot, type Sighted } from "../engine/longshot";
 import { applyCharacterNames, nameDirectory, plainName, updateEntityNames, updateNameFlags, type CharacterIdentity } from "../engine/character-names";
 import { DurableObject } from "cloudflare:workers";
-import { OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
+import { WEATHER_REFRESH_MS, OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
 import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
@@ -77,7 +77,6 @@ const EVENT_KEEP = 500;
 const MEMORABLE = "'gm', 'bind', 'free', 'death', 'starve', 'deal', 'fire'";
 /** Keep the last 200 game master calls per area for review. */
 const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_log) - 200";
-const WEATHER_REFRESH_MS = 30 * 60_000;
 const FLAGS_REFRESH_MS = 10 * 60_000;
 const TRANSIT_GRACE_MS = 30_000;
 
@@ -280,13 +279,13 @@ export class AreaDO extends DurableObject<Env> {
     }
     const hour = 3_600_000;
     s.rainHistory = hours?.length ? {
-      start: gameNow(s.config, (Math.floor(now / hour) - hours.length + 1) * hour),
+      start: gameNow(s.config, (Math.floor((report.fetchedAt ?? now) / hour) - hours.length + 1) * hour),
       step: hour * s.config.time.scale,
       wet: hours.map(h => h.mm > 0 && !h.snow && h.tempC > 0),
     } : undefined;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
-    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
+    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" || m.to === p.id))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
   }
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */

@@ -24,6 +24,8 @@ import type { Entity, GameEvent } from "./types";
 import type { GmEffect } from "./gm";
 import { surfaceScene, prosePick } from "./surfaces";
 
+import { weatherTexture, weatherWind } from "./weather-details";
+
 const DAY = 24 * HOUR;
 
 // ---------- The moment, in words ----------
@@ -46,8 +48,8 @@ export function moment(s: AreaState, now: number): Set<string> {
     const falling = ["drizzle", "rain", "storm"].includes(w.condition);
     if (w.condition === "clear" || w.condition === "heatwave") out.add("bright");
     if (phase === "night" && w.condition === "clear" && moonlit(now) >= 0.4) out.add("moon");
-    if (w.windKph >= 30) out.add("windy");
-    if (w.windKph < 10) out.add("still");
+    if (weatherWind(w) >= 30) out.add("windy");
+    if (weatherWind(w) < 10) out.add("still");
     if (w.tempC <= 2) out.add("cold");
     if (w.tempC >= 12) out.add("mild");
     // Under a bridge the rain is somebody else's: what falls, and what it leaves, says nothing about here.
@@ -82,6 +84,14 @@ export function weatherProse(s: AreaState): string {
     drizzle: "A thin drizzle falls", rain: "Rain comes down steadily", storm: "A storm howls overhead",
     snow: "Snow drifts down", heatwave: "The heat is oppressive",
   };
+  const texture = s.weather && weatherTexture(s.weather);
+  if (texture) {
+    if (coverOf(s.area) === "covered") return `${texture}, beyond the shelter`;
+    if (s.area.outdoor && ["rain", "snow", "drizzle"].includes(condition) && lightNow(s, s.now).level !== "dark") {
+      return `${texture} over ${surfaceScene(s).noun}`;
+    }
+    return texture;
+  }
   if (coverOf(s.area) === "covered") {
     const under: Record<string, string> = {
       drizzle: "A thin drizzle falls, out past the edge of the roof", rain: "Rain comes down hard, out past the edge of the roof",

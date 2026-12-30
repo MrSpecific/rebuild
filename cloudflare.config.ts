@@ -25,7 +25,7 @@ export default defineConfig({
       // Set a sender on your verified Resend domain. RESEND_API_KEY is a Worker secret: see docs/EMAIL.md.
       EMAIL_FROM: bindings.text("info@rebuild.crosstheboard.org"),
       // "procedural" (offline, free) or "open-meteo" (real-world weather where areas have coordinates).
-      WEATHER: bindings.text("procedural"),
+      WEATHER: bindings.text("open-meteo"),
       // Optional: real-world coordinates for the hand-built starter regions, e.g. "45.52,-122.68".
       OLDTOWN_COORDS: bindings.text(""),
       RIVERSIDE_COORDS: bindings.text(""),

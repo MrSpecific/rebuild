@@ -1,3 +1,4 @@
+import { weatherWind } from "./weather-details";
 /** Short-lived roadside scenes. Route clocks and paid needs survive every stop. */
 import { lookupArea } from "./bookmarks";
 import { MINUTE } from "./config";
@@ -118,7 +119,10 @@ export function journeyDetail(s: AreaState, p: Entity): string {
   if (sky === "fog") lines.push("Fog hides the distance. The next stretch only resolves as you approach.");
   if (sky === "storm") lines.push("A gust drives the rain sideways across the route.");
   if (sky === "heatwave") lines.push("The heat hangs over the route, making every exposed stretch feel longer.");
-  if ((s.weather?.windKph ?? 0) > 25) lines.push("The wind tugs at loose straps and clothing.");
+  if (s.weather && weatherWind(s.weather) > 25) lines.push("The wind tugs at loose straps and clothing.");
+  if (s.weather?.visibilityM !== undefined && s.weather.visibilityM < 500) lines.push("The distance is lost in the murk; you keep your attention on the next stretch.");
+  if (s.weather?.weatherCode === 66 || s.weather?.weatherCode === 67) lines.push("Cold rain needles the exposed parts of your face.");
+  if (s.weather?.weatherCode === 96 || s.weather?.weatherCode === 99) lines.push("Hail ticks against your belongings as you press on.");
   return varyLine(s, p, "journey:detail", lines);
 }
 export function journeyLook(s: AreaState, p: Entity): string | undefined {

@@ -6,6 +6,7 @@
  * Nothing here is explained to players as numbers. They get a reason in the words of the place
  * when it mattered ("The snow hides most of the ground."), and can work out the rest.
  */
+import { weatherWind } from "./weather-details";
 import { dayCycle } from "./daylight";
 import { can } from "./capabilities";
 import { darkOtherwise, lightNow } from "./light";
@@ -63,7 +64,7 @@ export function conditionsNow(s: AreaState, now: number): string[] {
     return out;
   }
   if (w && w.condition in WHY || w?.condition === "drizzle") out.push(w!.condition);
-  if (w && w.windKph >= 35 && w.condition !== "storm") out.push("wind");
+  if (w && weatherWind(w) >= 35 && w.condition !== "storm") out.push("wind");
   if (g && g.snowCm >= s.config.ground.deepSnowCm) out.push("deep");
   else if (g && g.snowCm >= 3) out.push("lying");
   else if (g && g.wetMm >= 4 && !g.ice) out.push("mud");
