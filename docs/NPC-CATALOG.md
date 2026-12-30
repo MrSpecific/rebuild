@@ -28,8 +28,8 @@ numbered, tappable menu with prices and payment choices. Field medics offer woun
 treatment as well. The radio tinker also participates in existing radio
 conversations on personal channel 1.
 The mill-yard toolsmith also repairs equipment through `services toolsmith`.
-Each new trader's regular location has just one trader, so `list` and `buy`
-remain unambiguous.
+Each new trader's regular location has just one trader. Only the marketplaces in
+`src/world/markets.ts` have several (see "Marketplaces" in [DESIGN.md](DESIGN.md)).
 
 The [everyday catalog](EVERYDAY-CATALOG.md) expands these shops with pantry
 foods, prepared meals, lighter clothing, specialized bags, and hand tools.

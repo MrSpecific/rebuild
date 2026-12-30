@@ -405,6 +405,8 @@ export interface GameConfig {
     buyback: number;
     /** Units of each ware a trader likes to keep; prices rise as stock falls below it. */
     stockTarget: number;
+    /** Every trader keeps stockTarget of everything they could sell, every day. For tests that are about something else. */
+    evenStock: boolean;
     /** Price change per unit of stock away from the target (0.1 = 10%). Clamped to scarcityRange. */
     scarcityPerUnit: number;
     scarcityRange: [number, number];
@@ -872,7 +874,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   decay: { corpseFreshHours: 24, corpseRottingHours: 72, corpseBonesHours: 24 * 7, litterHours: 0 },
   xp: { perHp: 2, groupBonusPerMember: 0.1, perLevel: 100 },
   pvp: { hostileMinutes: 30, fightMinutes: 4 },
-  trade: { quantityLimit: 1000, markup: 1.5, buyback: 0.5, stockTarget: 4, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1,
+  trade: { quantityLimit: 1000, markup: 1.5, buyback: 0.5, stockTarget: 4, evenStock: false, scarcityPerUnit: 0.1, scarcityRange: [0.7, 1.6], restockPerHour: 0.25, moodDiscount: 0.1,
     purse: { base: 30, perDearest: 0.4, varies: 0.25, fence: 1.5, refillHours: 24 } },
   money: {
     accepted: {

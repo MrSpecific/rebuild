@@ -107,6 +107,7 @@ import { jot } from "./journal";
 import { journalText } from "./journal-view";
 import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "./trader-tastes";
 import { onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
+import { onDisplay, stockNews } from "./trader-stock";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
 import { around, clean, commandLink, person, t as mk, type Tag } from "./markup";
@@ -2521,7 +2522,7 @@ const steal: Handler = (s, me, args, ctx, verb) => {
   const what = ((m ? (owned ? m[2] : m[1]) : "") ?? "").replace(/^(?:the|a|an|some|something|anything|his|her|their)\b\s*/i, "").replace(/^(?:pockets?|pack|bag)$/i, "");
   const who = m ? (owned ? m[1]! : m[2]!) : a;
   const mark = who ? s.find(who, people) : undefined;
-  const trader = traderHere(s, me) ?? people.find((e) => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, ctx.now));
+  const trader = (mark && isShopkeeper(mark) ? mark : undefined) ?? traderHere(s, me, true, a) ?? people.find((e) => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && isAlive(e) && isAwake(e, ctx.now));
   if (mark && (m || matchTier(mark, who) >= 3 || verb === "pickpocket")) {
     if (searchableNpc(mark, ctx.now)) return what ? take(s, me, `${what} from #${mark.id}`, ctx, "take") : loot(s, me, `#${mark.id}`, ctx, "loot");
     const ware = what && mark === trader && !s.find(what, s.contents(mark.id)) ? wareOf(mark, what) : undefined;
@@ -3659,12 +3660,47 @@ const quests: Handler = (s, me, _args, { now }) => {
 /** Where they've been, who they've met and what they've done, newest first. */
 const diary: Handler = (s, me) => say(journalText(s, me), me);
 
-/** Whoever here would trade with them. `settle` false: only asking, so their wares are left as they are. */
-export function traderHere(s: AreaState, me: Entity, settle = true): Entity | undefined {
-  const t = visible(s, me).find((e) => isShopkeeper(e) && canTrade(s, e, me, s.now));
+/** Every stall here that would serve them. */
+export const stallsHere = (s: AreaState, me: Entity): Entity[] => visible(s, me).filter((e) => isShopkeeper(e) && canTrade(s, e, me, s.now));
+
+/**
+ * Whoever here would trade with them: whoever they last dealt with, if there's a choice. Naming a ware (`ware`)
+ * tries the other stalls when that one hasn't got it.
+ * `settle` false: only asking, so their wares are left as they are.
+ */
+export function traderHere(s: AreaState, me: Entity, settle = true, ware = ""): Entity | undefined {
+  const stalls = stallsHere(s, me);
+  let t = stalls.find((e) => e.id === me.attrs?.stall) ?? stalls[0];
+  if (t && ware && stalls.length > 1) {
+    const has = (e: Entity) => { const id = wareFor(s, e, ware); return !!id && stockOf(s, e, id) >= 1; };
+    if (!has(t)) t = stalls.find(has) ?? t;
+  }
   if (t && settle) settleWares(s, t);
   return t;
 }
+
+/** The stall they're at, so "list" and "buy" go on meaning the same one. */
+function standAt(s: AreaState, me: Entity, t: Entity): void {
+  if (me.attrs?.stall === t.id) return;
+  (me.attrs ??= {}).stall = t.id;
+  s.touch(me);
+}
+
+/** What to call a stall when there are several: what's sold there and who by. */
+function stallName(t: Entity, named = true): string {
+  const trade = (t.attrs?.stall as string | undefined) ?? (t.template === "scavenger" ? "Salvage" : TEMPLATES[t.template ?? ""]?.name.replace(/^(?:a|an|the)(?: traveling| itinerant)? /, ""));
+  const who = t.name.replace(/^(?:a|an|the) /i, "");
+  // Somebody who hasn't said their name is only what they look like, which is no help on a sign.
+  if (!named && trade) return capitalize(trade);
+  return !trade || trade === t.name || TEMPLATES[t.template ?? ""]?.name === t.name || who.includes(" ") ? capitalize(trade ?? who) : `${capitalize(trade)} (${who})`;
+}
+
+/** The other stalls here, each a tap away. */
+const otherStalls = (s: AreaState, me: Entity, t: Entity): string =>
+  stallsHere(s, me).filter((e) => e.id !== t.id).map((e) => commandLink(`list #${e.id}`, stallName(e))).join(", ");
+
+/** What a trader has or would normally have. */
+const displayOf = (s: AreaState, t: Entity, now = s.now): string[] => onDisplay(s, t, (id) => stockOf(s, t, id), now);
 
 function noTrade(s: AreaState, me: Entity): Out {
   const wronged = visible(s, me).find((e) => e.npc?.role === "trader" && isAwake(e) && isAlive(e) && heldAgainst(e, me, s.now) !== undefined);
@@ -3679,52 +3715,60 @@ const services: Handler = (s, me, args, ctx, verb) => npcServiceCommand(s, me, a
 
 const list: Handler = (s, me, args, { now, realNow }) => {
   const named = args.trim() ? s.find(args.trim(), visible(s, me).filter(e => !!e.npc)) : undefined;
+  if (named && isShopkeeper(named) && canTrade(s, named, me, now) && (args.trim().startsWith("#") || matchTier(named, args) >= 3)) standAt(s, me, named);
   if (named && !isShopkeeper(named)) return canTrade(s, named, me, now) ? openCart(s, me, named, now, realNow) : say(`${capitalize(named.name)} isn't willing to trade with you right now.`, me);
   const active = cartOf(s, me);
   if (!args.trim() && active && !isShopkeeper(active.t)) return personalTradeCommand(s, me, active.t, active.cart, "show", "", now);
   const t = traderHere(s, me);
   if (t && !tradeOf(s, me) && (me.attrs?.cart as NpcCart | undefined)?.npc !== t.id) {
-    (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart; s.touch(me);
+    (me.attrs ??= {}).cart = laidAside(s, me, t); s.touch(me);
   }
   if (!t) return noTrade(s, me);
   restock(s, t, now);
   // "trade with tom" arrives here as 'list tom': the trader's own name isn't something to look for.
-  const asked = args.trim() && matchTier(t, args) < 3 ? args : "";
-  const { body, miss } = wareList((t.attrs!.sells as string[]).map((id) => (
+  const asked = args.trim() && !args.trim().startsWith("#") && matchTier(t, args) < 3 ? args : "";
+  const { body, miss } = wareList(displayOf(s, t, now).map((id) => (
     { id, name: TEMPLATES[id]!.name, price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)) })), asked);
   const m = t.npc?.mind;
   const moodNote = m ? ` ${capitalize(t.name)} seems ${moodWord(m.mood)}${m.mood > 30 ? ", and generous" : m.mood < -30 ? ", and prices show it" : ""}.` : "";
   const takes = accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", ");
   const light = purseOf(s, t, now) < usualPurse(s, t) * 0.4 ? " Their cash tin looks light." : "";
+  const { fresh, short } = stockNews(s, t, (id) => stockOf(s, t, id), now), names = (ids: string[]) => ids.map((id) => TEMPLATES[id]!.name).join(", ");
+  const news = [fresh.length ? `Just in: ${names(fresh)}.` : "", short.length ? `Out of: ${names(short)}.` : ""].filter(Boolean).join(" ");
+  const others = otherStalls(s, me, t);
   const known = ownGoods(s, me, t, now).map((g) => `  ${mk("item", g.taken.name)}, ${priceText(s, g.price, now, t)}`);
   const yours = known.length ? `And from under the counter, without a word, something you know:\n${known.join("\n")}` : "";
-  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, yours, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}. Pays best for ${wantsText(t)}.${light}${moodNote}`, serviceHint(t)].filter(Boolean).join("\n"), me);
+  return say([`${miss ? `No "${miss}" for sale. ` : ""}${capitalize(t.name)} offers:`, body, yours, news, `Takes ${takes}. You have ${mk("item", walletShort(s, me))}. Pays best for ${wantsText(t)}.${light}${moodNote}`, others ? `Also selling here: ${others}.` : "", serviceHint(t)].filter(Boolean).join("\n"), me);
 };
 
 /** Wares matching what was typed, best match tier first (6 exact … 1 typo). */
-function waresMatching(t: Entity, q: string): { id: string; tier: number }[] {
-  return (t.attrs!.sells as string[])
+function waresMatching(t: Entity, q: string, among = t.attrs!.sells as string[]): { id: string; tier: number }[] {
+  return among
     .map((id) => ({ id, tier: matchTier(TEMPLATES[id]!, q) }))
     .filter((x) => x.tier > 0)
     .sort((a, b) => b.tier - a.tier);
 }
 
 /** A ware only on a clear match (a whole word or better, and only one best). */
-function wareOf(t: Entity, q: string): string | undefined {
+function wareOf(t: Entity, q: string, among?: string[]): string | undefined {
   if (q.startsWith("#")) return (t.attrs!.sells as string[]).find((id) => id === q.slice(1));
-  const hits = waresMatching(t, q);
+  const hits = waresMatching(t, q, among);
   if (!hits.length || hits[0]!.tier < 3) return undefined;
   if (hits.length > 1 && hits[1]!.tier === hits[0]!.tier) return undefined;
   return hits[0]!.id;
 }
+
+/** As wareOf, but a word that fits several of their wares means the one they have today. */
+const wareFor = (s: AreaState, t: Entity, q: string): string | undefined =>
+  wareOf(t, q) ?? wareOf(t, q, (t.attrs!.sells as string[]).filter((id) => stockOf(s, t, id) >= 1));
 
 /**
  * When a ware isn't a clear match: "Did you mean...?" with a menu of the near misses (or the whole
  * list when nothing is close). Nothing is bought or sold on a guess.
  */
 function wareMiss(s: AreaState, me: Entity, t: Entity, q: string, verb: string, now: number, currency?: string): Out {
-  const hits = waresMatching(t, q);
-  const pool = hits.length ? hits.map((h) => h.id) : (t.attrs!.sells as string[]);
+  const has = (t.attrs!.sells as string[]).filter((id) => stockOf(s, t, id) >= 1), hits = waresMatching(t, q, has);
+  const pool = hits.length ? hits.map((h) => h.id) : has;
   const opts = pool.slice(0, 8).map((id) => ({ label: `${TEMPLATES[id]!.name} (${priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t)})`, cmd: `${verb} #${id}${currency ? ` with ${currency}` : ""}` }));
   const head = !q ? `${capitalize(t.name)} has for sale:` : hits.length
     ? `${capitalize(t.name)} doesn't have "${q}" as such. Did you mean:`
@@ -3769,10 +3813,13 @@ function tradeItem(s: AreaState, me: Entity, query: string): Entity | undefined 
   return query.startsWith("#") ? items.find((i) => i.id === query.slice(1)) : s.find(query, items);
 }
 
+/** The ware in '3 apples with scrap', for finding the stall that has it. */
+const wantedWare = (args: string): string => splitCurrency(args, "with").rest.replace(/^\d+\s+/, "");
+
 const buy: Handler = (s, me, args, { now }) => {
-  const t = traderHere(s, me);
+  const t = traderHere(s, me, true, wantedWare(args));
   if (!t) return noTrade(s, me);
-  restock(s, t, now);
+  restock(s, t, now); standAt(s, me, t);
   const { rest, currency } = splitCurrency(args, "with");
   // Your own things, bought back from a fence.
   const own = ownGoods(s, me, t, now).find((g) => matchTier(TEMPLATES[g.taken.template]!, rest) >= 3);
@@ -3785,11 +3832,11 @@ const buy: Handler = (s, me, args, { now }) => {
     return new Out().to(me.id, `You buy back ${own.taken.name} for ${spentText(Object.fromEntries(p.parts.map((x) => [x.id, x.amount])))}. ${capitalize(t.name)} doesn't ask how you lost it.`).room(`${me.name} trades with ${t.name}.`, me.id);
   }
   // Calibers such as '12 gauge shells' can start with a number, too.
-  const namedWare = wareOf(t, rest);
+  const namedWare = wareFor(s, t, rest);
   const m = namedWare ? null : /^(\d+)\s+(.+)$/.exec(rest);
   const qty = m ? Math.min(20, Number(m[1])) : 1;
   if (qty < 1) return say("Buy at least one item.", me);
-  const id = namedWare ?? wareOf(t, m ? m[2]! : rest);
+  const id = namedWare ?? wareFor(s, t, m ? m[2]! : rest);
   if (!id && (m ? m[2]! : rest).startsWith("#")) return say("That item is no longer offered here.", me);
   if (!id) return wareMiss(s, me, t, m ? m[2]! : rest, m ? `buy ${qty}` : "buy", now, currency);
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
@@ -3934,7 +3981,7 @@ const appraise: Handler = (s, me, args, { now }) => {
 
 /** Swap something of yours for something of theirs, settling the difference in money. */
 const barter: Handler = (s, me, args, { now }) => {
-  const t = traderHere(s, me);
+  const t = traderHere(s, me, true, wantedWare(/ for (.+)$/i.exec(args)?.[1] ?? ""));
   if (!t) return say("There's nobody here to barter with.", me);
   const { rest, currency } = splitCurrency(args, "with");
   const m = /^(.+?)\s+for\s+(.+)$/i.exec(rest);
@@ -3945,7 +3992,7 @@ const barter: Handler = (s, me, args, { now }) => {
   if (!mine?.item && m[1]!.startsWith("#")) return say("The item you selected is no longer in your inventory.", me);
   if (!mine?.item) return say(`You aren't carrying "${m[1]}".`, me);
   if (s.contents(mine.id).length) return say("Empty it first.", me);
-  const id = wareOf(t, m[2]!);
+  const id = wareFor(s, t, m[2]!);
   if (!id && m[2]!.startsWith("#")) return say("That item is no longer offered here.", me);
   if (!id) return wareMiss(s, me, t, m[2]!, `barter #${mine.id} for`, now, currency);
   if (stockOf(s, t, id) < 1) return say(`${capitalize(t.name)} is out of ${TEMPLATES[id]!.name}.`, me);
@@ -4460,6 +4507,11 @@ export interface NpcTradeView {
   /** What the trader has to spend, and what they pay best for. */
   purse: string;
   wants: string;
+  /** Every stall here, when there's more than one. */
+  stalls?: { name: string; cmd: string; open: boolean }[];
+  /** What came in today, and what they've run out of. */
+  fresh?: string;
+  short?: string;
 }
 
 export function tradeView(s: AreaState, me: Entity, now: number, realNow: number): NpcTradeView | TradeView | undefined {
@@ -4468,8 +4520,8 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const { cart, t } = c;
   if (!isShopkeeper(t)) return personalTradeView(s, me, t, cart, now);
   const discount = cartDiscount(cart, now);
-  const sells = t.attrs!.sells as string[], against = comparer(s, me);
-  const stock = sells.map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
+  const against = comparer(s, me), shown = displayOf(s, t, now);
+  const stock = [...shown, ...Object.keys(cart.buy).filter((id) => !shown.includes(id) && TEMPLATES[id])].map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
     .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
@@ -4481,7 +4533,11 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
     return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),
       amounts: { buy, sell, have: balance(s, me, id), npcFunds: spareTradeMoney(s, t, me, id, now), npcBudget: purseOf(s, t, now), rate: worthHere(s, id, now, t), npcCanCoverNet: sell - buy <= spareTradeMoney(s, t, me, id, now) } };
   });
-  return { kind: "npc", discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
+  const stalls = stallsHere(s, me), news = stockNews(s, t, (id) => stockOf(s, t, id), now);
+  // The heading says whose it is, so a tab only does when two sell the same.
+  const trades = stalls.map((e) => stallName(e, false)), tab = (e: Entity, i: number) => trades.indexOf(trades[i]!) === trades.lastIndexOf(trades[i]!) ? trades[i]! : stallName(e);
+  const said = (ids: string[]) => ids.map((id) => TEMPLATES[id]!.name.replace(/^(?:a|an|the|some) /, "")).join(", ") || undefined;
+  return { kind: "npc", ...(stalls.length > 1 ? { stalls: stalls.map((e, i) => ({ name: tab(e, i), cmd: `trade #${e.id}`, open: e.id === t.id })) } : {}), fresh: said(news.fresh), short: said(news.short), discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
 }
 
@@ -4535,10 +4591,20 @@ const tradeCmd: Handler = (s, me, args, ctx, verb) => {
   return say("Trade with whom? 'trade <name>' for another player, or 'trade' where there's a trader.", me);
 };
 
+/** Going from stall to stall keeps what was picked at each, until they shut the shop window or walk away. */
+function laidAside(s: AreaState, me: Entity, t: Entity): NpcCart {
+  const old = me.attrs?.cart as NpcCart | undefined, picked = (c: NpcCart) => c.sell.length || Object.keys(c.buy).length;
+  const here = new Set(stallsHere(s, me).map((e) => e.id));
+  const aside = [...((me.attrs?.carts as NpcCart[] | undefined) ?? []).filter((c) => c.npc !== old?.npc), ...(old && picked(old) ? [old] : [])].filter((c) => here.has(c.npc));
+  const mine = aside.find((c) => c.npc === t.id), rest = aside.filter((c) => c !== mine);
+  if (rest.length) (me.attrs ??= {}).carts = rest; else if (me.attrs?.carts) delete me.attrs.carts;
+  return mine && old?.npc !== t.id ? mine : { npc: t.id, buy: {}, sell: [] };
+}
+
 function openCart(s: AreaState, me: Entity, t: Entity, now: number, realNow: number): Out {
   if (tradeOf(s, me)) return say("Finish your trade with the other player first ('trade cancel').", me);
-  if (isShopkeeper(t)) restock(s, t, now);
-  (me.attrs ??= {}).cart = { npc: t.id, buy: {}, sell: [] } satisfies NpcCart;
+  if (isShopkeeper(t)) { restock(s, t, now); standAt(s, me, t); }
+  (me.attrs ??= {}).cart = laidAside(s, me, t);
   s.touch(me);
   void realNow;
   if (!isShopkeeper(t)) return personalTradeCommand(s, me, t, me.attrs!.cart as NpcCart, "show", "", now);
@@ -4583,7 +4649,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     return done("Updated your cart.");
   }
   if (sub === "close" || sub === "cancel" || sub === "stop") {
-    delete me.attrs!.cart;
+    delete me.attrs!.cart; delete me.attrs!.carts;
     s.touch(me);
     return say(`You finish trading with ${t.name}.`, me);
   }
@@ -4592,7 +4658,7 @@ function cartCommand(s: AreaState, me: Entity, cart: NpcCart, t: Entity, sub: st
     const m = /^(\d+)\s+(.+)$/.exec(rest) ?? /^(.+?)\s+(\d+)$/.exec(rest)?.slice(0, 3).reverse() as RegExpExecArray | undefined;
     const n = m ? Math.max(1, Math.min(20, Number(m[1]))) : 1;
     const q = m ? m[2]! : rest;
-    const id = wareOf(t, q);
+    const id = wareFor(s, t, q);
     if (!id) return wareMiss(s, me, t, q, "trade buy", now);
     const left = Math.floor(stockOf(s, t, id)) - (cart.buy[id] ?? 0);
     if (left < 1) return done(`${capitalize(t.name)} has no more ${TEMPLATES[id]!.name}.`);

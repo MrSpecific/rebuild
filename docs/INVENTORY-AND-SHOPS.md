@@ -53,6 +53,11 @@ shopkeeper is nearby. The shop window has **Buy**, **Sell**, and **Cart** views,
 with a search field. Names, prices, stock, and controls occupy separate lines;
 buttons are at least 44 pixels high.
 
+Where several traders share a place, a row of tabs picks the stall. What you've picked at
+one stays there while you look at another, until you close the window. The list shows what
+the trader has, and what they've run out of but usually carry; **Just in** names the day's
+new arrivals, and the **Sell** tab says what they're out of and will pay more for.
+
 Add purchases or mark individual items for sale, review the cart, choose **Pay
 with** and/or **Receive in**, then confirm. Multiple accepted currencies require
 a choice. Automatic payment is an explicit option and can combine currencies.

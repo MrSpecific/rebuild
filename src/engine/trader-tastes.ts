@@ -62,7 +62,9 @@ export function tastesOf(trader: Entity): Tastes {
   if (had && had.length === sells.length && had.name === trader.name) return had.tastes;
   const count = new Map<WareKind, number>();
   let dearest = 0;
+  const old = new Set(trader.attrs?.secondhand as string[] | undefined);
   for (const id of sells) {
+    if (old.has(id)) continue; // something a player sold them isn't their trade
     const kind = wareKind(id);
     count.set(kind, (count.get(kind) ?? 0) + 1);
     dearest = Math.max(dearest, TEMPLATES[id]?.item?.value ?? 0);

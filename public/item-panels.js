@@ -426,6 +426,9 @@ export function mountShop(root, send) {
   }, "shop-search");
   finder.append(icon("search")); finder.setAttribute("aria-label", "Find something"); finder.setAttribute("aria-expanded", "false"); tabs.append(finder);
   const kinds = kindPicker("Kinds of goods", id => { kind = kind === id ? "all" : id; body.scrollTop = 0; render(); });
+  const stalls = el("div", null, "shop-stalls"); stalls.setAttribute("role", "group"); stalls.setAttribute("aria-label", "Stalls here"); stalls.hidden = true;
+  const showStalls = list => { stalls.hidden = !list; stalls.replaceChildren(...(list ?? []).map(x => { const b = button(x.name, () => { if (!x.open) execute(x.cmd, `Go to ${x.name}`); }); b.setAttribute("aria-pressed", String(x.open)); return b; }));
+    stalls.children[(list ?? []).findIndex(x => x.open)]?.scrollIntoView?.({ inline: "nearest", block: "nearest" }); };
   const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, find, kinds.root);
   const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), sum = el("span");
   const toCart = button("Check out", () => { quantities.flush(); go("cart"); }, "go"); bar.append(sum, toCart);
@@ -458,7 +461,7 @@ export function mountShop(root, send) {
   negotiate.append(approach, percent, ask, terms);
   const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
   finish.append(acceptLess, concession);
-  foot.append(balanceBox, bar, paying.box, getting.box, negotiate, finish); root.replaceChildren(head, tools, body, said, foot); said.hidden = true;
+  foot.append(balanceBox, bar, paying.box, getting.box, negotiate, finish); root.replaceChildren(head, stalls, tools, body, said, foot); said.hidden = true;
   function tell(text) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
@@ -528,7 +531,8 @@ export function mountShop(root, send) {
     if (view.personal) body.append(el("p", tab === "sell"
       ? `They have ${view.purse} to trade with. Only items they could use are listed; their money and needs limit what they can buy.`
       : "These are belongings they can spare for you. Essentials, personal keepsakes and gear in use stay with them.", "item-note"));
-    else if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.`, "item-note"));
+    else if (tab === "sell" && view.purse) body.append(el("p", `They have ${view.purse} to spend, and pay best for ${view.wants}.${view.short ? ` Out of ${view.short}.` : ""}`, "item-note"));
+    else if (tab === "buy" && view.fresh && only === "all" && !wanted) body.append(el("p", `Just in: ${view.fresh}.`, "item-note"));
     let last = "";
     const group = (name, art) => { if (name !== last) { last = name; body.append(kindHeading(name, art)); } };
     for (const item of rows) {
@@ -588,7 +592,7 @@ export function mountShop(root, send) {
         payment = payout = previewCurrency = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
         tools.classList.remove("open"); finder.setAttribute("aria-expanded", "false");
       }
-      heading.textContent = `${v.personal ? "Trade" : "Shop"} · ${v.with}`; wallet.textContent = `You have ${v.wallet}`;
+      heading.textContent = `${v.personal ? "Trade" : "Shop"} · ${v.with}`; wallet.textContent = `You have ${v.wallet}`; showStalls(v.stalls);
       if (v.money.length === 1) payment = payout = v.money[0].id;
       if (payment !== "auto" && !v.money.some(m => m.id === payment)) payment = "";
       if (!v.money.some(m => m.id === payout)) payout = "";

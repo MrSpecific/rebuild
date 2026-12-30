@@ -1168,14 +1168,28 @@ item's `value`) and turned into money at local rates:
   scrap (0.2) barely moves; rounds (0.5) in between. `currency:<id>` scales one currency, for plots and the GM.
 - Daily drift: up to 5% x volatility, deterministic per game day.
 
-A trader sells at value x 1.5 and buys at x 0.5. Each unit below the trader's normal stock (4) adds 10% and each
-above takes 10% off, within 0.7 to 1.6; stock refills slowly. A happy trader gives up to 10% off, a sour one
+A trader sells at value x 1.5 and buys at x 0.5. Each unit below what that trader normally has of a ware adds 10% and
+each above takes 10% off (less per unit in a pile of more than four), within 0.7 to 1.6. A happy trader gives up to 10% off, a sour one
 charges up to 10% more. `economy:prices` and `price:<item>` scale prices.
 
 **Traders differ** (`trader-tastes.ts`). A specialist's own line is any kind making up a fifth of their wares: they sell
 it for 5% less and pay 20% more for it. They also pay 20% more for what their work needs (`INTERESTS`, or
 `attrs.interests`, a list of ware kinds) and for a soft spot of their own that goes by name, charge 5% more for
 their sidelines, and pay 25% less for things they've no use for. General dealers have two soft spots and one kind they don't care for.
+
+**Stock** (`trader-stock.ts`). `attrs.sells` is what a trader could sell; what's out, and how many, is worked out from
+who they are, where they stand and the day, and isn't saved. Cheap small things come by the dozen and dear ones singly.
+General dealers show a small part of their list, each leaning to different kinds; specialists show most of theirs.
+About half of a dealer's goods, and most of a specialist's, are regulars. Every ware comes round again each four game
+days, on its own day, and may then be short, heavy or missing. `LOCAL` goods are plentiful, so cheaper, near where
+they come from. `attrs.basics` lists what someone is never without. Only what players change is saved (`attrs.stock`);
+a whole pile refills in 16 game hours, whatever its size. A thing sold to someone who doesn't deal in it goes on the
+stall secondhand (`attrs.secondhand`) until it's bought or about 15 game hours pass.
+
+**Marketplaces** (`src/world/markets.ts`, `stall-keepers.ts`). Ten markets have two to five stalls, each with one line of
+goods, and everybody there carries more. With several traders in a room, `list <name>` or a tab in the shop window picks
+one; `list` and `buy` go on meaning that one (`attrs.stall`), and `buy` tries the others when it hasn't got the thing.
+Tests run with `trade.evenStock` (four of everything) unless they turn it off; `test/trader-stock.test.ts` does.
 
 **Traders have limited money**: a purse in value units (`attrs.purse`), down when they buy and up when they sell,
 do paid work or are repaid. The usual amount is 30 plus 0.4 of the dearest thing they sell, a quarter more or less by

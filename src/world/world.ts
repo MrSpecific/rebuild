@@ -37,6 +37,7 @@ import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
 import { registerPeople, withPeople } from "./people";
+import { withMarkets } from "./markets";
 import { registerFirearmShops } from "../engine/firearms";
 import { AREA_ENVIRONMENTS, REGION_ENVIRONMENTS } from "./environments";
 import { buildAtlas, seedPlaces } from "./atlas";
@@ -1024,6 +1025,8 @@ for (const z of ZONES) {
 // People come last, once the ground they stand on is settled.
 /** Hand-written people whose room has gone. */
 export const MISSING_PEOPLE = withPeople(AREAS);
+/** Marketplaces whose room has gone. */
+export const MISSING_MARKETS = withMarkets(AREAS);
 // Include generated crossings, buildings and transport rooms as well as hand-authored places.
 for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
 

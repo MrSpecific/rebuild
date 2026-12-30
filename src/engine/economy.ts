@@ -12,8 +12,8 @@ import { ORCHARD_STOCK, ORCHARD_SPECIALIST_STOCK } from "./orchard-catalog";
  *   × what the trader deals in and is after (trader-tastes.ts) × how this player gets on with them (dealFactor).
  * - World flags come from the WorldDO (plots and later the game master set them):
  *   "economy:prices" scales everything, "price:<template>" one ware.
- * - Each trader keeps stock per ware. Buying draws it down and the price rises; selling raises it
- *   and the price falls. Stock drifts back toward the target over game time (lazily, on access).
+ * - Each trader has a usual amount of each ware for the day (trader-stock.ts). Buying draws it down and the
+ *   price rises; selling raises it and the price falls. Stock drifts back over game time (lazily, on access).
  * - A happy trader gives a little discount; an angry one charges more.
  * - Whatever else moves it, a trader never pays more than RESALE of what they'd charge the same player for the
  *   same thing, so nobody can buy something and sell it straight back at a profit.
@@ -25,6 +25,7 @@ import { PANTRY_FOODS, TEMPLATES } from "./content";
 import { profileOf } from "./minds";
 import { skillEdge } from "./progression";
 import { opinionOf, SOCIAL_RULES } from "./relationships";
+import { clearSecondhand, shelfOf, takeSecondhand } from "./trader-stock";
 import { tasteFactor } from "./trader-tastes";
 import { BEERS, ENERGY_REFRESHMENT_STOCK, ENERGY_STARTER_STOCK, REFRESHMENT_STOCK } from "./refreshments";
 import { EXPEDITION_STOCK } from "./expedition-gear";
@@ -43,7 +44,7 @@ export type Side = "buy" | "sell";
 
 export function stockOf(s: AreaState, trader: Entity, id: string): number {
   const stock = (trader.attrs?.stock as Record<string, number> | undefined) ?? {};
-  return stock[id] ?? s.config.trade.stockTarget;
+  return stock[id] ?? shelfOf(s, trader, id).usual;
 }
 
 function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
@@ -52,6 +53,9 @@ function setStock(s: AreaState, trader: Entity, id: string, n: number): void {
   stock[id] = Math.max(0, Math.round(n * 100) / 100);
   s.touch(trader);
 }
+
+/** How much of a ware comes in (or sells) in an hour. A whole pile takes the same time whatever its size. */
+export const restockRate = (s: AreaState, usual: number): number => s.config.trade.restockPerHour * Math.max(1, usual) / s.config.trade.stockTarget;
 
 /** What the trader where new players land carries: food, drink, clothes and tools for a first week. */
 export const STARTER_STOCK = [
@@ -82,7 +86,7 @@ export function settleWares(s: AreaState, trader: Entity): void {
   s.touch(trader);
 }
 
-/** Bring stock back toward the target for the time that's passed. */
+/** Bring stock back toward the usual amounts for the time that's passed. */
 export function restock(s: AreaState, trader: Entity, now: number): void {
   settleWares(s, trader);
   const attrs = (trader.attrs ??= {});
@@ -243,9 +247,10 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   const cfg = s.config.trade;
   const stock = (attrs.stock as Record<string, number> | undefined) ?? {};
   for (const [id, n] of Object.entries(stock)) {
-    const step = cfg.restockPerHour * hours;
-    stock[id] = n < cfg.stockTarget ? Math.min(cfg.stockTarget, n + step) : Math.max(cfg.stockTarget, n - step);
+    const { usual } = shelfOf(s, trader, id, now), step = restockRate(s, usual) * hours;
+    stock[id] = n < usual ? Math.min(usual, n + step) : Math.max(usual, n - step);
   }
+  clearSecondhand(trader);
   s.touch(trader);
 }
 
@@ -303,8 +308,10 @@ export function priceFor(s: AreaState, trader: Entity | undefined, id: string, s
   let scarcity = 1;
   let mood = 1;
   if (trader) {
-    const gap = cfg.stockTarget - stockOf(s, trader, id);
-    scarcity = Math.min(cfg.scarcityRange[1], Math.max(cfg.scarcityRange[0], 1 + gap * cfg.scarcityPerUnit));
+    const { normal } = shelfOf(s, trader, id);
+    // One more or less matters less in a big pile. It's never more than scarcityPerUnit, which keeps RESALE honest.
+    const each = cfg.scarcityPerUnit * Math.min(1, cfg.stockTarget / Math.max(1, normal));
+    scarcity = Math.min(cfg.scarcityRange[1], Math.max(cfg.scarcityRange[0], 1 + (normal - stockOf(s, trader, id)) * each));
     const m = trader.npc?.mind?.mood ?? 0;
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
@@ -324,5 +331,8 @@ export function onBought(s: AreaState, trader: Entity, id: string): void {
 }
 
 export function onSold(s: AreaState, trader: Entity, id: string): void {
-  setStock(s, trader, id, stockOf(s, trader, id) + 1);
+  const had = stockOf(s, trader, id);
+  takeSecondhand(trader, id);
+  // One of a thing they don't deal in stays out most of a day before somebody else has it.
+  setStock(s, trader, id, had < 1 && !shelfOf(s, trader, id).usual ? 1.9 : had + 1);
 }

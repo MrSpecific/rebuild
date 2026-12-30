@@ -239,7 +239,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && canTrade(s, e, me, now) && canSee(s, me, e, now))
-      .map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
+      .sort((a, b) => Number(b.id === me.attrs?.stall) - Number(a.id === me.attrs?.stall)).map(e => ({ name: e.name, cmd: `trade #${e.id}` }))[0],
     statuses: [...statusView(s, me, now), ...(concealed(s, me, now) ? [{ id: "concealment", name: me.concealment!.mode, kind: "status" as const, note: sneaking(me) ? "You move quietly wherever you go, more slowly and with more effort. Each observer may or may not notice. Attacking, rushing, talking or anything else that draws attention ends it." : "Concealment is checked separately by each observer. Noise or ordinary movement reveals you." }] : [])],
     recovering: recovering(s, me, now),
   };
