@@ -729,6 +729,15 @@ builds with it, and because `npm run logs` uses it.
 | `npm run deploy` | Checks, then deploys. Stops without deploying if a type error or test fails. |
 | `npm run logs` | Streams live logs from the deployed Worker (Ctrl+C to stop). |
 
+The deployment check runs the full suite with test-file isolation. The whole-world
+playtest is split into six independently scheduled files; each area still receives
+the complete command and scenery-action checks. Run `npx vitest run playtest` to
+run all six parts, or `npm run playtest` for the standalone sequential version.
+The test sequencer starts the broad world scans early, even without a timing cache,
+so small unit tests can fill the remaining worker slots. World validation reuses
+catalog indexes within each call and only applies plot changes to affected rooms;
+every plot stage still validates the entire world.
+
 ### Game master key and budget
 
 The game master needs an Anthropic API key, kept as a Worker secret (never in a file):

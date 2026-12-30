@@ -74,8 +74,20 @@ export function moment(s: AreaState, now: number): Set<string> {
 }
 
 /** "night|dusk clear !lying": every word has to hold; | is either, ! is not. */
+const conditionTerms = new Map<string, (string | string[])[]>();
 export function fits(m: Set<string>, when: string): boolean {
-  return when.split(" ").every((w) => (w[0] === "!" ? !m.has(w.slice(1)) : w.split("|").some((x) => m.has(x))));
+  let terms = conditionTerms.get(when);
+  if (!terms) {
+    terms = when.split(" ").map(word => word[0] === "!" ? word.slice(1) : word.split("|"));
+    // Cache syntax, never weather-dependent answers. Bound custom/generated conditions too.
+    if (conditionTerms.size >= 2048) conditionTerms.delete(conditionTerms.keys().next().value!);
+    conditionTerms.set(when, terms);
+  }
+  for (const term of terms) {
+    if (typeof term === "string") { if (m.has(term)) return false; }
+    else if (!term.some(word => m.has(word))) return false;
+  }
+  return true;
 }
 
 // ---------- Rewording what isn't so ----------
