@@ -42,7 +42,7 @@ export class NoaaTides {
     if (!TIDE_STATIONS[station]) return undefined;
     const cached = this.tables.get(station);
     const covers = (t: TideTable | undefined) => predictedHeight(t, station, now) !== undefined && predictedHeight(t, station, now + 24 * HOUR) !== undefined;
-    if (covers(cached) && now - cached!.fetchedAt < 6 * HOUR || now < (this.retryAt.get(station) ?? 0)) return cached;
+    if ((covers(cached) && now - cached!.fetchedAt < 6 * HOUR) || now < (this.retryAt.get(station) ?? 0)) return cached;
     this.retryAt.set(station, now + TIDE_REFRESH_MS);
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 3_000);
     try {

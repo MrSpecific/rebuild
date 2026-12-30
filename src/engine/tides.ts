@@ -30,7 +30,8 @@ export function tideLine(s: AreaState): string | undefined {
   const source = predictedHeight(s.tides, station, now) === undefined ? "The local tide estimate" : `The tide board's ${TIDE_STATIONS[station]?.name ?? "coastal"} prediction`;
   const crossings = s.area.exits.filter(x => x.tide);
   const closed = crossings.filter(x => tideShut(s, x));
-  return `${source} has the water ${motion}.${crossings.length ? closed.length === crossings.length ? " Water covers the foot crossing; use the boat landing or wait for low tide." : closed.length ? " Some foot crossings are covered; check the tide board before leaving." : " The low-tide foot crossing is exposed for now." : ""}`;
+  const closure = closed.some(x => tideHeight(s, x.tide!.station) > x.tide!.belowM) ? "Water covers the foot crossing" : "The rising water leaves too little time to start the foot crossing";
+  return `${source} has the water ${motion}.${crossings.length ? closed.length === crossings.length ? ` ${closure}; use the boat landing or wait for low tide.` : closed.length ? " Some foot crossings are covered; check the tide board before leaving." : " The low-tide foot crossing is exposed for now." : ""}`;
 }
 
 export function tideReport(s: AreaState): string {

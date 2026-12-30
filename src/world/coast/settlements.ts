@@ -117,6 +117,11 @@ export const ROCK_CHARACTERS = Object.fromEntries(ROCK_SETTLEMENTS.map(r => [r.n
 /** Only the actual coast gets a board, not every inland room in the coast content package. */
 export function withCoastalTide(a: AreaDef): AreaDef {
   const station = a.tide?.station ?? ROCK_SETTLEMENTS.find(r => r.shore === a.id)?.station
+    ?? (Object.fromEntries([
+      ...["or_warrenton", "or_fort_stevens", "or_lightship", "or_tongue_point"].map(id => [id, "9439040"]),
+      ...["or_gearhart", "or_seaside", "or_tillamook_head", "or_ecola", "or_haystack_pools", "or_arch_cape", "or_manzanita", "or_wheeler", "or_rockaway", "or_cape_meares", "or_netarts"].map(id => [id, "9437540"]),
+      ...["or_lincoln_city", "or_nye_beach", "or_yaquina_bridge"].map(id => [id, "9435380"]),
+    ]) as Record<string, string>)[a.id]
     ?? ({ or_astoria_waterfront: "9439040", or_garibaldi: "9437540", or_pacific_city: "9437540", or_depoe_bay: "9435380", or_otter_rock: "9435380", or_yaquina_head: "9435380", or_newport_bayfront: "9435380", or_south_beach: "9435380", or_waldport: "9435380", or_yachats: "9435380", or_cape_perpetua: "9435380", or_heceta_head: "9435380", or_florence: "9432780", or_south_jetty: "9432780", or_dunes: "9432780" } as Record<string, string>)[a.id];
   if (!station) return a;
   const board = { tideBoard: true, name: "the tide board", keywords: ["board", "tide board", "tides"], desc: "The local crossing forecast." };

@@ -73,7 +73,7 @@ export const COAST_WAYS: NorthWay[] = [
   trail("or_tillamook_head", "or_ecola", "south along the headland to Ecola Point", "north into the forest over Tillamook Head"),
   road("or_ecola", "or_cannon_beach", "down the park road to Cannon Beach", "up the park road to Ecola"),
   trail("or_cannon_beach", "or_haystack_pools", "down the beach to Haystack Rock", "up the beach into town"),
-  trail("or_haystack_pools", "or_arch_cape", "south along the sand at low tide, round the points, to Arch Cape", "north along the sand at low tide to Haystack Rock"),
+  trail("or_haystack_pools", "or_arch_cape", "south along the sand at low tide, round the points, to Arch Cape", "north along the sand at low tide to Haystack Rock", { extra: { tide: { station: "9437540", belowM: 0.55 } } }),
   road("or_cannon_beach", "or_arch_cape", "south on Highway 101 to Arch Cape", "north on Highway 101 to Cannon Beach"),
   road("or_arch_cape", "or_neahkahnie", "south through the tunnel and along the cliffs to Neahkahnie", "north along the cliffs to Arch Cape"),
   w("or_neahkahnie", "or_neahkahnie_summit", "up the switchbacks to the summit", "down the switchbacks to the road", { kind: "trail", dir: "up" }),

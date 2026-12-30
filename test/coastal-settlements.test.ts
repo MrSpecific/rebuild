@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withConfig } from "../src/engine/config";
-import { handle, initArea, login, newPlayer } from "../src/engine/engine";
+import { endOfTrip, handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { journeyProblem, visitFriend } from "../src/engine/commands";
 import { routeNow, findRoute, setWorldLookup } from "../src/engine/bookmarks";
 import { TEMPLATES } from "../src/engine/content";
@@ -74,6 +74,16 @@ describe("the coast through Brookings", () => {
     expect(low.run(foot.dir).transfers.some(t => t.to === "or_seal_shelf")).toBe(true);
     const high = setup("or_seal_shelf_landing"), boat = high.s.area.exits.find(x => x.to === "or_seal_shelf")!;
     expect(high.run(boat.dir).transfers.some(t => t.to === "or_seal_shelf")).toBe(true);
+  });
+
+  it("rechecks the crossing on arrival if the forecast changes during the walk", () => {
+    const { s, p } = setup("or_seal_rock", 0.1);
+    const foot = s.area.exits.find(x => x.to === "or_seal_shelf")!;
+    handle(s, p.id, foot.dir, { now: NOW, realNow: NOW, trips: "start" });
+    s.tides!.points.forEach(point => point.metres = 2);
+    const end = endOfTrip(s, p.id, { now: NOW + 60_000, realNow: NOW + 60_000 });
+    expect(end.transfers).toHaveLength(0);
+    expect(text(end)).toContain("tide cuts off");
   });
 
   it("does not let direct friend travel bypass the island crossing", () => {
