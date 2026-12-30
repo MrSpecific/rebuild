@@ -7,7 +7,7 @@ import { FACTION_POSTS } from "./territory";
 import { chooseEncounter, encounterLevel, enemyExtraSlots, enemyTier, ENCOUNTER_SCALING, scalableEnemy } from "./encounter-scaling";
 import { encounterPool } from "./npc-encounters";
 import { TEMPLATES } from "./content";
-import { advanceHygiene, hygieneHealing } from "./hygiene";
+import { advanceHygiene } from "./hygiene";
 import { noticeUrination } from "./urination";
 import { updateNeedPressure } from "./need-pressure";
 // Lazy, time-based simulation. Nothing runs while an area is empty: when the
@@ -34,6 +34,9 @@ import { advanceLamp } from "./portable-gear";
 import { blame } from "./captives";
 import { advanceAway, idleNeed, idleSince, passiveEnergySince } from "./idle";
 import { tripOf } from "./trips";
+import { advanceFitness } from "./fitness";
+import { advanceMeditation } from "./meditation";
+import { energyRate, healRate, idleEnergyRate } from "./recovery";
 import { carryOff } from "./rescue";
 
 /** Advance one entity's needs, health, consciousness and decay to `now`. */
@@ -95,7 +98,8 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     const dmgRate = e.kind === "player" ? cfg.needs.playerStarveDamagePerHour : cfg.needs.npcStarveDamagePerHour;
     const regenHours = hours - starvingHours;
     if (regenHours > 0 && e.stats.hp > 0 && !healingStopped(e, start) && !coldHurt) {
-      addHp(e, cfg.health.regenPerHour * regenHours * hygieneHealing(e));
+      const easy = Math.min(idleHours, regenHours);
+      addHp(e, healRate(state, e, start) * (regenHours - easy) + healRate(state, e, start, true) * easy);
     }
     if (starvingHours > 0 && dmgRate > 0) {
       const hpBefore = e.stats.hp + (e.stats.hpCarry ?? 0);
@@ -122,37 +126,28 @@ export function advanceEntity(state: AreaState, e: Entity, now: number, out: Out
     }
     // Energy: drains while active, recovers while resting or sleeping.
     if (e.kind === "player") {
-      const ec = cfg.energy;
       const mode = e.conditions?.resting;
       // Shelter is continuous; a fire only helps for the part of this interval it burned.
-      const dry = placeOf(state, e).cover !== "open" || !!state.area.safe;
-      // Bedding or a warm cloak helps a little, most of all sleeping rough.
-      const warmth = mode ? Math.min(3, Math.max(0, ...state.held(e.id).map((i) => typeof i.attrs?.warmth === "number" ? i.attrs.warmth : 0))) : 0;
-      const restRate = (byFire: boolean) => {
-        const sheltered = dry || byFire, bedding = 1 + warmth * (sheltered ? 0.05 : 0.1);
-        return !mode ? -ec.drainPerHour : (mode === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (sheltered ? ec.shelterMult : 1) * bedding
-          + (byFire ? ec.fireRestPerHour : 0);
-      };
-      const rate = restRate(false), fireRate = restRate(true);
+      const rate = energyRate(state, e, start, false), fireRate = energyRate(state, e, start, true), idleRate = idleEnergyRate(state, e, start);
       const enBefore = e.needs.energy ?? 100;
       const recoveryFrom = passiveEnergySince(state, e, now);
       const recoveryHours = recoveryFrom === undefined ? 0 : Math.max(0, (now - Math.max(start, recoveryFrom)) / HOUR);
       const passiveFrom = now - recoveryHours * HOUR;
       const active = Math.max(0, Math.min(100, enBefore + (rate - climate.energyDrain) * (hours - recoveryHours)
         + (fireRate - rate) * restingFireHours(fires, start, passiveFrom)));
-      e.needs.energy = Math.max(0, Math.min(100, active + (Math.max(rate, cfg.idle.energyPerHour) - climate.energyDrain) * recoveryHours
-        + (Math.max(fireRate, cfg.idle.energyPerHour) - Math.max(rate, cfg.idle.energyPerHour)) * restingFireHours(fires, passiveFrom, now)));
-      if (mode === "sleep" && e.stats.hp > 0 && starvingHours < hours && !healingStopped(e, start) && !coldHurt) {
-        addHp(e, ec.sleepHealPerHour * (hours - starvingHours) * hygieneHealing(e));
-      }
+      e.needs.energy = Math.max(0, Math.min(100, active + (Math.max(rate, idleRate) - climate.energyDrain) * recoveryHours
+        + (Math.max(fireRate, idleRate) - Math.max(rate, idleRate)) * restingFireHours(fires, passiveFrom, now)));
       if (mode === "sleep" && enBefore < 100 && e.needs.energy >= 100) addStatus(state, e, "rested", now, out);
-      if (e.player?.online && mode && enBefore < 100 && e.needs.energy >= 100) {
+      advanceMeditation(state, e, start, now, enBefore, out);
+      if (e.player?.online && mode && mode !== "meditate" && enBefore < 100 && e.needs.energy >= 100) {
         out.to(e.id, mode === "sleep" ? "You feel fully rested." : "You feel rested.");
       }
     }
   } else if (e.stats && e.stats.hp > 0 && e.stats.hp < e.stats.maxHp && !healingStopped(e, start) && !coldHurt) {
-    addHp(e, cfg.health.regenPerHour * hours);
+    addHp(e, healRate(state, e, start) * hours);
   }
+
+  advanceFitness(state, e, start, now, out);
 
   // ----- Buffs, debuffs and statuses -----
   advanceStatuses(state, e, start, now, out);

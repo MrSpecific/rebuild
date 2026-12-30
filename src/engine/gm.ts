@@ -52,7 +52,7 @@ import { pronounsOf, type Pronouns } from "./pronouns";
 
 export const ABILITIES: Ability[] = ["str", "agi", "end", "wits"];
 export const SKILLS: Skill[] = ["melee", "marksmanship", "athletics", "survival", "crafting", "cooking", "medicine", "stealth", "sleight", "lockpicking", "perception", "hearing",
-  "archery", "building", "mechanics", "animals", "hacking", "bartering", "persuasion", "coercion"];
+  "archery", "building", "mechanics", "animals", "hacking", "bartering", "persuasion", "coercion", "meditation"];
 
 /** Effects that can stand alone or sit inside a roll's outcome. */
 export type GmSimpleEffect =
@@ -242,7 +242,7 @@ function stateWords(e: Entity, now: number): string {
   if (e.conditions?.dead || (e.kind !== "item" && e.stats && e.stats.hp <= 0 && !e.conditions?.unconsciousUntil)) w.push("dead");
   if (e.conditions?.bound) w.push(captiveWords(e, now));
   if ((e.conditions?.unconsciousUntil ?? 0) > now) w.push("unconscious");
-  if (e.conditions?.resting) w.push(`${e.conditions.resting === "sleep" ? "asleep" : "resting"}${nookOf(e) ? ` ${nookOf(e)!.where}` : ""}`);
+  if (e.conditions?.resting) w.push(`${e.conditions.resting === "sleep" ? "asleep" : e.conditions.resting === "meditate" ? "meditating" : "resting"}${nookOf(e) ? ` ${nookOf(e)!.where}` : ""}`);
   if (e.attrs?.target) w.push("hostile");
   if (e.stats && e.kind !== "item") w.push(`hp ${Math.round(e.stats.hp)}/${e.stats.maxHp}`);
   if (e.fixed) w.push("fixed");

@@ -58,6 +58,10 @@ import { WARE_KINDS, kindNamed, recipeBook, wareIcon, wareKind, wareList } from 
 import { SOCIALS, social } from "./socials";
 import { applyQuality, qualityDetails, qualityRank } from "./quality";
 import { foodEnergy, OVEREATING_CHANCE } from "./nutrition";
+import { eatenWell } from "./diet";
+import { asExercise, exercise, finishExercise } from "./exercise";
+import { exert, metabolism } from "./fitness";
+import { meditate } from "./meditation";
 import { improveMade, practice, skillBonus, skillPower, skillsText, skillEdge, xpForLevel } from "./progression";
 import { calm, demand, threaten } from "./coercion";
 import { haggle, mannerOf, traded } from "./haggle";
@@ -91,7 +95,7 @@ import { nearestSafe } from "./rescue";
 import { recordDeed } from "./reputation";
 import { boatWays, convoy, dismount, isRide, leaveBehind, pace, rideDetails, kindOfRide, rideHours, rideLines, rideOf, ridesHere, ridersOf, ridesIn, ridingWork, rollOut, setOffTrek, setOffWith, transport, trekWith, type Trek } from "./transport";
 import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt, workNotices } from "./shifts";
-import { endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, travelWork, type Trip, type LongTravel } from "./trips";
+import { staysPut, endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, travelWork, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { forecastLine, windBearing } from "./weather-details";
 import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
@@ -925,6 +929,7 @@ export function spendEnergy(s: AreaState, p: Entity, amount: number, out: Out): 
   if (amount > 0) recordActivity(s, p, s.now);
   const before = n.energy ?? 100;
   n.energy = Math.max(0, before - amount);
+  exert(s, p, amount, s.now, out);
   if (p.conditions?.resting) delete p.conditions.resting;
   s.touch(p);
 }
@@ -1147,6 +1152,7 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
   const ctx: Ctx = { now, realNow, trips: "end", completedTrip: trip };
   const { goal } = trip;
   if (goal.kind === "shift") return notNow(s, me, now) ? new Out() : finishTask(s, me, goal.way, now, goal.task);
+  if (goal.kind === "exercise") return notNow(s, me, now) ? new Out() : finishExercise(s, me, goal.id, now);
   if (goal.kind === "flee") return flee(s, me, "", ctx, "flee");
   if (goal.kind === "way") {
     if (trip.destination && knownExits(s, me).find(x => x.dir === goal.dir)?.to !== trip.destination) return say("The way changed while you were travelling. Choose your route again.", me);
@@ -1666,7 +1672,7 @@ const wake: Handler = (s, me, args, ctx, verb) => {
   const was = me.conditions.resting;
   delete me.conditions.resting;
   s.touch(me);
-  return new Out().to(me.id, was === "sleep" ? "You wake and stretch." : "You get back on your feet.")
+  return new Out().to(me.id, was === "sleep" ? "You wake and stretch." : was === "meditate" ? "You open your eyes and get up." : "You get back on your feet.")
     .room(was === "sleep" ? `${me.name} wakes up.` : `${me.name} stands up.`, me.id);
 };
 
@@ -1993,7 +1999,7 @@ export function hasFire(s: AreaState): boolean {
   return cookingFireHere(s);
 }
 
-const onRoad = (s: AreaState, me: Entity) => { const trip = tripOf(s, me); return !!trip && trip.goal.kind !== "shift"; };
+const onRoad = (s: AreaState, me: Entity) => { const trip = tripOf(s, me); return !!trip && !staysPut(trip); };
 /** Brief roadside cooking uses fuel and ignition carried with you, never the departure area's fire. */
 export function cookingHeat(s: AreaState, me: Entity): boolean {
   return onRoad(s, me) ? isLongTrip(tripOf(s, me)) && s.countOf(me.id, "firewood") > 0 && !!findWith(carriedBy(s, me), "ignite") : hasFire(s);
@@ -3049,7 +3055,8 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   const hungerBefore = n.hunger;
   const thirstBefore = n.thirst;
   const energyBefore = n.energy ?? 100;
-  const energy = foodEnergy(i);
+  // A fit body gets more out of a meal; a stimulant's the same for everybody.
+  const energy = Math.round(foodEnergy(i) * (i.food.nutrition > 0 && !i.food.caffeine && !i.food.alcohol ? metabolism(s, me) : 1));
   const overate = !i.food.drink && i.food.nutrition > 0 && hungerBefore <= s.config.statusRules.wellFedBelow && s.rng.next() < OVEREATING_CHANCE;
   n.hunger = Math.max(0, n.hunger - i.food.nutrition);
   n.thirst = Math.max(0, Math.min(100, n.thirst - i.food.water));
@@ -3085,6 +3092,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
   }
   for (let n = 0; n < (serving.food!.alcohol ?? 0); n++) addStatus(s, me, "tipsy", now, n === 0 ? out : undefined);
   for (const c of cures) removeStatus(s, me, c, out);
+  eatenWell(s, me, serving, now, out);
   // A real meal (not a nibble) that leaves you full.
   if (serving.food!.nutrition >= 15 && n.hunger <= s.config.statusRules.wellFedBelow && hungerBefore > n.hunger && !hasStatus(me, "sick", now)) {
     addStatus(s, me, "well_fed", now, hasStatus(me, "well_fed", now) ? undefined : out);
@@ -3367,6 +3375,8 @@ function bandageWith(s: AreaState, me: Entity, args: string, { now }: Ctx, selec
     out.to(me.id, `You bandage yourself (${mk("heal", `+${heal} HP`)}).`).room(`${me.name} bandages their wounds.`, me.id);
   }
   if (injured) practice(s, me, "medicine", now, out);
+  // Natural healing is slow; a clean dressing hurries it along.
+  if (injured && target.stats.hp < target.stats.maxHp) addStatus(s, target, "dressed", now, undefined, { quiet: true });
   if (stoppedBleeding) out.to(target.id, mk("good", "The bleeding stops."));
   for (const c of curesOf(b, target, now)) removeStatus(s, target, c, out);
   tended(s, me, target, injured, now, out);
@@ -5075,6 +5085,8 @@ export const COMMANDS: Record<string, Handler> = {
   craft, make: craft, recipes,
   weather, tides, tide: tides, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake, get_up: wake,
+  meditate: (s, me, _a, { now }) => meditate(s, me, now, inFight(s, me, now)),
+  exercise: (s, me, args, ctx) => exercise(s, me, args, ctx, notNow(s, me, ctx.now)),
   effects, buffs: effects, debuffs: effects, conditions: effects, statuses: effects,
   trip, sweep: trip, encourage, cheer: encourage, rally: encourage,
   search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
@@ -5228,14 +5240,14 @@ const QUIET_HANDLERS = new Set([
   "reputation", "skills", "quests", "journal", "recipes", "weather", "tides", "tide", "time", "credits", "effects", "focus", "unfocus", "abandon",
   "list", "value", "buy", "sell", "trade", "barter", "exchange", "give", "put", "drop", "stow",
   "get", "collect", "loot", "wield", "remove", "talk", "say", "emote", "whisper", "tell", "mail",
-  "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "wake", "aid", "stop",
+  "group", "psay", "friend", "followers", "read", "courier", "deliver", "opportunities", "pronouns", "rest", "meditate", "wake", "aid", "stop",
   "open", "close", "eat", "urinate", "pee", "compress", "pressure", "haggle", "calm", "radio", "transmit",
 ].map(verb => COMMANDS[verb]).filter(Boolean));
 
 const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "focus", "unfocus", "abandon", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
-const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
+const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "exercise", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
   "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "stoke", "bundle", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
-const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work"].map((verb) => COMMANDS[verb]));
+const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work", "exercise"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
 export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAction, now: number): boolean {
@@ -5353,6 +5365,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
+  if (h === COMMANDS.exercise) return !strenuousNeedProblem(s, me);
   if (h === work) return !strenuousNeedProblem(s, me) && !shiftOf(me) && workAt(s.area).length > 0;
   return h === COMMANDS.observe;
 }
@@ -5434,6 +5447,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
   }
   input = joinNames(input, s.here().filter((e) => e.kind === "player").map((e) => e.name));
+  input = asExercise(input) ?? input;
   // Plain questions and answers go to whoever you're talking to.
   const heard = canAct(s, me, ctx.now) ? undefined : hear(s, me, input, ctx.now);
   if (heard && !("run" in heard)) { recordActivity(s, me, ctx.now, true); reveal(s, me); return heard; }
@@ -5520,7 +5534,11 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (h) {
     if (!QUIET_HANDLERS.has(h)) cancelCompression(s, me, undefined, ctx.now);
     recordActivity(s, me, ctx.now, QUIET_HANDLERS.has(h));
-    if (REVEALING_HANDLERS.has(h)) reveal(s, me);
+    if (REVEALING_HANDLERS.has(h)) {
+      reveal(s, me);
+      // You can't hold a conversation and keep your mind on your breath.
+      if (me.conditions?.resting === "meditate") { me.conditions.resting = "rest"; s.touch(me); }
+    }
     const picked = pickUpFirst(s, me, h, verb, args, ctx);
     const previousRepeat = me.player?.repeatAction;
     // Resolve before consumption removes an item or turns its bottle into an empty vessel.

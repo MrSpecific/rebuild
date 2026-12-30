@@ -1,6 +1,6 @@
 # Skills
 
-Twenty skills, 0 to 100, learned by doing (`src/engine/progression.ts`). A success teaches 3, a failure 1,
+Twenty-one skills, 0 to 100, learned by doing (`src/engine/progression.ts`). A success teaches 3, a failure 1,
 at most once every 30 seconds. Nothing is chosen or spent.
 
 ## Levels and power
@@ -37,6 +37,7 @@ level 25, a third at 50 (`progression.practiceHalvesAt`).
 | Persuasion | `calm <person>`, `distract`, talking your way past an attacker, `haggle nicely`, and slightly better prices from sociable traders | `coercion.ts`, `conversation.ts` |
 | Bartering | Every price, both ways (1% a point of power, half that past 10), and `haggle` | `economy.ts`, `haggle.ts` |
 | First Aid | Bandages heal more; from level 9 they ease poison, sickness and burns; better `revive`; `diagnose` | `firstaid.ts` |
+| Meditation | `meditate` gives back 3% more energy a point of power. Has to be taught (docs/FITNESS.md) | `meditation.ts` |
 | Hacking | `hack <machine>` on computers, ticket machines, cameras, transmitters and laptops. Needs a battery pack or a charged solar panel | `hacking.ts` |
 | Building | Stronger barricades and doors (8% a point of power), `reinforce barricade`, more back when dismantling | `building.ts` |
 | Mechanics | Repairs, looking after weapons, stripping machines | `upkeep.ts`, `affordances.ts` |

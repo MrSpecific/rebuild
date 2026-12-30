@@ -51,7 +51,7 @@ import { kinApproach, kinEvents, kinHunt, kinWaits } from "./kin";
 import { scoreArrives } from "./scores";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
-import { advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
+import { staysPut, advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
 import { canJourneyStop, journeyTurns, prepareJourneyStop, wayVisitors } from "./journeys";
 import { pauseNeedPressure, updateNeedPressure } from "./need-pressure";
 import { canSee, noteSneakEnds, sneaking, stopSneaking } from "./stealth";
@@ -241,7 +241,7 @@ export function logout(state: AreaState, playerId: string, now: number, realNow 
   p.player.online = false;
   pauseNeedPressure(state, p, now);
   if (sneaking(p)) stopSneaking(state, p);
-  if (tripOf(state, p)?.goal.kind === "shift") endTrip(state, p);
+  if (staysPut(tripOf(state, p))) endTrip(state, p);
   const travelling = !!tripOf(state, p);
   if (!travelling) p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);

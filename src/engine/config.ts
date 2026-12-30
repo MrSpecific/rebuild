@@ -87,6 +87,8 @@ export interface GameConfig {
     afterMinutes: number;
     /** Energy recovered per game hour while idle, away, or doing quiet activities. Slower than 'rest'. */
     energyPerHour: number;
+    /** HP per game hour while idle or away: more than being up and about, less than a proper rest. */
+    healPerHour: number;
     /** Hunger and thirst rise at this fraction of the normal rate... */
     needsMult: number;
     /** ...and stop rising here, below needs.warnAt, however long you're gone. */
@@ -115,9 +117,56 @@ export interface GameConfig {
     travelHunger: number;
     /** Combat penalty when exhausted (below warnAt). */
     tiredPenalty: number;
-    /** Sleeping heals extra HP per hour. */
+    /** Resting (or meditating) and sleeping heal extra HP per hour, on top of health.regenPerHour. */
+    restHealPerHour: number;
     sleepHealPerHour: number;
   };
+  /** Fitness, 0 to 100 (fitness.ts). At `base` it changes nothing; above that everything comes back faster. */
+  fitness: {
+    /** Where everybody starts, and as low as it ever goes. */
+    base: number;
+    /** Gained per point of energy spent getting about, and as far as that alone takes you. */
+    perEnergy: number;
+    activeMost: number;
+    /** Fades this much per game hour once this many have gone by without exertion... */
+    fadePerHour: number;
+    fadeAfterHours: number;
+    /** ...counting no more than this many after their last command, and nothing while logged out. */
+    fadeIdleHours: number;
+    /** At 100: how much faster energy and HP come back, and how much more energy a meal gives. */
+    energyBonus: number;
+    healBonus: number;
+    foodBonus: number;
+  };
+  /** Working out (exercise.ts). */
+  exercise: {
+    /** Fitness from a set at `fitness.base`; less the fitter you are. */
+    gain: number;
+    /** Real ms a set takes. */
+    setMs: number;
+    /** What each set in a row is worth. After the last, muscles need a rest. */
+    sets: number[];
+    /** Game hours to get over one set. */
+    recoverHours: number;
+    /** More for proper equipment, and for each other player working out here (at most two). */
+    gearBonus: number;
+    companyBonus: number;
+  };
+  meditation: {
+    energyPerHour: number;
+    /** Share more for each point of Meditation. */
+    perPower: number;
+    /** More people than this about is too many (or this many, somewhere known for its quiet). */
+    company: number;
+    quietCompany: number;
+    /** Game minutes a loud noise hangs in the air. */
+    noiseMinutes: number;
+    /** Game minutes of it that count as practice, and that leave you focused if you get up fully recovered. */
+    practiceMinutes: number;
+    focusMinutes: number;
+  };
+  /** Eating well (diet.ts): never worse for you, only better. Per stack of 'eating well'. */
+  diet: { energyBonus: number; healBonus: number; fitnessBonus: number };
   hunting: {
     /** Tracking: d20 + wits modifier must reach this to find game when none is in sight. */
     trackDc: number;
@@ -250,8 +299,10 @@ export interface GameConfig {
     carefulSeconds: number;
   };
   health: {
-    /** HP regained per game hour while not starving. */
+    /** HP regained per game hour while up and about and not starving: slow, so rest, bandages and medicine count. */
     regenPerHour: number;
+    /** The same for everybody else in the world. */
+    npcRegenPerHour: number;
     /** Base HP and HP per point of endurance above 10. */
     baseHp: number;
     hpPerEnd: number;
@@ -794,13 +845,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     npcHungerScale: 0.5,
     pauseWhileOffline: true,
   },
-  idle: { afterMinutes: 8, energyPerHour: 30, needsMult: 0.4, needsCap: 60 },
+  idle: { afterMinutes: 8, energyPerHour: 30, healPerHour: 5, needsMult: 0.4, needsCap: 60 },
   energy: {
     perMove: 2,
     outdoorExtra: 1,
     drainPerHour: 2,
-    restPerHour: 40,
-    sleepPerHour: 60,
+    restPerHour: 55,
+    sleepPerHour: 80,
     fireRestPerHour: 10,
     shelterMult: 1.5,
     minToMove: 5,
@@ -809,8 +860,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     travelCost: 30,
     travelHunger: 15,
     tiredPenalty: 1,
-    sleepHealPerHour: 10,
+    restHealPerHour: 9,
+    sleepHealPerHour: 15,
   },
+  fitness: { base: 20, perEnergy: 0.02, activeMost: 60, fadePerHour: 1, fadeAfterHours: 8, fadeIdleHours: 12, energyBonus: 0.5, healBonus: 0.4, foodBonus: 0.25 },
+  exercise: { gain: 3, setMs: 8000, sets: [1, 1, 1, 0.5, 0.25], recoverHours: 3, gearBonus: 0.35, companyBonus: 0.25 },
+  meditation: { energyPerHour: 130, perPower: 0.03, company: 3, quietCompany: 6, noiseMinutes: 5, practiceMinutes: 10, focusMinutes: 15 },
+  diet: { energyBonus: 0.08, healBonus: 0.08, fitnessBonus: 0.1 },
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
   fishing: { dc: 10, cooldownMinutes: 4, energyCost: 2, biteSeconds: 8, hookSeconds: 25, fightSeconds: 90, actionSeconds: 1, retrySeconds: 12, waitSeconds: 300 },
   cooking: { campfireHours: 6 },
@@ -835,7 +891,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   follow: { maxFollowers: 8 },
   statusRules: { wellFedBelow: 20, tripDc: 11, encourageCooldownMinutes: 30 },
   explore: { searchCooldownMinutes: 120, findDc: 9, energyCost: 3, carefulSeconds: 20 },
-  health: { regenPerHour: 6, baseHp: 20, hpPerEnd: 2, levelUpHeal: 0.25 },
+  health: { regenPerHour: 3, npcRegenPerHour: 6, baseHp: 20, hpPerEnd: 2, levelUpHeal: 0.25 },
   combat: {
     attackCooldownMs: 1500,
     switching: {

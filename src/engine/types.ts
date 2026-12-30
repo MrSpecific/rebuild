@@ -352,7 +352,7 @@ export interface Stats {
 
 export type Ability = "str" | "agi" | "end" | "wits";
 export type Skill = "melee" | "marksmanship" | "athletics" | "survival" | "crafting" | "cooking" | "medicine" | "stealth" | "sleight" | "lockpicking" | "perception" | "hearing"
-  | "archery" | "building" | "mechanics" | "animals" | "hacking" | "bartering" | "persuasion" | "coercion";
+  | "archery" | "building" | "mechanics" | "animals" | "hacking" | "bartering" | "persuasion" | "coercion" | "meditation";
 export interface SkillProgress { xp: number; practicedAt?: number }
 export interface Concealment {
   mode: "hiding" | "sneaking";
@@ -402,8 +402,8 @@ export interface Conditions {
   bleeding?: { until: number; perMinute: number; since: number; nextClotAt?: number; processedAt?: number; compression?: { since: number; until: number } };
   /** Stunned (game time): can't attack until then. */
   stunnedUntil?: number;
-  /** Resting (sitting) or asleep. Moving or fighting ends it. */
-  resting?: "rest" | "sleep";
+  /** Resting (sitting), asleep or meditating. Moving or fighting ends it. */
+  resting?: "rest" | "sleep" | "meditate";
   /** Accumulated insufficiently protected cold exposure, in game hours. */
   coldExposure?: { hours: number; noticedAt?: number };
 }
@@ -768,6 +768,12 @@ export interface PlayerProps {
   ambientAttention?: { area: AreaId; at: number };
   /** Game time the latest quiet command began; recovery is measured from here, never per click. */
   quietAt?: number;
+  /** How fit they are, 0 to 100, and when (game time) they last exerted themselves (fitness.ts). */
+  fitness?: { level: number; exertedAt: number; /** The last level they were told about. */ told: number };
+  /** Sets of exercise their muscles haven't got over yet, as of a game time (exercise.ts). */
+  workout?: { sets: number; at: number };
+  /** The last few wholesome things they ate, newest first (diet.ts). */
+  ate?: string[];
   /** Vitals when they logged out, to say on return what the break did for them. */
   away?: { at: number; hp: number; energy: number };
   lootOffer?: import("./loot").LootOffer;

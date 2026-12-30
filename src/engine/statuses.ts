@@ -197,6 +197,16 @@ export const STATUSES: Record<string, StatusDef> = {
     note: "A full belly: +1 endurance, and wounds heal faster.",
     start: "You're pleasantly full.", end: "The full feeling has worn off.",
   },
+  nourished: {
+    name: "eating well", kind: "buff", minutes: 480, stacking: "stack", maxStacks: 3,
+    note: "Good food, and different kinds of it: energy and health come back faster, and exercise does you more good.",
+    start: "That was proper food. You can feel it doing you good.", end: "It's been a while since you had a good meal.",
+  },
+  dressed: {
+    name: "wounds dressed", kind: "buff", minutes: 240, stacking: "refresh", perHour: { hp: 3 },
+    note: "Clean and bandaged: wounds heal faster.",
+    start: "Your wounds are clean and covered.", end: "The dressing has done its work.",
+  },
   rested: {
     name: "well rested", kind: "buff", minutes: 360, stacking: "refresh",
     mods: { wits: 1, search: 2, attack: 1 },
@@ -271,6 +281,9 @@ function live(e: Entity, now: number): [string, ActiveStatus, StatusDef][] {
 export function hasStatus(e: Entity, id: string, now: number): boolean {
   return (e.statuses?.[id]?.until ?? 0) > now;
 }
+
+/** How many stacks of it they have just now. */
+export const stacksOf = (e: Entity, id: string, now: number): number => (hasStatus(e, id, now) ? e.statuses![id]!.stacks : 0);
 
 /** Total modifier from statuses for one roll. */
 export function statusMod(e: Entity, key: StatusMod, now: number): number {
@@ -406,7 +419,8 @@ export function statusView(state: AreaState, e: Entity, now: number): StatusChip
   if (c.stunnedUntil && c.stunnedUntil > now) chips.push({ id: "stunned", name: "dazed", kind: "debuff", note: "Dazed: can't attack for a moment.", secondsLeft: secs(c.stunnedUntil) });
   const ride = rideChip(state, e);
   if (ride) chips.push({ ...ride, kind: "status" });
-  if (c.resting) chips.push({ id: c.resting === "sleep" ? "sleeping" : "resting", name: c.resting === "sleep" ? "asleep" : "resting", kind: "status", note: c.resting === "sleep" ? "Asleep: energy and health come back. 'wake' to get up." : "Resting: energy comes back. 'stand' to get going." });
+  if (c.resting === "meditate") chips.push({ id: "meditating", name: "meditating", kind: "status", note: "Meditating: energy comes back quickly, for as long as it stays quiet. 'stand' to get going." });
+  else if (c.resting) chips.push({ id: c.resting === "sleep" ? "sleeping" : "resting", name: c.resting === "sleep" ? "asleep" : "resting", kind: "status", note: c.resting === "sleep" ? "Asleep: energy and health come back. 'wake' to get up." : "Resting: energy and health come back. 'stand' to get going." });
   for (const [id, st, def] of live(e, now)) {
     chips.push({ id, name: def.name, kind: def.kind, note: def.note, stacks: st.stacks > 1 ? st.stacks : undefined, secondsLeft: secs(st.until) });
   }

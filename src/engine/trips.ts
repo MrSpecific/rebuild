@@ -1,4 +1,5 @@
 import { weatherExposure } from "./weather-exposure";
+import { exert } from "./fitness";
 // Getting somewhere takes a moment of real time, shown on the bar over the command line.
 //
 // The route is checked on departure and arrival. Saved needs budgets are paid as time passes;
@@ -17,7 +18,12 @@ export type TripGoal =
   | { kind: "travel"; to: string }
   | { kind: "visit"; to: string }
   /** Not a journey, but it takes a moment just the same: one of the jobs on a shift (shifts.ts). */
-  | { kind: "shift"; way: string; task: number };
+  | { kind: "shift"; way: string; task: number }
+  /** Nor is this: a set of something (exercise.ts). */
+  | { kind: "exercise"; id: string };
+
+/** Takes a moment, but goes nowhere. */
+export const staysPut = (trip: Trip | undefined): boolean => trip?.goal.kind === "shift" || trip?.goal.kind === "exercise";
 
 export interface LongTravel { extraMs: number; arrivalEnergy: number; recoveries: Record<string, { cost: number; energy: number }> }
 export interface TravelNeeds { energy: number; hunger: number; thirst: number }
@@ -31,10 +37,10 @@ export interface Trip { goal: TripGoal; /** Where they set off from. */ area: st
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
-export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && trip.goal.kind !== "shift" && trip.goal.kind !== "flee"; };
+export const onJourney = (s: AreaState, p: Entity): boolean => { const trip = tripOf(s, p); return !!trip && !staysPut(trip) && trip.goal.kind !== "flee"; };
 export function travelWork(s: AreaState, p: Entity): "walking" | "riding" | "steering" {
   const trip = tripOf(s, p);
-  if (!trip || trip.goal.kind === "shift" || trip.goal.kind === "flee") return "walking";
+  if (!trip || staysPut(trip) || trip.goal.kind === "flee") return "walking";
   if (trip.work?.[p.id]) return trip.work[p.id]!;
   // Ferry trips saved before work roles were recorded still have their actual crossing.
   const goal = trip.goal;
@@ -67,6 +73,7 @@ export function advanceTrips(s: AreaState, realNow: number): void {
       p.needs.hunger = Math.min(100, p.needs.hunger + cost.hunger * delta * climate.hungerMult);
       p.needs.thirst = Math.min(100, p.needs.thirst + cost.thirst * delta * climate.thirstMult);
       p.needs.energy = Math.max(0, Math.min(100, (p.needs.energy ?? 100) - cost.energy * delta - climate.energyDrain * hours));
+      if (travelWork(s, p) === "walking") exert(s, p, cost.energy * delta, s.now);
       s.touch(p);
     }
     progress.fraction = fraction;
@@ -111,7 +118,7 @@ export function tripOf(s: AreaState, p: Entity): Trip | undefined {
   const lead = p.player?.following && !p.player.followingNpc ? s.playerByName(p.player.following) : undefined;
   const ride = s.get(p.attrs?.riding as string | undefined);
   const driver = ride?.loc.area === s.area.id ? s.get(ride.attrs?.driver as string | undefined) : undefined;
-  return [lead, driver].map((x) => (x && x.id !== p.id && x.loc.area === s.area.id ? ownTrip(s, x) : undefined)).find((x) => x && x.goal.kind !== "shift");
+  return [lead, driver].map((x) => (x && x.id !== p.id && x.loc.area === s.area.id ? ownTrip(s, x) : undefined)).find((x) => x && !staysPut(x));
 }
 
 /** Set off. Asking again for the way they're already going changes nothing. */

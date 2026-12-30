@@ -13,7 +13,7 @@ import { heardOf } from "../engine/hearsay";
 import { mapIntel, type MapIntel } from "../engine/territory";
 import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
-import { returning, tripOf, tripFraction } from "../engine/trips";
+import { returning, staysPut, tripOf, tripFraction } from "../engine/trips";
 import { restOf, turnBackProblem } from "../engine/journeys";
 import type { AreaState } from "../engine/state";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
@@ -198,7 +198,7 @@ export interface TravelView {
 /** Only route endpoints and its clock; never reveal unseen places, inhabitants, or encounter contents. */
 export function travelView(w: World, s: AreaState, p: Entity, realNow: number): TravelView | undefined {
   const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
-  if (!trip?.destination || trip.goal.kind === "shift" || trip.goal.kind === "flee") return;
+  if (!trip?.destination || staysPut(trip) || trip.goal.kind === "flee") return;
   const endpoint = (id: string): TravelView["origin"] => {
     const a = id === s.area.id ? s.area : w.get(id), place = a && placeFor(a);
     return { id: place?.id ?? id, name: a?.name ?? s.neighbourNames[id] ?? "the destination",

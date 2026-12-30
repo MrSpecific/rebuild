@@ -1,3 +1,4 @@
+import { canMeditate } from "./meditation";
 import { roofed } from "./shelter";
 import { jobsView } from "./journal-view";
 import { tradeMissionReplies } from "./trade-missions";
@@ -32,7 +33,7 @@ import {
   COMMANDS, apparent, canAct, carriedBy, findRecipe, followersOf, hasFire, inFight, isPerson, isRemains, itemLabel, journeyProblem, knownExits, mealIngredients, missingFor, WRITING_WORDS, findScenery, roadHours, stepEnergy, travelBlock, wayEnergy,
   repeatApplicable, sellable, traderHere, visible, cookingHeat, lightMeal, travelCraftAllowed, strenuousCraft, carvingTargets, campWood,
 } from "./commands";
-import { ownTrip, tripOf, travelWork } from "./trips";
+import { staysPut, ownTrip, tripOf, travelWork } from "./trips";
 import { canJourneyStop, restOf, turnBackProblem } from "./journeys";
 import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
@@ -294,7 +295,7 @@ const joinedParty = (v: View) => !!v.me.player?.group;
 /** Something in hand that shoots, with something to put in it. */
 const gunReady = (v: View) => [v.me.equipment?.weapon, v.me.equipment?.offhand].some((id) => { const w = v.s.get(id)?.weapon; return !!w?.ranged && (!w.ammo || v.s.countOf(v.me.id, w.ammo) > 0); });
 /** The recipes that could be made this minute. */
-const travelling = (v: View) => { const trip = tripOf(v.s, v.me); return !!trip && trip.goal.kind !== "shift"; };
+const travelling = (v: View) => { const trip = tripOf(v.s, v.me); return !!trip && !staysPut(trip); };
 const makeable = (v: View) => v.once("makeable", () => RECIPES.filter((r) => travelCraftAllowed(v.s, v.me, r) && (!strenuousNeedProblem(v.s, v.me) || !strenuousCraft(r)) && !missingFor(v.s, v.me, r, true).length));
 const crafts = (v: View, building: boolean): PickOption[] => makeable(v).filter((r) => !building || r.place).flatMap((r) => {
   // Two recipes can make one thing: the words have to lead to this one.
@@ -725,6 +726,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!v.trader, "list", "wares", "shop");
   no(!kinds.jobs?.length, "work", "job", "jobs");
   no(!shiftOf(v.me), "shift");
+  no(!canMeditate(v.me), "meditate");
   no(!fishingWater(v.s.area), "fish", "angle");
   no(!!v.s.area.safe, "hunt", "stalk");
   no(!hasFire(v.s), "warm");

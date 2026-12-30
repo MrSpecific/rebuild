@@ -11,14 +11,14 @@ import { varyLine } from "./narration";
 import { prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import { rideOf, ridingWork } from "./transport";
-import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
+import { staysPut, advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
 import { WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
 export interface JourneyRest { trip: Trip; leader: string; stop: string; remaining: number }
 export const restOf = (p: Entity): JourneyRest | undefined => p.attrs?.journeyRest as JourneyRest | undefined;
-export const canJourneyStop = (trip: Trip | undefined): boolean => !!trip?.destination && trip.goal.kind !== "shift" && (isLongTrip(trip) || trip.total >= 10_000);
+export const canJourneyStop = (trip: Trip | undefined): boolean => !!trip?.destination && !staysPut(trip) && (isLongTrip(trip) || trip.total >= 10_000);
 export const JOURNEY_MEMORY_MS = 30 * 60_000;
 /** An undirected route with a position measured from its lexically first endpoint. */
 export function journeyRoute(origin: string, destination: string, fraction: number): { route: string; position: number } {
@@ -48,7 +48,7 @@ const waterRoute = (s: AreaState, trip: Trip) => trip.goal.kind === "way" && s.a
 
 export function turnBackProblem(s: AreaState, p: Entity, realNow: number): string | undefined {
   const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
-  if (!trip?.destination || trip.goal.kind === "shift" || trip.goal.kind === "flee") return "You are not travelling anywhere to turn back from.";
+  if (!trip?.destination || staysPut(trip) || trip.goal.kind === "flee") return "You are not travelling anywhere to turn back from.";
   if (rest ? rest.leader !== p.id : ownTrip(s, p) !== trip) return "Ask whoever is leading this journey to turn back.";
   if (returning(trip)) return "You are already on your way back.";
   if (!rest && realNow >= trip.until) return "You are already arriving. Set off back from there.";
@@ -128,7 +128,7 @@ export function journeyDetail(s: AreaState, p: Entity): string {
 }
 export function journeyLook(s: AreaState, p: Entity): string | undefined {
   const trip = tripOf(s, p);
-  if (!trip || trip.goal.kind === "shift") return;
+  if (!trip || staysPut(trip)) return;
   const to = returning(trip) ? s.area.name : trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
   const offer = trip.journey?.offer;
   return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) && !waterRoute(s, trip) ? " Use 'turn back' to return the way you came." : ""}`;
@@ -359,7 +359,7 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
   const out = new Out(), sights = s.config.trips.sights;
   for (const p of s.here()) {
     const trip = ownTrip(s, p);
-    if (!trip || trip.goal.kind === "shift" || realNow >= trip.until) continue;
+    if (!trip || staysPut(trip) || realNow >= trip.until) continue;
     const m = memory(s, p, trip);
     if (m.offer && realNow > m.offer.expires) { delete m.offer; s.touch(p); }
     if (!p.player?.online || !isAwake(p, s.now)) continue;

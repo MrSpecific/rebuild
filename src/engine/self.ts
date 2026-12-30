@@ -21,6 +21,8 @@ const BUILD: Record<Stat, [number, string][]> = {
   agi: [[21, "lightning quick"], [17, "quick"], [14, "nimble"]],
   wits: [[21, "sharp as a tack"], [17, "sharp"], [14, "quick-witted"]],
 };
+/** And how they've kept it up (fitness.ts). */
+const SHAPE: [number, string][] = [[80, "in superb shape"], [60, "in great shape"], [40, "in good shape"]];
 /** Skills that are something you are. */
 const ARE: Partial<Record<Skill, string>> = {
   stealth: "stealthy", sleight: "light-fingered", perception: "sharp-eyed", hearing: "keen-eared",
@@ -29,7 +31,7 @@ const ARE: Partial<Record<Skill, string>> = {
 /** And the rest, as things you're good with. */
 const WITH: Partial<Record<Skill, string>> = {
   melee: "fists and blades", marksmanship: "guns", archery: "archery", survival: "living off the land", crafting: "making things", cooking: "cooking",
-  medicine: "patching people up", lockpicking: "locks", building: "building things", mechanics: "machines", animals: "animals", hacking: "computers", bartering: "bartering",
+  medicine: "patching people up", lockpicking: "locks", building: "building things", mechanics: "machines", animals: "animals", hacking: "computers", bartering: "bartering", meditation: "sitting still",
 };
 /** How well, by skill level. Below the last of these it isn't worth mentioning, only learning. */
 const HOW: [number, string, string][] = [
@@ -42,7 +44,8 @@ const list = (x: string[], and = "and") => (x.length < 3 ? x.join(` ${and} `) : 
 const theirs = (text: string, you: boolean, e: Entity) => (you ? text : text.replace(/\byour\b/g, pronoun(e, "determiner")));
 
 export function buildWords(e: Entity): string[] {
-  return (Object.keys(BUILD) as Stat[]).flatMap((k) => BUILD[k].find(([n]) => (e.stats?.[k] ?? 0) >= n)?.[1] ?? []);
+  const shape = SHAPE.find(([n]) => (e.player?.fitness?.level ?? 0) >= n)?.[1];
+  return [...(Object.keys(BUILD) as Stat[]).flatMap((k) => BUILD[k].find(([n]) => (e.stats?.[k] ?? 0) >= n)?.[1] ?? []), ...(shape ? [shape] : [])];
 }
 
 /** The sentence. `skills`: which of theirs the observer knows about (all of your own). */

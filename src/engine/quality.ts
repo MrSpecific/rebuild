@@ -6,6 +6,7 @@ import { levelFor } from "./progression";
 import { parseDice, type Rng } from "./rng";
 import { STATUSES } from "./statuses";
 import { consumableEnergy } from "./nutrition";
+import { wholesomeNote } from "./diet";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
 
@@ -165,6 +166,8 @@ export function qualityDetails(e: Entity): string[] {
   if (e.attrs?.heals) lines.push(`Healing: ${e.attrs.heals} HP (average ${r.healing}).`);
   if (e.food) lines.push(`Food: restores ${r.nutrition} hunger; ${r.hydration < 0 ? `adds ${-r.hydration} thirst` : `restores ${r.hydration} thirst`}.`);
   if (r.energy) lines.push(`Energy: restores ${r.energy} per serving.`);
+  const good = wholesomeNote(e);
+  if (good) lines.push(good);
   if (e.food?.healing) lines.push(`Healing: restores ${e.food.healing} HP per serving.`);
   if (e.food?.caffeine) lines.push("Caffeinated: a temporary search bonus; repeated caffeine can cause jitters.");
   if (e.food?.alcohol) lines.push(`Alcohol: ${e.food.alcohol} impairment stacks per serving (maximum 3).`);

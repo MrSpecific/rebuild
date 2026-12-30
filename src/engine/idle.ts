@@ -1,16 +1,17 @@
 // Idle and away time. A player who stops typing, or logs out, slowly gets their breath back:
-// energy returns quickly, HP at its usual pace, and hunger and thirst creep up at a fraction of
+// energy returns quickly, HP a little faster than on your feet, and hunger and thirst creep up at a fraction of
 // the normal rate, never far enough to matter (config.idle).
 
 import { HOUR, MINUTE } from "./config";
 import { t } from "./markup";
 import { addHp, isAlive, isAwake, type AreaState } from "./state";
 import { healingStopped } from "./statuses";
-import { hygieneHealing } from "./hygiene";
 import { duelling, engaged } from "./tactics";
 import type { Entity } from "./types";
 import { tripOf } from "./trips";
 import { pauseNeedPressure } from "./need-pressure";
+import { pauseFitness } from "./fitness";
+import { healRate, idleEnergyRate } from "./recovery";
 
 /** Quiet commands still count as attention, but let the player catch their breath. */
 export function recordActivity(s: AreaState, p: Entity, now: number, quiet = false): void {
@@ -55,6 +56,7 @@ export function advanceAway(s: AreaState, p: Entity, now: number): void {
   const hours = (now - start) / HOUR;
   if (hours <= 0) return;
   p.updatedAt = now;
+  pauseFitness(p, now - start);
   const cold = p.conditions?.coldExposure;
   if (cold) {
     cold.hours = Math.max(0, cold.hours - hours * 2);
@@ -66,8 +68,8 @@ export function advanceAway(s: AreaState, p: Entity, now: number): void {
   const fed = p.needs.hunger < 100 && p.needs.thirst < 100;
   p.needs.hunger = idleNeed(s, p.needs.hunger, cfg.needs.hungerPerHour, hours);
   p.needs.thirst = idleNeed(s, p.needs.thirst, cfg.needs.thirstPerHour, hours);
-  p.needs.energy = Math.min(100, (p.needs.energy ?? 100) + cfg.idle.energyPerHour * hours);
-  if (fed && p.stats.hp > 0 && !healingStopped(p, start)) addHp(p, cfg.health.regenPerHour * hours * hygieneHealing(p));
+  p.needs.energy = Math.min(100, (p.needs.energy ?? 100) + idleEnergyRate(s, p, start) * hours);
+  if (fed && p.stats.hp > 0 && !healingStopped(p, start)) addHp(p, healRate(s, p, start, true) * hours);
   pauseNeedPressure(s, p, now);
 }
 

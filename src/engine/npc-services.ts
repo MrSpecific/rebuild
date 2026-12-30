@@ -1,5 +1,6 @@
 import { cookingYield } from "./cooking-yield";
 /** Paid NPC work. Every selection is revalidated before money or materials change hands. */
+import { addStatus } from "./statuses";
 import { COOKING_RECIPES, TEMPLATES, type CookingRecipe } from "./content";
 import { accepted, amountFor, balance, choosePayment, fmt, paidText, pay, priceText, splitCurrency } from "./currencies";
 import { dealFactor } from "./economy";
@@ -192,6 +193,7 @@ function finish(s: AreaState, me: Entity, npc: Entity, p: Plan, currency: string
   }
   if (p.service === "treat") {
     me.stats!.hp = Math.min(me.stats!.maxHp, me.stats!.hp + p.healing!);
+    if (me.stats!.hp < me.stats!.maxHp) addStatus(s, me, "dressed", now, undefined, { quiet: true });
     delete (me.conditions ??= {}).bleeding;
   }
   if (p.recipe) for (let n = 0; n < p.recipe.servings; n++) improveMade(s, npc, s.give(me, p.recipe.makes, now), "cooking");

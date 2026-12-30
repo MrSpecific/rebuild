@@ -37,6 +37,7 @@ import { withEnclosures } from "./enclosures";
 import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
 import { registerTradeMissions } from "./trade-missions";
+import { registerLessons } from "./people/lessons";
 import { registerPeople, withKinfolk, withPeople } from "./people";
 import { weaveBonds } from "./people/bonds";
 import { registerNames } from "./people/called";
@@ -962,6 +963,8 @@ registerHeartland();
 export const MISSING_MISSION_PEOPLE = registerMissions();
 /** Relationships with somebody who isn't in the world. */
 export const MISSING_BONDS = weaveBonds();
+/** Teachers who aren't in the world. */
+export const MISSING_TEACHERS = registerLessons();
 /** Names for people who aren't in the world. */
 export const MISSING_NAMES = registerNames();
 rebalanceCatalogWeights(TEMPLATES);

@@ -30,6 +30,7 @@ import { finishQuest, questHeld, takeQuest } from "./missions";
 import { giveCargoKind, runReplies } from "./runs";
 import { tradeMissionReplies } from "./trade-missions";
 import { bringAlong, learn } from "./escorts";
+import { learnMeditation } from "./meditation";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
@@ -112,6 +113,8 @@ export type DialogEffect =
   | { standing: Record<string, number> }
   /** Whoever this job (a quest id) has you walk somewhere comes along (escorts.ts). */
   | { joins: string }
+  /** They show you how to do something (meditation.ts). */
+  | { teaches: "meditation" }
   | { reveal: number };
 
 export interface DialogOption {
@@ -319,6 +322,8 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
     out.to(p.id, `You pay ${fx.charge} scrap.`);
   } else if ("flag" in fx) {
     learn(s, p, fx.flag);
+  } else if ("teaches" in fx) {
+    learnMeditation(s, p, c.name, now, out);
   } else if ("joins" in fx) {
     out.merge(bringAlong(s, p, fx.joins, now));
   } else if ("offer_quest" in fx) {

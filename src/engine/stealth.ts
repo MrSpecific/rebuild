@@ -13,7 +13,7 @@ import { tripOf } from "./trips";
 function separatedByJourney(s: AreaState, a: Entity, b: Entity): boolean {
   if (a.id === b.id || a.kind === "item" || b.kind === "item") return false;
   const one = tripOf(s, a), two = tripOf(s, b);
-  return (!!one && !["shift", "flee"].includes(one.goal.kind) || !!two && !["shift", "flee"].includes(two.goal.kind)) && one !== two;
+  return (!!one && !["shift", "exercise", "flee"].includes(one.goal.kind) || !!two && !["shift", "exercise", "flee"].includes(two.goal.kind)) && one !== two;
 }
 
 /** Hiding and a single sneaking move wear off; sneaking on purpose lasts until something ends it. */

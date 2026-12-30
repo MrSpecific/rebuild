@@ -271,6 +271,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "dry off", does: "dry wet clothing with a towel or rag; warm up by a fire to stop shivering. Wetness also dries naturally" },
       { usage: "cut hair [short / cropped] / shave head", does: "trim with grooming scissors or utility shears; shaving needs a grooming razor. Hair grows slowly during active play, and appearance shows in inspections" },
       { usage: "rest, sleep, wake [name]", does: "get your energy (and health) back; a good sleep leaves you well rested. 'wake' gets you up; 'wake <name>' wakes a nearby sleeper or revives someone unconscious" },
+      { usage: "meditate", does: "somewhere quiet, once somebody has shown you how: the quickest way to get your energy back" },
+      { usage: "exercise [push-ups / a run / yoga...]", does: "get fitter, so energy and wounds recover faster and food goes further. 'exercise' lists what you can do here; 'skills' shows your fitness" },
       { usage: "recipes [all]", does: "what you can make now, what's one thing short, and the rest; 'recipes all' describes them" },
       { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag'). Not in the recipes? Describe it: 'craft hide blanket', 'craft nail-studded club', 'craft bone charm called Lucky', 'craft 20 arrows from willow rods'" },
       { usage: "modify <item>", does: "what you could do to it; or just say it: 'nail spikes to bat', 'line coat with hide', 'take scope off rifle', 'improve knife', 'name bat Persuader'" },

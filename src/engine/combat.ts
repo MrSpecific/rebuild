@@ -1,5 +1,5 @@
 import { witnessesOf } from "./witnesses";
-import { tripOf, onJourney } from "./trips";
+import { staysPut, tripOf, onJourney } from "./trips";
 import { company, downedChoices } from "./rescue";
 import { pronoun } from "./pronouns";
 import { firearmBalance, weaponDamage } from "./ballistics";
@@ -161,7 +161,7 @@ function needsPenalty(state: AreaState, e: Entity): number {
 export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" | "travelling" | "working" } {
   const cc = state.config.combat;
   const trip = tripOf(state, e);
-  if (trip && trip.until > realNow) return { ms: trip.until - realNow, total: trip.total, why: trip.goal.kind === "shift" ? "working" : "travelling" };
+  if (trip && trip.until > realNow) return { ms: trip.until - realNow, total: trip.total, why: staysPut(trip) ? "working" : "travelling" };
   const searching = e.attrs?.searching as { until: number; total: number } | undefined;
   if (searching && searching.until > realNow) return { ms: searching.until - realNow, total: searching.total, why: "searching" };
   const last = (e.attrs?.lastAttackAt as number | undefined) ?? 0;

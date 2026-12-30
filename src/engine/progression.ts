@@ -4,6 +4,7 @@ import { Out, capitalize } from "./state";
 import { TEMPLATES } from "./content";
 import { t } from "./markup";
 import { jot } from "./journal";
+import { fitnessOf } from "./fitness";
 import type { Ability, Entity, Skill } from "./types";
 
 export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }> = {
@@ -27,6 +28,7 @@ export const SKILLS: Record<Skill, { name: string; stat: Ability; use: string }>
   bartering: { name: "Bartering", stat: "wits", use: "Better prices, both ways, and haggling." },
   persuasion: { name: "Persuasion", stat: "wits", use: "Calming people down and holding their attention." },
   coercion: { name: "Coercion", stat: "str", use: "Frightening people into giving way." },
+  meditation: { name: "Meditation", stat: "wits", use: "Getting your energy back quickly, somewhere quiet." },
 };
 
 /**
@@ -191,7 +193,7 @@ export function skillsText(s: AreaState, e: Entity): string {
   return [
     ...worked.map(({ skill, xp, level }) => `${SKILLS[skill].name}: ${level}/${cap}${level >= cap ? " (mastered)" : ` (${Math.floor(xp - skillThreshold(s, level))}/${skillThreshold(s, level + 1) - skillThreshold(s, level)} to next)`}`),
     ...(fresh.length ? [`${worked.length ? "Not yet tried" : "Nothing practised yet"}: ${fresh.join(", ")}.`] : []),
-    ...(st ? [`STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}`] : []),
+    ...(st ? [`STR ${st.str}  AGI ${st.agi}  END ${st.end}  WITS ${st.wits}${e.player ? `  Fitness ${Math.floor(fitnessOf(s, e))}/100` : ""}`] : []),
   ].join("\n");
 }
 

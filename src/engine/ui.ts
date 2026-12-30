@@ -10,7 +10,7 @@ import { weaponDamage } from "./ballistics";
 import { shortName } from "./naming";
 import { gearActions } from "./gear-uses";
 import { CAPABILITIES, capsOf } from "./capabilities";
-import { HOUR } from "./config";
+import { HOUR, MINUTE } from "./config";
 import { dayCycle } from "./daylight";
 import { canSee, concealed, sneaking } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
@@ -23,7 +23,8 @@ import { AreaState, isAlive, isAwake } from "./state";
 import type { Entity } from "./types";
 import { burdenNote, gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
-import { sheltered } from "./shelter";
+import { energyRate as restRate, healRate, idleEnergyRate } from "./recovery";
+import { restingFireHours, restingFireIntervals } from "./fire";
 import { idleSince, passiveEnergySince } from "./idle";
 import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
@@ -254,16 +255,14 @@ function recovering(s: AreaState, me: Entity, now: number): PanelView["recoverin
   const out: PanelView["recovering"] = [];
   if (me.conditions?.dead || !me.stats || me.stats.hp <= 0 || !me.player?.online) return out;
   const r = me.conditions?.resting;
-  const dry = sheltered(s, me);
-  const ec = s.config.energy;
   const idle = idleSince(s, me, now) !== undefined;
   const passive = passiveEnergySince(s, me, now) !== undefined;
-  let energyRate = passive && !r ? s.config.idle.energyPerHour : r ? (r === "sleep" ? ec.sleepPerHour : ec.restPerHour) * (dry ? ec.shelterMult : 1) : -ec.drainPerHour;
+  let energyRate = passive && !r ? idleEnergyRate(s, me, now) : restRate(s, me, now, restingFireHours(restingFireIntervals(s), now, now + MINUTE) > 0);
   const climate = weatherExposure(s, me, now);
   energyRate -= climate.energyDrain;
   const starving = (me.needs?.hunger ?? 0) >= 100 || (me.needs?.thirst ?? 0) >= 100;
   let hpRate = starving ? -s.config.needs.playerStarveDamagePerHour : healingStopped(me, now) ? 0
-    : s.config.health.regenPerHour + (r === "sleep" ? ec.sleepHealPerHour : 0);
+    : healRate(s, me, now, idle);
   if (coldInjury(s, me, 0, climate.coldDamage)) hpRate = Math.min(0, hpRate) - climate.coldDamage;
   let hpBuff = false;
   for (const [id, status] of Object.entries(me.statuses ?? {})) {

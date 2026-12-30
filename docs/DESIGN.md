@@ -259,16 +259,16 @@ defaults. A host overrides any of them with `withConfig()`; the Worker reads the
 | `needs.hungerPerHour` / `thirstPerHour` | 100/72, 100/48 | full to starving in 3 game days, parched in 2 |
 | `needs.playerStarveDamagePerHour` | 0 | players never starve to death |
 | `needs.pauseWhileOffline` | true | while logged out, only the gentle `idle` rules apply |
-| `idle.afterMinutes` / `energyPerHour` | 8 / 30 | idle after 8 game minutes (2 real) without a command, or logged out: energy returns, HP heals at its usual pace |
+| `idle.afterMinutes` / `energyPerHour` / `healPerHour` | 8 / 30 / 5 | idle after 8 game minutes (2 real) without a command, or logged out: energy returns, and HP a little faster than on your feet |
 | `idle.needsMult` / `needsCap` | 0.4 / 60 | hunger and thirst rise at 40% speed while idle or away, and stop at 60 (below the warning at 70) |
 | `energy.perMove` (+`outdoorExtra`) | 2 (+1) | energy per step |
-| `energy.restPerHour` / `sleepPerHour` | 40 / 60 | recovery; x1.5 indoors or in a safe area |
+| `energy.restPerHour` / `sleepPerHour` | 55 / 80 | recovery; x1.5 indoors or in a safe area, and more with fitness and good food (docs/FITNESS.md) |
 | `energy.minToMove` | 5 | ordinary steps require rest below this; hunger/thirst never block movement |
 | `needs.slowAfterMinutes` / `restrictAfterMinutes` | 30 / 90 | continuous game minutes hungry/thirsty before slowed movement / restricted strenuous work |
 | `needs.criticalAt` | 90 | halves those grace periods at critical hunger/thirst |
 | `needs.remindEveryMinutes` / `noticeGapMinutes` | 20 / 5 | repeat cadence / minimum gap for escalating notices, in game minutes |
 | `explore.searchCooldownMinutes` | 120 | per player per area, game minutes |
-| `health.regenPerHour` | 6 | HP per game hour (+10 while asleep) |
+| `health.regenPerHour` | 3 | HP per game hour for a player on their feet (+9 resting, +15 asleep, +3 with wounds dressed); NPCs use `npcRegenPerHour`, 6 |
 | `knockout.playerMinutes` / `npcMinutes` | 10 / 120 | game minutes down |
 | `knockout.reviveFraction` | 0.5 | HP restored when a friend revives you |
 | `knockout.rescue` | 1 / 6 min, 0.3 HP | how long a player lies there alone (or with party members online), and what they wake with |

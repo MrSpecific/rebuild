@@ -301,7 +301,7 @@ describe("building, cooking and the rest", () => {
     expect(skillLevel(s, ana, "archery")).toBeGreaterThanOrEqual(3);
     const r = npc("raider");
     expect(skillLevel(s, r, "archery")).toBe(skillLevel(s, r, "marksmanship"));
-    expect(Object.keys(SKILLS)).toHaveLength(20);
+    expect(Object.keys(SKILLS)).toHaveLength(21);
   });
 });
 
