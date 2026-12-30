@@ -157,7 +157,9 @@ export interface Coordinates {
 
 export interface AreaDef {
   /** An isolated journey stop, never registered as a permanent map location. */
-  journeyStop?: { origin: string; destination: string; fraction?: number; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean };
+  journeyStop?: { origin: string; destination: string; fraction?: number; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean;
+    /** Which sort of place it is and how it looks from the route (waysides.ts); whether whoever's there is hurt. */
+    wayside?: string; look?: string; hurt?: boolean };
   id: AreaId;
   name: string;
   desc: string;

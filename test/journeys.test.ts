@@ -4,7 +4,7 @@ import { withConfig, HOUR } from "../src/engine/config";
 import { handle, initArea, login, newPlayer, tick, arrive, endOfTrip } from "../src/engine/engine";
 import { AreaState } from "../src/engine/state";
 import { ownTrip, tripOf, startTrip, advanceTrips } from "../src/engine/trips";
-import { discoveredJourney, journeySceneDescription, journeyDetail, journeyTurns, makeJourneyStop, restOf, stopJourney } from "../src/engine/journeys";
+import { discoveredJourney, journeySceneDescription, journeyDetail, journeyTurns, makeJourneyStop, restOf, stopJourney, SIGHTS } from "../src/engine/journeys";
 import { ambientLines } from "../src/engine/narration";
 import { TEMPLATES } from "../src/engine/content";
 import { setWorldLookup } from "../src/engine/bookmarks";
@@ -30,7 +30,7 @@ function enter(s: AreaState, t: Transfer) {
   const p = target.receive(s.extract(t.entity))!; arrive(target, p.id, NOW);
   return { target, p };
 }
-const encounterKinds = ["none", "none", "none", "none", "shelter", "natural", "friendly", "hostile", "ambush"] as const;
+const encounterKinds = SIGHTS;
 function forceScene(h: ReturnType<typeof setup>, kind: typeof encounterKinds[number]) {
   const trip = ownTrip(h.s, h.p)!;
   let seed = "";
@@ -210,7 +210,9 @@ describe("journey scenes", () => {
     expect(def.journeyStop!.kind).toBe(kind); expect(getArea(def.id)).toBeUndefined();
     for (const id of [...def.fixtures!, ...def.finds!.easy!, ...def.finds!.medium!]) expect(TEMPLATES[id], id).toBeDefined();
     const { target, p } = enter(h.s, stop.transfers[0]!);
-    expect(target.here().filter(e => e.npc)).toHaveLength(kind === "friendly" || kind === "hostile" ? 1 : 0);
+    const met = target.here().filter(e => e.npc);
+    if (kind === "friendly" || kind === "hostile") expect(met.length).toBeGreaterThan(0);
+    else expect(met.every(e => e.attrs?.spawnedBy || ["prey", "predator", "livestock"].includes(e.npc!.role ?? ""))).toBe(true);
     expect(restOf(p)?.trip.journey?.checked).toBe(true);
     const second = setup(); forceScene(second, kind); journeyTurns(second.s, NOW + 30_000);
     expect(words(second.run("journey pass", 31_000))).toContain("continue");

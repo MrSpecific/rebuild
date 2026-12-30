@@ -491,6 +491,11 @@ export interface GameConfig {
     journeyMs: number;
     /** Recovery stops on journeys that exceed available energy, in real milliseconds. */
     longTravel: { leastMs: number; perEnergyMs: number; mostMs: number; arrivalEnergy: number };
+    /**
+     * Places come upon along the way (journeys.ts): how long a trip has to be (real ms) before anything turns up, how
+     * long before robbers might, the time between one thing and the next, and the most on one trip.
+     */
+    sights: { leastMs: number; dangerMs: number; gapMs: number; most: number };
     /** Sneaking and rushing take this many times as long. */
     sneak: number;
     rush: number;
@@ -896,7 +901,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   npcs: { variety: true },
   trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6, haul: 2,
-    longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 } },
+    longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 },
+    sights: { leastMs: 28_000, dangerMs: 45_000, gapMs: 60_000, most: 4 } },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {
     enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,

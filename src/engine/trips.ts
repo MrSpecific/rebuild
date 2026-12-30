@@ -24,7 +24,7 @@ export interface Trip { goal: TripGoal; /** Where they set off from. */ area: st
   /** Current leg on the original route: 0 is departure, 1 is destination. */
   leg?: { from: number; to: number };
   returnFrom?: number;
-  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; area?: import("./types").AreaDef; description?: string } };
+  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; /** Times something has been looked for so far. */ checks?: number; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; plan?: import("./waysides").WaysidePlan; /** What they were told of it. */ sight?: string; area?: import("./types").AreaDef; description?: string } };
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));

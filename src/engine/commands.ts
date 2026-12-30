@@ -274,7 +274,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   } else for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note)); // no light needed for that
   if (sky.weather) lines.push(mk("weather", sky.weather));
   if (sky.ground) lines.push(mk("weather", sky.ground));
-  lines.push(exitsLine(s, me));
+  if (!a.journeyStop) lines.push(exitsLine(s, me));
   const things = pitch ? apparent(s, me) : visible(s, me);
   // Whoever's in or on something is told of along with it.
   const seated = (e: Entity) => !pitch && !!rideOf(s, e);
@@ -352,7 +352,7 @@ function describeArrival(s: AreaState, me: Entity, now: number): string {
   if (sky.weather) lines.push(mk("weather", sky.weather));
   if (sky.ground ?? flood) lines.push(mk("weather", (sky.ground ?? flood)!));
   if (!sky.light && !sky.weather && !sky.ground) for (const l of sceneLines(s, me, now, true)) lines.push(mk("desc", l));
-  lines.push(exitsLine(s, me));
+  if (!a.journeyStop) lines.push(exitsLine(s, me));
 
   const things = pitch ? apparent(s, me) : visible(s, me);
   const seated = (e: Entity) => !pitch && !!rideOf(s, e);

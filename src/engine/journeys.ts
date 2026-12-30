@@ -4,10 +4,11 @@ import { environmentOf } from "./environment";
 import { roadsideEnemies } from "./encounter-scaling";
 import { lightHere } from "./interact";
 import { varyLine } from "./narration";
-import { baseSurface, prosePick } from "./surfaces";
+import { prosePick } from "./surfaces";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import { advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import type { AreaDef, Entity } from "./types";
+import { WAYSIDE_MEMORY, buildWayside, countryAlong, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
 export interface JourneyRest { trip: Trip; leader: string; stop: string; remaining: number }
@@ -22,13 +23,17 @@ export function journeyRoute(origin: string, destination: string, fraction: numb
 export const journeyFraction = routePosition;
 const offerWords = (offer: NonNullable<NonNullable<Trip["journey"]>["offer"]>) => offer.area
   ? offer.description ?? "You notice a stopping place just off the route."
-  : sighting(offer.kind);
+  : offer.sight ?? AMBUSH;
+const AMBUSH = "An armed figure steps into your path, blocking the route. You have to stop!";
+/** What a journey might come upon. Repeats make a thing likelier. */
+export const SIGHTS = ["none", "none", "none", "shelter", "shelter", "natural", "natural", "friendly", "friendly", "hostile", "ambush"] as const;
+/** On a short road, and after the first thing on a long one, nobody is lying in wait. */
+export const QUIET_SIGHTS = ["none", "none", "none", "none", "shelter", "shelter", "natural", "natural", "friendly"] as const;
 /** A glimpse of what is there now, never the NPC/loot fixtures from its original generation. */
 export function journeySceneDescription(s: AreaState): string {
   if (s.weather?.condition === "fog") return "Through the fog, you make out a stopping place beside the route.";
   if (!lightHere(s, s.now)) return "You can just make out a stopping place in the darkness beside the route.";
-  const kind = s.area.journeyStop?.kind;
-  const feature = kind === "shelter" ? "A roofless maintenance hut stands beside the route." : kind === "natural" ? "A rocky hollow offers shelter beside the route." : "A narrow verge offers room to stop beside the route.";
+  const feature = `Just off the route you see ${s.area.journeyStop?.look ?? "room to stop"}.`;
   const people = s.here().some(e => (e.npc || e.player?.online) && isAlive(e) && !e.concealment);
   const loose = s.here().some(e => e.kind === "item" && !e.fixed);
   return `${feature} ${people ? "Someone is already there." : "No one is in plain sight."}${loose ? " Something has been left on the ground." : ""}`;
@@ -120,38 +125,44 @@ export function journeyLook(s: AreaState, p: Entity): string | undefined {
   const offer = trip.journey?.offer;
   return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) && !waterRoute(s, trip) ? " Use 'turn back' to return the way you came." : ""}`;
 }
-const sighting = (kind: StopKind) => ({
-  rest: "There is room to step clear of the route.", shelter: "A small, roofless maintenance building stands just off the route.",
-  natural: "A low outcrop offers a sheltered hollow beside the route.", friendly: "A traveller resting beside the route raises an open hand.",
-  hostile: "Someone armed watches the route from cover. You have room to keep your distance.", ambush: "An armed figure steps into your path, blocking the route. You have to stop!",
-})[kind];
+/** The country they're passing through, at this point of the way. */
+function countryOf(s: AreaState, trip: Trip): RouteCountry {
+  const goal = trip.goal, way = goal.kind === "way" ? s.area.exits.find(x => x.dir === goal.dir) : undefined;
+  return countryAlong(s, trip.destination ? lookupArea(trip.destination) : undefined, journeyFraction(trip), way?.kind === "trail");
+}
+/** Settle on a place for them to come upon, and don't bring the same sort round again too soon. */
+function comeUpon(s: AreaState, p: Entity, trip: Trip, kind: StopKind, seed: string): WaysidePlan {
+  const lately = (p.attrs?.waysides as string[] | undefined) ?? [];
+  const plan = planWayside(s, countryOf(s, trip), kind, seed, lately);
+  (p.attrs ??= {}).waysides = [...lately.filter(id => id !== plan.place), plan.place].slice(-WAYSIDE_MEMORY);
+  s.touch(p);
+  return plan;
+}
+function offerPlace(s: AreaState, p: Entity, trip: Trip, kind: StopKind, realNow: number): void {
+  const m = trip.journey!, seed = `${m.seed}:sight:${m.checks ?? 0}`, plan = comeUpon(s, p, trip, kind, seed);
+  const seeing = s.weather?.condition === "fog" ? "fog" : lightHere(s, s.now) ? "clear" : "dark";
+  m.offer = { kind, plan, sight: sightWayside(plan, kind, seed, seeing), expires: Math.min(trip.until, realNow + 20_000) };
+}
 
 function canCreateRoadside(s: AreaState, trip: Trip, kind: StopKind | "none"): boolean {
   return kind !== "hostile" && kind !== "ambush" || roadsideEnemies(s, s.onlinePlayers().filter(e => tripOf(s, e) === trip), trip.journey?.seed ?? trip.area).length > 0;
 }
 
-export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopKind): AreaDef {
+export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopKind, plan?: WaysidePlan): AreaDef {
   const m = memory(s, p, trip), destination = trip.destination!;
   const id = `journey:${m.seed}:${m.stops}`;
-  const rocky = kind === "natural", building = kind === "shelter";
-  const names: Record<StopKind, string> = { rest: "A pause beside the route", shelter: "A roofless maintenance hut", natural: "A hollow beside the rocks", friendly: "A traveller's resting place", hostile: "A watched bend in the route", ambush: "An ambush on the route" };
-  const feature = building ? "maintenance hut" : rocky ? "rocky hollow" : "verge";
-  const desc = building ? "The roof has fallen in, leaving a strip of sky above cracked walls. Debris covers the floor, but there is room to sit beside the doorway."
-    : rocky ? "Low rocks fold around a shallow hollow just clear of the route. The lee of the outcrop offers a little shelter from the wind."
-      : "A narrow patch of ground lies just clear of the route. You can set your belongings down here without blocking the way.";
-  const dest = lookupArea(destination), fraction = journeyFraction(trip);
+  const dest = lookupArea(destination), fraction = journeyFraction(trip), country = countryOf(s, trip);
+  const settled = plan ?? comeUpon(s, p, trip, kind, id);
+  const room = buildWayside(settled, country, id, fraction >= 0.5 && dest ? dest : s.area, kind === "rest");
   const originEnvironment = environmentOf(s.area), destinationEnvironment = dest ? environmentOf(dest) : originEnvironment;
   const coords = s.area.coords && dest?.coords ? { lat: s.area.coords.lat + (dest.coords.lat - s.area.coords.lat) * fraction, lon: s.area.coords.lon + (dest.coords.lon - s.area.coords.lon) * fraction } : s.area.coords;
-  return { id, name: names[kind], desc: `${desc} This is a temporary stop along your journey. Use 'journey resume' when you are ready to leave.`,
-    journeyStop: { origin: trip.area, destination, fraction, kind }, outdoor: true, region: s.area.region, zone: s.area.zone, coords,
-    surface: building ? "stone" : rocky ? "dirt" : baseSurface(s.area) === "floor" ? "ground" : baseSurface(s.area),
-    environment: { ...originEnvironment, building: undefined, heightAboveGroundM: 0,
+  return { ...room, id, outdoor: true, region: s.area.region, zone: s.area.zone, coords, exits: [],
+    journeyStop: { origin: trip.area, destination, fraction, kind, wayside: settled.place, look: settled.look,
+      ...(settled.company.kind === "people" && settled.company.hurt ? { hurt: true } : {}) },
+    environment: { ...room.environment, building: undefined, heightAboveGroundM: 0,
       elevationM: Math.round(originEnvironment.elevationM + (destinationEnvironment.elevationM - originEnvironment.elevationM) * fraction),
-      elevationSource: { kind: "route" } }, tags: ["road"], exits: [],
-    scenery: [{ name: feature, keywords: feature.split(" "), desc }],
-    fixtures: kind === "friendly" ? ["survivor"] : kind === "hostile" || kind === "ambush"
-      ? roadsideEnemies(s, s.onlinePlayers().filter(e => tripOf(s, e) === trip), id) : [],
-    finds: { easy: building ? ["scrap", "rag"] : rocky ? ["flint"] : [], medium: building ? ["wire"] : [], hard: [], resources: {} },
+      elevationSource: { kind: "route" } },
+    fixtures: kind === "hostile" || kind === "ambush" ? roadsideEnemies(s, s.onlinePlayers().filter(e => tripOf(s, e) === trip), id) : room.fixtures ?? [],
   };
 }
 
@@ -160,10 +171,14 @@ export function prepareJourneyStop(s: AreaState): void {
   const stop = s.area.journeyStop;
   if (!stop) return;
   for (const npc of s.here().filter(e => e.npc)) {
-    if (stop.kind === "friendly") {
-      npc.npc!.talk = ['"I stopped to get the weight off my shoulders. There is room on the verge if you need the same."', '"I have only just arrived myself. I cannot tell you what lies further on."'];
+    if (stop.kind === "friendly" && (stop.hurt || npc.template === "survivor" || npc.template === "drifter")) {
+      const from = lookupArea(stop.destination)?.name, back = from ? `"I've come from ${from}. It took longer than I meant it to."` : undefined;
+      npc.npc!.talk = stop.hurt
+        ? ['"I came down badly on my side. I can breathe. I just can\'t breathe and walk."', '"If you\'ve a bandage to spare I\'d take it. If you haven\'t, sit a minute anyway."', '"I\'ll get up in a bit. I\'ve been saying that since this morning."']
+        : ['"I stopped to get the weight off my shoulders. There\'s room, if you need the same."', '"I\'ve only just arrived myself. I couldn\'t tell you whose place this was."', ...(back ? [back] : [])];
       npc.npc!.talkIn = undefined;
       s.give(npc, "water_bottle", s.now); s.give(npc, "trail_mix", s.now);
+      if (stop.hurt && npc.stats) npc.stats.hp = Math.max(1, Math.round(npc.stats.maxHp * 0.6));
     }
     s.touch(npc);
   }
@@ -183,7 +198,7 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   if (rides.some(ride => s.here().some(e => e.attrs?.riding === ride.id && !people.includes(e)))) return out.to(p.id, "Everyone aboard must be travelling together before you can pull over.");
   const m = memory(s, p, trip);
   const shared = !kind && m.offer && realNow <= m.offer.expires ? m.offer.area : undefined;
-  const chosen = kind ?? (m.offer && realNow <= m.offer.expires ? m.offer.kind : "rest");
+  const chosen = kind ?? (m.offer && realNow <= m.offer.expires ? m.offer.kind : "rest"), plan = kind ? undefined : m.offer?.plan;
   delete m.offer;
   delete m.discovering;
   if (!shared && !canCreateRoadside(s, trip, chosen)) {
@@ -191,11 +206,11 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
     return out.to(p.id, "The route is quiet now. You keep travelling.");
   }
   m.stops++;
-  const area = shared ?? makeJourneyStop(s, p, trip, chosen);
+  const area = shared ?? makeJourneyStop(s, p, trip, chosen, chosen === "rest" ? undefined : plan);
   for (const member of people) {
     (member.attrs ??= {}).journeyRest = { trip: structuredClone(trip), leader: p.id, stop: area.id, remaining: Math.max(1, trip.until - realNow) } satisfies JourneyRest;
     endTrip(s, member); s.touch(member);
-    out.to(member.id, `${chosen === "ambush" && !shared ? sighting(chosen) : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
+    out.to(member.id, `${chosen === "ambush" && !shared ? AMBUSH : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
   }
   for (const e of [...rides, ...people]) out.transfers.push({ entity: e.id, to: area.id, journey: { area, existing: !!shared, seed: m.seed, seen: m.seen ?? [] } });
   return out;
@@ -217,10 +232,10 @@ export function discoveredJourney(s: AreaState, p: Entity, seed: string, kind: S
     if (!canCreateRoadside(s, trip, kind)) return out;
     if (kind === "ambush") return stopJourney(s, p, realNow, kind);
     if (kind === "none") return out;
-    m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };
+    offerPlace(s, p, trip, kind, realNow);
   }
   m.nextDetail = realNow + detailsEvery(seed);
-  return out.to(s.onlinePlayers().filter(e => tripOf(s, e) === trip).map(e => e.id), `${offerWords(m.offer)} 'journey stop' to investigate; 'journey pass' to keep going. You will pass by if you do nothing.`);
+  return out.to(s.onlinePlayers().filter(e => tripOf(s, e) === trip).map(e => e.id), `${offerWords(m.offer!)} 'journey stop' to investigate; 'journey pass' to keep going. You will pass by if you do nothing.`);
 }
 
 /** Rescale only unpaid needs. Time spent stopped cannot consume the remaining route. */
@@ -259,9 +274,9 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
   return out;
 }
 
-/** At most one optional scene per trip; no backlog and no ambushes for disconnected players. */
+/** Something to stop for every so often, and more of it the longer the road; no backlog and no ambushes for disconnected players. */
 export function journeyTurns(s: AreaState, realNow: number): Out {
-  const out = new Out();
+  const out = new Out(), sights = s.config.trips.sights;
   for (const p of s.here()) {
     const trip = ownTrip(s, p);
     if (!trip || trip.goal.kind === "shift" || realNow >= trip.until) continue;
@@ -269,9 +284,13 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
     if (m.offer && realNow > m.offer.expires) { delete m.offer; s.touch(p); }
     if (!p.player?.online || !isAwake(p, s.now)) continue;
     const audience = s.onlinePlayers().filter(e => tripOf(s, e) === trip).map(e => e.id);
-    if (canJourneyStop(trip) && trip.total >= 45_000 && !waterRoute(s, trip) && !m.checked && realNow >= m.encounterAt && trip.until - realNow >= 12_000) {
-      m.checked = true; s.touch(p);
-      const kind = prosePick(`${m.seed}:encounter`, ["none", "none", "none", "none", "shelter", "natural", "friendly", "hostile", "ambush"] as const);
+    if (canJourneyStop(trip) && trip.total >= sights.leastMs && !waterRoute(s, trip) && !m.checked && realNow >= m.encounterAt && trip.until - realNow >= 12_000) {
+      const nth = m.checks ?? 0;
+      m.checks = nth + 1; s.touch(p);
+      // Look again further on, if there'll be enough road left by then to stop on.
+      m.checked = m.checks >= sights.most || trip.until - (realNow + sights.gapMs) < 12_000;
+      if (!m.checked) m.encounterAt = realNow + sights.gapMs;
+      const kind = prosePick(`${m.seed}:encounter${nth ? `:${nth}` : ""}`, nth || trip.total < sights.dangerMs ? QUIET_SIGHTS : SIGHTS);
       if (s.sharedJourneyStops) {
         m.discovering = realNow;
         out.host.push({ type: "journey-discover", player: p.id, seed: m.seed, kind, origin: trip.area, destination: trip.destination!, fraction: journeyFraction(trip), seen: m.seen ?? [] });
@@ -280,8 +299,8 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
       if (!canCreateRoadside(s, trip, kind)) continue;
       if (kind === "ambush") { out.merge(stopJourney(s, p, realNow, kind)); continue; }
       if (kind !== "none") {
-        m.offer = { kind, expires: Math.min(trip.until, realNow + 20_000) };
-        out.to(audience, `${sighting(kind)} 'journey stop' to investigate; 'journey pass' to keep going. You will pass by if you do nothing.`);
+        offerPlace(s, p, trip, kind, realNow);
+        out.to(audience, `${offerWords(m.offer!)} 'journey stop' to investigate; 'journey pass' to keep going. You will pass by if you do nothing.`);
         m.nextDetail = realNow + detailsEvery(m.seed); continue;
       }
     }

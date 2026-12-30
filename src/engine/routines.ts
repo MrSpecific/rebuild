@@ -25,6 +25,12 @@ export function covers(part: Pick<RoutinePart, "from" | "to">, hour: number): bo
   return part.from <= part.to ? hour >= part.from && hour < part.to : hour >= part.from || hour < part.to;
 }
 
+/** Stopped at the side of a road, nobody has customers. */
+const ON_THE_ROAD: RoutinePart[] = [
+  { from: 6, to: 20, doing: ["sitting on a pack with one boot off", "eating something out of a twist of paper", "re-tying a bundle that has come loose", "rubbing the life back into both feet", "looking back the way they came", "mending a strap with a bit of wire"] },
+  { from: 20, to: 6, doing: ["sitting up, wrapped in everything they own", "making a small supper last", "listening to the road"] },
+];
+
 /** "sorting letters by the last of the light", or nothing if their mind is elsewhere. */
 export function pastime(s: AreaState, npc: Entity, now: number): string | undefined {
   const st = npc.npc?.mind?.stand;
@@ -32,7 +38,7 @@ export function pastime(s: AreaState, npc: Entity, now: number): string | undefi
   if (st) return undefined;
   const activity = npcActivity(s, npc, now);
   if (activity) return activity.doing;
-  const day = TEMPLATES[npc.template ?? ""]?.npc?.day;
+  const usual = TEMPLATES[npc.template ?? ""]?.npc?.day, day = usual && s.area.journeyStop ? ON_THE_ROAD : usual;
   if (!day || !npc.npc || npc.npc.owner || !isAlive(npc) || !isAwake(npc, now)) return undefined;
   if (npc.conditions?.bound || npc.conditions?.resting || (npc.conditions?.stunnedUntil ?? 0) > now) return undefined;
   if (npc.stats && npc.stats.hp / npc.stats.maxHp < 0.75) return undefined;

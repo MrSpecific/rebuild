@@ -12,7 +12,11 @@ Departure-area NPC chatter, local broadcasts and automatic replies do not reach 
 
 Every 28–41 real seconds, an online traveller may receive one short route detail, drawn from the regional weather, ground conditions and known terrain. Prose variation does not use combat or loot randomness. Missed ticks never produce a backlog of narration.
 
-On routes of at least 45 seconds, one procedural opportunity may appear: a roofless maintenance hut, a sheltered rocky hollow, a resting traveller, a watched bend, or an ambush. The selection and opportunity time persist with the trip. Optional sightings last up to 20 seconds; `journey stop` investigates and `journey pass` leaves them behind. Ignoring them continues travel. An ambush moves the player into a real scene with an armed NPC; it is never triggered for an offline player or retroactively after arrival.
+On routes of at least 28 seconds (about an hour's road), something may turn up: a place to stop, a traveller
+resting at one, an animal that got there first, a watched spot, or an ambush. Longer routes look again every
+minute, up to four times. Robbers only appear on routes of 45 seconds or more, and only as the first thing met.
+The numbers are `trips.sights` in config.ts. What a place is and who is there are settled when it is sighted.
+See [WAYSIDES.md](WAYSIDES.md). The selection and opportunity time persist with the trip. Optional sightings last up to 20 seconds; `journey stop` investigates and `journey pass` leaves them behind. Ignoring them continues travel. An ambush moves the player into a real scene with an armed NPC; it is never triggered for an offline player or retroactively after arrival.
 
 ## Turning back and map progress
 
@@ -32,7 +36,7 @@ maps show the travel summary without inventing coordinates. Temporary stops rema
 
 `stop` on a longer land route pauses in a temporary roadside area. Ordinary short steps still cancel without creating a stop. A boat crossing must reach its landing. A following party stops together; the leader controls the stop. Shared vehicles require everyone aboard to be travelling together.
 
-Stops support the ordinary inventory, search, rest, cooking, conversation and combat commands. Building and natural-feature discoveries have small search tables; an ordinary rest stop does not generate supplies. Friendly and hostile sightings create actual NPCs with inventory and ordinary interaction rules. NPCs do not follow the player back onto the route.
+Stops support the ordinary inventory, search, rest, cooking, conversation and combat commands. Sighted places have small search tables and a thing or two to open, dig up or read; an ordinary rest stop suits its surroundings but does not generate supplies. Friendly and hostile sightings create actual NPCs with inventory and ordinary interaction rules. NPCs do not follow the player back onto the route.
 
 `journey resume` (also `resume`) returns to the route with only the remaining duration and unpaid needs budget. Resting or eating at the stop remains useful. The Resume Journey quick action appears at stops. A fight blocks a normal resumption; `flee` makes an escape roll before rejoining the route. The original route and destination are checked again at arrival.
 

@@ -61,8 +61,10 @@ export type { Ctx } from "./commands";
 
 /** Remember that a player has been to this area (drives their map). */
 export function markVisited(state: AreaState, p: Entity | undefined): void {
-  if (!p?.player || state.area.journeyStop) return;
+  if (!p?.player) return;
   const attrs = (p.attrs ??= {});
+  // A stop goes on no map and in no journal, but they've still never seen it before.
+  if (state.area.journeyStop) { attrs.newHere = state.area.id; state.touch(p); return; }
   const visited = ((attrs.visited as string[] | undefined) ??= []);
   delete attrs.newHere;
   if (!visited.includes(state.area.id)) {
