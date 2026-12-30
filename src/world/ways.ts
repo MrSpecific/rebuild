@@ -60,7 +60,7 @@ export function withMoreWays(get: (id: string) => { exits: Exit[] } | undefined,
 
 /** A way a player can always take: not hidden, not timed, not needing a key or a crowd, and there and back. */
 function always(x: Exit): boolean {
-  return !x.hidden && !x.requires && !x.opensWhen && !x.needsPeople;
+  return !x.tide && !x.hidden && !x.requires && !x.opensWhen && !x.needsPeople;
 }
 
 /** A lookout or a cellar: a room you only reach by going up or down from another. */

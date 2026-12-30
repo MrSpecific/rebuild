@@ -1,3 +1,5 @@
+import { ROCK_SETTLEMENTS } from "../src/world/coast/settlements";
+import { COAST_WRECKS } from "../src/world/coast/wrecks";
 import { describe, expect, it } from "vitest";
 import { isPerch, MORE_WAYS, wayReport } from "../src/world/ways";
 import { MISSING_WAYS, ZONES, allAreas, getArea } from "../src/world/world";
@@ -6,6 +8,8 @@ const areas = allAreas();
 const report = wayReport(areas, getArea);
 /** Out-of-the-way pockets on purpose: hidden camps, a sub-room of a park, gated yards, a beach below a bridge. */
 const POCKETS = new Set([
+  // Tidal sites intentionally have only the boat approach at high water; Crissey is the map boundary.
+  ...ROCK_SETTLEMENTS.map(r => r.id), ...COAST_WRECKS.map(w => w.id), "or_crissey_field", "or_haystack_pools",
   "siding", "ditch_orchard", "pdx_dry_dock", "pdx_the_pitch", "pdx_keller_behind", "pdx_alberta_grove",
   "gorge_sandy_beach", "gorge_multnomah_top", "gorge_oneonta_slot", "gorge_triple_falls", "gorge_punch_bowl", "gorge_wy_east_camp", "gorge_stevenson",
   // Real destinations with one public approach: hillside path and lighthouse causeway.

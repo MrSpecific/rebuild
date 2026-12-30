@@ -1182,7 +1182,7 @@ const visit: Handler = (s, me, args, ctx) => {
 /** The World says where a friend is: go to them, by the same rules as any long journey. */
 export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, ctx: Ctx): Out {
   const { now, realNow } = ctx;
-  if (lookupArea(them.area)?.tide?.isolated && them.area !== s.area.id) return say("Your friend is on an offshore outcrop. Travel to the mainland landing, then use the low-tide crossing or a boat.", me);
+  if (lookupArea(them.area)?.tide?.isolated && them.area !== s.area.id) return say("Your friend is at a tidal site. Travel to the mainland landing, then use the low-tide crossing or a boat.", me);
   if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
   const { trek, no } = trekWith(s, me, them.area);
   const problem = canAct(s, me, now) ?? no ?? (travelPaid(me, ctx) ? undefined : journeyProblem(s, me, now, realNow, trek?.effort));

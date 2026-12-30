@@ -88,7 +88,7 @@ describe("the coast through Brookings", () => {
 
   it("does not let direct friend travel bypass the island crossing", () => {
     const mainland = setup();
-    expect(text(visitFriend(mainland.s, mainland.p, { name: "Friend", area: "or_seal_shelf", place: "Seal Shelf" }, { now: NOW, realNow: NOW }))).toContain("offshore outcrop");
+    expect(text(visitFriend(mainland.s, mainland.p, { name: "Friend", area: "or_seal_shelf", place: "Seal Shelf" }, { now: NOW, realNow: NOW }))).toContain("tidal site");
     const island = setup("or_seal_shelf");
     expect(journeyProblem(island.s, island.p, NOW, NOW)).toContain("Reach the mainland");
   });
