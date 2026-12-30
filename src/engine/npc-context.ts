@@ -1,3 +1,4 @@
+import { tideLine } from "./tides";
 import { weatherWind } from "./weather-details";
 import { personText } from "./pronouns";
 /** Read-only present-tense details. No invented possessions, witnesses, or past events. */
@@ -25,6 +26,8 @@ export function currentConversationLines(s: AreaState, npc: Entity, p: Entity, n
     : weather === "rain" || weather === "storm" ? ["I'll be happier when I'm out of this rain.", "Can we find somewhere dry to finish this conversation?"]
     : placeOf(s, npc).cover === "open" && s.weather && weatherWind(s.weather) >= 30 ? ["If I miss a word, it's the wind. You'll have to speak up.", "Hard to hear you over this wind."] : [];
   if (surroundings.length) return surroundings.map(line => [needs, line].filter(Boolean).join(" "));
+  const tide = tideLine(s);
+  if (tide && !hungry) return [tide];
   return hungry ? [needs, "A meal first, then I'll be better company."] : [];
 }
 

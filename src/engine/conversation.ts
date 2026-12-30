@@ -1,3 +1,4 @@
+import { tideLine } from "./tides";
 import { socialFriction } from "./social-friction";
 import { currentConversationLines } from "./npc-context";
 import { readyNpcFood } from "./npc-provisions";
@@ -1009,6 +1010,7 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 
 /** Authored characters: a reply that matches, then their topics, then local knowledge or the game master. */
 function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
+  if (npc && /\b(tides?|crossings?)\b/i.test(text) && s.area.tide) return new Out().to(p.id, `${npc.name}: "${tideLine(s)}"`);
   const meaning = meaningOf(text);
   if (npc && meaning === "ask:field reports") return territoryAnswer(s, p, npc, now).merge(showNode(s, p, c, npc, state.node, true));
   if (npc && meaning?.startsWith("personal:")) return personalConversation(s, p, npc, meaning, now);

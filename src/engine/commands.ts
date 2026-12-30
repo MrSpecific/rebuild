@@ -1,3 +1,4 @@
+import { tideLine, tideReport, tideShut } from "./tides";
 import { plainly } from "./naming";
 import { freshCorpse } from "./corpse-weather";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
@@ -318,7 +319,7 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
 /** The light, the weather and the ground out here, as this player reads them. Walking, only what isn't as they last read it. */
 function skyLines(s: AreaState, me: Entity, now: number, arriving = false): { light?: string; weather?: string; ground?: string } {
   if (!s.area.outdoor) return {};
-  const light = dayCycle(now, wildHere(s.area, s.zones)).text, ground = groundLine(s);
+  const light = dayCycle(now, wildHere(s.area, s.zones)).text, ground = [groundLine(s), tideLine(s)].filter(Boolean).join(" ") || undefined;
   const sky: Record<string, string> = { light, ...(s.weather ? { weather: s.weather.condition } : {}), ...(ground ? { ground } : {}) };
   const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined;
   const fresh = (what: string) => sky[what] !== undefined && read?.[what] !== sky[what];
@@ -491,7 +492,7 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
   const riding = rideHours(s, me, x);
   const long = x.overland && longWay(s, me, x);
   return [
-    floodShut(s, x) ? "flooded" : x.opensWhen && !exitOpen(s, x, me) ? "shut" : flooded(s, x) ? "under water" : "",
+    tideShut(s, x) ? "tide covers crossing" : x.tide ? "low-tide crossing" : floodShut(s, x) ? "flooded" : x.opensWhen && !exitOpen(s, x, me) ? "shut" : flooded(s, x) ? "under water" : "",
     x.needsPeople ? `needs ${x.needsPeople} people` : "",
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
@@ -1031,6 +1032,7 @@ export function journeyWait(s: AreaState, me: Entity, realNow: number): number {
 
 /** Why they can't set off on a long journey now, if they can't. */
 export function journeyProblem(s: AreaState, me: Entity, now: number, realNow: number, effort = 1): string | undefined {
+  if (s.area.tide?.isolated) return "Reach the mainland by the low-tide crossing or boat before setting off on a long journey.";
   if (needsUrination(me, now)) return URINATION_REMINDER;
   const wait = journeyWait(s, me, realNow);
   if (wait > 0) return `You're still worn out from your last long journey. You can fast travel again in ${Math.ceil(wait / MINUTE)} minute(s).`;
@@ -1180,6 +1182,7 @@ const visit: Handler = (s, me, args, ctx) => {
 /** The World says where a friend is: go to them, by the same rules as any long journey. */
 export function visitFriend(s: AreaState, me: Entity, them: { name: string; area: string; place: string }, ctx: Ctx): Out {
   const { now, realNow } = ctx;
+  if (lookupArea(them.area)?.tide?.isolated && them.area !== s.area.id) return say("Your friend is on an offshore outcrop. Travel to the mainland landing, then use the low-tide crossing or a boat.", me);
   if (them.area === s.area.id) return say(`${them.name} is right here.`, me);
   const { trek, no } = trekWith(s, me, them.area);
   const problem = canAct(s, me, now) ?? no ?? (travelPaid(me, ctx) ? undefined : journeyProblem(s, me, now, realNow, trek?.effort));
@@ -4321,6 +4324,8 @@ const craft: Handler = (s, me, args, { now }, verb) => {
 
 // ---------- World ----------
 
+const tides: Handler = (s, me) => say(tideReport(s), me);
+
 const weather: Handler = (s, me, _a, { now, realNow }) => {
   const at = placeOf(s, me);
   if (at.cover === "inside") {
@@ -4345,6 +4350,7 @@ const time: Handler = (s, me, _a, { now }) => {
 const credits: Handler = (s, me) => say([
   "Rebuild: a game of exploring and rebuilding, together.",
   "Real-world weather: Weather data by Open-Meteo.com (CC BY 4.0).",
+  "Coastal tide predictions: NOAA CO-OPS. Settlements and crossing thresholds are fictional game features.",
   "Real-world places: © OpenStreetMap contributors (ODbL).",
 ].join("\n"), me);
 
@@ -4941,7 +4947,7 @@ export const COMMANDS: Record<string, Handler> = {
   value: appraise, appraise: appraise, price: appraise, barter, swap: barter, work, job: work, jobs: work, shift,
   map: mapCmd, sharemap: (s, me, args) => shareMap(s, me, args), exits: exitsCmd, wallet, money: wallet, exchange, change: exchange, balance: wallet, scrap: wallet,
   craft, make: craft, recipes,
-  weather, time, credits,
+  weather, tides, tide: tides, time, credits,
   rest, sit: rest, sleep: rest, wake, stand: wake, get_up: wake,
   effects, buffs: effects, debuffs: effects, conditions: effects, statuses: effects,
   trip, sweep: trip, encourage, cheer: encourage, rally: encourage,

@@ -1,3 +1,4 @@
+import { tideShut } from "./tides";
 /**
  * Bookmarks: remember a place, and find the way back to it.
  *
@@ -186,7 +187,7 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
 
 /** The way there from here as things stand: round a flood if there's a way round, else the usual way, to wait at the water. */
 export function routeNow(s: AreaState, me: Entity, to: string): RouteStep[] | undefined {
-  return findRoute(s.area.id, to, knownHidden(me), (x) => floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(s.area.id, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
+  return findRoute(s.area.id, to, knownHidden(me), (x) => tideShut(s, x) || floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(s.area.id, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
 }
 
 /** Hidden exits this player has found (search reveals them per player). */

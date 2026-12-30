@@ -18,6 +18,7 @@ export interface Env extends EmailConfig {
   WORLD: DurableObjectNamespace<WorldDO>;
   ASSETS: Fetcher;
   WEATHER?: string;
+  TIDES?: string;
   OLDTOWN_COORDS?: string;
   RIVERSIDE_COORDS?: string;
   CONFIG_JSON?: string;

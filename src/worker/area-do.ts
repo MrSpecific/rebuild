@@ -1,3 +1,4 @@
+import { NoaaTides, TIDE_REFRESH_MS } from "../data/tides";
 import { rebalanceItemWeight } from "../engine/item-weights";
 import { rebalanceBeverage, repairWaterName } from "../engine/beverage-balance";
 import { QUALITY } from "../engine/quality";
@@ -81,6 +82,7 @@ const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_lo
 const FLAGS_REFRESH_MS = 10 * 60_000;
 const TRANSIT_GRACE_MS = 30_000;
 
+let tideSource: NoaaTides | undefined;
 let weatherSource: OpenMeteoWeather | undefined;
 
 /** How long a sign-in is trusted before it's looked at again (behind the command, not in front of it). A password reset closes its sockets at once. */
@@ -108,6 +110,7 @@ export class AreaDO extends DurableObject<Env> {
   private sql: SqlStorage;
   private state?: AreaState;
   private weatherAt = 0;
+  private tideAt = 0;
   private flagsAt = 0;
   private characterNames: CharacterIdentity[] = [];
   private characterNamesRevision = -1;
@@ -180,6 +183,7 @@ export class AreaDO extends DurableObject<Env> {
     this.takeNames(names); // first: the flags have names in them too
     if (flags) this.setFlags(flags);
     await this.newWeather(Date.now());
+    await this.newTides(Date.now());
     initArea(s, gameNow(cfg));
     this.save();
     return s;
@@ -258,6 +262,7 @@ export class AreaDO extends DurableObject<Env> {
         console.warn("world flags unavailable", err);
       }
     }
+    if (now - this.tideAt >= TIDE_REFRESH_MS) await this.newTides(now);
     if (now - this.weatherAt > WEATHER_REFRESH_MS) {
       this.weatherAt = now;
       await this.newWeather(now);
@@ -265,6 +270,14 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** The sky as it is now, and what the last two weeks of it have left on the ground (src/engine/ground.ts). */
+  private async newTides(now: number): Promise<void> {
+    this.tideAt = now;
+    const s = this.state!;
+    if (!s.area.tide || this.env.TIDES !== "noaa") return;
+    tideSource ??= new NoaaTides((u, i) => fetch(u, i));
+    s.tides = await tideSource.table(s.area.tide.station, now);
+  }
+
   private async newWeather(now: number): Promise<void> {
     const s = this.state!;
     let report: AreaState["weather"], hours: SkyHour[] | undefined;

@@ -48,6 +48,7 @@ export class AreaState {
   readonly dirty = new Set<EntityId>();
   readonly removed = new Set<EntityId>();
   weather?: WeatherReport;
+  tides?: import("../data/tides").TideTable;
   /** Hourly weather supplied by the host in game time; refreshed after loading. */
   rainHistory?: { start: number; step: number; wet: boolean[] };
   /** Shared, persistent work on the finite supply of standing dead timber. */

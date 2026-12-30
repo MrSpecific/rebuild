@@ -1,3 +1,4 @@
+import { tideLine } from "./tides";
 import { tipOffer } from "./tip-offs";
 import { noteQuestion, recalled, theirQuestion, yourChoices } from "./talk-back";
 import { socialFriction } from "./social-friction";
@@ -242,6 +243,7 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
   }
   if ("kind" in who && /^(?:patrols?|scouts?|raiders?|hostile activity|field reports?|rumou?rs?|territory|danger)$/i.test(topic.trim()) && (!/^danger$/i.test(topic.trim()) || hasWord(who, p, now))) return territoryAnswer(s, p, who, now);
   const npc = "kind" in who ? who : undefined;
+  if (npc && /\b(tides?|crossings?)\b/i.test(topic) && s.area.tide) return new Out().to(p.id, `${who.name}: "${tideLine(s)}"`);
   if (npc && ensureBackstory(npc)) s.touch(npc);
   const story = c?.backstory ?? npc?.attrs?.backstory as Backstory | undefined;
   const topics = [...(c?.topics ?? []).filter((t) => check(s, p, c!, npc, t.when))];

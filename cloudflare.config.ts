@@ -26,6 +26,7 @@ export default defineConfig({
       EMAIL_FROM: bindings.text("info@rebuild.crosstheboard.org"),
       // "procedural" (offline, free) or "open-meteo" (real-world weather where areas have coordinates).
       WEATHER: bindings.text("open-meteo"),
+      TIDES: bindings.text("noaa"),
       // Optional: real-world coordinates for the hand-built starter regions, e.g. "45.52,-122.68".
       OLDTOWN_COORDS: bindings.text(""),
       RIVERSIDE_COORDS: bindings.text(""),

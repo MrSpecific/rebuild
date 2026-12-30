@@ -1,3 +1,4 @@
+import { tideLine } from "./tides";
 /** A server-owned cast, bite and landing loop. Client animations never decide the catch. */
 import { atHand } from "./carry";
 import { findWith, qualityOf } from "./capabilities";
@@ -122,7 +123,7 @@ export function fishingView(s: AreaState, p: Entity, now: number, realNow = now)
   return { area: s.area.id, place: s.area.name, open: !!p.attrs?.fishingOpen, serverNow: realNow, stage: phase,
     session: current?.id, revision: current?.revision ?? 0, gear: gear?.name,
     water: `${water === "river" ? "Moving water" : water === "still" ? "Still water" : water === "coast" ? "Coastal water" : "Open water"} · ${pressure >= 3 ? "fish disturbed" : pressure >= 1 ? "recently fished" : "water settled"}`,
-    conditions: sky ? `${sky.condition} · ${Math.round(sky.windKph)} km/h wind` : "Watch the water for a bite.",
+    conditions: [sky ? `${sky.condition} · ${Math.round(sky.windKph)} km/h wind` : "Watch the water for a bite.", tideLine(s)].filter(Boolean).join(" "),
     note: current?.note ?? "Cast nearby for an easier fight, or farther out for a larger catch. Keep some tension without pulling the line tight.",
     cue: cueFor(current), tension: current?.tension ?? 0, progress: current?.progress ?? 0,
     waitMs: phase === "waiting" ? Math.max(0, current!.biteAt - realNow) : 0,

@@ -1,3 +1,4 @@
+import { tideShut, tideRefusal } from "./tides";
 /**
  * Doing things to the world: tools by capability (a pipe pries, badly; a crowbar pries well),
  * scenery with stateful, multi-step actions (oil the levers, then pull them), and exits that open
@@ -192,7 +193,7 @@ export function holds(s: AreaState, me: Entity | undefined, cond: string | undef
 }
 
 export function exitOpen(s: AreaState, x: Exit, me?: Entity): boolean {
-  return !floodShut(s, x) && holds(s, me, x.opensWhen);
+  return !tideShut(s, x) && !floodShut(s, x) && holds(s, me, x.opensWhen);
 }
 
 /** The scenery's description for its current state. */
@@ -429,6 +430,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
  */
 export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
   const out = new Out();
+  if (tideShut(s, x)) return out.to(me.id, tideRefusal(s));
   if (floodShut(s, x)) return out.to(me.id, floodText(s, x));
   const msg = x.closedMsg ?? `The way ${x.dir} is shut.`;
   const want = (x.opensWhen ?? "").split(",").map((c) => c.trim()).filter((c) => c && !c.startsWith("!"));
