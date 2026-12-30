@@ -287,4 +287,11 @@ Their lines are about the person and the past, never how they are today, because
 The people in `kinfolk.ts` were written because somebody was already waiting for them, or hiding from them: Winnie's
 grandson, the family Hob sold a false map to, the sister of the man Dominic killed. They're placed after everybody
 else, markets included, so saved worlds keep their places. Add new ones to the end of that file, with a bond.
-`more-stories.ts` gives personal stories to people written before there were any.
+`more-stories.ts` and `stories-further.ts` give personal stories to people written before there were any.
+
+The second half of the pairs is in `bonds-further.ts`: the last of the older people, and the people out in the towns
+who are known by a trade ("the dispatcher", "the mill boss"). Those keep the trade in rooms, jobs and on the map, and
+each has a name in `called.ts` that you can ask for. Once a player has it (flag `name:<id>`), that's what stands in
+front of what they say, and `talk sandoval` finds them. In their own lines, narrate them by trade ("The dispatcher
+looks both ways"); other people can use the name. Older notes that say, for example, "the curator at OMSI" are matched to
+the right person in `ALSO_SAID`.

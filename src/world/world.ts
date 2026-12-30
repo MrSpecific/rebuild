@@ -38,6 +38,7 @@ import { withTransport } from "./transport";
 import { registerRuns } from "./runs";
 import { registerPeople, withKinfolk, withPeople } from "./people";
 import { weaveBonds } from "./people/bonds";
+import { registerNames } from "./people/called";
 import { withMarkets } from "./markets";
 import { registerMissions, withMissions } from "./missions";
 import { registerFirearmShops } from "../engine/firearms";
@@ -964,10 +965,12 @@ for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], 
 for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
 
 registerHeartland();
+// Longer jobs in steps, for people who are here by now, and the few people they add: src/world/missions.
+export const MISSING_MISSION_PEOPLE = registerMissions();
 /** Relationships with somebody who isn't in the world. */
 export const MISSING_BONDS = weaveBonds();
-// Longer jobs in steps, for people who are here by now: src/world/missions.
-export const MISSING_MISSION_PEOPLE = registerMissions();
+/** Names for people who aren't in the world. */
+export const MISSING_NAMES = registerNames();
 rebalanceCatalogWeights(TEMPLATES);
 // Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
 registerRuns();

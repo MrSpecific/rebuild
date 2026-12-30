@@ -33,7 +33,7 @@ import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
 import { NPC_NEEDS } from "./npc-needs";
-import { characterFor, check, choose, discuss, handIn, logTalk, optionLine, responseCue, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { characterFor, check, choose, discuss, handIn, logTalk, nameTo, optionLine, responseCue, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
 import { partWith, type Parting } from "./leaving";
@@ -118,7 +118,7 @@ function record(npc: Entity, p: Entity): NonNullable<Relationship["talk"]> | und
 /** "Harper (calm)", colored by how they feel about you. */
 function speaker(npc: Entity, p: Entity): string {
   const mind = npc.npc?.mind;
-  return `${mk(attitudeOf(npc, p) === "hostile" ? "hostile" : "friendly", capitalize(npc.name))}${mind ? ` (${moodWord(mind.mood)})` : ""}`;
+  return `${mk(attitudeOf(npc, p) === "hostile" ? "hostile" : "friendly", capitalize(nameTo(p, characterFor(CHARACTERS, npc), npc.name)))}${mind ? ` (${moodWord(mind.mood)})` : ""}`;
 }
 
 /** Join spoken pieces into one quotation. Authored lines come with their own quotes, or with narration around them. */

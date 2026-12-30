@@ -8,9 +8,10 @@ import { SECRETS } from "../src/engine/kin";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
+import { CALLED, nameFlag } from "../src/world/people/called";
 import { BONDS, KIN_BACK, weaveBonds, type Bond, type Side } from "../src/world/people/bonds";
 import { KINFOLK } from "../src/world/people/kinfolk";
-import { MISSING_BONDS, getArea } from "../src/world/world";
+import { MISSING_BONDS, MISSING_NAMES, getArea } from "../src/world/world";
 
 const NOW = 1012 * HOUR;
 beforeAll(() => setWorldLookup(getArea));
@@ -139,5 +140,39 @@ describe("carrying a message", () => {
     expect(g.visit(from)).toContain(w.back);
     expect(g.say(w.back)).toContain(line(w.thanks));
     expect(g.visit(from)).not.toContain(w.back);
+  });
+});
+
+describe("the names of people known by their trade", () => {
+  const spawned = (id: string) => {
+    const s = new AreaState({ id: "name_test", name: "Quiet room", desc: "A quiet room.", region: "test", outdoor: false, tags: ["lit"], exits: [] }, withConfig(), scripted([20]));
+    initArea(s, NOW);
+    const p = newPlayer(s, "Ana", NOW);
+    login(s, p.id, NOW);
+    const npc = s.spawn(id, { area: s.area.id }, NOW);
+    return { p, npc, run: (command: string) => plain(handle(s, p.id, command, { now: NOW, realNow: NOW }).messages.map((m) => m.text).join("\n")) };
+  };
+
+  it("belong to somebody in the world, and no two are the same", () => {
+    expect(MISSING_NAMES).toEqual([]);
+    const names = Object.values(CALLED).map((c) => c.name);
+    expect(new Set(names).size).toBe(names.length);
+    const others = new Set(Object.values(CHARACTERS).map((c) => c.name));
+    for (const n of names) expect(others.has(n), n).toBe(false);
+  });
+
+  it.each(Object.keys(CALLED))("%s tells you theirs once, and goes by it with you afterward", (id) => {
+    const { name } = CALLED[id]!, g = spawned(id), c = CHARACTERS[id]!;
+    const ask = c.nodes[c.start]!.options.find((o) => o.do?.some((fx) => "flag" in fx && fx.flag === nameFlag(id)))!;
+    expect(g.run(`talk ${g.npc.keywords[0]}`)).not.toContain(name);
+    const d = g.p.attrs!.dialog as DialogState;
+    const n = d.options!.findIndex((i) => c.nodes[c.start]!.options[i] === ask);
+    expect(n).toBeGreaterThanOrEqual(0);
+    expect(g.run(String(n + 1))).toContain(name.split(" ")[0]);
+    expect(g.p.attrs!.flags).toContain(nameFlag(id));
+    delete g.p.attrs!.dialog;
+    const again = g.run(`talk ${name.split(" ").at(-1)!.toLowerCase()}`);
+    expect(again).not.toContain(ask.text);
+    expect(g.p.attrs!.dialog).toBeTruthy();
   });
 });

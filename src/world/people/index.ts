@@ -18,13 +18,14 @@ import { DOWNTOWN_PEOPLE } from "./downtown";
 import { EASTSIDE_PEOPLE } from "./eastside";
 import { KINFOLK } from "./kinfolk";
 import { MORE_STORIES } from "./more-stories";
+import { FURTHER_STORIES } from "./stories-further";
 import { OUTWARD_PEOPLE } from "./outward";
 import { PLATEAU_PEOPLE } from "./plateau";
 import { soul, type Soul } from "./soul";
 import { WEST_NORTH_PEOPLE } from "./westnorth";
 
 const ESTABLISHED_PEOPLE: Soul[] = [...DOWNTOWN_PEOPLE, ...EASTSIDE_PEOPLE, ...WEST_NORTH_PEOPLE, ...FACTION_PEOPLE, ...GORGE_PEOPLE, ...HEARTLAND_PEOPLE, ...ANNEX_PEOPLE]
-  .map((p) => ({ ...p, ...MORE_STORIES[p.id] }));
+  .map((p) => ({ ...p, ...MORE_STORIES[p.id], ...FURTHER_STORIES[p.id] }));
 export const PEOPLE: Soul[] = [...ESTABLISHED_PEOPLE, ...NEIGHBOR_PEOPLE, ...SOUTH_BEACH_PEOPLE, ...PLATEAU_PEOPLE, ...OUTWARD_PEOPLE, ...KINFOLK];
 
 const SOULS = ESTABLISHED_PEOPLE.map(soul);

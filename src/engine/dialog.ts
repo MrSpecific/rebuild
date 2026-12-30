@@ -133,6 +133,8 @@ export interface DialogNode {
 export interface CharacterDef {
   id: string;
   name: string;
+  /** What somebody known by their trade is really called, for players who've asked them (src/world/people/called.ts). */
+  called?: string;
   /** NPC templates this character is, or the first keyword of an area's scenery person. */
   appliesTo: { templates?: string[]; scenery?: string };
   /** How they speak, for writers and the game master. */
@@ -259,7 +261,7 @@ export function discuss(s: AreaState, p: Entity, who: Entity | Scenery, topic: s
     .sort((a, b) => b.words.length - a.words.length || a.i - b.i);
   const answer = matches[0]?.t;
   const labels = [...new Set(topics.map((t) => t.keywords[0]!))];
-  const name = capitalize(c?.name ?? who.name);
+  const name = capitalize(nameTo(p, c, c?.name ?? who.name));
   const out = new Out();
   // Asking someone else ends the conversation you were in; asking the same person carries it on.
   const talking = (p.attrs ??= {}).dialog as DialogState | undefined;
@@ -384,16 +386,19 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
   return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: reportQuestion(npc, report), intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 
+/** Their name to this player: the dispatcher's own, once they've told you it. */
+export const nameTo = (p: Entity, c: CharacterDef | undefined, name: string): string => c?.called && hasFlag(p, `name:${c.id}`) ? c.called : name;
+
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
-function spoken(name: string, line: string, mood: string): string {
-  const who = mk("friendly", capitalize(name));
+function spoken(name: string, line: string, mood: string, known = name): string {
+  const who = mk("friendly", capitalize(name)), label = mk("friendly", capitalize(known));
   // Speech with its own narration ("Shoes," whispers Gus Pappas.) needs no name in front.
   if (line.startsWith('"') && line.replace(/"[^"]*"/g, "").toLowerCase().includes(name.toLowerCase())) return line;
-  if (line.startsWith('"')) return `${who}${mood}: ${line}`;
+  if (line.startsWith('"')) return `${label}${mood}: ${line}`;
   if (line.toLowerCase().startsWith(name.toLowerCase())) return who + line.slice(name.length);
   const short = name.split(" ").at(-1)!;
   if (/^(?:He|She) /.test(line)) return who + line.replace(/^(?:He|She)/, "");
-  return line.toLowerCase().includes(short.toLowerCase()) ? line : `${who}${mood}: ${line}`;
+  return line.toLowerCase().includes(short.toLowerCase()) ? line : `${label}${mood}: ${line}`;
 }
 
 /**
@@ -414,13 +419,13 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   const indexes = node.options.map((_, i) => i).filter(i => check(s, p, c, npc, node.options[i]!.when)
     && (nodeId !== c.start || !usedUp(s, p, c, npc, node.options[i]!)));
   const opts = indexes.map((i) => node.options[i]!);
-  const lines = quiet || (returning && !line) ? [] : [spoken(c.name, line, npc?.npc?.mind ? ` (${moodWord(mood)})` : "")];
+  const lines = quiet || (returning && !line) ? [] : [spoken(c.name, line, npc?.npc?.mind ? ` (${moodWord(mood)})` : "", nameTo(p, c, c.name))];
   if (nodeId === c.start && !quiet) {
     // What's weighing on them, once, as the conversation opens.
     const ask = before?.with === partner ? undefined : storyAsk(s, p, npc);
     if (ask) lines.push(ask);
     const memory = !ask && npc && before?.with !== partner ? recalled(s, p, npc, s.now) : undefined;
-    if (memory) lines[0] = spoken(c.name, `"${memory}"`, npc?.npc?.mind ? ` (${moodWord(mood)})` : "");
+    if (memory) lines[0] = spoken(c.name, `"${memory}"`, npc?.npc?.mind ? ` (${moodWord(mood)})` : "", nameTo(p, c, c.name));
     for (const [id, prog] of returning ? [] : Object.entries(questLog(p))) {
       const def = s.quests[id];
       if (def && !prog.done && (def.givenBy === c.id || c.appliesTo.templates?.includes(def.giver))) {
@@ -491,7 +496,7 @@ function wonders(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefin
   const choices = yourChoices(s, npc, p, back.q.id, now);
   p.attrs!.dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: st.since, log: st.log, choices } satisfies DialogState;
   logTalk(p, `${c.name}: ${back.line}`);
-  return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, ""), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
+  return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, "", nameTo(p, c, c.name)), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
 }
 
 /** The player picked option n (1-based; 0 ends). */
@@ -526,7 +531,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
     const point = [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === extra.intent);
     const line = point ? `"${answer(s, p, npc, point)}"` : `"Hm. Never mind."`;
     noteAsked(s, npc, p, extra.intent, now);
-    out.to(p.id, mk("say", `You: "${extra.text}"`)).to(p.id, spoken(c.name, line, ""));
+    out.to(p.id, mk("say", `You: "${extra.text}"`)).to(p.id, spoken(c.name, line, "", nameTo(p, c, c.name)));
     logTalk(p, `${p.name}: "${extra.text}"`);
     logTalk(p, `${c.name}: ${line}`);
     return out.merge(showNode(s, p, c, npc, st.node, true));
@@ -558,7 +563,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   out.to(p.id, mk("say", `You: "${o.text}"`));
   logTalk(p, `${p.name}: "${o.text}"`);
   if (o.answer) {
-    out.to(p.id, spoken(c.name, o.answer, ""));
+    out.to(p.id, spoken(c.name, o.answer, "", nameTo(p, c, c.name)));
     logTalk(p, `${c.name}: ${o.answer}`);
   }
   for (const fx of o.do ?? []) apply(s, p, c, npc, fx, now, out);

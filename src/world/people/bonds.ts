@@ -13,6 +13,8 @@
 
 import { CHARACTERS } from "../../engine/characters";
 import type { CharacterDef, DialogOption, Feeling, Kin } from "../../engine/dialog";
+import { FURTHER_BONDS } from "./bonds-further";
+import { CALLED } from "./called";
 
 export interface Side {
   id: string;
@@ -112,7 +114,7 @@ export const BONDS: Bond[] = [
       id: "redoubt_grandmother", kin: "son", how: "her younger son, last heard of at a furniture warehouse in Portland",
       ask: "Are these your son's children?",
       says: `"My eldest's. He went out for medicine, the second winter." She looks to see that the girl's still drawing. "I've another boy, Dev. He went to Portland to mend conveyor belts. He's the quiet one. If you ask him how he is, he'll tell you how the machine is."`,
-      met: ["I know Dev. He's mending things at the school in Portland.", `Nan Okafor puts her hand flat on her good coat. "At a school," she says. "Well, he always liked a workbench. Did he have a pencil behind his ear? He did, didn't he. He's never once remembered it was there."`],
+      met: ["I know Dev. He's mending things at the school in Echo.", `Nan Okafor puts her hand flat on her good coat. "At a school," she says. "Well, he always liked a workbench. Did he have a pencil behind his ear? He did, didn't he. He's never once remembered it was there."`],
     },
     b: {
       id: "who_dev_okafor", kin: "mother", how: "his mother, whom he believes is still in Hood River; the post stopped before the phones did",
@@ -871,6 +873,7 @@ export const BONDS: Bond[] = [
       says: `"Cows, hymnbooks, butter. The butter comes with Ottoline attached." Marnie Cole tips her head at the island. "She was on my first crossing. The rope jammed halfway and I went stiff as a board, I couldn't let go of the rail. She told me a story about a tin of beans till I could. She never brought it up after."`,
     },
   },
+  ...FURTHER_BONDS,
 ];
 
 /** Family whose stories are told elsewhere, and only want writing down: who, whose, and what the second is to the first. */
@@ -878,6 +881,16 @@ const FAMILY: [one: string, other: string, kin: Kin][] = [
   ["hl_ruth", "old_tom", "father"], ["old_tom", "hl_ruth", "daughter"],
   ["hl_jonah", "mara", "sister"], ["mara", "hl_jonah", "brother"],
 ];
+
+/** What older notes call people who are in the catalog under another name. */
+const ALSO_SAID: Record<string, string> = {
+  "the curator at OMSI": "pdx_curator", "the radio operator at the airport": "pdx_radio_operator", "the beekeeper on Alberta": "pdx_beekeeper",
+  "the steward": "pdx_steward", "the Rosarian": "pdx_rosarian", "the Rose Garden's Rosarian": "pdx_rosarian", "the medic on NW 23rd": "pdx_medic",
+  "the projectionist at the Bagdad": "pdx_projectionist", "the skipper": "pdx_skipper", "the Administrator": "cont_administrator",
+  "Corporal Hatch": "del_hatch", "Sergeant Cruz": "del_cruz", "Captain Roark": "del_roark", "Dr. Pelletier": "del_pelletier",
+  "the lighthouse keeper at Heceta": "or_lighthouse_keeper", "the abbey cellarer": "or_abbey_cellarer", "the hangar boss at Everett": "wa_hangar_boss",
+  "the shipwright in Bremerton": "wa_shipwright",
+};
 
 const wordKey = (b: Bond): string => `${b.a.id}>${b.b.id}`;
 
@@ -913,8 +926,9 @@ function weave(b: Bond, me: Side, them: Side): void {
   }
   if (word && sending) start.options.push({ text: word.back, answer: word.thanks, to: c.start, when: { flag: `told:${key}`, not_flag: `back:${key}` }, do: [{ flag: `back:${key}` }, { trust: 2 }, { mood: 10 }] });
   if (word && !sending) start.options.push({ text: word.tell, answer: word.hears, to: c.start, when: { flag: `word:${key}`, not_flag: `told:${key}` }, do: [{ flag: news }, { flag: `told:${key}` }, { trust: 2 }, { mood: 10 }] });
-  // "ask winnie about teddy". Somebody known only by their trade isn't a word people would use by accident, so they're left out.
-  const names = other.name.startsWith("the ") ? [] : other.name.toLowerCase().split(" ").filter((w) => w.length > 2 && !["captain", "capitán", "marshal"].includes(w));
+  // "ask winnie about teddy". Somebody known only by a trade isn't a word people would use by accident, so they're left out.
+  const own = CALLED[them.id]?.name ?? other.name;
+  const names = own.startsWith("the ") ? [] : own.toLowerCase().split(" ").filter((w) => w.length > 2 && !["captain", "capitán", "marshal"].includes(w));
   const known = new Set((c.topics ?? []).flatMap((t) => t.keywords));
   const fresh = names.filter((w) => !known.has(w));
   if (fresh.length) (c.topics ??= []).push({ keywords: fresh, says: [me.says], ...(me.trust !== undefined ? { when: trusted } : {}) });
@@ -935,9 +949,10 @@ export function weaveBonds(): string[] {
   }
   // Older notes that name somebody in the world can say which somebody.
   const byName = new Map<string, CharacterDef>(Object.values(CHARACTERS).map((c) => [c.name, c]));
+  for (const [said, id] of Object.entries(ALSO_SAID)) if (CHARACTERS[id]) byName.set(said, CHARACTERS[id]!);
   for (const c of Object.values(CHARACTERS)) for (const t of c.backstory.ties ?? []) {
     const other = byName.get(t.who);
-    if (other && other !== c) t.id ??= other.id;
+    if (other && other !== c && !c.backstory.ties!.some((x) => x.id === other.id)) t.id ??= other.id;
   }
   return BONDS.flatMap((b) => [b.a.id, b.b.id]).filter((id) => !CHARACTERS[id]);
 }
