@@ -69,7 +69,7 @@ export function areaStub(env: Env, areaId: string) {
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
   | { type: "out"; text: string; reply?: boolean }
-  | { type: "status"; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; longJourney?: boolean; travel?: import("../world/map").TravelView; journeyStop?: boolean; /** Until they can make another long journey. */ journeyMs: number; words: string[]; /** Left out when they're the same as last time. */ targets?: Record<string, { label: string; fill: string; then?: string }[]>; strike: StrikeView; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
+  | { type: "status"; /** The last of this page's commands that has been carried out here, by the number it gave it. */ did: number; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; longJourney?: boolean; travel?: import("../world/map").TravelView; journeyStop?: boolean; /** Until they can make another long journey. */ journeyMs: number; /** Left out, like the targets, when they are the same as last time. */ words?: string[]; /** Left out when they're the same as last time. */ targets?: Record<string, { label: string; fill: string; then?: string }[]>; strike: StrikeView; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
   /** Their friends and party, whenever one of them comes, goes or moves. */
   | { type: "friends"; view: FriendsView }
@@ -84,5 +84,7 @@ export type ServerMsg =
   /** Asked for by the Journal panel ({ type: "journal" }, { type: "stories" }). */
   | { type: "journal"; view: JournalView }
   | { type: "stories"; stories: StoryView[] }
+  /** The next room, ahead of "moved": only for pages that connect with ?ahead, which then say ?moved and aren't told twice. */
+  | { type: "room"; lines: string[]; status?: Extract<ServerMsg, { type: "status" }> }
   | { type: "moved" }
   | { type: "error"; text: string };

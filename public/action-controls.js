@@ -1,4 +1,4 @@
-/** One tap, one command. This controller never schedules or automatically retries actions. */
+/** One tap, one command. This controller never schedules or automatically retries actions; a tap while you recover is sent at once and waits its turn on the server. */
 export class ActionControls {
   /** `ways` holds the way of attacking last chosen for each weapon; hand in one that's saved to remember it. */
   constructor(ways = {}) {
@@ -23,6 +23,8 @@ export class ActionControls {
     this.readyWhy = "";
     this.repeat = undefined;
     this.recent = [];
+    /** An attack is waiting its turn. */
+    this.lined = false;
   }
   connection(connected) {
     this.connected = connected;
@@ -60,7 +62,10 @@ export class ActionControls {
     }
     this.canAct = view.canAct;
     this.recovery = view.recovery;
-    this.readyAt = now + Math.max(0, readyMs);
+    const readyAt = now + Math.max(0, readyMs);
+    // It has had its turn once you're ready, or recovering from something newer.
+    if (readyMs <= 0 || readyAt > this.readyAt + 300 && this.readyAt <= now + 100) this.lined = false;
+    this.readyAt = readyAt;
     this.readyWhy = why;
     const changed = view.repeat && view.repeat.line !== this.repeat?.line;
     this.repeat = view.repeat;
@@ -156,6 +161,18 @@ export class ActionControls {
     this.busy = true;
     const way = this.way();
     return { line: way.cmd.replace("{t}", `#${target.id}`), label: `${way.label} ${target.name}` };
+  }
+  /** An attack asked for while you're still recovering from the last: only on somebody you're fighting, so nobody is hit by a slip of the thumb. */
+  lineUp(now = Date.now()) {
+    if (this.blocked(false, now) || this.lined || !this.canLineUp(now)) return undefined;
+    const target = this.targets.find((t) => t.id === this.selected);
+    this.busy = this.lined = true;
+    const way = this.way();
+    return { line: way.cmd.replace("{t}", `#${target.id}`), label: `${way.label} ${target.name}, next` };
+  }
+  canLineUp(now = Date.now()) {
+    return this.remaining(now) > 0 && ["recovering", "switching", "reloading"].includes(this.readyWhy) && !this.mustReload()
+      && !!this.targets.find((t) => t.id === this.selected && t.hostile);
   }
   repeatLast(now = Date.now()) {
     const action = this.repeat;

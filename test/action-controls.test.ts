@@ -97,6 +97,23 @@ describe("mobile action controls", () => {
     expect(c.attack(3000)?.line).toBe("attack #a");
   });
 
+  it("lines up one attack while recovering, on somebody you're fighting, and is free again once it has had its turn", () => {
+    const c = setup();
+    c.update(view(), 2000, "recovering", 1000);
+    expect(c.attack(1500)).toBeUndefined();
+    expect(c.lineUp(1500)).toEqual({ line: "attack #a", label: "Attack a raider, next" });
+    c.update(view(), 1400, "recovering", 1600); // the answer: still recovering, and it's waiting
+    expect(c.lined).toBe(true); expect(c.lineUp(1700)).toBeUndefined();
+    c.update(view(), 2000, "recovering", 3050); // it has been made
+    expect(c.lined).toBe(false); expect(c.lineUp(3100)?.line).toBe("attack #a");
+  });
+  it("lines nothing up against bystanders, or while stunned or searching", () => {
+    const c = setup(view({ selected: "a", targets: enemies.map((t) => ({ ...t, hostile: false })) }));
+    c.update(view({ selected: "a", targets: enemies.map((t) => ({ ...t, hostile: false })) }), 2000, "recovering", 1000);
+    expect(c.lineUp(1500)).toBeUndefined();
+    for (const why of ["stunned", "searching"]) { c.update(view(), 2000, why, 1000); expect(c.lineUp(1500)).toBeUndefined(); }
+  });
+
   it("never substitutes a same-name enemy for a lost target; Next explicitly switches", () => {
     const c = setup();
     c.update(view({ selected: "a", targets: [enemies[1]!], repeat: { ...repeat(), available: false } }), 0, "", 1000);

@@ -394,6 +394,12 @@ export class WorldDO extends DurableObject<Env> {
     }
   }
 
+  /** They've come into this area: note it, and hand over all the World knows that they'll want, in one go. */
+  cameIn(name: string, area: string, heading: Heading | null): { group: string | null; news: FriendsNews; unread: number } {
+    this.setLocation(name, area, true, heading);
+    return { group: this.partyIdOf(name) ?? null, news: this.friendsOf(name), unread: this.unreadCount(name) };
+  }
+
   /** Somewhere new to navigate to, or nowhere: whoever may know where they are is told. */
   setHeading(account: string, heading: Heading | null): void {
     if (this.keepHeading(account, heading)) this.showFriends(this.knownBy(account));

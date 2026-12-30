@@ -184,7 +184,10 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   // Striking gives you away, unless it was done quietly enough (below).
   let unseen = false;
   let blind: Entity[] = [];
+  // What the bang does to everyone near is told after the shot itself.
+  const bang = new Out();
   const finish = () => {
+    out.merge(bang);
     // They've no idea who it was, or their answer has to wait until they get there.
     if (opts.afar) return opts.afar.seen ? out.merge(onAssault(state, target, attacker, now)) : out;
     if (!unseen) reveal(state, attacker);
@@ -295,7 +298,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const tCover = ranged && band !== "close" ? coverOf(state, target) : undefined;
   const quiet = shotFired && silenced(item);
   if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
-  if (shotFired && traits.loud && !opts.afar) out.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
+  if (shotFired && traits.loud && !opts.afar) bang.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
   if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now, attacker);
 
   const assisters = assistersOf(state, target, attacker, now);

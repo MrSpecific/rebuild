@@ -92,9 +92,12 @@ connected elsewhere, 4002 not in this area.
 
 1. The engine validates the exit (energy, tools, people needed) and returns a `Transfer` for the player and anyone following them.
 2. The source DO extracts the entity with everything it carries (`AreaState.extract`) and calls `receive()` on the destination DO over RPC. The destination places the bundle, marks the player in transit, and announces the arrival. If the destination fails, the bundle is put back and the player is told to try again.
-3. The source updates the WorldDO location, sends `{type:"moved"}` and closes the socket with code **4000**.
-4. The client reconnects at once with the same token. The Worker looks up the new area and routes there; the destination sees an online player arriving and shows the room.
-5. If the client never reconnects (tab closed mid-move), the destination's alarm logs the player out after a 30 second grace period.
+3. If the player's page connected with `?ahead`, `receive` hands back what they see on coming in, and the source sends it at once as `{type:"room", lines, status}`. The page shows it and holds anything they do next until it is connected there.
+4. The source updates the WorldDO location, sends `{type:"moved"}` and closes the socket with code **4000**.
+5. The client reconnects at once with the same token (and `?moved` if it was shown the room). The Worker looks up the new area and routes there; the destination shows the room unless the page has already seen it, then asks the WorldDO for their party, friends and letters in one call (`cameIn`).
+6. If the client never reconnects (tab closed mid-move), the destination's alarm logs the player out after a 30 second grace period.
+
+**Keeping it quick.** Nothing a player is waiting for should wait on another object. Commands run on a sign-in and name list a few seconds old, checked again behind them; the status goes out before other areas are told of a shot or an NPC walks off (`process`); a trip loads the next area before it's over (`warm`). Commands carry a number `n`, and a status gives back the last one done as `did`, so the page can tell its own answer from something else happening. The page puts lines in the order they happened: an answer that comes after other things goes below them.
 
 **Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
 doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off

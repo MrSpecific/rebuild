@@ -480,6 +480,8 @@
   .quick .behind .i { fill: currentColor; }
   /* Weapon menu: opens over the text, so it takes no room of its own. */
   #attackAgain.waiting { opacity: 1 !important; }
+  #attackAgain.lined { border-color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent); }
+  .quick button.going { border-color: var(--accent); color: var(--accent); }
   #nextTarget { flex: none; }
   #nextTarget .i { display: none; }
   @media (max-width: 480px) {
@@ -1211,6 +1213,11 @@
     const name = text.replace(/ \(.*$/, "");
     return /^(?:an?|the|your)\s/i.test(name) ? / named (.+)$/.exec(name)?.[1] ?? name[0].toLowerCase() + name.slice(1) : name.replace(/,.*$/, "");
   }
+  function carryOn() {
+    block = document.createElement("section");
+    block.className = "block";
+    out.appendChild(block);
+  }
   let picked = ""; // the option just tapped: its echo already says it, so the reply needn't
   function print(text, cls, where) {
     $("boot")?.remove();
@@ -1275,7 +1282,11 @@
       last = m.index + m[0].length;
     }
     if (last < text.length) div.append(text.slice(last));
-    if (where === "reply" && block) block.appendChild(div);
+    if (where === "reply" && block) {
+      // An answer that comes after other things have happened goes below them, not back up beside its command.
+      if (out.lastElementChild !== block) carryOn();
+      block.appendChild(div);
+    }
     else if (where === "block") {
       block = document.createElement("section");
       block.className = "block";
@@ -1283,7 +1294,9 @@
       out.appendChild(block);
     } else {
       if (where === "event") div.classList.add("ev");
-      out.appendChild(div);
+      // Whatever we hear of before a command is answered happened before it was carried out.
+      if (where === "event" && pending && pending === out.lastElementChild) out.insertBefore(div, pending);
+      else out.appendChild(div);
     }
     while (out.childNodes.length > 600) out.removeChild(out.firstChild);
     out.scrollTop = out.scrollHeight;
@@ -1472,7 +1485,7 @@
   import("/map.js").then((mod) => {
     mapPanel = mod.mountMap($("mapWrap"), {
       run: send,
-      ask: (q) => { if (online()) ws.send(JSON.stringify(q)); },
+      ask: tell,
       others: () => (targets.players ?? []).map((t) => t.label),
       beforeMove: () => { if (narrow.matches) sheet(false); },
       titled: (name) => { $("mapTitle").textContent = `MAP · ${name.toUpperCase()}`; },
@@ -1485,7 +1498,7 @@
   import("/journal.js").then((mod) => {
     journalPanel = mod.mountJournal($("journal"), {
       run: send,
-      ask: (q) => { if (!online()) return false; ws.send(JSON.stringify(q)); return true; },
+      ask: tell,
       leave: () => { if (narrow.matches) sheet(false); },
       findOnMap: (room, name) => mapPanel?.has(room, name) && (() => { openPane("map"); mapPanel.show(room, name); }),
       counted: (n, ready) => { $("jobCount").textContent = n || ""; $("jobCount").classList.toggle("ready", ready); },
@@ -1557,10 +1570,31 @@
     pendingTimers.forEach(clearTimeout);
     pendingTimers = [];
     if (pending) pending.classList.remove("pending", "slow", "stuck");
+    $("quickCommands").querySelector(".going")?.classList.remove("going");
     pending = null;
   }
+  // Every command has a number, which the server gives back with the status that follows from it.
+  let sentN = 0, sentAt = 0, waitingFor = 0;
+  // Between one place and the next there's a moment without a connection: what's sent then is held for it.
+  let moving = false, held = [];
+  const HOLD_MS = 8000;
+  /** Goes now, or as soon as the next place answers. */
+  function tell(q) {
+    if (moving) held.push(q);
+    else if (online()) ws.send(JSON.stringify(q));
+    else return false;
+    return true;
+  }
+  function allPending() {
+    if (actionControls) actionControls.busy = true;
+    inventoryPanel?.pending();
+    shopPanel?.pending();
+    lootPicker?.pending();
+    radioControls?.pending();
+    fishingControls?.pending();
+  }
   function send(line, label = line) {
-    if (!online()) {
+    if (!online() && !moving) {
       print(label, "me echo", "block");
       print("Not connected right now. It will be back in a moment; your command wasn't sent.", "sys", "reply");
       return false;
@@ -1575,18 +1609,15 @@
       disableMenuButtons();
     }
     print(label, "me echo", "block");
-    ws.send(JSON.stringify({ type: "cmd", line }));
+    waitingFor = ++sentN;
+    sentAt = Date.now();
+    tell({ type: "cmd", line, n: sentN });
     const historyLine = / #/.test(line) ? label : line;
     if (history.at(-1) !== historyLine) history.push(historyLine);
     if (history.length > 100) history.shift();
     hpos = history.length;
     lastSent = line;
-    if (actionControls) actionControls.busy = true;
-    inventoryPanel?.pending();
-    shopPanel?.pending();
-    lootPicker?.pending();
-    radioControls?.pending();
-    fishingControls?.pending();
+    allPending();
     renderActionButtons();
     pending = block;
     pending.classList.add("pending");
@@ -1645,7 +1676,8 @@
     const left = c.remaining();
     const waiting = left > 0 ? ` (${(left / 1000).toFixed(1)}s)` : "";
     const reload = c.mustReload(), does = reload ? "Reload" : c.way().label;
-    $("attackAgain").disabled = !(target || reload) || c.blocked(true);
+    $("attackAgain").disabled = !(target || reload) || c.blocked(true) && (c.blocked(false) || c.lined || !c.canLineUp());
+    $("attackAgain").classList.toggle("lined", c.lined && left > 0);
     const readying = !!(target || reload) && left > 0;
     $("attackAgain").textContent = readying ? `${(left / 1000).toFixed(1)}s` : does;
     $("attackAgain").setAttribute("aria-label", does);
@@ -1709,7 +1741,7 @@
     const target = actionControls?.next();
     if (target) selectCombatTarget(target.id);
   });
-  $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack()));
+  $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack() ?? actionControls?.lineUp()));
   function takeAim() {
     const c = actionControls;
     if (!c || c.blocked(false)) return;
@@ -1926,7 +1958,12 @@
       if (ic) b.append(iconEl(ic, "sm"));
       b.append(label);
       b.title = cmd;
-      b.addEventListener("click", () => { if (cmd === "inventory") { showTab("pack"); sheet(true); } else send(cmd); });
+      b.addEventListener("click", () => {
+        if (cmd === "inventory") { showTab("pack"); sheet(true); return; }
+        // Lit from the tap itself until the bar is drawn again.
+        if (cls === "dir") { for (const o of commands.querySelectorAll(".going")) o.classList.remove("going"); b.classList.add("going"); }
+        send(cmd);
+      });
       commands.appendChild(b);
       return b;
     };
@@ -2001,13 +2038,14 @@
   // a lost connection, counts down to the next try and offers to try now.
   let retryTimer = 0, countdown = 0, wasLost = false;
   function setConn(state, text) {
-    inventoryPanel?.connection(state === "online");
-    shopPanel?.connection(state === "online");
-    lootPicker?.connection(state === "online");
-    radioControls?.connection(state === "online");
-    fishingControls?.connection(state === "online");
-    actionControls?.connection(state === "online");
-    friendsPanel?.connection(state === "online");
+    const up = state === "online" || moving;
+    inventoryPanel?.connection(up);
+    shopPanel?.connection(up);
+    lootPicker?.connection(up);
+    radioControls?.connection(up);
+    fishingControls?.connection(up);
+    actionControls?.connection(up);
+    friendsPanel?.connection(up);
     renderActionButtons();
     const c = $("conn");
     c.className = `conn ${state}`;
@@ -2047,14 +2085,30 @@
   });
   window.addEventListener("online", () => { if (wasLost && !online()) { clearTimeout(retryTimer); clearInterval(countdown); connect(); } });
 
-  function connect() {
+  /** On to the next place. It's only worth mentioning if it takes a while. */
+  let moveTimer = 0;
+  function moveOn() {
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(() => { if (moving) { setConn("moving", "Travelling"); mapPanel?.loading(); } }, 700);
+  }
+  function arrived() {
+    clearTimeout(moveTimer);
+    if (!moving) return;
+    moving = false;
+    const late = Date.now() - sentAt > HOLD_MS, lines = held.splice(0);
+    if (!late) lines.forEach(tell);
+    else if (lines.some((q) => q.type === "cmd")) { settle(); print("That took a while, so your last command wasn't sent.", "sys"); }
+  }
+
+  function connect(shown = false) {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    if (!$("conn").classList.contains("moving")) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
-    const mine = ws = new WebSocket(`${proto}://${location.host}/ws`);
-    let opened = false;
+    if (!moving) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
+    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead${shown ? "&moved" : ""}`);
+    let opened = false, roomShown = false;
     ws.onopen = () => {
       opened = true;
       retry = 0;
+      arrived();
       setConn("online", "Online");
       banner(null);
       if (wasLost) print("Reconnected.", "sys");
@@ -2062,38 +2116,25 @@
     };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
-      if ((m.type === "out" && m.reply) || m.type === "status" || m.type === "error" || m.type === "moved") settle();
-      if (m.type === "moved") { setConn("moving", "Travelling"); mapPanel?.loading(); disableOldWays();
-        // The next room goes under whatever has happened since their last command, not back up beside it.
-        if (block && out.lastElementChild !== block) { block = document.createElement("section"); block.className = "block"; out.appendChild(block); }
+      // Something else happening here isn't the answer to what they've just sent.
+      const mineYet = m.type !== "status" || m.did === undefined || m.did >= waitingFor || Date.now() - sentAt > 2500;
+      if ((m.type === "out" && m.reply) || (m.type === "status" && mineYet) || m.type === "error" || (m.type === "moved" && !moving)) settle();
+      if (m.type === "room") {
+        // The next place, before we're connected to it. Anything they do from here on is for there.
+        settle();
+        moving = roomShown = true; waitingFor = 0;
+        disableOldWays();
+        for (const line of m.lines) heard({ text: line, reply: true });
+        if (m.status) standing(m.status, true);
+        moveOn();
+      }
+      if (m.type === "moved") {
+        if (!moving) { moving = true; waitingFor = 0; disableOldWays(); moveOn(); }
         // Someone who's said nothing here (carried, or just following) can wait many seconds for the old connection to close. Don't.
-        setTimeout(() => { if (ws === mine && !closing) { journalPanel?.lost(); connect(); } }, 50);
+        setTimeout(() => { if (ws === mine && !closing) { journalPanel?.lost(); connect(roomShown); } }, 0);
       }
-      if (m.type === "out") {
-        print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
-        if (m.reply) { sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); }
-        const sug = tab && tab.suggestionFrom(m.text);
-        if (sug && lastSent) {
-          suggestion = tab.applySuggestion(lastSent, sug);
-          input.placeholder = `Tab → ${suggestion}`;
-        }
-      }
-      else if (m.type === "status") {
-        status(m);
-        lastTravel = m.travel; lastTravelAt = Date.now(); mapPanel?.travel(m.travel);
-        latestActionStatus = m;
-        lootPicker?.update(m.panel?.loot);
-        radioControls?.update(m.panel?.radio);
-        fishingControls?.update(m.panel?.fishing);
-        actionControls?.arm(m.strike, heldBy(m));
-        actionControls?.update(m.actions, ...holdUp(m));
-        quickFor(m);
-        renderActions();
-        words = m.words || words;
-        targets = m.targets || targets;
-        if (m.targets && document.activeElement === input) renderPicker();
-        drawTrade(m.trade);
-      }
+      if (m.type === "out") heard(m);
+      else if (m.type === "status") standing(m, mineYet);
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; if (document.activeElement === input) renderPicker(); }
       else if (m.type === "error") print(m.text, "sys");
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
@@ -2127,11 +2168,12 @@
       }
       // 4000 = moved to another area: reconnect at once, quietly.
       if (ev.code === 4000) {
-        setConn("moving", "Travelling");
-        mapPanel?.loading();
-        setTimeout(connect, 0);
+        if (!moving) { moving = true; moveOn(); }
+        setTimeout(() => connect(roomShown), 0);
         return;
       }
+      clearTimeout(moveTimer);
+      if (moving) { moving = false; if (held.splice(0).some((q) => q.type === "cmd")) print("Your last command wasn't sent.", "sys"); }
       if (!wasLost) print("Connection lost. Reconnecting...", "sys");
       wasLost = true;
       // Turned away rather than cut off? A login that ran out won't get better by trying again.
@@ -2143,6 +2185,35 @@
       }).catch(() => {});
       scheduleReconnect(Math.min(10000, 500 * 2 ** retry++));
     };
+  }
+
+  /** A line of the game's text. */
+  function heard(m) {
+    print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
+    if (m.reply) { sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); }
+    const sug = tab && tab.suggestionFrom(m.text);
+    if (sug && lastSent) {
+      suggestion = tab.applySuggestion(lastSent, sug);
+      input.placeholder = `Tab → ${suggestion}`;
+    }
+  }
+  /** How things stand. When it isn't the answer to their last command yet, the buttons go on waiting for that. */
+  function standing(m, answered) {
+    status(m);
+    lastTravel = m.travel; lastTravelAt = Date.now(); mapPanel?.travel(m.travel);
+    latestActionStatus = m;
+    lootPicker?.update(m.panel?.loot);
+    radioControls?.update(m.panel?.radio);
+    fishingControls?.update(m.panel?.fishing);
+    actionControls?.arm(m.strike, heldBy(m));
+    actionControls?.update(m.actions, ...holdUp(m));
+    words = m.words || words;
+    targets = m.targets || targets;
+    if (m.targets && document.activeElement === input) renderPicker();
+    if (answered) drawTrade(m.trade);
+    else allPending();
+    quickFor(m);
+    renderActions();
   }
 
   $("changeName").addEventListener("click", () => {
@@ -2364,7 +2435,7 @@
     const line = input.value;
     if (!line.trim()) return;
     // Not connected: keep what was typed so it can be sent once the connection is back.
-    if (!online()) {
+    if (!online() && !moving) {
       const b = $("banner");
       if (!b.classList.contains("hidden")) { b.animate?.([{ opacity: .4 }, { opacity: 1 }], 400); return; }
       print("Still connecting. Your command is kept; press Enter again in a moment.", "sys");

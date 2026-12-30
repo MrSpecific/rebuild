@@ -32,7 +32,7 @@ import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
-import { isLongTrip, ownTrip, tripOf, onJourney } from "../engine/trips";
+import { isLongTrip, ownTrip, tripOf, onJourney, type Trip } from "../engine/trips";
 import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
 import { AreaState, Out, isAwake, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
@@ -83,10 +83,26 @@ const TRANSIT_GRACE_MS = 30_000;
 
 let weatherSource: OpenMeteoWeather | undefined;
 
+/** How long a sign-in is trusted before it's looked at again (behind the command, not in front of it). A password reset closes its sockets at once. */
+const SIGN_IN_FRESH_MS = 10_000;
+const NAMES_REFRESH_MS = 30_000;
+/** A room shown over the old connection needn't be shown again if the new one is here by now. */
+const SHOWN_MS = 20_000;
+/** Load the next place this long before a journey gets there, so nobody waits for it. */
+const WARM_MS = 1500;
+/** Work for other objects that changes nothing the player who caused it has on screen. */
+const FAR_AWAY = new Set<Outcome["host"][number]["type"]>(["presence", "shout", "radio", "tell", "heading", "who", "news", "plot", "fire", "noise", "next", "mail", "gmstatus", "gm", "sights"]);
+
 interface Attachment {
   name: string;
   token?: string;
+  /** Their page can be shown the next room before it reconnects there. */
+  ahead?: boolean;
 }
+
+type StatusMsg = Extract<ServerMsg, { type: "status" }>;
+/** What someone sees on coming in, sent down the connection they still have to the last place. */
+export interface RoomView { lines: string[]; status?: StatusMsg }
 
 export class AreaDO extends DurableObject<Env> {
   private sql: SqlStorage;
@@ -111,12 +127,29 @@ export class AreaDO extends DurableObject<Env> {
 
   // ---------- Loading and saving ----------
 
+  /** One load at a time: whoever arrives while the place is being got ready waits for the same one. */
+  private loading?: Promise<AreaState>;
+
   private async load(areaId?: string, temporary?: AreaDef): Promise<AreaState> {
-    if (this.state) { await this.syncCharacterNames(); return this.state; }
+    if (this.loading) return this.loading;
+    if (this.state) {
+      if (Date.now() - this.namesAt > NAMES_REFRESH_MS) this.later("names", this.syncCharacterNames());
+      return this.state;
+    }
+    this.loading = this.wake(areaId, temporary);
+    try { return await this.loading; } finally { this.loading = undefined; }
+  }
+
+  private async wake(areaId?: string, temporary?: AreaDef): Promise<AreaState> {
     const cfg = setup(this.env);
     const stored = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'area'").toArray()[0]?.value;
     const id = stored ?? areaId;
-    await this.syncBuilds(true);
+    // All the World has to say, asked for at once.
+    const [, flags, names] = await Promise.all([
+      this.syncBuilds(true),
+      id ? Promise.resolve(worldStub(this.env).flags(id)).catch((err) => { console.warn("world flags unavailable", err); return undefined; }) : undefined,
+      worldStub(this.env).characterNames(),
+    ]);
     const savedStop = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'journeyDef'").toArray()[0]?.value;
     const stopDef = savedStop ? JSON.parse(savedStop) as AreaDef : temporary;
     const def = id ? getArea(id) ?? (id.startsWith("journey:") && stopDef?.id === id && stopDef.journeyStop ? stopDef : undefined) : undefined;
@@ -142,15 +175,27 @@ export class AreaDO extends DurableObject<Env> {
     s.loadMeta(meta ? JSON.parse(meta) : undefined);
     for (const npc of [...s.entities.values()]) ensurePersonalSupplies(s, npc, gameNow(cfg));
     this.state = s;
-    await this.refresh(true);
-    await this.syncCharacterNames();
+    this.flagsAt = this.weatherAt = this.namesAt = Date.now();
+    this.takeNames(names); // first: the flags have names in them too
+    if (flags) this.setFlags(flags);
+    await this.newWeather(Date.now());
     initArea(s, gameNow(cfg));
     this.save();
     return s;
   }
 
+  /** Carry on without waiting for this; if it fails, say so in the logs. */
+  private later(what: string, work: Promise<unknown>): void {
+    this.ctx.waitUntil(work.catch((err) => console.warn(`${what} failed`, err)));
+  }
+
+  private namesAt = 0;
   private async syncCharacterNames(): Promise<void> {
-    const names = await worldStub(this.env).characterNames();
+    this.namesAt = Date.now();
+    this.takeNames(await worldStub(this.env).characterNames());
+  }
+
+  private takeNames(names: { revision: number; identities: CharacterIdentity[] }): void {
     // Concurrent RPC responses may arrive out of order after another rename.
     if (names.revision < this.characterNamesRevision) return;
     this.characterNamesRevision = names.revision;
@@ -200,11 +245,11 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Weather and world flags, refreshed now and then. */
-  private async refresh(force = false): Promise<void> {
+  private async refresh(): Promise<void> {
     const s = this.state!;
     const now = Date.now();
-    await this.syncBuilds(force);
-    if (force || now - this.flagsAt > FLAGS_REFRESH_MS) {
+    await this.syncBuilds();
+    if (now - this.flagsAt > FLAGS_REFRESH_MS) {
       this.flagsAt = now;
       try {
         this.setFlags(await worldStub(this.env).flags(s.area.id));
@@ -212,7 +257,7 @@ export class AreaDO extends DurableObject<Env> {
         console.warn("world flags unavailable", err);
       }
     }
-    if (force || now - this.weatherAt > WEATHER_REFRESH_MS) {
+    if (now - this.weatherAt > WEATHER_REFRESH_MS) {
       this.weatherAt = now;
       await this.newWeather(now);
     }
@@ -322,22 +367,28 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   private sendStatus(playerId: string): void {
+    const p = this.state!.get(playerId), socks = this.sockets().get(playerId);
+    if (!p || !socks) return; // nobody to tell, so nothing counts as sent
+    const msg = this.statusOf(p);
+    if (!msg) return;
+    for (const ws of socks) this.send(ws, msg);
+    this.sendJobs(p);
+  }
+
+  private statusOf(p: Entity): StatusMsg | undefined {
     const s = this.state!;
-    const p = s.get(playerId);
-    if (!p?.stats || !p.needs || !p.player) return;
-    const msg: ServerMsg = {
-      type: "status", name: p.name, hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
+    if (!p.stats || !p.needs || !p.player) return;
+    return {
+      type: "status", did: this.did.get(p.id) ?? 0, name: p.name, hp: Math.round(p.stats.hp), maxHp: p.stats.maxHp, hunger: Math.round(p.needs.hunger),
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), travel: travelView(this.worldNow(), s, p, Date.now()), journeyStop: !!s.area.journeyStop,
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why === "recovering" && reloading(p) ? "reloading" : r.why, journeyMs: journeyWait(s, p, Date.now()), words: completionWords(s, p), ...this.newTargets(p), strike: strikeView(s, p, Date.now()), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why === "recovering" && reloading(p) ? "reloading" : r.why, journeyMs: journeyWait(s, p, Date.now()), ...this.newWords(p), ...this.newTargets(p), strike: strikeView(s, p, Date.now()), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
-    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, msg);
-    this.sendJobs(p);
   }
 
   /** What each player was last offered to pick from. A stall's list alone can be 30 KB, and most of what happens changes none of it. */
@@ -348,6 +399,19 @@ export class AreaDO extends DurableObject<Env> {
     if (this.targetsSent.get(p.id) === text) return {};
     this.targetsSent.set(p.id, text);
     return { targets };
+  }
+
+  /** The number their page gave the last command of theirs we ran, so it can tell its own answer from something else happening. */
+  private did = new Map<string, number>();
+
+  /** The words Tab completes for each player: about half of every update, and rarely any different. */
+  private wordsSent = new Map<string, string>();
+
+  private newWords(p: Entity): { words?: string[] } {
+    const words = completionWords(this.state!, p), text = words.join("\n");
+    if (this.wordsSent.get(p.id) === text) return {};
+    this.wordsSent.set(p.id, text);
+    return { words };
   }
 
   /** What each player was last told of their jobs, so it's only sent when it changes. In memory: a repeat does no harm. */
@@ -377,14 +441,14 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** Everything a player knows of this part of the world, or another. Sent on connect (every move reconnects). */
-  private sendMap(playerId: string, region?: string): void {
+  private sendMap(playerId: string, region?: string, hints = true): void {
     const s = this.state!;
     const p = s.get(playerId);
     if (!p) return;
     const view = mapView(this.worldNow(), p, restOf(p)?.trip.area ?? s.area.journeyStop?.origin ?? s.area.id, region);
     for (const ws of this.sockets().get(playerId) ?? []) {
       this.send(ws, { type: "map", view });
-      this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
+      if (hints) this.send(ws, { type: "hints", commands: commandWords(), verbs: verbTargets() });
     }
   }
 
@@ -409,10 +473,14 @@ export class AreaDO extends DurableObject<Env> {
       for (const id of ids) {
         const text = personal(s, id, m.text, now);
         for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text, reply: id === actor || undefined });
+        if (!socks.has(id)) this.missed.get(id)?.push(text);
         touched.add(id);
       }
     }
     this.save(out.events);
+    // Before anything that waits on another object: a shot heard next door shouldn't hold up the shooter's buttons.
+    const leaving = new Set(out.transfers.map((t) => t.entity));
+    for (const id of touched) if (!leaving.has(id)) this.sendStatus(id);
 
     // Moves to other areas.
     let transferFailed = false;
@@ -439,7 +507,11 @@ export class AreaDO extends DurableObject<Env> {
             if (resting.trip.journey) resting.trip.journey.seen = [...new Set([...(resting.trip.journey.seen ?? []), resolved.id])].slice(-12);
           }
         }
-        await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey);
+        const mine = socks.get(t.entity) ?? [];
+        const ahead = mine.length > 0 && mine.every((ws) => (ws.deserializeAttachment() as Attachment | null)?.ahead);
+        const view = await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey,
+          { ahead, names: { revision: this.characterNamesRevision, identities: this.characterNames } });
+        if (view) for (const ws of mine) this.send(ws, { type: "room", ...view });
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
@@ -472,9 +544,12 @@ export class AreaDO extends DurableObject<Env> {
       const correction = new Out(); observeTerritory(s, now, correction);
       await this.process(correction);
     }
-    for (const id of touched) this.sendStatus(id);
+    if (out.transfers.length || out.host.some((r) => !FAR_AWAY.has(r.type))) for (const id of touched) this.sendStatus(id);
     await this.schedule();
   }
+
+  /** Lines for people who've been shown this room but aren't connected to it yet. */
+  private missed = new Map<string, string[]>();
 
   private async hostRequest(r: Outcome["host"][number], socks: Map<string, WebSocket[]>): Promise<void> {
     const s = this.state!;
@@ -826,19 +901,27 @@ export class AreaDO extends DurableObject<Env> {
     const now = gameNow(s.config);
     const id = `p:${name}`;
 
+    let p = s.get(id);
+    const arriving = !!p?.player?.online; // walked in from another area, rather than logging in
+    // Their page says it has been shown this room already, and we remember showing it.
+    const query = new URL(req.url).searchParams, shown = Number(p?.attrs?.shownAt ?? 0);
+    const seen = arriving && query.has("moved") && Date.now() - shown < SHOWN_MS;
+    const missed = this.missed.get(id) ?? [];
+    this.missed.delete(id);
     this.jobsSent.delete(id);
-    this.targetsSent.delete(id);
+    this.did.delete(id);
+    if (!seen) { this.targetsSent.delete(id); this.wordsSent.delete(id); }
     // One connection per player: close older tabs.
     for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
 
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [name]);
-    server.serializeAttachment({ name, token: req.headers.get("X-Session") || undefined } satisfies Attachment);
+    const token = req.headers.get("X-Session") || undefined;
+    server.serializeAttachment({ name, token, ahead: query.has("ahead") || undefined } satisfies Attachment);
+    this.signedIn.set(server, Date.now()); // the World has just looked at it
 
-    let p = s.get(id);
     let out: Outcome;
-    const arriving = !!p?.player?.online; // walked in from another area, rather than logging in
     if (!p) {
       p = newPlayer(s, display, now, name);
       updateEntityNames(p, this.characterNames);
@@ -848,55 +931,17 @@ export class AreaDO extends DurableObject<Env> {
         text: `Welcome to Rebuild, ${display}. The world ended; what comes next is up to you, together.\n` +
           "Look around, talk to people, search for supplies. Type 'help' if you get stuck.",
       });
-    } else if (p.player?.online) {
-      // Arriving from another area: already announced, just show the room.
-      // transitAt is still set while the room is described, so it leaves out a sky they've just read.
-      out = handle(s, id, "look", { now, realNow: Date.now() });
-      delete p.attrs?.transitAt;
-      s.touch(p);
-      const woke = !!p.attrs?.woke && isAwake(p, now) && !String(p.attrs.woke).startsWith("⟦");
-      const w = welcome(s, id, now, Date.now());
-      // What they came round to, before the room they came round in.
-      out.messages.unshift(...w.messages.splice(0, woke ? 1 : 0));
-      out.messages.push(...w.messages);
-      out.events.push(...w.events);
-      out.host.push(...w.host);
-    } else {
-      out = login(s, id, now, Date.now());
-    }
-    const bound = headingOf(p);
-    await worldStub(this.env).setLocation(name, s.area.id, true, bound && bound.area !== s.area.id ? bound : null);
-    // Party membership is kept by the world; refresh the copy on the player.
-    try {
-      const g = await worldStub(this.env).partyIdOf(name);
-      if (p.player && (p.player.group ?? null) !== g) {
-        if (g) p.player.group = g;
-        else delete p.player.group;
-        s.touch(p);
-      }
-    } catch (err) {
-      console.warn("party lookup failed", err);
-    }
-    // Not worth failing to connect over.
-    let news: FriendsNews | undefined;
-    try {
-      news = await worldStub(this.env).friendsOf(name);
-    } catch (err) {
-      console.warn("friends unavailable", err);
-    }
-    const theirs = arriving ? p.player?.guide?.heading : undefined;
-    if (news) takeGuide(s, p, this.followed(p, news));
-    // Navigating somewhere ('navigate', 'goto'), or following someone who is: the next step, after the room.
-    const hint = headingHint(s, p) ?? guideHint(s, p, theirs);
-    if (hint) out.messages.push({ to: [id], text: hint });
-    const unread = await worldStub(this.env).unreadCount(name);
-    if (unread && !arriving) out.messages.push({ to: [id], text: `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')` });
-    await this.process(out, id);
-    this.sendMap(id);
-    if (news) {
-      this.sendFriends(server, news);
-      if (!arriving) for (const n of news.asking) this.send(server, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
-    }
+    } else if (seen) {
+      out = new Out();
+      out.messages.push(...missed.map((text) => ({ to: [id], text })));
+    } else if (arriving) out = this.comeIn(p, now);
+    else out = login(s, id, now, Date.now());
+    if (p.attrs) { delete p.attrs.transitAt; delete p.attrs.shownAt; }
+    s.touch(p);
+    // They see where they are now. What the World knows follows; it isn't worth keeping them at the door for, or failing to connect over.
+    this.later("arrival", this.process(out, id));
+    this.sendMap(id, undefined, !seen);
+    this.later("settling in", this.settleIn(server, p, name, arriving));
     if (isAdmin(this.env, name)) {
       this.send(server, {
         type: "admin",
@@ -907,20 +952,86 @@ export class AreaDO extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /** Walked in from another area: already announced, just show the room. */
+  private comeIn(p: Entity, now: number): Outcome {
+    const s = this.state!;
+    // transitAt is still set while the room is described, so it leaves out a sky they've just read.
+    const out = handle(s, p.id, "look", { now, realNow: Date.now() });
+    const transit = p.attrs?.transitAt;
+    delete p.attrs?.transitAt;
+    s.touch(p);
+    const woke = !!p.attrs?.woke && isAwake(p, now) && !String(p.attrs.woke).startsWith("⟦");
+    const w = welcome(s, p.id, now, Date.now());
+    if (transit !== undefined) (p.attrs ??= {}).transitAt = transit; // until they connect
+    // What they came round to, before the room they came round in.
+    out.messages.unshift(...w.messages.splice(0, woke ? 1 : 0));
+    out.messages.push(...w.messages);
+    out.events.push(...w.events);
+    out.host.push(...w.host);
+    return out;
+  }
+
+  /** The World's part of coming in: where they are, their party, friends and letters, and the next step of the way they're going. */
+  private async settleIn(ws: WebSocket, p: Entity, name: string, arriving: boolean): Promise<void> {
+    const s = this.state!, bound = headingOf(p);
+    const { group, news, unread } = await worldStub(this.env).cameIn(name, s.area.id, bound && bound.area !== s.area.id ? bound : null);
+    if (s.get(p.id) !== p || !p.player) return; // gone again already
+    s.now = gameNow(s.config);
+    if ((p.player.group ?? null) !== group) {
+      if (group) p.player.group = group;
+      else delete p.player.group;
+    }
+    const theirs = arriving ? p.player.guide?.heading : undefined;
+    const out = new Out().merge(takeGuide(s, p, this.followed(p, news)));
+    // Navigating somewhere ('navigate', 'goto'), or following someone who is: the next step, after the room.
+    const hint = headingHint(s, p) ?? guideHint(s, p, theirs);
+    if (hint) out.to(p.id, hint);
+    if (unread && !arriving) out.to(p.id, `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')`);
+    s.touch(p);
+    await this.process(out, p.id);
+    this.sendFriends(ws, news);
+    if (!arriving) for (const n of news.asking) this.send(ws, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
+  }
+
+  /** When each connection's sign-in was last looked at. In memory: after a sleep it's checked before anything else. */
+  private signedIn = new WeakMap<WebSocket, number>();
+
+  private async checkSignIn(ws: WebSocket, a: Attachment): Promise<boolean> {
+    const last = this.signedIn.get(ws);
+    this.signedIn.set(ws, Date.now());
+    let ok: boolean;
+    try {
+      ok = await worldStub(this.env).socketAuthorized(a.name, a.token);
+    } catch (err) {
+      // Couldn't ask: that's neither yes nor no.
+      if (last === undefined) this.signedIn.delete(ws);
+      else this.signedIn.set(ws, last);
+      throw err;
+    }
+    if (!ok) { this.signedIn.delete(ws); ws.close(4003, "Please sign in again."); }
+    return ok;
+  }
+
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const a = ws.deserializeAttachment() as Attachment | null;
     if (!a) return;
-    if (!await worldStub(this.env).socketAuthorized(a.name, a.token)) { ws.close(4003, "Please sign in again."); return; }
+    // Commands mustn't wait on the World object: what was known a few seconds ago will do, while it's looked at again.
+    const checked = this.signedIn.get(ws);
+    if (checked === undefined) { if (!await this.checkSignIn(ws, a)) return; }
+    else if (Date.now() - checked > SIGN_IN_FRESH_MS) this.later("sign-in check", this.checkSignIn(ws, a));
     const s = await this.load();
-    await this.refresh();
+    this.later("refresh", this.refresh());
     let line = typeof message === "string" ? message : new TextDecoder().decode(message);
     try {
-      const m = JSON.parse(line) as { type?: string; line?: string; id?: string; region?: string };
+      const m = JSON.parse(line) as { type?: string; line?: string; n?: number; id?: string; region?: string };
       // Turning their map over: nothing happens in the world.
       if (m?.type === "map") return this.sendMap(`p:${a.name}`, String(m.region ?? ""));
       if (m?.type === "journal" || m?.type === "stories") return await this.sendPages(ws, `p:${a.name}`, m.type);
       if (m?.type === "place") return this.sendPlace(ws, `p:${a.name}`, String(m.id ?? ""));
-      if (m && typeof m === "object" && typeof m.line === "string") line = m.line;
+      if (m && typeof m === "object" && typeof m.line === "string") {
+        line = m.line;
+        if (typeof m.n === "number") this.did.set(`p:${a.name}`, m.n);
+      }
     } catch {
       // Plain text is fine too (handy for an SSH bridge).
     }
@@ -941,18 +1052,30 @@ export class AreaDO extends DurableObject<Env> {
     const out = handle(s, id, line, { now: gameNow(s.config), realNow: Date.now(), admin, trips: "start" });
     this.lineUp(out, id);
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
+    this.watchTrip(id); // the clock is running, whatever else has to be asked
     await this.process(out, id);
     this.watchTrip(id);
   }
 
+  /** Ready for somebody on their way here: loaded, with today's weather. */
+  async warm(areaId: string): Promise<void> {
+    await this.load(areaId);
+    await this.refresh();
+  }
+
+  private warmNext(trip: Trip): void {
+    const to = trip.destination;
+    if (to && to !== this.state!.area.id && getArea(to)) this.later("warming", areaStub(this.env, to).warm(to));
+  }
+
   /** Players on their way out of here, and when they'll be gone. In memory: the tick picks up any trip that lost its timer. */
-  private underWay = new Map<string, { until: number; timer: ReturnType<typeof setTimeout>; with: string[] }>();
+  private underWay = new Map<string, { until: number; timer: ReturnType<typeof setTimeout>; warm?: ReturnType<typeof setTimeout>; with: string[] }>();
 
   private watchTrip(id: string): void {
     const s = this.state!;
     const trip = ownTrip(s, s.get(id)), had = this.underWay.get(id);
     if (had?.until === trip?.until) return;
-    if (had) clearTimeout(had.timer);
+    if (had) { clearTimeout(had.timer); clearTimeout(had.warm); }
     this.underWay.delete(id);
     const along = trip ? s.onlinePlayers().filter((p) => p.id !== id && tripOf(s, p) === trip).map((p) => p.id) : [];
     if (trip) {
@@ -960,7 +1083,10 @@ export class AreaDO extends DurableObject<Env> {
         this.underWay.delete(id);
         this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).then(() => this.watchTrip(id)).catch((err) => console.error("trip failed", err));
       }, Math.max(0, trip.until - Date.now()));
-      this.underWay.set(id, { until: trip.until, timer, with: along });
+      const early = trip.until - Date.now() - WARM_MS;
+      const warm = early > 0 ? setTimeout(() => this.warmNext(trip), early) : undefined;
+      if (!warm) this.warmNext(trip);
+      this.underWay.set(id, { until: trip.until, timer, warm, with: along });
     }
     // Whoever's coming along sees the same bar, or sees it go.
     for (const p of new Set([...along, ...(had?.with ?? [])])) this.sendStatus(p);
@@ -1054,6 +1180,7 @@ export class AreaDO extends DurableObject<Env> {
     for (const p of s.onlinePlayers()) {
       const t = p.attrs?.transitAt as number | undefined;
       if (!socks.has(p.id) && (t === undefined || Date.now() - t > TRANSIT_GRACE_MS)) {
+        this.missed.delete(p.id);
         const o = logout(s, p.id, now, Date.now());
         await worldStub(this.env).setLocation(p.name.toLowerCase(), s.area.id, false);
         await this.process(o);
@@ -1078,8 +1205,11 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** A player or NPC arrives from another area. */
-  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"]): Promise<void> {
+  async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"], from: { ahead?: boolean; names?: { revision: number; identities: CharacterIdentity[] } } = {}): Promise<RoomView | undefined> {
     const s = await this.load(areaId, journey?.area);
+    // Whoever they are now is known where they came from; we may have been asleep.
+    if (from.names) this.takeNames(from.names);
+    else await this.syncCharacterNames();
     if (s.area.journeyStop?.closed) throw new Error("This journey stop has been left behind.");
     if (s.area.journeyStop) await worldStub(this.env).registerJourneyStop(s.area, bundle.some(e => !!e.player) || s.here().some(e => !!e.player));
     const directory = nameDirectory(this.characterNames);
@@ -1106,7 +1236,18 @@ export class AreaDO extends DurableObject<Env> {
     // The arriving player sees the room on connect; don't send it twice, or count this sky as read.
     if (root.player && root.attrs) root.attrs.skyRead = sky;
     out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
-    await this.process(out);
+    this.save(); // they're ours from here on: if that can't be kept, they go back
+    if (!from.ahead || !root.player || asleep) { await this.process(out); return; }
+    // Their page is waiting: show them in now. What this stirs up elsewhere goes on behind them.
+    this.later("arrival", this.process(out));
+    const lines: string[] = [];
+    this.missed.set(root.id, lines);
+    this.later("arrival", this.process(this.comeIn(root, gameNow(s.config))));
+    (root.attrs ??= {}).shownAt = Date.now();
+    s.touch(root);
+    this.targetsSent.delete(root.id);
+    this.wordsSent.delete(root.id);
+    return { lines: lines.splice(0), status: this.statusOf(root) };
   }
 
   /** Internal RPC, reached through the World's friendship/party authorization check. */
