@@ -113,7 +113,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "pump_house", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Pump House Cellar",
-    desc: "Dripping pipes and the hum of an old pump. Something squeaks and scurries in the dark corners.",
+    desc: "The pump thuds somewhere under the pipes, slow as a sleeping heart. Water drips from every joint and runs off along a channel cut in the floor. Something squeaks and scurries in the dark corners.",
     exits: [{ dir: "up", to: "pump_yard" }],
     spawns: [{ template: "rat_swarm", max: 2, respawnMinutes: 20 }],
     tags: ["loot:scrap", "water"],
@@ -137,8 +137,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "main_street", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Main Street",
-    desc: "Rusted cars sit nose-to-tail where they ran out of fuel years ago. Weeds split the asphalt. " +
-      "Shopfronts gape on both sides.",
+    desc: "Rusted cars sit nose-to-tail where they ran out of fuel, pointing out of town. Weeds split the asphalt between them. Shopfronts gape on both sides, and somebody has worn a footpath straight down the middle.",
     exits: [
       { dir: "west", to: "camp_square" },
       { dir: "north", to: "pharmacy" },
@@ -174,7 +173,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "pharmacy", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Looted Pharmacy",
-    desc: "Shelves tipped over, a drift of empty pill bottles on the floor. Something has been sleeping behind the counter.",
+    desc: "Every shelf has been pushed over, and empty pill bottles roll underfoot. The cold medicine went first, by the look of it, and the greeting cards never went at all. Something has been sleeping behind the counter.",
     exits: [{ dir: "south", to: "main_street" }],
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 45 }],
     tags: ["loot:medical", "shelter"],
@@ -201,8 +200,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "feed_store", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Farm & Feed Store",
-    desc: "Torn sacks of feed spill across the floor, and half-wild chickens have moved in. Through the loading " +
-      "dock to the east, overgrown fields stretch away.",
+    desc: "Half-wild chickens have the run of the place, nesting in torn sacks of feed. The scales by the till still read true to the pound. Through the open loading dock, overgrown fields stretch away.",
     exits: [
       { dir: "north", to: "main_street" },
       { dir: "east", to: "fields" },
@@ -225,8 +223,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "fields", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Overgrown Fields",
-    desc: "What was a park and a ball field is now waist-high grass and young trees. Deer trails wind through it. " +
-      "Hunt here too often and the animals will move on. A rusty water tower stands at the north edge.",
+    desc: "What was a park and a ball field is now waist-high grass and young trees, with deer trails wound through it. The backstop still stands, holding up a vine. Hunt here too often and the animals will move on.",
     exits: [
       { dir: "west", to: "feed_store" },
       { dir: "north", to: "water_tower" },
@@ -240,8 +237,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "overpass", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "The Overpass",
-    desc: "A highway overpass, half collapsed. Rust Gang graffiti covers every pillar. A warehouse squats to the " +
-      "east behind a jammed roller shutter, and a ramp climbs north onto I-84. A maintenance track runs northwest up to the highway yard.",
+    desc: "Half the overpass has come down, and the other half carries Rust Gang graffiti on every pillar. Bent rebar hangs over the drop. A warehouse squats below behind a jammed roller shutter.",
     exits: [
       { dir: "west", to: "main_street" },
       { dir: "north", to: "i_onramp", kind: "road" },
@@ -258,8 +254,7 @@ const OLD_TOWN: AreaDef[] = [
   {
     id: "warehouse", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Sealed Warehouse",
-    desc: "Pallets under dust sheets fill the warehouse, and in the corner " +
-      "a red generator on wheels.",
+    desc: "Pallets stand in rows under dust sheets, and in the corner is a red generator on wheels. The dust on the floor is thick enough to show who has been here and which way they went.",
     // The shutter lifts easily from inside, so nobody gets shut in.
     exits: [{ dir: "west", to: "overpass", desc: "the roller shutter (it lifts easily from inside)" }],
     fixtures: ["generator", "pistol", "ammo_9mm"],
@@ -396,8 +391,7 @@ const RIVERSIDE: AreaDef[] = [
   {
     id: "siding", zone: "riverside", region: "riverside", outdoor: true,
     name: "East Siding",
-    desc: "A dead-end spur behind the rail yard, weeds to the axles. Relief train 4471 sits here: a locomotive and two cars, " +
-      "their sides stencilled with red crosses and streaked with rust.",
+    desc: "Relief train 4471 never got any further than this: a locomotive and two cars, weeds to the axles, their sides stencilled with red crosses and streaked with rust.",
     exits: [{ dir: "west", to: "rail_yard" }],
     spawns: [{ template: "feral_dog", max: 1, respawnMinutes: 90 }],
     tags: ["loot:supplies", "loot:food", "wood"],
@@ -463,7 +457,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "bell_tower", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Bell Tower",
-    desc: "Wind whistles through the louvres. From up here you can see the whole of Echo, the Umatilla River bending past its west side, and I-84's grey ribbon to the north.",
+    desc: "Wind whistles through the louvres and sets the bell humming, too low to be called ringing. From up here you can see the whole of Echo, the Umatilla River bending past its west side, and I-84's grey ribbon to the north.",
     exits: [{ dir: "down", to: "church", kind: "climb" }],
     tags: ["loot:general"],
     scenery: [{
@@ -492,7 +486,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "crypt", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "Chapel Crypt",
-    desc: "Cold stone and old bones. Someone has been storing supplies down here, behind the coffins.",
+    desc: "Old coffins line the walls, and somebody has been storing supplies behind them. The stone sweats. A clean strip across the floor shows where something heavy gets dragged in and out.",
     exits: [{ dir: "up", to: "church" }],
     fixtures: ["canned_soup", "bandage"],
     tags: ["loot:supplies", "loot:medical"],
@@ -500,7 +494,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "school_yard", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "School Yard",
-    desc: "A playground gone to rust and nettles. The school's front doors hang open into the gym. A green-painted door to the west leads into the occupied annex.",
+    desc: "A playground gone to rust and nettles, with a hopscotch grid still showing through the moss. The school's front doors hang open. The door of the west wing has been painted green, and its step is swept.",
     exits: [
       { dir: "south", to: "pump_yard" },
       { dir: "in", to: "school_gym", kind: "door" },
@@ -512,7 +506,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "school_gym", zone: "oldtown", region: "oldtown", outdoor: false,
     name: "School Gym",
-    desc: "Bleachers, a collapsed basketball hoop and a sea of old camp beds. A lidded basket is pushed beneath the lowest seats. A fire ladder runs up to the roof hatch.",
+    desc: "A sea of old camp beds covers the basketball court, the blankets left as people got out of them. One hoop has come down across the bleachers. A lidded basket is pushed beneath the lowest seats.",
     exits: [
       { dir: "out", to: "school_yard" },
       { dir: "up", to: "school_roof", kind: "climb", desc: "the fire ladder" },
@@ -547,7 +541,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "water_tower", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Foot of the Water Tower",
-    desc: "Four rusted legs stand in the long grass, and a ladder goes all the way up.",
+    desc: "Four rusted legs stand in the long grass, bolted to concrete feet the size of cars. A ladder goes all the way up. Flakes of white paint lie all around, like the shell of something that hatched.",
     exits: [
       { dir: "south", to: "fields" },
       { dir: "up", to: "tower_top", kind: "climb", desc: "the long ladder" },
@@ -558,7 +552,7 @@ const OLD_TOWN_MORE: AreaDef[] = [
   {
     id: "tower_top", zone: "oldtown", region: "oldtown", outdoor: true,
     name: "Top of the Water Tower",
-    desc: "The catwalk sways. A raider's old lookout nest: a tarp, a chair, a pile of bottle caps.",
+    desc: "The catwalk sways, and the rail is only there in places. This was a raider's lookout nest: a tarp, a chair, a pile of bottle caps, and tally marks scratched into the tank as high as an arm can reach.",
     exits: [{ dir: "down", to: "water_tower", kind: "climb" }],
     tags: ["loot:weapons"],
     spawns: [{ template: "rogue_sentry", max: 1, respawnMinutes: 90 }],
@@ -570,7 +564,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "fish_market", zone: "riverside", region: "riverside", outdoor: true, safe: true,
     name: "Fish Market",
-    desc: "Planks laid across three barges, slick with scales. Ice is a memory; fish are smoked over drums instead.",
+    desc: "Planks laid across three barges, slick with scales. Ice is a memory; fish are smoked over drums instead, and the smoke gets into everything you're wearing.",
     exits: [{ dir: "west", to: "river_landing" }],
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 90 }],
     tags: ["water", "fire", "jobs"],
@@ -579,7 +573,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "signal_box", zone: "riverside", region: "riverside", outdoor: false,
     name: "Signal Box",
-    desc: "A row of tall levers, a desk of yellowed logbooks, and a view down the whole rail yard. A tin of axle grease sits on the sill.",
+    desc: "A row of tall levers faces the windows, their brass labels rubbed blank by other people's hands. Yellowed logbooks cover the desk, and a tin of axle grease sits on the sill. The whole rail yard is laid out below.",
     exits: [{ dir: "down", to: "rail_yard", kind: "climb" }],
     tags: ["loot:electronics", "shelter"],
     scenery: [
@@ -640,7 +634,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "boxcar", zone: "riverside", region: "riverside", outdoor: false,
     name: "Sealed Boxcar",
-    desc: "Stacks of wooden crates stencilled RELIEF SUPPLIES crowd the boxcar.",
+    desc: "Wooden crates stencilled RELIEF SUPPLIES fill the boxcar to the door, packed so tight that they've never shifted. The air smells of pine and old straw. A delivery docket is still stapled to the nearest one.",
     exits: [{ dir: "out", to: "rail_yard", kind: "door" }],
     fixtures: ["canned_peaches", "water_bottle", "backpack"],
     tags: ["loot:supplies", "loot:food"],
@@ -674,7 +668,7 @@ const RIVERSIDE_MORE: AreaDef[] = [
   {
     id: "under_bridge", zone: "riverside", region: "riverside", outdoor: true,
     name: "Under the Bridge",
-    desc: "Pigeons and shadows under the south end of the deck, where it comes down onto the Oregon bank. A levee path runs off south along the Umatilla River into the flooded bottoms.",
+    desc: "Pigeons shuffle along the girders, and everything below them is white with it. The deck comes down here onto the Oregon bank, low enough at the back to make you stoop. A levee path runs off south along the Umatilla River into the flooded bottoms.",
     exits: [
       { dir: "up", to: "old_bridge", kind: "climb", desc: "the maintenance ladder" },
       { dir: "south", to: "reeds", kind: "overland", overland: { hours: 0.75 }, desc: "the levee path" },
@@ -688,7 +682,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_onramp", zone: "interstate", region: "oldtown", outdoor: true,
     name: "Interstate On-Ramp",
-    desc: "The ramp climbs out of Echo onto I-84's four lanes of dead traffic. Northwest, the highway runs on over the sage toward the Stanfield truck stop. West, a fenced highway maintenance yard sits beside the interchange.",
+    desc: "The ramp climbs out of Echo onto I-84 and four lanes of dead traffic. Doors hang open all the way up the line. Northwest, the highway runs on over the sage toward the Stanfield truck stop.",
     exits: [
       { dir: "south", to: "overpass", kind: "road" },
       { dir: "north", to: "i_rest_stop", kind: "overland", overland: { hours: 1.25 }, desc: "I-84 to Stanfield" },
@@ -699,8 +693,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_rest_stop", zone: "interstate", region: "oldtown", outdoor: true, safe: true,
     name: "Stanfield Truck Stop",
-    desc: "A truck stop turned trading post: a ring of semis, a diesel generator, and a cook who never stops talking. " +
-      "A motel is west, a jack-knifed truck east, and the highway runs on north and south.",
+    desc: "A ring of semis, parked nose to tail, makes the wall of this trading post. Inside it there's a diesel generator, a smell of frying onions, and a cook who never stops talking.",
     exits: [
       { dir: "south", to: "i_onramp", kind: "overland", overland: { hours: 1.25 }, desc: "I-84 back toward Echo" },
       { dir: "north", to: "i_offramp", kind: "overland", overland: { hours: 5 }, desc: "I-82 north through Hermiston, over the Columbia to Plymouth" },
@@ -732,7 +725,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_motel", zone: "interstate", region: "oldtown", outdoor: false,
     name: "Starlite Motel",
-    desc: "Two floors of open doors and stripped beds. The ice machine hums, impossibly. An outside stair climbs to the roof.",
+    desc: "Two floors of open doors and stripped beds, and a rack of keys with only room 9 missing. The ice machine hums, impossibly. The carpet squelches in places and crunches in others.",
     exits: [
       { dir: "east", to: "i_rest_stop" },
       { dir: "up", to: "i_motel_roof", kind: "climb", desc: "the outside stair" },
@@ -743,7 +736,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_motel_roof", zone: "interstate", region: "oldtown", outdoor: true,
     name: "Motel Roof",
-    desc: "A sign with half its letters (S AR I E) and a clear view down the highway both ways.",
+    desc: "The motel sign has lost half its letters (S AR I E), and the ones that are left lean on their brackets. The gravel up here is dotted with cigarette ends. You can see down the highway both ways until it bends.",
     exits: [{ dir: "down", to: "i_motel", kind: "climb" }],
     tags: ["loot:electronics"],
     spawns: [{ template: "freelance_mercenary", max: 1, respawnMinutes: 120 }],
@@ -761,7 +754,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_truck_wreck", zone: "interstate", region: "oldtown", outdoor: true,
     name: "Jack-knifed Truck",
-    desc: "A tanker cab lies on its side beside a box trailer. Deep gouges scar the trailer doors around the hasp.",
+    desc: "A tanker cab lies on its side beside its box trailer, with a long black skid behind it. Deep gouges scar the trailer doors around the hasp.",
     exits: [
       { dir: "west", to: "i_rest_stop" },
       {
@@ -799,7 +792,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_trailer", zone: "interstate", region: "oldtown", outdoor: false,
     name: "Inside the Trailer",
-    desc: "Shipping pallets fill the trailer, their faded wrapping marked BOTTLED WATER and TINNED FOOD.",
+    desc: "Shipping pallets fill the trailer, their faded wrapping marked BOTTLED WATER and TINNED FOOD. When the truck went over the load leaned with it, and it has leaned ever since. There's just room to edge along one side.",
     exits: [{ dir: "out", to: "i_truck_wreck", kind: "door" }],
     fixtures: ["water_bottle", "water_bottle", "canned_soup", "peanut_butter"],
     tags: ["loot:food"],
@@ -819,7 +812,7 @@ const INTERSTATE: AreaDef[] = [
   {
     id: "i_offramp", zone: "interstate", region: "riverside", outdoor: true,
     name: "Plymouth Off-Ramp",
-    desc: "I-82 comes down off the Umatilla Bridge onto the Washington bank at Plymouth. An access road runs east into the rail yard.",
+    desc: "I-82 comes down off the Umatilla Bridge here and meets the Washington bank at Plymouth. The barrier is torn open halfway round the curve, and tyre tracks go through the gap and don't come back. Freight cars show above the weeds to the east.",
     exits: [
       { dir: "south", to: "i_rest_stop", kind: "overland", overland: { hours: 5 }, desc: "I-82 back over the river and south to Stanfield" },
       { dir: "east", to: "rail_yard", kind: "road" },
@@ -833,8 +826,7 @@ const MARSH: AreaDef[] = [
   {
     id: "marsh_jetty", zone: "marsh", region: "riverside", outdoor: true,
     name: "Marsh Jetty",
-    desc: "A rickety jetty where the ferry ties up. Stilt houses stand east over the water; the reeds roll away south; " +
-      "to the west a drowned shopping centre on the old 395 strip rises out of the swamp. The Umatilla River backed up over these bottoms and never went down.",
+    desc: "A rickety jetty where the ferry ties up, every third plank newer than its neighbours. The Umatilla River backed up over these bottoms and never went down. Stilt houses stand over the water on one side, and on the other a drowned shopping centre rises out of the swamp.",
     exits: [
       { dir: "north", to: "river_landing", kind: "boat", desc: "the ferry back upriver", fare: { template: "scrap", qty: 2, waivedBy: "ferry_pass" } },
       { dir: "east", to: "stilt_village" },
@@ -846,7 +838,7 @@ const MARSH: AreaDef[] = [
   {
     id: "stilt_village", zone: "marsh", region: "riverside", outdoor: true, safe: true,
     name: "Stilt Village",
-    desc: "Houses on stilts joined by rope bridges, gardens in floating tyres, and smoke from a dozen stovepipes.",
+    desc: "Houses on stilts lean together over the water, joined by rope bridges that dip when anyone crosses. Gardens grow in floating tyres. Smoke comes from a dozen stovepipes.",
     exits: [{ dir: "west", to: "marsh_jetty" }],
     spawns: [
       { template: "survivor", max: 2, respawnMinutes: 60 },
@@ -874,7 +866,7 @@ const MARSH: AreaDef[] = [
   {
     id: "drowned_mall", zone: "marsh", region: "riverside", outdoor: true,
     name: "Drowned Mall",
-    desc: "Half a parking lot, half a lake. The mall's glass doors stand open, water lapping at the escalators inside.",
+    desc: "Half a parking lot, half a lake. The painted bays run straight down into the water, and the tops of lamp posts show how far they go. The mall's glass doors stand open, water lapping at the escalators inside.",
     exits: [
       { dir: "east", to: "marsh_jetty", kind: "trail" },
       { dir: "in", to: "mall_atrium", kind: "door" },
@@ -885,7 +877,7 @@ const MARSH: AreaDef[] = [
   {
     id: "mall_atrium", zone: "marsh", region: "riverside", outdoor: false,
     name: "Mall Atrium",
-    desc: "Shop signs above knee-deep water. A dead escalator climbs to the upper level and a skylight.",
+    desc: "Shop signs hang above knee-deep water, and their reflections hang below it. A dead escalator climbs out toward the upper level and a skylight. Coins still lie on the bottom of the fountain, if you can work out which part is the fountain.",
     exits: [
       { dir: "out", to: "drowned_mall", kind: "door" },
       { dir: "up", to: "mall_roof", kind: "climb", desc: "the dead escalator" },
@@ -901,7 +893,7 @@ const MARSH: AreaDef[] = [
   {
     id: "mall_roof", zone: "marsh", region: "riverside", outdoor: true,
     name: "Mall Roof",
-    desc: "Gravel, air vents and a raider's signal fire, cold for now. The marsh spreads out silver to every horizon.",
+    desc: "The marsh spreads out silver to every horizon. Air vents stand about in the gravel, and somebody has built a raider's signal fire here, cold for now, with a view of everyone who comes by water.",
     exits: [{ dir: "down", to: "mall_atrium", kind: "climb" }],
     tags: ["loot:weapons"],
   },

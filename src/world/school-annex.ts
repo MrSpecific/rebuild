@@ -10,7 +10,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
     exits: [{ dir: "east", to: "school_yard", kind: "door" }, { dir: "north", to: "school_reading", kind: "door" }, { dir: "south", to: "school_mending", kind: "door" }, { dir: "west", to: "school_repair", kind: "door" }],
     scenery: [{ name: "the annex notice", keywords: ["notice", "timetable", "hooks", "coats"], desc: "Different hands have added names and opening notes around the old timetable.", read: "Reading room: Nell. Mending: Rosa. Repairs: Dev. Garden: Kit, through the repair room. Leave muddy boots by the hooks. The spare supplies are marked; please ask before taking anyone's tools." }],
   }),
-  room("school_reading", "Annex Reading Room", "Low bookshelves divide the room into narrow aisles. Nell Mercer has cleared a place at a round table beside the window. Dry books fill the inner shelves; a few damp volumes stand open on strips of scrap wood. The passage is south.", {
+  room("school_reading", "Annex Reading Room", "Low bookshelves divide the room into narrow aisles. Nell Mercer has cleared a place at a round table beside the window. Dry books fill the inner shelves; a few damp volumes stand open on strips of scrap wood.", {
     outdoor: false, safe: true, musicSetting: "quiet", tags: ["shelter", "lit"],
     exits: [{ dir: "south", to: "school_annex", kind: "door" }],
     scenery: [
@@ -18,7 +18,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
       { name: "the drying books", keywords: ["books", "shelves", "bookshelves", "volumes", "wood"], desc: "The damp pages have been separated so they can air. A note on the shelf reads: PLEASE DON'T CLOSE THESE YET.", read: "Drying shelf: no heat, no stacked books. Leave a little space between them. Nell has underlined the last part twice." },
     ],
   }),
-  room("school_mending", "Annex Mending Room", "Rosa Bellamy works at a sewing table made from two school desks. Half-finished cuffs hang from the backs of chairs, each with its owner's name on a cloth tag. A tin marked SPARES sits on the windowsill. The passage is north.", {
+  room("school_mending", "Annex Mending Room", "Rosa Bellamy works at a sewing table made from two school desks. Half-finished cuffs hang from the backs of chairs, each with its owner's name on a cloth tag. A tin marked SPARES sits on the windowsill.", {
     outdoor: false, safe: true, tags: ["shelter", "lit"],
     exits: [{ dir: "north", to: "school_annex", kind: "door" }],
     scenery: [
@@ -27,7 +27,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
         actions: [{ verbs: ["open", "search"], label: "Check the spares tin", once: "area", when: "!annex_spares=taken", set: { annex_spares: "taken" }, give: [{ template: "fabric_patch" }, { template: "sewing_thread" }], text: "You find a clean fabric patch and a spare spool of thread." }] },
     ],
   }),
-  room("school_repair", "Annex Repair Room", "Dev Okafor has a dismantled handcart spread across the old science benches. The parts rest in shallow trays, out of reach of passing elbows. A hand-cranked vice occupies the bench nearest the courtyard door to the west. The passage is east.", {
+  room("school_repair", "Annex Repair Room", "Dev Okafor has a dismantled handcart spread across the old science benches. The parts rest in shallow trays, out of reach of passing elbows. A hand-cranked vice occupies the bench nearest the courtyard door.", {
     outdoor: false, safe: true, tags: ["shelter", "lit"],
     exits: [{ dir: "east", to: "school_annex", kind: "door" }, { dir: "west", to: "school_courtyard", kind: "door" }],
     scenery: [
@@ -35,7 +35,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
       { name: "the loose shelf", keywords: ["shelf", "bracket"], desc: "One shelf bracket has lost its screws. A packet of fasteners would put it right.", states: [{ when: "annex_shelf=fixed", desc: "The shelf sits level on its secured bracket." }], actions: [{ verbs: ["repair", "fix", "secure"], label: "Secure the loose shelf", when: "!annex_shelf=fixed", once: "area", materials: [{ template: "fasteners", qty: 1 }], light: true, energy: 2, set: { annex_shelf: "fixed" }, text: "You fit the screws and tighten the bracket. The shelf stays level when you let go." }] },
     ],
   }),
-  room("school_courtyard", "School Kitchen Garden", "Kit Rowan kneels beside short rows of vegetables in the sheltered courtyard. Broken paving has been stacked along the beds, leaving a narrow path for a wheelbarrow. The repair room is east, a seed store west, and a gate south leads into the chapel grounds.", {
+  room("school_courtyard", "School Kitchen Garden", "Kit Rowan kneels beside short rows of vegetables in the sheltered courtyard. Broken paving has been stacked along the beds, leaving a path just wide enough for a wheelbarrow. Classroom windows look down on it from three sides.", {
     outdoor: true, safe: true, tags: ["garden"],
     exits: [{ dir: "east", to: "school_repair", kind: "door" }, { dir: "west", to: "school_seedstore", kind: "door" }, { dir: "south", to: "church", kind: "door" }],
     scenery: [
@@ -44,7 +44,7 @@ export const SCHOOL_ANNEX_AREAS: AreaDef[] = [
       { name: "the garden slate", keywords: ["slate", "planting notes"], desc: "Dates, plant names, and a drawing of a slug with a cross through it.", read: "Water at the roots. The short row by the wall is an experiment: leave it alone for now. Spare seed packets in the store are for taking. Please close the door after you." },
     ],
   }),
-  room("school_seedstore", "Annex Seed Store", "Seed envelopes hang from a line above a narrow potting bench. A lidded box holds the spare packets, away from the damp floor. The door opens east into the kitchen garden.", {
+  room("school_seedstore", "Annex Seed Store", "Seed envelopes hang from a line above a narrow potting bench, each dated in the same careful pencil. A lidded box holds the spare packets, away from the damp floor. The room smells of dry earth.", {
     outdoor: false, safe: true, tags: ["shelter", "lit"],
     exits: [{ dir: "east", to: "school_courtyard", kind: "door" }],
     scenery: [

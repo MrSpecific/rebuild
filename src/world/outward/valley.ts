@@ -31,7 +31,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   // ---- Yamhill ----
   room(Y, 45.3002, -122.9732, {
     id: "or_newberg", name: "Newberg", outdoor: true,
-    desc: "A tidy old town on Highway 99W where the valley opens out, a Quaker college at one end, a paper mill's empty sheds by the river at the other. Wine country starts at the edge of town, and everyone going to the coast the old way comes through here.",
+    desc: "Newberg keeps its old main street swept. The valley opens out here on Highway 99W, with a Quaker college at one end of town and a paper mill's empty sheds by the river at the other. Wine country starts at the edge of town, and everyone going to the coast the old way comes through here.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the college", ["college", "campus", "quaker"], "A small brick campus under oaks, its lecture halls full of bunks and seed trays."), sc("the mill", ["mill", "paper mill", "sheds"], "Huge empty sheds on the river, stripped of anything that would come loose.")],
     environment: TOWN_ENV, finds: TOWN,
@@ -52,7 +52,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(Y, 45.21, -123.198, {
     id: "or_mcminnville", name: "McMinnville", outdoor: true, safe: true,
-    desc: "A handsome brick main street under big trees, the county's market town, its theatres and taverns open again. Out by the airfield stands the aviation museum, and the hangar that holds the Spruce Goose.",
+    desc: "The big trees on McMinnville's brick main street have grown together overhead. It's the county's market town, and its theatres and taverns are open again. Out by the airfield stands the aviation museum, and the hangar that holds the Spruce Goose.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [sc("Third Street", ["third street", "main street", "storefronts", "trees"], "Brick storefronts and old hotels under a tunnel of trees."), sc("the market", ["market", "stalls"], "Saturday market stalls under awnings, wine and hazelnuts and wool.")],
     environment: TOWN_ENV, finds: TOWN,
@@ -68,7 +68,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   // ---- Mid-valley ----
   room(M, 45.263, -122.692, {
     id: "or_canby", name: "Canby and its ferry", outdoor: true,
-    desc: "A farm town on Highway 99E, flat and green, dahlia fields running to the river. On the Willamette just north of town, the little Canby ferry still crosses on its cable, wound over by hand now, the shortest way to the west bank.",
+    desc: "Dahlia fields run flat and green from Canby to the river, along Highway 99E. On the Willamette just north of town, the little Canby ferry still crosses on its cable, wound over by hand now, the shortest way to the west bank.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the ferry", ["ferry", "cable", "canby ferry"], "A flat little ferry on a cable across the river, room for a wagon and a horse."), sc("the dahlia fields", ["dahlias", "fields", "flowers"], "Acres of dahlias in every colour, grown now for the tubers as much as the flowers.")],
     environment: TOWN_ENV, finds: FARM,
@@ -82,21 +82,21 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(M, 45.1437, -122.855, {
     id: "or_woodburn", name: "Woodburn", outdoor: true,
-    desc: "A farm town by I-5 with tulip fields to the north and an outlet mall by the freeway that the Mexican column uses as a supply depot. Half the town has family in Mexico, and the soldiers are welcome here in a way they aren't everywhere.",
+    desc: "The Mexican column uses the outlet mall at Woodburn as a supply depot, right beside I-5. North of town are the tulip fields. Half the town has family in Mexico, and the soldiers are welcome here in a way they aren't everywhere.",
     spawns: [{ template: "mex_soldier", max: 2, respawnMinutes: 45 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the outlet mall", ["outlet mall", "mall", "depot"], "Rows of outlet stores turned into warehouses, trucks under tarps in the car park."), sc("the tulip fields", ["tulips", "fields", "bulbs"], "Stripes of colour to the horizon in spring, grown for bulbs to trade.")],
     environment: TOWN_ENV, finds: GARAGE,
   }),
   room(M, 45.0565, -122.7764, {
     id: "or_mount_angel", name: "Mount Angel", outdoor: true,
-    desc: "A Bavarian-looking town under a wooded butte, with a Benedictine abbey on top looking out over the whole valley. The monks never left. They bake, they brew, and they take in anyone who knocks.",
+    desc: "A Benedictine abbey looks down from its wooded butte over the whole valley, and over the painted Bavarian gables of Mount Angel at its foot. The monks never left. They bake, they brew, and they take in anyone who knocks.",
     spawns: [{ template: "or_abbey_cellarer", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the abbey", ["abbey", "monastery", "church", "butte"], "A stone church and cloister on the hilltop, its library one of the finest anywhere."), sc("the glockenspiel", ["glockenspiel", "clock", "figures"], "A clock tower on the main street with carved figures that still turn out on the hour, by hand.")],
     environment: TOWN_ENV, finds: FARM,
   }),
   room(M, 45.005, -122.783, {
     id: "or_silverton", name: "Silverton", outdoor: true,
-    desc: "A small town on Silver Creek at the edge of the foothills, murals on its brick walls and a famous garden nearby gone wild and lovely. The road climbs from here into the forest towards the falls.",
+    desc: "Murals cover the brick walls of Silverton, on Silver Creek at the edge of the foothills, and somebody touches them up. A famous garden nearby has gone wild and lovely. The road climbs from here into the forest towards the falls.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the murals", ["murals", "walls", "paintings"], "Faded murals of the town's history on its walls, one of a famous lost dog."), sc("the gardens", ["gardens", "garden", "oregon garden"], "Acres of gardens gone half wild, roses climbing over everything.")],
     environment: TOWN_ENV, finds: FARM,
@@ -130,7 +130,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(M, 44.851, -123.186, {
     id: "or_independence", name: "Independence and the hop yards", outdoor: true,
-    desc: "A small river town that was once the hop capital of the world, and is getting back to it: tall trellises of hops all round it, kilns drying them, and every tavern in the valley sending carts here in September.",
+    desc: "Hops climb tall trellises all round Independence, and the whole town smells of the kilns drying them. It was once the hop capital of the world and is getting back to it, with every tavern in the valley sending carts here in September.",
     scenery: [sc("the hop yards", ["hop yards", "hops", "trellises"], "Tall wire trellises with hop bines climbing twenty feet, the air sharp and green."), sc("the kilns", ["kilns", "hop kilns", "oast"], "Wooden kilns with steep roofs, warm and fragrant inside.")],
     environment: OPEN_ENV, finds: FARM,
   }),
@@ -146,7 +146,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   // ---- South valley ----
   room(S, 44.381, -123.597, {
     id: "or_alsea", name: "Alsea", outdoor: true,
-    desc: "A tiny town in a green valley deep in the Coast Range on Highway 34, a store, a school and a church round a crossroads, the Alsea River running beside the road all the way down to the sea at Waldport.",
+    desc: "You could throw a stone across Alsea: a store, a school and a church round a crossroads, in a green valley deep in the Coast Range. The Alsea River runs beside Highway 34 from here all the way down to the sea at Waldport.",
     spawns: [{ template: "elk", max: 1, respawnMinutes: 150, wildlife: { capacity: 3 } }],
     scenery: [sc("the crossroads", ["crossroads", "store", "school"], "A general store, a school and a white church, all there is to Alsea."), water("the Alsea River", ["river", "alsea"], "A clear green river beside the road.", "Cold and clean.")],
     environment: { buildingDensity: 0.03, treeCover: 0.7 }, finds: WILD,
@@ -154,14 +154,14 @@ export const VALLEY_AREAS: AreaDef[] = [
   // ---- South valley ----
   room(S, 44.6365, -123.105, {
     id: "or_albany", name: "Albany", outdoor: true,
-    desc: "An old river town of Victorian houses where the Calapooia meets the Willamette, with a carousel of carved animals some volunteers spent twenty years making and won't let anyone forget. The I-5 bridge and the rail yard bring traffic through.",
+    desc: "Albany has a street of Victorian houses for every decade it did well, where the Calapooia meets the Willamette. It also has a carousel of carved animals that volunteers spent twenty years making and won't let anyone forget. The I-5 bridge and the rail yard bring traffic through.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [sc("the carousel", ["carousel", "animals", "carvings"], "A carousel with every animal carved by hand in town, a dragon and a frog and a heron among the horses."), sc("the rail yard", ["rail yard", "trains", "rails"], "A yard of rusting freight cars, some lived in.")],
     environment: TOWN_ENV, finds: GARAGE,
   }),
   room(S, 44.5646, -123.262, {
     id: "or_corvallis", name: "Corvallis", outdoor: true,
-    desc: "A university town on the river, its campus of brick halls and big trees full of people still doing science: seed banks, field trials, a library kept open by the students who never went home. The road west climbs into the Coast Range for the sea at Newport.",
+    desc: "The library at Corvallis never closed, because some of the students never went home. The brick halls round it are full of people still doing science: seed banks, field trials, anything that keeps. The road west climbs into the Coast Range for the sea at Newport.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "or_agronomist", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the campus", ["campus", "university", "halls", "quad"], "Brick halls round a big quad, greenhouses on the roofs, test plots on the lawns."), sc("the seed bank", ["seed bank", "seeds", "vault"], "A cool basement of labelled jars, every grain and bean the valley ever grew.")],
     environment: TOWN_ENV, finds: { easy: ["paper", "wild_greens"], medium: ["pdx_seed_packet", "grain"], hard: ["first_aid_kit"] },
@@ -175,7 +175,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(S, 44.6368, -123.9354, {
     id: "or_toledo", name: "Toledo", outdoor: true,
-    desc: "A mill town on the Yaquina River a few miles inland from Newport, its pulp mill silent, its boatyards busy. Highway 20 comes down out of the Coast Range here, the last stretch to the sea.",
+    desc: "The pulp mill at Toledo is silent and its boatyards are busy. The town is on the Yaquina River, a few miles inland from Newport. Highway 20 comes down out of the Coast Range here, the last stretch to the sea.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the boatyards", ["boatyards", "boats", "slipway"], "Wooden boats on slipways, being built the old way."), sc("the pulp mill", ["pulp mill", "mill", "stacks"], "A huge mill, its stacks cold, its log ponds full of frogs.")],
     environment: TOWN_ENV, finds: GARAGE,
@@ -202,7 +202,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(S, 43.7976, -123.0595, {
     id: "or_cottage_grove", name: "Cottage Grove", outdoor: true,
-    desc: "The last valley town on I-5 before the hills close in, with six covered bridges round it and a main street they once filmed a silent movie on. South of here the freeway climbs into the Umpqua country, and nobody's mapped what's left of it.",
+    desc: "Six covered bridges stand round Cottage Grove, the last valley town on I-5 before the hills close in. They once filmed a silent movie on its main street. South of here the freeway climbs into the Umpqua country, and nobody's mapped what's left of it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [sc("the covered bridge", ["covered bridge", "bridge", "chambers"], "A red covered bridge over the Coast Fork, its timbers dark and dry inside."), sc("Main Street", ["main street", "storefronts", "street"], "False-fronted storefronts like a set from an old western, because they were.")],
     environment: TOWN_ENV, finds: TOWN,

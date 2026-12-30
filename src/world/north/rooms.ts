@@ -142,7 +142,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(C, 45.5871, -122.399, {
     id: "wa_camas", name: "Camas", outdoor: true,
-    desc: "A paper-mill town on the river, the mill's stacks still standing over the main street, its yards full of rolls of paper nobody will ever print on. Camas trades paper to the whole river: wrapping, writing, rolling, and for the outhouse.",
+    desc: "The mill's stacks still stand over Camas's main street, though nothing has come out of them for years. Its yards are full of rolls of paper nobody will ever print on. Camas trades paper to the whole river: wrapping, writing, rolling, and for the outhouse.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the paper mill", ["mill", "stacks", "paper", "rolls"], "A sprawl of sheds and stacks, and rolls of paper taller than a person stacked in the yards like hay bales."),
@@ -173,7 +173,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(C, 45.9046, -122.744, {
     id: "wa_woodland", name: "Woodland", outdoor: true,
-    desc: "A farm town where the Lewis River comes down to the Columbia, its fields of bulbs and berries worked again, and an old lilac garden that people walk out from Vancouver to see in May. The road east up the Lewis climbs toward the mountain.",
+    desc: "Fields of bulbs and berries fill the flats where the Lewis River comes down to the Columbia at Woodland. In May people still walk out from Vancouver to see the old lilac garden. The road east up the Lewis climbs toward the mountain.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "feral_chicken", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the lilac garden", ["lilacs", "garden", "lilac garden"], "An old farmhouse in a garden of lilacs, dozens of kinds, kept by somebody who thinks it matters. It does."),
@@ -185,7 +185,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Longview and Mount St. Helens =======================
   room(L, 46.0084, -122.844, {
     id: "wa_kalama", name: "Kalama", outdoor: true,
-    desc: "A river town with a grain terminal bigger than the town, its silos and conveyors over the water, and a totem pole in the park that used to be the tallest in the world. Barges still tie up here, and the terminal's crew trades grain up and down the river.",
+    desc: "Kalama's grain terminal is bigger than Kalama, its silos and conveyors standing out over the river. In the park is a totem pole that used to be the tallest in the world. Barges still tie up here, and the terminal's crew trades grain up and down the river.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the grain terminal", ["terminal", "silos", "conveyors", "grain"], "Concrete silos and long conveyor arms reaching out over the river. Some of it still turns, by hand."),
@@ -195,7 +195,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.1382, -122.9382, {
     id: "wa_longview", name: "Longview civic center", outdoor: true, safe: true,
-    desc: "A planned town from the 1920s laid out round a grand green, with a library, a hotel and the town's churches facing it. Over one street the squirrels still have their rope bridge, the Nutty Narrows, and the town has quietly taken charge of keeping it.",
+    desc: "Longview was drawn with a ruler in the 1920s, and everything still faces the grand green in the middle: the library, the hotel, the churches. Over one street the squirrels still have their rope bridge, the Nutty Narrows, and the town has quietly taken charge of keeping it.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_longview_mayor", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the civic green", ["green", "civic center", "lawn", "park"], "A big oval of grass with the library at one end, children playing on it and sheep keeping it short."),
@@ -226,7 +226,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.0890, -122.938, {
     id: "or_rainier", name: "Rainier, Oregon", outdoor: true,
-    desc: "A small Oregon town squeezed between the river and the hills at the south end of the bridge, a riverfront park, a row of old shops, and the cooling tower of the dead Trojan nuclear plant standing over everything to the south.",
+    desc: "Rainier is squeezed in between the river and the hills, with the end of the bridge coming down on top of it. There's a riverfront park, a row of old shops, and to the south, standing over everything, the cooling tower of the dead Trojan nuclear plant.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the shops", ["shops", "street", "storefronts"], "Brick storefronts on a street that climbs the hill, a few open."),
@@ -236,7 +236,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 45.8640, -122.806, {
     id: "or_st_helens", name: "St. Helens, Oregon", outdoor: true,
-    desc: "An old river town on Highway 30 with a courthouse of grey stone looking over the water at the Washington shore. Its marina is a fleet of fishing boats again, and the town sells smoked salmon to anyone walking the river road.",
+    desc: "The grey stone courthouse at St. Helens faces the water, not the town, and looks straight across at the Washington shore. The marina is a fleet of fishing boats again, and the town sells smoked salmon to anyone walking the river road.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the courthouse", ["courthouse", "stone", "columns"], "A grey stone courthouse with columns, looking out over the river like it's waiting for something."),
@@ -256,7 +256,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.2751, -122.9076, {
     id: "wa_castle_rock", name: "Castle Rock", outdoor: true,
-    desc: "A little town under a wooded rock by the Cowlitz, where the Spirit Lake Highway leaves I-5 for the mountain. An old exhibit hall about the eruption has become a trading post for anybody going up, full of ash jewellery and warnings.",
+    desc: "A wooded rock stands over Castle Rock where the Spirit Lake Highway leaves I-5 for the mountain. The streets run round it to the Cowlitz. An old exhibit hall about the eruption has become a trading post for anybody going up, full of ash jewellery and warnings.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the rock", ["rock", "castle rock", "hill"], "A steep wooded knob of rock behind the town, which is where the name comes from."),
@@ -297,7 +297,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.0520, -122.301, {
     id: "wa_cougar", name: "Cougar", outdoor: true,
-    desc: "A handful of cabins, a store and a tavern on Yale Lake at the south foot of the mountain, at the end of the road up the Lewis River. Climbers and loggers used to stop here. People still do, and the tavern still has a fire.",
+    desc: "The road up the Lewis River ends, more or less, at Cougar: a handful of cabins, a store and a tavern on Yale Lake at the south foot of the mountain. Climbers and loggers used to stop here. People still do, and the tavern still has a fire.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "black_bear", max: 1, respawnMinutes: 360 }],
     scenery: [
       sc("the tavern", ["tavern", "bar", "fire"], "A log tavern with a mounted elk head and a fire, the only lit windows for miles."),
@@ -317,7 +317,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.4398, -122.8468, {
     id: "wa_toledo", name: "Toledo", outdoor: true,
-    desc: "A small town on a bend of the Cowlitz in hilly farm country, its prairie of camas and oak, a cheese plant on the highway and a grange that runs everything. Ten miles of I-5 here belong to nobody, and the grange posts riders on it.",
+    desc: "Whatever Toledo needs deciding gets decided at the grange. The town sits on a bend of the Cowlitz in hilly farm country, with a prairie of camas and oak and a cheese plant on the highway. Ten miles of I-5 here belong to nobody, and the grange posts riders on it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the cheese plant", ["cheese plant", "cheese", "dairy"], "A low white dairy by the highway, cows outside, cheese inside. Barter only."),
@@ -329,7 +329,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Olympia and the South Sound =======================
   room(S, 46.7162, -122.9543, {
     id: "wa_centralia", name: "Centralia", outdoor: true,
-    desc: "A railroad town halfway between Portland and Seattle, its brick downtown full of murals and old hotels, the tracks through the middle of it. Trains don't run, but people walk the tracks, and Centralia feeds them.",
+    desc: "The railroad runs right through the middle of Centralia, past murals and old brick hotels, halfway between Portland and Seattle. Trains don't run, but people walk the tracks, and Centralia feeds them.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the murals", ["murals", "walls", "paintings"], "Murals on every brick wall: loggers, trains, the town's history in faded paint."),
@@ -709,7 +709,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= The Kitsap shore =======================
   room(K, 47.6230, -122.511, {
     id: "wa_bainbridge", name: "Winslow, Bainbridge Island", outdoor: true,
-    desc: "A tidy island town at the ferry landing, its main street of cafés and galleries, its harbour full of sailboats. Bainbridge grows food, builds boats and runs the sailing ferries to Seattle, and does all of it with an air of having been right.",
+    desc: "The ferry lands among sailboats at Bainbridge, below a tidy main street of cafés and galleries. Bainbridge grows food, builds boats and runs the sailing ferries to Seattle, and does all of it with an air of having been right.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the harbour", ["harbour", "harbor", "sailboats", "marina"], "A sheltered harbour full of sailboats, half of them working boats now."),
@@ -719,7 +719,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(K, 47.5650, -122.626, {
     id: "wa_bremerton", name: "Bremerton", outdoor: true, safe: true,
-    desc: "A navy town round its shipyard, the ferry landing at the foot of the main street and the yard's cranes over everything. The town lives off the yard now in a new way: cutting up the old grey ships for steel, piece by piece, and building boats out of them.",
+    desc: "The navy yard's cranes stand over every roof in Bremerton. The ferry lands at the foot of the main street, right under them. The town lives off the yard now in a new way: cutting up the old grey ships for steel, piece by piece, and building boats out of them.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [
       sc("the shipyard", ["shipyard", "yard", "cranes", "dry docks"], "A naval shipyard of dry docks and cranes, sparks flying where cutting crews work."),
@@ -739,7 +739,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(K, 47.5400, -122.636, {
     id: "wa_port_orchard", name: "Port Orchard", outdoor: true,
-    desc: "A small waterfront town across the inlet from Bremerton, a long boardwalk, a market, and the marina full of boats that row across. The road south runs through the woods toward Gig Harbor and the bridges.",
+    desc: "Port Orchard looks across the inlet at Bremerton's cranes from a long boardwalk. There's a market, and a marina full of boats that row across. The road south runs through the woods toward Gig Harbor and the bridges.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the boardwalk", ["boardwalk", "waterfront", "marina"], "A boardwalk along the water, boats bobbing below."),
@@ -749,7 +749,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(K, 47.3290, -122.580, {
     id: "wa_gig_harbor", name: "Gig Harbor", outdoor: true,
-    desc: "A fishing village round a deep, narrow harbour, net sheds on pilings along the shore and Mount Rainier standing over the harbour mouth. Croatian fishing families built it, and their great-grandchildren still fish it.",
+    desc: "Net sheds stand on pilings all round the deep, narrow harbour at Gig Harbor, with Mount Rainier filling the gap at its mouth. Croatian fishing families built it, and their great-grandchildren still fish it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "heron", max: 1, respawnMinutes: 180 }],
     scenery: [
       sc("the net sheds", ["net sheds", "sheds", "nets", "pilings"], "Red and white sheds on pilings over the water, nets hung inside to dry."),
@@ -759,7 +759,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(K, 47.7960, -122.4950, {
     id: "wa_kingston", name: "Kingston", outdoor: true,
-    desc: "A little ferry town at the north end of the Kitsap shore, a crossing to Edmonds on the far side and a road back down through Poulsbo's Norwegian bakeries to Bremerton. It smells of cardamom and diesel, though the diesel is mostly memory.",
+    desc: "Kingston smells of cardamom and diesel, though the diesel is mostly memory. The ferry crosses to Edmonds from here, and a road goes back down the Kitsap shore through Poulsbo's Norwegian bakeries to Bremerton.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the ferry dock", ["dock", "ferry", "boats"], "A ferry dock and a holding lot full of dead cars, which nobody has bothered to move."),
@@ -771,7 +771,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= The North Sound =======================
   room(N, 47.8110, -122.3830, {
     id: "wa_edmonds", name: "Edmonds", outdoor: true,
-    desc: "A waterfront town north of Seattle with a ferry dock, a beach of driftwood and a flower-hung main street climbing from the water. The railway runs along the beach, and people walk it north to Everett because the freeway is worse.",
+    desc: "Hanging baskets still line the street that climbs from the water at Edmonds, planted with beans now instead of flowers. Below are the ferry dock and a beach of driftwood. The railway runs along the beach, and people walk it north to Everett because the freeway is worse.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the beach", ["beach", "driftwood", "sound"], "A driftwood beach, the Olympics across the water, kids digging clams."),
@@ -781,7 +781,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 47.9790, -122.2020, {
     id: "wa_everett", name: "Everett", outdoor: true, safe: true,
-    desc: "A mill and navy town on a peninsula between the Snohomish and the Sound, its downtown on the hill and its big marina below. The naval station's piers are a dockyard now, and Everett is the North Sound's market, its law and its loudest town.",
+    desc: "Everett sits high on a peninsula between the Snohomish and the Sound, with its big marina down below. The naval station's piers are a dockyard now, and Everett is the North Sound's market, its law and its loudest town.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [
       sc("the marina", ["marina", "boats", "piers"], "A huge marina, hundreds of boats, half of them homes."),
@@ -812,7 +812,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 47.9480, -122.3040, {
     id: "wa_mukilteo", name: "Mukilteo", outdoor: true,
-    desc: "A white lighthouse on a point, a ferry dock beside it, and boats crossing to Whidbey Island. The treaty that took this land was signed on this beach in 1855, and there's a stone that says so, and people who remember.",
+    desc: "Boats cross to Whidbey Island from the dock at Mukilteo, beside a white lighthouse on the point. The treaty that took this land was signed on this beach in 1855, and there's a stone that says so, and people who remember.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the lighthouse", ["lighthouse", "light", "point"], "A white wooden lighthouse with a red roof, still lit."),
@@ -822,7 +822,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.2200, -122.6860, {
     id: "wa_coupeville", name: "Coupeville, Whidbey Island", outdoor: true,
-    desc: "An old sea captains' town on Penn Cove, its wharf running out over the water to a red barn on stilts, mussel rafts on the cove. Ebey's Prairie behind it is farmed as it was in the 1850s, and Whidbey's farms feed half the North Sound.",
+    desc: "A long wharf runs out over Penn Cove at Coupeville to a red barn on stilts. Sea captains built the town behind it, and mussel rafts lie in rows on the water. Ebey's Prairie behind it is farmed as it was in the 1850s, and Whidbey's farms feed half the North Sound.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the wharf", ["wharf", "barn", "pier"], "A long wharf with a red barn at the end, boats unloading mussels."),
@@ -842,7 +842,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.5126, -122.6127, {
     id: "wa_anacortes", name: "Anacortes", outdoor: true,
-    desc: "A harbour town at the tip of Fidalgo Island, gateway to the San Juans. Two refineries stand dead on March Point, and the ferry landing west of town runs sailboats out among the islands. Fishing boats, boatyards and a lot of very good rope.",
+    desc: "Anacortes is the end of Fidalgo Island and the start of the San Juans, and most of the people on its docks are on their way to one or the other. Two refineries stand dead on March Point, and the ferry landing west of town runs sailboats out among the islands. Fishing boats, boatyards and a lot of very good rope.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the refineries", ["refineries", "refinery", "tanks", "march point"], "Two refineries on the point, tanks and towers, silent. People siphon what's left, carefully."),
@@ -852,7 +852,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.5343, -123.0171, {
     id: "wa_friday_harbor", name: "Friday Harbor, San Juan Island", outdoor: true,
-    desc: "The little port of the San Juan Islands, a harbour of sailboats under a hill of old houses, the islands green all round and orcas in the strait. Boats come and go from here to Anacortes, Bellingham and, quietly, Canada.",
+    desc: "Sailboats fill the harbour below Friday Harbor's hill of old houses, with green islands all round and orcas in the strait. Boats come and go from here to Anacortes, Bellingham and, quietly, Canada.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the harbour", ["harbour", "harbor", "boats", "sailboats"], "A harbour full of sailboats and fishing boats, and a seaplane rotting on its floats."),
@@ -862,7 +862,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.3920, -122.4960, {
     id: "wa_la_conner", name: "La Conner", outdoor: true,
-    desc: "A small town of wooden buildings on stilts along the Swinomish Channel, with an orange arched bridge over to the reservation. Painters and fishermen's families, and the tulip fields of the Skagit flats starting just behind it.",
+    desc: "La Conner stands on stilts along the Swinomish Channel, its wooden back porches right over the water. An orange arched bridge crosses to the reservation. Painters and fishermen's families, and the tulip fields of the Skagit flats starting just behind it.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the channel", ["channel", "swinomish", "water"], "The Swinomish Channel, boats tied along its wharves."),
@@ -882,7 +882,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.4210, -122.3340, {
     id: "wa_mount_vernon", name: "Mount Vernon", outdoor: true,
-    desc: "The Skagit Valley's market town on its river, a brick downtown behind the floodwall. Farmers bring everything here, and I-5 runs straight through on its way to Bellingham, with the old Chuckanut road going north along the coast instead.",
+    desc: "A floodwall runs the length of Mount Vernon's brick downtown, with the Skagit sliding by on the other side. This is the valley's market town. Farmers bring everything here, and I-5 runs straight through on its way to Bellingham, with the old Chuckanut road going north along the coast instead.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the floodwall", ["floodwall", "river", "skagit", "wall"], "A concrete floodwall along the Skagit, panels in place, the river high behind it."),
@@ -914,7 +914,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.7520, -122.4790, {
     id: "wa_bellingham", name: "Bellingham", outdoor: true, safe: true,
-    desc: "A college town on a bay with Mount Baker white over it, its downtown of brick and timber running down to the waterfront. Bellingham is the last big town before the Line, and it's full of people waiting for the Canadians to say yes.",
+    desc: "Mount Baker hangs white over the end of every street in Bellingham that points the right way. The downtown runs down through brick and timber to the bay, and the college sits up the hill. Bellingham is the last big town before the Line, and it's full of people waiting for the Canadians to say yes.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [
       sc("the downtown", ["downtown", "streets", "brick", "timber"], "Brick blocks, a big old theatre, a farmers' market on the square."),
@@ -924,7 +924,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.8460, -122.5910, {
     id: "wa_ferndale", name: "Ferndale and Cherry Point", outdoor: true,
-    desc: "A farm town on the Nooksack, and west of it the refineries and the smelter at Cherry Point, a forest of tanks and pipes on the shore. The tanks still hold something, and a lot of people want it.",
+    desc: "Tanks and pipes stand like a forest along the shore at Cherry Point, west of the farm town of Ferndale on the Nooksack. These were the refineries and the smelter. The tanks still hold something, and a lot of people want it.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 120 }],
     scenery: [
       sc("the refinery", ["refinery", "tanks", "pipes", "cherry point"], "Tanks, towers and miles of pipe on the shore, fenced and watched."),
@@ -934,7 +934,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.8880, -121.9450, {
     id: "wa_glacier", name: "Glacier", outdoor: true,
-    desc: "A last stop on the Mount Baker Highway, a few cabins, a store and a ranger station in the big trees by the Nooksack. Above it the highway switchbacks up to Artist Point, and a forest road runs north to Sumas and the border.",
+    desc: "After Glacier there's nothing on the Mount Baker Highway but the mountain. It's a few cabins, a store and a ranger station in the big trees by the Nooksack. Above it the highway switchbacks up to Artist Point, and a forest road runs north to Sumas and the border.",
     spawns: [{ template: "black_bear", max: 1, respawnMinutes: 360 }, { template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the store", ["store", "cabins", "ranger station"], "A log store with a porch, and a ranger station with its flag still up."),
@@ -954,7 +954,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 49.0000, -122.2650, {
     id: "wa_sumas", name: "Sumas", outdoor: true,
-    desc: "A small border town at the foot of the mountains, the old crossing into Canada closed with concrete blocks and a fence. Across it, Canadian soldiers watch, and wave, and don't open it. People here trade with the other side over the fence, one thing at a time.",
+    desc: "The mountains start at Sumas, and so does Canada. Concrete blocks and a fence close off the old crossing. Across it, Canadian soldiers watch, and wave, and don't open it. People here trade with the other side over the fence, one thing at a time.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "wa_can_soldier", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the closed crossing", ["crossing", "fence", "blocks", "border"], "Concrete blocks and a tall fence across the road, a maple leaf flag on the far side."),

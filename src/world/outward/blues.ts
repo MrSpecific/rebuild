@@ -47,7 +47,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(B, 45.5068, -118.424, {
     id: "or_meacham", name: "Meacham", outdoor: true, safe: true,
-    desc: "A handful of houses and a closed store in a high meadow, where the railroad once kept snowplows and a pusher engine. Everybody crossing the mountains stops here, so a little inn has come back, with a woodstove and a pot of something always on.",
+    desc: "Snow fences lean along the meadow at Meacham, where the railroad once kept snowplows and a pusher engine. There's a handful of houses and a closed store. Everybody crossing the mountains stops here, so a little inn has come back, with a woodstove and a pot of something always on.",
     spawns: [{ template: "or_pass_keeper", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the inn", ["inn", "woodstove", "stove", "pot"], "A two-storey frame house with smoke from its chimney and boots lined up on the porch."), sc("the snowplow", ["snowplow", "plow", "rotary", "railroad"], "A rusted rotary snowplow on a stub of track, its blades taller than a person.")],
     environment: { buildingDensity: 0.05, treeCover: 0.35 }, finds: TOWN,
@@ -67,7 +67,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(B, 45.1338, -118.9311, {
     id: "or_ukiah", name: "Ukiah", outdoor: true,
-    desc: "A tiny town in a high valley of meadows and pine, at the end of US 395's climb from Pilot Rock. Elk hunters used to fill it every fall. Now the hunters live here, and the one store trades in hides, meat and ammunition.",
+    desc: "The road up from Pilot Rock climbs all day and comes out at Ukiah, in a high valley of meadows and pine. Elk hunters used to fill it every fall. Now the hunters live here, and the one store trades in hides, meat and ammunition.",
     spawns: [{ template: "or_elk_hunter", max: 1, respawnMinutes: 30 }, { template: "elk", max: 1, respawnMinutes: 120 }],
     scenery: [sc("the store", ["store", "hides", "racks"], "A false-fronted store with elk racks nailed over the door and hides drying on the porch rail."), sc("the meadow", ["meadow", "camas", "valley"], "Wet meadow full of blue camas flowers in spring.")],
     environment: { buildingDensity: 0.04, treeCover: 0.4 }, finds: { easy: ["firewood", "raw_meat"], medium: ["hide", "jerky"], hard: ["hide"] },
@@ -109,19 +109,19 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(G, 45.3412, -118.0472, {
     id: "or_island_city", name: "Island City", outdoor: true,
-    desc: "A little town on the flat between two arms of the Grande Ronde River, east of La Grande, where the road splits for Elgin and Cove. The big grain elevator still stands over everything, and the co-op weighs and buys from its old scale house.",
+    desc: "The road splits for Elgin and Cove at Island City, on the flat between two arms of the Grande Ronde River. The big grain elevator still stands over everything, and the co-op weighs and buys from its old scale house.",
     scenery: [sc("the grain elevator", ["elevator", "grain elevator", "silos"], "A tall concrete elevator, white and stained, the tallest thing in the valley."), sc("the scale house", ["scale house", "scales", "co-op"], "A tin shed by a truck scale, with a chalkboard of prices.")],
     environment: { buildingDensity: 0.12, treeCover: 0.1 }, finds: FARM,
   }),
   room(G, 45.2965, -117.8074, {
     id: "or_cove", name: "Cove", outdoor: true,
-    desc: "An orchard town tucked into the foot of the mountains on the east side of the valley, with cherry trees running up the slope and a warm spring-fed swimming pool. It is quieter than La Grande and likes it that way.",
+    desc: "Cherry trees run up the slope behind Cove until the mountains get too steep for them, on the east side of the valley. The swimming pool is fed by a warm spring. Cove is quieter than La Grande and likes it that way.",
     scenery: [sc("the orchards", ["orchards", "orchard", "cherry trees"], "Cherry trees in rows up the hillside."), water("the warm pool", ["pool", "warm spring", "water"], "An old outdoor pool fed by a warm spring.", "You drink a handful. Warm and slightly mineral.")],
     environment: { buildingDensity: 0.05, treeCover: 0.35 }, finds: { easy: ["wild_greens", "apple"], medium: ["cherries", "egg"], hard: ["pdx_seed_packet"] },
   }),
   room(G, 45.2085, -117.8648, {
     id: "or_union", name: "Union", outdoor: true,
-    desc: "An old county-seat town at the south end of the valley, with Victorian houses, a stockyard and the experiment station's fields. The cattle sale runs here now that the trucks don't, and you can hear it from a mile off.",
+    desc: "Union has a street of Victorian houses, the experiment station's fields and a stockyard, and on sale days the stockyard wins. It's the old county seat, at the south end of the valley. The cattle sale runs here now that the trucks don't, and you can hear it from a mile off.",
     scenery: [sc("the stockyard", ["stockyard", "pens", "cattle"], "Plank pens full of cattle, and men on the rails arguing."), sc("the Victorian houses", ["houses", "victorians", "porches"], "Tall painted houses with deep porches.")],
     environment: TOWN_ENV, finds: FARM,
   }),
@@ -134,7 +134,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(G, 45.5646, -117.9177, {
     id: "or_elgin", name: "Elgin", outdoor: true,
-    desc: "A mill town at the north end of the valley where the Grande Ronde comes out of its canyon. The old opera house and city hall share one big brick building. Logs still come down from the hills, and Route 204 climbs away west over Tollgate.",
+    desc: "Logs lie stacked at both ends of Elgin, where the Grande Ronde comes out of its canyon at the north end of the valley. The old opera house and city hall share one big brick building. Logs still come down from the hills, and Route 204 climbs away west over Tollgate.",
     scenery: [sc("the opera house", ["opera house", "city hall", "brick building"], "A two-storey brick building, the opera house above and city hall below."), sc("the log deck", ["logs", "log deck", "mill"], "A deck of pine logs waiting by the old mill.")],
     environment: { buildingDensity: 0.1, treeCover: 0.4 }, finds: { easy: ["firewood", "scrap"], medium: ["plank", "nails"], hard: ["rope"] },
   }),
@@ -142,7 +142,7 @@ export const BLUES_AREAS: AreaDef[] = [
   // ---- The Powder River country
   room(K, 45.029, -117.918, {
     id: "or_north_powder", name: "North Powder", outdoor: true,
-    desc: "A small town where the highway comes over the hill from the Grande Ronde into the Powder River valley. The Elkhorn Mountains stand up white to the west. A café has opened in the old gas station, and travellers swap news over bad coffee and good pie.",
+    desc: "The wind has the main street of North Powder to itself most days. The highway comes over the hill here from the Grande Ronde into the Powder River valley. The Elkhorn Mountains stand up white to the west. A café has opened in the old gas station, and travellers swap news over bad coffee and good pie.",
     scenery: [sc("the café", ["cafe", "café", "gas station", "pie"], "An old gas station with tables where the pumps were and a hand-lettered sign: PIE."), sc("the Elkhorns", ["elkhorns", "mountains", "peaks"], "A wall of snowy peaks across the valley.")],
     environment: OPEN_ENV, finds: { easy: ["grain", "rag"], medium: ["canned_food", "egg"], hard: ["fuel_can"] },
   }),

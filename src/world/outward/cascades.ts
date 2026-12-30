@@ -50,7 +50,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   room(E, 47.5301, -122.0326, {
     id: "wa_issaquah", name: "Issaquah", outdoor: true,
-    desc: "A small town at the foot of the Issaquah Alps where the salmon still come up the creek through the middle of town every autumn, past the old hatchery, as they always did. The town keeps the hatchery running because it always has.",
+    desc: "Salmon still come up the creek through the middle of Issaquah every autumn, past the old hatchery, as they always did. The town keeps the hatchery running because it always has.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the hatchery", ["hatchery", "creek", "salmon"], "Concrete runs beside the creek, salmon finning in them, a hand-painted sign about not taking any."), sc("the Alps", ["alps", "hills", "forest"], "Forested foothills rising south of town, crossed with trails.")],
     environment: TOWN_ENV, finds: SHORE,
@@ -64,14 +64,14 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   room(E, 47.4957, -121.7868, {
     id: "wa_north_bend", name: "North Bend", outdoor: true,
-    desc: "A small logging town under the great rock face of Mount Si, with a diner on the main street that still serves coffee and pie, of a kind, to anyone heading up the pass. The last town before the mountains. People stop here to decide whether to go on.",
+    desc: "Mount Si's rock face goes straight up behind North Bend and takes most of the sky. A diner on the main street still serves coffee and pie, of a kind, to anyone heading up the pass. The last town before the mountains. People stop here to decide whether to go on.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("Mount Si", ["mount si", "rock face", "mountain"], "A great grey rock face rising four thousand feet straight out of the valley."), sc("the diner", ["diner", "pie", "coffee"], "A diner with a neon sign that doesn't light, a counter, and a pie under a glass dome.")],
     environment: TOWN_ENV, finds: TOWN,
   }),
   room(E, 47.8554, -121.9709, {
     id: "wa_monroe", name: "Monroe", outdoor: true,
-    desc: "A farm town on the Skykomish River where the valley opens out, the old reformatory's brick tower over everything. The prison is a granary now, its cells stacked to the ceiling with grain. US 2 goes east from here up into the mountains.",
+    desc: "The old reformatory's brick tower stands over Monroe, where the Skykomish valley opens out into farmland. The prison is a granary now, its cells stacked to the ceiling with grain. US 2 goes east from here up into the mountains.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the reformatory", ["reformatory", "prison", "tower"], "A brick prison with a clock tower, its gates open, its cells full of grain."), sc("the fairgrounds", ["fairgrounds", "barns", "fields"], "Fairground barns and fields, cows grazing the racetrack.")],
     environment: OPEN_ENV, finds: FARM,
@@ -93,7 +93,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   room(C, 47.7093, -121.36, {
     id: "wa_skykomish", name: "Skykomish", outdoor: true,
-    desc: "A railway town in a narrow valley on the way up to Stevens Pass, a hotel and a station and a few streets of houses wedged between the river and the mountain. The trains stopped. The hotel didn't. It takes in travellers for a day's work.",
+    desc: "There's room in Skykomish for a railway, a river and a few streets of houses, and only just. The hotel and the station face each other in a narrow valley on the way up to Stevens Pass. The trains stopped. The hotel didn't. It takes in travellers for a day's work.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the hotel", ["hotel", "porch", "rooms"], "A three-storey wooden hotel by the tracks, lamps in the windows."), sc("the river", ["river", "skykomish", "rapids"], "A clear green river running fast over boulders.")],
     environment: FOREST_ENV, finds: WILD,
@@ -102,28 +102,28 @@ export const CASCADES_AREAS: AreaDef[] = [
   // ---- The dry side
   room(D, 47.2232, -120.9929, {
     id: "wa_roslyn", name: "Roslyn", outdoor: true,
-    desc: "An old coal-mining town in the pines below the pass, brick storefronts and a famous painted mural on the cafe wall, and a hillside of cemeteries, one for every country the miners came from. The mines are open again, after a fashion, and Roslyn trades coal for everything.",
+    desc: "There are cemeteries all over the hillside at Roslyn, one for every country the miners came from. Below them are brick storefronts, tall pines, and a famous painted mural on the cafe wall. The mines are open again, after a fashion, and Roslyn trades coal for everything.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the cafe mural", ["mural", "cafe", "wall"], "A big painted mural on the cafe's side wall, faded but still bright."), sc("the cemeteries", ["cemeteries", "graves", "hillside"], "Two dozen small cemeteries on the hill, Croatian, Italian, Welsh, Slovak, each with its own gate.")],
     environment: TOWN_ENV, finds: { easy: ["scrap", "firewood"], medium: ["rope", "wire"], hard: ["duct_tape"] },
   }),
   room(D, 46.9965, -120.5478, {
     id: "wa_ellensburg", name: "Ellensburg", outdoor: true, safe: true,
-    desc: "A cow town in a wide valley of hay fields, brick downtown and a college, the rodeo grounds on the edge of town still used every Labor Day. The wind never stops. Cattle drives come through to the railhead, and there's always someone selling a horse.",
+    desc: "The rodeo grounds at Ellensburg are still used every Labor Day. The town is brick, with a college, in a wide valley of hay fields. The wind never stops. Cattle drives come through to the railhead, and there's always someone selling a horse.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_rancher", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the rodeo grounds", ["rodeo", "arena", "grandstand"], "A rodeo arena and grandstand on the hill, chutes and pens, a horse being worked."), sc("the hay fields", ["hay", "fields", "bales"], "Flat green hay fields to the mountains, bales stacked like walls.")],
     environment: DRY_ENV, finds: FARM,
   }),
   room(D, 47.4235, -120.3103, {
     id: "wa_wenatchee", name: "Wenatchee", outdoor: true,
-    desc: "The apple capital of the world, by its own account, on the Columbia under brown hills, orchards on every terrace above the river. The warehouses still pack apples into wooden crates and send them down the river and over the mountains. The smell in autumn is the smell of cider.",
+    desc: "Orchards climb every terrace above the Columbia at Wenatchee until the brown hills get too steep for them. By its own account it's the apple capital of the world. The warehouses still pack apples into wooden crates and send them down the river and over the mountains. The smell in autumn is the smell of cider.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "wa_orchardist", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the orchards", ["orchards", "apples", "trees"], "Rows of apple trees on terraces above the river, ladders leaning in them."), sc("the packing sheds", ["packing sheds", "warehouses", "crates"], "Long warehouses stacked with wooden apple crates.")],
     environment: DRY_ENV, finds: FARM,
   }),
   room(D, 47.5962, -120.6615, {
     id: "wa_leavenworth", name: "Leavenworth", outdoor: true,
-    desc: "A dying logging town that turned itself into a Bavarian village sixty years ago to bring in the tourists: painted gables, window boxes, a maypole, a bandstand. The tourists stopped. The town kept the costumes, the beer and the dancing, and now it's the most cheerful place in the mountains.",
+    desc: "Leavenworth turned itself into a Bavarian village sixty years ago to bring in the tourists, and it has never turned back: painted gables, window boxes, a maypole, a bandstand. The tourists stopped. The town kept the costumes, the beer and the dancing, and now it's the most cheerful place in the mountains.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "wa_innkeeper", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the maypole", ["maypole", "bandstand", "square"], "A striped maypole and a bandstand in the square, ribbons faded."), sc("the painted gables", ["gables", "chalets", "window boxes"], "Chalet-style shopfronts painted with flowers, window boxes full of real ones.")],
     environment: TOWN_ENV, finds: { easy: ["wild_greens", "firewood"], medium: ["grain", "rope"], hard: ["bandage"] },
@@ -132,7 +132,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   // ---- Over the line: the Fraser valley
   bc(F, 49.0166, -122.8, {
     id: "bc_white_rock", name: "White Rock", outdoor: true,
-    desc: "A seaside town on the Canadian side of the bay, a long wooden pier out over the shallows and the big white boulder on the beach that gives the town its name. Canadian soldiers in clean uniforms check everyone coming up from the Peace Arch and point them to the camp at Surrey.",
+    desc: "The boulder that White Rock is named for sits on the beach, as big as a house, beside a long wooden pier. This is the first town on the Canadian side of the bay. Canadian soldiers in clean uniforms check everyone coming up from the Peace Arch and point them to the camp at Surrey.",
     spawns: [{ template: "wa_can_soldier", max: 2, respawnMinutes: 45 }, { template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [sc("the white rock", ["rock", "white rock", "boulder"], "A huge boulder on the beach, painted white."), sc("the pier", ["pier", "promenade", "shallows"], "A long wooden pier out over the tide flats, people fishing off the end.")],
     environment: TOWN_ENV, finds: SHORE,
@@ -146,14 +146,14 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   bc(F, 49.05, -122.33, {
     id: "bc_abbotsford", name: "Abbotsford", outdoor: true,
-    desc: "A farm city at the head of the valley, berry fields and dairy barns and Sikh temples, the airport where the airshow used to be full of Canadian transport planes now. Canadian army trucks run from here to the crossing at Sumas and back all day.",
+    desc: "Canadian transport planes stand where the airshow used to be, at Abbotsford's airport. Round it are berry fields, dairy barns and Sikh temples, at the head of the valley. Canadian army trucks run from here to the crossing at Sumas and back all day.",
     spawns: [{ template: "wa_can_soldier", max: 1, respawnMinutes: 60 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the berry fields", ["berry fields", "raspberries", "blueberries"], "Fields of raspberry canes and blueberry bushes to the hills."), sc("the transport planes", ["planes", "transports", "airport"], "Grey military transports on the apron, a cargo door open.")],
     environment: OPEN_ENV, finds: FARM,
   }),
   bc(F, 49.168, -122.578, {
     id: "bc_fort_langley", name: "Fort Langley", outdoor: true,
-    desc: "A village on the Fraser round a rebuilt fur-trading fort of 1827, its palisade and bastion standing over the river, its cafes and antique shops along one main street. The fort has been rebuilt again, for real this time, as a storehouse.",
+    desc: "A palisade and bastion stand over the Fraser at Fort Langley, rebuilt from the fur-trading fort of 1827. The cafes and antique shops keep to one main street outside the wall. The fort has been rebuilt again, for real this time, as a storehouse.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the palisade", ["palisade", "fort", "bastion"], "A tall log palisade with a corner bastion, flag flying."), sc("the river", ["river", "fraser", "boats"], "The wide brown Fraser sliding past, a few boats on it.")],
     environment: TOWN_ENV, finds: SHORE,
@@ -167,7 +167,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   bc(F, 49.125, -123.183, {
     id: "bc_steveston", name: "Steveston", outdoor: true,
-    desc: "A fishing village at the mouth of the Fraser, its old cannery on pilings over the water and its docks full of fishboats selling off the deck. The big ferries to the island run from here now, and the small boats too.",
+    desc: "At Steveston they sell the fish straight off the decks of the boats, along docks at the mouth of the Fraser. The old cannery stands over the water on pilings. The big ferries to the island run from here now, and the small boats too.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "can_sailor", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the cannery", ["cannery", "pilings", "museum"], "A long wooden cannery on pilings, its machinery working again."), sc("the fishboats", ["fishboats", "boats", "docks"], "Gillnetters and trollers at the floats, fish sold off the deck.")],
     environment: TOWN_ENV, finds: SHORE,
@@ -238,7 +238,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   bc(I, 48.374, -123.73, {
     id: "bc_sooke", name: "Sooke", outdoor: true,
-    desc: "A small harbour town west of Victoria at the edge of the wild coast, fishboats and a potholes park on the river, small boats crossing the strait to Port Angeles when the weather allows. Beyond here, nothing but forest and surf.",
+    desc: "Fishboats tie up in Sooke's small harbour, west of Victoria at the edge of the wild coast, and little boats cross the strait to Port Angeles when the weather allows. The river has worn its bed into a park full of potholes. Beyond here, nothing but forest and surf.",
     scenery: [sc("the harbour", ["harbour", "fishboats", "basin"], "A sheltered basin with fishboats at their moorings."), sc("the potholes", ["potholes", "river", "pools"], "Smooth rock pools in the river, deep and green.")],
     environment: FOREST_ENV, finds: SHORE,
   }),

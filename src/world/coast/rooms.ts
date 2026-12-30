@@ -52,7 +52,7 @@ export const COAST_AREAS: AreaDef[] = [
   // ---------------- Astoria and the mouth of the Columbia ----------------
   room(A, 46.1015, -123.2068, {
     id: "or_clatskanie", name: "Clatskanie", outdoor: true,
-    desc: "A small town on Highway 30 where the road leaves the river for the hills, with a castle of a house on the slope above Main Street. Farms in the diked lowlands send milk and hay into town, and the café on the corner has become a waystation for anybody walking to the coast.",
+    desc: "There's a castle of a house on the slope above Main Street in Clatskanie, where Highway 30 leaves the river for the hills. Farms in the diked lowlands send milk and hay into town, and the café on the corner has become a waystation for anybody walking to the coast.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the Flippin Castle", ["castle", "flippin", "house", "turrets"], "A Victorian house with two round turrets, built by a logging man in 1900. Somebody lives in it and has painted the turrets red."),
@@ -62,7 +62,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.134, -123.372, {
     id: "or_westport", name: "The Westport ferry landing", outdoor: true,
-    desc: "The last ferry on the lower Columbia used to run from here to Puget Island. Its little car ferry is beached, but a cable and a flat barge do the job now, hauled across the side channel by a hand winch and whoever's waiting. The river's wide and slow here, full of sloughs and willows.",
+    desc: "The slip at Westport is empty, its planks worn into two grooves by cars. The last ferry on the lower Columbia used to run from here to Puget Island. Its little car ferry is beached, but a cable and a flat barge do the job now, hauled across the side channel by a hand winch and whoever's waiting. The river's wide and slow here, full of sloughs and willows.",
     scenery: [
       sc("the cable barge", ["barge", "cable", "winch", "ferry"], "A flat barge on a steel cable across the channel. You wind it over yourself, or wait for someone going your way."),
       sc("the old ferry", ["old ferry", "wahkiakum", "beached ferry"], "A twelve-car ferry, its ramp up, slowly settling into the mud. Swallows nest in its wheelhouse."),
@@ -81,7 +81,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.2034, -123.3829, {
     id: "wa_cathlamet", name: "Cathlamet", outdoor: true,
-    desc: "A tiny Washington river town clinging to a bluff, its marina tucked behind Puget Island, its one main street of old storefronts quiet. Highway 4 leaves it east along the river for Longview, a long day's walk under cliffs.",
+    desc: "Cathlamet clings to its bluff over the river, one quiet main street of old storefronts and a marina tucked behind Puget Island. Highway 4 leaves it east along the river for Longview, a long day's walk under cliffs.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the marina", ["marina", "boats", "slips"], "Gillnet boats and skiffs in a sheltered marina, a few with fresh paint."),
@@ -91,7 +91,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.18, -123.59, {
     id: "or_knappa", name: "Knappa and Svensen", outdoor: true,
-    desc: "Highway 30 runs along the river through scattered farms and sloughs, the old Finnish halls and a store at the crossroads. Logging roads go up into the hills to the south, and people here dry fish and split shakes and watch the road.",
+    desc: "Old Finnish halls stand by themselves among the farms and sloughs at Knappa and Svensen, along Highway 30 by the river, with a store at the crossroads. Logging roads go up into the hills to the south, and people here dry fish and split shakes and watch the road.",
     spawns: [{ template: "elk", max: 2, respawnMinutes: 120, wildlife: { capacity: 4 } }],
     scenery: [
       sc("the Finnish hall", ["hall", "finnish hall", "sauna"], "A plain wooden hall with a sauna round the back that still gets fired up on Saturdays."),
@@ -166,7 +166,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.27, -123.945, {
     id: "wa_chinook", name: "Chinook and Fort Columbia", outdoor: true,
-    desc: "A fishing village on the Washington shore with an old army fort above it on the headland, its white barracks still standing. The village keeps salmon traps in the bay, and the fort's batteries look over the river mouth at nothing at all.",
+    desc: "White barracks look down from the headland onto Chinook, where the fishing village keeps to the shore and the old army fort has the view. The village keeps salmon traps in the bay, and the fort's batteries look over the river mouth at nothing at all.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("Fort Columbia", ["fort", "fort columbia", "barracks", "batteries"], "White wooden barracks and concrete gun batteries, empty, in a mown field above the river."),
@@ -176,7 +176,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.305, -124.043, {
     id: "wa_ilwaco", name: "Ilwaco harbour", outdoor: true,
-    desc: "A working harbour inside the mouth of the river, charter boats and crabbers in rows, a boatyard, and the old port office. Crab pots are stacked higher than the sheds. People here know the bar better than anyone alive, and charge to take you across it.",
+    desc: "Crab pots are stacked higher than the sheds along the harbour at Ilwaco, just inside the mouth of the river. There are charter boats and crabbers in rows, a boatyard, and the old port office. People here know the bar better than anyone alive, and charge to take you across it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the crab pots", ["pots", "crab pots", "crab"], "Round steel crab pots in towers, buoys painted in each family's colours."),
@@ -222,7 +222,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.165, -123.924, {
     id: "or_warrenton", name: "Warrenton", outdoor: true,
-    desc: "A flat town of marinas and big-box stores on the sand south of Astoria, the shops looted long ago and turned into barns and boat sheds. The road south to Seaside starts here, and the side road west runs out to Fort Stevens and the jetty.",
+    desc: "The big-box stores south of Astoria were looted long ago, and Warrenton has turned them into barns and boat sheds. The rest is marinas, sand and flat streets. The road south to Seaside starts here, and the side road west runs out to Fort Stevens and the jetty.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [
       sc("the big-box stores", ["stores", "box stores", "barns", "car park"], "Warehouse stores with their doors off, hay stacked inside and boats on trailers in the car park."),
@@ -255,7 +255,7 @@ export const COAST_AREAS: AreaDef[] = [
   // ---------------- The north coast and the Coast Range ----------------
   room(N, 45.6187, -123.1137, {
     id: "or_banks", name: "Banks", outdoor: true,
-    desc: "A farm town at the foot of the Coast Range where the Sunset Highway goes on west to the sea and the Wilson River road splits off south-west for Tillamook. Fields of hops and berries, a grain elevator, and travellers resting before the mountains.",
+    desc: "Two roads to the sea split at Banks: the Sunset Highway goes on west, and the Wilson River road turns off south-west for Tillamook. The town sits at the foot of the Coast Range. Fields of hops and berries, a grain elevator, and travellers resting before the mountains.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the grain elevator", ["elevator", "grain elevator", "silo"], "A tall grey elevator by the old rail line, the town's landmark."),
@@ -296,7 +296,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 46.0245, -123.911, {
     id: "or_gearhart", name: "Gearhart", outdoor: true,
-    desc: "A quiet town of shingled cottages behind the dunes just north of Seaside, its old golf links grazed by sheep and its wide beach empty. The Necanicum estuary comes out to the sea here, and herons work its edges.",
+    desc: "Sheep graze the old golf links at Gearhart, behind the dunes just north of Seaside. The shingled cottages are quiet and the wide beach is empty. The Necanicum estuary comes out to the sea here, and herons work its edges.",
     spawns: [{ template: "heron", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } }],
     scenery: [
       sc("the cottages", ["cottages", "shingles"], "Grey-shingled beach houses in the dune grass, some lived in, some full of sand."),
@@ -306,7 +306,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.9932, -123.9226, {
     id: "or_seaside", name: "Seaside", outdoor: true, safe: true,
-    desc: "The old resort town on the north coast, a concrete promenade running along the whole beach, arcades and candy shops on Broadway turned into a market and workshops. At the turnaround a bronze statue marks the end of Lewis and Clark's trail. People here boil seawater for salt and trade it up and down the coast.",
+    desc: "A concrete promenade runs the whole length of the beach at Seaside, with the sea on one side and dead arcades on the other. The candy shops on Broadway have turned into a market and workshops. At the turnaround a bronze statue marks the end of Lewis and Clark's trail. People here boil seawater for salt and trade it up and down the coast.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the promenade", ["promenade", "prom", "turnaround", "statue"], "A mile and a half of concrete walk above the sand, and a bronze of the explorers at the turnaround."),
@@ -337,7 +337,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.8918, -123.9615, {
     id: "or_cannon_beach", name: "Cannon Beach", outdoor: true,
-    desc: "A small, pretty town of cedar-shingled galleries and inns behind a wide beach, and offshore at low tide, Haystack Rock: a great black dome of basalt with puffins on top. The galleries trade in salt, smoked fish and painted driftwood now.",
+    desc: "Haystack Rock stands in the surf off Cannon Beach, a great black dome of basalt with puffins on top, and at low tide you can walk to it. Behind the wide beach are streets of cedar-shingled galleries and inns. The galleries trade in salt, smoked fish and painted driftwood now.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("Haystack Rock", ["haystack rock", "haystack", "rock", "puffins"], "A two-hundred-foot dome of black rock on the beach, birds wheeling round its top."),
@@ -381,7 +381,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.7186, -123.9351, {
     id: "or_manzanita", name: "Manzanita", outdoor: true,
-    desc: "A beach village at the foot of Neahkahnie, seven miles of sand curving south to the mouth of Nehalem Bay. Its little main street has a bakery that never closed, somehow, and a smell of bread over the dunes.",
+    desc: "You can smell bread over the dunes at Manzanita, from a bakery on the little main street that never closed, somehow. Seven miles of sand curve south from the foot of Neahkahnie to the mouth of Nehalem Bay.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the bakery", ["bakery", "bread", "oven"], "A clay oven behind a shop, fired every morning on driftwood."),
@@ -391,7 +391,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.689, -123.881, {
     id: "or_wheeler", name: "Wheeler", outdoor: true,
-    desc: "An old mill town on the Nehalem Bay, a few blocks of wooden houses above a marina and the remains of a sawmill on pilings. Crabbers go out from the dock, and an excursion train once ran along the bay to Garibaldi; its tracks still make the easiest walk south.",
+    desc: "The remains of a sawmill stand on pilings in Nehalem Bay, and Wheeler's few blocks of wooden houses climb the bank behind it. Crabbers go out from the dock, and an excursion train once ran along the bay to Garibaldi; its tracks still make the easiest walk south.",
     scenery: [
       sc("the bay", ["bay", "nehalem bay", "marina"], "Wide, shallow and quiet, sea birds on the mud flats."),
       sc("the rail line", ["rails", "tracks", "railway"], "A rusty track along the bayshore, its ties soft, still the flattest way south."),
@@ -400,7 +400,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.613, -123.942, {
     id: "or_rockaway", name: "Rockaway Beach", outdoor: true,
-    desc: "A long, plain beach town on 101, its motels and saltwater-taffy shops empty, and offshore the Twin Rocks standing in the surf, one with a hole right through it. The old rail line and the highway run side by side past a chain of lakes.",
+    desc: "The Twin Rocks stand in the surf off Rockaway Beach, one of them with a hole right through it. The motels and saltwater-taffy shops along 101 are empty. The old rail line and the highway run side by side past a chain of lakes.",
     scenery: [
       sc("Twin Rocks", ["twin rocks", "rocks", "arch"], "Two sea stacks just offshore, the bigger one pierced by an arch you could sail through."),
       sc("the motels", ["motels", "taffy", "shops"], "Faded motel signs with every letter gone."),
@@ -409,7 +409,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.56, -123.911, {
     id: "or_garibaldi", name: "Garibaldi", outdoor: true,
-    desc: "A fishing port at the mouth of Tillamook Bay, a tall brick smokestack from a dead mill over the harbour and an old lifeboat station by the water. The fleet works the bay and the bar, and the docks smell of diesel and crab.",
+    desc: "A tall brick smokestack, all that's left of the mill, marks Garibaldi from miles out in Tillamook Bay. Below it are the harbour and an old lifeboat station. The fleet works the bay and the bar, and the docks smell of diesel and crab.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [
       sc("the smokestack", ["smokestack", "stack", "chimney"], "A brick chimney taller than anything else for miles, standing alone where the mill was."),
@@ -419,7 +419,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.456, -123.844, {
     id: "or_tillamook", name: "Tillamook", outdoor: true,
-    desc: "The dairy town at the head of the bay, green pastures in every direction and more cows than you'd believe. The creamery north of town still makes cheese, and the whole valley runs on it: milk in, cheese out, everyone fed.",
+    desc: "Tillamook has more cows than you'd believe, in green pastures in every direction, and the wind usually brings you the news before you see them. The town is at the head of the bay. The creamery north of town still makes cheese, and the whole valley runs on it: milk in, cheese out, everyone fed.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "commons_hand", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the pastures", ["pastures", "fields", "cows", "dairy"], "Wet green fields full of black-and-white cows, the barns steaming in the mornings."),
@@ -458,7 +458,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.43, -123.945, {
     id: "or_netarts", name: "Netarts and Oceanside", outdoor: true,
-    desc: "A sheltered bay behind a long sand spit, the oyster beds marked out in stakes, and over the hill the village of Oceanside with its three arch rocks offshore. People rake clams and oysters and sell them to anyone coming past.",
+    desc: "Rows of stakes mark out the oyster beds in the bay at Netarts, sheltered behind a long sand spit. Over the hill is the village of Oceanside, with its three arch rocks offshore. People rake clams and oysters and sell them to anyone coming past.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the oyster beds", ["oyster beds", "oysters", "stakes", "flats"], "Mud flats staked out in rows, oysters growing on strings."),
@@ -480,7 +480,7 @@ export const COAST_AREAS: AreaDef[] = [
   // ---------------- The central coast ----------------
   room(C, 45.1, -123.981, {
     id: "or_neskowin", name: "Neskowin", outdoor: true,
-    desc: "A tiny village where a creek meets the sea under Proposal Rock, a wooded island you can walk to at low tide. When storms scour the sand, a ghost forest of ancient spruce stumps appears on the beach, two thousand years old.",
+    desc: "Proposal Rock is a wooded island at high tide and part of the beach at low, and Neskowin is the few houses beside it where a creek meets the sea. When storms scour the sand, a ghost forest of ancient spruce stumps appears on the beach, two thousand years old.",
     scenery: [
       sc("Proposal Rock", ["proposal rock", "rock", "island"], "A wooded rock island at the creek mouth, cut off at high tide."),
       sc("the ghost forest", ["ghost forest", "stumps"], "Dozens of old stumps standing in the surf, killed when the land dropped in an earthquake."),
@@ -595,7 +595,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.4268, -124.069, {
     id: "or_waldport", name: "Waldport", outdoor: true,
-    desc: "A small town at the mouth of the Alsea, its bay full of crab rings and clammers, a long bridge carrying 101 over the river. Fog sits in the bay most mornings, and the town gets on with things in it.",
+    desc: "A long bridge carries 101 over the Alsea at Waldport, and the bay beneath it is dotted with crab rings and clammers. Fog sits in the bay most mornings, and the town gets on with things in it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the Alsea Bay bridge", ["bridge", "alsea bridge"], "A long concrete bridge over the bay, its arch at the south end."),
@@ -605,7 +605,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.311, -124.104, {
     id: "or_yachats", name: "Yachats", outdoor: true,
-    desc: "A small village on black rock shores where the Yachats River comes down from the forest, with a stone path, the 804 Trail, running along the edge of the sea. Smelt run up the beach here in summer and the whole village turns out with nets.",
+    desc: "The rocks at Yachats are black, and the sea goes off among them like guns. The village sits right behind, where the river comes down from the forest, and a stone path called the 804 Trail runs along the edge. Smelt run up the beach here in summer and the whole village turns out with nets.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the 804 Trail", ["804 trail", "trail", "path"], "An old wagon road turned footpath along the rocks, wild roses on one side and the sea on the other."),
@@ -645,7 +645,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 43.968, -124.105, {
     id: "or_florence", name: "Florence", outdoor: true,
-    desc: "An old town on the Siuslaw River, a row of wooden storefronts on the waterfront and a lovely art deco bridge across the river. Boats come up from the bar to unload, and the dunes begin just across the water.",
+    desc: "A lovely art deco bridge crosses the Siuslaw at Florence, beside a row of wooden storefronts on the waterfront. Boats come up from the bar to unload, and the dunes begin just across the water.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the Siuslaw bridge", ["bridge", "siuslaw bridge", "spires"], "A drawbridge with art deco towers, its lift span stuck up, a ferry of planks running under it."),

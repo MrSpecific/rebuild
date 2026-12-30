@@ -30,8 +30,8 @@ export const HOOD_ZONES: Zone[] = [
 export const HOOD_AREAS: AreaDef[] = [
   // ---- Mount Hood ----
   hoodRoom(H, 45.3973, -122.2612, {
-    id: "or_sandy", name: "Sandy", outdoor: true,
-    desc: "The last town on Highway 26 before the mountain, its old main street of bakeries and ski shops now a trading post for everything that comes down from the forest: firewood, venison, huckleberries and news. Mount Hood stands right over the end of the street.",
+    id: "or_sandy", name: "Sandy", outdoor: true, surface: "pavement",
+    desc: "After Sandy, the trees close in on Highway 26 and stay that way to the mountain. The old main street of bakeries and ski shops is a trading post now, for everything that comes down from the forest: firewood, venison, huckleberries and news. Mount Hood stands right over the end of the street.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the bakery", ["bakery", "donuts", "ovens"], "A bakery that was famous for doughnuts, its ovens fired on wood now, and still famous."), sc("the mountain", ["mountain", "mount hood", "hood"], "White and enormous at the end of the street, closer than seems possible.")],
     environment: TOWN_ENV, finds: GARAGE,
@@ -45,7 +45,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   hoodRoom(H, 45.3025, -121.7535, {
     id: "or_government_camp", name: "Government Camp", outdoor: true, safe: true,
-    desc: "A ski village on the pass at the mountain's shoulder, chalets and lodges in deep snow half the year, its one street a market for anybody crossing the Cascades. The mountain rises straight up behind it, and the road to Timberline climbs away through the trees.",
+    desc: "Snow slides off the chalet roofs at Government Camp and piles up to the windowsills for half the year. The village sits on the pass at the mountain's shoulder, its one street a market for anybody crossing the Cascades. The mountain rises straight up behind it, and the road to Timberline climbs away through the trees.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "or_pass_warden", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the chalets", ["chalets", "lodges", "village"], "Steep-roofed chalets with snow to the windows, their porches stacked with skis and firewood."), sc("the snow", ["snow", "drifts", "banks"], "Banks of snow along the street, cut into walls by shovels.")],
     environment: { buildingDensity: 0.2, treeCover: 0.6 }, finds: MOUNTAIN,
@@ -79,7 +79,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   hoodRoom(H, 45.4502, -121.6569, {
     id: "or_parkdale", name: "Parkdale and the upper Hood River valley", outdoor: true,
-    desc: "A farm village at the top of the Hood River valley, pear and apple orchards running right up to the mountain's skirts. The orchards are worked by everybody, and the packing sheds trade fruit down the valley to the river.",
+    desc: "Pear and apple orchards run right up to the mountain's skirts at Parkdale, at the top of the Hood River valley. The orchards are worked by everybody, and the packing sheds trade fruit down the valley to the river.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the orchards", ["orchards", "pears", "apples", "trees"], "Rows of pear and apple trees, ladders leaning in them, the mountain filling the sky behind."), sc("the packing shed", ["packing shed", "shed", "crates"], "A long shed full of fruit crates and the smell of pears.")],
     environment: OPEN_ENV, finds: { easy: ["wild_greens", "firewood"], medium: ["grain", "rope"], hard: ["pdx_seed_packet"] },
@@ -95,7 +95,7 @@ export const HOOD_AREAS: AreaDef[] = [
   // ---- The Dalles and the dry side ----
   dryRoom(D, 45.6843, -121.3965, {
     id: "or_mosier", name: "Mosier and the Twin Tunnels", outdoor: true,
-    desc: "A small orchard town where the Gorge starts to dry out, and above it on the old highway, the Mosier Twin Tunnels: two short stone tunnels with windows cut in the cliff, now a walking and riding trail from Hood River. Cherries grow everywhere.",
+    desc: "The Gorge starts to dry out at Mosier, and the green stops along a line you can nearly see. Above town on the old highway are the Twin Tunnels: two short stone tunnels with windows cut in the cliff, now a walking and riding trail from Hood River. Cherries grow everywhere.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [sc("the tunnels", ["tunnels", "twin tunnels", "windows"], "Two tunnels through the basalt with arched windows looking out over the river."), sc("the cherry orchards", ["cherries", "orchards", "trees"], "Cherry trees on the slopes, the fruit dark red in June.")],
     environment: DRY_ENV, finds: FARM,
@@ -109,7 +109,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   dryRoom(D, 45.6018, -121.1848, {
     id: "or_the_dalles", name: "The Dalles", outdoor: true, safe: true,
-    desc: "The old river town at the end of the Oregon Trail, brick and stone buildings stepping up the hill from the river, murals on every wall. It's dry and hot, and it trades wheat, cherries and cattle from the plateau with everyone who comes down the river or over the mountain.",
+    desc: "Brick and stone buildings step up the hill from the river at The Dalles, with murals on every wall. This was the end of the Oregon Trail. It's dry and hot, and it trades wheat, cherries and cattle from the plateau with everyone who comes down the river or over the mountain.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the murals", ["murals", "walls", "paintings"], "Wagon trains, steamboats and fishing platforms painted on the brick."), sc("the grain elevators", ["elevators", "grain", "silos"], "Tall concrete elevators by the river, the wheat from the plateau stored inside.")],
     environment: TOWN_ENV, finds: TOWN,
@@ -130,14 +130,14 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   dryRoom(D, 45.7275, -121.4865, {
     id: "wa_white_salmon", name: "White Salmon and Bingen", outdoor: true,
-    desc: "Two small towns on the Washington side across from Hood River, Bingen by the river and White Salmon on the bluff above, linked to Oregon by an old steel toll bridge with a grated deck you can see the river through.",
+    desc: "You can see the river through the grated deck of the toll bridge from Hood River, all the way across to the Washington side. Two towns wait at the far end: Bingen by the water, and White Salmon on the bluff above.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the toll bridge", ["toll bridge", "bridge", "grating"], "A narrow steel bridge with a grated deck, the river far below your feet."), sc("the bluff", ["bluff", "town", "view"], "White Salmon's houses on the bluff, looking straight across at Mount Hood.")],
     environment: TOWN_ENV, finds: TOWN,
   }),
   dryRoom(D, 45.8207, -120.8212, {
     id: "wa_goldendale", name: "Goldendale and its observatory", outdoor: true,
-    desc: "A farm town on the plateau north of the river, and on the hill above it, an observatory with one of the biggest public telescopes in the country. The skies here are dark and dry, and people come to look through it at the things that never changed.",
+    desc: "On the hill above Goldendale is an observatory, with one of the biggest public telescopes in the country. The town below farms the plateau north of the river. The skies here are dark and dry, and people come to look through it at the things that never changed.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [sc("the observatory", ["observatory", "dome", "telescope"], "A white dome on a hill, a big old telescope inside it on a pier."), sc("the wheat", ["wheat", "fields", "plateau"], "Gold wheat to the horizon, and Mount Adams white over it.")],
     environment: DRY_ENV, finds: FARM,
@@ -150,7 +150,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   dryRoom(D, 45.1757, -121.0817, {
     id: "or_maupin", name: "Maupin and the Deschutes", outdoor: true,
-    desc: "A small town at the bottom of the Deschutes canyon, the river green and fast between brown cliffs, rafts and drift boats pulled up on the bank. Highway 197 crosses here, north to The Dalles and south to the high desert, and the road west climbs to Mount Hood.",
+    desc: "Rafts and drift boats are pulled up on the bank at Maupin, at the bottom of the Deschutes canyon, where the river runs green and fast between brown cliffs. Highway 197 crosses here, north to The Dalles and south to the high desert, and the road west climbs to Mount Hood.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [sc("the rafts", ["rafts", "drift boats", "boats"], "Rafts and drift boats on the gravel, oars stacked against the shed."), water("the Deschutes", ["river", "deschutes", "rapids"], "A fast green river between canyon walls.", "Cold and clean.")],
     environment: DRY_ENV, finds: SHORE,

@@ -105,7 +105,7 @@ const ROUTES: Record<string, Exit[]> = {
 
 export const ENCOUNTER_AREAS: AreaDef[] = [
   { id: "ditch_orchard", name: "Ditchside Orchard", region: "oldtown", zone: "oldtown", outdoor: true,
-    desc: "Old fruit trees lean over a patch of sheltered grass. A battered harvest basket lies among the roots; the crossing back to the fields is west.",
+    desc: "Old fruit trees lean over a patch of sheltered grass, their trunks grown round the wire that once held them. A battered harvest basket lies among the roots. Nobody has pruned here in years, and the best of the fruit is out of reach.",
     environment: { terrain: "plains", treeCover: 0.5 }, tags: ["wild"], exits: [{ dir: "west", to: "fields", kind: "trail" }],
     scenery: [{ name: "the harvest basket", keywords: ["basket", "harvest basket"], desc: "Waxed packets of dried apples are tucked beneath a plastic cover.",
       states: [{ when: "enc_basket=done", desc: "The basket has been emptied." }],
@@ -113,7 +113,7 @@ export const ENCOUNTER_AREAS: AreaDef[] = [
         set: { enc_basket: "done" }, give: [{ template: "dried_apples", qty: 3 }, { template: "tarp" }], text: "You recover three packets of dried apples and the plastic cover. Nothing remains in the basket." }] }],
   },
   { id: "mall_service_alcove", name: "Mall Service Alcove", region: "riverside", zone: "marsh", outdoor: false,
-    desc: "A raised equipment case sits above the old high-water mark. The service steps lead back up to the atrium.", tags: ["shelter"],
+    desc: "A raised equipment case sits just above the old high-water mark, which is why anything's left of it. Below the line the paint has come off the walls in sheets. The steps go down into the dark and up to the atrium.", tags: ["shelter"],
     environment: { terrain: "urban" }, exits: [{ dir: "up", to: "mall_atrium", kind: "door" }],
     scenery: [{ name: "the equipment case", keywords: ["equipment case", "case"], desc: "A watertight case left on a high shelf. Its simple catches still work.",
       states: [{ when: "enc_case=done", desc: "The equipment case is open and empty." }],

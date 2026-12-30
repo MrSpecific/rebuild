@@ -52,7 +52,7 @@ export const GORGE_AREAS: AreaDef[] = [
   // ---------------- West ----------------
   g(W, 45.5393, -122.3871, {
     id: "gorge_troutdale", name: "Troutdale", outdoor: true, environment: TOWN_ENV,
-    desc: "The last town before the Gorge: a short old main street of brick and wood, an outlet mall's car park full of tents, and the Sandy River running fast and green under its bridge. People here trade with travellers going east and warn them about it.",
+    desc: "The Sandy River runs fast and green under Troutdale's bridge, and the short brick main street stops where the Gorge begins. Tents fill the car park of the old outlet mall. People here trade with travellers going east and warn them about it.",
     exits: [
       road("west", "pdx_x_ne_47th_halsey", "back west along the Banfield freeway to Portland, a long walk", 5),
       road("east", "gorge_sandy_bridge", "down to the Sandy River bridge"),
@@ -128,7 +128,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5306, -122.2920, {
     id: "gorge_corbett", name: "Corbett", outdoor: true, environment: TOWN_ENV,
-    desc: "A hilltop farming town on the bluff above the Gorge: a grange hall, a school, a market under a pole barn, and fields of hay and berries that people still work. Corbett's people kept their heads down and their fields planted, and it shows.",
+    desc: "Hay and berries still grow in rows on the bluff at Corbett, right up to where the ground drops into the Gorge. There's a grange hall, a school, and a market under a pole barn. Corbett's people kept their heads down and their fields planted, and it shows.",
     exits: [
       road("west", "gorge_sandy_bridge", "down the Historic Highway to the Sandy River"),
       road("east", "gorge_crown_point", "along the Highway to Crown Point"),
@@ -211,7 +211,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5541, -122.1806, {
     id: "gorge_bridal_veil", name: "Bridal Veil", outdoor: true, environment: TOWN_ENV,
-    desc: "An old mill town that died before the end, never mind after: a white post office, a cemetery on the hill, the concrete ruins of the lumber mill by the river, and a falls dropping in two steps behind the trees. Somebody has started the mill race running again.",
+    desc: "The mill town here died long before anything else did, and left a white post office, a cemetery on the hill, and the concrete ruins of the lumber mill by the river. A falls drops in two steps behind the trees. Somebody has started the mill race running again.",
     exits: [
       road("west", "gorge_latourell", "back along the Highway to Latourell"),
       road("east", "gorge_wahkeena", "east along the Highway to Wahkeena Falls"),
@@ -469,7 +469,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6697, -121.8907, {
     id: "gorge_cascade_locks", name: "Cascade Locks", outdoor: true, safe: true, environment: TOWN_ENV,
-    desc: "A river town on a strip of flat land under the cliffs, its one long main street of cafés and motels alive again with people who make their living off the river. The Bridge of the Gods arches over the river to the west. Everyone here knows the river, and everyone here knows the toll.",
+    desc: "Cascade Locks has one long main street, on a strip of flat land with cliffs on one side and river on the other. Its cafés and motels are alive again with people who make their living off the water. The Bridge of the Gods arches over the river to the west. Everyone here knows the river, and everyone here knows the toll.",
     exits: [
       road("west", "gorge_eagle_creek", "west to Eagle Creek"),
       road("southwest", "gorge_bridge_of_gods", "to the Bridge of the Gods"),
@@ -546,7 +546,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6957, -121.8845, {
     id: "gorge_stevenson", name: "Stevenson, Washington", outdoor: true, environment: TOWN_ENV,
-    desc: "A small Washington town on the north shore: a main street, a lodge up the hill, a waterfront park. Stevenson's people run boats across to the Oregon side to avoid the toll, quietly, and grow apples and hay on the slopes.",
+    desc: "Boats lie upside down all along the waterfront park at Stevenson, on the Washington shore. Behind them there's a main street, and a lodge up the hill. Stevenson's people run boats across to the Oregon side to avoid the toll, quietly, and grow apples and hay on the slopes.",
     exits: [
       { dir: "south", to: "gorge_bridge_of_gods", desc: "back across the Bridge of the Gods, paying the toll", kind: "road", fare: { template: "dollars", qty: 2 } },
       { dir: "southeast", to: "gorge_marine_park", desc: "a quiet boat across the river with the Stevenson boatmen, no toll", kind: "boat" },
@@ -560,7 +560,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.7054, -121.5215, {
     id: "gorge_hood_river", name: "Hood River", outdoor: true, environment: TOWN_ENV,
-    desc: "A town of steep streets above the river, where the Gorge's wind blows hardest. The old windsurfers' and kiteboarders' beach is a boatyard now, and the valley behind the town is all orchards: apples, pears, cherries. Mount Hood stands right over it, huge and white.",
+    desc: "The wind comes straight up Hood River's steep streets and takes anything that isn't tied down. This is where the Gorge blows hardest. The old windsurfers' and kiteboarders' beach is a boatyard now, and the valley behind the town is all orchards: apples, pears, cherries. Mount Hood stands right over it, huge and white.",
     exits: [
       road("west", "gorge_cascade_locks", "the long road back west to Cascade Locks", 5),
       road("south", "gorge_fruit_loop", "up into the orchard valley"),

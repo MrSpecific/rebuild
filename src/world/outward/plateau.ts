@@ -78,14 +78,14 @@ export const PLATEAU_AREAS: AreaDef[] = [
   // ---- The Walla Walla valley
   room(W, 45.8118, -118.4902, {
     id: "or_athena", name: "Athena", outdoor: true,
-    desc: "A wheat town of a few blocks in a fold of the hills, with a tall white grain elevator and a brick main street. The wheat is planted again, by hand and by horse, and stands gold to the skyline every summer.",
+    desc: "Athena's grain elevator shows white above the wheat long before the town does. There are a few blocks round a brick main street, in a fold of the hills. The wheat is planted again, by hand and by horse, and stands gold to the skyline every summer.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the grain elevator", ["elevator", "grain elevator", "silo"], "A white concrete elevator, the tallest thing for twenty miles, with a ladder up the side."), sc("the wheat", ["wheat", "fields", "hills"], "Rolling hills of wheat, combed by the wind.")],
     environment: { buildingDensity: 0.1, treeCover: 0.05 }, finds: WHEAT,
   }),
   room(W, 45.9326, -118.3877, {
     id: "or_milton_freewater", name: "Milton-Freewater", outdoor: true,
-    desc: "Two towns that grew into one at the foot of the Blue Mountains, all orchards: apples, cherries, peaches on the trellises. There's a fat bronze frog on the main street, for no reason anyone can remember.",
+    desc: "Nobody can say where Milton stops and Freewater starts, so the name has both. It's all orchards here at the foot of the Blue Mountains: apples, cherries, peaches on the trellises. There's a fat bronze frog on the main street, for no reason anyone can remember.",
     spawns: [{ template: "or_frog_grower", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the frog", ["frog", "statue", "bronze frog"], "A bronze frog the size of a dog, sitting on a bench, wearing someone's knitted hat."), sc("the orchards", ["orchards", "trellises", "trees"], "Rows of trees on wire trellises, some tied up neatly, some sprawling.")],
     environment: TOWN_ENV, finds: VALLEY_FARM,
@@ -179,7 +179,7 @@ export const PLATEAU_AREAS: AreaDef[] = [
   }),
   room(T, 46.2105, -119.769, {
     id: "wa_prosser", name: "Prosser", outdoor: true,
-    desc: "A farm town on the Yakima River where I-82 climbs up toward the Yakima valley. Vineyards on the slopes, hop fields on the flats, and a bridge over the river that still holds a truck.",
+    desc: "I-82 climbs out of Prosser toward the Yakima valley, and the town keeps to the river below it. Vineyards on the slopes, hop fields on the flats, and a bridge over the river that still holds a truck.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the hop fields", ["hops", "hop fields", "poles"], "Tall poles and wires, the bines climbing them."), water("the Yakima River", ["river", "yakima", "water"], "A brown river under the bridge.", "You drink from the Yakima. It needs boiling, really.")],
     environment: TOWN_ENV, finds: FARM,

@@ -57,6 +57,22 @@ awnings, brickwork, metal, windows, corridors, leaks, porches, and rails. Keep d
 concrete and brief. A new line should not invent a person, animal, working appliance,
 or piece of furniture just to make a place livelier.
 
+Beyond the city there are kinds for surf, sand, boats, tideflats, planks, creeks, waterfalls, fields,
+orchards, vines, sagebrush, cliffs, mountains, highways, grain silos, wind turbines, lawns, evergreens,
+reeds, ruts, main streets and steelwork. Their patterns are narrow on purpose: "the Hood River valley" isn't
+a river, and a road "to the orchards" isn't in one. `sky` fits anywhere, but only gets a word where the
+place has nothing of its own to say, and asks for `open` (no roof of any sort overhead).
+
+## Writing a place by hand
+
+- The first sentence is all that's shown on a first visit. Open on something particular to the place
+  (a floodwall, a smokestack, cows), not on what sort of town it is and where. `test/places-variety.test.ts`
+  counts the ones that start "A small farm town...".
+- Leave out what the direction buttons already say ("The market is east, the brewhouse north"). Long roads
+  that take hours are worth a sentence.
+- Describe the work rather than the worker: people move about, sleep and die, and are listed anyway.
+- If it's a view, give it a `SWAPS` wording for fog and for the night.
+
 ## Daylight
 
 `src/engine/daylight.ts` has 100 descriptions across dawn, morning, afternoon,

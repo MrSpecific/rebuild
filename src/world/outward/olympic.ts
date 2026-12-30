@@ -39,7 +39,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(N, 48.1171, -122.7604, {
     id: "wa_port_townsend", name: "Port Townsend", outdoor: true,
-    desc: "A Victorian seaport at the mouth of Puget Sound, its brick downtown on the waterfront and its painted mansions on the bluff above. Wooden boats have always been built here, and they're the only boats being built now. The town runs on sail.",
+    desc: "Port Townsend was built to be a great city and stopped at a handsome one: a brick downtown on the waterfront at the mouth of Puget Sound, and painted mansions on the bluff above. Wooden boats have always been built here, and they're the only boats being built now. The town runs on sail.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_boatwright", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the boatyard", ["boatyard", "wooden boats", "shed"], "Wooden hulls in every stage, planking, caulking and paint, the smell of tar and cedar."), sc("the mansions", ["mansions", "bluff", "houses"], "Turreted Victorian houses on the bluff, painted every colour.")],
     environment: TOWN_ENV, finds: { easy: ["rope", "scrap"], medium: ["fish", "fishing_line"], hard: ["duct_tape"] },
@@ -53,7 +53,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(N, 48.0794, -123.1018, {
     id: "wa_sequim", name: "Sequim", outdoor: true,
-    desc: "A farm town in the rain shadow of the Olympics, sunny when everywhere else is wet, its fields purple with lavender in summer. It grows more food than anywhere on the peninsula and sends it east and west by cart.",
+    desc: "The rain misses Sequim. The Olympics keep it off, and the fields are purple with lavender in summer. It grows more food than anywhere on the peninsula and sends it east and west by cart.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the lavender fields", ["lavender", "fields", "rows"], "Rows of lavender, humming with bees, the smell carrying for miles."), sc("the farm stalls", ["stalls", "farm stands", "produce"], "Farm stands along the road heaped with vegetables.")],
     environment: OPEN_ENV, finds: { easy: ["wild_greens", "potato"], medium: ["grain", "medicinal_herbs"], hard: ["pdx_seed_packet"] },
@@ -67,7 +67,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(N, 48.118, -123.43, {
     id: "wa_port_angeles", name: "Port Angeles", outdoor: true, safe: true,
-    desc: "The peninsula's biggest town, on a harbour sheltered by a long hook of sand, the mountains straight behind it. The old Coho ferry to Victoria still makes the crossing when the Canadians allow it, and the town trades timber and fish across the strait.",
+    desc: "A long hook of sand shelters the harbour at Port Angeles, and the mountains stand straight up behind the town. Nowhere on the peninsula is bigger. The old Coho ferry to Victoria still makes the crossing when the Canadians allow it, and the town trades timber and fish across the strait.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "can_sailor", max: 1, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the Coho ferry", ["coho", "ferry", "terminal"], "A blue-and-white ferry at its dock, the crossing to Victoria chalked up as maybe."), sc("Ediz Hook", ["ediz hook", "hook", "harbour"], "A long hooked sand spit sheltering the harbour, an old Coast Guard station at its tip.")],
     environment: TOWN_ENV, finds: GARAGE,
@@ -103,7 +103,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   // ---- West ----
   room(W, 47.95, -124.385, {
     id: "wa_forks", name: "Forks", outdoor: true, safe: true,
-    desc: "A logging town in the rain, a single long street of shops and taverns on Highway 101, log trucks rusting in every yard. It got famous once for a vampire novel and has never quite recovered. Now it's the only town for fifty miles, and everyone comes through.",
+    desc: "Log trucks rust in every yard in Forks, along a single street of shops and taverns on Highway 101. It got famous once for a vampire novel and has never quite recovered. Now it's the only town for fifty miles, and everyone comes through.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_logger_boss", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the log trucks", ["log trucks", "trucks", "yards"], "Log trucks on blocks in yards, their bunks empty, moss on the cabs."), sc("the vampire shops", ["shops", "souvenirs", "vampire"], "Faded souvenir shops for a vampire story, their posters curling, used as storerooms.")],
     environment: TOWN_ENV, finds: GARAGE,
@@ -145,41 +145,41 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   // ---- Grays Harbor and Willapa ----
   room(G, 46.975, -123.815, {
     id: "wa_aberdeen", name: "Aberdeen", outdoor: true, safe: true,
-    desc: "A rough old mill town at the head of Grays Harbor, bridges over the Wishkah and Chehalis, the wharves stacked with logs and the taverns full. A famous rock singer grew up here and hated it. The town hated him back, and then put up a sign.",
+    desc: "Logs are stacked along the wharves at Aberdeen and the taverns are full. It's a rough old mill town at the head of Grays Harbor, with bridges over the Wishkah and the Chehalis. A famous rock singer grew up here and hated it. The town hated him back, and then put up a sign.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [sc("the wharves", ["wharves", "logs", "harbour"], "Log rafts and stacked timber on the wharves, waiting for a ship that comes once a month."), sc("the bridges", ["bridges", "bridge", "wishkah"], "Steel drawbridges over the rivers, raised and lowered by hand."), sc("the welcome sign", ["sign", "welcome sign"], "A sign at the bridge: COME AS YOU ARE, the paint flaking.")],
     environment: TOWN_ENV, finds: GARAGE,
   }),
   room(G, 46.973, -124.164, {
-    id: "wa_ocean_shores", name: "Ocean Shores", outdoor: true,
-    desc: "A beach resort on the north spit of Grays Harbor, canals and empty lots and motels behind miles of flat beach. People ride horses on the sand and dig clams on the low tides, and a ferry of sorts crosses the harbour mouth to Westport.",
+    id: "wa_ocean_shores", name: "Ocean Shores", outdoor: true, surface: "sand",
+    desc: "Grass grows on hundreds of building lots at Ocean Shores that never got their houses. There are canals, and motels, and miles of flat beach on the north spit of Grays Harbor. People ride horses on the sand and dig clams on the low tides, and a ferry of sorts crosses the harbour mouth to Westport.",
     scenery: [sc("the beach", ["beach", "sand", "surf"], "Miles of flat hard sand, wide enough to drive on."), sc("the canals", ["canals", "lots", "motels"], "A grid of canals and empty lots, a resort that was never finished.")],
     environment: SHORE_ENV, finds: BEACH,
   }),
   room(G, 46.89, -124.104, {
     id: "wa_westport_harbor", name: "Westport harbour", outdoor: true,
-    desc: "A fishing port on the south spit of Grays Harbor, its marina full of trawlers and charter boats, a tall viewing tower on the jetty, and a lighthouse in the dunes. The fleet goes out over the bar most mornings and comes back with salmon and crab.",
+    desc: "Trawlers and charter boats fill the marina at Westport, on the south spit of Grays Harbor. A tall viewing tower stands by the jetty and a lighthouse in the dunes. The fleet goes out over the bar most mornings and comes back with salmon and crab.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the marina", ["marina", "trawlers", "boats"], "Trawlers and charter boats rafted three deep."), sc("the lighthouse", ["lighthouse", "grays harbor light", "dunes"], "A tall white tower in the dunes, the tallest on the coast.")],
     environment: TOWN_ENV, finds: SHORE,
   }),
   room(G, 46.664, -123.8, {
     id: "wa_raymond", name: "Raymond and South Bend", outdoor: true,
-    desc: "Two quiet towns on the Willapa River, Raymond with its rusting metal sculptures of people along the roads, South Bend with its oyster sheds and a courthouse with a stained-glass dome, the bay full of oyster beds beyond.",
+    desc: "Rusting metal figures of people stand along the roads into Raymond, and more than one traveller has said good evening to them. Down the Willapa River is South Bend, with its oyster sheds, a courthouse with a stained-glass dome, and the bay full of oyster beds beyond.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the metal sculptures", ["sculptures", "figures", "metal"], "Life-size steel silhouettes of loggers, children and dogs along the roads."), sc("the oyster sheds", ["oyster sheds", "oysters", "shells"], "Sheds on pilings, mountains of oyster shell outside.")],
     environment: TOWN_ENV, finds: SHORE,
   }),
   room(G, 47.2154, -123.1007, {
     id: "wa_shelton", name: "Shelton", outdoor: true,
-    desc: "A timber town at the head of a long inlet of the Sound, a huge sawmill on the water, logs in the bay. Highway 101 runs north from here along Hood Canal and east to Olympia, and the logging roads go everywhere else.",
+    desc: "A huge sawmill stands on the water at Shelton, at the head of a long inlet of the Sound, with logs floating in the bay beside it. Highway 101 runs north from here along Hood Canal and east to Olympia, and the logging roads go everywhere else.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the sawmill", ["sawmill", "mill", "logs"], "A huge mill on the water, one saw going again on water power."), sc("the inlet", ["inlet", "bay", "log booms"], "Log booms in the still green water of the inlet.")],
     environment: TOWN_ENV, finds: GARAGE,
   }),
   room(G, 47.4057, -123.1426, {
     id: "wa_hoodsport", name: "Hoodsport and Hood Canal", outdoor: true,
-    desc: "A village on the long fjord of Hood Canal, oyster beds on the beaches and the Olympics rising straight up from the water. The highway follows the shore for fifty miles north, and a road climbs west into the mountains to Lake Cushman.",
+    desc: "The Olympics rise straight up from the water at Hoodsport, and at low tide the beaches in front are all oysters. The water is Hood Canal, which is a fjord. The highway follows the shore for fifty miles north, and a road climbs west into the mountains to Lake Cushman.",
     scenery: [sc("the canal", ["canal", "hood canal", "fjord"], "A long arm of salt water between steep forested shores."), sc("the oyster beds", ["oysters", "beds", "beach"], "Oyster shells crunching underfoot on the beach.")],
     environment: TOWN_ENV, finds: SHORE,
   }),

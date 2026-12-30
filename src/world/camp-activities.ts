@@ -82,7 +82,7 @@ export const CAMP_ACTIVITIES: Record<string, Scenery[]> = {
 
 export const ACTIVITY_AREAS: AreaDef[] = [{
   id: "loading_platform", name: "Covered Loading Platform", region: "oldtown", zone: "oldtown", outdoor: false,
-  desc: "A broad roof covers a raised platform above the drainage channel. Worn timber rails run beneath the eaves. A discarded packing bench sits by the wall; the walkway back to the warehouse is west.",
+  desc: "Worn timber rails run between the warehouse and the drainage channel, polished by years of freight. A broad roof covers it to the edge. A discarded packing bench sits by the wall, too heavy for anyone to have stolen.",
   tags: ["shelter", "loot:tools"], exits: [{ dir: "west", to: "warehouse" }],
   scenery: [salvage("the discarded packing bench", ["packing bench", "bench"], "The bench has sagged in the middle, but its planks and iron brackets are sound.", "salv_bench",
     { verb: "unbolt", label: "Remove the iron brackets", tool: "repair", give: [{ template: "metal_plate" }, { template: "fasteners", qty: 2 }], text: "You unbolt the brackets and flatten the soundest one into a usable plate." },
