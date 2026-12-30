@@ -1598,9 +1598,10 @@ function searchTarget(q: string): SearchOpts["target"] | undefined {
 const search: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx;
   let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
-  // "search for food" is a search for food, not a search of somebody who answers to "food".
+  // "search for food" (which arrives as "search food") is a search for food, not a search of somebody
+  // who only half answers to "food", like a food seller: a person must be named outright.
   const personOrBox = a && !/^for\s/.test(a) && s.find(a, visible(s, me));
-  if (personOrBox && (personOrBox.container || personOrBox.kind === "npc" || personOrBox.kind === "player")) return loot(s, me, args, ctx, "loot");
+  if (personOrBox && (personOrBox.container || (personOrBox.kind === "npc" || personOrBox.kind === "player") && (a.startsWith("#") || matchTier(personOrBox, a) >= 4))) return loot(s, me, args, ctx, "loot");
   if (inFight(s, me, now)) return say("Not now!", me);
   const busy = me.attrs?.searching as { until: number } | undefined;
   if (busy) return say(`You're in the middle of a careful search (about ${Math.max(1, Math.ceil((busy.until - realNow) / 1000))} seconds left). 'stop' to give up.`, me);
