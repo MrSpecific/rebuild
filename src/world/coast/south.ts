@@ -15,6 +15,12 @@ const shore = (id: string, name: string, lat: number, lon: number, elevationM: n
 });
 
 export const SOUTH_AREAS: AreaDef[] = [
+  shore("or_lakeside", "Lakeside and Tenmile Lake", 43.575, -124.174, 12,
+    "A quiet main street runs toward the channels joining the Tenmile lakes. Small docks and boat sheds hide among the trees behind the houses. The old coast road offers another way between Winchester Bay and North Bend, away from the exposed dunes.",
+    "Reeds fringe the lake channels. A boat shed has dry planks laid across its doorway.", "9432780"),
+  shore("or_lone_ranch", "Lone Ranch Beach", 42.106, -124.336, 8,
+    "A grassy picnic area looks out over a crescent beach below Cape Ferrelo. Walkers have marked the coastal path with cairns, leaving room beside a low windbreak for someone to sit. Trails and short road sections lead north toward Whaleshead and south toward Brookings.",
+    "The beach curves between rocky points. The coast path climbs to the bluff when the shore runs out."),
   { ...shore("or_seal_rock", "Seal Rock", 44.498, -124.084, 12,
     "Sandstone slopes down to dark offshore rocks, with spruce branches leaning out over the beach. Between breakers you can hear tools from a little settlement on the rock shelves. A path leads to its mainland boat landing.",
     "Seabirds crowd the offshore rocks. A salvaged stairway on a nearer shelf leads to the settlement's raised timber platforms.", "9435380"), zone: "or_central_coast" },
@@ -78,6 +84,13 @@ export const SOUTH_AREAS: AreaDef[] = [
 
 const way = (a: string, b: string, there: string, back: string, kind: "road" | "trail" = "road"): NorthWay => ({ a, b, there, back, kind });
 export const SOUTH_WAYS: NorthWay[] = [
+  way("or_winchester_bay", "or_lakeside", "along the old coast road toward Tenmile Lake", "back toward the Umpqua"),
+  way("or_lakeside", "or_north_bend", "south on the lake and coast roads", "north toward the Tenmile lakes"),
+  way("or_cape_arago", "or_coquille_point", "along coastal paths and Seven Devils Road toward Bandon", "along Seven Devils Road and the headland paths", "trail"),
+  way("or_bandon", "or_coquille_perch_landing", "along the beach path to the Perch landing", "along the beach path toward Bandon", "trail"),
+  { ...way("or_port_orford", "or_gold_beach", "along beach and headland sections of the Coast Trail, with highway detours", "north along the Coast Trail and its highway detours", "trail"), hours: 16 },
+  way("or_whaleshead", "or_lone_ranch", "along the coast path toward Cape Ferrelo and Lone Ranch", "along the coast path to Whaleshead", "trail"),
+  way("or_lone_ranch", "or_brookings", "along coastal paths and road sections toward Brookings", "out toward Lone Ranch by the coast paths", "trail"),
   way("or_south_beach", "or_seal_rock", "south along 101 to Seal Rock", "north along 101 to South Beach"),
   way("or_seal_rock", "or_waldport", "along the coast to Waldport", "up the coast to Seal Rock"),
   ...["or_dunes", "or_reedsport", "or_north_bend", "or_coos_bay", "or_bandon", "or_port_orford", "or_humbug", "or_ophir", "or_gold_beach", "or_whaleshead", "or_harris_beach", "or_brookings", "or_crissey_field"].slice(1).map((b, i) => {

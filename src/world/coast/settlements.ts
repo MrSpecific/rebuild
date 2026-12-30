@@ -78,6 +78,8 @@ export const ROCK_AREAS: AreaDef[] = ROCK_SETTLEMENTS.flatMap(r => {
     fixtures: ["or_salvage_trunk"],
     spawns: [{ template: r.npc, max: 1, respawnMinutes: 90 }],
     scenery: [
+      ...(r.id === "or_battle_roost" ? [{ name: "the radio aerial", keywords: ["radio", "aerial", "antenna"], desc: "A wire aerial runs above the kitchen. Samir carries the field set that connects to it." }] : []),
+      ...(r.id === "or_whaleshead_nook" ? [{ name: "the landing bell", keywords: ["bell", "landing bell"], desc: "A brass bell hangs from a bent bracket. Its pull cord reaches the top of the landing steps.", actions: [{ verbs: ["ring"], label: "Ring the landing bell", text: "You pull the cord. The bell's clear note carries across the landing channel." }] }] : []),
       { name: "the shared kitchen", keywords: ["kitchen", "stove", "cookhouse"], desc: "A maintained stove stands inside a windproof cookhouse. Residents and visitors share it, taking their own ingredients.", cooking: true },
       { name: "the drinking-water barrel", keywords: ["water", "barrel", "drinking water"], desc: "The covered barrel holds drinking water carried over or treated by the residents. A clean dipper hangs on its lid.", waterSource: { quality: "clean" } },
       { tideBoard: true, name: "the tide board", keywords: ["board", "tide board", "tides"], desc: "A board beside the steps lists the crossing conditions. Check 'tides' before leaving; the boat landing is the other way across." },
@@ -101,7 +103,7 @@ export const ROCK_TEMPLATES: Record<string, Template> = {
   kind: "npc", name: r.person, keywords: [r.person.split(" ")[0]!.toLowerCase(), r.person.toLowerCase()], desc: r.look,
   pronouns: PRONOUNS[r.pronouns], stats: { hp: 18, maxHp: 18, str: 11, agi: 11, end: 12, wits: 14 },
   npc: { temper: "defensive", role: "survivor", moralCode: "honorable", roams: false, talk: [`"${r.hello}"`] },
-  inventory: [...r.goods], attrs: { weight: 70 },
+  inventory: [...r.goods, ...(r.id === "or_battle_roost" ? ["ham_field_radio"] : [])], attrs: { weight: 70 },
 } satisfies Template])),
 };
 

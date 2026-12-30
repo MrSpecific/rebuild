@@ -189,6 +189,14 @@ export const PLACES: Record<string, Place> = {
       plain("the seats", ["seats", "seat", "initials"], "Green vinyl, thirty years of initials.")],
     finds: { easy: ["paper", "rag"], medium: ["school_bag", "crackers"], hard: ["marker"] },
   },
+  shore_shelter: {
+    kind: "shelter", where: ["coast"], traits: ["built", "wild"], surface: "boards", within: "inside the shore shelter", flammable: true,
+    look: ["a low timber shelter behind the beach", "a weathered hut above the spray line"], names: ["A shelter above the shore"],
+    desc: [["Driftwood braces hold the walls against the wind.", "Salt has whitened the boards, but the roof still keeps a dry patch beneath it."],
+      ["A bench faces away from the sea, toward a little hollow of still air.", "Someone has hung wet gloves over a rail inside the door."]],
+    scenery: [plain("the bench", ["bench", "seat"], "A rough bench made from a salvaged plank, under the shelter's roof.")],
+    finds: { easy: ["firewood", "rag"], medium: ["rope", "fish_hook"], hard: ["fishing_line"] },
+  },
   cabin: {
     kind: "shelter", where: ["woods", "high"], traits: ["built", "wild"], surface: "boards", within: "inside the cabin", flammable: true,
     look: ["a one-room cabin back among the trees", "a log cabin with moss to its eaves"], names: ["A cabin in the trees"],
