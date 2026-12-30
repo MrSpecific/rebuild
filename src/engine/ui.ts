@@ -27,7 +27,8 @@ import { lootView, type LootView } from "./loot";
 import { radioView, type RadioView } from "./radio";
 import { fishingView, type FishingView } from "./fishing";
 import { careKind, conditionWord } from "./upkeep";
-import { coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { canReload, coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
+import { holderOf } from "./grappling";
 import { alliesOf, targetMark, type TargetMark } from "./targets";
 import { voiceInDark } from "./light";
 import { weaponChoices, type WeaponChoice } from "./switching";
@@ -76,7 +77,7 @@ export interface InvItem {
 
 /** The fight you're in: who, how far, who's behind cover, and what's in your hands. */
 export interface FightView {
-  foes: ({ id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string } & Partial<TargetMark>)[];
+  foes: ({ id: string; name: string; range: "close" | "near" | "far"; cover?: string; health: string; /** By you, or by somebody else. */ held?: "you" | "other" } & Partial<TargetMark>)[];
   /** Who's on your side in it, and who they're going for. */
   allies?: ({ id: string; name: string; health: string } & Partial<TargetMark>)[];
   /** What you're crouched behind. */
@@ -126,7 +127,7 @@ export function clockText(now: number): string {
   return `Day ${Math.floor(now / (24 * HOUR)) % 1000}, ${part}`;
 }
 
-function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, canStow = false): { label: string; cmd: string }[] {
+function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, canStow = false, reload = false): { label: string; cmd: string }[] {
   const caps = capsOf(i);
   const out: { label: string; cmd: string }[] = [{ label: "Inspect", cmd: `inspect ${key}` }];
   if (caps.has("food") && portionCount(i)) out.unshift({ label: "Eat", cmd: `eat ${key}` });
@@ -149,6 +150,7 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   if (caps.has("fishing")) out.unshift({ label: "Go fishing", cmd: "fish spot" });
   const care = careKind(i);
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
+  if (reload) out.unshift({ label: "Reload", cmd: `reload ${key}` });
   if (i.weapon) out.push(wielded ? { label: "Put away", cmd: `remove ${key}` } : { label: "Wield", cmd: `wield ${key}` });
   if (i.armor || i.wearable) out.push(worn ? { label: "Take off", cmd: `remove ${key}` } : { label: "Wear", cmd: `wear ${key}` });
   if (changeable(i) && (i.weapon || i.armor || i.wearable)) out.push({ label: "Modify", cmd: `modify ${key}` });
@@ -213,7 +215,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
       ],
       wear: wearText(i) || undefined,
       actions: !canHandleItems ? [{ label: "Inspect", cmd: `inspect ${key}` }] : [
-        ...(atHand ? actionsFor(i, key, wielded, worn, !bag && !worn && !wielded && !!gearFor(s, me, i)) : []),
+        ...(atHand ? actionsFor(i, key, wielded, worn, !bag && !worn && !wielded && !!gearFor(s, me, i), canReload(s, me, i)) : []),
         ...(bag ? [{ label: bag.container!.closed ? "Open bag" : "Retrieve", cmd: bag.container!.closed ? `open #${bag.id}` : `get ${key} from #${bag.id}` }] : []),
       ],
     });
@@ -285,7 +287,7 @@ export function fightView(s: AreaState, me: Entity, now: number): FightView | un
   const view: FightView = {
     foes: foes.map((f) => {
       const voice = voiceInDark(s, me, f, now);
-      return { id: f.id, name: voice ?? shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: voice ? undefined : coverOf(s, f)?.name, health: voice ? "" : healthWord(f), ...targetMark(s, me, f, now) };
+      return { id: f.id, name: voice ?? shortName(s, me, f, now), range: rangeBetween(s, me, f, now), cover: voice ? undefined : coverOf(s, f)?.name, held: ((by) => by && (by.id === me.id ? "you" : "other"))(holderOf(s, f, now)), health: voice ? "" : healthWord(f), ...targetMark(s, me, f, now) };
     }),
     allies: foes.length ? alliesOf(s, me, now).filter((a) => !foes.includes(a)).map((a) => ({ id: a.id, name: shortName(s, me, a, now), health: healthWord(a), ...targetMark(s, me, a, now) })) : undefined,
     cover: mine?.name,

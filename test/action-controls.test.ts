@@ -147,3 +147,75 @@ describe("mobile action controls", () => {
     expect(c.attack(1000)).toBeUndefined(); expect(c.repeatLast(1000)).toBeUndefined(); expect(c.useRecent(1, 1000)).toBeUndefined();
   });
 });
+
+describe("aiming, ways of attacking and reloading", () => {
+  const ways = [
+    { id: "stab", label: "Stab", note: "", icon: "knife", cmd: "attack {t}" },
+    { id: "slash", label: "Slash", note: "", icon: "sword", cmd: "slash {t}" },
+    { id: "grapple", label: "Grapple", note: "", icon: "hands-two", cmd: "grapple {t}" },
+  ];
+  const knife = { weapon: "knife", ways };
+  const pistol = (ready: number, canReload = true) => ({ weapon: "pistol", ways: [{ id: "shoot", label: "Shoot", note: "", icon: "locate", cmd: "attack {t}" }, ways[2]], gun: { ready, size: 8, canReload } });
+  const armed = (strike: unknown, extra: Partial<ActionView> = {}) => { const c = setup(view({ selected: "a", ...extra })); c.arm(strike, [], 1000); return c; };
+
+  it("uses the weapon's own way until another is picked, and remembers that for each weapon", () => {
+    const c = armed(knife);
+    expect(c.attack(1000)).toEqual({ line: "attack #a", label: "Stab a raider" });
+    c.busy = false;
+    expect(c.pickWay("slash")).toBe(true);
+    expect(c.busy).toBe(false); // picking isn't attacking
+    expect(c.attack(1000)).toEqual({ line: "slash #a", label: "Slash a raider" });
+    c.busy = false; c.arm(pistol(8), [], 1000);
+    expect(c.attack(1000)?.line).toBe("attack #a");
+    c.arm(knife, [], 1000);
+    expect(c.way().id).toBe("slash");
+    expect(c.preferred).toEqual({ knife: "slash" });
+    expect(c.pickWay("shoot")).toBe(false);
+    c.pickWay("stab"); expect(c.preferred).toEqual({});
+  });
+  it("turns into Reload when the gun is empty, with or without anybody to shoot", () => {
+    const c = armed(pistol(0));
+    expect(c.mustReload()).toBe(true);
+    expect(c.attack(1000)).toEqual({ line: "reload", label: "Reload" });
+    c.busy = false; c.clear();
+    expect(c.attack(1000)?.line).toBe("reload");
+    c.busy = false; c.select("a"); c.pickWay("grapple");
+    expect(c.attack(1000)?.line).toBe("grapple #a"); // no need of the gun for that
+    expect(armed(pistol(0, false)).mustReload()).toBe(false);
+    expect(armed(pistol(3)).attack(1000)?.line).toBe("attack #a");
+    expect(armed(pistol(8, false)).reload(1000)).toBeUndefined();
+  });
+  it("shows how steady the aim is, only on whoever it's on, and never holds up the attack", () => {
+    const c = armed({ ...knife, aim: { target: "a", ms: 2000, total: 2000, holdMs: 32_000 } });
+    expect(c.steadiness(1000)).toBe(0); expect(c.steadiness(2000)).toBe(0.5); expect(c.steadiness(9000)).toBe(1);
+    expect(c.steadiness(34_000)).toBeUndefined();
+    c.select("b"); expect(c.steadiness(2000)).toBeUndefined();
+    expect(c.aim(2000)?.line).toBe("aim #b");
+    c.busy = false; c.select("a");
+    expect(c.attack(1500)?.line).toBe("attack #a");
+    c.busy = false;
+    expect(c.aim(2000)?.line).toBe("aim off");
+  });
+  it("aims at the only one there is without choosing first, but not at one of several", () => {
+    const deer = { ...enemies[0]!, hostile: false };
+    const c = setup(view({ targets: [deer], selected: "" })); c.arm(knife, [], 1000);
+    expect(c.attack(1000)).toBeUndefined();
+    expect(c.aim(1000)?.line).toBe("aim #a"); expect(c.selected).toBe("a");
+    const two = setup(view({ targets: [deer, { ...deer, id: "b" }], selected: "" })); two.arm(knife, [], 1000);
+    expect(two.aimTarget()).toBeUndefined(); expect(two.aim(1000)).toBeUndefined();
+  });
+  it("can start aiming while still recovering, but not while stunned", () => {
+    const c = setup(view({ selected: "a" })); c.arm(knife, [], 1000);
+    c.update(view({ selected: "a" }), 1500, "recovering", 1000);
+    expect(c.attack(1100)).toBeUndefined(); expect(c.aim(1100)?.line).toBe("aim #a");
+    c.update(view({ selected: "a" }), 1500, "stunned", 1000);
+    expect(c.aim(1100)).toBeUndefined();
+  });
+  it("says Choke for somebody you have hold of, and still works with an older server", () => {
+    const c = armed(knife); c.arm(knife, ["a"], 1000); c.pickWay("grapple");
+    expect(c.way().label).toBe("Choke");
+    c.select("b"); expect(c.way().label).toBe("Grapple");
+    const old = setup(view({ selected: "a" })); old.arm(undefined, [], 1000);
+    expect(old.way().label).toBe("Attack"); expect(old.aim(1000)).toBeUndefined();
+  });
+});

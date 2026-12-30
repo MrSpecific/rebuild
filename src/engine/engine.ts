@@ -1,5 +1,7 @@
 import { burdenNote, burdenOf } from "./carry";
 import { cancelCompression } from "./bleeding";
+import { dropAim, keepsAim } from "./aiming";
+import { heldTurn } from "./grappling";
 import { noticeUrination } from "./urination";
 // Public engine API used by hosts (the Area Durable Object, tests, a future
 // local server). All functions are synchronous and deterministic given the
@@ -248,8 +250,9 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
   const loads = state.onlinePlayers().map(p => ({ p, tier: burdenOf(state, p).tier }));
   const asked = !!me.attrs?.pending;
-  const trip = me.attrs?.trip;
+  const trip = me.attrs?.trip, aim = me.attrs?.aim;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
+  if (aim && me.attrs?.aim === aim && !keepsAim(line)) dropAim(state, me);
   // Still the trip they were on before this (setting off always makes a new one): most things mean stopping to do them.
   if (trip && me.attrs?.trip === trip && !keepsWalking(effectiveLine)) endTrip(state, me);
   for (const { p, tier } of loads) {
@@ -353,6 +356,8 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
   for (const npc of state.here().filter((e) => e.kind === "npc" && isAlive(e))) {
     if (!state.entities.has(npc.id) || npc.loc.area !== state.area.id) continue;
     if (out.transfers.some(t => t.entity === npc.id) || chasing(npc)) continue;
+    const caught = heldTurn(state, npc, now, realNow);
+    if (caught) { out.merge(caught); continue; }
     const animalTurn = wildlifeTurn(state, npc, now, realNow);
     if (animalTurn) { out.merge(animalTurn); continue; }
     const thought = think(state, npc, now, realNow);

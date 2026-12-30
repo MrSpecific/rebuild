@@ -34,6 +34,7 @@ import { comparer } from "./compare";
 import { HOUR, MINUTE } from "./config";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "./content";
 import { cookingYield } from "./cooking-yield";
+import { holderOf } from "./grappling";
 import { CURRENCIES, accepted, balance, choosePayment, currencyOfTemplate, priceText, worthHere } from "./currencies";
 import { dealFactor, priceFor, restock, stockOf } from "./economy";
 import { campfireHere, fireFuelRoom, flammable, igniter } from "./fire";
@@ -57,7 +58,7 @@ import { shiftOf, workAt } from "./shifts";
 import { NO_TARGET, SOCIALS } from "./socials";
 import { stackKey } from "./stacks";
 import { capitalize, isAlive, isAwake, type AreaState } from "./state";
-import { curesOf, hasStatus } from "./statuses";
+import { blockedBy, curesOf, hasStatus } from "./statuses";
 import { sneaking, stealthReady } from "./stealth";
 import { PHRASES, STYLE_VERBS, VERBS } from "./synonyms";
 import { cannotPair, coverHere, loadedIn, offhandOf, opponents, rangeBetween, weaponTraits } from "./tactics";
@@ -334,6 +335,8 @@ const KINDS = {
   calmable: (v) => v.who((e) => !!e.npc && v.up(e) && (isAnimal(e) ? e.template !== "rat_swarm" && !e.conditions?.bound : isPerson(e)
     && (hostile(v, e) || (e.npc.mind?.mood ?? 0) < 0 && v.now - (relationship(e, v.me)?.calmedAt ?? -Infinity) >= CALM.everyHours * HOUR))),
   foes: (v) => v.who((e) => v.foes.includes(e)),
+  aimable: (v) => (!v.me.equipment?.weapon || !v.s.get(v.me.equipment.weapon)?.weapon?.ranged || gunReady(v) ? v.who((e) => v.foes.includes(e)) : []),
+  grabbable: (v) => (blockedBy(v.me, "move", v.now) ? [] : v.who((e) => v.foes.includes(e) && !e.conditions?.bound && e.template !== "rat_swarm")),
   shootable: (v) => (gunReady(v) ? v.who((e) => v.foes.includes(e)) : []),
   trippable: (v) => (hasStatus(v.me, "knocked_down", v.now) ? [] : v.who((e) => v.foes.includes(e) && !hasStatus(e, "knocked_down", v.now))),
   distant: (v) => { const against = opponents(v.s, v.me, v.now); return v.who((e) => against.includes(e) && rangeBetween(v.s, v.me, e, v.now) !== "close"); },
@@ -361,8 +364,8 @@ const KINDS = {
     if (![...v.held, ...v.seen.filter((e) => !e.fixed)].some((e) => e.kind === "item" && can(e, "medical"))) return [];
     return [...(hurt(v.me) ? [{ label: "Yourself", fill: "me" }] : []), ...v.who((e) => hurt(e) && !(e.npc && e.attrs?.target === v.me.id && v.up(e) && !e.conditions?.bound))];
   },
-  bindable: (v) => (findWith(v.held, "binding") ? v.who((e) => isAlive(e) && !isAwake(e, v.now) && !e.conditions?.bound && (e.kind !== "player" || !!v.me.player?.pvp)) : []),
-  captives: (v) => v.who((e) => !!e.conditions?.bound),
+  bindable: (v) => (findWith(v.held, "binding") ? v.who((e) => isAlive(e) && (!isAwake(e, v.now) || holderOf(v.s, e, v.now)?.id === v.me.id) && !e.conditions?.bound && (e.kind !== "player" || !!v.me.player?.pvp)) : []),
+  captives: (v) => v.who((e) => !!e.conditions?.bound || holderOf(v.s, e, v.now)?.id === v.me.id),
   fallen: (v) => v.who((e) => e.kind === "player" && !isAwake(e, v.now)),
   invitable: (v) => invitable(v),
   wildlifeSigns: (v) => wildlifeTrackOptions(v.s, v.now),
@@ -631,7 +634,7 @@ const KIND_OF: Record<string, string> = {
   fish: "fishing",
   pronouns: "pronouns",
   talk: "talkers", trade: "traders", steal: "pockets", accuse: "accusable", distract: "distractible", threaten: "coercible", calm: "calmable",
-  attack: "foes", target: "foes", trip: "trippable", advance: "distant", rush: "rushable", shoot: "shootable", fire: "shootable", snipe: "shootable",
+  attack: "foes", target: "foes", aim: "aimable", grapple: "grabbable", trip: "trippable", advance: "distant", rush: "rushable", shoot: "shootable", fire: "shootable", snipe: "shootable",
   pet: "animals", tame: "tameable", heel: "mine", follow: "followable", lose: "following", tell: "hearers", whisper: "hearers", encourage: "cheerable",
   diagnose: "patients", bandage: "wounded", tie: "bindable", free: "captives", revive: "fallen", tracks: "wildlifeSigns",
   services: "serviceProviders", service: "serviceOptions",
@@ -699,6 +702,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!followersOf(v.s, v.me).length, "followers");
   no(!opponents(v.s, v.me, v.now).length, "retreat", "fallback", "advance", "charge");
   no(!v.fighting, "flee");
+  no(!hasStatus(v.me, "held", v.now), "struggle");
   no(!coverHere(v.s), "cover", "duck");
   no(!sneaking(v.me), "unsneak");
   no(!v.me.concealment, "unhide");

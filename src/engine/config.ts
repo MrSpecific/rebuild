@@ -272,6 +272,41 @@ export interface GameConfig {
     assistWindowMs: number;
     /** Unarmed damage. */
     unarmed: string;
+    /** Taking careful aim first (aiming.ts). */
+    aim: {
+      /** Real ms to steady, unskilled, by how the weapon handles, and the least share practice brings it down to. */
+      ms: Record<Handling, number>;
+      bestShare: number;
+      /** Real ms it can be held once steady. */
+      holdMs: number;
+      /** To hit when steady, and against somebody who hasn't noticed; less for striking sooner. */
+      hit: number;
+      unaware: number;
+      /** Steady, a hit this good on the d20 is a critical one: usually, and against the unaware. */
+      crit: number;
+      critUnaware: number;
+      /** How much of the target's cover still counts. */
+      cover: number;
+      /** Chance a skittish animal that can see it coming runs. */
+      spook: number;
+    };
+    /** Getting hold of somebody (grappling.ts): d20 + strength or agility against these. */
+    grapple: {
+      dc: number;
+      escape: number;
+      /** Added for coming from behind, for already having hold, and against for anything heavy. */
+      surprise: number;
+      held: number;
+      big: number;
+      /** Squeezes to put somebody out: one, and one more for every so many HP, up to a most. A hold from behind starts with some done. */
+      hpEach: number;
+      most: number;
+      surpriseSqueeze: number;
+    };
+    /** Trying to knock somebody out: the chance a landed blow does it outright, whatever HP they have left (tougher people: less). */
+    knockOut: { base: number; hurt: number; unaware: number; aimed: number; crit: number; perSkill: number; toughHp: number };
+    /** Heaviest weapon worth throwing, for the client's list. */
+    throwMaxWeight: number;
     /** Flee succeeds on d20 + agi mod >= this. */
     fleeDc: number;
     /** Base chance (d20 roll at least this) for an aggressive NPC to start a fight on a tick. */
@@ -766,6 +801,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     assistCap: 6,
     assistWindowMs: 60_000 * 4,
     unarmed: "1d3",
+    aim: {
+      ms: { light: 1500, onehand: 1700, heavy: 2200, sidearm: 2000, longgun: 2600, bow: 2600 },
+      bestShare: 0.5, holdMs: 30_000, hit: 4, unaware: 6, crit: 18, critUnaware: 16, cover: 0.5, spook: 0.25,
+    },
+    grapple: { dc: 9, escape: 12, surprise: 6, held: 2, big: 5, hpEach: 10, most: 6, surpriseSqueeze: 2 },
+    knockOut: { base: 0.05, hurt: 0.4, unaware: 0.45, aimed: 0.15, crit: 0.3, perSkill: 0.01, toughHp: 30 },
+    throwMaxWeight: 3,
     fleeDc: 8,
     npcAggroRoll: 12,
     npcAttackCooldownMs: 5000,
@@ -900,7 +942,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     statuses: ["off_balance", "knocked_down", "sick", "smoke", "burned", "soothed", "heartened", "encouraged", "lucky", "unlucky"],
     relieves: ["off_balance", "knocked_down", "poisoned", "sick", "smoke", "burned", "stiff", "jitters", "drowsy", "tipsy", "dry_mouth", "exposed"],
     commands: ("take get drop put wield wear remove modify attach wrap combine improve name eat drink use open close light douse burn search find chop tie untie free bandage compress revive cook brew craft build repair sharpen clean "
-      + "reinforce break set disarm fish hunt skin drag throw read pull push turn pry unlock hide attack subdue shoot threaten calm persuade distract steal rest wake").split(" "),
+      + "reinforce break set disarm fish hunt skin drag throw read pull push turn pry unlock hide attack aim grapple subdue shoot reload threaten calm persuade distract steal rest wake").split(" "),
     maxCommands: 3,
     passDc: 13,
     passGuardDc: 18,

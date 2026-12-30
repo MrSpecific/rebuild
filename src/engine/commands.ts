@@ -34,7 +34,8 @@ import { placesToTell, shareMap } from "./hearsay";
 import { bookmarkCommands, lookupArea } from "./bookmarks";
 import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
-import { duelling, loadedIn, opponents, tacticsCommands, weaponTraits } from "./tactics";
+import { recoveryLeft } from "./switching";
+import { duelling, loadedIn, opponents, rangeBetween, tacticsCommands, weaponTraits } from "./tactics";
 import { maintain, upkeepLine } from "./upkeep";
 import { aFew, firstSentence, whoIsHere, type Present } from "./arrival";
 import { showMenu, pickFromMenu, closeMenu } from "./menus";
@@ -42,6 +43,8 @@ import { RESOURCES, doSearch, resourceFromWords, scarcityNote, searchMenu, type 
 import { SCENE_VERBS, sceneAttemptBlocked, sceneActionLabel, actionComplete, actionsOf, closedExit, doAction, exitOpen, holds, lightHere, lookScenery, needText, readScenery, sceneEntrance, sceneKey, sceneMenuOptions, sceneVerb, sceneryVerbsHere, shortName, toolsFor, wearText, maxDurability, toolQuality, wear } from "./interact";
 import { CURRENCIES, PRIMARY, accepted, amountFor, balance, choosePayment, currencyFromWord, paidText, currencyOfTemplate, fmt, pay, payoutCurrency, priceText, receive, splitCurrency, walletShort, worthHere } from "./currencies";
 import { HOUR, MINUTE } from "./config";
+import { aim, aimOf, inHand, useAim } from "./aiming";
+import { grapple, grip, holderOf, holding, letGo, struggle } from "./grappling";
 import { attack, defenseOf, grantXp, isStunned, levelFor, npcTurn, queueNext } from "./combat";
 import { COOKING_RECIPES, COOKS, LOOT, RECIPES, TEMPLATES, type CookingRecipe, type Recipe } from "./content";
 import { packOrder, stackKey, stackName, stackedNames } from "./stacks";
@@ -1759,6 +1762,7 @@ const throwCmd: Handler = (s, me, args, ctx) => {
     out.transfers.push({ entity: item.id, to: exit.to, dir, how: "thrown" });
     return out;
   }
+  const steady = mark ? recoveryLeft(s, me, realNow) > 0 ? 0 : useAim(s, me, { target: mark.id, by: item.id }, realNow) : 0;
   item.loc = { area: s.area.id };
   item.updatedAt = now;
   respectPlayerItem(s, me, item);
@@ -1777,9 +1781,10 @@ const throwCmd: Handler = (s, me, args, ctx) => {
     return busy;
   }
   (me.attrs ??= {}).lastAttackAt = realNow;
-  out.merge(attack(s, me, t, now, { thrown: item }));
+  out.merge(attack(s, me, t, now, { thrown: item, aim: steady }));
+  me.player!.combatTarget = { id: t.id, area: s.area.id };
   if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
-    if (t.npc?.skittish && s.rng.next() < s.config.hunting.preyBoltChance) {
+    if (t.npc?.skittish && !holderOf(s, t, now) && s.rng.next() < s.config.hunting.preyBoltChance) {
       if (wildlifeProfile(t)) out.merge(scatterWildlife(s, t, now, realNow, me));
       else { out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`); s.remove(t.id); }
     } else if (!t.npc?.skittish) out.merge(npcTurn(s, t, now, realNow));
@@ -1865,6 +1870,7 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
     beginConcealment(s, me, "sneaking", now);
     const noticed = detect(s, t, me, now, out);
     if (!noticed) (me.attrs ??= {}).stalking = t.id;
+    if (me.player) me.player.combatTarget = { id: t.id, area: s.area.id }; // ready to aim at
     practice(s, me, "survival", now, out);
     practice(s, me, "stealth", now, out, !noticed);
     s.touch(me);
@@ -1879,7 +1885,8 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
     beginConcealment(s, me, "sneaking", now);
     checkObservers(s, me, now, out);
     if (!canSee(s, t, me, now)) (me.attrs ??= {}).stalking = t.id;
-    return out.to(me.id, `You approach ${t.name} cautiously. 'attack ${t.keywords[0]}' when you're ready.`);
+    if (me.player) me.player.combatTarget = { id: t.id, area: s.area.id };
+    return out.to(me.id, `You approach ${t.name} cautiously. Take ${mk("cmd", "aim")}, or ${mk("cmd", `attack ${t.keywords[0]}`)} when you're ready.`);
   }
   return attackEntity(s, me, t, ctx, "hunt");
 };
@@ -2917,6 +2924,10 @@ function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
 
 const attackCmd: Handler = (s, me, args, ctx, verb) => {
   const { now, realNow } = ctx;
+  // Aimed with something other than what's in hand: they mean to throw it.
+  const ready = aimOf(s, me, realNow);
+  if (ready?.target && ready.by && ready.by !== inHand(s, me) && !STYLE_VERBS[verb] && !["rush", "subdue", "knock"].includes(verb)
+    && (!args.trim() || args.trim() === `#${ready.target}` || s.find(args.trim(), visible(s, me))?.id === ready.target)) return throwCmd(s, me, `#${ready.by} at #${ready.target}`, ctx, "throw");
   if (STYLE_VERBS[verb] === "shoot" && !carriedBy(s, me).some((i) => i.weapon?.ranged)) return say("You have nothing to shoot with.", me);
   const foes = visible(s, me).filter((e) => e.kind !== "item");
   const q = args.trim();
@@ -2998,7 +3009,10 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   // Striking from cover only works on something that hasn't noticed you yet.
   const stalked = me.attrs.stalking === t.id && concealed(s, me, now) && !canSee(s, t, me, now);
   delete me.attrs.stalking;
-  const style = STYLE_VERBS[verb];
+  const held = s.get(inHand(s, me));
+  // Up close, a gun knocks people out with its butt.
+  const style = STYLE_VERBS[verb] ?? (subdue && held?.weapon?.ranged && rangeBetween(s, me, t, now) === "close" ? "bash" : undefined);
+  const steady = useAim(s, me, { target: t.id, by: style === "unarmed" ? "" : held?.id ?? "" }, realNow);
   const out = new Out();
   if (rushing) {
     reveal(s, me);
@@ -3006,7 +3020,7 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
     addStatus(s, me, "exposed", now, out);
     out.to(me.id, `You rush ${t.name} (+${2 + skillBonus(s, me, "athletics")} attack).`);
   }
-  out.merge(attack(s, me, t, now, { subdue, style, bonus: rushing ? 2 + skillBonus(s, me, "athletics") : 0 }));
+  out.merge(attack(s, me, t, now, { subdue, style, aim: steady, bonus: rushing ? 2 + skillBonus(s, me, "athletics") : 0 }));
   const repeatVerb = verb === "hunt" ? "attack" : verb;
   me.player!.repeatAction = { line: `${repeatVerb} #${t.id}`, label: `${capitalize(repeatVerb)} ${t.name}`, area: s.area.id, target: t.id };
   s.touch(me);
@@ -3017,7 +3031,7 @@ function attackEntity(s: AreaState, me: Entity, t: Entity, ctx: Ctx, verb: strin
   }
   // The target reacts if it can.
   if (s.entities.has(t.id) && isAlive(t) && isAwake(t, now) && !t.conditions?.bound && t.kind === "npc") {
-    if (t.npc?.skittish && !stalked && s.rng.next() < s.config.hunting.preyBoltChance) {
+    if (t.npc?.skittish && !stalked && !holderOf(s, t, now) && s.rng.next() < s.config.hunting.preyBoltChance) {
       if (wildlifeProfile(t)) out.merge(scatterWildlife(s, t, now, realNow, me));
       else {
         out.room(`${capitalize(t.name)} bolts and vanishes into the ruins.`);
@@ -3045,16 +3059,57 @@ const stance: Handler = (s, me, args) => {
   return say(`You shift into a ${pick} stance (attack ${fmt(st.attack)}, defense ${fmt(st.defense)}).`, me);
 };
 
-const bind: Handler = (s, me, args, { now }) => {
+/** Get hold of somebody, or tighten the hold you have. */
+const grappleCmd: Handler = (s, me, args, ctx, verb) => {
+  const { now, realNow } = ctx, targets = combatTargets(s, me, now), q = args.trim().replace(/^(?:with|onto|on|hold of)\s+/i, "");
+  const t = q ? s.find(q, visible(s, me).filter((e) => e.kind !== "item" && e.id !== me.id)) : holding(s, me, now) ?? targets.find((e) => e.id === me.player?.combatTarget?.id) ?? targets.find((e) => e.attrs?.target === me.id);
+  if (!t) return ask(me, verb, `${capitalize(verb)} whom?`, args, namesOf(targets));
+  if (!t.stats || !isAlive(t)) return say("They're already dead.", me);
+  if (!isAwake(t, now) || t.conditions?.bound) return say(`${capitalize(t.name)} isn't going anywhere.`, me);
+  if (t.npc?.owner === me.name) return say("That's your own animal!", me);
+  if (t.template === "rat_swarm") return say("There's nothing to get hold of. It's all rats.", me);
+  const block = pvpBlock(s, me, t);
+  if (block) return say(block, me);
+  if (isStunned(me, now)) return say("You're still reeling.", me);
+  if (blockedBy(me, "move", now)) return say(`You can't get hold of anyone while you're ${blockedBy(me, "move", now)!.name}.`, me);
+  const busy = queueNext(s, me, realNow, `grapple #${t.id}`, `grapple ${t.name}`, t);
+  if (busy) return busy;
+  const steady = useAim(s, me, { target: t.id, by: inHand(s, me) }, realNow);
+  (me.attrs ??= {}).lastAttackAt = realNow;
+  delete me.attrs.stalking;
+  me.player!.combatTarget = { id: t.id, area: s.area.id };
+  me.player!.repeatAction = { line: `grapple #${t.id}`, label: `Grapple ${t.name}`, area: s.area.id, target: t.id };
+  if (me.conditions?.resting) delete me.conditions.resting;
+  const out = grapple(s, me, t, now, realNow, steady);
+  // What's got loose, or was never caught, doesn't stay for more.
+  if (s.entities.has(t.id) && isAwake(t, now) && !holderOf(s, t, now) && t.kind === "npc" && canSee(s, t, me, now)) {
+    if (!t.npc?.skittish) out.merge(npcTurn(s, t, now, realNow));
+    else if (wildlifeProfile(t) && s.rng.next() < s.config.hunting.preyBoltChance) out.merge(scatterWildlife(s, t, now, realNow, me));
+  }
+  return out;
+};
+
+const bind: Handler = (s, me, args, { now, realNow }) => {
   const [who, post] = tiedTo(args);
   const t = s.find(who, visible(s, me).filter((e) => e.kind !== "item"));
   if (!t) return ask(me, "tie", "Tie up whom?", args);
   if (t.conditions?.bound) return say(`${capitalize(t.name)} is already tied up.`, me);
-  if (isAwake(t, now) && isAlive(t)) return say(`${capitalize(t.name)} won't hold still for that. Knock them out first ('subdue').`, me);
+  const mine = holderOf(s, t, now)?.id === me.id;
+  if (isAwake(t, now) && isAlive(t) && !mine) return say(`${capitalize(t.name)} won't hold still for that. Knock them out or get hold of them first.`, me);
   if (!isAlive(t)) return say("There's no point tying up a corpse.", me);
   if (t.kind === "player" && !me.player?.pvp) return say("You haven't opted into PvP.", me);
   const rope = findWith(carriedBy(s, me), "binding");
   if (!rope) return say(needMessage("binding", "tie anyone up"), me);
+  if (mine) {
+    // They don't make it easy.
+    const busy = queueNext(s, me, realNow, `tie #${t.id}`, `tie up ${t.name}`, t);
+    if (busy) return busy;
+    (me.attrs ??= {}).lastAttackAt = realNow;
+    s.touch(me);
+    if (!grip(s, me, t, now, s.config.combat.grapple.held)) return new Out().to(me.id, `You fumble with ${rope.name} while ${t.name} fights you. You still have hold of them.`).room(`${me.name} tries to tie up ${t.name}, who's having none of it.`, me.id);
+    letGo(s, t);
+    reveal(s, me);
+  }
   s.remove(rope.id);
   tieUp(s, t, me.name, now, post);
   const at = post ? ` to ${post}` : "";
@@ -3067,6 +3122,11 @@ const bind: Handler = (s, me, args, { now }) => {
 };
 
 const free: Handler = (s, me, args, { now }) => {
+  const caught = holding(s, me, now);
+  if (caught && (!args.trim() || s.find(args.trim(), [caught]))) {
+    letGo(s, caught);
+    return new Out().to(me.id, `You let go of ${caught.name}.`).to(caught.id, `${capitalize(me.name)} lets go of you.`).room(`${me.name} lets go of ${caught.name}.`, me.id, caught.id);
+  }
   const t = s.find(args.trim(), visible(s, me).filter((e) => e.kind !== "item"));
   if (!t?.conditions?.bound) return say("Nobody like that is tied up here.", me);
   untie(s, t);
@@ -4686,6 +4746,9 @@ export const COMMANDS: Record<string, Handler> = {
   compress, pressure: compress,
   ...Object.fromEntries(Object.keys(STYLE_VERBS).map((v) => [v, attackCmd])),
   stance: stance,
+  aim: (s, me, args, ctx) => aim(s, me, args, ctx),
+  grapple: grappleCmd, wrestle: grappleCmd, tackle: grappleCmd, choke: grappleCmd, strangle: grappleCmd, throttle: grappleCmd,
+  struggle: (s, me, _a, { now, realNow }) => struggle(s, me, now, realNow),
   attack: attackCmd, kill: attackCmd, hit: attackCmd, k: attackCmd, subdue: attackCmd, knock: attackCmd,
   tie: bind, bind, untie: free, free, bandage, revive, pvp,
   group, party: group, psay, follow, unfollow, lose, ditch: lose, shake: lose, dismiss: lose, followers, nofollow,
