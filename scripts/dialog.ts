@@ -6,6 +6,7 @@
 //   npm run dialog -- coverage [zone]   authored personal threads and gaps by world zone
 //   npm run dialog -- play <id>         talk to them in the terminal (conditions are shown, not enforced)
 //   npm run dialog -- new <id> [name]   print a skeleton to paste into src/engine/characters.ts
+import "../src/engine/commands"; // First: see scripts/playtest.ts.
 import { createInterface } from "node:readline/promises";
 import { CHARACTERS } from "../src/engine/characters";
 import { TEMPLATES } from "../src/engine/content";

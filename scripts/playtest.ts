@@ -3,6 +3,7 @@
  * everyday commands and each authored scenery action, flagging empty replies,
  * missing scenery targets, unknown verbs and crashes. Usage: npm run -s playtest
  */
+import "../src/engine/commands"; // First: the engine files import each other in a circle, and only some ways in work here.
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
