@@ -1,3 +1,4 @@
+import { toldThem } from "./talk-back";
 import { witnessesOf } from "./witnesses";
 import { describePersona } from "./npc-personalities";
 import { personalHistoryOpen } from "./personal-dialog";
@@ -251,17 +252,19 @@ const ago = (ms: number) => (ms < 48 * HOUR ? `${Math.max(0, Math.round(ms / HOU
 const MAX_ENTITIES = 40;
 
 /** Their history and how they speak: written by hand for some, generated for the rest. */
-function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown; relationships?: unknown } {
+function whoTheyAre(e: Entity, actor: Entity, now: number): { backstory: unknown; voice?: string; personal?: unknown; told_by_actor?: string[]; relationships?: unknown } {
   const relationships = Object.fromEntries(Object.entries(e.npc?.mind?.relationships ?? {}).map(([id, rel]) =>
     [id, id === actor.id ? rel : { ...rel, personalTalk: undefined }]));
   const profile = describePersona(e, actor);
   const personal = profile ? { ...profile, speech: e.npc?.persona?.speech,
     history: personalHistoryOpen(e, actor, now) ? profile.history : undefined } : undefined;
+  // What the player has said about themselves, so an answer can take it into account.
+  const said = toldThem(e, actor), told_by_actor = said.length ? said : undefined;
   const c = characterFor(CHARACTERS, e);
-  if (!c) return { personal, relationships, backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
+  if (!c) return { told_by_actor, personal, relationships, backstory: e.attrs?.backstory, voice: ["raider", "survivor", "trader", "guard"].includes(e.npc?.role ?? "") ? voiceOf(e).note : undefined };
   // Secrets stay out until this player has earned them.
   const trust = ((actor.attrs?.trust as Record<string, number> | undefined) ?? {})[c.id] ?? 0;
-  return { personal, relationships, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
+  return { told_by_actor, personal, relationships, backstory: { ...c.backstory, secrets: c.backstory.secrets?.filter((x) => trust >= x.trust).map((x) => x.text) }, voice: c.voice };
 }
 
 const MAX_CARRIED = 60;

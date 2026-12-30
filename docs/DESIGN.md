@@ -1317,6 +1317,17 @@ can likewise acknowledge actual hunger, injuries or snow while retaining ambient
   supplies, varied by role. `npc-pockets.ts` applies this once at spawn, or once when an old living NPC
   loads. The version marker survives transfers; trading, looting, conversation and elapsed time never
   regenerate these belongings. Shopkeepers retain their separate stock and purse rules.
+- **They ask too** (`talk-back.ts`): now and then somebody who's told you something about themselves wants to know
+  the same about you (your work, where you're from, what you want, miss or fear), with answers to pick, "I'd rather
+  not say", or your own words typed. `QUESTIONS` holds the lines. Answers aren't checked against anything. The person
+  remembers (`Relationship.talk.yours`), mentions it once on another day, and says so when asked what they think of you;
+  the game master sees it as `told_by_actor`; and the player's last answer comes first when others ask (`attrs.about`).
+  `TALK_BACK` limits it to one question per person per 2 game hours and one per 40 minutes overall. The lines are said by
+  anyone, so they claim nothing about the speaker's trade, family or home. What they notice about you as you walk up
+  ("You look hurt") has answers as well (`NOTICE_ANSWERS`). Tests run with `TALK_BACK.curious = 0`
+  (`test/fixtures/quiet-people.ts`); turn it up in a test that's about being asked.
+- Written characters greet you once per conversation. Back at the start node they say "You're welcome" or "What else?"
+  (`backTo` in dialog.ts), and nothing on top of an `answer` or a secret.
 - Written characters also get up to two questions about now at their first node (`DialogState.extras`),
   and their options can use `when: { now: "night !fog" }` and `when: { feels: "friendly" | "cool" }`.
 - Leaving (src/engine/leaving.ts): somebody who means to wander off, head home or go and look at something

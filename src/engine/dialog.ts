@@ -1,3 +1,4 @@
+import { noteQuestion, recalled, theirQuestion, yourChoices } from "./talk-back";
 import { socialFriction } from "./social-friction";
 import { personalConversation, personalOptions } from "./personal-dialog";
 import { reportToTell, territoryAnswer } from "./territory-talk";
@@ -29,13 +30,14 @@ import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
 import { t as mk } from "./markup";
 import { showMenu } from "./menus";
 import { feel, moodWord } from "./minds";
-import { attitudeOf, onHelped, opinionOf } from "./relationships";
+import { attitudeOf, onHelped, opinionOf, relationship } from "./relationships";
 import { fits, moment } from "./scenes";
 import { askLoan, describeDeals } from "./deals";
 import { CURRENCIES, payoutCurrency } from "./currencies";
 import { GOSSIP_LABELS, gossipAnswer, isTalker } from "./gossip";
-import { answer, askedOf, code, momentPoints, noteAsked, ownPoints, repeatable, TALK_POOL, tradeOffer } from "./talk";
-import { firstPerson } from "./voices";
+import { answer, askedOf, code, fresh, momentPoints, noteAsked, ownPoints, repeatable, TALK_POOL, tradeOffer } from "./talk";
+import { MINUTE } from "./config";
+import { firstPerson, voiceOf } from "./voices";
 import type { Entity, Scenery } from "./types";
 import { CHARACTERS } from "./characters";
 import { backgroundFor } from "./npc-backgrounds";
@@ -144,6 +146,9 @@ export interface DialogState {
   /** The last few lines spoken, so the game master can follow the conversation. */
   log?: string[];
 }
+
+/** This long after the last word (game time), it's a new conversation. */
+const TALK_ON = 45 * MINUTE;
 
 /** Note a line of the conversation the player is in. */
 export function logTalk(p: Entity, line: string): void {
@@ -363,6 +368,8 @@ function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number
 /** A line of theirs under their name, unless it already says who's doing what ("The medic looks up. ..."). */
 function spoken(name: string, line: string, mood: string): string {
   const who = mk("friendly", capitalize(name));
+  // Speech with its own narration ("Shoes," whispers Gus Pappas.) needs no name in front.
+  if (line.startsWith('"') && line.replace(/"[^"]*"/g, "").toLowerCase().includes(name.toLowerCase())) return line;
   if (line.startsWith('"')) return `${who}${mood}: ${line}`;
   if (line.toLowerCase().startsWith(name.toLowerCase())) return who + line.slice(name.length);
   const short = name.split(" ").at(-1)!;
@@ -370,25 +377,32 @@ function spoken(name: string, line: string, mood: string): string {
   return line.toLowerCase().includes(short.toLowerCase()) ? line : `${who}${mood}: ${line}`;
 }
 
-/** Show a node: what they say (mood-aware) and the numbered options this player can pick. `quiet` lists only the options. */
-export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string, quiet = false): Out {
+/**
+ * Show a node: what they say (mood-aware) and the numbered options this player can pick. `quiet` lists only the options.
+ * Coming back round to the start in the middle of a talk isn't meeting them again: `back` is what they say
+ * instead of their greeting, or "" for nothing.
+ */
+export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string, quiet = false, back?: string): Out {
   const out = new Out();
   const node = c.nodes[nodeId];
   if (!node) return out.to(p.id, `${capitalize(c.name)} has nothing more to say.`);
   const mood = npc?.npc?.mind?.mood ?? 0;
   const variant = node.moods?.find((m) => (m.below === undefined || mood < m.below) && (m.atLeast === undefined || mood >= m.atLeast));
-  const line = quiet ? "" : varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says).replace(/\{name\}/g, p.name);
+  const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
+  const before = p.attrs?.dialog as DialogState | undefined;
+  const returning = !quiet && nodeId === c.start && (back !== undefined || (!!npc && before?.with === partner && s.now - before.at < TALK_ON));
+  const line = quiet ? "" : returning ? back ?? (npc ? `"${fresh(s, p, npc, voiceOf(npc).more)}"` : "") : varyLine(s, p, `dialog:${c.id}:${nodeId}`, variant?.says ?? node.says).replace(/\{name\}/g, p.name);
   const indexes = node.options.map((_, i) => i).filter(i => check(s, p, c, npc, node.options[i]!.when)
     && (nodeId !== c.start || !usedUp(s, p, c, npc, node.options[i]!)));
   const opts = indexes.map((i) => node.options[i]!);
-  const partner = npc?.id ?? `scenery:${c.appliesTo.scenery}`;
-  const before = p.attrs?.dialog as DialogState | undefined;
-  const lines = quiet ? [] : [spoken(c.name, line, npc?.npc?.mind ? ` (${moodWord(mood)})` : "")];
+  const lines = quiet || (returning && !line) ? [] : [spoken(c.name, line, npc?.npc?.mind ? ` (${moodWord(mood)})` : "")];
   if (nodeId === c.start && !quiet) {
     // What's weighing on them, once, as the conversation opens.
     const ask = before?.with === partner ? undefined : storyAsk(s, p, npc);
     if (ask) lines.push(ask);
-    for (const [id, prog] of Object.entries(questLog(p))) {
+    const memory = !ask && npc && before?.with !== partner ? recalled(s, p, npc, s.now) : undefined;
+    if (memory) lines[0] = spoken(c.name, `"${memory}"`, npc?.npc?.mind ? ` (${moodWord(mood)})` : "");
+    for (const [id, prog] of returning ? [] : Object.entries(questLog(p))) {
       const def = s.quests[id];
       if (def && !prog.done && (def.givenBy === c.id || c.appliesTo.templates?.includes(def.giver))) {
         lines.push(...questStatus(def, prog, questHeld(s, p, def)));
@@ -402,7 +416,7 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
   extras.forEach((x, i) => lines.push(`  ${optionLine(opts.length + i + 1, x.text)}`));
   lines.push(`  ${mk("opt", "0) Goodbye.")}`);
   (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: s.now, since: before?.with === partner ? before.since : s.now, options: indexes, ...(extras.length ? { extras } : {}), log: before?.with === partner ? before.log : undefined } satisfies DialogState;
-  if (!quiet) logTalk(p, `${c.name}: ${line}`);
+  if (line) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
 }
@@ -433,6 +447,32 @@ export function handIn(s: AreaState, p: Entity, chars: Record<string, CharacterD
     return choose(s, p, chars, 1, now);
   }
   return waiting;
+}
+
+/** Round to the start again: a word for your thanks, "What else?", or nothing on top of an answer or a secret. */
+function backTo(s: AreaState, p: Entity, npc: Entity, o: DialogOption): string {
+  if (o.answer || isDeed(o) || o.do?.some((fx) => "reveal" in fx)) return "";
+  const says = /^(?:thanks|thank you|cheers|much obliged)\b/i.test(o.text) ? ["You're welcome.", "Of course.", "No trouble.", "Any time."]
+    : /^(?:not (?:now|right now|today|yet)|maybe later|later|another time|no)\b/i.test(o.text) ? ["All right.", "That's fine.", "Another time, then."]
+    : /^(?:i(?:'m| am) )?(?:on it|working on it)\b/i.test(o.text) ? ["Good.", "I appreciate it.", "Thank you."]
+    : /\bsorry\b|must have been/i.test(o.text) ? ["Thank you.", "It's all right.", "Kind of you to say."]
+    : /^(?:back to|let's talk about something)/i.test(o.text) ? voiceOf(npc).more : [];
+  return !says.length ? "" : `"${fresh(s, p, npc, says)}"`;
+}
+
+/** A written character with a question of their own, asked where the talk comes back round to the start. */
+function wonders(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, now: number): Out | undefined {
+  const st = p.attrs?.dialog as DialogState | undefined;
+  const rel = npc && relationship(npc, p);
+  if (!npc || !st || !rel || (st.log?.length ?? 0) < 5) return undefined;
+  rel.talk ??= { times: 1, last: now, told: [] };
+  const back = theirQuestion(s, p, npc, undefined, now);
+  if (!back) return undefined;
+  noteQuestion(s, p, npc, back.q.id, now);
+  const choices = yourChoices(npc, p, back.q.id);
+  p.attrs!.dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: st.since, log: st.log, choices } satisfies DialogState;
+  logTalk(p, `${c.name}: ${back.line}`);
+  return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, ""), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
 }
 
 /** The player picked option n (1-based; 0 ends). */
@@ -510,7 +550,7 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
     out.merge(reaction.out);
     if (reaction.ended) return out;
   }
-  if (o.to) out.merge(showNode(s, p, c, npc, o.to));
+  if (o.to) out.merge((o.to === c.start && !o.do?.length ? wonders(s, p, c, npc, now) : undefined) ?? showNode(s, p, c, npc, o.to, false, o.to === c.start && npc ? backTo(s, p, npc, o) : undefined));
   else {
     delete p.attrs!.dialog;
     s.touch(p);

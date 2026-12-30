@@ -201,14 +201,16 @@ describe("player actions and conversations", () => {
     const { s, a, npc } = setup();
     const mara = npc("mara");
     const c = CHARACTERS.mara!;
-    const first = text(showNode(s, a, c, mara, c.start)).split("\n");
-    const second = text(showNode(s, a, c, mara, c.start)).split("\n");
+    // Each a conversation of its own: in the middle of one they don't greet you again.
+    const greet = () => { delete a.attrs?.dialog; return text(showNode(s, a, c, mara, c.start)); };
+    const first = greet().split("\n");
+    const second = greet().split("\n");
     expect(second[0]).not.toBe(first[0]);
     expect(second.slice(1)).toEqual(first.slice(1));
     mara.npc!.mind!.mood = -40;
-    const cold = text(showNode(s, a, c, mara, c.start));
+    const cold = greet();
     expect(cold).toContain("Not now. Unless you're carrying a filter cartridge");
-    expect(text(showNode(s, a, c, mara, c.start))).toBe(cold);
+    expect(greet()).toBe(cold);
   });
 
   it("cycles topic replies within the current conditional answer", () => {

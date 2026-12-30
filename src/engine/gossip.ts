@@ -11,6 +11,7 @@
  * All of it is deterministic and offline. Questions nobody here can answer from the map go to
  * the game master, which answers in character when it's available.
  */
+import { toldThem } from "./talk-back";
 import { fighting } from "./battles";
 import { onJourney } from "./trips";
 import { MINUTE } from "./config";
@@ -227,6 +228,8 @@ export function troubleNear(s: AreaState): string | undefined {
 /** "What do you think of me?": where you stand with them, and what they've been told. */
 export function aboutYou(s: AreaState, npc: Entity, p: Entity, now: number): string {
   const heard = hearsay(npc, p, true, now, s);
+  const told = toldThem(npc, p);
+  if (!heard && told.length && attitudeOf(npc, p, now) !== "hostile") return `${opinionLine(npc, p, true)} You told me you ${told.slice(-2).join(", and that you ")}.`;
   if (!heard && !knows(npc, p) && attitudeOf(npc, p, now) === "friendly") return "You seem all right to me.";
   if (!heard || knows(npc, p) || npc.attrs?.target === p.id) return [opinionLine(npc, p, true), heard].filter(Boolean).join(" ");
   // All they have to go on is what they've been told.
