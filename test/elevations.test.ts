@@ -30,7 +30,10 @@ describe("cached real-world elevations", () => {
     expect(needle.environment).toMatchObject({ elevationM: 42, heightAboveGroundM: 158.5 });
     expect(getArea("pdx_tabor_summit")!.environment).toMatchObject({ elevationM: 177, heightAboveGroundM: 0 });
     expect(environmentText(needle)).toContain("42 m above sea level");
-    expect(environmentText(getArea("camp_square")!)).toContain("estimated");
+    // Says so when the height is only an estimate, and only then.
+    const camp = getArea("camp_square")!, from = (dataset: string) => environmentText({ ...camp, environment: { ...camp.environment, elevationSource: { kind: "terrain", dataset, sample: camp.coords! } } } as AreaDef);
+    expect(from("estimate")).toContain("(estimated)");
+    expect(from("ned10m")).not.toContain("estimated");
   });
 
   it("estimates occupied floors without confusing lookout sight bonuses or building size with height", () => {
