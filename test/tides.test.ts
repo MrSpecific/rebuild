@@ -14,13 +14,13 @@ const response = (data: unknown) => ({ ok: true, status: 200, json: async () => 
 
 describe("NOAA tide predictions", () => {
   it("requests explicit GMT, metres and MLLW; caches resolved station tables", async () => {
-    const fetch = vi.fn(async () => response({ predictions: predictions() }));
+    const fetch = vi.fn(async (_url: string) => response({ predictions: predictions() }));
     const source = new NoaaTides(fetch);
     const table = await source.table(station, NOW);
     expect(table?.points).toHaveLength(720);
     expect(await source.table(station, NOW + 60_000)).toBe(table);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const url = new URL(fetch.mock.calls[0]![0] as unknown as string);
+    const url = new URL(fetch.mock.calls[0]![0]);
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ product: "predictions", datum: "MLLW", units: "metric", time_zone: "gmt", interval: "6", station, begin_date: "20261230", end_date: "20270101" });
     expect(predictedHeight(table, station, NOW)).toBeCloseTo(Number(predictions()[120]!.v));
   });
@@ -45,7 +45,7 @@ describe("NOAA tide predictions", () => {
     if (kind === "short") points.splice(20);
     if (kind === "enormous") points[10]!.v = "500";
     const data = kind === "missing" ? {} : kind === "error" ? { error: { message: "No data" } } : { predictions: points };
-    const fetch = vi.fn(async () => response(data));
+    const fetch = vi.fn(async (_url: string) => response(data));
     const source = new NoaaTides(fetch);
     expect(await source.table(station, NOW)).toBeUndefined();
     expect(await source.table(station, NOW + 1)).toBeUndefined();
@@ -53,7 +53,7 @@ describe("NOAA tide predictions", () => {
   });
 
   it("does not request unknown stations or mix station heights", async () => {
-    const fetch = vi.fn(async () => response({ predictions: predictions() }));
+    const fetch = vi.fn(async (_url: string) => response({ predictions: predictions() }));
     const source = new NoaaTides(fetch);
     expect(await source.table("untrusted", NOW)).toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
