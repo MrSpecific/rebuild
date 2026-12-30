@@ -2295,7 +2295,7 @@
       if (m.type === "out") heard(m);
       else if (m.type === "status") standing(m, mineYet);
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; if (document.activeElement === input) renderPicker(); }
-      else if (m.type === "error") { mapPanel?.navigation.failed(); print(m.text, "sys"); sheetNote(m.text); }
+      else if (m.type === "error") { mapPanel?.navigation.failed(); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); print(m.text, "sys"); sheetNote(m.text); }
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
       else if (m.type === "friends") drawFriends(m.view);
       else if (m.type === "friend-overview") friendsPanel?.overview(m.name, m.result);

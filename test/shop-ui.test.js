@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mountShop } from "../public/item-panels.js";
+import { mountShop, mountTrade } from "../public/item-panels.js";
 
 class Node {
   constructor(tag = "") {
@@ -17,7 +17,9 @@ class Node {
   replaceChildren(...nodes) { this.text = ""; this.children = []; this.append(...nodes); }
   setAttribute(k, v) { this.attributes[k] = v; }
   addEventListener(k, fn) { this.events[k] = fn; }
-  fire(k) { if (!this.disabled) this.events[k]?.({ preventDefault() {} }); }
+  fire(k) { if (!this.disabled) this.events[k]?.({ preventDefault() {}, stopPropagation() {} }); }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
   contains(n) { return this === n || this.children.some(c => c.contains(n)); }
   querySelectorAll(selector) {
     const matches = n => selector.startsWith(".") ? n.classList.contains(selector.slice(1)) : selector === "[data-focus]" ? !!n.dataset.focus : n.tag === selector;
@@ -95,6 +97,71 @@ describe("trade window balance", () => {
   it("inspects the actual personal item instead of looking up a fabricated catalog entry", () => {
     const x = setup(), inspect = x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "Inspect a knife");
     inspect.fire("click"); expect(x.send).toHaveBeenCalledWith("inspect #knife-1", "Inspect a knife");
+    x.panel.destroy();
+  });
+});
+
+describe("trade item details", () => {
+  const inspect = x => x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "Inspect a knife");
+  const dialog = x => x.root.querySelectorAll("dialog")[0];
+  const details = x => x.root.querySelectorAll(".trade-info-body")[0];
+  it("keeps details open through updates and timers, then returns to the same cart", () => {
+    const x = setup(); inspect(x).fire("click");
+    expect(dialog(x).open).toBe(true);
+    expect(details(x).textContent).toContain("closer look");
+    expect(document.activeElement.attributes["aria-label"]).toBe("Close item details");
+    x.panel.reply("A sturdy knife.\nGood for cutting rope."); x.panel.update(x.view);
+    vi.advanceTimersByTime(120_000);
+    expect(dialog(x).open).toBe(true);
+    expect(details(x).textContent).toBe("A sturdy knife.\nGood for cutting rope.");
+    expect(x.root.querySelectorAll(".shop-said")[0].hidden).toBe(true);
+    x.button("Close").fire("click");
+    expect(dialog(x).open).toBe(false); expect(document.activeElement).toBe(inspect(x));
+    expect(x.summary().textContent).toContain("You pay $6");
+    expect(x.send).toHaveBeenCalledTimes(1); // Closing details is not a trade command.
+    x.panel.destroy();
+  });
+  it("allows Escape while loading and never reopens for a late reply", () => {
+    const x = setup(); inspect(x).fire("click"); dialog(x).fire("cancel");
+    x.panel.reply("A late description"); x.panel.update(x.view);
+    expect(dialog(x).open).toBe(false);
+    expect(x.root.querySelectorAll(".shop-said")[0].hidden).toBe(true);
+    inspect(x).fire("click"); x.panel.reply("The latest description");
+    expect(details(x).textContent).toBe("The latest description");
+    x.panel.destroy(); expect(dialog(x).open).toBe(false);
+  });
+  it("inspects catalog stock, preserves the modal through a rebuilt list, and closes with the shop", () => {
+    const x = setup(); x.view.personal = false; x.panel.update(x.view);
+    inspect(x).fire("click");
+    expect(x.send).toHaveBeenLastCalledWith("inspect #catalog:knife-1", "Inspect a knife");
+    x.panel.reply("A catalog knife");
+    x.panel.update({ ...x.view, stock: [{ ...x.view.stock[0], left: 2 }] });
+    expect(dialog(x).open).toBe(true);
+    x.button("Close").fire("click"); expect(document.activeElement).toBe(inspect(x));
+    inspect(x).fire("click"); x.panel.update(undefined);
+    expect(dialog(x).open).toBe(false); x.panel.destroy();
+  });
+  it("handles rejected sends, interrupted loading, and a changed trading partner", () => {
+    const x = setup(); x.send.mockReturnValueOnce(false); inspect(x).fire("click");
+    expect(dialog(x).open).not.toBe(true);
+    inspect(x).fire("click"); x.panel.connection(false);
+    expect(details(x).textContent).toContain("Connection lost");
+    x.button("Close").fire("click"); expect(dialog(x).open).toBe(false);
+    x.panel.connection(true); x.panel.update(x.view); inspect(x).fire("click");
+    x.panel.update({ ...x.view, npc: "sam", with: "Sam" });
+    expect(dialog(x).open).toBe(false); x.panel.destroy();
+  });
+  it("uses the same closable details in player-to-player trades without changing offers", () => {
+    const x = setup(); x.panel.destroy(); x.panel = mountTrade(x.root, x.send);
+    const item = { id: "knife-1", name: "a knife", kind: "weapons", icon: "blade", count: 1, stack: { key: "knife", name: "a knife", note: "sharp" } };
+    const view = { kind: "player", with: "Lee", mine: [], theirs: [], myMoney: [], theirMoney: [], wallet: [], pack: [item], kinds: [{ id: "weapons", icon: "blade" }] };
+    x.panel.connection(true); x.panel.update(view); inspect(x).fire("click");
+    x.panel.reply("A sharp knife"); x.panel.update(view);
+    expect(dialog(x).open).toBe(true); expect(details(x).textContent).toBe("A sharp knife");
+    x.button("Close").fire("click");
+    expect(x.send).toHaveBeenCalledTimes(1);
+    expect(x.send).toHaveBeenLastCalledWith("inspect #knife-1", "Inspect a knife");
+    expect(x.root.querySelectorAll(".deal")[0].textContent).toContain("Nothing yet");
     x.panel.destroy();
   });
 });

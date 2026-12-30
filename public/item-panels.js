@@ -1,6 +1,7 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
 import { reducedPayout, tradeBalance } from "./trade-balance.js";
+import { mountTradeInfo } from "./trade-info.js";
 export { stackSales } from "./shop-quantities.js";
 export class PanelGate {
   constructor() { this.connected = false; this.fresh = false; this.busy = false; }
@@ -462,11 +463,12 @@ export function mountShop(root, send) {
   const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
   finish.append(acceptLess, concession);
   foot.append(balanceBox, bar, paying.box, getting.box, negotiate, finish); root.replaceChildren(head, stalls, tools, body, said, foot); said.hidden = true;
+  const info = mountTradeInfo(root, execute);
   function tell(text) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
   }
-  function execute(cmd, label) { if (quantities.pending()) return; tell(""); gate.run(send, cmd, label); controls(); }
+  function execute(cmd, label) { if (quantities.pending()) return false; tell(""); const sent = gate.run(send, cmd, label); controls(); return sent; }
   function pay() {
     const m = view.money;
     if (payment === payout && m.some(x => x.id === payment)) previewCurrency = payment;
@@ -540,7 +542,7 @@ export function mountShop(root, send) {
       else if (only === "all" && present.length > 1) group(item.kind, view.kinds[rank(item)]?.icon);
       const count = quantities.value(item);
       const card = el("article", null, "shop-card" + (count ? " selected" : ""));
-      const about = button("", () => { telling = true; execute(`inspect #${item.buying && !view.personal ? "catalog:" : ""}${item.id}`, `Inspect ${item.name}`); }, "shop-item");
+      const about = button("", () => info.open(item, `inspect #${item.buying && !view.personal ? "catalog:" : ""}${item.id}`, about), "shop-item");
       about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${item.id}:Inspect`; buttons.push(about);
       const dear = !item.buying && item.tooMuch && item.inCart < item.count;
       const name = el("span", listName(item.name)), under = el("small");
@@ -587,6 +589,7 @@ export function mountShop(root, send) {
     update(v) {
       const wasPending = quantities.pending();
       gate.update(); const changedTrader = view?.npc !== v?.npc; view = v; quantities.update(v); root.hidden = !v;
+      if (!v || changedTrader) { info.reset(); telling = false; }
       if (!v) { key = ""; return; }
       if (changedTrader) {
         payment = payout = previewCurrency = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
@@ -599,11 +602,11 @@ export function mountShop(root, send) {
       if (tab === "cart" && !v.buyCount && !v.sellCount && !quantities.pending()) tab = "buy"; // all done, or cleared
       const next = JSON.stringify(v); if (next !== key || changedTrader || wasPending || quantities.pending()) { key = next; render(); } else controls();
     },
-    /** The answer to 'inspect' or a checkout, which is written behind this window. */
-    reply(text) { if (telling) { telling = false; tell(text); } },
+    /** Item details stay in their modal; checkout feedback stays with the cart. */
+    reply(text) { if (info.reply(text)) return; if (telling) { telling = false; tell(text); } },
     pending() { if (!quantities.sending) quantities.cancel(); gate.pending(); controls(); },
-    connection(v) { if (!v) quantities.cancel(); gate.connection(v); controls(); },
-    destroy() { quantities.cancel(); clearTimeout(noteTimer); },
+    connection(v) { info.connection(v); if (!v) quantities.cancel(); gate.connection(v); controls(); },
+    destroy() { info.reset(); quantities.cancel(); clearTimeout(noteTimer); },
   };
 }
 
@@ -632,11 +635,12 @@ export function mountTrade(root, send) {
   state.setAttribute("role", "status");
   const accept = button("Accept", () => { telling = true; execute("trade accept", "Accept the trade"); }, "go"); bar.append(state, accept); foot.append(bar);
   root.replaceChildren(head, deal, tools, body, said, foot); said.hidden = true;
+  const info = mountTradeInfo(root, execute);
   function tell(text) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
   }
-  function execute(cmd, label) { tell(""); gate.run(send, cmd, label); controls(); }
+  function execute(cmd, label) { tell(""); const sent = gate.run(send, cmd, label); controls(); return sent; }
   function controls() {
     for (const b of buttons) b.disabled = gate.blocked();
     close.disabled = gate.blocked();
@@ -702,7 +706,7 @@ export function mountTrade(root, send) {
       const item = copies[0], n = total(copies, i => i.count);
       if (item.kind !== last) { last = item.kind; group(last, view.kinds.find(k => k.id === last)?.icon); }
       const card = el("article", null, "shop-card");
-      const about = button("", () => { telling = true; execute(`inspect #${item.id}`, `Inspect ${item.name}`); }, "shop-item");
+      const about = button("", () => info.open(item, `inspect #${item.id}`, about), "shop-item");
       about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
       const name = el("span", listName(item.stack.name)); if (n > 1) name.append(" ", el("b", `×${n}`));
       const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs || item.handling) { const small = el("small", note); if (item.handling) small.append(handlingBadge(item.handling)); if (item.vs) small.append(mark(item.vs)); name.append(small); }
@@ -719,6 +723,7 @@ export function mountTrade(root, send) {
   return {
     update(v) {
       gate.update(); const before = view?.with === v?.with ? view : undefined; view = v; root.hidden = !v; root.classList.toggle("swap", !!v);
+      if (!v || !before) { info.reset(); telling = false; }
       if (!v) { key = ""; return; }
       if (!before) { query.value = ""; kind = "all"; amounts.clear(); tell(""); body.scrollTop = 0; tools.classList.remove("open"); finder.setAttribute("aria-expanded", "false"); }
       const next = JSON.stringify(v); if (next === key) { controls(); return; }
@@ -730,8 +735,9 @@ export function mountTrade(root, send) {
       }
       heading.textContent = `Trading with ${v.with}`; render();
     },
-    /** The answer to 'inspect', or why a deal fell through. */
-    reply(text) { if (telling) { telling = false; if (!/^You accept\b/.test(text)) tell(text); } },
-    pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
+    /** Item details stay in their modal; deal feedback stays at the table. */
+    reply(text) { if (info.reply(text)) return; if (telling) { telling = false; if (!/^You accept\b/.test(text)) tell(text); } },
+    pending() { gate.pending(); controls(); }, connection(v) { info.connection(v); gate.connection(v); controls(); },
+    destroy() { info.reset(); clearTimeout(noteTimer); clearTimeout(settleTimer); },
   };
 }

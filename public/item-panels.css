@@ -144,6 +144,14 @@
 #trade .shop-search[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #trade .shop-tools:not(.open) .shop-find { display: none; }
 #trade .shop-said { flex: none; max-height: 30%; overflow-y: auto; border: 0; border-top: 1px solid var(--accent); border-radius: 0; padding: .6rem .9rem; font-size: .85rem; line-height: 1.4; text-align: left; white-space: pre-line; }
+/* Native modal focus containment keeps the cart untouched while reading. */
+#trade .trade-info { width: min(34rem, calc(100vw - 2rem)); max-height: min(80dvh, 42rem); box-sizing: border-box; padding: 0; margin: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); box-shadow: 0 12px 48px #0006; }
+#trade .trade-info[open] { display: flex; flex-direction: column; }
+#trade .trade-info::backdrop { background: #0008; }
+#trade .trade-info header { gap: .75rem; padding: .6rem .8rem; }
+#trade .trade-info header button { flex: none; min-height: 44px; }
+#trade .trade-info-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; padding: .9rem; font-size: .95rem; line-height: 1.55; }
+#trade .trade-info :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #trade footer { flex: none; gap: .6rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
 #trade footer > div { flex: 1 1 100%; }
 #trade .shop-bar, #trade .shop-finish { display: flex; align-items: center; gap: .5rem; }
