@@ -983,8 +983,11 @@ Players can remember places and find their way back, without teleporting
   you saw them go.
 - The map marks bookmarked places with a star (`MapNode.bookmark`).
 
-Possible next steps: a 'follow route' mode that keeps walking until something
-interrupts it, shared group bookmarks, and bookmarks in the side panel.
+- `auto <place>` (or "Travel there" on the map and the button bar) goes the whole way without being told
+  each step (`auto-travel.ts`, tested in `test/auto-travel.test.ts`). It only chooses the next ordinary command,
+  so pace, costs, fares and dangers are those of going by hand. See [TRAVEL.md](TRAVEL.md).
+
+Possible next steps: shared group bookmarks, and bookmarks in the side panel.
 
 ## 12a. Map (easy version now, geographic later)
 

@@ -102,4 +102,24 @@ describe("navigation from the map", () => {
     x.panel.update(x.status);
     expect(x.changed).toHaveBeenLastCalledWith({ canSend: true });
   });
+
+  it("sets off, pauses and resumes a trip that takes its own steps", () => {
+    const x = setup(), auto = x.root.children[2].children[2], going = { to: "Seal Shelf", on: true, note: "9 moves to go" };
+    expect(auto.textContent).toBe("Travel there");
+    auto.click(); expect(x.run).toHaveBeenLastCalledWith("auto");
+    x.panel.update({ ...x.status, auto: going });
+    expect([auto.textContent, x.next.hidden, x.detail.textContent]).toEqual(["Pause", true, "9 moves to go"]);
+    auto.click(); expect(x.run).toHaveBeenLastCalledWith("pause");
+    x.panel.update({ ...x.status, auto: { ...going, on: false } });
+    expect([auto.textContent, x.next.hidden]).toEqual(["Resume", false]);
+    auto.click(); expect(x.run).toHaveBeenLastCalledWith("resume");
+    x.panel.update({ ...x.status, auto: going });
+    x.stop.click(); expect(x.run).toHaveBeenLastCalledWith("navigate stop");
+  });
+
+  it("doesn't offer to follow somebody else's destination alone", () => {
+    const x = setup();
+    x.panel.update({ ...x.status, exits: [{ dir: "north", next: { to: "Seal Shelf", who: "Bo" } }] });
+    expect(x.root.children[2].children[2].hidden).toBe(true);
+  });
 });

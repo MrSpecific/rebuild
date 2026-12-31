@@ -145,5 +145,5 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 }
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
-const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|resume|continue)\b|\?)/i;
+const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|auto|autotravel|pause|resume|continue)\b|\?)/i;
 export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line) || /^\s*(?:focus|unfocus|star|unstar|abandon(?!\s+base\b)|maintain|sharpen|hone|whet|clean|wax)\b/i.test(line);

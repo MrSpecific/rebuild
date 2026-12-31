@@ -73,9 +73,12 @@ export function headingHint(s: AreaState, me: Entity): string | undefined {
   if (!h) return undefined;
   if (h.area === s.area.id) {
     delete me.attrs!.heading;
+    delete me.attrs!.auto;
     s.touch(me);
     return mk("good", `You've arrived at ${h.label}.`);
   }
+  // The next step takes itself (auto-travel.ts), and a roadside stop is on the way already.
+  if (s.area.journeyStop || (me.attrs?.auto as { on?: boolean } | undefined)?.on) return undefined;
   return stepLine(s, me, h) ?? mk("sys", `You've lost the way to ${h.label} from here.`);
 }
 
@@ -298,6 +301,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const left = r.length - 1;
     if (left) {
       (me.attrs ??= {}).heading = { area: b.area, label: b.label } satisfies Heading;
+      delete me.attrs.auto;
       s.touch(me);
     }
     const out = new Out().to(me.id, mk("sys", `Heading for ${b.label}: ${next.dir}${left ? ` (${left} more after this)` : " (last step)"}.`));
@@ -315,7 +319,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
       return say(h ? `You're heading for ${h.label}. ${hint ?? ""}` : hint ?? "Travel where? 'navigate <bookmark>', or pick a place on the map.", me);
     }
     if (/^(stop|off|cancel|none|clear)$/i.test(a)) {
-      if (me.attrs?.heading) { delete me.attrs.heading; s.touch(me); }
+      if (me.attrs?.heading) { delete me.attrs.heading; delete me.attrs.auto; s.touch(me); }
       return say("You stop following a route.", me);
     }
     const b = findPlace(me, a);
@@ -325,6 +329,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     const r = routeNow(s, me, room.id);
     if (!r?.length) return say(`You don't know a way from here to ${room.name}.`, me);
     (me.attrs ??= {}).heading = { area: room.id, label: b?.label ?? room.name } satisfies Heading;
+    delete me.attrs.auto;
     s.touch(me);
     return say(`Heading for ${mk("item", room.name)}: ${describeRoute(r)}`, me);
   };

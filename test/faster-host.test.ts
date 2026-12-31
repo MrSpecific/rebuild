@@ -91,3 +91,13 @@ it("numbers the answer, sends the words to complete once, and still turns away a
   await vi.waitFor(() => expect(h.socket.close).toHaveBeenCalledWith(4003, expect.any(String)));
   clock.mockRestore();
 });
+
+it("a trip that takes its own steps sets off by itself, and waits when told to", async () => {
+  const h = await setup(), to = h.s.area.exits.find((x) => x.dir === "east")!.to, say = (line: string) => h.server.webSocketMessage(h.socket, JSON.stringify({ line }));
+  h.s.now = gameNow(h.s.config);
+  await say(`auto ${to}`); await say("pause");
+  await new Promise((r) => setTimeout(r, 600));
+  expect(h.s.get(h.p.id)?.attrs?.trip).toBeUndefined();
+  await say("resume");
+  await vi.waitFor(() => expect((h.area(to) as unknown as Internals).state?.get(h.p.id)).toBeDefined(), 4000);
+});

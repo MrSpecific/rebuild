@@ -51,6 +51,7 @@ import { kinApproach, kinEvents, kinHunt, kinWaits } from "./kin";
 import { scoreArrives } from "./scores";
 import { checkRuns, settleRuns, stopsRunOut } from "./runs";
 import { settle, shiftOf } from "./shifts";
+import { autoOn, autoStep, lookRound, nearer, pauseAuto, pauseForTrouble } from "./auto-travel";
 import { staysPut, advanceTrips, endTrip, keepsWalking, tripOf, onJourney } from "./trips";
 import { canJourneyStop, journeyTurns, prepareJourneyStop, wayVisitors } from "./journeys";
 import { pauseNeedPressure, updateNeedPressure } from "./need-pressure";
@@ -76,6 +77,7 @@ export function markVisited(state: AreaState, p: Entity | undefined): void {
   delete attrs.newHere;
   if (!visited.includes(state.area.id)) {
     attrs.newHere = state.area.id; // read once, by the room they're about to be shown
+    lookRound(state, p);
     // Another room of somewhere they know, or one more street corner, isn't worth a line.
     const place = placeAt(state.area.id);
     if (!place?.minor && !place?.rooms.some((r) => visited.includes(r))) {
@@ -142,6 +144,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
     const restored = reconcileQuestProgress(state.quests, p, state.area.id, state.worldFlags, state.now);
     if (restored.length) { state.touch(p); out.to(p.id, restored.join("\n")); }
   }
+  out.merge(pauseForTrouble(state, state.now));
   escorts(state, out, state.now);
   noteSneakEnds(state, out);
   seeOff(state, out);
@@ -242,6 +245,7 @@ export function logout(state: AreaState, playerId: string, now: number, realNow 
   pauseNeedPressure(state, p, now);
   if (sneaking(p)) stopSneaking(state, p);
   if (staysPut(tripOf(state, p))) endTrip(state, p);
+  pauseAuto(state, p);
   const travelling = !!tripOf(state, p);
   if (!travelling) p.player.away = { at: now, hp: p.stats?.hp ?? 0, energy: p.needs?.energy ?? 100 };
   state.touch(p);
@@ -268,11 +272,13 @@ export function handle(state: AreaState, playerId: string, line: string, ctx: Ct
   if (restored.length) { state.touch(me); out.to(me.id, restored.join("\n")); }
   const loads = state.onlinePlayers().map(p => ({ p, tier: burdenOf(state, p).tier }));
   const asked = !!me.attrs?.pending;
-  const trip = me.attrs?.trip, aim = me.attrs?.aim;
+  const trip = me.attrs?.trip, aim = me.attrs?.aim, auto = autoOn(me) ? me.attrs!.auto : undefined;
   out.merge(beyond(state, me, line, runCommand(state, me, line, ctx), asked, ctx.now));
   if (aim && me.attrs?.aim === aim && !keepsAim(line)) dropAim(state, me);
   // Still the trip they were on before this (setting off always makes a new one): most things mean stopping to do them.
   if (trip && me.attrs?.trip === trip && !keepsWalking(effectiveLine)) endTrip(state, me);
+  // Doing something else on the way is a reason to wait for them, unless it was a new place to go.
+  if (auto && me.attrs?.auto === auto && !keepsWalking(effectiveLine)) out.merge(pauseAuto(state, me, ""));
   for (const { p, tier } of loads) {
     const after = burdenOf(state, p).tier;
     if (after !== tier) out.to(p.id, after ? burdenNote(state, p) : "Your load is comfortable again. You can move and attack at your normal speed.");
@@ -306,6 +312,15 @@ export function endOfTrip(state: AreaState, playerId: string, ctx: Ctx): Outcome
   const me = state.get(playerId);
   if (!me?.player) return out;
   return postprocess(state, out.merge(finishTrip(state, me, ctx.now, ctx.realNow)), ctx.realNow);
+}
+
+/** The next thing somebody travelling by itself does (auto-travel.ts), and when to ask again. */
+export function autoTurn(state: AreaState, playerId: string, ctx: Ctx): { out: Outcome; again?: number } {
+  advanceTrips(state, ctx.realNow);
+  const before = catchUp(state, ctx.now), me = state.get(playerId);
+  if (!me?.player) return { out: before };
+  const { out, again } = autoStep(state, me, ctx.now, (line) => runCommand(state, me, line, { ...ctx, trips: "start" }));
+  return { out: postprocess(state, before.merge(out), ctx.realNow), again };
 }
 
 /** Periodic tick while players are present: simulation plus NPC turns. */
@@ -400,6 +415,7 @@ export function tick(state: AreaState, now: number, realNow: number = now): Outc
 export function arrive(state: AreaState, id: string, now: number, fromDir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string): Outcome {
   const out = catchUp(state, now);
   markVisited(state, state.get(id));
+  nearer(state, state.get(id));
   const who = state.get(id);
   // Out cold, somebody else's doing: nobody stops them, hunts them or hands them the news.
   if (who?.player && (how === "rescued" || (how === "dragged" && isDown(who, now)))) {

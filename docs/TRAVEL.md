@@ -33,3 +33,21 @@ times the square root of route hours, capped at two minutes before burden.
 Region travel and visits start at one minute, adjusted for transport and burden.
 Recovery adds at least 30 seconds, two seconds per missing energy point,
 and at most ten minutes. These are configurable real-time durations.
+
+## Travelling by itself
+
+`auto <place>`, `travel <place>`, or "Travel there" on the map or the button bar. `src/engine/auto-travel.ts` picks one
+ordinary command at a time and runs it as the player's own: the marked way (`routeNow`), a drink or a meal when need
+passes the warning level, `rest` when worn out, `urinate`. Nothing is cheaper, faster or safer than doing it by hand.
+
+- State is `attrs.auto` on the traveller, valid only while `attrs.heading` is the same place. The host asks for each turn:
+  `autoGo` in area-do.ts sets a timer when they connect, after a command, after a trip and on the tick, and only for
+  somebody connected. The numbers are `trips.auto` in config.ts: 1.2 s between one thing and the next, 3 s somewhere new.
+- It rests below 15 energy, or 35 with a roof or safe ground, until there's enough for the walk ahead (60 at most). Long
+  roads keep their own recovery stops. Food must be plain: no medicine, alcohol, caffeine, side effects, cargo or keepsakes.
+- Anything that doesn't break a journey (`keepsWalking` in trips.ts) leaves it going. Any other command pauses it, as do
+  a fight, a new injury below 40% health, somebody or something in the way, a companion who can't keep up, and logging out.
+  It never breaks down a door by itself.
+- `pause` (or `stop`) on a long road pulls over at a roadside stop; `resume` rejoins the road, or works out the way
+  again from wherever they've wandered to. `navigate stop` or a new destination ends it.
+- Roadside sightings pass by unless the player says `journey stop`. Fares are paid like any other.

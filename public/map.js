@@ -711,7 +711,8 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     if (n.intel) about.append(line("intel", intelText(n.intel)));
     const here = !travelling && n.id === view.current;
     if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
-    if (view.current && !here && n.steps !== 1) acts.append(button(`Head there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }, "main"));
+    if (view.current && !here && n.steps !== 1) acts.append(button(`Travel there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`auto ${n.room}`, `travel to ${n.name}`); }, "main"),
+      button("Head there", () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }));
     acts.append(button(n.bookmark ? "Rename" : "Bookmark", () => {
       const label = prompt("Name this place:", n.bookmark || n.name);
       if (label?.trim()) run(`bookmark ${label.trim().slice(0, 40)} at ${n.room}`);

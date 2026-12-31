@@ -6,6 +6,7 @@ import { burnCorpse, dumpCorpse } from "./corpse-disposal";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe, inBattle } from "./battles";
+import { autoOf, autoOn, pauseAuto, startAuto } from "./auto-travel";
 import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney, turnBack } from "./journeys";
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
@@ -37,7 +38,7 @@ import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildl
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
 import { placesToTell, shareMap } from "./hearsay";
-import { bookmarkCommands, lookupArea } from "./bookmarks";
+import { bookmarkCommands, findPlace, headingOf, lookupArea } from "./bookmarks";
 import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
 import { recoveryLeft } from "./switching";
@@ -1117,7 +1118,7 @@ const travel: Handler = (s, me, args, ctx) => {
   const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase() === q) ?? s.zones.find((z) => z.name.toLowerCase().includes(q));
   if (!zone) {
     // Not a region, but maybe somewhere you've been: set off for it on foot.
-    const route = COMMANDS.navigate!(s, me, args, { now, realNow }, "navigate");
+    const route = autoTravel(s, me, args, { now, realNow }, "auto");
     if (!route.messages.some((m) => m.text.startsWith("You don't know anywhere called"))) return route;
     const miss = `No region by that name.\n${s.zones.filter((z) => z.id !== s.area.zone).map((z) => `  ${mk("dir", `travel ${z.name.toLowerCase()}`)}`).join("\n")}`;
     // Or a friend: only the World object knows.
@@ -1803,6 +1804,35 @@ export function finishSearches(s: AreaState, now: number, realNow: number): Out 
   return out;
 }
 
+/** "auto <place>": go there without being told each step (auto-travel.ts). Alone, for wherever they're heading, or to go on after a pause. */
+const autoTravel: Handler = (s, me, args, ctx) => {
+  const { now, realNow } = ctx, to = args.trim().replace(/^(to|towards?)\s+/i, "");
+  if (/^(stop|off|cancel|pause)$/i.test(to)) return pause(s, me, "", ctx, "pause");
+  if (inFight(s, me, now)) return say("Get clear of the fight first.", me);
+  let out = new Out();
+  if (to) {
+    if (s.area.journeyStop) return say("This is a temporary stop. Use 'journey resume' to rejoin your saved route first.", me);
+    const place = findPlace(me, to)?.area ?? to;
+    out = COMMANDS.navigate!(s, me, to, ctx, "navigate");
+    if (place === s.area.id || headingOf(me)?.area !== place) return out;
+  } else if (!headingOf(me)) return say("Travel where? 'auto <place>', or pick a place on the map.", me);
+  else if (autoOn(me)) return say(`You're on your way to ${headingOf(me)!.label}.`, me);
+  else if (restOf(me)) return resumeJourney(s, me, realNow);
+  else out.to(me.id, mk("sys", `You set off for ${headingOf(me)!.label}.`));
+  // Somebody else has been choosing the way.
+  if (me.player?.following) out.merge(COMMANDS.unfollow!(s, me, "", ctx, "unfollow"));
+  startAuto(s, me);
+  return out;
+};
+
+const pause: Handler = (s, me, _a, { realNow }) => {
+  if (!autoOn(me)) return say("You aren't on your way anywhere.", me);
+  const out = pauseAuto(s, me, "");
+  if (canJourneyStop(tripOf(s, me))) return out.merge(stopJourney(s, me, realNow));
+  endTrip(s, me);
+  return out;
+};
+
 /** "stop": give up a careful search (or rest). */
 const stop: Handler = (s, me, _a, { now, realNow }) => {
   const pressure = new Out();
@@ -1812,6 +1842,7 @@ const stop: Handler = (s, me, _a, { now, realNow }) => {
     s.touch(me);
     return say("You give up the search.", me);
   }
+  if (autoOn(me)) return pause(s, me, "", { now, realNow }, "pause");
   if (canJourneyStop(tripOf(s, me))) return stopJourney(s, me, realNow);
   if (endTrip(s, me)) return say("You stop.", me);
   if (shiftOf(me)?.area === s.area.id) return settle(s, me, now);
@@ -5138,6 +5169,7 @@ export const COMMANDS: Record<string, Handler> = {
   trip, sweep: trip, encourage, cheer: encourage, rally: encourage,
   search, explore: search, scavenge: search, forage: find, find, hunt_for: find, locate: find, seek: find,
   chop, cut: chop, fell: chop, split: chop, hack: chopWithAnything, saw: chop, stop, cancel: stop,
+  auto: autoTravel, autotravel: autoTravel, pause,
   hunt, track: tracks, tracks, stalk: hunt,
   skin: carve, butcher: carve, carve: carveOrWords, gut: carve, dress: carve,
   write: writeHandler, scribble: writeHandler, graffiti: writeHandler, spray: writeHandler, paint: writeHandler, scrawl: writeHandler, daub: writeHandler,
@@ -5433,6 +5465,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     const blocked = canAct(s, me, ctx.now); if (blocked) return say(blocked, me);
     const action = input.toLowerCase().replace(/^journey\s*/, "");
     if (["resume", "continue journey"].includes(action)) {
+      if (!restOf(me) && autoOf(me)) return autoTravel(s, me, "", ctx, "auto");
       if (inFight(s, me, ctx.now)) return say("Get clear of the fight first, or 'flee' to try to escape onto the route.", me);
       return resumeJourney(s, me, ctx.realNow);
     }

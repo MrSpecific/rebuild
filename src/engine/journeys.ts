@@ -9,6 +9,7 @@ import { roadsideEnemies } from "./encounter-scaling";
 import { lightHere } from "./interact";
 import { varyLine } from "./narration";
 import { prosePick } from "./surfaces";
+import { autoOf, pauseAuto, startAuto } from "./auto-travel";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import { rideOf, ridingWork } from "./transport";
 import { staysPut, advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
@@ -284,7 +285,7 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   const area = shared ?? makeJourneyStop(s, p, trip, chosen, chosen === "rest" ? pauseHere(s, p, trip, people, `${m.seed}:pause:${m.stops}`, realNow) : plan);
   for (const member of people) {
     (member.attrs ??= {}).journeyRest = { trip: structuredClone(trip), leader: p.id, stop: area.id, remaining: Math.max(1, trip.until - realNow) } satisfies JourneyRest;
-    endTrip(s, member); s.touch(member);
+    endTrip(s, member); pauseAuto(s, member); s.touch(member);
     out.to(member.id, `${chosen === "ambush" && !shared ? AMBUSH : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
   }
   for (const e of [...rides, ...people]) out.transfers.push({ entity: e.id, to: area.id, journey: { area, existing: !!shared, seed: m.seed, seen: m.seen ?? [] } });
@@ -342,6 +343,7 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
     delete trip.journey.offer;
   }
   if (back) trip = reversedTrip(trip, realNow);
+  else if (!escaping && autoOf(p)) startAuto(s, p);
   for (const e of [...rides, ...group]) {
     if (back) delete e.attrs?.heading;
     if (e.player && e !== p && !e.attrs?.riding) { e.player.following = p.name; delete e.player.followingNpc; }

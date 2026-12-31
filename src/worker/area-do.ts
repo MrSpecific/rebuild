@@ -22,7 +22,7 @@ import { applyCharacterNames, nameDirectory, plainName, updateEntityNames, updat
 import { DurableObject } from "cloudflare:workers";
 import { WEATHER_REFRESH_MS, OpenMeteoWeather, proceduralHistory, proceduralWeather } from "../data/weather";
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
-import { advance, arrive, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
+import { advance, arrive, autoTurn, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, travelView, placeCard, type World } from "../world/map";
@@ -36,6 +36,7 @@ import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
 import { t } from "../engine/markup";
+import { autoOn, autoView, autoWait } from "../engine/auto-travel";
 import { isLongTrip, ownTrip, tripOf, onJourney, type Trip } from "../engine/trips";
 import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
 import { AreaState, Out, isAwake, minutesUntilWake } from "../engine/state";
@@ -460,7 +461,7 @@ export class AreaDO extends DurableObject<Env> {
       thirst: Math.round(p.needs.thirst), energy: Math.round(p.needs.energy ?? 100), area: s.area.name,
       zone: ZONES.find((z) => z.id === s.area.zone)?.name ?? "", level: levelFor(s, p.player.xp),
       downMinutes: minutesUntilWake(s, p, gameNow(s.config)),
-      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), travel: travelView(this.worldNow(), s, p, Date.now()), journeyStop: !!s.area.journeyStop,
+      actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), travel: travelView(this.worldNow(), s, p, Date.now()), journeyStop: !!s.area.journeyStop, auto: autoView(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
         return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why === "recovering" && reloading(p) ? "reloading" : r.why, journeyMs: journeyWait(s, p, Date.now()), ...this.newWords(p), ...this.newTargets(p), strike: strikeView(s, p, Date.now()), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
@@ -1053,6 +1054,7 @@ export class AreaDO extends DurableObject<Env> {
     s.touch(p);
     // They see where they are now. What the World knows follows; it isn't worth keeping them at the door for, or failing to connect over.
     this.later("arrival", this.process(out, id));
+    this.autoGo(id);
     this.sendMap(id, undefined, !seen && !back);
     this.later("settling in", this.settleIn(server, p, name, arriving, back));
     if (isAdmin(this.env, name)) {
@@ -1165,6 +1167,7 @@ export class AreaDO extends DurableObject<Env> {
     this.lineUp(out, id);
     for (const ev of out.events) if (ev.type === "admin") console.log(ev.text);
     this.watchTrip(id); // the clock is running, whatever else has to be asked
+    this.autoGo(id);
     await this.process(out, id);
     this.watchTrip(id);
   }
@@ -1193,7 +1196,7 @@ export class AreaDO extends DurableObject<Env> {
     if (trip) {
       const timer = setTimeout(() => {
         this.underWay.delete(id);
-        this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).then(() => this.watchTrip(id)).catch((err) => console.error("trip failed", err));
+        this.process(endOfTrip(s, id, { now: gameNow(s.config), realNow: Date.now() }), id).then(() => { this.watchTrip(id); this.autoGo(id); }).catch((err) => console.error("trip failed", err));
       }, Math.max(0, trip.until - Date.now()));
       const early = trip.until - Date.now() - WARM_MS;
       const warm = early > 0 ? setTimeout(() => this.warmNext(trip), early) : undefined;
@@ -1202,6 +1205,22 @@ export class AreaDO extends DurableObject<Env> {
     }
     // Whoever's coming along sees the same bar, or sees it go.
     for (const p of new Set([...along, ...(had?.with ?? [])])) this.sendStatus(p);
+  }
+
+  /** When people travelling by itself (auto-travel.ts) do the next thing. In memory: connecting and the tick both set it going again. */
+  private autos = new Map<string, ReturnType<typeof setTimeout>>();
+
+  private autoGo(id: string, wait?: number): void {
+    const s = this.state!, p = s.get(id);
+    if (!p || this.autos.has(id) || !autoOn(p) || !p.player?.online || tripOf(s, p) || !this.sockets().has(id)) return;
+    this.autos.set(id, setTimeout(() => {
+      this.autos.delete(id);
+      const ctx = { now: gameNow(s.config), realNow: Date.now() };
+      if (!s.get(id) || !this.sockets().has(id)) return;
+      const { out, again } = autoTurn(s, id, ctx);
+      this.watchTrip(id);
+      this.process(out, id).then(() => { this.watchTrip(id); if (again !== undefined) this.autoGo(id, again); }).catch((err) => console.error("auto travel failed", err));
+    }, wait ?? autoWait(s, p)));
   }
 
   /**
@@ -1320,6 +1339,7 @@ export class AreaDO extends DurableObject<Env> {
       const trip = ownTrip(s, p);
       if (trip && trip.until <= Date.now()) await this.process(endOfTrip(s, p.id, { now, realNow: Date.now() }), p.id);
       if (trip) this.watchTrip(p.id);
+      this.autoGo(p.id);
     }
   }
 

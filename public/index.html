@@ -2091,12 +2091,12 @@
   // A button for each way out of here, plus common commands one tap away on touch screens.
   const QUICK = [["look", "eye", "Look"], ["search", "search", "Search"], ["inventory", "pack", "Pack"]];
   let lastWays = "";
-  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false, fishing = false, travel, strike = {}) {
+  function drawQuick(exits = [], fight, recovery, sneaking, longJourney = false, journeyStop = false, fishing = false, travel, strike = {}, auto) {
     const { gun, held, mainReloads } = strike;
     const moves = fightMoves(fight, gun, held, mainReloads);
     // Out of a fight it can wait behind the ways out.
     const topUp = !fight && gun?.canReload && !mainReloads ? `Reload ${gun.ready}/${gun.size}` : "";
-    const key = JSON.stringify([exits, moves, topUp, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing, !!travel, travel?.canTurnBack]);
+    const key = JSON.stringify([exits, moves, topUp, fight?.cover, recovery, sneaking, longJourney, journeyStop, fishing, !!travel, travel?.canTurnBack, auto?.on, auto?.to, auto?.note, !!exits.find((x) => x.next && !x.next.who)]);
     if (key === lastWays) return;
     lastWays = key;
     const bar = $("quick"), commands = $("quickCommands");
@@ -2117,9 +2117,10 @@
       commands.appendChild(b);
       return b;
     };
-    if (longJourney || travel && !travel.paused) {
+    // Steps that take themselves are over in a moment: the bar stays as it is, with Pause on it.
+    if (longJourney || travel && !travel.paused && !auto?.on) {
       if (travel?.canTurnBack) add("Turn back", "turn back", null);
-      for (const [label, cmd, icon] of [["Stop", "stop", null], ["Look", "look", "eye"], ["Pack", "inventory", "pack"], ["Help", "help", "help"]]) add(label, cmd, icon);
+      for (const [label, cmd, icon] of [auto?.on ? ["Pause", "pause", null] : ["Stop", "stop", null], ["Look", "look", "eye"], ["Pack", "inventory", "pack"], ["Help", "help", "help"]]) add(label, cmd, icon);
       bar.scrollLeft = 0;
       return;
     }
@@ -2132,6 +2133,12 @@
       add("Resume journey", "journey resume", null);
       if (travel?.canTurnBack && !fight) add("Turn back", "turn back", null);
     }
+    // Travelling by itself, or able to.
+    if (auto && !fight && !journeyStop) {
+      const b = add(auto.on ? "Pause" : "Resume", auto.on ? "pause" : "resume", null), how = document.createElement("small");
+      how.textContent = auto.on ? auto.note : `to ${auto.to}`;
+      b.append(how); b.title = auto.on ? `On your way to ${auto.to}` : `Go on to ${auto.to}`;
+    } else if (!fight && !journeyStop && exits.some((x) => x.next && !x.next.who)) add("Travel there", "auto", "pin").title = `Travel to ${exits.find((x) => x.next).next.to}`;
     if (fishing && !fight) add("Fish", "fish spot", null);
     if (sneaking) add("Stop sneaking", "stop sneaking", "eye");
     if (fight?.cover) {
@@ -2161,7 +2168,7 @@
     for (const [cmd, ic, label] of QUICK) add(label, cmd, ic, "touch");
     add("Help", "help", "help", "touch");
     // More ways than fit on a phone: bring a marked one into view.
-    const marked = bar.querySelector(".next, .lead");
+    const marked = !auto?.on && bar.querySelector(".next, .lead");
     bar.scrollLeft = marked ? marked.offsetLeft + marked.offsetWidth - bar.offsetLeft - bar.clientWidth + 8 : 0;
   }
 
@@ -2170,7 +2177,7 @@
     drawQuick(m.exits, m.panel?.fight, m.actions?.recovery, m.panel?.sneaking, m.longJourney, m.journeyStop, !!m.panel?.fishing, m.travel, {
       gun: m.strike?.gun, held: m.panel?.statuses?.some((x) => x.id === "held"),
       mainReloads: !!actionControls?.combatVisible(!!m.panel?.fight?.foes?.length) && actionControls.mustReload(),
-    });
+    }, m.auto);
   }
   drawQuick();
   // Phones: keep the command line above the on-screen keyboard by sizing the page to what's visible.

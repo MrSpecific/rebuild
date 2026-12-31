@@ -25,6 +25,7 @@ import { hasFlag } from "./dialog";
 import { PRONOUNS } from "./pronouns";
 import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
 import { baseHere, breakInProblem, claimProblem, stashLock } from "./bases";
+import { autoOn } from "./auto-travel";
 import { bookmarksOf, lookupArea } from "./bookmarks";
 import { barrierOn, isStructure, mayPass, structureProblem } from "./building";
 import { hiding } from "./bystanders";
@@ -697,7 +698,7 @@ const KIND_OF: Record<string, string> = {
   craft: "crafts", build: "buildings", recipes: "recipeBooks", cook: "cooking", brew: "brewing", distill: "distilling", preserve: "preserving",
   dismantle: "ownBuilt", break: "breakable", reinforce: "propped",
   buy: "wares", sell: "sellable", value: "valuable", barter: "barterable", haggle: "haggling", exchange: "exchangeable", work: "jobs",
-  go: "exits", sneak: "sneakable", goto: "places", navigate: "places", route: "places", unbookmark: "bookmarks", travel: "regions",
+  go: "exits", sneak: "sneakable", goto: "places", navigate: "places", route: "places", auto: "places", unbookmark: "bookmarks", travel: "regions",
   search: "searches", find: "resources", stance: "stances", pvp: "pvp", nofollow: "nofollow", party: "party", base: "base",
   drive: "drivable", row: "rowable", paddle: "rowable", ride: "rideable", mount: "rideable", board: "boardable",
 };
@@ -751,6 +752,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!followersOf(v.s, v.me).length, "followers");
   no(!opponents(v.s, v.me, v.now).length, "retreat", "fallback", "advance", "charge");
   no(!v.fighting, "flee");
+  no(!autoOn(v.me), "pause");
   no(!hasStatus(v.me, "held", v.now), "struggle");
   no(!coverHere(v.s), "cover", "duck");
   no(!sneaking(v.me), "unsneak");

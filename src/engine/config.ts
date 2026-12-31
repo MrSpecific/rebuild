@@ -572,6 +572,12 @@ export interface GameConfig {
     rush: number;
     /** And so does dragging somebody. */
     haul: number;
+    /**
+     * Travelling by itself (auto-travel.ts), in real ms: before setting off, between one thing and the next, and
+     * after coming somewhere new. It sits down to rest below `restBelow` energy, or `shelterBelow` with a roof or
+     * somewhere safe, until `restTo` (or enough to get there); and pauses if hurt below this share of health.
+     */
+    auto: { startMs: number; beatMs: number; newMs: number; restBelow: number; shelterBelow: number; restTo: number; hurtBelow: number };
   };
   overland: {
     /** Per game hour on an overland route: energy spent, hunger and thirst gained. */
@@ -988,7 +994,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   npcs: { variety: true },
   trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6, haul: 2,
     longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 },
-    sights: { leastMs: 28_000, dangerMs: 45_000, gapMs: 60_000, most: 4, pauseMs: 180_000 } },
+    sights: { leastMs: 28_000, dangerMs: 45_000, gapMs: 60_000, most: 4, pauseMs: 180_000 },
+    auto: { startMs: 300, beatMs: 1200, newMs: 3000, restBelow: 15, shelterBelow: 35, restTo: 60, hurtBelow: 0.4 } },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },
   minds: {
     enabled: true, thinkEveryMs: 15_000, minStayMinutes: 20, maxTrail: 3,
