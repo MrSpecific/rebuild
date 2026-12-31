@@ -8,23 +8,21 @@
 #sky .skyclock { color: var(--fg); }
 #sky .skyclock:empty { display: none; }
 #sky .dial { width: 2.4rem; height: 1.6rem; stroke-width: 1.8; }
-/* The picture keeps its own colours in both themes: blue and bright by day, orange when the sun is low, near black by night. */
-#sky .day1 { stop-color: #3f9be6; } #sky .day2 { stop-color: #bfe4fb; }
-#sky .low1 { stop-color: #7a4a86; } #sky .low2 { stop-color: #ffae57; }
-#sky .dark1 { stop-color: #070b22; } #sky .dark2 { stop-color: #1d2a5c; }
-#sky .back { stroke: none; transition: opacity 1.5s; }
-#sky .back:is(.low, .dark), #sky .night { opacity: 0; }
-#sky [data-part="night"] :is(.dark, .night), #sky :is([data-part="dawn"], [data-part="evening"]) .low { opacity: 1; }
-#sky .night { stroke: #fff; stroke-width: 1.5; transition: opacity 1.5s; }
-#sky .sunbody { fill: #ffd21f; stroke: #ffd21f; stroke-width: 1.5; }
-#sky .sunbody circle { stroke: #d98a00; stroke-width: .7; }
-#sky .moonbody { stroke: none; }
-#sky .moonbody circle { fill: #46527f; }
-#sky .moonbody path { fill: #f6f1d8; }
-#sky .ground { fill: #3f7d3a; stroke: none; transition: fill 1.5s; }
-#sky :is([data-part="dawn"], [data-part="evening"]) .ground { fill: #4a3040; }
-#sky [data-part="night"] .ground { fill: #03050d; }
-#sky .frame { stroke: var(--dim); stroke-width: 1; }
+/* The picture keeps its own colours in both themes, so that day is always light and night always dark. */
+#sky .dial * { stroke: none; }
+#sky .back { fill: #b8b093; transition: fill 1.5s; }
+#sky .sunbody { fill: #f1ead2; transition: fill 1.5s; }
+#sky .ruins { fill: #37352b; transition: fill 1.5s; }
+#sky :is([data-part="dawn"], [data-part="evening"]) .back { fill: #8a4a2c; }
+#sky :is([data-part="dawn"], [data-part="evening"]) .sunbody { fill: #e3a45c; }
+#sky :is([data-part="dawn"], [data-part="evening"]) .ruins { fill: #1d1511; }
+#sky [data-part="night"] .back { fill: #12161a; }
+#sky [data-part="night"] .ruins { fill: #000; }
+#sky .moonbody circle { fill: #2a3036; }
+#sky .moonbody path { fill: #c9ccc0; }
+#sky .dial .night { stroke: #8d938f; stroke-width: 1.1; opacity: 0; transition: opacity 1.5s; }
+#sky .dial[data-part="night"] .night { opacity: 1; }
+#sky .dial .frame { stroke: var(--dim); stroke-width: .8; opacity: .7; }
 
 #sky .wx { position: relative; width: 1.6rem; height: 1.6rem; overflow: hidden; flex: none; }
 #sky .pic { position: absolute; inset: 0; }
