@@ -75,7 +75,8 @@ describe("the occupied school annex", () => {
     showNode(s, other, CHARACTERS.who_dev_okafor!, npc, "chat0");
     expect((other.attrs!.dialog as DialogState).options).toHaveLength(4);
     showNode(s, p, CHARACTERS.who_dev_okafor!, npc, "chat0");
-    expect(state().options).toHaveLength(1);
+    // Nothing left there but thanks, so it goes back to the questions.
+    expect((state() as DialogState).node).toBe(CHARACTERS.who_dev_okafor!.start);
   });
 
   it("allows polite disagreement without losing trust and keeps services available", () => {

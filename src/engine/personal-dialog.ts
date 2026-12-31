@@ -1,11 +1,12 @@
 import { socialFriction } from "./social-friction";
 import { logTalk, optionLine, responseCue, type DialogState } from "./dialog";
 import { t as mk } from "./markup";
+import type { Tone } from "./tones";
 import { AUTHORED_PERSONAL_TOPICS, ensurePersona, personaTopics, personalOpening, personalTopicOpen, PERSONAL_VOICES, type PersonalTopic } from "./npc-personalities";
 import { PERSONAL_FOLLOWUPS } from "./personal-followups";
 import { attitudeOf, opinionOf, relationship, remember } from "./relationships";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
-import { fresh, noteAsked, unheard } from "./talk";
+import { fresh, hash, noteAsked, unheard } from "./talk";
 import type { Entity, PersonalThread } from "./types";
 import { voiceId } from "./voices";
 import { lookupArea } from "./bookmarks";
@@ -38,7 +39,10 @@ export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: numbe
   if (!profile || attitudeOf(npc, p, now) === "hostile") return [];
   const rel = relationship(npc, p), threads = rel?.personalTalk?.threads ?? {};
   const authored = [...AUTHORED_PERSONAL_TOPICS[npc.template ?? ""] ?? [], ...SPECIALIST_PERSONAL_TOPICS[npc.template ?? ""] ?? []];
-  return personaTopics(npc, p).filter(t => (!t.place || lookupArea(t.place)) && personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now))).flatMap(t => {
+  const open = personaTopics(npc, p).filter(t => (!t.place || lookupArea(t.place)) && personalTopicOpen(t, threads) && (t.kind !== "history" || personalHistoryOpen(npc, p, now)));
+  // Their own story in the order it was written. What anyone might say comes up in no particular order, or everybody would start with coffee.
+  const own = open.filter(t => authored.includes(t)), small = open.filter(t => !authored.includes(t)).sort((a, b) => hash(`${npc.id}:first:${a.id}`) - hash(`${npc.id}:first:${b.id}`));
+  return [...own, ...small].flatMap(t => {
     const thread = threads[t.id];
     const pending = t.practical && thread?.outcome && !thread.outcome.acknowledged;
     const finished = thread && (["repaired", "done"].includes(thread.node) || thread.node === "shared" && !remainingFollowups(t, thread).length && !pending);
@@ -53,6 +57,13 @@ export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: numbe
     return [{ text: thread ? `About ${t.subject}...` : t.question, intent: `personal:${t.id}`, weight, asked: !!thread && !completed }];
   });
 }
+
+/** What they say to being thanked for telling you something. */
+const THANKED = {
+  terse: ["Sure.", "Well. You asked.", "It's nothing.", "That's all right."],
+  conversational: ["Thanks for listening. I don't get to talk about that much.", "Oh, you'll be sorry you asked. I can go on.", "No, thank you. Most people have wandered off by now.", "I haven't thought about that in a while. It was nice to."],
+  measured: ["You're welcome.", "Not at all. It was good to be asked.", "Thank you for asking.", "I don't mind telling it."],
+};
 
 /** Each edge can be taken once. A saved node, not a client-supplied choice, decides the effect. */
 export function personalConversation(s: AreaState, p: Entity, npc: Entity, intent: string, now: number): Out {
@@ -93,6 +104,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
       : ["I think that's all I have to say about it for now.", "Nothing more comes to mind just now."]);
   }
   else if (!expected && ["done", "repaired"].includes(thread.node)) line = topic.voice?.done ?? fresh(s, p, npc, ["I'd rather leave that where we left it.", "Let's leave that subject alone for now."]);
+  const one = (lines: readonly string[]) => lines[hash(`${npc.id}:${topic.id}`) % lines.length]!;
   type Edge = { text: string; action: string; to: PersonalThread["node"]; delta: number; reply: string; explore?: string; response?: { path: string; id: string } };
   const followups = (): Edge[] => remainingFollowups(topic, thread).map(path => ({
     text: path.ask, action: `explore_${path.id}`, to: `more_${path.id}`, delta: 0, reply: path.reply[style], explore: path.id,
@@ -105,7 +117,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
         { text: "I don't see why that matters.", action: "dismiss", to: "closed", delta: -4, reply: topic.voice?.dismiss ?? say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
       ];
       case "detail": return [
-        { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: topic.acknowledge ?? say("Sure.", "Thanks for listening. I don't get to talk about that much.", "You're welcome.") },
+        { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: topic.acknowledge ?? one(THANKED[style]) },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
         ...followups(),
       ];
@@ -163,7 +175,12 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   s.touch(npc);
   const replies = edges(thread.node);
   const cue = responseCue(replies.length);
-  const choices = replies.map(e => ({ text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}` }));
+  // Asking more is only asking. Plain thanks are only manners.
+  const toneFor = (e: Edge): Tone | undefined => e.delta < 0 ? "harsh" : e.delta > 0 && !["thanks", "follow"].includes(e.action) && !e.text.endsWith("?") ? "kind" : undefined;
+  const choices: { text: string; intent: string; tone?: Tone }[] = replies.map(e => {
+    const tone = toneFor(e);
+    return { text: e.text, intent: `personal:${topic.id}:${thread.node}:${e.action}`, ...(tone ? { tone } : {}) };
+  });
   if (practical && thread.node === "shared" && thread.outcome && !thread.outcome.done && hasServiceWork(s, p, npc, practical.service, now)) {
     choices.push({ text: practical.offer, intent: `cmd:service ${practical.service} at #${npc.id}` });
   }
@@ -186,7 +203,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
   logTalk(p, `${npc.name}: "${line}"`);
   fresh(s, p, npc, [line]);
   s.touch(p);
-  out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
+  out.to(p.id, `${mk("friendly", capitalize(npc.name))}: "${line}"\n${cue ? `${cue}\n` : ""}${choices.map((c, i) => `  ${optionLine(i + 1, c.text, false, c.tone)}`).join("\n")}\n  ${mk("opt", "0) Goodbye.")}`);
   const place = topic.place && placeAt(topic.place);
   if (place) out.merge(learnPlaces(s, p, [place], npc.name));
   return out;

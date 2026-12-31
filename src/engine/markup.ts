@@ -31,6 +31,11 @@ export function t(kind: Tag, text: string | number): string {
   return `${OPEN}${kind}|${clean(String(text))}${CLOSE}`;
 }
 
+/** A numbered reply, with what kind of thing it is to say when it's more than plain talk: ⟦opt#lie|2) No. Sorry.⟧ (tones.ts). */
+export function reply(kind: "opt" | "asked", text: string, tone?: string): string {
+  return tone ? `${OPEN}${kind}#${tone}|${clean(text)}${CLOSE}` : t(kind, text);
+}
+
 /** What a line of a fight is to its reader: their blow landing, one landing on them, either missing, somebody going down, a warning. */
 export type Beat = "hit" | "hurt" | "miss" | "dodge" | "down" | "warn";
 /** Ends a line of a fight. It has no text of its own; the web page styles the whole line by it. */

@@ -1,6 +1,6 @@
-Some of the animal icons in index.html come from open icon sets.
+Some of the icons in index.html come from open icon sets.
 
-Rabbit, squirrel, bird, duck, dog, rat: Lucide (https://lucide.dev)
+Rabbit, squirrel, bird, duck, dog, rat, and the marks on replies (mask, face, swords, hand, eye): Lucide (https://lucide.dev)
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors

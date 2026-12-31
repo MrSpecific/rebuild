@@ -13,6 +13,7 @@ import { HOUR } from "./config";
 import { CHARACTERS } from "./characters";
 import { fmt } from "./currencies";
 import { makeDeal } from "./deals";
+import type { Tone } from "./tones";
 import { characterFor, type Backstory } from "./dialog";
 import { nearbyAreas } from "./gossip";
 import { alone, canPay, convinces, handOver, mattersOf, put, sumFor, temperOf, type KinAnswer } from "./kin";
@@ -26,7 +27,7 @@ import { personText } from "./pronouns";
 import { attitudeOf, relationship, remember } from "./relationships";
 import { recordDeed } from "./reputation";
 import { AreaState, Out, capitalize, isAlive } from "./state";
-import { fresh, hash } from "./talk";
+import { fresh, hash, wording } from "./talk";
 import type { Entity } from "./types";
 
 export const SCORES = {
@@ -74,8 +75,12 @@ const THINGS = [
 ];
 const RELS: [string, Score["she"]][] = [["sister", ["she", "her", "her"]], ["brother", ["he", "him", "his"]], ["father", ["he", "him", "his"]], ["mother", ["she", "her", "her"]], ["son", ["he", "him", "his"]], ["daughter", ["she", "her", "her"]]];
 
+const ASIDE = ["You look as though there's something on your mind.", "Is something bothering you?", "You keep looking down the road.", "You've gone quiet. What is it?", "Something's wrong, isn't it?"];
 const ASK = ["It's been on my mind, that's all. My {rel} had {thing}. Somebody took it off {him}, the winter {he} died. Now I hear they've been seen at {place}, and they've still got it. I can't go myself. I'd like it back.",
-  "You notice things. All right. When my {rel} died, somebody walked off with {thing}. It's worth nothing. It was {his}. I'm told whoever it was is staying round {place}."];
+  "You notice things. All right. When my {rel} died, somebody walked off with {thing}. It's worth nothing. It was {his}. I'm told whoever it was is staying round {place}.",
+  "Somebody told me something yesterday, and I can't put it down. There's a person at {place} carrying {thing}. That was my {rel}'s. It went missing the week {he} died.",
+  "I had a {rel}. {He} had {thing}, and {he} never let go of it. I wasn't there when {he} died, and it was gone when I got there. Now I'm told it's at {place}, in somebody's pocket.",
+  "It's a small thing. {Thing}. It was my {rel}'s, and somebody took it while we were burying {him}. They've turned up at {place}. I don't trust myself to go."];
 const WHAT_OF_THEM: Record<Temper, string[]> = {
   soft: ["Nothing. I don't want anybody hurt over it. Just ask them for it."],
   cold: ["I want it back. What happens between you and them after that is your business."],
@@ -153,7 +158,7 @@ export function scoreOffer(s: AreaState, p: Entity, npc: Entity, now: number): {
   if (attitudeOf(npc, p, now) !== "friendly" && !talk?.told.includes("story")) return undefined;
   if (mattersOf(p).some((m) => m.kinId === npc.id) || scoresOf(p).some((x) => x.giver === npc.id ? x.state !== "asked" : x.state !== "asked" && now - x.at < SCORES.every)) return undefined;
   if (!scoresOf(p).some((x) => x.giver === npc.id) && !target(s, npc)) return undefined;
-  return { text: "You look as though there's something on your mind.", intent: "score:ask" };
+  return { text: wording(npc, "score", ASIDE), intent: "score:ask" };
 }
 
 /** Somewhere a person could be lying low: a walk away, not somewhere guarded, not a room in the same building. */
@@ -162,8 +167,8 @@ function target(s: AreaState, npc: Entity): string | undefined {
   return all.length ? all[hash(`${npc.id}:where`) % all.length]!.area.id : undefined;
 }
 
-type Choice = { text: string; intent: string };
-const say = (x: Score, key: string, text: string): Choice => ({ text, intent: `score:${x.id}:${key}` });
+type Choice = { text: string; intent: string; tone?: Tone };
+const say = (x: Score, key: string, text: string, tone?: Tone): Choice => ({ text, intent: `score:${x.id}:${key}`, ...(tone ? { tone } : {}) });
 
 function withHolder(s: AreaState, p: Entity, npc: Entity, x: Score): Choice[] {
   const price = sumFor(s, npc, SCORES.price), tried = x.tried ?? [];
@@ -177,8 +182,8 @@ function withHolder(s: AreaState, p: Entity, npc: Entity, x: Score): Choice[] {
 
 function withGiver(s: AreaState, p: Entity, x: Score): Choice[] {
   if (holds(s, p, x)) {
-    if (x.left === "dead") return [say(x, "dead", "Here it is. They're dead."), say(x, "alive", "Here it is. I didn't see who had it.")];
-    return [say(x, "alive", "Here it is. I let them go."), ...(x.heard ? [say(x, "truth", "Here it is. There's something you should hear, though.")] : []), ...(x.temper === "fierce" ? [say(x, "dead", "Here it is. They're dead.")] : [])];
+    if (x.left === "dead") return [say(x, "dead", "Here it is. They're dead."), say(x, "alive", "Here it is. I didn't see who had it.", "lie")];
+    return [say(x, "alive", "Here it is. I let them go."), ...(x.heard ? [say(x, "truth", "Here it is. There's something you should hear, though.")] : []), ...(x.temper === "fierce" ? [say(x, "dead", "Here it is. They're dead.", "lie")] : [])];
   }
   if (x.left === "dead") return [say(x, "dead", "They're dead. I don't have it with me."), say(x, "nothing", "I couldn't find them.")];
   return [...(x.left === "kept" ? [say(x, "kept", "I found them. I let them keep it. Let me tell you why.")] : []), say(x, "nothing", "I couldn't find them.")];

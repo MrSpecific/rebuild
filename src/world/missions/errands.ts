@@ -28,7 +28,10 @@ export const ERRAND_MISSIONS: Mission[] = [
       chat: [["Is there much work?", '"Everyone walks now."'], ["What are the odd ones for?", '"People with one foot. And people with two who lost one shoe. You\'d be surprised."']],
       topics: [[["cup", "imogen"], '"It was my grandmother\'s name first. She paid for the engraving."'], [["leather", "soles"], '"Tires are better than leather. Don\'t tell anyone, I charge the same."']] }],
     words: [{ who: "who_imogen_oakes", ask: "I think this cup is yours.", clue: "met", says: 'She takes the tacks out of her mouth, one at a time, before she touches it. "One tin. Cream of celery. It did the three of us two days." She turns it over. "I hated her for about a year. Then I had things to trade, and somebody came to me with a ring, and I heard myself offer." She gives you the cup back. "I don\'t want it. Tell her that. Or don\'t. You\'ve seen her, I haven\'t."',
-      replies: [["She thinks about it every day."], ["Are you sure?"]] }],
+      replies: [
+        ["She thinks about it every day.", 1, '"Good," says Imogen Oakes. She puts a tack back between her lips, and takes it out again. "No. That isn\'t what I mean. Tell her she can stop."'],
+        ["Are you sure?", 0, '"I drink out of a jar. It holds more." She has already picked up the hammer.'],
+      ] }],
     ends: [
       { text: "She doesn't want it. She said the tin did three of them two days.", answer: '"Two days," says Constance Ibarra. "Three people." She does the sum, you can see her do it. "I\'d had nine that week. I threw one out because it was dented."', complete: "She puts the cup in the window with a tag on it: IMOGEN. NOT MINE TO KEEP. Then she goes out to the shed, and comes back with something for you, and won't say what she paid for it.",
         rewards: { xp: 100, scrap: 15, items: ["iron_skillet"], deed: "tried to give a christening cup back", later: { hours: 40, from: "Constance Ibarra, in Sellwood", text: "I took her a pair of boots to mend. I didn't say who I was. She said, 'You're the cup,' and charged me double. I have never been so pleased to be cheated." } } },

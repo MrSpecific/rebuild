@@ -33,7 +33,7 @@ import { TEMPLATES, wouldDo } from "./content";
 import { CURRENCIES, balance, fmt, payoutCurrency } from "./currencies";
 import { DEALS, dealsWith, makeDeal, owedNow, promiseFromSay, qtyName, templateFromWords } from "./deals";
 import { NPC_NEEDS } from "./npc-needs";
-import { characterFor, check, choose, discuss, handIn, logTalk, nameTo, optionLine, responseCue, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { characterFor, check, choose, discuss, handIn, logTalk, moreAbout, nameTo, optionLine, reportFrom, responseCue, showNode, type Backstory, type CharacterDef, type DialogState } from "./dialog";
 import { aboutYou, gossipAnswer, isTalker, troubleNear } from "./gossip";
 import { plainly } from "./naming";
 import { partWith, type Parting } from "./leaving";
@@ -61,6 +61,7 @@ import { hearTip, tipChoices, tipFrom, tipOffer, tipsFor } from "./tip-offs";
 import { TALK_BACK, answerFrom, hearAnswer, noteQuestion, noticeOf, recalled, theirQuestion, waitingOn, yourChoices } from "./talk-back";
 import { ASK_ABOUT } from "./talk-moments";
 import { runReplies } from "./runs";
+import { toneOf, type Tone } from "./tones";
 import { tradeMissionReplies } from "./trade-missions";
 import { opportunityReplies } from "./gm-opportunities";
 import { answer, askedOf, core, factionPoint, fresh, momentPoints, noteAsked, opening, ownPoints, repeatable, shuffled, theirs, unheard, wording, hash, TALK_POOL, tradeOffer } from "./talk";
@@ -106,6 +107,8 @@ export interface Choice {
   intent: string;
   /** This player has asked this person that already. */
   asked?: boolean;
+  /** What the mark beside it says, if its intent doesn't (tones.ts). */
+  tone?: Tone;
 }
 
 const COMMAND = /^cmd:/;
@@ -213,7 +216,7 @@ function endDialog(s: AreaState, p: Entity): void {
 
 function listChoices(choices: Choice[]): string {
   const cue = responseCue(choices.filter(c => ["passing", "pay", "threat"].includes(c.intent)).length);
-  return [...(cue ? [cue] : []), ...choices.map((c, i) => `  ${optionLine(i + 1, c.text, c.asked)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
+  return [...(cue ? [cue] : []), ...choices.map((c, i) => `  ${optionLine(i + 1, c.text, c.asked, c.tone ?? toneOf(c.intent))}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n");
 }
 
 /** The replies that make sense now. */
@@ -287,11 +290,14 @@ export function choicesFor(s: AreaState, p: Entity, npc: Entity, now: number): C
   else {
     // Getting to know them, a step at a time.
     const close = attitude === "friendly" || (rel?.talk?.times ?? 0) >= TALK_RULES.closeTimes;
+    // Only what they'd have an answer to.
+    const story = npc.attrs?.backstory as Backstory | undefined;
+    const known = (part: "past" | "wants" | "fears", i: number) => !story || !!story[part]?.[i];
     if (told.includes("who")) {
-      add(core(npc, "story"), "story", 78);
-      if (told.includes("story")) add(core(npc, "want"), "want", 66);
-      if (close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
-      if (close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
+      if (known("past", 0)) add(core(npc, "story"), "story", 78);
+      if (known("wants", 0) && (told.includes("story") || !known("past", 0))) add(core(npc, "want"), "want", 66);
+      if (known("past", 1) && close && told.includes("story")) add(core(npc, "loss"), "loss", 75);
+      if (known("fears", 0) && close && told.includes("want")) add(core(npc, "fear"), "fear", 64);
     }
     pool.push(...own.filter(x => !x.intent.startsWith("pt:small:")), ...personalOptions(s, p, npc, now)
       .sort((a, b) => Number(a.asked) - Number(b.asked) || b.weight - a.weight).slice(0, 1));
@@ -720,7 +726,7 @@ function whoLine(npc: Entity, voice: Voice, s: AreaState, p: Entity): string {
     trader: ["I make my living trading supplies.", "I buy and sell what I can find.", "I trade with people who come through. You're welcome to look at the stock.", "Most of my time goes into finding things people need."],
     guard: ["I keep watch, so other people can sleep.", "I work as a guard. Mostly watching who comes and goes.", "I help keep people safe when I can.", "Guard work, mostly. I've been doing it for a while."],
     raider: ["I take what I need. People don't always have a choice about it.", "I live off what other people carry. I'm not going to pretend otherwise.", "I've robbed people. That's probably what you've heard."],
-    survivor: ["I'm just trying to get from one day to the next.", "I help out where I can and look after myself.", "I've done a bit of whatever needed doing.", "I'm still working out what comes next.", "I get by. Some days more comfortably than others."],
+    survivor: ["I'm just trying to get from one day to the next.", "I help out where I can and look after myself.", "I've done a bit of whatever needed doing.", "I'm still working out what comes next.", "I get by. Some days more comfortably than others.", "Nobody much. I carry things, I fix things, I move on.", "I pass through. It's been a few years of that.", "I look after what's in front of me. It changes."],
   };
   const trade = backgroundFor(npc, TEMPLATES[npc.template ?? ""])?.identity;
   // Straight after a name, a whole sentence sounds better than "Gardening."
@@ -909,6 +915,8 @@ const QUESTION = /^(?:so,?\s+|and\s+|but\s+|well,?\s+|hey,?\s+)?(?:who|what|what
 /** Openings that are talk rather than an action, once a conversation is going. */
 const SPOKEN = /^(?:i|i'm|im|i'll|ill|i've|i'd|we|we're|we'll|you|you're|your|my|it|it's|its|that|that's|this|there|they|please|yes|yeah|yep|sure|ok|okay|no|nope|nah|thanks|thank|sorry|show me|maybe|because|just|never|not|nice|good|great|hello|hi|hey|howdy|easy|let me)\b/i;
 
+/** Asking after what they've just told you about somewhere. */
+const HOW_KNOWN = /^\W*(?:how (?:do|would|did) you (?:know|hear)|who (?:told you|says)|(?:are )?you(?:'re)? (?:sure|certain)|(?:did )?you (?:saw|see) (?:it|that|them) yourself)(?: (?:about )?(?:that|this|it))?\W*$/i;
 const MEANINGS: [Intent, RegExp][] = [
   ["threat", /\b(back off|walk away|regret (it|this)|or else|get out of my way)\b/i],
   ["passing", /\b(passing through|no trouble|not looking for (a )?(fight|trouble)|don'?t want (any )?(trouble|a fight)|mean no harm|calm down|take it easy|easy (now|there))\b/i],
@@ -1013,7 +1021,9 @@ function matchingOption(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | 
 function toCharacter(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, state: DialogState, text: string, now: number): Out | Run {
   if (npc && /\b(tides?|crossings?)\b/i.test(text) && s.area.tide) return new Out().to(p.id, `${npc.name}: "${tideLine(s)}"`);
   const meaning = meaningOf(text);
-  if (npc && meaning === "ask:field reports") return territoryAnswer(s, p, npc, now).merge(showNode(s, p, c, npc, state.node, true));
+  if (npc && meaning === "ask:field reports") return reportFrom(s, p, c, npc, now);
+  const sure = HOW_KNOWN.test(text) && state.extras?.find((x) => x.intent.startsWith("sure:"));
+  if (npc && state.word && sure) return moreAbout(s, p, c, npc, state.word, { text, intent: sure.intent }, now);
   if (npc && meaning?.startsWith("personal:")) return personalConversation(s, p, npc, meaning, now);
   // A short menu needn't make another authored question impossible to type.
   const personal = npc && personalOptions(s, p, npc, now).find(x => x.text.toLowerCase() === text.trim().toLowerCase());
@@ -1089,6 +1099,8 @@ export function hear(s: AreaState, p: Entity, text: string, now: number, spoken 
     if (partner.char) return toCharacter(s, p, partner.char, partner.npc, partner.state, said, now);
     const promised = promiseFromSay(s, partner.npc!, p, said, now);
     if (promised) return promised.merge(reply(s, p, partner.npc!, now, undefined));
+    const sure = HOW_KNOWN.test(said) && partner.state.choices?.find((c) => c.intent.startsWith("sure:"));
+    if (sure) return act(s, p, partner.npc!, sure.intent as Intent, now, undefined, said);
     // Close to one of the replies on offer: that one, unless it plainly means something else.
     const offered = closest(said, (partner.state.choices ?? []).map((c) => c.text));
     if (offered !== undefined && !meaning) return act(s, p, partner.npc!, partner.state.choices![offered]!.intent as Intent, now, undefined, said);

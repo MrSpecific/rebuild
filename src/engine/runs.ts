@@ -10,6 +10,7 @@
 import { HOUR, MINUTE } from "./config";
 import { TEMPLATES } from "./content";
 import { hoursText } from "./deals";
+import type { Tone } from "./tones";
 import { FACTIONS, factionOf, regionHere, shiftStanding, standingOf, shuns, STANDING } from "./factions";
 import { learnPlaces, placeAt } from "./hearsay";
 import { jot } from "./journal";
@@ -86,7 +87,7 @@ export const expected = (s: AreaState, p: Entity, faction: string): boolean => o
 
 const talks = (npc: Entity, p: Entity, now: number) => isAlive(npc) && isAwake(npc, now) && !npc.conditions?.bound && attitudeOf(npc, p, now) !== "hostile" && !shuns(npc, p, now);
 
-type Reply = { text: string; intent: `cmd:${string}` };
+type Reply = { text: string; intent: `cmd:${string}`; tone?: Tone };
 
 /** Runs this person has a part in: things to hand them, things to hand back, and things they'd have carried. */
 export function runReplies(s: AreaState, npc: Entity, p: Entity, now: number): Reply[] {
@@ -94,9 +95,9 @@ export function runReplies(s: AreaState, npc: Entity, p: Entity, now: number): R
   const out: Reply[] = [], back: Reply[] = [];
   for (const [def] of openRuns(s, p)) {
     const run = def.run!, cargo = cargoOf(s, p, def.id);
-    if (run.to === npc.template) out.push(cargo ? { text: run.hand, intent: `cmd:courier hand ${def.id}` } : { text: `I had something for you. I've lost it.`, intent: `cmd:courier lost ${def.id}` });
+    if (run.to === npc.template) out.push(cargo ? { text: run.hand, intent: `cmd:courier hand ${def.id}`, tone: "help" } : { text: `I had something for you. I've lost it.`, intent: `cmd:courier lost ${def.id}` });
     for (const [ending, x] of Object.entries(run.others ?? {})) {
-      if (x.who === npc.template && cargo && (!x.opened || cargo.attrs!.opened)) out.push({ text: x.hand, intent: `cmd:courier hand ${def.id} ${ending}` });
+      if (x.who === npc.template && cargo && (!x.opened || cargo.attrs!.opened)) out.push({ text: x.hand, intent: `cmd:courier hand ${def.id} ${ending}`, tone: "betray" });
     }
     if (def.giver === npc.template) back.push(cargo ? { text: `Take ${theCargo(def)} back. I can't do it.`, intent: `cmd:courier back ${def.id}` } : { text: `I've lost ${theCargo(def)}.`, intent: `cmd:courier lost ${def.id}` });
   }

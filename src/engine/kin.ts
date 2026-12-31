@@ -26,6 +26,7 @@ import { TEMPLATES } from "./content";
 import { balance, CURRENCIES, fmt, pay, payoutCurrency } from "./currencies";
 import { makeDeal } from "./deals";
 import { characterFor, logTalk, optionLine, type Backstory, type CharacterDef, type DialogState } from "./dialog";
+import { toneOf, type Tone } from "./tones";
 import { regionHere } from "./factions";
 import { jot } from "./journal";
 import {
@@ -305,7 +306,7 @@ function fill(s: AreaState, line: string, m: Matter, npc: Entity, sum = ""): str
 const name = (npc: Entity) => mk("friendly", capitalize(npc.name));
 const named = (npc: Entity, p: Entity) => `${mk(attitudeOf(npc, p) === "hostile" ? "hostile" : "friendly", capitalize(npc.name))}${npc.npc?.mind ? ` (${moodWord(npc.npc.mind.mood)})` : ""}`;
 
-interface Choice { text: string; intent: string }
+interface Choice { text: string; intent: string; tone?: Tone }
 
 /** Put a line and the replies to it in front of the player. Without replies, that's the end of it. */
 export function put(s: AreaState, p: Entity, npc: Entity, line: string, choices: Choice[], now: number, before = ""): Out {
@@ -314,7 +315,7 @@ export function put(s: AreaState, p: Entity, npc: Entity, line: string, choices:
   const lines = [`${before ? `${name(npc)} ${before}\n` : ""}${named(npc, p)}: "${line}"`];
   if (choices.length) {
     (p.attrs ??= {}).dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: same ? was!.since : now, choices, log: same ? was!.log : undefined } satisfies DialogState;
-    lines.push(...choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`), `  ${mk("opt", "0) Goodbye.")}`);
+    lines.push(...choices.map((c, i) => `  ${optionLine(i + 1, c.text, false, c.tone ?? toneOf(c.intent))}`), `  ${mk("opt", "0) Goodbye.")}`);
   }
   logTalk(p, `${npc.name}: "${line}"`);
   s.touch(p);
@@ -349,7 +350,7 @@ function answers(s: AreaState, p: Entity, npc: Entity, m: Matter, now: number): 
   if (m.unseen) return [say("never", REPLIES.never), say("found", REPLIES.found), say("confess", m.started ? REPLIES.confessDefence : REPLIES.confess)];
   const x = amendsFor(s, npc, m), sum = fmt(x.currency, x.amount), out: Choice[] = [];
   const hunter = npc.attrs?.kin === m.id;
-  if (!tried.includes("defend") && m.lied !== "defend") out.push(say("defend", REPLIES.defend[act]));
+  if (!tried.includes("defend") && m.lied !== "defend") out.push({ ...say("defend", REPLIES.defend[act]), ...(m.started ? {} : { tone: "lie" as const }) });
   if (!hunter && !tried.includes("sorry")) out.push(say("sorry", REPLIES.sorry));
   if (canPay(s, p, x)) out.push(say("pay", m.victim ? act === "killed" ? REPLIES.pay.named : REPLIES.pay.less : act === "killed" ? REPLIES.pay.killed : REPLIES.pay.less, sum));
   else if (!hunter) out.push(say("owe", REPLIES.owe, sum));

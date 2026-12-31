@@ -91,7 +91,8 @@ function findOut(w: World, m: Mission, flag: string): void {
     if (word.after) findOut(w, m, clue(m.id, word.after));
     const told = w.choose(meet(w, word.who), word.ask);
     expect(text(told)).toContain(word.says.slice(8, 40));
-    w.choose(told, (word.replies ?? [["Thanks for telling me."]])[0]![0]);
+    if (word.replies) expect(text(w.choose(told, word.replies[0]![0]))).toContain(word.replies[0]![2]!.replace(/^"/, "").slice(0, 25));
+    else expect(text(told)).not.toContain("Thanks for telling me.");
   } else {
     const d = [...deeds(m)].find((x) => x.a.flag === flag)!;
     expect(d, flag).toBeDefined();

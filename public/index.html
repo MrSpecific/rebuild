@@ -141,6 +141,12 @@
   .t-opt { display: inline-flex; align-items: center; max-width: calc(100% - 4ch); background: var(--panel); color: var(--c-dir);
     border: 1px solid var(--line); border-radius: 6px; font: inherit; line-height: 1.35; text-align: left; white-space: normal;
     padding: .3rem .6rem; margin: .15rem 0; cursor: pointer; vertical-align: middle; touch-action: manipulation; }
+  /* What kind of thing a reply is to say: the shape says it, and the color only helps. */
+  .t-opt .tone { flex: none; width: 1.15rem; height: 1.15rem; margin-left: .55rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .t-opt > .say { min-width: 0; }
+  .tone-lie { color: var(--c-tell); } .tone-harsh { color: var(--c-warn); } .tone-threat { color: var(--c-dmg); }
+  .tone-kind { color: var(--c-heal); } .tone-help { color: var(--c-good); } .tone-pay { color: var(--c-item); } .tone-betray { color: var(--c-tell); }
+  .t-asked:not(.picked) .tone { opacity: .75; }
   .t-asked:not(.picked) { color: var(--dim); background: none; border-style: dashed; }
   .t-opt:hover:not(:disabled) { border-color: var(--accent); }
   .t-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -795,6 +801,13 @@
 <body>
 <!-- Icon sprite: 24px line icons, drawn for this game. Use with <svg class="i"><use href="#i-name"/></svg>. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="t-lie" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2zM6 11c1.5 0 2.5.5 3 2"/></symbol>
+  <symbol id="t-harsh" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 12v-1.584M17 10a5 5 0 0 0-3 1M7 10a5 5 0 0 1 3 1M9 12v-1.584M9 17a5 5 0 0 1 6.001 0"/></symbol>
+  <symbol id="t-threat" viewBox="0 0 24 24"><path d="m13 19 6-6M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5M14.828 6.172l2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586M16 16l4 4M19 21l2-2M5 14l4 4M5 21l-2-2M7.5 16.5 4 20"/></symbol>
+  <symbol id="t-kind" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="t-help" viewBox="0 0 24 24"><path d="M11 12h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 14M7 18l1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9M2 13l6 6"/></symbol>
+  <symbol id="t-pay" viewBox="0 0 24 24"><use href="#i-coin"/></symbol>
+  <symbol id="t-betray" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20"/></symbol>
   <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 13V11a8 8 0 0 1 16 0v4h-5v4h-4l-2-4H4zM4 11h16M8 16v4h6"/></symbol>
   <symbol id="i-pads" viewBox="0 0 24 24"><path d="M7 3h10l3 5-2 11-6 3-6-3L4 8zM7 7h10l-1 9-4 2-4-2zM2 9h2M20 9h2M3 16h3M18 16h3"/></symbol>
   <symbol id="i-hand-one" viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 3-2 6-5 6h-3c-2 0-3-1-4-3l-4-5a1.5 1.5 0 0 1 2-2z"/></symbol>
@@ -1240,6 +1253,8 @@
 
   // Engine text carries ⟦kind|text⟧ tags; numbered options become native buttons.
   // A name you can talk to carries who it is, ⟦npc#id|text⟧; an empty id is several people.
+  // The marks on replies (src/engine/tones.ts): read out, and shown when pointed at.
+  const TONES = { lie: "a lie", harsh: "harsh", threat: "a threat", kind: "kind", help: "helps them", pay: "costs you", betray: "behind somebody's back" };
   const TAG_RE = /⟦([a-z]+)(?:#([^|⟦⟧]*))?\|([^⟦⟧]*)⟧/g;
   // Output comes in blocks: each command you send starts a block (its echo, then the replies);
   // things that happen on their own (other players, NPCs, weather) get their own marked lines.
@@ -1362,7 +1377,7 @@
     if (document.hidden && where !== "block") { unread++; document.title = `(${unread}) ${baseTitle}`; }
     const div = document.createElement("div");
     if (cls) div.className = cls;
-    if (text.includes("⟦opt|")) { disableMenuButtons(); div.classList.add("menu"); }
+    if (/⟦opt[|#]/.test(text)) { disableMenuButtons(); div.classList.add("menu"); }
     // On a phone there's no room for columns: they wrap raggedly, so a dot parts them instead.
     if (narrow.matches && cls !== "me echo") text = text.replace(/(\S) {2,}(?=\S)/g, "$1 · ");
     let last = 0;
@@ -1375,6 +1390,14 @@
       const span = document.createElement(option || m[1] === "dir" ? "button" : "span");
       span.className = m[1] === "asked" ? "t-opt t-asked" : `t-${m[1]}`;
       span.textContent = body;
+      if (option && TONES[id]) {
+        const words = document.createElement("span");
+        words.className = "say"; words.textContent = body;
+        span.replaceChildren(words);
+        span.insertAdjacentHTML("beforeend", `<svg class="tone tone-${id}" aria-hidden="true" focusable="false"><use href="#t-${id}"/></svg>`);
+        span.title = TONES[id];
+        span.setAttribute("aria-label", `${body} (${TONES[id]})`);
+      }
       if (m[1] === "branch") {
         const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         icon.setAttribute("viewBox", "0 0 20 20");
@@ -1754,7 +1777,7 @@
     const n = /^(?:(?:say|choose|answer)\s+)?(\d+)\.?$/i.exec(line.trim());
     picked = "";
     if (n) {
-      const option = [...out.querySelectorAll("button.t-opt:not(:disabled)")].map((b) => /^\s*(\d+)\)\s*(.*?)(?: ✓)?$/.exec(b.textContent)).find((m) => m?.[1] === n[1]);
+      const option = [...out.querySelectorAll("button.t-opt:not(:disabled)")].map((b) => /^\s*(\d+)\)\s*(.*?)(?: ✓)?$/.exec((b.querySelector(".say") ?? b).textContent)).find((m) => m?.[1] === n[1]);
       if (option) label = picked = option[2];
       disableMenuButtons();
     }

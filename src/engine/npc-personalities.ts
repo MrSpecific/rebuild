@@ -2,6 +2,7 @@ import type { Entity, NpcPersona, PersonalThread } from "./types";
 import type { PersonalFollowup } from "./personal-followups";
 import { CHARACTERS } from "./characters";
 import { SPECIALIST_PERSONAL_TOPICS } from "./specialist-conversations";
+import { MORE_TOPICS, MORE_VOICES } from "./personal-more";
 
 export type PersonalKind = "likes" | "dislikes" | "values" | "history";
 export interface PersonalTopic {
@@ -131,6 +132,7 @@ export const PERSONAL_TOPICS: readonly PersonalTopic[] = [
     "It took hours to get back. The person waiting for me wasn't angry about the mistake. They were worried because I hadn't left word. I felt awful. They'd been out looking for me.",
     "They must have been worried sick.", "They were. They'd gone looking for me. I felt worse about that than getting lost.",
     "It's difficult to turn back once you've gone that far.", "That's what I told myself. Every extra mile made it harder."),
+  ...MORE_TOPICS,
 ];
 
 function hash(text: string): number {
@@ -183,6 +185,7 @@ export function describePersona(npc: Entity, listener?: Entity): Record<string, 
 
 /** Written alternatives, not accent substitutions or a catchphrase pasted onto every answer. */
 export const PERSONAL_VOICES: Record<string, { terse: string; conversational: string; briefDetail: string }> = {
+  ...MORE_VOICES,
   coffee: { terse: "Coffee first, if I've got any. Everything else can wait five minutes.", conversational: "Coffee, if there's any left. I sit down with it now. I used to drink it halfway out the door and wonder why I was always spilling it.", briefDetail: "I used to rush it. Now I sit down. Better way to start." },
   gardening: { terse: "I grow a few things. Like seeing something come up.", conversational: "Growing things. Even one pot will do. I check it far too often, as though the plant might do something while I'm not looking.", briefDetail: "First new leaf. That's the bit I like. You can't hurry it." },
   reading: { terse: "Whatever books I can find. I read the notes in the margins too.", conversational: "Oh, whatever turns up. And the notes people leave in books. Sometimes I get more interested in the previous reader than the story.", briefDetail: "Found a shopping list in a novel once. Bread, oranges, soap. Left it where it was." },

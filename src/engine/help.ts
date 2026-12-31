@@ -108,7 +108,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "tell <name> <message>", does: "send a direct message anywhere; separate from physical radio channels" },
       { usage: "who", does: "who's online, and where your friends and party are" },
       { usage: "mail, mail send <name> <subject>: <message>, mail read <n>", does: "letters that wait for people offline" },
-      { usage: "talk <person>", does: "strike up a conversation; pick a reply or say it in your own words. Some trouble can be talked down" },
+      { usage: "talk <person>", does: "strike up a conversation; pick a reply or say it in your own words. A mark beside a reply says it's a lie (mask), harsh (face), a threat (swords), kind (heart), a help (hand), costs you (coin) or goes behind somebody's back (eye). Some trouble can be talked down" },
       { usage: "ask <person> about <topic>", does: "ask about the area, a place, a person or themselves. Friends tell you more" },
       { usage: "calm / persuade <person>", does: "talk somebody round" },
       { usage: "threaten <person> [for money | for <item> | to leave]", does: "lean on somebody. They won't forget it" },

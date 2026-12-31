@@ -102,7 +102,10 @@ export function nearbyAreas(from: string, max = KNOWS_STEPS): Nearby[] {
 }
 
 /** The way there in words. The first step is a button. */
-function way([first, ...rest]: string[], start = false): string {
+function way(dirs: string[], start = false): string {
+  // Nobody says "north, then north".
+  const [first, ...rest] = dirs.filter((d, i) => d !== dirs[i - 1]);
+  if (!rest.length && dirs.length > 1) return `${mk("dir", start ? capitalize(first!) : first!)}, and keep going`;
   const steps = [mk("dir", start && rest.length ? capitalize(first!) : first!), ...rest];
   if (steps.length === 1) return `just ${steps[0]} of here`;
   if (steps.length === 2) return `${steps[0]}, then ${steps[1]}`;

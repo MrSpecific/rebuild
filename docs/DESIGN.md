@@ -1401,6 +1401,16 @@ can likewise acknowledge actual hunger, injuries or snow while retaining ambient
   the weather come round again after six game hours. A written reply is only ticked once nothing unread
   is left behind it. Manners, leave-taking, business and anything that does something ("Thanks.", "I'll do
   it.", "Let's trade.") are never ticked: see `repeatable()` and `canUseUp()`.
+- **Marks on replies** (`tones.ts`). A reply that's a lie, harsh, a threat, kind, a help, costs you, or goes
+  behind somebody's back has an icon after it, before it's picked. Questions, thanks and plain talk have none.
+  The mark says what you'd be doing, never how it will be taken. Engine replies are marked by intent
+  (`toneOf`) or where they're made; a written one by what it does (`toneOfOption`): handing in a job helps,
+  losing trust is harsh. An ending that's a lie, or a betrayal, goes in `ENDING_TONES`; a single line in
+  `LINES`, or `tone` on the option. Sent as `⟦opt#lie|2) No. Sorry.⟧`; the icons are `t-*` in index.html.
+- **No pressing "Thanks."** When everything you could say to a written character's answer is manners ("Thanks.",
+  "I'm on it.", "Back to business."), the conversation goes straight back to the questions, and whatever goodwill the
+  thanks was worth is given once (`roundAgain` in `dialog.ts`). Give a reply an `answer` if it deserves one.
+- Written characters who've told you about somewhere can be asked how they know and who those people are.
 - Anyone willing to trade who has something available (`canTrade()`) says so in conversation, written
   characters included. Business sits on top of the usual number of questions. Availability uses actual
   spare belongings or spendable accepted currency, after reserving essentials and keepsakes. Empty,

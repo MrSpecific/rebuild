@@ -22,7 +22,7 @@ export interface Word {
   /** Only once you have this clue. */
   after?: string;
   /** Said back, on the way out of it. More than one is a choice that changes nothing but what they think of you. */
-  replies?: [text: string, trust?: number][];
+  replies?: [text: string, trust: number, answer: string][];
   /** Whoever you're to walk somewhere joins you. */
   joins?: true;
 }
@@ -115,7 +115,7 @@ function talkOf(m: Mission, who: string): { options: DialogOption[]; nodes: Reco
     const node = `${m.id}_word${i}`;
     const got: DialogEffect[] = [...(w.clue ? [{ flag: clue(m.id, w.clue) }] : []), ...(w.joins ? [{ joins: m.id }] : [])];
     options.push({ text: w.ask, to: node, when: { quest_active: m.id, ...(w.clue ? { not_flag: clue(m.id, w.clue) } : {}), ...(w.after ? { flag: clue(m.id, w.after) } : {}) }, ...(got.length ? { do: got } : {}) });
-    nodes[node] = { says: [w.says], options: (w.replies ?? [["Thanks for telling me."]]).map(([text, trust]) => ({ text, to: "hello", ...(trust ? { do: [{ trust }] } : {}) })) };
+    nodes[node] = { says: [w.says], options: (w.replies ?? [["Thanks for telling me.", 0, ""] as const]).map(([text, trust, answer]) => ({ text, to: "hello", ...(answer ? { answer } : {}), ...(trust ? { do: [{ trust }] } : {}) })) };
   });
   if (who === m.giver) {
     const offer = `${m.id}_offer`;

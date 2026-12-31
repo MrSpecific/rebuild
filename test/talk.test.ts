@@ -257,8 +257,11 @@ describe("things you'd say more than once", () => {
     const at = () => me.attrs!.dialog as DialogState;
     const i = at().options!.findIndex((o) => c.nodes.hello!.options[o]!.to?.startsWith("chat"));
     const text = c.nodes.hello!.options[at().options![i]!]!.text;
-    expect(raw(String(i + 1))).toContain("⟦opt|1) Thanks.⟧");
-    expect(raw("1")).not.toContain(text);
+    // They answer, and the questions come straight back, without a "Thanks." to press first.
+    const said = raw(String(i + 1));
+    expect(said).not.toContain(") Thanks.");
+    expect(at().node).toBe(c.start);
+    expect(said.slice(said.indexOf("1) "))).not.toContain(text);
     expect(at().options!.map(o => c.nodes.hello!.options[o]!.text)).not.toContain(text);
   });
 });

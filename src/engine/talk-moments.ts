@@ -125,7 +125,7 @@ export const CORE_ASKS: Record<"who" | "story" | "want" | "loss" | "fear" | "nee
   me: ["What do people say about me?", "Have you heard of me?"],
   other: ["What do you make of {who}?", "How well do you know {who}?", "Is {who} all right?"],
   faction: ["What do you make of {who}?", "Do you have any dealings with {who}?", "What should I know about {who}?"],
-  own: ["So you're with {who}?", "What are {who} really like?", "Tell me about {who}."],
+  own: ["So you're with {who}?", "What's it like, being with {who}?", "Tell me about {who}."],
   sells: ["Let's trade.", "Want to trade?", "What have you got to trade?", "Can we trade?"],
   services: ["What work do you do?"],
 };

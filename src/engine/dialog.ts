@@ -3,8 +3,9 @@ import { tipOffer } from "./tip-offs";
 import { noteQuestion, recalled, theirQuestion, yourChoices } from "./talk-back";
 import { socialFriction } from "./social-friction";
 import { personalConversation, personalOptions } from "./personal-dialog";
-import { reportQuestion } from "./sightings";
+import { followUps, howTheyKnow, reportQuestion } from "./sightings";
 import { hasWord, reportToTell, territoryAnswer } from "./territory-talk";
+import { reportsOf } from "./territory";
 import { encounterPoint, noteEncounterHeard } from "./encounters";
 import { isPronounQuestion, pronounsOf, voicePronouns } from "./pronouns";
 /**
@@ -25,7 +26,7 @@ import { grantXp } from "./combat";
 import { TEMPLATES, wouldDo } from "./content";
 import { varyLine } from "./narration";
 import { canOffer, objectivesMet, questLog, questStatus, type QuestDef } from "./quests";
-import { FACTIONS, shiftAll, standingOf } from "./factions";
+import { FACTIONS, regionHere, shiftAll, standingOf } from "./factions";
 import { finishQuest, questHeld, takeQuest } from "./missions";
 import { giveCargoKind, runReplies } from "./runs";
 import { tradeMissionReplies } from "./trade-missions";
@@ -33,7 +34,8 @@ import { bringAlong, learn } from "./escorts";
 import { learnMeditation } from "./meditation";
 import { storyAsk } from "./story";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
-import { t as mk } from "./markup";
+import { reply as replyTag, t as mk } from "./markup";
+import { toneOf, toneOfOption, type Tone } from "./tones";
 import { showMenu } from "./menus";
 import { feel, moodWord } from "./minds";
 import { attitudeOf, onHelped, opinionOf, relationship } from "./relationships";
@@ -125,6 +127,8 @@ export interface DialogOption {
   to?: string;
   when?: Condition;
   do?: DialogEffect[];
+  /** What the mark beside it says it is, if what it does doesn't say so already (tones.ts). */
+  tone?: Tone;
 }
 
 export interface DialogNode {
@@ -162,9 +166,11 @@ export interface DialogState {
   /** Original option indexes in the order actually shown, so changing conditions cannot renumber a reply. */
   options?: number[];
   /** Things anyone could be asked just now, numbered after the written replies (talk.ts). */
-  extras?: { text: string; intent: string }[];
+  extras?: { text: string; intent: string; tone?: Tone }[];
+  /** The place a written character has just told them about, and what they've asked about it since. */
+  word?: { area: string; asked: string[] };
   /** Replies on offer when talking to someone without an authored tree (conversation.ts). */
-  choices?: { text: string; intent: string; asked?: boolean }[];
+  choices?: { text: string; intent: string; asked?: boolean; tone?: Tone }[];
   /** The last few lines spoken, so the game master can follow the conversation. */
   log?: string[];
 }
@@ -348,9 +354,9 @@ function apply(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined
   s.touch(p);
 }
 
-/** A numbered reply. One that's been used before with this person is ticked. */
-export function optionLine(n: number, text: string, asked = false): string {
-  return asked ? mk("asked", `${n}) ${text} ✓`) : mk("opt", `${n}) ${text}`);
+/** A numbered reply. One that's been used before with this person is ticked, and one that's a lie, a kindness, a threat... is marked. */
+export function optionLine(n: number, text: string, asked = false, tone?: Tone): string {
+  return asked ? replyTag("asked", `${n}) ${text} ✓`, tone) : replyTag("opt", `${n}) ${text}`, tone);
 }
 
 /** Only alternatives within the current thread, not topic lists or ways out. */
@@ -381,15 +387,17 @@ function usedUp(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefine
 }
 
 /** What else you could say to a written character, because of the hour, the weather, or how things are between you. */
-function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number): { text: string; intent: string }[] {
+function extrasFor(s: AreaState, p: Entity, npc: Entity | undefined, now: number, word?: DialogState["word"]): { text: string; intent: string; tone?: Tone }[] {
   if (!npc) return [];
+  const told = word && reportsOf(npc)[word.area];
+  const next = told ? followUps(npc, told, regionHere(s)).filter((x) => !word.asked.includes(x.intent)) : [];
   const trade = tradeOffer(npc, p, now, s), runs = [...tradeMissionReplies(s, npc, p, now), ...runReplies(s, npc, p, now)];
   const report = reportToTell(npc, p, now);
   // Grievances have a concrete cause. Generic weather and friendship prompts used to
   // crowd out the written person's own questions at every encounter.
   const tip = tipOffer(s, p, npc, now);
   const about = momentPoints(s, p, npc, now).filter(x => (["pt:now:wrong", "pt:startover"].includes(x.intent) || x.intent.startsWith("pt:kin:")) && !askedOf(npc, p, x.intent, now));
-  return [...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: reportQuestion(npc, report), intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
+  return [...next, ...runs, ...(trade ? [trade] : []), ...about, ...(tip ? [tip] : []), ...(report ? [{ text: reportQuestion(npc, report), intent: "ask:field reports" }] : personalOptions(s, p, npc, now).sort((a, b) => b.weight - a.weight).slice(0, 1))];
 }
 
 /** Their name to this player: the dispatcher's own, once they've told you it. */
@@ -439,16 +447,60 @@ export function showNode(s: AreaState, p: Entity, c: CharacterDef, npc: Entity |
       }
     }
   }
+  // Nothing to say but thanks: straight back to what else there is to talk about.
+  if (!quiet && nodeId !== c.start && opts.length && opts.every((o) => goesBack(c, o) && MANNERS.test(o.text))) return roundAgain(s, p, c, npc, nodeId, opts, lines.join("\n"), line);
   const cue = nodeId !== c.start ? responseCue(opts.filter(o => !goesBack(c, o) && (o.answer || o.to || o.do?.length)).length) : "";
   if (cue) lines.push(cue);
-  opts.forEach((o, i) => lines.push(`  ${optionLine(i + 1, o.text, usedUp(s, p, c, npc, o))}`));
-  const extras = nodeId === c.start ? extrasFor(s, p, npc, s.now) : [];
-  extras.forEach((x, i) => lines.push(`  ${optionLine(opts.length + i + 1, x.text)}`));
+  opts.forEach((o, i) => lines.push(`  ${optionLine(i + 1, o.text, usedUp(s, p, c, npc, o), toneOfOption(o))}`));
+  const word = before?.with === partner ? before.word : undefined;
+  const extras = nodeId === c.start ? extrasFor(s, p, npc, s.now, word) : [];
+  extras.forEach((x, i) => lines.push(`  ${optionLine(opts.length + i + 1, x.text, false, x.tone ?? toneOf(x.intent))}`));
   lines.push(`  ${mk("opt", "0) Goodbye.")}`);
-  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: s.now, since: before?.with === partner ? before.since : s.now, options: indexes, ...(extras.length ? { extras } : {}), log: before?.with === partner ? before.log : undefined } satisfies DialogState;
+  (p.attrs ??= {}).dialog = { char: c.id, node: nodeId, with: partner, area: s.area.id, at: s.now, since: before?.with === partner ? before.since : s.now, options: indexes, ...(extras.length ? { extras } : {}), ...(word ? { word } : {}), log: before?.with === partner ? before.log : undefined } satisfies DialogState;
   if (line) logTalk(p, `${c.name}: ${line}`);
   s.touch(p);
   return out.to(p.id, lines.join("\n"));
+}
+
+/** The ways of saying "I heard you": nobody should have to pick one to go on talking. */
+const MANNERS = /^(?:thanks|thank you|cheers|right|impressive|(?:i'm )?(?:working )?on it|let's talk about something|back to business|i should let you|(?:maybe )?later|another time|not (?:now|right now|today|yet)|i'll come back)\b/i;
+
+/** Their answer, and then the start of the conversation again. Hearing them out counts for what thanking them did, once. */
+function roundAgain(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefined, nodeId: string, opts: DialogOption[], said: string, line: string): Out {
+  const out = new Out().to(p.id, said), st = p.attrs?.dialog as DialogState | undefined;
+  const thanks = opts.find((o) => o.do?.length), heard = code(`node:${nodeId}`);
+  if (thanks && !pickedOf(p, c).includes(heard)) {
+    for (const fx of thanks.do!) apply(s, p, c, npc, fx, s.now, out);
+    p.attrs!.picked = { ...(p.attrs!.picked as Record<string, string[]> | undefined), [c.id]: [...pickedOf(p, c), heard] };
+  }
+  if (st && st.with === npc?.id) logTalk(p, `${c.name}: ${line}`);
+  const asks = st && st.with === npc?.id ? wonders(s, p, c, npc, s.now) : undefined;
+  if (asks) return out.merge(asks);
+  out.merge(showNode(s, p, c, npc, c.start, true));
+  if (!st) logTalk(p, `${c.name}: ${line}`);
+  return out;
+}
+
+/** What they've seen or heard of who's out there, and then the usual replies, with how they know among them. */
+export function reportFrom(s: AreaState, p: Entity, c: CharacterDef, npc: Entity, now: number): Out {
+  const report = reportToTell(npc, p, now), out = territoryAnswer(s, p, npc, now), st = p.attrs?.dialog as DialogState | undefined;
+  if (st && report) st.word = { area: report.area, asked: [] };
+  return out.merge(showNode(s, p, c, npc, st?.node ?? c.start, true));
+}
+
+/** How they know, or who those people are. */
+export function moreAbout(s: AreaState, p: Entity, c: CharacterDef, npc: Entity, word: NonNullable<DialogState["word"]>, asked: { text: string; intent: string }, now: number): Out {
+  const out = new Out().to(p.id, mk("say", `You: "${asked.text}"`)), report = reportsOf(npc)[word.area];
+  const known = asked.intent.startsWith("ask:") ? gossipAnswer(s, npc, p, asked.intent.slice(4), now) : undefined;
+  const line = known ? "" : `"${report && asked.intent.startsWith("sure:") ? howTheyKnow(s, npc, p, report, now) : fresh(s, p, npc, voiceOf(npc).shrug)}"`;
+  word.asked.push(asked.intent);
+  logTalk(p, `${p.name}: "${asked.text}"`);
+  if (known) out.merge(known);
+  else {
+    out.to(p.id, spoken(c.name, line, "", nameTo(p, c, c.name)));
+    logTalk(p, `${c.name}: ${line}`);
+  }
+  return out.merge(showNode(s, p, c, npc, c.start, true));
 }
 
 /**
@@ -502,7 +554,7 @@ function wonders(s: AreaState, p: Entity, c: CharacterDef, npc: Entity | undefin
   const choices = yourChoices(s, npc, p, back.q.id, now);
   p.attrs!.dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: st.since, log: st.log, choices } satisfies DialogState;
   logTalk(p, `${c.name}: ${back.line}`);
-  return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, "", nameTo(p, c, c.name)), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
+  return new Out().to(p.id, [spoken(c.name, `"${back.line}"`, "", nameTo(p, c, c.name)), ...choices.map((x, i) => `  ${optionLine(i + 1, x.text, false, toneOf(x.intent))}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
 }
 
 /** The player picked option n (1-based; 0 ends). */
@@ -532,7 +584,8 @@ export function choose(s: AreaState, p: Entity, chars: Record<string, CharacterD
   if (!st.options) return out.to(p.id, "Let's pick up the conversation again.").merge(showNode(s, p, c, npc, st.node));
   const extra = npc && st.extras?.[n - 1 - st.options.length];
   if (extra) {
-    if (extra.intent === "ask:field reports") return territoryAnswer(s, p, npc, now).merge(showNode(s, p, c, npc, st.node, true));
+    if (extra.intent === "ask:field reports") return reportFrom(s, p, c, npc, now);
+    if (st.word && /^(?:sure|ask):/.test(extra.intent)) return moreAbout(s, p, c, npc, st.word, extra, now);
     if (extra.intent.startsWith("personal:")) return personalConversation(s, p, npc, extra.intent, now);
     const point = [...momentPoints(s, p, npc, now), ...ownPoints(npc, p)].find((x) => x.intent === extra.intent);
     const line = point ? `"${answer(s, p, npc, point)}"` : `"Hm. Never mind."`;

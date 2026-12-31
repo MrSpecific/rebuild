@@ -13,6 +13,7 @@ import { lookupArea } from "./bookmarks";
 import { barrierOn, mayPass } from "./building";
 import { MINUTE } from "./config";
 import { logTalk, optionLine, type DialogState } from "./dialog";
+import { toneOf } from "./tones";
 import { t as mk } from "./markup";
 import { exitsFor, feel, moodWord, moveNpc } from "./minds";
 import { attitudeOf, opinionOf, relationship } from "./relationships";
@@ -140,7 +141,7 @@ export function setOff(s: AreaState, npc: Entity, exit: Exit, now: number, verb:
     // Their usual replies come back if they're talked into staying.
     p.attrs!.dialog = { char: "", node: "", with: npc.id, area: s.area.id, at: now, since: before.since, choices, log: before.log } satisfies DialogState;
     s.touch(p);
-    out.to(p.id, [line, ...choices.map((c, i) => `  ${optionLine(i + 1, c.text)}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
+    out.to(p.id, [line, ...choices.map((c, i) => `  ${optionLine(i + 1, c.text, false, toneOf(c.intent))}`), `  ${mk("opt", "0) Goodbye.")}`].join("\n"));
   }
   return out;
 }
