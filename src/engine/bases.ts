@@ -126,6 +126,8 @@ export function baseShelter(s: AreaState): boolean {
 
 /** Why this person can't get into a stash, or undefined if they can. */
 export function stashLock(c: Entity, me: Entity): string | undefined {
+  if (c.excavation?.sealed) return "It is buried under earth. Use 'dig up' to uncover it first.";
+  if (c.excavation && c.excavation.work < c.excavation.required) return "Finish digging this hole before putting anything in it.";
   const k = c.container;
   if (!k) return undefined;
   if (k.owner && k.owner !== me.name.toLowerCase() && !(k.group && k.group === me.player?.group)) return `${capitalize(c.name)} is locked: it's ${ownerName(c)}'s.`;
@@ -191,7 +193,7 @@ export function spotCaches(s: AreaState, me: Entity, careful: boolean): Out {
     if (roll < BASES.cacheDc) continue;
     ((c.attrs!.foundBy ??= []) as string[]).push(me.name.toLowerCase());
     s.touch(c);
-    out.to(me.id, mk("good", `You notice something others missed: ${c.name}, somebody's hidden stash.`));
+    out.to(me.id, mk("good", c.excavation ? `You notice a disguised patch of disturbed ground: ${c.name}. You could dig it up.` : `You notice something others missed: ${c.name}, somebody's hidden stash.`));
   }
   return out;
 }
@@ -239,6 +241,7 @@ export function unclaimStash(s: AreaState, me: Entity, c: Entity): Out {
 
 /** 'force crate': try to break a locked stash open with a prying tool. */
 export function forceStash(s: AreaState, me: Entity, c: Entity, now: number, inFight: boolean): Out {
+  if (c.excavation) return new Out().to(me.id, "There is no lock to force. Dig up the buried contents instead.");
   const out = new Out();
   if (!c.container || (!c.container.owner && !c.container.group)) return out.to(me.id, `${capitalize(c.name)} isn't locked.`);
   if (!stashLock(c, me)) return out.to(me.id, `${capitalize(c.name)} is yours to open.`);

@@ -1,6 +1,8 @@
 import { tideLine, tideReport, tideShut } from "./tides";
 import { plainly } from "./naming";
 import { freshCorpse } from "./corpse-weather";
+import { dig, bury, fillHole, diggingProblem, earthSites } from "./earthworks";
+import { burnCorpse, dumpCorpse } from "./corpse-disposal";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe, inBattle } from "./battles";
@@ -1716,6 +1718,24 @@ function searchTarget(q: string): SearchOpts["target"] | undefined {
   return best ? { kind: "item", id: best.id } : undefined;
 }
 
+function earthworkGate(s: AreaState, me: Entity, now: number): string | undefined {
+  return canAct(s, me, now) ?? (onRoad(s, me) ? "Stop travelling before working with the ground or moving a body." : inFight(s, me, now) ? "Get clear of the fight first." : !lightHere(s, now) ? "You need enough light to see what you're doing." : undefined);
+}
+const digCmd: Handler = (s, me, args, ctx, verb) => {
+  const why = earthworkGate(s, me, ctx.now);
+  return why ? say(why, me) : dig(s, me, verb === "exhume" ? `up ${args}` : args, ctx.now, ctx.realNow);
+};
+const buryCmd: Handler = (s, me, args, ctx) => {
+  const why = earthworkGate(s, me, ctx.now);
+  return why ? say(why, me) : bury(s, me, args, ctx.now, visible(s, me));
+};
+const dumpCmd: Handler = (s, me, args, ctx) => {
+  const why = earthworkGate(s, me, ctx.now); if (why) return say(why, me);
+  const match = /^(.*?)\s+(?:in|into)\s+(?:the\s+)?(river|lake|sea|ocean|water)$/i.exec(args.trim());
+  const body = s.find(match?.[1] ?? args.trim(), [...carriedBy(s, me), ...visible(s, me)].filter(e => isBody(e) && !e.fixed));
+  return body ? dumpCorpse(s, me, body, ctx.now, match?.[2]?.toLowerCase()) : say("Dump which corpse into the water? Try 'dump corpse in river' or 'dump carcass in lake'.", me);
+};
+
 const search: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx;
   let a = args.trim().toLowerCase().replace(/[.!?]+$/, "");
@@ -2435,9 +2455,15 @@ const use: Handler = (s, me, args, ctx) => {
 const radio: Handler = (s, me, args, ctx) => radioCommand(s, me, args, ctx.now, ctx.realNow);
 const transmit: Handler = (s, me, args, ctx) => radioCommand(s, me, `say ${args}`, ctx.now, ctx.realNow);
 const terrain: Handler = (s, me) => say(environmentText(s.area, s.zones.find(z => z.id === s.area.zone)), me);
-const fill: Handler = (s, me, args, ctx) => useGear(s, me, `fill ${args}`, ctx.now, ctx.realNow, {
+const fill: Handler = (s, me, args, ctx) => {
+  if (s.find(args.replace(/^in\s+/i, ""), earthSites(s, me))) {
+    const why = earthworkGate(s, me, ctx.now);
+    return why ? say(why, me) : fillHole(s, me, args);
+  }
+  return useGear(s, me, `fill ${args}`, ctx.now, ctx.realNow, {
   blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: line => runCommand(s, me, line, ctx),
 }) ?? say(args.trim() ? "You don't have a refillable bottle or canteen by that name." : "Fill which container? Try 'fill water bottles' or 'fill canteen'.", me);
+};
 const refill: Handler = (s, me, args, { now }) => {
   const item = s.find(args.trim(), carriedBy(s, me));
   if (!item) return say("Refill which light or lighter? Carry it and the matching fuel or battery first.", me);
@@ -4536,6 +4562,12 @@ const burnCmd: Handler = (s, me, args, ctx) => {
   if (AREA_WORDS.test(q) || q.toLowerCase() === s.area.name.toLowerCase()) return burnArea(s, me, ctx.now, ctx.realNow);
   const it = s.find(q, [...carriedBy(s, me), ...visible(s, me).filter((e) => e.kind === "item")]);
   if (!it) return say(`You don't see "${q}" to burn.`, me);
+  if (isBody(it)) {
+    const why = earthworkGate(s, me, ctx.now);
+    return why ? say(why, me) : burnCorpse(s, me, it, ctx.now);
+  }
+  if (it.excavation) return say("The burial site is earth. Dig it up before doing anything with its contents.", me);
+  if (it.disposal) return say("The funeral pyre is already burning down.", me);
   return burnItem(s, me, it, ctx.now);
 };
 
@@ -5046,6 +5078,7 @@ const errand: Handler = (s, me, args, ctx, verb) =>
   verb === "courier" ? courier(s, me, args, ctx.now) : args.trim() ? give(s, me, args, ctx, "give") : deliver(s, me, ctx.now);
 
 export const COMMANDS: Record<string, Handler> = {
+  dig: digCmd, exhume: digCmd, bury: buryCmd, dump: dumpCmd,
   rename: renameCharacter,
   pronouns: setPronouns,
   quit: leaveGame, logout: leaveGame, save: leaveGame,
@@ -5252,8 +5285,8 @@ const QUIET_HANDLERS = new Set([
 
 const FREE_WHEN_DOWN = new Set(["pronouns", "shout", "yell", "look", "l", "score", "stats", "sc", "skills", "reputation", "rep", "inspect", "compare", "what", "whatis", "inventory", "inv", "i", "help", "say", "'", "who", "quests", "journal", "focus", "unfocus", "abandon", "mail", "tell", "time", "weather", "credits", "news", "regions", "friend", "friends"]);
 const REVEALING_HANDLERS = new Set(["service", "say", "shout", "emote", "whisper", "talk", "ask", "cook", "brew", "distill", "craft", "build", "work", "shift", "exercise", "search", "find", "get", "take", "drop", "give", "buy", "sell", "eat", "drink", "use", "bandage", "drag", "trip", "skin", "fish", "dismantle", "open", "light", "set", "disarm",
-  "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "stoke", "bundle", "encourage"].map((verb) => COMMANDS[verb]).filter(Boolean));
-const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work", "exercise"].map((verb) => COMMANDS[verb]));
+  "accuse", "calm", "haggle", "trade", "barter", "accept", "heel", "tame", "pet", "tie", "free", "revive", "force", "reinforce", "repair", "break", "write", "sign", "takedown", "scrub", "burn", "stoke", "bundle", "encourage", "dig", "bury", "dump", "fill"].map((verb) => COMMANDS[verb]).filter(Boolean));
+const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook", "brew", "craft", "fish", "get", "drop", "eat", "drink", "use", "bandage", "work", "exercise", "dig"].map((verb) => COMMANDS[verb]));
 
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
 export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAction, now: number): boolean {
@@ -5371,6 +5404,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
+  if (h === digCmd) return !earthworkGate(s, me, now) && !diggingProblem(s, me);
   if (h === COMMANDS.exercise) return !strenuousNeedProblem(s, me);
   if (h === work) return !strenuousNeedProblem(s, me) && !shiftOf(me) && workAt(s.area).length > 0;
   return h === COMMANDS.observe;

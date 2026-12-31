@@ -109,5 +109,5 @@ export const APOTHECARY_STOCK = Object.keys(APOTHECARY_ITEMS);
 export const APOTHECARY_SPECIALIST_STOCK: Record<string, string[]> = {
   herbalist: ["dawnleaf", "duskroot", "silvermoss", "honey", "apothecary_kit", "herbal_essence", ...Object.keys(CRAFTED_MEDICINES)],
   camp_cook: ["malt", "honey", "brewer_culture", "fermentation_crock", ...FERMENTATIONS.map(r => r.makes)],
-  toolsmith: Object.keys(APOTHECARY_EQUIPMENT),
+  toolsmith: [...Object.keys(APOTHECARY_EQUIPMENT), "shovel", "pickaxe"],
 };

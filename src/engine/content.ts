@@ -594,6 +594,11 @@ export const TEMPLATES: Record<string, Template> = {
     desc: "An army surplus entrenching tool.",
     item: { weight: 2.5, value: 14 }, weapon: { damage: "1d6", styles: ["bash", "slash"] }, attrs: { tags: ["dig:3", "pry:2", "hammer:1"] },
   },
+  pickaxe: {
+    kind: "item", name: "a steel pickaxe", keywords: ["pickaxe", "pick axe", "miner's pick"],
+    desc: "A steel pick and chisel head on a stout wooden handle. Breaks packed gravel, rubble, and damaged paving for excavation.",
+    item: { weight: 4, value: 24 }, weapon: { damage: "1d8", styles: ["stab", "bash"] }, attrs: { tags: ["dig:4", "hammer:3", "pry:2"] },
+  },
   lockpick: {
     kind: "item", name: "a set of lockpicks", keywords: ["lockpick", "lockpicks", "picks"],
     desc: "Bent hairpins and a tension wrench in a leather roll.",
