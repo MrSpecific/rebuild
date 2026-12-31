@@ -14,7 +14,9 @@ import { attackRecoveryMs } from "../src/engine/switching";
 import { mulberry32 } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import type { Entity } from "../src/engine/types";
-import "../src/world/world";
+import { initializeWorld } from "../src/world/world";
+
+initializeWorld();
 
 const HOUR = 3_600_000;
 const GEAR: [level: number, weapon: string, armor: string, ammo?: string][] = [

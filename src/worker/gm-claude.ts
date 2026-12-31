@@ -3,7 +3,8 @@
 // by the caller before this runs; any failure falls back to a canned answer so
 // the game never waits on the model.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { APIError, APIConnectionTimeoutError, AuthenticationError, BadRequestError, RateLimitError } from "@anthropic-ai/sdk/core/error";
 import type { GameConfig } from "../engine/config";
 import { NullGameMaster, type GameMaster, type GmRequest, type GmResponse, type GmUsage } from "../engine/gm";
 import { GM_SCHEMA, gmShapes, gmSystemPrompt, gmUserMessage, parseGmOutput } from "../engine/gm-prompt";
@@ -23,9 +24,13 @@ export class ClaudeGameMaster implements GameMaster {
   constructor(private cfg: GameConfig["gm"], apiKey: string, create?: CreateMessage) {
     if (create) this.create = create;
     else {
-      // maxRetries 0: a player is waiting, and the fallback is fine.
-      const client = new Anthropic({ apiKey, maxRetries: 0 });
-      this.create = (params, opts) => client.messages.create(params, opts);
+      // Only load the optional SDK when the GM actually makes a request. Share one client
+      // across this GM's requests; maxRetries 0 because a player is waiting for the fallback.
+      let client: Promise<Anthropic> | undefined;
+      this.create = async (params, opts) => {
+        client ??= import("@anthropic-ai/sdk").then(({ default: Client }) => new Client({ apiKey, maxRetries: 0 }));
+        return (await client).messages.create(params, opts);
+      };
     }
   }
 
@@ -50,7 +55,7 @@ export class ClaudeGameMaster implements GameMaster {
     try {
       return await this.create(this.params(req, false), opts);
     } catch (err) {
-      if (!(err instanceof Anthropic.BadRequestError)) throw err;
+      if (!(err instanceof BadRequestError)) throw err;
       // A refused request costs nothing. If it goes through in words, the schema was the problem.
       const msg = await this.create(this.params(req, true), opts);
       console.warn(`gm schema refused, using plain JSON: ${err.message.slice(0, 300)}`);
@@ -73,13 +78,13 @@ export class ClaudeGameMaster implements GameMaster {
       msg = await this.ask(req);
       this.slow = 0;
     } catch (err) {
-      if (err instanceof Anthropic.RateLimitError) return fallback("rate limited");
-      if (err instanceof Anthropic.AuthenticationError) return fallback("bad API key");
-      if (err instanceof Anthropic.APIConnectionTimeoutError) {
+      if (err instanceof RateLimitError) return fallback("rate limited");
+      if (err instanceof AuthenticationError) return fallback("bad API key");
+      if (err instanceof APIConnectionTimeoutError) {
         if (++this.slow >= MAX_SLOW) this.plain = true;
         return fallback("timed out", this.worstCase(req));
       }
-      if (err instanceof Anthropic.APIError) return fallback(`API error ${err.status ?? ""}: ${err.message.slice(0, 200)}`);
+      if (err instanceof APIError) return fallback(`API error ${err.status ?? ""}: ${err.message.slice(0, 200)}`);
       return fallback(`error: ${(err as Error).message}`);
     }
     const u = msg.usage;

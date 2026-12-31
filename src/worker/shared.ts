@@ -2,7 +2,7 @@ import type { StrikeView } from "../engine/ways";
 import type { AreaDO } from "./area-do";
 import type { WorldDO } from "./world-do";
 import { DEFAULT_CONFIG, withConfig, type GameConfig } from "../engine/config";
-import { setZoneCoords } from "../world/world";
+import { initializeWorld, setZoneCoords } from "../world/world";
 import type { MapView, PlaceCard } from "../world/map";
 import type { PanelView } from "../engine/ui";
 import type { JobsView, JournalView, StoryView } from "../engine/journal-view";
@@ -37,6 +37,7 @@ let config: GameConfig = DEFAULT_CONFIG;
 
 /** Apply env settings once per isolate. */
 export function setup(env: Env): GameConfig {
+  initializeWorld();
   if (configured) return config;
   configured = true;
   for (const [zone, v] of [["oldtown", env.OLDTOWN_COORDS], ["riverside", env.RIVERSIDE_COORDS]] as const) {

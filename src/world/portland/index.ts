@@ -53,9 +53,18 @@ const LANDMARKS: AreaDef[] = [...DOWNTOWN, ...PEARL, ...EASTSIDE, ...HILLS, ...O
   .map((a) => ({ ...a, exits: [...a.exits] }));
 
 /** Every street corner of the gridded neighbourhoods, each a place of its own (streets.ts). */
-export const PORTLAND_CORNERS: AreaDef[] = buildStreets(LANDMARKS);
+export const PORTLAND_CORNERS: AreaDef[] = [];
 
-export const PORTLAND_AREAS: AreaDef[] = [...LANDMARKS, ...PORTLAND_CORNERS];
+export const PORTLAND_AREAS: AreaDef[] = [];
+
+let initialized = false;
+/** Street generation belongs to world initialization, not Worker module evaluation. */
+export function initializePortland(): void {
+  if (initialized) return;
+  PORTLAND_CORNERS.push(...buildStreets(LANDMARKS));
+  PORTLAND_AREAS.push(...LANDMARKS, ...PORTLAND_CORNERS);
+  initialized = true;
+}
 
 export const PORTLAND_ZONES: Zone[] = [
   {

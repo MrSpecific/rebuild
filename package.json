@@ -14,7 +14,7 @@
     "playtest": "tsx scripts/playtest.ts",
     "fights": "tsx scripts/fights.ts",
     "check": "npm run typecheck && npm test",
-    "deploy": "npm run check && cf deploy",
+    "deploy": "npm run check && npm run profile:startup && cf deploy --prebuilt",
     "deploy:dry": "npm run check && cf deploy --dry-run",
     "profile:startup": "cf workers check --outfile .wrangler/startup.cpuprofile",
     "logs": "wrangler tail rebuild",

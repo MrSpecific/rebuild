@@ -16,7 +16,7 @@ import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-en
 import { additionalNpcSpawns } from "../engine/npc-expansion";
 import type { AreaDef, Zone } from "../engine/types";
 import { registerHeartland, withHeartlandPeople } from "./heartland";
-import { PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
+import { initializePortland, PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { LOWER_WILLAMETTE_AREAS, LOWER_WILLAMETTE_ZONE, LOWER_WILLAMETTE_PLACES, LOWER_WILLAMETTE_ENTRANCES } from "./lower-willamette";
 import { ROADSIDE_AREAS, ROADSIDE_PLACES, withRoadsideWays } from "./roadside-places";
 import { REGIONAL_AREAS, REGIONAL_PLACES, withRegionalWays } from "./regional-places";
@@ -925,133 +925,182 @@ export const ZONES: Zone[] = [
     desc: "Where the Umatilla River backed up and never went down: stilt houses, reeds full of game and a drowned shopping centre. Reach it by ferry from Umatilla, or the levee path.",
   },
 ];
-// Portland, Oregon: real places (src/world/portland).
-ZONES.push(...PORTLAND_ZONES, LOWER_WILLAMETTE_ZONE, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE, REEDBANK_ZONE);
-// The Columbia River Gorge, east of Portland (src/world/gorge), with its people and quests.
-ZONES.push(...GORGE_ZONES);
-for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
-for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
-for (const [id, p] of Object.entries(GORGE_PLOTS)) PLOTS[id] ??= p;
-for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
-// Washington, north to Puget Sound and the Canadian line (src/world/north).
-ZONES.push(...NORTH_ZONES);
-for (const [id, t] of Object.entries(NORTH_TEMPLATES)) TEMPLATES[id] ??= t;
-for (const [id, q] of Object.entries(NORTH_QUESTS)) QUESTS[id] ??= q;
-for (const [id, c] of Object.entries(NORTH_CHARACTERS)) CHARACTERS[id] ??= c;
-// West: more of Sauvie Island, Astoria and the Oregon coast (src/world/coast).
-ZONES.push(...COAST_ZONES);
-for (const [id, t] of Object.entries(COAST_TEMPLATES)) TEMPLATES[id] ??= t;
-for (const [id, q] of Object.entries(COAST_QUESTS)) QUESTS[id] ??= q;
-for (const [id, c] of Object.entries(COAST_CHARACTERS)) CHARACTERS[id] ??= c;
-// Further out: the Willamette Valley and beyond (src/world/outward).
-ZONES.push(...OUTWARD_ZONES);
-for (const [id, t] of Object.entries(OUTWARD_TEMPLATES)) TEMPLATES[id] ??= t;
-for (const [id, q] of Object.entries(OUTWARD_QUESTS)) QUESTS[id] ??= q;
-for (const [id, c] of Object.entries(OUTWARD_CHARACTERS)) CHARACTERS[id] ??= c;
-// The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
-registerFactions();
-// People with their own names and days, and the trades you pass in the street: src/world/people.
-registerPeople();
-registerFirearmShops(TEMPLATES);
-registerPackShops(TEMPLATES);
-for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
-// Regions: every area (zone) sits in one (see atlas.ts).
-for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
-
-registerHeartland();
-// Longer jobs in steps, for people who are here by now, and the few people they add: src/world/missions.
-export const MISSING_MISSION_PEOPLE = registerMissions();
-/** Relationships with somebody who isn't in the world. */
-export const MISSING_BONDS = weaveBonds();
-/** Teachers who aren't in the world. */
-export const MISSING_TEACHERS = registerLessons();
-/** Names for people who aren't in the world. */
-export const MISSING_NAMES = registerNames();
-rebalanceCatalogWeights(TEMPLATES);
-// Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
-registerRuns();
-registerTradeMissions();
-
 const AREAS = new Map<string, AreaDef>();
-for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...REGIONAL_AREAS, ...ROADSIDE_AREAS, ...SOUTH_BEACH_AREAS, ...ENCOUNTER_AREAS, ...ACTIVITY_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
-  const additions = additionalNpcSpawns(a.id);
-  const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withCampActivities(withEnvironmentalEncounters(a))))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
-  AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
-}
-
-// The old heartland, on the real Columbia Plateau (src/world/plateau.ts), before any way is joined by bearing.
-withPlateauCoords(AREAS);
-
-// Roads out of Portland into the Gorge: the Portland end of each.
-for (const [from, exit] of GORGE_LINKS) {
-  const a = AREAS.get(from);
-  if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
-}
-// The roads, rails and ferries north, and the ways in from Portland and the Gorge.
-export const MISSING_NORTH_WAYS = withNorthWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-export const MISSING_FACTION_WAYS = withFactions(AREAS);
-// Second ways in and out of places that only had one (src/world/ways.ts).
-export const MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
-// The roads, trails and boats west to the coast, after the second ways so those keep their directions.
-export const MISSING_COAST_WAYS = withCoastWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-export const MISSING_OUTWARD_WAYS = withOutwardWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-// South from Sellwood and Eastmoreland; never replace an existing route.
-export const MISSING_LOWER_WILLAMETTE_WAYS: string[] = [];
-for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
-  const a = AREAS.get(from);
-  if (!a || a.exits.some(x => x.dir === exit.dir)) MISSING_LOWER_WILLAMETTE_WAYS.push(`${from} -> ${exit.to}`);
-  else AREAS.set(from, { ...a, exits: [...a.exits, exit] });
-}
-withEnclosures(AREAS);
-export const MISSING_INTERREGIONAL_ROAD = withInterregionalRoad(AREAS);
-withCrossings(AREAS, ZONES);
-/** Landings and rides whose room has gone. */
-export const MISSING_TRANSPORT = withTransport(AREAS, { waters: COAST_WATERS, rides: COAST_RIDES });
-export const MISSING_REGIONAL_WAYS = withRegionalWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-export const MISSING_SOUTH_BEACH_WAYS = withSouthBeachWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-export const MISSING_ROADSIDE_WAYS = withRoadsideWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
-seedPlaces(CEDAR_VALE_PLACES);
-seedPlaces(BRAMBLE_HOLLOW_PLACES);
-seedPlaces(REEDBANK_PLACES);
-seedPlaces(LOWER_WILLAMETTE_PLACES);
-seedPlaces(REGIONAL_PLACES);
-seedPlaces(ROADSIDE_PLACES);
-seedPlaces(SOUTH_BEACH_PLACES);
-seedPlaces(GORGE_PLACES);
-seedPlaces(NORTH_PLACES);
-seedPlaces(COAST_PLACES);
-seedPlaces(OUTWARD_PLACES);
-seedPlaces(FACTION_PLACES);
-buildAtlas([...AREAS.values()], ZONES);
-// The hub of each region is where new players land.
-for (const z of ZONES) {
-  const hub = AREAS.get(z.hub);
-  if (hub) AREAS.set(z.hub, { ...hub, starter: true });
-}
-// People come last, once the ground they stand on is settled.
-const LOST_PEOPLE = withPeople(AREAS);
-/** Marketplaces whose room has gone. */
-export const MISSING_MARKETS = withMarkets(AREAS);
-/** Hand-written people whose room has gone. */
-export const MISSING_PEOPLE = [...LOST_PEOPLE, ...withKinfolk(AREAS)];
-// What the longer jobs need lying about, and the people in them.
-export const MISSING_MISSION_PLACES = withMissions(AREAS);
-// Include generated crossings, buildings and transport rooms as well as hand-authored places.
-for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
-
-// ---------- Building while the game runs (builder.ts) ----------
-
-const BASE_AREAS = new Map(AREAS);
-const BASE_ZONE_COUNT = ZONES.length;
+let BASE_AREAS = new Map<string, AreaDef>();
+let BASE_ZONE_COUNT = 0;
 let builtVersion = 0;
+let worldPhase: "cold" | "building" | "ready" | "failed" = "cold";
+let worldFailure: unknown;
+
+// Live bindings populated by initializeWorld(), also checked by the world validation tests.
+export let MISSING_MISSION_PEOPLE: string[] = [];
+export let MISSING_BONDS: string[] = [];
+export let MISSING_TEACHERS: string[] = [];
+export let MISSING_NAMES: string[] = [];
+export let MISSING_NORTH_WAYS: string[] = [];
+export let MISSING_FACTION_WAYS: string[] = [];
+export let MISSING_WAYS: ReturnType<typeof withMoreWays> = [];
+export let MISSING_COAST_WAYS: string[] = [];
+export let MISSING_OUTWARD_WAYS: string[] = [];
+export let MISSING_LOWER_WILLAMETTE_WAYS: string[] = [];
+export let MISSING_INTERREGIONAL_ROAD: string[] = [];
+export let MISSING_TRANSPORT: string[] = [];
+export let MISSING_REGIONAL_WAYS: string[] = [];
+export let MISSING_SOUTH_BEACH_WAYS: string[] = [];
+export let MISSING_ROADSIDE_WAYS: string[] = [];
+export let MISSING_MARKETS: string[] = [];
+export let MISSING_PEOPLE: string[] = [];
+export let MISSING_MISSION_PLACES: string[] = [];
+
+/** Construct the static world once, during a request/DO initialization or an authoring tool run.
+ * Importing this module must not generate streets, weave NPCs, or build the atlas.
+ * A failed initialization stays failed rather than replaying mutations on a partial world.
+ */
+export function initializeWorld(): void {
+  if (worldPhase === "ready") return;
+  if (worldPhase === "failed") throw worldFailure;
+  if (worldPhase === "building") throw new Error("Recursive world initialization");
+  worldPhase = "building";
+  try {
+    initializePortland();
+    buildWorld();
+    worldPhase = "ready";
+  } catch (error) {
+    worldFailure = error;
+    worldPhase = "failed";
+    throw error;
+  }
+}
+
+function buildWorld(): void {
+  // Portland, Oregon: real places (src/world/portland).
+  ZONES.push(...PORTLAND_ZONES, LOWER_WILLAMETTE_ZONE, CEDAR_VALE_ZONE, BRAMBLE_HOLLOW_ZONE, REEDBANK_ZONE);
+  // The Columbia River Gorge, east of Portland (src/world/gorge), with its people and quests.
+  ZONES.push(...GORGE_ZONES);
+  for (const [id, t] of Object.entries(GORGE_TEMPLATES)) TEMPLATES[id] ??= t;
+  for (const [id, q] of Object.entries(GORGE_QUESTS)) QUESTS[id] ??= q;
+  for (const [id, p] of Object.entries(GORGE_PLOTS)) PLOTS[id] ??= p;
+  for (const [id, c] of Object.entries(GORGE_CHARACTERS)) CHARACTERS[id] ??= c;
+  // Washington, north to Puget Sound and the Canadian line (src/world/north).
+  ZONES.push(...NORTH_ZONES);
+  for (const [id, t] of Object.entries(NORTH_TEMPLATES)) TEMPLATES[id] ??= t;
+  for (const [id, q] of Object.entries(NORTH_QUESTS)) QUESTS[id] ??= q;
+  for (const [id, c] of Object.entries(NORTH_CHARACTERS)) CHARACTERS[id] ??= c;
+  // West: more of Sauvie Island, Astoria and the Oregon coast (src/world/coast).
+  ZONES.push(...COAST_ZONES);
+  for (const [id, t] of Object.entries(COAST_TEMPLATES)) TEMPLATES[id] ??= t;
+  for (const [id, q] of Object.entries(COAST_QUESTS)) QUESTS[id] ??= q;
+  for (const [id, c] of Object.entries(COAST_CHARACTERS)) CHARACTERS[id] ??= c;
+  // Further out: the Willamette Valley and beyond (src/world/outward).
+  ZONES.push(...OUTWARD_ZONES);
+  for (const [id, t] of Object.entries(OUTWARD_TEMPLATES)) TEMPLATES[id] ??= t;
+  for (const [id, q] of Object.entries(OUTWARD_QUESTS)) QUESTS[id] ??= q;
+  for (const [id, c] of Object.entries(OUTWARD_CHARACTERS)) CHARACTERS[id] ??= c;
+  // The factions: who they are is in src/engine/factions.ts, their people and places in src/world/factions.
+  registerFactions();
+  // People with their own names and days, and the trades you pass in the street: src/world/people.
+  registerPeople();
+  registerFirearmShops(TEMPLATES);
+  registerPackShops(TEMPLATES);
+  for (const zone of ZONES) zone.environment = { ...REGION_ENVIRONMENTS[zone.id], ...zone.environment };
+  // Regions: every area (zone) sits in one (see atlas.ts).
+  for (const zone of ZONES) zone.region ??= zone.id.startsWith("pdx_") ? "pacific_northwest" : "heartland";
+
+  registerHeartland();
+  // Longer jobs in steps, for people who are here by now, and the few people they add: src/world/missions.
+  MISSING_MISSION_PEOPLE = registerMissions();
+  /** Relationships with somebody who isn't in the world. */
+  MISSING_BONDS = weaveBonds();
+  /** Teachers who aren't in the world. */
+  MISSING_TEACHERS = registerLessons();
+  /** Names for people who aren't in the world. */
+  MISSING_NAMES = registerNames();
+  rebalanceCatalogWeights(TEMPLATES);
+  // Things to carry for people. After the weights are settled: these are whole loads, and weigh what they say.
+  registerRuns();
+  registerTradeMissions();
+
+  for (const a of [...OLD_TOWN, ...OLD_TOWN_MORE, ...SCHOOL_ANNEX_AREAS, ...INTERREGIONAL_AREAS, ...RIVERSIDE, ...RIVERSIDE_MORE, ...INTERSTATE, ...MARSH, ...PORTLAND_AREAS, ...LOWER_WILLAMETTE_AREAS, ...REGIONAL_AREAS, ...ROADSIDE_AREAS, ...SOUTH_BEACH_AREAS, ...ENCOUNTER_AREAS, ...ACTIVITY_AREAS, ...CEDAR_VALE_AREAS, ...BRAMBLE_HOLLOW_AREAS, ...REEDBANK_AREAS, ...GORGE_AREAS, ...NORTH_AREAS.map(withNorthPlace), ...SAUVIE_MORE.map(withCoastPlace), ...COAST_AREAS.map(withCoastPlace), ...OUTWARD_AREAS, ...FACTION_AREAS]) {
+    const additions = additionalNpcSpawns(a.id);
+    const local = { ...withHeartlandPeople({ ...withReedbankEntrance(withBrambleHollowEntrance(withCedarValeEntrance(withCampActivities(withEnvironmentalEncounters(a))))), ...(additions.length ? { spawns: [...a.spawns ?? [], ...additions] } : {}) }), environment: { ...AREA_ENVIRONMENTS[a.id], ...a.environment } };
+    AREAS.set(a.id, { ...local, environment: environmentOf(local, ZONES.find(z => z.id === a.zone)) });
+  }
+
+  // The old heartland, on the real Columbia Plateau (src/world/plateau.ts), before any way is joined by bearing.
+  withPlateauCoords(AREAS);
+
+  // Roads out of Portland into the Gorge: the Portland end of each.
+  for (const [from, exit] of GORGE_LINKS) {
+    const a = AREAS.get(from);
+    if (a && !a.exits.some((x) => x.dir === exit.dir)) AREAS.set(from, { ...a, exits: [...a.exits, exit] });
+  }
+  // The roads, rails and ferries north, and the ways in from Portland and the Gorge.
+  MISSING_NORTH_WAYS = withNorthWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  MISSING_FACTION_WAYS = withFactions(AREAS);
+  // Second ways in and out of places that only had one (src/world/ways.ts).
+  MISSING_WAYS = withMoreWays((id) => AREAS.get(id), (id, exits) => AREAS.set(id, { ...AREAS.get(id)!, exits }));
+  // The roads, trails and boats west to the coast, after the second ways so those keep their directions.
+  MISSING_COAST_WAYS = withCoastWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  MISSING_OUTWARD_WAYS = withOutwardWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  // South from Sellwood and Eastmoreland; never replace an existing route.
+  MISSING_LOWER_WILLAMETTE_WAYS = [];
+  for (const [from, exit] of LOWER_WILLAMETTE_ENTRANCES) {
+    const a = AREAS.get(from);
+    if (!a || a.exits.some(x => x.dir === exit.dir)) MISSING_LOWER_WILLAMETTE_WAYS.push(`${from} -> ${exit.to}`);
+    else AREAS.set(from, { ...a, exits: [...a.exits, exit] });
+  }
+  withEnclosures(AREAS);
+  MISSING_INTERREGIONAL_ROAD = withInterregionalRoad(AREAS);
+  withCrossings(AREAS, ZONES);
+  /** Landings and rides whose room has gone. */
+  MISSING_TRANSPORT = withTransport(AREAS, { waters: COAST_WATERS, rides: COAST_RIDES });
+  MISSING_REGIONAL_WAYS = withRegionalWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  MISSING_SOUTH_BEACH_WAYS = withSouthBeachWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  MISSING_ROADSIDE_WAYS = withRoadsideWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  seedPlaces(CEDAR_VALE_PLACES);
+  seedPlaces(BRAMBLE_HOLLOW_PLACES);
+  seedPlaces(REEDBANK_PLACES);
+  seedPlaces(LOWER_WILLAMETTE_PLACES);
+  seedPlaces(REGIONAL_PLACES);
+  seedPlaces(ROADSIDE_PLACES);
+  seedPlaces(SOUTH_BEACH_PLACES);
+  seedPlaces(GORGE_PLACES);
+  seedPlaces(NORTH_PLACES);
+  seedPlaces(COAST_PLACES);
+  seedPlaces(OUTWARD_PLACES);
+  seedPlaces(FACTION_PLACES);
+  buildAtlas([...AREAS.values()], ZONES);
+  // The hub of each region is where new players land.
+  for (const z of ZONES) {
+    const hub = AREAS.get(z.hub);
+    if (hub) AREAS.set(z.hub, { ...hub, starter: true });
+  }
+  // People come last, once the ground they stand on is settled.
+  const LOST_PEOPLE = withPeople(AREAS);
+  /** Marketplaces whose room has gone. */
+  MISSING_MARKETS = withMarkets(AREAS);
+  /** Hand-written people whose room has gone. */
+  MISSING_PEOPLE = [...LOST_PEOPLE, ...withKinfolk(AREAS)];
+  // What the longer jobs need lying about, and the people in them.
+  MISSING_MISSION_PLACES = withMissions(AREAS);
+  // Include generated crossings, buildings and transport rooms as well as hand-authored places.
+  for (const [id, a] of AREAS) AREAS.set(id, withElevation(a, ZONES.find(z => z.id === a.zone)));
+
+  // ---------- Building while the game runs (builder.ts) ----------
+
+  BASE_AREAS = new Map(AREAS);
+  BASE_ZONE_COUNT = ZONES.length;
+}
 
 /** Rebuild the atlas after the rooms changed. */
 export function rebuildAtlas(): void {
+  initializeWorld();
   buildAtlas([...AREAS.values()], ZONES);
 }
 
 /** Check a build against the world as it is now: ids, caps, free directions. */
 export function checkBuildOp(op: BuildOp): ReturnType<typeof checkBuild> {
+  initializeWorld();
   return checkBuild(op, { getRoom: getArea, zones: ZONES });
 }
 
@@ -1074,6 +1123,7 @@ function applyBuildOp(op: BuildOp): boolean {
 
 /** Replay the stored build log (from the World object), once per version. */
 export function loadBuilds(records: BuildRecord[], version: number): boolean {
+  initializeWorld();
   if (version === builtVersion) return false;
   AREAS.clear();
   for (const [id, a] of BASE_AREAS) AREAS.set(id, a);
@@ -1085,14 +1135,17 @@ export function loadBuilds(records: BuildRecord[], version: number): boolean {
 }
 
 export function buildsVersion(): number {
+  initializeWorld();
   return builtVersion;
 }
 
 export function getArea(id: string): AreaDef | undefined {
+  initializeWorld();
   return AREAS.get(id);
 }
 
 export function allAreas(): AreaDef[] {
+  initializeWorld();
   return [...AREAS.values()];
 }
 
@@ -1101,6 +1154,7 @@ export function allAreas(): AreaDef[] {
  * The first area becomes the hub unless one is given.
  */
 export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, areas: AreaDef[]): void {
+  initializeWorld();
   if (!areas.length) return;
   for (const a of areas) AREAS.set(a.id, withElevation({ ...a, zone: zone.id }, { ...zone, hub: zone.hub ?? areas[0]!.id }));
   const hub = zone.hub ?? areas[0]!.id;
@@ -1112,6 +1166,7 @@ export function addGeneratedZone(zone: Omit<Zone, "hub"> & { hub?: string }, are
 
 /** Apply real-world coordinates to a hand-built zone so it gets real weather. */
 export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
+  initializeWorld();
   for (const [id, a] of AREAS) {
     if (a.zone === zoneId) {
       AREAS.set(id, withElevation({ ...a, coords: { lat, lon } }, ZONES.find(z => z.id === zoneId)));
@@ -1123,6 +1178,7 @@ export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
 }
 
 export function neighbourNames(a: AreaDef): Record<string, string> {
+  initializeWorld();
   const out: Record<string, string> = {};
   for (const x of [...a.exits, ...(a.water ?? [])]) {
     const n = AREAS.get(x.to);

@@ -31,6 +31,7 @@ Checks:
 ```sh
 npm test               # vitest: engine, weather and OpenStreetMap import tests
 npm run typecheck      # tsc --noEmit
+npm run profile:startup # build and profile Worker startup locally; see docs/WORKER-STARTUP.md
 npm run smoke          # two-player end-to-end check; needs `npm run dev` running
 ```
 
