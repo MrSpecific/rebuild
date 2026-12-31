@@ -12,6 +12,8 @@ import { prosePick } from "../src/engine/surfaces";
 import type { AreaState } from "../src/engine/state";
 import type { Outcome, Entity } from "../src/engine/types";
 import { getArea, ZONES } from "../src/world/world";
+import { recoveredProgress, type ProgressRecovery } from "../src/engine/character-recovery";
+import { CHARACTER_RECOVERIES } from "../src/worker/character-recoveries";
 
 const databases: DatabaseSync[] = [];
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); for (const db of databases.splice(0)) db.close(); });
@@ -66,6 +68,68 @@ function veteran(h: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe("character persistence across login and travel", () => {
+  it("merges recovered progress once, retaining current missions, items, equipment, and health condition", async () => {
+    const h = await setup(), old = veteran(h), recovery: ProgressRecovery = { id: "test-reset", resetAt: 1, resetHome: "camp_square", before: old };
+    old.player!.home = "river_landing";
+    old.skills = { cooking: { xp: 20 } };
+    old.stats!.maxHp = 100; old.stats!.hp = 100;
+    h.p.player!.xp = 17; h.p.skills = { cooking: { xp: 3 } };
+    h.p.stats!.hp = h.p.stats!.maxHp / 2;
+    h.p.attrs!.quests = { clean_water: { counts: [1], done: true, doneAt: 1000 } };
+    h.p.attrs!.visited = ["camp_square", "pump_yard"];
+    h.p.attrs!.trip = { deadline: 12345 };
+    const currentGear = structuredClone(h.p.equipment), tree = structuredClone(h.s.tree(h.p.id));
+    const restored = recoveredProgress(h.s, h.p, recovery)!;
+    expect(restored.player!.xp).toBe(123397);
+    expect(restored.player!.home).toBe("river_landing");
+    expect(restored.skills!.cooking!.xp).toBe(23);
+    expect(restored.stats!.hp).toBe(50);
+    expect(restored.attrs!.quests).toEqual(h.p.attrs!.quests);
+    expect(restored.attrs!.visited).toEqual(expect.arrayContaining(["river_landing", "wa_vashon", "pump_yard"]));
+    expect(restored.attrs!.trip).toEqual(h.p.attrs!.trip);
+    expect(restored.equipment).toEqual(currentGear);
+    expect(h.s.tree(h.p.id)).toEqual(tree); // Preparing a recovery cannot mutate any live item or character.
+    expect(recoveredProgress(h.s, restored, recovery)).toBeUndefined();
+    expect(recoveredProgress(h.s, { ...h.p, id: "p:somebody-else" }, recovery)).toBeUndefined();
+  });
+
+  it("does not re-equip missing items or overwrite a new choice in an occupied slot", async () => {
+    const h = await setup(), old = veteran(h);
+    const recovery: ProgressRecovery = { id: "test-equipment", resetAt: 1, resetHome: "camp_square", before: old };
+    h.p.player!.xp = 0;
+    old.equipment!.armor = "sold-armor";
+    const pack = old.equipment!.gear!.back!;
+    delete h.p.equipment!.gear!.back;
+    const restored = recoveredProgress(h.s, h.p, recovery)!;
+    expect(restored.equipment!.gear!.back).toBe(pack);
+    expect(restored.equipment!.armor).toBeUndefined();
+    h.s.remove(pack);
+    expect(recoveredProgress(h.s, h.p, recovery)!.equipment!.gear!.back).toBeUndefined();
+  });
+
+  it("applies the approved incident recovery on wake with a durable preimage and does not apply it again after restart", async () => {
+    const h = await setup(), now = gameNow(h.s.config), recovery = CHARACTER_RECOVERIES[0]!;
+    const p = newPlayer(h.s, "Mrspecific", now, "ash");
+    p.player!.home = recovery.resetHome; p.player!.xp = 170;
+    p.player!.journal = [{ kind: "place", text: "Point Defiance", area: "wa_point_defiance", at: recovery.resetAt + 1000 }];
+    p.attrs!.visited = ["wa_point_defiance"];
+    const items = h.s.tree(p.id).slice(1).map(e => e.id).sort();
+    await inside(h.server).process({ messages: [], events: [], host: [], transfers: [] });
+    h.areas.delete(h.origin);
+    await h.area(h.origin).hasCharacter(h.origin, p.id);
+    const restored = inside(h.area(h.origin)).state.get(p.id)!;
+    expect(restored.player!.xp).toBe(123550);
+    expect(Object.keys(restored.attrs!.quests as object)).toHaveLength(33);
+    expect(restored.attrs!.progressRecoveries).toContain(recovery.id);
+    expect(inside(h.area(h.origin)).state.tree(p.id).slice(1).map(e => e.id).sort()).toEqual(items);
+    const checkpoint = h.stores.get(h.origin)!.db.prepare("SELECT bundle FROM character_checkpoints WHERE player = ?").get(p.id)!;
+    expect(JSON.parse(checkpoint.bundle as string)[0].player.xp).toBe(170);
+    h.areas.delete(h.origin);
+    await h.area(h.origin).hasCharacter(h.origin, p.id);
+    expect(inside(h.area(h.origin)).state.get(p.id)!.player!.xp).toBe(123550);
+    expect(h.stores.get(h.origin)!.db.prepare("SELECT COUNT(*) AS n FROM character_checkpoints WHERE player = ?").get(p.id)?.n).toBe(1);
+  });
+
   it("does not recreate a veteran when login reaches the source during a handoff", async () => {
     const h = await setup(), before = veteran(h), to = "pump_yard";
     const bundle = h.s.extract(h.p.id);
