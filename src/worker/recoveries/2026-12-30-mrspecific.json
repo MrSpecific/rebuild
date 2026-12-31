@@ -1,0 +1,3882 @@
+{
+  "id": "p:ash",
+  "stats": {
+    "hp": 332,
+    "maxHp": 332,
+    "str": 26,
+    "agi": 30,
+    "end": 30,
+    "wits": 30,
+    "hpCarry": 0
+  },
+  "skills": {
+    "athletics": {
+      "xp": 1850.4400000000014,
+      "practicedAt": 7194748074860
+    },
+    "melee": {
+      "xp": 528,
+      "practicedAt": 7193677865448
+    },
+    "survival": {
+      "xp": 681.1399999999996,
+      "practicedAt": 7194748909984
+    },
+    "crafting": {
+      "xp": 223.96000000000004,
+      "practicedAt": 7194686587860
+    },
+    "cooking": {
+      "xp": 89.92,
+      "practicedAt": 7194690381496
+    },
+    "marksmanship": {
+      "xp": 58,
+      "practicedAt": 7193762167772
+    },
+    "perception": {
+      "xp": 9,
+      "practicedAt": 7192907388224
+    },
+    "hearing": {
+      "xp": 5,
+      "practicedAt": 7192907388224
+    },
+    "medicine": {
+      "xp": 8.879999999999999,
+      "practicedAt": 7194660483000
+    },
+    "bartering": {
+      "xp": 137.76999999999998,
+      "practicedAt": 7194727758884
+    },
+    "mechanics": {
+      "xp": 29,
+      "practicedAt": 7193070530952
+    },
+    "persuasion": {
+      "xp": 8.879999999999999,
+      "practicedAt": 7194748736960
+    },
+    "building": {
+      "xp": 76.14,
+      "practicedAt": 7194748677144
+    },
+    "archery": {
+      "xp": 201.94999999999996,
+      "practicedAt": 7194748191648
+    },
+    "stealth": {
+      "xp": 9,
+      "practicedAt": 7194044398540
+    },
+    "animals": {
+      "xp": 285.63,
+      "practicedAt": 7194748812704
+    }
+  },
+  "statPractice": {
+    "end": 90,
+    "wits": 126,
+    "str": 18,
+    "agi": 15
+  },
+  "attrs": {
+    "visited": [
+      "river_landing",
+      "old_bridge",
+      "under_bridge",
+      "rail_yard",
+      "signal_box",
+      "boxcar",
+      "siding",
+      "i_offramp",
+      "i_rest_stop",
+      "i_truck_wreck",
+      "i_trailer",
+      "i_onramp",
+      "overpass",
+      "main_street",
+      "pharmacy",
+      "camp_square",
+      "church",
+      "bell_tower",
+      "pump_yard",
+      "pump_house",
+      "camp_bunker",
+      "feed_store",
+      "fields",
+      "water_tower",
+      "tower_top",
+      "school_yard",
+      "i_motel",
+      "i_motel_roof",
+      "reeds",
+      "marsh_jetty",
+      "stilt_village",
+      "drowned_mall",
+      "mall_atrium",
+      "mall_service_alcove",
+      "mall_roof",
+      "cv_lane",
+      "cv_infirmary",
+      "cv_canal",
+      "cv_workshop",
+      "cv_gardens",
+      "cv_weir",
+      "cv_reservoir",
+      "cv_lookout",
+      "cv_switchbacks",
+      "cv_mill_road",
+      "cv_mill_yard",
+      "cv_saw_hall",
+      "cv_cellar",
+      "cv_gantry",
+      "cv_millpond",
+      "warehouse",
+      "i_column",
+      "i_column_kitchen",
+      "i_depot_gate",
+      "bh_lane",
+      "bh_market",
+      "bh_cooperage",
+      "bh_brewhouse",
+      "bh_towpath",
+      "bh_glasshouse",
+      "pdx_lamp_room",
+      "pdx_tunnels",
+      "pdx_skidmore",
+      "pdx_old_town",
+      "pdx_lan_su",
+      "pdx_x_w_3rd_davis",
+      "pdx_x_w_3rd_couch",
+      "pdx_x_w_3rd_burnside",
+      "pdx_x_w_3rd_oak",
+      "pdx_pioneer_square",
+      "pdx_powells",
+      "pdx_rare_books",
+      "pdx_courthouse",
+      "pdx_cupola",
+      "pdx_portlandia",
+      "pdx_waterfront",
+      "pdx_hawthorne_bridge",
+      "pdx_eastside_industrial",
+      "pdx_ladds",
+      "pdx_hawthorne_blvd",
+      "pdx_laurelhurst",
+      "pdx_hollywood",
+      "pdx_hollywood_theatre",
+      "pdx_x_ne_42nd_broadway",
+      "pdx_x_ne_42nd_halsey",
+      "pdx_x_ne_47th_halsey",
+      "gorge_troutdale",
+      "gorge_sandy_bridge",
+      "gorge_corbett",
+      "gorge_crown_point",
+      "gorge_vista_house",
+      "gorge_latourell",
+      "gorge_bridal_veil",
+      "gorge_wahkeena",
+      "gorge_multnomah_top",
+      "gorge_benson_bridge",
+      "gorge_multnomah",
+      "gorge_multnomah_lodge",
+      "gorge_oneonta",
+      "gorge_horsetail",
+      "gorge_dodson",
+      "gorge_bonneville",
+      "gorge_eagle_creek",
+      "gorge_cascade_locks",
+      "gorge_bridge_of_gods",
+      "gorge_stevenson",
+      "redoubt_gate",
+      "gorge_marine_park",
+      "gorge_powerhouse",
+      "pdx_bagdad",
+      "pdx_x_w_naito_salmon",
+      "pdx_x_w_naito_salmon_nw",
+      "pdx_brewery_blocks",
+      "gorge_cascade_cafe",
+      "gorge_sternwheeler",
+      "gorge_hood_waterfront",
+      "gorge_hood_river",
+      "or_mosier",
+      "or_the_dalles",
+      "long_road_west",
+      "long_road_pass",
+      "long_road_east",
+      "cv_square",
+      "bc_inner_harbour",
+      "bc_legislature",
+      "bc_esquimalt",
+      "wa_port_angeles",
+      "wa_hurricane_ridge",
+      "wa_elwha",
+      "wa_lake_crescent",
+      "wa_sol_duc",
+      "wa_hoodsport",
+      "wa_shelton",
+      "wa_olympia_capitol",
+      "wa_centralia",
+      "wa_toledo",
+      "wa_castle_rock",
+      "wa_kelso",
+      "wa_longview",
+      "wa_silver_lake",
+      "wa_coldwater_lake",
+      "wa_johnston_ridge",
+      "wa_cougar",
+      "wa_woodland",
+      "wa_kalama",
+      "wa_ridgefield",
+      "pdx_sauvie_lake",
+      "pdx_sauvie_farms",
+      "pdx_kelley_point",
+      "pdx_houseboats",
+      "pdx_interstate_bridge",
+      "pdx_vanport",
+      "pdx_columbia_slough",
+      "pdx_airport",
+      "pdx_grotto",
+      "or_sandy",
+      "or_zigzag",
+      "or_government_camp",
+      "or_timberline",
+      "or_timberline_hall",
+      "or_palmer_snowfield",
+      "or_trillium_lake",
+      "or_parkdale",
+      "gorge_punch_bowl",
+      "pdx_burnside_skatepark",
+      "pdx_rose_quarter",
+      "pdx_mississippi",
+      "pdx_overlook",
+      "pdx_swan_island",
+      "pdx_cathedral_park",
+      "pdx_st_johns_bridge",
+      "pdx_linnton",
+      "pdx_sauvie_bridge",
+      "pdx_sauvie_houseboats",
+      "pdx_sauvie_gilbert",
+      "pdx_sauvie_warrior_rock",
+      "or_st_helens",
+      "or_rainier",
+      "wa_lewis_clark_bridge",
+      "wa_longview_port",
+      "wa_salmon_creek",
+      "wa_glenn_jackson",
+      "wa_camas",
+      "wa_cape_horn",
+      "wa_jblm_gate",
+      "wa_tacoma_station",
+      "wa_tacoma_port",
+      "wa_point_defiance",
+      "wa_vashon"
+    ],
+    "quests": {
+      "the_sealed_trailer": {
+        "counts": [
+          1
+        ],
+        "done": true
+      },
+      "rats_in_the_pumphouse": {
+        "counts": [
+          3
+        ],
+        "done": true
+      },
+      "clean_water": {
+        "counts": [
+          0
+        ],
+        "done": true
+      },
+      "fac_receipts": {
+        "counts": [
+          0
+        ]
+      },
+      "who_blank_pages": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_powells",
+        "done": true
+      },
+      "who_dead_letters": {
+        "counts": [
+          1
+        ],
+        "from": "pdx_courthouse",
+        "done": true
+      },
+      "post_bridal_veil_stevenson": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_bridal_veil",
+        "done": true,
+        "doneAt": 7192843930340
+      },
+      "who_under_r": {
+        "counts": [
+          1
+        ],
+        "from": "gorge_bridal_veil",
+        "done": true
+      },
+      "gorge_word_up_the_river": {
+        "counts": [
+          1,
+          1
+        ],
+        "from": "gorge_multnomah_lodge",
+        "done": true
+      },
+      "gorge_parts_for_the_dam": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_bonneville",
+        "done": true
+      },
+      "who_stop_press": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_stevenson",
+        "done": true
+      },
+      "fac_sponsor": {
+        "counts": [
+          0,
+          0
+        ],
+        "from": "redoubt_gate",
+        "done": true
+      },
+      "post_bridal_veil_portland": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_bridal_veil",
+        "done": true,
+        "doneAt": 7192894622452
+      },
+      "post_portland_longview": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_courthouse",
+        "done": true,
+        "doneAt": 7193606942696
+      },
+      "pdx_grain_for_the_tanks": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_brewery_blocks"
+      },
+      "post_bridal_veil_timberline": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_bridal_veil",
+        "done": true,
+        "doneAt": 7193961685732
+      },
+      "wa_word_from_the_mountain": {
+        "counts": [
+          1,
+          1
+        ],
+        "from": "wa_longview",
+        "done": true
+      },
+      "post_longview_tacoma": {
+        "counts": [
+          0
+        ],
+        "from": "wa_longview",
+        "done": true,
+        "doneAt": 7194709017968
+      },
+      "pdx_sauvie_raccoons": {
+        "counts": [
+          1
+        ],
+        "from": "pdx_sauvie_farms"
+      },
+      "post_island_longview": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_sauvie_farms",
+        "done": true,
+        "doneAt": 7194624379116
+      },
+      "pdx_grotto_syrup": {
+        "counts": [
+          0,
+          0
+        ],
+        "from": "pdx_grotto",
+        "done": true
+      },
+      "or_rope_for_the_pass": {
+        "counts": [
+          0
+        ],
+        "from": "or_government_camp",
+        "done": true
+      },
+      "or_firewood_for_timberline": {
+        "counts": [
+          0
+        ],
+        "from": "or_timberline_hall",
+        "done": true
+      },
+      "run_insulin": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_hollywood",
+        "done": true,
+        "doneAt": 7194030161724
+      },
+      "who_every_seam": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_hood_waterfront",
+        "done": true
+      },
+      "del_ring_twice": {
+        "counts": [
+          2
+        ],
+        "round": 0,
+        "from": "gorge_bridge_of_gods",
+        "done": true
+      },
+      "run_papers": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_stevenson",
+        "done": true,
+        "doneAt": 7194405587444
+      },
+      "gorge_wood_for_the_wheel": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_sternwheeler",
+        "done": true
+      },
+      "post_stevenson_longview": {
+        "counts": [
+          0
+        ],
+        "from": "gorge_stevenson",
+        "done": true,
+        "doneAt": 7194624313336
+      },
+      "who_clean_air": {
+        "counts": [
+          0
+        ],
+        "from": "pdx_linnton"
+      },
+      "post_longview_astoria": {
+        "counts": [
+          0
+        ],
+        "from": "wa_longview",
+        "due": 7195229272528
+      },
+      "who_hector_soap": {
+        "counts": [
+          0,
+          0
+        ],
+        "from": "wa_camas",
+        "done": true
+      },
+      "post_tacoma_seattle": {
+        "counts": [
+          0
+        ],
+        "from": "wa_tacoma_port",
+        "due": 7195184332360
+      }
+    },
+    "foundExits": [
+      "gorge_wahkeena:up",
+      "gorge_multnomah_top:west",
+      "gorge_marine_park:northwest"
+    ],
+    "trust": {
+      "mara": 5,
+      "cook": 1,
+      "mex_captain": 1,
+      "mex_cook": 7,
+      "who_itzel_morales": 2,
+      "who_dot_fairweather": 3,
+      "who_hester_lyle": 3,
+      "who_honora_pike": 3,
+      "who_june_nakashima": 3,
+      "who_abdi_warsame": 3,
+      "who_ephraim_stone": 3,
+      "who_adelaide_firth": 6,
+      "gorge_dam_keeper": 6,
+      "gorge_toll_boss": 2,
+      "redoubt_grandmother": 2,
+      "pdx_steward": 1,
+      "who_teo_vance": 6,
+      "who_iggy_bell": 2,
+      "wa_longview_mayor": 6,
+      "pdx_farmer": 1,
+      "pdx_grotto_keeper": 2,
+      "gorge_lodge_keeper": 6,
+      "or_pass_warden": 3,
+      "or_lodge_host": 2,
+      "who_skye_halloran": 6,
+      "who_tobias_grant": 3,
+      "gorge_captain": 5,
+      "pdx_cart_cook": 1,
+      "who_benny_tran": 3,
+      "who_hector_flores": 4,
+      "del_castillo": 4,
+      "wa_dispatcher": 1
+    },
+    "flags": [
+      "heard_of_jonah",
+      "gorge_free_passage",
+      "heard:who_hector_flores>who_renata_flores",
+      "name:wa_dispatcher"
+    ],
+    "highPlaces": [
+      "mall_roof",
+      "tower_top",
+      "i_motel_roof",
+      "gorge_multnomah_top",
+      "wa_hurricane_ridge:top",
+      "wa_johnston_ridge:top",
+      "or_timberline:top",
+      "pdx_overlook"
+    ],
+    "lookedFrom": {
+      "pdx_overlook": 7194405196456
+    },
+    "promises": [
+      {
+        "id": "dmy0iuh87118",
+        "npc": "nmxzj9hto41o",
+        "name": "a tall, grey-haired traveling courier",
+        "kind": "promise",
+        "template": "firewood",
+        "left": 1,
+        "due": 7192820258524,
+        "area": "i_trailer",
+        "place": "Inside the Trailer"
+      },
+      {
+        "id": "dmy0ypoivbw3",
+        "npc": "nmy0ykm0914w",
+        "name": "a wiry, weathered trail ranger",
+        "kind": "promise",
+        "template": "rag",
+        "left": 1,
+        "due": 7192926858652,
+        "area": "cv_lookout",
+        "place": "Cedar Ridge Lookout"
+      }
+    ],
+    "heard": {
+      "wa_westport_light": "a slight, hollow-eyed survivor",
+      "or_astoria_cannery": "whoever sent it",
+      "pdx_x_ne_39th_tillamook": "a Washington militia sentry",
+      "wa_pike_place": "whoever sent it"
+    },
+    "spotted": [
+      "ditch_orchard",
+      "pdx_fremont_bridge",
+      "pdx_montgomery_park",
+      "pdx_chapman_school",
+      "pdx_x_n_interstate_skidmore",
+      "pdx_x_n_mississippi_fremont",
+      "pdx_x_n_interstate_prescott",
+      "pdx_x_n_mississippi_skidmore",
+      "pdx_x_n_mississippi_prescott",
+      "pdx_x_n_interstate_russell",
+      "pdx_x_n_interstate_alberta",
+      "pdx_x_n_mississippi_russell",
+      "pdx_x_n_mississippi_alberta",
+      "pdx_x_n_williams_fremont",
+      "pdx_x_n_williams_skidmore",
+      "pdx_x_n_interstate_killingsworth"
+    ],
+    "seenFrom": {
+      "ditch_orchard": "tower_top",
+      "pdx_fremont_bridge": "pdx_overlook",
+      "pdx_montgomery_park": "pdx_overlook",
+      "pdx_chapman_school": "pdx_overlook"
+    },
+    "picked": {
+      "mex_cook": [
+        "dor",
+        "if5",
+        "r9g",
+        "xtl",
+        "ufy",
+        "9xg",
+        "8sn"
+      ],
+      "who_itzel_morales": [
+        "f0k",
+        "p9q",
+        "ufy",
+        "f28"
+      ],
+      "who_dot_fairweather": [
+        "1az",
+        "n7w",
+        "yuf",
+        "ufy"
+      ],
+      "who_hester_lyle": [
+        "wwr",
+        "l1b",
+        "wji"
+      ],
+      "who_iggy_bell": [
+        "ka2"
+      ],
+      "who_teo_vance": [
+        "uu5",
+        "deg",
+        "139",
+        "3rk",
+        "3d2"
+      ],
+      "who_honora_pike": [
+        "2fv",
+        "xms",
+        "1nv"
+      ],
+      "who_june_nakashima": [
+        "xg8",
+        "lxr",
+        "b9i"
+      ],
+      "who_abdi_warsame": [
+        "n9r",
+        "4j4",
+        "tvd"
+      ],
+      "who_ephraim_stone": [
+        "877",
+        "fg3",
+        "urv"
+      ],
+      "who_adelaide_firth": [
+        "kz8",
+        "rkf",
+        "u3b",
+        "neu",
+        "keq"
+      ],
+      "gorge_lodge_keeper": [
+        "4ae",
+        "gni",
+        "i6e",
+        "nhr",
+        "m01"
+      ],
+      "gorge_dam_keeper": [
+        "i6m",
+        "pez",
+        "f54",
+        "0ay",
+        "v0p"
+      ],
+      "gorge_toll_boss": [
+        "plk",
+        "e7w"
+      ],
+      "who_tobias_grant": [
+        "5rj",
+        "fad"
+      ],
+      "redoubt_grandmother": [
+        "8w8"
+      ],
+      "pdx_steward": [
+        "g1t"
+      ],
+      "pdx_brewer": [
+        "duj"
+      ],
+      "mara": [
+        "my3"
+      ],
+      "wa_longview_mayor": [
+        "o3t",
+        "mhd",
+        "dqx",
+        "vsm"
+      ],
+      "pdx_farmer": [
+        "8cy",
+        "50h"
+      ],
+      "pdx_grotto_keeper": [
+        "quf"
+      ],
+      "or_pass_warden": [
+        "e4v",
+        "zt8"
+      ],
+      "or_lodge_host": [
+        "8qr"
+      ],
+      "who_skye_halloran": [
+        "bmo",
+        "lnx",
+        "cpc",
+        "ya4",
+        "e9r"
+      ],
+      "del_amsel": [
+        "0sa"
+      ],
+      "gorge_captain": [
+        "bfi",
+        "52f",
+        "imr",
+        "1o3"
+      ],
+      "pdx_cart_cook": [
+        "wm8",
+        "6s7"
+      ],
+      "who_benny_tran": [
+        "95a",
+        "bo8",
+        "2k5"
+      ],
+      "who_opal_renner": [
+        "cxf"
+      ],
+      "who_hector_flores": [
+        "g6u",
+        "eg0",
+        "ifc"
+      ],
+      "del_castillo": [
+        "wut",
+        "v68"
+      ],
+      "wa_dispatcher": [
+        "rzf"
+      ]
+    },
+    "lost": [
+      {
+        "from": "p:ash",
+        "name": "a wire snare",
+        "template": "snare_kit",
+        "at": 7192663497924,
+        "id": "imy0haw7y4jb"
+      }
+    ],
+    "sceneDone": {
+      "pdx_hollywood_theatre:booth:0": 7192692045616,
+      "gorge_multnomah:mud:0": 7193904512152
+    },
+    "runsDone": 9,
+    "runLost": {},
+    "bookmarks": [
+      {
+        "name": "Boat",
+        "area": "gorge_marine_park",
+        "label": "Cascade Locks marine park",
+        "zone": "gorge_east"
+      },
+      {
+        "name": "Post Office",
+        "area": "gorge_bridal_veil",
+        "label": "Bridal Veil",
+        "zone": "gorge_west"
+      }
+    ],
+    "runAfter": [],
+    "territoryIntel": {
+      "wa_tacoma_station": {
+        "area": "wa_tacoma_station",
+        "name": "Tacoma Union Station",
+        "at": 7194727538164,
+        "revision": 5,
+        "state": "passing",
+        "forces": [
+          {
+            "faction": "council",
+            "role": "raiders",
+            "count": 1
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194727538164,
+        "via": "Mrspecific"
+      },
+      "wa_tacoma_port": {
+        "area": "wa_tacoma_port",
+        "name": "The Port of Tacoma",
+        "at": 7194708854468,
+        "revision": 1,
+        "state": "held",
+        "controller": "council",
+        "forces": [
+          {
+            "faction": "council",
+            "role": "raiders",
+            "count": 3
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194708854468,
+        "via": "Mrspecific"
+      },
+      "wa_jblm_gate": {
+        "area": "wa_jblm_gate",
+        "name": "Lewis-McChord main gate",
+        "at": 7194704560128,
+        "revision": 2,
+        "state": "held",
+        "controller": "continuity",
+        "forces": [
+          {
+            "faction": "continuity",
+            "role": "raiders",
+            "count": 3
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194704560128,
+        "via": "Mrspecific"
+      },
+      "wa_kelso": {
+        "area": "wa_kelso",
+        "name": "Kelso",
+        "at": 7194679509824,
+        "revision": 37,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7193762820316,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194679509824,
+        "via": "Mrspecific"
+      },
+      "wa_glenn_jackson": {
+        "area": "wa_glenn_jackson",
+        "name": "The I-205 bridge",
+        "at": 7194676107720,
+        "revision": 2,
+        "state": "held",
+        "controller": "vancouver",
+        "forces": [
+          {
+            "faction": "vancouver",
+            "role": "raiders",
+            "count": 2
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194676107720,
+        "via": "Mrspecific"
+      },
+      "gorge_stevenson": {
+        "area": "gorge_stevenson",
+        "name": "Stevenson, Washington",
+        "at": 7194665065720,
+        "revision": 133,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194665065720,
+        "via": "Mrspecific"
+      },
+      "gorge_bridge_of_gods": {
+        "area": "gorge_bridge_of_gods",
+        "name": "The Bridge of the Gods",
+        "at": 7194664485240,
+        "revision": 7,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194664485240,
+        "via": "Mrspecific"
+      },
+      "pdx_sauvie_gilbert": {
+        "area": "pdx_sauvie_gilbert",
+        "name": "The Gilbert River boat ramp",
+        "at": 7194617503416,
+        "revision": 2,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194617503416,
+        "via": "Mrspecific"
+      },
+      "pdx_sauvie_houseboats": {
+        "area": "pdx_sauvie_houseboats",
+        "name": "The Multnomah Channel houseboats",
+        "at": 7194616648024,
+        "revision": 1,
+        "state": "passing",
+        "forces": [
+          {
+            "faction": "rust_gang",
+            "role": "raiders",
+            "count": 1
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194616648024,
+        "via": "Mrspecific"
+      },
+      "pdx_st_johns_bridge": {
+        "area": "pdx_st_johns_bridge",
+        "name": "The St. Johns Bridge",
+        "at": 7194612427500,
+        "revision": 4,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7194633993440,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194612427500,
+        "via": "Mrspecific"
+      },
+      "pdx_swan_island": {
+        "area": "pdx_swan_island",
+        "name": "Swan Island Shipyard",
+        "at": 7194407918744,
+        "revision": 550,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7194427921188,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194407918744,
+        "via": "Mrspecific"
+      },
+      "pdx_rose_quarter": {
+        "area": "pdx_rose_quarter",
+        "name": "The Rose Quarter",
+        "at": 7194404523660,
+        "revision": 515,
+        "state": "cleared",
+        "base": true,
+        "forces": [],
+        "vacantUntil": 7194426123660,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194404523660,
+        "via": "Mrspecific"
+      },
+      "pdx_burnside_skatepark": {
+        "area": "pdx_burnside_skatepark",
+        "name": "Burnside Skatepark",
+        "at": 7194404137040,
+        "revision": 246,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7194425737040,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194404137040,
+        "via": "Mrspecific"
+      },
+      "pdx_eastside_industrial": {
+        "area": "pdx_eastside_industrial",
+        "name": "Central Eastside Warehouses",
+        "at": 7194403342424,
+        "revision": 26,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7194424823224,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194403342424,
+        "via": "Mrspecific"
+      },
+      "pdx_laurelhurst": {
+        "area": "pdx_laurelhurst",
+        "name": "Laurelhurst Park",
+        "at": 7194400312252,
+        "revision": 1,
+        "state": "contested",
+        "controller": "commons",
+        "forces": [
+          {
+            "faction": "commons",
+            "role": "raiders",
+            "count": 3
+          },
+          {
+            "faction": "continuity",
+            "role": "raiders",
+            "count": 3
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194400312252,
+        "via": "Mrspecific"
+      },
+      "pdx_x_ne_47th_halsey": {
+        "area": "pdx_x_ne_47th_halsey",
+        "name": "NE 47th & Halsey",
+        "at": 7194399910424,
+        "revision": 2,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194399910424,
+        "via": "Mrspecific"
+      },
+      "gorge_troutdale": {
+        "area": "gorge_troutdale",
+        "name": "Troutdale",
+        "at": 7194388740132,
+        "revision": 182,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194388740132,
+        "via": "Mrspecific"
+      },
+      "gorge_sandy_bridge": {
+        "area": "gorge_sandy_bridge",
+        "name": "The Sandy River bridge",
+        "at": 7194111807836,
+        "revision": 8,
+        "state": "passing",
+        "forces": [
+          {
+            "faction": "rust_gang",
+            "role": "raiders",
+            "count": 1
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194111807836,
+        "via": "Mrspecific"
+      },
+      "gorge_corbett": {
+        "area": "gorge_corbett",
+        "name": "Corbett",
+        "at": 7194111538732,
+        "revision": 7,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194111538732,
+        "via": "Mrspecific"
+      },
+      "gorge_horsetail": {
+        "area": "gorge_horsetail",
+        "name": "Horsetail Falls",
+        "at": 7194110322708,
+        "revision": 1,
+        "state": "contested",
+        "controller": "commons",
+        "forces": [
+          {
+            "faction": "commons",
+            "role": "raiders",
+            "count": 3
+          },
+          {
+            "faction": "redoubt",
+            "role": "raiders",
+            "count": 3
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194110322708,
+        "via": "Mrspecific"
+      },
+      "gorge_dodson": {
+        "area": "gorge_dodson",
+        "name": "The Dodson jam",
+        "at": 7194109874588,
+        "revision": 12,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7194130139572,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7194109874588,
+        "via": "Mrspecific"
+      },
+      "pdx_airport": {
+        "area": "pdx_airport",
+        "name": "Portland International Airport",
+        "at": 7193765635572,
+        "revision": 51,
+        "state": "cleared",
+        "forces": [],
+        "vacantUntil": 7193786543756,
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7193765635572,
+        "via": "Mrspecific"
+      },
+      "pdx_interstate_bridge": {
+        "area": "pdx_interstate_bridge",
+        "name": "The Interstate Bridge",
+        "at": 7193764550936,
+        "revision": 1,
+        "state": "held",
+        "controller": "vancouver",
+        "forces": [
+          {
+            "faction": "vancouver",
+            "role": "raiders",
+            "count": 4
+          }
+        ],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7193764550936,
+        "via": "Mrspecific"
+      },
+      "wa_ridgefield": {
+        "area": "wa_ridgefield",
+        "name": "Ridgefield refuge",
+        "at": 7193760599572,
+        "revision": 2,
+        "state": "cleared",
+        "forces": [],
+        "observer": "Mrspecific",
+        "observerId": "p:ash",
+        "source": "seen",
+        "hops": 0,
+        "receivedAt": 7193760599572,
+        "via": "Mrspecific"
+      }
+    },
+    "rides": [
+      {
+        "id": "imy68mhg93ip",
+        "name": "the pickup",
+        "ride": "pickup",
+        "area": "wa_centralia",
+        "at": 7194685492016
+      },
+      {
+        "id": "nmy82tt863eg",
+        "name": "the horse",
+        "ride": "horse",
+        "area": "gorge_hood_waterfront",
+        "at": 7194044267296
+      }
+    ],
+    "fishingLog": {
+      "kept": 3,
+      "released": 0,
+      "bestCm": 44
+    },
+    "searchCount": {
+      "river_landing": 1,
+      "old_bridge": 2,
+      "under_bridge": 3,
+      "rail_yard": 6,
+      "signal_box": 1,
+      "boxcar": 3,
+      "siding": 2,
+      "i_rest_stop": 8,
+      "i_truck_wreck": 9,
+      "i_trailer": 2,
+      "main_street": 5,
+      "pharmacy": 9,
+      "camp_square": 2,
+      "bell_tower": 1,
+      "pump_house": 2,
+      "camp_bunker": 1,
+      "feed_store": 3,
+      "tower_top": 2,
+      "school_yard": 2,
+      "overpass": 3,
+      "i_motel": 14,
+      "stilt_village": 1,
+      "drowned_mall": 1,
+      "mall_service_alcove": 1,
+      "mall_roof": 1,
+      "i_offramp": 2,
+      "fields": 1,
+      "cv_infirmary": 2,
+      "cv_workshop": 2,
+      "cv_switchbacks": 1,
+      "cv_cellar": 1,
+      "cv_gantry": 2,
+      "i_column_kitchen": 1,
+      "i_column": 1,
+      "warehouse": 2,
+      "i_onramp": 1,
+      "cv_gardens": 1,
+      "bh_cooperage": 4,
+      "bh_towpath": 1,
+      "bh_glasshouse": 1,
+      "pdx_lan_su": 2,
+      "pdx_rare_books": 2,
+      "pdx_courthouse": 2,
+      "pdx_cupola": 1,
+      "pdx_portlandia": 7,
+      "pdx_hawthorne_bridge": 1,
+      "pdx_eastside_industrial": 2,
+      "pdx_hollywood": 3,
+      "pdx_x_ne_42nd_broadway": 3,
+      "pdx_x_ne_47th_halsey": 2,
+      "gorge_troutdale": 4,
+      "gorge_sandy_bridge": 2,
+      "gorge_crown_point": 1,
+      "gorge_vista_house": 1,
+      "gorge_wahkeena": 1,
+      "gorge_multnomah_top": 2,
+      "gorge_multnomah": 2,
+      "gorge_multnomah_lodge": 1,
+      "gorge_oneonta": 5,
+      "gorge_dodson": 4,
+      "gorge_stevenson": 7,
+      "redoubt_gate": 1,
+      "gorge_powerhouse": 1,
+      "pdx_bagdad": 2,
+      "pdx_ladds": 2,
+      "pdx_x_w_naito_salmon_nw": 2,
+      "pdx_pioneer_square": 1,
+      "pdx_laurelhurst": 1,
+      "gorge_hood_river": 1,
+      "long_road_pass": 7,
+      "water_tower": 1,
+      "bc_inner_harbour": 1,
+      "bc_legislature": 3,
+      "bc_esquimalt": 1,
+      "wa_port_angeles": 1,
+      "wa_hurricane_ridge": 2,
+      "wa_lake_crescent": 3,
+      "wa_hoodsport": 1,
+      "journey:p:ash:wa_toledo:wa_castle_rock:1798401158981:1": 1,
+      "journey:p:ash:wa_toledo:wa_castle_rock:1798401158981:2": 1,
+      "wa_castle_rock": 2,
+      "wa_silver_lake": 4,
+      "wa_coldwater_lake": 1,
+      "wa_johnston_ridge": 1,
+      "journey:p:ash:wa_johnston_ridge:wa_cougar:1798423895801:1": 1,
+      "journey:p:ash:wa_woodland:wa_kalama:1798425173020:1": 1,
+      "wa_kelso": 1,
+      "wa_longview": 1,
+      "pdx_sauvie_lake": 1,
+      "gorge_corbett": 1,
+      "journey:p:ash:or_sandy:or_zigzag:1798486084878:1": 1,
+      "or_government_camp": 1,
+      "or_timberline": 6,
+      "or_palmer_snowfield": 3,
+      "journey:p:ash:or_timberline:or_trillium_lake:1798492609845:1": 1,
+      "or_trillium_lake": 4,
+      "gorge_sternwheeler": 2,
+      "gorge_marine_park": 2,
+      "pdx_overlook": 1,
+      "pdx_sauvie_gilbert": 2,
+      "wa_salmon_creek": 3,
+      "journey:p:ash:wa_glenn_jackson:wa_camas:1798663743627:1": 1,
+      "wa_cape_horn": 1,
+      "wa_woodland": 1,
+      "wa_kalama": 1,
+      "journey:p:ash:wa_kelso:wa_castle_rock:1798669955674:1": 2,
+      "wa_toledo": 1,
+      "journey:p:ash:wa_toledo:wa_centralia:1798670582283:1": 1,
+      "wa_centralia": 3,
+      "journey:p:ash:wa_centralia:wa_jblm_gate:1798671377397:1": 2,
+      "wa_jblm_gate": 1,
+      "wa_tacoma_port": 1,
+      "wa_vashon": 1
+    }
+  },
+  "player": {
+    "xp": 123380,
+    "xpCurve": 2,
+    "home": "river_landing",
+    "journal": [
+      {
+        "at": 7192491343652,
+        "kind": "person",
+        "text": "Do\u00f1a Chela",
+        "more": "A sergeant's stripes on an apron, forearms like a wrestler's, a rosary and a meat thermometer on the same string. Two soldiers with rifles are waiting to be told what to chop.",
+        "area": "i_column_kitchen",
+        "ref": "mex_cook"
+      },
+      {
+        "at": 7192510369872,
+        "kind": "person",
+        "text": "Itzel Morales",
+        "more": "Legs under a truck. Then the rest of her, on a plank with casters: a sergeant with grease to the shoulder and a saint's medal taped inside her sunglasses.",
+        "area": "i_column",
+        "ref": "who_itzel_morales"
+      },
+      {
+        "at": 7192511064368,
+        "kind": "person",
+        "text": "Captain Reyes",
+        "more": "Dust in the creases, a map case, a child's drawing of a truck folded into their hatband. They talk to you and count the trucks at the same time.",
+        "area": "i_column",
+        "ref": "mex_captain"
+      },
+      {
+        "at": 7192511256760,
+        "kind": "self",
+        "text": "Reached level 16",
+        "area": "i_column"
+      },
+      {
+        "at": 7192511688564,
+        "kind": "person",
+        "text": "Ines",
+        "more": "A relief-column scout pauses beside a dusty motorbike. Binoculars hang against a green uniform, and a route notebook is clipped open to a page of distances and crossing reports. This one is broad-shouldered and attentive. A waterproof pouch holds letters awaiting transport south.",
+        "area": "i_offramp",
+        "ref": "nmy1qxnqc6vu"
+      },
+      {
+        "at": 7192512254528,
+        "kind": "person",
+        "text": "Dot Fairweather",
+        "more": "A quilted housecoat, a ring of forty-four keys, and reading glasses on a chain. She's telling a man with a machete that checkout's at eleven, and he's nodding.",
+        "area": "i_motel",
+        "ref": "who_dot_fairweather"
+      },
+      {
+        "at": 7192519220804,
+        "kind": "sight",
+        "text": "Looked out from Motel Roof",
+        "area": "i_motel_roof"
+      },
+      {
+        "at": 7192519291188,
+        "kind": "person",
+        "text": "Sasha",
+        "more": "A former escort guard between contracts. They keep their word and their weapon close, and prefer a bruised attacker to another corpse. This one is hulking and tattooed.",
+        "area": "i_motel_roof",
+        "ref": "nmxzjb9zf1k5"
+      },
+      {
+        "at": 7192525310200,
+        "kind": "person",
+        "text": "Hester Lyle",
+        "more": "A raw-boned woman in waders, with a notebook in a freezer bag round her neck. She's got one hand on an iron wheel, and is listening to the water like somebody waiting for a punchline.",
+        "area": "cv_weir",
+        "ref": "who_hester_lyle"
+      },
+      {
+        "at": 7192525891760,
+        "kind": "person",
+        "text": "Jo",
+        "more": "Fur side in, so the coat looks inside out. Three wire snares hang from their belt, and they set each foot down as if the ground were listening. This one is stocky and leathery. A live rabbit looks out of their hood. \"Don't,\" they say. \"It's a long story.\"",
+        "area": "fields",
+        "ref": "nmy1t18yd1is"
+      },
+      {
+        "at": 7192213237200,
+        "kind": "deed",
+        "text": "killed a black feral dog",
+        "area": "rail_yard"
+      },
+      {
+        "at": 7192295934760,
+        "kind": "deed",
+        "text": "killed a limping feral dog",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7192526326300,
+        "kind": "self",
+        "text": "Reached level 17",
+        "area": "warehouse"
+      },
+      {
+        "at": 7192315257516,
+        "kind": "deed",
+        "text": "were generous to Hollis",
+        "area": "cv_workshop"
+      },
+      {
+        "at": 7192325221108,
+        "kind": "deed",
+        "text": "killed a wild boar",
+        "area": "cv_millpond"
+      },
+      {
+        "at": 7192331018912,
+        "kind": "deed",
+        "text": "killed a feral dog",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7192643313516,
+        "kind": "self",
+        "text": "Reached level 18",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7192526774016,
+        "kind": "deed",
+        "text": "killed a feral dog",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7192213486372,
+        "kind": "deed",
+        "text": "were generous to Sol",
+        "area": "i_rest_stop"
+      },
+      {
+        "at": 7192663197060,
+        "kind": "self",
+        "text": "Reached level 19",
+        "area": "overpass"
+      },
+      {
+        "at": 7191006869100,
+        "kind": "deed",
+        "text": "killed a hulking, scarred checkpoint sentry",
+        "area": "tower_top"
+      },
+      {
+        "at": 7192666328780,
+        "kind": "self",
+        "text": "Reached level 20",
+        "area": "feed_store"
+      },
+      {
+        "at": 7192666877636,
+        "kind": "person",
+        "text": "Finch",
+        "more": "Sealed pouches are tied close to a light pack. Their boots are worn unevenly, and they never sit with their back to the road. This one is tall and sunburnt.",
+        "area": "cv_lane",
+        "ref": "nmy1t15kc1gg"
+      },
+      {
+        "at": 7192675057196,
+        "kind": "person",
+        "text": "Joss",
+        "more": "Chalk marks cover a slate beside their bench. Every batch has a date, a fruit, and a circle that remains open until collection day. This one is wiry and sunburnt.",
+        "area": "bh_brewhouse",
+        "ref": "nmy2f8u8a18n"
+      },
+      {
+        "at": 7191013214192,
+        "kind": "deed",
+        "text": "killed a gaunt, weary checkpoint sentry",
+        "area": "tower_top"
+      },
+      {
+        "at": 7191121729604,
+        "kind": "deed",
+        "text": "killed a stocky, stern checkpoint sentry",
+        "area": "tower_top"
+      },
+      {
+        "at": 7192684428432,
+        "kind": "person",
+        "text": "the Square's steward",
+        "more": "A wiry figure in a rain shell gone white at the seams, clipboard under one arm, whistle on a lanyard. They know every tent on the square.",
+        "area": "pdx_pioneer_square",
+        "ref": "pdx_steward"
+      },
+      {
+        "at": 7192675175412,
+        "kind": "deed",
+        "text": "were generous to Joss",
+        "area": "bh_brewhouse"
+      },
+      {
+        "at": 7192685219028,
+        "kind": "read",
+        "text": "Read the old maps",
+        "more": "A map of the Willamette, with the falls at Oregon City and the islands below Portland marked: Ross Island, Hardtack Island, Swan Island. Someone has pencilled a canoe beside Ross Island and written: HERONS. EAGLES. NOBODY ELSE.",
+        "area": "pdx_rare_books",
+        "ref": "pdx_rare_books:maps"
+      },
+      {
+        "at": 7192686017332,
+        "kind": "person",
+        "text": "Ignatius Bell",
+        "more": "Fifty, soft-spoken, in a coat with a paperback in every pocket. There's purple chalk on his fingers from the room signs, and he reads your face from left to right.",
+        "area": "pdx_powells",
+        "ref": "who_iggy_bell"
+      },
+      {
+        "at": 7192686158980,
+        "kind": "person",
+        "text": "Lark",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is wiry and grizzled.",
+        "area": "pdx_powells",
+        "ref": "nmy2gptpq1jt"
+      },
+      {
+        "at": 7192686343104,
+        "kind": "deed",
+        "text": "were generous to Lark",
+        "area": "pdx_powells"
+      },
+      {
+        "at": 7192686585072,
+        "kind": "person",
+        "text": "Teodoro Vance",
+        "more": "Thirty, all elbows, wearing a postal jacket two sizes too large. He's reading an envelope the way you'd listen at a door.",
+        "area": "pdx_courthouse",
+        "ref": "who_teo_vance"
+      },
+      {
+        "at": 7192686979424,
+        "kind": "self",
+        "text": "Reached level 21",
+        "area": "pdx_courthouse"
+      },
+      {
+        "at": 7192687261012,
+        "kind": "person",
+        "text": "Honora Pike",
+        "more": "A heavy woman of sixty with a bad hip and a bathrobe worn over a parka in the manner of robes. The gavel is a potato masher. Nobody has ever laughed at it twice.",
+        "area": "pdx_cupola",
+        "ref": "who_honora_pike"
+      },
+      {
+        "at": 7192690390852,
+        "kind": "person",
+        "text": "June Nakashima",
+        "more": "A small woman near eighty in a big straw hat, on her knees by a standing stone with a soft brush and a bowl of water. She's washing the letters one at a time.",
+        "area": "pdx_waterfront",
+        "ref": "who_june_nakashima"
+      },
+      {
+        "at": 7192684538444,
+        "kind": "deed",
+        "text": "were generous to a survivor",
+        "area": "pdx_pioneer_square"
+      },
+      {
+        "at": 7192691067116,
+        "kind": "self",
+        "text": "Reached level 22",
+        "area": "pdx_eastside_industrial"
+      },
+      {
+        "at": 7192691501488,
+        "kind": "person",
+        "text": "Edith Varga",
+        "more": "Eighty and brisk, in gardening gloves and a crossing guard's sash. She has a stop sign on a stick and has been watching you walk past the same rose bush for some time.",
+        "area": "pdx_ladds",
+        "ref": "who_edith_varga"
+      },
+      {
+        "at": 7192695996240,
+        "kind": "person",
+        "text": "Abdi Warsame",
+        "more": "A neat man in a white coat with a very small set of scales. The table in front of him is arranged so exactly that you put your hands in your pockets.",
+        "area": "pdx_hollywood",
+        "ref": "who_abdi_warsame"
+      },
+      {
+        "at": 7192696573520,
+        "kind": "person",
+        "text": "Sasha",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is broad-shouldered and ragged.",
+        "area": "pdx_hollywood",
+        "ref": "nmy2hr2t51lh"
+      },
+      {
+        "at": 7192699904300,
+        "kind": "person",
+        "text": "Remy",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is hulking and weary.",
+        "area": "gorge_troutdale",
+        "ref": "nmy2ix09j1if"
+      },
+      {
+        "at": 7192703718736,
+        "kind": "person",
+        "text": "Paloma",
+        "more": "A mule, a rifle in a scabbard, and packs lashed down so tight they'd survive a rollover. They've already worked out where you'd be if you were trouble. This one is round-faced and deliberate. They've a child's drawing of a house laminated and riveted to the pack.",
+        "area": "gorge_corbett",
+        "ref": "nmy2jhvhc5g9"
+      },
+      {
+        "at": 7192703846140,
+        "kind": "deed",
+        "text": "were generous to Paloma",
+        "area": "gorge_corbett"
+      },
+      {
+        "at": 7192704203728,
+        "kind": "person",
+        "text": "Tansy Whitcomb",
+        "more": "Rubber boots, a goat under one arm and another trying to eat her sleeve. She's had this conversation with the goat before.",
+        "area": "gorge_corbett",
+        "ref": "who_tansy_whitcomb"
+      },
+      {
+        "at": 7192705302180,
+        "kind": "person",
+        "text": "Ephraim Stone",
+        "more": "A ranger's flat hat on a man who's grown to look like the cliff he lives on. He talks to you while looking past you, out of the window, at thirty miles of river.",
+        "area": "gorge_vista_house",
+        "ref": "who_ephraim_stone"
+      },
+      {
+        "at": 7192706719408,
+        "kind": "person",
+        "text": "Odell",
+        "more": "A tall pack fitted with shelves, and on them forty or fifty books in no order but theirs. They're reading while they walk. This one is broad-shouldered and bespectacled. Their own name has been written on their hand so that they won't forget to eat.",
+        "area": "gorge_latourell",
+        "ref": "nmy2jxzte23b"
+      },
+      {
+        "at": 7192707070256,
+        "kind": "person",
+        "text": "Adelaide Firth",
+        "more": "A tiny, upright woman behind a counter no wider than a door, with a rubber stamp in her hand and ink on her nose. Every wall is pigeonholes, and every pigeonhole has something in it.",
+        "area": "gorge_bridal_veil",
+        "ref": "who_adelaide_firth"
+      },
+      {
+        "at": 7192707626016,
+        "kind": "sight",
+        "text": "Looked out from Top of Multnomah Falls",
+        "area": "gorge_multnomah_top"
+      },
+      {
+        "at": 7192708261364,
+        "kind": "person",
+        "text": "Ezra",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is lanky and nervous.",
+        "area": "gorge_multnomah",
+        "ref": "nmy2k3pi61oy"
+      },
+      {
+        "at": 7192708764900,
+        "kind": "person",
+        "text": "the lodge keeper",
+        "more": "Apron over a wool sweater, a ring of keys on the belt, a voice that carries over the falls. They run Multnomah Falls Lodge like a ship, and everyone in the Gorge passes through.",
+        "area": "gorge_multnomah_lodge",
+        "ref": "gorge_lodge_keeper"
+      },
+      {
+        "at": 7192708861096,
+        "kind": "person",
+        "text": "Quinn",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is hulking and ragged.",
+        "area": "gorge_multnomah_lodge",
+        "ref": "nmy2k95f42zc"
+      },
+      {
+        "at": 7192711242884,
+        "kind": "self",
+        "text": "Reached level 23",
+        "area": "gorge_oneonta"
+      },
+      {
+        "at": 7192213420524,
+        "kind": "deed",
+        "text": "kept their word to Emil",
+        "area": "i_rest_stop"
+      },
+      {
+        "at": 7192298780780,
+        "kind": "deed",
+        "text": "kept their word to a stocky, weathered trail ranger",
+        "area": "fields"
+      },
+      {
+        "at": 7192840930136,
+        "kind": "deed",
+        "text": "helped break the Rust Gang",
+        "more": "The roads are open again, and people know who opened them.",
+        "area": "gorge_dodson",
+        "deed": "helped break the Rust Gang"
+      },
+      {
+        "at": 7192840930516,
+        "kind": "news",
+        "text": "Word spreads from camp to camp: the Rust Gang has been scattered!",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7191971676584,
+        "kind": "deed",
+        "text": "killed a hulking, scarred raider",
+        "area": "overpass"
+      },
+      {
+        "at": 7192841024536,
+        "kind": "self",
+        "text": "Reached level 24",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7192841489084,
+        "kind": "person",
+        "text": "the dam keeper",
+        "more": "Hard hat, ear defenders round the neck, oil to the elbows, and the tired eyes of someone who has kept a dam going on their own for too long.",
+        "area": "gorge_bonneville",
+        "ref": "gorge_dam_keeper"
+      },
+      {
+        "at": 7192841642760,
+        "kind": "job",
+        "text": "Parts for the Dam",
+        "more": "The dam keeper turns the coils in their hands like jewellery. \"These'll do. Here, you've earned a light that doesn't need fire.\"",
+        "area": "gorge_bonneville",
+        "deed": "helped the dam keeper out"
+      },
+      {
+        "at": 7191974728928,
+        "kind": "deed",
+        "text": "killed Lugnut",
+        "area": "overpass"
+      },
+      {
+        "at": 7192841642760,
+        "kind": "self",
+        "text": "Reached level 25",
+        "area": "gorge_bonneville"
+      },
+      {
+        "at": 7192841964688,
+        "kind": "person",
+        "text": "Noor",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is burly and soot-streaked.",
+        "area": "gorge_cascade_locks",
+        "ref": "nmy343eei1em"
+      },
+      {
+        "at": 7192842914668,
+        "kind": "person",
+        "text": "the toll boss",
+        "more": "A heavy coat with a hi-vis vest over it, a cash box on a strap, a shotgun on a sling, and the air of someone who has decided they own a bridge.",
+        "area": "gorge_bridge_of_gods",
+        "ref": "gorge_toll_boss"
+      },
+      {
+        "at": 7192843910868,
+        "kind": "person",
+        "text": "Tobias Grant",
+        "more": "Ink to the wrists, spectacles mended with a paper clip, and a visor. He's setting type backward faster than you could read it forward, and he's already asked you two questions.",
+        "area": "gorge_stevenson",
+        "ref": "who_tobias_grant"
+      },
+      {
+        "at": 7192843930340,
+        "kind": "job",
+        "text": "Post for Stevenson",
+        "more": "\"Letters! Capital. Who from? Who to? Did they say anything? Is she well?\" You say you only carried them. \"Nobody ever only carried anything,\" says Tobias, and writes that down.",
+        "area": "gorge_stevenson",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7191974978688,
+        "kind": "deed",
+        "text": "killed a slight, sunburnt raider",
+        "area": "overpass"
+      },
+      {
+        "at": 7192844108312,
+        "kind": "person",
+        "text": "Remy",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is gaunt and watchful.",
+        "area": "gorge_stevenson",
+        "ref": "nmy349ebz1l0"
+      },
+      {
+        "at": 7192845260200,
+        "kind": "person",
+        "text": "Nan Okafor",
+        "more": "An old woman on a suitcase, very upright, with a small boy asleep against her and his sister drawing in the dirt with a stick. She's wearing her good coat. She put it on to be turned away in.",
+        "area": "redoubt_gate",
+        "ref": "redoubt_grandmother"
+      },
+      {
+        "at": 7192851543392,
+        "kind": "job",
+        "text": "A Full Larder",
+        "more": "Nan looks at the gate for a while longer, to be polite about it. Then she stands up, and folds the blankets over her arm. \"Is it far?\" The young one on the gate comes running after you down the hill with a jar of peaches, and pushes it at the girl, and runs back, and nobody up there says one word about it. The lodge keeper puts all three of them in one bed by the stove and says, \"Well, you took yo\u2026",
+        "area": "redoubt_gate",
+        "deed": "found a family beds at Multnomah Falls"
+      },
+      {
+        "at": 7191975896808,
+        "kind": "deed",
+        "text": "killed a burly, braided raider",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7192851543392,
+        "kind": "self",
+        "text": "Reached level 26",
+        "area": "redoubt_gate"
+      },
+      {
+        "at": 7192856075872,
+        "kind": "self",
+        "text": "Reached level 27",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7192875137668,
+        "kind": "job",
+        "text": "Under R",
+        "more": "You tell her that he read it standing up, and then he sat down, and then he asked you what the falls sounded like. She considers this. She finds a pen. She takes the envelope you've brought back, on which someone has written, very neatly, 'Any date would suit', and she files it, not under V, but in the pocket over her heart.",
+        "area": "gorge_bridal_veil",
+        "deed": "delivered the last invitation from Bridal Veil"
+      },
+      {
+        "at": 7192661486500,
+        "kind": "deed",
+        "text": "killed a feral dog",
+        "area": "i_onramp",
+        "count": 2
+      },
+      {
+        "at": 7192875137668,
+        "kind": "self",
+        "text": "Reached level 28",
+        "area": "gorge_bridal_veil"
+      },
+      {
+        "at": 7192879897456,
+        "kind": "person",
+        "text": "Duncan Abernathy",
+        "more": "A mild man in a tie and waders, with a ledger. There's a duck on his foot. Neither of them has mentioned it.",
+        "area": "pdx_laurelhurst",
+        "ref": "who_duncan_abernathy"
+      },
+      {
+        "at": 7192880140216,
+        "kind": "person",
+        "text": "Vic",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is lanky and soot-streaked.",
+        "area": "pdx_hawthorne_blvd",
+        "ref": "nmy2hpvon1fb"
+      },
+      {
+        "at": 7192882045212,
+        "kind": "person",
+        "text": "the projectionist",
+        "more": "Cardigan, thick glasses, film cement on their fingers, a splicing loupe on a cord. They run movie night at the Bagdad.",
+        "area": "pdx_bagdad",
+        "ref": "pdx_projectionist"
+      },
+      {
+        "at": 7192186154732,
+        "kind": "deed",
+        "text": "broke their word to Emil",
+        "area": "i_rest_stop"
+      },
+      {
+        "at": 7192883022480,
+        "kind": "self",
+        "text": "Reached level 29",
+        "area": "pdx_hawthorne_bridge"
+      },
+      {
+        "at": 7192188182416,
+        "kind": "deed",
+        "text": "helped out with \"The Sealed Trailer\"",
+        "area": "i_rest_stop"
+      },
+      {
+        "at": 7192883461760,
+        "kind": "deed",
+        "text": "killed a coyote",
+        "area": "pdx_x_w_naito_salmon_nw"
+      },
+      {
+        "at": 7192891012584,
+        "kind": "person",
+        "text": "Vic",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is scrawny and soot-streaked.",
+        "area": "pdx_pioneer_square",
+        "ref": "nmy3am0401wg"
+      },
+      {
+        "at": 7192894475416,
+        "kind": "self",
+        "text": "Reached level 30",
+        "area": "pdx_courthouse"
+      },
+      {
+        "at": 7192894559688,
+        "kind": "job",
+        "text": "Return to Sender",
+        "more": "\"What's she like? No, don't tell me. Is she tall?\" He thinks about it. \"Don't tell me.\" He takes a pin out of his own lapel, a tiny brass eagle, and gives it to you with a good stout satchel. \"You've got to have the bag, or people don't come to the door.\"",
+        "area": "pdx_courthouse",
+        "deed": "carried the mail to the Gorge"
+      },
+      {
+        "at": 7192190268464,
+        "kind": "deed",
+        "text": "killed Knuckles",
+        "area": "boxcar"
+      },
+      {
+        "at": 7192894622452,
+        "kind": "job",
+        "text": "Post for Portland",
+        "more": "Teo goes through them there and then, by street, with his lips moving. He stops at one, and goes back to it. \"I know this house,\" he says. \"She's still in it.\" He's got his coat on before you've sat down.",
+        "area": "pdx_courthouse",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7192191248176,
+        "kind": "deed",
+        "text": "killed Mange",
+        "area": "signal_box"
+      },
+      {
+        "at": 7192894622452,
+        "kind": "self",
+        "text": "Reached level 31",
+        "area": "pdx_courthouse"
+      },
+      {
+        "at": 7192895608564,
+        "kind": "job",
+        "text": "Blank Pages",
+        "more": "He squares the sheets, uncaps the pen, and writes a name at the top of the first. \"She kept bees on a balcony,\" he says. \"That's all I had. But I've been thinking about it, and I believe it's enough to be going on with.\"",
+        "area": "pdx_powells",
+        "deed": "brought the obituary writer his paper"
+      },
+      {
+        "at": 7192191490396,
+        "kind": "deed",
+        "text": "killed Tin Jaw",
+        "area": "old_bridge"
+      },
+      {
+        "at": 7192907021236,
+        "kind": "person",
+        "text": "the brewer",
+        "more": "A big laugh, a bigger beard, a leather apron stained with ten years of cider. They brew in the old brewery tanks.",
+        "area": "pdx_brewery_blocks",
+        "ref": "pdx_brewer"
+      },
+      {
+        "at": 7192908242944,
+        "kind": "self",
+        "text": "Reached level 32",
+        "area": "pdx_portlandia"
+      },
+      {
+        "at": 7192205200876,
+        "kind": "deed",
+        "text": "killed a slight, freckled outlaw hunter",
+        "area": "mall_roof"
+      },
+      {
+        "at": 7192908660464,
+        "kind": "self",
+        "text": "Reached level 33",
+        "area": "pdx_eastside_industrial"
+      },
+      {
+        "at": 7192910875796,
+        "kind": "person",
+        "text": "Marlow",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is lanky and patched-up.",
+        "area": "gorge_troutdale",
+        "ref": "nmy2ix09j2al"
+      },
+      {
+        "at": 7192914125116,
+        "kind": "deed",
+        "text": "were generous to Ezra",
+        "area": "gorge_multnomah"
+      },
+      {
+        "at": 7192916173176,
+        "kind": "person",
+        "text": "Sasha",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is slight and hollow-eyed.",
+        "area": "gorge_cascade_cafe",
+        "ref": "nmy2xym2e1jy"
+      },
+      {
+        "at": 7192934755416,
+        "kind": "person",
+        "text": "the captain",
+        "more": "A captain's cap gone soft with age, a beard full of woodsmoke, hands like rope. They know every rock and current between the dam and Hood River.",
+        "area": "gorge_sternwheeler",
+        "ref": "gorge_captain"
+      },
+      {
+        "at": 7192934954556,
+        "kind": "person",
+        "text": "Sol",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is stocky and ragged.",
+        "area": "gorge_hood_river",
+        "ref": "nmy3hxgfa1ji"
+      },
+      {
+        "at": 7192969842768,
+        "kind": "person",
+        "text": "Ozzie",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is stocky and nervous.",
+        "area": "or_the_dalles",
+        "ref": "nmy3jszj81ub"
+      },
+      {
+        "at": 7192998572860,
+        "kind": "self",
+        "text": "Reached level 34",
+        "area": "long_road_pass"
+      },
+      {
+        "at": 7193051429140,
+        "kind": "person",
+        "text": "Emil",
+        "more": "An old convoy badge is stitched to a protective jacket. They watch the approaches while everyone else counts supplies. This one is tall and freckled.",
+        "area": "i_rest_stop",
+        "ref": "nmxzj7jwm1yj"
+      },
+      {
+        "at": 7193051742032,
+        "kind": "person",
+        "text": "Pilar",
+        "more": "A small woman in a road crew's jacket, a pencil behind each ear and a map of the interstate inked up one forearm.",
+        "area": "i_rest_stop",
+        "ref": "hl_pilar"
+      },
+      {
+        "at": 7193053951360,
+        "kind": "deed",
+        "text": "killed a coyote",
+        "area": "cv_mill_road"
+      },
+      {
+        "at": 7193069161196,
+        "kind": "person",
+        "text": "Hollis",
+        "more": "Grease-blackened cuffs, a carefully organized tool roll, and a habit of listening to machinery before touching it. They trade parts and repair supplies. This one is stocky and freckled.",
+        "area": "cv_workshop",
+        "ref": "nmy0wvca812h"
+      },
+      {
+        "at": 7193069198760,
+        "kind": "deed",
+        "text": "were generous to Hollis",
+        "area": "cv_workshop"
+      },
+      {
+        "at": 7193069198760,
+        "kind": "deed",
+        "text": "kept their word to Hollis",
+        "area": "cv_workshop"
+      },
+      {
+        "at": 7193071232840,
+        "kind": "deed",
+        "text": "kept their word to a checkpoint sentry",
+        "area": "tower_top"
+      },
+      {
+        "at": 7193373704680,
+        "kind": "person",
+        "text": "Mara",
+        "more": "A wiry woman in waders, wrench on her belt. She keeps the camp's water running.",
+        "area": "pump_yard",
+        "ref": "mara"
+      },
+      {
+        "at": 7193373727012,
+        "kind": "job",
+        "text": "Clean Water",
+        "more": "Mara slots the cartridge in and the pump coughs clean water. \"The whole camp owes you.\"",
+        "area": "pump_yard",
+        "deed": "helped Mara out"
+      },
+      {
+        "at": 7192212632784,
+        "kind": "deed",
+        "text": "killed a lanky, hooded Ash Circle zealot",
+        "area": "drowned_mall"
+      },
+      {
+        "at": 7193373727012,
+        "kind": "self",
+        "text": "Reached level 35",
+        "area": "pump_yard"
+      },
+      {
+        "at": 7193374525652,
+        "kind": "person",
+        "text": "Vale",
+        "more": "Seed packets and a dented water bottle share space in a patched bag. They have lost one home and are quietly planning the next. This one is slight and grey-haired.",
+        "area": "pump_yard",
+        "ref": "nmxw63s411w5"
+      },
+      {
+        "at": 7193374956224,
+        "kind": "person",
+        "text": "Imp",
+        "player": "Imp",
+        "area": "bc_inner_harbour",
+        "ref": "p:imp"
+      },
+      {
+        "at": 7193546097424,
+        "kind": "person",
+        "text": "the harbour master",
+        "more": "A crisp Canadian harbour master in a peaked cap with a radio on their belt and every sailing on the coast in their head.",
+        "area": "bc_inner_harbour",
+        "ref": "bc_harbour_master"
+      },
+      {
+        "at": 7193553557320,
+        "kind": "sight",
+        "text": "Looked out from Hurricane Ridge",
+        "area": "wa_hurricane_ridge"
+      },
+      {
+        "at": 7193553675168,
+        "kind": "person",
+        "text": "Leilani",
+        "more": "Knees black with soil and a trowel worn to a spoon. There's a square of parking lot behind them with the asphalt peeled back and something green in it. This one is lanky and muddy. There's a parking ticket pinned to their hat, dated the last day.",
+        "area": "wa_hurricane_ridge",
+        "ref": "nmy620hfi2rc"
+      },
+      {
+        "at": 7193555674916,
+        "kind": "self",
+        "text": "Reached level 36",
+        "area": "wa_elwha"
+      },
+      {
+        "at": 7193555783132,
+        "kind": "self",
+        "text": "Reached level 37",
+        "area": "wa_elwha"
+      },
+      {
+        "at": 7193561124656,
+        "kind": "person",
+        "text": "Lark",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is burly and weary.",
+        "area": "wa_lake_crescent",
+        "ref": "nmy62a8le1oq"
+      },
+      {
+        "at": 7193566087712,
+        "kind": "person",
+        "text": "Yosef",
+        "more": "Coiled rope, chalked hands, a harness made of seat belts. They're looking up at a building the way a cat looks at a shelf. This one is round-faced and sinewy. Their harness is all seat belts. One still has a car's worth of crumbs in the buckle.",
+        "area": "wa_sol_duc",
+        "ref": "nmy63u7pl1nu"
+      },
+      {
+        "at": 7193578346392,
+        "kind": "self",
+        "text": "Reached level 38",
+        "area": "wa_hurricane_ridge"
+      },
+      {
+        "at": 7193581402468,
+        "kind": "self",
+        "text": "Reached level 39",
+        "area": "wa_lake_crescent"
+      },
+      {
+        "at": 7192323339700,
+        "kind": "deed",
+        "text": "killed a Rust Gang breaker",
+        "area": "cv_saw_hall"
+      },
+      {
+        "at": 7193596925008,
+        "kind": "person",
+        "text": "Vic",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is stocky and hollow-eyed.",
+        "area": "wa_olympia_capitol",
+        "ref": "nmy685xcy11o"
+      },
+      {
+        "at": 7193599922176,
+        "kind": "person",
+        "text": "Harper",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is gaunt and hollow-eyed.",
+        "area": "wa_toledo",
+        "ref": "nmy68wags1tz"
+      },
+      {
+        "at": 7192330387004,
+        "kind": "deed",
+        "text": "killed a Rust Gang enforcer",
+        "area": "warehouse"
+      },
+      {
+        "at": 7193606581652,
+        "kind": "self",
+        "text": "Reached level 40",
+        "area": "wa_kelso"
+      },
+      {
+        "at": 7193606723852,
+        "kind": "person",
+        "text": "Jun",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is stocky and nervous.",
+        "area": "wa_kelso",
+        "ref": "nmy69tcfr1wj"
+      },
+      {
+        "at": 7193606883032,
+        "kind": "person",
+        "text": "the mayor of Longview",
+        "more": "A cardigan with elbow patches, a chain of office worn over it with obvious embarrassment, and muddy boots. The mayor spends their mornings in meetings and their afternoons fixing the squirrel bridge.",
+        "area": "wa_longview",
+        "ref": "wa_longview_mayor"
+      },
+      {
+        "at": 7193606942696,
+        "kind": "job",
+        "text": "Post for Longview",
+        "more": "The mayor reads the names out from the steps, and there's a cheer for every one, even the bill. \"Somebody's sent me a bill,\" says a man in the crowd, holding it up. He's delighted. \"They think I'm still good for it!\"",
+        "area": "wa_longview",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7193584197936,
+        "kind": "deed",
+        "text": "were generous to a deserter",
+        "area": "wa_elwha"
+      },
+      {
+        "at": 7193618492616,
+        "kind": "person",
+        "text": "Ione",
+        "more": "Someone thin and watchful, wrapped in a tarp. They look like they'd talk. This one is gaunt and ragged.",
+        "area": "wa_longview",
+        "ref": "nmy69y3yu23w"
+      },
+      {
+        "at": 7193691705316,
+        "kind": "self",
+        "text": "Reached level 41",
+        "area": "wa_silver_lake"
+      },
+      {
+        "at": 7193695022856,
+        "kind": "sight",
+        "text": "Looked out from Johnston Ridge",
+        "area": "wa_johnston_ridge"
+      },
+      {
+        "at": 7193695268368,
+        "kind": "self",
+        "text": "Reached level 42",
+        "area": "wa_johnston_ridge"
+      },
+      {
+        "at": 7193697381680,
+        "kind": "self",
+        "text": "Reached level 43",
+        "area": "wa_cougar"
+      },
+      {
+        "at": 7192526141516,
+        "kind": "deed",
+        "text": "killed a raider",
+        "area": "warehouse"
+      },
+      {
+        "at": 7192526326300,
+        "kind": "deed",
+        "text": "killed a Rust Gang enforcer",
+        "area": "warehouse"
+      },
+      {
+        "at": 7193753763572,
+        "kind": "job",
+        "text": "Word from the Mountain",
+        "more": "The mayor listens, and breathes out. \"Steam, but no more than usual. Good. I'll tell them it's nothing. It's probably nothing.\"",
+        "area": "wa_longview",
+        "deed": "helped the mayor of Longview out"
+      },
+      {
+        "at": 7192643313516,
+        "kind": "deed",
+        "text": "killed a road marauder",
+        "area": "i_onramp"
+      },
+      {
+        "at": 7193753763572,
+        "kind": "self",
+        "text": "Reached level 45",
+        "area": "wa_longview"
+      },
+      {
+        "at": 7193758592128,
+        "kind": "person",
+        "text": "Lark",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is hulking and watchful.",
+        "area": "wa_woodland",
+        "ref": "nmy6nf06y1r5"
+      },
+      {
+        "at": 7192661979188,
+        "kind": "deed",
+        "text": "killed a raider",
+        "area": "i_depot_gate"
+      },
+      {
+        "at": 7193762167772,
+        "kind": "self",
+        "text": "Reached level 46",
+        "area": "pdx_sauvie_lake"
+      },
+      {
+        "at": 7193763264992,
+        "kind": "person",
+        "text": "Sol",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is slight and ragged.",
+        "area": "journey:p:ash:pdx_sauvie_lake:pdx_sauvie_farms:1798440773948:1",
+        "ref": "nmy6x817j1xo"
+      },
+      {
+        "at": 7193763900864,
+        "kind": "place",
+        "text": "Sauvie Island Farms",
+        "area": "pdx_sauvie_farms",
+        "ref": "pdx_sauvie_farms"
+      },
+      {
+        "at": 7193763939884,
+        "kind": "person",
+        "text": "the Sauvie Island farmer",
+        "more": "Muddy boots, a straw hat, a hoe used as a walking stick, and a sunburn that never fades. They run the island's farm co-op.",
+        "area": "pdx_sauvie_farms",
+        "ref": "pdx_farmer"
+      },
+      {
+        "at": 7193764337816,
+        "kind": "place",
+        "text": "Kelley Point",
+        "area": "pdx_kelley_point",
+        "ref": "pdx_kelley_point"
+      },
+      {
+        "at": 7193764363016,
+        "kind": "deed",
+        "text": "killed a coyote",
+        "area": "pdx_kelley_point"
+      },
+      {
+        "at": 7193764428752,
+        "kind": "place",
+        "text": "The Floating Homes",
+        "area": "pdx_houseboats",
+        "ref": "pdx_houseboats"
+      },
+      {
+        "at": 7193764550936,
+        "kind": "place",
+        "text": "The Interstate Bridge",
+        "area": "pdx_interstate_bridge",
+        "ref": "pdx_interstate_bridge"
+      },
+      {
+        "at": 7193764597160,
+        "kind": "place",
+        "text": "The Vanport Floodplain",
+        "area": "pdx_vanport",
+        "ref": "pdx_vanport"
+      },
+      {
+        "at": 7193764662340,
+        "kind": "place",
+        "text": "The Columbia Slough",
+        "area": "pdx_columbia_slough",
+        "ref": "pdx_columbia_slough"
+      },
+      {
+        "at": 7193764725832,
+        "kind": "place",
+        "text": "Portland International Airport",
+        "area": "pdx_airport",
+        "ref": "pdx_airport"
+      },
+      {
+        "at": 7192663291328,
+        "kind": "deed",
+        "text": "killed a road marauder",
+        "area": "overpass"
+      },
+      {
+        "at": 7193764943756,
+        "kind": "self",
+        "text": "Reached level 47",
+        "area": "pdx_airport"
+      },
+      {
+        "at": 7193764976764,
+        "kind": "deed",
+        "text": "killed a feral dog",
+        "area": "pdx_airport"
+      },
+      {
+        "at": 7193766061488,
+        "kind": "person",
+        "text": "Kit",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is short and soot-streaked.",
+        "area": "journey:p:ash:pdx_airport:pdx_grotto:1798441468400:1",
+        "ref": "nmy6xn1l71v0"
+      },
+      {
+        "at": 7193766413072,
+        "kind": "place",
+        "text": "The Grotto",
+        "area": "pdx_grotto",
+        "ref": "pdx_grotto"
+      },
+      {
+        "at": 7193875531588,
+        "kind": "person",
+        "text": "the Grotto's keeper",
+        "more": "A short, round, smiling figure in a patched brown habit and gardening gloves. They keep the Grotto and its cliff garden.",
+        "area": "pdx_grotto",
+        "ref": "pdx_grotto_keeper"
+      },
+      {
+        "at": 7193879480512,
+        "kind": "job",
+        "text": "Syrup for the Winter Coughs",
+        "more": "\"Bless you. The camps will cough a little less this winter. Take the first bottles.\"",
+        "area": "pdx_grotto",
+        "deed": "helped the Grotto's keeper out"
+      },
+      {
+        "at": 7193879480512,
+        "kind": "self",
+        "text": "Reached level 48",
+        "area": "pdx_grotto"
+      },
+      {
+        "at": 7193890739368,
+        "kind": "person",
+        "text": "Dell Ostrand",
+        "more": "Scrap-metal armor, a grin full of broken teeth, and a club with nails in it.",
+        "area": "gorge_sandy_bridge",
+        "ref": "raider"
+      },
+      {
+        "at": 7193891190452,
+        "kind": "deed",
+        "text": "were generous to Remy",
+        "area": "gorge_sandy_bridge"
+      },
+      {
+        "at": 7193901463596,
+        "kind": "job",
+        "text": "Word Up the River",
+        "more": "The lodge keeper listens to it all by the fire, and lets out a breath. \"Good. Good. Your bed here's free, any night. And take this for the road.\"",
+        "area": "gorge_multnomah_lodge",
+        "deed": "helped the lodge keeper out"
+      },
+      {
+        "at": 7193901463596,
+        "kind": "self",
+        "text": "Reached level 49",
+        "area": "gorge_multnomah_lodge"
+      },
+      {
+        "at": 7193934268092,
+        "kind": "place",
+        "text": "Sandy",
+        "area": "or_sandy",
+        "ref": "or_sandy"
+      },
+      {
+        "at": 7193934295192,
+        "kind": "person",
+        "text": "Dell",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is slight and weary.",
+        "area": "or_sandy",
+        "ref": "nmy7mohpr1eo"
+      },
+      {
+        "at": 7193944865500,
+        "kind": "place",
+        "text": "Zigzag and the Hoodland villages",
+        "area": "or_zigzag",
+        "ref": "or_zigzag"
+      },
+      {
+        "at": 7193944889872,
+        "kind": "person",
+        "text": "Dell",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is tall and nervous.",
+        "area": "or_zigzag",
+        "ref": "nmy7o99yv2kj"
+      },
+      {
+        "at": 7193945398984,
+        "kind": "place",
+        "text": "Government Camp",
+        "area": "or_government_camp",
+        "ref": "or_government_camp"
+      },
+      {
+        "at": 7193959805840,
+        "kind": "person",
+        "text": "the pass warden",
+        "more": "A big wool coat, snowshoes on the back, a shovel and a radio, and the face of somebody who's dug people out of drifts more times than they can count. They keep the pass open and know who's on the mountain.",
+        "area": "or_government_camp",
+        "ref": "or_pass_warden"
+      },
+      {
+        "at": 7193960099132,
+        "kind": "place",
+        "text": "Timberline Lodge",
+        "area": "or_timberline",
+        "ref": "or_timberline"
+      },
+      {
+        "at": 7193961659508,
+        "kind": "person",
+        "text": "the lodge host",
+        "more": "A cardigan, reading glasses on a chain, a ledger of guests going back four years, and an unshakeable belief that the lodge is the finest building in the world. They're probably right.",
+        "area": "or_timberline_hall",
+        "ref": "or_lodge_host"
+      },
+      {
+        "at": 7193961685732,
+        "kind": "job",
+        "text": "Post for Timberline",
+        "more": "The host lays them on a silver tray and carries it round the hall at shoulder height, bending from the waist at each chair. Somebody gets one from her husband. The host, without breaking step, puts a clean handkerchief on the tray and goes round again.",
+        "area": "or_timberline_hall",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7193970202692,
+        "kind": "sight",
+        "text": "Looked out from the Palmer snowfield",
+        "area": "or_palmer_snowfield"
+      },
+      {
+        "at": 7193970721768,
+        "kind": "place",
+        "text": "Trillium Lake",
+        "area": "or_trillium_lake",
+        "ref": "or_trillium_lake"
+      },
+      {
+        "at": 7194017692044,
+        "kind": "self",
+        "text": "Reached level 50",
+        "area": "pdx_x_ne_42nd_halsey"
+      },
+      {
+        "at": 7194020365276,
+        "kind": "job",
+        "text": "Firewood for Timberline",
+        "more": "The host writes your name in the ledger with a flourish. \"A room, whenever you like.\"",
+        "area": "or_timberline_hall",
+        "deed": "helped the lodge host out"
+      },
+      {
+        "at": 7192908619916,
+        "kind": "deed",
+        "text": "killed a warehouse stripper",
+        "area": "pdx_eastside_industrial"
+      },
+      {
+        "at": 7194030161724,
+        "kind": "job",
+        "text": "While the Ice Lasts",
+        "more": "The host doesn't say anything theatrical at all. They take it in both hands and walk, quite fast, out of the great hall, and after a minute the piano on the landing stops in the middle of a bar. You sit down. It starts again, a good while later, from the beginning. It's terrible. The host comes back and stands there listening with their glasses off. \"He's murdering that,\" they say. \"Isn't he murde\u2026",
+        "area": "or_timberline_hall",
+        "deed": "got a boy's medicine up the mountain in time"
+      },
+      {
+        "at": 7193901024424,
+        "kind": "deed",
+        "text": "were generous to Adelaide Firth",
+        "area": "gorge_bridal_veil"
+      },
+      {
+        "at": 7194030161724,
+        "kind": "self",
+        "text": "Reached level 51",
+        "area": "or_timberline_hall"
+      },
+      {
+        "at": 7194030678752,
+        "kind": "job",
+        "text": "Rope for the Pass",
+        "more": "The warden coils it with care. \"Someone'll live because of this. Probably several someones.\"",
+        "area": "or_government_camp",
+        "deed": "helped the pass warden out"
+      },
+      {
+        "at": 7194030678752,
+        "kind": "self",
+        "text": "Reached level 52",
+        "area": "or_government_camp"
+      },
+      {
+        "at": 7194042756312,
+        "kind": "place",
+        "text": "Parkdale and the upper Hood River valley",
+        "area": "or_parkdale",
+        "ref": "or_parkdale"
+      },
+      {
+        "at": 7194043476852,
+        "kind": "person",
+        "text": "Skye Halloran",
+        "more": "Sun-bleached, barefoot on cold stones, with a sail needle in their teeth. Behind them a hull's going up that used to be, by the look of it, a taco truck.",
+        "area": "gorge_hood_waterfront",
+        "ref": "who_skye_halloran"
+      },
+      {
+        "at": 7194043681432,
+        "kind": "job",
+        "text": "Every Seam",
+        "more": "It takes till the light goes, and Skye goes over every inch with a thumb. Then the wind gets under it. Eleven kites that never met go up in one bang: a shark, a sunrise, half a skull, somebody's logo. The taco truck leans over, thinks about it, and leaves. From well out in the channel you hear the hatch open. \"ORDER UP!\" yells Skye Halloran, to the whole of Washington.",
+        "area": "gorge_hood_waterfront",
+        "deed": "helped launch a barge at Hood River"
+      },
+      {
+        "at": 7194043681432,
+        "kind": "self",
+        "text": "Reached level 53",
+        "area": "gorge_hood_waterfront"
+      },
+      {
+        "at": 7194044533892,
+        "kind": "person",
+        "text": "Ione",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is broad-shouldered and talkative.",
+        "area": "gorge_cascade_locks",
+        "ref": "nmy343eei2vz"
+      },
+      {
+        "at": 7194045329048,
+        "kind": "person",
+        "text": "Noor",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is hulking and soot-streaked.",
+        "area": "gorge_cascade_locks",
+        "ref": "nmy832d4j1b"
+      },
+      {
+        "at": 7194046223332,
+        "kind": "person",
+        "text": "Leah Amsel",
+        "more": "A woman of about forty in a canvas coat, with a hunting rifle on her shoulder and reading glasses on a string. She stands where she can see both ends of the bridge. There's a bell on a rope by her elbow.",
+        "area": "gorge_bridge_of_gods",
+        "ref": "del_amsel"
+      },
+      {
+        "at": 7193700914744,
+        "kind": "deed",
+        "text": "killed a raider",
+        "area": "journey:p:ash:wa_woodland:wa_kalama:1798425173020:1"
+      },
+      {
+        "at": 7194046747896,
+        "kind": "job",
+        "text": "Stop Press",
+        "more": "He lets you pull the lever. It's heavier than it looks, and then it's done, and he peels it off and hangs it up, wet. River levels, apples, the fiddler. And at the bottom of page four, in very small type, there's your name, spelled right, and one line: 'brought paper'. \"There,\" says Tobias Grant. \"Now it happened.\"",
+        "area": "gorge_stevenson",
+        "deed": "kept the newspaper in Stevenson printing"
+      },
+      {
+        "at": 7194046747896,
+        "kind": "self",
+        "text": "Reached level 54",
+        "area": "gorge_stevenson"
+      },
+      {
+        "at": 7194048457620,
+        "kind": "job",
+        "text": "Wood for the Wheel",
+        "more": "The captain stacks it by the boiler with a grin. \"That's a trip. You ride free on the Columbia Gorge from now on.\"",
+        "area": "gorge_sternwheeler",
+        "deed": "helped the captain out"
+      },
+      {
+        "at": 7193759400868,
+        "kind": "deed",
+        "text": "killed a stairwell robber",
+        "area": "wa_ridgefield"
+      },
+      {
+        "at": 7194048457620,
+        "kind": "self",
+        "text": "Reached level 55",
+        "area": "gorge_sternwheeler"
+      },
+      {
+        "at": 7194063868032,
+        "kind": "self",
+        "text": "Accepted Meat for the Stevenson pot from Remy: 1 \u00d7 a cut of raw meat for $8.",
+        "area": "gorge_marine_park"
+      },
+      {
+        "at": 7194064352664,
+        "kind": "place",
+        "text": "Punch Bowl Falls",
+        "area": "gorge_punch_bowl",
+        "ref": "gorge_punch_bowl"
+      },
+      {
+        "at": 7194107414252,
+        "kind": "self",
+        "text": "Reached level 56",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7193890462708,
+        "kind": "deed",
+        "text": "broke their word to Remy",
+        "area": "gorge_troutdale"
+      },
+      {
+        "at": 7193890641940,
+        "kind": "deed",
+        "text": "broke their word to a traveling barber",
+        "area": "gorge_sandy_bridge"
+      },
+      {
+        "at": 7194107840304,
+        "kind": "self",
+        "text": "Reached level 57",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7194108184336,
+        "kind": "self",
+        "text": "Reached level 58",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7194108380356,
+        "kind": "self",
+        "text": "Reached level 59",
+        "area": "gorge_dodson"
+      },
+      {
+        "at": 7192683260060,
+        "kind": "deed",
+        "text": "killed a raider",
+        "area": "pdx_old_town",
+        "count": 2
+      },
+      {
+        "at": 7194110676984,
+        "kind": "person",
+        "text": "Kit",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is gaunt and watchful.",
+        "area": "gorge_multnomah",
+        "ref": "nmy8cxb2v1en"
+      },
+      {
+        "at": 7194214862724,
+        "kind": "self",
+        "text": "Reached level 60",
+        "area": "gorge_troutdale"
+      },
+      {
+        "at": 7194332168412,
+        "kind": "read",
+        "text": "A note from Daniel, at Timberline",
+        "more": "\"Dear Sir or Madam. Thank you for the medicine. I am learning F\u00fcr Elise. I know the first bit, and the first bit again. Mr. Warsame says you walked. From Daniel (9 and three quarters).\"",
+        "area": "gorge_troutdale"
+      },
+      {
+        "at": 7194399919548,
+        "kind": "news",
+        "text": "The water is off Vanport at last. Under it the ground is black as coffee.",
+        "area": "pdx_x_ne_47th_halsey"
+      },
+      {
+        "at": 7194399924112,
+        "kind": "news",
+        "text": "There's a chalk line across the cobbles at the Commons, and soup on both sides of it.",
+        "area": "pdx_x_ne_47th_halsey"
+      },
+      {
+        "at": 7194400562900,
+        "kind": "person",
+        "text": "Dell",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is lanky and patched-up.",
+        "area": "pdx_hawthorne_blvd",
+        "ref": "nmy2hpvon26t"
+      },
+      {
+        "at": 7194401165456,
+        "kind": "person",
+        "text": "Lark",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is scrawny and watchful.",
+        "area": "pdx_hawthorne_blvd",
+        "ref": "nmy9k2pl84tk"
+      },
+      {
+        "at": 7193994004044,
+        "kind": "deed",
+        "text": "killed a raider",
+        "area": "journey:p:ash:or_zigzag:or_sandy:1798498432117:1"
+      },
+      {
+        "at": 7194403103232,
+        "kind": "self",
+        "text": "Reached level 61",
+        "area": "pdx_eastside_industrial"
+      },
+      {
+        "at": 7194403687276,
+        "kind": "place",
+        "text": "Burnside Skatepark",
+        "area": "pdx_burnside_skatepark",
+        "ref": "pdx_burnside_skatepark"
+      },
+      {
+        "at": 7194403736848,
+        "kind": "self",
+        "text": "Reached level 62",
+        "area": "pdx_burnside_skatepark"
+      },
+      {
+        "at": 7194403988172,
+        "kind": "self",
+        "text": "Reached level 63",
+        "area": "pdx_burnside_skatepark"
+      },
+      {
+        "at": 7194404191492,
+        "kind": "place",
+        "text": "The Rose Quarter",
+        "area": "pdx_rose_quarter",
+        "ref": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194404225476,
+        "kind": "self",
+        "text": "Reached level 64",
+        "area": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194404231692,
+        "kind": "deed",
+        "text": "helped break the Rust Gang",
+        "more": "The roads are open again, and people know who opened them.",
+        "area": "pdx_rose_quarter",
+        "deed": "helped break the Rust Gang"
+      },
+      {
+        "at": 7194404232244,
+        "kind": "news",
+        "text": "Word spreads from camp to camp: the Rust Gang has been scattered!",
+        "area": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194404523660,
+        "kind": "self",
+        "text": "Reached level 65",
+        "area": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194046675640,
+        "kind": "deed",
+        "text": "broke their word to Remy",
+        "area": "gorge_stevenson"
+      },
+      {
+        "at": 7194404525200,
+        "kind": "deed",
+        "text": "fought the Rust Gang until its king fell",
+        "more": "Somebody has chalked a crown on the bricks of the Square, upside down, with names around it. Yours is one of them.",
+        "area": "pdx_rose_quarter",
+        "deed": "fought the Rust Gang until its king fell"
+      },
+      {
+        "at": 7194404523660,
+        "kind": "self",
+        "text": "Reached level 66",
+        "area": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194404531712,
+        "kind": "news",
+        "text": "Kingpin Rook is dead. All over the city, Rust Gang fires burn with nobody giving orders around them.",
+        "area": "pdx_rose_quarter"
+      },
+      {
+        "at": 7194404771320,
+        "kind": "place",
+        "text": "Mississippi Avenue",
+        "area": "pdx_mississippi",
+        "ref": "pdx_mississippi"
+      },
+      {
+        "at": 7194404805688,
+        "kind": "person",
+        "text": "the food-cart cook",
+        "more": "Bandana, burn-scarred forearms, a ladle in constant motion. They run the busiest noodle cart on Mississippi.",
+        "area": "pdx_mississippi",
+        "ref": "pdx_cart_cook"
+      },
+      {
+        "at": 7194405184740,
+        "kind": "place",
+        "text": "Overlook Bluff",
+        "area": "pdx_overlook",
+        "ref": "pdx_overlook"
+      },
+      {
+        "at": 7194405196456,
+        "kind": "sight",
+        "text": "Looked out from Overlook Bluff",
+        "more": "You could see The Fremont Bridge, Montgomery Park, Chapman School and Wallace Park.",
+        "area": "pdx_overlook"
+      },
+      {
+        "at": 7194405212300,
+        "kind": "person",
+        "text": "Benny Tran",
+        "more": "Nineteen, sunburnt, in fingerless gloves, leaning back against a line that goes up and up to a red square the size of a stamp. He's got four more kites on his back like wings.",
+        "area": "pdx_overlook",
+        "ref": "who_benny_tran"
+      },
+      {
+        "at": 7194405252504,
+        "kind": "deed",
+        "text": "killed a coyote",
+        "area": "pdx_overlook"
+      },
+      {
+        "at": 7194405587444,
+        "kind": "job",
+        "text": "Late Edition",
+        "more": "\"I know how to spell it,\" says Benny, who's got a kite half up that says otherwise. He reads the front page, moving his lips, and then page four. \"Aw, sick, he printed my gran's dumplings.\" By the afternoon there are copies going along Mississippi hand to hand, and people who haven't spoken since the winter are having an argument about elk.",
+        "area": "pdx_overlook",
+        "deed": "carried the papers down the river"
+      },
+      {
+        "at": 7194406057720,
+        "kind": "place",
+        "text": "Swan Island Shipyard",
+        "area": "pdx_swan_island",
+        "ref": "pdx_swan_island"
+      },
+      {
+        "at": 7194406115068,
+        "kind": "self",
+        "text": "Reached level 67",
+        "area": "pdx_swan_island"
+      },
+      {
+        "at": 7194406381600,
+        "kind": "self",
+        "text": "Reached level 68",
+        "area": "pdx_swan_island"
+      },
+      {
+        "at": 7194406549100,
+        "kind": "person",
+        "text": "Cass",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is hulking.",
+        "area": "pdx_swan_island",
+        "ref": "nmy65qo5im1s"
+      },
+      {
+        "at": 7194108658256,
+        "kind": "deed",
+        "text": "killed a Rust Gang rifleman",
+        "area": "gorge_dodson",
+        "unseen": true
+      },
+      {
+        "at": 7194408077704,
+        "kind": "place",
+        "text": "Cathedral Park",
+        "area": "pdx_cathedral_park",
+        "ref": "pdx_cathedral_park"
+      },
+      {
+        "at": 7194408114540,
+        "kind": "person",
+        "text": "Jericho",
+        "more": "A navy-blue parka with a white cross painted on the back, big enough to see from a rooftop, and a kit bag that's lighter than it was this morning. This one is round-faced and wind-chapped. They've a photo of a frozen lake in their hat, and look at it when it rains.",
+        "area": "pdx_cathedral_park",
+        "ref": "nmy65rzd44z0"
+      },
+      {
+        "at": 7194612368872,
+        "kind": "place",
+        "text": "The St. Johns Bridge",
+        "area": "pdx_st_johns_bridge",
+        "ref": "pdx_st_johns_bridge"
+      },
+      {
+        "at": 7194214862724,
+        "kind": "deed",
+        "text": "killed Jody Sallow",
+        "area": "gorge_troutdale"
+      },
+      {
+        "at": 7194612522580,
+        "kind": "person",
+        "text": "Joss Keel",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk.",
+        "area": "pdx_st_johns_bridge",
+        "ref": "survivor"
+      },
+      {
+        "at": 7194612786556,
+        "kind": "place",
+        "text": "Linnton",
+        "area": "pdx_linnton",
+        "ref": "pdx_linnton"
+      },
+      {
+        "at": 7194612818508,
+        "kind": "person",
+        "text": "Opal Renner",
+        "more": "Rubber gauntlets, a gas mask pushed up like sunglasses, and a string of jam jars at her belt with an inch of something different in each. She sniffs as you come up, and makes a note.",
+        "area": "pdx_linnton",
+        "ref": "who_opal_renner"
+      },
+      {
+        "at": 7194616376788,
+        "kind": "place",
+        "text": "The Sauvie Island Bridge",
+        "area": "pdx_sauvie_bridge",
+        "ref": "pdx_sauvie_bridge"
+      },
+      {
+        "at": 7194616596300,
+        "kind": "person",
+        "text": "Merle Haskins",
+        "more": "Flat on her back on a hay wagon that blocks half the bridge, hat over her face, one boot crossed on the other. A shotgun lies beside her. So does a ukulele.",
+        "area": "pdx_sauvie_bridge",
+        "ref": "who_merle_haskins"
+      },
+      {
+        "at": 7194616623056,
+        "kind": "place",
+        "text": "The Multnomah Channel houseboats",
+        "area": "pdx_sauvie_houseboats",
+        "ref": "pdx_sauvie_houseboats"
+      },
+      {
+        "at": 7194616861700,
+        "kind": "place",
+        "text": "The Gilbert River boat ramp",
+        "area": "pdx_sauvie_gilbert",
+        "ref": "pdx_sauvie_gilbert"
+      },
+      {
+        "at": 7194399910424,
+        "kind": "deed",
+        "text": "killed Nell Sallow",
+        "area": "pdx_x_ne_47th_halsey",
+        "unseen": true
+      },
+      {
+        "at": 7194617671832,
+        "kind": "place",
+        "text": "Warrior Rock",
+        "area": "pdx_sauvie_warrior_rock",
+        "ref": "pdx_sauvie_warrior_rock"
+      },
+      {
+        "at": 7194621144364,
+        "kind": "place",
+        "text": "St. Helens, Oregon",
+        "area": "or_st_helens",
+        "ref": "or_st_helens"
+      },
+      {
+        "at": 7194621367120,
+        "kind": "person",
+        "text": "Ezra",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is burly and cheerful.",
+        "area": "or_st_helens",
+        "ref": "nmyagx0zv417"
+      },
+      {
+        "at": 7194622161528,
+        "kind": "place",
+        "text": "Rainier, Oregon",
+        "area": "or_rainier",
+        "ref": "or_rainier"
+      },
+      {
+        "at": 7194624075768,
+        "kind": "place",
+        "text": "The Lewis and Clark Bridge",
+        "area": "wa_lewis_clark_bridge",
+        "ref": "wa_lewis_clark_bridge"
+      },
+      {
+        "at": 7194624122580,
+        "kind": "place",
+        "text": "Longview mills and port",
+        "area": "wa_longview_port",
+        "ref": "wa_longview_port"
+      },
+      {
+        "at": 7194624313336,
+        "kind": "job",
+        "text": "Post for Longview",
+        "more": "The mayor reads the names out from the steps, and there's a cheer for every one, even the bill. \"Somebody's sent me a bill,\" says a man in the crowd, holding it up. He's delighted. \"They think I'm still good for it!\"",
+        "area": "wa_longview",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7194401245064,
+        "kind": "deed",
+        "text": "broke their word to a survivor",
+        "area": "pdx_ladds"
+      },
+      {
+        "at": 7194624313336,
+        "kind": "self",
+        "text": "Reached level 69",
+        "area": "wa_longview"
+      },
+      {
+        "at": 7194624379116,
+        "kind": "job",
+        "text": "Post for Longview",
+        "more": "The mayor reads the names out from the steps, and there's a cheer for every one, even the bill. \"Somebody's sent me a bill,\" says a man in the crowd, holding it up. He's delighted. \"They think I'm still good for it!\"",
+        "area": "wa_longview",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7194632279772,
+        "kind": "person",
+        "text": "Lyle Dace",
+        "more": "Lyle goes along a row of lilacs with a pair of scissors, taking off one dead head at a time and putting each in his pocket. He keeps his hands where you can see them, from habit.",
+        "area": "wa_woodland",
+        "ref": "who_lyle_dace"
+      },
+      {
+        "at": 7194632784948,
+        "kind": "place",
+        "text": "Salmon Creek interchange",
+        "area": "wa_salmon_creek",
+        "ref": "wa_salmon_creek"
+      },
+      {
+        "at": 7194635426716,
+        "kind": "person",
+        "text": "Vic",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is stocky and hollow-eyed.",
+        "area": "wa_salmon_creek",
+        "ref": "nmy6wnfr72f0"
+      },
+      {
+        "at": 7194654803388,
+        "kind": "place",
+        "text": "The I-205 bridge",
+        "area": "wa_glenn_jackson",
+        "ref": "wa_glenn_jackson"
+      },
+      {
+        "at": 7194655248404,
+        "kind": "read",
+        "text": "Read the message",
+        "more": "\"Ganesh was here. It rained.\"",
+        "area": "journey:p:ash:wa_glenn_jackson:wa_camas:1798663743627:1",
+        "ref": "journey:p:ash:wa_glenn_jackson:wa_camas:1798663743627:1:message"
+      },
+      {
+        "at": 7194655361208,
+        "kind": "place",
+        "text": "Camas",
+        "area": "wa_camas",
+        "ref": "wa_camas"
+      },
+      {
+        "at": 7194655386736,
+        "kind": "person",
+        "text": "Hector Flores",
+        "more": "Hector's lines run the whole length of the mill yard, white sheets and gray sheets, all pegged dead straight. In the middle, on a line by itself, there's a red one.",
+        "area": "wa_camas",
+        "ref": "who_hector_flores"
+      },
+      {
+        "at": 7194655482908,
+        "kind": "person",
+        "text": "Jun",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is hulking and hollow-eyed.",
+        "area": "wa_camas",
+        "ref": "nmyam0d0q1mx"
+      },
+      {
+        "at": 7194655987320,
+        "kind": "job",
+        "text": "Whites",
+        "more": "Between you, you get the rope over the top of the old conveyor, and Hector hauls. The red sheet goes up past the roofline, and the wind takes it and cracks it out flat. He looks at it with his hand over his eyes. \"Oh, she can't miss that,\" he says.",
+        "area": "wa_camas",
+        "deed": "helped Hector Flores out"
+      },
+      {
+        "at": 7194403103232,
+        "kind": "deed",
+        "text": "killed a warehouse stripper",
+        "area": "pdx_eastside_industrial"
+      },
+      {
+        "at": 7194656245736,
+        "kind": "place",
+        "text": "Cape Horn",
+        "area": "wa_cape_horn",
+        "ref": "wa_cape_horn"
+      },
+      {
+        "at": 7194659232548,
+        "kind": "person",
+        "text": "Cass",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is scrawny and ragged.",
+        "area": "gorge_stevenson",
+        "ref": "nmy8bctit1xw"
+      },
+      {
+        "at": 7194403856204,
+        "kind": "deed",
+        "text": "killed a Rust Gang scout",
+        "area": "pdx_burnside_skatepark"
+      },
+      {
+        "at": 7194659948104,
+        "kind": "news",
+        "text": "The bell at the Redoubt has been rung three times. In the morning there's a new name painted over the marshal's door.",
+        "area": "gorge_bridge_of_gods"
+      },
+      {
+        "at": 7194660483000,
+        "kind": "deed",
+        "text": "patched up Leah Amsel",
+        "area": "gorge_bridge_of_gods"
+      },
+      {
+        "at": 7194664536256,
+        "kind": "person",
+        "text": "Fern Castillo",
+        "more": "A wiry woman with a sunburned nose and a carpenter's apron full of bent nails. Two kids are doing sums in chalk on the deck behind her, and she's checking them over her shoulder.",
+        "area": "gorge_bridge_of_gods",
+        "ref": "del_castillo"
+      },
+      {
+        "at": 7194664549948,
+        "kind": "job",
+        "text": "Ring Twice",
+        "more": "\"So it's safe to cross?\" says Castillo. \"Without the sandbags?\" She goes out to the middle of the span and shouts it down to the people camped at the end, and they start to pack up. \"Leah asked you to do that so that she could stay,\" she says when she gets back. \"And I'm using it to say she can go home. I know. I'll save her some soup.\"",
+        "area": "gorge_bridge_of_gods",
+        "deed": "made the Bridge of the Gods safe to cross"
+      },
+      {
+        "at": 7194404523660,
+        "kind": "deed",
+        "text": "killed Kingpin Rook of the Rust Gang",
+        "area": "pdx_rose_quarter",
+        "unseen": true
+      },
+      {
+        "at": 7194676279172,
+        "kind": "news",
+        "text": "a Washington militia sentry wants a child's wristwatch back",
+        "more": "It was their brother's. Whoever took it has been seen at NE C\u00e9sar Ch\u00e1vez & Tillamook.",
+        "area": "wa_glenn_jackson",
+        "ref": "s1cduavf"
+      },
+      {
+        "at": 7194676812576,
+        "kind": "person",
+        "text": "Noor",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is gaunt.",
+        "area": "wa_salmon_creek",
+        "ref": "nmy6wnfr71fo"
+      },
+      {
+        "at": 7194682920164,
+        "kind": "person",
+        "text": "Omar",
+        "more": "Standing on a milk crate in a coat too warm for the day. The Bible's upside down, because they don't need to look at it. This one is long-legged and booming. They wince a bit when they kneel, and kneel anyway.",
+        "area": "journey:p:ash:wa_toledo:wa_centralia:1798670582283:1",
+        "ref": "nmyaq3dq215g"
+      },
+      {
+        "at": 7194683681640,
+        "kind": "read",
+        "text": "Read the grave",
+        "more": "EAMON. Never once complained, which was annoying.",
+        "area": "journey:p:ash:wa_toledo:wa_centralia:1798670582283:2",
+        "ref": "journey:p:ash:wa_toledo:wa_centralia:1798670582283:2:grave"
+      },
+      {
+        "at": 7194684090072,
+        "kind": "person",
+        "text": "Tobin",
+        "more": "A hunched figure with a shopping cart heaped with salvage. This one is broad-shouldered and squinting.",
+        "area": "wa_centralia",
+        "ref": "nmy68mhg92r6"
+      },
+      {
+        "at": 7194690800136,
+        "kind": "place",
+        "text": "Joint Base Lewis-McChord",
+        "area": "wa_jblm_gate",
+        "ref": "wa_jblm_gate"
+      },
+      {
+        "at": 7194704988756,
+        "kind": "place",
+        "text": "Tacoma Union Station",
+        "area": "wa_tacoma_station",
+        "ref": "wa_tacoma_station"
+      },
+      {
+        "at": 7194708854468,
+        "kind": "place",
+        "text": "The Port of Tacoma",
+        "area": "wa_tacoma_port",
+        "ref": "wa_tacoma_port"
+      },
+      {
+        "at": 7194709001536,
+        "kind": "person",
+        "text": "the dispatcher",
+        "more": "A big docker in a union jacket and a knitted cap, chalk dust on both hands, a voice that carries across a container yard without being raised. Nothing moves on Tacoma's docks without their say.",
+        "area": "wa_tacoma_port",
+        "ref": "wa_dispatcher"
+      },
+      {
+        "at": 7194709017968,
+        "kind": "job",
+        "text": "Post for Tacoma",
+        "more": "The dispatcher chalks the names up on the board where the ships used to go. Under BERTH it says where they usually sit. Under CARGO, all the way down, it says LETTER, LETTER, LETTER.",
+        "area": "wa_tacoma_port",
+        "deed": "carried the post"
+      },
+      {
+        "at": 7194724430808,
+        "kind": "person",
+        "text": "Marlow",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is lanky and ragged.",
+        "area": "wa_tacoma_station",
+        "ref": "nmyatea2p13c"
+      },
+      {
+        "at": 7194724431676,
+        "kind": "person",
+        "text": "Ozzie",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is scrawny and ragged.",
+        "area": "wa_tacoma_station",
+        "ref": "nmyatea2p3ar"
+      },
+      {
+        "at": 7194727988640,
+        "kind": "place",
+        "text": "Point Defiance",
+        "area": "wa_point_defiance",
+        "ref": "wa_point_defiance"
+      },
+      {
+        "at": 7194748077320,
+        "kind": "place",
+        "text": "Vashon Island",
+        "area": "wa_vashon",
+        "ref": "wa_vashon"
+      },
+      {
+        "at": 7194748113816,
+        "kind": "person",
+        "text": "Jun",
+        "more": "Someone thin and watchful, wrapped in a tarp. {Subject} {verb:looks|look} willing to talk. This one is hulking and weary.",
+        "area": "wa_vashon",
+        "ref": "nmyazt5r11h2"
+      },
+      {
+        "at": 7194748752548,
+        "kind": "news",
+        "text": "The hammers have stopped. It's the middle of a shift. All along the bluff people have come out of their doors to listen to them not hammering.",
+        "area": "wa_vashon"
+      }
+    ],
+    "deeds": [
+      {
+        "at": 7192663231964,
+        "area": "overpass",
+        "zone": "oldtown",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 24,
+        "count": 3,
+        "first": 7192663089480,
+        "told": 7193373704680
+      },
+      {
+        "at": 7192691067116,
+        "area": "pdx_eastside_industrial",
+        "zone": "pdx_eastside",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 24,
+        "count": 3,
+        "first": 7192690700824,
+        "told": 7192841547444
+      },
+      {
+        "at": 7192914220276,
+        "area": "gorge_dodson",
+        "zone": "gorge_west",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 40,
+        "count": 5,
+        "first": 7192840929636,
+        "told": 7194106968420
+      },
+      {
+        "at": 7192914273832,
+        "area": "gorge_dodson",
+        "zone": "gorge_west",
+        "kind": "protection",
+        "text": "killed a Rust Gang rifleman",
+        "delta": 24,
+        "count": 3,
+        "first": 7192841024536
+      },
+      {
+        "at": 7192908559836,
+        "area": "pdx_eastside_industrial",
+        "zone": "pdx_eastside",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 24,
+        "count": 3,
+        "first": 7192882921852
+      },
+      {
+        "at": 7192908242944,
+        "area": "pdx_portlandia",
+        "zone": "pdx_downtown",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 24,
+        "count": 3,
+        "first": 7192883199624,
+        "told": 7192891012776
+      },
+      {
+        "at": 7193606595304,
+        "area": "wa_kelso",
+        "zone": "wa_cowlitz",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 16,
+        "count": 2,
+        "first": 7193606581652,
+        "told": 7193695056840
+      },
+      {
+        "at": 7193741245224,
+        "area": "wa_kelso",
+        "zone": "wa_cowlitz",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 16,
+        "count": 2,
+        "first": 7193741220316,
+        "told": 7193753754372
+      },
+      {
+        "at": 7193765019368,
+        "area": "pdx_airport",
+        "zone": "pdx_columbia",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 16,
+        "count": 2,
+        "first": 7193764943756
+      },
+      {
+        "at": 7194108380356,
+        "area": "gorge_dodson",
+        "zone": "gorge_west",
+        "kind": "protection",
+        "text": "killed a Rust Gang enforcer",
+        "delta": 24,
+        "count": 3,
+        "first": 7194107414252
+      },
+      {
+        "at": 7194108539572,
+        "area": "gorge_dodson",
+        "zone": "gorge_west",
+        "kind": "protection",
+        "text": "killed a Rust Gang rifleman",
+        "delta": 24,
+        "count": 3,
+        "first": 7194107544884
+      },
+      {
+        "at": 7194108288240,
+        "area": "gorge_dodson",
+        "zone": "gorge_west",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 32,
+        "count": 4,
+        "first": 7194107840304,
+        "told": 7194400152224
+      },
+      {
+        "at": 7194404332716,
+        "area": "pdx_rose_quarter",
+        "zone": "pdx_eastside",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 40,
+        "count": 10,
+        "first": 7194402924804,
+        "told": 7194709069580
+      },
+      {
+        "at": 7194404231692,
+        "area": "pdx_rose_quarter",
+        "zone": "pdx_eastside",
+        "kind": "kindness",
+        "text": "helped break the Rust Gang",
+        "delta": 15
+      },
+      {
+        "at": 7194404525200,
+        "area": "pdx_rose_quarter",
+        "zone": "pdx_eastside",
+        "kind": "kindness",
+        "text": "fought the Rust Gang until its king fell",
+        "delta": 15
+      },
+      {
+        "at": 7194406381600,
+        "area": "pdx_swan_island",
+        "zone": "pdx_north",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 32,
+        "count": 4,
+        "first": 7194406115068,
+        "told": 7194612522580
+      },
+      {
+        "at": 7194407918744,
+        "area": "pdx_swan_island",
+        "zone": "pdx_north",
+        "kind": "protection",
+        "text": "killed Tamsin Keel",
+        "delta": 8
+      },
+      {
+        "at": 7194612427500,
+        "area": "pdx_st_johns_bridge",
+        "zone": "pdx_north",
+        "kind": "protection",
+        "text": "killed a raider",
+        "delta": 8,
+        "unseen": true
+      },
+      {
+        "at": 7194617503416,
+        "area": "pdx_sauvie_gilbert",
+        "zone": "pdx_sauvie",
+        "kind": "protection",
+        "text": "killed Nell Harrow",
+        "delta": 8,
+        "unseen": true
+      },
+      {
+        "at": 7194624379116,
+        "area": "wa_longview",
+        "zone": "wa_cowlitz",
+        "kind": "kindness",
+        "text": "carried the post",
+        "delta": 16,
+        "count": 2,
+        "first": 7194624313336
+      },
+      {
+        "at": 7194655987320,
+        "area": "wa_camas",
+        "zone": "wa_clark",
+        "kind": "kindness",
+        "text": "helped Hector Flores out",
+        "delta": 8
+      },
+      {
+        "at": 7194659926500,
+        "area": "gorge_bridge_of_gods",
+        "zone": "gorge_east",
+        "kind": "violence",
+        "text": "killed Jody Kettering",
+        "delta": -25
+      },
+      {
+        "at": 7194664549948,
+        "area": "gorge_bridge_of_gods",
+        "zone": "gorge_east",
+        "kind": "kindness",
+        "text": "made the Bridge of the Gods safe to cross",
+        "delta": 8
+      },
+      {
+        "at": 7194709017968,
+        "area": "wa_tacoma_port",
+        "zone": "wa_tacoma",
+        "kind": "kindness",
+        "text": "carried the post",
+        "delta": 8
+      }
+    ],
+    "standing": {
+      "rust_gang": {
+        "n": -100,
+        "at": 7194664549948
+      },
+      "continuity": {
+        "n": 24.4,
+        "at": 7194660483000
+      },
+      "canada": {
+        "n": 28.2,
+        "at": 7194401245064
+      },
+      "mexico": {
+        "n": 25,
+        "at": 7192675175412
+      },
+      "redoubt": {
+        "n": 21.4,
+        "at": 7194709017968
+      },
+      "commons": {
+        "n": 48.1,
+        "at": 7194664804992
+      },
+      "council": {
+        "n": 25.9,
+        "at": 7194664549948
+      },
+      "vancouver": {
+        "n": 25,
+        "at": 7194402924804
+      },
+      "ash_circle": {
+        "n": -1.7,
+        "at": 7193373727012
+      }
+    },
+    "personalJobs": [
+      {
+        "id": "jobmy7hqihh3a1",
+        "event": "gorge_sandy_bridge:give:7193891190452:p:ash:nmy2ix09j1if:",
+        "npc": "nmy2k075p111",
+        "name": "Adelaide Firth",
+        "area": "gorge_bridal_veil",
+        "place": "Bridal Veil",
+        "title": "Carry the post to the courthouse",
+        "text": "I have a bundle of letters that should have gone out years ago, and a gentleman at the courthouse in the city who sorts. Take them to him, and bring back anything he sends. I'll pay what I have and you'll eat well on the road. I'd go myself, but I've a counter to mind.",
+        "item": "ration_pack",
+        "qty": 1,
+        "dollars": 14,
+        "at": 7193901053012,
+        "expires": 7194505853012,
+        "state": "offered"
+      },
+      {
+        "id": "jobmy82ojja2jj",
+        "event": "or_government_camp:give:7194041441208:p:ash:nmy7oc4vm15k:",
+        "npc": "nmy7oc4vm15k",
+        "name": "a burly, hollow-eyed survivor",
+        "area": "or_government_camp",
+        "place": "Government Camp",
+        "title": "Rope for the pass",
+        "text": "I'm rigging a line on the bad bend above the lodge and the warden's running short. Bring me two lengths of paracord and I'll pay you what I've got. Electrician's knots, I promise, nothing that'll fall down on you.",
+        "item": "paracord",
+        "qty": 2,
+        "dollars": 12,
+        "at": 7194041772952,
+        "expires": 7194646572952,
+        "state": "offered"
+      },
+      {
+        "id": "jobmy85xfuf15k",
+        "event": "gorge_stevenson:death:7194047930224:p:ash:nmy83ey6a1gs:",
+        "npc": "nmy349ebz1l0",
+        "name": "Remy",
+        "area": "gorge_marine_park",
+        "place": "Cascade Locks marine park",
+        "title": "Meat for the Stevenson pot",
+        "text": "You're the one who dropped that rabbit by the water in Stevenson. I've got a pot on and nobody's hunting for it but me. Bring me a portion of raw meat, and I'll pay what I have.",
+        "item": "raw_meat",
+        "qty": 1,
+        "dollars": 8,
+        "at": 7194063588828,
+        "expires": 7194668388828,
+        "state": "accepted"
+      },
+      {
+        "id": "jobmyagx7yb75e",
+        "event": "pdx_sauvie_gilbert:craft:7194617095116:p:ash::",
+        "npc": "nmyagx0zv12y",
+        "name": "Petra",
+        "area": "or_st_helens",
+        "place": "St. Helens, Oregon",
+        "title": "Planks for the Hollis roof",
+        "text": "I'm patching a roof on Cedar Street and I've run short of planks. Bring me three and I'll pay what I have. Good wood, mind. I'm not nailing green boards to a roof again.",
+        "item": "plank",
+        "qty": 3,
+        "dollars": 10,
+        "at": 7194621180428,
+        "expires": 7195225980428,
+        "state": "offered"
+      }
+    ],
+    "kin": [
+      {
+        "at": 7194660483000,
+        "area": "gorge_bridge_of_gods",
+        "zone": "gorge_east",
+        "region": "pacific_northwest",
+        "act": "patched",
+        "who": "Leah Amsel",
+        "they": {
+          "subject": "they",
+          "object": "them",
+          "determiner": "their",
+          "plural": true
+        },
+        "vid": "nmy83c21672e",
+        "victim": "del_amsel",
+        "state": "open",
+        "id": "klfy6e01239",
+        "rel": "friend",
+        "kin": "del_castillo"
+      }
+    ],
+    "scores": [
+      {
+        "id": "s1cduavf",
+        "at": 7194676279172,
+        "giver": "nmy71yl9z19u",
+        "giverName": "a Washington militia sentry",
+        "temper": "cold",
+        "from": "wa_glenn_jackson",
+        "rel": "brother",
+        "she": [
+          "he",
+          "him",
+          "his"
+        ],
+        "item": 1,
+        "truth": "gift",
+        "area": "pdx_x_ne_39th_tillamook",
+        "state": "open"
+      }
+    ]
+  },
+  "equipment": {
+    "gear": {
+      "back": "imxv87yrf48d",
+      "shoulder": "imxver5va1nj",
+      "hip": "imxvjy1r03v1",
+      "hands": "imy0h6oet3f",
+      "feet": "imy0ipwwi4tt",
+      "outer": "imxwfh65n370",
+      "knees": "imy3eksww1p8",
+      "waist": "imy420n0e1dv",
+      "elbows": "imy7vviek3pd",
+      "legs": "imy8dcet634j",
+      "head": "imy8dcet64us",
+      "torso": "imy391a5d12j"
+    },
+    "armor": "imy2iisgw2du",
+    "weapon": "imy6x3ojgjgu"
+  }
+}
