@@ -872,7 +872,7 @@ export interface Entity {
   /** A single persistent production batch, travelling with its crock. */
   fermentation?: { recipe: string; readyAt: number };
   /** A saved batch at a fixed preservation station. */
-  preservation?: { recipe: string; readyAt: number };
+  preservation?: { recipe: string; readyAt: number; fish?: import("./fish-cooking").FishOrigins };
   radio?: RadioProps;
   /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };

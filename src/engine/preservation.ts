@@ -13,6 +13,7 @@ import { Out, type AreaState } from "./state";
 import type { Entity } from "./types";
 import { commandLink } from "./markup";
 import { durationWords } from "./duration";
+import { cookingFish, nameFishMeal } from "./fish-cooking";
 
 export function preservationNote(e: Entity, now: number): string | undefined {
   if (!PRESERVATION_STATIONS[e.template ?? ""]) return undefined;
@@ -55,7 +56,10 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
     if (e.preservation.readyAt > now) return say(preservationNote(e, now)!);
     const recipe = PRESERVATION_RECIPES.find(r => r.id === e.preservation!.recipe);
     if (!recipe) return say("This batch's recipe is unavailable. The batch has been kept.");
-    for (let i = 0; i < recipe.yield; i++) respectPlayerItem(s, me, s.spawn(recipe.makes, { area: s.area.id }, now));
+    for (let i = 0; i < recipe.yield; i++) {
+      const meal = s.spawn(recipe.makes, { area: s.area.id }, now);
+      nameFishMeal(s, meal, e.preservation.fish); respectPlayerItem(s, me, meal);
+    }
     delete e.preservation; s.touch(e);
     practice(s, me, "cooking", now, out);
     return say(`You pack the ${recipe.id} and set ${recipe.yield} finished package${recipe.yield === 1 ? "" : "s"} on the ground to collect. The station is empty.`)
@@ -71,8 +75,9 @@ export function preserve(s: AreaState, me: Entity, line: string, now: number, ho
   if (station.preservation) return say("That station already has a batch. Collect or discard it first. Nothing used.");
   const ignition = recipe.smoke && !fireHere(s) ? toolsFor(s, me, "ignite")[0] : undefined;
   if (recipe.smoke && !fireHere(s) && !ignition) return say("You need a flame or an ignition tool to light the smoker's fuel. Nothing used.");
+  const fish = cookingFish(s, me, recipe.uses);
   if (!consumeIngredients(s, me, recipe.uses)) return say(`Missing ingredients: ${recipe.uses.filter(n => ingredientCount(s, me, n.id) < n.qty).map(n => `${n.qty} ${TEMPLATES[n.id]!.keywords[0]}`).join(", ")}. Nothing used.`);
-  station.preservation = { recipe: recipe.id, readyAt: now + recipe.hours * HOUR };
+  station.preservation = { recipe: recipe.id, readyAt: now + recipe.hours * HOUR, ...(fish ? { fish } : {}) };
   // An unowned station becomes the starter's station, so the batch is protected while away.
   if (!station.attrs?.by) Object.assign(station.attrs ??= {}, { by: me.name, group: me.player?.group });
   s.touch(station);

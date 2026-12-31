@@ -6,6 +6,7 @@ import { MINUTE } from "./config";
 import { COOKS, TEMPLATES } from "./content";
 import { createCampfire, wetHere } from "./fire";
 import { catchFor, fishingBlocked, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
+import { fishOrigins, nameFishMeal } from "./fish-cooking";
 import { cookingFireHere, lightHere, wear } from "./interact";
 import { protectedPickup } from "./loot";
 import { ambientAction } from "./narration";
@@ -123,9 +124,11 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
   attrs.npcFoodRetryAt = now + RETRY; s.touch(n);
   if (plan.kind === "cook") {
     const result = COOKS[ingredient!.template!]!, quality = ingredient!.quality;
+    const sourceFish = fishOrigins([ingredient!]);
     if (!consumePortions(s, ingredient!)) return out;
     const meal = s.give(n, result, now);
     if (quality) applyQuality(meal, quality.tier, quality.level, "cooking");
+    nameFishMeal(s, meal, sourceFish);
     practice(s, n, "cooking", now, out);
     say([`takes ${meal.name} off the heat and lets it cool`]);
     record("craft", `cooked ${meal.name}`, meal.id);

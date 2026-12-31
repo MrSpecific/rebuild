@@ -36,6 +36,59 @@ function setup(area = "rb_quay") {
 }
 
 describe("interactive fishing", () => {
+  it("keeps a quiet cast out, checks again later, and never rerolls just because wait was clicked", () => {
+    const x = setup(); x.s.config.fishing.dc = 100; x.command("cast");
+    const f = fishingSession(x.p)!, energy = x.p.needs!.energy, first = f.biteAt;
+    for (let n = 0; n < 5; n++) x.command("wait", first - 1);
+    expect(f.biteAt).toBe(first); expect(f.revision).toBe(0);
+    x.s.config.fishing.dc = 0; x.command("wait", first);
+    expect(f.phase).toBe("waiting"); expect(f.willBite).toBe(true); expect(f.biteAt).toBeGreaterThan(first);
+    expect(x.p.needs!.energy).toBe(energy); expect(x.s.countOf(x.p.id, "fish")).toBe(0);
+    advanceFishing(x.s, NOW, f.biteAt, new Out()); expect(f.phase).toBe("bite");
+    x.command("hook", f.biteAt); expect(f.phase).toBe("hooked");
+  });
+
+  it("retrieves an empty line and recasts without closing the panel or bypassing stale-action checks", () => {
+    const x = setup(); x.s.config.fishing.dc = 100; x.command("cast deep");
+    const first = fishingSession(x.p)!;
+    const stale = `@${first.id}:${first.revision} recast`;
+    x.command("reel", REAL + 1000); expect(first.phase).toBe("done"); expect(first.empty).toBe(true);
+    expect(fishingView(x.s, x.p, NOW, REAL + 2000)?.open).toBe(true);
+    expect(fishingView(x.s, x.p, NOW, REAL + 2000)?.cooldownMs).toBe(0);
+    x.command("recast", REAL + 2000); const second = fishingSession(x.p)!;
+    expect(second.id).not.toBe(first.id); expect(second.cast).toBe("deep"); expect(second.phase).toBe("waiting");
+    expect(x.p.needs!.energy).toBe(76);
+    expect(x.text(stale, REAL + 3000)).toContain("out of date"); expect(fishingSession(x.p)?.id).toBe(second.id);
+    x.command("recast near", REAL + 3000); expect(fishingSession(x.p)?.cast).toBe("near");
+    expect(x.s.countOf(x.p.id, "fish")).toBe(0);
+  });
+
+  it("does not manufacture catch-up strikes after a long absence or keep an empty cast forever", () => {
+    const x = setup(); x.s.config.fishing.dc = 100; x.command("cast");
+    const f = fishingSession(x.p)!; x.s.config.fishing.dc = 0;
+    advanceFishing(x.s, NOW, f.biteAt + 100_000, new Out());
+    expect(f.phase).toBe("waiting"); expect(f.biteAt).toBeGreaterThan(REAL + 100_000);
+    expect(x.s.countOf(x.p.id, "fish")).toBe(0);
+    advanceFishing(x.s, NOW, f.until + 1, new Out()); expect(f.phase).toBe("done");
+    const y = setup(); y.s.config.fishing.dc = 100; y.command("cast"); const quiet = fishingSession(y.p)!;
+    advanceFishing(y.s, NOW, quiet.waitUntil!, new Out()); expect(quiet.phase).toBe("done"); expect(quiet.empty).toBe(true);
+  });
+
+  it("allows sitting before or during a cast, restores energy while waiting, and stops for sleep", () => {
+    const x = setup(); x.s.config.fishing.dc = 100;
+    handle(x.s, x.p.id, "sit", { now: NOW, realNow: REAL }); x.command("cast");
+    const f = fishingSession(x.p)!; expect(x.p.conditions?.resting).toBe("rest");
+    tick(x.s, NOW + 10 * MINUTE, REAL + 1000);
+    expect(x.p.needs!.energy).toBeGreaterThan(78); expect(f.phase).toBe("waiting");
+    x.command("wait", REAL + 1001, NOW + 10 * MINUTE); expect(x.p.conditions?.resting).toBe("rest");
+    handle(x.s, x.p.id, "sleep", { now: NOW + 10 * MINUTE, realNow: REAL + 2000 });
+    expect(f.phase).toBe("done"); expect(x.text("cast", REAL + 3000)).toContain("Wake up");
+    const y = setup(); y.command("cast");
+    handle(y.s, y.p.id, "sit", { now: NOW, realNow: REAL + 1000 }); expect(fishingSession(y.p)?.phase).toBe("waiting");
+    const z = setup(); handle(z.s, z.p.id, "sit", { now: NOW, realNow: REAL });
+    handle(z.s, z.p.id, "fish", { now: NOW, realNow: REAL }); expect(z.p.conditions?.resting).toBe("rest");
+  });
+
   it("offers autocomplete actions for the actual fishing phase and habitat", () => {
     const x = setup();
     expect(verbTargets().fish).toBe("fishing");

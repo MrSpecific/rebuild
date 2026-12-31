@@ -1,5 +1,6 @@
 /** Pacific Northwest habitat pools. Sources and deliberate simplifications: docs/fishing.md. */
 import type { AreaDef } from "./types";
+import { dryWater, waterReachable, waterScenery } from "./place-features";
 
 export type FishingHabitat = "stream" | "river" | "lake" | "pond" | "estuary" | "surf" | "rocky";
 export type FishingWater = "river" | "still" | "coast" | "water";
@@ -36,7 +37,9 @@ export const FISH_SPECIES: Record<string, FishSpecies> = Object.fromEntries([
 
 export function fishingHabitat(area: AreaDef): FishingHabitat | undefined {
   if (area.fishing) return area.fishing.habitat === "none" ? undefined : area.fishing.habitat;
-  if (!area.tags?.includes("water")) return;
+  const naturalWater = (area.scenery ?? []).some(sc => waterScenery(sc) && waterReachable(sc) && !dryWater(sc)
+    && /\b(river|creek|stream|lake|pond|reservoir|slough|marsh|waterfall|falls|estuary|ocean|sea|surf)\b/i.test(`${sc.name} ${sc.keywords.join(" ")}`));
+  if (!area.tags?.includes("water") && !naturalWater) return;
   // Inspect the water itself, not distant destinations on signs or incidental regional names.
   const text = `${area.name} ${area.desc} ${(area.scenery ?? []).map(sc => sc.name).join(" ")}`;
   const natural = /\b(river|creek|stream|lake|pond|reservoir|slough|marsh|ocean|sea|surf|estuary|bay|waterfall|falls)\b/i.test(text);

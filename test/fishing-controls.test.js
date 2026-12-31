@@ -26,6 +26,12 @@ function setup() {
   return { root, send, panel, button: id => root.all("button").find(b => b.dataset.action === id) };
 }
 describe("fishing controls", () => {
+  it("offers waiting, empty retrieval and recasting without automatically advancing the cast", () => {
+    const x = setup(); x.panel.update(view({ stage: "waiting", actions: [action("wait"), action("reel"), action("recast")] }));
+    expect(x.root.textContent).toContain("You can rest while waiting");
+    vi.advanceTimersByTime(50_000); x.panel.refresh(); expect(x.send).not.toHaveBeenCalled();
+    x.button("recast").fire("click"); expect(x.send).toHaveBeenCalledWith("fish @cast-1:2 recast", "recast");
+  });
   it("requires connection, fresh state, and acknowledgment; it sends exactly the server command", () => {
     const c = new FishingControls(); c.update(view());
     expect(c.command("reel")).toBeUndefined();

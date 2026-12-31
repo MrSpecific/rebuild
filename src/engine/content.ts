@@ -2,6 +2,7 @@ import { PACK_ITEMS, PACK_RECIPES, registerPackShops } from "./pack-catalog";
 import { rebalanceBeverage } from "./beverage-balance";
 import { PRESERVED_FOODS } from "./preservation-catalog";
 import { CAMP_KITCHEN_MEALS, CAMP_KITCHEN_RECIPES } from "./camp-kitchen";
+import { FISH_MEALS, FISH_RECIPES } from "./fish-meals";
 import { ENERGY_SNACKS, ENERGY_SNACK_STOCK } from "./energy-snacks";
 import { WORKSHOP_ITEMS, WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK, WORKSHOP_RECIPES, WORKSHOP_COOKING } from "./workshop-catalog";
 import { OUTFITTING_ITEMS, OUTFITTING_STOCK, OUTFITTING_SPECIALIST_STOCK, OUTFITTING_RECIPES } from "./outfitting-catalog";
@@ -85,6 +86,7 @@ const OLD_TOWN_TALK = [
 ];
 
 export const TEMPLATES: Record<string, Template> = {
+  ...FISH_MEALS,
   // ---------- Items ----------
   scrap: {
     kind: "item", name: "scrap", keywords: ["scrap", "coins"],
@@ -938,6 +940,7 @@ export const COOKS: Record<string, string> = { raw_meat: "cooked_meat", fish: "c
 
 /** Meals are chosen by name or ingredients; 'cook all' only cooks individual raw foods. */
 export const COOKING_RECIPES: CookingRecipe[] = [
+  ...FISH_RECIPES,
   ...CAMP_KITCHEN_RECIPES,
   ...WORKSHOP_COOKING,
   ...GARDEN_MEALS,

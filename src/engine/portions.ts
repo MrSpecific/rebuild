@@ -45,21 +45,21 @@ export function consumePortions(s: AreaState, item: Entity, count = 1): boolean 
   return true;
 }
 
-export function ingredientItems(s: AreaState, actor: Entity, id: string): Entity[] {
+export function ingredientItems(s: AreaState, actor: Entity, id: string, accept: (item: Entity) => boolean = () => true): Entity[] {
   const trip = tripOf(s, actor);
-  return [...s.held(actor.id), ...(trip && trip.goal.kind !== "shift" ? [] : s.here())].filter((e) => e.kind === "item" && !e.fixed && e.template === id && portionCount(e) > 0)
+  return [...s.held(actor.id), ...(trip && trip.goal.kind !== "shift" ? [] : s.here())].filter((e) => e.kind === "item" && !e.fixed && e.template === id && portionCount(e) > 0 && accept(e))
     .sort((a, b) => Number(!!a.loc.area) - Number(!!b.loc.area) || qualityRank(a) - qualityRank(b));
 }
-export function ingredientCount(s: AreaState, actor: Entity, id: string): number {
-  return ingredientItems(s, actor, id).reduce((n, e) => n + portionCount(e), 0);
+export function ingredientCount(s: AreaState, actor: Entity, id: string, accept?: (item: Entity) => boolean): number {
+  return ingredientItems(s, actor, id, accept).reduce((n, e) => n + portionCount(e), 0);
 }
-export function consumeIngredients(s: AreaState, actor: Entity, needs: { id: string; qty: number }[]): boolean {
+export function consumeIngredients(s: AreaState, actor: Entity, needs: { id: string; qty: number }[], accept?: (item: Entity) => boolean): boolean {
   const totals = new Map<string, number>();
   for (const { id, qty } of needs) totals.set(id, (totals.get(id) ?? 0) + qty);
-  if ([...totals].some(([id, qty]) => !Number.isInteger(qty) || qty < 1 || ingredientCount(s, actor, id) < qty)) return false;
+  if ([...totals].some(([id, qty]) => !Number.isInteger(qty) || qty < 1 || ingredientCount(s, actor, id, accept) < qty)) return false;
   for (const [id, qty] of totals) {
     let left = qty;
-    for (const item of ingredientItems(s, actor, id)) {
+    for (const item of ingredientItems(s, actor, id, accept)) {
       const take = Math.min(left, portionCount(item));
       if (take) consumePortions(s, item, take);
       left -= take;

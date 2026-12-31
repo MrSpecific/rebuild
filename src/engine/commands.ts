@@ -10,6 +10,7 @@ import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { cookingFireHere } from "./interact";
 import { activeFishing, catchFor, fishingBlocked, fishingCommand, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
+import { cookingFish, fishCookingQuery, fishOrigins, nameFishMeal } from "./fish-cooking";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
 import { BOTTLE_RECOVERY_CHANCE } from "./plastic-bottles";
@@ -2129,10 +2130,10 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   return out;
 };
 
-export function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe) {
+export function mealIngredients(s: AreaState, me: Entity, recipe: CookingRecipe, accept?: (item: Entity) => boolean) {
   const needs = new Map<string, number>();
   for (const id of recipe.uses) needs.set(id, (needs.get(id) ?? 0) + 1);
-  return [...needs].map(([id, qty]) => ({ id, qty, have: ingredientCount(s, me, id) }));
+  return [...needs].map(([id, qty]) => ({ id, qty, have: ingredientCount(s, me, id, accept) }));
 }
 
 function ingredientName(id: string, qty: number): string {
@@ -2152,7 +2153,8 @@ function mealFromIngredients(q: string): { matches: CookingRecipe[]; problem?: s
     const name = count ? count[2]! : part;
     // Compare all item templates so explicit qualifiers like 'murky water' or 'grilled fish'
     // cannot be silently dropped to make an incompatible ingredient fit a recipe.
-    const ranked = Object.entries(TEMPLATES).filter(([, t]) => t.kind === "item")
+    // Unqualified fish means the fresh catch; prepared fish needs its preparation named.
+    const ranked = Object.entries(TEMPLATES).filter(([id, t]) => t.kind === "item" && (name !== "fish" || id === "fish"))
       .map(([id, t]) => ({ id, tier: matchTier(t, name) })).filter((m) => m.tier >= 3);
     const best = Math.max(...ranked.map((m) => m.tier));
     if (!ranked.length || !Number.isInteger(qty) || qty < 1) {
@@ -2219,19 +2221,20 @@ function rawBody(s: AreaState, me: Entity, q: string): string | undefined {
 const IMPROVISE_AT = 2;
 
 /** 'cook beans and jerky' with no recipe for it: a practised cook makes a stew of whatever there is. */
-function improvise(s: AreaState, me: Entity, named: { ids: string[]; qty: number }[], now: number): Out | undefined {
+function improvise(s: AreaState, me: Entity, named: { ids: string[]; qty: number }[], now: number, accept?: (item: Entity) => boolean): Out | undefined {
   if (skillPower(s, me, "cooking") < IMPROVISE_AT || named.length < 2) return undefined;
-  const needs = named.map(({ ids, qty }) => ({ id: ids.find((id) => ingredientCount(s, me, id) >= qty) ?? ids[0]!, qty }));
+  const needs = named.map(({ ids, qty }) => ({ id: ids.find((id) => ingredientCount(s, me, id, accept) >= qty) ?? ids[0]!, qty }));
   if (new Set(needs.map((n) => n.id)).size < needs.length) return undefined;
   const edible = (id: string) => { const f = TEMPLATES[id]!.food; return (!!f && f.nutrition > 0 && !f.drink && !f.alcohol) || !!COOKS[id]; };
   if (!needs.every((n) => edible(n.id))) return undefined;
-  const short = needs.filter((n) => ingredientCount(s, me, n.id) < n.qty);
+  const short = needs.filter((n) => ingredientCount(s, me, n.id, accept) < n.qty);
   if (short.length) return say(`You could make something of that, but you still need: ${short.map((n) => ingredientName(n.id, n.qty - ingredientCount(s, me, n.id))).join("; ")}.`, me);
   const count = needs.reduce((n, x) => n + x.qty, 0), servings = Math.min(6, count);
   const sum = (k: "nutrition" | "water" | "energy") => needs.reduce((n, x) => n + x.qty * Number((TEMPLATES[COOKS[x.id] ?? x.id]!.food as unknown as Record<string, number> | undefined)?.[k] ?? 0), 0);
   // Nothing dangerous cooks out: a bad mushroom is still a bad mushroom.
   const bad = needs.filter((n) => !COOKS[n.id]).flatMap((n) => (TEMPLATES[n.id]!.attrs?.effects as { status: string; chance: number }[] | undefined) ?? []);
-  consumeIngredients(s, me, needs);
+  const sourceFish = cookingFish(s, me, needs, accept);
+  consumeIngredients(s, me, needs, accept);
   const what = needs.slice(0, 2).map((n) => TEMPLATES[n.id]!.keywords[0]!.replace(/s$/, "")).join(" and ");
   let meal!: Entity;
   for (let i = 0; i < servings; i++) {
@@ -2240,6 +2243,7 @@ function improvise(s: AreaState, me: Entity, named: { ids: string[]; qty: number
     meal.food = { nutrition: Math.round(sum("nutrition") / servings * 1.1), water: 10 + Math.round(sum("water") / servings), energy: Math.round(sum("energy") / servings * 1.1) };
     if (bad.length) (meal.attrs ??= {}).effects = bad;
     improveMade(s, me, meal, "cooking");
+    nameFishMeal(s, meal, sourceFish);
   }
   const out = new Out();
   practice(s, me, "cooking", now, out);
@@ -2252,7 +2256,7 @@ const cook: Handler = (s, me, args, ctx) => {
   const { now } = ctx;
   const q = args.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(a|an|the)\s+/, "");
   const menu = /^(?:recipes|list|menu|help)(?:\s+(.*))?$/.exec(q);
-  if (menu) return say(cookingRecipes(s, me, menu[1]), me);
+  if (menu) return say(cookingRecipes(s, me, fishCookingQuery(menu[1] ?? "").query), me);
   const road = onRoad(s, me);
   if (road && !isLongTrip(tripOf(s, me))) return say("Wait until you arrive to cook on a short trip. You're still on your way.", me);
   if (road && ["jerky", "dried jerky", "dried game jerky"].includes(q)) return say("Drying jerky needs a stationary rack. Your journey continues; 'stop' first to preserve food.", me);
@@ -2260,11 +2264,12 @@ const cook: Handler = (s, me, args, ctx) => {
   if (!cookingHeat(s, me)) {
     return say(road ? "Roadside cooking needs carried firewood and an ignition tool. Your journey continues." : "You need a fire to cook on.", me);
   }
-  let recipe = COOKING_RECIPES.find((r) => r.id === q.replace(/\s+/g, "_") || r.keywords.includes(q) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === q);
-  const combination = recipe ? undefined : mealFromIngredients(q);
+  const selection = fishCookingQuery(q), recipeQuery = selection.query;
+  let recipe = COOKING_RECIPES.find((r) => r.id === recipeQuery.replace(/\s+/g, "_") || r.keywords.includes(recipeQuery) || TEMPLATES[r.makes]!.name.replace(/^(a|an|the) /, "") === recipeQuery);
+  const combination = recipe ? undefined : mealFromIngredients(recipeQuery);
   if (combination) {
     if (combination.problem) return say(`${combination.problem} Try '${mk("cmd", "cook recipes")}'. No ingredients used.`, me);
-    const made = combination.matches.length || road ? undefined : improvise(s, me, combination.named ?? [], now);
+    const made = combination.matches.length || road ? undefined : improvise(s, me, combination.named ?? [], now, selection.accept);
     if (made) return made;
     if (!combination.matches.length) return say(`You don't know a meal using that combination. Try '${mk("cmd", "cook recipes")}' for ingredients that go together. No ingredients used.`, me);
     if (combination.matches.length > 1) return say(`Those ingredients could make more than one meal. Choose ${combination.matches.map((r) => `'cook ${r.keywords[0]}'`).join(" or ")}. No ingredients used.`, me);
@@ -2272,33 +2277,36 @@ const cook: Handler = (s, me, args, ctx) => {
   }
   if (recipe) {
     if (road && !lightMeal(recipe)) return say("That meal needs a proper cooking stop. Simple meals with up to four ingredients work along a long journey; 'cook recipes' lists them.", me);
-    const ingredients = mealIngredients(s, me, recipe);
+    const ingredients = mealIngredients(s, me, recipe, selection.accept);
     const missing = ingredients.filter((i) => i.have < i.qty);
-    if (missing.length) return say(`To cook ${recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}. No ingredients used.`, me);
+    if (missing.length) return say(`To cook ${selection.accept ? q : recipe.keywords[0]}, you still need: ${missing.map((i) => `${ingredientName(i.id, i.qty - i.have)} (have ${i.have}/${i.qty})`).join("; ")}.${selection.accept ? " The named fish must be among your ingredients." : ""} No ingredients used.`, me);
     // Check the whole batch before consuming anything. Use held ingredients before shared ground supplies.
-    consumeIngredients(s, me, ingredients);
+    const sourceFish = cookingFish(s, me, ingredients, selection.accept);
+    consumeIngredients(s, me, ingredients, selection.accept);
     if (road) s.consume(me.id, "firewood", 1);
     let meal!: Entity;
     // A good cook stretches it now and then.
     const extra = skillPower(s, me, "cooking") > 0 && s.rng.next() < skillEdge(s, me, "cooking") * 0.05 ? 1 : 0;
     const servings = recipe.servings + extra;
-    for (let n = 0; n < servings; n++) { meal = s.give(me, recipe.makes, now); improveMade(s, me, meal, "cooking"); }
+    for (let n = 0; n < servings; n++) { meal = s.give(me, recipe.makes, now); improveMade(s, me, meal, "cooking"); nameFishMeal(s, meal, sourceFish); }
+    const dish = sourceFish?.species.length ? meal.name.replace(/^(?:a|an|the) (?:(?:serving|bowl|plate|cup) of )?/, "") : recipe.keywords[0];
     const out = new Out();
     practice(s, me, "cooking", now, out);
-    return out.to(me.id, `You cook ${recipe.keywords[0]} over the fire and pack ${cookingYield(recipe, servings)} to eat or share.${extra ? " You got one more out of it than anyone had a right to." : ""} ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
+    return out.to(me.id, `You cook ${dish} over the fire and pack ${cookingYield(recipe, servings)} to eat or share.${extra ? " You got one more out of it than anyone had a right to." : ""} ${varyLine(s, me, "cooking", ["You portion it out carefully.", "You let it cool a little before packing it away.", "You make sure every last bit goes into a serving.", "You tidy the cooking spot before moving on."])}` +
       (combination ? ` Ingredients used: ${ingredients.map((i) => ingredientName(i.id, i.qty)).join(", ")}.` : ""))
-      .room(`${me.name} cooks ${recipe.keywords[0]}; the smell drifts across the fire.`, me.id)
-      .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${cookingYield(recipe, servings)} of ${recipe.keywords[0]}` });
+      .room(`${me.name} cooks ${dish}; the smell drifts across the fire.`, me.id)
+      .event({ type: "craft", at: now, actor: me.id, target: meal.id, text: `${me.name} cooked ${cookingYield(recipe, servings)} of ${dish}` });
   }
   // Raw food in your pack, or lying right here (butchered on the ground).
-  const raw = [...carriedBy(s, me), ...(road ? [] : s.here().filter((e) => e.kind === "item" && !e.fixed))].filter((i) => i.template && COOKS[i.template]);
+  const raw = [...carriedBy(s, me), ...(road ? [] : s.here().filter((e) => e.kind === "item" && !e.fixed))].filter((i) => i.template && COOKS[i.template] && (!selection.accept || selection.accept(i)));
   if (!raw.length) return say(rawBody(s, me, q) ?? `You have nothing raw to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
-  const items = q === "all" || q === "everything" ? raw : [q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
+  const items = q === "all" || q === "everything" ? raw : [recipeQuery === "grilled fish" ? raw.find(i => i.template === "fish") : q ? s.find(q, raw) : raw[0]].filter((x): x is Entity => !!x);
   if (!items.length) return say(rawBody(s, me, q) ?? `You don't have that to cook. Meals are in ${mk("cmd", "cook recipes")}.`, me);
   if (road) s.consume(me.id, "firewood", 1);
   const out = new Out();
   const made: string[] = [];
   for (const i of items) {
+    const sourceFish = fishOrigins([i]);
     const to = COOKS[i.template!]!;
     const onGround = i.loc.area === s.area.id;
     if (!onGround) s.consumeItem(me.id, i);
@@ -2306,6 +2314,7 @@ const cook: Handler = (s, me, args, ctx) => {
     const cooked = s.give(me, to, now);
     if (i.quality) { applyQuality(cooked, i.quality.tier, i.quality.level, "cooking"); s.touch(cooked); }
     improveMade(s, me, cooked, "cooking");
+    nameFishMeal(s, cooked, sourceFish);
     made.push(cooked.name);
   }
   out.to(me.id, `You cook over the fire and end up with ${made.join(", ")}. ${varyLine(s, me, "cooking", ["It smells wonderful.", "You turn it away from the heat and let it cool.", "You check that it's cooked through before packing it away.", "You take a moment to enjoy the smell of a cooked meal."])}`);
