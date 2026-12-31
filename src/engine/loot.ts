@@ -6,11 +6,18 @@ import { wareIcon } from "./listing";
 import { t as mk } from "./markup";
 import { displayItem } from "./portions";
 import { canSee } from "./stealth";
-import { isAlive, isAwake, newId, type AreaState, type Out } from "./state";
+import { isAlive, isAwake, isBody, newId, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
 
 /** Sleeping players and awake people are not loot containers. */
 export const searchableNpc = (e: Entity, now: number): boolean => e.kind === "npc" && isAlive(e) && (!isAwake(e, now) || !!e.conditions?.bound);
+
+/** Belongings plus recoverable projectiles left here by attacks against this particular body. */
+export function lootItems(s: AreaState, source: Entity): Entity[] {
+  const target = isBody(source) ? source.attrs?.wasId : undefined;
+  const nearby = typeof target === "string" ? s.here().filter(e => e.attrs?.projectileTarget === target) : [];
+  return [...s.contents(source.id), ...nearby].filter(e => e.kind === "item" && !e.fixed);
+}
 
 export interface LootChoice {
   id: string;
@@ -58,7 +65,11 @@ export function protectedPickup(s: AreaState, item: Entity, now: number): boolea
 /** Once picked up, dropping the same instance should not restore its old grace period. */
 export function releasePickup(s: AreaState, id: string): void {
   const item = s.get(id);
-  if (item?.attrs?.placedBy) { delete item.attrs.placedBy; s.touch(item); }
+  if (item?.attrs && (item.attrs.placedBy || item.attrs.projectileTarget)) {
+    delete item.attrs.placedBy;
+    delete item.attrs.projectileTarget;
+    s.touch(item);
+  }
   for (const p of s.here()) {
     const choice = p.player?.lootOffer?.choices.find(c => c.id === id);
     if (choice?.npcGraceUntil) { choice.npcGraceUntil = 0; s.touch(p); }

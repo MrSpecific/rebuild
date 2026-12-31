@@ -30,6 +30,19 @@ By command: `look in satchel`, `put 3 rags in satchel`, `get all from backpack`,
 `put #id,#id:5 in #bag` and `unpack #id,...`, where `:5` means five of that stack. The rules
 are in `src/engine/bags.ts`; `InvItem.fits` lists the bags whose rules accept an item.
 
+## Corpse pickup
+
+The pickup list after a kill, `loot`/`search` on a corpse, and butchering or skinning
+includes recoverable arrows, bolts and thrown weapons from attacks against that
+body. Projectiles lying nearby keep their ground location; items inside a carcass
+remain selectable when butchering spills them onto the ground. Pickups use the real
+items and preserve their condition. Existing recovery chances still apply.
+
+Projectile piles are kept separate by target and player pickup claim. Taking one
+clears its old target association, so dropping or reusing it does not put it back
+in an earlier corpse's loot list. Ground projectiles from unrelated targets are
+not added, and stale selections are rechecked as usual.
+
 ## Better or worse
 
 Gear in the pack, the shop, a player trade and the pick-up list carries a mark:

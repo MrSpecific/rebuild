@@ -5,6 +5,8 @@ import { lootView } from "../src/engine/loot";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { plain } from "../src/engine/markup";
+import { makeCorpse } from "../src/engine/combat";
+import { dropSpent } from "../src/engine/tactics";
 // @ts-expect-error browser module
 import { LootSelection } from "../public/loot-picker.js";
 
@@ -22,6 +24,94 @@ function setup() {
 }
 
 describe("choosing discovered items", () => {
+  it("offers a recovered killing arrow with the corpse and again after butchering", () => {
+    const { s, me, run, view } = setup();
+    s.give(me, "knife", NOW);
+    const bow = s.give(me, "pdx_compound_bow", NOW);
+    bow.weapon!.recover = 1;
+    me.equipment!.weapon = bow.id;
+    s.give(me, "pdx_arrow", NOW);
+    const deer = s.spawn("deer", { area: s.area.id }, NOW);
+    deer.stats!.hp = 1; deer.conditions = { bound: true };
+    run(`shoot #${deer.id}`);
+    const body = s.get(`c${deer.id}`)!;
+    expect(body).toBeDefined();
+    const arrow = s.here().find(e => e.template === "pdx_arrow")!;
+    expect(view()!.items.map(i => i.id)).toContain(arrow.id);
+    run("collect none");
+    run(`butcher #${body.id}`);
+    expect(s.get(body.id)).toBeUndefined();
+    expect(view()!.items.map(i => i.id)).toContain(arrow.id);
+    expect(arrow.loc.area).toBe(s.area.id);
+    run("collect all");
+    expect(s.countOf(me.id, "pdx_arrow")).toBe(1);
+    expect(s.countOf(me.id, "raw_meat")).toBeGreaterThan(0);
+    expect(view()).toBeUndefined();
+  });
+
+  it("offers the actual thrown knife, preserving its condition and clearing its old target after pickup", () => {
+    const { s, me, run, view } = setup();
+    const knife = s.give(me, "pdx_throwing_knife", NOW);
+    const foe = s.spawn("raider", { area: s.area.id }, NOW);
+    foe.stats!.hp = 1; foe.conditions = { bound: true };
+    run(`throw #${knife.id} at #${foe.id}`);
+    expect(s.get(`c${foe.id}`)).toBeDefined();
+    expect(view()!.items.map(i => i.id)).toContain(knife.id);
+    const quality = structuredClone(knife.quality), durability = knife.durability;
+    run("collect none");
+    run(`loot #c${foe.id}`);
+    run(`collect @${view()!.id} ${knife.id}`);
+    expect(knife.loc.in).toBe(me.id);
+    expect(knife.quality).toEqual(quality);
+    expect(knife.durability).toBe(durability);
+    expect(knife.attrs?.projectileTarget).toBeUndefined();
+    run("collect none");
+    run(`drop #${knife.id}`);
+    run(`loot #c${foe.id}`);
+    expect(view()?.items.map(i => i.id) ?? []).not.toContain(knife.id);
+  });
+
+  it("keeps arrows for different targets separate and finds projectile-only corpses after a reload", () => {
+    const { s, me, ground } = setup();
+    const first = s.spawn("deer", { area: s.area.id }, NOW);
+    const second = s.spawn("deer", { area: s.area.id }, NOW);
+    ground("pdx_arrow");
+    dropSpent(s, "pdx_arrow", NOW, me, first);
+    dropSpent(s, "pdx_arrow", NOW, me, first);
+    dropSpent(s, "pdx_arrow", NOW, me, second);
+    const arrows = s.here().filter(e => e.template === "pdx_arrow");
+    expect(arrows).toHaveLength(3);
+    const offered = arrows.find(e => e.attrs?.projectileTarget === first.id)!;
+    expect(offered.item!.qty).toBe(2);
+    makeCorpse(s, first, NOW);
+    const loaded = new AreaState(s.area, s.config, scripted([20]));
+    for (const e of JSON.parse(JSON.stringify([...s.entities.values()]))) loaded.add(e);
+    loaded.now = NOW;
+    const player = loaded.get(me.id)!;
+    handle(loaded, me.id, "loot", { now: NOW, realNow: NOW });
+    expect(lootView(loaded, player)!.items.map(i => i.id)).toEqual([offered.id]);
+    const other = newPlayer(loaded, "Bo", NOW); login(loaded, other.id, NOW);
+    handle(loaded, other.id, `take #${offered.id}`, { now: NOW, realNow: NOW });
+    expect(lootView(loaded, player)).toBeUndefined();
+    expect(loaded.countOf(player.id, "pdx_arrow")).toBe(0);
+  });
+
+  it("includes projectiles inside a carcass when butchering spills its contents", () => {
+    const { s, me, run, view } = setup();
+    s.give(me, "knife", NOW);
+    const deer = s.spawn("deer", { area: s.area.id }, NOW);
+    const embedded = s.spawn("pdx_throwing_knife", { in: deer.id }, NOW);
+    const body = makeCorpse(s, deer, NOW);
+    run(`loot #${body.id}`);
+    expect(view()!.items.find(i => i.id === embedded.id)!.source).toContain("carcass");
+    run(`butcher #${body.id}`);
+    expect(s.get(body.id)).toBeUndefined();
+    expect(view()!.items.map(i => i.id)).toEqual([embedded.id]);
+    expect(view()!.items[0]!.source).toBe("On the ground");
+    run("collect all");
+    expect(embedded.loc.in).toBe(me.id);
+  });
+
   it("holds search finds on the ground until selected, and Take none leaves them available", () => {
     const { s, me, run, view } = setup();
     const result = run("search around");

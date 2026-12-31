@@ -80,7 +80,7 @@ import { freed, kinTalk } from "./kin";
 import { openScores, scoreTalk } from "./scores";
 import { combatTargets } from "./actions";
 import { callForHelp, hiding } from "./bystanders";
-import { searchableNpc, offerLoot, offeredItem, releasePickup, respectPlayerItem } from "./loot";
+import { searchableNpc, lootItems, offerLoot, offeredItem, releasePickup, respectPlayerItem } from "./loot";
 import { recordAmbientActivity, varyLine } from "./narration";
 import { remark, reputationReport } from "./word";
 import { lootedPerson, distract, makeAmends, pickPocket, recognised, regained, shoplift } from "./theft";
@@ -2115,7 +2115,9 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   s.touch(t);
   const out = new Out();
   if (!got.length) {
-    return say(spoiled ? `The meat on ${t.name} has gone bad. The hide and bones are still good.` : `There's nothing left on ${t.name} to ${v}.`, me);
+    out.to(me.id, spoiled ? `The meat on ${t.name} has gone bad. The hide and bones are still good.` : `There's nothing left on ${t.name} to ${v}.`);
+    offerLoot(s, me, lootItems(s, t), out, `From ${t.name}`);
+    return out;
   }
   out.to(me.id, `You ${v} ${t.name} with ${blade.name}${helpers.length ? ", your group lending a hand" : ""} and get: ${got.join(", ")}.${spoiled ? " (The meat had gone bad.)" : ""}`);
   out.room(`${me.name} ${v === "skin" ? "skins" : "butchers"} ${t.name}.`, me.id);
@@ -2125,6 +2127,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
   out.event({ type: "craft", at: now, actor: me.id, target: t.id, text: `${me.name} ${v === "skin" ? "skinned" : "butchered"} ${t.name}`,
     data: { action: v, fresh, yielded, subjectName, subject: { id: t.id, name: subjectName, animal: true, aggressive: false },
       participants: [me, ...helpers].map(p => ({ id: p.id, name: p.name, player: !!p.player })) } });
+  const leftovers = lootItems(s, t);
   if (!Object.keys(y).length) {
     for (const c of s.contents(t.id)) {
       c.loc = { area: s.area.id };
@@ -2133,6 +2136,7 @@ const carve: Handler = (s, me, args, { now }, verb) => {
     s.remove(t.id);
     out.to(me.id, "Nothing useful is left of it.");
   }
+  offerLoot(s, me, leftovers, out, `From ${t.name}`);
   return out;
 };
 
@@ -2394,7 +2398,7 @@ const fish: Handler = (s, me, args, ctx) => {
 
 const loot: Handler = (s, me, args, ctx) => {
   // Plain 'loot' goes to a body that still has something on it.
-  const bodies = args.trim() ? [] : visible(s, me).filter((e) => (isRemains(e) || searchableNpc(e, ctx.now)) && s.contents(e.id).length)
+  const bodies = args.trim() ? [] : visible(s, me).filter((e) => (isRemains(e) || searchableNpc(e, ctx.now)) && lootItems(s, e).length)
     .sort((a, b) => Number(isRemains(b)) - Number(isRemains(a)));
   const source = bodies[0] ?? s.find(args.trim() || "corpse", [...visible(s, me), ...carriedBy(s, me)]);
   if (!source) return say("You don't see that here.", me);
@@ -2403,7 +2407,7 @@ const loot: Handler = (s, me, args, ctx) => {
   if (source.kind === "player") return say("You can't search another player's belongings this way.", me);
   if (source.kind === "npc" && !searchableNpc(source, ctx.now)) return say(`${capitalize(source.name)} is awake and won't let you search their belongings.`, me);
   if (!source.container && !searchableNpc(source, ctx.now)) return say("You can't loot that.", me);
-  const items = s.contents(source.id).filter(e => e.kind === "item" && !e.fixed);
+  const items = lootItems(s, source);
   if (!items.length) return say(`There's nothing to take from ${source.name}.`, me);
   const out = new Out(); offerLoot(s, me, items, out, searchableNpc(source, ctx.now) ? `Belongings of ${source.name} — taking them counts as theft` : `From ${source.name}`); return out;
 };

@@ -189,11 +189,13 @@ export function reloadGun(s: AreaState, holder: Entity, item: Entity, w: Weapon)
 }
 
 /** A spent arrow (or steel ball) lands here, often reusable. */
-export function dropSpent(s: AreaState, ammo: string, now: number, shooter?: Entity): void {
+export function dropSpent(s: AreaState, ammo: string, now: number, shooter?: Entity, target?: Entity): void {
   const owner = shooter?.player && !shooter.attrs?.afar && shooter.loc.area === s.area.id ? shooter : undefined;
   const pile = s.here().find((e) => e.kind === "item" && e.template === ammo && e.item?.qty !== undefined && !e.attrs?.structure
+    && e.attrs?.projectileTarget === target?.id
     && (owner ? respectedBy(s, e) === owner.id : !protectedPickup(s, e, now)));
   const item = pile ?? s.spawn(ammo, { area: s.area.id }, now);
+  if (target) { (item.attrs ??= {}).projectileTarget = target.id; s.touch(item); }
   if (pile?.item) { pile.item.qty = (pile.item.qty ?? 1) + 1; s.touch(pile); }
   if (owner) respectPlayerItem(s, owner, item);
 }

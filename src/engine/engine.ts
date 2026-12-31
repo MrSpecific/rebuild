@@ -27,7 +27,7 @@ import { advance, onWildlifeKilled } from "./sim";
 import { advanceAway, awaySummary } from "./idle";
 import { recordAmbientActivity } from "./narration";
 import { rememberRecent, retargetAfterDeath } from "./actions";
-import { offerLoot } from "./loot";
+import { lootItems, offerLoot } from "./loot";
 import { radioEncounters } from "./radio-encounters";
 import { recordWildlifeSign, wildlifeTurn } from "./wildlife";
 import { notePvp } from "./bases";
@@ -112,7 +112,7 @@ function postprocess(state: AreaState, out: Out, realNow?: number, personalMomen
     retargetAfterDeath(state, event.target, event.at, out);
     const actor = event.actor ? state.get(event.actor) : undefined;
     const corpse = typeof event.data?.corpse === "string" ? state.get(event.data.corpse) : undefined;
-    if (actor?.player && !actor.attrs?.afar && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, state.contents(corpse.id), out, `From ${corpse.name}`);
+    if (actor?.player && !actor.attrs?.afar && corpse && actor.loc.area === state.area.id) offerLoot(state, actor, lootItems(state, corpse), out, `From ${corpse.name}`);
   }
   recordMarks(state, out.events, out);
   for (const ev of out.events) {

@@ -315,7 +315,11 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   const quiet = shotFired && silenced(item);
   if (shotFired && item) { soil(state, item); spendMods(state, attacker, item, out, true); }
   if (shotFired && traits.loud && !opts.afar) bang.merge(gunshot(state, attacker, now, (npc) => fleeThreat(state, npc, now, now)));
-  if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now, attacker);
+  if (shotFired && traits.recover > 0 && state.rng.next() < traits.recover) dropSpent(state, w.ammo!, now, attacker, target);
+  if (opts.thrown?.loc.area === state.area.id) {
+    (opts.thrown.attrs ??= {}).projectileTarget = target.id;
+    state.touch(opts.thrown);
+  }
 
   const assisters = assistersOf(state, target, attacker, now);
   // Working together is a skill: a crowd of robbers gets nothing out of there being a crowd of them (squads.ts).
@@ -669,7 +673,7 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
       ],
     },
     attrs: {
-      was: dead.template, wasName: dead.name,
+      was: dead.template, wasName: dead.name, wasId: dead.id,
       ...(dead.attrs?.yields ? { yields: { ...(dead.attrs.yields as Record<string, number>) } } : {}),
     },
   });
