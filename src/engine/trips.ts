@@ -13,7 +13,7 @@ import type { Direction, Entity } from "./types";
 
 /** What they're on their way to do: take a way out of here, or make a long journey. */
 export type TripGoal =
-  | { kind: "way"; dir: Direction; verb: string }
+  | { kind: "way"; dir: Direction; verb: string; /** Only as far as this fork on it (forks.ts). */ fork?: string }
   | { kind: "flee" }
   | { kind: "travel"; to: string }
   | { kind: "visit"; to: string }
@@ -33,7 +33,7 @@ export interface Trip { goal: TripGoal; /** Where they set off from. */ area: st
   /** Current leg on the original route: 0 is departure, 1 is destination. */
   leg?: { from: number; to: number };
   returnFrom?: number;
-  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; /** Times something has been looked for so far. */ checks?: number; discovering?: number; seen?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; plan?: import("./waysides").WaysidePlan; /** What they were told of it. */ sight?: string; area?: import("./types").AreaDef; description?: string } };
+  journey?: { seed: string; stops: number; covered?: number; nextDetail: number; encounterAt: number; checked: boolean; /** Times something has been looked for so far. */ checks?: number; discovering?: number; seen?: string[]; /** Forks they've been told are coming up. */ forks?: string[]; offer?: { kind: NonNullable<import("./types").AreaDef["journeyStop"]>["kind"]; expires: number; plan?: import("./waysides").WaysidePlan; /** What they were told of it. */ sight?: string; area?: import("./types").AreaDef; description?: string } };
   progress?: { long: boolean; fraction: number; people: Record<string, TravelNeeds> } }
 
 export const isLongTrip = (trip: Trip | undefined): boolean => !!trip && (trip.progress?.long ?? (!!trip.longTravel || trip.goal.kind === "travel" || trip.goal.kind === "visit"));
@@ -145,5 +145,5 @@ export function endTrip(s: AreaState, me: Entity | undefined): boolean {
 }
 
 /** Things you can do without breaking step: looking about, talking, and checking what you have. Anything else stops you. */
-const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|auto|autotravel|pause|resume|continue)\b|\?)/i;
+const ON_THE_MOVE = /^\s*(?:$|['":]|(?:look|l)(?!\s+for\b)\b|(?:turn back|turn around|turn off$|carry on$|pronouns|examine|x|read|say|yell|shout|whisper|tell|emote|me|gsay|psay|inventory|inv|i|pack|score|status|map|exits|help|commands|who|news|time|weather|friends|friend|jobs|quests|journal|skills|standing|factions|compare|inspect|wave|nod|smile|bookmarks|route|unsneak|stop sneaking|eat|drink|sip|snack|radio|transmit|recipes|cook|fry|craft|make|journey|auto|autotravel|pause|resume|continue)\b|\?)/i;
 export const keepsWalking = (line: string): boolean => ON_THE_MOVE.test(line) || /^\s*(?:focus|unfocus|star|unstar|abandon(?!\s+base\b)|maintain|sharpen|hone|whet|clean|wax)\b/i.test(line);

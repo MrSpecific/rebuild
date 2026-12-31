@@ -55,6 +55,12 @@ async function setup() {
 }
 
 describe("offline travel host", () => {
+  it("knows the names of the turnings on the roads out", async () => {
+    const h = await setup(), server = h.area("or_corvallis");
+    await server.stepPresence("or_corvallis");
+    expect(inside(server).state.neighbourNames).toMatchObject({ or_eugene: "Eugene", fork_harrisburg: "Harrisburg Turning" });
+  });
+
   it("publishes progress and completes a return after disconnect and restart at the original location", async () => {
     const h = await setup(), now = gameNow(h.s.config), realNow = Date.now();
     startTrip(h.s, h.p, { kind: "way", dir: "north", verb: "go" }, 100_000, realNow, { destination: "pump_yard", progress: { long: true, fraction: 0, people: { [h.p.id]: { energy: 40, hunger: 10, thirst: 12 } } } });

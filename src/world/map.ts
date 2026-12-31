@@ -9,12 +9,13 @@
 //   lights and peaks (works.ts). Elsewhere they're laid out from their exits.
 // - The view holds only what this player knows. The client (public/map.js) does the drawing.
 
+import { goWords, withForks } from "../engine/forks";
 import { heardOf } from "../engine/hearsay";
 import { mapIntel, type MapIntel } from "../engine/territory";
 import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
-import { returning, staysPut, tripOf, tripFraction } from "../engine/trips";
-import { restOf, turnBackProblem } from "../engine/journeys";
+import { ownTrip, returning, staysPut, tripOf, tripFraction } from "../engine/trips";
+import { forkAhead, restOf, turnBackProblem } from "../engine/journeys";
 import type { AreaState } from "../engine/state";
 import type { AreaDef, Direction, Entity, Zone } from "../engine/types";
 import { guessKind, placeOf, regionOf, PLACE_KINDS, type PlaceDef, type PlaceKind } from "./atlas";
@@ -104,7 +105,7 @@ export interface MapNode {
   /** The player's bookmark name(s) for this place. */
   bookmark?: string;
   /** The first move toward it along known ways, and how many moves it is. */
-  step?: Direction;
+  step?: string;
   steps?: number;
 }
 
@@ -123,7 +124,7 @@ export interface MapStub {
   x: number;
   y: number;
   /** The first move of getting there. */
-  step?: Direction;
+  step?: string;
   steps?: number;
 }
 
@@ -193,12 +194,15 @@ export interface TravelView {
   destination: TravelView["origin"];
   from: number; to: number; returnFrom?: number; fraction: number; totalMs: number; remainingMs: number;
   paused: boolean; returning: boolean; canTurnBack: boolean;
+  /** The next fork they could turn off at, and whether they're already going to. */
+  fork?: { name: string; sign: string; inMs: number }; turning?: string;
 }
 
 /** Only route endpoints and its clock; never reveal unseen places, inhabitants, or encounter contents. */
 export function travelView(w: World, s: AreaState, p: Entity, realNow: number): TravelView | undefined {
   const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
   if (!trip?.destination || staysPut(trip) || trip.goal.kind === "flee") return;
+  const fork = rest || ownTrip(s, p) !== trip ? undefined : forkAhead(s, trip, realNow);
   const endpoint = (id: string): TravelView["origin"] => {
     const a = id === s.area.id ? s.area : w.get(id), place = a && placeFor(a);
     return { id: place?.id ?? id, name: a?.name ?? s.neighbourNames[id] ?? "the destination",
@@ -208,7 +212,9 @@ export function travelView(w: World, s: AreaState, p: Entity, realNow: number): 
     from: trip.leg?.from ?? trip.journey?.covered ?? 0, to: trip.leg?.to ?? 1, returnFrom: trip.returnFrom,
     fraction: tripFraction(trip, rest ? trip.until - rest.remaining : realNow),
     totalMs: trip.total, remainingMs: rest ? rest.remaining : Math.max(0, trip.until - realNow),
-    paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow) };
+    paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow),
+    ...(fork ? { fork: { name: fork.name, sign: fork.sign, inMs: fork.inMs } } : {}),
+    ...(!rest && trip.goal.kind === "way" && trip.goal.fork && ownTrip(s, p) === trip && trip.leg ? { turning: s.neighbourNames[trip.goal.fork] ?? "the fork" } : {}) };
 }
 
 export type How = "been" | "seen" | "heard" | "passed";
@@ -393,6 +399,17 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
       const i = spot.get(id)!;
       const key = [id, next.id].sort().join("|");
       if (ways.has(key)) continue;
+      // A road with a fork they know of runs through it, not past it.
+      const via = (x.forks ?? []).flatMap((f) => { const n = spot.get(f.to); return n === undefined ? [] : [{ id: f.to, n }]; });
+      if (via.length) {
+        ways.add(key);
+        for (const [n, stop] of [...via, ...(j === undefined ? [] : [{ id: next.id, n: j }])].entries()) {
+          const last = n ? via[n - 1]! : { id, n: i }, part = [last.id, stop.id].sort().join("|");
+          if (!ways.has(part)) edges.push({ a: last.n, b: stop.n, kind: x.kind === "trail" ? "trail" : "far" });
+          ways.add(part);
+        }
+        continue;
+      }
       if (j === undefined) {
         const q = k.how === "been" ? sheet.at(next) : undefined;
         if (!q) continue;
@@ -437,8 +454,8 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
   view.current = herePlace;
   const heading = destinationOf(p)?.heading.area, headed = heading ? get(heading) : undefined;
   if (headed) view.heading = placeFor(headed).id;
-  const first = new Map<string, { step: Direction; steps: number }>([[here, { step: "in", steps: 0 }]]);
-  const reached = new Map<string, { step: Direction; steps: number }>();
+  const first = new Map<string, { step: string; steps: number }>([[here, { step: "in", steps: 0 }]]);
+  const reached = new Map<string, { step: string; steps: number }>();
   const queue = [here];
   for (let n = 0; n < queue.length; n++) {
     const id = queue[n]!, a = get(id)!, prev = first.get(id)!;
@@ -446,9 +463,9 @@ export function mapView(w: World, p: Entity, here: string, region?: string): Map
     if (!reached.has(place)) reached.set(place, prev);
     const how = everything.get(place)?.how;
     if (!how || how === "heard" || how === "passed") continue;
-    for (const x of a.exits) {
+    for (const x of withForks(a.exits)) {
       if (first.has(x.to) || !get(x.to) || (x.hidden && !found.has(`${id}:${x.dir}`) && !strings(p, "visited").includes(x.to))) continue;
-      first.set(x.to, { step: id === here ? x.dir : prev.step, steps: prev.steps + 1 });
+      first.set(x.to, { step: id === here ? goWords(a, x) : prev.step, steps: prev.steps + 1 });
       queue.push(x.to);
     }
   }

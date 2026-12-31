@@ -2,6 +2,7 @@
  * World data check: what the game describes must match what players can interact with,
  * and nobody can get stuck. Run in tests (test/world.test.ts) and in game with '@check'.
  */
+import { withForks } from "../engine/forks";
 import { battleProblems } from "../engine/battles";
 import { CAPABILITIES, capsOf, isCapability } from "../engine/capabilities";
 import { COOKING_RECIPES, COOKS, RECIPES, TEMPLATES } from "../engine/content";
@@ -166,6 +167,10 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
     }
     const dirs = new Set<string>();
     for (const x of a.exits) {
+      for (const f of x.forks ?? []) {
+        if (!byId.has(f.to)) issues.push(`${a.id}: exit ${x.dir} has a fork to missing area ${f.to}`);
+        if (!x.overland || !(f.at > 0 && f.at < 1)) issues.push(`${a.id}: exit ${x.dir} can't fork to ${f.to} there`);
+      }
       if (x.distanceKm !== undefined && (!Number.isFinite(x.distanceKm) || x.distanceKm <= 0)) issues.push(`${a.id}: exit ${x.dir} distanceKm must be positive`);
       if (dirs.has(x.dir)) issues.push(`${a.id}: two exits ${x.dir}`);
       dirs.add(x.dir);
@@ -174,7 +179,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
         issues.push(`${a.id}: exit ${x.dir} leads to missing area ${x.to}`);
         continue;
       }
-      if (!x.oneWay && !to.exits.some((b) => b.to === a.id)) issues.push(`${a.id} → ${x.to}: no way back (mark oneWay if intended)`);
+      if (!x.oneWay && !withForks(to.exits).some((b) => b.to === a.id)) issues.push(`${a.id} → ${x.to}: no way back (mark oneWay if intended)`);
       if (x.requires && !isCapability(x.requires) && !TEMPLATES[x.requires]) issues.push(`${a.id}: exit ${x.dir} requires unknown "${x.requires}"`);
       if (x.guarded) {
         issues.push(...strangers(`${a.id}: exit ${x.dir}`, { [x.guarded.faction]: 1 }));
@@ -257,7 +262,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
 
   // Everything reachable from the hubs (by any means).
   const into = new Map<string, { from: string; x: Exit }[]>();
-  for (const a of areas) for (const x of a.exits) into.set(x.to, [...(into.get(x.to) ?? []), { from: a.id, x }]);
+  for (const a of areas) for (const x of withForks(a.exits)) into.set(x.to, [...(into.get(x.to) ?? []), { from: a.id, x }]);
   const reach = (starts: string[], ok: (x: Exit) => boolean, reverse = false) => {
     const seen = new Set(starts);
     const queue = [...starts];
@@ -265,7 +270,7 @@ export function validateWorld(areas: AreaDef[], zones: Zone[]): string[] {
       const id = queue[head]!;
       const nexts = reverse
         ? (into.get(id) ?? []).filter(({ x }) => ok(x)).map(({ from }) => from)
-        : (byId.get(id)?.exits ?? []).filter(ok).map((x) => x.to);
+        : withForks(byId.get(id)?.exits ?? []).filter(ok).map((x) => x.to);
       for (const n of nexts) if (byId.has(n) && !seen.has(n)) { seen.add(n); queue.push(n); }
     }
     return seen;

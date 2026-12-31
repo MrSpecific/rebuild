@@ -211,9 +211,14 @@ export const ROADSIDE_WAYS: NorthWay[] = [
   road("or_alton_baker", "or_eugene", "over the Ferry Street Bridge and into central Eugene", "across the Ferry Street Bridge to Alton Baker Park", { hours: 0.75 }),
 ];
 
-/** Append reciprocal links without displacing established routes. Signs use the links actually installed. */
+/** Append reciprocal links without displacing established routes. */
 export function withRoadsideWays(get: (id: string) => AreaDef | undefined, set: (a: AreaDef) => void): string[] {
-  const missing = ROADSIDE_WAYS.filter(way => !joinWay(get, set, way)).map(way => `${way.a} <-> ${way.b}`);
+  return ROADSIDE_WAYS.filter(way => !joinWay(get, set, way)).map(way => `${way.a} <-> ${way.b}`);
+}
+
+/** The route boards, from the links actually installed: run once every road and fork is down. */
+export function withRouteBoards(get: (id: string) => AreaDef | undefined, set: (a: AreaDef) => void): string[] {
+  const missing: string[] = [];
   for (const room of ROADSIDE_AREAS) {
     const area = get(room.id);
     if (!area) { missing.push(room.id); continue; }

@@ -10,7 +10,9 @@ import { BRAMBLE_HOLLOW_AREAS, BRAMBLE_HOLLOW_ZONE, BRAMBLE_HOLLOW_PLACES, withB
 // live here and in the adjacent world modules. Regions generated from real map
 // data (npm run world:import) can be added with addGeneratedZone() — see docs/DESIGN.md "Real-world data".
 
+import { withForks } from "../engine/forks";
 import { withCrossings } from "./crossings";
+import { FORK_PLACES, joinForks } from "./forks";
 import { CEDAR_VALE_AREAS, CEDAR_VALE_ZONE, CEDAR_VALE_PLACES, withCedarValeEntrance } from "./cedar-vale";
 import { ENCOUNTER_AREAS, withEnvironmentalEncounters } from "./environmental-encounters";
 import { additionalNpcSpawns } from "../engine/npc-expansion";
@@ -18,7 +20,7 @@ import type { AreaDef, Zone } from "../engine/types";
 import { registerHeartland, withHeartlandPeople } from "./heartland";
 import { initializePortland, PORTLAND_AREAS, PORTLAND_ZONES } from "./portland";
 import { LOWER_WILLAMETTE_AREAS, LOWER_WILLAMETTE_ZONE, LOWER_WILLAMETTE_PLACES, LOWER_WILLAMETTE_ENTRANCES } from "./lower-willamette";
-import { ROADSIDE_AREAS, ROADSIDE_PLACES, withRoadsideWays } from "./roadside-places";
+import { ROADSIDE_AREAS, ROADSIDE_PLACES, withRoadsideWays, withRouteBoards } from "./roadside-places";
 import { REGIONAL_AREAS, REGIONAL_PLACES, withRegionalWays } from "./regional-places";
 import { SOUTH_BEACH_AREAS, SOUTH_BEACH_PLACES, withSouthBeachWays } from "./south-beach";
 import { withMoreWays } from "./ways";
@@ -942,6 +944,7 @@ export let MISSING_FACTION_WAYS: string[] = [];
 export let MISSING_WAYS: ReturnType<typeof withMoreWays> = [];
 export let MISSING_COAST_WAYS: string[] = [];
 export let MISSING_OUTWARD_WAYS: string[] = [];
+export let MISSING_FORKS: string[] = [];
 export let MISSING_LOWER_WILLAMETTE_WAYS: string[] = [];
 export let MISSING_INTERREGIONAL_ROAD: string[] = [];
 export let MISSING_TRANSPORT: string[] = [];
@@ -1057,6 +1060,10 @@ function buildWorld(): void {
   MISSING_REGIONAL_WAYS = withRegionalWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
   MISSING_SOUTH_BEACH_WAYS = withSouthBeachWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
   MISSING_ROADSIDE_WAYS = withRoadsideWays((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  // Junctions on the long roads, once every road is down.
+  MISSING_FORKS = joinForks((id) => AREAS.get(id), (a) => AREAS.set(a.id, a));
+  MISSING_ROADSIDE_WAYS.push(...withRouteBoards((id) => AREAS.get(id), (a) => AREAS.set(a.id, a)));
+  seedPlaces(FORK_PLACES);
   seedPlaces(CEDAR_VALE_PLACES);
   seedPlaces(BRAMBLE_HOLLOW_PLACES);
   seedPlaces(REEDBANK_PLACES);
@@ -1180,7 +1187,7 @@ export function setZoneCoords(zoneId: string, lat: number, lon: number): void {
 export function neighbourNames(a: AreaDef): Record<string, string> {
   initializeWorld();
   const out: Record<string, string> = {};
-  for (const x of [...a.exits, ...(a.water ?? [])]) {
+  for (const x of [...withForks(a.exits), ...(a.water ?? [])]) {
     const n = AREAS.get(x.to);
     if (n) out[x.to] = n.name;
   }

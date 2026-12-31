@@ -1,3 +1,4 @@
+import { goWords, withForks } from "./forks";
 import { tideShut } from "./tides";
 /**
  * Bookmarks: remember a place, and find the way back to it.
@@ -88,7 +89,7 @@ export function stepLine(s: AreaState, me: Entity, h: Heading, who?: string): st
   if (!r?.length) return undefined;
   const step = r[0]!;
   const to = lookupArea(step.to)?.name ?? step.to;
-  return around("sys", `→ ${h.label}${who ? `, with ${who}` : ""}: next, ${mk("dir", step.dir)} to ${to}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
+  return around("sys", `→ ${h.label}${who ? `, with ${who}` : ""}: next, ${mk("dir", step.go)}${step.go === step.dir ? ` to ${to}` : ""}${r.length > 1 ? ` (${r.length} steps left)` : " (last step)"}.`);
 }
 
 /** Find a bookmark by number, name, name prefix, or the place's name. */
@@ -108,7 +109,11 @@ export function findBookmark(me: Entity, q: string): Bookmark | undefined {
 export function passedRooms(me: Entity, find: (id: string) => AreaDef | undefined = lookupArea): string[] {
   const been = new Set((me.attrs?.visited as string[] | undefined) ?? []), found = knownHidden(me);
   const out = new Set<string>();
-  for (const id of been) for (const x of find(id)?.exits ?? []) if (!been.has(x.to) && (!x.hidden || found.has(`${id}:${x.dir}`))) out.add(x.to);
+  for (const id of been) for (const x of find(id)?.exits ?? []) {
+    if (x.hidden && !found.has(`${id}:${x.dir}`)) continue;
+    // A fork on the way is signed for wherever it turns off to.
+    for (const to of [x.to, ...(x.forks ?? []).flatMap((f) => [f.to, ...(find(f.to)?.exits ?? []).filter((y) => !y.hidden).map((y) => y.to)])]) if (!been.has(to)) out.add(to);
+  }
   return [...out];
 }
 
@@ -136,6 +141,8 @@ export interface RouteStep {
   dir: Direction;
   to: string;
   exit: Exit;
+  /** What to type for it: the direction, unless it's only as far as a fork. */
+  go: string;
 }
 
 /** How much a step "costs" when choosing a route: long roads and fares count extra. */
@@ -166,14 +173,14 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
     done.add(cur);
     const a = lookup(cur);
     if (!a) continue;
-    for (const x of a.exits) {
+    for (const x of withForks(a.exits)) {
       if (x.needsPeople || x.opensWhen || shut?.(x)) continue;
       if (x.hidden && !known.has(`${cur}:${x.dir}`)) continue;
       if (!lookup(x.to) || done.has(x.to)) continue;
       const d = best + stepCost(x);
       if (d < (dist.get(x.to) ?? Infinity)) {
         dist.set(x.to, d);
-        prev.set(x.to, { from: cur, step: { dir: x.dir, to: x.to, exit: x } });
+        prev.set(x.to, { from: cur, step: { dir: x.dir, to: x.to, exit: x, go: goWords(a, x) } });
         open.add(x.to);
       }
     }
@@ -202,11 +209,11 @@ function knownHidden(me: Entity): Set<string> {
 /** A short description of a route: "4 steps: north, east, up (then the ferry)". */
 export function describeRoute(steps: RouteStep[]): string {
   if (!steps.length) return "You're there.";
-  const dirs = steps.map((x) => x.dir);
+  const dirs = steps.map((x) => x.go);
   const notes: string[] = [];
   const hours = steps.reduce((h, x) => h + (x.exit.overland?.hours ?? 0), 0);
   if (steps.some(x => x.exit.tide)) notes.push("check tides before the foot crossing");
-  if (hours) notes.push(`about ${hours} hour${hours === 1 ? "" : "s"} on the road`);
+  if (hours) notes.push(`about ${Math.round(hours * 2) / 2} hour${hours === 1 ? "" : "s"} on the road`);
   if (steps.some((x) => x.exit.fare)) notes.push("a fare to pay");
   const needs = [...new Set(steps.flatMap((x) => (x.exit.requires ? [x.exit.requires] : [])))];
   if (needs.length) notes.push(`you'll need: ${needs.join(", ")}`);
@@ -228,7 +235,7 @@ function list(me: Entity): string {
   const here = me.loc.area;
   const rows = marks.map((b, i) => {
     const r = here ? findRoute(here, b.area, knownHidden(me)) : undefined;
-    const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away, ${mk("dir", r[0]!.dir)}` : "no known way from here";
+    const how = b.area === here ? "you're here" : r ? `${r.length} step${r.length === 1 ? "" : "s"} away, ${mk("dir", r[0]!.go)}` : "no known way from here";
     return `  ${i + 1}. ${mk("item", b.name)}${b.name !== b.label ? `: ${b.label}` : ""} (${how})`;
   });
   return `${mk("title", "Your bookmarks")}\n${rows.join("\n")}`;
@@ -304,8 +311,8 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
       delete me.attrs.auto;
       s.touch(me);
     }
-    const out = new Out().to(me.id, mk("sys", `Heading for ${b.label}: ${next.dir}${left ? ` (${left} more after this)` : " (last step)"}.`));
-    out.merge(move(s, me, next.dir, ctx, "go"));
+    const out = new Out().to(me.id, mk("sys", `Heading for ${b.label}: ${next.go}${left ? ` (${left} more after this)` : " (last step)"}.`));
+    out.merge(move(s, me, next.go, ctx, "go"));
     return out;
   };
 

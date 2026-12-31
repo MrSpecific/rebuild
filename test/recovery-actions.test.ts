@@ -80,7 +80,7 @@ class Element {
   children: (Element | string)[] = [];
   title = ""; className = ""; scrollLeft = 0;
   click?: () => void;
-  classList = { add: () => {} };
+  classList = { add: () => {}, remove: () => {} };
   set textContent(text: string) { this.children = text ? [text] : []; }
   append(...children: (Element | string)[]) { this.children.push(...children); }
   appendChild(child: Element) { this.append(child); return child; }
@@ -88,6 +88,7 @@ class Element {
   addEventListener(_event: string, callback: () => void) { this.click = callback; }
   setAttribute() {}
   querySelector() { return null; }
+  querySelectorAll(): Element[] { return []; }
 }
 
 it("redraws quick actions on sleep, knockout and recovery even when the exits and fight haven't changed", () => {
@@ -134,4 +135,25 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   const promptMarkup = html.slice(html.indexOf('<form id="cmd"'), html.indexOf('</form>', html.indexOf('<form id="cmd"')));
   expect(promptMarkup).not.toContain('id="actionsToggle"');
   expect(promptMarkup).toMatch(/id="combatToggle"[^>]*><svg[^>]*>[\s\S]*?<\/svg><\/button>\s*<button[^>]*id="radioToggle"/);
+});
+
+it("offers the turning ahead on the road for as long as it's ahead, and the way to it beside the exit", () => {
+  const html = readFileSync("public/index.html", "utf8");
+  const code = html.slice(html.indexOf("  const QUICK ="), html.indexOf("\n  drawQuick();"));
+  const bar = new Element(), commandList = new Element(), send = vi.fn(), setTimeout = vi.fn(() => 1), clearTimeout = vi.fn();
+  bar.append(commandList);
+  const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() }, setTimeout, clearTimeout,
+    fightMoves: () => [], SHORT: { south: "s" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
+  const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], ...rest: unknown[]) => void;
+  const press = (label: string) => (commandList.children as Element[]).find((b) => b.children.includes(label))!.click!();
+  const road = { dir: "south", to: "Corvallis", forks: [{ name: "Alpine Turning", sign: "Alpine", cmd: "south to Alpine Turning" }] };
+  draw([road]);
+  (commandList.children as Element[]).find((b) => /Alpine Turning/.test(b.title))!.click!();
+  expect(send).toHaveBeenLastCalledWith("south to Alpine Turning");
+  draw([road], undefined, undefined, false, false, false, false, { paused: false, fork: { name: "Alpine Turning", sign: "Alpine", inMs: 9_000 } });
+  press("Turn off"); expect(send).toHaveBeenLastCalledWith("turn off");
+  expect(setTimeout).toHaveBeenLastCalledWith(expect.any(Function), 9_000);
+  draw([road], undefined, undefined, false, false, false, false, { paused: false, turning: "Alpine Turning" });
+  expect(clearTimeout).toHaveBeenCalledTimes(1);
+  press("Carry on"); expect(send).toHaveBeenLastCalledWith("carry on");
 });

@@ -8,7 +8,8 @@ import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement,
 import { npcBearing } from "./npc-context";
 import { battleFoe, inBattle } from "./battles";
 import { autoOf, autoOn, pauseAuto, startAuto } from "./auto-travel";
-import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney, turnBack } from "./journeys";
+import { canJourneyStop, journeyLook, restOf, resumeJourney, stopJourney, turnBack, turnOff, passFork } from "./journeys";
+import { findFork, forkExit, viaFork } from "./forks";
 import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
@@ -343,7 +344,7 @@ function exitsLine(s: AreaState, me: Entity): string {
   const exits = knownExits(s, me).map((x) => {
     const where = s.neighbourNames[x.to];
     const notes = exitNotes(s, me, x);
-    return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${notes.length ? ` [${notes}]` : ""}`;
+    return `${mk("dir", x.dir)}${where ? ` (${where})` : ""}${notes.length ? ` [${notes}]` : ""}${(x.forks ?? []).map((f) => `, ${mk("dir", `${x.dir} to ${f.name}`)} [${roadNote(s, me, forkExit(x, f))}, for ${f.sign}]`).join("")}`;
   });
   return `${mk("exits", "Exits:")} ${exits.length ? exits.join(", ") : "none"}`;
 }
@@ -499,16 +500,21 @@ function waysTo(s: AreaState, me: Entity, command: string): string {
   return knownExits(s, me).map((x) => mk("dir", `${command} ${x.dir}`)).join(" ") || "There's no way out of here.";
 }
 
+/** How far a long road is: "7h on foot". */
+function roadNote(s: AreaState, me: Entity, x: Exit): string {
+  const riding = rideHours(s, me, x);
+  return !x.overland ? "" : riding ? `${shortHours(riding.hours)} by ${riding.noun}` : `${x.overland.hours < 0.95 ? x.overland.hours : Math.round(x.overland.hours * 2) / 2}h ${x.kind === "boat" ? "by boat" : "on foot"}`;
+}
+
 /** What the player should know about a way out before taking it. */
 function exitNotes(s: AreaState, me: Entity, x: Exit): string {
-  const riding = rideHours(s, me, x);
   const long = x.overland && longWay(s, me, x);
   return [
     tideShut(s, x) ? "tide covers crossing" : x.tide ? "low-tide crossing" : floodShut(s, x) ? "flooded" : x.opensWhen && !exitOpen(s, x, me) ? "shut" : flooded(s, x) ? "under water" : "",
     x.needsPeople ? `needs ${x.needsPeople} people` : "",
     x.requires ? `needs ${isCapability(x.requires) ? CAPABILITIES[x.requires].label : TEMPLATES[x.requires]?.name ?? x.requires}` : "",
     x.fare ? `fare ${x.fare.qty} ${x.fare.template}` : "",
-    x.overland ? riding ? `${shortHours(riding.hours)} by ${riding.noun}` : `${x.overland.hours}h ${x.kind === "boat" ? "by boat" : "on foot"}` : "",
+    roadNote(s, me, x),
     long ? `recovery stops · about ${realTravelTime(wayMs(s, me, x, "go") + long.extraMs)} real time` : "",
     guardAt(s, me, x, s.now) ? "guarded" : "",
     blockedExits(s, me, s.now)[x.dir] ? "blocked" : "",
@@ -521,24 +527,27 @@ function exitNotes(s: AreaState, me: Entity, x: Exit): string {
 export interface ExitView { dir: Direction; to?: string; note?: string; back?: true;
   /** The next step to where they're navigating, and the way after whoever they follow (guide.ts). */
   next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir">;
+  /** Junctions along it where they can turn off, and what to send to go only that far. */
+  forks?: { name: string; sign: string; cmd: string; note: string; next?: Omit<WayMark, "dir">; lead?: Omit<WayMark, "dir"> }[];
   /** An enemy standing in it. */
   held?: { by: string; odds: number } }
 export function exitsView(s: AreaState, me: Entity): ExitView[] {
   const back = wayBack(s, me);
   // The way to somewhere is worked out over land.
   const marks = boatWays(s, me).length ? {} : wayMarks(s, me);
-  const mark = (key: "next" | "lead", dir: Direction) => {
-    const { dir: way, ...about } = marks[key] ?? {};
-    return way === dir ? { [key]: about } : {};
+  const mark = (key: "next" | "lead", dir: Direction, at?: string) => {
+    const { dir: way, fork, ...about } = marks[key] ?? {};
+    return way === dir && fork === at ? { [key]: about } : {};
   };
   const held = blockedExits(s, me, s.now);
-  return knownExits(s, me).map((x) => ({ ...(held[x.dir] ? { held: { ...held[x.dir]!, by: plainly(held[x.dir]!.by) } } : {}), dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back ? { back: true as const } : {}), ...mark("next", x.dir), ...mark("lead", x.dir) }));
+  return knownExits(s, me).map((x) => ({ ...(held[x.dir] ? { held: { ...held[x.dir]!, by: plainly(held[x.dir]!.by) } } : {}), dir: x.dir, to: s.neighbourNames[x.to], note: exitNotes(s, me, x) || undefined, ...(x === back || back?.fork && x.dir === back.dir ? { back: true as const } : {}), ...mark("next", x.dir), ...mark("lead", x.dir),
+    ...(x.forks ? { forks: x.forks.map((f) => ({ name: f.name, sign: f.sign, cmd: `${x.dir} to ${f.name}`, note: roadNote(s, me, forkExit(x, f)), ...mark("next", x.dir, f.to), ...mark("lead", x.dir, f.to) })) } : {}) }));
 }
 
 /** The exit that leads where you just were, if one does: ways don't always run straight, and some only run one way. */
 function wayBack(s: AreaState, me: Entity): Exit | undefined {
   const from = me.attrs?.cameFrom, dir = me.attrs?.backDir;
-  const ways = knownExits(s, me).filter((x) => (from ? x.to === from : x.dir === dir));
+  const ways = knownExits(s, me).flatMap((x) => viaFork(x, String(from)) ?? x).filter((x) => (from ? x.to === from : x.dir === dir));
   return ways.find((x) => x.dir === dir) ?? ways[0];
 }
 
@@ -575,10 +584,17 @@ export function resolveExit(s: AreaState, me: Entity, args: string, verb: string
     if (["outside", "out", "away"].includes(q)) return byDir("out") ?? (exits.length === 1 ? exits[0]! : `There's no way out from here; try ${exitList(s, me)}.`);
     if (["inside", "in"].includes(q)) return byDir("in") ?? `There's no way in here. Exits: ${exitList(s, me)}.`;
     if (q === "back") return wayBack(s, me) ?? "You're not sure which way is back.";
+    // "south to Harrisburg Turning": as far as a fork in that road, or wherever it goes.
+    const toward = /^(\S+)\s+(?:to|as far as|for)\s+(.+)$/.exec(q), road = toward ? byDir(DIRS[toward[1]!]) : undefined;
+    if (road) {
+      const f = findFork(road, toward![2]!), end = (s.neighbourNames[road.to] ?? "").toLowerCase();
+      return f ? forkExit(road, f) : toward![2]!.split(/\s+/).every((w) => end.includes(w)) ? road : `The way ${road.dir} doesn't go to "${toward![2]}".`;
+    }
     const d = byDir(DIRS[q]);
     if (d) return d;
     if (DIRS[q]) return `You can't go ${DIRS[q]} from here. Exits: ${exitList(s, me)}.`;
-    return named(q) ?? (verb === "climb" && !q.includes(" ") ? `There's no ${q} here to climb.` : `You don't see a way to "${q}". Exits: ${exitList(s, me)}.`);
+    const fork = exits.flatMap((x) => { const f = findFork(x, q); return f ? [forkExit(x, f)] : []; })[0];
+    return named(q) ?? fork ?? (verb === "climb" && !q.includes(" ") ? `There's no ${q} here to climb.` : `You don't see a way to "${q}". Exits: ${exitList(s, me)}.`);
   }
   switch (verb) {
     case "leave": case "exit": case "outside":
@@ -601,6 +617,12 @@ const move: Handler = (s, me, args, ctx, verb) => {
   }
   const already = ownTrip(s, me);
   if (already?.goal.kind === "way" && already.until > ctx.realNow && (DIRS[args] ?? args) === already.goal.dir && verb === already.goal.verb) {
+    if (already.goal.fork) {
+      const out = passFork(s, me, ctx.realNow);
+      // Too tired to: they keep going as they were.
+      if (me.attrs?.trip === already) me.attrs!.trip = { ...already };
+      return out;
+    }
     startTrip(s, me, already.goal, already.total, ctx.realNow);
     return new Out();
   }
@@ -681,7 +703,7 @@ const move: Handler = (s, me, args, ctx, verb) => {
       if (ride && !quietly) work[p.id] = ridingWork(s, ride, p, ride === going.ride ? me.id : String(ride.attrs?.driver ?? p.id));
       else if (exit.kind === "boat" && !exit.afloat) work[p.id] = "riding";
     }
-    const { fresh } = startTrip(s, me, { kind: "way", dir, verb }, ms, ctx.realNow, { destination: exit.to, progress, work, ...(long ? { longTravel: long } : {}) });
+    const { fresh } = startTrip(s, me, { kind: "way", dir, verb, ...(exit.fork ? { fork: exit.to } : {}) }, ms, ctx.realNow, { destination: exit.to, progress, work, ...(long ? { longTravel: long } : {}) });
     if (fresh && long) return say(`${wayLine(exit)} ${longTravelNotice(long, ms)}`, me);
     return fresh && startsRoad(exit) ? say(wayLine(exit), me) : new Out();
   }
@@ -1160,14 +1182,15 @@ export function finishTrip(s: AreaState, me: Entity, now: number, realNow: numbe
   if (goal.kind === "exercise") return notNow(s, me, now) ? new Out() : finishExercise(s, me, goal.id, now);
   if (goal.kind === "flee") return flee(s, me, "", ctx, "flee");
   if (goal.kind === "way") {
-    if (trip.destination && knownExits(s, me).find(x => x.dir === goal.dir)?.to !== trip.destination) return say("The way changed while you were travelling. Choose your route again.", me);
+    const road = knownExits(s, me).find(x => x.dir === goal.dir);
+    if (trip.destination && (goal.fork ? viaFork(road, goal.fork) : road)?.to !== trip.destination) return say("The way changed while you were travelling. Choose your route again.", me);
     if (goal.verb === "haul") {
       const t = s.get(me.attrs?.hauling as string | undefined);
       delete me.attrs?.hauling;
       if (!t || t.loc.area !== s.area.id) return new Out();
       return isAwake(t, now) ? say(`${t.name} is awake. You let go.`, me) : haul(s, me, t, goal.dir, ctx);
     }
-    return move(s, me, goal.dir, ctx, goal.verb);
+    return move(s, me, goal.fork ? `${goal.dir} to ${goal.fork}` : goal.dir, ctx, goal.verb);
   }
   return goal.kind === "travel" ? travel(s, me, goal.to, ctx, "travel") : visit(s, me, goal.to, ctx, "visit");
 }
@@ -5478,6 +5501,9 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (returning(ownTrip(s, me))) out.host.push({ type: "heading", player: me.id });
     return out;
   }
+  if (/^(?:turn off|carry on)$/i.test(input) && tripOf(s, me)?.goal.kind === "way") {
+    return canAct(s, me, ctx.now) ? say(canAct(s, me, ctx.now)!, me) : /^turn/i.test(input) ? turnOff(s, me, ctx.realNow) : passFork(s, me, ctx.realNow);
+  }
   if (/^(?:journey(?:\s.*)?|resume|continue journey)$/i.test(input)) {
     const blocked = canAct(s, me, ctx.now); if (blocked) return say(blocked, me);
     const action = input.toLowerCase().replace(/^journey\s*/, "");
@@ -5631,7 +5657,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   if (verb === "help" || verb === "?" || verb === "commands") return helpCmd(me, args);
   if (verb === "who") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "who", player: me.name }] });
   if (verb === "news") return new Out().merge({ messages: [], events: [], transfers: [], host: [{ type: "news", player: me.name }] });
-  if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, verb, ctx, "go");
+  if (DIRS[verb] && verb !== "in" && verb !== "out" || ((verb === "in" || verb === "out") && !args)) return move(s, me, /^(?:to|as far as|for)\s/i.test(args) ? `${verb} ${args}` : verb, ctx, "go");
   const sorted = sortBags(s, me, verb, args, ctx.now, itemLabel);
   if (sorted) { recordActivity(s, me, ctx.now, true); return sorted; }
   const h = COMMANDS[verb];

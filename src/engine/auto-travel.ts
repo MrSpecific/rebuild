@@ -156,10 +156,10 @@ export function autoStep(s: AreaState, me: Entity, now: number, run: (line: stri
   const behind = s.onlinePlayers().find((p) => p !== me && p.player!.following === me.name && !p.player!.followingNpc && isAwake(p, now) && !!travelBlock(s, p, !!next.exit.overland));
   if (behind) return stop(`${behind.name} can't keep up.`);
 
-  const step = `${s.area.id}:${next.dir}`, times = a.tried?.step === step ? a.tried.times + 1 : 1;
+  const step = `${s.area.id}:${next.go}`, times = a.tried?.step === step ? a.tried.times + 1 : 1;
   if (times > 3) return stop("You aren't getting anywhere.");
   a.tried = { step, times };
-  const out = run(next.dir);
+  const out = run(next.go);
   // It said why not.
   if (!ownTrip(s, me) && !out.transfers.some((x) => x.entity === me.id)) out.merge(pauseAuto(s, me, ""));
   return { out };

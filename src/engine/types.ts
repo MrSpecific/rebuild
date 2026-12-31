@@ -25,6 +25,9 @@ export type Rideable = "canoe" | "rowboat" | "skiff" | "horse" | "motorbike" | "
 /** Something to ride that belongs in this room: for sale if it has a price, and lacking what it `needs`. */
 export interface RideSpot { ride: Rideable; price?: number; needs?: string[] }
 
+/** A junction part-way along a road: `at` is how far along, from 0 to 1, going this way. */
+export interface RoadFork { to: AreaId; at: number; name: string; /** Where it's a turning for: "Harrisburg". */ sign: string }
+
 export interface Exit {
   /** Fictional foot crossing, gated by regional tide height in metres MLLW. */
   tide?: { station: string; belowM: number };
@@ -48,6 +51,10 @@ export interface Exit {
   fare?: { template: string; qty: number; waivedBy?: string };
   /** A long walk between regions: game hours on the road, paid in energy, hunger and thirst. */
   overland?: { hours: number };
+  /** Junctions along a long road, nearest first, where a traveller can turn off (forks.ts, src/world/forks.ts). */
+  forks?: RoadFork[];
+  /** This is the way only as far as a fork on it (forkExit). Never on an authored exit. */
+  fork?: true;
   /** Deliberately one way (a slide, a drop). The world check expects every other exit to have a way back. */
   oneWay?: boolean;
   /**

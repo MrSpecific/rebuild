@@ -28,6 +28,7 @@ import { commandWords, completionWords, exitsView, journeyWait, tradeView, picke
 import { mapView, travelView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
 import { headingHint, headingOf, setWorldLookup } from "../engine/bookmarks";
+import { withForks } from "../engine/forks";
 import { guideHint, takeGuide } from "../engine/guide";
 import { setGazetteer, toldFromAfar } from "../engine/hearsay";
 import { personal } from "../engine/naming";
@@ -276,7 +277,7 @@ export class AreaDO extends DurableObject<Env> {
 
   private neighbours(): Record<string, string> {
     const s = this.state!;
-    return Object.fromEntries([...s.area.exits, ...(s.area.water ?? [])].flatMap((x) => { const n = getArea(x.to); return n ? [[x.to, asItIs(n, s.worldFlags, gameNow(s.config)).name]] : []; }));
+    return Object.fromEntries([...withForks(s.area.exits), ...(s.area.water ?? [])].flatMap((x) => { const n = getArea(x.to); return n ? [[x.to, asItIs(n, s.worldFlags, gameNow(s.config)).name]] : []; }));
   }
 
   /** Another area built something that touches this room: reload now. */

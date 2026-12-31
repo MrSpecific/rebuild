@@ -21,6 +21,8 @@ export interface Whereabouts { area: string; heading?: Heading }
 
 export interface WayMark {
   dir: Direction;
+  /** Only as far as this fork on the way (forks.ts). */
+  fork?: string;
   /** The destination, when the mark is about one. */
   to?: string;
   /** Whose it is, when it isn't your own. */
@@ -47,19 +49,22 @@ function leaderHere(s: AreaState, me: Entity): boolean {
 export function wayMarks(s: AreaState, me: Entity): { next?: WayMark; lead?: WayMark } {
   const p = me.player;
   if (!p) return {};
-  const step = (to: string) => (to === s.area.id ? undefined : routeNow(s, me, to)?.[0]?.dir);
+  const step = (to: string): Pick<WayMark, "dir" | "fork"> | undefined => {
+    const x = to === s.area.id ? undefined : routeNow(s, me, to)?.[0];
+    return x && { dir: x.dir, ...(x.exit.fork ? { fork: x.to } : {}) };
+  };
   const goal = destinationOf(me);
   const ahead = goal && step(goal.heading.area);
-  const next = ahead && { dir: ahead, to: goal.heading.label, ...(goal.who ? { who: goal.who } : {}) };
+  const next = ahead && { ...ahead, to: goal.heading.label, ...(goal.who ? { who: goal.who } : {}) };
   const who = p.following;
   if (!who) return { next };
   if (leaderHere(s, me)) {
     const theirs = p.guide?.heading;
     const dir = goal && !goal.who && theirs && theirs.area !== goal.heading.area ? step(theirs.area) : undefined;
-    return { next, lead: dir && { dir, who, to: theirs!.label } };
+    return { next, lead: dir && { ...dir, who, to: theirs!.label } };
   }
-  const dir = (p.guide && step(p.guide.area)) ?? (p.lastSeen?.area === s.area.id ? p.lastSeen.dir : undefined);
-  return { next, lead: dir && { dir, who } };
+  const dir = (p.guide && step(p.guide.area)) ?? (p.lastSeen?.area === s.area.id ? { dir: p.lastSeen.dir } : undefined);
+  return { next, lead: dir && { ...dir, who } };
 }
 
 /** People left behind note which way the one they follow went. */

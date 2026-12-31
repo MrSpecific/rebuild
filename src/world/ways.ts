@@ -6,6 +6,7 @@
 // that is already there, or a direction already taken at either end, is a mistake in this table
 // (test/ways-through.test.ts checks every entry lands).
 
+import { withForks } from "../engine/forks";
 import type { AreaDef, Exit } from "../engine/types";
 
 type Way = Omit<Exit, "to" | "dir" | "desc">;
@@ -81,9 +82,9 @@ export interface WayReport {
  */
 export function wayReport(areas: AreaDef[], get: (id: string) => AreaDef | undefined): WayReport {
   const nb = new Map<string, Set<string>>(areas.map((a) => [a.id, new Set<string>()]));
-  for (const a of areas) for (const x of a.exits) {
+  for (const a of areas) for (const x of withForks(a.exits)) {
     const b = always(x) ? get(x.to) : undefined;
-    if (b && nb.has(b.id) && b.exits.some((y) => y.to === a.id && always(y))) { nb.get(a.id)!.add(b.id); nb.get(b.id)!.add(a.id); }
+    if (b && nb.has(b.id) && withForks(b.exits).some((y) => y.to === a.id && always(y))) { nb.get(a.id)!.add(b.id); nb.get(b.id)!.add(a.id); }
   }
   // Bridges (Tarjan, iteratively), then what's left joined without them.
   const index = new Map<string, number>(), low = new Map<string, number>();

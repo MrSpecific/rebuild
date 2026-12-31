@@ -8,7 +8,8 @@ export function mountMapNavigation(root, run, changed = () => {}) {
   actions.append(next, stop, auto);
   root.replaceChildren(destination, detail, actions);
   let status, connected = false, fresh = false, busy = false;
-  const step = () => status?.exits?.find(exit => exit.next);
+  /** The marked way, which may be only as far as a fork on a long road. */
+  const step = () => (status?.exits ?? []).flatMap(exit => [exit, ...(exit.forks ?? []).map(fork => ({ ...fork, dir: fork.cmd, to: fork.name }))]).find(exit => exit.next);
   const underway = () => !!status?.longJourney || !!status?.travel && !status.travel.paused;
   const paused = () => !!status?.journeyStop || !!status?.travel?.paused;
   /** Travelling by itself (auto-travel.ts): going, or waiting for them. */
@@ -27,8 +28,8 @@ export function mountMapNavigation(root, run, changed = () => {}) {
       : travelling ? "You'll be able to continue when you arrive." : resting ? "Your journey is paused."
       : exit ? `${exit.to ? `Next: ${exit.to}` : `Go ${exit.dir}`}${exit.note ? ` · ${exit.note}` : ""}${exit.held ? ` · ${exit.held.by} is blocking the way` : ""}` : "";
     text(detail, description); detail.title = description;
-    text(next, travelling ? "Travelling…" : resting ? "Resume journey" : `Next stop${exit ? ` · ${exit.dir}` : ""}`);
-    next.title = resting ? "Resume your paused journey" : exit ? `Go ${exit.dir}${exit.to ? ` to ${exit.to}` : ""}` : "Wait for arrival";
+    text(next, travelling ? "Travelling…" : resting ? "Resume journey" : `Next stop${exit ? ` · ${exit.cmd ? exit.to : exit.dir}` : ""}`);
+    next.title = resting ? "Resume your paused journey" : exit ? `Go ${exit.dir}${exit.to && !exit.cmd ? ` to ${exit.to}` : ""}` : "Wait for arrival";
     next.disabled = !canSend() || travelling || (!resting && !exit) || status?.actions?.canAct === false
       || status?.actions?.recovery !== undefined || !!status?.panel?.fight?.foes?.length;
     text(stop, travelling ? "Stop" : resting ? "" : "Stop route");

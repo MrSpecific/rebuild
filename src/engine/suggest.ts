@@ -288,7 +288,8 @@ const upTo = (v: View, x: Exit, extra: number): boolean => {
 const exits = (v: View, extra = 0): PickOption[] => knownExits(v.s, v.me)
   .filter((x) => upTo(v, x, extra) && exitOpen(v.s, x, v.me) && !floodShut(v.s, x) && (x.needsPeople ?? 1) <= v.s.groupmatesHere(v.me).length + 1
     && (!x.requires || (isCapability(x.requires) ? v.tool(x.requires) : v.s.countOf(v.me.id, x.requires) > 0)))
-  .map((x) => ({ label: `${x.dir}${v.s.neighbourNames[x.to] ? ` (${v.s.neighbourNames[x.to]})` : ""}`, fill: x.dir }));
+  .flatMap((x) => [{ label: `${x.dir}${v.s.neighbourNames[x.to] ? ` (${v.s.neighbourNames[x.to]})` : ""}`, fill: x.dir },
+    ...(x.forks ?? []).map((f) => ({ label: `${x.dir} to ${f.name}`, fill: `${x.dir} to ${f.name}` }))]);
 const barred = (v: View) => v.s.area.exits.flatMap((x) => { const b = barrierOn(v.s, x); return b ? [{ x, b }] : []; });
 const funds = (v: View) => accepted(v.s, v.stall).reduce((n, [id]) => n + balance(v.s, v.me, id) * worthHere(v.s, id, v.now, v.stall), 0);
 const offerFor = (v: View, i: Entity) => priceFor(v.s, v.stall, i.template ?? "", "sell", i, v.me);

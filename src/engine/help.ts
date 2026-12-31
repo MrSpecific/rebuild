@@ -50,6 +50,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "regions", does: "the world's regions and who's playing in each" },
       { usage: "travel <region>", does: "fast travel to another region (not often)" },
       { usage: "turn back", does: "retrace the distance already travelled, or return from a roadside stop; time and needs keep advancing" },
+      { usage: "turn off / carry on", does: "leave a long road at the next fork, or go on past it; '<direction> to <fork>' sets out only that far" },
       { usage: "journey / journey stop / journey pass / journey resume", does: "check your journey, pause to investigate a sighting, pass it by, or resume from a temporary stop" },
       { usage: "bookmark / mark [here as <name>]", does: "remember where you are ('bookmark here as home'), or a place on your map ('bookmark camp at <place>', or 'Mark it' on the map)" },
       { usage: "bookmarks / marks", does: "your bookmarks, and how far each one is" },

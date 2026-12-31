@@ -34,6 +34,24 @@ Region travel and visits start at one minute, adjusted for transport and burden.
 Recovery adds at least 30 seconds, two seconds per missing energy point,
 and at most ten minutes. These are configurable real-time durations.
 
+## Forks
+
+A long road can have junctions along it (`src/world/forks.ts`, `src/engine/forks.ts`), for places the road would
+otherwise carry you past. The road is still one exit and one journey, and doing nothing means carrying on.
+
+- On the way, a line and a **Turn off** button say a fork is coming up (`trips.forkMs`, 15 s before it). `turn off` ends
+  the journey at the junction, for only the distance walked. `carry on`, or the road's direction again, undoes it.
+- Setting out, `south to Harrisburg Turning` goes only that far. The direction bar has a button for it beside the road's.
+- A junction is an ordinary small room with a signpost, a way on to each end of the road and its turnings.
+- Routes, the map, direction marks and auto travel go by a fork when it's shorter. A fork counts as a place gone past
+  once you've been at either end of its road, and so do the places it's signed for.
+- Exits carry `forks: [{ to, at, name, sign }]`, `at` being how far along (0 to 1) going that way. `withForks(exits)`
+  gives every way out including the ones cut short at a fork; use it wherever code walks the graph of rooms.
+
+To add one, add an entry to `FORKS`: the two ends of a road that already exists (overland, by land, open to all),
+real coordinates, a description, some scenery and its turnings. Several can share a road. `MISSING_FORKS` must stay
+empty; it says why an entry didn't fit. Give a turning `dir` if no compass direction is free at both ends.
+
 ## Travelling by itself
 
 `auto <place>`, `travel <place>`, or "Travel there" on the map or the button bar. `src/engine/auto-travel.ts` picks one

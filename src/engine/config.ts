@@ -566,6 +566,8 @@ export interface GameConfig {
      * long before robbers might, the time between one thing and the next, and the most on one trip.
      * A plain stop can only turn out to have something about it once every `pauseMs`.
      */
+    /** Said this long before a fork in the road is reached (forks.ts). */
+    forkMs: number;
     sights: { leastMs: number; dangerMs: number; gapMs: number; most: number; pauseMs: number };
     /** Sneaking and rushing take this many times as long. */
     sneak: number;
@@ -994,6 +996,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   npcs: { variety: true },
   trips: { stepMs: 800, leastMs: 300, crossingMs: 2000, roadMs: 15_000, roadHourMs: 15_000, mostMs: 120_000, journeyMs: 60_000, sneak: 1.5, rush: 0.6, haul: 2,
     longTravel: { leastMs: 30_000, perEnergyMs: 2000, mostMs: 600_000, arrivalEnergy: 8 },
+    forkMs: 15_000,
     sights: { leastMs: 28_000, dangerMs: 45_000, gapMs: 60_000, most: 4, pauseMs: 180_000 },
     auto: { startMs: 300, beatMs: 1200, newMs: 3000, restBelow: 15, shelterBelow: 35, restTo: 60, hurtBelow: 0.4 } },
   overland: { energyPerHour: 8, hungerPerHour: 4, thirstPerHour: 5 },

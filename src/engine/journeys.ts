@@ -13,7 +13,8 @@ import { autoOf, pauseAuto, startAuto } from "./auto-travel";
 import { Out, isAlive, isAwake, type AreaState } from "./state";
 import { rideOf, ridingWork } from "./transport";
 import { staysPut, advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
-import type { AreaDef, Entity } from "./types";
+import { t as mk } from "./markup";
+import type { AreaDef, Entity, RoadFork } from "./types";
 import { WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
@@ -96,6 +97,71 @@ export function turnBack(s: AreaState, p: Entity, realNow: number): Out {
   return new Out().to(people.map(e => e.id), `You turn back toward ${s.area.name}. About ${realTravelTime(trip.total)} to retrace your steps.`);
 }
 
+/** The next fork on the road they're on, and how long until they reach it. */
+export function forkAhead(s: AreaState, trip: Trip | undefined, realNow: number): (RoadFork & { inMs: number }) | undefined {
+  if (!trip || trip.goal.kind !== "way" || trip.goal.fork || trip.goal.verb === "haul" || realNow >= trip.until) return undefined;
+  const { dir } = trip.goal, road = s.area.exits.find(x => x.dir === dir);
+  if (!road?.forks || road.to !== trip.destination) return undefined;
+  const at = routePosition(trip, realNow), to = trip.leg?.to ?? 1, left = Math.abs(to - at);
+  const next = road.forks.filter(f => to > at ? f.at > at && f.at < to : f.at < at && f.at > to).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
+  return next && { ...next, inMs: Math.abs(next.at - at) / left * (trip.until - realNow) };
+}
+
+/**
+ * The rest of this trip, ending somewhere else on the same road: at the same pace, for the same cost a mile.
+ * `at` and the leg are measured along the way to wherever it now ends.
+ */
+function reroute(trip: Trip, goal: Trip["goal"], destination: string, leg: { from: number; to: number }, ms: number, realNow: number): Trip {
+  const next = structuredClone(trip), share = ms / Math.max(1, trip.total);
+  Object.assign(next, { goal, destination, leg, total: Math.max(1, Math.round(ms)) });
+  next.until = realNow + next.total;
+  delete next.returnFrom;
+  if (next.progress) {
+    next.progress.fraction = 0;
+    for (const cost of Object.values(next.progress.people)) { cost.energy *= share; cost.hunger *= share; cost.thirst *= share; }
+  }
+  if (next.journey) {
+    next.journey.covered = Math.min(1, leg.from);
+    next.journey.nextDetail = realNow + detailsEvery(next.journey.seed);
+    delete next.journey.offer; delete next.journey.discovering;
+  }
+  return next;
+}
+
+/** Leave the road at the next fork, instead of carrying on past it. */
+export function turnOff(s: AreaState, p: Entity, realNow: number): Out {
+  const trip = tripOf(s, p), fork = forkAhead(s, trip, realNow), out = new Out();
+  if (trip?.goal.kind === "way" && trip.goal.fork) return out.to(p.id, "You're turning off already.");
+  if (!trip || !fork) return out.to(p.id, "There's no turning ahead.");
+  if (ownTrip(s, p) !== trip) return out.to(p.id, "Ask whoever is leading this journey to turn off.");
+  advanceTrips(s, realNow);
+  const people = s.here().filter(e => tripOf(s, e) === trip);
+  // Turning off by hand is a change of plan, so what they were travelling to can wait.
+  out.merge(pauseAuto(s, p));
+  p.attrs!.trip = reroute(trip, { ...trip.goal as Extract<Trip["goal"], { kind: "way" }>, fork: fork.to }, fork.to, { from: routePosition(trip, realNow) / fork.at, to: 1 }, fork.inMs, realNow);
+  s.touch(p);
+  return out.to(people.map(e => e.id), `You'll turn off at ${fork.name}.`);
+}
+
+/** Go on past the fork they were going to turn off at. */
+export function passFork(s: AreaState, p: Entity, realNow: number): Out {
+  const trip = tripOf(s, p), goal = trip?.goal, out = new Out();
+  const road = goal?.kind === "way" ? s.area.exits.find(x => x.dir === goal.dir) : undefined;
+  const fork = goal?.kind === "way" ? road?.forks?.find(f => f.to === goal.fork) : undefined;
+  if (!trip || !road || !fork || returning(trip) || realNow >= trip.until) return out.to(p.id, "You're not turning off anywhere.");
+  if (ownTrip(s, p) !== trip) return out.to(p.id, "Ask whoever is leading this journey to carry on.");
+  advanceTrips(s, realNow);
+  const at = routePosition(trip, realNow) * fork.at, from = (trip.leg?.from ?? trip.journey?.covered ?? 0) * fork.at;
+  const ms = trip.total * (1 - at) / Math.max(0.001, Math.abs(fork.at - from));
+  const next = reroute(trip, { kind: "way", dir: road.dir, verb: (goal as { verb: string }).verb }, road.to, { from: at, to: 1 }, ms, realNow);
+  const spent = Object.entries(next.progress?.people ?? {}).some(([id, cost]) => cost.energy + s.config.energy.minToMove > (s.get(id)?.needs?.energy ?? 100));
+  if (spent) return out.to(p.id, `That's further than you can go without a rest. Stop at ${fork.name} first.`);
+  const people = s.here().filter(e => tripOf(s, e) === trip);
+  p.attrs!.trip = next;
+  s.touch(p);
+  return out.to(people.map(e => e.id), `You'll carry on past ${fork.name}. About ${realTravelTime(next.total)} to go.`);
+}
+
 function memory(s: AreaState, p: Entity, trip: Trip): NonNullable<Trip["journey"]> {
   if (!trip.journey) {
     const start = trip.until - trip.total, seed = `${p.id}:${trip.area}:${trip.destination}:${start}`;
@@ -127,12 +193,14 @@ export function journeyDetail(s: AreaState, p: Entity): string {
   if (s.weather?.weatherCode === 96 || s.weather?.weatherCode === 99) lines.push("Hail ticks against your belongings as you press on.");
   return varyLine(s, p, "journey:detail", lines);
 }
+/** "There's a turning ahead for Harrisburg. [turn off]" */
+const forkWords = (f: RoadFork) => `There's a turning ahead for ${f.sign}. ${mk("dir", "turn off")}`;
 export function journeyLook(s: AreaState, p: Entity): string | undefined {
   const trip = tripOf(s, p);
   if (!trip || staysPut(trip)) return;
   const to = returning(trip) ? s.area.name : trip.destination && (lookupArea(trip.destination)?.name ?? s.neighbourNames[trip.destination]);
-  const offer = trip.journey?.offer;
-  return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) && !waterRoute(s, trip) ? " Use 'turn back' to return the way you came." : ""}`;
+  const offer = trip.journey?.offer, fork = forkAhead(s, trip, trip.until - trip.total * (1 - tripFraction(trip)));
+  return `${returning(trip) ? "On the way back" : "On the way"}${to ? ` to ${to}` : ""}. ${journeyDetail(s, p)}${offer ? `\n${offerWords(offer)} Use 'journey stop' to investigate or 'journey pass' to keep going.` : ""}${fork ? `\n${forkWords(fork)}` : ""}\n${canJourneyStop(trip) ? "'stop' pauses at a roadside stop; 'journey resume' continues from there." : "You are still on your way."}${!returning(trip) && !waterRoute(s, trip) ? " Use 'turn back' to return the way you came." : ""}`;
 }
 /** The country they're passing through, at this point of the way. */
 function countryOf(s: AreaState, trip: Trip): RouteCountry {
@@ -366,6 +434,12 @@ export function journeyTurns(s: AreaState, realNow: number): Out {
     if (m.offer && realNow > m.offer.expires) { delete m.offer; s.touch(p); }
     if (!p.player?.online || !isAwake(p, s.now)) continue;
     const audience = s.onlinePlayers().filter(e => tripOf(s, e) === trip).map(e => e.id);
+    const fork = forkAhead(s, trip, realNow);
+    if (fork && fork.inMs <= s.config.trips.forkMs && !m.forks?.includes(fork.to)) {
+      (m.forks ??= []).push(fork.to); s.touch(p);
+      out.to(audience, forkWords(fork));
+      m.nextDetail = Math.max(m.nextDetail, realNow + 10_000);
+    }
     if (canJourneyStop(trip) && trip.total >= sights.leastMs && !waterRoute(s, trip) && !m.checked && realNow >= m.encounterAt && trip.until - realNow >= 12_000) {
       const nth = m.checks ?? 0;
       m.checks = nth + 1; s.touch(p);
