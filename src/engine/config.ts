@@ -868,7 +868,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   meditation: { energyPerHour: 130, perPower: 0.03, company: 3, quietCompany: 6, noiseMinutes: 5, practiceMinutes: 10, focusMinutes: 15 },
   diet: { energyBonus: 0.08, healBonus: 0.08, fitnessBonus: 0.1 },
   hunting: { trackDc: 8, stalkBonus: 4, preyBoltChance: 0.5, energyCost: 3, meatOnlyWhenFresh: true },
-  fishing: { dc: 10, cooldownMinutes: 4, energyCost: 2, biteSeconds: 8, hookSeconds: 25, fightSeconds: 90, actionSeconds: 1, retrySeconds: 12, waitSeconds: 300 },
+  fishing: { dc: 10, cooldownMinutes: 4, energyCost: 2, biteSeconds: 8, hookSeconds: 25, fightSeconds: 90, actionSeconds: 0.7, retrySeconds: 12, waitSeconds: 300 },
   cooking: { campfireHours: 6 },
   fire: {
     torchHours: 2, rainBurnMult: 3, areaHours: [0, 1, 2, 3], damagePerHour: [0, 20, 40, 60],

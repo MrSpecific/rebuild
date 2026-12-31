@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { handle, initArea, login, logout, newPlayer, tick } from "../src/engine/engine";
-import { advanceFishing, fishingCommand, fishingPressure, fishingSession, fishingView, fishingWater, noteFishTaken } from "../src/engine/fishing";
+import { advanceFishing, fishingCommand, fishingPressure, fishingSession, fishingView, fishingWater, nextStrike, noteFishTaken } from "../src/engine/fishing";
 import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { AreaState, Out } from "../src/engine/state";
@@ -124,7 +124,7 @@ describe("interactive fishing", () => {
     expect(x.text("hook", REAL + 1000)).toContain("hasn't dipped");
   });
 
-  it("uses real time for the bite, server revisions for replay protection and a one-second move delay", () => {
+  it("uses real time for the bite, server revisions for replay protection and a short move delay", () => {
     const x = setup(); x.command("cast"); const f = fishingSession(x.p)!;
     tick(x.s, NOW, f.biteAt);
     expect(f.phase).toBe("bite");
@@ -138,6 +138,19 @@ describe("interactive fishing", () => {
     expect(f.progress).toBe(24);
     expect(x.text("reel", f.biteAt + 500)).toContain("settle");
     x.command("reel", f.biteAt + 1000); expect(f.progress).toBe(48);
+  });
+
+  it("takes the panel's moves when they arrive bunched together, but not faster than the clock allows", () => {
+    const x = setup(), f = x.start(); f.pull = "tiring"; f.ahead = Array(8).fill("tiring") as typeof f.ahead; f.tension = 90;
+    let taken = 0;
+    for (let i = 0; i < 20; i++) { const r = f.revision; x.command(`@${f.id}:${r} steady`, f.biteAt); if (f.revision > r) taken++; }
+    expect(taken).toBeLessThanOrEqual(5); expect(taken).toBeGreaterThan(2);
+    expect(x.text(`@${f.id}:0 reel`, f.biteAt)).toBe("");
+  });
+
+  it("asks to be woken when a strike is due", () => {
+    const x = setup(); expect(nextStrike(x.s, REAL)).toBeUndefined();
+    x.command("cast"); expect(nextStrike(x.s, REAL)).toBe(fishingSession(x.p)!.biteAt - REAL);
   });
 
   it("lands a named, measured fish only after deliberate moves and awards it exactly once", () => {

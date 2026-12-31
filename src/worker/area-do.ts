@@ -71,6 +71,7 @@ import { levelFor, readyIn } from "../engine/combat";
 import { keepLevel } from "../engine/progression";
 import { actionView } from "../engine/actions";
 import { panelView } from "../engine/ui";
+import { nextStrike } from "../engine/fishing";
 import { jot } from "../engine/journal";
 import { fullJournal, jobsView } from "../engine/journal-view";
 import type { FriendsNews } from "../engine/friends";
@@ -947,6 +948,9 @@ export class AreaDO extends DurableObject<Env> {
       : undefined;
     // Somebody on their way to whoever shot at them keeps going with nobody here to see.
     if (chase !== undefined) every = Math.min(every ?? Infinity, Math.max(250, chase));
+    // A strike comes when it's due, not at the next tick after it.
+    const strike = nextStrike(s, Date.now());
+    if (strike !== undefined) every = Math.min(every ?? Infinity, Math.max(250, strike));
     const trips = s.here().flatMap(p => { const trip = ownTrip(s, p); return trip ? [trip] : []; });
     if (trips.length) every = Math.min(every ?? Infinity, s.config.time.tickMs, Math.max(1, Math.min(...trips.map(t => t.until)) - Date.now()));
     if (emptyUntil !== undefined) every = Math.min(every ?? Infinity, Math.max(1000, emptyUntil - Date.now()));

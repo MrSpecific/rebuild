@@ -2,10 +2,11 @@
  * The ways to go for somebody with what's in your hands, for the client's attack button and its menu:
  * the weapon's own first, then throwing it, getting hold of them, and knocking them out.
  */
-import { aimView, inHand, type AimView } from "./aiming";
+import { aimMs, aimView, inHand, type AimView } from "./aiming";
 import { TEMPLATES } from "./content";
 import type { AreaState } from "./state";
 import { canReload, loadedIn, reloading, weaponTraits } from "./tactics";
+import { attackRecoveryMs } from "./switching";
 import type { AttackStyle, Entity } from "./types";
 
 export interface Way {
@@ -48,10 +49,14 @@ export interface StrikeView {
   /** What holds them up is a reload, not a swing. */
   reloading: boolean;
   gun?: { ready: number; size: number; canReload: boolean };
+  /** Real ms a swing and a careful aim will take, so the page can start the clock when the button's pressed. */
+  recoverMs: number;
+  aimMs: number;
 }
 
 export function strikeView(s: AreaState, me: Entity, realNow: number): StrikeView {
-  const item = s.get(inHand(s, me)), out: StrikeView = { weapon: item?.template ?? item?.name ?? "", ways: waysFor(s, me), aim: aimView(s, me, realNow), reloading: reloading(me) };
+  const item = s.get(inHand(s, me)), out: StrikeView = { weapon: item?.template ?? item?.name ?? "", ways: waysFor(s, me), aim: aimView(s, me, realNow), reloading: reloading(me),
+    recoverMs: attackRecoveryMs(s, me), aimMs: aimMs(s, me, item) };
   if (!item?.weapon) return out;
   const spec = { ...TEMPLATES[item.template ?? ""]?.weapon, ...item.weapon };
   const size = weaponTraits(spec, item).magazine;

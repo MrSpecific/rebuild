@@ -236,3 +236,48 @@ describe("aiming, ways of attacking and reloading", () => {
     expect(old.way().label).toBe("Attack"); expect(old.aim(1000)).toBeUndefined();
   });
 });
+
+describe("the fight bar before the server answers", () => {
+  const strike = { weapon: "knife", ways: [{ id: "stab", label: "Stab", cmd: "attack {t}" }], recoverMs: 1500, aimMs: 1000 };
+  const armed = () => { const c = setup(view({ selected: "a" })); c.arm(strike, [], 1000); return c; };
+  const press = (c: any, n: number, now: number) => { const a = c.attack(now) ?? c.lineUp(now); if (a) { c.pending(); c.sent(n); } return a; };
+
+  it("starts recovering on the press, and lines up the next one without waiting", () => {
+    const c = armed(); expect(press(c, 5, 1000)?.line).toBe("attack #a");
+    expect(c.busy).toBe(false); expect(c.remaining(1000)).toBe(1500); expect(c.readyWhy).toBe("recovering");
+    expect(press(c, 6, 1100)?.label).toBe("Stab a raider, next"); expect(press(c, 7, 1200)).toBeUndefined();
+  });
+  it("isn't put off by news sent before the swing got there, and takes the answer when it comes", () => {
+    const c = armed(); press(c, 5, 1000);
+    c.arm(strike, [], 1100, 4); c.update(view({ selected: "a" }), 0, "", 1100, 4); c.pending();
+    expect(c.remaining(1100)).toBe(1400); expect(c.busy).toBe(false);
+    c.update(view({ selected: "a" }), 0, "", 1200, 5); expect(c.remaining(1200)).toBe(0); // it never happened: out of reach
+  });
+  it("keeps its clock when the answer agrees, instead of starting again", () => {
+    const c = armed(); press(c, 5, 1000); c.update(view({ selected: "a" }), 1500, "recovering", 1300, 5);
+    expect(c.remaining(1300)).toBe(1280);
+    const slow = armed(); press(slow, 5, 1000); slow.update(view({ selected: "a" }), 2600, "recovering", 1300, 5);
+    expect(slow.remaining(1300)).toBe(2600);
+  });
+  it("goes on hitting the same enemy while held, and nobody else", () => {
+    const c = armed(); press(c, 5, 1000); c.hold(true);
+    expect(c.due(2000)).toBeUndefined();
+    c.update(view({ selected: "a" }), 1400, "recovering", 1200, 5);
+    expect(c.due(2700)?.line).toBe("attack #a"); c.pending(); c.sent(6);
+    c.update(view({ selected: "b", targets: [enemies[1]!] }), 0, "", 5000, 6);
+    expect(c.due(5000)).toBeUndefined(); expect(c.holdingOn).toBeUndefined();
+    const calm = armed(); calm.update(view({ selected: "a", targets: [{ ...enemies[0]!, hostile: false }] }), 0, "", 1000); calm.hold(true);
+    expect(calm.due(9000)).toBeUndefined();
+  });
+  it("stops at an empty gun, and never repeats a throw", () => {
+    const gun = { ...strike, weapon: "pistol", ways: [{ id: "shoot", label: "Shoot", cmd: "attack {t}" }], gun: { ready: 1, size: 8, canReload: true } };
+    const c = armed(); c.arm(gun, [], 1000); c.hold(true); c.arm({ ...gun, gun: { ...gun.gun, ready: 0 } }, [], 1000);
+    expect(c.due(1000)).toBeUndefined(); expect(c.holdingOn).toBeUndefined();
+    const t = armed(); t.arm({ ...strike, ways: [{ id: "throw", label: "Throw", cmd: "throw #k at {t}" }] }, [], 1000); t.hold(true); expect(t.holdingOn).toBeUndefined();
+  });
+  it("shows an aim settling at once", () => {
+    const c = armed(); expect(c.aim(1000)?.line).toBe("aim #a"); c.sent(5);
+    expect(c.steadiness(1500)).toBe(0.5); c.arm(strike, [], 1500, 4); expect(c.steadiness(1500)).toBe(0.5);
+    c.arm(strike, [], 1600, 5); expect(c.steadiness(1600)).toBeUndefined();
+  });
+});

@@ -101,6 +101,20 @@ connected elsewhere, 4002 not in this area.
 
 **Keeping it quick.** Nothing a player is waiting for should wait on another object. Commands run on a sign-in and name list a few seconds old, checked again behind them; the status goes out before other areas are told of a shot or an NPC walks off (`process`); a trip loads the next area before it's over (`warm`). Commands carry a number `n`, and a status gives back the last one done as `did`, so the page can tell its own answer from something else happening. The page puts lines in the order they happened: an answer that comes after other things goes below them.
 
+**Showing a press at once** (`public/instant.js`). An activity made of quick presses shouldn't wait for each answer.
+The server stays the judge; the page draws what's already certain and swaps in the server's word when it comes.
+- *Send what follows from a move, not only how things stand.* A fishing bite carries the table of what each move does
+  and the fish's next turns (`FishingView.fight`); `StrikeView` carries how long a swing and an aim take.
+- *Number it and forget it by `did`* (`Unanswered`). Moves not yet answered are played on top of the last status, so a late
+  answer never moves things back. A wrong guess lasts until the answer.
+- *Never show a guess about luck.* Whether a blow lands, or what's on the hook, waits for the server. Only the clock starts.
+- *Pressing during the pause lines up one move; holding repeats* (`Rhythm`, `holdable`). Nothing goes by itself otherwise.
+- *Don't grey a button while waiting*, and keep the panel's height the same from one stage to the next.
+- The server accepts moves that arrive bunched together, but not more of them than the clock allows.
+- If page and engine both work out a result, a test plays them side by side (`test/fishing-controls.test.js`).
+
+Used by fishing and the fight bar. Next to gain: the loot picker, the pack and the shop, which wait for each item.
+
 **Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
 doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off
 (`attrs.trip`), and the bar over the command line fills as `readyWhy: "travelling"`. The area object holds the

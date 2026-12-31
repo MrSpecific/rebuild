@@ -1,4 +1,6 @@
-/** One tap, one command. This controller never schedules or automatically retries actions; a tap while you recover is sent at once and waits its turn on the server. */
+import { Unanswered } from "./instant.js";
+
+/** One tap, one command. It never retries by itself, and goes again only while Attack is held down on the same enemy; a tap while you recover is sent at once and waits its turn on the server. */
 export class ActionControls {
   /** `ways` holds the way of attacking last chosen for each weapon; hand in one that's saved to remember it. */
   constructor(ways = {}) {
@@ -25,20 +27,42 @@ export class ActionControls {
     this.recent = [];
     /** An attack is waiting its turn. */
     this.lined = false;
+    /** Swings and the like we've started the clock on before hearing back. */
+    this.guesses = new Unanswered(4000);
+    this.aims = new Unanswered(4000);
+    /** Whoever Attack is being held down on. */
+    this.holdingOn = undefined;
   }
+  /** Start the clock now: the server says how long it takes with each update, and its answer to this replaces the guess. */
+  guess(ms, why, now) {
+    if (!(ms > 0)) return;
+    this.guesses.add({ ms, why }, now);
+    this.readyAt = now + ms; this.readyWhy = why; this.busy = false;
+  }
+  /** What was just sent has this number. */
+  sent(n) { for (const g of [...this.guesses.list, ...this.aims.list]) g.n ??= n; }
+  /** Something has been sent. The buttons wait for the answer, unless it's plain what follows. */
+  pending() { this.busy = !this.guesses.size; }
   connection(connected) {
     this.connected = connected;
-    if (!connected) { this.fresh = false; this.busy = false; }
+    if (!connected) { this.fresh = false; this.busy = false; this.guesses.clear(); this.aims.clear(); this.holdingOn = undefined; }
   }
   /** What's in your hands and the ways to use it, how your aim is coming on, and who you've got hold of. */
-  arm(strike, holding = [], now = Date.now()) {
+  arm(strike, holding = [], now = Date.now(), did = undefined) {
     this.strike = strike;
     this.holding = new Set(holding);
+    this.aims.tooLate(now); this.aims.heard(did);
     const a = strike?.aim;
-    this.aimed = a && { target: a.target, total: a.total, steadyAt: now + a.ms, until: now + a.holdMs };
+    if (!this.aims.size) this.aimed = a && { target: a.target, total: a.total, steadyAt: now + a.ms, until: now + a.holdMs };
   }
-  update(view, readyMs = 0, why = "", now = Date.now()) {
+  update(view, readyMs = 0, why = "", now = Date.now(), did = undefined) {
     if (!view) { this.fresh = false; return; }
+    const guess = this.guesses.list.at(-1);
+    this.guesses.tooLate(now); this.guesses.heard(did);
+    // As we thought. What's sent when our clock runs out reaches the server when its own does, so ours goes on: no jumping back.
+    if (guess && !this.guesses.size && readyMs > 0 && why === guess.why && readyMs <= guess.ms) readyMs = Math.min(readyMs, Math.max(1, guess.at + guess.ms + 80 - now));
+    // Sent before our swing got there, so it doesn't know of it.
+    if (this.guesses.size && this.remaining(now) > readyMs) { readyMs = this.remaining(now); why = this.readyWhy; }
     if (view.area !== this.area) {
       this.area = view.area; this.selected = ""; this.chosen = this.lost = false;
       this.combatOpen = null;
@@ -147,11 +171,18 @@ export class ActionControls {
     if (!target || !this.strike || this.blocked(false, now)) return undefined;
     this.busy = true;
     this.select(target.id);
-    return this.steadiness(now) !== undefined ? { line: "aim off", label: "Stop aiming" } : { line: `aim #${target.id}`, label: `Aim at ${target.name}` };
+    const settling = this.steadiness(now) !== undefined, ms = this.strike.aimMs;
+    if (ms > 0) {
+      const steadyAt = now + this.remaining(now) + ms;
+      this.aimed = settling ? undefined : { target: target.id, total: ms, steadyAt, until: steadyAt + 4000 };
+      this.aims.add({}, now);
+    }
+    return settling ? { line: "aim off", label: "Stop aiming" } : { line: `aim #${target.id}`, label: `Aim at ${target.name}` };
   }
   reload(now = Date.now()) {
     if (!this.strike?.gun?.canReload || this.blocked(true, now)) return undefined;
     this.busy = true;
+    this.guess(this.strike.recoverMs, "reloading", now);
     return { line: "reload", label: "Reload" };
   }
   attack(now = Date.now()) {
@@ -160,8 +191,22 @@ export class ActionControls {
     if (!target || this.blocked(true, now)) return undefined;
     this.busy = true;
     const way = this.way();
+    this.guess(this.strike?.recoverMs, "recovering", now);
     return { line: way.cmd.replace("{t}", `#${target.id}`), label: `${way.label} ${target.name}` };
   }
+  /** Holding Attack down goes on hitting the same enemy, each time you've recovered. Never anybody who isn't against you, and it stops at an empty gun. */
+  hold(on) {
+    this.holdingOn = on && !["throw", "grapple"].includes(this.way().id) ? this.selected || undefined : undefined;
+    this.holdingWith = this.strike?.weapon;
+  }
+  due(now = Date.now()) {
+    if (!this.holdingOn) return undefined;
+    const target = this.targets.find((t) => t.id === this.holdingOn);
+    if (!target || this.selected !== this.holdingOn || this.strike?.weapon !== this.holdingWith || this.mustReload() || this.recovery !== undefined) { this.holdingOn = undefined; return undefined; }
+    return target.hostile && !this.lined && this.remaining(now) <= 0 ? this.attack(now) : undefined;
+  }
+  /** A change of weapon takes as long as the menu said. */
+  switchTo(weapon, now = Date.now()) { this.guess(weapon.ms, "switching", now); }
   /** An attack asked for while you're still recovering from the last: only on somebody you're fighting, so nobody is hit by a slip of the thumb. */
   lineUp(now = Date.now()) {
     if (this.blocked(false, now) || this.lined || !this.canLineUp(now)) return undefined;

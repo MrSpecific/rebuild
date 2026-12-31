@@ -9,6 +9,11 @@ Hook, fight and keep/release decisions remain player actions; neither idle time
 nor reconnecting grants a catch. Sitting/resting is supported, including normal
 energy recovery. Sleep, travel, combat and losing the tackle end the cast.
 
+The panel plays the fight in the page the moment a button is pressed, from what came with the
+bite, and sends each move behind it (DESIGN.md, "Showing a press at once"). Moves made in the
+panel aren't told in the transcript, only how the fight ends; typed ones are told in full. The
+picture (`public/fishing-scene.js`) follows the hour, the weather and the kind of water.
+
 Habitat pools separate streams, rivers, lakes, ponds, estuaries, sandy surf and
 rocky saltwater shores. Elevation and watershed/region clues refine freshwater
 populations. `AreaDef.fishing` can override habitat, supply an explicit species

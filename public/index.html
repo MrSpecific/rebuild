@@ -1671,10 +1671,12 @@
   const online = () => ws && ws.readyState === WebSocket.OPEN;
   let lootPicker, radioControls, fishingControls;
   import("/fishing-controls.js").then(({ mountFishingControls }) => {
-    fishingControls = mountFishingControls($("fishingControls"), send);
+    // Moves in a fight show at once in the panel, so they go without an echo and hold nothing else up.
+    fishingControls = mountFishingControls($("fishingControls"), (line, label, quiet) =>
+      quiet && (online() || moving || blip) ? tell({ type: "cmd", line, n: ++sentN }) && sentN : send(line, label) && sentN, { icon: iconEl });
     fishingControls.connection(!!online() && $("conn").classList.contains("online"));
-    if (latestActionStatus) fishingControls.update(latestActionStatus.panel?.fishing);
-    setInterval(() => { if (!$("fishingControls").hidden) fishingControls.refresh(); }, 250);
+    if (latestActionStatus) fishingControls.update(latestActionStatus.panel?.fishing, latestActionStatus.did, latestActionStatus.panel?.sky);
+    setInterval(() => { if (!$("fishingControls").hidden) fishingControls.refresh(); }, 40);
   });
   import("/item-panels.js").then((mod) => {
     itemPanelsModule = mod;
@@ -1718,12 +1720,11 @@
   }
   function allPending() {
     mapPanel?.navigation.pending();
-    if (actionControls) actionControls.busy = true;
+    actionControls?.pending();
     inventoryPanel?.pending();
     shopPanel?.pending();
     lootPicker?.pending();
     radioControls?.pending();
-    fishingControls?.pending();
   }
   function send(line, label = line) {
     if (!online() && !moving && !blip) {
@@ -1861,7 +1862,14 @@
   function sendAction(action) {
     if (!action) return;
     if (!send(action.line, action.label)) actionControls.connection(false);
+    startClock();
     renderActionButtons();
+  }
+  /** The bar over the command line starts with the press too. */
+  function startClock() {
+    const c = actionControls;
+    c.sent(sentN);
+    if (c.guesses.size && c.remaining() > 0) cooldown(c.remaining(), c.guesses.list.at(-1).ms, c.readyWhy);
   }
   function selectCombatTarget(id) {
     const c = actionControls;
@@ -1872,6 +1880,7 @@
     } else if (c.select(id)) {
       const target = c.targets.find((t) => t.id === id);
       send(`target #${id}`, `Target ${target.name}`);
+      c.busy = false; // chosen here already, and every attack says who it's for
     }
     renderActions();
   }
@@ -1881,7 +1890,6 @@
     const target = actionControls?.next();
     if (target) selectCombatTarget(target.id);
   });
-  $("attackAgain").addEventListener("click", () => sendAction(actionControls?.attack() ?? actionControls?.lineUp()));
   function takeAim() {
     const c = actionControls;
     if (!c || c.blocked(false)) return;
@@ -1941,18 +1949,19 @@
   import("/weapon-menu.js").then(({ mountWeapons }) => {
     weaponMenu = mountWeapons($("weaponToggle"), $("weaponMenu"), {
       icon: (name) => iconEl(name),
-      pick: (w) => { if (!send(w.cmd, `Wield ${w.name}`)) actionControls?.connection(false); renderActionButtons(); },
+      pick: (w) => { actionControls?.switchTo(w); sendAction({ line: w.cmd, label: `Wield ${w.name}` }); },
     });
     renderActions();
   }).catch(() => {});
-  import("/action-controls.js").then(({ ActionControls }) => {
+  Promise.all([import("/action-controls.js"), import("/instant.js")]).then(([{ ActionControls }, { holdable }]) => {
+    holdable($("attackAgain"), { press: () => sendAction(actionControls.attack() ?? actionControls.lineUp()), hold: (on) => actionControls.hold(on) });
     let ways = {};
     try { ways = JSON.parse(localStorage.getItem("rebuild.ways")) || {}; } catch { /* start over */ }
     actionControls = new ActionControls(ways);
     actionControls.connection(!!online() && $("conn").classList.contains("online"));
     if (latestActionStatus) actionControls.arm(latestActionStatus.strike, heldBy(latestActionStatus)), actionControls.update(latestActionStatus.actions, ...holdUp(latestActionStatus));
     renderActions();
-    setInterval(() => { if (actionControls.remaining() > 0 || actionControls.aimed || $("attackAgain").classList.contains("waiting")) renderActionButtons(); }, 100);
+    setInterval(() => { sendAction(actionControls.due()); if (actionControls.remaining() > 0 || actionControls.aimed || $("attackAgain").classList.contains("waiting")) renderActionButtons(); }, 100);
   }).catch(() => {});
 
   let adminReady = false;
@@ -2420,9 +2429,11 @@
     // What fell from one of them can wait until the rest are dealt with, unless you've asked for it.
     $("lootPicker").classList.toggle("later", !!m.panel?.fight?.foes?.length && !/^(?:loot|collect|take|get|search|look in|open)\b/i.test(lastSent));
     radioControls?.update(m.panel?.radio);
-    fishingControls?.update(m.panel?.fishing);
-    actionControls?.arm(m.strike, heldBy(m));
-    actionControls?.update(m.actions, ...holdUp(m));
+    fishingControls?.update(m.panel?.fishing, m.did, m.panel?.sky);
+    actionControls?.arm(m.strike, heldBy(m), Date.now(), m.did);
+    actionControls?.update(m.actions, ...holdUp(m), Date.now(), m.did);
+    if (actionControls?.guesses.size) startClock();
+    else if (coolUntil > 0 && coolWhy === actionControls?.readyWhy) coolUntil = Math.min(coolUntil, actionControls.readyAt);
     words = m.words || words;
     targets = m.targets || targets;
     if (m.targets && document.activeElement === input) renderPicker();

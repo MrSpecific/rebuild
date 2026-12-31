@@ -1,5 +1,8 @@
 import { tideLine, tideFishingBonus } from "./tides";
-/** A server-owned cast, bite and landing loop. Client animations never decide the catch. */
+/**
+ * A server-owned cast, bite and landing loop. The page plays the fight by itself from `FishingFight`,
+ * so a move shows at once; every move still comes here, and what this decides is what happened.
+ */
 import { atHand } from "./carry";
 import { findWith, qualityOf } from "./capabilities";
 import { HOUR, MINUTE } from "./config";
@@ -23,14 +26,24 @@ export interface FishingSession {
   /** A quiet cast keeps checking until this real-time limit. Optional for saved older casts. */
   waitUntil?: number; empty?: boolean;
   tension: number; progress: number; pull: Pull; note: string; catch: FishingCatch;
+  /** What the fish does after this, rolled early so the page needn't ask after each move. Unset on older saved casts. */
+  ahead?: Pull[];
+}
+type Move = "reel" | "steady" | "ease";
+/** Everything the page needs to play out a fight move without waiting: sent from the bite on. */
+export interface FishingFight {
+  pull: Pull; ahead: Pull[]; cues: Record<Pull, string>;
+  moves: Record<Move, { progress: number; tension: Record<Pull, number> }>;
+  beatMs: number; limitMs: number; actions: { id: Move; label: string; hint: string }[];
 }
 interface FishingLog { kept: number; released: number; bestCm: number }
 export interface FishingView {
   area: string; place: string; open: boolean; serverNow: number; stage: Phase | "ready";
-  session?: string; revision: number; gear?: string; water: string; conditions: string;
+  session?: string; revision: number; gear?: string; habitat: string; cast?: "near" | "deep"; water: string; conditions: string;
   note: string; cue: string; tension: number; progress: number; waitMs: number; actionWaitMs: number;
-  deadlineMs: number; cooldownMs: number; blocked?: string; catch?: FishingCatch; record?: FishingLog;
+  deadlineMs: number; cooldownMs: number; /** Nothing but that keeps them from casting. */ cooling?: true; blocked?: string; catch?: FishingCatch; record?: FishingLog;
   actions: { id: string; label: string; hint: string; command: string; enabled: boolean }[];
+  fight?: FishingFight;
 }
 export const fishingSession = (p: Entity): FishingSession | undefined => p.attrs?.fishing as FishingSession | undefined;
 export const activeFishing = (p: Entity): boolean => !!fishingSession(p) && fishingSession(p)!.phase !== "done";
@@ -94,7 +107,7 @@ export function advanceFishing(s: AreaState, now: number, realNow: number, out: 
         if (p.player?.online) out.to(p.id, f.note);
       }
       else {
-        f.phase = "bite"; f.revision++; f.note = fishingProse(s, p, "bite");
+        f.phase = "bite"; f.pull = pullOf(s); lookAhead(s, f); f.revision++; f.note = fishingProse(s, p, "bite");
         s.touch(p); out.to(p.id, `${f.note} Use 'fish hook'.`);
       }
     }
@@ -120,9 +133,40 @@ export function giveCaughtFish(s: AreaState, p: Entity, caught: FishingCatch, no
   return fish;
 }
 const pullOf = (s: AreaState): Pull => (["running", "turning", "tiring"] as const)[s.rng.die(3) - 1]!;
+/** How many of the fish's turns are settled in advance: the page can run this many moves ahead of a slow connection. */
+const AHEAD = 8;
+/** Moves the page made on its own clock may arrive bunched together. Over a fight they still can't outrun the clock. */
+const BUNCHED_MS = 3000;
+function lookAhead(s: AreaState, f: FishingSession): void {
+  f.ahead ??= [];
+  while (f.ahead.length < AHEAD) f.ahead.push(pullOf(s));
+}
+/** What each move does, by what the fish is doing. The page works from this same table. */
+function movesFor(f: FishingSession): FishingFight["moves"] {
+  const deep = f.cast === "deep" ? 4 : 0;
+  return {
+    reel: { progress: 24, tension: { running: 26 + deep, turning: 14 + deep, tiring: 6 + deep } },
+    steady: { progress: 11, tension: { running: 9, turning: -6, tiring: -10 } },
+    ease: { progress: -6, tension: { running: -25, turning: -25, tiring: -25 } },
+  };
+}
+const PULL_CUES: Record<Pull, string> = { running: "Running — pressure rising", turning: "Turning — work the line", tiring: "Tiring — gain some ground" };
+const FIGHT_ACTIONS: FishingFight["actions"] = [
+  { id: "reel", label: "Reel in", hint: "Gain line, but add tension. A running fish pulls hardest. Hold to keep reeling." },
+  { id: "steady", label: "Hold steady", hint: "Make slower progress; a tired fish can leave too much slack." },
+  { id: "ease", label: "Ease off", hint: "Lower tension at the cost of progress. Too much slack loses the fish." },
+];
+/** Milliseconds until something next happens to a line in the water, so a strike isn't kept waiting for the next tick. */
+export function nextStrike(s: AreaState, realNow: number): number | undefined {
+  const due = s.onlinePlayers().flatMap(p => {
+    const f = fishingSession(p);
+    return f?.phase === "waiting" && f.area === s.area.id ? [f.biteAt - realNow] : [];
+  });
+  return due.length ? Math.max(0, Math.min(...due)) : undefined;
+}
 const cueFor = (f: FishingSession | undefined) => !f || f.phase === "done" ? "Choose a cast" : f.phase === "waiting" ? "Watching the float"
   : f.phase === "bite" ? "Bite — set the hook" : f.phase === "landed" ? "Landed — keep or release"
-  : ({ running: "Running — pressure rising", turning: "Turning — work the line", tiring: "Tiring — gain some ground" })[f.pull];
+  : PULL_CUES[f.pull];
 
 export function fishingView(s: AreaState, p: Entity, now: number, realNow = now): FishingView | undefined {
   const water = fishingWater(s.area), f = fishingSession(p);
@@ -132,6 +176,7 @@ export function fishingView(s: AreaState, p: Entity, now: number, realNow = now)
   const active = !!current && phase !== "done", ready = !block;
   const canRecast = current && (phase === "waiting" || phase === "done" && current.empty);
   const castBlocked = block ?? (!gear ? "Bring fishing gear: 'craft line' makes a simple handline." : waiting && !canRecast ? "The fish here have gone quiet. Give it a little while." : (p.needs?.energy ?? 100) < s.config.fishing.energyCost ? "Rest a little before casting." : undefined);
+  const cooling = !active && !block && !!gear && waiting > 0 && !canRecast && (p.needs?.energy ?? 100) >= s.config.fishing.energyCost;
   const actions: FishingView["actions"] = [];
   const action = (id: string, label: string, hint: string, enabled = ready) => actions.push({ id, label, hint, enabled,
     command: current && active ? `fish @${current.id}:${current.revision} ${id}` : `fish ${id}` });
@@ -144,15 +189,11 @@ export function fishingView(s: AreaState, p: Entity, now: number, realNow = now)
     action("recast", "Recast", "Reel in and cast again at the same distance. Costs a little energy.", !castBlocked);
   }
   if (phase === "bite") action("hook", "Set hook", "Lift the line while the float is under.");
-  if (phase === "hooked") {
-    action("reel", "Reel in", "Gain line, but add tension. A running fish pulls hardest.");
-    action("steady", "Hold steady", "Make slower progress; a tired fish can leave too much slack.");
-    action("ease", "Ease off", "Lower tension at the cost of progress. Too much slack loses the fish.");
-  }
+  if (phase === "hooked") for (const a of FIGHT_ACTIONS) action(a.id, a.label, a.hint);
   if (phase === "landed") { action("keep", "Keep catch", "Put this fish in your pack; it works in ordinary fish recipes."); action("release", "Release", "Return it to the water; it counts in your fishing record."); }
   const pressure = fishingPressure(s, now), sky = s.weather;
   return { area: s.area.id, place: s.area.name, open: !!p.attrs?.fishingOpen, serverNow: realNow, stage: phase,
-    session: current?.id, revision: current?.revision ?? 0, gear: gear?.name,
+    session: current?.id, revision: current?.revision ?? 0, gear: gear?.name, habitat: fishingHabitat(s.area)!, cast: active ? current!.cast : undefined,
     water: `${HABITAT_NAMES[fishingHabitat(s.area)!]} · ${pressure >= 3 ? "fish disturbed" : pressure >= 1 ? "recently fished" : "water settled"}`,
     conditions: [sky ? `${sky.condition} · ${Math.round(sky.windKph)} km/h wind` : "Watch the water for a bite.", tideLine(s)].filter(Boolean).join(" "),
     note: current?.note ?? "Cast nearby for an easier fight, or farther out for a larger catch. You can sit and rest while watching the line; a quiet cast may draw a later strike.",
@@ -160,8 +201,10 @@ export function fishingView(s: AreaState, p: Entity, now: number, realNow = now)
     waitMs: phase === "waiting" ? Math.max(0, current!.biteAt - realNow) : 0,
     actionWaitMs: active ? Math.max(0, current!.readyAt - realNow) : 0,
     deadlineMs: active ? Math.max(0, current!.until - realNow) : 0,
-    cooldownMs: canRecast ? 0 : waiting / s.config.time.scale, blocked: active ? block : castBlocked,
-    catch: phase === "landed" ? current!.catch : undefined, record: p.attrs?.fishingLog as FishingLog | undefined, actions };
+    cooldownMs: canRecast ? 0 : waiting / s.config.time.scale, cooling: cooling || undefined, blocked: active ? block : castBlocked,
+    catch: phase === "landed" ? current!.catch : undefined, record: p.attrs?.fishingLog as FishingLog | undefined, actions,
+    ...(current && (phase === "bite" || phase === "hooked") ? { fight: { pull: current.pull, ahead: [...(current.ahead ?? [])], cues: PULL_CUES, moves: movesFor(current),
+      beatMs: s.config.fishing.actionSeconds * 1000, limitMs: s.config.fishing.fightSeconds * 1000, actions: FIGHT_ACTIONS } } : {}) };
 }
 
 export function fishingCommand(s: AreaState, p: Entity, args: string, now: number, realNow: number): Out {
@@ -170,7 +213,12 @@ export function fishingCommand(s: AreaState, p: Entity, args: string, now: numbe
   const match = /^@([^:\s]+):(\d+)\s+(.+)$/.exec(q);
   if (match) { token = { id: match[1]!, revision: Number(match[2]) }; q = match[3]!; }
   const f = fishingSession(p);
-  if (token && (!f || token.id !== f.id || token.revision !== f.revision)) return out.to(p.id, "That fishing action is out of date. Check the line again.");
+  const isMove = q === "reel" || q === "steady" || q === "ease";
+  // The panel shows its own moves as they're made, so the story only tells how the fight comes out.
+  const fromPanel = !!token;
+  if (token && (!f || token.id !== f.id || token.revision !== f.revision)) {
+    return isMove && f?.phase !== "waiting" ? out : out.to(p.id, "That fishing action is out of date. Check the line again.");
+  }
   if (["stop", "close", "cancel"].includes(q)) {
     if (f && f.phase !== "done") end(s, p, f, "You draw in the line and let anything on it slip free.", out);
     (p.attrs ??= {}).fishingOpen = false; s.touch(p); return out;
@@ -204,24 +252,23 @@ export function fishingCommand(s: AreaState, p: Entity, args: string, now: numbe
     return out.to(p.id, `${session.note} Watch for a bite; 'fish hook' when it dips.`).room(`${p.name} casts a fishing line and settles in to watch the water.`, p.id);
   }
   if (!f || f.phase === "done") return out.to(p.id, "Cast a line first: 'fish cast near' or 'fish cast deep'.");
-  if (realNow < f.readyAt) return out.to(p.id, "Let the line settle before your next move.");
+  if (realNow < f.readyAt - (fromPanel && isMove && f.phase === "hooked" ? BUNCHED_MS : 0)) return out.to(p.id, "Let the line settle before your next move.");
   if (q === "reel" && f.phase === "waiting") {
     f.empty = true; f.readyAt = realNow + s.config.fishing.actionSeconds * 1000;
     end(s, p, f, fishingProse(s, p, "empty"), out); return out;
   }
   if (q === "hook") {
     if (f.phase !== "bite") return out.to(p.id, f.phase === "waiting" ? "The float hasn't dipped yet. Wait for a bite." : "The hook is already set.");
-    f.phase = "hooked"; f.revision++; f.pull = pullOf(s); f.until = realNow + s.config.fishing.fightSeconds * 1000;
+    f.phase = "hooked"; f.revision++; lookAhead(s, f); f.until = realNow + s.config.fishing.fightSeconds * 1000;
     f.note = `${fishingProse(s, p, "hook")} Keep the line between slack and breaking point.`; s.touch(p);
+    if (fromPanel) return out;
     return out.to(p.id, `${f.note} ${cueFor(f)}. 'fish reel', 'fish steady', or 'fish ease'.`);
   }
   if (["reel", "steady", "ease"].includes(q)) {
     if (f.phase !== "hooked") return out.to(p.id, "Wait for a bite and set the hook first.");
-    const deep = f.cast === "deep" ? 4 : 0;
-    if (q === "reel") { f.progress += 24; f.tension += ({ running: 26, turning: 14, tiring: 6 })[f.pull] + deep; }
-    if (q === "steady") { f.progress += 11; f.tension += ({ running: 9, turning: -6, tiring: -10 })[f.pull]; }
-    if (q === "ease") { f.progress = Math.max(0, f.progress - 6); f.tension -= 25; }
-    f.revision++; f.readyAt = realNow + s.config.fishing.actionSeconds * 1000; recordActivity(s, p, now); s.touch(p);
+    const move = movesFor(f)[q as Move];
+    f.progress = Math.max(0, f.progress + move.progress); f.tension += move.tension[f.pull];
+    f.revision++; f.readyAt = Math.max(realNow, f.readyAt) + s.config.fishing.actionSeconds * 1000; recordActivity(s, p, now); s.touch(p);
     if (f.tension >= 100 || f.tension <= 0) {
       practice(s, p, "survival", now, out, false);
       end(s, p, f, f.tension >= 100 ? "The fish tears free under the strain. The line springs back, empty." : "Too much slack. The fish shakes the hook and disappears.", out); return out;
@@ -231,8 +278,10 @@ export function fishingCommand(s: AreaState, p: Entity, args: string, now: numbe
       f.note = `You bring ${f.catch.name} to hand — ${f.catch.lengthCm} cm. ${f.catch.description ? `${f.catch.description} ` : ""}Keep it, or release it?`;
       return out.to(p.id, `${f.note} 'fish keep' or 'fish release'.`);
     }
-    f.pull = pullOf(s);
-    f.note = `${fishingProse(s, p, q as "reel" | "steady" | "ease")} ${cueFor(f)}.`;
+    lookAhead(s, f); f.pull = f.ahead!.shift()!; lookAhead(s, f);
+    const felt = fishingProse(s, p, q as Move);
+    if (fromPanel) { f.note = felt; return out; } // the panel has the cue already
+    f.note = `${felt} ${cueFor(f)}.`;
     return out.to(p.id, `${f.note} Tension ${f.tension}/100; progress ${f.progress}/100.`);
   }
   if (["keep", "release"].includes(q)) {

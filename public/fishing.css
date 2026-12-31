@@ -1,53 +1,63 @@
 #fishingControls { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
 #fishingControls[hidden] { display: none; }
-.fishing-shell { padding: .55rem .7rem; max-width: 980px; margin: auto; font-size: .85rem; }
-.fishing-head, .fishing-footer { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.fishing-head > div { min-width: 0; display: flex; align-items: baseline; gap: .7rem; }
-.fishing-head strong { color: var(--accent); text-transform: capitalize; }
-.fishing-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .8rem; }
-.fishing-body { display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr); gap: .75rem; margin: .4rem 0; align-items: center; }
-.fishing-scene { min-width: 0; }
-.fishing-water { position: relative; overflow: hidden; height: 65px; border-radius: .35rem; background: linear-gradient(180deg, transparent 0 34%, color-mix(in srgb, var(--c-exits) 17%, var(--bg)) 35%, var(--bg)); border: 1px solid var(--line); }
-.fishing-shimmer { position: absolute; inset: 40% -25% 0; background: repeating-linear-gradient(173deg, transparent 0 11px, color-mix(in srgb, var(--c-exits) 25%, transparent) 12px 13px, transparent 14px 20px); animation: fishing-water 9s linear infinite; }
-.fishing-bobber { position: absolute; width: 7px; height: 17px; left: 57%; top: 30%; border-radius: 50% 50% 35% 35%; background: linear-gradient(var(--accent) 0 50%, var(--fg) 50%); transform: rotate(7deg); animation: fishing-float 3s ease-in-out infinite; }
-.fishing-line { position: absolute; width: 42%; height: 33%; left: 16%; top: 5%; border-top: 1px solid var(--dim); border-right: 1px solid var(--dim); border-radius: 0 90% 0 0; opacity: .7; }
-.fishing-ripple { position: absolute; width: 45px; height: 8px; left: calc(57% - 19px); top: 50%; border: 1px solid var(--c-exits); border-radius: 50%; opacity: .4; }
-.fishing-shell[data-stage="bite"] .fishing-bobber { animation: fishing-bite .75s ease-in-out infinite; }
-.fishing-shell[data-stage="bite"] .fishing-ripple { border-color: var(--accent); }
-.fishing-shell[data-stage="hooked"] .fishing-bobber { animation: fishing-pull 1.6s ease-in-out infinite; }
-.fishing-shell[data-stage="done"] .fishing-bobber, .fishing-shell[data-stage="landed"] .fishing-bobber,
-.fishing-shell[data-stage="done"] .fishing-line, .fishing-shell[data-stage="landed"] .fishing-line { opacity: 0; }
-.fishing-conditions { display: block; color: var(--dim); font-size: .7rem; line-height: 1.3; margin-top: .25rem; }
-.fishing-cue { color: var(--c-exits); }
+.fishing-shell { padding: .5rem .7rem .55rem; max-width: 980px; margin: auto; font-size: .85rem; display: grid; gap: .45rem; }
+.fishing-shell [hidden] { display: none !important; }
+.fishing-head { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.fishing-head .i { color: var(--accent); flex: none; }
+.fishing-place { color: var(--accent); flex: 0 1 auto; }
+.fishing-sub { flex: 1 1 0; color: var(--dim); font-size: .75rem; }
+.fishing-place, .fishing-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fishing-shell button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: .45rem; cursor: pointer; touch-action: manipulation; }
+.fishing-shell .fishing-close { flex: none; margin-left: auto; padding: .2rem .6rem; font-size: .78rem; color: var(--dim); min-height: 30px; }
+
+.fishing-frame { position: relative; overflow: hidden; border-radius: .5rem; border: 1px solid var(--line); }
+.fishing-scene { display: block; width: 100%; height: clamp(76px, 17vh, 140px); }
+.fishing-shell[data-stage="bite"] .fishing-frame { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fishing-danger .fishing-frame { border-color: var(--c-bad); }
+/* Time left to act, running out along the foot of the picture. */
+.fishing-clock { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--accent); transform-origin: left; transform: scaleX(var(--left, 1)); transition: transform .3s linear; }
+
+/* Always the same height, so the buttons under it stay where they are. */
+.fishing-read { height: 3.45rem; overflow: hidden; }
+.fishing-cueline { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+.fishing-cue { color: var(--c-exits); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fishing-cue::first-letter { text-transform: uppercase; }
+.fishing-shell[data-stage="bite"] .fishing-cue, .fishing-shell[data-stage="landed"] .fishing-cue { color: var(--accent); }
 .fishing-danger .fishing-cue { color: var(--c-bad); }
-.fishing-note { margin: .2rem 0; line-height: 1.35; }
-.fishing-timing { display: block; color: var(--dim); min-height: 1.2em; }
-.fishing-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .3rem 0; }
-.fishing-gauges[hidden] { display: none; }
-.fishing-gauge { display: grid; grid-template-columns: auto minmax(30px, 1fr) auto; gap: .35rem; align-items: center; font-size: .72rem; }
-.fishing-gauge meter { width: 100%; height: 13px; accent-color: var(--c-exits); }
-.fishing-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
-.fishing-shell button { font: inherit; border: 1px solid var(--line); border-radius: .3rem; padding: .35rem .65rem; background: var(--bg); color: var(--fg); cursor: pointer; min-height: 34px; }
-.fishing-actions button { flex: 1; }
-.fishing-shell button[hidden] { display: none; }
-.fishing-shell button.fishing-primary { color: var(--accent); border-color: var(--accent); }
+.fishing-timing { flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+.fishing-note { margin: .15rem 0 0; line-height: 1.35; font-size: .82rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fishing-gauges { display: grid; gap: .4rem; margin-top: .4rem; }
+.fishing-gauge { display: grid; grid-template-columns: 4.6rem 1fr; gap: .5rem; align-items: center; font-size: .72rem; line-height: 1; color: var(--dim); }
+.fishing-bar { position: relative; height: 10px; border-radius: 5px; background: var(--line); }
+.fishing-bar i { position: absolute; }
+/* Red at both ends: slack on the left, breaking on the right. */
+.fishing-bar.tension { background: linear-gradient(90deg, var(--c-bad) 0 6%, color-mix(in srgb, var(--c-good) 55%, var(--line)) 22% 66%, var(--accent) 80%, var(--c-bad) 94%); }
+.fishing-bar.tension i { inset: -3px 7px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .32s cubic-bezier(.3, .9, .4, 1.15); }
+.fishing-bar.tension i::before { content: ""; position: absolute; left: -4px; width: 8px; height: 100%; border-radius: 4px; background: var(--fg); box-shadow: 0 0 0 2px var(--panel); }
+.fishing-danger .fishing-bar.tension i::before { animation: fishing-warn .5s ease-in-out infinite alternate; }
+.fishing-bar.progress { overflow: hidden; }
+.fishing-bar.progress i { inset: 0; border-radius: 5px; background: var(--c-exits); transform: translateX(calc((var(--at, 0) - 1) * 100%)); transition: transform .4s cubic-bezier(.3, .8, .4, 1); }
+@keyframes fishing-warn { to { background: var(--c-bad); } }
+
+.fishing-actions { display: flex; gap: .45rem; min-height: 44px; }
+.fishing-actions button { flex: 1 1 0; position: relative; overflow: hidden; min-height: 44px; padding: .35rem .5rem; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .08s, border-color .15s, opacity .15s; }
+.fishing-actions .lbl { position: relative; }
+.fishing-actions .fill { position: absolute; inset: 0; opacity: 0; transform-origin: left; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.fishing-actions button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.fishing-shell button.fishing-primary { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.fishing-shell button[data-action="hook"]:not(:disabled) { color: var(--on-accent); background: var(--accent); font-weight: bold; }
 .fishing-shell button:disabled { opacity: .45; cursor: default; }
 .fishing-shell button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fishing-shell button:hover:not(:disabled) { border-color: var(--c-exits); }
-.fishing-footer { margin-top: .35rem; color: var(--dim); font-size: .7rem; flex-wrap: wrap; }
-@keyframes fishing-water { to { transform: translateX(12%); } }
-@keyframes fishing-float { 50% { transform: translateY(2px) rotate(-5deg); } }
-@keyframes fishing-bite { 50% { transform: translateY(9px) rotate(-15deg); } }
-@keyframes fishing-pull { 50% { transform: translateX(14px) translateY(3px) rotate(25deg); } }
+.fishing-footer { display: flex; justify-content: space-between; gap: .8rem; color: var(--dim); font-size: .7rem; min-width: 0; }
+.fishing-footer small { font-size: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fishing-footer small:last-child { flex: none; }
+
 @media (max-width: 550px) {
-  .fishing-shell { padding: .45rem .55rem; }
-  .fishing-body { grid-template-columns: 1fr; gap: .3rem; }
-  .fishing-water { height: 38px; }
-  .fishing-conditions { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fishing-head > div { display: block; }
-  .fishing-place { display: block; max-width: 60vw; }
-  .fishing-shell button { min-height: 44px; }
-  .fishing-footer { font-size: .65rem; }
-  .fishing-shell[data-stage="hooked"] .fishing-scene { display: none; }
+  .fishing-shell { padding: .4rem .55rem; gap: .35rem; }
+  .fishing-footer small:first-child { display: none; }
+  .fishing-shell .fishing-close { min-height: 36px; }
+  .fishing-scene { height: clamp(60px, 12vh, 104px); }
 }
-@media (prefers-reduced-motion: reduce) { .fishing-shimmer, .fishing-bobber { animation: none !important; } }
+@media (max-height: 620px) { .fishing-scene { height: 60px; } .fishing-footer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .fishing-shell *, .fishing-bar i::before { transition: none !important; animation: none !important; } }

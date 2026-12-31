@@ -68,6 +68,7 @@ describe("aiming", () => {
     expect(text(g.run("aim raider"))).toContain("You reload");
     expect(readyIn(g.s, g.a, g.real(), g.now()).why).toBe("recovering");
     expect(strikeView(g.s, g.a, g.real()).reloading).toBe(true);
+    expect(strikeView(g.s, g.a, g.real()).recoverMs).toBeGreaterThan(0);
     expect(strikeView(g.s, g.a, g.real()).aim!.ms).toBe(3500);
     const h = setup(); h.wield("ruger_american"); h.foe();
     expect(text(h.run("aim raider"))).toContain("nothing left to load");
