@@ -1,6 +1,8 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
-import { reducedPayout, tradeBalance } from "./trade-balance.js";
+import { cartTotals, reducedPayout, tradeBalance } from "./trade-balance.js";
+import { betweenPresses } from "./instant.js";
+import { PackGuesses } from "./pack-guess.js";
 import { mountTradeInfo } from "./trade-info.js";
 export { stackSales } from "./shop-quantities.js";
 export class PanelGate {
@@ -58,13 +60,18 @@ export function placesFor(items, all) {
   }
   return places;
 }
-/** The first `n` of a stack's copies, as "#id" for all of one and "#id:3" for some of it. */
-export function moveCommand(place, n = Infinity) {
-  const ids = [];
+/** The first `n` of a stack's copies, as [id, how many]. */
+export function movePicks(place, n = Infinity) {
+  const picks = [];
   for (const item of place.takes) {
     if (n <= 0) break;
-    ids.push(n >= item.count ? `#${item.id}` : `#${item.id}:${n}`); n -= item.count;
+    picks.push([item.id, Math.min(n, item.count)]); n -= item.count;
   }
+  return picks;
+}
+/** The same as a command: "#id" for all of one and "#id:3" for some of it. */
+export function moveCommand(place, n = Infinity) {
+  const ids = movePicks(place, n).map(([id, count]) => (count >= place.takes.find(i => i.id === id).count ? `#${id}` : `#${id}:${count}`));
   return place.id === "loose" ? `unpack ${ids.join(",")}` : `put ${ids.join(",")} in #${place.id}`;
 }
 /** A name as a list shows it: "a wool beanie" is "Wool beanie". */
@@ -146,10 +153,10 @@ export function mainActions(actions) {
 }
 
 export function mountInventory(root, send) {
-  const gate = new PanelGate(); let view, key = "", buttons = [], kind = "all";
+  const gate = new PanelGate(), guesses = new PackGuesses(); let view, giveUp, key = "", buttons = [], kind = "all";
   let place = "all";              // the bag you're looking in, "loose", or everything
   let picking = false, into = ""; // choosing several things, and the bag they're meant for when you began there
-  let dragging, stale = false;
+  let dragging, stale = false, pressed = ""; // the button last pressed, by its place in the list
   const picked = new Map();       // id -> how many, of what you've chosen to move
   const small = window.matchMedia("(max-width: 800px), (max-width: 950px) and (max-height: 500px)");
   const mouse = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -162,8 +169,8 @@ export function mountInventory(root, send) {
     if (open) query.focus(); else if (query.value || order.value !== "kind") { query.value = ""; order.value = "kind"; render(); }
   }, "invfind");
   finder.append(icon("search")); finder.setAttribute("aria-label", "Find and sort"); finder.setAttribute("aria-expanded", "false");
-  const bulk = button("Stow loose", () => execute("stow all", "Stow loose items")); bulk.title = "Pack loose items into what you're wearing";
-  const shop = button("Shop", () => view?.shop && execute(view.shop.cmd, `Shop with ${view.shop.name}`));
+  const bulk = button("Stow loose", () => execute("stow all", "Stow loose items", { busy: "stow" })); bulk.title = "Pack loose items into what you're wearing";
+  const shop = button("Shop", () => view?.shop && execute(view.shop.cmd, `Shop with ${view.shop.name}`, { busy: "shop" }));
   const select = button("Select", () => { const on = !picking; unpick(); picking = on; render(); });
   const list = el("div", null, "inventory-list"), notice = el("p", "", "item-note"); notice.setAttribute("role", "status");
   // The bar that says what's chosen, how many of it, and where it can go.
@@ -182,8 +189,27 @@ export function mountInventory(root, send) {
   root.replaceChildren(head, tools, places, kinds.root, inBag, notice, list, bar);
   /** What scrolls: the panel itself in the phone's sheet, what holds it beside the text. */
   const scroller = () => { let n = root; while (n.parentElement && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement; return n; };
-  function controls() { for (const b of buttons) b.disabled = gate.blocked() || b.dataset.full === "true"; bulk.disabled = gate.blocked(); shop.disabled = gate.blocked(); }
-  function execute(cmd, label) { const sent = gate.run(send, cmd, label); controls(); return sent; }
+  bulk.dataset.on = "stow"; shop.dataset.on = "shop";
+  function controls() {
+    for (const b of [...buttons, bulk, shop]) {
+      b.disabled = gate.blocked() || b.dataset.full === "true";
+      const going = !!b.dataset.on && guesses.busy(b.dataset.on) && (!b.dataset.pressed || b.dataset.pressed === pressed);
+      b.classList.toggle("going", going); b.setAttribute("aria-busy", String(going));
+    }
+  }
+  /**
+   * Send it, and draw what's certain to follow. `about` says what (see PackGuesses). A thing whose outcome isn't
+   * certain keeps its row to itself until the answer comes, so a second tap doesn't use up another.
+   */
+  function execute(cmd, label, about) {
+    if (gate.blocked() || about?.busy && guesses.busy(about.busy)) return false;
+    const guess = about && guesses.add({ ...about }), sent = send(cmd, label);
+    if (sent === false) { if (guess) guesses.forget(guess); return false; }
+    if (guess) guess.n = sent;
+    clearTimeout(giveUp); giveUp = setTimeout(() => { if (guesses.unanswered.tooLate()) refresh(render); }, guesses.unanswered.giveUpMs + 50);
+    refresh(render);
+    return true;
+  }
   const items = () => view?.items ?? [];
   const bagHere = () => items().find(i => i.storage && i.id === place);
   function unpick() { picked.clear(); source = []; picking = false; into = ""; }
@@ -209,8 +235,9 @@ export function mountInventory(root, send) {
     const count = Math.min(n ?? Infinity, total(to.takes, i => i.count));
     const what = new Set(to.takes.map(i => i.stack.key)).size === 1 ? `${count > 1 ? `${count} × ` : ""}${listName(to.takes[0].stack.name)}` : `${to.takes.length} things`;
     const keep = picking && !into;
-    if (!execute(moveCommand(to, n), id === "loose" ? `Take out ${what}` : `Put ${what} in ${to.name}`)) return;
-    unpick(); picking = keep; render();
+    if (gate.blocked()) return;
+    unpick(); picking = keep;
+    execute(moveCommand(to, n), id === "loose" ? `Take out ${what}` : `Put ${what} in ${to.name}`, { move: { picks: movePicks(to, n), to: id } });
   }
   const chosenItems = () => items().filter(i => picked.has(i.id));
   function drawBar(typing = false) {
@@ -262,12 +289,12 @@ export function mountInventory(root, send) {
     const add = (label, click, focus) => { const b = button(label, click); b.dataset.focus = `bag:${focus}`; buttons.push(b); acts.append(b); };
     const title = el("h4", listName(bag.name));
     const facts = [bag.slot && !/^(Weapon|Offhand)$/.test(bag.slot) ? `worn, ${bag.slot}` : "not worn", `${bag.storage.used} of ${bag.storage.capacity} full`, bag.storage.takes && `only ${bag.storage.takes}`].filter(Boolean).join(" · ");
-    if (bag.storage.closed) add("Open bag", () => execute(`open #${bag.id}`, `Open ${bag.name}`), "open");
+    if (bag.storage.closed) add("Open bag", () => execute(`open #${bag.id}`, `Open ${bag.name}`, { busy: bag.id }), "open");
     else {
       if (items().some(i => i.fits.includes(bag.id))) add("Add things", () => { unpick(); into = bag.id; picking = true; render(); scroller().scrollTop = 0; }, "add");
       if (inside.length) add("Empty it", () => move(inside, "loose"), "empty");
     }
-    for (const a of bag.actions) if (/^(Wear|Take off)$/.test(a.label)) add(a.label, () => execute(a.cmd, `${a.label} ${bag.name}`), "wear");
+    for (const a of bag.actions) if (/^(Wear|Take off)$/.test(a.label)) add(a.label, () => execute(a.cmd, `${a.label} ${bag.name}`, { busy: bag.id }), "wear");
     box.append(title, el("p", facts, "invinfo"), meter(bag.storage), acts);
     return box;
   }
@@ -357,7 +384,9 @@ export function mountInventory(root, send) {
     line.append(icon(item.icon), name); details.append(line);
     const primary = el("div", null, "invacts quick-acts");
     const act = (from, a, id) => {
-      const b = button(a.label, () => execute(a.cmd, `${a.label} ${from.name}`)); b.dataset.focus = `${id}:${a.label}`;
+      const drops = a.cmd === `drop #${from.id}`, looks = a.label === "Inspect";
+      const b = button(a.label, () => { pressed = `${id}:${a.label}`; execute(a.cmd, `${a.label} ${from.name}`, looks ? undefined : drops ? { drop: from.id } : { busy: from.id }); });
+      b.dataset.focus = `${id}:${a.label}`; b.dataset.pressed = b.dataset.focus; if (!looks) b.dataset.on = from.id;
       buttons.push(b); return b;
     };
     /** One tap when there's a single place for it, or else the bar to choose from. */
@@ -400,31 +429,33 @@ export function mountInventory(root, send) {
     return card;
   }
   query.addEventListener("input", () => { if (query.value) kind = "all"; render(); }); order.addEventListener("change", render); // look everywhere for it
+  /** The pack with what's been pressed already done, and the parts above the list that go with it. */
+  function refresh(draw) {
+    const p = view = guesses.view;
+    if (!p) { unpick(); render(); controls(); return; }
+    summary.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
+    summary.title = p.burden || "Comfortable carrying capacity";
+    summary.classList.toggle("t-warn", !!p.burden);
+    bulk.hidden = !p.items.some(i => i.location.name === "Loose items" && i.actions.some(a => a.label === "Stow")); shop.hidden = !p.shop;
+    const next = JSON.stringify(p.items);
+    if (next !== key || draw === render) { key = next; draw(); } else controls();
+    const few = p.items.length <= 10 && !query.value && order.value === "kind"; // nothing to sift through yet
+    query.hidden = order.hidden = few; tools.hidden = few && bulk.hidden; finder.hidden = tools.hidden;
+  }
+  const redraw = betweenPresses(root, render);
   return {
-    update(p) {
-      gate.update(); view = p;
-      if (!p) { unpick(); render(); controls(); return; }
-      summary.textContent = `${p.money.map(m => m.text).join(" · ")} · ${p.weight}/${p.capacity} weight`;
-      summary.title = p.burden || "Comfortable carrying capacity";
-      summary.classList.toggle("t-warn", !!p.burden);
-      bulk.hidden = !p.items.some(i => i.actions.some(a => a.label === "Stow")); shop.hidden = !p.shop;
-      const next = JSON.stringify(p.items);
-      if (next !== key) {
-        key = next; render();
-      } else controls();
-      const few = p.items.length <= 10 && !query.value && order.value === "kind"; // nothing to sift through yet
-      query.hidden = order.hidden = few; tools.hidden = few && bulk.hidden; finder.hidden = tools.hidden;
-    },
-    pending() { gate.pending(); controls(); }, connection(v) { gate.connection(v); controls(); },
+    /** `did` is the number of the last command of ours the server had dealt with. */
+    update(p, did) { gate.update(); guesses.update(p, did); refresh(redraw); },
+    connection(v) { gate.connection(v); if (!v) { guesses.clear(); if (view) refresh(render); } controls(); },
   };
 }
 
 export function mountShop(root, send) {
-  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], quantityControls = [], editingQuantity = false, kind = "all", payment = "", payout = "", previewCurrency = "", telling = false, noteTimer;
+  const gate = new PanelGate(); let view, key = "", tab = "buy", buttons = [], quantityControls = [], editingQuantity = false, next, closing = false, equipped, kind = "all", payment = "", payout = "", previewCurrency = "", telling = false, noteTimer;
   const quantities = new ShopQuantities({ send: (cmd, label) => gate.run(send, cmd, label), ready: () => !gate.blocked(),
-    changed: () => editingQuantity ? controls() : render(), error: text => tell(text) });
+    changed: () => { if (editingQuantity) { pay(); controls(); } else render(); }, error: text => { if (next?.terms) { next = undefined; telling = false; } tell(text); } });
   const head = el("header"), heading = el("b"), wallet = el("small", null, "shop-wallet"), titles = el("div", null, "shop-title");
-  const close = button("", () => execute("trade close", "Close shop"), "shop-close"); close.append(icon("plus")); close.setAttribute("aria-label", "Close shop");
+  const close = button("", () => shut(), "shop-close"); close.append(icon("plus")); close.setAttribute("aria-label", "Close shop");
   titles.append(heading, wallet); head.append(titles, close);
   const tools = el("div", null, "shop-tools"), tabs = el("div", null, "shop-tabs"), query = search("Find something");
   const go = value => { tab = value; tell(""); body.scrollTop = 0; render(); };
@@ -436,9 +467,10 @@ export function mountShop(root, send) {
   finder.append(icon("search")); finder.setAttribute("aria-label", "Find something"); finder.setAttribute("aria-expanded", "false"); tabs.append(finder);
   const kinds = kindPicker("Kinds of goods", id => { kind = kind === id ? "all" : id; body.scrollTop = 0; render(); });
   const stalls = el("div", null, "shop-stalls"); stalls.setAttribute("role", "group"); stalls.setAttribute("aria-label", "Stalls here"); stalls.hidden = true;
-  const showStalls = list => { stalls.hidden = !list; stalls.replaceChildren(...(list ?? []).map(x => { const b = button(x.name, () => { if (!x.open) execute(x.cmd, `Go to ${x.name}`); }); b.setAttribute("aria-pressed", String(x.open)); return b; }));
+  const showStalls = list => { stalls.hidden = !list; stalls.replaceChildren(...(list ?? []).map(x => { const b = button(x.name, () => { if (x.open || !execute(x.cmd, `Go to ${x.name}`)) return; for (const o of stalls.children) o.setAttribute("aria-pressed", String(o === b)); }); b.setAttribute("aria-pressed", String(x.open)); return b; }));
     stalls.children[(list ?? []).findIndex(x => x.open)]?.scrollIntoView?.({ inline: "nearest", block: "nearest" }); };
-  const equipment = equippedToggle(execute);
+  const equipment = equippedToggle((cmd, label) => { if (execute(cmd, label)) { equipped = cmd.endsWith("show"); render(); } });
+  const showEquipped = () => equipped ?? !!view.showEquipped;
   const find = el("div", null, "shop-find"); find.append(query); tools.append(tabs, equipment.node, find, kinds.root);
   const body = el("div", null, "tw-body"), said = button("", () => tell(""), "shop-said"), foot = el("footer"), bar = el("div", null, "shop-bar"), sum = el("span");
   const toCart = button("Check out", () => { quantities.flush(); go("cart"); }, "go"); bar.append(sum, toCart);
@@ -455,10 +487,10 @@ export function mountShop(root, send) {
   const choice = (label, pick) => { const box = el("div", null, "shop-money"), row = el("div"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label); box.append(el("span", label), row);
     return { box, show(options, chosen) { row.replaceChildren(...options.map(([id, text]) => { const b = button(text, () => { pick(id); pay(); controls(); }); b.setAttribute("aria-pressed", String(id === chosen)); return b; })); } }; };
   const paying = choice("Pay with", id => { payment = id; }), getting = choice("Get paid in", id => { payout = id; });
-  const confirm = button("Confirm", () => { const cmd = checkoutCommand(view, payment, payout); if (cmd) { telling = true; execute(cmd, "Confirm shop cart"); } }, "go");
+  const confirm = button("Confirm", () => { const cmd = checkoutCommand(quoted(), payment, payout); if (cmd) settle(cmd, "Confirm shop cart"); }, "go");
   const acceptLess = button("Accept reduced payout", () => {
-    const offer = reducedPayout(view, payment, payout), cmd = checkoutCommand(view, payment, payout);
-    if (offer && cmd) { telling = true; execute(`${cmd} less ${offer.amount}`, offer.label); }
+    const now = quoted(), offer = reducedPayout(now, payment, payout), cmd = checkoutCommand(now, payment, payout);
+    if (offer && cmd) settle(`${cmd} less ${offer.amount}`, offer.label);
   });
   const concession = el("small");
   const negotiate = el("div", null, "shop-negotiation"), approach = el("select"), percent = el("select");
@@ -466,10 +498,10 @@ export function mountShop(root, send) {
   approach.append(option("Barter", "barter"), option("Persuade", "persuade"), option("Intimidate", "intimidate"));
   approach.value = "barter";
   percent.append(...[5, 10, 15, 20, 25, 30].map(n => option(`${n}% off`, String(n)))); percent.value = "10";
-  const ask = button("Make offer", () => { telling = true; execute(`trade negotiate ${approach.value} ${percent.value}`, "Negotiate this cart"); });
+  const ask = button("Make offer", () => settle(`trade negotiate ${approach.value} ${percent.value}`, "Negotiate this cart"));
   const terms = el("small");
   negotiate.append(approach, percent, ask, terms);
-  const clear = button("Clear cart", () => execute("trade clear", "Clear shop cart")), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
+  const clear = button("Clear cart", () => { quantities.empty(); execute("trade clear", "Clear shop cart"); render(); }), finish = el("div", null, "shop-finish"); finish.append(clear, confirm);
   finish.append(acceptLess, concession);
   foot.append(balanceBox, bar, paying.box, getting.box, negotiate, finish); root.replaceChildren(head, stalls, tools, body, said, foot); said.hidden = true;
   const info = mountTradeInfo(root, execute);
@@ -477,9 +509,32 @@ export function mountShop(root, send) {
     clearTimeout(noteTimer); said.textContent = text; said.hidden = !text;
     if (text) noteTimer = setTimeout(() => { said.hidden = true; }, 4000 + 40 * text.length);
   }
-  function execute(cmd, label) { if (quantities.pending()) return false; tell(""); const sent = gate.run(send, cmd, label); controls(); return sent; }
+  /** The view with the quantities as they stand on screen, or undefined when the totals can only come from the server. */
+  function quoted() { return quantities.pending() || quantities.emptied ? cartTotals(view, quantities.rows(), row => quantities.value(row)) : view; }
+  const sums = v => JSON.stringify(v?.money.map(m => [m.id, m.buy, m.sell]));
+  /** Do it once the quantities are settled, which is at once if nothing's waiting. The last press counts. */
+  function execute(cmd, label, terms) {
+    if (gate.blocked() && !quantities.flight) return false;
+    tell("");
+    if (quantities.pending()) { next = { cmd, label, terms }; quantities.flush(); controls(); return true; }
+    const sent = gate.run(send, cmd, label); controls(); return sent;
+  }
+  /** Agreeing to a price only counts for the price that was on screen. */
+  function settle(cmd, label) { telling = true; execute(cmd, label, sums(quoted())); }
+  function afterwards() {
+    if (!next || quantities.pending()) return;
+    const { cmd, label, terms } = next; next = undefined;
+    if (terms && terms !== sums(view)) { telling = false; tell("The price has changed. Check it, then try again."); return; }
+    execute(cmd, label);
+  }
+  function shut() {
+    if (!gate.connected || !gate.fresh) return;
+    quantities.cancel(); next = undefined;
+    if (send("trade close", "Close shop") === false) return;
+    closing = true; info.reset(); root.hidden = true;
+  }
   function pay() {
-    const m = view.money;
+    const m = (quoted() ?? view).money;
     if (payment === payout && m.some(x => x.id === payment)) previewCurrency = payment;
     if (!m.some(x => x.id === previewCurrency)) previewCurrency = m[0]?.id ?? "";
     const separate = payment === "auto" || payment && payout && payment !== payout;
@@ -489,38 +544,44 @@ export function mountShop(root, send) {
     getting.show(m.map(x => [x.id, x.sell]), payout);
   }
   function controls() {
-    const pending = quantities.pending(), counts = quantities.counts();
-    equipment.node.disabled = gate.blocked() || pending;
+    const pending = quantities.pending(), counts = quantities.counts(), now = quoted(), unsure = !now;
+    // Quantities on their way hold nothing up: what's pressed next goes after them.
+    const stuck = gate.blocked() && !quantities.flight;
+    root.classList.toggle("waiting", gate.busy);
+    equipment.node.disabled = stuck;
     const canEdit = gate.connected && gate.fresh && (!gate.busy || !!quantities.flight);
-    for (const b of buttons) b.disabled = gate.blocked() || pending || b.dataset.unavailable === "true";
-    for (const { node, row, step } of quantityControls) node.disabled = !canEdit
-      || step < 0 && quantities.value(row) <= 0 || step > 0 && quantities.value(row) >= quantities.limit(row);
+    for (const b of buttons) b.disabled = stuck || b.dataset.unavailable === "true";
+    for (const { node, row, step } of quantityControls) {
+      const spent = step < 0 && quantities.value(row) <= 0 || step > 0 && quantities.value(row) >= quantities.limit(row);
+      node.dataset.unavailable = String(spent); node.disabled = !canEdit || spent;
+    }
     const invalid = quantityControls.some(({ node, step }) => !step && (!node.value || !node.validity.valid));
     const any = !!view && !!(counts.buy || counts.sell || pending);
-    const quote = tradeBalance(view, payment, payout, pending, previewCurrency);
+    const quote = tradeBalance(now ?? view, payment, payout, unsure, previewCurrency);
     balanceBox.hidden = !any || !quote;
     if (quote) {
       buyingValue.textContent = `Buying: ${quote.buying}`; offeringValue.textContent = `Offering: ${quote.offering}`;
       balanceValue.textContent = quote.balance; balanceDetail.textContent = quote.detail;
       balanceWarning.textContent = quote.warning; balanceWarning.hidden = !quote.warning;
-      balanceBox.classList.toggle("short", !!quote.warning); balanceBox.setAttribute("aria-busy", String(pending));
+      balanceBox.classList.toggle("short", !!quote.warning); balanceBox.setAttribute("aria-busy", String(unsure));
     }
-    close.disabled = gate.blocked() || pending; clear.disabled = gate.blocked() || pending || !any;
-    confirm.disabled = gate.blocked() || pending || invalid || !checkoutCommand(view, payment, payout);
-    confirm.textContent = pending ? "Updating…" : "Confirm";
-    const reduction = pending ? undefined : reducedPayout(view, payment, payout);
+    close.disabled = !gate.connected || !gate.fresh; clear.disabled = stuck || !any;
+    const cant = unsure || invalid || !checkoutCommand(now, payment, payout);
+    confirm.dataset.unavailable = String(cant); confirm.disabled = stuck || cant;
+    confirm.classList.toggle("going", telling && (!!next || gate.busy));
+    const reduction = unsure ? undefined : reducedPayout(now, payment, payout);
     acceptLess.hidden = !reduction; concession.hidden = !reduction;
     if (reduction) { acceptLess.textContent = reduction.label; concession.textContent = reduction.detail; }
-    acceptLess.disabled = gate.blocked() || pending || invalid || !reduction;
+    acceptLess.disabled = stuck || invalid || !reduction;
     negotiate.hidden = tab !== "cart" || !counts.buy;
-    ask.disabled = gate.blocked() || pending || invalid || view?.negotiationReady === false;
+    ask.disabled = stuck || unsure || invalid || view?.negotiationReady === false;
     approach.disabled = percent.disabled = ask.disabled;
-    terms.textContent = view?.discount ? `${view.discount}% off these purchases. Changing items ends the offer.`
+    terms.textContent = (now ?? view)?.discount ? `${view.discount}% off these purchases. Changing items ends the offer.`
       : view?.negotiationReady === false ? "They've considered your offer. You can try again in an hour."
       : "Larger discounts are harder to win. Intimidation can hurt your relationship.";
     foot.hidden = !any; bar.hidden = tab === "cart"; finish.hidden = tab !== "cart";
-    paying.box.hidden = pending || tab !== "cart" || !view?.buyCount; getting.box.hidden = pending || tab !== "cart" || !view?.sellCount;
-    sum.textContent = [counts.buy ? `Buying ${counts.buy}` : "", counts.sell ? `${counts.buy ? "selling" : "Selling"} ${counts.sell}` : ""].filter(Boolean).join(", ") + (pending ? " · Updating…" : "");
+    paying.box.hidden = tab !== "cart" || !counts.buy; getting.box.hidden = tab !== "cart" || !counts.sell;
+    sum.textContent = [counts.buy ? `Buying ${counts.buy}` : "", counts.sell ? `${counts.buy ? "selling" : "Selling"} ${counts.sell}` : ""].filter(Boolean).join(", ") + (unsure ? " · Updating…" : "");
     tabButtons[2].textContent = `Cart (${counts.buy + counts.sell})`;
   }
   function render() {
@@ -528,9 +589,9 @@ export function mountShop(root, send) {
     const typed = focused?.classList.contains("shop-quantity") && (!focused.value || !focused.validity.valid) ? focused.value : undefined;
     body.replaceChildren(); buttons = []; quantityControls = [];
     if (!view) return;
-    equipment.update(view.showEquipped); equipment.node.hidden = tab !== "sell";
-    tabButtons.forEach((b, i) => { b.setAttribute("aria-pressed", String(["buy", "sell", "cart"][i] === tab)); b.textContent = i === 2 ? `Cart (${view.buyCount + view.sellCount})` : i === 0 ? "Buy" : "Sell"; });
-    const available = i => i.buying || !i.equipped || view.showEquipped || quantities.value(i) > 0;
+    equipment.update(showEquipped()); equipment.node.hidden = tab !== "sell";
+    tabButtons.forEach((b, i) => { b.setAttribute("aria-pressed", String(["buy", "sell", "cart"][i] === tab)); b.textContent = i === 0 ? "Buy" : "Sell"; });
+    const available = i => i.buying || !i.equipped || showEquipped() || quantities.value(i) > 0;
     const offered = tab === "buy" ? view.stock : tab === "sell" ? quantities.rows().filter(i => !i.buying && available(i)) : [];
     const present = view.kinds.map(k => ({ ...k, count: offered.filter(i => i.kind === k.id).length })).filter(k => k.count);
     const only = present.some(k => k.id === kind) ? kind : "all"; // this side of the counter may have none
@@ -597,11 +658,12 @@ export function mountShop(root, send) {
     controls();
   }
   query.addEventListener("input", () => { if (query.value) { kind = "all"; if (tab === "cart") tab = "buy"; } render(); });
+  const redraw = betweenPresses(root, render);
   return {
     update(v) {
-      const wasPending = quantities.pending();
-      gate.update(); const changedTrader = view?.npc !== v?.npc; view = v; quantities.update(v); root.hidden = !v;
-      if (!v || changedTrader) { info.reset(); telling = false; }
+      const wasPending = quantities.pending() || quantities.emptied;
+      gate.update(); const changedTrader = view?.npc !== v?.npc; view = v; quantities.update(v); root.hidden = !v; closing = false; if (!next) equipped = undefined;
+      if (!v || changedTrader) { info.reset(); telling = false; next = undefined; }
       if (!v) { key = ""; return; }
       if (changedTrader) {
         payment = payout = previewCurrency = ""; tab = "buy"; query.value = ""; kind = "all"; tell("");
@@ -612,15 +674,18 @@ export function mountShop(root, send) {
       if (payment !== "auto" && !v.money.some(m => m.id === payment)) payment = "";
       if (!v.money.some(m => m.id === payout)) payout = "";
       if (tab === "cart" && !v.buyCount && !v.sellCount && !quantities.pending()) tab = "buy"; // all done, or cleared
-      const next = JSON.stringify(v); if (next !== key || changedTrader || wasPending || quantities.pending()) { key = next; render(); } else controls();
+      const now = JSON.stringify(v); if (now !== key || changedTrader || wasPending || quantities.pending()) { key = now; redraw(); } else controls();
+      afterwards();
     },
     /** Item details stay in their modal; checkout feedback stays with the cart. */
-    reply(text) { if (info.reply(text)) return; if (telling) { telling = false; tell(text); } },
-    pending() { if (!quantities.sending) quantities.cancel(); gate.pending(); controls(); },
-    connection(v) { info.connection(v); if (!v) quantities.cancel(); gate.connection(v); controls(); },
+    reply(text) { if (next || info.reply(text)) return; if (telling) { telling = false; tell(text); } }, // with something lined up, this answers a quantity
+    /** Something was sent from elsewhere. Only another trade command makes these choices out of date. */
+    pending(line) { if (quantities.sending || !/^(?:trade|buy|sell|shop)\b/i.test(line ?? "")) return; if (!gate.busy && !closing) quantities.cancel(); gate.pending(); controls(); },
+    connection(v) { info.connection(v); if (!v) { quantities.cancel(); next = undefined; } gate.connection(v); if (closing && !v) { closing = false; root.hidden = !view; } controls(); },
     destroy() { info.reset(); quantities.cancel(); clearTimeout(noteTimer); },
   };
 }
+
 
 /** What's on one side of the table that wasn't a moment ago. */
 export function added(before, now) {
@@ -659,8 +724,10 @@ export function mountTrade(root, send) {
     equipment.node.disabled = gate.blocked();
     close.disabled = gate.blocked();
     const any = !!view && !!(view.mine.length || view.theirs.length || view.myMoney.length || view.theirMoney.length);
+    root.classList.toggle("waiting", gate.busy);
     // Their side has only just changed: a tap meant for the old offer shouldn't take the new one.
-    accept.disabled = gate.blocked() || !any || view.youAccepted || Date.now() < settled;
+    const cant = !any || view.youAccepted || Date.now() < settled;
+    accept.dataset.unavailable = String(cant); accept.disabled = gate.blocked() || cant;
     accept.textContent = view?.youAccepted ? "Accepted" : "Accept";
     state.textContent = !any ? "" : view.youAccepted ? `Waiting for ${view.with}` : view.theyAccepted ? `${view.with} accepts` : "";
   }

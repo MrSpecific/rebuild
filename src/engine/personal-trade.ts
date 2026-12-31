@@ -8,7 +8,7 @@ export { personalStock, personalFunds } from "./personal-supplies";
 import type { NpcCart, NpcTradeView } from "./commands";
 import { comparer, markOf } from "./compare";
 import { accepted, amountFor, balance, CURRENCIES, choosePayment, currencyFromWord, currencyOfTemplate, fmt, priceText, walletShort, worthHere } from "./currencies";
-import { priceFor } from "./economy";
+import { priceFor, type Worth } from "./economy";
 import { itemHandling } from "./item-handling";
 import { isCargo } from "./runs";
 import { wareIcon, wareKind, WARE_KINDS } from "./listing";
@@ -21,6 +21,8 @@ const count = (i: Entity) => i.item?.qty ?? 1;
 const equipped = (p: Entity, i: Entity) => [p.equipment?.weapon, p.equipment?.armor, p.equipment?.offhand, ...Object.values(p.equipment?.gear ?? {})].includes(i.id);
 const goods = (s: AreaState, p: Entity) => s.held(p.id).filter(i => i.item && !i.fixed && !isCargo(i) && !currencyOfTemplate(i.template) && !s.contents(i.id).length);
 const price = (s: AreaState, p: Entity, i: Entity, side: "buy" | "sell") => priceFor(s, undefined, i.template ?? "", side, i, p);
+/** People trading their own things charge the same for each one. */
+const flat = (value: number): Worth => [value, 0, 0, 0, 0];
 const label = (i: Entity) => [i.name, copyNote(i)].filter(Boolean).join(" · ");
 
 
@@ -41,15 +43,15 @@ export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: N
   const against = comparer(s, me), total = totals(s, me, cart, now), ok = accepted(s, npc);
   const funds = ok.reduce((n, [id]) => n + personalFunds(s, npc, me, id, now) * worthHere(s, id, now, npc), 0);
   const stock = personalStock(s, npc, me, now).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
-    handling: itemHandling(i), price: priceText(s, price(s, me, i, "buy"), now, npc), left: quantity, inCart: cart.buy[i.id] ?? 0, vs: markOf(against(i)) }));
+    handling: itemHandling(i), price: priceText(s, price(s, me, i, "buy"), now, npc), worth: flat(price(s, me, i, "buy")), left: quantity, inCart: cart.buy[i.id] ?? 0, vs: markOf(against(i)) }));
   const yours = packOrder(goods(s, me)).filter(i => needs(s, npc, i).length > 0).map(i => {
     const selected = cart.sell.filter(id => id === i.id).length;
     const room = buyingRoom(s, npc, i, cart), offer = price(s, me, i, "sell");
     return { id: i.id, stack: stackKey(i), name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i),
-      offer: priceText(s, offer, now, npc, "get"), tooMuch: offer > funds + total.buy - total.sell + 0.05 || !room,
+      tpl: i.template, worth: flat(offer), offer: priceText(s, offer, now, npc, "get"), tooMuch: offer > funds + total.buy - total.sell + 0.05 || !room,
       count: Math.min(count(i), room + selected), inCart: selected, equipped: equipped(me, i), vs: markOf(against(i)) };
   }).filter(i => i.count > 0);
-  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, personal: true, discount: cartDiscount(cart, now) * 100, negotiationReady: relationship(npc, me)?.negotiatedAt === undefined || now - relationship(npc, me)!.negotiatedAt! >= HOUR, with: npc.name, npc: npc.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck,
+  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, personal: true, discount: cartDiscount(cart, now) * 100, negotiationReady: relationship(npc, me)?.negotiatedAt === undefined || now - relationship(npc, me)!.negotiatedAt! >= HOUR, with: npc.name, npc: npc.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, scarcity: s.config.trade.scarcityRange,
     money: ok.map(([id]) => {
       const buy = amountFor(s, total.buy, id, now, "pay", npc), sell = amountFor(s, total.sell, id, now, "get", npc);
       return { id, name: CURRENCIES[id]!.plural, symbol: CURRENCIES[id]!.symbol, have: fmt(id, balance(s, me, id)), buy: fmt(id, buy), sell: fmt(id, sell),

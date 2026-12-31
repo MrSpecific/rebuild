@@ -40,3 +40,49 @@ export function tradeBalance(view, payment, payout, pending = false, preview) {
     detail: short ? "Add to your offer, negotiate a discount, or reduce your purchase." : !amounts.npcCanCoverNet ? "Review a reduced payout or change your trade before confirming." : `After trade: ${moneyText(m, amounts.have - net)} in your wallet.`,
     warning: [short ? `You need ${moneyText(m, short)} more.` : "", !amounts.npcCanCoverNet ? "They can't cover this offer. You can accept less or buy something too." : ""].filter(Boolean).join(" ") };
 }
+
+/** Values of the next `n` units with this [unit, stock, normal, each, odd], as the shelf empties (-1) or fills (1). As in economy.ts. */
+function* unitValues([unit, stock, normal, each, odd], n, step, [low, high]) {
+  for (let left = stock; n > 0; n--) {
+    yield Math.round(unit * Math.min(high, Math.max(low, 1 + (normal - left) * each)) * 100) / 100;
+    left = step > 0 && odd && left < 1 ? 1.9 : Math.round((left + step) * 100) / 100;
+  }
+}
+const sum = list => list.reduce((n, x) => n + x, 0);
+
+/**
+ * The view as it will be with these quantities, worked out here so the totals keep up with the taps. The server
+ * has the last word, at checkout as well. Undefined when it can't be told exactly.
+ */
+export function cartTotals(view, rows, value) {
+  const range = view?.scarcity, chosen = rows.map(row => ({ row, n: value(row) })).filter(x => x.n > 0);
+  if (!range || !view.money.every(m => m.amounts?.rate) || chosen.some(({ row }) => !row.worth)) return;
+  const selling = chosen.filter(x => !x.row.buying);
+  // Two grades of one thing fill the same shelf, so what each fetches hangs on which goes over the counter first.
+  const shelves = selling.filter(x => x.row.worth[3]).map(x => x.row.tpl);
+  if (new Set(shelves).size < shelves.length) return;
+  // Changing what's in the cart ends a discount.
+  const off = rows.some(row => value(row) !== Number(row.inCart)) ? 0 : (view.discount ?? 0) / 100;
+  const buys = chosen.filter(x => x.row.buying).map(({ row, n }) => [...unitValues(row.worth, n, -1, range)]);
+  const sells = selling.map(({ row, n }) => {
+    // The server keeps the copies already chosen, then takes the next ones along.
+    const copies = [...row.copies].sort((a, b) => Number(b.inCart > 0) - Number(a.inCart > 0)), prices = [];
+    let [, stock, ...rest] = row.worth;
+    for (const copy of copies) {
+      const k = Math.min(copy.count, n - prices.length);
+      prices.push(...unitValues([copy.worth[0], stock, ...rest], k, 1, range));
+      for (let i = 0; i < k; i++) stock = rest[2] && stock < 1 ? 1.9 : Math.round((stock + 1) * 100) / 100;
+    }
+    return prices;
+  });
+  const pay = (v, rate) => (v > 0 ? Math.max(1, Math.ceil(v / rate - 0.05)) : 0), get = (v, rate) => (v > 0 ? Math.max(1, Math.floor(v / rate + 0.05)) : 0);
+  const money = view.money.map(m => {
+    const { rate, npcFunds } = m.amounts;
+    // A shop rounds each thing; a person trading their own rounds the lot.
+    const buy = view.personal ? pay(sum(buys.flat()) * (1 - off), rate) : sum(buys.flat().map(v => pay(v * (1 - off), rate)));
+    const sell = view.personal ? get(sum(sells.flat()), rate) : sum(sells.flat().map(v => get(v, rate)));
+    return { ...m, buy: moneyText(m, buy), sell: moneyText(m, sell),
+      amounts: { ...m.amounts, buy, sell, npcCanCoverNet: sell - buy <= npcFunds, ...(view.personal ? { npcCanCoverSales: sell <= npcFunds } : {}) } };
+  });
+  return { ...view, discount: off * 100, money, buyCount: sum(chosen.filter(x => x.row.buying).map(x => x.n)), sellCount: sum(selling.map(x => x.n)) };
+}

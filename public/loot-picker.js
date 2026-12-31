@@ -1,38 +1,60 @@
+import { betweenPresses, Unanswered } from "./instant.js";
 import { icon, mark, handlingBadge } from "./item-panels.js";
-/** Selection is local; the server owns item identity, location and pickup. */
+/**
+ * Selection is local; the server owns item identity, location and pickup. What's taken leaves the list on the
+ * press, and comes back if the server says it couldn't be picked up.
+ */
 export class LootSelection {
-  constructor() { this.view = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.busy = false; }
-  connection(connected) { if (this.connected !== connected || !connected) this.fresh = false; this.connected = connected; }
-  update(view) {
-    this.view = view;
-    this.selected = new Set([...this.selected].filter(id => view?.items.some(item => item.id === id)));
-    this.fresh = true; this.busy = false;
+  constructor() { this.offer = undefined; this.selected = new Set(); this.connected = false; this.fresh = false; this.taking = new Unanswered(); }
+  connection(connected) {
+    if (this.connected !== connected || !connected) this.fresh = false;
+    if (!connected) this.taking.clear();
+    this.connected = connected;
+  }
+  update(offer, did) {
+    this.offer = offer; this.taking.heard(did); this.fresh = true;
+    this.keep();
+  }
+  keep() { this.selected = new Set([...this.selected].filter(id => this.view?.items.some(item => item.id === id))); }
+  /** What's on offer, less what's already on its way into the pack. */
+  get view() {
+    const offer = this.offer, mine = offer ? this.taking.list.filter(t => t.offer === offer.id) : [];
+    if (!mine.length) return offer;
+    if (mine.some(t => t.leave)) return;
+    const taken = offer.items.filter(i => mine.some(t => t.ids.has(i.id))), items = offer.items.filter(i => !taken.includes(i));
+    if (!items.length) return;
+    return { ...offer, items, taken: offer.taken || taken.length > 0, weight: Math.round((offer.weight + taken.reduce((n, i) => n + i.weight, 0)) * 10) / 10 };
   }
   toggle(id, selected) {
     if (!this.view?.items.some(item => item.id === id)) return;
     if (selected) this.selected.add(id); else this.selected.delete(id);
   }
-  blocked(mode) { return !this.connected || !this.fresh || this.busy || !this.view || mode !== "none" && !this.view.canTake; }
+  blocked(mode) { return !this.connected || !this.fresh || !this.view || mode !== "none" && !this.view.canTake; }
   /** Once something is taken, there's nothing left to refuse: you're done. */
   leaveLabel() { return this.view?.taken ? "Done" : "Take none"; }
+  /** The command to send, and the `guess` drawn until it's answered: give that its number, or forget it if it wasn't sent. */
   command(mode) {
+    const view = this.view;
     if (this.blocked(mode) || !["all", "none", "selected"].includes(mode)) return;
-    const ids = this.view.items.filter(item => this.selected.has(item.id)).map(item => item.id);
-    if (mode === "selected" && !ids.length) return;
-    this.busy = true;
-    return { line: `collect @${this.view.id} ${mode === "selected" ? ids.join(" ") : mode}`,
-      label: mode === "all" ? "Take all offered items" : mode === "none" ? this.leaveLabel() : `Take ${ids.length} selected item${ids.length === 1 ? "" : "s"}` };
+    const chosen = mode === "selected" ? view.items.filter(item => this.selected.has(item.id)) : view.items;
+    if (mode === "selected" && !chosen.length) return;
+    const label = mode === "all" ? "Take all offered items" : mode === "none" ? this.leaveLabel() : `Take ${chosen.length} selected item${chosen.length === 1 ? "" : "s"}`;
+    // What takes several people to lift may well stay where it is.
+    const guess = this.taking.add({ offer: view.id, leave: mode === "none", ids: new Set(chosen.filter(i => !i.lift).map(i => i.id)) });
+    this.keep();
+    return { line: `collect @${view.id} ${mode === "selected" ? chosen.map(i => i.id).join(" ") : mode}`, label, guess };
   }
+  forget(guess) { this.taking.list = this.taking.list.filter(t => t !== guess); }
 }
 
 export function mountLootPicker(root, send) {
   const state = new LootSelection();
-  let key = "", buttons = [], checks = [], summary;
+  let key = "", buttons = [], checks = [], summary, giveUp;
   const renderControls = () => {
     const blocked = state.blocked();
     for (const check of checks) check.disabled = blocked;
     for (const [button, mode] of buttons) button.disabled = state.blocked(mode) || mode === "selected" && !state.selected.size;
-    if (summary) {
+    if (summary && state.view) {
       const weight = state.view.items.filter(i => state.selected.has(i.id)).reduce((n, i) => n + i.weight, 0);
       summary.textContent = `${state.selected.size} selected · ${Math.round(weight * 10) / 10} weight`;
     }
@@ -66,8 +88,12 @@ export function mountLootPicker(root, send) {
       for (const [mode, title] of [...(lone ? [["all", "Take"]] : [["selected", "Take selected"], ["all", "Take all"]]), ["none", state.leaveLabel()]]) {
         const button = document.createElement("button"); button.type = "button"; button.textContent = title;
         button.addEventListener("click", () => {
-          const action = state.command(mode); renderControls();
-          if (action && !send(action.line, action.label)) { state.busy = false; renderControls(); }
+          const action = state.command(mode);
+          if (!action) return;
+          const sent = send(action.line, action.label);
+          if (!sent) state.forget(action.guess); else action.guess.n = sent;
+          render();
+          clearTimeout(giveUp); giveUp = setTimeout(() => { if (state.taking.tooLate()) render(); }, state.taking.giveUpMs + 50);
         });
         actions.append(button); buttons.push([button, mode]);
       }
@@ -76,9 +102,10 @@ export function mountLootPicker(root, send) {
     }
     renderControls();
   };
+  const redraw = betweenPresses(root, render);
   return {
-    update(view) { state.update(view); render(); },
+    /** `did` is the number of the last command of ours the server had dealt with. */
+    update(offer, did) { state.update(offer, did); redraw(); },
     connection(connected) { state.connection(connected); renderControls(); },
-    pending() { state.busy = true; renderControls(); },
   };
 }

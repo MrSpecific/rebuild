@@ -225,15 +225,33 @@ describe("finishing up", () => {
 
 describe("pickup controls", () => {
   const view = (id = "batch") => ({ id, canTake: true, items: [{ id: "first" }, { id: "second" }] });
-  it("sends one selected pickup, blocks double taps, and drops stale selections after status updates", () => {
+  it("sends one selected pickup, takes it off the list at once, and drops stale selections after status updates", () => {
     const c = new LootSelection(); c.connection(true); c.update(view());
     expect(c.command("selected")).toBeUndefined();
     c.toggle("second", true);
     expect(c.command("selected")?.line).toBe("collect @batch second");
-    expect(c.command("all")).toBeUndefined();
+    expect(c.view.items.map((i: any) => i.id)).toEqual(["first"]);
+    expect(c.command("selected")).toBeUndefined(); // a second tap finds nothing chosen
     c.update({ ...view(), items: [{ id: "first" }] });
     expect(c.selected.size).toBe(0); expect(c.command("selected")).toBeUndefined();
     expect(c.command("none")?.line).toBe("collect @batch none");
+  });
+
+  it("keeps what's on its way off the list until its own answer, and puts back what couldn't be lifted", () => {
+    const c = new LootSelection(); c.connection(true); c.update({ ...view(), weight: 1, items: [{ id: "first", weight: 2 }, { id: "second", weight: 3 }] }, 4);
+    c.toggle("first", true); c.command("selected").guess.n = 5;
+    expect(c.view).toMatchObject({ weight: 3, taken: true, items: [{ id: "second" }] });
+    c.command("all").guess.n = 6; expect(c.view).toBeUndefined(); expect(c.command("all")).toBeUndefined();
+    c.update({ ...c.offer }, 4); expect(c.view).toBeUndefined(); // something else happened first
+    c.update({ ...c.offer, items: [{ id: "second", weight: 3 }] }, 6); expect(c.view.items).toHaveLength(1);
+    c.command("none").guess.n = 7; expect(c.view).toBeUndefined();
+    c.update({ ...view("next") }, 6); expect(c.view.id).toBe("next"); // a new find isn't part of what was left
+  });
+
+  it("waits for the server about things too heavy for one", () => {
+    const c = new LootSelection(); c.connection(true); c.update({ ...view(), weight: 0, items: [{ id: "first", weight: 1 }, { id: "second", weight: 90, lift: 2 }] });
+    expect(c.command("all")?.line).toBe("collect @batch all");
+    expect(c.view.items.map((i: any) => i.id)).toEqual(["second"]);
   });
 
   it("requires fresh status after reconnect and disables pickup when the player cannot act", () => {

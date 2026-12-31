@@ -26,9 +26,13 @@
 #trade .kinds { display: flex; overflow-x: auto; margin: .4rem -.7rem 0; padding: 0 .7rem; padding-bottom: .1rem; scrollbar-width: thin; }
 #trade .kinds .kind { flex: 0 0 4.6rem; }
 #inv :disabled, #trade :disabled { opacity: .45; cursor: default; }
-/* A tap is usually answered at once: only a slow answer dims the buttons, so the list doesn't blink. */
-#inv .inventory-list :disabled, #trade .shop-actions :disabled:not([data-unavailable="true"]) { opacity: 1; animation: waiting .2s .5s forwards; }
+/* While a deal is being settled, only a slow answer dims the buttons, so the window doesn't blink. */
+#trade.waiting :disabled:not([data-unavailable="true"]) { opacity: 1; animation: waiting .2s .5s forwards; }
 @keyframes waiting { to { opacity: .45; } }
+/* Pressed, and its outcome is up to the server. */
+#inv button.going, #trade button.going { border-color: var(--accent); color: var(--accent); animation: going 1s .4s infinite alternate ease-in-out; }
+@keyframes going { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { #inv button.going, #trade button.going { animation: none; } }
 #inv :focus-visible, #trade :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .item-note { font-size: .8rem; color: var(--dim); line-height: 1.45; margin: .35rem 0; overflow-wrap: anywhere; }
 .item-note:empty { display: none; }

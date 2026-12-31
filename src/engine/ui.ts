@@ -52,6 +52,8 @@ export interface InvItem {
   fits: string[];
   /** Whether it can be moved about at all: not while it's worn, shut away, or you can't lift a hand. */
   movable?: true;
+  /** It comes in piles: put with another of the same `pile`, the two become one. */
+  pile?: string;
   name: string;
   count: number;
   /** A word that finds it, for commands ("drop knife"). */
@@ -202,7 +204,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
       location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity,
         free: Math.max(0, i.container.capacity - s.carried(i.id)), closed: i.container.closed ? true : undefined, takes: i.wearable?.holds?.length ? i.wearable.holdsLabel ?? i.wearable.holds.join(" or ") : undefined } : undefined,
-      fits, movable: movable || undefined, wielded: wielded || undefined, worn: worn || undefined,
+      fits, movable: movable || undefined, pile: i.item?.qty !== undefined ? i.template : undefined, wielded: wielded || undefined, worn: worn || undefined,
       kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling, stack: { key: stackKey(i), name: stackName(i), note: copyNote(i) },
       damage: i.weapon ? { dice: weaponDamage(i.weapon), average: averageRoll(weaponDamage(i.weapon)), per: i.weapon.ranged ? "shot" : "hit" } : undefined,
       ammo: i.weapon?.ammo ? TEMPLATES[i.weapon.ammo]?.name ?? "ammunition" : undefined,

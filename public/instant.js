@@ -59,3 +59,17 @@ export function holdable(b, { press, hold, early = () => true }) {
   b.addEventListener("contextmenu", (e) => { if (byPointer) e.preventDefault(); });
   b.addEventListener("click", (e) => { const done = byPointer && e?.detail !== 0; byPointer = false; if (!done) press(); });
 }
+
+/**
+ * Redraws for something the server said, but never between a finger going down and its click: that would take
+ * the button away and lose the press. What the player does themselves is drawn at once, without this.
+ */
+export function betweenPresses(root, draw) {
+  let down = false, late = false, timer;
+  const lifted = () => { clearTimeout(timer); down = false; if (late) { late = false; draw(); } };
+  root.addEventListener("pointerdown", () => { clearTimeout(timer); down = true; });
+  root.addEventListener("click", lifted);
+  // The click comes just after the finger lifts, if there is one.
+  for (const type of ["pointerup", "pointercancel"]) globalThis.window?.addEventListener(type, () => { if (down) { clearTimeout(timer); timer = setTimeout(lifted, 80); } });
+  return () => { if (down) late = true; else draw(); };
+}

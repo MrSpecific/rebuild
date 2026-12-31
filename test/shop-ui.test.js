@@ -54,7 +54,7 @@ describe("trade window balance", () => {
     expect(toggle.hidden).toBe(false); expect(toggle.attributes["aria-pressed"]).toBe("false");
     expect(cards()).not.toContain("Worn pack"); expect(cards()).toContain("Rope");
     toggle.fire("click"); expect(x.send).toHaveBeenLastCalledWith("trade equipment show", "Show equipped items");
-    expect(cards()).not.toContain("Worn pack"); // Wait for the saved preference.
+    expect(cards()).toContain("Worn pack"); // at once; the server only remembers it
     x.view.showEquipped = true; x.panel.update(x.view);
     expect(cards()).toContain("Worn pack"); expect(toggle.attributes["aria-pressed"]).toBe("true");
     toggle.fire("click"); expect(x.send).toHaveBeenLastCalledWith("trade equipment hide", "Hide equipped items");
@@ -67,15 +67,15 @@ describe("trade window balance", () => {
     x.panel.destroy();
   });
 
-  it("does not interrupt pending quantity edits or change visibility on a rejected toggle", () => {
+  it("lines up behind pending quantity edits, and leaves things as they were when a toggle isn't sent", () => {
     const x = setup(); x.button("Sell").fire("click");
     const toggle = x.button("Show equipped");
     x.send.mockReturnValueOnce(false); toggle.fire("click");
     expect(toggle.attributes["aria-pressed"]).toBe("false"); expect(toggle.disabled).toBe(false);
     x.send.mockClear();
     x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "One more a rope").fire("click");
-    expect(toggle.disabled).toBe(true); toggle.fire("click");
-    expect(x.send).not.toHaveBeenCalled(); vi.advanceTimersByTime(250);
+    expect(toggle.disabled).toBe(false); toggle.fire("click");
+    expect(toggle.attributes["aria-pressed"]).toBe("true"); expect(x.send).toHaveBeenCalledTimes(1);
     expect(x.send.mock.calls[0][0]).toMatch(/^trade quantity .* sell #rope-1 2$/);
     x.panel.destroy();
   });
@@ -141,6 +141,44 @@ describe("trade window balance", () => {
     x.panel.update({ ...x.view, buyCount: 2, quantityAck: { id: ack }, stock: [{ ...x.view.stock[0], inCart: 2 }],
       money: [{ ...x.view.money[0], buy: "$20", amounts: { ...x.view.money[0].amounts, buy: 20 } }] });
     expect(x.summary().textContent).toContain("You pay $16"); expect(x.summary().textContent).not.toContain("Updating");
+    x.panel.destroy();
+  });
+  const priced = x => {
+    x.view.scarcity = [0.7, 1.6]; x.view.stock[0].worth = [10, 0, 0, 0, 0];
+    Object.assign(x.view.yours[0], { tpl: "rope", worth: [4, 0, 0, 0, 0] });
+    x.view.money = [{ ...x.view.money[0], amounts: { ...x.view.money[0].amounts, rate: 1, npcFunds: 50 } }];
+    x.panel.update(x.view); return x;
+  };
+  const more = x => x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "One more a knife");
+  const answered = (x, buy, inCart = 2) => ({ ...x.view, buyCount: inCart, quantityAck: { id: x.send.mock.calls[0][0].split(" ")[3] }, stock: [{ ...x.view.stock[0], inCart }],
+    money: [{ ...x.view.money[0], buy: `$${buy}`, amounts: { ...x.view.money[0].amounts, buy } }] });
+  it("keeps the totals in step with the taps, and sends a waiting Confirm once the quantities are in", () => {
+    const x = priced(setup()); more(x).fire("click");
+    expect(x.summary().textContent).toContain("Buying: $20Offering: $4You pay $16");
+    x.button("Check out").fire("click"); x.button("Confirm").fire("click");
+    expect(x.send).toHaveBeenCalledTimes(1); expect(x.send.mock.calls[0][0]).toMatch(/buy #knife-1 2$/);
+    x.panel.reply("Updated your cart."); expect(x.root.querySelectorAll(".shop-said")[0].hidden).toBe(true);
+    x.panel.update(answered(x, 20));
+    expect(x.send).toHaveBeenLastCalledWith("trade confirm with usd for usd", "Confirm shop cart");
+    x.panel.destroy();
+  });
+  it("doesn't confirm at a price that wasn't on screen", () => {
+    const x = priced(setup()); more(x).fire("click"); x.button("Check out").fire("click"); x.button("Confirm").fire("click");
+    x.panel.update(answered(x, 23));
+    expect(x.send).toHaveBeenCalledTimes(1); expect(x.root.textContent).toContain("The price has changed");
+    x.panel.destroy();
+  });
+  it("empties and closes at once, and isn't disturbed by what's sent from elsewhere", () => {
+    const x = priced(setup()); more(x).fire("click"); x.panel.pending("drink water");
+    expect(x.summary().textContent).toContain("You pay $16");
+    x.button("Check out").fire("click"); x.button("Clear cart").fire("click");
+    expect(x.root.querySelectorAll(".tw-body")[0].textContent).toContain("Your cart is empty");
+    x.panel.update(answered(x, 20)); // the quantity already on its way lands first, and doesn't bring the cart back
+    expect(x.root.querySelectorAll(".tw-body")[0].textContent).toContain("Your cart is empty");
+    expect(x.send).toHaveBeenLastCalledWith("trade clear", "Clear shop cart");
+    x.panel.update({ ...x.view, buyCount: 0, sellCount: 0, stock: [{ ...x.view.stock[0], inCart: 0 }], yours: [{ ...x.view.yours[0], inCart: 0 }] });
+    x.root.querySelectorAll(".shop-close")[0].fire("click");
+    expect(x.root.hidden).toBe(true); expect(x.send).toHaveBeenLastCalledWith("trade close", "Close shop");
     x.panel.destroy();
   });
   it("inspects the actual personal item instead of looking up a fabricated catalog entry", () => {

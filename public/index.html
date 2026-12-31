@@ -1466,7 +1466,7 @@
     skyDial?.update(s.panel?.sky, s.panel?.weather);
     drawMates();
     friendsPanel?.journey(s.journeyMs);
-    if (s.panel) { drawInventory(s.panel); drawFight(s.panel.fight); }
+    if (s.panel) { drawInventory(s.panel, s.did); drawFight(s.panel.fight); }
     rings(s);
   }
   function chip(c) {
@@ -1584,9 +1584,9 @@
   }
 
   let inventoryPanel, shopPanel, tradeKind, itemPanelsModule, latestInventory, latestTrade;
-  function drawInventory(p) {
+  function drawInventory(p, did) {
     latestInventory = p;
-    inventoryPanel?.update(p);
+    inventoryPanel?.update(p, did);
   }
 
   const SHORT = { north: "n", south: "s", east: "e", west: "w", northeast: "ne", northwest: "nw", southeast: "se", southwest: "sw", up: "up", down: "dn", in: "in", out: "out" };
@@ -1680,9 +1680,9 @@
   });
   import("/item-panels.js").then((mod) => {
     itemPanelsModule = mod;
-    inventoryPanel = mod.mountInventory($("inv"), send);
+    inventoryPanel = mod.mountInventory($("inv"), numbered);
     inventoryPanel.connection(!!online() && $("conn").classList.contains("online"));
-    if (latestInventory) inventoryPanel.update(latestInventory);
+    if (latestInventory) inventoryPanel.update(latestInventory, latestActionStatus?.did);
     if (latestTrade) drawTrade(latestTrade);
   });
   import("/radio-controls.js").then(({ mountRadioControls }) => {
@@ -1692,9 +1692,9 @@
     setInterval(() => { if (!$("radioControls").hidden) radioControls.refresh(); }, 250);
   });
   import("/loot-picker.js").then(({ mountLootPicker }) => {
-    lootPicker = mountLootPicker($("lootPicker"), send);
+    lootPicker = mountLootPicker($("lootPicker"), numbered);
     lootPicker.connection(!!online() && $("conn").classList.contains("online"));
-    if (latestActionStatus) lootPicker.update(latestActionStatus.panel?.loot);
+    if (latestActionStatus) lootPicker.update(latestActionStatus.panel?.loot, latestActionStatus.did);
   });
   // A command waits on its answer: after a moment its echo shows a spinner, after a while a note.
   let pending = null, pendingTimers = [];
@@ -1718,14 +1718,15 @@
     else return false;
     return true;
   }
-  function allPending() {
+  /** Panels that wait for each answer. The pack, the loot and the shop's quantities show theirs at once (instant.js). `line` is what was just sent. */
+  function allPending(line) {
     mapPanel?.navigation.pending();
     actionControls?.pending();
-    inventoryPanel?.pending();
-    shopPanel?.pending();
-    lootPicker?.pending();
+    shopPanel?.pending(line);
     radioControls?.pending();
   }
+  /** The number a command went off with, or false. */
+  const numbered = (line, label) => send(line, label) && sentN;
   function send(line, label = line) {
     if (!online() && !moving && !blip) {
       print(label, "me echo", "block");
@@ -1753,7 +1754,7 @@
     if (history.length > 100) history.shift();
     hpos = history.length;
     lastSent = line;
-    allPending();
+    allPending(line);
     renderActionButtons();
     pending = block;
     pending.classList.add("pending");
@@ -2425,7 +2426,7 @@
     if (moving) mapPanel?.navigation.invalidate();
     lastTravel = m.travel; lastTravelAt = Date.now(); mapPanel?.travel(m.travel);
     latestActionStatus = m;
-    lootPicker?.update(m.panel?.loot);
+    lootPicker?.update(m.panel?.loot, m.did);
     // What fell from one of them can wait until the rest are dealt with, unless you've asked for it.
     $("lootPicker").classList.toggle("later", !!m.panel?.fight?.foes?.length && !/^(?:loot|collect|take|get|search|look in|open)\b/i.test(lastSent));
     radioControls?.update(m.panel?.radio);

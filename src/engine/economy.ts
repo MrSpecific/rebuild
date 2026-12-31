@@ -302,36 +302,61 @@ export function dealFactor(s: AreaState, trader: Entity | undefined, me: Entity 
 /** What a fence pays for stolen goods, against what anyone else would. Below cost, so nothing can be bought to sell. */
 export const FENCE_PREMIUM = 1.5;
 
-/**
- * What one of a template costs `me` (side "buy") or fetches (side "sell"), in value units.
- * `charged` is their buying dealFactor, for a caller pricing a whole stall at once.
- * currencies.ts turns a value into dollars, scrap or rounds at local rates.
- */
-export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity, charged = dealFactor(s, trader, me, "buy")): number {
+/** What one unit's price is made of, so the page can work out the next ones as the shelf empties or fills (public/trade-balance.js). */
+export interface Pricing {
+  /** Its value when the shelf holds the normal amount, before rounding. */
+  unit: number;
+  stock: number;
+  normal: number;
+  /** How far one more or less on the shelf moves the price; 0 when it doesn't. */
+  each: number;
+  /** Not something they deal in: the first one sold to them leaves 1.9 on the shelf (see onSold). */
+  odd: boolean;
+}
+
+/** `charged` is their buying dealFactor, for a caller pricing a whole stall at once. */
+export function pricing(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity, charged = dealFactor(s, trader, me, "buy")): Pricing {
   const cfg = s.config.trade;
   const base = instance?.item?.value ?? TEMPLATES[id]?.item?.value ?? 0;
-  if (base <= 0) return 0;
+  const out: Pricing = { unit: 0, stock: 0, normal: 0, each: 0, odd: false };
+  if (base <= 0) return out;
   const flags = Number(s.worldFlags["economy:prices"] ?? 1) * Number(s.worldFlags[`price:${id}`] ?? 1);
-  let scarcity = 1;
   let mood = 1;
   if (trader) {
-    const { normal } = shelfOf(s, trader, id);
+    const { normal, usual } = shelfOf(s, trader, id);
     // One more or less matters less in a big pile. It's never more than scarcityPerUnit, which keeps RESALE honest.
-    const each = cfg.scarcityPerUnit * Math.min(1, cfg.stockTarget / Math.max(1, normal));
-    scarcity = Math.min(cfg.scarcityRange[1], Math.max(cfg.scarcityRange[0], 1 + (normal - stockOf(s, trader, id)) * each));
+    out.each = cfg.scarcityPerUnit * Math.min(1, cfg.stockTarget / Math.max(1, normal));
+    out.normal = normal; out.stock = stockOf(s, trader, id); out.odd = !usual;
     const m = trader.npc?.mind?.mood ?? 0;
     mood = 1 - (m / 100) * cfg.moodDiscount;
   }
-  const round = (n: number) => Math.round(n * 100) / 100;
-  const charge = base * cfg.markup * flags * scarcity * mood * (trader ? tasteFactor(trader, id, "buy", instance) : 1) * charged;
-  if (side === "buy") return round(charge);
+  const charge = base * cfg.markup * flags * mood * (trader ? tasteFactor(trader, id, "buy", instance) : 1) * charged;
+  if (side === "buy") { out.unit = charge; return out; }
   const deal = dealFactor(s, trader, me, "sell") * (trader ? tasteFactor(trader, id, "sell", instance) : 1);
-  const r = (n: number) => round(Math.min(n * deal, charge * RESALE));
   // Fences pay over the odds for things with a history.
-  if (trader?.attrs?.fence && instance?.attrs?.stolen) return r(base * cfg.buyback * FENCE_PREMIUM * flags * scarcity * (2 - mood));
-  // When selling, a trader short of something pays more; mood works the other way round.
-  return r(base * cfg.buyback * flags * scarcity * (2 - mood));
+  const premium = trader?.attrs?.fence && instance?.attrs?.stolen ? FENCE_PREMIUM : 1;
+  // Mood works the other way round when selling.
+  out.unit = Math.min(base * cfg.buyback * premium * flags * (2 - mood) * deal, charge * RESALE);
+  return out;
 }
+
+/** The value of one unit with the shelf as it is: what's short costs more, and fetches more. */
+export function priceAt(s: AreaState, p: Pricing): number {
+  const [low, high] = s.config.trade.scarcityRange;
+  return Math.round(p.unit * Math.min(high, Math.max(low, 1 + (p.normal - p.stock) * p.each)) * 100) / 100;
+}
+
+/**
+ * What one of a template costs `me` (side "buy") or fetches (side "sell"), in value units.
+ * currencies.ts turns a value into dollars, scrap or rounds at local rates.
+ */
+export function priceFor(s: AreaState, trader: Entity | undefined, id: string, side: Side, instance?: Entity, me?: Entity, charged?: number): number {
+  return priceAt(s, pricing(s, trader, id, side, instance, me, charged));
+}
+
+/** A price as the trade window gets it: [unit, stock, normal, each, odd]. */
+export type Worth = number[];
+export const worthOf = (p: Pricing): Worth => [p.unit, p.stock, p.normal, p.each, p.odd ? 1 : 0];
 
 export function onBought(s: AreaState, trader: Entity, id: string): void {
   setStock(s, trader, id, stockOf(s, trader, id) - 1);

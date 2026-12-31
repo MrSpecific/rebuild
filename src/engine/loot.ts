@@ -33,7 +33,7 @@ export interface LootView {
   taken: boolean;
   weight: number;
   capacity: number;
-  items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; handling?: ItemHandling; /** Better or worse than what you have. */ vs?: Mark }[];
+  items: { id: string; number: number; name: string; description: string; source: string; weight: number; icon: string; /** It takes this many people to lift. */ lift?: number; handling?: ItemHandling; /** Better or worse than what you have. */ vs?: Mark }[];
 }
 
 interface PlacedItemClaim { player: string; area: string; visit: string }
@@ -101,7 +101,7 @@ export function lootView(s: AreaState, me: Entity): LootView | undefined {
     const equipped = source?.equipment && [source.equipment.weapon, source.equipment.offhand, source.equipment.armor, ...Object.values(source.equipment.gear ?? {})].includes(item.id);
     return [{ id: item.id, number: i + 1, name: `${(item.item?.qty ?? 1) > 1 ? `${item.item!.qty} × ` : ""}${displayItem(item)}`,
       description: [equipped ? "Currently equipped." : "", source?.kind === "npc" ? "Taking belongings that aren't yours counts as theft." : "", item.desc, itemHandling(item)?.description].filter(Boolean).join(" "), source: source?.name ?? "On the ground",
-      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item), handling: itemHandling(item), vs: markOf(against(item)) }];
+      weight: Math.round(((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id)) * 100) / 100, icon: wareIcon(item.template, item), ...((item.item?.liftPeople ?? 1) > 1 ? { lift: item.item!.liftPeople } : {}), handling: itemHandling(item), vs: markOf(against(item)) }];
   });
   if (!items.length) return;
   return { id: offer.id, title: offer.title, items, taken: !!offer.taken, canTake: isAlive(me) && isAwake(me, s.now) && me.conditions?.resting !== "sleep" && !me.conditions?.bound,

@@ -122,7 +122,7 @@ import { opportunities, personalJobLines } from "./gm-opportunities";
 import { jot } from "./journal";
 import { journalText } from "./journal-view";
 import { changePurse, covers, purseOf, purseText, usualPurse, wantsText } from "./trader-tastes";
-import { onBought, onSold, priceFor, restock, settleWares, stockOf } from "./economy";
+import { onBought, onSold, priceAt, priceFor, pricing, restock, settleWares, stockOf, worthOf, type Worth } from "./economy";
 import { onDisplay, stockNews } from "./trader-stock";
 import { CAPABILITIES, can, findWith, qualityOf, isCapability, needMessage, usesLine } from "./capabilities";
 import { feel, moodWord, onHurt, setGoal } from "./minds";
@@ -4724,13 +4724,15 @@ export interface NpcTradeView {
   npc: string;
   quantityLimit: number;
   quantityAck?: { id: string; error?: string };
+  /** The least and the most a shelf's fullness multiplies a price by. */
+  scarcity: number[];
   money: { id: string; name: string; symbol?: string; have: string; buy: string; sell: string;
     amounts?: { buy: number; sell: number; have: number; npcCanCoverNet: boolean; npcCanCoverSales?: boolean; npcFunds?: number; npcBudget?: number; rate?: number } }[];
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
-  stock: { id: string; name: string; kind: string; icon: string; handling?: ItemHandling; price: string; left: number; inCart: number; vs?: Mark }[];
-  yours: { id: string; stack: string; name: string; kind: string; icon: string; handling?: ItemHandling; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: number; equipped: boolean; count: number; vs?: Mark }[];
+  stock: { id: string; name: string; kind: string; icon: string; handling?: ItemHandling; price: string; /** What the price is made of (economy.ts). */ worth: Worth; left: number; inCart: number; vs?: Mark }[];
+  yours: { id: string; tpl?: string; worth: Worth; stack: string; name: string; kind: string; icon: string; handling?: ItemHandling; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: number; equipped: boolean; count: number; vs?: Mark }[];
   total: string;
   wallet: string;
   takes: string;
@@ -4751,11 +4753,12 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   if (!isShopkeeper(t)) return personalTradeView(s, me, t, cart, now);
   const discount = cartDiscount(cart, now);
   const against = comparer(s, me), shown = displayOf(s, t, now);
-  const stock = [...shown, ...Object.keys(cart.buy).filter((id) => !shown.includes(id) && TEMPLATES[id])].map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), price: priceText(s, priceFor(s, t, id, "buy", undefined, me), now, t), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
+  const stock = [...shown, ...Object.keys(cart.buy).filter((id) => !shown.includes(id) && TEMPLATES[id])].map((id) => ({ id, name: TEMPLATES[id]!.name, kind: wareKind(id), icon: wareIcon(id), handling: itemHandling({ ...TEMPLATES[id]!, template: id }), ...((p) => ({ price: priceText(s, priceAt(s, p), now, t), worth: worthOf(p) }))(pricing(s, t, id, "buy", undefined, me)), left: Math.floor(stockOf(s, t, id)), inCart: cart.buy[id] ?? 0, vs: markOf(against(wareEntity(s, id))) }));
   const room = purseOf(s, t, now) + cartBuys(s, me, t, cart) - cartSales(s, me, t, cart).reduce((n, x) => n + x.price, 0) + 0.05;
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
-    .map((i) => ({ i, price: priceFor(s, t, i.template ?? "", "sell", i, me) }))
-    .map(({ i, price }) => ({ id: i.id, stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
+    .map((i) => ({ i, p: pricing(s, t, i.template ?? "", "sell", i, me) }))
+    .map(({ i, p }) => ({ i, p, price: priceAt(s, p) }))
+    .map(({ i, p, price }) => ({ id: i.id, tpl: i.template, worth: worthOf(p), stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
   const money = accepted(s, t).map(([id]) => {
     const buy = Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v * (1 - discount), id, now, "pay", t), 0), 0);
@@ -4767,7 +4770,7 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   // The heading says whose it is, so a tab only does when two sell the same.
   const trades = stalls.map((e) => stallName(e, false)), tab = (e: Entity, i: number) => trades.indexOf(trades[i]!) === trades.lastIndexOf(trades[i]!) ? trades[i]! : stallName(e);
   const said = (ids: string[]) => ids.map((id) => TEMPLATES[id]!.name.replace(/^(?:a|an|the|some) /, "")).join(", ") || undefined;
-  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, ...(stalls.length > 1 ? { stalls: stalls.map((e, i) => ({ name: tab(e, i), cmd: `trade #${e.id}`, open: e.id === t.id })) } : {}), fresh: said(news.fresh), short: said(news.short), discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
+  return { kind: "npc", showEquipped: me.attrs?.tradeShowEquipped === true, ...(stalls.length > 1 ? { stalls: stalls.map((e, i) => ({ name: tab(e, i), cmd: `trade #${e.id}`, open: e.id === t.id })) } : {}), fresh: said(news.fresh), short: said(news.short), discount: discount * 100, negotiationReady: relationship(t, me)?.negotiatedAt === undefined || now - relationship(t, me)!.negotiatedAt! >= HOUR, with: t.name, npc: t.id, quantityLimit: s.config.trade.quantityLimit, quantityAck: cart.quantityAck, scarcity: s.config.trade.scarcityRange, money, buyCount: Object.values(cart.buy).reduce((a, b) => a + b, 0), sellCount: cart.sell.length,
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })), stock, yours, total: cartTotal(s, me, cart, t, now), wallet: walletShort(s, me), takes: accepted(s, t).map(([id]) => CURRENCIES[id]!.plural).join(", "), purse: purseText(s, t, now), wants: wantsText(t) };
 }
 

@@ -113,7 +113,14 @@ The server stays the judge; the page draws what's already certain and swaps in t
 - The server accepts moves that arrive bunched together, but not more of them than the clock allows.
 - If page and engine both work out a result, a test plays them side by side (`test/fishing-controls.test.js`).
 
-Used by fishing and the fight bar. Next to gain: the loot picker, the pack and the shop, which wait for each item.
+- *Say which part is uncertain and hold only that.* A thing whose outcome is the server's to say (drinking, wielding)
+  marks its own row until the answer; the rest of the panel stays live.
+- *Never redraw between a finger going down and its click* (`betweenPresses`): the button would go and the press with it.
+
+Used by fishing, the fight bar, the loot picker (`LootSelection.view`), the pack (`public/pack-guess.js`: moves between
+bags, and drops) and the shop (`cartTotals` in `public/trade-balance.js`). Each shop row carries `worth`, what its price is
+made of (`pricing` in `economy.ts`), so totals follow the taps. Two grades of one thing sold together wait for the server.
+Confirm waits for quantities still on their way, and doesn't go through if the price isn't the one that was on screen.
 
 **Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
 doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off
