@@ -85,7 +85,12 @@ function work(s: AreaState, me: Entity, site: Entity, now: number, realNow: numb
       const contents = s.contents(site.id);
       for (const item of contents) { item.loc = { area: s.area.id }; s.touch(item); }
       if (contents.length) out.to(me.id, "You bring the buried contents clear of the hole and set them beside it.");
-      offerLoot(s, me, contents, out, "Unearthed belongings");
+      // Protect a recovered body's gear, not just the body itself, from immediate NPC looting.
+      const finds = contents.flatMap(item => {
+        const gear = isBody(item) ? lootItems(s, item) : [];
+        return gear.length ? gear : [item];
+      });
+      offerLoot(s, me, finds, out, "Unearthed belongings");
     }
     else discover(s, me, site, now, out);
     practice(s, me, "survival", now, out);
@@ -108,8 +113,10 @@ function discover(s: AreaState, me: Entity, site: Entity, now: number, out: Out)
   if (roll >= DIGGING.findChance) return;
   const ground = diggingGround(s)!;
   const coast = fishingWater(s.area) === "coast";
+  const salvage = baseSurface(s.area) === "pavement" || (s.area.environment?.buildingDensity ?? 0) >= 0.4
+    || s.area.tags?.some(tag => ["loot:scrap", "ruins", "industrial"].includes(tag));
   const templates = roll < DIGGING.cacheChance ? ["canned_food", "bandage", "dollars"]
-    : [s.rng.pick(ground.name === "sand" ? coast ? ["razor_clams", "razor_clams", "fish_hook"] : ["flint", "scrap"] : ground.hard || ground.name === "gravel" ? ["pipe", "scrap", "nails"] : ["flint", "bone", "scrap"])!];
+    : [s.rng.pick(ground.name === "sand" ? coast ? ["razor_clams", "razor_clams", "fish_hook"] : ["flint", "scrap"] : salvage ? ["pipe", "scrap", "nails"] : ["flint", "bone", "scrap"])!];
   const finds = templates.map(id => s.spawn(id, { area: s.area.id }, now));
   out.to(me.id, roll < DIGGING.cacheChance ? "Your tool catches a buried, rusted tin. Inside, someone wrapped a few supplies against the damp." : `As you clear the hole, you uncover ${finds[0]!.name}.`);
   offerLoot(s, me, finds, out, roll < DIGGING.cacheChance ? "Buried cache" : "Digging finds");
@@ -157,7 +164,7 @@ export function bury(s: AreaState, me: Entity, args: string, now: number, visibl
   if (!site || body && site.excavation!.size !== "grave") return out.to(me.id, `You need a finished ${body ? "grave" : "hole"} first. ${commandLink(body ? "dig grave" : "dig hole", body ? "Dig a grave" : "Dig a hole")}.`);
   const projectiles = body ? lootItems(s, item).filter(e => e.loc.area) : [];
   const projectileWeight = projectiles.reduce((n, e) => n + (e.item?.weight ?? 0) * (e.item?.qty ?? 1), 0);
-  if ((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id) + s.carried(site.id) + projectileWeight > site.container!.capacity) return out.to(me.id, "It will not fit in that excavation. Try a larger grave or a smaller load.");
+  if ((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id) + s.carried(site.id) + projectileWeight > site.container!.capacity) return out.to(me.id, `It will not fit in that excavation. ${site.excavation!.size === "hole" ? "Dig a grave for a larger load, or bury fewer items." : "Lighten the load or use another disposal method."}`);
   if (body && !mode) {
     s.touch(me);
     return out.to(me.id, showMenu(me, { title: `How will you bury ${item.name}?`, options: [

@@ -104,6 +104,16 @@ describe("digging in shared ground", () => {
     expect(s.here().some(e => e.template === "flint")).toBe(true);
   });
 
+  it("distinguishes wild gravel from rubble in a developed location", () => {
+    for (const developed of [false, true]) {
+      const { s, give, finish } = setup("gravel", false); give("shovel"); s.rng = scripted([3]);
+      if (developed) s.area.tags!.push("loot:scrap");
+      finish();
+      expect(s.here().some(e => e.template === (developed ? "pipe" : "flint"))).toBe(true);
+      expect(s.here().some(e => e.template === (developed ? "flint" : "pipe"))).toBe(false);
+    }
+  });
+
   it("finds a rare cache once, with shared cooldowns surviving save/load", () => {
     const { s, me, give, finish, run } = setup(); give("shovel"); s.rng = scripted([1]);
     const first = finish();
@@ -255,6 +265,8 @@ describe("burial and recovery", () => {
     for (let i = 0; grave.excavation!.sealed && i < 10; i++) run(`dig up #${grave.id}`);
     expect(s.here().some(e => e.template === "bandage")).toBe(false);
     expect(body.loc.area).toBe(s.area.id);
+    expect(lootView(s, me)?.items.some(e => e.id === knife.id)).toBe(true);
+    expect(me.player!.lootOffer!.choices.find(e => e.id === knife.id)!.npcGraceUntil).toBeGreaterThan(NOW);
     expect(run(`loot #${body.id}`)).toContain("knife");
   });
 
