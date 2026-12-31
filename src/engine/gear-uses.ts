@@ -37,6 +37,9 @@ import { addStatus, hasStatus, removeStatus } from "./statuses";
 import { rangeBetween } from "./tactics";
 import type { Entity } from "./types";
 import { CROPS, CROP_DETAILS } from "./useful-gear";
+import { dayCycle } from "./daylight";
+import { TIMEPIECE_STOCK } from "./timepieces";
+import { clockTime, readingOf, unreadable } from "./telling-time";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
 
 export const GEAR = {
@@ -68,11 +71,22 @@ export function useGear(s: AreaState, me: Entity, line: string, now: number, rea
   if (batch) return batch;
   const timber = woodcutting(s, me, t.line, now, hooks);
   if (timber) return timber;
-  for (const attempt of [weatherWater, bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
+  for (const attempt of [readClock, weatherWater, bottleUse, fillCanteen, drinkBarrel, purify, boil, plant, waterCrops, harvest, pitch, strike, stove, antidote, look, charge, call, setFishTrap, smoke, crackers, spray, flare, play]) {
     const out = attempt(t);
     if (out) return out;
   }
   return undefined;
+}
+
+/** Looking at a watch or a clock, on them or in the room. */
+function readClock(t: Try): Out | undefined {
+  const m = /^(?:use|read|check|consult|look at)\s+(.+)$/.exec(t.line);
+  const piece = m && named(t, m[1]!, TIMEPIECE_STOCK, [...held(t), ...t.s.here()]);
+  if (!piece) return undefined;
+  const no = unreadable(t.s, t.me, piece, t.now), look = /^look/.test(t.line) ? `${piece.desc} ` : "";
+  if (no) return say(t, `${look}${no}`);
+  const { hour } = dayCycle(t.now);
+  return say(t, `${look}It says ${readingOf(piece) === "sun" ? `about ${clockTime(Math.round(hour * 4) / 4)}` : clockTime(hour)}.`);
 }
 
 // ---------- Shared ----------
@@ -796,6 +810,7 @@ export function gearActions(i: Entity, key: string): { label: string; cmd: strin
   switch (i.template) {
     case "timber_log": return [{ label: "Split", cmd: `split ${key}` }, { label: "Saw", cmd: `saw ${key}` }];
     case "canteen": return portionCount(i) < i.portions!.total ? [{ label: "Fill", cmd: `fill ${key}` }] : [];
+    case "pocket_watch": case "alarm_clock": case "pocket_sundial": return [{ label: "Read", cmd: `read ${key}` }];
     case "tent": return [{ label: "Pitch", cmd: `pitch ${key}` }];
     case "camp_stove": return [{ label: "Light", cmd: `light ${key}` }];
     case "fish_trap": return [{ label: "Set", cmd: `set ${key}` }];

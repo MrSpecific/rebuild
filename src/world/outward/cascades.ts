@@ -175,7 +175,7 @@ export const CASCADES_AREAS: AreaDef[] = [
 
   // ---- Vancouver
   bc(V, 49.2835, -123.106, {
-    id: "bc_gastown", name: "Gastown", outdoor: true, safe: true,
+    id: "bc_gastown", name: "Gastown", outdoor: true, clock: "the steam clock", safe: true,
     desc: "A steam clock whistles the quarter hours in Gastown, among cobbles and brick warehouses, with the glass towers of downtown Vancouver rising behind. Traders from all over the coast set up on the cobbles, and a Canadian patrol walks through every hour.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_can_soldier", max: 1, respawnMinutes: 60 }, { template: "bc_gastown_trader", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the steam clock", ["steam clock", "clock", "whistle"], "A brass-and-glass clock on the corner, puffing steam and whistling the hour."), sc("the warehouses", ["warehouses", "brick", "cobbles"], "Old brick warehouses on cobbled streets, shops on the ground floors.")],

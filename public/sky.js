@@ -19,6 +19,12 @@ export function partOf(at) {
 /** "Day 12, evening", as clockText() in src/engine/ui.ts says it. */
 export const clockText = (at) => `Day ${Math.floor(at / DAY) % 1000}, ${partOf(at)}`;
 
+/** "18:15", for somebody with a watch. */
+export const exactText = (at) => {
+  const m = Math.floor(hourOf(at) * 60 + 1e-6) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
 /** Which of them is up, and where on the 36 by 24 picture. */
 export function bodyAt(at) {
   const h = hourOf(at), sun = h >= RISE && h < SET;
@@ -61,8 +67,8 @@ export function mountSky(box) {
   box.innerHTML = '<svg class="dial" viewBox="0 0 36 24" aria-hidden="true"><defs><clipPath id="skyClip"><path d="M0 0h36v19H0z"/></clipPath></defs>'
     + '<g class="night"><path d="M9 5h.01M27 4h.01M22 11h.01M14 12h.01"/></g>'
     + '<g clip-path="url(#skyClip)"><g class="sunbody"><circle r="4.5"/><path d="M0-7.5v1M0 7.5v-1M-7.5 0h1M7.5 0h-1M-5.3-5.3l.7.7M5.3 5.3l-.7-.7M-5.3 5.3l.7-.7M5.3-5.3l-.7.7"/></g><g class="moonbody"><circle r="5" opacity=".18"/><path/></g></g><path class="ground" d="M2 19.5h32"/></svg>'
-    + '<span class="skytime"></span><span class="wx" aria-hidden="true"></span><span class="skyweather"></span>';
-  const [dial, time, wx, words] = box.children;
+    + '<span class="skytime"></span><span class="skyclock"></span><span class="wx" aria-hidden="true"></span><span class="skyweather"></span>';
+  const [dial, time, watch, wx, words] = box.children;
   const sun = dial.querySelector(".sunbody"), moon = dial.querySelector(".moonbody");
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let sky = null, heardAt = 0, shown, frame = 0, picture = "", lastOutdoors = "", calm = 0;
@@ -111,13 +117,14 @@ export function mountSky(box) {
   }
   function draw() {
     if (!sky) return;
-    const at = nowAt(), clock = clockText(at);
+    const at = nowAt(), clock = clockText(at), exact = sky.by ? exactText(at) : "";
     sweep(at);
     weather(pictureFor(sky.kind, at));
     if (time.textContent !== clock) time.textContent = clock;
+    if (watch.textContent !== exact) watch.textContent = exact;
     const said = sky.text ?? "";
     if (words.textContent !== said) words.textContent = said;
-    const label = `${clock}. ${sky.text ? `Weather here: ${sky.text}` : "Indoors"}`;
+    const label = `${clock}${exact ? `, ${exact} by ${sky.by}` : ""}. ${sky.text ? `Weather here: ${sky.text}` : "Indoors"}`;
     if (box.title !== label) { box.title = label; box.setAttribute("aria-label", label); }
   }
   setInterval(() => { if (!document.hidden) draw(); }, DRIFT_MS);

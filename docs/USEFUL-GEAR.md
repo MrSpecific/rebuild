@@ -41,6 +41,14 @@ additional instruments through `instrumentStockV1`, preserving existing counts.
   roaming limits. Both performers and NPC listeners have a three-game-hour
   effect cooldown shared across instruments and saved across reloads. Playing still varies during cooldown;
   awake online players retain the existing heartened benefit.
+- **The time.** Without a timepiece, `time`, `weather` and the top bar only say
+  roughly how late it is ("late afternoon"). A wristwatch gives the exact time while
+  it's on your wrist, a pocket watch or alarm clock while it's on you (not in a bag)
+  or, for everybody there, standing in the room. A sundial gives the nearest quarter
+  hour in sunshine. Hands need some light to read; the digital and dive watches glow.
+  A place can have a public clock that runs (`clock` on its `AreaDef`; Gastown's does).
+  Items are in `timepieces.ts`, the rules in `telling-time.ts`: use `sayTime` or
+  `exactTime` for any new text that tells a player the hour.
 - **The rest.** Binoculars and a solar charger.
 
 ## Adding another

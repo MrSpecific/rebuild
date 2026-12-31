@@ -20,6 +20,7 @@ import { NPC_CALLERS, NPC_CATALOG } from "./npc-catalog";
 import { REFRESHMENTS, REFRESHMENT_STOCK } from "./refreshments";
 import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
+import { TIMEPIECES, TIMEPIECE_STOCK } from "./timepieces";
 import { OPTICS, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK, registerFirearmShops } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
@@ -771,7 +772,7 @@ export const TEMPLATES: Record<string, Template> = {
     stats: npcStats(12, 10, 10, 10, 13),
     npc: { temper: "passive", role: "trader", moralCode: "pragmatic", threatResponse: "flee", talk: ["\"Hello. Looking to trade? You're welcome to look through what I've brought.\"", "\"I buy hides and scrap as well as selling supplies. We might be able to work something out.\"", "\"The cart's easier than carrying everything. Until I reach a set of steps, anyway.\"", "\"I sort things as I go. Otherwise I forget what's under the last load.\""] },
     needs: { hunger: 10, thirst: 10 },
-    attrs: { catalogTalk: true, radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...OPTIC_STOCK, ...EXPEDITION_STOCK] },
+    attrs: { catalogTalk: true, radioOperator: true, sells: [...PANTRY_FOODS, "water_bottle", "bandage", "rope", "knife", "backpack", "grain", "fishing_line", "firewood", "satchel", "belt_pouch", "tool_belt", "hiking_pack", "whetstone", "knife_sharpener", "gun_cleaning_kit", "gun_oil", "bowstring_wax", ...REFRESHMENT_STOCK, ...USEFUL_STOCK, ...FIELD_STOCK, ...FIREARM_STOCK, ...OPTIC_STOCK, ...TIMEPIECE_STOCK, ...EXPEDITION_STOCK] },
   },
   mara: {
     kind: "npc", name: "Mara the pump-keeper", keywords: ["mara", "keeper", "woman"],
@@ -802,6 +803,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...REEDBANK_ITEMS,
   ...APOTHECARY_ITEMS,
   ...USEFUL_GEAR,
+  ...TIMEPIECES,
   ...PLACED_GEAR,
   ...PRESERVED_FOODS,
   ...CAMP_KITCHEN_MEALS,
@@ -812,7 +814,7 @@ export const TEMPLATES: Record<string, Template> = {
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: TIMEPIECE_STOCK }, OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };

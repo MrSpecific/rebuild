@@ -5,6 +5,8 @@
 #sky[hidden] { display: none; }
 #sky:hover, #sky:focus-visible { color: var(--fg); }
 #sky svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+#sky .skyclock { color: var(--fg); }
+#sky .skyclock:empty { display: none; }
 #sky .dial { width: 2.4rem; height: 1.6rem; stroke-width: 1.8; }
 #sky .ground { transition: stroke 1.5s; }
 #sky .sunbody { color: var(--c-xp); stroke: currentColor; transition: color 1.5s; }
@@ -90,5 +92,5 @@
   #userToggle .down { display: none; }
 }
 @media (max-width: 420px) { #sky .skyweather { display: none; } }
-@media (max-width: 360px) { header { column-gap: .35rem; } header h1 { letter-spacing: .08em; } #sky .dial { width: 1.95rem; height: 1.3rem; } #sky .wx { width: 1.35rem; height: 1.35rem; } }
+@media (max-width: 360px) { #sky .skyclock { display: none; } header { column-gap: .35rem; } header h1 { letter-spacing: .08em; } #sky .dial { width: 1.95rem; height: 1.3rem; } #sky .wx { width: 1.35rem; height: 1.35rem; } }
 @media (max-width: 950px) and (max-height: 500px) { #sky { min-height: 36px; } #sky .skyweather { display: none; } }

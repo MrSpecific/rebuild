@@ -14,7 +14,7 @@ export type Capability =
   | "container" | "bottle" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
-  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "keepsake" | "quiet" | "interface" | "data" | "hygiene";
+  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "keepsake" | "quiet" | "interface" | "data" | "hygiene" | "clock";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
@@ -43,6 +43,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   data: { label: "somebody's records", doesWhat: "is worth something to collectors" },
   quiet: { label: "something to quiet a weapon", doesWhat: "takes the edge off a shot" },
   keepsake: { label: "a keepsake", doesWhat: "matters to whoever it belonged to" },
+  clock: { label: "a timepiece", doesWhat: "tells you the exact time" },
   music: { label: "an instrument", doesWhat: "makes music" },
   trap: { label: "a field trap", doesWhat: "can be deployed with 'set <trap>' and recovered before triggering with 'disarm <trap>'" },
   radio: { label: "a radio", doesWhat: "receives broadcasts and, on transmitting sets, sends messages on shared channels" },

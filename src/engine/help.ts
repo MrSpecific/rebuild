@@ -90,7 +90,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "deliver", does: "hand over what you're carrying for whoever's here" },
       { usage: "journal", does: "where you've been, who you've met and what you've done" },
       { usage: "tides", does: "read the local tide board and low-tide crossing windows; communal boats remain available when foot crossings close" },
-      { usage: "weather, time, news", does: "the sky, the clock, what's happening in the world" },
+      { usage: "weather, time, news", does: "the sky, the hour (exactly, if you have a watch or a clock), what's happening in the world" },
     ],
     notes: ["Durations in descriptions follow the world clock, which runs faster than real time. Travel countdowns and timers labeled 'real time' show how long you actually wait."],
   },

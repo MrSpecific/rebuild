@@ -129,6 +129,7 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
   drinks: [["canteen", /canteen/], ["bottle", /bottled .*tea|bottle of .*tea/], ["cup", /coffee|\btea\b|latte|cold brew/], ["soda", /cola|soda|beer|\bale\b|energy drink|sports drink|protein drink|juice/]],
   alcohol: [["wine", /wine|perry|mead|cognac|brandy/], ["beer", /beer|\bales?\b|lager|pilsner|\bipa\b|stout|porter|cider/]],
   tools: [
+    ["watch", /watch\b/], ["clock", /clock|sundial/],
     ["scope", /\bscope\b/], ["sight", /\bsight\b/], ["cutters", /cutters|pliers|shears/], ["feather", /string silencers/], ["silencer", /silencer/], ["binoculars", /binocular|telescope|spyglass/], ["crowbar", /pry ?bar/], ["tape", /\btape\b/], ["spray", /spray/],
     ["pencil", /marker|pencil|\bpen\b|chalk|crayon/], ["needle", /sewing|mending|marlinspike/], ["whetstone", /whetstone|sharpener|steel file/],
     ["oil", /\boil\b/], ["jar", /\bwax\b|grease/], ["mortar", /apothecary|mortar/], ["vial", /\bstill\b/], ["barrel", /crock|barrel/],

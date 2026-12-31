@@ -72,6 +72,7 @@ import { itemNotes, placeNotes, sizeUp } from "./inspecting";
 import { describeSelf, lookAtSelf, needsWords } from "./self";
 import { beginConcealment, canSee, checkObservers, concealed, detect, reveal, sneakIn, sneaking, stealthReady, stopSneaking } from "./stealth";
 import { dayCycle, wildHere } from "./daylight";
+import { dayNumber, sayTime } from "./telling-time";
 import { knownInDark, lightNow, moonText, skyFrom, voiceInDark } from "./light";
 import { coverOf, dryNook, placeOf, sheltered, underground, type Nook } from "./shelter";
 import { guardAt, shuns } from "./factions";
@@ -4451,18 +4452,15 @@ const craft: Handler = (s, me, args, { now }, verb) => {
 
 const tides: Handler = (s, me) => say(tideReport(s), me);
 
-const clockTime = (hour: number) => `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.floor(hour % 1 * 60)).padStart(2, "0")}`;
-
-/** "It's evening, 18:20.", and outdoors how the light is. Doesn't name the part of the day twice. */
-function hourLine(s: AreaState, now: number, outside: boolean): string {
-  const { hour, part, text } = dayCycle(now, wildHere(s.area, s.zones));
-  const named = outside && new RegExp(`\\b${part}\\b`, "i").test(text);
-  return `It's ${named ? "" : `${part}, `}${clockTime(hour)}.${outside ? ` ${text}` : ""}`;
+/** The time as they can tell it, and outdoors how the light is. Doesn't name the part of the day twice. */
+function hourLine(s: AreaState, me: Entity, now: number, outside: boolean): string {
+  const light = dayCycle(now, wildHere(s.area, s.zones)).text.replace(/^It is (?:night|morning|afternoon)[^.]*\.\s*/, "");
+  return `${sayTime(s, me, now)}${outside ? ` ${light}` : ""}`;
 }
 
 // The weather provider is credited in 'credits'.
 const weather: Handler = (s, me, _a, { now, realNow }) => {
-  const at = placeOf(s, me), hour = hourLine(s, now, at.cover !== "inside");
+  const at = placeOf(s, me), hour = hourLine(s, me, now, at.cover !== "inside");
   if (at.cover === "inside") {
     const loud = s.weather && { rain: "Rain is drumming on something overhead.", storm: "There's a storm going on out there. You can feel it in the walls.", drizzle: "It might be raining. It's hard to be sure.", snow: "It's very quiet outside." }[s.weather.condition as string];
     const seen = at.spot || !s.weather ? undefined : skyFrom(s, now, weatherLine(s));
@@ -4473,10 +4471,8 @@ const weather: Handler = (s, me, _a, { now, realNow }) => {
   return say([hour, [weatherLine(s), groundLine(s)].filter(Boolean).join(" "), forecast].filter(Boolean).join("\n"), me);
 };
 
-const time: Handler = (s, me, _a, { now }) => {
-  const cycle = dayCycle(now);
-  return say(`It's ${cycle.part}, ${clockTime(cycle.hour)}, day ${Math.floor(now / (24 * HOUR)) % 1000} after the Collapse. ${cycle.text} (Game time runs ${s.config.time.scale}x real time; a day lasts ${24 / s.config.time.scale} real hours.)`, me);
-};
+const time: Handler = (s, me, _a, { now }) =>
+  say(`${hourLine(s, me, now, placeOf(s, me).cover !== "inside")} It's day ${dayNumber(now)} after the Collapse. (Game time runs ${s.config.time.scale}x real time; a day lasts ${24 / s.config.time.scale} real hours.)`, me);
 
 const credits: Handler = (s, me) => say([
   "Rebuild: a game of exploring and rebuilding, together.",

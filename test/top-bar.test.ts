@@ -7,6 +7,7 @@ import { dayCycle } from "../src/engine/daylight";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { moonPhase } from "../src/engine/light";
 import { AreaState } from "../src/engine/state";
+import { roughTime } from "../src/engine/telling-time";
 import { clockText, panelView } from "../src/engine/ui";
 import { getArea } from "../src/world/world";
 
@@ -63,13 +64,12 @@ describe("the report behind the sky", () => {
   };
   it("says what time of day it is, once, and not where the weather comes from", () => {
     for (const hour of [2, 6.5, 9, 14, 18.25]) {
-      const said = report("camp_square", hour), { part, text } = dayCycle(T0 + hour * HOUR);
-      expect(said).toMatch(/^It's (?:\w+, )?\d\d:\d\d\. /);
-      expect(said).toContain(text);
-      expect(said.toLowerCase()).toContain(part === "evening" ? "18:15" : part);
+      const said = report("camp_square", hour), light = dayCycle(T0 + hour * HOUR).text.split(". ").at(-1)!;
+      expect(said.startsWith(`It's ${roughTime(T0 + hour * HOUR)}. `)).toBe(true);
+      expect(said).toContain(light);
       expect(said).not.toMatch(/source:|Open-Meteo|checked/i);
     }
-    expect(report("camp_bunker", 18.25)).toMatch(/^It's evening, 18:15\.\n/);
+    expect(report("camp_bunker", 18.25)).toMatch(/^It's early evening\.\n/);
   });
 });
 

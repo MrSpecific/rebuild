@@ -175,6 +175,8 @@ export interface AreaDef {
   surface?: import("./surfaces").GroundSurface;
   /** Outdoor areas show weather and are affected by it. */
   outdoor: boolean;
+  /** A public clock here that keeps time ("the steam clock"): anybody who can see it knows the hour. */
+  clock?: string;
   /** Weather region key. Areas sharing a region share weather. */
   region: string;
   /** Player-facing world region (zone) this area belongs to, e.g. "oldtown". */
@@ -507,7 +509,7 @@ export interface Equipment {
   gear?: Partial<Record<GearSlot, EntityId>>;
 }
 
-export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands" | "knees" | "elbows" | "shield";
+export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands" | "knees" | "elbows" | "wrist" | "shield";
 
 /** Clothing or carrying gear worn in a slot. Only bags also have a container. */
 export interface Wearable {

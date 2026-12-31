@@ -12,6 +12,7 @@ import { gearActions } from "./gear-uses";
 import { CAPABILITIES, capsOf } from "./capabilities";
 import { HOUR, MINUTE } from "./config";
 import { dayCycle } from "./daylight";
+import { timepieceOf } from "./telling-time";
 import { canSee, concealed, sneaking } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
@@ -117,7 +118,7 @@ export interface PanelView {
   /** Going about quietly, until something ends it. */
   sneaking?: true;
   /** For the top bar's sky: game time and how fast it runs, the moon's phase (0 new, 0.5 full), and the weather, unset indoors. */
-  sky: { at: number; scale: number; moon: number; kind?: WeatherReport["condition"] };
+  sky: { /** They have an exact time from this: "your digital wristwatch". */ by?: string; at: number; scale: number; moon: number; kind?: WeatherReport["condition"] };
   items: InvItem[];
   /** The kinds of thing you're carrying, in the order to show them. */
   kinds: { id: WareKind; icon: string; count: number }[];
@@ -227,7 +228,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     });
   }
   const items = rows.sort((a, b) => Number(!!b.wielded || !!b.worn) - Number(!!a.wielded || !!a.worn)); // the rest is in pack order already
-  const w = s.weather;
+  const w = s.weather, clock = timepieceOf(s, me, now);
   return {
     fight: fightView(s, me, now, realNow),
     weapons: weaponChoices(s, me, now),
@@ -241,7 +242,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
     sneaking: concealed(s, me, now) && me.concealment!.mode === "sneaking" ? true : undefined,
-    sky: { at: now, scale: s.config.time.scale, moon: Math.round(moonPhase(now) * 1000) / 1000, ...(s.area.outdoor && w ? { kind: w.condition } : {}) },
+    sky: { at: now, scale: s.config.time.scale, moon: Math.round(moonPhase(now) * 1000) / 1000, ...(s.area.outdoor && w ? { kind: w.condition } : {}), ...(clock && !clock.rough ? { by: clock.by } : {}) },
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && canTrade(s, e, me, now) && canSee(s, me, e, now))

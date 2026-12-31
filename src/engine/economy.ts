@@ -34,6 +34,7 @@ import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-cata
 import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import { FIELD_STOCK, HYGIENE_STOCK } from "./field-gear";
 import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
+import { TIMEPIECE_STARTER_STOCK, TIMEPIECE_STOCK } from "./timepieces";
 import { INSTRUMENT_STOCK } from "./instruments";
 import { FIREARM_STOCK, FIREARM_STARTER_STOCK, FIREARM_SPECIALIST_STOCK } from "./firearms";
 import { OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
@@ -71,6 +72,7 @@ export const STARTER_STOCK = [
   "preserving_salt", "cider_vinegar",
   ...FIREARM_STARTER_STOCK.filter(id => id !== "ammo_9mm"),
   ...PACK_STARTER_STOCK,
+  ...TIMEPIECE_STARTER_STOCK,
   ...HYGIENE_STOCK,
 ];
 
@@ -209,6 +211,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (optics && !attrs.opticStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...optics])];
     attrs.opticStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.timepieceStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...(s.area.starter ? TIMEPIECE_STARTER_STOCK : TIMEPIECE_STOCK)])];
+    attrs.timepieceStockV1 = true;
     s.touch(trader);
   }
   const firearms = trader.template === "scavenger" ? (s.area.starter ? FIREARM_STARTER_STOCK : FIREARM_STOCK)

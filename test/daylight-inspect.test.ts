@@ -58,7 +58,8 @@ describe("a shared day and night cycle", () => {
   it("uses the same clock in status and time commands and explains the cycle", () => {
     const { run } = setup();
     expect(clockText(NIGHT)).toContain("night");
-    expect(text(run("time", NIGHT))).toContain("22:00");
+    expect(text(run("time", NIGHT))).toContain("late at night");
+    expect(text(run("time", NIGHT))).not.toContain("22:00");
     expect(text(run("time", NIGHT))).toContain("day lasts 6 real hours");
   });
 
