@@ -85,7 +85,7 @@ export const BRAMBLE_HOLLOW_AREAS: AreaDef[] = [
   room("bh_glasshouse", "Patched Glasshouse", "Car windows, shower doors and one pane of church glass have gone into this roof. Fragrant herb trays cover the benches, and the air is thick and green. A propagation cabinet stands at the cooler end.", false, {
     place: "bh_growing", pos: { x: 2, y: -2 }, safe: true, tags: ["lit", "shelter", "loot:medical"], environment: { ...indoors, building: { kind: "industrial", material: "metal", condition: "damaged", floors: 1 } },
     exits: [{ dir: "west", to: "bh_apiary", kind: "door" }, { dir: "east", to: "bh_drying_shed", kind: "door" }, { dir: "south", to: "bh_cooperage", kind: "door" }],
-    scenery: [donation("propagation cabinet", "Labeled surplus herbs and a compact mixing kit.", [{ template: "dawnleaf" }, { template: "silvermoss" }, { template: "apothecary_kit" }], "The cabinet holds dawnleaf, silvermoss, and an apothecary kit. Recipes medicine lists their uses.")],
+    scenery: [donation("propagation cabinet", "Labeled surplus herbs and a compact mixing kit.", [{ template: "dawnleaf" }, { template: "silvermoss" }, { template: "apothecary_kit" }], "The cabinet holds lemon balm, dried peppermint, and an apothecary kit. Recipes medicine lists their uses.")],
     finds: { easy: ["rag", "paper"], medium: ["dawnleaf", "duskroot", "silvermoss"], hard: ["medicinal_herbs"] },
   }),
   room("bh_drying_shed", "Orchard Drying Shed", "Slatted walls let the air straight through, and it hums a little when the wind is right. The drying racks are empty but still sticky to touch. A weatherproof hamper contains the last packed fruit.", false, {

@@ -1,4 +1,5 @@
 import { ORCHARD_FERMENTATIONS, ORCHARD_DISTILLATIONS } from "./orchard-catalog";
+import { GROUNDED_MATERIALS } from "./grounded-materials";
 /** Fictional remedies and abstract production recipes; quantities and times are game balance. */
 import type { Recipe, Template } from "./content";
 
@@ -7,11 +8,15 @@ const supply = (name: string, desc: string): Template => ({
   item: { weight: 0.3, value: 9 }, portions: { remaining: 6, total: 6, emptyWeight: 0.02 },
   attrs: { tags: ["material"] },
 });
+const groundedSupply = (id: string): Template => {
+  const material = GROUNDED_MATERIALS[id]!;
+  return { ...supply(material.label, material.desc), name: material.name, keywords: [material.label, ...material.aliases] };
+};
 export const APOTHECARY_SUPPLIES: Record<string, Template> = {
-  dawnleaf: supply("dawnleaf", "A fictional golden herb used in camp tonics. Find it among wild plants or buy it from an herbalist."),
-  duskroot: supply("duskroot", "A fictional purple root with a sharply earthy scent. Used in calming preparations."),
-  silvermoss: supply("silvermoss", "A fictional pale moss kept dry in a paper packet. Used in salves and clearing draughts."),
-  brewer_culture: supply("brewer culture", "A sealed packet of camp brewing starter. One game serving starts one batch."),
+  dawnleaf: groundedSupply("dawnleaf"),
+  duskroot: groundedSupply("duskroot"),
+  silvermoss: groundedSupply("silvermoss"),
+  brewer_culture: supply("brewer culture", "A sealed packet of camp brewing starter. One portion starts one batch."),
   malt: supply("malt", "Crushed malt in a paper sack, ready for a camp brewing recipe."),
   honey: supply("honey", "Thick amber honey in a waxed packet. A brewing ingredient and a sweetener for remedies."),
 };
@@ -44,8 +49,8 @@ export const CAMP_BREWS: Record<string, Template> = {
   camp_spirit: bottle("camp spirit", "A clear camp spirit. Each serving adds two intoxication stacks.", 2, 2),
   orchard_spirit: bottle("orchard spirit", "A fruit-scented camp spirit. Each serving adds two intoxication stacks.", 2, 2),
   herbal_essence: {
-    ...supply("herbal essence", "A fictional concentrated crafting ingredient for focus draughts and trail tonics. Not a drink."),
-    name: "a vial of herbal essence", portions: { remaining: 2, total: 2, emptyWeight: 0.02 }, item: { weight: 0.15, value: 8 },
+    ...groundedSupply("herbal_essence"),
+    portions: { remaining: 2, total: 2, emptyWeight: 0.02 }, item: { weight: 0.15, value: 8 },
   },
 };
 CAMP_BREWS.camp_root_beer!.attrs = { effects: [{ status: "soothed" }] };
@@ -70,7 +75,7 @@ export const APOTHECARY_EQUIPMENT: Record<string, Template> = {
 const medRecipe = (makes: string, uses: string[], fire = false): Recipe => ({
   id: makes, keywords: [makes.replace(/_/g, " ")], makes, uses, tools: ["apothecary_kit"],
   portions: true, skill: "medicine", fire,
-  desc: `${uses.map(id => id.replace(/_/g, " ")).join(" + ")} → two servings; apothecary kit kept${fire ? "; fire required" : ""}.`,
+  desc: `${uses.map(id => GROUNDED_MATERIALS[id]?.label ?? id.replace(/_/g, " ")).join(" + ")} → two servings; apothecary kit kept${fire ? "; fire required" : ""}.`,
 });
 export const APOTHECARY_RECIPES: Recipe[] = [
   { id: "apothecary_kit", keywords: ["apothecary kit", "medicine kit"], makes: "apothecary_kit", uses: ["glass_jar", "rag", "scrap"], desc: "Glass jars + rag + scrap → a reusable apothecary kit." },
@@ -85,7 +90,7 @@ export const APOTHECARY_RECIPES: Recipe[] = [
   medRecipe("guard_balm", ["silvermoss", "duskroot", "cooking_fat"]),
   medRecipe("calming_draught", ["duskroot", "herbal_tea", "water_bottle"], true),
 ];
-export interface ProductionRecipe { id: string; makes: string; uses: string[]; hours?: number }
+export interface ProductionRecipe { id: string; aliases?: string[]; makes: string; uses: string[]; hours?: number }
 export const FERMENTATIONS: ProductionRecipe[] = [
   ...ORCHARD_FERMENTATIONS,
   { id: "camp ale", makes: "camp_ale", uses: ["malt", "brewer_culture", "water_bottle"], hours: 6 },
@@ -97,7 +102,7 @@ export const DISTILLATIONS: ProductionRecipe[] = [
   ...ORCHARD_DISTILLATIONS,
   { id: "camp spirit", makes: "camp_spirit", uses: ["camp_ale", "camp_ale", "camp_ale", "camp_ale"] },
   { id: "orchard spirit", makes: "orchard_spirit", uses: ["orchard_cider", "orchard_cider", "orchard_cider", "orchard_cider"] },
-  { id: "herbal essence", makes: "herbal_essence", uses: ["dawnleaf", "silvermoss", "water_bottle"] },
+  { id: "herbal hydrosol", aliases: ["herbal essence"], makes: "herbal_essence", uses: ["dawnleaf", "silvermoss", "water_bottle"] },
 ];
 export const APOTHECARY_ITEMS = { ...APOTHECARY_SUPPLIES, ...CRAFTED_MEDICINES, ...CAMP_BREWS, ...APOTHECARY_EQUIPMENT };
 export const APOTHECARY_STOCK = Object.keys(APOTHECARY_ITEMS);

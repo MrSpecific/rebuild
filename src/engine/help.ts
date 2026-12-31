@@ -294,7 +294,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "repair <public fixture>", does: "work through shared repair stages; inspect the fixture for parts and tools. Completed taps, stoves and walkways remain usable for everyone" },
       { usage: "brew <recipe>, brew recipes", does: "brew coffee or tea at a fire, or start ale, cider, mead, or root beer in an empty fermentation crock" },
       { usage: "brew status / brew collect [#crock id]", does: "check timed batches and bottle finished brews; crocks retain batches across travel and offline time" },
-      { usage: "distill <recipe>, distill recipes", does: "use a camp still beside a fire to turn brew servings into spirits, or herbs into a crafting essence" },
+      { usage: "distill <recipe>, distill recipes", does: "use a camp still beside a fire to turn brew servings into spirits, or herbs into an aromatic hydrosol" },
       { usage: "hunt [animal], stalk <animal>", does: "track and hunt game, or approach quietly first; perception and hearing can defeat your stealth" },
       { usage: "tracks / track [animal]", does: "read wildlife signs without attacking; survival skill identifies species and travel directions; darkness and weather affect tracks" },
       { usage: "skin / butcher <carcass>", does: "get meat and hide" },

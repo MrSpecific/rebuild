@@ -14,6 +14,7 @@ import { AreaState, Out } from "../src/engine/state";
 import { addStatus, advanceStatuses, hasStatus, STATUSES, statusMod } from "../src/engine/statuses";
 import { panelView } from "../src/engine/ui";
 import { REFRESHMENTS } from "../src/engine/refreshments";
+import { GROUNDED_MATERIALS, refreshGroundedMaterial } from "../src/engine/grounded-materials";
 
 const NOW = 1_000 * HOUR;
 function setup(fire = true) {
@@ -25,6 +26,57 @@ function setup(fire = true) {
   const give = (id: string) => s.give(me, id, NOW);
   return { s, me, run, give };
 }
+
+describe("grounded apothecary supplies", () => {
+  it.each(Object.entries(GROUNDED_MATERIALS))("updates saved %s without changing inventory state", (id, material) => {
+    const { s, me, give, run } = setup();
+    const item = give(id);
+    item.name = material.oldName;
+    item.desc = material.oldDesc;
+    item.keywords = [material.aliases.at(-1)!];
+    item.portions!.remaining = 1;
+    const saved = JSON.parse(JSON.stringify(item));
+    s.remove(item.id);
+    const loaded = s.add(saved);
+    expect(loaded.name).toBe(material.name);
+    expect(loaded.desc).toBe(material.desc);
+    expect(loaded.keywords[0]).toBe(material.label);
+    const state = ({ name, desc, keywords, ...rest }: typeof item) => rest;
+    expect(state(loaded)).toEqual(state(item));
+    expect(s.find(material.label, s.held(me.id))?.id).toBe(item.id);
+    expect(s.find(material.aliases.at(-1)!, s.held(me.id))?.id).toBe(item.id);
+    expect(run(`look ${material.label}`)).toContain(material.desc);
+    expect(refreshGroundedMaterial(loaded)).toBe(false);
+  });
+
+  it("keeps custom names and descriptions, and preserves quality adjectives on standard names", () => {
+    const { give } = setup();
+    const item = give("dawnleaf");
+    item.name = "Mara's garden harvest";
+    item.desc = "A gift from Mara.";
+    item.keywords = ["Mara's harvest", "dawnleaf"];
+    expect(refreshGroundedMaterial(item)).toBe(true);
+    expect(item.name).toBe("Mara's garden harvest");
+    expect(item.desc).toBe("A gift from Mara.");
+    expect(item.keywords).toContain("Mara's harvest");
+    item.name = "an exceptional packet of dawnleaf";
+    expect(refreshGroundedMaterial(item)).toBe(true);
+    expect(item.name).toBe("an exceptional packet of lemon balm");
+  });
+
+  it("uses real ingredient names in menus and accepts the old distillation command", () => {
+    const { s, me, give, run } = setup();
+    const recipes = [run("recipes medicine"), run("brew recipes"), run("distill recipes")].join("\n");
+    expect(recipes).toContain("lemon balm");
+    expect(recipes).toContain("licorice root");
+    expect(recipes).toContain("dried peppermint");
+    expect(recipes).toContain("herbal hydrosol");
+    expect(recipes).not.toMatch(/dawnleaf|duskroot|silvermoss|herbal essence/i);
+    give("camp_still"); give("dawnleaf"); give("silvermoss"); give("water_bottle");
+    expect(run("distill herbal essence")).toContain("You finish a vial of herbal hydrosol");
+    expect(s.countOf(me.id, "herbal_essence")).toBe(1);
+  });
+});
 
 describe("craftable remedies", () => {
   it.each(APOTHECARY_RECIPES)("crafts $id with the listed inputs, retaining tools and unused portions", r => {
@@ -175,7 +227,7 @@ describe("catalog availability and guidance", () => {
     expect(TEMPLATES.camp_root_beer).not.toBe(TEMPLATES.root_beer);
     expect(run("recipes medicine")).toContain("mending salve");
     expect(run("brew recipes")).toContain("brew honey mead");
-    expect(run("distill recipes")).toContain("distill herbal essence");
+    expect(run("distill recipes")).toContain("distill herbal hydrosol");
     for (const id of ["apothecary_kit", "fermentation_crock", "camp_still", "focus_draught"]) give(id);
     const panel = JSON.stringify(panelView(s, me, NOW));
     for (const cmd of ["recipes medicine", "brew recipes", "distill recipes", "use"]) expect(panel).toContain(cmd);

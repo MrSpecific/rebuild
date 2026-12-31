@@ -27,6 +27,7 @@ import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
 import { QUALITY, qualityRank } from "./quality";
 import { rebalanceBeverage, repairWaterName } from "./beverage-balance";
+import { refreshGroundedMaterial } from "./grounded-materials";
 import { ensurePersonalSupplies } from "./npc-pockets";
 import { plainName } from "./character-names";
 import { ITEM_WEIGHT_VERSION, rebalanceItemWeight } from "./item-weights";
@@ -299,6 +300,7 @@ export class AreaState {
     if (e.template && TEMPLATES[e.template]) rebalanceItemWeight(e);
     rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale);
     repairWaterName(e);
+    refreshGroundedMaterial(e);
     this.entities.set(e.id, e);
     this.removed.delete(e.id);
     this.dirty.add(e.id);

@@ -3,6 +3,7 @@ import { CHARACTER_RECOVERIES } from "./character-recoveries";
 import { recoveredProgress } from "../engine/character-recovery";
 import { rebalanceItemWeight } from "../engine/item-weights";
 import { rebalanceBeverage, repairWaterName } from "../engine/beverage-balance";
+import { refreshGroundedMaterial } from "../engine/grounded-materials";
 import { QUALITY } from "../engine/quality";
 import { ensurePersonalSupplies } from "../engine/npc-pockets";
 import { withLocalOpportunities } from "../engine/local-opportunities";
@@ -186,6 +187,7 @@ export class AreaDO extends DurableObject<Env> {
       if (rebalanceItemWeight(e)) s.touch(e);
       if (rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale)) s.touch(e);
       if (repairWaterName(e)) s.touch(e);
+      if (refreshGroundedMaterial(e)) s.touch(e);
       if (ensureBackstory(e)) s.touch(e);
       if (ensureNpcIdentity(e, e.template ? TEMPLATES[e.template] : undefined)) s.touch(e);
     }

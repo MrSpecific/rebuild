@@ -8,7 +8,10 @@ import type { Entity } from "./types";
 import { commandLink } from "./markup";
 import { durationWords } from "./duration";
 
-export const productionRecipe = (recipes: ProductionRecipe[], q: string) => recipes.find(r => r.id === q.replace(/_/g, " "));
+export const productionRecipe = (recipes: ProductionRecipe[], q: string) => {
+  const name = q.replace(/_/g, " ");
+  return recipes.find(r => r.id === name || r.aliases?.includes(name));
+};
 const accessible = (s: AreaState, me: Entity, template: string) => [...s.held(me.id), ...s.here()]
   .filter(e => e.template === template && e.kind === "item" && !e.fixed);
 const needsOf = (r: ProductionRecipe) => [...new Set(r.uses)].map(id => ({ id, qty: r.uses.filter(x => x === id).length }));

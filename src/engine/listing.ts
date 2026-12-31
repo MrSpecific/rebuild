@@ -145,8 +145,8 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
   materials: [
     ["feather", /feather/], ["bone", /\bbones?\b/], ["hide", /\bhide\b|\bpelt|leather/], ["nail", /nails|fasteners|screws|rivets/], ["plank", /plank|board|lumber/],
     ["sign", /\bsign\b/], ["shard", /shard/], ["plate", /\bplates?\b/], ["spool", /thread|\bspool/], ["cloth", /\brag\b|fabric|cloth|rubber sheet|canvas|felt/],
-    ["coil", /\bwire\b|coils?\b/], ["chip", /\bled\b|circuit|\bchips?\b/], ["bulb", /vacuum tube/], ["plug", /spark plug/], ["bundle", /bundle/], ["vial", /essence/],
-    ["jar", /\bjars?\b|honey|\bfat\b|culture/], ["herb", /dawnleaf|duskroot|silvermoss/], ["wheat", /barley|malt|split peas|grain/], ["fish", /float/],
+    ["coil", /\bwire\b|coils?\b/], ["chip", /\bled\b|circuit|\bchips?\b/], ["bulb", /vacuum tube/], ["plug", /spark plug/], ["bundle", /bundle/], ["vial", /essence|hydrosol/],
+    ["jar", /\bjars?\b|honey|\bfat\b|culture/], ["herb", /lemon balm|licorice|peppermint|dawnleaf|duskroot|silvermoss/], ["wheat", /barley|malt|split peas|grain/], ["fish", /float/],
   ],
   other: [
     ["pencil", /pencil|chalk/], ["laptop", /laptop|computer/], ["drive", /data stick|\bdrive\b/], ["reel", /film reel/], ["record", /vinyl|\brecord\b/],

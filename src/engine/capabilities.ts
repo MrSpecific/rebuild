@@ -25,7 +25,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   saw: { label: "a wood saw", doesWhat: "saws logs into rough planks" },
   apothecary: { label: "apothecary tools", doesWhat: "crafts remedies ('recipes medicine')" },
   fermentation: { label: "a fermentation vessel", doesWhat: "holds a timed brewing batch ('brew recipes', 'brew status')" },
-  distillation: { label: "a still", doesWhat: "makes spirits and essence beside a fire ('distill recipes')" },
+  distillation: { label: "a still", doesWhat: "makes spirits and herbal hydrosol beside a fire ('distill recipes')" },
   clothing: { label: "clothing", doesWhat: "can be worn in a body slot; insulating layers reduce extra hunger from cold" },
   antidote: { label: "an antidote", doesWhat: "settles poison" },
   purify: { label: "a water treatment", doesWhat: "makes dirty water safe" },

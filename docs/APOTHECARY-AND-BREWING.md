@@ -2,6 +2,11 @@
 
 These systems use fictional game recipes, servings, effects, and accelerated game time.
 
+The supplies are real-world materials: lemon balm, licorice root, dried peppermint,
+and herbal hydrosol (aromatic distilled water). Remedy effects remain game abstractions.
+Saved items retain their IDs, portions, ownership, and custom names. The old supply
+names remain command aliases, including `distill herbal essence`; menus use the new names.
+
 ## Remedies
 
 Craft or buy an **apothecary kit** and keep it carried. `recipes medicine` lists
@@ -37,7 +42,7 @@ it carried or loose nearby. No fire is needed for fermentation.
 | `brew camp ale` | Malt, brewer culture, filtered water | 6 hours | 4 servings |
 | `brew orchard cider` | Dried apples, brewer culture, filtered water | 8 hours | 4 servings |
 | `brew honey mead` | Honey, brewer culture, filtered water | 10 hours | 4 servings |
-| `brew root beer` | Duskroot, honey, brewer culture, filtered water | 4 hours | 4 servings |
+| `brew root beer` | Licorice root, honey, brewer culture, filtered water | 4 hours | 4 servings |
 | `brew pear perry` | 2 orchard pears, brewer culture, filtered water | 8 hours | 4 servings |
 | `brew plum wine` | 2 portions of orchard plums, honey, brewer culture, filtered water | 10 hours | 4 servings |
 
@@ -63,11 +68,11 @@ then use `distill recipes`. Each recipe finishes immediately, like cooking.
 |---|---|---|
 | `distill camp spirit` | 4 camp ale | 2 camp spirit |
 | `distill orchard spirit` | 4 orchard cider | 2 orchard spirit |
-| `distill herbal essence` | Dawnleaf, silvermoss, filtered water | 2 herbal essence |
+| `distill herbal hydrosol` | Lemon balm, dried peppermint, filtered water | 2 herbal hydrosol |
 | `distill pear spirit` | 4 pear perry | 2 pear spirit |
 
 Spirits add two intoxication stacks per serving, capped by the existing three-stack
-limit, and increase thirst. Herbal essence is a crafting ingredient for focus
+limit, and increase thirst. Herbal hydrosol is a crafting ingredient for focus
 draughts and trail tonics, not a drink.
 
 Recipes can combine portions across partly used bottles. Missing ingredients,
@@ -76,7 +81,7 @@ is reusable. Fermentation and distillation practice cooking when a batch finishe
 
 ## Finding supplies
 
-Herbalists carry the fictional herbs, remedies, and apothecary kits. Camp cooks
+Herbalists carry lemon balm, licorice root, dried peppermint, remedies, and apothecary kits. Camp cooks
 carry brewing supplies and crocks; toolsmiths carry all three tools. Wandering
 traders outside starter areas carry the full expansion. Saved merchants gain the
 new wares once while retaining stock counts and custom wares.
