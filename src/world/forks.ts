@@ -217,6 +217,39 @@ export const FORKS: Fork[] = [
       sc("the crossing", ["crossing", "highway", "highways", "overpass", "towers"], "Four ramps and one direction that matters. Somebody has painted MALAHAT on the retaining wall, with an arrow.")],
     ways: [{ to: "bc_goldstream", there: "west by the Trans-Canada to Goldstream", back: "east by the Trans-Canada to the edge of Victoria", hours: 3 }],
   },
+  // ---- The plateau, the Blue Mountains and the Wallowas (src/world/outward/blues.ts, east.ts) ----
+  {
+    id: "fork_deschutes_mouth", road: ["long_road_west", "or_the_dalles"], lat: 45.632, lon: -120.905, name: "Deschutes Mouth", sign: "Miller Island, by boat",
+    desc: "I-84 crosses the mouth of the Deschutes where it pours green into the Columbia. Below the bridge is the old state park, a grassy flat with a boat ramp, and out in the big river the long dry back of Miller Island.",
+    environment: { ...dry, waterCover: 0.3 }, finds: SHORE, kind: "shore",
+    scenery: [sc("the boat ramp", ["boat ramp", "ramp", "park", "flat"], "A concrete ramp into the river, and a couple of skiffs pulled up on the grass for anyone who'll bring them back."),
+      sc("Miller Island", ["miller island", "island"], "A long brown island of basalt and sage, empty from end to end.")],
+    ways: [{ to: "or_miller_island", there: "out by skiff from the ramp to Miller Island", back: "back by skiff to the Deschutes ramp", kind: "boat", hours: 0.5 }],
+  },
+  {
+    id: "fork_saddle_mountain", road: ["or_elsie", "or_seaside"], lat: 45.928, lon: -123.716, name: "Saddle Mountain Road", sign: "Saddle Mountain",
+    desc: "A narrow paved road turns off the Sunset Highway and winds north into the timber toward the trailhead for Saddle Mountain. Its double summit shows bare above the trees when the cloud lifts.",
+    environment: hills, finds: WILD, tags: ["wild", "road", "forest"],
+    scenery: [sc("the side road", ["side road", "road", "sign"], "A brown sign, peppered with shot: SADDLE MOUNTAIN STATE NATURAL AREA 7."),
+      sc("the summit", ["summit", "mountain", "saddle mountain"], "Two bare humps of rock above the forest, often in cloud.")],
+    ways: [{ to: "or_saddle_mountain", there: "north up the side road and the trail to Saddle Mountain", back: "down the trail and the side road to the highway", kind: "trail", hours: 3 }],
+  },
+  {
+    id: "fork_weston", road: ["or_athena", "or_tollgate"], lat: 45.8135, lon: -118.4237, name: "Weston", sign: "Milton-Freewater",
+    desc: "A little brick town at the foot of the Blue Mountains where Route 204 starts its climb to Tollgate. The old potato shed is a market on Saturdays. The highway north runs through the orchards to Milton-Freewater.",
+    environment: { ...TOWN_ENV, terrain: "hills" }, finds: FARM,
+    scenery: [sc("the potato shed", ["potato shed", "shed", "market"], "A long wooden shed with its big doors open and trestles set out inside."),
+      sc("the brick blocks", ["brick", "blocks", "main street"], "A short street of red brick fronts from the 1880s, one of them a tavern still.")],
+    ways: [{ to: "or_milton_freewater", there: "north through the orchards to Milton-Freewater", back: "south through the orchards to Weston", hours: 3.5 }],
+  },
+  {
+    id: "fork_zumwalt", road: ["or_enterprise", "or_joseph_canyon"], lat: 45.55, lon: -117.25, name: "Zumwalt Road", sign: "Buckhorn and the canyon rim",
+    desc: "A gravel road leaves the Rattlesnake grade and heads north-east across the Zumwalt Prairie, the biggest bunchgrass grassland left in the country, rolling and treeless to the edge of Hells Canyon. Hawks hang over it all day.",
+    environment: dry, finds: { easy: ["wild_greens", "feather"], medium: ["medicinal_herbs", "hide"], hard: ["hide"] }, tags: ["wild", "road"],
+    scenery: [sc("the prairie", ["prairie", "bunchgrass", "grassland", "zumwalt"], "Grass to the horizon, silver when the wind moves it, with a few old homestead barns in the folds."),
+      sc("the gravel road", ["gravel road", "road", "sign"], "A washboard gravel road and a sign: BUCKHORN 40. NO SERVICES.")],
+    ways: [{ to: "or_buckhorn", there: "north-east across the Zumwalt Prairie to the rim at Buckhorn", back: "south-west across the Zumwalt Prairie to the Rattlesnake grade", kind: "trail", hours: 9 }],
+  },
 ];
 
 export const FORK_PLACES: PlaceSeed[] = FORKS.map((f) => ({ id: f.id, name: f.name, kind: f.kind ?? "street" }));
