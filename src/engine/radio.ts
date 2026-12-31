@@ -66,7 +66,7 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
     out.to(listener.id, `[${RADIO_BANDS[tx.band]} ${tx.channel}${link.quality === "scratchy" ? ", broken by static" : ""}] ${tx.from}: "${text}"`);
     const inbox = (listener.attrs?.radioInbox as RadioReceipt[] | undefined) ?? [];
-    (listener.attrs ??= {}).radioInbox = [{ band: tx.band, channel: tx.channel, from: tx.from, text, at: Date.now(), quality: link.quality }, ...inbox].slice(0, 8);
+    (listener.attrs ??= {}).radioInbox = [{ band: tx.band, channel: tx.channel, from: tx.from, text, at: Date.now(), quality: link.quality, strength: Math.round(link.strength * 100) }, ...inbox].slice(0, 8);
     s.touch(listener);
     if (link.quality === "clear" && tx.report && tx.report.hops < TERRITORY.maxHops) learnReport(s, listener, { ...tx.report, source: "rumor", via: tx.from, receivedAt: s.now, hops: tx.report.hops + 1 }, out);
     if (link.quality === "clear" && tx.places?.length) out.merge(toldFromAfar(s, listener, tx.places, tx.from));
@@ -87,7 +87,7 @@ export interface RadioView {
   canAct: boolean;
   readyAt: number;
   scanReadyAt?: number;
-  sets: { id: string; name: string; band: string; channel: number; channels: number; on: boolean; charge: number;
+  sets: { id: string; name: string; model?: string; band: string; channel: number; channels: number; on: boolean; charge: number;
     power: "low" | "high"; watts: number; rangeKm: number; canTransmit: boolean; canReplaceBattery: boolean }[];
 }
 
@@ -103,7 +103,7 @@ export function radioView(s: AreaState, me: Entity, now: number): RadioView | un
     scanReadyAt: typeof me.attrs?.radioScanAt === "number" ? me.attrs.radioScanAt + RADIO_COOLDOWN_MS : 0,
     sets: all.map(item => {
       const r = item.radio!;
-      return { id: item.id, name: item.name, band: RADIO_BANDS[r.band], channel: r.channel, channels: r.channels,
+      return { id: item.id, name: item.name, model: item.template, band: RADIO_BANDS[r.band], channel: r.channel, channels: r.channels,
         on: r.on, charge: Math.round(r.charge), power: r.powerW === r.maxPowerW ? "high" : "low", watts: r.powerW,
         rangeKm: Math.round(radioRange(item) * 10) / 10, canTransmit: r.maxPowerW > 0,
         canReplaceBattery: r.charge < 100 && s.countOf(me.id, "radio_battery") > 0 };

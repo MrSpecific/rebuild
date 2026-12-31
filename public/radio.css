@@ -1,0 +1,166 @@
+/* The two-way radio. It's an object in your hand, so its casing keeps its own colours in the light and dark themes. */
+#radioControls { flex: none; order: -1; background: var(--panel); border-top: 1px solid var(--line); padding: .4rem; }
+#radioControls [hidden] { display: none !important; }
+.radio-shell {
+  --case: #2b2e2a; --case-hi: #3d413b; --case-lo: #1a1c19; --ink: #e6e6da; --ink-dim: #a9ad9f; --key: #1d1f1c; --trim: #d9822b;
+  --lcd: #e39a3c; --lcd-ink: #2a1500; --lcd-off: #4c4a3c; --glow: rgb(227 154 60 / .28);
+  display: grid; gap: .4rem; max-width: 33rem; margin: auto; padding: .5rem .6rem; color: var(--ink);
+  border: 1px solid var(--case-lo); border-radius: 14px 14px 10px 10px; background: linear-gradient(170deg, var(--case-hi), var(--case) 35%, var(--case-lo));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 -2px 3px rgb(0 0 0 / .35), 0 2px 6px rgb(0 0 0 / .3);
+}
+.radio-shell[data-look="frs"] { --case: #dcae22; --case-hi: #f0c83f; --case-lo: #b98c10; --ink: #221b04; --ink-dim: #4a3b08; --trim: #221b04;
+  --lcd: #b9c7a0; --lcd-ink: #18200f; --lcd-off: #7c8470; --glow: rgb(200 220 160 / .3); }
+.radio-shell[data-look="vhf"] { --case: #23262b; --case-hi: #353a42; --case-lo: #14161a; --trim: #6fa8d8;
+  --lcd: #8fc4ea; --lcd-ink: #04182a; --lcd-off: #3f4a54; --glow: rgb(130 190 240 / .28); }
+.radio-shell[data-look="field"] { --case: #4a5136; --case-hi: #5f6847; --case-lo: #343a25; --ink: #f0efda; --ink-dim: #c9ccb0; --trim: #b9c77a;
+  --lcd: #9ac46a; --lcd-ink: #0f1f04; --lcd-off: #444d35; --glow: rgb(150 200 100 / .25); border-radius: 5px; }
+.radio-shell[data-look="cb"] { --case: #1f1f21; --case-hi: #55565a; --case-lo: #111112; --trim: #c8cbd0;
+  --lcd: #1c0503; --lcd-ink: #ff6a4d; --lcd-off: #140807; --glow: rgb(255 60 30 / .16); border-radius: 6px; }
+.radio-shell[data-look="weather"] { --case: #d8d5c8; --case-hi: #eeece2; --case-lo: #b4b0a0; --ink: #23272b; --ink-dim: #4a5056; --trim: #a63a22;
+  --lcd: #b8d4d8; --lcd-ink: #0d2226; --lcd-off: #7f8b8c; --glow: rgb(170 215 220 / .3); border-radius: 18px; }
+
+.radio-head { display: flex; align-items: center; gap: .5rem; }
+.radio-led { flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: #3a1512; border: 1px solid rgb(0 0 0 / .55); box-shadow: inset 0 1px 1px rgb(255 255 255 / .25); }
+.radio-is-hearing .radio-led { background: #58e06a; box-shadow: 0 0 8px 1px #58e06a; }
+.radio-is-sending .radio-led { background: #ff4a33; box-shadow: 0 0 8px 1px #ff4a33; }
+.radio-is-scanning .radio-led { background: #58e06a; animation: radioBlink .32s steps(2) infinite; }
+.radio-name { min-width: 0; flex: 0 1 auto; display: grid; }
+.radio-name strong, .radio-shell .radio-name select { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-grille { flex: 1 1 0; min-width: 0; height: 1.35rem; border-radius: 4px; background: radial-gradient(circle, rgb(0 0 0 / .65) 1.2px, transparent 1.6px) center / 6px 6px; }
+.radio-head-actions { display: flex; flex: none; gap: .3rem; margin-left: auto; }
+.radio-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.radio-shell button, .radio-shell select { min-height: 34px; min-width: 0; border: 1px solid rgb(0 0 0 / .55); border-radius: 6px; background: linear-gradient(#34372f, var(--key)); color: #eceadf;
+  font: inherit; font-size: .74rem; font-weight: 600; letter-spacing: .04em; padding: .25rem .55rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 2px 0 rgb(0 0 0 / .4); }
+.radio-shell button { touch-action: manipulation; cursor: pointer; text-transform: uppercase; }
+.radio-shell button:hover:not(:disabled) { filter: brightness(1.2); }
+.radio-shell button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px rgb(0 0 0 / .5); }
+.radio-shell :disabled { cursor: default; }
+.radio-shell button:disabled { color: #a3a497; }
+.radio-shell :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.radio-shell .radio-speaker { position: relative; padding: 0; width: 38px; display: inline-grid; place-items: center; }
+.radio-speaker.muted .wave { display: none; }
+.radio-speaker.muted { color: #a3a497; }
+.radio-speaker.muted::after { content: ""; position: absolute; width: 22px; height: 2px; background: currentColor; transform: rotate(-45deg); }
+.radio-shell .radio-power { border-radius: 99px; min-width: 50px; }
+.radio-is-on .radio-power { background: linear-gradient(#c23a22, #9c2814); color: #fff; }
+
+.radio-readout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: stretch; }
+.radio-lcd { position: relative; display: grid; align-content: space-between; gap: .15rem; min-width: 0; padding: .35rem .5rem .3rem; border-radius: 6px; overflow: hidden;
+  background: var(--lcd-off); color: transparent; border: 2px solid rgb(0 0 0 / .7); box-shadow: inset 0 2px 6px rgb(0 0 0 / .45); font-family: ui-monospace, monospace; transition: background .25s; }
+.radio-is-on .radio-lcd { background: var(--lcd); color: var(--lcd-ink); box-shadow: inset 0 2px 6px rgb(0 0 0 / .35), 0 0 14px var(--glow); }
+.radio-lcd::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgb(255 255 255 / .16), transparent 38%); }
+.radio-lcd-top { display: flex; justify-content: space-between; gap: .5rem; font-size: .66rem; font-weight: 600; white-space: nowrap; }
+.radio-battery { display: inline-flex; align-items: center; gap: .25rem; }
+.radio-cell { width: 1.25rem; height: .55rem; border: 1px solid currentColor; border-radius: 2px; padding: 1px; }
+.radio-cell b { display: block; height: 100%; background: currentColor; }
+.radio-is-on .radio-battery.low { animation: radioBlink 1.2s steps(2) infinite; }
+.radio-lcd-main { display: flex; align-items: center; gap: .7rem; }
+.radio-channel { position: relative; display: flex; align-items: flex-end; gap: .3rem; cursor: text; border-radius: 4px; }
+.radio-channel small { font-size: .62rem; font-weight: 700; line-height: 1; }
+.radio-digits { display: flex; gap: .3rem; padding-right: .15rem; transform: skewX(-6deg); }
+.radio-digits > span { position: relative; width: 1.15rem; height: 2.05rem; }
+.radio-digits i { position: absolute; background: currentColor; opacity: .09; border-radius: 1px; }
+.radio-digits i.lit { opacity: 1; }
+.radio-digits :is(.a, .d, .g) { left: 3px; right: 3px; height: 4px; clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 50%, calc(100% - 2px) 100%, 2px 100%, 0 50%); }
+.radio-digits :is(.b, .c, .e, .f) { width: 4px; height: calc(50% - 4px); clip-path: polygon(50% 0, 100% 2px, 100% calc(100% - 2px), 50% 100%, 0 calc(100% - 2px), 0 2px); }
+.radio-digits .a { top: 0; } .radio-digits .g { top: calc(50% - 2px); } .radio-digits .d { bottom: 0; }
+.radio-digits :is(.b, .c) { right: 0; } .radio-digits :is(.e, .f) { left: 0; }
+.radio-digits :is(.b, .f) { top: 3px; } .radio-digits :is(.c, .e) { bottom: 3px; }
+/* The box you type a channel in lies over the digits, which show what's typed. */
+.radio-shell .radio-channel input { position: absolute; inset: -2px; width: calc(100% + 4px); min-width: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: transparent; caret-color: transparent; font-size: 1rem; cursor: pointer; appearance: textfield; -moz-appearance: textfield; }
+.radio-channel input::selection { background: transparent; }
+.radio-channel input::-webkit-inner-spin-button, .radio-channel input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.radio-shell .radio-channel input:focus { outline: 2px solid var(--lcd-ink); outline-offset: 1px; }
+.radio-lcd-side { flex: 1; min-width: 0; display: grid; gap: .3rem; }
+.radio-lcd-side > div:first-child { display: flex; justify-content: space-between; gap: .4rem; font-size: .8rem; font-weight: 600; line-height: 1.1; }
+.radio-mode { font-size: .66rem; font-weight: 700; }
+.radio-meter { display: flex; align-items: flex-end; gap: 2px; height: .8rem; }
+.radio-meter i { flex: 1; max-width: 1rem; background: currentColor; opacity: .12; height: 40%; }
+.radio-meter i:nth-child(n+3) { height: 60%; } .radio-meter i:nth-child(n+5) { height: 80%; } .radio-meter i:nth-child(n+7) { height: 100%; }
+.radio-meter i.lit { opacity: 1; }
+.radio-ticker { margin: 0; height: 2.5em; font-size: .72rem; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.radio-ticker.stale { opacity: .78; }
+.radio-ticker.scratchy { animation: radioCrackle .5s steps(3) infinite; }
+/* With the set off, only something you need to know shows on the glass. */
+#radioControls:not(.radio-is-on) .radio-ticker { color: #f4efdc; }
+#radioControls:not(.radio-is-on) .radio-shell :is(.radio-digits, .radio-meter, .radio-cell, .radio-dial i) { opacity: 0; }
+.radio-dial { position: relative; height: 1.15rem; cursor: pointer; border-top: 1px solid; }
+.radio-dial div { display: flex; height: 100%; }
+.radio-dial i { flex: 1; background: linear-gradient(currentColor, currentColor) center top / 1px 25% no-repeat; opacity: .75; }
+.radio-dial i.major { background-size: 1px 45%; }
+.radio-dial i.heard { background-size: 4px 75%; opacity: 1; }
+.radio-dial b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #c8321c; transition: left .14s ease-out; }
+.radio-shell[data-look="cb"] .radio-dial b { background: #fff; }
+#radioControls:not(.radio-is-on) .radio-dial b { opacity: .35; }
+.radio-is-scanning .radio-dial b { transition: none; }
+
+.radio-tuner { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: space-between; gap: .35rem .25rem; }
+.radio-knob { grid-column: 1 / -1; width: 66px; height: 66px; border-radius: 50%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: repeating-conic-gradient(#0f100e 0 6deg, #3c3f38 6deg 12deg); border: 1px solid rgb(0 0 0 / .7); box-shadow: 0 3px 6px rgb(0 0 0 / .5); padding: 6px; }
+.radio-knob:active { cursor: grabbing; }
+.radio-knob[aria-disabled="true"] { cursor: default; }
+.radio-knob i { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #35382f, #1b1d19 75%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); transition: transform .09s ease-out; }
+.radio-knob i::after { content: ""; position: absolute; left: 50%; top: 4px; width: 4px; height: 15px; margin-left: -2px; border-radius: 2px; background: #f3f0e2; }
+.radio-shell .radio-step { width: 38px; padding: 0; font-size: 1.05rem; }
+.radio-tune-hint { grid-column: 1 / -1; color: var(--ink); font-weight: 600; font-size: .75rem; }
+
+.radio-keys { display: flex; flex-wrap: wrap; gap: .4rem; }
+.radio-keys > button { flex: 1 1 auto; }
+.radio-power-field { display: flex; }
+.radio-shell .radio-power-field button { min-width: 46px; border-radius: 6px 0 0 6px; }
+.radio-shell .radio-power-field button + button { border-radius: 0 6px 6px 0; border-left: 0; }
+.radio-shell .radio-power-field button[aria-pressed="true"] { background: #e9e4cf; color: #1b1c17; box-shadow: inset 0 2px 4px rgb(0 0 0 / .45); }
+.radio-hint { color: var(--ink-dim); font-size: .72rem; line-height: 1.35; margin: 0; }
+.radio-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .4rem; }
+.radio-shell .radio-compose input { min-height: 36px; width: 100%; min-width: 0; padding: .3rem .55rem; font: inherit; font-size: 1rem; color: #eceadf; background: #12130f; border: 1px solid rgb(0 0 0 / .6); border-radius: 6px; box-shadow: inset 0 2px 4px rgb(0 0 0 / .5); }
+.radio-compose input::placeholder { color: #a3a497; opacity: 1; }
+.radio-compose input { text-overflow: ellipsis; }
+.radio-compose small { grid-column: 1 / -1; }
+.radio-shell .radio-transmit { min-width: 76px; border-left: 5px solid var(--trim); }
+.radio-is-sending .radio-shell .radio-transmit { background: linear-gradient(#c23a22, #9c2814); color: #fff; transform: translateY(2px); box-shadow: 0 0 10px rgb(255 74 51 / .5); }
+
+.radio-traffic { min-width: 0; border-top: 1px solid rgb(0 0 0 / .35); }
+.radio-traffic > summary { min-height: 28px; padding: .35rem .1rem 0; font-size: .74rem; font-weight: 600; cursor: pointer; }
+.radio-traffic-count { float: right; margin-left: .4rem; color: var(--ink-dim); font-weight: 400; }
+.radio-activity, .radio-history { margin-top: .35rem; }
+.radio-signals { display: grid; gap: .35rem; margin-top: .25rem; }
+.radio-shell .radio-signal { display: grid; gap: .15rem; width: 100%; text-align: left; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.radio-signal-top { display: flex; align-items: baseline; gap: .6rem; }
+.radio-signal-top > small { margin-left: auto; }
+.radio-preview { line-height: 1.4; overflow-wrap: anywhere; }
+.radio-receipt { padding: .3rem 0; }
+.radio-receipt p { font-size: .8rem; line-height: 1.4; margin: .1rem 0 0; overflow-wrap: anywhere; }
+.radio-caption { color: var(--ink-dim); font-size: .72rem; }
+.radio-shell .radio-traffic > .radio-small { margin-top: .4rem; }
+
+#radioToggle.heard { animation: radioCall .5s ease-in-out 4; }
+@keyframes radioBlink { 50% { opacity: .35; } }
+@keyframes radioCrackle { 33% { opacity: .55; transform: translateX(1px); } 66% { opacity: .85; transform: translateX(-1px); } }
+@keyframes radioCall { 50% { color: var(--good); border-color: var(--good); box-shadow: 0 0 8px var(--good); } }
+@media (pointer: coarse) {
+  .radio-shell button, .radio-shell select { min-height: 44px; }
+  .radio-shell .radio-compose input { min-height: 44px; }
+  .radio-shell .radio-step, .radio-shell .radio-speaker { width: 44px; }
+  .radio-traffic > summary { min-height: 44px; padding-top: .8rem; }
+}
+@media (max-width: 360px) {
+  #radioControls { padding: .2rem; }
+  .radio-shell { padding: .4rem; }
+  .radio-lcd { padding-inline: .35rem; }
+  .radio-lcd-main { gap: .4rem; }
+}
+/* Short screens keep the talk button in view; a phone on its side gets the keys beside the display. */
+@media (max-height: 620px) {
+  .radio-shell { gap: .3rem; }
+  .radio-shell button, .radio-shell select, .radio-shell .radio-compose input { min-height: 38px; }
+  .radio-shell .radio-knob { width: 58px; height: 58px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .radio-shell { max-width: 56rem; grid-template-columns: 1.25fr 1fr; align-items: start; }
+  .radio-head, .radio-traffic { grid-column: 1 / -1; }
+  .radio-readout { grid-row: 2 / 4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-shell *, .radio-is-scanning .radio-led, #radioToggle.heard { animation: none !important; transition: none !important; }
+}

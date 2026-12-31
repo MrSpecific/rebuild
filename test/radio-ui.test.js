@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mountRadioControls } from "../public/radio-controls.js";
+import { channelFrequency, mountRadioControls } from "../public/radio-controls.js";
 
 class Node {
-  constructor(tag = "") { this.tag = tag; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ""; this.classList = { toggle() {} }; }
+  constructor(tag = "") { this.tag = tag; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ""; this.classes = new Set(); this.style = {}; this.classList = { toggle: (c, on) => { this.classes[on ? "add" : "delete"](c); } }; }
   set textContent(text) { this.text = text; this.children = []; }
   get textContent() { return (this.text ?? "") + this.children.map(c => c.textContent).join(""); }
   append(...nodes) { this.children.push(...nodes); }
@@ -35,7 +35,7 @@ describe("radio panel interactions", () => {
     message.value = "At the bridge"; message.fire("input");
     for (let i = 0; i < 9; i++) { x.button("+").fire("click"); vi.advanceTimersByTime(30); }
     expect(channel.value).toBe("10"); expect(x.send).not.toHaveBeenCalled();
-    expect(x.button("Transmit").disabled).toBe(true);
+    expect(x.button("Talk").disabled).toBe(true);
     vi.advanceTimersByTime(150);
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 10", expect.any(String));
     for (let i = 0; i < 3; i++) x.button("+").fire("click");
@@ -45,9 +45,9 @@ describe("radio panel interactions", () => {
     x.root.querySelectorAll("form")[0].fire("submit"); expect(x.send).toHaveBeenCalledTimes(1);
     x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 10 }] }); vi.advanceTimersByTime(0);
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 13", expect.any(String));
-    expect(channel.value).toBe("13"); expect(x.button("Transmit").disabled).toBe(true);
+    expect(channel.value).toBe("13"); expect(x.button("Talk").disabled).toBe(true);
     x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], channel: 13 }] });
-    expect(x.button("Transmit").disabled).toBe(false); expect(message.value).toBe("At the bridge");
+    expect(x.button("Talk").disabled).toBe(false); expect(message.value).toBe("At the bridge");
     expect(message.placeholder).toBe("Message on channel 13…"); expect(vi.getTimerCount()).toBe(0);
     x.root.querySelectorAll("form")[0].fire("submit");
     expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 say At the bridge", expect.any(String));
@@ -272,5 +272,59 @@ describe("radio panel interactions", () => {
     expect(x.send).toHaveBeenLastCalledWith("radio #weather-2 tune 3", expect.any(String));
     x.panel.update(undefined);
     expect(() => x.button("+").fire("click")).not.toThrow();
+  });
+
+  const rootHas = (x, name) => x.root.classes.has(name);
+  const byClass = (x, tag, cls) => x.root.querySelectorAll(tag).find(n => n.className === cls);
+
+  it("turns the knob a click at a time with the keys, the wheel or a finger, and wraps", () => {
+    const x = setup(), knob = byClass(x, "div", "radio-knob"), channel = x.input("Channel");
+    knob.getBoundingClientRect = () => ({ left: 0, top: 0, width: 60, height: 60 }); knob.setPointerCapture = () => {};
+    knob.fire("keydown", { key: "ArrowRight" }); expect(channel.value).toBe("2");
+    knob.fire("wheel", { deltaY: 90, deltaMode: 0 }); expect(channel.value).toBe("22");
+    knob.fire("pointerdown", { button: 0, pointerId: 1, clientX: 60, clientY: 30 });
+    for (const deg of [10, 20, 30, 40]) knob.fire("pointermove", { clientX: 30 + 30 * Math.cos(deg * Math.PI / 180), clientY: 30 + 30 * Math.sin(deg * Math.PI / 180) });
+    knob.fire("pointerup"); expect(channel.value).toBe("2");
+    knob.fire("pointermove", { clientX: 30, clientY: 0 }); expect(channel.value).toBe("2");
+    expect(x.send).not.toHaveBeenCalled(); vi.advanceTimersByTime(150);
+    expect(x.send).toHaveBeenCalledTimes(1); expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 2", expect.any(String));
+    x.panel.connection(false); knob.fire("keydown", { key: "ArrowRight" }); expect(channel.value).toBe("1");
+  });
+
+  it("lights up only for a call that really arrives on the channel you're on", () => {
+    const x = setup(), call = { channel: 1, from: "Mara", text: "At the pump yard.", at: 100_500, quality: "clear", strength: 60 };
+    const ticker = byClass(x, "p", "radio-ticker"), lit = () => byClass(x, "div", "radio-meter").children.filter(b => b.classes.has("lit")).length;
+    expect(rootHas(x, "radio-is-hearing")).toBe(false); expect(lit()).toBe(0);
+    x.panel.update({ ...x.view, inbox: [{ ...call, channel: 5 }] }); expect(rootHas(x, "radio-is-hearing")).toBe(false);
+    x.panel.update({ ...x.view, inbox: [{ ...call, at: 100_600 }] });
+    expect(rootHas(x, "radio-is-hearing")).toBe(true); expect(lit()).toBe(5); expect(ticker.textContent).toContain("At the pump yard.");
+    vi.advanceTimersByTime(6001); x.panel.update({ ...x.view, inbox: [{ ...call, at: 100_600 }] });
+    expect(rootHas(x, "radio-is-hearing")).toBe(false); expect(lit()).toBe(0);
+    // Old messages on a set you've just picked up aren't new calls.
+    const y = setup(); y.panel.update({ ...y.view, selected: "cb", sets: [{ ...y.view.sets[0], id: "cb", band: "CB" }], inbox: [call] });
+    expect(rootHas(y, "radio-is-hearing")).toBe(false);
+  });
+
+  it("shows sending on the set that sent, and nothing on the glass of a set that's off", () => {
+    const x = setup(); x.panel.update({ ...x.view, readyAt: 103_000 });
+    expect(rootHas(x, "radio-is-sending")).toBe(true);
+    x.panel.update({ ...x.view, readyAt: 103_000, selected: "b", sets: [{ ...x.view.sets[0], id: "b" }] }); expect(rootHas(x, "radio-is-sending")).toBe(false);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], on: false }], scan: x.scan });
+    expect(byClass(x, "p", "radio-ticker").textContent).toBe(""); expect(rootHas(x, "radio-is-on")).toBe(false);
+    x.panel.update({ ...x.view, sets: [{ ...x.view.sets[0], on: false, charge: 0 }] }); expect(byClass(x, "p", "radio-ticker").textContent).toBe("Battery flat");
+  });
+
+  it("tunes from the dial, leaning towards a channel somebody was heard on", () => {
+    const x = setup(), dial = byClass(x, "div", "radio-dial"); dial.getBoundingClientRect = () => ({ left: 0, width: 220 });
+    x.panel.update({ ...x.view, scan: x.scan }); dial.fire("click", { clientX: 36 });
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 3", expect.any(String));
+    x.panel.update({ ...x.view, scan: x.scan, sets: [{ ...x.view.sets[0], channel: 3 }] }); dial.fire("click", { clientX: 155 });
+    expect(x.send).toHaveBeenLastCalledWith("radio #radio-1 tune 16", expect.any(String));
+  });
+
+  it("gives real frequencies where a band has them", () => {
+    expect([1, 7, 8, 14, 15, 22].map(ch => channelFrequency("FRS/GMRS", ch))).toEqual(["462.5625", "462.7125", "467.5625", "467.7125", "462.5500", "462.7250"]);
+    expect([1, 19, 23, 40].map(ch => channelFrequency("CB", ch))).toEqual(["26.965", "27.185", "27.255", "27.405"]);
+    expect(channelFrequency("weather", 1)).toBe("162.550"); expect(channelFrequency("ham VHF", 4)).toBe("M-04");
   });
 });

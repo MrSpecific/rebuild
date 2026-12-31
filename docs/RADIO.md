@@ -2,7 +2,11 @@
 
 Open the radio panel from the command line's radio button. Select an accessible set, power it on, choose a channel and transmitter power, then listen or transmit. Radios in a worn bag are accessible; packed radios in unworn containers are not.
 
-The readout combines channel tuning, Low/High transmit-power buttons and the battery gauge. Use −/+ or type a channel directly (Enter confirms, Escape cancels, arrow keys step). Receive-only sets hide transmitter controls. Settings reflect server acknowledgements, and repeated taps cannot queue duplicate commands. Tapping a scan result tunes the exact selected set. Draft messages survive status updates and failed sends, and clear only after a successful transmission. Reconnects require fresh server status before controls become active.
+The panel is drawn as a radio: a display (channel, frequency, range, battery, signal meter, the last words heard, and a dial with a tall mark on each channel where somebody was heard), a channel knob, a talk button and a light. Each model has its own casing (`LOOKS` in `public/radio-controls.js`, colours in `public/radio.css`); a model that isn't listed takes its band's. FRS/GMRS, CB and weather channels show their real frequencies, ham sets a memory number.
+
+Tune with the knob (drag round it, wheel or arrow keys), −/+, a tap on the dial, or by typing over the channel digits (Enter confirms, Escape cancels). The light, meter and RX/TX marks follow what the server reports: green for a call that arrived on this set's channel, with its received strength, red for a transmission of your own. Receive-only sets hide transmitter controls. Settings reflect server acknowledgements, and repeated taps cannot queue duplicate commands. Draft messages survive status updates and failed sends, and clear only after a successful transmission. Reconnects require fresh server status before controls become active.
+
+Sounds are made in the browser from filtered static (`public/radio-sound.js`): clicks, a burst when it's switched on, a squelch when a call arrives, also while the panel is closed. The speaker button mutes them, remembered per browser. There are no ambient sounds.
 
 Switching, tuning, listening and transmitting have brief, state-aware narration. An unpowered set stays silent, repeated settings do not narrate a new action, and a drained transmitter falls quiet. Listening recalls real received traffic rather than inventing voices; these descriptions add no automatic chatter.
 

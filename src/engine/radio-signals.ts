@@ -6,7 +6,7 @@ import type { AreaDef, RadioBand, RadioTransmission, WeatherReport } from "./typ
 export const RADIO_SCAN_WINDOW_MS = 10 * 60_000;
 export interface RadioSignal { channel: number; from: string; text: string; at: number; strength: number; quality: "clear" | "scratchy" }
 export interface RadioScan { radio: string; band: RadioBand; at: number; signals: RadioSignal[]; error?: string }
-export interface RadioReceipt { band: RadioBand; channel: number; from: string; text: string; at: number; quality: "clear" | "scratchy" }
+export interface RadioReceipt { band: RadioBand; channel: number; from: string; text: string; at: number; quality: "clear" | "scratchy"; strength?: number }
 export interface RadioActivity { tx: RadioTransmission; at: number }
 export const decodedRadioText = (text: string, clear: boolean) => clear ? text : text.split(/\s+/).map((word, i) => i % 3 === 1 ? "…" : word).join(" ");
 
