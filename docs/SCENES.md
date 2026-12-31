@@ -145,7 +145,9 @@ stashes there. How it's *told* is separate, and safe to add to:
 | another way to tell a building's front, inside, upstairs or roof | `WORDINGS` in `more-rooms.ts` |
 | another floor of a tall building, or another kind of place behind one | `FLOORS`, `MORE_BACKS` in `more-rooms.ts` |
 | what a tall building's windows show, by height | `VIEWS` in `more-rooms.ts` |
-| another look at a building on a corner | `LOOKS` in `more-rooms.ts` |
+| another look at anything on a corner, by scenery name | `LOOKS` in `more-rooms.ts` |
+| another hydrant | `HYDRANTS` in `streets.ts` |
+| what's underfoot, or in view, by street or part of town | `GROUND`, `MORE_SKY` in `wording.ts` |
 | what somebody did there since | `MORE_USES`, `BACK_NOTES` in `more-rooms.ts` |
 
 - `Deal` in `streets.ts` hands these out in turn, so all of them come up once before any comes up twice,

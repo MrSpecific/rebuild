@@ -15,7 +15,7 @@ import { seedPlaces, type PlaceKind } from "../atlas";
 import { BACKS, INTERIORS, LIVED_IN, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
 import { BACK_NOTES, FLOORS, LOOKS, MORE_BACKS, VIEWS, WORDINGS, type Wordings } from "./more-rooms";
 import { PDX_REGION } from "./util";
-import { BUILDING_LINES, DETAILS_BY_FEEL, DETAILS_BY_ZONE, NORTHWEST_ROWS, SLABTOWN_ROWS, STREET_LINES } from "./wording";
+import { BUILDING_LINES, DETAILS_BY_FEEL, DETAILS_BY_ZONE, NORTHWEST_ROWS, SLABTOWN_ROWS, STREET_LINES, GROUND, MORE_SKY } from "./wording";
 
 // ---------------------------------------------------------------------------
 // Streets
@@ -450,7 +450,7 @@ const BUILDINGS: Record<Flavour, Bit[]> = {
     { text: "A brick warehouse turned lofts stands on the {corner} corner, its loading dock now a terrace of pots.", scenery: sc("the loft building", ["lofts", "warehouse", "terrace", "pots"], "Five storeys of brick with big steel-framed windows. Tomatoes and beans climb strings on the dock.") },
     { text: "A glass condo tower stands on the {corner} corner, its lower floors gutted, its upper ones curtained.", scenery: sc("the condo tower", ["condo", "tower", "glass"], "Glass and green steel, twelve floors. The lower two are open to the weather; higher up, curtains and laundry say people live there.") },
     { text: "On the {corner} corner, an old gallery's white walls are covered in charcoal drawings.", scenery: sc("the gallery", ["gallery", "drawings", "charcoal", "walls"], "A white room with track lights that don't work. The walls are covered, floor to ceiling, in charcoal: faces, mostly. The names of the dead, some of them.") },
-    { text: "A pocket park fills the {corner} corner, its fountain dry and its lawn a vegetable patch.", scenery: sc("the pocket park", ["park", "fountain", "patch", "vegetables"], "A little square of green. Kale, chard and onions where the lawn was. A hand-painted card asks you to take only what you'll eat today.") },
+    { text: "A pocket park fills the {corner} corner, its fountain dry and its lawn a vegetable patch.", scenery: sc("the pocket park", ["park", "fountain", "patch", "vegetables"], "A little square of green. Kale, chard and onions where the lawn was, around a dry fountain. A hand-painted card asks you to take only what you'll eat today.") },
     { text: "A brewery's old copper tanks show through the {corner} corner's windows.", scenery: sc("the copper tanks", ["tanks", "copper", "brewery"], "Big copper brew kettles behind glass, green with age. One has been cleaned up. Something is brewing in it again.") },
   ],
   industrial: [
@@ -492,6 +492,31 @@ const BUILDINGS: Record<Flavour, Bit[]> = {
   ],
 };
 
+const DRINK = (text: string) => [{ verbs: ["drink"], label: "Drink from the hydrant", text, room: "{name} drinks a cupful from the hydrant.", thirst: 20 }];
+const hydrant = (text: string, keywords: string[], desc: string, drink: string): Bit =>
+  ({ text, scenery: { name: "the fire hydrant", keywords: ["hydrant", "fire hydrant", ...keywords], desc, actions: DRINK(drink) } });
+
+/** Every hydrant gives the same drink. They needn't all have the same cup. */
+const HYDRANTS: Bit[] = [
+  hydrant("A fire hydrant has been opened with a wrench and capped again; a cup hangs from it on a string.", ["cup", "string"],
+    "A yellow hydrant, its cap loosened by somebody with a big wrench. There's still a little pressure in the old mains: rainwater from the reservoirs, mostly. A tin cup hangs on a string.", "You crack the cap and catch a cupful. Rusty-tasting, but cold."),
+  hydrant("A fire hydrant drips steadily into a stone dog bowl.", ["bowl", "dog bowl", "drip"],
+    "A stubby red hydrant that has never quite shut. The bowl under it says REX, and brims over into the gutter.", "You hold your hands under the drip until they fill. It takes a minute, and it's worth it."),
+  hydrant("A length of garden hose runs from a fire hydrant to a row of buckets.", ["hose", "buckets", "bucket"],
+    "A green hydrant with a hose clamped on where the fire hose went. There's a clip on the end to shut it off, and five buckets waiting their turn.", "You take the clip off the hose and drink from the end of it. It tastes of rubber and then of nothing at all."),
+  hydrant("Somebody has painted a fire hydrant with a face, a blue coat and brass buttons.", ["face", "buttons", "coat"],
+    "It's a small stout admiral. His hat is the cap, and it turns. His paint's been touched up where hands have worn it.", "You take the admiral's hat off and drink. He bears it well."),
+  hydrant("A brass kitchen tap has been fitted to the side of a fire hydrant.", ["tap", "faucet", "kitchen tap"],
+    "It's a neat job: a brass tap, a bushing, a lot of white tape. SHUT ME, says a tag on the handle, and somebody always has.", "You turn the tap, drink from your palm and turn it off again. It's hard, cold water, with a bit of iron in it."),
+  hydrant("Ferns have grown up all round a leaking fire hydrant, thick as a hedge.", ["ferns", "fern", "leak"],
+    "You have to part the ferns to see it: a silver hydrant, weeping from one seam. Nothing for a block around is as green.", "You reach through the ferns and catch the leak in your hand, a few mouthfuls. It's very cold."),
+  hydrant("A wrench hangs on a chain from a fire hydrant, for anybody who needs a drink.", ["wrench", "chain"],
+    "Yellow paint, a square nut on top rounded off by use, and a wrench as long as your arm. QUARTER TURN, NO MORE is stamped on a tin tag.", "You give it a quarter turn and no more, and drink what comes. It coughs a little rust at you first."),
+  hydrant("A row of jam jars stands upside down along the curb beside a fire hydrant.", ["jars", "jam jars", "jar"],
+    "The hydrant's cap comes off by hand. There are six jars, rinsed, and nobody seems to have gone off with one.", "You fill a jar at the hydrant, drink it, rinse it and put it back where it was."),
+];
+const HYDRANT = HYDRANTS[0]!;
+
 /** Small things, any corner. */
 const DETAILS: Bit[] = [
   { text: "A storm drain gurgles at the curb." },
@@ -506,14 +531,7 @@ const DETAILS: Bit[] = [
   { text: "A shopping cart lies on its side in the gutter." },
   { text: "Somebody has planted potatoes in a strip of dirt along the curb." },
   { text: "The crosswalk's white stripes have almost worn away." },
-  {
-    text: "A fire hydrant has been opened with a wrench and capped again; a cup hangs from it on a string.",
-    scenery: {
-      name: "the fire hydrant", keywords: ["hydrant", "cup", "string"],
-      desc: "A yellow hydrant, its cap loosened by somebody with a big wrench. There's still a little pressure in the old mains: rainwater from the reservoirs, mostly. A tin cup hangs on a string.",
-      actions: [{ verbs: ["drink"], label: "Drink from the hydrant", text: "You crack the cap and catch a cupful. Rusty-tasting, but cold.", room: "{name} drinks a cupful from the hydrant.", thirst: 20 }],
-    },
-  },
+  HYDRANT,
   { text: "Two dead streetlamps lean toward each other like they're talking." },
   { text: "Paper lanterns of wax-paper and wire hang from a tree, burned out." },
 ];
@@ -587,6 +605,18 @@ class Deal {
     const n = this.count(key);
     return xs[(n + turn * Math.floor(n / xs.length)) % xs.length]!;
   }
+  private told = new Map<string, Set<string>>();
+  /** The wording used least so far that isn't already up on a corner next to this one. */
+  apart(key: string, xs: readonly string[], grid: string, ai: number, si: number): string {
+    const near = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => this.told.get(`${grid}:${ai + a}:${si + b}`)));
+    const free = xs.filter((x) => !near.some((t) => t?.has(x)));
+    const uses = (x: string) => this.used.get(`${key}:${x}`) ?? 0;
+    const x = (free.length ? free : [...xs]).reduce((a, b) => (uses(b) < uses(a) ? b : a));
+    this.count(`${key}:${x}`);
+    const here = `${grid}:${ai}:${si}`;
+    this.told.set(here, (this.told.get(here) ?? new Set()).add(x));
+    return x;
+  }
   /** Whichever has been used least so far, from any mixture of lists. */
   rarest(xs: Bit[], h: number): Bit {
     const uses = (x: Bit) => this.used.get(`bit:${x.text}`) ?? 0;
@@ -616,19 +646,17 @@ function makeCorner(g: Grid, ai: number, si: number, deal: Deal): Corner | undef
   let b2 = pick(other, h, 5);
   if (b2 === b1) b2 = pick(BUILDINGS[feel], h + 1, 0);
   // The same building seen again isn't told in the same words.
-  const looked = (b: Bit): Bit => {
-    const more = b.scenery && LOOKS[b.scenery.name];
-    return more ? { ...b, scenery: { ...b.scenery!, desc: deal.next(`look:${b.scenery!.name}`, [b.scenery!.desc, ...more]) } } : b;
-  };
+  const seen = (x: Scenery): Scenery => LOOKS[x.name] ? { ...x, desc: deal.apart(`look:${x.name}`, [x.desc, ...LOOKS[x.name]!], g.id, ai, si) } : x;
+  const looked = (b: Bit): Bit => (b.scenery ? { ...b, scenery: seen(b.scenery) } : b);
   const twice = b2 === b1;
   b1 = looked(b1);
   b2 = twice ? b1 : looked(b2);
   // What there is to use stays where it is; the rest is only colour, and dealt out evenly.
   const kept = pick(DETAILS, h, 9);
-  const detail = kept.scenery ? kept : deal.rarest([...DETAILS.filter((x) => !x.scenery), ...DETAILS_BY_FEEL[feel], ...(DETAILS_BY_ZONE[zone] ?? [])], h);
+  const detail = kept === HYDRANT ? deal.next("hydrant", HYDRANTS) : kept.scenery ? kept : deal.rarest([...DETAILS.filter((x) => !x.scenery), ...DETAILS_BY_FEEL[feel], ...(DETAILS_BY_ZONE[zone] ?? [])], h);
   const c1 = pick(CORNERS, h, 13);
   const c2 = CORNERS[(CORNERS.indexOf(c1) + 1 + ((h >>> 17) % 3)) % 4]!;
-  const say = (bit: Bit, corner: Direction) => deal.next(bit.scenery?.name ?? bit.text, [bit.text, ...(BUILDING_LINES[bit.scenery?.name ?? ""] ?? [])]).replace("{corner}", corner);
+  const say = (bit: Bit, corner: Direction) => deal.apart(bit.scenery?.name ?? bit.text, [bit.text, ...(BUILDING_LINES[bit.scenery?.name ?? ""] ?? [])], g.id, ai, si).replace("{corner}", corner);
   // Corner by corner, the avenue, the street and the building take turns to come first: the first
   // sentence is all somebody walking in for the first time reads, so a walk doesn't repeat itself.
   const lead = (ai + si) % 3;
@@ -641,7 +669,7 @@ function makeCorner(g: Grid, ai: number, si: number, deal: Deal): Corner | undef
   ].filter(Boolean);
   const scenery: Scenery[] = [];
   for (const s of [b1.scenery, b2 !== b1 ? b2.scenery : undefined, av.scenery, st.scenery, detail.scenery]) {
-    if (s && !scenery.some((x) => x.name === s.name)) scenery.push(s);
+    if (s && !scenery.some((x) => x.name === s.name)) scenery.push(s === av.scenery || s === st.scenery ? seen(s) : s);
   }
   scenery.push({ name: "the street names", keywords: ["street names", "names", "corner", "crossing", "streets"], desc: `The old green street-name blades are still up on their pole: ${name.replace(" & ", " and ")}.` });
   // A few corners have company: mostly animals and passers-by, scattered by the hash.
@@ -658,7 +686,10 @@ function makeCorner(g: Grid, ai: number, si: number, deal: Deal): Corner | undef
   const def: AreaDef = {
     id, name, desc: parts.join(" "), ...(hub ? { safe: true } : {}), outdoor: true, zone, region: PDX_REGION, coords: at, source: "grid:portland",
     place: id, exits: [], scenery, finds: FINDS[feel],
-    views: { view: SKY[zone] ?? SKY.pdx_downtown!, ground: "Cracked pavement, moss in every seam." },
+    views: {
+      view: deal.next(`sky:${zone}`, [SKY[zone] ?? SKY.pdx_downtown!, ...(MORE_SKY[SKY[zone] ? zone : "pdx_downtown"] ?? [])]),
+      ground: deal.next(`ground:${feel}`, GROUND[feel]),
+    },
     tags: ["street"],
     ...(spawns ? { spawns } : {}),
   };
