@@ -29,7 +29,7 @@ export const exactText = (at) => {
 export function bodyAt(at) {
   const h = hourOf(at), sun = h >= RISE && h < SET;
   const along = sun ? (h - RISE) / (SET - RISE) : ((h - SET + 24) % 24) / (24 - SET + RISE);
-  return { sun, x: 5 + 26 * along, y: 23 - 16 * Math.sin(Math.PI * along) };
+  return { sun, x: 5 + 26 * along, y: 23 - 14 * Math.sqrt(Math.max(0, Math.sin(Math.PI * along))) };
 }
 
 /** The lit part of a moon of radius r at 0,0. Phase 0 is new, 0.5 full, as in moonPhase() in src/engine/light.ts. */
@@ -56,7 +56,7 @@ const PICTURES = {
 /** Which picture goes with the weather: a clear sky has the sun by day and stars by night. */
 export function pictureFor(kind, at) {
   if (!kind) return "indoors";
-  if (kind === "clear") return partOf(at) === "night" ? "stars" : "sun";
+  if (kind === "clear") return bodyAt(at).sun ? "sun" : "stars";
   return PICTURES[kind] ? kind : "cloudy";
 }
 
@@ -64,9 +64,13 @@ export function pictureFor(kind, at) {
  * @param box a button with nothing in it
  */
 export function mountSky(box) {
-  box.innerHTML = '<svg class="dial" viewBox="0 0 36 24" aria-hidden="true"><defs><clipPath id="skyClip"><path d="M0 0h36v19H0z"/></clipPath></defs>'
-    + '<g class="night"><path d="M9 5h.01M27 4h.01M22 11h.01M14 12h.01"/></g>'
-    + '<g clip-path="url(#skyClip)"><g class="sunbody"><circle r="4.5"/><path d="M0-7.5v1M0 7.5v-1M-7.5 0h1M7.5 0h-1M-5.3-5.3l.7.7M5.3 5.3l-.7-.7M-5.3 5.3l.7-.7M5.3-5.3l-.7.7"/></g><g class="moonbody"><circle r="5" opacity=".18"/><path/></g></g><path class="ground" d="M2 19.5h32"/></svg>'
+  // A little window: the sky behind takes its colour from the part of the day, whatever the theme.
+  box.innerHTML = '<svg class="dial" viewBox="0 0 36 24" aria-hidden="true"><defs><clipPath id="skyClip"><rect x="1" y="1" width="34" height="22" rx="5"/></clipPath>'
+    + ["day", "low", "dark"].map((id) => `<linearGradient id="sky-${id}" x2="0" y2="1"><stop class="${id}1"/><stop class="${id}2" offset=".8"/></linearGradient>`).join("") + "</defs>"
+    + '<g clip-path="url(#skyClip)"><path class="back" fill="url(#sky-day)" d="M0 0h36v24H0z"/><path class="back low" fill="url(#sky-low)" d="M0 0h36v24H0z"/><path class="back dark" fill="url(#sky-dark)" d="M0 0h36v24H0z"/>'
+    + '<path class="night" d="M7 5h.01M13 9.5h.01M18 4h.01M24 8h.01M30 5h.01M31 13h.01M5 13h.01"/>'
+    + '<g class="sunbody"><circle r="4.4"/><path d="M0-7.6v1.1M0 7.6v-1.1M-7.6 0h1.1M7.6 0h-1.1M-5.4-5.4l.8.8M5.4 5.4l-.8-.8M-5.4 5.4l.8-.8M5.4-5.4l-.8.8"/></g><g class="moonbody"><circle r="5"/><path/></g>'
+    + '<path class="ground" d="M0 20q9-2.5 18-.6t18-.9V24H0z"/></g><rect class="frame" x="1" y="1" width="34" height="22" rx="5"/></svg>'
     + '<span class="skytime"></span><span class="skyclock"></span><span class="wx" aria-hidden="true"></span><span class="skyweather"></span>';
   const [dial, time, watch, wx, words] = box.children;
   const sun = dial.querySelector(".sunbody"), moon = dial.querySelector(".moonbody");

@@ -22,7 +22,7 @@ describe("the sky in the top bar", () => {
     }
   });
   it("has the sun up by day and the moon by night, rising on the left and setting on the right", () => {
-    expect(bodyAt(T0 + 12.5 * HOUR)).toMatchObject({ sun: true, x: 18, y: 7 });
+    expect(bodyAt(T0 + 12.5 * HOUR)).toMatchObject({ sun: true, x: 18, y: 9 });
     expect(bodyAt(T0 + 6 * HOUR).x).toBeLessThan(bodyAt(T0 + 19 * HOUR).x);
     expect(bodyAt(T0 + 22 * HOUR).sun).toBe(false);
     expect(bodyAt(T0 + 2 * HOUR).x).toBeGreaterThan(bodyAt(T0 + 22 * HOUR).x);
@@ -38,6 +38,7 @@ describe("the sky in the top bar", () => {
     for (const kind of Object.keys(DEFAULT_CONFIG.light.cloud)) if (kind !== "clear") expect(pictureFor(kind, T0)).toBe(kind);
     expect(pictureFor("clear", T0 + 12 * HOUR)).toBe("sun");
     expect(pictureFor("clear", T0 + 23 * HOUR)).toBe("stars");
+    expect(pictureFor("clear", T0 + 19.7 * HOUR)).toBe("stars"); // the sun has set, though it's still evening
     expect(pictureFor(undefined, T0)).toBe("indoors");
   });
   it("is told the time everywhere, and the weather only outdoors", () => {

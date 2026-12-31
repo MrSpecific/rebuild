@@ -8,14 +8,23 @@
 #sky .skyclock { color: var(--fg); }
 #sky .skyclock:empty { display: none; }
 #sky .dial { width: 2.4rem; height: 1.6rem; stroke-width: 1.8; }
-#sky .ground { transition: stroke 1.5s; }
-#sky .sunbody { color: var(--c-xp); stroke: currentColor; transition: color 1.5s; }
-#sky .sunbody circle { fill: currentColor; stroke: none; }
-#sky .moonbody { fill: var(--c-weather); stroke: none; }
-#sky .night { stroke: var(--c-weather); stroke-width: 1.6; opacity: 0; transition: opacity 1.5s; }
-#sky [data-part="night"] .night { opacity: .9; }
-#sky :is([data-part="dawn"], [data-part="evening"]) .sunbody { color: var(--accent); }
-#sky :is([data-part="dawn"], [data-part="evening"]) .ground { stroke: var(--accent); }
+/* The picture keeps its own colours in both themes: blue and bright by day, orange when the sun is low, near black by night. */
+#sky .day1 { stop-color: #3f9be6; } #sky .day2 { stop-color: #bfe4fb; }
+#sky .low1 { stop-color: #7a4a86; } #sky .low2 { stop-color: #ffae57; }
+#sky .dark1 { stop-color: #070b22; } #sky .dark2 { stop-color: #1d2a5c; }
+#sky .back { stroke: none; transition: opacity 1.5s; }
+#sky .back:is(.low, .dark), #sky .night { opacity: 0; }
+#sky [data-part="night"] :is(.dark, .night), #sky :is([data-part="dawn"], [data-part="evening"]) .low { opacity: 1; }
+#sky .night { stroke: #fff; stroke-width: 1.5; transition: opacity 1.5s; }
+#sky .sunbody { fill: #ffd21f; stroke: #ffd21f; stroke-width: 1.5; }
+#sky .sunbody circle { stroke: #d98a00; stroke-width: .7; }
+#sky .moonbody { stroke: none; }
+#sky .moonbody circle { fill: #46527f; }
+#sky .moonbody path { fill: #f6f1d8; }
+#sky .ground { fill: #3f7d3a; stroke: none; transition: fill 1.5s; }
+#sky :is([data-part="dawn"], [data-part="evening"]) .ground { fill: #4a3040; }
+#sky [data-part="night"] .ground { fill: #03050d; }
+#sky .frame { stroke: var(--dim); stroke-width: 1; }
 
 #sky .wx { position: relative; width: 1.6rem; height: 1.6rem; overflow: hidden; flex: none; }
 #sky .pic { position: absolute; inset: 0; }
