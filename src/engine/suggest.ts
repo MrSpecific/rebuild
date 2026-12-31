@@ -3,6 +3,8 @@ import { roofed } from "./shelter";
 import { jobsView } from "./journal-view";
 import { tradeMissionReplies } from "./trade-missions";
 import { freshCorpse } from "./corpse-weather";
+import { DIGGING, diggingProblem, earthSites } from "./earthworks";
+import { burnCorpseProblem, disposalWater } from "./corpse-disposal";
 import { searchableNpc } from "./loot";
 /**
  * What the command line suggests: for each command, only what it would really work on, here and now.
@@ -62,7 +64,7 @@ import { RESOURCES, resourcesOf } from "./scavenge";
 import { shiftOf, workAt } from "./shifts";
 import { NO_TARGET, SOCIALS } from "./socials";
 import { stackKey } from "./stacks";
-import { capitalize, isAlive, isAwake, type AreaState } from "./state";
+import { capitalize, isAlive, isAwake, isBody, type AreaState } from "./state";
 import { blockedBy, curesOf, hasStatus } from "./statuses";
 import { sneaking, stealthReady } from "./stealth";
 import { PHRASES, STYLE_VERBS, VERBS } from "./synonyms";
@@ -319,6 +321,20 @@ type Rule = (v: View, add: (name: string, list: PickOption[]) => string) => Pick
 
 /** What each kind offers. A rule with a second half puts that list in with `add` and names it in `then`. */
 const KINDS = {
+  digging: (v: View) => {
+    if (v.fighting || !v.light || travelling(v) || diggingProblem(v.s, v.me)) return [];
+    const sites = earthSites(v.s, v.me);
+    return [...(v.s.here().filter(e => e.excavation).length < DIGGING.maxSites ? words("hole", "grave") : []),
+      ...sites.filter(e => !e.excavation!.sealed && e.excavation!.work < e.excavation!.required).map(e => ({ label: e.name, fill: `#${e.id}` })),
+      ...sites.filter(e => e.excavation!.sealed).map(e => ({ label: `Uncover ${e.name}`, fill: `up #${e.id}` }))];
+  },
+  graves: (v: View) => v.fighting || !v.light || travelling(v) || diggingProblem(v.s, v.me) ? [] : v.of(earthSites(v.s, v.me).filter(e => e.excavation!.sealed)),
+  burying: (v: View) => {
+    if (v.fighting || !v.light || travelling(v) || diggingProblem(v.s, v.me)) return [];
+    const holes = earthSites(v.s, v.me).filter(e => !e.excavation!.sealed && e.excavation!.work >= e.excavation!.required && !v.s.contents(e.id).length);
+    return v.about(e => e.kind === "item" && !e.fixed && !e.disposal && !inUse(v.me, e) && holes.some(h => (!isBody(e) || h.excavation!.size === "grave") && (e.item?.weight ?? 0) * (e.item?.qty ?? 1) + v.s.carried(e.id) <= h.container!.capacity));
+  },
+  dumping: (v: View) => v.fighting || !v.light || travelling(v) || !disposalWater(v.s) || strenuousNeedProblem(v.s, v.me) || (v.me.needs?.energy ?? 100) < 6 ? [] : v.about(e => isBody(e) && !e.fixed && !e.disposal),
   tradingOrders: (v: View) => v.seen.filter(e => e.npc && v.up(e) && !e.conditions?.bound && e.conditions?.resting !== "sleep")
     .flatMap(npc => tradeMissionReplies(v.s, npc, v.me, v.now).map(r => ({ label: r.text, fill: r.intent.slice("cmd:tradejob ".length) }))),
   missions: (v: View) => v.missions.filter(j => !j.starred).map(j => ({ label: j.title, fill: j.id })),
@@ -465,7 +481,7 @@ const KINDS = {
   edible: (v) => v.carried((e) => portionCount(e) > 0 && (!!e.medicine || (!!e.food && !can(e, "drink")) || (!e.food && curesOf(e, v.me, v.now).length > 0))),
   drinkable: (v) => v.carried((e) => portionCount(e) > 0 && !e.medicine && !!e.food && can(e, "drink")),
   usable: (v) => v.carried((e) => repeatApplicable(v.s, v.me, { line: `use #${e.id}`, label: "", area: v.s.area.id }, v.now)),
-  fillable: waterFillTargets,
+  fillable: (v) => [...waterFillTargets(v), ...(v.fighting || !v.light || travelling(v) || diggingProblem(v.s, v.me) ? [] : v.of(earthSites(v.s, v.me).filter(e => !e.excavation!.sealed)))],
   snowWater: (v) => weatherWaterOptions(v, true),
   refillable: (v) => [...waterFillTargets(v), ...v.carried((e) => (e.lamp ? e.lamp.charge < 100 && !(e.lamp.flame && e.lamp.on) && v.s.countOf(v.me.id, e.lamp.refill) > 0
     : !!e.attrs?.refillWith && Number(e.attrs.worn ?? 0) > 0 && v.s.countOf(v.me.id, String(e.attrs.refillWith)) > 0))],
@@ -474,7 +490,7 @@ const KINDS = {
   traps: (v) => ((v.me.needs?.energy ?? 100) < 5 ? [] : v.carried((e) => (e.template === "snare_kit" ? !!v.s.area.outdoor && !v.s.here().some((i) => i.template === "snare" && i.attrs?.by === v.me.name)
     : !!e.trap && !v.s.area.safe && !v.s.here().some((i) => i.trap?.armed && i.trap.owner === v.me.id)))),
   armedTraps: (v) => v.of(v.s.here().filter((e) => e.trap?.armed), (e) => e.trap!.owner === v.me.id),
-  burnable: (v) => v.about((e) => e.kind === "item" && flammable(e) && !e.attrs?.lit && !breakInProblem(v.s, v.me, e) && (!!campfireHere(v.s) || !!igniter(v.s, v.me, e)), true),
+  burnable: (v) => v.about((e) => e.kind === "item" && !e.excavation && !e.disposal && (isBody(e) ? !v.fighting && v.light && !travelling(v) && !burnCorpseProblem(v.s, v.me, e) : flammable(e) && !e.attrs?.lit && !breakInProblem(v.s, v.me, e) && (!!campfireHere(v.s) || !!igniter(v.s, v.me, e))), true),
   bundleWood: (v) => campWoodOptions(v, false),
   stokeWood: (v) => campWoodOptions(v, true),
   stokeFires: (v) => campWoodOptions(v, true).length ? words("fire") : [],
@@ -676,6 +692,7 @@ const KIND_OF: Record<string, string> = {
   eat: "edible", drink: "drinkable", use: "usable", fill: "fillable", refill: "refillable", light: "lamps", ignite: "lamps", kindle: "lamps", douse: "litLamps",
   set: "traps", disarm: "armedTraps", burn: "burnable", repair: "worn", sharpen: "dull", hone: "dull", whet: "dull", clean: "fouled", wax: "frayed", maintain: "neglected",
   stoke: "stokeFires", bundle: "bundleWood",
+  dig: "digging", exhume: "graves", bury: "burying", dump: "dumping",
   carve: "carcasses", butcher: "carcasses", gut: "carcasses", dress: "carcasses", skin: "skins", radio: "radios",
   craft: "crafts", build: "buildings", recipes: "recipeBooks", cook: "cooking", brew: "brewing", distill: "distilling", preserve: "preserving",
   dismantle: "ownBuilt", break: "breakable", reinforce: "propped",

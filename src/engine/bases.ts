@@ -200,6 +200,7 @@ export function spotCaches(s: AreaState, me: Entity, careful: boolean): Out {
 
 /** 'claim crate [for me | for party]': lock a stash to yourself or your party. */
 export function claimStash(s: AreaState, me: Entity, c: Entity, how: string, now: number): Out {
+  if (c.excavation) return new Out().to(me.id, "You cannot lock a patch of earth. Build a lockbox for secured storage; a burial can be concealed but others may uncover it.");
   const out = new Out();
   const k = c.container!;
   const g = me.player?.group;

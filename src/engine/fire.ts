@@ -17,12 +17,13 @@
  * Everything is lazy: elapsed game time is worked out when the area next runs (see sim.advance).
  */
 import { witnessesOf } from "./witnesses";
+import { burnCorpse } from "./corpse-disposal";
 import { breakInProblem } from "./bases";
 import { HOUR, MINUTE } from "./config";
 import { fireHere, sceneryCookingHere, needText, shortName, toolsFor, wear } from "./interact";
 import { t } from "./markup";
 import { destroyBarricade, isStructure, shelterHere } from "./building";
-import { AreaState, Out, addHp, capitalize, isAlive, isAwake } from "./state";
+import { AreaState, Out, addHp, capitalize, isAlive, isAwake, isBody } from "./state";
 import { addStatus, removeStatus } from "./statuses";
 import type { Entity } from "./types";
 import { roofed } from "./shelter";
@@ -171,6 +172,9 @@ function holderOf(s: AreaState, e: Entity): Entity | undefined {
 
 /** 'burn plank': feed a campfire, or burn the thing up. */
 export function burnItem(s: AreaState, me: Entity, it: Entity, now: number): Out {
+  if (it.excavation) return new Out().to(me.id, "Dig up the burial site before handling its contents.");
+  if (it.disposal) return new Out().to(me.id, "The funeral pyre is already burning down.");
+  if (isBody(it)) return burnCorpse(s, me, it, now);
   const out = new Out(), after = new Out();
   if (it.kind !== "item") return out.to(me.id, "You can't burn that.");
   if (it.attrs?.torch) return lightTorch(s, me, it, now);

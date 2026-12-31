@@ -18,6 +18,16 @@ function problem(s: AreaState, me: Entity, body: Entity): string | undefined {
   return strenuousNeedProblem(s, me) ?? ((me.needs?.energy ?? 100) < 6 ? "You're too tired to move the body. Rest before trying again." : undefined);
 }
 
+const pyreWood = (s: AreaState, me: Entity) => [...s.held(me.id), ...s.here()].filter(e => !e.fixed && ["firewood", "plank"].includes(e.template ?? ""));
+const woodNeeded = (body: Entity) => Math.max(2, Math.min(12, Math.ceil((body.item?.weight ?? 60) / 20)));
+export function burnCorpseProblem(s: AreaState, me: Entity, body: Entity): string | undefined {
+  const why = problem(s, me, body); if (why) return why;
+  if (!s.area.outdoor) return "Build the funeral pyre outdoors, away from indoor floors and furnishings.";
+  if (!campfireHere(s)) return "You need a burning campfire and extra wood for a funeral pyre. Build and light a fire first.";
+  const needed = woodNeeded(body);
+  if (pyreWood(s, me).reduce((n, e) => n + (e.item?.qty ?? 1), 0) < needed) return `The pyre needs ${needed} armfuls of firewood or planks. The body and your supplies stay untouched.`;
+}
+
 function belongings(s: AreaState, me: Entity, body: Entity, out: Out): void {
   const items = lootItems(s, body);
   for (const item of items) { item.loc = { area: s.area.id }; s.touch(item); }
@@ -32,13 +42,9 @@ function belongings(s: AreaState, me: Entity, body: Entity, out: Out): void {
 
 /** A sustained pyre, not a lighter that instantly erases a body. Decay completes it while offline. */
 export function burnCorpse(s: AreaState, me: Entity, body: Entity, now: number): Out {
-  const out = new Out(), why = problem(s, me, body);
+  const out = new Out(), why = burnCorpseProblem(s, me, body);
   if (why) return out.to(me.id, why);
-  if (!s.area.outdoor) return out.to(me.id, "Build the funeral pyre outdoors, away from indoor floors and furnishings.");
-  if (!campfireHere(s)) return out.to(me.id, "You need a burning campfire and extra wood for a funeral pyre. Build and light a fire first.");
-  const fuel = [...s.held(me.id), ...s.here()].filter(e => !e.fixed && ["firewood", "plank"].includes(e.template ?? ""));
-  const needed = Math.max(2, Math.min(12, Math.ceil((body.item?.weight ?? 60) / 20)));
-  if (fuel.reduce((n, e) => n + (e.item?.qty ?? 1), 0) < needed) return out.to(me.id, `The pyre needs ${needed} armfuls of firewood or planks. The body and your supplies stay untouched.`);
+  const fuel = pyreWood(s, me), needed = woodNeeded(body);
   let left = needed;
   for (const wood of fuel) {
     const used = Math.min(left, wood.item?.qty ?? 1);

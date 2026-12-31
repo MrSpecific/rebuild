@@ -340,6 +340,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["One base of your own and one for your party.", "'goto home' or 'navigate home' finds the way back."],
   },
   {
+    id: "digging", title: "Digging and burial", blurb: "holes, graves, buried finds, and disposal",
+    entries: [
+      { usage: "dig hole, dig grave", does: "work with a carried digging tool; repeat to finish. Sand is easiest, soil takes longer, and hard urban ground needs a pickaxe or crowbar. Frozen ground adds work. Graves hold larger loads" },
+      { usage: "dig new hole", does: "start another excavation. Everyone shares the holes, progress, and occasional finds: coastal clams, buried scrap, or a rare supply cache" },
+      { usage: "bury <item or corpse> [in <hole>]", does: "lower something into a finished hole and replace the earth. Corpses need a grave; you choose a marker, an unmarked mound, or a concealed site. Unequip gear first" },
+      { usage: "bury <corpse> marked / unmarked / hidden", does: "choose the burial directly. A marked grave uses one plank or armful of firewood. Hidden sites can be found by searching, and witnesses remember where they are" },
+      { usage: "dig up <grave>, exhume <grave>", does: "work to uncover a known burial; belongings remain real items inside, even after a body decays" },
+      { usage: "fill hole", does: "backfill an excavation. Empty holes disappear; contents are buried in an unmarked mound" },
+      { usage: "burn <corpse>", does: "build a funeral pyre outdoors using a burning campfire and extra wood. Larger bodies need more fuel. It burns down over an hour, including while you are away" },
+      { usage: "dump <corpse> in river / lake / sea", does: "dispose of a body at suitable natural water. Belongings and recoverable projectiles are set aside first, for both water disposal and burning" },
+    ],
+    notes: ["Digging costs energy and wears tools. Rest whenever you need to; unfinished work is saved.", "Buried items remain shared world objects. Concealment is not a lock, and it does not erase what witnesses saw."],
+  },
+  {
     id: "fire", title: "Fire", blurb: "torches, campfires, burning, warmth",
     entries: [
       { usage: "light <lantern or flashlight>", does: "switch a portable light on; oil lights need an ignition source. Use toggles the light; douse turns it off" },
