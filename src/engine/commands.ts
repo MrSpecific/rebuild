@@ -5513,16 +5513,19 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   const hooks = {
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
+  // Excavation commands must not be swallowed by incidental scenery such as a cellar "hole".
+  const earthworkInput = /^(?:dig|bury|exhume|dump)\b/i.test(input)
+    || /^fill\s+/i.test(input) && !!s.find(input.replace(/^fill\s+(?:in\s+)?/i, ""), earthSites(s, me));
   const care = pickupChoice ? undefined : hygieneAction(s, me, input, ctx.now, ctx.realNow, hooks.fighting());
   if (care) return care;
-  const does = pickupChoice ? undefined : climbDown(s, me, input) ?? transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
+  const does = pickupChoice || earthworkInput ? undefined : climbDown(s, me, input) ?? transport(s, me, input, ctx.now, ctx.realNow, hooks) ?? hack(s, me, input, ctx.now, ctx.realNow, hooks) ?? useGear(s, me, input, ctx.now, ctx.realNow, hooks) ?? modifyGear(s, me, input, ctx.now, hooks) ?? affordance(s, me, input, ctx.now, ctx.realNow, hooks);
   if (does) {
     // Up on a horse or behind a wheel there's no creeping about.
     const ride = sneaking(me) ? rideOf(s, me) : undefined;
     if (ride && kindOfRide(ride).power !== "arms") reveal(s, me);
     return does;
   }
-  const scene = pickupChoice || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
+  const scene = pickupChoice || earthworkInput || /^(inspect|what|whatis)\b/i.test(input) ? undefined : tryScenery(s, me, input, ctx);
   if (scene) {
     if (!/^(look|l|examine|x|read)\b/i.test(input)) {
       reveal(s, me);
