@@ -143,7 +143,7 @@ describe("burial and recovery", () => {
     expect(run(`force #${hole.id}`)).toContain("no lock");
     expect(run(`fill #${hole.id}`)).toContain("already filled");
     expect(run(`dig up #${hole.id}`)).toContain("uncovered");
-    expect(run(`take backpack from #${hole.id}`)).toContain("take");
+    expect(run(`take #${bag.id}`)).toContain("take");
     expect(bag.loc.in).toBe(me.id);
     expect(knife).toEqual(saved);
   });
@@ -205,7 +205,8 @@ describe("burial and recovery", () => {
     s.rng = scripted([1]); s.interactionClock.digFind = NOW - HOUR;
     for (let i = 0; grave.excavation!.sealed && i < 10; i++) run(`dig up #${grave.id}`);
     expect(s.here().some(e => e.template === "bandage")).toBe(false);
-    expect(body.loc.in).toBe(grave.id);
+    expect(body.loc.area).toBe(s.area.id);
+    expect(run(`loot #${body.id}`)).toContain("knife");
   });
 
   it("backfills contents without deleting them and removes empty holes", () => {
@@ -213,7 +214,7 @@ describe("burial and recovery", () => {
     run(`put scrap in #${hole.id}`);
     expect(run(`fill #${hole.id}`)).toContain("tamp the ground");
     expect(item.loc.in).toBe(hole.id); expect(hole.excavation!.sealed).toBe(true);
-    run(`dig up #${hole.id}`); run(`take scrap from #${hole.id}`); run(`fill #${hole.id}`);
+    run(`dig up #${hole.id}`); run(`take #${item.id}`); run(`fill #${hole.id}`);
     expect(s.get(hole.id)).toBeUndefined(); expect(s.get(item.id)).toBeDefined();
   });
 });

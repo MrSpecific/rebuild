@@ -21,7 +21,7 @@ export function diggingGround(s: AreaState): { name: string; effort: number; har
   const surface = baseSurface(s.area);
   if (!s.area.outdoor || ["boards", "floor"].includes(surface)) return;
   const hard = ["stone", "pavement"].includes(surface);
-  return { name: surface === "sand" ? "sand" : hard ? "broken paving and rubble" : surface === "gravel" ? "gravel" : "soil",
+  return { name: surface === "sand" ? "sand" : surface === "stone" ? "rocky ground" : hard ? "broken paving and rubble" : surface === "gravel" ? "gravel" : "soil",
     effort: (surface === "sand" ? 6 : hard ? 24 : surface === "gravel" ? 18 : 12) * (s.ground?.ice ? 1.5 : 1), hard };
 }
 
@@ -42,8 +42,7 @@ function describe(s: AreaState, site: Entity): void {
   const x = site.excavation!;
   site.container!.closed = x.sealed || x.work < x.required;
   if (x.sealed) {
-    const body = s.contents(site.id).find(isBody);
-    const who = body?.attrs?.wasName;
+    const who = x.dedication;
     site.name = x.marker === "marked" ? `a marked ${label(site)}${typeof who === "string" ? ` for ${who}` : ""}` : x.marker === "hidden" ? "a concealed burial site" : "a mound of freshly turned earth";
     site.desc = x.marker === "marked" ? "A wooden marker stands at the head of the filled grave." : x.marker === "hidden" ? "The loose earth has been tamped down and scattered with material from the surrounding ground." : "Loose earth has been heaped back into a freshly dug hole. There is no marker.";
     site.desc += " You would need to dig it up to reach anything beneath it.";
@@ -68,6 +67,7 @@ function work(s: AreaState, me: Entity, site: Entity, now: number, realNow: numb
   changeHygiene(s, me, 2);
   s.touch(me);
   const x = site.excavation!, effort = qualityOf(tool, "dig");
+  if (site.attrs?.cache) site.attrs.foundBy = [...new Set([...(site.attrs.foundBy as string[] ?? []), ...witnesses(s, me)])];
   if (uncover) x.uncover = Math.min(x.required / 2, (x.uncover ?? 0) + effort);
   else x.work = Math.min(x.required, x.work + effort);
   wear(s, me, tool, out);
@@ -81,7 +81,12 @@ function work(s: AreaState, me: Entity, site: Entity, now: number, realNow: numb
     }
     describe(s, site);
     out.to(me.id, `The ${label(site)} is ${uncover ? "uncovered" : "ready"}.`);
-    if (uncover) offerLoot(s, me, s.contents(site.id), out, "Unearthed belongings");
+    if (uncover) {
+      const contents = s.contents(site.id);
+      for (const item of contents) { item.loc = { area: s.area.id }; s.touch(item); }
+      if (contents.length) out.to(me.id, "You bring the buried contents clear of the hole and set them beside it.");
+      offerLoot(s, me, contents, out, "Unearthed belongings");
+    }
     else discover(s, me, site, now, out);
     practice(s, me, "survival", now, out);
   } else {
@@ -149,7 +154,9 @@ export function bury(s: AreaState, me: Entity, args: string, now: number, visibl
   const body = isBody(item), sites = earthSites(s, me).filter(ready);
   const site = where ? s.find(where, sites) : sites.find(e => !s.contents(e.id).length && (!body || e.excavation!.size === "grave"));
   if (!site || body && site.excavation!.size !== "grave") return out.to(me.id, `You need a finished ${body ? "grave" : "hole"} first. ${commandLink(body ? "dig grave" : "dig hole", body ? "Dig a grave" : "Dig a hole")}.`);
-  if ((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id) + s.carried(site.id) > site.container!.capacity) return out.to(me.id, "It will not fit in that excavation. Try a larger grave or a smaller load.");
+  const projectiles = body ? lootItems(s, item).filter(e => e.loc.area) : [];
+  const projectileWeight = projectiles.reduce((n, e) => n + (e.item?.weight ?? 0) * (e.item?.qty ?? 1), 0);
+  if ((item.item?.weight ?? 0) * (item.item?.qty ?? 1) + s.carried(item.id) + s.carried(site.id) + projectileWeight > site.container!.capacity) return out.to(me.id, "It will not fit in that excavation. Try a larger grave or a smaller load.");
   if (body && !mode) {
     s.touch(me);
     return out.to(me.id, showMenu(me, { title: `How will you bury ${item.name}?`, options: [
@@ -163,7 +170,7 @@ export function bury(s: AreaState, me: Entity, args: string, now: number, visibl
   if (marker === "marked" && !wood) return out.to(me.id, "You need a plank or an armful of firewood for a grave marker. You can also leave it unmarked or hidden.");
   if (wood) { if ((wood.item?.qty ?? 1) > 1) { wood.item!.qty!--; s.touch(wood); } else s.remove(wood.id); }
   // Recoverable projectiles belong with the body; do not leave them floating beside a sealed grave.
-  if (body) for (const p of lootItems(s, item).filter(e => e.loc.area)) { p.loc = { in: item.id }; s.touch(p); }
+  for (const p of projectiles) { p.loc = { in: item.id }; s.touch(p); }
   item.loc = { in: site.id }; s.touch(item);
   (me.needs ??= { hunger: 0, thirst: 0 }).energy = (me.needs?.energy ?? 100) - DIGGING.energy; s.touch(me);
   seal(s, me, site, marker);
@@ -174,9 +181,13 @@ export function bury(s: AreaState, me: Entity, args: string, now: number, visibl
 
 function seal(s: AreaState, me: Entity, site: Entity, marker: Marker): void {
   site.excavation!.sealed = true; site.excavation!.marker = marker;
-  Object.assign(site.attrs!, { by: me.name, cache: marker === "hidden", foundBy: s.here().filter(p => p.player && isAwake(p, s.now) && canSee(s, p, me, s.now)).map(p => p.name.toLowerCase()) });
+  const name = s.contents(site.id).find(isBody)?.attrs?.wasName;
+  site.excavation!.dedication = typeof name === "string" ? name : undefined;
+  Object.assign(site.attrs!, { by: me.name, cache: marker === "hidden", foundBy: witnesses(s, me) });
   describe(s, site);
 }
+
+const witnesses = (s: AreaState, me: Entity) => s.here().filter(p => p.player?.online && isAwake(p, s.now) && canSee(s, p, me, s.now)).map(p => p.name.toLowerCase());
 
 export function fillHole(s: AreaState, me: Entity, query: string): Out {
   const out = new Out(), site = s.find(query.replace(/^in\s+/i, ""), earthSites(s, me));

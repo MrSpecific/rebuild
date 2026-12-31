@@ -1998,6 +1998,11 @@ const openClose: Handler = (s, me, args, _ctx, verb) => {
   if (c && opening && isCargo(c)) return c.loc.area && c.attrs!.runner !== me.name ? say("It's got somebody's name on it, and it isn't yours.", me) : openCargo(s, me, c, _ctx.now);
   if (!c) return say(`You don't see "${args.trim()}" here.`, me);
   if (!c.container) return say(`You can't ${verb} ${c.name}.`, me);
+  if (c.excavation) {
+    if (opening) return say(stashLock(c, me) ?? "This hole is already open.", me);
+    const why = earthworkGate(s, me, _ctx.now);
+    return why ? say(why, me) : fillHole(s, me, `#${c.id}`);
+  }
   if (stashLock(c, me)) return say(stashLock(c, me)!, me);
   if (!!c.container.closed === !opening) return say(`${capitalize(c.name)} is already ${opening ? "open" : "closed"}.`, me);
   c.container.closed = !opening;
