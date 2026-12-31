@@ -29,4 +29,6 @@ Prepare and review a targeted merge against a fresh live snapshot. Restore missi
 
 Take a pre-recovery checkpoint, apply the correction once with a persistent recovery identifier, then verify the result after a save/reload and reconnect. No production recovery is performed by this document or by exporting a snapshot.
 
+Approved, incident-specific recoveries are registered in `src/worker/character-recoveries.ts`. Each seed contains only persistent character progress. On wake, AreaDO checks the immutable account ID, the reset home, the journal boundary, compatible XP accounting, and the current authoritative location. It checkpoints the live inventory tree and saves the merged character and recovery marker in one transaction. Repeat wakes skip the marker. An intact veteran or a stale copy in another area is not modified. These seeds are private Worker code and are never included in public assets.
+
 Regression coverage: `test/character-persistence.test.ts`, `test/travel-host.test.ts`, and `test/faster-host.test.ts` exercise stale login routing, genuine onboarding, renamed accounts, delayed presence updates, destination conflicts, failed location publication, and restart recovery against SQLite-backed test storage.

@@ -69,9 +69,10 @@ function veteran(h: Awaited<ReturnType<typeof setup>>) {
 
 describe("character persistence across login and travel", () => {
   it("merges recovered progress once, retaining current missions, items, equipment, and health condition", async () => {
-    const h = await setup(), old = veteran(h), recovery: ProgressRecovery = { id: "test-reset", resetAt: 1, resetHome: "camp_square", before: old };
+    const h = await setup(), old = veteran(h), recovery: ProgressRecovery = { id: "test-reset", resetAt: 1, resetHome: "camp_square", before: { ...old, player: old.player! } };
     old.player!.home = "river_landing";
     old.skills = { cooking: { xp: 20 } };
+    recovery.before.skills = old.skills;
     old.stats!.maxHp = 100; old.stats!.hp = 100;
     h.p.player!.xp = 17; h.p.skills = { cooking: { xp: 3 } };
     h.p.stats!.hp = h.p.stats!.maxHp / 2;
@@ -95,7 +96,7 @@ describe("character persistence across login and travel", () => {
 
   it("does not re-equip missing items or overwrite a new choice in an occupied slot", async () => {
     const h = await setup(), old = veteran(h);
-    const recovery: ProgressRecovery = { id: "test-equipment", resetAt: 1, resetHome: "camp_square", before: old };
+    const recovery: ProgressRecovery = { id: "test-equipment", resetAt: 1, resetHome: "camp_square", before: { ...old, player: old.player! } };
     h.p.player!.xp = 0;
     old.equipment!.armor = "sold-armor";
     const pack = old.equipment!.gear!.back!;
@@ -110,6 +111,8 @@ describe("character persistence across login and travel", () => {
   it("applies the approved incident recovery on wake with a durable preimage and does not apply it again after restart", async () => {
     const h = await setup(), now = gameNow(h.s.config), recovery = CHARACTER_RECOVERIES[0]!;
     const p = newPlayer(h.s, "Mrspecific", now, "ash");
+    await h.world.login("Ash", "secret");
+    h.world.setLocation("ash", h.origin, true);
     p.player!.home = recovery.resetHome; p.player!.xp = 170;
     p.player!.journal = [{ kind: "place", text: "Point Defiance", area: "wa_point_defiance", at: recovery.resetAt + 1000 }];
     p.attrs!.visited = ["wa_point_defiance"];

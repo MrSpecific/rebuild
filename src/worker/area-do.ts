@@ -189,6 +189,8 @@ export class AreaDO extends DurableObject<Env> {
       if (!p) continue;
       const restored = recoveredProgress(s, p, recovery);
       if (!restored) continue;
+      // Old copies may remain after a failed historical handoff; repair only the authoritative one.
+      if (!(await worldStub(this.env).characterEntry(p.id.slice(2), s.area.id)).allowed) continue;
       try {
         this.ctx.storage.transactionSync(() => {
           this.checkpoint(p, `before-recovery:${recovery.id}`);
