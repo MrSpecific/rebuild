@@ -3,6 +3,7 @@ import { COAST_WRECKS } from "../src/world/coast/wrecks";
 import { describe, expect, it } from "vitest";
 import { isPerch, MORE_WAYS, wayReport } from "../src/world/ways";
 import { MISSING_WAYS, ZONES, allAreas, getArea } from "../src/world/world";
+import { OUTWARD_POCKETS } from "../src/world/outward";
 
 const areas = allAreas();
 const report = wayReport(areas, getArea);
@@ -14,6 +15,8 @@ const POCKETS = new Set([
   "gorge_sandy_beach", "gorge_multnomah_top", "gorge_oneonta_slot", "gorge_triple_falls", "gorge_punch_bowl", "gorge_wy_east_camp", "gorge_stevenson",
   // Real destinations with one public approach: hillside path and lighthouse causeway.
   "or_erratic_rock", "bc_fisgard",
+  // Islands, rocks and summits nobody lives on, and the ends of canyon roads.
+  ...OUTWARD_POCKETS,
 ]);
 
 describe("ways through the world", () => {

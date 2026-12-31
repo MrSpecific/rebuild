@@ -83,4 +83,23 @@ describe("the regions further out", () => {
     both("or_union", "or_north_powder");
     expect(findRoute("or_baker_city", "or_pendleton_main")).toBeDefined();
   });
+
+  it("leave islands, rocks and summits open for anyone to build a hideout on", async () => {
+    const { OUTWARD_POCKETS } = await import("../src/world/outward");
+    const { constructionPlaceProblem } = await import("../src/engine/construction");
+    const { AreaState } = await import("../src/engine/state");
+    const { withConfig, HOUR } = await import("../src/engine/config");
+    const { mulberry32 } = await import("../src/engine/rng");
+    const { initArea, newPlayer, login } = await import("../src/engine/engine");
+    expect(OUTWARD_POCKETS.length).toBeGreaterThanOrEqual(15);
+    // Every pocket but the dam, where the operator lives.
+    for (const id of OUTWARD_POCKETS.filter((id) => id !== "or_hells_canyon_dam")) {
+      const a = getArea(id)!;
+      expect(findRoute("pdx_pioneer_square", id), id).toBeDefined();
+      const s = new AreaState(a, withConfig(), mulberry32(3)); s.zones = ZONES; initArea(s, 100 * HOUR);
+      const me = newPlayer(s, "Ash", 100 * HOUR); login(s, me.id, 100 * HOUR);
+      expect(constructionPlaceProblem(s, me), id).toBeUndefined();
+    }
+  });
 });
+

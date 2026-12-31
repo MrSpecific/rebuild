@@ -1,5 +1,6 @@
 // Regions further out, pushing the map's edges: the Willamette Valley (valley.ts), Mount
-// Hood and The Dalles (hood.ts), the Olympic Peninsula and Grays Harbor (olympic.ts), over the Cascades and into British Columbia (cascades.ts), and east along the Columbia Plateau to Pendleton, Walla Walla and the Tri-Cities (plateau.ts), and over the Blue Mountains to La Grande and Baker City (blues.ts).
+// Hood and The Dalles (hood.ts), the Olympic Peninsula and Grays Harbor (olympic.ts), over the Cascades and into British Columbia (cascades.ts), and east along the Columbia Plateau to Pendleton, Walla Walla and the Tri-Cities (plateau.ts), over the Blue Mountains to La Grande and Baker City (blues.ts), on east to the Wallowas, Hells Canyon and Lewiston (east.ts),
+// and islands and bare summits all over the map with nobody living on them (hideouts.ts).
 // Each part exports zones, rooms, ways, ways in, places, people and jobs; this file gathers them.
 
 import type { Template } from "../../engine/content";
@@ -14,6 +15,8 @@ import * as cascades from "./cascades";
 import * as valley from "./valley";
 import * as plateau from "./plateau";
 import * as blues from "./blues";
+import * as east from "./east";
+import * as hideouts from "./hideouts";
 
 interface Part { zones: Zone[]; areas: AreaDef[]; ways: NorthWay[]; entrances: NorthWay[]; places: PlaceSeed[]; placeOf: Record<string, string>;
   templates: Record<string, Template>; quests: Record<string, QuestDef>; characters: Record<string, CharacterDef> }
@@ -31,6 +34,10 @@ const PARTS: Part[] = [
     templates: plateau.PLATEAU_TEMPLATES, quests: plateau.PLATEAU_QUESTS, characters: plateau.PLATEAU_CHARACTERS },
   { zones: blues.BLUES_ZONES, areas: blues.BLUES_AREAS, ways: blues.BLUES_WAYS, entrances: blues.BLUES_ENTRANCES, places: blues.BLUES_PLACES, placeOf: blues.BLUES_PLACE_OF,
     templates: blues.BLUES_TEMPLATES, quests: blues.BLUES_QUESTS, characters: blues.BLUES_CHARACTERS },
+  { zones: east.EAST_ZONES, areas: east.EAST_AREAS, ways: east.EAST_WAYS, entrances: east.EAST_ENTRANCES, places: east.EAST_PLACES, placeOf: east.EAST_PLACE_OF,
+    templates: east.EAST_TEMPLATES, quests: east.EAST_QUESTS, characters: east.EAST_CHARACTERS },
+  { zones: [], areas: hideouts.HIDEOUT_AREAS, ways: [], entrances: hideouts.HIDEOUT_WAYS, places: hideouts.HIDEOUT_PLACES, placeOf: {},
+    templates: {}, quests: {}, characters: {} },
 ];
 
 export const OUTWARD_ZONES = PARTS.flatMap((p) => p.zones);
@@ -51,3 +58,6 @@ export function withOutwardWays(get: (id: string) => AreaDef | undefined, set: (
   for (const way of PARTS.flatMap((p) => [...p.ways, ...p.entrances])) if (!joinWay(get, set, way)) failed.push(`${way.a} <-> ${way.b}`);
   return failed;
 }
+
+/** Out-of-the-way on purpose: one way in. */
+export const OUTWARD_POCKETS = [...east.EAST_POCKETS, ...hideouts.HIDEOUT_IDS];

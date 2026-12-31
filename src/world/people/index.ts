@@ -95,7 +95,8 @@ export function groundOf(a: AreaDef): Set<EncounterHabitat> {
 
 /** Who turns up in a room, if anyone: the same answer every time the world is put together. */
 export function passerBy(a: AreaDef, spawns: { template: string }[]): string | undefined {
-  if (a.starter) return undefined;
+  // "deserted": islands and bare rocks kept empty for hideouts (src/world/outward/hideouts.ts).
+  if (a.starter || a.tags?.includes("deserted")) return undefined;
   const people = spawns.filter((s) => isPerson(s.template));
   if (people.length) return undefined;
   const corner = a.id.startsWith("pdx_x_");
@@ -114,7 +115,7 @@ export function passerBy(a: AreaDef, spawns: { template: string }[]): string | u
  * one other person. About one room in two: these are the parts with the fewest people.
  */
 export function countryPasserBy(a: AreaDef, spawns: { template: string }[]): string | undefined {
-  if (a.starter || !a.outdoor || spawns.filter((s) => isPerson(s.template)).length > 1) return undefined;
+  if (a.starter || a.tags?.includes("deserted") || !a.outdoor || spawns.filter((s) => isPerson(s.template)).length > 1) return undefined;
   if (hash(`${a.id}:country`) % 2) return undefined;
   const ground = groundOf(a);
   const rough = !a.safe && hash(`${a.id}:trouble`) % TROUBLE === 0;

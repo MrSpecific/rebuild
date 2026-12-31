@@ -12,6 +12,7 @@ import { practice, skillEdge } from "./progression";
 import { AreaState, Out, isAlive, newId } from "./state";
 import { planSupplies } from "./supplies";
 import { baseSurface } from "./surfaces";
+import { isRide } from "./transport";
 import type { Entity } from "./types";
 
 export const CONSTRUCTION = { energy: 6, intervalMs: 6000, maxSites: 4, maxRooms: 6 };
@@ -69,7 +70,7 @@ export function constructionPlaceProblem(s: AreaState, me: Entity): string | und
   if (s.area.safe || s.area.tags?.includes("hub")) return "This is shared settlement ground. Find an unclaimed outdoor site.";
   const claim = baseHere(s);
   if (claim && claim.owner !== me.name && (!claim.group || claim.group !== me.player?.group)) return "This land belongs to someone else's base.";
-  if (s.here().some(e => e.npc && isAlive(e) && (e.npc.roams === false || e.attrs?.sells || e.attrs?.quests))) return "Someone already lives or works here. Find an unoccupied site.";
+  if (s.here().some(e => e.npc && !isRide(e) && isAlive(e) && (e.npc.roams === false || e.attrs?.sells || e.attrs?.quests))) return "Someone already lives or works here. Find an unoccupied site.";
   if (constructionSites(s).length >= CONSTRUCTION.maxSites) return "There is no room for another building here. Expand an existing one.";
   if (constructionSites(s).some(e => e.construction!.owner === me.id && e.construction!.phase?.kind === "initial")) return "Finish or dismantle your existing building site here before starting another.";
 }
