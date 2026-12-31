@@ -1,4 +1,6 @@
 import { NoaaTides, TIDE_REFRESH_MS } from "../data/tides";
+import { CHARACTER_RECOVERIES } from "./character-recoveries";
+import { recoveredProgress } from "../engine/character-recovery";
 import { rebalanceItemWeight } from "../engine/item-weights";
 import { rebalanceBeverage, repairWaterName } from "../engine/beverage-balance";
 import { QUALITY } from "../engine/quality";
@@ -182,6 +184,23 @@ export class AreaDO extends DurableObject<Env> {
     s.loadMeta(meta ? JSON.parse(meta) : undefined);
     for (const npc of [...s.entities.values()]) ensurePersonalSupplies(s, npc, gameNow(cfg));
     this.state = s;
+    for (const recovery of CHARACTER_RECOVERIES) {
+      const p = s.get(recovery.before.id);
+      if (!p) continue;
+      const restored = recoveredProgress(s, p, recovery);
+      if (!restored) continue;
+      try {
+        this.ctx.storage.transactionSync(() => {
+          this.checkpoint(p, `before-recovery:${recovery.id}`);
+          s.entities.set(p.id, restored); s.touch(restored);
+          this.save();
+        });
+      } catch (error) {
+        s.entities.set(p.id, p); s.touch(p);
+        throw error;
+      }
+      console.log("character progress recovered", { player: p.id, recovery: recovery.id, xp: restored.player?.xp });
+    }
     this.flagsAt = this.weatherAt = this.namesAt = Date.now();
     this.takeNames(names); // first: the flags have names in them too
     if (flags) this.setFlags(flags);
