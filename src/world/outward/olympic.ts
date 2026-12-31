@@ -138,7 +138,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
     id: "wa_lake_quinault", name: "Lake Quinault", outdoor: true,
     desc: "A lake in a rainforest valley with a grand old lodge on its south shore, cedar-shingled with a big lawn to the water, and in the woods nearby the world's largest Sitka spruce. The lodge keeps a fire going and takes in anyone soaked through.",
     spawns: [{ template: "elk", max: 1, respawnMinutes: 150, wildlife: { capacity: 3 } }],
-    scenery: [sc("the lodge", ["lodge", "lawn", "fire"], "A cedar lodge with a great fireplace, a lawn running down to the lake."), sc("the giant spruce", ["spruce", "giant", "tree"], "A spruce nearly sixty feet round, a thousand years old.")],
+    scenery: [{ ...sc("the lodge", ["lodge", "lawn", "fire", "fireplace", "hearth"], "A cedar lodge with a lawn running down to the lake. Its keepers tend the great fireplace, leaving a cooking grate over the coals for soaked travellers."), cooking: true }, sc("the giant spruce", ["spruce", "giant", "tree"], "A spruce nearly sixty feet round, a thousand years old.")],
     environment: FOREST_ENV, finds: SHORE,
   }),
 

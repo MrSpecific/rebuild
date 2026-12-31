@@ -120,7 +120,7 @@ export const INTERIORS: Record<string, Interior> = {
     kind: "building", title: "the cast-iron building", building: { kind: "commercial", material: "masonry", condition: "damaged", floors: 3 },
     front: "Iron columns frame tall arched windows. A hand-painted shingle over the door shows a hammer and anvil.",
     inside: { name: "Cast-iron building workshop", desc: "A long, high room with a pressed-tin ceiling, turned into a workshop. A forge glows in an old fireplace. Benches along the walls are covered in tools, half-made things and scrap sorted into tins.",
-      scenery: [sc("the forge", ["forge", "fireplace", "coals", "anvil"], "An old marble fireplace with a forge built into it, bellows made from a car's air pump. An anvil from a railroad rail."),
+      scenery: [{ ...sc("the forge", ["forge", "fireplace", "coals", "anvil"], "An old marble fireplace with a forge built into it, bellows made from a car's air pump. Coals glow beneath a small side grate for heating a meal. An anvil from a railroad rail."), cooking: true },
         sc("the benches", ["benches", "tools", "tins", "scrap"], "Every tool you can think of, and some you can't, hung on nails. Scrap sorted by kind into coffee tins.")], finds: FIND_WORK },
     up: { name: "Cast-iron building, upstairs flat", outdoor: false, desc: "Up a narrow stair, a flat of three small rooms with tall windows on the street. Someone's home: a bed, a stove, drying herbs, a cat.",
       scenery: [sc("the drying herbs", ["herbs", "bunches", "lavender"], "Bunches of rosemary, lavender and mint hang from the curtain rail, the room full of their smell.")], finds: FIND_HOME },

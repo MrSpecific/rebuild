@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { affordanceTools } from "../src/engine/affordances";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, login, newPlayer } from "../src/engine/engine";
+import { restingFireHours, restingFireIntervals } from "../src/engine/fire";
 import { setCanteen } from "../src/engine/gear-uses";
 import { gossipAnswer } from "../src/engine/gossip";
 import { changeHygiene } from "../src/engine/hygiene";
@@ -12,6 +13,7 @@ import { withDescriptionFeatures } from "../src/engine/place-features";
 import { portionCount } from "../src/engine/portions";
 import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
+import { hasStatus } from "../src/engine/statuses";
 import { pickerTargets } from "../src/engine/suggest";
 import type { AreaDef, Scenery } from "../src/engine/types";
 import { INTERIORS } from "../src/world/portland/interiors";
@@ -98,6 +100,68 @@ describe("features promised by the current description", () => {
     expect(run("look hearth")).toContain("cook recipes");
   });
 
+  it.each([
+    "A campfire crackles beside the shelter.",
+    "A small camp fire burns inside a ring of stones.",
+    "A bonfire glows beside the tents.",
+    "Cookfires smoke beneath the tarps.",
+    "A campfire stands beside the benches.",
+    "Cold wind rattles an abandoned shed. A campfire crackles beside the shelter.",
+    "An old mill used to stand here. A campfire crackles beside the shelter.",
+    "A campfire crackles in the cold air.",
+  ])("makes described fires usable: %s", desc => {
+    const { s, p, run } = setup({ desc });
+    expect(cookingFireHere(s)).toBe(true);
+    expect(fireHere(s)).toBe(true);
+    s.give(p, "raw_meat", NOW);
+    run("cook raw meat");
+    expect(s.countOf(p.id, "cooked_meat")).toBe(1);
+    run("warm up");
+    expect(hasStatus(p, "warm", NOW)).toBe(true);
+    expect(restingFireHours(restingFireIntervals(s), NOW, NOW + HOUR)).toBe(1);
+    expect(run("stoke fire")).toContain("already tended");
+    expect(run("look campfire")).toContain("cook recipes");
+    expect(withDescriptionFeatures(s.area).scenery).toHaveLength(1);
+  });
+
+  it("recognizes authored campfires and respects their current extinguished state", () => {
+    const { s } = setup({ scenery: [{ name: "the campfire", keywords: ["campfire", "fire"], desc: "A small campfire crackles in the cold air.", states: [{ when: "fire=out", desc: "The campfire has gone out. Cold ashes fill the ring." }] }] });
+    expect(cookingFireHere(s)).toBe(true);
+    s.scene.fire = "out";
+    expect(cookingFireHere(s)).toBe(false);
+    expect(fireHere(s)).toBe(false);
+  });
+
+  it.each([
+    "A cold campfire lies beside the shelter.",
+    "The campfire is unlit.",
+    "The campfire has gone out.",
+    "The campfire has been extinguished.",
+    "A campfire stands in the clearing. It is unlit.",
+    "The remains of a campfire lie in the clearing.",
+    "A campfire's ring of stones marks the clearing.",
+    "A campfire pit stands beside the shelter. Grass grows through the stones.",
+    "You could build a campfire here.",
+    "There is no campfire here.",
+    "A campfire burns in the distance. Birds wheel overhead.",
+    "A painting shows a campfire burning beside a tent.",
+    "A campfire used to burn here.",
+  ])("does not turn inactive or nonlocal campfires into heat: %s", desc => {
+    expect(cookingFireHere(setup({ desc }).s)).toBe(false);
+    expect(cookingFireHere(setup({ scenery: [{ name: "the campfire", keywords: ["campfire"], desc }] }).s)).toBe(false);
+  });
+
+  it("keeps explicit cooking restrictions authoritative even when the room mentions a campfire", () => {
+    const { s } = setup({ desc: "A campfire burns in the stone ring.", scenery: [{ name: "the campfire", keywords: ["campfire"], desc: "A campfire burns in the stone ring.", cooking: false }] });
+    expect(cookingFireHere(s)).toBe(false);
+    expect(s.area.scenery).toHaveLength(1);
+  });
+
+  it("recognizes cooking permission on an authored cookfire", () => {
+    const { s } = setup({ scenery: [{ name: "the cookfires", keywords: ["cookfire", "fire"], desc: "Pots of something brown bubble over low fires. Anyone can cook here." }] });
+    expect(cookingFireHere(s)).toBe(true);
+  });
+
   it("does not bypass a cooking facility's repairs by guessing from its description", () => {
     const { s, p, run } = setup({ scenery: [{ name: "the kitchen range", keywords: ["range", "kitchen"], desc: "A working range once repairs are complete.", cooking: true, cookingWhen: "range=fixed" }] });
     s.give(p, "raw_meat", NOW); s.give(p, "firewood", NOW); s.give(p, "matches", NOW);
@@ -114,7 +178,7 @@ describe("features promised by the current description", () => {
     expect(cookingFireHere(s)).toBe(false); expect(affordanceTools.waterHere(s)).toBeUndefined();
   });
 
-  it.each(["gorge_troutdale_store", "wa_chief_factors_house", "wa_tacoma_dome_floor", "bc_surrey_camp"])("makes the described cooking facility usable at %s", id => {
+  it.each(["gorge_troutdale_store", "wa_chief_factors_house", "wa_tacoma_dome_floor", "bc_surrey_camp", "gorge_sandy_beach", "wa_lake_quinault"])("makes the described cooking facility usable at %s", id => {
     const { s, p, run } = setup(getArea(id)!);
     expect(cookingFireHere(s)).toBe(true);
     s.give(p, "raw_meat", NOW); run("cook raw meat");
@@ -123,7 +187,7 @@ describe("features promised by the current description", () => {
     expect(plain(gossipAnswer(s, npc, p, "fire", NOW)!.messages.map(m => m.text).join("\n"))).toContain("cooking heat right here");
   });
 
-  it.each(["the coffee shop", "the loft building", "the pub"])("keeps generated %s interiors useful", key => {
+  it.each(["the coffee shop", "the loft building", "the pub", "the cast-iron front"])("keeps generated %s interiors useful", key => {
     const room = INTERIORS[key]!.inside;
     const { s } = setup({ desc: room.desc, scenery: room.scenery });
     expect(cookingFireHere(s)).toBe(true);
