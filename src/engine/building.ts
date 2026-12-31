@@ -1,4 +1,5 @@
 import { isCatchment, CATCHMENTS } from "./rain-catchments";
+import { dismantleBuilding } from "./construction";
 import { roofed } from "./shelter";
 /**
  * Building: structures players put up in an area. They're fixed items with `attrs.structure`.
@@ -44,11 +45,12 @@ export function structuresHere(s: AreaState): Entity[] {
   return s.here().filter(isStructure);
 }
 export function shelterHere(s: AreaState): boolean {
-  return s.here().some((e) => e.template === "lean_to" || e.template === "pitched_tent") || baseShelter(s);
+  return s.here().some((e) => e.template === "lean_to" || e.template === "pitched_tent" || (e.construction?.rooms ?? 0) > 0) || baseShelter(s);
 }
 export function workbenchHere(s: AreaState): boolean {
-  return s.here().some((e) => e.template === "workbench");
+  return s.here().some((e) => e.template === "workbench" || e.construction?.additions.some(a => a.kind === "workshop"));
 }
+export const stationHere = (s: AreaState, template: string): boolean => template === "workbench" ? workbenchHere(s) : s.here().some(e => e.template === template);
 
 const flagKey = (from: string, to: string) => `barricade:${from}>${to}`;
 
@@ -203,6 +205,7 @@ export function dismantle(s: AreaState, me: Entity, args: string, now: number): 
   if (!all.length) return out.to(me.id, "You haven't built anything here.");
   const it = args.trim() ? s.find(args.trim(), all) : all.length === 1 ? all[0] : undefined;
   if (!it) return out.to(me.id, `Take down which? ${all.map((e) => e.name).join("; ")}.`);
+  if (it.construction) return dismantleBuilding(s, me, it, now);
   const by = it.attrs?.by as string | undefined;
   const ok = by === me.name || (!!it.attrs?.group && it.attrs.group === me.player?.group);
   if (!ok) return out.to(me.id, `That's ${by ?? "someone"}'s. ${it.template === "barricade" ? "You could break it down ('break barricade')." : "Leave it be."}`);

@@ -342,6 +342,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     notes: ["One base of your own and one for your party.", "'goto home' or 'navigate home' finds the way back."],
   },
   {
+    id: "construction", title: "Construction", blurb: "wood, stone, brick, and expanding buildings",
+    entries: [
+      { usage: "build plans", does: "compare wood, stone, and brick building plans, their materials, and finished storage capacity" },
+      { usage: "build wooden cabin / stone hut / brick house", does: "mark out a permanent building site on unclaimed outdoor ground. Foundations, walls, and roofing each need materials and repeated work" },
+      { usage: "build status [building]", does: "see shared, saved progress, delivered supplies, missing materials, and the tool needed for the current stage" },
+      { usage: "build supply <building>", does: "contribute some or all missing materials from your pack or loose nearby. Equipped gear and another player's protected finds are left alone. Anyone can help" },
+      { usage: "build work <building>", does: "work on a supplied stage using a digging tool, hammer, or masonry trowel. Work costs energy and wears tools. A garden trowel can substitute for masonry work" },
+      { usage: "build expand <building>", does: "choose a wood, stone, or brick room, workshop, or storeroom addition. The owner or building party chooses the plan; everyone can contribute. Finished rooms remain usable during construction" },
+      { usage: "build expand <building> stone workshop", does: "choose an addition directly. Workshops supply a crafting bench; storerooms add extra storage. A building can grow to six rooms" },
+      { usage: "build cancel <building>, dismantle <building>", does: "cancel unfinished work or take down your building. Unused deliveries are returned in full; installed materials yield partial salvage. Stored possessions are set aside" },
+      { usage: "search for stone / search for bricks", does: "gather building stone on suitable ground or recover bricks from rubble. Suppliers sell mortar, roofing felt, and construction tools. Search for wood or saw cut logs for planks" },
+    ],
+    notes: ["The roof must be finished before a new building provides shelter or storage. Resting in a finished building gets you indoors.", "Construction is shared and saved across visits. You can stop to gather supplies or rest without losing work. Rooms and additions occupy the building at its current location.", "A finished building can anchor an outdoor base: use 'base claim'. Existing 'base build' commands add connected map rooms to a claimed base."],
+  },
+  {
     id: "digging", title: "Digging and burial", blurb: "holes, graves, buried finds, and disposal",
     entries: [
       { usage: "dig hole, dig grave", does: "work with a carried digging tool; repeat to finish. Sand is easiest, soil takes longer, and hard urban ground needs a pickaxe or crowbar. Frozen ground adds work. Graves hold larger loads" },

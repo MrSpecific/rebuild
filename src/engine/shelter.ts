@@ -44,6 +44,8 @@ export function placeOf(s: AreaState, who?: Entity): Place {
   if (cover === "inside") return { cover, where: a.within ?? (underground(a) ? "underground" : "indoors") };
   if (nook) return { cover: nook.cover, where: nook.where, spot: true };
   const here = s.here();
+  const building = here.find(e => (e.construction?.rooms ?? 0) > 0);
+  if (building) return { cover: who?.conditions?.resting ? "inside" : "covered", where: `${who?.conditions?.resting ? "inside" : "under the roof of"} ${the(building.name)}`, spot: true };
   // One tent keeps the rain off everybody camped here, but you're only in it when you lie down.
   if (who?.conditions?.resting && here.some((e) => e.template === "pitched_tent")) return { cover: "inside", where: "inside the tent", spot: true };
   if (cover === "covered") return { cover, where: a.within! };

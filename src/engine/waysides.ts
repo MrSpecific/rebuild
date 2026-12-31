@@ -87,7 +87,7 @@ const SCRAP: Finds = { easy: ["scrap", "rag"], medium: ["wire", "duct_tape"], ha
 const HOUSE: Finds = { easy: ["rag", "paper", "glass_shard"], medium: ["matches", "canned_soup", "flannel_shirt"], hard: ["sewing_kit"] };
 const SHED: Finds = { easy: ["nails", "scrap", "wire"], medium: ["rope", "work_gloves", "whetstone"], hard: ["claw_hammer"] };
 const WILD: Finds = { easy: ["firewood", "wild_greens"], medium: ["feather", "medicinal_herbs"], hard: ["flint"], resources: { wood: ["firewood"], plants: ["wild_greens"] } };
-const STONES: Finds = { easy: ["flint"], medium: [], hard: [], resources: { stone: ["flint"] } };
+const STONES: Finds = { easy: ["flint"], medium: [], hard: [], resources: { stone: ["building_stone"], flint: ["flint"] } };
 
 export const PLACES: Record<string, Place> = {
   // ---------- Anywhere ----------

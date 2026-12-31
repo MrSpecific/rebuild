@@ -1,3 +1,4 @@
+import { CONSTRUCTION_STOCK } from "./construction-catalog";
 import { PACK_STOCK, PACK_STARTER_STOCK, PACK_SPECIALIST_STOCK } from "./pack-catalog";
 import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
 import { WORKSHOP_STOCK, WORKSHOP_SPECIALIST_STOCK } from "./workshop-catalog";
@@ -169,6 +170,12 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...homestead])];
     attrs.homesteadStockV1 = true;
     attrs.homesteadStockV2 = true;
+    s.touch(trader);
+  }
+  if (["scavenger", "toolsmith"].includes(trader.template ?? "") && !attrs.constructionStockV1) {
+    const added = trader.template === "scavenger" && s.area.starter ? [] : CONSTRUCTION_STOCK;
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...added])];
+    attrs.constructionStockV1 = true;
     s.touch(trader);
   }
   const apothecary = trader.template === "scavenger" ? (s.area.starter ? [] : APOTHECARY_STOCK)

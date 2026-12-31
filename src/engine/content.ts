@@ -1,3 +1,4 @@
+import { CONSTRUCTION_ITEMS, CONSTRUCTION_STOCK } from "./construction-catalog";
 import { PACK_ITEMS, PACK_RECIPES, registerPackShops } from "./pack-catalog";
 import { rebalanceBeverage } from "./beverage-balance";
 import { PRESERVED_FOODS } from "./preservation-catalog";
@@ -807,6 +808,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...ORCHARD_ITEMS,
   ...REEDBANK_ITEMS,
   ...APOTHECARY_ITEMS,
+  ...CONSTRUCTION_ITEMS,
   ...USEFUL_GEAR,
   ...TIMEPIECES,
   ...PLACED_GEAR,
@@ -819,7 +821,7 @@ export const TEMPLATES: Record<string, Template> = {
 };
 
 // New spawns get the same additions that economy.ts adds to saved merchants.
-for (const stock of [{ scavenger: TIMEPIECE_STOCK }, OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
+for (const stock of [{ scavenger: CONSTRUCTION_STOCK, toolsmith: CONSTRUCTION_STOCK }, { scavenger: TIMEPIECE_STOCK }, OPTIC_SPECIALIST_STOCK, { scavenger: ENERGY_SNACK_STOCK }, { scavenger: WORKSHOP_STOCK, ...WORKSHOP_SPECIALIST_STOCK }, { scavenger: OUTFITTING_STOCK, ...OUTFITTING_SPECIALIST_STOCK }, { scavenger: REEDBANK_STOCK, ...REEDBANK_SPECIALIST_STOCK }, { scavenger: ORCHARD_STOCK, ...ORCHARD_SPECIALIST_STOCK }, { scavenger: APOTHECARY_STOCK, ...APOTHECARY_SPECIALIST_STOCK }, { scavenger: EVERYDAY_STOCK, ...EVERYDAY_SPECIALIST_STOCK }, { scavenger: HOMESTEAD_STOCK, ...HOMESTEAD_SPECIALIST_STOCK }]) {
   for (const [id, wares] of Object.entries(stock)) {
     const trader = TEMPLATES[id]!;
     TEMPLATES[id] = { ...trader, attrs: { ...trader.attrs, sells: [...new Set([...(trader.attrs?.sells as string[] ?? []), ...wares])] } };

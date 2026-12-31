@@ -12,7 +12,7 @@ import type { Entity } from "./types";
 export type Capability =
   | "chop" | "saw" | "blade" | "pry" | "binding" | "medical" | "medicine" | "food" | "drink" | "fuel" | "fire"
   | "container" | "bottle" | "fishing" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
-  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "flammable" | "wheels" | "repair" | "radio"
+  | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "masonry" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
   | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "keepsake" | "quiet" | "interface" | "data" | "hygiene" | "clock";
 
@@ -20,6 +20,7 @@ export type Capability =
 export type Quality = 1 | 2 | 3;
 
 export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string }> = {
+  masonry: { label: "a masonry tool", doesWhat: "beds stone and brick in mortar during building work ('build work')" },
   hygiene: { label: "personal care", doesWhat: "helps with washing, drying or grooming; inspect the item for its use" },
   chop: { label: "a woodcutting axe", doesWhat: "fells trees and splits logs into firewood" },
   saw: { label: "a wood saw", doesWhat: "saws logs into rough planks" },

@@ -885,6 +885,14 @@ export interface Entity {
   excavation?: { size: "hole" | "grave"; work: number; required: number; sealed: boolean; searched: boolean; marker?: "marked" | "unmarked" | "hidden"; dedication?: string; knownBy?: string[]; uncover?: number };
   /** A body already committed to a funeral pyre cannot be butchered or disposed of twice. */
   disposal?: "burning";
+  /** Persistent, shared building stages. Delivered units are consumed once and kept in the ledger. */
+  construction?: {
+    owner: EntityId; ownerName: string; group?: string;
+    material: import("./construction-catalog").BuildingMaterial;
+    rooms: number; additions: { kind: import("./construction-catalog").Addition; material: import("./construction-catalog").BuildingMaterial }[];
+    installed: Record<string, number>;
+    phase?: { kind: "initial" | import("./construction-catalog").Addition; material: import("./construction-catalog").BuildingMaterial; stage: number; work: number; supplied: Record<string, number>; stock: Record<string, number> };
+  };
   radio?: RadioProps;
   /** Contents of one physical package. A serving is a game unit, never a dosage instruction. */
   portions?: { remaining: number; total: number; emptyWeight: number; keepEmpty?: boolean };

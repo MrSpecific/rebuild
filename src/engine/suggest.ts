@@ -5,6 +5,8 @@ import { tradeMissionReplies } from "./trade-missions";
 import { freshCorpse } from "./corpse-weather";
 import { DIGGING, diggingProblem, earthSites } from "./earthworks";
 import { burnCorpseProblem, disposalWater } from "./corpse-disposal";
+import { BUILDING_PLANS } from "./construction-catalog";
+import { CONSTRUCTION, buildingSupplyAvailable, buildingWorkProblem, constructionPlaceProblem, constructionSites, managesBuilding } from "./construction";
 import { searchableNpc } from "./loot";
 /**
  * What the command line suggests: for each command, only what it would really work on, here and now.
@@ -516,7 +518,19 @@ const KINDS = {
 
   // --- Making things
   crafts: (v) => crafts(v, false),
-  buildings: (v) => crafts(v, true),
+  buildings: (v) => [
+    { label: "Building plans and materials", fill: "plans" },
+    ...crafts(v, true),
+    ...(v.fighting || !v.light || travelling(v) ? [] : [
+      ...(!constructionPlaceProblem(v.s, v.me) ? Object.entries(BUILDING_PLANS).map(([id, plan]) => ({ label: `Start a ${plan.name}`, fill: id })) : []),
+      ...constructionSites(v.s).flatMap(site => [
+        { label: `Progress: ${site.name}`, fill: `status #${site.id}` },
+        ...(buildingSupplyAvailable(v.s, v.me, site) ? [{ label: `Supply ${site.name}`, fill: `supply #${site.id}` }] : []),
+        ...(!buildingWorkProblem(v.s, v.me, site) ? [{ label: `Work on ${site.name}`, fill: `work #${site.id}` }] : []),
+        ...(!site.construction!.phase && site.construction!.rooms < CONSTRUCTION.maxRooms && managesBuilding(v.me, site) ? [{ label: `Expand ${site.name}`, fill: `expand #${site.id}` }] : []),
+      ]),
+    ]),
+  ],
   recipeBooks: () => words("cooking", "brewing", "distillation", "medicine", "all"),
   cooking: (v) => [{ label: "Cooking recipes and ingredients", fill: "recipes" }, ...(cookingHeat(v.s, v.me) ? [
     ...COOKING_RECIPES.filter((r) => (!travelling(v) || lightMeal(r)) && mealIngredients(v.s, v.me, r).every((i) => i.have >= i.qty)).map((r) => ({ label: `${r.keywords[0]} (${cookingYield(r)})`, fill: r.keywords[0]! })),
@@ -534,7 +548,7 @@ const KINDS = {
       ...(mine.some((e) => e.preservation && e.preservation.readyAt <= v.now) ? [{ label: "Collect a finished batch", fill: "collect" }] : []),
       ...PRESERVATION_RECIPES.filter((r) => mine.some((e) => e.template === r.station && !e.preservation) && has(v, r.uses) && (!r.smoke || !!igniter(v.s, v.me))).map((r) => ({ label: r.id, fill: r.id }))];
   },
-  ownBuilt: (v) => v.of(v.seen.filter(isStructure), (e) => (e.attrs?.by === v.me.name || !!e.attrs?.group && e.attrs.group === v.me.player?.group) && !e.preservation),
+  ownBuilt: (v) => v.of(v.seen.filter(isStructure), (e) => e.construction ? managesBuilding(v.me, e) && !v.fighting && v.light && !travelling(v) && (!e.construction.rooms || !baseHere(v.s)) : (e.attrs?.by === v.me.name || !!e.attrs?.group && e.attrs.group === v.me.player?.group) && !e.preservation),
   breakable: (v) => barred(v).map(({ x, b }) => ({ label: `The ${b.b.door ? "door" : "barricade"} ${x.dir}`, fill: `barricade ${x.dir}` })),
   propped: (v) => (v.fighting || !v.tool("hammer") || !v.s.countOf(v.me.id, "plank") && !v.seen.some((e) => e.template === "plank" && !e.fixed) ? []
     : barred(v).filter(({ b }) => b.side !== "there" && mayPass(v.s, v.me, b.b) && b.b.hp < b.b.max).map(({ x, b }) => ({ label: `The ${b.b.door ? "door" : "barricade"} ${x.dir}`, fill: `barricade ${x.dir}` }))),

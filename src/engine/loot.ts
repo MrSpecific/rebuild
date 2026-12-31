@@ -84,7 +84,8 @@ export function offeredItem(s: AreaState, me: Entity, choice: LootChoice): Entit
   const source = s.get(choice.from);
   if (!source || item.loc.in !== source.id || source.container?.closed) return;
   if (source.kind === "player" || source.kind === "npc" && !searchableNpc(source, s.now)) return;
-  if (source.container?.group && source.container.group !== me.player?.group) return;
+  if (source.container?.group && source.container.group !== me.player?.group && source.construction?.owner !== me.id) return;
+  if (source.construction && (!source.construction.rooms || source.container?.owner && source.construction.owner !== me.id && (!source.container.group || source.container.group !== me.player?.group))) return;
   if (!source.container && !searchableNpc(source, s.now)) return;
   if (!(source.loc.area === s.area.id && canSee(s, me, source, s.now)) && !atHand(s, me).includes(source)) return;
   return item;

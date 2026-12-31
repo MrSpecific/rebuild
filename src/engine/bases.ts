@@ -126,6 +126,10 @@ export function baseShelter(s: AreaState): boolean {
 
 /** Why this person can't get into a stash, or undefined if they can. */
 export function stashLock(c: Entity, me: Entity): string | undefined {
+  if (c.construction) {
+    if (!c.construction.rooms) return "This building is unfinished. Use 'build status' to check its progress; storage opens when the roof is finished.";
+    if (c.construction.owner === me.id) return undefined;
+  }
   if (c.excavation?.sealed) return "It is buried under earth. Use 'dig up' to uncover it first.";
   if (c.excavation && c.excavation.work < c.excavation.required) return "Finish digging this hole before putting anything in it.";
   const k = c.container;
@@ -292,8 +296,9 @@ export function claimProblem(s: AreaState, me: Entity, forParty: boolean): strin
   if (a.safe || a.tags?.includes("hub")) return "This is shared ground. Nobody gets to claim it.";
   const here = baseHere(s);
   if (here) return here.owner === me.name || (here.group && here.group === me.player?.group) ? `This is already your base, ${here.name}.` : `This is ${here.owner}'s base, ${here.name}.`;
-  if (coverOf(a) === "covered" && !s.here().some((e) => e.template === "lean_to")) return "There's a roof, but no walls and no door. Put up a lean-to here first, or claim a room indoors.";
-  if (a.outdoor && !s.here().some((e) => e.template === "lean_to")) return "Out in the open there's nothing to hold. Claim a room indoors, or put up a lean-to here first.";
+  const built = s.here().some(e => e.template === "lean_to" || (e.construction?.rooms ?? 0) > 0 && (e.construction!.owner === me.id || !!e.construction!.group && e.construction!.group === me.player?.group));
+  if (coverOf(a) === "covered" && !built) return "There's a roof, but no walls and no door. Put up a lean-to or finish a building here first, or claim a room indoors.";
+  if (a.outdoor && !built) return "Out in the open there's nothing to hold. Claim a room indoors, or put up a lean-to or a permanent building here first.";
   const resident = s.here().find((e) => e.kind === "npc" && isAlive(e) && (e.npc?.roams === false || e.attrs?.sells || e.attrs?.quests));
   if (resident) return `${capitalize(resident.name)} already lives here.`;
   if (forParty) {

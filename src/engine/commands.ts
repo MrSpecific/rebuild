@@ -3,6 +3,7 @@ import { plainly } from "./naming";
 import { freshCorpse } from "./corpse-weather";
 import { dig, bury, fillHole, diggingProblem, earthSites } from "./earthworks";
 import { burnCorpse, dumpCorpse } from "./corpse-disposal";
+import { constructionCommand, constructionInput, constructionPlans, constructionSites, buildingWorkProblem } from "./construction";
 import { appreciateConcession, cartKey, cartDiscount, negotiateCart, settlement, spareTradeMoney } from "./trade-terms";
 import { npcBearing } from "./npc-context";
 import { battleFoe, inBattle } from "./battles";
@@ -145,7 +146,7 @@ import { tradeMissionCommand } from "./trade-missions";
 import { courier, deliver, giveCargo, isCargo, openCargo, runTimes } from "./runs";
 import { setOut, storyGift } from "./story";
 import { mod, roll } from "./rng";
-import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, structureLines, structuresHere, structureProblem } from "./building";
+import { barrierOn, bash, dismantle, isStructure, mayPass, placeStructure, reinforce, stationHere, structureLines, structuresHere, structureProblem } from "./building";
 import { baseCommand, baseHere, basePass, cacheHiddenFrom, claimStash, forceStash, notePvp, stashLine, stashLock, unclaimStash } from "./bases";
 import { floodShut, floodText, flooded, floodLine, footing, groundLine } from "./ground";
 import { burnArea, burnItem, campfireHere, createCampfire, douse, fireNote, lightTorch, warmUp, restingFireHours, restingFireIntervals } from "./fire";
@@ -4412,12 +4413,18 @@ export function missingFor(s: AreaState, me: Entity, r: Recipe, brief = false): 
     } else if (s.countOf(me.id, t) < 1) missing.push(`${TEMPLATES[t]!.name} (kept)${!onRoad(s, me) && groundCount(s, t) ? ` (one is on the ground here)` : ""}`);
   }
   if (r.fire && !hasFire(s)) missing.push(brief ? "a fire" : commandLink("build fire", "a fire"));
-  if (brief && r.station && !s.here().some((e) => e.template === r.station)) missing.push(TEMPLATES[r.station]?.name ?? r.station);
+  if (brief && r.station && !stationHere(s, r.station)) missing.push(TEMPLATES[r.station]?.name ?? r.station);
   if (brief && (r.people ?? 1) > s.groupmatesHere(me).length + 1) missing.push(`${r.people} people`);
   return missing;
 }
 
-const craft: Handler = (s, me, args, { now }, verb) => {
+const craft: Handler = (s, me, args, { now, realNow }, verb) => {
+  if (constructionInput(args.trim())) {
+    if (!/^(?:plans|projects|status)(?:\s|$)/i.test(args.trim())) {
+      const why = earthworkGate(s, me, now); if (why) return say(why, me);
+    }
+    return constructionCommand(s, me, args, now, realNow);
+  }
   if (onRoad(s, me)) {
     const work = travelWork(s, me);
     if (work === "steering") return say("Your hands are needed for driving or rowing. Wait until you arrive, or stop somewhere suitable, before crafting. Your journey continues.", me);
@@ -4458,10 +4465,10 @@ const craft: Handler = (s, me, args, { now }, verb) => {
       return free.out;
     }
     if (q) return say(`You don't know how to ${verb === "build" ? "build" : "make"} ${/^(?:a|an|the|some|my)\s/.test(q) || /s$/.test(q) ? q : `${/^[aeiou]/.test(q) ? "an" : "a"} ${q}`}.`, me);
-    if (verb === "build") return say(recipeBook((x) => missingFor(s, me, x, true), false, (x) => !!x.place), me);
+    if (verb === "build") return say(`${constructionPlans()}\n\n${recipeBook((x) => missingFor(s, me, x, true), false, (x) => !!x.place)}`, me);
     return recipes(s, me, "", { now, realNow: 0 }, "recipes");
   }
-  if (r.station && !s.here().some((e) => e.template === r!.station)) {
+  if (r.station && !stationHere(s, r.station)) {
     return say(`You need ${TEMPLATES[r.station]?.name ?? r.station} here to make that${whereToGet(r.station)}.`, me);
   }
   const problem = structureProblem(s, r.makes, dir, me);
@@ -4632,7 +4639,12 @@ const bundleCmd: Handler = (s, me, args, ctx) => {
 
 // ---------- Building ----------
 
-const dismantleCmd: Handler = (s, me, args, ctx) => dismantle(s, me, args, ctx.now);
+const dismantleCmd: Handler = (s, me, args, ctx) => {
+  const structures = structuresHere(s);
+  const target = args.trim() ? s.find(args, structures) : structures.length === 1 ? structures[0] : undefined;
+  if (target?.construction) { const why = earthworkGate(s, me, ctx.now); if (why) return say(why, me); }
+  return dismantle(s, me, args, ctx.now);
+};
 
 /** 'break barricade [north]': bash at a barricade without trying to walk through. */
 const breakCmd: Handler = (s, me, args, ctx) => {
@@ -5331,6 +5343,11 @@ const REPEATABLE_HANDLERS = new Set(["search", "find", "observe", "chop", "cook"
 /** Read-only prerequisites for shortcuts. Never execute a command or roll dice to build a view. */
 export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAction, now: number): boolean {
   if (action.area !== s.area.id) return false;
+  const buildingWork = /^(?:build|craft) work\s+(.+)$/i.exec(action.line);
+  if (buildingWork) {
+    const site = s.find(buildingWork[1]!, constructionSites(s));
+    return !!site && !earthworkGate(s, me, now) && !buildingWorkProblem(s, me, site);
+  }
   if (action.target) return combatTargets(s, me, now).some(e => e.id === action.target);
   if (action.scenery) {
     const sc = s.area.scenery?.find(sc => sceneKey(sc) === action.scenery!.key);
@@ -5440,7 +5457,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     }
     if (!recipe || structureProblem(s, recipe.makes, dir, me) || (recipe.people ?? 1) > s.groupmatesHere(me).length + 1) return false;
     if (strenuousNeedProblem(s, me) && strenuousCraft(recipe)) return false;
-    if (recipe.station && !s.here().some(e => e.template === recipe!.station)) return false;
+    if (recipe.station && !stationHere(s, recipe.station)) return false;
     return missingFor(s, me, recipe).length === 0;
   }
   if (h === fish) return !!s.area.tags?.includes("water");
@@ -5556,6 +5573,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
   };
   // Excavation commands must not be swallowed by incidental scenery such as a cellar "hole".
   const earthworkInput = /^dig(?:\s+(?:(?:new\s+)?(?:a\s+|the\s+)?(?:hole|grave|sand|ground|earth|soil)|up\s+.+|#\S+))?$/i.test(input)
+    || /^(?:build|craft|make)\s+/i.test(input) && constructionInput(input.replace(/^(?:build|craft|make)\s+/i, ""))
     || /^(?:exhume|dump)\b/i.test(input)
     || /^bury\s+/i.test(input) && !findScenery(s, input.replace(/^bury\s+/i, ""))
     || /^fill\s+/i.test(input) && !!s.find(input.replace(/^fill\s+(?:in\s+)?/i, ""), earthSites(s, me));

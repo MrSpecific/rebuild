@@ -1,3 +1,4 @@
+import { baseSurface } from "./surfaces";
 import { ENERGY_SNACK_STOCK, ENERGY_SNACK_STARTER_STOCK } from "./energy-snacks";
 import { changeHygiene, HYGIENE } from "./hygiene";
 import { WORKSHOP_WEAPONS, WORKSHOP_ARMOR, WORKSHOP_GEAR, WORKSHOP_MATERIALS, WORKSHOP_INGREDIENTS, WORKSHOP_MEALS } from "./workshop-catalog";
@@ -133,7 +134,8 @@ FIND_TABLES.food!.medium.push(...Object.keys(GARDEN_SEEDS));
 FIND_TABLES.supplies!.medium.push(...Object.keys(CAMP_COOKWARE));
 FIND_TABLES.supplies!.hard.push(...Object.keys(CAMP_BEDDING));
 FIND_TABLES.knowledge!.medium.push(...Object.keys(WRITING_TOOLS));
-FIND_TABLES.tools!.medium.push("carpenters_pencil");
+FIND_TABLES.tools!.medium.push("carpenters_pencil", "mortar_mix", "roofing_felt", "masonry_trowel");
+FIND_TABLES.scrap!.easy.push("salvaged_brick", "building_stone");
 FIND_TABLES.clothing!.easy.push("tailors_chalk");
 
 /** Resources: what you get, and how hard each is to come by when you look for it. */
@@ -150,20 +152,31 @@ export const RESOURCES: Record<string, { words: string[]; label: string; finds: 
   paper: { words: ["paper", "books", "pages", "newspaper"], label: "paper", finds: [{ template: "paper", tier: "easy" }] },
   glass: { words: ["glass", "shards", "shard"], label: "glass", finds: [{ template: "glass_shard", tier: "easy" }] },
   bones: { words: ["bone", "bones"], label: "bones", finds: [{ template: "bone", tier: "medium" }] },
-  stone: { words: ["stone", "stones", "flint", "rock", "rocks"], label: "flint", finds: [{ template: "flint", tier: "hard" }] },
+  stone: { words: ["stone", "stones", "rock", "rocks", "fieldstone"], label: "building stone", finds: [{ template: "building_stone", tier: "easy" }] },
+  flint: { words: ["flint"], label: "flint", finds: [{ template: "flint", tier: "hard" }] },
+  bricks: { words: ["brick", "bricks", "salvaged bricks"], label: "salvaged bricks", finds: [{ template: "salvaged_brick", tier: "easy" }] },
   fire: { words: ["fire", "lighter", "matches", "something to light a fire"], label: "a way to make fire", finds: [{ template: "matches", tier: "medium" }, { template: "lighter", tier: "hard" }] },
 };
+
+/** New resources follow the actual surface and built remains, not an arbitrary city-wide loot roll. */
+export function constructionResources(a: AreaDef): string[] {
+  const surface = baseSurface(a), tags = a.tags ?? [];
+  const rubble = /\b(bricks?|masonry|rubble|demolition|collapsed walls?)\b/i.test(`${a.name} ${a.desc}`)
+    || tags.includes("loot:scrap") || tags.includes("ruins");
+  return [...(rubble || a.outdoor && ["stone", "gravel", "dirt", "leaves", "ground", "grass"].includes(surface) ? ["stone"] : []),
+    ...(rubble || a.outdoor && (a.environment?.buildingDensity ?? 0) >= 0.4 ? ["bricks"] : [])];
+}
 
 /** Which resources an area has, from its tags (areas can list their own). */
 export function resourcesOf(a: AreaDef): string[] {
   const food = Object.values(findsOf(a)).flat().some((id) => isFood(id)) ? ["food"] : [];
-  if (a.finds?.resources) return [...new Set([...food, ...Object.keys(a.finds.resources)])];
+  if (a.finds?.resources) return [...new Set([...food, ...Object.keys(a.finds.resources), ...constructionResources(a).filter(r => !Object.hasOwn(a.finds!.resources!, r))])];
   const tags = new Set(a.tags ?? []);
   const loot = (t: string) => tags.has(`loot:${t}`);
-  const out: string[] = [...food];
+  const out: string[] = [...food, ...constructionResources(a)];
   if (a.outdoor || loot("supplies") || loot("scrap") || tags.has("shelter")) out.push("wood");
   if (tags.has("water") || canForageWater(a)) out.push("water");
-  if (a.outdoor && (tags.has("wild") || tags.has("water"))) out.push("plants", "bones", "stone");
+  if (a.outdoor && (tags.has("wild") || tags.has("water"))) out.push("plants", "bones", "stone", "flint");
   if (a.outdoor && tags.has("wild")) out.push("medicine");
   if (loot("medical")) out.push("medicine");
   if (loot("scrap") || loot("tools") || loot("electronics") || loot("weapons")) out.push("metal", "wire");
