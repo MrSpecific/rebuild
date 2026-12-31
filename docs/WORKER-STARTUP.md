@@ -17,3 +17,7 @@ Run `npm run profile:startup`. It builds the Worker, reports local sampled activ
 `npm run deploy` now runs tests, profiles startup, and deploys the exact profiled build with `cf deploy --prebuilt`. Profiling failures stop deployment. The cold-start regression test catches accidental reintroduction of eager world generation; the profile exposes growth in other top-level work. Cloudflare's upload validation remains the authoritative startup check.
 
 To validate a candidate on Cloudflare without switching live traffic, run `cf workers versions create --prebuilt` after building/profiling it. This uploads an undeployed version. Use `cf workers versions get` to inspect its `startup_time_ms`; keep the Worker name, bindings, and Durable Object classes unchanged.
+
+## December 2026 validation
+
+Before/after serialization hashes matched for all 2,483 rooms, 56 zones, 1,476 places, 1,146 templates, 233 characters, 262 quests and 27 plots. Local sampled active startup fell from 167.609 ms to 92.683 ms in these captures. Cloudflare accepted candidate `d76d7ec2-d285-4f36-b3fd-bb573171863e` with `startup_time_ms: 629`, below its 1,000 ms startup limit. This is measured headroom for that build, not a guarantee for future content growth. The candidate was uploaded without switching live traffic.

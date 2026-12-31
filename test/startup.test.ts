@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }));
+
 describe("Worker startup", () => {
   it("defers world generation until host setup, then reuses the same world", async () => {
     vi.resetModules();
     // Keep the engine's circular command registration order, as the authoring tools do.
     await import("../src/engine/commands");
+    await import("../src/worker/index");
     const world = await import("../src/world/world");
     const atlas = await import("../src/world/atlas");
     const portland = await import("../src/world/portland");
