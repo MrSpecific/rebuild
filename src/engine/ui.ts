@@ -20,7 +20,7 @@ import { displayItem, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
 import { consumableEnergy } from "./nutrition";
 import { AreaState, isAlive, isAwake } from "./state";
-import type { Entity } from "./types";
+import type { Entity, WeatherReport } from "./types";
 import { burdenNote, gearFor, gearRefuses, isWorn } from "./carry";
 import { STATUSES, healingStopped, statusView, type StatusChip } from "./statuses";
 import { energyRate as restRate, healRate, idleEnergyRate } from "./recovery";
@@ -33,7 +33,7 @@ import { careKind, conditionWord } from "./upkeep";
 import { canReload, coverHere, coverOf, loadedIn, opponents, rangeBetween, weaponTraits } from "./tactics";
 import { holderOf } from "./grappling";
 import { alliesOf, targetMark, type TargetMark } from "./targets";
-import { voiceInDark } from "./light";
+import { moonPhase, voiceInDark } from "./light";
 import { weaponChoices, type WeaponChoice } from "./switching";
 import { copyNote, packOrder, stackKey, stackName } from "./stacks";
 import { comparer, markOf, type Mark } from "./compare";
@@ -116,8 +116,8 @@ export interface PanelView {
   weather?: string;
   /** Going about quietly, until something ends it. */
   sneaking?: true;
-  /** Night, so a clear sky shows a moon. */
-  dark: boolean;
+  /** For the top bar's sky: game time and how fast it runs, the moon's phase (0 new, 0.5 full), and the weather, unset indoors. */
+  sky: { at: number; scale: number; moon: number; kind?: WeatherReport["condition"] };
   items: InvItem[];
   /** The kinds of thing you're carrying, in the order to show them. */
   kinds: { id: WareKind; icon: string; count: number }[];
@@ -241,7 +241,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     clock: clockText(now),
     weather: s.area.outdoor && w ? `${w.condition} ${Math.round(w.tempC * 1.8 + 32)}°F` : undefined,
     sneaking: concealed(s, me, now) && me.concealment!.mode === "sneaking" ? true : undefined,
-    dark: dayCycle(now).dark,
+    sky: { at: now, scale: s.config.time.scale, moon: Math.round(moonPhase(now) * 1000) / 1000, ...(s.area.outdoor && w ? { kind: w.condition } : {}) },
     items,
     kinds: WARE_KINDS.map((k) => ({ id: k.id, icon: k.icon, count: items.filter((i) => i.kind === k.id).length })).filter((k) => k.count),
     shop: s.here().filter(e => e.npc?.role === "trader" && Array.isArray(e.attrs?.sells) && canTrade(s, e, me, now) && canSee(s, me, e, now))

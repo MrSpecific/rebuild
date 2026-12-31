@@ -1,0 +1,94 @@
+/* The sky (sky.js), the connection beside it when something's wrong, and the menu under your name (user-menu.js). */
+
+/* ---------- Sky ---------- */
+#sky { display: inline-flex; align-items: center; gap: .45rem; padding: 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
+#sky[hidden] { display: none; }
+#sky:hover, #sky:focus-visible { color: var(--fg); }
+#sky svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+#sky .dial { width: 2.4rem; height: 1.6rem; stroke-width: 1.8; }
+#sky .ground { transition: stroke 1.5s; }
+#sky .sunbody { color: var(--c-xp); stroke: currentColor; transition: color 1.5s; }
+#sky .sunbody circle { fill: currentColor; stroke: none; }
+#sky .moonbody { fill: var(--c-weather); stroke: none; }
+#sky .night { stroke: var(--c-weather); stroke-width: 1.6; opacity: 0; transition: opacity 1.5s; }
+#sky [data-part="night"] .night { opacity: .9; }
+#sky :is([data-part="dawn"], [data-part="evening"]) .sunbody { color: var(--accent); }
+#sky :is([data-part="dawn"], [data-part="evening"]) .ground { stroke: var(--accent); }
+
+#sky .wx { position: relative; width: 1.6rem; height: 1.6rem; overflow: hidden; flex: none; }
+#sky .pic { position: absolute; inset: 0; }
+#sky .pic svg { width: 100%; height: 100%; stroke-width: 1.8; color: var(--c-weather); }
+#sky .pic svg:is([data-sky="sun"], [data-sky="heatwave"]) { color: var(--c-xp); }
+#sky .pic svg[data-sky="indoors"] { color: var(--dim); }
+#sky .cloudline { stroke: var(--fg); }
+#sky .bolt { stroke: var(--c-crit); }
+#sky .shimmer { stroke: var(--c-warn); }
+#sky .coming { animation: skyIn .55s ease-out; }
+#sky .leaving { animation: skyOut .55s ease-in forwards; }
+@keyframes skyIn { from { transform: translateX(-100%); opacity: 0; } }
+@keyframes skyOut { to { transform: translateX(100%); opacity: 0; } }
+
+/* New weather moves for a few seconds (sky.js takes .lively off again), then holds still. */
+#sky .lively .drop { animation: skyDrop .9s linear calc(var(--n) * -.3s) infinite; }
+#sky .lively [data-sky="snow"] .drop { animation-duration: 2.2s; animation-delay: calc(var(--n) * -.45s); }
+#sky .lively .bolt { animation: skyBolt 1.6s steps(1) infinite; }
+#sky .lively .bank { animation: skyBank 2.6s ease-in-out calc(var(--n) * -.65s) infinite alternate; }
+#sky .lively .shimmer { animation: skyBank 1.2s ease-in-out calc(var(--n) * -.6s) infinite alternate; }
+#sky .lively .star { animation: skyStar 1.6s ease-in-out calc(var(--n) * -.5s) infinite; }
+#sky .lively .rays { animation: spin 7s linear; transform-origin: 12px 12px; }
+#sky .lively [data-sky="cloudy"] .cloudline { animation: skyBank 1.75s ease-in-out infinite alternate; }
+@keyframes skyDrop { from { transform: translateY(-2px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(3px); opacity: 0; } }
+@keyframes skyBolt { 0%, 12%, 24% { opacity: 1; } 6%, 18%, 60% { opacity: .1; } 90% { opacity: 1; } }
+@keyframes skyBank { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@keyframes skyStar { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { #sky *, #sky *::before { animation: none !important; transition: none !important; } }
+
+/* ---------- Connection: only there when it isn't simply working ---------- */
+.conn .cut { display: none; color: var(--bad); }
+.conn:is(.reconnecting, .offline) .cut { display: block; width: 1.35rem; height: 1.35rem; }
+.conn:is(.reconnecting, .offline) .dot { display: none; }
+.conn.reconnecting .cut { animation: blink 1.2s ease-in-out infinite; }
+/* Still read out when it comes back. */
+.conn.online { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* What the sky was doing is old news with the line down. */
+.conn:is(.connecting, .reconnecting, .offline) + #sky { display: none; }
+
+/* ---------- Your menu ---------- */
+#userMenu { position: relative; }
+#userToggle { margin-left: 0; position: relative; }
+#userToggle .lbl { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#userToggle .down { transform: rotate(90deg); transition: transform .15s; }
+#userToggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+#userToggle[aria-expanded="true"] .down { transform: rotate(-90deg); }
+#userToggle.asked::after { content: ""; position: absolute; top: -.25rem; right: -.25rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
+#userPop { position: absolute; z-index: 20; top: calc(100% + .4rem); right: 0; width: min(17rem, calc(100vw - 1.2rem)); overflow: hidden;
+  border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 20px rgb(0 0 0 / .35); animation: menuIn .12s ease-out; }
+#userPop[hidden], #userPop [hidden] { display: none; }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-4px); } }
+#userPop .who { margin: 0; padding: .55rem .8rem; border-bottom: 1px solid var(--line); color: var(--dim); font-size: .8rem; overflow-wrap: anywhere; }
+#userPop .who:empty { display: none; }
+#userPop button { font: inherit; font-size: .9rem; color: var(--fg); cursor: pointer; }
+#userPop [role="menu"] button { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 44px; padding: .35rem .8rem; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+#userPop [role="menu"] button:last-child { border-bottom: 0; }
+#userPop [role="menu"] button:hover, #userPop [role="menu"] button:focus-visible { background: var(--bg); }
+#userPop button:focus-visible, #userPop input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#userPop [role="menu"] .i { color: var(--dim); }
+#userPop .fcount { margin-left: auto; color: var(--c-good); font-size: .8rem; }
+#userPop form { display: grid; gap: .5rem; padding: .7rem .8rem .8rem; font-size: .9rem; }
+#userPop input { width: 100%; min-width: 0; min-height: 40px; padding: .3rem .6rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
+#userPop form p { margin: 0; color: var(--c-bad); font-size: .8rem; line-height: 1.35; }
+#userPop form p:empty { display: none; }
+#userPop .formrow { display: flex; justify-content: flex-end; gap: .5rem; }
+#userPop .formrow button { min-height: 40px; padding: .2rem .9rem; border: 1px solid var(--line); background: var(--bg); }
+#userPop .formrow [type="submit"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+#userPop button:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
+  #sky { min-height: 44px; font-size: .75rem; gap: .35rem; }
+  #sky .skytime { display: none; }
+  #userPop input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
+  #userToggle .down { display: none; }
+}
+@media (max-width: 420px) { #sky .skyweather { display: none; } }
+@media (max-width: 360px) { header { column-gap: .35rem; } header h1 { letter-spacing: .08em; } #sky .dial { width: 1.95rem; height: 1.3rem; } #sky .wx { width: 1.35rem; height: 1.35rem; } }
+@media (max-width: 950px) and (max-height: 500px) { #sky { min-height: 36px; } #sky .skyweather { display: none; } }

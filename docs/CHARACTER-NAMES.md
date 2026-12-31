@@ -1,9 +1,9 @@
 # Changing character names
 
 Type `rename <new name>` in the command box. `rename` without an argument shows
-your current name and the naming rules. The person button in the web header
-shows your current name; tapping it starts the rename command. `help rename`
-also explains it.
+your current name and the naming rules. On the web, the button
+with your name in the top bar opens a menu with "Change username", which asks for
+the new name and sends the same command. `help rename` also explains it.
 
 Names are 2–24 characters: letters (accents included), numbers, spaces, and
 `. _ - '`. They start and end with a letter, number or underscore and need at least one letter. Names

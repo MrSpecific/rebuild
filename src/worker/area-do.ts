@@ -322,9 +322,12 @@ export class AreaDO extends DurableObject<Env> {
       step: hour * s.config.time.scale,
       wet: hours.map(h => h.mm > 0 && !h.snow && h.tempC > 0),
     } : undefined;
+    const was = s.weather?.condition;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
     for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id)))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
+    // The sky in the top bar turns with it, for anyone standing still too.
+    if (was && was !== report.condition && s.area.outdoor) for (const p of s.onlinePlayers()) this.sendStatus(p.id);
   }
 
   /** New world flags: a world plot may have changed what's here (src/engine/story.ts). */
@@ -609,9 +612,9 @@ export class AreaDO extends DurableObject<Env> {
   private async hostRequest(r: Outcome["host"][number], socks: Map<string, WebSocket[]>): Promise<void> {
     const s = this.state!;
     const world = worldStub(this.env);
-    const reply = (name: string, text: string) => {
+    const reply = (name: string, text: string, answer?: true) => {
       const id = s.playerByName(name)?.id ?? `p:${plainName(name)}`;
-      for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text });
+      for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text, reply: answer });
     };
     switch (r.type) {
       case "journey-discover": {
@@ -642,7 +645,7 @@ export class AreaDO extends DurableObject<Env> {
         if (!player?.player?.online) break;
         const before = player.name;
         const result = await world.renameCharacter(player.id, r.name);
-        if (!result.ok) { reply(before, result.error ?? "Couldn't change your name. Try again."); break; }
+        if (!result.ok) { reply(before, result.error ?? "Couldn't change your name. Try again.", true); break; }
         await this.syncCharacterNames();
         const out = new Out().to(player.id, `You are now known as ${result.name}. You can sign in with your new name or any previous name, using the same password.`)
           .room(`${before} is now known as ${result.name}.`, player.id);

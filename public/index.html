@@ -269,10 +269,7 @@
   /* ---------- Connection ---------- */
   .conn { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--dim); white-space: nowrap; }
   .conn .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--dim); flex: none; }
-  .conn.online .dot { background: var(--good); }
   .conn.connecting .dot, .conn.moving .dot { background: var(--accent); animation: blink 1s ease-in-out infinite; }
-  .conn.reconnecting .dot { background: var(--accent); animation: blink .6s ease-in-out infinite; }
-  .conn.offline .dot { background: var(--bad); }
   .conn.offline, .conn.reconnecting { color: var(--fg); }
   @keyframes blink { 50% { opacity: .25; } }
   .banner { display: flex; align-items: center; gap: .7rem; padding: .5rem 1rem; background: var(--panel); color: var(--fg);
@@ -796,6 +793,7 @@
 <link rel="stylesheet" href="/map.css">
 <link rel="stylesheet" href="/journal.css">
 <link rel="stylesheet" href="/friends.css">
+<link rel="stylesheet" href="/top-bar.css">
 <link rel="stylesheet" href="/fishing.css">
 </head>
 <body>
@@ -1021,13 +1019,29 @@
 </svg>
 <header>
   <h1>REBUILD</h1>
-  <span id="conn" class="conn connecting" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><span>Starting</span></span>
+  <span id="conn" class="conn connecting" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><svg class="i cut" aria-hidden="true"><use href="#i-wifi-off"/></svg><span>Starting</span></span>
+  <button id="sky" type="button" hidden></button>
   <div id="status"></div>
   <div id="rings" role="status" aria-label="Recovering"></div>
-  <button class="toggle" id="changeName" type="button" hidden title="Change your character name"><svg class="i"><use href="#i-person"/></svg><span class="lbl" id="characterName">Change name</span></button>
   <button class="toggle" id="toggleTheme" type="button" title="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="lbl">Theme</span></button>
   <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide your pack, map, journal and friends"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Panels</span></button>
-  <button class="toggle" id="logout" type="button" style="margin-left:0" title="Log out on this browser"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Log out</span></button>
+  <div id="userMenu">
+    <button class="toggle" id="userToggle" type="button" title="Your menu" aria-label="Your menu" aria-haspopup="true" aria-expanded="false" aria-controls="userPop"><svg class="i"><use href="#i-person"/></svg><span class="lbl">You</span><svg class="i sm down"><use href="#i-chev"/></svg></button>
+    <div id="userPop" hidden>
+      <p class="who"></p>
+      <div role="menu" aria-label="Your menu">
+        <button type="button" role="menuitem" data-id="friends"><svg class="i"><use href="#i-users"/></svg><span>Friends</span><small class="fcount"></small></button>
+        <button type="button" role="menuitem" data-id="rename"><svg class="i"><use href="#i-pencil"/></svg><span>Change username</span></button>
+        <button type="button" role="menuitem" data-id="logout" id="logout"><svg class="i"><use href="#i-logout"/></svg><span>Log out</span></button>
+      </div>
+      <form hidden>
+        <label for="newName">New username</label>
+        <input id="newName" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="newNameSaid">
+        <p id="newNameSaid" role="status"></p>
+        <div class="formrow"><button type="button">Cancel</button><button type="submit">Save</button></div>
+      </form>
+    </div>
+  </div>
 </header>
 <div id="wrap">
   <div id="term">
@@ -1240,12 +1254,6 @@
     return t.content.firstChild;
   }
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  // Weather text ("light rain 12°C") to an icon.
-  function weatherIcon(w, dark) {
-    const t = String(w || "").toLowerCase();
-    return /storm|thunder/.test(t) ? "storm" : /snow|sleet/.test(t) ? "snow" : /rain|drizzle|shower/.test(t) ? "rain"
-      : /fog|mist|haze/.test(t) ? "fog" : /cloud|overcast/.test(t) ? "cloud" : dark ? "moon" : "sun";
-  }
   // Unread lines while the tab is in the background show in the title.
   let unread = 0;
   const baseTitle = document.title;
@@ -1507,8 +1515,7 @@
 
   function status(s) {
     if (s.name) {
-      $("characterName").textContent = s.name;
-      $("changeName").setAttribute("aria-label", `Change character name (currently ${s.name})`);
+      userMenu?.you(s.name, s.level);
     }
     if (s.readyInMs > 0) cooldown(s.readyInMs, s.readyTotalMs, s.readyWhy);
     else coolUntil = 0, coolWhy = ""; // server recovery can end early after unloading
@@ -1518,10 +1525,9 @@
       (s.downMinutes ? `<span class="down">${icon("skull")}UNCONSCIOUS ~${s.downMinutes} min</span>` : "") +
       bar(`HP ${s.hp}/${s.maxHp}`, s.hp, s.maxHp, false, "heart", "hp", recovering.has("hp")) + bar("Food", s.hunger, 100, true, "food", "food") +
       bar("Water", s.thirst, 100, true, "drop", "water") + bar("Energy", s.energy, 100, false, "bolt", "energy", recovering.has("energy")) +
-      (s.panel ? money(s.panel) + `<span class="${s.panel.burden ? "t-warn" : ""}" title="${esc(s.panel.burden || `Carrying ${s.panel.weight} of ${s.panel.capacity} comfortable weight`)}">${icon("weight")}${s.panel.weight}/${s.panel.capacity}</span>` +
-        `<span title="Game time">${icon("clock")}${esc(s.panel.clock)}</span>` +
-        (s.panel.weather ? `<span title="Weather here">${icon(weatherIcon(s.panel.weather, s.panel.dark))}${esc(s.panel.weather)}</span>` : "") : "") +
+      (s.panel ? money(s.panel) + `<span class="${s.panel.burden ? "t-warn" : ""}" title="${esc(s.panel.burden || `Carrying ${s.panel.weight} of ${s.panel.capacity} comfortable weight`)}">${icon("weight")}${s.panel.weight}/${s.panel.capacity}</span>` : "") +
       (s.panel && s.panel.statuses && s.panel.statuses.length ? `<span class="chips">${s.panel.statuses.map(chip).join("")}</span>` : "");
+    skyDial?.update(s.panel?.sky, s.panel?.weather);
     drawMates();
     friendsPanel?.journey(s.journeyMs);
     if (s.panel) { drawInventory(s.panel); drawFight(s.panel.fight); }
@@ -1698,6 +1704,7 @@
     const b = $("status").querySelector(".mates");
     if (!b || !friendsModule || !lastFriends) return;
     const { online: on, asking, title } = friendsModule.summary(lastFriends);
+    userMenu?.friends({ online: on, asking });
     $("friendCount").textContent = on || "";
     b.hidden = !on && !asking;
     b.classList.toggle("asked", !!asking);
@@ -1705,6 +1712,21 @@
     b.setAttribute("aria-label", title);
     b.replaceChildren(iconEl("users"), [on || "", asking ? `${asking} new` : ""].filter(Boolean).join(" · "));
   }
+  // ---------- Top bar ----------
+  let userMenu, skyDial;
+  import("/user-menu.js").then(({ mountUserMenu }) => {
+    userMenu = mountUserMenu($("userToggle"), $("userPop"), {
+      friends: () => openPane("friends"),
+      rename: (name) => send(`rename ${name}`),
+    });
+    if (latestActionStatus) userMenu.you(latestActionStatus.name, latestActionStatus.level);
+    drawMates();
+  });
+  import("/sky.js").then(({ mountSky }) => {
+    skyDial = mountSky($("sky"));
+    skyDial.update(latestActionStatus?.panel?.sky, latestActionStatus?.panel?.weather);
+  });
+  $("sky").addEventListener("click", () => send("weather"));
   function openPane(name) {
     showTab(name);
     sheet(true);
@@ -2040,7 +2062,7 @@
   document.addEventListener("click", (e) => {
     if (coarse.matches) return;
     const b = e.target instanceof Element && e.target.closest("button");
-    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade, #mapWrap, #journal")) setTimeout(() => input.focus({ preventScroll: true }), 0);
+    if (b && !b.closest("#gate, #actions, #lootPicker, #radioControls, #inv, #trade, #mapWrap, #journal, #userMenu")) setTimeout(() => input.focus({ preventScroll: true }), 0);
   });
 
   const savedTheme = localStorage.getItem("rebuild.theme")
@@ -2372,7 +2394,7 @@
   /** A line of the game's text. */
   function heard(m) {
     print(m.text, m.text.startsWith("[") ? "sys" : "", m.reply ? "reply" : "event");
-    if (m.reply) { sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); }
+    if (m.reply) { userMenu?.reply(m.text.replace(TAG_RE, "$3").trim()); sheetNote(m.text); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); }
     const sug = tab && tab.suggestionFrom(m.text);
     if (sug && lastSent) {
       suggestion = tab.applySuggestion(lastSent, sug);
@@ -2401,13 +2423,6 @@
     quickFor(m);
     renderActions();
   }
-
-  $("changeName").addEventListener("click", () => {
-    input.value = "rename ";
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-    print("Choose your new name: rename <name>. Your progress and possessions stay with you.", "sys");
-  });
 
   function start() {
     const gate = $("gate");
