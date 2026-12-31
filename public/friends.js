@@ -39,7 +39,7 @@ export function mountFriends(box, run, { leaving }) {
   const input = el("input"), add = el("button", "", "Add");
   input.placeholder = "Add a friend by name";
   input.setAttribute("aria-label", "Add a friend by name");
-  input.maxLength = 16;
+  input.maxLength = 24;
   input.autocapitalize = "off"; input.spellcheck = false; input.autocomplete = "off";
   add.type = "submit";
   form.append(input, add);
