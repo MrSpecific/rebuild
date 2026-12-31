@@ -9,5 +9,6 @@ export const CHARACTER_RECOVERIES: ProgressRecovery[] = [{
   id: "mrspecific-2026-12-30-travel-reset",
   resetAt: 7194749664520,
   resetHome: "wa_west_seattle_bridge",
-  before: before as ProgressRecovery["before"],
+  // JSON imports widen literal unions and tuples; this is the reviewed, persisted Entity shape.
+  before: before as unknown as ProgressRecovery["before"],
 }];
