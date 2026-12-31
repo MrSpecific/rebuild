@@ -19,7 +19,10 @@ export default defineConfig({
     },
     env: {
       AREA: bindings.durableObject({ worker: "rebuild", exportName: "AreaDO" }),
-      WORLD: bindings.durableObject({ worker: "rebuild", exportName: "WorldDO" }),
+      WORLD: bindings.durableObject({
+        worker: "rebuild",
+        exportName: "WorldDO",
+      }),
       ASSETS: bindings.assets(),
       PUBLIC_APP_URL: bindings.text("https://rebuild.crosstheboard.org"),
       // Set a sender on your verified Resend domain. RESEND_API_KEY is a Worker secret: see docs/EMAIL.md.
@@ -34,7 +37,7 @@ export default defineConfig({
       CONFIG_JSON: bindings.text(""),
       // Comma-separated account names with admin powers (@ commands and the admin panel).
       // Keep this empty for any deployed game; for local testing set it in .dev.vars instead.
-      ADMINS: bindings.text("Mrspecific"),
+      ADMINS: bindings.text("MrSpecific"),
     },
   },
 });

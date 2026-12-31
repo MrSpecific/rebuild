@@ -105,6 +105,7 @@ export class WorldDO extends DurableObject<Env> {
       INSERT OR IGNORE INTO character_names SELECT LOWER(display), name FROM accounts WHERE display NOT GLOB '*[^ -~]*';
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
+      CREATE TABLE IF NOT EXISTS character_starts (name TEXT PRIMARY KEY, area TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS headings (name TEXT PRIMARY KEY, area TEXT, label TEXT);
       CREATE TABLE IF NOT EXISTS mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT, subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
@@ -336,8 +337,24 @@ export class WorldDO extends DurableObject<Env> {
     if (!zone) return { ok: false, error: "No such region." };
     const has = this.sql.exec("SELECT 1 FROM locations WHERE name = ?", s).toArray()[0];
     if (has) return { ok: true };
-    this.sql.exec("INSERT INTO locations VALUES (?, ?, ?, 0, ?)", s, zone.hub, zone.id, Date.now());
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO locations VALUES (?, ?, ?, 0, ?)", s, zone.hub, zone.id, Date.now());
+      this.sql.exec("INSERT INTO character_starts VALUES (?, ?)", s, zone.hub);
+    });
     return { ok: true };
+  }
+
+  /** Only an explicit first-time region choice permits constructing a character. */
+  characterEntry(name: string, area: string): { allowed: boolean; create: boolean } {
+    const account = this.accountKey(name);
+    const location = this.sql.exec<{ area: string }>("SELECT area FROM locations WHERE name = ?", account).toArray()[0];
+    const start = this.sql.exec<{ area: string }>("SELECT area FROM character_starts WHERE name = ?", account).toArray()[0];
+    return { allowed: location?.area === area, create: location?.area === area && start?.area === area };
+  }
+
+  /** Called only after the initial character has been durably saved. */
+  characterCreated(name: string): void {
+    this.sql.exec("DELETE FROM character_starts WHERE name = ?", this.accountKey(name));
   }
 
   private sessionName(token: string): string | undefined {
@@ -372,31 +389,35 @@ export class WorldDO extends DurableObject<Env> {
       "SELECT l.area AS area, a.display AS display FROM locations l JOIN accounts a ON a.name = l.name WHERE l.name = ?", name,
     ).toArray()[0];
     if (!row) return undefined;
-    return { name, display: row.display, area: getArea(row.area) || this.journeyArea(row.area) ? row.area : ZONES[0]!.hub };
+    // An unavailable/renamed location is a recovery problem, never a reason to start over elsewhere.
+    return { name, display: row.display, area: row.area };
   }
 
   /** Where a player is now. `heading` is where they're navigating to (null: nowhere), when the area knows. */
-  setLocation(name: string, area: string, online: boolean, heading?: Heading | null): void {
+  setLocation(name: string, area: string, online: boolean, heading?: Heading | null, expectedArea?: string): boolean {
     const zone = getArea(area)?.zone ?? "";
     const account = this.accountKey(name);
     const was = this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", account).toArray()[0];
+    if (expectedArea !== undefined && was?.area !== expectedArea) return false;
     this.sql.exec(
       "INSERT INTO locations VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET area = excluded.area, zone = excluded.zone, online = excluded.online, updated = CASE WHEN online = 0 AND excluded.online = 0 THEN updated ELSE excluded.updated END",
       account, area, zone, online ? 1 : 0, Date.now(),
     );
     const turned = heading !== undefined && this.keepHeading(account, heading);
-    if (!turned && was && !!was.online === online && (!online || was.area === area)) return;
+    if (was?.area !== area) this.characterCreated(account);
+    if (!turned && was && !!was.online === online && (!online || was.area === area)) return true;
     this.showFriends(this.knownBy(account));
     // Say so when a friend turns up, but not each time their connection drops.
     if (online && !was?.online && Date.now() - (was?.updated ?? 0) > BACK_AFTER_MS) {
       const line = t("note", `${this.displayName(account)} is online, at ${getArea(area)?.name ?? "somewhere"}.`);
       this.later(this.linksOf(account).filter((l) => l.state === "friends").map((l) => this.tellAccount(l.a === account ? l.b : l.a, line)));
     }
+    return true;
   }
 
   /** They've come into this area: note it, and hand over all the World knows that they'll want, in one go. */
   cameIn(name: string, area: string, heading: Heading | null): { group: string | null; news: FriendsNews; unread: number } {
-    this.setLocation(name, area, true, heading);
+    this.setLocation(name, area, true, heading, area);
     return { group: this.partyIdOf(name) ?? null, news: this.friendsOf(name), unread: this.unreadCount(name) };
   }
 

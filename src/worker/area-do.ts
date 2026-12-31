@@ -122,6 +122,8 @@ export class AreaDO extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS character_checkpoints (seq INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL, bundle TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS character_checkpoints_player ON character_checkpoints(player, seq);
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS gm_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, player TEXT, request TEXT, response TEXT, applied TEXT, usd REAL);
@@ -341,6 +343,16 @@ export class AreaDO extends DurableObject<Env> {
     s.removed.clear();
   }
 
+  /** Preserve the full character and inventory before a cross-object handoff or recovery. */
+  private checkpoint(p: Entity, reason: string): void {
+    if (!p.player) return;
+    const bundle = JSON.stringify(this.state!.tree(p.id));
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO character_checkpoints (player, at, reason, bundle) VALUES (?, ?, ?, ?)", p.id, Date.now(), reason, bundle);
+      this.sql.exec("DELETE FROM character_checkpoints WHERE player = ? AND seq NOT IN (SELECT seq FROM character_checkpoints WHERE player = ? ORDER BY seq DESC LIMIT 8)", p.id, p.id);
+    });
+  }
+
   private recentEvents(n = 20): GameEvent[] {
     return this.sql.exec<{ at: number; type: string; actor: string | null; target: string | null; text: string }>(
       "SELECT at, type, actor, target, text FROM events WHERE type NOT IN ('goal', 'mood', 'login', 'logout') ORDER BY seq DESC LIMIT ?", n,
@@ -502,6 +514,7 @@ export class AreaDO extends DurableObject<Env> {
     for (const t of out.transfers) {
       const e = s.get(t.entity);
       if (!e) continue;
+      this.checkpoint(e, `departure:${t.to}`);
       const bundle = s.extract(t.entity);
       const name = e.player ? e.id.slice(2) : undefined;
       try {
@@ -525,6 +538,8 @@ export class AreaDO extends DurableObject<Env> {
         const ahead = mine.length > 0 && mine.every((ws) => (ws.deserializeAttachment() as Attachment | null)?.ahead);
         const view = await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey,
           { ahead, names: { revision: this.characterNamesRevision, identities: this.characterNames } });
+        // Publish the durable destination before inviting any client to reconnect there.
+        if (name) await worldStub(this.env).setLocation(name, t.to, !t.asleep && !!e.player?.online, undefined, s.area.id);
         if (view) for (const ws of mine) this.send(ws, { type: "room", ...view });
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
@@ -540,7 +555,6 @@ export class AreaDO extends DurableObject<Env> {
         continue;
       }
       if (name) {
-        await worldStub(this.env).setLocation(name, t.to, !t.asleep && !!e.player?.online);
         for (const ws of socks.get(t.entity) ?? []) {
           this.send(ws, { type: "moved" });
           ws.close(4000, "moved");
@@ -914,8 +928,22 @@ export class AreaDO extends DurableObject<Env> {
     const s = await this.load(areaId);
     const now = gameNow(s.config);
     const id = `p:${name}`;
-
+    const entry = await worldStub(this.env).characterEntry(name, s.area.id);
+    // A session can have been routed here just before a transfer changed its location.
+    // Never replace a missing veteran with a starting character (or accept an old local copy).
+    if (!entry.allowed || !s.get(id) && !entry.create) {
+      console.warn("character entry deferred", { player: id, area: s.area.id, routedHere: entry.allowed, present: !!s.get(id) });
+      return new Response("Your character is moving or its saved state needs recovery. Please reconnect; no character was reset.", { status: 409, headers: { "Retry-After": "2" } });
+    }
     let p = s.get(id);
+    const created = !p;
+    if (!p) {
+      p = newPlayer(s, display, now, name);
+      updateEntityNames(p, this.characterNames);
+      this.save();
+    }
+    if (entry.create) await worldStub(this.env).characterCreated(name);
+    if (s.get(id) !== p) return new Response("Your character has moved. Please reconnect.", { status: 409 });
     const arriving = !!p?.player?.online; // walked in from another area, rather than logging in
     // Their page says it has been shown this room already, and we remember showing it.
     const query = new URL(req.url).searchParams, shown = Number(p?.attrs?.shownAt ?? 0);
@@ -936,9 +964,7 @@ export class AreaDO extends DurableObject<Env> {
     this.signedIn.set(server, Date.now()); // the World has just looked at it
 
     let out: Outcome;
-    if (!p) {
-      p = newPlayer(s, display, now, name);
-      updateEntityNames(p, this.characterNames);
+    if (created) {
       out = login(s, id, now, Date.now());
       out.messages.unshift({
         to: [id],
@@ -1170,7 +1196,7 @@ export class AreaDO extends DurableObject<Env> {
     const stillHere = (this.sockets().get(id) ?? []).some((x) => x !== ws && x.readyState === WebSocket.OPEN);
     if (stillHere || !s.get(id)) return;
     const out = logout(s, id, gameNow(s.config), Date.now());
-    await worldStub(this.env).setLocation(a.name, s.area.id, false);
+    await worldStub(this.env).setLocation(a.name, s.area.id, false, undefined, s.area.id);
     await this.process(out);
   }
 
@@ -1196,7 +1222,7 @@ export class AreaDO extends DurableObject<Env> {
       if (!socks.has(p.id) && (t === undefined || Date.now() - t > TRANSIT_GRACE_MS)) {
         this.missed.delete(p.id);
         const o = logout(s, p.id, now, Date.now());
-        await worldStub(this.env).setLocation(p.name.toLowerCase(), s.area.id, false);
+        await worldStub(this.env).setLocation(p.id.slice(2), s.area.id, false, undefined, s.area.id);
         await this.process(o);
       }
     }
@@ -1228,6 +1254,12 @@ export class AreaDO extends DurableObject<Env> {
     if (s.area.journeyStop) await worldStub(this.env).registerJourneyStop(s.area, bundle.some(e => !!e.player) || s.here().some(e => !!e.player));
     const directory = nameDirectory(this.characterNames);
     for (const entity of bundle) updateEntityNames(entity, this.characterNames, directory);
+    const existing = bundle[0]?.player && s.get(bundle[0].id);
+    if (existing) {
+      this.checkpoint(existing, "arrival-conflict");
+      console.error("refused to overwrite existing character", { player: existing.id, area: s.area.id });
+      throw new Error("A character with this account is already saved here; refusing to overwrite it.");
+    }
     const root = s.receive(bundle);
     if (!root) return;
     if (root.player && !asleep) {
@@ -1345,6 +1377,7 @@ export class AreaDO extends DurableObject<Env> {
     const p = s.playerByName(name);
     const id = p?.id ?? `p:${plainName(name)}`;
     if (!p?.player || (this.sockets().get(id) ?? []).length) return false;
+    this.checkpoint(p, `relocate:${to}`);
     const bundle = s.extract(id);
     this.save();
     try {
