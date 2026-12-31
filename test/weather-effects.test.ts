@@ -64,7 +64,7 @@ describe("weather that changes play", () => {
     expect(report()).toMatch(/Forecast: snow in about an hour; 80%/);
     s.weather.stale = true;
     expect(report()).not.toContain("Forecast:");
-    expect(report()).toContain("refresh unavailable");
+    expect(report()).not.toMatch(/refresh unavailable|source:/);
   });
   it("weather change notices go only to exposed people and repeated reports stay quiet", () => {
     const { s, p } = setup();

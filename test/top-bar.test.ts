@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { bodyAt, clockText as shownClock, moonPath, partOf, pictureFor } from "../public/sky.js";
 import { DEFAULT_CONFIG, HOUR, withConfig } from "../src/engine/config";
 import { dayCycle } from "../src/engine/daylight";
-import { initArea, newPlayer } from "../src/engine/engine";
+import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { moonPhase } from "../src/engine/light";
 import { AreaState } from "../src/engine/state";
 import { clockText, panelView } from "../src/engine/ui";
@@ -50,6 +50,26 @@ describe("the sky in the top bar", () => {
       expect(sky.moon).toBeCloseTo(moonPhase(now), 2);
       expect(sky.kind).toBe(kind);
     }
+  });
+});
+
+describe("the report behind the sky", () => {
+  const report = (id: string, hour: number) => {
+    const now = T0 + hour * HOUR, s = new AreaState(getArea(id)!, withConfig());
+    initArea(s, now);
+    s.weather = { condition: "rain", tempC: 9, windKph: 10, source: "open-meteo", fetchedAt: 0 };
+    const p = newPlayer(s, "Ana", now); login(s, p.id, now);
+    return handle(s, p.id, "weather", { now, realNow: now }).messages.filter((m) => m.to !== "room").map((m) => m.text).join("\n");
+  };
+  it("says what time of day it is, once, and not where the weather comes from", () => {
+    for (const hour of [2, 6.5, 9, 14, 18.25]) {
+      const said = report("camp_square", hour), { part, text } = dayCycle(T0 + hour * HOUR);
+      expect(said).toMatch(/^It's (?:\w+, )?\d\d:\d\d\. /);
+      expect(said).toContain(text);
+      expect(said.toLowerCase()).toContain(part === "evening" ? "18:15" : part);
+      expect(said).not.toMatch(/source:|Open-Meteo|checked/i);
+    }
+    expect(report("camp_bunker", 18.25)).toMatch(/^It's evening, 18:15\.\n/);
   });
 });
 
