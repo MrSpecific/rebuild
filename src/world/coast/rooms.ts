@@ -71,7 +71,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.165, -123.39, {
     id: "wa_puget_island", name: "Puget Island", outdoor: true,
-    desc: "A flat island of dairy farms and Scandinavian barns in the middle of the Columbia, ringed by a dike you can walk on. It's on the Washington side, and quiet, and the cows outnumber the people. A bridge on the north end lands in Cathlamet.",
+    desc: "You can walk all the way round Puget Island on top of its dike, with the Columbia on one side and dairy farms and Scandinavian barns on the other. It's on the Washington side, and quiet, and the cows outnumber the people. A bridge on the north end lands in Cathlamet.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 90 }, { template: "heron", max: 1, respawnMinutes: 90, wildlife: { capacity: 3 } }],
     scenery: [
       sc("the dike", ["dike", "levee", "path"], "A grassy dike all the way round the island, the river on one side and pasture on the other."),
@@ -122,7 +122,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.1905, -123.8395, {
     id: "or_astoria_cannery", name: "The cannery pier", outdoor: false,
-    desc: "A long cannery building out over the river on pilings, its floor sloped for hosing down, steel tables and old canning lines along both walls. The fishing families run it together now, and on a good day the whole place is gutting, salting and smoking from dawn to dark.",
+    desc: "The floor slopes, for hosing down. This long cannery building stands out over the river on pilings, with steel tables and old canning lines along both walls. The fishing families run it together now, and on a good day the whole place is gutting, salting and smoking from dawn to dark.",
     spawns: [{ template: "or_cannery_steward", max: 1, respawnMinutes: 30 }, { template: "council_picket", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the canning lines", ["canning lines", "lines", "tables", "steel tables"], "Rows of steel tables and dead conveyors. The work's done by hand now, and fast."),
@@ -132,7 +132,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.1895, -123.8235, {
     id: "or_lightship", name: "The lightship Columbia", outdoor: true,
-    desc: "A red lightship moored by the old maritime museum, COLUMBIA in white letters on her side, her lamp mast standing over the river. She once anchored off the bar to guide ships in. Now she's a bunkhouse for travellers and the place the bar pilots drink.",
+    desc: "COLUMBIA, it says, in white letters taller than you, down the side of a red lightship moored by the old maritime museum. She once anchored off the bar to guide ships in. Now she's a bunkhouse for travellers and the place the bar pilots drink.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the lamp mast", ["mast", "lamp", "light"], "A lattice mast with a big lamp at the top, dark now except on the worst nights."),
@@ -142,7 +142,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.181, -123.8174, {
     id: "or_astoria_column", name: "Coxcomb Hill and the Astoria Column", outdoor: true,
-    desc: "A park on the top of the hill above Astoria, the town and the river spread out below. In the middle stands a tall concrete column painted all the way up in a spiral of faded scenes from the town's history. A stair inside climbs to a little balcony at the top.",
+    desc: "A tall concrete column stands at the top of the hill, painted all the way up in a spiral of faded scenes from Astoria's history. The town and the river are spread out below. A stair inside climbs to a little balcony at the top.",
     scenery: [
       sc("the column", ["column", "spiral", "frieze", "murals"], "A hundred and twenty-five feet of concrete, painted in a spiral frieze: canoes, ships, forts, railways. Some of it is still bright."),
       sc("the view", ["view", "river", "bridge"], "The river five miles wide, the bridge curving away to Washington, the ocean grey on the horizon."),
@@ -151,7 +151,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.181, -123.8174, {
     id: "or_astoria_column_top", name: "The top of the Astoria Column", outdoor: true, height: 38,
-    desc: "A tiny railed balcony at the top of the column, a hundred and twenty-five feet above the hill. The wind tugs at you. On a clear day you can see the bar breaking white, Saddle Mountain, Mount St. Helens, and every boat on the river.",
+    desc: "The balcony at the top of the column is about as big as a table, with a railing, a hundred and twenty-five feet above the hill. The wind tugs at you. On a clear day you can see the bar breaking white, Saddle Mountain, Mount St. Helens, and every boat on the river.",
     scenery: [sc("the railing", ["railing", "balcony"], "An iron rail, cold and wet. People throw little wooden gliders off it for luck.")],
     environment: SHORE_ENV, finds: { easy: ["feather"], medium: ["scrap"], hard: ["scrap"] },
   }),
@@ -186,7 +186,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.276, -124.052, {
     id: "wa_cape_disappointment", name: "Cape Disappointment", outdoor: true,
-    desc: "A wooded headland at the very mouth of the Columbia, black cliffs dropping into the surf, and a stubby white lighthouse on the point. Below, the river bar breaks in long white lines. It's where Lewis and Clark saw the Pacific, and where every ship's crew still holds its breath.",
+    desc: "The Columbia ends here. Black cliffs drop into the surf from a wooded headland, and a stubby white lighthouse stands on the point. Below, the river bar breaks in long white lines. It's where Lewis and Clark saw the Pacific, and where every ship's crew still holds its breath.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [
       sc("the lighthouse", ["lighthouse", "light", "tower"], "A white lighthouse with a black lantern room, the oldest on the coast. A ladder goes up inside."),
@@ -196,13 +196,13 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.276, -124.052, {
     id: "wa_cape_light", name: "The Cape Disappointment lantern room", outdoor: true, height: 20,
-    desc: "The cramped iron lantern room on top of the lighthouse, its great lens gone, a smaller lamp in its place that somebody keeps trimmed. The whole river mouth is below you: the bar, the jetties, the ocean going on and on.",
+    desc: "There's just room for you and the lamp. The great lens is gone from this iron lantern room at the top of the lighthouse, and somebody keeps the smaller one trimmed. The whole river mouth is below you: the bar, the jetties, the ocean going on and on.",
     scenery: [sc("the lamp", ["lamp", "lens", "wick"], "A ship's lamp in a cradle, its glass polished. Someone lights it when boats are out.")],
     environment: SHORE_ENV, finds: { easy: ["feather"], medium: ["lamp_oil"], hard: ["lamp_oil"] },
   }),
   room(A, 46.352, -124.054, {
     id: "wa_long_beach", name: "Long Beach", outdoor: true,
-    desc: "The longest beach in the country, they used to say: twenty-eight miles of flat sand, a wooden boardwalk through the dunes, and a town of motels and kite shops gone quiet. Razor clams are the reason to be here. On a low tide the whole town is out on the sand with shovels.",
+    desc: "Twenty-eight miles of flat sand run north from here without a bend. A wooden boardwalk goes through the dunes, and behind it is a town of motels and kite shops gone quiet. Razor clams are the reason to be here. On a low tide the whole town is out on the sand with shovels.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the boardwalk", ["boardwalk", "dunes", "planks"], "A raised wooden walk through the dune grass, half a mile long, sanded smooth by the wind."),
@@ -212,7 +212,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(A, 46.158, -123.879, {
     id: "or_air_station", name: "The Warrenton air station", outdoor: true,
-    desc: "The old Coast Guard air station on the airfield south of Astoria, its hangar doors open on two orange helicopters, both still flyable, both under guard. The Continuity holds it with a small detachment who keep the fences mended and the fuel locked up, and fly out sometimes, nobody knows where.",
+    desc: "Two orange helicopters sit in the open mouth of a hangar on the airfield south of Astoria, both still flyable, both under guard. This was the Coast Guard's. The Continuity holds it with a small detachment who keep the fences mended and the fuel locked up, and fly out sometimes, nobody knows where.",
     spawns: [{ template: "cont_regular", max: 2, respawnMinutes: 45 }, { template: "or_air_warrant", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the helicopters", ["helicopters", "helicopter", "jayhawk"], "Two orange-and-white rescue helicopters, polished, fuelled, and watched day and night."),
@@ -317,7 +317,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.945, -123.985, {
     id: "or_tillamook_head", name: "The Tillamook Head trail", outdoor: true,
-    desc: "A steep muddy trail over the forested headland between Seaside and Cannon Beach, the way Clark came to see a beached whale. Old-growth spruce, deep mud, and a gap in the trees where you can see the lighthouse on its rock offshore.",
+    desc: "The mud on this trail will take your boot off if you let it. It goes steeply over the forested headland between Seaside and Cannon Beach, the way Clark came to see a beached whale. Old-growth spruce, deep mud, and a gap in the trees where you can see the lighthouse on its rock offshore.",
     spawns: [{ template: "elk", max: 1, respawnMinutes: 120, wildlife: { capacity: 2 } }],
     scenery: [
       sc("the spruce", ["spruce", "trees", "old growth"], "Sitka spruce as wide as cars, their roots twisted over the path."),
@@ -327,7 +327,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.9205, -123.974, {
     id: "or_ecola", name: "Ecola Point", outdoor: true,
-    desc: "A grassy point above a cove of sea stacks, the whole coast south to Cannon Beach laid out below, waves exploding white on the rocks. Sea lions haul out on the stacks, and the elk come down to the meadow in the evening.",
+    desc: "Waves explode white on the sea stacks below, and the whole coast south to Cannon Beach is laid out beyond them. Sea lions haul out on the stacks, and the elk come down to the meadow in the evening.",
     spawns: [{ template: "or_sea_lion", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [
       sc("the sea stacks", ["sea stacks", "stacks", "cove"], "Black rocks standing in the surf, crowned with birds."),
@@ -356,7 +356,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.803, -123.964, {
     id: "or_arch_cape", name: "Arch Cape", outdoor: true,
-    desc: "A handful of houses at a creek mouth where Highway 101 dives into a short tunnel through the headland. The beach runs north to Cannon Beach at low tide, round the rocks if you time it right, and the Oregon Coast Trail climbs south into the forest.",
+    desc: "Highway 101 dives into the headland here and comes out the other side. Beside the tunnel are a creek mouth and a handful of houses. The beach runs north to Cannon Beach at low tide, round the rocks if you time it right, and the Oregon Coast Trail climbs south into the forest.",
     scenery: [
       sc("the tunnel", ["tunnel", "highway", "101"], "A short concrete tunnel through the rock, dark and dripping."),
       sc("the creek", ["creek", "arch cape creek", "bridge"], "A little creek under a footbridge, sinking into the sand before it reaches the sea."),
@@ -375,7 +375,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.744, -123.955, {
     id: "or_neahkahnie_summit", name: "The summit of Neahkahnie Mountain", outdoor: true, height: 30,
-    desc: "A bald grassy summit sixteen hundred feet above the sea, the whole coast from Tillamook Head to Cape Meares spread below, Nehalem Bay a silver curve. The wind up here never stops.",
+    desc: "From this bald, grassy top you can see the whole coast from Tillamook Head to Cape Meares, with Nehalem Bay a silver curve in the middle of it. The sea is sixteen hundred feet down. The wind up here never stops.",
     scenery: [sc("the coast", ["coast", "view", "bay"], "Headlands and beaches fading into haze both ways, the ocean filling half the sky.")],
     environment: { buildingDensity: 0, treeCover: 0.1 }, finds: WILD,
   }),
@@ -429,7 +429,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.471, -123.844, {
     id: "or_creamery", name: "The Tillamook creamery", outdoor: false,
-    desc: "A big white creamery with a viewing gallery over the factory floor, the steel vats and presses running again on water power and a lot of arms. It's run as a mutual by everyone who brings milk. Wheels of cheddar age on racks to the ceiling.",
+    desc: "The steel vats and presses at the creamery are running again, on water power and a lot of arms. A viewing gallery looks down on the factory floor. It's run as a mutual by everyone who brings milk. Wheels of cheddar age on racks to the ceiling.",
     spawns: [{ template: "or_cheesemaker", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the vats", ["vats", "presses", "factory"], "Steel vats of curds and whey, presses squeezing out the cheese, everyone in white aprons."),
@@ -439,7 +439,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.419, -123.81, {
     id: "or_hangar_b", name: "Hangar B", outdoor: false,
-    desc: "A wooden blimp hangar built for the war, so big it has weather of its own: a thousand feet long, fifteen storeys high, all timber. The air museum's planes are still parked inside in rows, and people live in a village of tents and caravans under the curved roof.",
+    desc: "The hangar is a thousand feet long and fifteen storeys high, all timber, and so big it has weather of its own. It was built for blimps, in the war. The air museum's planes are still parked inside in rows, and people live in a village of tents and caravans under the curved roof.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the roof", ["roof", "arch", "timber"], "A curved timber roof so high it vanishes in haze, pigeons and swallows flying under it."),
@@ -449,7 +449,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.486, -123.978, {
     id: "or_cape_meares", name: "Cape Meares", outdoor: true,
-    desc: "A headland of steep cliffs and seabird colonies west of Tillamook Bay, with the shortest lighthouse in Oregon perched on the edge and a great Sitka spruce, the Octopus Tree, spreading its arms like a candelabra.",
+    desc: "One Sitka spruce here has no trunk to speak of, only great arms going out and up like a candelabra. They call it the Octopus Tree. Round it are steep cliffs, seabird colonies, and the shortest lighthouse in Oregon, perched on the edge.",
     scenery: [
       sc("the lighthouse", ["lighthouse", "light"], "A squat little lighthouse, barely forty feet tall, on a cliff so high it doesn't need to be."),
       sc("the Octopus Tree", ["octopus tree", "spruce", "tree"], "A huge spruce with no main trunk, six great limbs curving up like arms."),
@@ -468,7 +468,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(N, 45.202, -123.962, {
     id: "or_pacific_city", name: "Pacific City and Cape Kiwanda", outdoor: true,
-    desc: "A beach where the dory fleet launches straight through the surf, boats pushed off the sand by hand and run up it again on the waves. Above, the sandstone cape is a dune you climb on all fours, and offshore stands another Haystack Rock, bigger than Cannon Beach's.",
+    desc: "The dory fleet launches straight off the sand here. Boats are pushed into the surf by hand, and run up the beach again on the waves. Above, the sandstone cape is a dune you climb on all fours, and offshore stands another Haystack Rock, bigger than Cannon Beach's.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the dories", ["dories", "dory", "boats", "fleet"], "Flat-bottomed boats on trailers on the sand, launched into the surf by hand."),
@@ -489,7 +489,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.958, -124.017, {
     id: "or_lincoln_city", name: "Lincoln City", outdoor: true,
-    desc: "Seven miles of beach town strung along Highway 101, motels and outlet stores, the shortest river in the world running out of a lake across the sand. Kites still fly here every windy day, mended and patched, because people need something to look at.",
+    desc: "The shortest river in the world runs out of a lake here, across the sand and into the sea. Lincoln City is strung along Highway 101 on either side of it for seven miles, all motels and outlet stores. Kites still fly here every windy day, mended and patched, because people need something to look at.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "raider", max: 1, respawnMinutes: 150 }],
     scenery: [
       sc("the D River", ["d river", "river"], "A river a hundred and twenty feet long, from Devils Lake to the sea, across the beach."),
@@ -509,7 +509,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.809, -124.063, {
     id: "or_depoe_bay", name: "Depoe Bay", outdoor: true,
-    desc: "The smallest harbour in the world, they say: a rock bowl with a narrow channel to the sea, boats slipping through it with inches to spare. A sea wall runs along the street where you can watch grey whales blow just offshore, and the spouting horns throw spray up over the road.",
+    desc: "The channel out of Depoe Bay is so narrow that boats slip through it with inches to spare. Behind it is a rock bowl that they call the smallest harbour in the world. A sea wall runs along the street where you can watch grey whales blow just offshore, and the spouting horns throw spray up over the road.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the harbour", ["harbour", "harbor", "channel", "boats"], "A tiny round harbour in the rocks, entered through a gap barely wider than a boat."),
@@ -531,7 +531,7 @@ export const COAST_AREAS: AreaDef[] = [
   room(C, 44.677, -124.079, {
     id: "or_yaquina_head", name: "Yaquina Head", outdoor: true,
     fishing: { habitat: "rocky" },
-    desc: "A long finger of black lava running out to sea, the tallest lighthouse in Oregon at its tip, white with a black lantern. Below the cliffs, cobble beaches rattle in the waves, the pools are full of life, and harbour seals sprawl on the rocks.",
+    desc: "A finger of black lava runs out into the sea, with the tallest lighthouse in Oregon at the end of it, white with a black lantern. Below the cliffs, cobble beaches rattle in the waves, the pools are full of life, and harbour seals sprawl on the rocks.",
     spawns: [{ template: "or_sea_lion", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [
       sc("the lighthouse", ["lighthouse", "light", "tower"], "Ninety-three feet of white brick, its stair spiralling up to the lantern."),
@@ -541,13 +541,13 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.677, -124.079, {
     id: "or_yaquina_light", name: "The Yaquina Head lantern", outdoor: true, height: 28,
-    desc: "The lantern gallery at the top of the lighthouse, a hundred and fifty feet over the sea. The coast runs off north and south, Newport's bridge arches to the south, and on a clear day the whales' blows are everywhere.",
+    desc: "The coast runs off north and south, a hundred and fifty feet below the lantern gallery. Newport's bridge arches to the south, and on a clear day the whales' blows are everywhere.",
     scenery: [sc("the lantern", ["lantern", "lens", "lamp"], "The great lens is still here, cracked in one panel, catching the light.")],
     environment: SHORE_ENV, finds: { easy: ["feather"], medium: ["scrap"], hard: ["lamp_oil"] },
   }),
   room(C, 44.638, -124.06, {
     id: "or_nye_beach", name: "Nye Beach", outdoor: true,
-    desc: "Newport's old beach quarter on the bluff, a few streets of wooden hotels and cottages, a turnaround above the sand, and a bathhouse where people come to wash in hot seawater heated on driftwood fires.",
+    desc: "People come to Nye Beach to get warm. There's a bathhouse on the bluff where you can wash in hot seawater heated on driftwood fires, among a few streets of old wooden hotels and cottages.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the hotels", ["hotels", "cottages", "sylvia beach"], "Old wooden hotels with porches, one of them still letting rooms."),
@@ -557,7 +557,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.627, -124.056, {
     id: "or_newport_bayfront", name: "The Newport bayfront", outdoor: true, safe: true,
-    desc: "A working waterfront of fish plants, chandlers and taverns along Yaquina Bay, the fishing fleet tied up in front. Under the docks, hundreds of sea lions bark and fight on floats of their own. The harbour office still runs the port, and the arched bridge stands over everything to the west.",
+    desc: "Hundreds of sea lions bark and fight under the docks, on floats of their own. Above them is a working waterfront of fish plants, chandlers and taverns, with the fishing fleet tied up in front. The harbour office still runs the port, and the arched bridge stands over everything to the west.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "or_harbourmaster", max: 1, respawnMinutes: 30 }, { template: "or_sea_lion", max: 2, respawnMinutes: 120, wildlife: { capacity: 6 } }],
     scenery: [
       sc("the sea lion docks", ["sea lion docks", "floats", "docks"], "Floats sunk under heaps of brown sea lions, barking like a riot."),
@@ -567,7 +567,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.6215, -124.056, {
     id: "or_yaquina_bridge", name: "The Yaquina Bay Bridge", outdoor: true,
-    desc: "A great green steel arch over the mouth of Yaquina Bay, with concrete arches marching down each side and art deco spires at the ends. It shook in the last earthquake and held. You cross it fast anyway.",
+    desc: "Concrete arches march out from both shores to meet one great green steel one, over the mouth of Yaquina Bay. There are art deco spires at the ends. It shook in the last earthquake and held. You cross it fast anyway.",
     scenery: [
       sc("the arch", ["arch", "steel arch", "span"], "A green steel arch high over the channel, rusting at the joints."),
       sc("the spires", ["spires", "obelisks", "pylons"], "Concrete spires at each end, art deco, streaked with salt."),
@@ -586,7 +586,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.617, -124.047, {
     id: "or_hatfield", name: "The marine science centre", outdoor: false,
-    desc: "A long building of labs and tanks on the bay, salt water pumped through by hand into rows of seawater tables full of crabs, anemones and baby fish. Charts and tide tables cover the walls. It's a lab, a hatchery and a school, all at once.",
+    desc: "Crabs, anemones and baby fish fill rows of seawater tables, down the length of a long building on the bay. Salt water is pumped through by hand. Charts and tide tables cover the walls. It's a lab, a hatchery and a school, all at once.",
     spawns: [{ template: "or_marine_biologist", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the seawater tables", ["tables", "seawater tables", "tanks", "crabs"], "Shallow tanks with seawater running through them, full of creatures being counted."),
@@ -626,7 +626,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.137, -124.128, {
     id: "or_heceta_head", name: "Heceta Head", outdoor: true,
-    desc: "A white lighthouse on a cliff over a sheltered cove, its light the brightest on the coast and lit again every night. The keeper's white house stands below on the slope, and the beach beyond runs south all the way to Florence.",
+    desc: "The brightest light on the coast is lit again every night, in a white lighthouse on a cliff over a sheltered cove. The keeper's white house stands below on the slope, and the beach beyond runs south all the way to Florence.",
     spawns: [{ template: "or_lighthouse_keeper", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the lighthouse", ["lighthouse", "light", "lens"], "A slim white tower with a red-roofed lantern, its lens turning at night, lit by hand."),
@@ -636,7 +636,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 44.122, -124.126, {
     id: "or_sea_lion_caves", name: "The sea lion caves", outdoor: false,
-    desc: "An enormous sea cave in the cliff south of Heceta Head, reached by a long stair and an old elevator shaft. Inside, the roar of the waves and the barking of hundreds of sea lions fills a cavern as tall as a church. The smell is unforgettable.",
+    desc: "You smell it before the elevator shaft, and before the long stair: an enormous sea cave in the cliff south of Heceta Head. Inside, the roar of the waves and the barking of hundreds of sea lions fills a cavern as tall as a church.",
     spawns: [{ template: "or_sea_lion", max: 3, respawnMinutes: 120, wildlife: { capacity: 8 } }],
     scenery: [
       sc("the cavern", ["cavern", "cave", "ceiling"], "A huge vaulted space of dark rock, the sea surging in at the bottom."),
@@ -656,7 +656,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 43.958, -124.13, {
     id: "or_south_jetty", name: "The Siuslaw south jetty", outdoor: true,
-    desc: "A long rock jetty at the mouth of the Siuslaw, crabbers on its dock and driftwood piled above the tide line. The beach runs south from here along the edge of the dunes for forty miles.",
+    desc: "Driftwood lies piled above the tide line where the long rock jetty runs out from the mouth of the Siuslaw. Crabbers work from its dock. The beach runs south from here along the edge of the dunes for forty miles.",
     scenery: [
       sc("the jetty", ["jetty", "rocks", "crab dock"], "Piled boulders out into the surf, and a crabbing dock off the side."),
       sc("the driftwood", ["driftwood", "logs"], "Whole trees thrown up on the beach, silvered and smooth."),
@@ -665,7 +665,7 @@ export const COAST_AREAS: AreaDef[] = [
   }),
   room(C, 43.9, -124.13, {
     id: "or_dunes", name: "The Oregon Dunes", outdoor: true,
-    desc: "Sand mountains hundreds of feet high between the forest and the sea, rippled by the wind, with islands of trees stranded in them. Walking here is slow and hot even in fog. Old dune buggies lie half buried, and the wind never stops reshaping everything.",
+    desc: "Whole trees stand up to their necks in sand here. The dunes go on for miles between the forest and the sea, hundreds of feet high and rippled by the wind. Walking here is slow and hot even in fog. Old dune buggies lie half buried, and the wind never stops reshaping everything.",
     scenery: [
       sc("the dunes", ["dunes", "sand", "ridges"], "Ridges of pale sand rolling away like a frozen sea."),
       sc("the dune buggies", ["buggies", "dune buggies", "wrecks"], "Sand-filled buggies with roll cages, buried to their seats."),

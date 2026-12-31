@@ -15,6 +15,7 @@ import { rainHours } from "./rain-catchments";
  * sentence of its own (`aftermath`), which then stands in for ours.
  */
 import { HOUR } from "./config";
+import { SIGHTS } from "../world/sights";
 import { TEMPLATES } from "./content";
 import { dayCycle } from "./daylight";
 import { lightNow, moonlit } from "./light";
@@ -193,7 +194,31 @@ export const SWAPS: Swap[] = [
   { was: /From up here you can see the whole of Echo, the Umatilla River bending past its west side, and I-84's grey ribbon to the north\./, now: [["fog", "On a clear day you can see the whole of Echo from up here. Today it's the nearest roofs, and fog."]] },
   { was: /You can see down the highway both ways until it bends\./, now: [["fog", "You'd be able to see down the highway both ways, if it weren't for the fog."]] },
   { was: /From up here the valley is mostly treetops, with one line of water and one thread of smoke\./, now: [["fog", "From up here the valley is full of fog, with the tallest treetops standing out of it."], ["night", "From up here the valley is one dark shape, with a thread of smoke going up against the sky."]] },
-  { was: /the whole coast south to Cannon Beach laid out below/, now: [["fog", "the coast south to Cannon Beach hidden in fog"]] },
+  { was: /Pike Place Market is crowded again: stalls of fish, bread, apples, flowers and everything else fill the arcades/, now: [["night", "Pike Place Market has packed up until morning, and there's nothing in the arcades but bare stalls,"]] },
+  { was: /and the whole coast south to Cannon Beach is laid out beyond them\./, now: [["fog", "and beyond them the coast goes off south into fog."], ["night", "and beyond them the coast goes off south, black, with a thin white edge to it."]] },
+  { was: /The ridge looks straight into the crater of Mount St\. Helens, five miles off\./, now: [["fog|hard|snow", "The ridge looks straight into the crater of Mount St. Helens, five miles off, when there's no cloud in the way."]] },
+  { was: /The mountain's open side is a vast grey amphitheatre with a lava dome steaming inside it\./, now: [["fog|hard|snow", "All you can make out is grey slope, going down into grey."], ["night", "At night it's a great black gap with a little steam rising out of it."]] },
+  { was: /Seattle lies at your feet, five hundred and twenty feet down, and the wind whistles through the safety bars\./, now: [["fog", "Seattle is somewhere at your feet, five hundred and twenty feet down in the fog, and the wind whistles through the safety bars."]] },
+  { was: /Beyond the city are the Sound, the Olympics, Rainier, the Cascades and the lakes\./, now: [["fog|hard|snow", "There ought to be mountains on every side. There's cloud."], ["night", "Beyond the city the Sound is a paler dark, and the mountains are only where the stars stop."]] },
+  { was: /Smoke rises from a thousand chimneys\. You can see who's moving and who isn't\./, now: [["fog", "A few of the taller roofs show, and go again."], ["night", "There are lights down there, small ones, a long way apart."]] },
+  { was: /From the deck you can see down every street in the old city\./, now: [["fog", "From the deck you can see the next two roofs, and then fog."]] },
+  { was: /The whole south Sound spreads out below: the inlets, the islands, the smoke of Olympia, and on a clear day the Olympics white to the north-west and Rainier huge to the east\./, now: [["fog", "The whole south Sound is down there, under the fog."], ["night", "The whole south Sound spreads out below, black water and blacker islands, with the lamps of Olympia along one edge."]] },
+  { was: /There's a mountain in the tarn, upside down\./, now: [["fog|wet|snow|windy", "On a still, clear day there's a mountain in the tarn, upside down."], ["lying|ice", "The tarn's under snow."], ["night", "There are pieces of sky in the tarn, and a black shape that must be a mountain."]] },
+  { was: /From here you can see into Canada, and down every valley to the sea\./, now: [["fog|hard|snow", "You're in the cloud, or it's in you."], ["night", "Down the valleys you can see a light or two. One of them's in Canada."]] },
+  { was: /The town and the river are spread out below\./, now: [["fog", "The town and the river are below, somewhere in the fog."], ["night", "The town's few lights are below, and then the wide dark of the river."]] },
+  { was: /The whole river mouth is below you: the bar, the jetties, the ocean going on and on\./, now: [["fog", "The river mouth is below you, and all of it's fog."], ["night", "The river mouth is below you in the dark, with the bar showing white where it breaks."]] },
+  { was: /On a clear day you can see the bar breaking white, Saddle Mountain, Mount St\. Helens, and every boat on the river\./, now: [["night", "By day you can see as far as Mount St. Helens. Now it's the lights of the town, and the river going by without any."]] },
+  { was: /From this bald, grassy top you can see the whole coast from Tillamook Head to Cape Meares, with Nehalem Bay a silver curve in the middle of it\. The sea is sixteen hundred feet down\./, now: [["fog", "The summit is bald rock and grass, and the sea is sixteen hundred feet down, under the fog. You can hear it."], ["night", "The coast goes off either way from this bald top, a pale line of surf in the dark, sixteen hundred feet down."]] },
+  { was: /The coast runs off north and south, a hundred and fifty feet below the lantern gallery\./, now: [["fog", "The lantern gallery is a hundred and fifty feet up, and there's nothing to see from it but fog."], ["night", "The surf makes a white line north and south, a hundred and fifty feet below the lantern gallery."]] },
+  { was: /Newport's bridge arches to the south, and on a clear day the whales' blows are everywhere\./, now: [["fog", "The sea's down there, breathing."], ["night", "A few lights to the south are Newport."]] },
+  { was: /The whole valley spreads out round you: the river, the farms, the Cascades with Mount Jefferson and Hood standing white, and the Coast Range dark in the west\./, now: [["fog", "The whole valley's round you, and full to the brim with fog."], ["night", "The whole valley's dark round you, with farm lights scattered over it, and the mountains no more than an edge."]] },
+  { was: /Above you the mountain's summit; below, the whole of Oregon's Cascades marching south, Jefferson, the Sisters, all of them white\./, now: [["fog|hard|snow", "Above you is cloud, and below you is cloud, and the snow is the same color as both."], ["night", "Above you the summit blocks out the stars. Below, the Cascades go off south, one pale shape after another."]] },
+  { was: /with the Olympics white across the water\./, now: [["fog|hard|snow", "with cloud where the Olympics should be."], ["night", "with the Olympics a black edge across the water."]] },
+  { was: /The harbour mouth is far below, the mountains are ahead and the city's behind\./, now: [["fog", "The deck goes off into fog in front of you, and behind you, and the harbour mouth is a long way down in it."], ["night", "The harbour mouth is far below and black, the mountains are ahead, and the city's lights are behind."]] },
+  { was: /looking out across the strait to Canada\./, now: [["fog", "looking out into the fog on the strait."]] },
+  { was: /with Portland's towers small across the water\./, now: [["fog", "with fog where Portland should be."], ["night", "with Portland across the water, a few lights in a lot of tall dark."]] },
+  { was: /you can see the Space Needle\./, now: [["fog", "you can see fog, where the Space Needle should be."]] },
+  { was: /and the view across the lake to the city is the best in town\./, now: [["fog", "and on any other day the view across the lake is the best in town."], ["night", "and across the lake the city's towers stand up black."]] },
   { was: /The Gorge spreads out east, cliffs and falls and the river shining\./, now: [["fog", "The Gorge goes off east into the fog, with one dark cliff standing out of it."], ["night", "The Gorge spreads out east, black cliffs and a paler river."]] },
   { was: /and the whole western Gorge laid out east\./, now: [["fog", "and the western Gorge full of fog to the east."]] },
   { was: /You can see the river through the grated deck of the toll bridge from Hood River, all the way across to the Washington side\./, now: [["night", "You can hear the river through the grated deck of the toll bridge from Hood River, all the way across to the Washington side."]] },
@@ -232,7 +257,7 @@ export const HAS = {
   brick: /\bbrick/i,
   neon: /\bneon\b/i,
   lamps: /\bstreetlamps?\b/i,
-  trees: /\b(trees|firs|maples|cottonwoods|forest(?! of clamps)|woods|elms|oaks)\b/i,
+  trees: /\b(trees(?! stand up to their necks)|firs|maples|cottonwoods|forest(?! of clamps| and the sea)|woods|elms|oaks)\b/i,
   grass: /\b(long grass|waist-high grass|gone to meadow|meadow and marsh|grassy (?:park|clearing)|the lawn has)\b/i,
   garden: /\b(raised beds|garden plots|vegetable patch|gone to garden|all garden|tends the beds|garden in buckets|curbs edged with herbs|gardens now)\b/i,
   river: /\b(Willamette|Columbia River|the river|riverbank)\b/i,
@@ -275,7 +300,7 @@ export const HAS = {
   corridor: /\b(corridor|hallway|stairwell)\b/i,
 } satisfies Record<string, RegExp>;
 
-interface Line { has: keyof typeof HAS; when: string; text: string }
+interface Line { has: keyof typeof HAS; when: string; text: string; own?: true }
 
 /** Only ever about something the place has, in light and weather that are really there. */
 export const LINES: Line[] = [
@@ -311,7 +336,7 @@ export const LINES: Line[] = [
   { has: "pond", when: "out dusk !hard mild", text: "Frogs have started, one side answering the other." },
   { has: "pond", when: "out dawn !hard", text: "Steam comes off the water in slow rags." },
   { has: "chimney", when: "out dawn !hard", text: "The chimney stacks stand above the roofs in the early light." },
-  { has: "chimney", when: "out dusk", text: "The chimney stacks are becoming silhouettes against the evening sky." },
+  { has: "chimney", when: "out dusk !fog", text: "The chimney stacks are becoming silhouettes against the evening sky." },
   { has: "tarps", when: "out night seen", text: "The canvas looks opaque in the dim light; you cannot make out what is behind it." },
   { has: "porch", when: "out dusk !hard", text: "The porch is in shadow now, its outer edge catching the last light." },
   { has: "street", when: "out dawn !hard", text: "The early light reaches the street before the recesses between the buildings." },
@@ -701,10 +726,22 @@ function linesHere(s: AreaState, now: number): Line[] {
   const m = moment(s, now), a = s.area;
   // Only what the place itself says: the names of scenery can belong to something shut away.
   // Nor what it says about next door ("KOIN Tower plaza is just northwest.").
-  const text = `${a.name}. ${a.desc}`.split(/(?<=[.!?])\s+/).filter((x) => !NEXT_DOOR.test(x)).join(" ");
+  const text = `${a.name}. ${a.desc}`.split(/(?<=[.!?])\s+/).filter((x) => !NEXT_DOOR.test(x)).join(" ").replace(/\bthe next street\b/gi, "");
   const empty = !!a.tags?.some((t) => t === "ruin" || t === "dangerous");
   const key = `${a.id}:${Math.floor(now / DAY)}:${dayCycle(now).phase}`;
   return LINES.filter((l) => fits(m, l.when) && m.has("dark") === / dark\b/.test(` ${l.when}`) && HAS[l.has].test(text) && !(empty && LIVED_IN.test(l.text)))
+    .sort((x, y) => said(`${key}:${x.text}`) - said(`${key}:${y.text}`));
+}
+
+/** The lines written for this one place (see world/sights.ts), as opposed to for its kind. */
+function ownLines(s: AreaState, now: number): Line[] {
+  const own = SIGHTS[s.area.id];
+  if (!own) return [];
+  const m = moment(s, now), key = `${s.area.id}:${Math.floor(now / DAY)}:${dayCycle(now).phase}`;
+  // Fog takes the view away, and most lines about an hour are about a view.
+  const hidden = (when: string) => m.has("fog") && /^(dawn|day|dusk|night)\b/.test(when) && !/\bfog\b/.test(when);
+  return own.filter(([when]) => fits(m, when) && !hidden(when) && m.has("dark") === / dark\b/.test(` ${when}`))
+    .map(([when, text]) => ({ has: "any" as const, when, text, own: true as const }))
     .sort((x, y) => said(`${key}:${x.text}`) - said(`${key}:${y.text}`));
 }
 
@@ -721,10 +758,12 @@ export function sceneLines(s: AreaState, me: Entity, now: number, arriving: bool
   const read = { ...(me.attrs?.sceneRead as Record<string, Read> | undefined) };
   for (const [k, r] of Object.entries(read)) if (now - r.at > cfg.repeatHours * HOUR || r.at > now) delete read[k];
   const id = (l: Line) => said(l.text).toString(36);
-  const fresh = linesHere(s, now).filter((l) => !read[id(l)] || read[id(l)]!.area === s.area.id);
+  const fresh = [...ownLines(s, now), ...linesHere(s, now)].filter((l) => !read[id(l)] || read[id(l)]!.area === s.area.id);
   // What they read when they came in is still so.
   // The sky is over everywhere, so it only gets a word where the place has nothing of its own to say.
-  fresh.sort((x, y) => Number(!!read[id(y)]) - Number(!!read[id(x)]) || Number(x.has === "sky") - Number(y.has === "sky"));
+  // What was written for this place alone comes before what's true of any place like it.
+  const rank = (l: Line) => (l.own ? 0 : l.has === "sky" ? 2 : 1);
+  fresh.sort((x, y) => Number(!!read[id(y)]) - Number(!!read[id(x)]) || rank(x) - rank(y));
   const quiet = arriving && said(`${s.area.id}:${Math.floor(now / (6 * HOUR))}`) % 100 >= cfg.passingChance * 100;
   const out: Line[] = [];
   for (const l of quiet ? [] : fresh) if (out.length < (arriving ? 1 : 2) && !out.some((x) => x.has === l.has && l.has !== "any")) out.push(l);

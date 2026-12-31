@@ -63,6 +63,19 @@ reeds, ruts, main streets and steelwork. Their patterns are narrow on purpose: "
 a river, and a road "to the orchards" isn't in one. `sky` fits anywhere, but only gets a word where the
 place has nothing of its own to say, and asks for `open` (no roof of any sort overhead).
 
+## Lines for one place only (`SIGHTS`)
+
+`src/world/sights.ts` holds lines that belong to a single room: Pike Place in the rain, the Space Needle's
+grounds in fog. They're keyed by the room's id, as `[when, text]`, with the same words in `when` as `LINES`.
+
+- They come before the general lines, and general ones come before the sky.
+- Write about six for a place: something wet, windy, foggy, snowy, for the evening and for the dark. Lines ending in
+  `dark` are the only ones used when you can't see, so give only what can be heard, felt or smelled.
+- In fog, a line about an hour is left out unless it names `fog`, since most of them are about a view.
+- If a line needs the sun or a sunset, say `clear`: `dusk clear`, not `dusk`.
+- Nothing in a line is there to pick up or talk to. Use what the place's description already has in it.
+- `test/places-variety.test.ts` checks the ids and the words.
+
 ## Writing a place by hand
 
 - The first sentence is all that's shown on a first visit. Open on something particular to the place
@@ -131,6 +144,8 @@ stashes there. How it's *told* is separate, and safe to add to:
 | a small thing to notice, by kind of street or part of town | `DETAILS_BY_FEEL`, `DETAILS_BY_ZONE` in `wording.ts` |
 | another way to tell a building's front, inside, upstairs or roof | `WORDINGS` in `more-rooms.ts` |
 | another floor of a tall building, or another kind of place behind one | `FLOORS`, `MORE_BACKS` in `more-rooms.ts` |
+| what a tall building's windows show, by height | `VIEWS` in `more-rooms.ts` |
+| another look at a building on a corner | `LOOKS` in `more-rooms.ts` |
 | what somebody did there since | `MORE_USES`, `BACK_NOTES` in `more-rooms.ts` |
 
 - `Deal` in `streets.ts` hands these out in turn, so all of them come up once before any comes up twice,

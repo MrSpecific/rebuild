@@ -43,7 +43,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   // ---- The Eastside
   room(E, 47.6101, -122.2015, {
     id: "wa_bellevue", name: "Bellevue", outdoor: true, safe: true,
-    desc: "A downtown of glass office towers across the lake from Seattle, built for software companies and empty of them now. People live on the lower floors and farm the plazas. The towers' windows catch the sunset over Seattle every evening and nobody has stopped looking at it.",
+    desc: "Bellevue's glass towers were built for software companies, and there's nobody in them now. They stand across the lake from Seattle and reflect each other. People live on the lower floors and farm the plazas. The towers' windows catch the sunset over Seattle every evening and nobody has stopped looking at it.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [sc("the towers", ["towers", "glass towers", "offices"], "Glass towers forty floors high, the lower windows curtained, the upper ones dark."), sc("the plaza gardens", ["gardens", "plaza", "beds"], "Raised beds of kale and beans where the corporate fountains were.")],
     environment: CITY_ENV, finds: TOWN,
@@ -160,7 +160,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   bc(F, 49.207, -122.91, {
     id: "bc_new_westminster", name: "New Westminster", outdoor: true,
-    desc: "The old royal city on a steep hill over the Fraser, the first capital of British Columbia, its riverfront quay full of tugs and log booms. The SkyTrain still runs from here into Vancouver on Canadian power, and people stand on the platform just to watch it come.",
+    desc: "New Westminster's streets go straight down a steep hill to the Fraser, and so does anything you drop. It was the first capital of British Columbia. Tugs and log booms fill its riverfront quay. The SkyTrain still runs from here into Vancouver on Canadian power, and people stand on the platform just to watch it come.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the SkyTrain", ["skytrain", "train", "platform"], "A driverless train sliding into the station on its elevated track."), sc("the quay", ["quay", "tugs", "log booms"], "A riverside boardwalk, tugs nosing log booms downriver.")],
     environment: CITY_ENV, finds: TOWN,
@@ -176,21 +176,21 @@ export const CASCADES_AREAS: AreaDef[] = [
   // ---- Vancouver
   bc(V, 49.2835, -123.106, {
     id: "bc_gastown", name: "Gastown", outdoor: true, safe: true,
-    desc: "The oldest streets of Vancouver, cobbles and brick warehouses and a steam clock that whistles the quarter hours, the glass towers of downtown rising behind. Traders from all over the coast set up on the cobbles, and a Canadian patrol walks through every hour.",
+    desc: "A steam clock whistles the quarter hours in Gastown, among cobbles and brick warehouses, with the glass towers of downtown Vancouver rising behind. Traders from all over the coast set up on the cobbles, and a Canadian patrol walks through every hour.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "wa_can_soldier", max: 1, respawnMinutes: 60 }, { template: "bc_gastown_trader", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the steam clock", ["steam clock", "clock", "whistle"], "A brass-and-glass clock on the corner, puffing steam and whistling the hour."), sc("the warehouses", ["warehouses", "brick", "cobbles"], "Old brick warehouses on cobbled streets, shops on the ground floors.")],
     environment: CITY_ENV, finds: TOWN,
   }),
   bc(V, 49.302, -123.144, {
     id: "bc_stanley_park", name: "Stanley Park", outdoor: true,
-    desc: "A thousand acres of forest on a peninsula at the edge of downtown, giant cedars and firs, a seawall all the way round, and a cluster of carved totem poles by the water. People walk the seawall at sunset as if nothing had happened.",
+    desc: "A seawall goes the whole way round Stanley Park, and inside it are a thousand acres of giant cedars and firs. A cluster of carved totem poles stands by the water. People walk the seawall at sunset as if nothing had happened.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 150, wildlife: { capacity: 2 } }],
     scenery: [sc("the totem poles", ["totem poles", "poles", "carvings"], "Tall carved cedar poles, painted red and black and green."), sc("the seawall", ["seawall", "path", "shore"], "A stone seawall path running round the whole park.")],
     environment: FOREST_ENV, finds: WILD,
   }),
   bc(V, 49.315, -123.138, {
     id: "bc_lions_gate", name: "Lions Gate Bridge", outdoor: true,
-    desc: "A green suspension bridge high over the First Narrows, the harbour mouth far below, the North Shore mountains ahead and the city behind. Ships still pass under it, a few a week, all Canadian.",
+    desc: "The harbour mouth is far below, the mountains are ahead and the city's behind. The bridge is a long green suspension span, high over the First Narrows. Ships still pass under it, a few a week, all Canadian.",
     scenery: [sc("the cables", ["cables", "towers", "suspension"], "Green steel towers and cables swooping between them."), sc("the lions", ["lions", "statues", "stone lions"], "Two stone lions guarding the bridge's south end.")],
     environment: { buildingDensity: 0.01, treeCover: 0.2 }, finds: { easy: ["scrap"], medium: ["wire"], hard: ["rope"] },
   }),
@@ -203,7 +203,7 @@ export const CASCADES_AREAS: AreaDef[] = [
   }),
   bc(V, 49.271, -123.134, {
     id: "bc_granville_island", name: "Granville Island", outdoor: true,
-    desc: "An old industrial island under a bridge in False Creek, its tin sheds turned into a public market and artists' studios, little ferries puttering across to the city. The market is the best-stocked in the Northwest, and everyone knows it.",
+    desc: "Little ferries putter across False Creek to the tin sheds on Granville Island, under the bridge. The sheds are a public market and artists' studios now. The market is the best-stocked in the Northwest, and everyone knows it.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [sc("the public market", ["market", "public market", "stalls"], "A huge tin-roofed market hall, stalls of everything."), sc("the little ferries", ["ferries", "little ferries", "boats"], "Tiny blue ferries crossing False Creek.")],
     environment: TOWN_ENV, finds: TOWN,
@@ -212,20 +212,20 @@ export const CASCADES_AREAS: AreaDef[] = [
   // ---- Victoria
   bc(I, 48.422, -123.368, {
     id: "bc_inner_harbour", name: "Victoria's Inner Harbour", outdoor: true, safe: true,
-    desc: "A harbour of floatplanes and water taxis under the grand old Empress hotel and the domed legislature, the whole thing lit up at night with strings of lights along every roofline as it always was. The Canadians keep it that way on purpose.",
+    desc: "Strings of lights run along every roofline round Victoria's harbour, as they always did: the grand old Empress hotel, the domed legislature. Floatplanes and water taxis lie below. The Canadians keep it that way on purpose.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "can_sailor", max: 1, respawnMinutes: 60 }, { template: "bc_harbour_master", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the Empress", ["empress", "hotel", "ivy"], "A huge ivy-covered chateau of a hotel on the harbour."), sc("the floatplanes", ["floatplanes", "planes", "water taxis"], "Floatplanes and little water taxis moored along the causeway.")],
     environment: CITY_ENV, finds: SHORE,
   }),
   bc(I, 48.4196, -123.3703, {
     id: "bc_legislature", name: "The legislature lawn", outdoor: true,
-    desc: "The green lawn in front of the domed parliament buildings, a statue of Queen Victoria and a gilded captain on top of the dome. The province meets inside every week. The lawn is full of people waiting to be heard.",
+    desc: "A gilded captain stands on top of the biggest dome of the parliament buildings, and Queen Victoria stands on the lawn in front. The province meets inside every week. The lawn is full of people waiting to be heard.",
     scenery: [sc("the dome", ["dome", "parliament", "buildings"], "A grand stone building with a green dome and a gilded statue on top."), sc("the statue", ["statue", "queen", "victoria"], "A bronze Queen Victoria, stern on her plinth.")],
     environment: OPEN_ENV, finds: TOWN,
   }),
   bc(I, 48.43, -123.43, {
     id: "bc_esquimalt", name: "Esquimalt", outdoor: true,
-    desc: "The Canadian navy's Pacific base, grey ships along the jetties, a dry dock and a dockyard, and sailors who'll tell you the frigates go south to help as often as they're allowed. The base is open by day to anyone with business.",
+    desc: "Grey ships lie along the jetties at Esquimalt, the Canadian navy's Pacific base. There's a dry dock and a dockyard, and sailors who'll tell you the frigates go south to help as often as they're allowed. The base is open by day to anyone with business.",
     spawns: [{ template: "can_sailor", max: 2, respawnMinutes: 45 }],
     scenery: [sc("the jetties", ["jetties", "ships", "frigates"], "Grey frigates alongside, flags at the stern, sailors on deck."), sc("the dry dock", ["dry dock", "dock", "hull"], "A huge dry dock with a ship's hull propped inside it.")],
     environment: TOWN_ENV, finds: GARAGE,

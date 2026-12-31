@@ -59,7 +59,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(Y, 45.204, -123.144, {
     id: "or_spruce_goose", name: "The Spruce Goose hangar", outdoor: false,
-    desc: "A glass-fronted hangar so big it echoes, and in it, wing to wing across the whole floor, the giant wooden flying boat Howard Hughes built and flew once. Smaller planes crowd under its wings. People live in the shadow of it, in tents, and nobody ever gets used to it.",
+    desc: "One pair of wooden wings goes from wall to wall. They belong to the giant flying boat Howard Hughes built and flew once, in a glass-fronted hangar so big it echoes. Smaller planes crowd under its wings. People live in the shadow of it, in tents, and nobody ever gets used to it.",
     spawns: [{ template: "or_goose_curator", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the Spruce Goose", ["spruce goose", "flying boat", "hercules", "wings"], "Three hundred and twenty feet of wing, all birch plywood, eight engines along the front. It's beautiful and absurd."), sc("the small planes", ["planes", "aircraft", "jets"], "Fighters, a Blackbird spy plane, crop dusters, tucked under the big wings like chicks.")],
     environment: indoor("public", "metal"), finds: { easy: ["scrap", "rag"], medium: ["wire", "oil_can"], hard: ["copper_coil"] },
@@ -75,7 +75,7 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(M, 45.2332, -122.755, {
     id: "or_aurora", name: "Aurora", outdoor: true,
-    desc: "An old colony village of white wooden houses and antique shops, founded by a religious commune in the 1850s. It's a commune again, more or less, and its antique shops are the best place in the valley to find a tool nobody makes any more.",
+    desc: "Every house in the old part of Aurora is white, wooden and older than the state's highways. A religious commune built them in the 1850s. It's a commune again, more or less, and its antique shops are the best place in the valley to find a tool nobody makes any more.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the antique shops", ["antique shops", "antiques", "shops"], "Shops crammed with old tools, lamps, stoves and treadle sewing machines, all useful again."), sc("the colony houses", ["houses", "colony"], "Plain white houses from the old colony, their gardens full.")],
     environment: TOWN_ENV, finds: { easy: ["rag", "paper"], medium: ["lamp_oil", "rope"], hard: ["lockpick"] },
@@ -110,14 +110,14 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(M, 44.938, -123.03, {
     id: "or_salem_capitol", name: "The Oregon State Capitol", outdoor: true, safe: true,
-    desc: "A white marble capitol, square and severe, with a gilded pioneer standing on top of its drum against the sky. The valley's farm towns send people here to argue about water and seed and roads, and sometimes they agree. Lawns and cherry trees run down to the old downtown.",
+    desc: "A gilded pioneer stands on top of the capitol with an axe, looking west. The building under him is white marble, square and severe. The valley's farm towns send people here to argue about water and seed and roads, and sometimes they agree. Lawns and cherry trees run down to the old downtown.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "or_valley_speaker", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the Gold Pioneer", ["gold pioneer", "pioneer", "statue"], "A gilded bronze woodsman on the top of the drum, axe in hand, catching the sun."), sc("the cherry trees", ["cherry trees", "trees", "lawns", "mall"], "Rows of cherry trees on the capitol mall, white in spring.")],
     environment: CITY_ENV, finds: TOWN,
   }),
   room(M, 44.938, -123.03, {
     id: "or_capitol_drum", name: "The capitol drum, under the Gold Pioneer", outdoor: true, height: 30,
-    desc: "A narrow walk round the top of the capitol's drum, right under the gilded pioneer's boots. The whole valley spreads out round you: the river, the farms, the Cascades with Mount Jefferson and Hood standing white, and the Coast Range dark in the west.",
+    desc: "You're right under the gilded pioneer's boots, on a narrow walk round the top of the capitol's drum. The whole valley spreads out round you: the river, the farms, the Cascades with Mount Jefferson and Hood standing white, and the Coast Range dark in the west.",
     scenery: [sc("the boots", ["boots", "statue", "pioneer"], "The pioneer's gilded boots, big as a wagon, scratched with a hundred sets of initials.")],
     environment: OPEN_ENV, finds: { easy: ["feather"], medium: ["scrap"], hard: ["scrap"] },
   }),
@@ -182,14 +182,14 @@ export const VALLEY_AREAS: AreaDef[] = [
   }),
   room(S, 44.052, -123.087, {
     id: "or_eugene", name: "Eugene", outdoor: true, safe: true,
-    desc: "A green, stubborn city between two buttes at the head of the valley, with a public market under the old parking structure and its neighbourhoods run by neighbourhood assemblies. It was always a little anarchist. Now it's proud of it, and the Commons have friends everywhere.",
+    desc: "Eugene lies between two buttes at the head of the valley, green and stubborn. There's a public market under the old parking structure, and its neighbourhoods are run by neighbourhood assemblies. It was always a little anarchist. Now it's proud of it, and the Commons have friends everywhere.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "commons_hand", max: 2, respawnMinutes: 60 }, { template: "or_eugene_organizer", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the market", ["market", "saturday market", "stalls"], "Stalls under the parking structure and in the square, tie-dye and tomatoes and tools."), sc("Skinner Butte", ["skinner butte", "butte", "hill"], "A small steep hill over downtown, a big concrete letter O on its side.")],
     environment: CITY_ENV, finds: TOWN,
   }),
   room(S, 44.0447, -123.07, {
     id: "or_hayward_field", name: "Hayward Field", outdoor: true,
-    desc: "The university's great track stadium, its curved roof sweeping round the oval. The track is still raced on, and the infield is a vegetable garden the size of a farm. In the evenings people run the lanes because it's what this town does.",
+    desc: "The curved roof of Hayward Field sweeps right round the oval, like a wave about to break. The track is still raced on, and the infield is a vegetable garden the size of a farm. In the evenings people run the lanes because it's what this town does.",
     scenery: [sc("the track", ["track", "lanes", "oval"], "A blue track, worn but swept, lines repainted by hand."), sc("the infield garden", ["infield", "garden", "beds"], "Raised beds where the javelins used to land.")],
     environment: TOWN_ENV, finds: FARM,
   }),

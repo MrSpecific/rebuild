@@ -69,7 +69,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5393, -122.3871, {
     id: "gorge_troutdale_store", name: "Troutdale general store", outdoor: false,
-    desc: "An old general store with a creaking wood floor, shelves of whatever comes down the river and in from the farms: honey, salt, rope, boots, dried fish. A woodstove in the middle, chairs round it, a big hand-drawn map of the Gorge on the wall.",
+    desc: "The wood floor creaks all the way to the shelves, which hold whatever comes down the river and in from the farms: honey, salt, rope, boots, dried fish. A woodstove in the middle, chairs round it, a big hand-drawn map of the Gorge on the wall.",
     exits: [{ dir: "out", to: "gorge_troutdale", desc: "back out to the street", kind: "door" }],
     environment: { treeCover: 0, building: { kind: "commercial", material: "wood", condition: "intact", floors: 1 } },
     scenery: [
@@ -144,7 +144,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5306, -122.2920, {
     id: "gorge_grange_hall", name: "Corbett grange hall", outdoor: false, safe: true,
-    desc: "A long wooden hall with a stage at one end and a kitchen at the other, its walls lined with old prize ribbons for pies and pumpkins. The grange meets here to settle things, and travellers can sleep on the floor if they help with the dishes.",
+    desc: "Old prize ribbons for pies and pumpkins line the walls of the grange hall. It's long and wooden, with a stage at one end and a kitchen at the other. The grange meets here to settle things, and travellers can sleep on the floor if they help with the dishes.",
     exits: [{ dir: "out", to: "gorge_corbett", desc: "back outside", kind: "door" }],
     environment: { treeCover: 0, building: { kind: "public", material: "wood", condition: "intact", floors: 1 } },
     scenery: [
@@ -155,7 +155,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5394, -122.2443, {
     id: "gorge_crown_point", name: "Crown Point and the Vista House", outdoor: true,
-    desc: "A rock promontory seven hundred feet above the river, crowned with the Vista House: an octagonal stone rotunda with a green copper dome. The Gorge spreads out east, cliffs and falls and the river shining. The wind here can knock you down.",
+    desc: "The Vista House stands on a point of rock seven hundred feet above the river, an octagon of stone with a green copper dome and nothing round it but air. The Gorge spreads out east, cliffs and falls and the river shining. The wind here can knock you down.",
     exits: [
       road("west", "gorge_corbett", "back along the Highway to Corbett"),
       road("east", "gorge_latourell", "down the Highway's loops toward Latourell Falls"),
@@ -271,7 +271,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5766, -122.1153, {
     id: "gorge_benson_bridge", name: "The Benson Bridge", outdoor: true,
-    desc: "A slender concrete footbridge between the upper and lower falls, spray soaking everything, the upper falls crashing down right in front of you. The path switchbacks on up the cliff toward the top. You have to shout to be heard.",
+    desc: "You're halfway up the cliff on a slender concrete footbridge, with the upper falls crashing down right in front of you and the lower ones starting under your feet. Spray soaks everything. The path switchbacks on up the cliff toward the top. You have to shout to be heard.",
     exits: [
       trail("down", "gorge_multnomah", "back down the path to the lodge"),
       trail("up", "gorge_multnomah_top", "up eleven switchbacks to the top of the falls"),
@@ -328,7 +328,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5844, -122.0731, {
     id: "gorge_triple_falls", name: "Triple Falls camp", outdoor: true,
-    desc: "Above the slot, a hidden camp by Triple Falls, where Oneonta Creek splits in three and drops into a basin. A tarp shelter, a smokehouse for fish, and a view down the canyon. Somebody lives up here who doesn't want visitors, and keeps the ladder for themselves.",
+    desc: "Oneonta Creek splits in three here and drops into a basin, above the slot where most people turn back. Beside it is a hidden camp: a tarp shelter, a smokehouse for fish, and a view down the canyon. Somebody lives up here who doesn't want visitors, and keeps the ladder for themselves.",
     exits: [
       { dir: "down", to: "gorge_oneonta_slot", desc: "down the ladder into the canyon", kind: "climb" },
       { dir: "east", to: "gorge_horsetail", desc: "a faint trail along the ridge, down to Horsetail Falls", kind: "trail", hidden: { dc: 11 } },
@@ -342,7 +342,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(W, 45.5903, -122.0687, {
     id: "gorge_horsetail", name: "Horsetail Falls", outdoor: true,
-    desc: "A falls that swings out from the cliff like a horse's tail, right beside the Highway, into a pool with a rock wall round it. Beyond it the old road runs on east into the jammed freeway at Dodson, and a footpath, the Gorge Trail, climbs off into the woods to go the long way round.",
+    desc: "The falls swings out from the cliff like a horse's tail, right beside the Highway, and lands in a pool with a rock wall round it. Beyond it the old road runs on east into the jammed freeway at Dodson, and a footpath, the Gorge Trail, climbs off into the woods to go the long way round.",
     exits: [
       road("west", "gorge_oneonta", "back west to Oneonta Gorge"),
       road("east", "gorge_dodson", "east to Dodson, where the freeway is jammed", 1),
@@ -391,7 +391,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6440, -121.9406, {
     id: "gorge_powerhouse", name: "Bonneville powerhouse", outdoor: false,
-    desc: "A vast hall, longer than you can see in the dimness, with a row of giant generators set in the floor, each as round as a pond. The air hums. A few of the turbines below are turning. A control room with banks of dials overlooks the floor through a long window.",
+    desc: "A row of giant generators is set in the floor, each as round as a pond, and the hall they're in is longer than you can see in the dimness. The air hums. A few of the turbines below are turning. A control room with banks of dials overlooks the floor through a long window.",
     exits: [{ dir: "out", to: "gorge_bonneville", desc: "back out", kind: "door" }],
     environment: { treeCover: 0, building: { kind: "industrial", material: "concrete", condition: "damaged", floors: 3 } },
     scenery: [
@@ -416,7 +416,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6452, -121.9364, {
     id: "gorge_navigation_lock", name: "Bonneville navigation lock", outdoor: true,
-    desc: "A concrete canyon for ships, its great steel gates at both ends, the water inside sitting sixty feet below the lake. Boats still come up the river and wait here to be lifted. A control house stands over the upper gates.",
+    desc: "Sixty feet of wet concrete wall goes up on either side of the water in the lock, with great steel gates at both ends. Boats still come up the river and wait here to be lifted. A control house stands over the upper gates.",
     exits: [
       { dir: "southwest", to: "gorge_bonneville", desc: "back along the shore to the dam", kind: "road" },
       { dir: "west", to: "gorge_fish_ladder", desc: "along the island walkway to the fish ladder", kind: "road" },
@@ -430,7 +430,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6416, -121.9195, {
     id: "gorge_eagle_creek", name: "Eagle Creek", outdoor: true,
-    desc: "A fish hatchery's ponds by the river, and behind them a trail going up Eagle Creek into a canyon of moss and cliffs. The trail was blasted out of the rock a century ago, with cables bolted to the wall where it's narrowest.",
+    desc: "The trail up Eagle Creek starts behind the ponds of a fish hatchery and goes straight into a canyon of moss and cliffs. The trail was blasted out of the rock a century ago, with cables bolted to the wall where it's narrowest.",
     exits: [
       road("west", "gorge_bonneville", "west to the dam"),
       road("east", "gorge_cascade_locks", "east to Cascade Locks"),
@@ -460,7 +460,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6050, -121.8890, {
     id: "gorge_wy_east_camp", name: "Hidden camp above Eagle Creek", outdoor: true,
-    desc: "A camp tucked under a rock overhang high above the creek, invisible from the trail: a fire pit, a cache of tins, a bow hanging from a peg, and a view of the creek canyon. Whoever uses it is careful, and away.",
+    desc: "You could pass right below this camp on the trail and never know it. It's tucked under a rock overhang high above the creek: a fire pit, a cache of tins, a bow hanging from a peg, and a view of the creek canyon. Whoever uses it is careful, and away.",
     exits: [{ dir: "north", to: "gorge_punch_bowl", desc: "back down the faint path", kind: "trail" }],
     scenery: [
       sc("the overhang", ["overhang", "rock", "shelter"], "A deep overhang of basalt, dry underneath, the back of it black with old smoke."),
@@ -516,7 +516,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6676, -121.8850, {
     id: "gorge_sternwheeler", name: "The sternwheeler Columbia Gorge", outdoor: false, safe: true,
-    desc: "A three-deck white sternwheeler, her big red paddlewheel at the back, her boiler fed with wood. She carries people and goods up the river to Hood River when there's wood to burn and water to float her, three dollars a head. The captain runs her from the wheelhouse.",
+    desc: "Three white decks go up like a wedding cake, with a big red paddlewheel at the back. The Columbia Gorge burns wood these days. She carries people and goods up the river to Hood River when there's wood to burn and water to float her, three dollars a head. The captain runs her from the wheelhouse.",
     exits: [
       { dir: "out", to: "gorge_marine_park", desc: "down the gangway to the dock", kind: "door" },
       { dir: "east", to: "gorge_hood_waterfront", desc: "up the river to Hood River on the sternwheeler, when she sails", kind: "boat", overland: { hours: 2 }, fare: { template: "dollars", qty: 3, waivedBy: "gorge_free_passage" }, oneWay: true },
@@ -532,7 +532,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6626, -121.9024, {
     id: "gorge_bridge_of_gods", name: "The Bridge of the Gods", outdoor: true,
-    desc: "A steel cantilever bridge high over the Columbia, named for a natural stone bridge of legend that fell into the river long ago. A toll crew holds the Oregon end with a barrier of cars and a booth. Hikers on the long trail from Mexico to Canada used to cross here. Some still do.",
+    desc: "They named this bridge for one made of stone that fell into the river long ago, in the days when gods walked on it. This one is steel cantilever, high over the Columbia. A toll crew holds the Oregon end with a barrier of cars and a booth. Hikers on the long trail from Mexico to Canada used to cross here. Some still do.",
     exits: [
       road("northeast", "gorge_cascade_locks", "back into Cascade Locks"),
       { dir: "north", to: "gorge_stevenson", desc: "across the bridge to Washington, paying the toll", kind: "road", fare: { template: "dollars", qty: 2 } },
@@ -577,7 +577,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.7120, -121.5150, {
     id: "gorge_hood_waterfront", name: "Hood River waterfront", outdoor: true,
-    desc: "The old kiteboarders' beach, wind tearing across the river in whitecaps. It's a boatyard now: sailing barges built from salvage, their sails made from a hundred kites stitched together. The wind here can carry a boat upstream against the current.",
+    desc: "The wind tears across the river in whitecaps, and people used to come from all over the world to be dragged about by it. The kiteboarders' beach is a boatyard now: sailing barges built from salvage, their sails made from a hundred kites stitched together. The wind here can carry a boat upstream against the current.",
     exits: [
       road("south", "gorge_hood_river", "back up into town"),
       { dir: "west", to: "gorge_marine_park", desc: "a kite-sail barge downriver to Cascade Locks", kind: "boat", overland: { hours: 3 } },
@@ -603,7 +603,7 @@ export const GORGE_AREAS: AreaDef[] = [
   }),
   g(E, 45.6600, -121.5500, {
     id: "gorge_packing_barn", name: "The packing barn", outdoor: false, safe: true,
-    desc: "A big red barn full of the smell of apples: sorting tables, bins stacked to the rafters, a cider press turning by hand, crates going out by cart and boat. The orchard keeper runs it from a table by the door.",
+    desc: "You can smell the apples from the road. Inside the big red barn there are sorting tables, bins stacked to the rafters, a cider press turning by hand, and crates going out by cart and boat. The orchard keeper runs it from a table by the door.",
     exits: [{ dir: "out", to: "gorge_fruit_loop", desc: "back out to the orchards", kind: "door" }],
     environment: { treeCover: 0, building: { kind: "commercial", material: "wood", condition: "intact", floors: 2 } },
     spawns: [{ template: "gorge_orchardist", max: 1, respawnMinutes: 30 }],

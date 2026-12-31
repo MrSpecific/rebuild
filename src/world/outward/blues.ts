@@ -80,7 +80,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(B, 45.7814, -118.0889, {
     id: "or_tollgate", name: "Tollgate", outdoor: true,
-    desc: "A scatter of cabins on the crest of the Blue Mountains, where Route 204 crosses from the Walla Walla side to the Grande Ronde. There was a real tollgate here once, for the wagon road. Snow lies deep in winter, and the cabins are full of people who would rather be snowed in than anywhere else.",
+    desc: "The cabins at Tollgate stand on the very crest of the Blue Mountains, where Route 204 crosses from the Walla Walla side to the Grande Ronde. There was a real tollgate here once, for the wagon road. Snow lies deep in winter, and the cabins are full of people who would rather be snowed in than anywhere else.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [sc("the cabins", ["cabins", "cabin", "chimneys"], "Small log and plank cabins under the firs, half of them smoking."), sc("the old tollgate", ["tollgate", "gate", "post"], "A replica tollgate pole by the road, painted white and red.", { read: "TOLL. WAGONS 50 CENTS." })],
     environment: FOREST_ENV, finds: MOUNTAIN,
@@ -102,7 +102,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(G, 45.3335, -118.079, {
     id: "or_la_grande_yard", name: "The La Grande rail yard", outdoor: true,
-    desc: "A wide rail yard along the east side of town, where the Union Pacific line comes down off the mountains. A switch engine is running again on wood gas, shunting a few boxcars of grain. The dispatcher keeps the line from here.",
+    desc: "The Union Pacific line comes down off the mountains into La Grande and spreads out into a dozen tracks along the east side of town. A switch engine is running again on wood gas, shunting a few boxcars of grain. The dispatcher keeps the line from here.",
     spawns: [{ template: "or_dispatcher", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [sc("the switch engine", ["engine", "switch engine", "switch", "locomotive", "switcher", "wood gas"], "A yellow switch engine with a homemade gas generator bolted behind its cab, smoking."), sc("the boxcars", ["boxcars", "cars", "grain"], "A few boxcars, doors open, full of sacked grain.")],
     environment: { buildingDensity: 0.1, treeCover: 0.05 }, finds: GARAGE,
@@ -155,7 +155,7 @@ export const BLUES_AREAS: AreaDef[] = [
   }),
   room(K, 44.7765, -117.832, {
     id: "or_geiser_grand", name: "The Geiser Grand", outdoor: false,
-    desc: "The grand old hotel on Main Street, with its stained-glass ceiling over the dining room and a mahogany bar. The assayer has a table in the corner where the gold is weighed, and everything else in town is priced from that table.",
+    desc: "Stained glass covers the whole ceiling over the dining room of the grand old hotel on Main Street, and the bar is mahogany. The assayer has a table in the corner where the gold is weighed, and everything else in town is priced from that table.",
     spawns: [{ template: "or_assayer", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the stained-glass ceiling", ["ceiling", "stained glass", "glass"], "A big stained-glass ceiling, cracked in two places and lit from above."), sc("the assay scales", ["scales", "assay scales", "gold"], "A pair of brass scales under a glass dome, and a tin of gold dust.")],
     environment: indoor("commercial", "masonry", 3), tags: ["shelter"], finds: { easy: ["rag", "paper"], medium: ["matches", "canned_food"], hard: ["bandage"] },

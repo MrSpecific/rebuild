@@ -69,7 +69,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Vancouver and Clark County =======================
   room(C, 45.6225, -122.6705, {
     id: "wa_vancouver_waterfront", name: "Vancouver waterfront", outdoor: true,
-    desc: "The north end of the Interstate Bridge, where the militia's container wall faces south across the river. Below it, the old waterfront park: a long pier, the stub of a cable-stayed walkway, and grass gone to hay, with Portland's towers small across the water.",
+    desc: "A wall of shipping containers closes off the north end of the Interstate Bridge, facing south across the river. Below it, the old waterfront park: a long pier, the stub of a cable-stayed walkway, and grass gone to hay, with Portland's towers small across the water.",
     spawns: [{ template: "pdx_militia", max: 2, respawnMinutes: 45 }],
     scenery: [
       sc("the container wall", ["wall", "containers", "wire", "barricade"], "The back of the militia's barricade: containers two high, a firing step of pallet wood, and a door the size of a person. From this side it looks less like a wall and more like a promise."),
@@ -79,7 +79,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(C, 45.6301, -122.6728, {
     id: "wa_vancouver_downtown", name: "Esther Short Park", outdoor: true,
-    desc: "Downtown Vancouver's square: a Victorian bandstand, a bell tower with no bell, and a market of tables and tarps where the militia lets farmers sell to townsfolk. Apartment blocks stand round it with their windows boarded and their balconies full of washing.",
+    desc: "There's a bell tower with no bell in downtown Vancouver's square, and a Victorian bandstand. Round them is a market of tables and tarps where the militia lets farmers sell to townsfolk. Apartment blocks stand round it with their windows boarded and their balconies full of washing.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "pdx_militia", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the market tables", ["market", "tables", "tarps", "stalls"], "Eggs, potatoes, wool, honey, smoked fish, and a table of second-hand boots. Everybody here has a militia chit for their stall, pinned where you can see it."),
@@ -111,7 +111,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(C, 45.6292, -122.6645, {
     id: "wa_officers_row", name: "Officers Row", outdoor: true,
-    desc: "A long avenue of grand Victorian houses under huge old maples, built for army officers in the 1800s. The militia's families live in them now, a household to every floor, and the lawns are vegetable plots. Grant's house is at the end, with a chicken run on the porch.",
+    desc: "Huge old maples meet over the avenue, and grand Victorian houses stand back behind them in a row, built for army officers in the 1800s. The militia's families live in them now, a household to every floor, and the lawns are vegetable plots. Grant's house is at the end, with a chicken run on the porch.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "feral_chicken", max: 2, respawnMinutes: 240 }],
     scenery: [
       sc("the houses", ["houses", "porches", "victorians", "grant's house"], "Big painted houses with wraparound porches, smoke from every chimney and washing on every rail."),
@@ -121,7 +121,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(C, 45.5925, -122.5505, {
     id: "wa_glenn_jackson", name: "The I-205 bridge", outdoor: true,
-    desc: "The Glenn Jackson Bridge: two long flat decks of concrete striding across the Columbia on tall piers, the river far below and Government Island green in the middle. The militia keeps a lighter post here than on the old bridge, and people who'd rather not be counted come this way.",
+    desc: "Two long flat decks of concrete stride across the Columbia on tall piers, with the river far below and Government Island green in the middle. This is the Glenn Jackson Bridge. The militia keeps a lighter post here than on the old bridge, and people who'd rather not be counted come this way.",
     spawns: [{ template: "pdx_militia", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the decks", ["deck", "decks", "lanes", "cars"], "Eight lanes of concrete, a few dead cars pushed into a chicane, and the wind coming hard down the river."),
@@ -216,7 +216,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.1060, -122.962, {
     id: "wa_lewis_clark_bridge", name: "The Lewis and Clark Bridge", outdoor: true,
-    desc: "A long, high steel cantilever bridge arching over the Columbia from Longview to Rainier on the Oregon side, high enough for ships to pass under. The deck is narrow, the rail is low, and the wind across it can stop you dead.",
+    desc: "The road goes up like a ramp into the sky, over the Columbia from Longview to Rainier on the Oregon side, on a steel cantilever bridge high enough for ships to pass under. The deck is narrow, the rail is low, and the wind across it can stop you dead.",
     scenery: [
       sc("the steel span", ["span", "bridge", "steel", "truss"], "Green-painted steel, rivets as big as a fist, and the deck rising steeply to the middle."),
       sc("the river", ["river", "columbia", "ships"], "The river far below, a ship rusting at anchor in it."),
@@ -266,7 +266,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.2958, -122.822, {
     id: "wa_silver_lake", name: "Silver Lake", outdoor: true,
-    desc: "A shallow lake of reeds and lily pads, its far shore gone to marsh, with the old visitor centre for the mountain on the near bank. On a clear day Mount St. Helens shows at the end of the valley, flat-topped and grey.",
+    desc: "Reeds and lily pads have covered half of Silver Lake, and the far shore has given up and become marsh. The old volcano visitor centre stands on the near bank. On a clear day Mount St. Helens shows at the end of the valley, flat-topped and grey.",
     spawns: [{ template: "heron", max: 1, respawnMinutes: 180 }, { template: "beaver", max: 1, respawnMinutes: 360 }],
     scenery: [
       water("the lake", ["lake", "silver lake", "reeds", "water"], "Shallow and reedy, frogs everywhere.", "Warm and weedy. You'd want to boil it, really."),
@@ -276,7 +276,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.2880, -122.265, {
     id: "wa_coldwater_lake", name: "Coldwater Lake", outdoor: true,
-    desc: "A lake that didn't exist before 1980, made when the eruption's landslide dammed a creek. Its water is clear and blue between bare grey hills where the trees are only now coming back. Everything here is young, and everything here is quiet.",
+    desc: "Before 1980 this lake wasn't here. The eruption's landslide dammed a creek, and the creek did the rest. Its water is clear and blue between bare grey hills where the trees are only now coming back. Everything here is young, and everything here is quiet.",
     spawns: [{ template: "elk", max: 2, respawnMinutes: 240 }],
     scenery: [
       water("the lake", ["lake", "coldwater", "water"], "Clear blue water over grey stones.", "Cold, clean, and tasting faintly of stone."),
@@ -286,7 +286,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.2770, -122.217, {
     id: "wa_johnston_ridge", name: "Johnston Ridge", outdoor: true, height: 30,
-    desc: "A ridge facing straight into the crater of Mount St. Helens, five miles off, the mountain's open side a vast grey amphitheatre with a lava dome steaming inside it. The old observatory is roofless now. From here you can see half of southern Washington, and a long way into everybody's business.",
+    desc: "The ridge looks straight into the crater of Mount St. Helens, five miles off. The mountain's open side is a vast grey amphitheatre with a lava dome steaming inside it. The old observatory is roofless now. From here you can see half of southern Washington, and a long way into everybody's business.",
     spawns: [{ template: "elk", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the crater", ["crater", "mountain", "st. helens", "dome", "steam"], "The mountain's blown-out side, a crater a mile wide, steam rising from the dome inside. It's very big and very close."),
@@ -307,7 +307,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(L, 46.1080, -122.212, {
     id: "wa_ape_cave", name: "Ape Cave", outdoor: false, dark: true,
-    desc: "A lava tube two miles long, round as a subway tunnel, its walls glazed black and its floor rough with frozen ropes of lava. It's cold and pitch dark, and it goes on and on. People have hidden things down here, and some of them didn't come back for them.",
+    desc: "The lava ran out of this tunnel and left it empty, two miles long and round as a subway. Its walls are glazed black, and its floor is rough with frozen ropes of lava. It's cold and pitch dark, and it goes on and on. People have hidden things down here, and some of them didn't come back for them.",
     environment: { treeCover: 0 },
     scenery: [
       sc("the lava walls", ["walls", "lava", "tube", "ceiling"], "Black walls glazed like pottery, with ledges where the flow dropped and set."),
@@ -339,7 +339,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(S, 47.0358, -122.9048, {
     id: "wa_olympia_capitol", name: "The Capitol campus", outdoor: true, safe: true,
-    desc: "The state Capitol stands on its hill over the bottom of the Sound, a great stone dome on columns, with lawns and memorials round it and the old government buildings in a ring. Whoever runs Olympia now runs it from here, by meetings, which take a long time.",
+    desc: "The Capitol's great stone dome stands on its hill over the bottom of the Sound, with lawns and memorials round it and the old government buildings in a ring. Whoever runs Olympia now runs it from here, by meetings, which take a long time.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [
       sc("the Legislative Building", ["capitol", "legislative building", "dome", "columns", "steps"], "A huge temple of grey sandstone, its dome one of the tallest of its kind in the world. The doors are open; the meetings are inside."),
@@ -349,7 +349,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(S, 47.0360, -122.905, {
     id: "wa_capitol_rotunda", name: "Under the Capitol dome", outdoor: false, safe: true,
-    desc: "The rotunda: marble, bronze and a chandelier like a falling star hanging down the middle of the dome. Benches have been dragged in, and the Olympia assembly sits here in a ring, arguing, voting and arguing about the vote.",
+    desc: "A chandelier hangs like a falling star down the middle of the rotunda, over marble and bronze. Benches have been dragged in, and the Olympia assembly sits here in a ring, arguing, voting and arguing about the vote.",
     environment: indoor("public", "masonry", 4),
     scenery: [
       sc("the chandelier", ["chandelier", "dome", "ceiling"], "Five tons of bronze and glass hanging on a chain from the top of the dome. Nobody sits directly under it."),
@@ -359,7 +359,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(S, 47.0362, -122.905, {
     id: "wa_capitol_dome", name: "The Capitol dome gallery", outdoor: true, height: 25,
-    desc: "A narrow walk round the outside of the Capitol dome, high over the town. The whole south Sound spreads out below: the inlets, the islands, the smoke of Olympia, and on a clear day the Olympics white to the north-west and Rainier huge to the east.",
+    desc: "The town is a long way down. A narrow walk goes round the outside of the Capitol dome, with a stone rail to hold. The whole south Sound spreads out below: the inlets, the islands, the smoke of Olympia, and on a clear day the Olympics white to the north-west and Rainier huge to the east.",
     scenery: [
       sc("the view", ["view", "sound", "inlets", "rainier", "olympics"], "Water and forest in every direction, Rainier like a cloud that doesn't move."),
       sc("the railing", ["railing", "rail", "gallery"], "A bronze rail, green with age, and a long drop on the other side."),
@@ -398,7 +398,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(S, 47.0950, -122.565, {
     id: "wa_jblm_garrison", name: "The garrison headquarters", outdoor: false,
-    desc: "A low brick headquarters building with polished floors and a flag in every room, the hallways lined with framed photographs of units that no longer exist. The garrison runs on paper: forms in triplicate, rosters on clipboards, and a sergeant who knows every name.",
+    desc: "Framed photographs line the hallways of the garrison headquarters, and most of the units in them no longer exist. The floors are polished, and there's a flag in every room of this low brick building. The garrison runs on paper: forms in triplicate, rosters on clipboards, and a sergeant who knows every name.",
     environment: indoor("public", "masonry", 2),
     spawns: [{ template: "wa_garrison_sergeant", max: 1, respawnMinutes: 30 }, { template: "cont_regular", max: 1, respawnMinutes: 45 }],
     scenery: [
@@ -421,7 +421,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Tacoma =======================
   room(T, 47.2470, -122.436, {
     id: "wa_tacoma_station", name: "Tacoma Union Station", outdoor: true, safe: true,
-    desc: "A copper-domed railroad station on the hill above the waterway, its great arched window still glazed with glass art hung like seaweed and flowers. It's Tacoma's meeting place: a market in the rotunda, a courthouse in the back, and a glass footbridge down to the museums.",
+    desc: "Glass art hangs like seaweed and flowers in the great arched window of Union Station, under a copper dome on the hill above the waterway. It's Tacoma's meeting place: a market in the rotunda, a courthouse in the back, and a glass footbridge down to the museums.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }, { template: "council_picket", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the copper dome", ["dome", "copper dome", "station"], "A great green copper dome over the station, the town's landmark."),
@@ -432,7 +432,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(T, 47.2368, -122.427, {
     id: "wa_tacoma_dome", name: "Outside the Tacoma Dome", outdoor: true,
-    desc: "A low grey hump of a dome by the freeway, the size of a hill, its car parks turned to cattle pens and vegetable plots. Smoke rises from a hole cut in the top. The tracks and the tideflat roads all meet here, and so does everybody going anywhere in Tacoma.",
+    desc: "The Tacoma Dome squats by the freeway, grey and low and the size of a hill. Its car parks have been turned to cattle pens and vegetable plots. Smoke rises from a hole cut in the top. The tracks and the tideflat roads all meet here, and so does everybody going anywhere in Tacoma.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the car parks", ["car parks", "parking", "pens", "plots"], "Acres of tarmac broken up into pens and raised beds, cattle and kale side by side."),
@@ -453,7 +453,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(T, 47.2650, -122.410, {
     id: "wa_tacoma_port", name: "The Port of Tacoma", outdoor: true,
-    desc: "A flat land of container yards and berths along the tideflat waterways, red cranes standing over it like herons. The longshore crews hold the port, and they've made it work again: ships come in under sail and oar, and nothing leaves the docks without the dispatcher's say.",
+    desc: "Red cranes stand like herons over the container yards and berths along the tideflat waterways. The longshore crews hold the port, and they've made it work again: ships come in under sail and oar, and nothing leaves the docks without the dispatcher's say.",
     spawns: [{ template: "council_picket", max: 2, respawnMinutes: 45 }, { template: "wa_dispatcher", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the cranes", ["cranes", "crane", "gantry"], "Red container cranes taller than any building in town, their booms raised. One of them still moves, slowly, on a hand winch."),
@@ -464,7 +464,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(T, 47.3050, -122.515, {
     id: "wa_point_defiance", name: "Point Defiance", outdoor: true,
-    desc: "A big park of old-growth forest on a point into the Sound, cliffs and beaches round it, a replica fort in the trees and the old zoo's empty enclosures. At the point's tip, the ferry landing for Vashon Island. The trees here are older than the city.",
+    desc: "Some of these trees were here before anybody wrote down that they were. The park fills a whole point into the Sound, with cliffs and beaches round it, a replica fort in the trees and the old zoo's empty enclosures. At the point's tip, the ferry landing for Vashon Island.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 240 }, { template: "raccoon", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the old growth", ["trees", "firs", "forest", "old growth"], "Douglas firs eight feet through, their tops out of sight, ferns to your waist."),
@@ -474,7 +474,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(T, 47.2690, -122.553, {
     id: "wa_narrows_bridge", name: "The Tacoma Narrows Bridge", outdoor: true,
-    desc: "Two great suspension bridges side by side across the Narrows, the current running like a river two hundred feet below. One famously fell down in a breeze in 1940. Its replacements haven't. People cross with their hats tied on.",
+    desc: "The current runs like a river through the Narrows, two hundred feet below a pair of great suspension bridges standing side by side. One famously fell down in a breeze in 1940. Its replacements haven't. People cross with their hats tied on.",
     scenery: [
       sc("the cables", ["cables", "towers", "suspension"], "Cables as thick as a person, swooping from tower to tower."),
       sc("the Narrows", ["narrows", "water", "current", "sound"], "Green water pouring through the gap with the tide, whirlpools in it."),
@@ -484,7 +484,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(T, 47.4470, -122.460, {
     id: "wa_vashon", name: "Vashon Island", outdoor: true,
-    desc: "A green island in the middle of the Sound, all farms, woods and small orchards, reachable only by boat. Vashon decided early that it would rather be an island than a part of anything, and has been doing well out of it.",
+    desc: "There's no bridge to Vashon, and there never was. It's all farms, woods and small orchards, green to the waterline, in the middle of the Sound. Vashon decided early that it would rather be an island than a part of anything, and has been doing well out of it.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "deer", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the farms", ["farms", "orchards", "fields"], "Little farms behind hedges, orchards, sheep. The island grows its own and sells the rest."),
@@ -496,7 +496,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Seattle =======================
   room(SEA, 47.6097, -122.3422, {
     id: "wa_pike_place", name: "Pike Place Market", outdoor: true, safe: true,
-    desc: "The old public market on its bluff over the water, under the big red clock, its arcades crowded again with stalls of fish, bread, apples, flowers and everything else. The bronze pig still stands at the entrance. It's the heart of Seattle now, as it always was.",
+    desc: "Pike Place Market is crowded again: stalls of fish, bread, apples, flowers and everything else fill the arcades under the big red clock, on the bluff over the water. The bronze pig still stands at the entrance. It's the heart of Seattle now, as it always was.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 30 }, { template: "wa_market_master", max: 1, respawnMinutes: 30 }],
     scenery: [
       sc("the market clock", ["clock", "public market", "neon"], "The big red PUBLIC MARKET CENTER clock and neon letters, unlit, still the place everyone says 'meet me under'."),
@@ -517,7 +517,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6012, -122.334, {
     id: "wa_seattle_underground", name: "The Seattle Underground", outdoor: false, dark: true,
-    desc: "The old ground floor of the city, buried when the streets were raised a century ago: brick shopfronts, wooden sidewalks and doorways facing walls of earth, lit by purple skylights overhead. People live down here, and trade down here, and some of them don't like visitors.",
+    desc: "The brick shopfronts down here look out on walls of earth. This was the ground floor of the city, buried when the streets were raised a century ago, wooden sidewalks and all. There's purple glass in the pavement overhead, too caked to let anything through. People live down here, and trade down here, and some of them don't like visitors.",
     environment: indoor("commercial", "masonry", 1),
     spawns: [{ template: "scavenger", max: 2, respawnMinutes: 90 }],
     scenery: [
@@ -528,7 +528,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6019, -122.3318, {
     id: "wa_smith_tower", name: "Smith Tower, the observatory", outdoor: true, height: 35,
-    desc: "The old white terracotta tower's observation deck, thirty-five floors up, a narrow balcony round a little room with a Chinese ceiling. Elevator operators ran the brass cages for a hundred years; now it's the stairs. From the deck you can see down every street in the old city.",
+    desc: "Thirty-five floors up the old white tower, a narrow balcony goes round a little room with a Chinese ceiling. Elevator operators ran the brass cages for a hundred years; now it's the stairs. From the deck you can see down every street in the old city.",
     scenery: [
       sc("the balcony", ["balcony", "deck", "railing", "view"], "A narrow balcony with a waist-high rail, the city falling away on every side."),
       sc("the Chinese room", ["chinese room", "ceiling", "wishing chair"], "A small room of carved wood and porcelain, and the Wishing Chair, said to get you married within the year."),
@@ -537,7 +537,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6025, -122.3385, {
     id: "wa_colman_dock", name: "Colman Dock", outdoor: true,
-    desc: "The ferry dock on the waterfront, its big ferries long gone or rusting at the slips, small boats under sail and oar running the crossings now. A chalkboard gives the next sailings to Bainbridge and Bremerton, weather permitting, which it often doesn't.",
+    desc: "The big ferries are long gone, or rusting at the slips. Small boats under sail and oar run the crossings from Colman Dock now. A chalkboard gives the next sailings to Bainbridge and Bremerton, weather permitting, which it often doesn't.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 45 }],
     scenery: [
       sc("the sailings", ["sailings", "chalkboard", "times", "schedule"], "A chalkboard: BAINBRIDGE - WHEN FULL. BREMERTON - TUES, FRI. NO LIVESTOCK ON THE KESTREL.", { read: "BAINBRIDGE - WHEN FULL. BREMERTON - TUES, FRI. NO LIVESTOCK ON THE KESTREL. FARES: 1 DOLLAR OR WORK YOUR PASSAGE." }),
@@ -547,7 +547,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6205, -122.3493, {
     id: "wa_seattle_center", name: "Seattle Center", outdoor: true,
-    desc: "The old world's fair grounds: the Space Needle standing over everything on its three legs, the monorail track running off downtown, a glass museum, a crumpled metal music hall, and a fountain that plays when somebody remembers to run the pump by hand.",
+    desc: "The Space Needle stands over everything on its three legs. Round its feet are the old world's fair grounds: the monorail track running off downtown, a glass museum, a crumpled metal music hall, and a fountain that plays when somebody remembers to run the pump by hand.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the Space Needle", ["needle", "space needle", "legs", "tower"], "The Needle: a flying saucer on three curved legs, six hundred feet up. A stair goes up inside one leg, a very long way."),
@@ -558,7 +558,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6205, -122.3493, {
     id: "wa_space_needle", name: "The top of the Space Needle", outdoor: true, height: 50,
-    desc: "The observation deck of the Space Needle, five hundred and twenty feet up, wind whistling through the safety bars. Seattle lies at your feet, and beyond it the Sound, the Olympics, Rainier, the Cascades and the lakes. Smoke rises from a thousand chimneys. You can see who's moving and who isn't.",
+    desc: "Seattle lies at your feet, five hundred and twenty feet down, and the wind whistles through the safety bars. Beyond the city are the Sound, the Olympics, Rainier, the Cascades and the lakes. Smoke rises from a thousand chimneys. You can see who's moving and who isn't.",
     scenery: [
       sc("the safety bars", ["bars", "railing", "deck", "glass"], "Steel bars round the deck, and glass panels between, a few gone."),
       sc("the view", ["view", "city", "sound", "mountains"], "The whole of Seattle and the Sound in one turn of the head."),
@@ -567,7 +567,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6175, -122.3200, {
     id: "wa_capitol_hill", name: "Capitol Hill", outdoor: true,
-    desc: "A hill of old brick apartments, bars and churches above downtown, Broadway its high street. Cal Anderson Park is a camp and a garden at once, and the Commons runs kitchens out of three church halls. Everybody here has an opinion and a pot of soup.",
+    desc: "Broadway runs along the top of Capitol Hill, between old brick apartments, bars and churches, with downtown laid out at the bottom. Cal Anderson Park is a camp and a garden at once, and the Commons runs kitchens out of three church halls. Everybody here has an opinion and a pot of soup.",
     spawns: [{ template: "commons_hand", max: 2, respawnMinutes: 45 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("Cal Anderson Park", ["park", "cal anderson", "camp", "garden"], "A park of tents and raised beds round a reservoir fountain, people arguing at a long table."),
@@ -577,7 +577,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6303, -122.3149, {
     id: "wa_volunteer_park", name: "Volunteer Park", outdoor: true,
-    desc: "An old park at the top of the hill with a glass conservatory, a brick water tower you can climb, and the black stone doughnut of a sculpture framing the Needle. Big houses stand round it, one of them the old asylum of a rich family, now a clinic.",
+    desc: "Through the hole in a black stone doughnut, you can see the Space Needle. It's a sculpture, and it stands in an old park at the top of the hill, with a glass conservatory and a brick water tower you can climb. Big houses stand round it, one of them the old asylum of a rich family, now a clinic.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }, { template: "raccoon", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the conservatory", ["conservatory", "glass house", "plants"], "A Victorian glass house of tropical plants, half its panes gone, banana trees still growing inside."),
@@ -587,7 +587,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6303, -122.3149, {
     id: "wa_volunteer_water_tower", name: "The Volunteer Park water tower", outdoor: true, height: 10,
-    desc: "The top of an old brick water tower, a hundred and seven steps up a spiral stair round the tank, to a ring of arched windows looking out over the whole of Seattle. There are faded plaques under each window naming what you're looking at.",
+    desc: "A hundred and seven steps go up in a spiral round the old brick water tower's tank, and come out in a ring of arched windows over the whole of Seattle. There are faded plaques under each window naming what you're looking at.",
     scenery: [
       sc("the arched windows", ["windows", "arches", "view"], "A ring of round-topped windows, each with a view."),
       sc("the plaques", ["plaques", "brass", "names"], "Brass plaques under the windows naming the hills, lakes and mountains.", { read: "OLYMPIC MOUNTAINS. QUEEN ANNE HILL. LAKE UNION. MOUNT RAINIER 14,410 FT. UNIVERSITY OF WASHINGTON. CASCADE RANGE." }),
@@ -596,7 +596,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6510, -122.3475, {
     id: "wa_fremont", name: "Fremont", outdoor: true,
-    desc: "A quirky neighbourhood by the ship canal, which once declared itself the centre of the universe. There's a statue of Lenin in the square and a huge concrete troll under the Aurora Bridge clutching a real car. Fremont still holds a solstice parade, with less clothing than you'd expect for the climate.",
+    desc: "A huge concrete troll clutches a real car under the Aurora Bridge. This is Fremont, by the ship canal, which once declared itself the centre of the universe and put up a statue of Lenin in the square. Fremont still holds a solstice parade, with less clothing than you'd expect for the climate.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the troll", ["troll", "concrete troll", "car"], "An eighteen-foot concrete troll under the bridge, one eye a hubcap, crushing a Volkswagen in its fist."),
@@ -607,7 +607,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6456, -122.3344, {
     id: "wa_gas_works", name: "Gas Works Park", outdoor: true,
-    desc: "A green hill on a point into Lake Union, crowned with the rusting towers and pipes of an old gasworks, left as a monument and now a workshop again. Kites still fly from the hill, and the view across the lake to the city is the best in town.",
+    desc: "Rusting towers and pipes stand on a green hill at the edge of Lake Union. The old gasworks was left as a monument, and is a workshop again. Kites still fly from the hill, and the view across the lake to the city is the best in town.",
     spawns: [{ template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the gas towers", ["towers", "gasworks", "pipes", "rust"], "Tall rusting towers of pipe and tank, painted once, rusted again, with a forge going in the shed beneath."),
@@ -617,7 +617,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6655, -122.3972, {
     id: "wa_ballard_locks", name: "The Ballard Locks", outdoor: true,
-    desc: "The locks between the salt water of the Sound and the fresh water of the lakes, with a fish ladder beside them and gardens on the bank. Boats still lock through, the gates worked by hand. Salmon run here every summer, and the sea lions come for them.",
+    desc: "Salt water stops here and fresh water starts, with only the gates in between. The Sound is on one side of the locks and the lakes are on the other, with a fish ladder beside them and gardens on the bank. Boats still lock through, the gates worked by hand. Salmon run here every summer, and the sea lions come for them.",
     spawns: [{ template: "heron", max: 1, respawnMinutes: 180 }, { template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the locks", ["locks", "lock", "chamber", "gates"], "Two lock chambers, big and small, their gates worked by a crew with long bars."),
@@ -627,7 +627,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6553, -122.3080, {
     id: "wa_university", name: "The University of Washington", outdoor: true,
-    desc: "A campus of Gothic halls round a great brick plaza called Red Square, the library like a cathedral at one end and the cherry trees of the Quad beyond. Professors still teach here, to whoever comes, for free or a meal.",
+    desc: "The university's library stands like a cathedral at one end of Red Square, which is really brick. Gothic halls go off round it, and beyond is the Quad with its cherry trees. Professors still teach here, to whoever comes, for free or a meal.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("Red Square", ["red square", "plaza", "bricks"], "A huge plaza of red brick, wind-swept, with a tall obelisk and the library's spires."),
@@ -647,7 +647,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.5300, -122.3020, {
     id: "wa_boeing_field", name: "Boeing Field", outdoor: true,
-    desc: "An airfield along the Duwamish with a museum of planes beside it: a Concorde, an old Air Force One, bombers and airliners parked in the open. Salvagers strip them a little at a time, and argue with the people who think they should be left alone.",
+    desc: "A Concorde is parked in the open here, beside an old Air Force One, with bombers and airliners all round them. It was a museum, on the edge of an airfield along the Duwamish. Salvagers strip them a little at a time, and argue with the people who think they should be left alone.",
     spawns: [{ template: "scavenger", max: 2, respawnMinutes: 90 }],
     scenery: [
       sc("the planes", ["planes", "concorde", "air force one", "airliners"], "Historic aircraft parked on the grass: the Concorde's needle nose, a blue-and-white presidential jet, bombers under covers."),
@@ -657,7 +657,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.5700, -122.3650, {
     id: "wa_west_seattle_bridge", name: "The West Seattle Bridge", outdoor: true,
-    desc: "A high concrete bridge from the Duwamish to West Seattle, cracked in the middle years ago and patched, and cracked again. People cross it in single file and don't stop. Below, Harbor Island's terminals and the river mouth.",
+    desc: "You can see the crack from here. It runs through the middle of the high concrete bridge from the Duwamish to West Seattle, patched, and cracked again. People cross it in single file and don't stop. Below, Harbor Island's terminals and the river mouth.",
     scenery: [
       sc("the crack", ["crack", "patch", "deck"], "A dark seam across the deck, rebar showing, a plank laid over it."),
       sc("Harbor Island", ["harbor island", "terminals", "cranes"], "An island of container cranes and tank farms in the river mouth below."),
@@ -667,7 +667,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.5230, -122.3930, {
     id: "wa_fauntleroy", name: "Fauntleroy ferry dock", outdoor: true,
-    desc: "A ferry dock at the foot of a wooded West Seattle ravine, small boats running from it to Vashon across the water. A cove, a beach, a creek with salmon in it, and a little café made from the old ticket booth.",
+    desc: "Small boats run to Vashon from the ferry dock at the foot of this wooded West Seattle ravine. A cove, a beach, a creek with salmon in it, and a little café made from the old ticket booth.",
     spawns: [{ template: "survivor", max: 1, respawnMinutes: 60 }],
     scenery: [
       sc("the dock", ["dock", "ferry", "boats"], "A ferry dock built for big boats, served by small ones."),
@@ -677,7 +677,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.6573, -122.4055, {
     id: "wa_discovery_park", name: "Discovery Park", outdoor: true,
-    desc: "The biggest park in the city, on a bluff over the Sound: meadows, forest and a long beach down to a white lighthouse on the point. The old fort's barracks are a school. Eagles nest in the bluffs.",
+    desc: "A white lighthouse stands at the end of a long beach, under bluffs, and you'd never think there was a city behind you. The rest of the park is meadows and forest, high over the Sound. The old fort's barracks are a school. Eagles nest in the bluffs.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 240 }, { template: "coyote", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the lighthouse", ["lighthouse", "point", "light"], "A small white lighthouse on the point, lit again with oil on foggy nights."),
@@ -687,7 +687,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(SEA, 47.4490, -122.3090, {
     id: "wa_seatac", name: "Sea-Tac Airport", outdoor: true,
-    desc: "The airport between Seattle and Tacoma, jets parked at the gates where they stopped, their windows dark. The concourse is a town and the runways are fields. Travellers on I-5 stop here because the parking garage is dry and the toll is cheap.",
+    desc: "The jets are parked at the gates where they stopped, their windows dark, somewhere between Seattle and Tacoma. The concourse is a town and the runways are fields. Travellers on I-5 stop here because the parking garage is dry and the toll is cheap.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }, { template: "raider", max: 1, respawnMinutes: 120 }],
     scenery: [
       sc("the jets", ["jets", "planes", "gates", "airliners"], "Airliners nosed into their gates, tyres flat, birds nesting in the engines."),
@@ -729,7 +729,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(K, 47.5550, -122.645, {
     id: "wa_mothball_fleet", name: "The mothball fleet", outdoor: true,
-    desc: "A row of grey warships moored in the inlet, kept in reserve for a war that never needed them: an aircraft carrier long as a city block, cruisers, supply ships, all streaked with rust. A gangway leads up to the carrier's hangar deck, where the shipwright's crews have their workshops.",
+    desc: "The grey warships lie side by side in the inlet, streaked with rust, kept in reserve for a war that never needed them: an aircraft carrier long as a city block, cruisers, supply ships. A gangway leads up to the carrier's hangar deck, where the shipwright's crews have their workshops.",
     spawns: [{ template: "wa_shipwright", max: 1, respawnMinutes: 30 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
       sc("the carrier", ["carrier", "aircraft carrier", "ship", "flight deck"], "A grey cliff of a ship, its flight deck a field of rust and seagulls, its island tower empty."),
@@ -791,7 +791,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 47.9230, -122.2720, {
     id: "wa_paine_field", name: "Paine Field", outdoor: true,
-    desc: "The flightline outside the Boeing factory: rows of half-finished wide-body jets in primer green, never delivered, parked wingtip to wingtip on the apron. The factory itself rises behind them, the biggest building in the world, its doors big enough to sail a ship through.",
+    desc: "Nobody ever came for these jets. They stand wingtip to wingtip on the apron outside the Boeing factory, rows of them, half finished and still in primer green. The factory itself rises behind them, the biggest building in the world, its doors big enough to sail a ship through.",
     spawns: [{ template: "scavenger", max: 2, respawnMinutes: 90 }],
     scenery: [
       sc("the green jets", ["jets", "planes", "airliners", "primer"], "Brand-new airliners in green primer, engines missing, never flown by anyone."),
@@ -801,7 +801,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 47.9235, -122.2715, {
     id: "wa_boeing_factory", name: "Inside the Boeing factory", outdoor: false,
-    desc: "A single room so big it has its own weather: a hundred acres of floor under a steel roof, overhead cranes on rails, and jets in a line on the assembly floor, each one a little less finished than the one before. The salvage crews have their camp in a fuselage, and their boss runs it from the nose.",
+    desc: "This one room is so big that it has its own weather. A line of jets goes off down the assembly floor, each one a little less finished than the one before, under overhead cranes on rails and a hundred acres of steel roof. The salvage crews have their camp in a fuselage, and their boss runs it from the nose.",
     environment: indoor("industrial", "metal", 3),
     spawns: [{ template: "wa_hangar_boss", max: 1, respawnMinutes: 30 }, { template: "scavenger", max: 1, respawnMinutes: 90 }],
     scenery: [
@@ -832,7 +832,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.4050, -122.6430, {
     id: "wa_deception_pass", name: "Deception Pass Bridge", outdoor: true,
-    desc: "A steel arch bridge high over a narrow channel between Whidbey and Fidalgo islands, the tide roaring through the pass below like a river in flood. Old forest on the cliffs, and a pull-out where people stop and stare.",
+    desc: "The tide roars through the pass like a river in flood, far below a steel arch bridge between Whidbey and Fidalgo islands. Old forest on the cliffs, and a pull-out where people stop and stare.",
     scenery: [
       sc("the bridge", ["bridge", "arch", "span"], "A green steel arch over the pass, a narrow deck with a rail."),
       sc("the pass", ["pass", "channel", "tide", "whirlpools"], "Green water racing through the gap, whirlpools and standing waves."),
@@ -872,7 +872,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(N, 48.4300, -122.4200, {
     id: "wa_skagit_flats", name: "The Skagit tulip fields", outdoor: true,
-    desc: "Flat delta farmland between the mountains and the sea, the fields striped in spring with tulips and daffodils in every colour, red barns and eagles in the cottonwoods. The bulbs are food in a pinch, and the flowers are traded north as far as Canada.",
+    desc: "In spring these fields are striped with tulips and daffodils in every colour, dead flat from the mountains to the sea. There are red barns, and eagles in the cottonwoods. The bulbs are food in a pinch, and the flowers are traded north as far as Canada.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 240 }, { template: "rabbit", max: 2, respawnMinutes: 180 }],
     scenery: [
       sc("the tulip fields", ["tulips", "fields", "flowers", "daffodils"], "Stripes of colour running to the horizon. Or, out of season, flat brown fields and red barns."),
@@ -894,7 +894,7 @@ export const NORTH_AREAS: AreaDef[] = [
   // ======================= Bellingham and the Line =======================
   room(WH, 48.6650, -122.4950, {
     id: "wa_chuckanut", name: "Chuckanut Drive", outdoor: true,
-    desc: "A narrow road cut into the sandstone cliffs above Samish Bay, oysters in the bay below and the San Juans in the west. It's the slow way between the Skagit and Bellingham, and the beautiful one, and in places a car-width from a long fall.",
+    desc: "The road is cut into the sandstone cliffs above Samish Bay, just wide enough, with oysters in the bay below and the San Juans in the west. It's the slow way between the Skagit and Bellingham, and the beautiful one, and in places a car-width from a long fall.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 240 }],
     scenery: [
       sc("the cliffs", ["cliffs", "sandstone", "rock"], "Honeycombed sandstone cliffs over the water, ferns in every hollow."),
@@ -904,7 +904,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.7210, -122.5020, {
     id: "wa_fairhaven", name: "Fairhaven", outdoor: true,
-    desc: "Bellingham's old port quarter of red brick, built for a railroad boom that never came. The Alaska ferry terminal is here, and its last ferry sits at the dock, used as a hostel and a watch post over the bay.",
+    desc: "The railroad boom that Fairhaven was built for never came. The red brick did, blocks of it, and it's all still here beside Bellingham. The Alaska ferry terminal is here, and its last ferry sits at the dock, used as a hostel and a watch post over the bay.",
     spawns: [{ template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [
       sc("the brick blocks", ["brick", "buildings", "blocks"], "Ornate red-brick buildings from the 1890s, bookshops and taverns in them still."),
@@ -944,7 +944,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.8460, -121.6930, {
     id: "wa_artist_point", name: "Artist Point", outdoor: true, height: 40,
-    desc: "A ridge of snow and heather at the top of the Mount Baker Highway, Mount Baker on one side and the black spire of Shuksan on the other, reflected in a tarn. From here you can see into Canada, and down every valley to the sea.",
+    desc: "There's a mountain in the tarn, upside down. The road ends here on a ridge of snow and heather, with Mount Baker on one side and the black spire of Shuksan on the other. From here you can see into Canada, and down every valley to the sea.",
     scenery: [
       sc("Mount Shuksan", ["shuksan", "mountain", "spire"], "A dark rock spire hung with glaciers, the most photographed mountain in the state."),
       sc("the tarn", ["tarn", "lake", "pool"], "A little lake of snowmelt with Shuksan upside down in it."),
@@ -964,7 +964,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.9930, -122.7470, {
     id: "wa_blaine", name: "Blaine", outdoor: true,
-    desc: "The last town in the United States, on a bay looking at Canada, its main street full of people who have walked a very long way and are waiting to go a little further. Everyone has a number from the Canadians, and the numbers are called each morning.",
+    desc: "The street stops at Canada. Blaine is full of people who have walked a very long way and are waiting to go a little further. Everyone has a number from the Canadians, and the numbers are called each morning.",
     spawns: [{ template: "survivor", max: 3, respawnMinutes: 45 }],
     scenery: [
       sc("the waiting camp", ["camp", "waiting", "tents", "numbers"], "Tents on every lawn, a chalked number on every tent."),
@@ -984,7 +984,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 49.0025, -122.7555, {
     id: "wa_line_hospital", name: "The field hospital at the Line", outdoor: false, safe: true,
-    desc: "A long green hospital tent with a plank floor, rows of cots with grey blankets, a stove at each end and the smell of disinfectant. The Canadians treat anyone who comes, whatever side of the arch they're going to end up on. The major runs it from a folding table by the door.",
+    desc: "Rows of cots with grey blankets run the length of a long green tent, with a plank floor under them, a stove at each end and the smell of disinfectant. The Canadians treat anyone who comes, whatever side of the arch they're going to end up on. The major runs it from a folding table by the door.",
     environment: indoor("public", "wood", 1),
     spawns: [{ template: "wa_can_major", max: 1, respawnMinutes: 30 }, { template: "can_sailor", max: 1, respawnMinutes: 60 }],
     scenery: [
@@ -995,7 +995,7 @@ export const NORTH_AREAS: AreaDef[] = [
   }),
   room(WH, 48.9900, -122.7800, {
     id: "wa_semiahmoo", name: "Semiahmoo Spit", outdoor: true,
-    desc: "A long sand spit across the mouth of Drayton Harbor, an old cannery's buildings at its tip and a resort hotel gone to the gulls. Small boats slip out from here at night, north round the point into Canadian water, and the Canadians mostly pretend not to see.",
+    desc: "Gulls have the resort hotel at the end of Semiahmoo Spit. The sand runs all the way across the mouth of Drayton Harbor, with an old cannery's buildings at the tip. Small boats slip out from here at night, north round the point into Canadian water, and the Canadians mostly pretend not to see.",
     spawns: [{ template: "heron", max: 1, respawnMinutes: 180 }],
     scenery: [
       sc("the cannery", ["cannery", "buildings", "pilings"], "Red cannery buildings on pilings at the spit's end, roofs sagging."),

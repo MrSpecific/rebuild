@@ -41,6 +41,14 @@ export const COAST_WRECKS = [
     goods: [{ template: "wool_blanket" }, { template: "rope" }, { template: "canned_food", qty: 2 }], hostile: false },
 ] as const;
 
+/** What the salvagers' landing on the mainland looks like, by wreck. */
+const LANDINGS: Record<(typeof COAST_WRECKS)[number]["id"], string> = {
+  or_iredale_ribs: "A path through the dune grass ends at a skiff on a mooring line, with the ribs of the Peter Iredale straight ahead over the water. Salvagers pull it across and pull it back.",
+  or_breakwater_cutter: "Salvagers have built a landing here out of the cutter's own deck plates, bolted to the rock. A skiff on a line at each end goes over to the wreck.",
+  or_sujameco_frames: "Two old ship's timbers have been sunk in the sand at the top of the beach, and a skiff is moored between them. It goes by line to the Sujameco's frames and back.",
+  or_rogue_lighter: "The path comes down the bank to a willow with a mooring line round it, and the line goes out to the evacuation lighter. A skiff runs along it, hauled by hand.",
+};
+
 export const WRECK_AREAS: AreaDef[] = COAST_WRECKS.flatMap(w => {
   const base = { outdoor: true, region: "coast", zone: w.zone, source: "hand:coast", exits: [], tide: { station: w.station } };
   const salvage: Scenery = { name: w.salvage, keywords: [...w.salvageKeys], desc: w.cacheDesc,
@@ -56,7 +64,7 @@ export const WRECK_AREAS: AreaDef[] = COAST_WRECKS.flatMap(w => {
     ], spawns: w.hostile ? [{ template: "or_wrecker", max: 1, respawnMinutes: 120 }] : [],
   }, { ...base, id: `${w.id}_landing`, name: `${w.name} — salvage landing`, coords: { lat: w.lat + 0.0007, lon: w.lon + 0.001 },
     environment: { terrain: "coast", treeCover: 0.05, buildingDensity: 0, elevationM: 5 },
-    desc: "A narrow mainland path reaches a landing used by salvagers. A communal skiff provides a boat passage to the exposed wreck, with mooring lines at both ends. It is left here for anyone returning after the foot crossing goes under; there is no fare.",
+    desc: `${LANDINGS[w.id]} It's left here for whoever gets caught out when the foot crossing goes under, and there's no fare.`,
     scenery: [{ name: "the salvage skiff", keywords: ["skiff", "boat", "landing", "mooring"], desc: `The shared boat passage reaches ${w.name}. Use the boat exit to cross; you do not need a personal vessel.` }],
   } satisfies AreaDef];
 });

@@ -59,14 +59,14 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   hoodRoom(H, 45.3311, -121.7113, {
     id: "or_timberline_hall", name: "The Timberline great hall", outdoor: false,
-    desc: "A three-storey hexagonal hall round a stone chimney with fires on every side, carved wooden furniture, handwoven rugs and wrought iron everywhere. Travellers sleep in the rooms upstairs and eat at long tables down here, and the lodge's keepers run it as an inn.",
+    desc: "A stone chimney goes up through the middle of the hall for three storeys, with fires on every side of it. The room round it is hexagonal, full of carved wooden furniture, handwoven rugs and wrought iron. Travellers sleep in the rooms upstairs and eat at long tables down here, and the lodge's keepers run it as an inn.",
     spawns: [{ template: "or_lodge_host", max: 1, respawnMinutes: 30 }],
     scenery: [{ ...sc("the great chimney", ["chimney", "fireplace", "fire", "hearth"], "A stone chimney ninety feet high with a fireplace on each of its sides, always lit. A grate beside the inn's pots is available for cooking travelers' food."), cooking: true }, sc("the carvings", ["carvings", "newel posts", "animals", "rugs"], "Owls, bears and beavers carved on the newel posts, rugs woven from old uniforms.")],
     environment: indoor("public", "masonry", 3), finds: { easy: ["rag", "firewood"], medium: ["canned_food", "lamp_oil"], hard: ["wool_sweater"] },
   }),
   hoodRoom(H, 45.3411, -121.705, {
     id: "or_palmer_snowfield", name: "The Palmer snowfield", outdoor: true, height: 40,
-    desc: "A long white slope above Timberline, the old ski lift towers standing in it like a line of crosses, the air thin and bright. Above you the mountain's summit; below, the whole of Oregon's Cascades marching south, Jefferson, the Sisters, all of them white.",
+    desc: "The old ski lift towers go up the snow like a line of crosses, into air that's thin and bright. This long white slope is above Timberline, and above most things. Above you the mountain's summit; below, the whole of Oregon's Cascades marching south, Jefferson, the Sisters, all of them white.",
     scenery: [sc("the lift towers", ["lift towers", "towers", "chairlift"], "Steel towers holding up a cable that doesn't move, chairs swinging in the wind."), sc("the view", ["view", "cascades", "volcanoes"], "Volcano after volcano going south into haze.")],
     environment: { buildingDensity: 0, treeCover: 0 }, finds: { easy: ["feather"], medium: ["scrap"], hard: ["scrap"] },
   }),
@@ -117,7 +117,7 @@ export const HOOD_AREAS: AreaDef[] = [
   }),
   dryRoom(D, 45.6141, -121.1342, {
     id: "or_dalles_dam", name: "The Dalles Dam", outdoor: true,
-    desc: "A long concrete dam across the Columbia east of town, its spillway gates mostly shut, a navigation lock on the Washington side. A Rust Gang crew holds the powerhouse road and charges anyone crossing, and keeps the turbines turning for whoever pays them.",
+    desc: "The Dalles Dam goes nearly the whole way across the Columbia before it bends, its spillway gates mostly shut. There's a navigation lock on the Washington side. A Rust Gang crew holds the powerhouse road and charges anyone crossing, and keeps the turbines turning for whoever pays them.",
     spawns: [{ template: "pdx_rust_gunner", max: 1, respawnMinutes: 120 }, { template: "raider", max: 2, respawnMinutes: 120 }],
     scenery: [sc("the barricade", ["barricade", "cars", "toll"], "Burnt cars pushed across the road, a gap left for paying customers."), sc("the spillway", ["spillway", "gates", "dam"], "Concrete gates in a row, water roaring under two of them."), sc("the powerhouse", ["powerhouse", "turbines"], "A long building humming with turbines, a few of them turning.")],
     environment: { buildingDensity: 0.1, treeCover: 0 }, finds: { easy: ["scrap"], medium: ["wire", "fuel_can"], hard: ["copper_coil"] },

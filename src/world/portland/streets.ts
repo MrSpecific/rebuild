@@ -13,7 +13,7 @@ import { bearing, distanceM } from "../../data/places";
 import type { AreaDef, Coordinates, Direction, Exit, Finds, Scenery } from "../../engine/types";
 import { seedPlaces, type PlaceKind } from "../atlas";
 import { BACKS, INTERIORS, LIVED_IN, MORE_BUILDINGS, USES, type RoomSpec } from "./interiors";
-import { BACK_NOTES, FLOORS, MORE_BACKS, WORDINGS, type Wordings } from "./more-rooms";
+import { BACK_NOTES, FLOORS, LOOKS, MORE_BACKS, VIEWS, WORDINGS, type Wordings } from "./more-rooms";
 import { PDX_REGION } from "./util";
 import { BUILDING_LINES, DETAILS_BY_FEEL, DETAILS_BY_ZONE, NORTHWEST_ROWS, SLABTOWN_ROWS, STREET_LINES } from "./wording";
 
@@ -615,6 +615,14 @@ function makeCorner(g: Grid, ai: number, si: number, deal: Deal): Corner | undef
   const other = BUILDINGS[av.feel === feel ? st.feel : av.feel];
   let b2 = pick(other, h, 5);
   if (b2 === b1) b2 = pick(BUILDINGS[feel], h + 1, 0);
+  // The same building seen again isn't told in the same words.
+  const looked = (b: Bit): Bit => {
+    const more = b.scenery && LOOKS[b.scenery.name];
+    return more ? { ...b, scenery: { ...b.scenery!, desc: deal.next(`look:${b.scenery!.name}`, [b.scenery!.desc, ...more]) } } : b;
+  };
+  const twice = b2 === b1;
+  b1 = looked(b1);
+  b2 = twice ? b1 : looked(b2);
   // What there is to use stays where it is; the rest is only colour, and dealt out evenly.
   const kept = pick(DETAILS, h, 9);
   const detail = kept.scenery ? kept : deal.rarest([...DETAILS.filter((x) => !x.scenery), ...DETAILS_BY_FEEL[feel], ...(DETAILS_BY_ZONE[zone] ?? [])], h);
@@ -935,11 +943,9 @@ function backWays(corners: Corner[], rooms: AreaDef[]): void {
 type MakeRoom = (suffix: string, spec: RoomSpec, outdoor: boolean, coords: { lat: number; lon: number }, extra?: Partial<AreaDef>) => AreaDef;
 
 /** What a window shows, by how high it is. */
-function windowView(level: number): Scenery {
-  const desc = level <= 3 ? "Windows on the street below, close enough to hear what's said down there."
-    : level <= 10 ? "Windows over the rooftops, the street a long way down, people small on it."
-    : "Windows over the whole city: the river and its bridges, the hills, smoke from a hundred cookfires, and the mountains when the cloud lifts.";
-  return { name: "the windows", keywords: ["windows", "window", "view", "glass"], desc };
+function windowView(level: number, deal: Deal): Scenery {
+  const height = level <= 3 ? "low" : level <= 10 ? "middle" : "high";
+  return { name: "the windows", keywords: ["windows", "window", "view", "glass"], desc: deal.next(`view:${height}`, VIEWS[height]) };
 }
 
 /**
@@ -958,7 +964,7 @@ function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef,
   let below = inside;
   levels.forEach((level, i) => {
     const spec = i === 0 && inner.up ? { ...inner.up, desc: told("up", inner.up.desc, 2) } : deal.next(`floor:${inner.title}`, floors);
-    const r = room(i === 0 ? "_up" : `_f${level}`, { ...spec, name: `${label}, ${ord(level)} floor`, scenery: [...spec.scenery, windowView(level)] }, false, at, { tags: ["floor"] });
+    const r = room(i === 0 ? "_up" : `_f${level}`, { ...spec, name: `${label}, ${ord(level)} floor`, scenery: [...spec.scenery, windowView(level, deal)] }, false, at, { tags: ["floor"] });
     below.exits.push({ dir: "up", to: r.id, desc: i === 0 ? "up the stairs" : `up the stairs to the ${ord(level)} floor` });
     r.exits.push({ dir: "down", to: below.id, desc: "down the stairs" });
     out.push(r);

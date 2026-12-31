@@ -70,6 +70,16 @@ export const ROCK_SETTLEMENTS = [
     goods: ["wild_greens", "potato", "rag"] },
 ] as const;
 
+/** What the landing on the mainland side looks like, by settlement. */
+const LANDINGS: Record<(typeof ROCK_SETTLEMENTS)[number]["id"], string> = {
+  or_needle_roost: "Fishing cable as thick as a thumb runs from a post on the beach out to Needle Roost, with a skiff clipped to it. The post has been wrapped in old sailcloth where the cable rubs. You haul yourself over, hand by hand.",
+  or_proposal_steps: "The creek has cut a little harbor behind the beach, and the skiff to Proposal Steps sits in it on a guide line. Somebody has painted MIND THE GAP on the plank you board by. People pull it across from either end.",
+  or_seal_shelf: "You can smell Seal Shelf's smokehouse from here, across the channel. The boat landing is a flat rock with an iron ring in it, and a skiff on a guide line that people haul over from either side.",
+  or_coquille_perch: "Everything about this landing has been planed, pegged and oiled. A skiff rides on a guide line between two square posts, and the line goes out across the channel to Coquille Perch. You pull yourself over.",
+  or_battle_roost: "The channel to Battle Rock roost is only a few boat lengths wide, and it runs fast. The skiff's guide line has been doubled, and there are loops to hang on to. People haul it across from either end.",
+  or_whaleshead_nook: "A gap in the shore pines comes down to a scrap of beach, a skiff and a guide line. Across the channel is the rock ridge that hides Whaleshead Nook. You haul the skiff over, and somebody hauls it back.",
+};
+
 export const ROCK_AREAS: AreaDef[] = ROCK_SETTLEMENTS.flatMap(r => {
   const mainland = [...COAST_AREAS, ...SOUTH_AREAS].find(a => a.id === r.shore)!;
   const base = { outdoor: true, region: "coast", zone: mainland.zone, source: "hand:coast", exits: [], tide: { station: r.station } };
@@ -85,7 +95,7 @@ export const ROCK_AREAS: AreaDef[] = ROCK_SETTLEMENTS.flatMap(r => {
       { tideBoard: true, name: "the tide board", keywords: ["board", "tide board", "tides"], desc: "A board beside the steps lists the crossing conditions. Check 'tides' before leaving; the boat landing is the other way across." },
     ], finds: { easy: ["rag"], medium: ["rope"], hard: ["fish_hook"] },
   }, { ...base, id: `${r.id}_landing`, name: `${r.name}'s mainland landing`, coords: { lat: mainland.coords!.lat - 0.001, lon: mainland.coords!.lon - 0.001 },
-    desc: `A sheltered landing serves ${r.name}, with a communal skiff secured to a guide line across the channel. People haul it over from either end. You can use this boat passage when the separate foot crossing is covered; no fare or personal boat is needed.`,
+    desc: `${LANDINGS[r.id]} The skiff is anybody's to use, whatever the tide is doing to the foot crossing, and there's no fare.`,
     environment: { terrain: "coast", elevationM: 3, treeCover: 0.02, buildingDensity: 0.02 },
     scenery: [{ name: "the communal skiff", keywords: ["skiff", "boat", "line", "landing"], desc: `The boat passage leads to ${r.name}. The skiff runs along its landing line and is shared by whoever needs to cross.` }],
   } satisfies AreaDef];

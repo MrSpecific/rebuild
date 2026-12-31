@@ -42,21 +42,21 @@ export const PLATEAU_AREAS: AreaDef[] = [
   }),
   room(P, 45.6721, -118.7886, {
     id: "or_pendleton_underground", name: "The Pendleton Underground", outdoor: false,
-    desc: "Brick tunnels under the sidewalks, lit by skylight glass set in the pavement above. Once there were laundries, card rooms and an ice-cream parlour down here. Now there are bunks, and a market of things nobody wants to sell in daylight.",
+    desc: "Dull light comes down through the skylight glass set in the pavement overhead. These brick tunnels run under half of downtown Pendleton. Once there were laundries, card rooms and an ice-cream parlour down here. Now there are bunks, and a market of things nobody wants to sell in daylight.",
     spawns: [{ template: "drifter", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the skylight glass", ["skylights", "glass", "prisms", "purple glass"], "Little squares of purple glass in the pavement overhead, letting down a dim violet light."), sc("the bunks", ["bunks", "beds", "cots"], "Cots along the tunnel wall, each with a pack chained to it.")],
     environment: indoor("commercial", "masonry"), tags: ["shelter"], finds: { easy: ["rag", "paper"], medium: ["matches", "rope"], hard: ["bandage"] },
   }),
   room(P, 45.67, -118.7735, {
     id: "or_woolen_mills", name: "Pendleton Woolen Mills", outdoor: false,
-    desc: "The long brick mill by the river where the blankets were woven. Two of the big looms are running again, slowly, on belts pieced together from harness leather. The weave is the old pattern. People come a long way for a blanket.",
+    desc: "Two of the big looms are running again, slowly, on belts pieced together from harness leather. This is the long brick mill by the river where the blankets were woven. The weave is the old pattern. People come a long way for a blanket.",
     spawns: [{ template: "or_mill_boss", max: 1, respawnMinutes: 30 }],
     scenery: [sc("the looms", ["looms", "loom", "belts", "shuttles"], "Jacquard looms the size of a truck, two of them clattering, the rest under dust sheets."), sc("the blankets", ["blankets", "bolts", "pattern"], "Bright patterned blankets folded on a trestle, each one tagged with a name.")],
     environment: indoor("industrial", "masonry", 2), finds: { easy: ["rag"], medium: ["rope", "wool_blanket"], hard: ["wool_blanket"] },
   }),
   room(P, 45.6712, -118.8044, {
     id: "or_roundup_grounds", name: "The Round-Up grounds", outdoor: true,
-    desc: "The rodeo arena on the west side of town, its grandstand grey and splintered and its grass churned to mud by horses. On sale days the whole county comes: horses, mules, cattle, and stories about all three.",
+    desc: "The arena's grass has been churned to mud by horses, and the grandstand round it is grey and splintered. This is where Pendleton holds its Round-Up. On sale days the whole county comes: horses, mules, cattle, and stories about all three.",
     spawns: [{ template: "or_sale_boss", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the grandstand", ["grandstand", "stands", "seats"], "Wooden bleachers, weathered silver, with a painted cowboy on a bucking horse along the top."), sc("the pens", ["pens", "corrals", "horses", "mules"], "Corrals of rough timber with a few horses and a mule that looks at you as if it knows you.")],
     environment: OPEN_ENV, finds: { easy: ["rope", "hide"], medium: ["grain", "rope"], hard: ["hide"] },
@@ -99,7 +99,7 @@ export const PLATEAU_AREAS: AreaDef[] = [
   }),
   room(W, 46.0815, -118.3665, {
     id: "wa_ww_penitentiary", name: "The penitentiary", outdoor: true,
-    desc: "The state penitentiary's grey walls on the west edge of town. When the guards stopped being paid, some of them stayed, and so did a lot of the inmates. They run the place together now, as a walled town with a farm inside. The yard is open by day.",
+    desc: "The penitentiary's grey walls go on for longer than you'd think a town this size would need. When the guards stopped being paid, some of them stayed, and so did a lot of the inmates. They run the place together now, as a walled town with a farm inside. The yard is open by day.",
     spawns: [{ template: "wa_pen_sergeant", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the walls", ["walls", "wall", "towers"], "Grey concrete walls and towers. The razor wire on top has been rolled up and sold."), sc("the yard", ["yard", "farm", "beds"], "The exercise yard is vegetable beds now, with a chicken run along the fence.")],
     environment: { buildingDensity: 0.4, treeCover: 0.05 }, finds: FARM,
@@ -152,7 +152,7 @@ export const PLATEAU_AREAS: AreaDef[] = [
   }),
   room(T, 46.237, -119.0915, {
     id: "wa_pasco", name: "Pasco", outdoor: true,
-    desc: "Downtown Pasco, with the farmers' market under its long roof open every day now. Most of what grows in the Columbia Basin comes through here: asparagus, onions, melons, potatoes.",
+    desc: "The farmers' market in downtown Pasco is open every day now, under its long roof. Most of what grows in the Columbia Basin comes through here: asparagus, onions, melons, potatoes.",
     spawns: [{ template: "wa_market_cook", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the market roof", ["market", "roof", "stalls"], "A long open shed with tables under it, sacks and crates stacked behind each."), sc("the trains", ["trains", "rail", "yard"], "The rail yard east of town, with a line of grain cars nobody is moving.")],
     environment: TOWN_ENV, finds: FARM,
@@ -165,7 +165,7 @@ export const PLATEAU_AREAS: AreaDef[] = [
   }),
   room(T, 46.2805, -119.2752, {
     id: "wa_richland", name: "Richland", outdoor: true,
-    desc: "The Hanford town: neat little government houses, a riverside park, and a science museum about the bomb. Most of the people who stayed worked at the site and know what is in the tanks out there.",
+    desc: "The streets of Richland are lined with neat little government houses, A to Z by type, built for the people who worked at Hanford. There's a riverside park, and a science museum about the bomb. Most of the people who stayed worked at the site and know what is in the tanks out there.",
     spawns: [{ template: "wa_tank_engineer", max: 1, respawnMinutes: 30 }, { template: "survivor", max: 2, respawnMinutes: 60 }],
     scenery: [sc("the houses", ["houses", "alphabet houses", "duplexes"], "Wartime government houses, all built from a dozen plans."), sc("the road north", ["road", "north", "route 240"], "Route 240, running north out of town into the sage toward the Hanford fence.")],
     environment: TOWN_ENV, finds: GARAGE,

@@ -33,7 +33,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   // ---- North ----
   room(N, 47.86, -122.627, {
     id: "wa_hood_canal_bridge", name: "The Hood Canal floating bridge", outdoor: true,
-    desc: "A mile and a half of concrete pontoons floating on the salt water of Hood Canal, the road deck riding up and down with the swell, the Olympics white across the water. A section has broken loose and been lashed back with chains. People cross it fast.",
+    desc: "The road moves. For a mile and a half it floats on concrete pontoons across the salt water of Hood Canal, riding up and down with the swell, with the Olympics white across the water. A section has broken loose and been lashed back with chains. People cross it fast.",
     scenery: [sc("the pontoons", ["pontoons", "deck", "chains"], "Great concrete boxes floating end to end, chained where one broke away."), sc("the Olympics", ["olympics", "mountains", "peaks"], "A wall of snowy peaks over the water to the west.")],
     environment: SHORE_ENV, finds: { easy: ["scrap"], medium: ["rope"], hard: ["wire"] },
   }),
@@ -46,7 +46,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(N, 48.1355, -122.7655, {
     id: "wa_fort_worden", name: "Fort Worden", outdoor: true,
-    desc: "An old army fort on the point north of town, its white officers' houses round a parade ground and its concrete gun batteries hidden in the hill, all tunnels and dark rooms. A lighthouse stands on the beach below, looking out across the strait to Canada.",
+    desc: "The gun batteries at Fort Worden are hidden in the hill, all tunnels and dark rooms. Above them are the white officers' houses, round a parade ground on the point north of town. A lighthouse stands on the beach below, looking out across the strait to Canada.",
     spawns: [{ template: "deer", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [sc("the batteries", ["batteries", "bunkers", "tunnels"], "Concrete gun emplacements in the hillside, black doorways into echoing rooms."), sc("the lighthouse", ["lighthouse", "light", "point"], "A small white lighthouse on the beach at Point Wilson, Victoria faint across the water.")],
     environment: OPEN_ENV, finds: SHORE,
@@ -60,7 +60,7 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(N, 48.1817, -123.1102, {
     id: "wa_dungeness_spit", name: "The Dungeness Spit", outdoor: true,
-    desc: "A thin curving sand spit five miles long out into the strait, driftwood piled along its spine and a lighthouse at the far end, kept lit by whoever walks out to do it. Seals haul out on the inside shore. It takes all morning to walk out and all afternoon back.",
+    desc: "A thin curve of sand goes out into the strait for five miles, with driftwood piled along its spine. Whoever walks to the lighthouse at the far end keeps it lit. Seals haul out on the inside shore. It takes all morning to walk out and all afternoon back.",
     spawns: [{ template: "or_sea_lion", max: 1, respawnMinutes: 120, wildlife: { capacity: 3 } }],
     scenery: [sc("the driftwood", ["driftwood", "logs", "spine"], "Bleached logs piled the whole length of the spit."), sc("the lighthouse", ["lighthouse", "light", "far end"], "A white tower with a red roof at the very end of the spit, a long walk away.")],
     environment: SHORE_ENV, finds: BEACH,
@@ -110,13 +110,13 @@ export const OLYMPIC_AREAS: AreaDef[] = [
   }),
   room(W, 47.919, -124.638, {
     id: "wa_rialto_beach", name: "Rialto Beach", outdoor: true,
-    desc: "A wild beach of grey cobbles and enormous driftwood logs at the mouth of the Quillayute, sea stacks crowned with trees standing in the surf, and a hole in the rock up the beach you can walk through at low tide. Fog most mornings. No road goes on from here; only the shore does.",
+    desc: "Driftwood logs as thick as you are tall lie heaped along the top of this wild beach, thrown there by the sea. Below them are grey cobbles, sea stacks crowned with trees, and a hole in the rock up the beach you can walk through at low tide. Fog most mornings. No road goes on from here; only the shore does.",
     scenery: [sc("the sea stacks", ["sea stacks", "stacks", "islands"], "Steep rock islands topped with wind-bent spruce, surf around their feet."), sc("Hole-in-the-Wall", ["hole in the wall", "arch", "rock"], "A natural arch in a headland, passable at low tide.")],
     environment: SHORE_ENV, finds: BEACH,
   }),
   room(W, 47.8606, -123.9348, {
     id: "wa_hoh", name: "The Hoh Rainforest", outdoor: true,
-    desc: "A valley of giant spruce and bigleaf maples so hung with moss the light comes through green, the ground thick with ferns, fallen logs growing rows of new trees. It rains twelve feet a year. The silence is total. Elk wander through like they own it, and they do.",
+    desc: "The light comes through green. Moss hangs off every branch of the giant spruce and bigleaf maples, ferns cover the ground, and fallen logs grow rows of new trees. It rains twelve feet a year. The silence is total. Elk wander through like they own it, and they do.",
     spawns: [{ template: "elk", max: 3, respawnMinutes: 120, wildlife: { capacity: 6 } }],
     scenery: [sc("the Hall of Mosses", ["hall of mosses", "moss", "maples"], "Maples draped in hanging moss like curtains, everything green."), sc("the nurse logs", ["nurse logs", "logs", "colonnades"], "Fallen giants with rows of young trees growing straight out of them.")],
     environment: FOREST_ENV, finds: WILD,
