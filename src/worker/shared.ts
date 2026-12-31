@@ -70,7 +70,7 @@ export function areaStub(env: Env, areaId: string) {
 /** Messages the server sends over the WebSocket. */
 export type ServerMsg =
   /** reply: part of the answer to this player's own command (else something that happened). */
-  | { type: "out"; text: string; reply?: boolean }
+  | { type: "out"; text: string; reply?: boolean; /** Goes up with every line: a page that lost its connection says the last it had (?back=), and gets the rest. */ n?: number }
   | { type: "status"; /** The last of this page's commands that has been carried out here, by the number it gave it. */ did: number; name: string; hp: number; maxHp: number; hunger: number; thirst: number; energy: number; area: string; zone: string; level: number; downMinutes: number; readyInMs: number; readyTotalMs: number; readyWhy: string; longJourney?: boolean; travel?: import("../world/map").TravelView; journeyStop?: boolean; /** Until they can make another long journey. */ journeyMs: number; /** Left out, like the targets, when they are the same as last time. */ words?: string[]; /** Left out when they're the same as last time. */ targets?: Record<string, { label: string; fill: string; then?: string }[]>; strike: StrikeView; panel: PanelView; actions: ActionView; exits: ExitView[]; trade?: NpcTradeView | TradeView }
   | { type: "map"; view: MapView }
   /** Their friends and party, whenever one of them comes, goes or moves. */

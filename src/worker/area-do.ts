@@ -83,6 +83,12 @@ const MEMORABLE = "'gm', 'bind', 'free', 'death', 'starve', 'deal', 'fire'";
 const GM_LOG_TRIM = "DELETE FROM gm_log WHERE seq <= (SELECT MAX(seq) FROM gm_log) - 200";
 const FLAGS_REFRESH_MS = 10 * 60_000;
 const TRANSIT_GRACE_MS = 30_000;
+/** Someone whose connection drops has this long to come back before anybody is told they've gone. */
+const DROP_GRACE_MS = 30_000;
+/** Close codes that mean they've left on purpose (logged out, or a password reset), rather than been cut off. */
+const LEFT = new Set([1000, 1005, 4003]);
+/** Lines kept for each player here, to catch their page up after a drop. */
+const KEPT_LINES = 60;
 
 let tideSource: NoaaTides | undefined;
 let weatherSource: OpenMeteoWeather | undefined;
@@ -122,6 +128,8 @@ export class AreaDO extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    // Pages ping so an idle connection isn't closed on them. The runtime answers; the object isn't woken or billed.
+    if (typeof WebSocketRequestResponsePair !== "undefined") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS character_checkpoints (seq INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL, bundle TEXT NOT NULL);
@@ -325,7 +333,7 @@ export class AreaDO extends DurableObject<Env> {
     const was = s.weather?.condition;
     const news = takeSky(s, report, hours && groundFrom(hours, s.config.ground));
     const socks = this.sockets();
-    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id)))) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text: m.text });
+    for (const m of news.messages) for (const p of s.onlinePlayers().filter(p => !onJourney(s, p) && (m.to === "room" ? !m.except?.includes(p.id) : m.to.includes(p.id)))) this.line(p.id, m.text, socks.get(p.id));
     // The sky in the top bar turns with it, for anyone standing still too.
     if (was && was !== report.condition && s.area.outdoor) for (const p of s.onlinePlayers()) this.sendStatus(p.id);
   }
@@ -415,6 +423,21 @@ export class AreaDO extends DurableObject<Env> {
     } catch {
       // Socket already closed.
     }
+  }
+
+  /**
+   * The last lines each player here was sent, numbered, so a page that lost its connection can be given
+   * the ones it missed. In memory: numbers start from the clock, so they still go up after a restart.
+   */
+  private kept = new Map<string, { n: number; lines: { n: number; text: string; reply?: boolean }[] }>();
+
+  /** A line of text for a player, wherever they're connected. */
+  private line(id: string, text: string, socks: WebSocket[] = [], reply?: boolean): void {
+    let kept = this.kept.get(id);
+    if (!kept && this.state?.get(id)?.player?.online) this.kept.set(id, kept = { n: Date.now(), lines: [] });
+    const n = kept && ++kept.n;
+    if (kept && kept.lines.push({ n: kept.n, text, reply }) > KEPT_LINES) kept.lines.shift();
+    for (const ws of socks) this.send(ws, { type: "out", text, reply, n });
   }
 
   private sendStatus(playerId: string): void {
@@ -523,7 +546,7 @@ export class AreaDO extends DurableObject<Env> {
         : m.to;
       for (const id of ids) {
         const text = personal(s, id, m.text, now);
-        for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text, reply: id === actor || undefined });
+        this.line(id, text, socks.get(id), id === actor || undefined);
         if (!socks.has(id)) this.missed.get(id)?.push(text);
         touched.add(id);
       }
@@ -574,9 +597,10 @@ export class AreaDO extends DurableObject<Env> {
           delete restored.attrs!.journeyRest; s.touch(restored);
         }
         transferFailed = true;
-        for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "out", text: t.journey?.area ? "That stopping place is unavailable. Your journey continues." : "Something blocks your way. Try again in a moment." });
+        this.line(t.entity, t.journey?.area ? "That stopping place is unavailable. Your journey continues." : "Something blocks your way. Try again in a moment.", socks.get(t.entity));
         continue;
       }
+      this.kept.delete(t.entity);
       if (name) {
         // The destination has committed. Keep a forwarding record even if updating World fails.
         this.sql.exec("INSERT INTO character_departures VALUES (?, ?, ?) ON CONFLICT(player) DO UPDATE SET destination = excluded.destination, at = excluded.at", e.id, t.to, Date.now());
@@ -614,7 +638,7 @@ export class AreaDO extends DurableObject<Env> {
     const world = worldStub(this.env);
     const reply = (name: string, text: string, answer?: true) => {
       const id = s.playerByName(name)?.id ?? `p:${plainName(name)}`;
-      for (const ws of socks.get(id) ?? []) this.send(ws, { type: "out", text, reply: answer });
+      this.line(id, text, socks.get(id), answer);
     };
     switch (r.type) {
       case "journey-discover": {
@@ -794,7 +818,7 @@ export class AreaDO extends DurableObject<Env> {
       case "sights": {
         const seen = await Promise.all(r.areas.map(async (a) => ({ dir: a.dir, m: a.m, who: await areaStub(this.env, a.id).inSights(a.id, r.shooter) })));
         const text = sightedText(seen);
-        if (text) for (const ws of socks.get(r.player) ?? []) this.send(ws, { type: "out", text });
+        if (text) this.line(r.player, text, socks.get(r.player));
         break;
       }
       case "flag":
@@ -823,7 +847,7 @@ export class AreaDO extends DurableObject<Env> {
 
   /** Part of the answer to this player's own command. */
   private answer(playerId: string, text: string): void {
-    for (const ws of this.sockets().get(playerId) ?? []) this.send(ws, { type: "out", text, reply: true });
+    this.line(playerId, text, this.sockets().get(playerId), true);
   }
 
   // ---------- Game master ----------
@@ -840,7 +864,7 @@ export class AreaDO extends DurableObject<Env> {
     const cfg = s.config.gm;
     const tell = (raw: string) => {
       const line = personal(s, actor.id, raw, gameNow(s.config));
-      for (const ws of this.sockets().get(actor.id) ?? []) this.send(ws, { type: "out", text: line, reply: true });
+      this.line(actor.id, line, this.sockets().get(actor.id), true);
     };
     const key = this.env.ANTHROPIC_API_KEY;
     let gm: GameMaster = this.gm;
@@ -985,10 +1009,12 @@ export class AreaDO extends DurableObject<Env> {
     // Their page says it has been shown this room already, and we remember showing it.
     const query = new URL(req.url).searchParams, shown = Number(p?.attrs?.shownAt ?? 0);
     const seen = arriving && query.has("moved") && Date.now() - shown < SHOWN_MS;
+    // The same page, back after losing its connection: it only needs what it missed.
+    const back = arriving && p?.attrs?.transitAt === undefined && query.has("back");
     const missed = this.missed.get(id) ?? [];
     this.missed.delete(id);
     this.jobsSent.delete(id);
-    this.did.delete(id);
+    if (!back) this.did.delete(id);
     if (!seen) { this.targetsSent.delete(id); this.wordsSent.delete(id); }
     // One connection per player: close older tabs.
     for (const ws of this.sockets().get(id) ?? []) ws.close(4001, "Connected elsewhere");
@@ -1001,7 +1027,11 @@ export class AreaDO extends DurableObject<Env> {
     this.signedIn.set(server, Date.now()); // the World has just looked at it
 
     let out: Outcome;
-    if (created) {
+    if (back) {
+      const upTo = Number(query.get("back")) || 0;
+      for (const { n, text, reply } of this.kept.get(id)?.lines ?? []) if (n > upTo) this.send(server, { type: "out", text, reply, n });
+      out = new Out();
+    } else if (created) {
       out = login(s, id, now, Date.now());
       out.messages.unshift({
         to: [id],
@@ -1013,12 +1043,12 @@ export class AreaDO extends DurableObject<Env> {
       out.messages.push(...missed.map((text) => ({ to: [id], text })));
     } else if (arriving) out = this.comeIn(p, now);
     else out = login(s, id, now, Date.now());
-    if (p.attrs) { delete p.attrs.transitAt; delete p.attrs.shownAt; }
+    if (p.attrs) { delete p.attrs.transitAt; delete p.attrs.shownAt; delete p.attrs.droppedAt; }
     s.touch(p);
     // They see where they are now. What the World knows follows; it isn't worth keeping them at the door for, or failing to connect over.
     this.later("arrival", this.process(out, id));
-    this.sendMap(id, undefined, !seen);
-    this.later("settling in", this.settleIn(server, p, name, arriving));
+    this.sendMap(id, undefined, !seen && !back);
+    this.later("settling in", this.settleIn(server, p, name, arriving, back));
     if (isAdmin(this.env, name)) {
       this.send(server, {
         type: "admin",
@@ -1049,7 +1079,7 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   /** The World's part of coming in: where they are, their party, friends and letters, and the next step of the way they're going. */
-  private async settleIn(ws: WebSocket, p: Entity, name: string, arriving: boolean): Promise<void> {
+  private async settleIn(ws: WebSocket, p: Entity, name: string, arriving: boolean, back: boolean): Promise<void> {
     const s = this.state!, bound = headingOf(p);
     const { group, news, unread } = await worldStub(this.env).cameIn(name, s.area.id, bound && bound.area !== s.area.id ? bound : null);
     if (s.get(p.id) !== p || !p.player) return; // gone again already
@@ -1061,13 +1091,13 @@ export class AreaDO extends DurableObject<Env> {
     const theirs = arriving ? p.player.guide?.heading : undefined;
     const out = new Out().merge(takeGuide(s, p, this.followed(p, news)));
     // Navigating somewhere ('navigate', 'goto'), or following someone who is: the next step, after the room.
-    const hint = headingHint(s, p) ?? guideHint(s, p, theirs);
+    const hint = back ? undefined : headingHint(s, p) ?? guideHint(s, p, theirs);
     if (hint) out.to(p.id, hint);
     if (unread && !arriving) out.to(p.id, `You have ${unread} unread letter${unread === 1 ? "" : "s"}. ('${t("cmd", "mail")}')`);
     s.touch(p);
     await this.process(out, p.id);
     this.sendFriends(ws, news);
-    if (!arriving) for (const n of news.asking) this.send(ws, { type: "out", text: `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}` });
+    if (!arriving) for (const n of news.asking) this.line(p.id, `${n} wants to be friends. ${t("cmd", `friend accept ${n}`)} or ${t("cmd", `friend decline ${n}`)}`, [ws]);
   }
 
   /** When each connection's sign-in was last looked at. In memory: after a sleep it's checked before anything else. */
@@ -1117,12 +1147,11 @@ export class AreaDO extends DurableObject<Env> {
     const id = `p:${a.name}`;
     this.holdNext(id); // whatever they do now replaces a move still waiting its turn
     if (!s.get(id)) {
-      this.send(ws, { type: "error", text: "You're not here. Reconnecting..." });
       ws.close(4002, "not here");
       return;
     }
     if (isAdmin(this.env, a.name) && isBuildCommand(line)) {
-      for (const ws2 of this.sockets().get(id) ?? []) this.send(ws2, { type: "out", text: await this.buildCommand(line, a.name), reply: true });
+      this.line(id, await this.buildCommand(line, a.name), this.sockets().get(id), true);
       return;
     }
     const admin = isAdmin(this.env, a.name) ? { areaIds: allAreas().map((x) => x.id), check: () => validateWorld(allAreas(), ZONES) } : undefined;
@@ -1217,23 +1246,42 @@ export class AreaDO extends DurableObject<Env> {
     return `Built ${r.made}. Everyone can see it now.`;
   }
 
-  async webSocketClose(ws: WebSocket): Promise<void> {
-    await this.disconnected(ws);
+  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    await this.disconnected(ws, LEFT.has(code));
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    await this.disconnected(ws);
+    await this.disconnected(ws, false);
   }
 
-  private async disconnected(ws: WebSocket): Promise<void> {
+  private async disconnected(ws: WebSocket, left: boolean): Promise<void> {
     const a = ws.deserializeAttachment() as Attachment | null;
     if (!a) return;
     const s = await this.load();
     const id = `p:${a.name}`;
     const stillHere = (this.sockets().get(id) ?? []).some((x) => x !== ws && x.readyState === WebSocket.OPEN);
-    if (stillHere || !s.get(id)) return;
-    const out = logout(s, id, gameNow(s.config), Date.now());
-    await worldStub(this.env).setLocation(a.name, s.area.id, false, undefined, s.area.id);
+    const p = s.get(id);
+    if (stillHere || !p) return;
+    if (left) await this.leave(p);
+    else if (p.player?.online && p.attrs?.transitAt === undefined) await this.dropped(p); // in transit: an old connection from the last time they were here
+  }
+
+  /** Cut off, perhaps for a second. They're still here until the alarm finds they've been gone too long. */
+  private async dropped(p: Entity): Promise<void> {
+    if (p.attrs?.droppedAt !== undefined) return;
+    (p.attrs ??= {}).droppedAt = Date.now();
+    this.state!.touch(p);
+    await this.schedule();
+  }
+
+  /** Gone: say so, and let them rest until they're back. */
+  private async leave(p: Entity): Promise<void> {
+    const s = this.state!;
+    this.missed.delete(p.id);
+    this.kept.delete(p.id);
+    delete p.attrs?.droppedAt;
+    const out = logout(s, p.id, gameNow(s.config), Date.now());
+    await worldStub(this.env).setLocation(p.id.slice(2), s.area.id, false, undefined, s.area.id);
     await this.process(out);
   }
 
@@ -1252,16 +1300,13 @@ export class AreaDO extends DurableObject<Env> {
     }
     await this.refresh();
     const now = gameNow(s.config);
-    // Players who left for here but never connected (closed the tab mid-move).
+    // Players who left for here but never connected (closed the tab mid-move), or were cut off and haven't come back.
     const socks = this.sockets();
     for (const p of s.onlinePlayers()) {
-      const t = p.attrs?.transitAt as number | undefined;
-      if (!socks.has(p.id) && (t === undefined || Date.now() - t > TRANSIT_GRACE_MS)) {
-        this.missed.delete(p.id);
-        const o = logout(s, p.id, now, Date.now());
-        await worldStub(this.env).setLocation(p.id.slice(2), s.area.id, false, undefined, s.area.id);
-        await this.process(o);
-      }
+      if (socks.has(p.id)) continue;
+      const transit = p.attrs?.transitAt as number | undefined, since = transit ?? p.attrs?.droppedAt as number | undefined;
+      if (since === undefined) await this.dropped(p); // a restart takes the connections with it and tells nobody
+      else if (Date.now() - since > (transit === undefined ? DROP_GRACE_MS : TRANSIT_GRACE_MS)) await this.leave(p);
     }
     await this.process(tick(s, now, Date.now()));
     // Durable deadlines survive a disconnected socket or a hibernated object losing its JS timer.
@@ -1313,6 +1358,7 @@ export class AreaDO extends DurableObject<Env> {
     const root = s.receive(bundle);
     if (!root) return;
     if (root.player) this.sql.exec("DELETE FROM character_departures WHERE player = ?", root.id);
+    delete root.attrs?.droppedAt;
     if (root.player && !asleep) {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
@@ -1344,6 +1390,7 @@ export class AreaDO extends DurableObject<Env> {
     const lines: string[] = [];
     this.missed.set(root.id, lines);
     this.later("arrival", this.process(this.comeIn(root, gameNow(s.config))));
+    this.kept.delete(root.id); // on their screen already, not something to catch up on
     (root.attrs ??= {}).shownAt = Date.now();
     s.touch(root);
     this.targetsSent.delete(root.id);
@@ -1365,7 +1412,10 @@ export class AreaDO extends DurableObject<Env> {
   async deliver(names: string[], text: string, told?: { by: string; rooms: string[] }, news?: string): Promise<void> {
     const s = await this.load();
     const socks = this.sockets();
-    for (const n of names) for (const ws of socks.get(s.playerByName(n)?.id ?? `p:${plainName(n)}`) ?? []) this.send(ws, { type: "out", text });
+    for (const n of names) {
+      const id = s.playerByName(n)?.id ?? `p:${plainName(n)}`;
+      this.line(id, text, socks.get(id));
+    }
     if (news) {
       for (const n of names) {
         const p = s.playerByName(n);
@@ -1524,7 +1574,7 @@ export class AreaDO extends DurableObject<Env> {
   async hear(areaId: string, text: string): Promise<void> {
     const s = await this.load(areaId);
     const socks = this.sockets();
-    for (const p of s.onlinePlayers()) for (const ws of socks.get(p.id) ?? []) this.send(ws, { type: "out", text });
+    for (const p of s.onlinePlayers()) this.line(p.id, text, socks.get(p.id));
   }
 
   async hearRadio(areaId: string, transmission: RadioTransmission, allowNpcReply = true): Promise<void> {

@@ -1706,11 +1706,12 @@
   // Every command has a number, which the server gives back with the status that follows from it.
   let sentN = 0, sentAt = 0, waitingFor = 0;
   // Between one place and the next there's a moment without a connection: what's sent then is held for it.
-  let moving = false, held = [], lastEcho = "";
+  // The same goes for a connection that's only just dropped (blip).
+  let moving = false, blip = false, held = [], lastEcho = "";
   const HOLD_MS = 8000;
   /** Goes now, or as soon as the next place answers. */
   function tell(q) {
-    if (moving) held.push(q);
+    if (moving || blip) held.push(q);
     else if (online()) ws.send(JSON.stringify(q));
     else return false;
     return true;
@@ -1725,7 +1726,7 @@
     fishingControls?.pending();
   }
   function send(line, label = line) {
-    if (!online() && !moving) {
+    if (!online() && !moving && !blip) {
       print(label, "me echo", "block");
       print("Not connected right now. It will be back in a moment; your command wasn't sent.", "sys", "reply");
       return false;
@@ -2175,10 +2176,14 @@
   // ---------- Connection state ----------
   // The header pill always says where the connection stands; a banner over the terminal explains
   // a lost connection, counts down to the next try and offers to try now.
+  // Most drops are over in a second, so nothing is said until one has lasted a while.
+  const QUIET_MS = 5000, PING_MS = 25000, PONG_MS = 8000, CONNECT_MS = 12000;
   let retryTimer = 0, countdown = 0, wasLost = false;
+  let quietTimer = 0, steadyTimer = 0, beat = 0;
+  let lastLine = 0, unanswered = 0, checkLast = false; // the last line we had, and a command that may have gone with the connection
   function setConn(state, text) {
     mapPanel?.navigation.connection(state === "online");
-    const up = state === "online" || moving;
+    const up = state === "online" || moving || blip;
     inventoryPanel?.connection(up);
     shopPanel?.connection(up);
     lootPicker?.connection(up);
@@ -2208,6 +2213,7 @@
     clearInterval(countdown);
     const at = Date.now() + delay;
     const tick = () => {
+      if (blip) return;
       const s = Math.max(0, Math.ceil((at - Date.now()) / 1000));
       setConn("reconnecting", s ? `Retrying in ${s}s` : "Reconnecting");
       banner(s ? `Connection lost. Trying again in ${s}s…` : "Connection lost. Reconnecting…", false);
@@ -2223,7 +2229,46 @@
     retry = 0;
     connect();
   });
-  window.addEventListener("online", () => { if (wasLost && !online()) { clearTimeout(retryTimer); clearInterval(countdown); connect(); } });
+  /** The connection has gone, and nobody needs to know yet. What they do now is held for when it's back. */
+  function hush() {
+    blip = true;
+    banner(null);
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => {
+      blip = false;
+      settle();
+      if (held.splice(0).some((q) => q.type === "cmd")) print("Your last command wasn't sent.", "sys");
+      setConn("reconnecting", "Reconnecting");
+      banner("Connection lost. Reconnecting…", false);
+    }, QUIET_MS);
+  }
+  /** Coming back to the page, or onto a network: phones cut the connection without saying so. */
+  function wake() {
+    if (closing) return;
+    if (online()) return ping(ws, PONG_MS / 2);
+    if (!wasLost || ws?.readyState === WebSocket.CONNECTING) return;
+    clearTimeout(retryTimer); clearInterval(countdown);
+    if (!blip) hush();
+    connect();
+  }
+  window.addEventListener("online", wake);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  /** Cloudflare closes a connection nothing has been said on for a while, and a dead one can look open for minutes. */
+  function alive(sock) {
+    clearTimeout(beat);
+    beat = setTimeout(() => ping(sock), PING_MS);
+  }
+  function ping(sock, wait = PONG_MS) {
+    if (ws !== sock || !online()) return;
+    sock.send("ping");
+    const due = Date.now() + wait;
+    clearTimeout(beat);
+    beat = setTimeout(() => {
+      if (ws !== sock) return;
+      if (Date.now() - due > 1500) ping(sock); // the page was asleep, so the answer may be waiting too
+      else { sock.onclose({ code: 1006 }); try { sock.close(4005); } catch {} }
+    }, wait);
+  }
 
   /** On to the next place. It's only worth mentioning if it takes a while. */
   let moveTimer = 0;
@@ -2233,29 +2278,49 @@
   }
   function arrived() {
     clearTimeout(moveTimer);
-    if (!moving) return;
-    moving = false;
+    if (!moving && !blip) return;
+    moving = blip = false;
     const late = Date.now() - sentAt > HOLD_MS, lines = held.splice(0);
     if (!late) lines.forEach(tell);
     else if (lines.some((q) => q.type === "cmd")) { settle(); print("That took a while, so your last command wasn't sent.", "sys"); }
   }
 
+  let unseen = false; // unseen: shown a room we haven't managed to connect to yet
   function connect(shown = false) {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    if (!moving) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
-    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead${shown ? "&moved" : ""}`);
+    if (!moving && !blip) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
+    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead${(unseen ||= shown) ? "&moved" : ""}${wasLost && lastLine ? `&back=${lastLine}` : ""}`);
     let opened = false, roomShown = false;
+    const slow = setTimeout(() => { if (ws === mine) { mine.onclose({ code: 1006 }); mine.close(); } }, CONNECT_MS);
     ws.onopen = () => {
+      clearTimeout(slow);
+      if (ws !== mine) return;
       opened = true;
-      retry = 0;
+      unseen = false;
+      checkLast = unanswered > 0;
+      clearTimeout(quietTimer); clearTimeout(steadyTimer);
+      steadyTimer = setTimeout(() => { retry = 0; }, 5000);
+      alive(mine);
       arrived();
       setConn("online", "Online");
       banner(null);
-      if (wasLost) print("Reconnected.", "sys");
       wasLost = false;
     };
     ws.onmessage = (ev) => {
+      if (ws !== mine) return;
+      alive(mine);
+      if (ev.data === "pong") return;
       const m = JSON.parse(ev.data);
+      if (m.type === "out" && m.n) lastLine = m.n;
+      if (m.type === "status" && checkLast) {
+        checkLast = false;
+        // The answer to something newer is still to come; if the last thing they did never arrived, stop waiting for it.
+        if (m.did < unanswered) {
+          print("The connection dropped, so your last command may not have gone through.", "sys");
+          if (waitingFor === unanswered) { waitingFor = 0; settle(); }
+        }
+        unanswered = 0;
+      }
       // Something else happening here isn't the answer to what they've just sent.
       const mineYet = m.type !== "status" || m.did === undefined || m.did >= waitingFor || Date.now() - sentAt > 2500;
       if ((m.type === "out" && m.reply) || (m.type === "status" && mineYet) || m.type === "error" || (m.type === "moved" && !moving)) settle();
@@ -2288,10 +2353,11 @@
       else if (m.type === "admin") setupAdmin(m);
     };
     ws.onclose = (ev) => {
+      clearTimeout(slow);
       if (ws !== mine) return; // already on the next one
+      clearTimeout(steadyTimer); clearTimeout(beat);
       journalPanel?.lost();
       if (closing) return;
-      settle();
       if (ev.code === 4003) {
         closing = true;
         try { sessionStorage.setItem("rb_why", "Your session ended. Sign in again."); } catch {}
@@ -2300,6 +2366,7 @@
       }
       if (ev.code !== 4000 && ["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = "";
       if (ev.code === 4001) {
+        settle();
         setConn("offline", "Elsewhere");
         banner("You're playing in another tab or window. Take over to play here.", true);
         $("retryNow").lastChild.textContent = "Take over";
@@ -2308,14 +2375,19 @@
       }
       // 4000 = moved to another area: reconnect at once, quietly.
       if (ev.code === 4000) {
+        settle();
         if (!moving) { moving = true; moveOn(); }
         setTimeout(() => connect(roomShown), 0);
         return;
       }
       clearTimeout(moveTimer);
-      if (moving) { moving = false; if (held.splice(0).some((q) => q.type === "cmd")) print("Your last command wasn't sent.", "sys"); }
-      if (!wasLost) print("Connection lost. Reconnecting...", "sys");
-      wasLost = true;
+      if (!wasLost) {
+        wasLost = true;
+        unanswered = pending && !moving ? waitingFor : 0;
+        hush();
+      }
+      moving = false;
+      ws = null;
       // Turned away rather than cut off? A login that ran out won't get better by trying again.
       if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
         if (closing || (res.ok && !res.needsRegion)) return;
@@ -2323,7 +2395,7 @@
         try { if (!res.ok) sessionStorage.setItem("rb_why", "Your login ran out. Sign in again."); } catch {}
         location.reload();
       }).catch(() => {});
-      scheduleReconnect(Math.min(10000, 500 * 2 ** retry++));
+      scheduleReconnect(Math.min(6000, 300 * 2 ** retry++) * (0.8 + Math.random() * 0.4));
     };
   }
 
@@ -2572,7 +2644,7 @@
     const line = input.value;
     if (!line.trim()) return;
     // Not connected: keep what was typed so it can be sent once the connection is back.
-    if (!online() && !moving) {
+    if (!online() && !moving && !blip) {
       const b = $("banner");
       if (!b.classList.contains("hidden")) { b.animate?.([{ opacity: .4 }, { opacity: 1 }], 400); return; }
       print("Still connecting. Your command is kept; press Enter again in a moment.", "sys");
@@ -2719,7 +2791,7 @@
     busy($("logout"), true, "Logging out…");
     closing = true;
     clearTimeout(retryTimer); clearInterval(countdown);
-    try { ws && ws.close(); } catch {}
+    try { ws && ws.close(1000, "bye"); } catch {}
     try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); } catch {}
     location.reload();
   });

@@ -83,7 +83,7 @@ the tests run the whole game in memory.
 5. The AreaDO accepts the socket (Hibernation API, attachment `{name}`), closes any older socket for the same player (code 4001), creates the player with a starter kit if new, or logs them in, marks them online in the WorldDO, and mentions unread mail.
 6. Client messages are JSON `{type: "cmd", line}` or plain text (handy for an SSH bridge), capped at 500 characters. The DO runs `engine.handle()`, which returns an `Outcome`: `messages`, `events`, `transfers` and `host` requests. The DO delivers messages, saves dirty entities and events in one `transactionSync`, performs transfers, runs host requests, sends each touched player a `status` message, and (re)schedules its alarm.
 
-Server messages (`src/worker/shared.ts`): `{type:"out", text}`,
+Server messages (`src/worker/shared.ts`): `{type:"out", text, n}`,
 `{type:"status", hp, maxHp, hunger, thirst, energy, area, zone, level}`,
 `{type:"moved"}`, `{type:"error", text}`. Close codes: 4000 moved, 4001
 connected elsewhere, 4002 not in this area.
@@ -96,6 +96,8 @@ connected elsewhere, 4002 not in this area.
 4. The source updates the WorldDO location, sends `{type:"moved"}` and closes the socket with code **4000**.
 5. The client reconnects at once with the same token (and `?moved` if it was shown the room). The Worker looks up the new area and routes there; the destination shows the room unless the page has already seen it, then asks the WorldDO for their party, friends and letters in one call (`cameIn`).
 6. If the client never reconnects (tab closed mid-move), the destination's alarm logs the player out after a 30 second grace period.
+
+**Dropped connections.** The page sends `ping` when it has heard nothing for 25 s (the runtime answers `pong` without waking the object), so an idle connection isn't closed on it, and one that has silently died is replaced within seconds. It also checks on coming back to the tab or onto a network. A player who is cut off stays in the world for 30 s (`attrs.droppedAt`), so nobody is told of a short drop; one who logs out (code 1000) goes at once. Every line carries a rising number `n`. The page reconnects with `?back=<last n>` and gets the lines it missed instead of the room again. It says nothing for the first 5 s, holding commands meanwhile, then shows the banner. Every deploy still cuts everyone off once.
 
 **Keeping it quick.** Nothing a player is waiting for should wait on another object. Commands run on a sign-in and name list a few seconds old, checked again behind them; the status goes out before other areas are told of a shot or an NPC walks off (`process`); a trip loads the next area before it's over (`warm`). Commands carry a number `n`, and a status gives back the last one done as `did`, so the page can tell its own answer from something else happening. The page puts lines in the order they happened: an answer that comes after other things goes below them.
 

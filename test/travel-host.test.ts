@@ -65,7 +65,7 @@ describe("offline travel host", () => {
     await inside(h.server).process(handle(h.s, h.p.id, "turn back", { now, realNow: Date.now(), trips: "start" }), h.p.id);
     const back = ownTrip(h.s, h.p)!;
     expect(back.until).toBe(realNow + 60_000);
-    await h.server.webSocketClose(h.socket); h.stores.get(h.origin)!.sockets.length = 0;
+    await h.server.webSocketClose(h.socket, 1000); h.stores.get(h.origin)!.sockets.length = 0;
     await h.flush(); h.areas.delete(h.origin);
     vi.setSystemTime(back.until); await h.area(h.origin).alarm(); await h.flush();
     const source = inside(h.area(h.origin)).state, restored = source.get(h.p.id)!;
@@ -95,7 +95,7 @@ describe("offline travel host", () => {
     expect(account.ok && h.world.session(account.token!)?.area).toBe(stopId);
     const sock = { deserializeAttachment: () => ({ name: "ana" }), send: vi.fn(), close: vi.fn(), readyState: 3 } as unknown as WebSocket;
     h.stores.get(stopId)!.sockets.push(sock);
-    await stoppedServer.webSocketClose(sock); h.stores.get(stopId)!.sockets.length = 0; await h.flush();
+    await stoppedServer.webSocketClose(sock, 1000); h.stores.get(stopId)!.sockets.length = 0; await h.flush();
     h.areas.delete(stopId); vi.setSystemTime(original.until + 10_000);
     const reopened = h.area(stopId); await reopened.stepPresence(stopId);
     const state = inside(reopened).state, saved = state.get(p.id)!;
@@ -157,7 +157,7 @@ describe("offline travel host", () => {
     expect(trip).toBeDefined();
     await inside(h.server).process(out, h.p.id);
     expect(await h.stores.get(h.origin)!.ctx.storage.getAlarm()).toBeLessThanOrEqual(trip.until);
-    await h.server.webSocketClose(h.socket);
+    await h.server.webSocketClose(h.socket, 1000);
     h.stores.get(h.origin)!.sockets.length = 0;
     expect(h.p.player!.online).toBe(false);
     expect(ownTrip(h.s, h.p)!.until).toBe(trip.until);
