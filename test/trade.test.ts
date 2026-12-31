@@ -110,7 +110,7 @@ describe("trading", () => {
     expect(view(bo).theirs).toMatchObject([{ id: b.id, count: 1, kind: "weapons", stack: { name: b.name } }]);
     expect(view(ana).pack.map((i) => i.id)).toContain(a.id);
     run(ana, "trade offer 3 dollars");
-    expect(view(bo).theirMoney).toEqual([{ id: "usd", name: "dollars", text: "$3" }]);
+    expect(view(bo).theirMoney).toEqual([{ id: "usd", name: "dollars", n: 3, text: "$3" }]);
     run(ana, "trade remove dollars"); run(ana, `trade remove #${b.id}`);
     expect(view(bo)).toMatchObject({ theirs: [], theirMoney: [] });
     const heard = (p: Entity, line: string) => handle(s, p.id, line, { now: T0, realNow: real() }).messages.map((m) => m.text).join();

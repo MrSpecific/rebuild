@@ -1683,7 +1683,7 @@
     inventoryPanel = mod.mountInventory($("inv"), numbered);
     inventoryPanel.connection(!!online() && $("conn").classList.contains("online"));
     if (latestInventory) inventoryPanel.update(latestInventory, latestActionStatus?.did);
-    if (latestTrade) drawTrade(latestTrade);
+    if (latestTrade) drawTrade(latestTrade, latestActionStatus?.did);
   });
   import("/radio-controls.js").then(({ mountRadioControls }) => {
     radioControls = mountRadioControls($("radioControls"), send, $("radioToggle"));
@@ -2074,17 +2074,17 @@
   $("sheetNote").addEventListener("click", () => sheetNote(""));
   // ---------- Trade window ----------
   // Drawn from status.trade: a trader's wares and yours, or a two-sided offer with another player (item-panels.js).
-  function drawTrade(tv) {
+  function drawTrade(tv, did) {
     latestTrade = tv;
     if (!itemPanelsModule) return;
     const kind = tv?.kind;
     if (kind && kind !== tradeKind) {
       shopPanel?.destroy?.();
       tradeKind = kind;
-      shopPanel = (kind === "npc" ? itemPanelsModule.mountShop : itemPanelsModule.mountTrade)($("trade"), send);
+      shopPanel = (kind === "npc" ? itemPanelsModule.mountShop : itemPanelsModule.mountTrade)($("trade"), numbered);
       shopPanel.connection(!!online() && $("conn").classList.contains("online"));
     }
-    shopPanel?.update(tv);
+    shopPanel?.update(tv, did);
   }
 
   // ---------- Quick actions ----------
@@ -2445,8 +2445,9 @@
     words = m.words || words;
     targets = m.targets || targets;
     if (m.targets && document.activeElement === input) renderPicker();
-    if (answered) drawTrade(m.trade);
-    else allPending();
+    // With another player, what they do shows whatever we're waiting on ourselves.
+    if (answered || (m.trade ?? latestTrade)?.kind === "player") drawTrade(m.trade, m.did);
+    if (!answered) allPending();
     quickFor(m);
     renderActions();
   }

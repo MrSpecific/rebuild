@@ -30,6 +30,8 @@ export interface PlayerTrade {
   open: boolean;
   sides: Record<string, Side>;
   ok: Record<string, boolean>;
+  /** How many times each side has been changed, so a nod can say which offer it's for. */
+  rev?: Record<string, number>;
   /** Real ms of the last change (requests lapse). */
   at: number;
 }
@@ -50,10 +52,13 @@ export interface TradeThing {
   vs?: Mark;
 }
 
-export interface TradeMoney { id: string; name: string; text: string }
+export interface TradeMoney { id: string; name: string; n: number; text: string }
 
 export interface TradeView {
   kind: "player";
+  id: string;
+  /** Which of their offers this is: 'trade accept @<rev>' holds good for this one only. */
+  rev: number;
   showEquipped: boolean;
   with: string;
   mine: TradeThing[];
@@ -64,12 +69,13 @@ export interface TradeView {
   pack: TradeThing[];
   /** The kinds of thing there are, in the order to show them. */
   kinds: { id: string; icon: string }[];
-  wallet: { id: string; name: string; have: number }[];
+  wallet: { id: string; name: string; /** For one of it, unless it has a symbol. */ one: string; symbol?: string; have: number }[];
   youAccepted: boolean;
   theyAccepted: boolean;
 }
 
 const key = (n: string) => n.toLowerCase();
+const revOf = (tr: PlayerTrade, name: string): number => tr.rev?.[key(name)] ?? 0;
 
 export function tradeOf(s: AreaState, me: Entity): PlayerTrade | undefined {
   return Object.values(s.trades).find((x) => key(x.a) === key(me.name) || key(x.b) === key(me.name));
@@ -139,6 +145,7 @@ export function playerTrade(s: AreaState, me: Entity, sub: string, rest: string,
   const unaccept = Object.keys(tr.ok).length ? " (Any acceptance is cleared.)" : "";
   const changed = () => {
     tr!.ok = {};
+    (tr!.rev ??= {})[key(me.name)] = revOf(tr!, me.name) + 1;
     tr!.at = realNow;
   };
   if (sub === "offer" || sub === "add" || sub === "put") {
@@ -173,6 +180,9 @@ export function playerTrade(s: AreaState, me: Entity, sub: string, rest: string,
     return out.to(me.id, `You take back ${it.name}.`).to(other.id, `${me.name} takes back ${it.name}.${unaccept}`);
   }
   if (sub === "accept" || sub === "ok" || sub === "deal" || sub === "confirm") {
+    // They may have changed their side while this was on its way.
+    const seen = /^@(\d+)$/.exec(rest.trim());
+    if (seen && Number(seen[1]) !== revOf(tr, other.name)) return out.to(me.id, `${other.name} has just changed their offer. Look again before you accept.`);
     tr.ok[key(me.name)] = true;
     if (!tr.ok[key(other.name)]) return out.to(me.id, `You accept. Waiting for ${other.name}.`).to(other.id, `${me.name} accepts the trade as it stands. ${t("cmd", "trade accept")} to close the deal.`);
     return out.merge(swap(s, tr, me, other));
@@ -248,9 +258,11 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
       stack: { key: stackKey(x), name: stackName(x), note: [copyNote(x), inside ? `${inside} ${inside === 1 ? "thing" : "things"} inside` : ""].filter(Boolean).join(" · ") }, vs: markOf(against(x)) };
   };
   const named = (ids: string[]) => ids.map((id) => s.get(id)).filter((x): x is Entity => !!x).map(thing);
-  const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => ({ id: c, name: CURRENCIES[c]!.plural, text: fmt(c, n) }));
+  const money = (side: Side) => Object.entries(side.money).filter(([, n]) => n > 0).map(([c, n]) => ({ id: c, name: CURRENCIES[c]!.plural, n, text: fmt(c, n) }));
   return {
     kind: "player",
+    id: tr.id,
+    rev: revOf(tr, other),
     showEquipped: me.attrs?.tradeShowEquipped === true,
     with: other,
     mine: named(mine.items),
@@ -259,7 +271,7 @@ export function playerTradeView(s: AreaState, me: Entity, realNow: number): Trad
     theirMoney: money(theirs),
     pack: packOrder(s.held(me.id).filter((x) => !currencyOfTemplate(x.template) && !mine.items.includes(x.id))).map(thing),
     kinds: WARE_KINDS.map(({ id, icon }) => ({ id, icon })),
-    wallet: Object.values(CURRENCIES).map((c) => ({ id: c.id, name: c.plural, have: balance(s, me, c.id) - (mine.money[c.id] ?? 0) })).filter((w) => w.have > 0),
+    wallet: Object.values(CURRENCIES).map((c) => ({ id: c.id, name: c.plural, one: c.name, symbol: c.symbol, have: balance(s, me, c.id) - (mine.money[c.id] ?? 0) })).filter((w) => w.have > 0),
     youAccepted: !!tr.ok[key(me.name)],
     theyAccepted: !!tr.ok[key(other)],
   };

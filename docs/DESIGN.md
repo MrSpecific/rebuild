@@ -121,6 +121,9 @@ Used by fishing, the fight bar, the loot picker (`LootSelection.view`), the pack
 bags, and drops) and the shop (`cartTotals` in `public/trade-balance.js`). Each shop row carries `worth`, what its price is
 made of (`pricing` in `economy.ts`), so totals follow the taps. Two grades of one thing sold together wait for the server.
 Confirm waits for quantities still on their way, and doesn't go through if the price isn't the one that was on screen.
+A trade with another player (`public/trade-guess.js`) puts your own offers, take-backs and nod on the table at once, on top
+of whatever the other does meanwhile. The page accepts with `trade accept @<rev>`, `rev` being which of their offers was on
+screen, so an offer changed while the nod was on its way is never agreed to.
 
 **Getting there takes a moment** (`src/engine/trips.ts`, `trips` in `config.ts`). Typed by a player, a step out of
 doors, a road, `travel` and `visit` don't happen at once: the rules are checked, the player sets off

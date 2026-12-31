@@ -14,6 +14,7 @@ class Node {
   set textContent(t) { this.text = String(t); this.children = []; }
   get textContent() { return (this.text ?? "") + this.children.map(c => c.textContent).join(""); }
   append(...nodes) { for (const item of nodes) { const n = typeof item === "object" ? item : new Node(); if (n !== item) n.textContent = item; this.children.push(n); } }
+  prepend(...nodes) { const had = this.children; this.children = []; this.append(...nodes); this.children.push(...had); }
   replaceChildren(...nodes) { this.text = ""; this.children = []; this.append(...nodes); }
   setAttribute(k, v) { this.attributes[k] = v; }
   addEventListener(k, fn) { this.events[k] = fn; }
@@ -184,6 +185,44 @@ describe("trade window balance", () => {
   it("inspects the actual personal item instead of looking up a fabricated catalog entry", () => {
     const x = setup(), inspect = x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "Inspect a knife");
     inspect.fire("click"); expect(x.send).toHaveBeenCalledWith("inspect #knife-1", "Inspect a knife");
+    x.panel.destroy();
+  });
+});
+
+describe("trading with another player", () => {
+  const thing = id => ({ id, name: `a ${id}`, kind: "weapons", icon: "blade", count: 1, stack: { key: id, name: `a ${id}`, note: "" } });
+  function table() {
+    const x = setup(); x.panel.destroy(); let n = 0; x.send = vi.fn(() => ++n); x.panel = mountTrade(x.root, x.send);
+    x.view = { kind: "player", id: "t1", rev: 1, with: "Lee", mine: [], theirs: [thing("rope")], myMoney: [], theirMoney: [], wallet: [], pack: [thing("knife"), thing("axe")], kinds: [{ id: "weapons", icon: "blade" }] };
+    x.panel.connection(true); x.panel.update(x.view, 0);
+    x.offer = id => x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === `Offer a ${id}`).fire("click");
+    x.deal = () => x.root.querySelectorAll(".deal")[0].textContent;
+    return x;
+  }
+  it("puts offers on the table and accepts at once, one after another, naming the offer it saw", () => {
+    const x = table(); x.offer("knife"); x.offer("axe"); x.button("Accept").fire("click");
+    expect(x.deal()).toContain("KnifeAxe"); expect(x.button("Accepted").disabled).toBe(true);
+    expect(x.send.mock.calls.map(c => c[0])).toEqual(["trade offer #knife", "trade offer #axe", "trade accept @1"]);
+    x.panel.reply("You put a knife on the table."); expect(x.root.querySelectorAll(".shop-said")[0].hidden).toBe(true);
+    x.panel.update({ ...x.view, rev: 2, theirs: [] }, 1); // Lee took the rope back; the knife was refused
+    expect(x.deal()).toContain("Axe"); expect(x.deal()).not.toContain("Knife"); expect(x.deal()).not.toContain("Rope");
+    expect(x.button("Accept").disabled).toBe(true); // not until they've had a moment to see it
+    x.panel.reply("Lee has just changed their offer. Look again before you accept.");
+    expect(x.root.querySelectorAll(".shop-said")[0].textContent).toContain("Look again");
+    x.panel.destroy();
+  });
+  it("looks closer only after what's on its way, so answers aren't mixed up", () => {
+    const x = table(); x.offer("knife");
+    x.root.querySelectorAll("button").find(b => b.attributes["aria-label"] === "Inspect a axe").fire("click");
+    expect(x.send).toHaveBeenCalledTimes(1); x.panel.reply("You put a knife on the table.");
+    x.panel.update({ ...x.view, mine: [thing("knife")], pack: [thing("axe")] }, 1);
+    expect(x.send).toHaveBeenLastCalledWith("inspect #axe", "Inspect a axe"); x.panel.reply("A sharp axe.");
+    expect(x.root.querySelectorAll(".trade-info-body")[0].textContent).toBe("A sharp axe.");
+    x.panel.destroy();
+  });
+  it("closes at once when called off", () => {
+    const x = table(); x.root.querySelectorAll(".shop-close")[0].fire("click");
+    expect(x.root.hidden).toBe(true); x.panel.update(undefined, 1); expect(x.root.hidden).toBe(true);
     x.panel.destroy();
   });
 });
