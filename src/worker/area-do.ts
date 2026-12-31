@@ -124,6 +124,7 @@ export class AreaDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS character_checkpoints (seq INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL, bundle TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS character_checkpoints_player ON character_checkpoints(player, seq);
+      CREATE TABLE IF NOT EXISTS character_departures (player TEXT PRIMARY KEY, destination TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS gm_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, player TEXT, request TEXT, response TEXT, applied TEXT, usd REAL);
@@ -517,6 +518,7 @@ export class AreaDO extends DurableObject<Env> {
       this.checkpoint(e, `departure:${t.to}`);
       const bundle = s.extract(t.entity);
       const name = e.player ? e.id.slice(2) : undefined;
+      let view: RoomView | undefined;
       try {
         if (t.journey?.area) {
           const proposed = t.to;
@@ -536,11 +538,8 @@ export class AreaDO extends DurableObject<Env> {
         }
         const mine = socks.get(t.entity) ?? [];
         const ahead = mine.length > 0 && mine.every((ws) => (ws.deserializeAttachment() as Attachment | null)?.ahead);
-        const view = await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey,
+        view = await areaStub(this.env, t.to).receive(t.to, bundle, t.dir, t.how, t.by, t.asleep || !!e.player && !e.player.online, t.journey,
           { ahead, names: { revision: this.characterNamesRevision, identities: this.characterNames } });
-        // Publish the durable destination before inviting any client to reconnect there.
-        if (name) await worldStub(this.env).setLocation(name, t.to, !t.asleep && !!e.player?.online, undefined, s.area.id);
-        if (view) for (const ws of mine) this.send(ws, { type: "room", ...view });
       } catch (err) {
         // Destination unavailable: put them back rather than lose them.
         console.error("transfer failed", err);
@@ -555,10 +554,17 @@ export class AreaDO extends DurableObject<Env> {
         continue;
       }
       if (name) {
+        // The destination has committed. Keep a forwarding record even if updating World fails.
+        this.sql.exec("INSERT INTO character_departures VALUES (?, ?, ?) ON CONFLICT(player) DO UPDATE SET destination = excluded.destination, at = excluded.at", e.id, t.to, Date.now());
+        this.save();
+        await worldStub(this.env).setLocation(name, t.to, !t.asleep && !!e.player?.online, undefined, s.area.id);
         for (const ws of socks.get(t.entity) ?? []) {
+          if (view) this.send(ws, { type: "room", ...view });
           this.send(ws, { type: "moved" });
           ws.close(4000, "moved");
         }
+      } else if (view) {
+        for (const ws of socks.get(t.entity) ?? []) this.send(ws, { type: "room", ...view });
       }
       touched.delete(t.entity);
     }
@@ -928,6 +934,13 @@ export class AreaDO extends DurableObject<Env> {
     const s = await this.load(areaId);
     const now = gameNow(s.config);
     const id = `p:${name}`;
+    if (!s.get(id)) {
+      const departed = this.sql.exec<{ destination: string }>("SELECT destination FROM character_departures WHERE player = ?", id).toArray()[0];
+      if (departed && await areaStub(this.env, departed.destination).hasCharacter(departed.destination, id)) {
+        await worldStub(this.env).setLocation(name, departed.destination, false, undefined, s.area.id);
+        return new Response("Your character has moved. Please reconnect.", { status: 409 });
+      }
+    }
     const entry = await worldStub(this.env).characterEntry(name, s.area.id);
     // A session can have been routed here just before a transfer changed its location.
     // Never replace a missing veteran with a starting character (or accept an old local copy).
@@ -1244,6 +1257,11 @@ export class AreaDO extends DurableObject<Env> {
     return s.area.journeyStop && !s.area.journeyStop.closed ? { area: s.area, description: journeySceneDescription(s) } : undefined;
   }
 
+  /** Read-only presence check used to repair a stale login route after a committed handoff. */
+  async hasCharacter(area: string, id: string): Promise<boolean> {
+    return !!(await this.load(area)).get(id)?.player;
+  }
+
   /** A player or NPC arrives from another area. */
   async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"], from: { ahead?: boolean; names?: { revision: number; identities: CharacterIdentity[] } } = {}): Promise<RoomView | undefined> {
     const s = await this.load(areaId, journey?.area);
@@ -1262,6 +1280,7 @@ export class AreaDO extends DurableObject<Env> {
     }
     const root = s.receive(bundle);
     if (!root) return;
+    if (root.player) this.sql.exec("DELETE FROM character_departures WHERE player = ?", root.id);
     if (root.player && !asleep) {
       root.player.online = true;
       (root.attrs ??= {}).transitAt = Date.now();
@@ -1283,7 +1302,11 @@ export class AreaDO extends DurableObject<Env> {
     if (root.player && root.attrs) root.attrs.skyRead = sky;
     out.messages = out.messages.filter((m) => !(Array.isArray(m.to) && m.to.length === 1 && m.to[0] === root.id));
     this.save(); // they're ours from here on: if that can't be kept, they go back
-    if (!from.ahead || !root.player || asleep) { await this.process(out); return; }
+    if (!from.ahead || !root.player || asleep) {
+      // Once committed, a failed secondary notification must not tell the source to restore a duplicate.
+      try { await this.process(out); } catch (error) { console.error("post-arrival processing failed", error); }
+      return;
+    }
     // Their page is waiting: show them in now. What this stirs up elsewhere goes on behind them.
     this.later("arrival", this.process(out));
     const lines: string[] = [];
@@ -1379,7 +1402,6 @@ export class AreaDO extends DurableObject<Env> {
     if (!p?.player || (this.sockets().get(id) ?? []).length) return false;
     this.checkpoint(p, `relocate:${to}`);
     const bundle = s.extract(id);
-    this.save();
     try {
       await areaStub(this.env, to).receive(to, bundle);
     } catch (err) {
@@ -1388,6 +1410,8 @@ export class AreaDO extends DurableObject<Env> {
       this.save();
       return false;
     }
+    this.sql.exec("INSERT INTO character_departures VALUES (?, ?, ?) ON CONFLICT(player) DO UPDATE SET destination = excluded.destination, at = excluded.at", id, to, Date.now());
+    this.save();
     return true;
   }
 

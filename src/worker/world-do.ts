@@ -688,7 +688,7 @@ export class WorldDO extends DurableObject<Env> {
     if (me.area === them.area) return { ok: true, place: getArea(them.area)?.name };
     const moved = await areaStub(this.env, me.area).relocate(me.area, name, them.area);
     if (!moved) return { ok: false, error: "Couldn't move you there. Try again in a moment." };
-    this.setLocation(name, them.area, false);
+    this.setLocation(name, them.area, false, undefined, me.area);
     return { ok: true, place: getArea(them.area)?.name };
   }
 
