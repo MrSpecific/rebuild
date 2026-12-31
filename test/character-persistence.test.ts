@@ -14,7 +14,7 @@ import type { Outcome, Entity } from "../src/engine/types";
 import { getArea, ZONES } from "../src/world/world";
 
 const databases: DatabaseSync[] = [];
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); for (const db of databases.splice(0)) db.close(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); for (const db of databases.splice(0)) db.close(); });
 function storage() {
   const db = new DatabaseSync(":memory:"); databases.push(db);
   let alarm: number | null = null;
@@ -90,6 +90,31 @@ describe("character persistence across login and travel", () => {
     h.world.chooseRegion(account.token!, zone.id);
     expect(h.world.characterEntry("Bo", zone.hub)).toEqual({ allowed: true, create: false });
     expect(h.world.characterEntry("Ana", h.origin)).toEqual({ allowed: true, create: false });
+  });
+
+  it("saves a genuine first login before retiring its creation permission, and never reissues it", async () => {
+    const h = await setup(), signed = await h.world.login("Bo", "secret"), zone = ZONES[0]!;
+    h.world.chooseRegion(signed.token!, zone.id);
+    const server = h.area(zone.hub);
+    await server.stepPresence(zone.hub);
+    const store = h.stores.get(zone.hub)!;
+    Object.assign(store.ctx, { acceptWebSocket: (ws: WebSocket) => store.sockets.push(ws) });
+    vi.stubGlobal("WebSocketPair", class {
+      0 = {};
+      1 = { serializeAttachment: vi.fn(), deserializeAttachment: () => ({ name: "bo" }), send: vi.fn(), close: vi.fn(), readyState: 1 };
+    });
+    const ResponseBase = Response;
+    vi.stubGlobal("Response", class extends ResponseBase {
+      constructor(body: BodyInit | null, init: ResponseInit) { super(body, { ...init, status: init.status === 101 ? 200 : init.status }); }
+    });
+    const request = () => new Request("https://game.test/ws", { headers: { Upgrade: "websocket", "X-Player": "bo", "X-Display": "Bo", "X-Area": zone.hub } });
+    expect((await server.fetch(request())).status).toBe(200); // Node's Response cannot represent a 101 handshake.
+    await h.flush();
+    expect(store.db.prepare("SELECT id FROM entities WHERE id='p:bo'").get()).toBeDefined();
+    expect(h.world.characterEntry("Bo", zone.hub).create).toBe(false);
+    inside(server).state.remove("p:bo");
+    expect((await server.fetch(request())).status).toBe(409);
+    expect(inside(server).state.get("p:bo")).toBeUndefined();
   });
 
   it("ignores stale arrival and disconnect messages after a move, including renamed accounts", async () => {
