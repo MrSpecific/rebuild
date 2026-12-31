@@ -1286,6 +1286,14 @@ export class AreaDO extends DurableObject<Env> {
     return !!(await this.load(area)).get(id)?.player;
   }
 
+  /** Load an offline character's area and acknowledge only a durably applied recovery. */
+  async characterRecoveryApplied(area: string, id: string, recovery: string): Promise<boolean> {
+    await this.load(area);
+    const row = this.sql.exec<{ data: string }>("SELECT data FROM entities WHERE id = ?", id).toArray()[0];
+    const markers = row && (JSON.parse(row.data) as Entity).attrs?.progressRecoveries;
+    return Array.isArray(markers) && markers.includes(recovery);
+  }
+
   /** A player or NPC arrives from another area. */
   async receive(areaId: string, bundle: Entity[], dir?: Direction, how?: "dragged" | "thrown" | "fallen" | "ridden" | "rescued", by?: string, asleep?: boolean, journey?: import("../engine/types").Transfer["journey"], from: { ahead?: boolean; names?: { revision: number; identities: CharacterIdentity[] } } = {}): Promise<RoomView | undefined> {
     const s = await this.load(areaId, journey?.area);

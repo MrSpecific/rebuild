@@ -49,7 +49,7 @@ function npcDefault(e: Entity, skill: Skill): number {
   return 0;
 }
 /**
- * Two scales. A skill's *level* is what the player sees: 0 to 100, each one costing more practice than the last.
+ * Two scales. A skill's *level* is what the player sees: 0 to the configured cap, each one costing more practice than the last.
  * Its *power* is what the dice see: a point every 3 levels up to 30, then one every 10, so mastery counts for
  * something but never makes a d20 pointless. Levels are read off saved practice, so changing either changes nobody's save.
  */
@@ -94,7 +94,7 @@ export function skillEdge(s: AreaState, e: Entity, skill: Skill): number {
   const c = s.config.progression, level = skillLevel(s, e, skill);
   return Math.min(level, c.earlyLevels) / c.levelsPerPower + Math.max(0, level - c.earlyLevels) / c.lateLevelsPerPower;
 }
-/** Power in whole points, for rolls: 0 to 10 over the first 30 levels, 17 at 100. */
+/** Power in whole points, for rolls: 0 to 10 over the first 30 levels, 17 at 100, 27 at 200. */
 export function skillPower(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillEdge(s, e, skill) + 1e-9); }
 export function skillBonus(s: AreaState, e: Entity, skill: Skill): number { return Math.floor(skillPower(s, e, skill) / 2); }
 

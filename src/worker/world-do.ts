@@ -32,6 +32,7 @@ import { areaStub, gameNow, setup, type Env } from "./shared";
 import { t } from "../engine/markup";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 import { characterNameProblem, nameAtStart, nameDirectory, normalizeCharacterName, plainName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
+import { CHARACTER_RECOVERIES } from "./character-recoveries";
 
 const PASSWORD_MIN = 4;
 /** Far past any real passphrase or password manager; only there so nobody posts a novel to be hashed. */
@@ -106,6 +107,7 @@ export class WorldDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, created INTEGER);
       CREATE TABLE IF NOT EXISTS locations (name TEXT PRIMARY KEY, area TEXT, zone TEXT, online INTEGER, updated INTEGER);
       CREATE TABLE IF NOT EXISTS character_starts (name TEXT PRIMARY KEY, area TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS character_recoveries (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS headings (name TEXT PRIMARY KEY, area TEXT, label TEXT);
       CREATE TABLE IF NOT EXISTS mail (id INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT, sender TEXT, subject TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS mail_recipient ON mail(recipient);
@@ -125,6 +127,25 @@ export class WorldDO extends DurableObject<Env> {
     `);
     this.syncBuilds();
     this.emails = new AccountEmail(ctx.storage, env);
+    // Approved repairs must also reach offline characters. Do not block World initialization:
+    // loading the area calls back here to verify that it holds the authoritative character.
+    ctx.waitUntil(Promise.resolve().then(() => this.resumeCharacterRecoveries()));
+  }
+
+  private async resumeCharacterRecoveries(): Promise<void> {
+    for (const recovery of CHARACTER_RECOVERIES) {
+      if (this.sql.exec("SELECT 1 FROM character_recoveries WHERE id = ?", recovery.id).toArray().length) continue;
+      const location = this.sql.exec<{ area: string }>("SELECT area FROM locations WHERE name = ?", recovery.before.id.slice(2)).toArray()[0];
+      if (!location) continue;
+      try {
+        if (await areaStub(this.env, location.area).characterRecoveryApplied(location.area, recovery.before.id, recovery.id)) {
+          this.sql.exec("INSERT OR IGNORE INTO character_recoveries VALUES (?, ?)", recovery.id, Date.now());
+        }
+      } catch (error) {
+        // Keep it pending for the next wake; an RPC failure must never mark a repair complete.
+        console.warn("character recovery pending", { recovery: recovery.id, error: String(error) });
+      }
+    }
   }
 
   private cfg() {

@@ -783,7 +783,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
-  progression: { skillCap: 100, skillXpStep: 10, earlyLevels: 30, levelsPerPower: 3, lateLevelsPerPower: 10, lateGrowth: 1.03, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, practiceHalvesAt: 25, characterXpPerSkillLevel: 3, statCap: 30 },
+  progression: { skillCap: 200, skillXpStep: 10, earlyLevels: 30, levelsPerPower: 3, lateLevelsPerPower: 10, lateGrowth: 1.03, practiceCooldownSeconds: 30, successXp: 3, failureXp: 1, practiceHalvesAt: 25, characterXpPerSkillLevel: 3, statCap: 60 },
   stealth: { durationMinutes: 5, retrySeconds: 15, detectionSeconds: 30, hideEnergy: 2, sneakEnergy: 2, rushEnergy: 6, surpriseBonus: 3, surpriseDice: 1, shotLoud: 8, shotOpen: 5 },
   conditions: {
     dark: { sight: -5, search: -4, track: -4, shot: -3 },

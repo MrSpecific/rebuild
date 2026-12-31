@@ -53,7 +53,7 @@ async function setup() {
   const socket = { deserializeAttachment: () => ({ name: "ana" }), send: vi.fn(), close: vi.fn(), readyState: 3 } as unknown as WebSocket;
   stores.get(origin)!.sockets.push(socket);
   const flush = async () => { for (const data of [saved, ...stores.values()]) while (data.waiting.length) await data.waiting.shift(); };
-  return { area, areas, stores, server, saved, world, origin, s, p, socket, flush };
+  return { area, areas, stores, server, saved, world, origin, s, p, socket, flush, env };
 }
 
 const connectRequest = (area: string) => new Request("https://game.test/ws", { headers: { Upgrade: "websocket", "X-Player": "ana", "X-Display": "Ana", "X-Area": area } });
@@ -119,7 +119,9 @@ describe("character persistence across login and travel", () => {
     const items = h.s.tree(p.id).slice(1).map(e => e.id).sort();
     await inside(h.server).process({ messages: [], events: [], host: [], transfers: [] });
     h.areas.delete(h.origin);
-    await h.area(h.origin).hasCharacter(h.origin, p.id);
+    // Restarting World dispatches the approved repair even without a player login or area alarm.
+    new WorldDO(h.saved.ctx, h.env);
+    await h.flush();
     const restored = inside(h.area(h.origin)).state.get(p.id)!;
     expect(restored.player!.xp).toBe(123550);
     expect(Object.keys(restored.attrs!.quests as object)).toHaveLength(33);
@@ -127,6 +129,7 @@ describe("character persistence across login and travel", () => {
     expect(inside(h.area(h.origin)).state.tree(p.id).slice(1).map(e => e.id).sort()).toEqual(items);
     const checkpoint = h.stores.get(h.origin)!.db.prepare("SELECT bundle FROM character_checkpoints WHERE player = ?").get(p.id)!;
     expect(JSON.parse(checkpoint.bundle as string)[0].player.xp).toBe(170);
+    expect(h.saved.db.prepare("SELECT id FROM character_recoveries").all()).toEqual([{ id: recovery.id }]);
     h.areas.delete(h.origin);
     await h.area(h.origin).hasCharacter(h.origin, p.id);
     expect(inside(h.area(h.origin)).state.get(p.id)!.player!.xp).toBe(123550);

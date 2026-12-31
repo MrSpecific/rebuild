@@ -26,7 +26,7 @@ function setup(area: AreaDef = camp) {
 }
 
 describe("use-based skills and stat growth", () => {
-  it("learns from success and failure, caps ranks, and limits repeated practice", () => {
+  it("learns from success and failure and limits repeated practice", () => {
     const { s, a } = setup(); const out = new Out();
     practice(s, a, "stealth", NOW, out);
     practice(s, a, "stealth", NOW + 1000, out);
@@ -41,9 +41,45 @@ describe("use-based skills and stat growth", () => {
     for (let i = 6; i < 300; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
     expect(skillLevel(s, a, "stealth")).toBeGreaterThan(25);
     expect(skillLevel(s, a, "stealth")).toBeLessThan(45);
-    for (let i = 300; i < 15000; i++) practice(s, a, "stealth", NOW + i * MINUTE, out);
+  });
+
+  it("lets formerly mastered skills keep growing without changing existing practice thresholds", () => {
+    const { s, a, run } = setup();
+    const old = new AreaState(structuredClone(camp), withConfig({ progression: { skillCap: 100, statCap: 30 } }));
+    for (let level = 0; level <= 100; level++) expect(skillThreshold(s, level)).toBe(skillThreshold(old, level));
+    a.skills = { stealth: { xp: skillThreshold(old, 100) } };
     expect(skillLevel(s, a, "stealth")).toBe(100);
-    expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 100));
+    expect(text(run("skills"))).toContain("Stealth: 100/200 (");
+    expect(text(run("skills"))).not.toContain("mastered");
+    const xp = a.player!.xp;
+    practice(s, a, "stealth", NOW, new Out());
+    expect(skillXp(s, a, "stealth")).toBeGreaterThan(skillThreshold(old, 100));
+    expect(a.player!.xp).toBe(xp); // Raising the cap itself does not replay level rewards.
+    a.skills.stealth!.xp = skillThreshold(s, 101) - 0.1;
+    practice(s, a, "stealth", NOW + MINUTE, new Out());
+    expect(skillLevel(s, a, "stealth")).toBe(101);
+    expect(a.player!.xp).toBeGreaterThan(xp);
+  });
+
+  it("caps new skill growth at 200, reports mastery there, and preserves it across saves and travel", () => {
+    const { s, a, run } = setup();
+    for (let level = 101; level <= 200; level++) expect(skillThreshold(s, level)).toBeGreaterThan(skillThreshold(s, level - 1));
+    a.skills = { stealth: { xp: skillThreshold(s, 200) - 0.1 } };
+    practice(s, a, "stealth", NOW, new Out());
+    expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 200));
+    expect(skillLevel(s, a, "stealth")).toBe(200);
+    expect(skillPower(s, a, "stealth")).toBe(27);
+    expect(text(run("skills"))).toContain("Stealth: 200/200 (mastered)");
+    const xp = a.player!.xp;
+    practice(s, a, "stealth", NOW + MINUTE, new Out());
+    expect(skillXp(s, a, "stealth")).toBe(skillThreshold(s, 200));
+    expect(a.player!.xp).toBe(xp);
+    a.stats!.agi = 60;
+    const destination = setup({ ...camp, id: "road" }).s;
+    const saved = destination.receive(JSON.parse(JSON.stringify(s.extract(a.id))))!;
+    expect(saved.skills).toEqual(a.skills);
+    expect(saved.stats!.agi).toBe(60);
+    expect(skillLevel(destination, saved, "stealth")).toBe(200);
   });
 
   it("gives everybody the same power for the practice they already had, and more to come", () => {
@@ -76,15 +112,30 @@ describe("use-based skills and stat growth", () => {
     expect(a.stats!.wits).toBe(13);
     expect(a.stats!.maxHp).toBe(oldHp + 8);
     expect(a.statPractice).toEqual({});
-    a.stats!.agi = 30; a.statPractice = { agi: 100, str: 20 };
+    a.stats!.agi = 60; a.statPractice = { agi: 100, str: 20 };
     a.stats!.hp = 5;
     grantXp(s, a, xpForLevel(s.config, 4) - a.player!.xp);
-    expect(a.stats!.agi).toBe(30); expect(a.stats!.str).toBe(13);
+    expect(a.stats!.agi).toBe(60); expect(a.stats!.str).toBe(13);
     // A quarter of it back, not all of it.
     expect(a.stats!.hp).toBe(5 + Math.round(a.stats!.maxHp * 0.25));
     a.stats!.hp = a.stats!.maxHp - 1;
     grantXp(s, a, xpForLevel(s.config, 5) - a.player!.xp);
     expect(a.stats!.hp).toBe(a.stats!.maxHp);
+  });
+
+  it("grows stats beyond the old cap and stops at 60 even with several levels earned together", () => {
+    const { s, a } = setup();
+    Object.assign(a.stats!, { str: 30, agi: 30, end: 30, wits: 30 });
+    a.statPractice = { agi: 100 };
+    grantXp(s, a, xpForLevel(s.config, 2));
+    expect(a.stats!.agi).toBe(31);
+    Object.assign(a.stats!, { str: 60, agi: 59, end: 60, wits: 60 });
+    a.statPractice = { agi: 100 };
+    const hp = a.stats!.maxHp;
+    grantXp(s, a, xpForLevel(s.config, 5) - a.player!.xp);
+    expect([a.stats!.str, a.stats!.agi, a.stats!.end, a.stats!.wits]).toEqual([60, 60, 60, 60]);
+    expect(a.stats!.maxHp).toBe(hp + 12);
+    expect(levelFor(s, a.player!.xp)).toBe(5);
   });
 
   it("asks more of each level than the last", () => {
@@ -141,7 +192,7 @@ describe("use-based skills and stat growth", () => {
     s.pools["tier:hard"] = 0;
     run("find knife", NOW + MINUTE); expect(skillXp(s, a, "survival")).toBe(3);
     run("north", NOW + MINUTE); expect(skillXp(s, a, "athletics")).toBe(3);
-    expect(text(run("skills"))).toContain("Survival: 0/100 (3/4");
+    expect(text(run("skills"))).toContain("Survival: 0/200 (3/4");
     expect(a.statPractice?.wits).toBe(3);
     expect(text(run("stats"))).not.toMatch(/STR|WITS/);
   });
