@@ -180,6 +180,7 @@ export function stashLine(c: Entity, me: Entity): string {
 /** Hidden caches: invisible to anyone who isn't let into it and hasn't found it. */
 export function cacheHiddenFrom(_s: AreaState, viewer: Entity, e: Entity): boolean {
   if (!e.attrs?.cache || viewer.kind !== "player") return false;
+  if (e.excavation) return !e.excavation.knownBy?.includes(viewer.id);
   if (!stashLock(e, viewer) && (e.container?.owner || e.container?.group)) return false;
   if (e.attrs.by === viewer.name) return false;
   return !((e.attrs.foundBy as string[] | undefined) ?? []).includes(viewer.name.toLowerCase());
@@ -191,7 +192,8 @@ export function spotCaches(s: AreaState, me: Entity, careful: boolean): Out {
   for (const c of s.here().filter((e) => cacheHiddenFrom(s, me, e))) {
     const roll = s.rng.die(20) + mod(me.stats?.wits ?? 10) + (careful ? 5 : 0) + conditions(s, s.now).search;
     if (roll < BASES.cacheDc) continue;
-    ((c.attrs!.foundBy ??= []) as string[]).push(me.name.toLowerCase());
+    if (c.excavation) (c.excavation.knownBy ??= []).push(me.id);
+    else ((c.attrs!.foundBy ??= []) as string[]).push(me.name.toLowerCase());
     s.touch(c);
     out.to(me.id, mk("good", c.excavation ? `You notice a disguised patch of disturbed ground: ${c.name}. You could dig it up.` : `You notice something others missed: ${c.name}, somebody's hidden stash.`));
   }

@@ -11,7 +11,8 @@ import { plain } from "../src/engine/markup";
 import { scripted } from "../src/engine/rng";
 import { advanceEntity } from "../src/engine/sim";
 import { AreaState, Out } from "../src/engine/state";
-import type { AreaDef, Entity } from "../src/engine/types";
+import { pickerTargets } from "../src/engine/suggest";
+import type { AreaDef } from "../src/engine/types";
 
 const NOW = 1020 * HOUR;
 function setup(surface: AreaDef["surface"] = "sand", water = true) {
@@ -127,6 +128,20 @@ describe("digging in shared ground", () => {
     expect(result.messages.map(m => m.text).join(" ")).toContain("work through");
     expect(loaded.get(old.id)!.excavation!.work).toBeGreaterThan(old.excavation!.work);
   });
+
+  it("blocks digging while fighting, bound, or travelling, and works at a temporary journey stop", () => {
+    const { s, me, run, give } = setup(); give("shovel");
+    const enemy = s.spawn("raider", { area: s.area.id }, NOW); (enemy.attrs ??= {}).target = me.id;
+    expect(run("dig hole")).toContain("fight");
+    s.remove(enemy.id);
+    (me.conditions ??= {}).bound = true;
+    expect(run("dig hole")).toContain("tied up"); delete me.conditions.bound;
+    (me.attrs ??= {}).trip = { goal: { kind: "way", dir: "north", verb: "go" }, area: s.area.id, until: NOW + HOUR, total: HOUR };
+    expect(run("dig hole")).toContain("Stop travelling"); delete me.attrs.trip;
+    expect(earthSites(s, me)).toHaveLength(0);
+    s.area.journeyStop = { origin: "start", destination: "end", kind: "rest" };
+    expect(run("dig hole")).toContain("work through");
+  });
 });
 
 describe("burial and recovery", () => {
@@ -172,6 +187,16 @@ describe("burial and recovery", () => {
     expect(run("bury knife")).toContain("Unequip");
   });
 
+  it("does not consume equipped wood for a marker or bury an oversized load", () => {
+    const { s, me, run, give, finish, corpse } = setup(); give("shovel"); const grave = finish("grave"), body = corpse();
+    const plank = give("plank"); me.equipment = { ...me.equipment, weapon: plank.id };
+    expect(run(`bury #${body.id} marked`)).toContain("need a plank");
+    expect(s.get(plank.id)).toBe(plank); expect(me.equipment.weapon).toBe(plank.id);
+    body.item!.weight = 700;
+    expect(run(`bury #${body.id} unmarked`)).toContain("will not fit");
+    expect(body.loc.area).toBe(s.area.id); expect(grave.excavation!.sealed).toBe(false);
+  });
+
   it("conceals graves from new arrivals, remembers witnesses, and makes searching reveal them", () => {
     const { s, me, run, give, finish, corpse } = setup(); give("shovel"); const grave = finish("grave");
     const witness = newPlayer(s, "Witness", NOW); login(s, witness.id, NOW);
@@ -183,6 +208,30 @@ describe("burial and recovery", () => {
     s.rng = scripted([20]);
     expect(plain(spotCaches(s, stranger, true).messages.map(m => m.text).join(" "))).toContain("disturbed ground");
     expect(apparent(s, stranger)).toContain(grave);
+    me.name = "Ana Renamed";
+    expect(apparent(s, me)).toContain(grave);
+  });
+
+  it("round-trips a concealed grave and nested belongings without resetting identity or location", () => {
+    const { s, me, run, give, finish, corpse } = setup(); give("shovel"); const grave = finish("grave"), body = corpse();
+    const knife = s.spawn("knife", { in: body.id }, NOW); run(`bury #${body.id} hidden`);
+    const loaded = new AreaState(s.area, s.config); loaded.now = NOW;
+    for (const e of s.entities.values()) loaded.add(JSON.parse(JSON.stringify(e)));
+    loaded.loadMeta(JSON.parse(JSON.stringify(s.meta())));
+    expect(loaded.get(grave.id)!.excavation).toEqual(grave.excavation);
+    expect(loaded.get(body.id)!.loc).toEqual({ in: grave.id });
+    expect(loaded.get(knife.id)!.loc).toEqual({ in: body.id });
+    expect(apparent(loaded, loaded.get(me.id)!)).toContain(loaded.get(grave.id));
+  });
+
+  it("suggests useful grave actions without leaking hidden sites or offering locks", () => {
+    const { s, me, run, give, finish, corpse } = setup(); give("shovel"); const grave = finish("grave"), body = corpse();
+    expect(pickerTargets(s, me, NOW).burying?.some(o => o.fill.includes("deer"))).toBe(true);
+    expect(pickerTargets(s, me, NOW).claimable?.some(o => /grave|hole/.test(o.fill))).toBe(false);
+    run(`bury #${body.id} hidden`);
+    const stranger = newPlayer(s, "Visitor", NOW); login(s, stranger.id, NOW); s.give(stranger, "shovel", NOW);
+    expect(pickerTargets(s, stranger, NOW).graves).toEqual([]);
+    expect(pickerTargets(s, me, NOW).digging?.some(o => o.fill === `up #${grave.id}`)).toBe(true);
   });
 
   it("keeps corpse belongings buried after decay and brings matching projectiles into the grave", () => {
@@ -236,8 +285,33 @@ describe("other corpse disposal", () => {
     expect(run(`take #${body.id}`)).not.toContain("You take");
     advanceEntity(s, body, NOW + 2 * HOUR, new Out());
     expect(body.name).toContain("ashes");
+    expect(body.attrs?.fire).toBeUndefined();
     expect(run(`burn #${body.id}`)).toContain("already");
     expect(s.get(knife.id)).toBeDefined();
+  });
+
+  it("lets a funeral pyre be smothered without restoring butcher yields or losing belongings", () => {
+    const { s, run, give, corpse } = setup(); const body = corpse();
+    s.spawn("campfire", { area: s.area.id }, NOW);
+    for (let i = 0; i < 12; i++) give("firewood");
+    run(`burn #${body.id}`);
+    expect(body.attrs?.fire).toBe(true);
+    expect(run(`douse #${body.id}`)).toContain("last flames go out");
+    expect(body.attrs?.fire).toBeUndefined(); expect(body.attrs?.yields).toBeUndefined();
+    expect(body.name).toContain("charred remains");
+  });
+
+  it("preserves equipped wood when building a pyre and clears equipment if an improvised body weapon is disposed of", () => {
+    const { s, me, run, give, corpse } = setup(); const body = corpse();
+    s.spawn("campfire", { area: s.area.id }, NOW);
+    const wood = give("plank"); me.equipment = { ...me.equipment, weapon: wood.id };
+    give("firewood");
+    expect(run(`burn #${body.id}`)).toContain("pyre needs");
+    expect(s.get(wood.id)).toBe(wood); expect(me.equipment.weapon).toBe(wood.id);
+    me.equipment.weapon = body.id;
+    body.loc = { in: me.id };
+    expect(run(`dump #${body.id} in sea`)).toContain("into the sea");
+    expect(me.equipment.weapon).toBeUndefined();
   });
 
   it.each(["river", "lake", "sea"] as const)("allows disposal in a %s and leaves recoverable belongings", water => {

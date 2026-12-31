@@ -459,7 +459,7 @@ const KINDS = {
   },
   lootable: (v) => v.about((e) => (e.container ? reachable(v, e) : helpless(v, e)) && v.s.contents(e.id).some((i) => i.kind === "item" && !i.fixed)),
   closed: (v) => v.about((e) => !!e.container?.closed && !stashLock(e, v.me) && !isCargo(e)),
-  opened: (v) => v.about((e) => !!e.container && !e.container.closed && !stashLock(e, v.me) && !isRemains(e) && !e.wearable),
+  opened: (v) => v.about((e) => !!e.container && !e.container.closed && !stashLock(e, v.me) && !isRemains(e) && !e.wearable && (!e.excavation || !v.fighting && v.light && !travelling(v) && !diggingProblem(v.s, v.me))),
   draggable: (v, add) => {
     const ways = exits(v), limit = v.s.capacity(v.me) * 2 * (1 + v.s.groupmatesHere(v.me).length);
     if (!ways.length) return [];
@@ -467,9 +467,9 @@ const KINDS = {
     return v.about((e) => !e.fixed && !v.held.includes(e) && (e.kind === "item" || (e.kind === "player" ? !isAwake(e, v.now) : helpless(v, e)) || !isAlive(e))
       && (e.kind === "player" ? 0 : e.item?.weight ?? Number(e.attrs?.weight ?? (e.stats?.maxHp ?? 10) * 3)) + v.s.carried(e.id) <= limit).map((o) => ({ ...o, fill: `${o.fill} `, then }));
   },
-  claimable: (v) => [...v.lying((e) => !!e.container && !!e.fixed && !e.container.owner && !e.container.group), ...(claimProblem(v.s, v.me, false) ? [] : [{ label: "This place, as your base", fill: "base" }])],
+  claimable: (v) => [...v.lying((e) => !!e.container && !!e.fixed && !e.excavation && !e.container.owner && !e.container.group), ...(claimProblem(v.s, v.me, false) ? [] : [{ label: "This place, as your base", fill: "base" }])],
   claimed: (v) => v.lying((e) => !!e.container && !!e.fixed && !!(e.container.owner || e.container.group) && !stashLock(e, v.me)),
-  forceable: (v) => (v.fighting || !v.tool("pry") ? [] : v.lying((e) => !!stashLock(e, v.me) && !breakInProblem(v.s, v.me, e))),
+  forceable: (v) => (v.fighting || !v.tool("pry") ? [] : v.lying((e) => !e.excavation && !!stashLock(e, v.me) && !breakInProblem(v.s, v.me, e))),
 
   // --- Using what you have
   wearable: (v) => v.carried((e) => wearable(v, e)),

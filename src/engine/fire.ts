@@ -297,6 +297,15 @@ export function douse(s: AreaState, me: Entity, args: string, now: number): Out 
     s.fire!.until = Math.min(s.fire!.until, now + s.config.fire.areaHours[s.fire!.level]! * HOUR);
     return out.to(me.id, `You throw ${source} on the flames. They die back, hissing. (Keep going!)`).room(`${me.name} fights the fire with ${source}.`, me.id);
   }
+  const pyre = q ? s.find(q, s.here().filter(e => e.disposal && e.attrs?.fire)) : undefined;
+  if (pyre) {
+    delete pyre.attrs!.fire;
+    pyre.name = "the charred remains of a funeral pyre";
+    pyre.desc = "Damp earth covers blackened remains and partly burned wood.";
+    pyre.decay = { startedAt: now, stages: [{ name: pyre.name, desc: pyre.desc, hours: 48 }] };
+    s.touch(pyre);
+    return out.to(me.id, "You cover the funeral pyre with earth until the last flames go out.").room(`${me.name} puts out the funeral pyre.`, me.id);
+  }
   const camp = campfireHere(s);
   if (camp && (!q || /fire|campfire|flames/.test(q))) {
     delete camp.attrs!.fire;

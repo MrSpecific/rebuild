@@ -18,7 +18,8 @@ function problem(s: AreaState, me: Entity, body: Entity): string | undefined {
   return strenuousNeedProblem(s, me) ?? ((me.needs?.energy ?? 100) < 6 ? "You're too tired to move the body. Rest before trying again." : undefined);
 }
 
-const pyreWood = (s: AreaState, me: Entity) => [...s.held(me.id), ...s.here()].filter(e => !e.fixed && ["firewood", "plank"].includes(e.template ?? ""));
+const pyreWood = (s: AreaState, me: Entity) => [...s.held(me.id), ...s.here()].filter(e => !e.fixed && ["firewood", "plank"].includes(e.template ?? "")
+  && ![me.equipment?.weapon, me.equipment?.offhand, me.equipment?.armor, ...Object.values(me.equipment?.gear ?? {})].includes(e.id));
 const woodNeeded = (body: Entity) => Math.max(2, Math.min(12, Math.ceil((body.item?.weight ?? 60) / 20)));
 export function burnCorpseProblem(s: AreaState, me: Entity, body: Entity): string | undefined {
   const why = problem(s, me, body); if (why) return why;
@@ -29,6 +30,7 @@ export function burnCorpseProblem(s: AreaState, me: Entity, body: Entity): strin
 }
 
 function belongings(s: AreaState, me: Entity, body: Entity, out: Out): void {
+  s.unequipIfNeeded(me.id, body.id);
   const items = lootItems(s, body);
   for (const item of items) { item.loc = { area: s.area.id }; s.touch(item); }
   if (items.length) {
@@ -56,6 +58,7 @@ export function burnCorpse(s: AreaState, me: Entity, body: Entity, now: number):
   belongings(s, me, body, out);
   body.loc = { area: s.area.id }; body.disposal = "burning"; body.fixed = true;
   body.name = "a burning funeral pyre"; body.keywords = ["pyre", "funeral pyre"];
+  Object.assign((body.attrs ??= {}), { fire: true, litAt: now });
   body.desc = "Flames work through a carefully stacked pyre. It will take about an hour to burn down.";
   delete body.container;
   if (body.attrs) { delete body.attrs.yields; delete body.attrs.skinYields; }

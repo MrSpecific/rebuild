@@ -5519,7 +5519,9 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     blocked: () => canAct(s, me, ctx.now), fighting: () => inFight(s, me, ctx.now), run: (l: string) => runCommand(s, me, l, ctx),
   };
   // Excavation commands must not be swallowed by incidental scenery such as a cellar "hole".
-  const earthworkInput = /^(?:dig|bury|exhume|dump)\b/i.test(input)
+  const earthworkInput = /^dig(?:\s+(?:(?:new\s+)?(?:a\s+|the\s+)?(?:hole|grave|sand|ground|earth|soil)|up\s+.+|#\S+))?$/i.test(input)
+    || /^(?:exhume|dump)\b/i.test(input)
+    || /^bury\s+/i.test(input) && !findScenery(s, input.replace(/^bury\s+/i, ""))
     || /^fill\s+/i.test(input) && !!s.find(input.replace(/^fill\s+(?:in\s+)?/i, ""), earthSites(s, me));
   const care = pickupChoice ? undefined : hygieneAction(s, me, input, ctx.now, ctx.realNow, hooks.fighting());
   if (care) return care;

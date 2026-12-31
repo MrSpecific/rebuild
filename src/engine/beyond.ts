@@ -1,6 +1,6 @@
 /**
- * Beyond the commands. "Dig out the old cellar" starts with a word the engine knows (digging is
- * searching), so the command would only answer that it can't find that. When a command fails that
+ * Beyond the commands. "Dig out the old cellar" starts with a word the engine knows, but goes
+ * beyond its ordinary hole/grave mechanics. When a command fails that
  * way and the player plainly said more than it covers, the game master gets the whole line instead.
  * The command's own refusal is still what they read if the game master isn't available.
  *

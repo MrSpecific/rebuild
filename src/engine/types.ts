@@ -882,7 +882,7 @@ export interface Entity {
   /** A saved batch at a fixed preservation station. */
   preservation?: { recipe: string; readyAt: number; fish?: import("./fish-cooking").FishOrigins };
   /** Shared excavation; contents stay as real entities inside it, including during decay. */
-  excavation?: { size: "hole" | "grave"; work: number; required: number; sealed: boolean; searched: boolean; marker?: "marked" | "unmarked" | "hidden"; dedication?: string; uncover?: number };
+  excavation?: { size: "hole" | "grave"; work: number; required: number; sealed: boolean; searched: boolean; marker?: "marked" | "unmarked" | "hidden"; dedication?: string; knownBy?: string[]; uncover?: number };
   /** A body already committed to a funeral pyre cannot be butchered or disposed of twice. */
   disposal?: "burning";
   radio?: RadioProps;

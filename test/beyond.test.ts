@@ -29,7 +29,7 @@ describe("lines that say more than a command covers", () => {
     "dig out the old cellar", "dig a pit trap across the path", "dig a grave for the raider",
     "tie a rope across the path to trip people", "set fire to the grass", "build a raft from the planks",
     "build a scarecrow to frighten the deer", "clear the rubble from the road", "push the car across the road",
-    "hide the body in the grass", "bury the body", "drag the raider to the river",
+    "hide the body in the grass", "drag the raider to the river",
     "break the fence down", "use the rope to swing across the ditch", "pull down the old shed",
     "climb the tree and watch the road", "pray for the dead", "trick the raider into the water",
   ])("go to the game master: %s", (line) => {
@@ -47,7 +47,7 @@ describe("lines that say more than a command covers", () => {
     "talk to old tom", "look at the top of the old tower", "drop hammer", "put beans in the red crate", "take beans from crate",
     "talk to lost and found", "atack raider", "search for rope", "read sign", "go north", "climb ladder", "dig",
     // Rules stand, however it's put.
-    "cook a feast for everyone",
+    "cook a feast for everyone", "bury the body",
   ])("stay with the engine: %s", (line) => {
     expect(scene().run(line).gm).toBeUndefined();
   });
