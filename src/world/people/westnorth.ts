@@ -293,7 +293,7 @@ export const WEST_NORTH_PEOPLE: Soul[] = [
       id: "who_clean_air", title: "Clean Air", ask: "I could look out for filters.", pitch: "\"Would you? Two cartridges. The child at number nine has asthma and she's on her last one, and I've been wearing the same filter since Easter. It's more of a hat.\"",
       status: "\"Two filter cartridges. Sealed, if they've any sense. Don't sniff them, everyone sniffs them.\"", ready: "She holds a hand out, gauntlet and all.", handIn: "Two filters, still sealed.",
       offer: "\"Noted,\" says Opal, and does note it, with the time.", complete: "One goes up the hill in the hands of a boy who's been told to run and doesn't need telling. The other she clicks into her own mask. She breathes in, and out, and her shoulders come down about an inch. \"I'd forgotten,\" says Opal Renner. \"Rain. It smells of rain.\"",
-      objectives: [{ type: "collect", template: "filter_cartridge", count: 2, label: "Bring Opal Renner two filter cartridges" }], rewards: { xp: 80, items: ["insulated_boots", "medical_roll"], deed: "brought clean air to Linnton" },
+      objectives: [{ type: "collect", template: "filter_cartridge", count: 2, label: "Bring Opal Renner two filter cartridges" }], rewards: { xp: 80, usd: 80, items: ["insulated_boots", "medical_roll"], deed: "brought clean air to Linnton" },
     },
   },
 ];

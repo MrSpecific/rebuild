@@ -72,6 +72,7 @@ describe("every run", () => {
     for (const ending of [undefined, ...Object.keys(def.endings ?? {})]) {
       const x = carrier(giverRoom(def.giver), 20);
       x.me().attrs!.runsDone = 5;
+      for (const r of def.requires ?? []) questLog(x.me())[r] = { counts: [], done: true };
       // The post goes somewhere different each day, so ask for this one by name.
       if (def.run!.post) x.run(`courier take ${id}`); else x.take(id);
       const cargo = x.has(id)!;

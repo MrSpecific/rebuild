@@ -35,7 +35,7 @@ export const NEIGHBOR_PEOPLE: Soul[] = [
       pitch: `"Three rags. I need cloths for wiping the baskets out. Nothing you're using as a bandage, please."`,
       status: `"Three rags for the baskets. I'll be here when you've got them."`, ready: `"Yes, those will do. Let me dry my hands before I pay you."`, handIn: "Here are the three rags for the baskets.",
       offer: `"Thanks. Bring all three together so I can keep track."`, complete: "Mavis sets the rags beside the empty baskets and passes you a packet of sewing thread.",
-      objectives: [{ type: "collect", template: "rag", count: 3, label: "Bring Mavis three rags for cleaning the wash baskets" }], rewards: { xp: 25, items: ["sewing_thread"] },
+      objectives: [{ type: "collect", template: "rag", count: 3, label: "Bring Mavis three rags for cleaning the wash baskets" }], rewards: { xp: 25, scrap: 6, items: ["sewing_thread"] },
     },
   },
   {

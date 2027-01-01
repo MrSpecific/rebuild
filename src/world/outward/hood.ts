@@ -227,7 +227,7 @@ export const HOOD_QUESTS: Record<string, QuestDef> = {
     offer: "The warden holds up a frayed line. \"Every winter we string ropes across the worst of the pass so people can find their way in a whiteout. Mine are rotten. Three lengths of good rope.\"",
     reminder: "\"Three lengths of rope.\"", complete: "The warden coils it with care. \"Someone'll live because of this. Probably several someones.\"",
     objectives: [{ type: "collect", template: "rope", count: 3, label: "Bring the pass warden three lengths of rope" }],
-    rewards: { xp: 70, items: ["wool_sweater"] } },
+    rewards: { xp: 70, usd: 70, items: ["wool_sweater"] } },
   or_firewood_for_timberline: { id: "or_firewood_for_timberline", title: "Firewood for Timberline", giver: "or_lodge_host",
     returnTo: "Talk to the lodge host in Timberline's great hall ('talk host').",
     offer: "The host looks at the great chimney. \"Four fires, day and night, all winter. Bring me five armfuls of firewood and you'll have a room whenever you want one.\"",

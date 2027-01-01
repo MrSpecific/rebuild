@@ -313,7 +313,7 @@ export const VALLEY_QUESTS: Record<string, QuestDef> = {
     offer: "The winemaker swirls a glass. \"I sell to the abbey and the capitol and haven't heard from either since the rains. Go and see both, Mount Angel and Salem, and tell me they're still buying.\"",
     reminder: "\"Mount Angel and Salem.\"", complete: "The winemaker nods slowly. \"Still buying. Good. Here, take a bottle. Not that one. This one.\"",
     objectives: [{ type: "visit", area: "or_mount_angel", label: "Call at Mount Angel" }, { type: "visit", area: "or_salem_capitol", label: "Call at the capitol in Salem" }],
-    rewards: { xp: 110, scrap: 15 } },
+    rewards: { xp: 110, usd: 65, scrap: 15 } },
   or_wire_for_the_goose: { id: "or_wire_for_the_goose", title: "Wire for the Goose", giver: "or_goose_curator",
     returnTo: "Talk to the curator in the Spruce Goose hangar ('talk curator').",
     offer: "The curator lowers their voice. \"The hangar lights. If I can get them lit, people will come and see her again. Four lengths of wire, please.\"",
@@ -331,7 +331,7 @@ export const VALLEY_QUESTS: Record<string, QuestDef> = {
     offer: "The Speaker bangs the gavel on the railing out of habit. \"Corvallis and Eugene haven't sent delegates in two months. Go and find out why. Bring me something I can read out.\"",
     reminder: "\"Corvallis and Eugene.\"", complete: "The Speaker reads your words out to the assembly, and for once nobody shouts. \"Thank you. You'd make a good delegate.\"",
     objectives: [{ type: "visit", area: "or_corvallis", label: "Go to Corvallis" }, { type: "visit", area: "or_eugene", label: "Go to Eugene" }],
-    rewards: { xp: 130, scrap: 20 } },
+    rewards: { xp: 130, usd: 110, scrap: 20 } },
   or_medicine_for_woodburn: { id: "or_medicine_for_woodburn", title: "Medicine for Woodburn", giver: "mex_captain_valley",
     returnTo: "Talk to Capitán Ibarra on the Salem riverfront ('talk capitan').",
     offer: "The capitán checks a list. \"Fever in the Woodburn camps. We're short of bandages for the dressings. Four, and I'll owe you.\"",
@@ -343,13 +343,13 @@ export const VALLEY_QUESTS: Record<string, QuestDef> = {
     offer: "The agronomist taps an empty jar. \"Every packet you find in a dead garden centre is a variety we might have lost. Three packets of seed, please, anything at all.\"",
     reminder: "\"Three seed packets.\"", complete: "The agronomist reads each label as if it were a letter from home. \"Two we didn't have. Two. Thank you.\"",
     objectives: [{ type: "collect", template: "pdx_seed_packet", count: 3, label: "Bring the agronomist three seed packets" }],
-    rewards: { xp: 80, scrap: 15, items: ["medicinal_herbs"] } },
+    rewards: { xp: 80, scrap: 20, items: ["medicinal_herbs"] } },
   or_clear_the_freeway: { id: "or_clear_the_freeway", title: "Clear the Freeway", giver: "or_eugene_organizer",
     returnTo: "Talk to the organizer in Eugene ('talk organizer').",
     offer: "The organizer flips the clipboard round. \"The assembly voted. Raiders on I-5 between here and Albany and down at Cottage Grove are stopping carts. Three of them, and the carts run again.\"",
     reminder: "\"Three raiders. Albany, Cottage Grove.\"", complete: "The organizer writes your name on a sticker and sticks it to the clipboard. \"That's the highest honour Eugene has.\"",
     objectives: [{ type: "kill", template: "raider", count: 3, label: "Deal with three raiders on I-5" }],
-    rewards: { xp: 130, scrap: 20, standing: { commons: 10 } } },
+    rewards: { xp: 130, scrap: 23, standing: { commons: 10 } } },
 };
 
 export const VALLEY_CHARACTERS: Record<string, CharacterDef> = Object.fromEntries([

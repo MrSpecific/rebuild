@@ -44,7 +44,7 @@ export const SOUTH_BEACH_PEOPLE: Soul[] = [
       pitch: '"Two fish and two potatoes. For the shared pot, not the service counter. I can set aside a cooked fish for you as thanks."',
       status: '"Two fish and two potatoes, together. No need to borrow somebody\'s supper to make ours."', ready: '"That is everything. Put it by the clean board, please."', handIn: "Here are the fish and potatoes for the shared supper.",
       offer: '"Thank you. I\'ll keep the pot ready."', complete: "Mina takes the ingredients and wraps a cooked fish from her prepared food for you.",
-      objectives: [{ type: "collect", template: "fish", count: 2, label: "Bring two fish" }, { type: "collect", template: "potato", count: 2, label: "Bring two potatoes" }], rewards: { xp: 25, items: ["cooked_fish"] } },
+      objectives: [{ type: "collect", template: "fish", count: 2, label: "Bring two fish" }, { type: "collect", template: "potato", count: 2, label: "Bring two potatoes" }], rewards: { xp: 25, scrap: 9, items: ["cooked_fish"] } },
   },
   {
     id: "who_cal_danner", at: "wa_grayland_beach", where: "at Grayland Beach's repair bench", name: "Cal Danner", words: ["cal", "mender", "repairer"],
@@ -161,6 +161,6 @@ export const SOUTH_BEACH_PEOPLE: Soul[] = [
       pitch: '"Two lengths of rope for replacement ties. Sound rope, not the bit keeping your pack together. I can spare a sewing kit in exchange."',
       status: '"Two lengths of rope. I\'ll sort the damaged handles while you look."', ready: '"That looks usable. Let me set the knife down."', handIn: "Here are the two lengths of rope.",
       offer: '"Thank you. No hurry worth taking somebody else\'s gear."', complete: "Ruth puts the rope beside the repair stack and hands you a compact sewing kit.",
-      objectives: [{ type: "collect", template: "rope", count: 2, label: "Bring Ruth two lengths of rope for basket ties" }], rewards: { xp: 25, items: ["sewing_kit"] } },
+      objectives: [{ type: "collect", template: "rope", count: 2, label: "Bring Ruth two lengths of rope for basket ties" }], rewards: { xp: 25, scrap: 4, items: ["sewing_kit"] } },
   },
 ];

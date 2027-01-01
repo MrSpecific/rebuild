@@ -344,7 +344,7 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
       { type: "visit", area: "pdx_skidmore", label: "Visit Skidmore Fountain market" },
       { type: "collect", template: "water_bottle", count: 2, label: "Bring the steward two bottles of water" },
     ],
-    rewards: { xp: 40, scrap: 8, items: ["tarp"] },
+    rewards: { xp: 40, scrap: 10, items: ["tarp"] },
   },
   pdx_tunnel_rats: {
     id: "pdx_tunnel_rats", title: "Rats in the Shanghai Tunnels", giver: "pdx_steward", requires: ["pdx_fountain_run"],
@@ -444,7 +444,7 @@ export const PORTLAND_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Three fish. 'fish' where there's water. Line helps.\"",
     complete: "\"Now that's supper for six families. You're welcome on the moorage any time.\"",
     objectives: [{ type: "collect", template: "fish", count: 3, label: "Bring the skipper three fish" }],
-    rewards: { xp: 50, scrap: 10, items: ["fishing_line"] },
+    rewards: { xp: 50, scrap: 12, items: ["fishing_line"] },
   },
   pdx_voices_on_the_hill: {
     id: "pdx_voices_on_the_hill", title: "Voices on the Hill", giver: "pdx_radio_operator",

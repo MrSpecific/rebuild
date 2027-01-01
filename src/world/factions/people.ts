@@ -259,11 +259,11 @@ export const FACTION_QUESTS: Record<string, QuestDef> = {
       { type: "collect", template: "canned_food", count: 4, label: "Bring four cans of food" },
       { type: "collect", template: "wool_blanket", count: 2, label: "Bring two wool blankets" },
     ],
-    rewards: { xp: 110, items: ["canned_peaches", "canned_peaches", "jerky"], flags: ["redoubt_known"], standing: { redoubt: 16, commons: -2 }, deed: "stood sponsor for a family at the Redoubt" },
+    rewards: { xp: 110, usd: 195, items: ["canned_peaches", "canned_peaches", "jerky"], flags: ["redoubt_known"], standing: { redoubt: 16, commons: -2 }, deed: "stood sponsor for a family at the Redoubt" },
     endings: {
       falls: {
         complete: "Nan looks at the gate for a while longer, to be polite about it. Then she stands up, and folds the blankets over her arm. \"Is it far?\" The young one on the gate comes running after you down the hill with a jar of peaches, and pushes it at the girl, and runs back, and nobody up there says one word about it. The lodge keeper puts all three of them in one bed by the stove and says, \"Well, you took your time, love.\"",
-        rewards: { xp: 110, items: ["canned_peaches", "wool_scarf"], standing: { commons: 10, canada: 6, redoubt: 2 }, deed: "found a family beds at Multnomah Falls" },
+        rewards: { xp: 110, usd: 65, items: ["canned_peaches", "wool_scarf"], standing: { commons: 10, canada: 6, redoubt: 2 }, deed: "found a family beds at Multnomah Falls" },
       },
     },
   },

@@ -438,6 +438,6 @@ export const STORY_QUESTS: Record<string, QuestDef> = {
       { type: "visit", area: "pdx_steel_bridge", label: "Carry the word to the Steel Bridge" },
       { type: "collect", template: "canned_food", count: 2, label: "Bring two cans of food to the Square" },
     ],
-    rewards: { xp: 90, items: ["pdx_coffee"], aid: { track: "amnesty", points: 5 } },
+    rewards: { xp: 90, scrap: 7, items: ["pdx_coffee"], aid: { track: "amnesty", points: 5 } },
   },
 };

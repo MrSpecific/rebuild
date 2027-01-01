@@ -21,7 +21,7 @@ export const SUPPLY_TEMPLATES: Record<string, Template> = {
 
 export const SUPPLY_RUNS = runs(
   {
-    id: "run_flour", title: "Flour for the Village", from: "pdx_farmer", cargo: "run_flour", every: 96, hours: 120,
+    id: "run_flour", title: "Flour for the Village", from: "pdx_farmer", cargo: "run_flour", every: 96, hours: 120, road: 2,
     to: "who_geraldine_poole", toName: "Geraldine Poole", at: "pdx_multnomah_village", where: "at the bakery in Multnomah Village", label: "Take the flour to Geraldine Poole in Multnomah Village",
     ask: "Is that flour going somewhere?",
     offer: "\"To the other end of town, if it ever gets there.\" The farmer kicks a sack, fondly. \"There's a baker in the south-west hills who can make this do things I can't. It's all uphill. My lot would go, only it's lambing, or it's haying. It's always something with a farm.\"",
@@ -31,7 +31,7 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 45, usd: 65, items: ["oat_biscuits", "oat_biscuits"], deed: "carried flour to the bakers in the hills" },
   },
   {
-    id: "run_apples", title: "Apples for Mississippi", from: "gorge_orchardist", cargo: "run_apples", every: 120, hours: 144,
+    id: "run_apples", title: "Apples for Mississippi", from: "gorge_orchardist", cargo: "run_apples", every: 120, hours: 144, road: 11,
     to: "pdx_cart_cook", toName: "the food-cart cook", at: "pdx_mississippi", where: "at the carts on Mississippi Avenue", label: "Take the apples to the food-cart cook on Mississippi Avenue",
     ask: "Do you send any of these down to the city?",
     offer: "\"When there's somebody going.\" The orchard keeper turns an apple over, looking for the bad side, and there isn't one. \"There's a cook on Mississippi who puts them in with pork. I thought that was a sin until I had it. Don't stack anything on them. Don't let them hear you worry.\"",
@@ -41,17 +41,17 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 60, usd: 90, items: ["pdx_cart_noodles"], deed: "brought apples down the Gorge" },
   },
   {
-    id: "run_tins", title: "Forty-Eight Fish", from: "or_cannery_steward", cargo: "run_tins", every: 144, hours: 192,
+    id: "run_tins", title: "Forty-Eight Fish", from: "or_cannery_steward", cargo: "run_tins", every: 144, hours: 192, road: 27,
     to: "pdx_steward", toName: "the Square's steward", at: "pdx_pioneer_square", where: "on Pioneer Courthouse Square", label: "Take the salmon to the steward of Pioneer Courthouse Square",
     ask: "What happens to the ones you don't eat?",
     offer: "\"Forty-six, forty-seven, forty-eight.\" The steward shuts the lid on them. \"Case for Portland. They've four hundred in tents on that square, and the winter they had, they ate the pigeons. We voted. One case in ten goes upriver, no charge. You're the charge. Somebody has to walk it.\"",
     what: "\"Salmon. Bones and all. Bones are good for you. Tell the children they're lucky, it works on about half of them.\"", hand: "Forty-eight tins of salmon, from the cannery at Astoria.",
     complete: "The steward counts them, writes it down, and then stands there with the pencil. \"Nobody asked them to, you know,\" they say. \"I've never met one of them.\" By dusk there's a smell over the Square that brings people out of their tents to stand about in it.",
     inside: { text: "Tins, in rows, each with its fish. The one in the corner is wearing a hat.", items: { canned_sardines: 12 } }, wanted: ["rust_gang"],
-    pays: { xp: 80, usd: 110, deed: "brought the Square its fish from Astoria", standing: { council: 4 } },
+    pays: { xp: 80, usd: 165, deed: "brought the Square its fish from Astoria", standing: { council: 4 } },
   },
   {
-    id: "run_kerosene", title: "Light for the Tent", from: "who_opal_renner", cargo: "run_kerosene", every: 96, hours: 72,
+    id: "run_kerosene", title: "Light for the Tent", from: "who_opal_renner", cargo: "run_kerosene", every: 96, hours: 72, road: 1,
     to: "can_surgeon", toName: "the ship's surgeon", at: "pdx_kelley_hospital", where: "in the hospital tent at Kelley Point", label: "Take the kerosene to the ship's surgeon at Kelley Point",
     ask: "Who gets the good fuel?",
     offer: "\"The people who operate by it.\" Opal holds a jar up to the window. \"Kerosene, water-white, flash point where it ought to be. The Canadians run a lamp and a sterilizer off this. If they run out they do it by torch. I've seen a hernia done by torch. I was holding the torch.\"",
@@ -61,7 +61,7 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 45, usd: 55, items: ["bandage", "bandage"], standing: { canada: 5 }, deed: "kept the lamps lit at the hospital tent" },
   },
   {
-    id: "run_corn", title: "Two Hundred and Twelve", from: "or_agronomist", cargo: "run_corn", hours: 240,
+    id: "run_corn", title: "Two Hundred and Twelve", from: "or_agronomist", cargo: "run_corn", hours: 240, road: 32,
     to: "who_tansy_whitcomb", toName: "Tansy Whitcomb", at: "gorge_corbett", where: "at Corbett, up in the Gorge", label: "Take the seed corn to Tansy Whitcomb at Corbett",
     ask: "What's in the little tin?",
     offer: "The agronomist takes it down with both hands. \"Painted Mountain. It'll stand a frost, it'll stand a drought, and it's a hundred days from dirt to dinner. This is all there is of it west of the mountains, that I know of. I need it grown somewhere that isn't here, in case here burns down. There's a woman at Corbett who's never lost a crop out of sheer bad temper. Two hundred and twelve kernels.\" A pause. \"I've named some of them.\"",
@@ -79,10 +79,10 @@ export const SUPPLY_RUNS = runs(
       "": { hours: 200, from: "Tansy Whitcomb", text: "\"209 up. Goat had 3. Goat spoken to. Tell the college they can have their two hundred and twelve back in September and as many again on top, and to stop writing to me about soil.\"" },
       eaten: { hours: 160, from: "the agronomist, at Corvallis", text: "\"I hear it was eaten. I hear who by. I've written you four letters, and this is the short one. I'd have done it too. I'd like it if you never told me I was right to be so careful.\"" },
     },
-    pays: { xp: 110, usd: 60, items: ["corn_seeds", "potato_seeds"], deed: "carried the seed corn to Corbett" },
+    pays: { xp: 110, usd: 130, items: ["corn_seeds", "potato_seeds"], deed: "carried the seed corn to Corbett" },
   },
   {
-    id: "run_insulin", title: "While the Ice Lasts", from: "who_abdi_warsame", cargo: "run_insulin", hours: 72,
+    id: "run_insulin", title: "While the Ice Lasts", from: "who_abdi_warsame", cargo: "run_insulin", hours: 72, road: 20,
     to: "or_lodge_host", toName: "the lodge host", at: "or_timberline_hall", where: "at Timberline Lodge, on Mount Hood", label: "Get the flask to the host of Timberline Lodge before the ice goes",
     ask: "What are you packing in ice?",
     offer: "\"Eleven weeks,\" says Abdi, \"for a boy of nine.\" He tightens the lid a quarter turn, and considers it, and gives it one more eighth. \"He is at Timberline. The host has him learning the piano, I think so that there will be something to tell me. The ice is good for three days. After that it is a flask of water, with my handwriting on it. I would go. There are forty people in this queue, and one of them is always somebody.\"",
@@ -104,7 +104,7 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 130, usd: 80, items: ["recovery_tonic"], deed: "got a boy's medicine up the mountain in time" },
   },
   {
-    id: "run_clinic", title: "ENJOY!", from: "can_surgeon", cargo: "run_clinic_box", every: 120, hours: 96,
+    id: "run_clinic", title: "ENJOY!", from: "can_surgeon", cargo: "run_clinic_box", every: 120, hours: 96, road: 1,
     to: "pdx_medic", toName: "the street medic", at: "pdx_nw_clinic", where: "at the clinic on NW 23rd", label: "Take the box to the street medic's clinic on NW 23rd",
     ask: "Could the street clinics use any of this?",
     offer: "\"They could use all of it. I can spare a box.\" The surgeon's already packing, with their elbows. \"It isn't strictly in our orders, is it, supplying foreign clinics. So it's a gift. I'm sending a colleague a gift. People do. Don't drop it, and if any of that lot from the airport ask, it's biscuits.\"",
@@ -122,19 +122,19 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 60, usd: 60, aid: { track: "medicine", points: 2 }, standing: { canada: 6, continuity: -2 }, deed: "got medicine through to the street clinic" },
   },
   {
-    id: "run_papers", title: "Late Edition", from: "who_tobias_grant", cargo: "run_newspapers", every: 72, hours: 96,
+    id: "run_papers", title: "Late Edition", from: "who_tobias_grant", cargo: "run_newspapers", every: 72, hours: 96, road: 8,
     to: "who_benny_tran", toName: "Benny Tran", at: "pdx_overlook", where: "on the bluff at Overlook, with his kites", label: "Take the newspapers to Benny Tran on the bluff at Overlook",
     ask: "How do the papers get to Portland?",
     offer: "\"By the good offices of whoever's fool enough to ask me that. Are you going that way? How soon? Do you read?\" Tobias ties off a bale without looking at it. \"There's a boy in North Portland who puts my headlines up on a kite. A kite! I've had circulation managers with degrees who couldn't have thought of it. He's to have fifty copies, and tell him it's 'unrepentant', with an A in it.\"",
     what: "\"The truth, near enough. Page four is mostly recipes.\"", hand: "Fifty papers from Stevenson. He says it's 'unrepentant', with an A.",
     complete: "\"I know how to spell it,\" says Benny, who's got a kite half up that says otherwise. He reads the front page, moving his lips, and then page four. \"Aw, sick, he printed my gran's dumplings.\" By the afternoon there are copies going along Mississippi hand to hand, and people who haven't spoken since the winter are having an argument about elk.",
-    pays: { xp: 45, usd: 50, deed: "carried the papers down the river" },
+    pays: { xp: 45, usd: 65, deed: "carried the papers down the river" },
   },
   {
-    id: "run_ashes", title: "Margaret Ellen Shaw", from: "pdx_caretaker", cargo: "run_ashes", hours: 336,
+    id: "run_ashes", title: "Margaret Ellen Shaw", from: "pdx_caretaker", cargo: "run_ashes", hours: 336, road: 38,
     to: "or_lighthouse_keeper", toName: "the lighthouse keeper", at: "or_heceta_head", where: "at Heceta Head, on the coast", label: "Take Margaret Ellen Shaw to the lighthouse at Heceta Head",
     ask: "Who's in the little box?",
-    offer: "\"Mrs. Shaw,\" says the caretaker, and introduces you. \"She was here for the winter only. She had asked to go to the sea at Heceta Head, where she was a girl. She used to polish the lens for a nickel. I've promised her every month since October, and I find that I can't leave the others. She's no trouble. She likes to be told where you are.\"",
+    offer: "\"Mrs. Shaw,\" says the caretaker, and introduces you. \"She was here for the winter only. She had asked to go to the sea at Heceta Head, where she was a girl. She used to polish the lens for a nickel. I've promised her every month since October, and I find that I can't leave the others. She left a hundred and eighty dollars for whoever took her. She's no trouble. She likes to be told where you are.\"",
     what: "\"Mrs. Shaw. And something of Mr. Shaw's, which she wouldn't be parted from.\"", hand: "This is Margaret Ellen Shaw. She used to polish the lens here.",
     complete: "The keeper reads the plate, and then goes to a drawer and gets out a ledger from before either of you was born, and there she is, in the back, in pencil. PEGGY S., LENS, 5c. They let her go off the rail at lamp-lighting, when the wind's right. The ring they thread on a bit of cord, and hang up inside the lantern, by the big lens. Every time the light comes round, it does too.",
     inside: { text: "One screw, not very hard. There's a bag, tied with ribbon. On top of the bag there's a man's gold ring, worn thin at the back, and inside it somebody has had engraved: PEG. STILL HERE.", sealed: true, usd: 220 },
@@ -142,10 +142,10 @@ export const SUPPLY_RUNS = runs(
       "": { hours: 48, from: "the cemetery caretaker", text: "\"I've crossed Mrs. Shaw out of the ledger, and written 'Gone to the sea' beside her. It's the only entry of its kind. I've been looking at it rather a lot. Thank you.\"" },
       kept: { hours: 72, from: "the cemetery caretaker", text: "\"Somebody found the box on the road, and brought it home to me, which was kind. She's back in the corner by the holly. I haven't mentioned the ring to her. If you were hungry, I hope it was enough.\"" },
     },
-    pays: { xp: 140, usd: 40, deed: "took Margaret Shaw home to the sea" },
+    pays: { xp: 140, usd: 180, deed: "took Margaret Shaw home to the sea" },
   },
   {
-    id: "run_starter", title: "Kevin Junior", from: "who_geraldine_poole", cargo: "run_starter", hours: 144,
+    id: "run_starter", title: "Kevin Junior", from: "who_geraldine_poole", cargo: "run_starter", hours: 144, road: 16,
     to: "or_abbey_cellarer", toName: "the cellarer", at: "or_mount_angel", where: "at Mount Angel Abbey", label: "Take Kevin Junior to the cellarer at Mount Angel Abbey",
     ask: "Is there a second jar breathing back there?",
     offer: "\"That's Kevin Junior. He's leaving home.\" Geraldine dabs at him with a cloth. \"I've been writing to a monk. Don't look at me like that, it's about bread. Theirs died on them in the cold, four hundred years old, came over from Switzerland in somebody's trousers. I said I'd send a bit of mine. He needs a spoon of flour every day, love, and talking to. If you sing he does better, but I'm not going to stand over you.\"",
@@ -156,7 +156,7 @@ export const SUPPLY_RUNS = runs(
   },
   // ---------- The heartland ----------
   {
-    id: "run_nets", title: "Forty Feet of Net", from: "hl_jonah", cargo: "run_nets", every: 72, hours: 72,
+    id: "run_nets", title: "Forty Feet of Net", from: "hl_jonah", cargo: "run_nets", every: 72, hours: 72, road: 0,
     to: "who_solomon_reed", toName: "Solomon Reed", at: "fish_market", where: "in his smoke at the fish market, in Umatilla", label: "Take the net to Solomon Reed at the fish market",
     ask: "Whose net's that?",
     offer: "\"Solomon Reed's. Umatilla.\" Jonah runs a yard of it through his fingers with his eyes on the path. \"It's done. It's been done a week. I'd take it myself.\" He doesn't say why he hasn't, and you notice he's sitting where he can see both ways out. \"You'd be doing me a favour. If anyone asks who mended it, somebody mended it.\"",
@@ -165,12 +165,12 @@ export const SUPPLY_RUNS = runs(
     pays: { xp: 40, usd: 40, items: ["reed_smoked_fish"], deed: "carried nets for the river people" },
   },
   {
-    id: "run_bearing", title: "A Bearing in a Sock", from: "who_itzel_morales", cargo: "run_bearing", hours: 96,
+    id: "run_bearing", title: "A Bearing in a Sock", from: "who_itzel_morales", cargo: "run_bearing", hours: 96, road: 16,
     to: "hl_odile", toName: "Odile the millwright", at: "cv_hall", where: "in the saw hall at Cedar Vale", label: "Take the bearing to Odile at Cedar Vale",
     ask: "Do you ever have parts to spare?",
     offer: "\"Not on the form.\" Sergeant Morales wipes her hands, and goes and gets a sock. \"There's a woman at Cedar Vale restarting a saw. I heard it, from the road. It has a bearing gone on the drive side, and she's been running it anyway, which is brave. This is off number seven. Number seven isn't going anywhere, and if my captain asks, neither is this.\"",
     what: "\"A front wheel bearing. It's thirty years old and it's better than anything you could buy new, when you could buy new.\"", hand: "This is from a sergeant who heard your saw from the road.",
     complete: "Odile takes it out of the sock and spins it by her ear. \"From the road,\" she says. \"She heard that from the road?\" It's in by evening. She starts the saw, and there's a noise that's been there for a year, and then it isn't there. Everybody in the hall stops to listen to it not being there. Odile keeps the sock. She sends you off with a plank, which from her is a kind of kiss.",
-    pays: { xp: 70, usd: 55, items: ["plank", "plank"], standing: { mexico: 8 }, deed: "brought Cedar Vale the part for its saw" },
+    pays: { xp: 70, usd: 80, items: ["plank", "plank"], standing: { mexico: 8 }, deed: "brought Cedar Vale the part for its saw" },
   },
 );

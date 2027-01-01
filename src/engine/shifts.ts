@@ -121,8 +121,13 @@ function nextTask(s: AreaState, me: Entity, k: ShiftKind, seen: string[], done: 
   const m = moment(s, now), lately = pastOf(me, s.area.id)?.seen ?? [];
   const now_ = k.tasks.filter((x) => !x.when || fits(m, x.when)), fresh = now_.filter((x) => !seen.includes(x.id));
   const unseen = fresh.filter((x) => !lately.includes(x.id));
-  return s.rng.pick(unseen.length ? unseen : fresh.length ? fresh : now_)!;
+  return named(k, s.rng.pick(unseen.length ? unseen : fresh.length ? fresh : now_)!);
 }
+
+/** The boss, wherever a task mentions them. */
+const called = (k: ShiftKind, text: string) => text.includes("{boss}") ? sentences(text.replaceAll("{boss}", k.boss)) : text;
+const named = (k: ShiftKind, x: ShiftTask): ShiftTask =>
+  ({ ...x, say: called(k, x.say), ways: x.ways.map((w) => ({ ...w, label: w.label.replaceAll("{boss}", k.boss), good: called(k, w.good), bad: called(k, w.bad) })) });
 
 function ask(me: Entity, sh: Shift, before = ""): string {
   return (before ? `${before}\n` : "") + showMenu(me, { title: sh.step.say, options: sh.step.ways.map((w) => ({ label: capitalize(w.label), cmd: `shift =${w.id}` })) });
@@ -205,7 +210,7 @@ export function finishTask(s: AreaState, me: Entity, id: string, now: number, ta
   const points = way.wrong || over < 0 ? 0 : over >= cfg.greatBy && way.fit > 0 ? 2 : 1;
   const lines = [points ? way.good : way.bad];
   if (points === 2 && k.great.length > (sh.greats ?? 0)) {
-    lines.push(k.great[(Math.floor(sh.at / HOUR) + (sh.greats ?? 0)) % k.great.length]!);
+    lines.push(called(k, k.great[(Math.floor(sh.at / HOUR) + (sh.greats ?? 0)) % k.great.length]!));
     sh.greats = (sh.greats ?? 0) + 1;
   }
   if (k.tips && points) sh.tips += cfg.tip * points * (fits(moment(s, now), k.tips.busy) ? cfg.busyTips : 1) * (sh.peeked ? 0.5 : 1);

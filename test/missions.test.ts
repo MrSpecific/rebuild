@@ -116,6 +116,11 @@ function take(m: Mission, name?: string): World {
 }
 
 function fetch(w: World, m: Mission): void {
+  const word = m.words?.find((x) => x.joins);
+  if (word) {
+    expect(text(w.choose(meet(w, word.who), word.ask))).toContain("is coming with you");
+    return;
+  }
   const d = [...deeds(m)].find((x) => x.a.joins)!;
   w.go(d.room);
   expect(text(w.run(`${d.a.verbs[0]} ${d.key}`))).toContain("is coming with you");

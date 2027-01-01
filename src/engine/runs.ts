@@ -106,12 +106,12 @@ export function runReplies(s: AreaState, npc: Entity, p: Entity, now: number): R
   return [...out, ...going.map((d) => ({ text: d.run!.ask, intent: `cmd:courier ask ${d.id}` as const })), ...back];
 }
 
-/** What they'd have you carry just now: the first thing on their mind, and a letter if they keep the post. */
+/** What they'd have you carry just now: the first thing or two on their mind, and a letter if they keep the post. */
 function offersOf(s: AreaState, npc: Entity, p: Entity, now: number): QuestDef[] {
   const all = Object.values(s.quests).filter((d) => d.run && d.giver === npc.template && canOffer(d, p, s.worldFlags));
   const post = all.filter((d) => d.run!.post);
   // The post goes somewhere different from one day to the next.
-  return [...all.filter((d) => !d.run!.post).slice(0, 1), ...(post.length ? [post[Math.floor(now / (24 * HOUR)) % post.length]!] : [])];
+  return [...all.filter((d) => !d.run!.post).slice(0, 2), ...(post.length ? [post[Math.floor(now / (24 * HOUR)) % post.length]!] : [])];
 }
 
 const COOLER: Record<RunLoss["how"], string[]> = {
@@ -121,6 +121,13 @@ const COOLER: Record<RunLoss["how"], string[]> = {
   late: ["\"I waited for word about the last one. I'm still waiting, strictly speaking.\""],
   kept: ["There's a long look first. \"I know what happened to the last one. I'm asking you anyway, because there's nobody else going. I'd like you to think about that on the way.\""],
 };
+
+/** "Pays $215. About 2 days on the road; they want it within 14 days." */
+export function termsOf(def: QuestDef): string {
+  const run = def.run!, { usd } = def.rewards;
+  const far = run.road ? `About ${run.road} hour${run.road === 1 ? "" : "s"} on the road` : "It isn't far";
+  return `${usd ? `Pays $${usd}.` : "There's no money in it."} ${far}, and it's wanted ${hoursText(run.hours * HOUR)}.`;
+}
 
 /** They tell you about it. */
 function pitch(s: AreaState, p: Entity, npc: Entity, def: QuestDef, asked: boolean): Out {
@@ -134,7 +141,7 @@ function pitch(s: AreaState, p: Entity, npc: Entity, def: QuestDef, asked: boole
   const said = asked ? [you("What's in it?"), def.run!.what] : [you(def.run!.ask), ...(loss ? [COOLER[loss.how][0]!] : []), def.offer];
   attrsOf(p).business = { with: npc.id, at: s.now };
   s.touch(p);
-  return new Out().to(p.id, showMenu(p, { title: said.join("\n"), options }));
+  return new Out().to(p.id, showMenu(p, { title: [...said, mk("sys", termsOf(def))].join("\n"), options }));
 }
 
 // ---------- Taking it on ----------

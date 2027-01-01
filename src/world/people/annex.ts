@@ -61,7 +61,7 @@ export const ANNEX_PEOPLE: Soul[] = [
       id: "annex_clean_linings", title: "Cloth for the Linings", ask: "Are you short of anything?",
       pitch: `"Three rags would help. I'll wash them and use them for linings. Keep your bandages; plain cloth will do."`, status: `"Three rags for the linings. I've got thread, so don't use yours."`, ready: `"These will do. I'll put the wash on before they get mixed in with the repairs."`, handIn: "I've brought the three rags.",
       offer: `"Thanks. Bring them back here when you have all three."`, complete: "Rosa sets the cloth aside for washing and counts out your payment.",
-      objectives: [{ type: "collect", template: "rag", count: 3, label: "Bring Rosa three rags for clothing linings" }], rewards: { xp: 25, items: ["sewing_thread", "fabric_patch"] },
+      objectives: [{ type: "collect", template: "rag", count: 3, label: "Bring Rosa three rags for clothing linings" }], rewards: { xp: 25, scrap: 4, items: ["sewing_thread", "fabric_patch"] },
     },
   },
   {

@@ -40,6 +40,7 @@ export function learn(s: AreaState, p: Entity, flag: string): void {
 export function bringAlong(s: AreaState, p: Entity, quest: string, now: number): Out {
   const out = new Out(), o = walk(s.quests[quest]);
   if (!o || !active(p, quest) || !TEMPLATES[o.who]) return out;
+  if ((questLog(p)[quest]!.counts[s.quests[quest]!.objectives.indexOf(o)] ?? 0) >= 1) return out.to(p.id, `${capitalize(TEMPLATES[o.who]!.name)} isn't here. You've already got them where they were going.`);
   if (s.here().some((e) => e.template === o.who && isAlive(e) && escortedBy(e, p))) return out.to(p.id, `${capitalize(TEMPLATES[o.who]!.name)} is with you already.`);
   const who = s.spawn(o.who, { area: s.area.id }, now);
   (who.attrs ??= {}).escort = { quest, by: p.id } satisfies Escort;

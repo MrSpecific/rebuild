@@ -25,6 +25,8 @@ export interface Word {
   replies?: [text: string, trust: number, answer: string][];
   /** Whoever you're to walk somewhere joins you. */
   joins?: true;
+  /** Not once you have this clue. */
+  before?: string;
 }
 
 /** A way to finish it. The one with no `ending` is the plain one. */
@@ -114,7 +116,7 @@ function talkOf(m: Mission, who: string): { options: DialogOption[]; nodes: Reco
     if (w.who !== who) return;
     const node = `${m.id}_word${i}`;
     const got: DialogEffect[] = [...(w.clue ? [{ flag: clue(m.id, w.clue) }] : []), ...(w.joins ? [{ joins: m.id }] : [])];
-    options.push({ text: w.ask, to: node, when: { quest_active: m.id, ...(w.clue ? { not_flag: clue(m.id, w.clue) } : {}), ...(w.after ? { flag: clue(m.id, w.after) } : {}) }, ...(got.length ? { do: got } : {}) });
+    options.push({ text: w.ask, to: node, when: { quest_active: m.id, ...(w.clue ?? w.before ? { not_flag: clue(m.id, (w.clue ?? w.before)!) } : {}), ...(w.after ? { flag: clue(m.id, w.after) } : {}) }, ...(got.length ? { do: got } : {}) });
     nodes[node] = { says: [w.says], options: (w.replies ?? [["Thanks for telling me.", 0, ""] as const]).map(([text, trust, answer]) => ({ text, to: "hello", ...(answer ? { answer } : {}), ...(trust ? { do: [{ trust }] } : {}) })) };
   });
   if (who === m.giver) {

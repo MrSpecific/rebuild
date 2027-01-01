@@ -88,6 +88,8 @@ export interface RunTerms {
   at: string;
   /** Game hours before it's late. It's written off after RUNS.lapse times as long. */
   hours: number;
+  /** Game hours on the road by the usual way, told to whoever's asked to take it. 0: no road to speak of. */
+  road: number;
   /** What you say to whoever sends it, to hear about it. */
   ask: string;
   /** What you say to whoever it's for. */
@@ -153,7 +155,7 @@ export const QUESTS: Record<string, QuestDef> = {
     reminder: "\"No cartridge yet? Grab a friend and 'craft filter'.\"",
     complete: "Mara slots the cartridge in and the pump coughs clean water. \"The whole camp owes you.\"",
     objectives: [{ type: "collect", template: "filter_cartridge", count: 1, label: "Bring Mara a filter cartridge" }],
-    rewards: { xp: 80, items: ["backpack"] },
+    rewards: { xp: 80, usd: 95, items: ["backpack"] },
   },
   the_rust_gang: {
     id: "the_rust_gang",

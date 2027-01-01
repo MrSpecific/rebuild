@@ -287,7 +287,7 @@ export const EAST_QUESTS: Record<string, QuestDef> = {
     returnTo: "Talk to the outfitter in Enterprise ('talk outfitter').",
     offer: "The outfitter holds up a frayed lash rope. \"Got a string of mules going in to the lakes and not a sound rope among 'em. Four ropes and you can ride along next time, if you like.\"",
     reminder: "\"Four ropes.\"", complete: "The outfitter tests each rope with a hard yank and grins. \"These'll do.\"",
-    objectives: [collect("rope", 4, "Bring the outfitter four ropes")], rewards: { xp: 100, scrap: 15, items: ["jerky"] } },
+    objectives: [collect("rope", 4, "Bring the outfitter four ropes")], rewards: { xp: 100, usd: 100, scrap: 15, items: ["jerky"] } },
   or_grain_for_halfway: { id: "or_grain_for_halfway", title: "Grist for the Mill", giver: "or_grange_miller",
     returnTo: "Talk to the miller at Halfway ('talk miller').",
     offer: "The miller dusts off their hands. \"The hayfields came good and the wheat didn't. Six measures of grain and I can keep the mill turning through the winter.\"",
@@ -307,7 +307,7 @@ export const EAST_QUESTS: Record<string, QuestDef> = {
     returnTo: "Talk to the seed keeper at Pullman ('talk keeper').",
     offer: "The keeper's eyes light up. \"Seed packets, any you find. Old garden varieties especially. Bring me three and I'll trade you something that grows.\"",
     reminder: "\"Three packets of seed.\"", complete: "The keeper reads every label twice. \"Oh, this one. I haven't seen this in years.\"",
-    objectives: [collect("pdx_seed_packet", 3, "Bring the seed keeper three seed packets")], rewards: { xp: 110, scrap: 15, items: ["potato", "grain"] } },
+    objectives: [collect("pdx_seed_packet", 3, "Bring the seed keeper three seed packets")], rewards: { xp: 110, scrap: 22, items: ["potato", "grain"] } },
 };
 
 const who = (id: string, name: string, voice: string, summary: string, past: string[], wants: string[], fears: string[], secret: string, secretAsk: string, pastAsk: string, pastSays: string, hello: string[], chat: [string, string], quest: [string, ReturnType<typeof lines>], topic: { keywords: string[]; says: string[] }) =>

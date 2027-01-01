@@ -90,7 +90,7 @@ export const NEIGHBOUR_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Six tins. St. Johns. You don't have to say it's from us. You could, though. I don't know. I'd want to be told.\"",
     complete: "Biscuit looks at the six tins, and round at the benches, where there are more people than there were yesterday. \"She got through that winter, or she didn't,\" they say. \"These lot are now.\" They open the first one. They put the label in their apron pocket. There are quite a few labels in there, when you look.",
     objectives: [{ type: "collect", template: "canned_food", count: 6, label: "Bring together a winter's worth: six cans of food" }],
-    rewards: { xp: 70, items: ["bean_stew", "bean_stew"], standing: { commons: 5 }, deed: "brought food to the Commons" },
+    rewards: { xp: 70, usd: 80, items: ["bean_stew", "bean_stew"], standing: { commons: 5 }, deed: "brought food to the Commons" },
     endings: {
       brother: {
         complete: "\"From Walter?\" She sits down, and gets up, and puts the kettle on, and sits down. \"I knew he'd not forgotten. I said so to everybody.\" She turns the chair by the window round to face the road again. \"Did he say when he's coming?\" You drink your tea. It's very hot. She's got his room made up, and she'd like you to see it.",

@@ -1,7 +1,9 @@
 # Paid work
 
-`work` at a bar, farm, kitchen, dock, workshop, clinic or camp starts a shift. Rules: `src/engine/shifts.ts`.
-What there is to do: `src/engine/shift-catalog.ts`, and `shift-drinks.ts` for what's poured behind a bar.
+`work` at a bar, farm, kitchen, dock, workshop, clinic, market stall, stable, timber camp, school, guard post
+or camp starts a shift. Rules: `src/engine/shifts.ts`.
+What there is to do: `src/engine/shift-catalog.ts` (where each kind is listed), `shift-trades.ts` (stall,
+stable, timber, school and watch), and `shift-drinks.ts` for what's poured behind a bar.
 Numbers: `work` in `config.ts`. Tests: `test/shifts.test.ts`.
 
 ## How it works
@@ -29,4 +31,5 @@ customer's tip. The fourth customer is always trouble, from the bar's `tasks`. S
 - **A task:** add a `task` to a kind. One way at least has to suit (`1`). `when` limits it to an hour or weather, in the
   words of `scenes.ts` ("wet", "cold night"). A last argument to `way` names a tool that helps.
 - **A drink:** add it to `DRINKS`. This changes which drinks some bars have on their cards.
-- **A kind of work:** add a `ShiftKind`. It needs five tasks that can come up at any time, which the tests check.
+- **The boss:** `{boss}` in a start, an end, a task or a way becomes whoever runs the place.
+- **A kind of work:** add a `ShiftKind` and list it in `SHIFT_KINDS`. It needs five tasks that can come up at any time, which the tests check.

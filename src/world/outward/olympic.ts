@@ -259,7 +259,7 @@ export const OLYMPIC_QUESTS: Record<string, QuestDef> = {
     offer: "The boatwright shows you a half-rigged hull. \"She's ready for her rigging and I'm out of line. Four lengths of rope and she sails to Victoria next week.\"",
     reminder: "\"Four lengths of rope.\"", complete: "The boatwright is up the mast before you've put it down. \"She'll sail Thursday. You're on board, if you want.\"",
     objectives: [{ type: "collect", template: "rope", count: 4, label: "Bring the boatwright four lengths of rope" }],
-    rewards: { xp: 80, scrap: 15, items: ["fishing_line"] } },
+    rewards: { xp: 80, usd: 85, scrap: 15, items: ["fishing_line"] } },
   wa_saw_chain: { id: "wa_saw_chain", title: "The Rainforest Survey", giver: "wa_logger_boss",
     returnTo: "Talk to the logging boss in Forks ('talk boss').",
     offer: "The boss spreads a soggy chart. \"Before we cut anything new, I want to know what's standing. Go and look at the Hoh and Lake Quinault, and come back and tell me what's down and what's still up.\"",

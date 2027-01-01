@@ -1314,7 +1314,7 @@ Paying: the currency you name (`buy rope with scrap`), else the first local curr
 mix (favourite first). Being paid: the local favourite, or the one you name (`sell hide for scrap`). `exchange 20
 dollars for scrap` changes money at a trader, who keeps 10%. `wallet` shows each currency and what it is worth
 locally. Fares in money can be paid in any local currency. Shifts (`work`: bars, farms,
-kitchens, docks, workshops, clinics, camps; `docs/WORK.md`) pay in the local favourite. New characters start with $60 and 5 scrap; characters saved before
+kitchens, docks, workshops, clinics, market stalls, stables, timber crews, schools, guard posts, camps; `docs/WORK.md`) pay in the local favourite. New characters start with $60 and 5 scrap; characters saved before
 dollars existed keep their scrap, which still spends everywhere it did. Money is not lost when you are
 knocked out (`money.loseWhenDowned`, default 0; players are downed, never killed).
 

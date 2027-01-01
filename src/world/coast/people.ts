@@ -99,7 +99,7 @@ export const COAST_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Three lengths of rope. The run won't wait.\"",
     complete: "The steward is already knotting before you've let go. \"That's a boat back out tomorrow. The families'll know who to thank.\"",
     objectives: [{ type: "collect", template: "rope", count: 3, label: "Bring the cannery steward three lengths of rope" }],
-    rewards: { xp: 70, items: ["pdx_smoked_salmon", "pdx_smoked_salmon"], standing: { council: 10 } },
+    rewards: { xp: 70, scrap: 12, items: ["pdx_smoked_salmon", "pdx_smoked_salmon"], standing: { council: 10 } },
   },
   or_lights_on_the_bar: {
     id: "or_lights_on_the_bar", title: "Lights on the Bar", giver: "or_can_commander",
@@ -120,7 +120,7 @@ export const COAST_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Three road flares.\"",
     complete: "The officer counts them twice. \"Satisfactory. You're noted as cooperative. That matters more than you think, here.\"",
     objectives: [{ type: "collect", template: "road_flare", count: 3, label: "Bring Warrant Officer Haddad three road flares" }],
-    rewards: { xp: 70, scrap: 15, items: ["ration_pack"], standing: { continuity: 10 } },
+    rewards: { xp: 70, scrap: 24, items: ["ration_pack"], standing: { continuity: 10 } },
   },
   or_salt_for_the_cheese: {
     id: "or_salt_for_the_cheese", title: "Salt for the Cheese", giver: "or_cheesemaker",
@@ -151,7 +151,7 @@ export const COAST_QUESTS: Record<string, QuestDef> = {
       { type: "visit", area: "or_haystack_pools", label: "Look at the pools at Haystack Rock" },
       { type: "visit", area: "or_cape_perpetua", label: "Look at the pools at Cape Perpetua" },
     ],
-    rewards: { xp: 150, scrap: 15, items: ["headlamp"] },
+    rewards: { xp: 150, usd: 125, scrap: 15, items: ["headlamp"] },
   },
   or_oil_for_the_lamp: {
     id: "or_oil_for_the_lamp", title: "Oil for the Lamp", giver: "or_lighthouse_keeper",

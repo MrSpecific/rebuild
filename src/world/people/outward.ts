@@ -215,7 +215,7 @@ export const OUTWARD_PEOPLE: Soul[] = [
       pitch: '"You could carry my list. Take it to the intake camp at Surrey, and then to the pier at White Rock, where they come across. Let people read it. Somebody will know a coat."',
       status: '"The camp at Surrey, and the pier at White Rock. Let them read it for themselves. Please don\'t read it aloud."', ready: '"You\'re back. Sit down first. Then tell me."', handIn: "I took your list to Surrey and White Rock.",
       offer: '"Thank you. There are forty-one. I\'ve made the writing as clear as I could."', complete: "There are four marks on the list that weren't there when you left, in three different hands. Desmond reads them standing up. He takes the watering can and goes to a flag in the second row. \"Good afternoon, Teresa,\" he says.",
-      objectives: [{ type: "visit", area: "bc_surrey_camp", label: "Show the list at the Surrey intake camp" }, { type: "visit", area: "bc_white_rock", label: "Show the list at White Rock" }], rewards: { xp: 150, scrap: 5, items: ["wool_blanket", "book"] } },
+      objectives: [{ type: "visit", area: "bc_surrey_camp", label: "Show the list at the Surrey intake camp" }, { type: "visit", area: "bc_white_rock", label: "Show the list at White Rock" }], rewards: { xp: 150, usd: 125, scrap: 5, items: ["wool_blanket", "book"] } },
   },
   {
     id: "who_minnow_oakden", at: "bc_stanley_park", where: "on the seawall in Stanley Park", name: "Minnow Oakden", words: ["skater", "messenger"],

@@ -84,7 +84,7 @@ export const NORTH_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Four fish. The Columbia's full of them, if you're patient.\"",
     complete: "The captain counts them, writes something down, and underlines it. \"That's your name, in the good column. The walls will know your face.\"",
     objectives: [{ type: "collect", template: "fish", count: 4, label: "Bring Captain Abara four fish" }],
-    rewards: { xp: 70, scrap: 10, items: ["ration_pack"], standing: { vancouver: 10 } },
+    rewards: { xp: 70, scrap: 13, items: ["ration_pack"], standing: { vancouver: 10 } },
   },
   wa_word_from_the_mountain: {
     id: "wa_word_from_the_mountain", title: "Word from the Mountain", giver: "wa_longview_mayor",
@@ -105,7 +105,7 @@ export const NORTH_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Three battery cells. I'll be here.\"",
     complete: "The sergeant tests each cell against a meter, and nods. \"Satisfactory. You're on the roll as a friend of the garrison. That opens doors here.\"",
     objectives: [{ type: "collect", template: "battery_cells", count: 3, label: "Bring Sergeant Lindqvist three battery cells" }],
-    rewards: { xp: 70, items: ["ration_pack", "ration_pack"], standing: { continuity: 10 } },
+    rewards: { xp: 70, scrap: 9, items: ["ration_pack", "ration_pack"], standing: { continuity: 10 } },
   },
   wa_pirates_on_the_sound: {
     id: "wa_pirates_on_the_sound", title: "Pirates on the Sound", giver: "wa_dispatcher",

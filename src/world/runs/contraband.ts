@@ -20,7 +20,7 @@ export const CONTRABAND_TEMPLATES: Record<string, Template> = {
 
 export const CONTRABAND_RUNS = runs(
   {
-    id: "run_tools", title: "Hoes and Rakes", from: "pdx_smith", cargo: "run_tool_crate", hours: 216, proven: 1,
+    id: "run_tools", title: "Hoes and Rakes", from: "pdx_smith", cargo: "run_tool_crate", hours: 216, road: 14, proven: 1,
     to: "redoubt_pike", toName: "Harlan Pike", at: "redoubt_green", where: "on the green, inside the Redoubt", label: "Take the farm tools to Harlan Pike at the Redoubt",
     ask: "Got anything needs moving that you'd rather not talk about?",
     offer: "The smith looks at you, and then at the door, and then hooks a crate out from under the bench with one boot. \"Farm tools. Redoubt, up past Stevenson. Man called Pike. Pays on the nail.\" That's as much as you've ever heard them say at once. \"Bridge sentries'll want a look. I'd sooner they didn't. They don't know tools.\"",
@@ -42,7 +42,7 @@ export const CONTRABAND_RUNS = runs(
     pays: { xp: 120, usd: 240, standing: { redoubt: 14, vancouver: -5, commons: -5, canada: -4 }, deed: "", misdeed: { text: "ran rifles up to the Redoubt", delta: -8 } },
   },
   {
-    id: "run_piano", title: "Piano, Upright (Parts)", from: "council_chair", cargo: "run_piano_crate", hours: 96, proven: 1,
+    id: "run_piano", title: "Piano, Upright (Parts)", from: "council_chair", cargo: "run_piano_crate", hours: 96, road: 0, proven: 1,
     to: "commons_printer", toName: "the printer", at: "pdx_commons_loft", where: "in the print loft at the Commons", label: "Take the piano parts to the printer at the Commons",
     ask: "Is there any other business?",
     offer: "\"There is an item,\" says Quill, \"which isn't on the agenda, and that's its title.\" The gavel's used to push a crate three inches toward you. \"Our friends over the river have had their kitchen burned twice. They've had a meeting about defending it. They've had eleven meetings. The motion before this chair is that somebody lends them a piano. All those in favour.\" Quill looks round the empty room. \"Carried.\"",
@@ -64,7 +64,7 @@ export const CONTRABAND_RUNS = runs(
     pays: { xp: 110, usd: 170, standing: { commons: 10, council: 10, continuity: -4, rust_gang: -8 }, deed: "", misdeed: { text: "ran guns to the Commons", delta: -5 } },
   },
   {
-    id: "run_hooch", title: "Very Strong Vinegar", from: "pdx_brewer", cargo: "run_vinegar", hours: 72,
+    id: "run_hooch", title: "Very Strong Vinegar", from: "pdx_brewer", cargo: "run_vinegar", hours: 72, road: 0,
     to: "council_driver", toName: "Ines Bautista", at: "pdx_shipyard_mess", where: "in the shipyard mess on Swan Island", label: "Get the vinegar to Ines Bautista in the shipyard mess",
     ask: "Do you do deliveries?",
     offer: "\"Do I do deliveries!\" The brewer looks over both shoulders, enjoying every bit of it. \"There's a shipyard up the river, two hundred thirsty souls, and it's dry. They voted it dry! Three times! And there's a lady there with a birthday coming, and she drives a crane, and she'd like one drink that isn't soup. It's vinegar, if anyone asks. It's very strong vinegar.\"",
@@ -86,7 +86,7 @@ export const CONTRABAND_RUNS = runs(
     pays: { xp: 65, usd: 110, standing: { council: -2 }, deed: "" },
   },
   {
-    id: "run_syrup", title: "Rose Hip Syrup", from: "pdx_rosarian", cargo: "run_tincture", every: 192, hours: 96,
+    id: "run_syrup", title: "Rose Hip Syrup", from: "pdx_rosarian", cargo: "run_tincture", every: 192, hours: 96, road: 0,
     to: "who_priya_raman", toName: "Priya Raman", at: "pdx_ohsu", where: "in the hospital on the hill, if she lets you find her", label: "Take the syrup to Priya Raman, in the hospital on the hill",
     ask: "What's under the glass, at the back?",
     offer: "\"Papaver somniferum,\" says the Rosarian, after thinking about whether to. \"They came up by themselves the second spring, and we let them. There's a doctor in the hospital on the hill who has nothing else to give people, at the end. We make her two dozen when we can. Some of us don't care for it. I sat up with my sister with nothing, so I do the bottling.\"",
@@ -108,7 +108,7 @@ export const CONTRABAND_RUNS = runs(
     pays: { xp: 70, usd: 80, items: ["pdx_honey"], deed: "carried something for the pain up to the hospital" },
   },
   {
-    id: "run_pills", title: "Good to the Last Drop", from: "pdx_fence", cargo: "run_pills", every: 168, hours: 288, proven: 2,
+    id: "run_pills", title: "Good to the Last Drop", from: "pdx_fence", cargo: "run_pills", every: 168, hours: 288, road: 72, proven: 2,
     to: "wa_logger_boss", toName: "the logging boss", at: "wa_forks", where: "at Forks, out on the Olympic Peninsula", label: "Take the coffee tin to the logging boss at Forks",
     ask: "Is there anything that needs to be a long way from here?",
     offer: "\"That does.\" The lamp-keeper nods at a coffee tin on the end of a shelf, by itself, like a child who's been sent out of the room. \"It belonged to a trucking firm. It's for a gentleman in the timber trade, who has a great deal of forest and not very many people. I don't care for it. I'd care for it less if it stayed here. It pays well. Things you don't care for do.\"",
@@ -119,10 +119,10 @@ export const CONTRABAND_RUNS = runs(
     after: {
       "": { hours: 96, from: "the logging boss, at Forks", text: "\"WE'RE CUTTING EIGHTEEN HOURS. HOSPITAL ROOF AT PORT ANGELES IS ON AND IT'S A BEAUTY. LOST A FINGER, NOT MINE. HE SAYS HE DIDN'T FEEL IT TILL SUNDAY. SAME AGAIN IN A MONTH.\" Then, smaller: \"TELL ME IF YOU THINK I SHOULDN'T.\"" },
     },
-    pays: { xp: 110, usd: 320, deed: "", misdeed: { text: "ran pills out to the logging camps", delta: -8 } },
+    pays: { xp: 110, usd: 420, deed: "", misdeed: { text: "ran pills out to the logging camps", delta: -8 } },
   },
   {
-    id: "run_cards", title: "Hymns, Ancient and Modern", from: "commons_printer", cargo: "run_cards", hours: 72, proven: 1,
+    id: "run_cards", title: "Hymns, Ancient and Modern", from: "commons_printer", cargo: "run_cards", hours: 72, road: 0, proven: 1,
     to: "pdx_steward", toName: "the Square's steward", at: "pdx_pioneer_square", where: "on Pioneer Courthouse Square", label: "Take the hymn book to the steward of Pioneer Courthouse Square",
     ask: "Is this one finished?",
     offer: "\"It's finished when I say so.\" The printer squints at a hymn book, blows on the spine, and says so. \"There are thirty-one people on the Square who can't get into the clinic queue at the airport without a card, and can't get a card without saying where they came from. So. They like hymns now. Try not to be searched. I'd hate for some corporal to have it. He wouldn't know what he was looking at.\"",
@@ -144,7 +144,7 @@ export const CONTRABAND_RUNS = runs(
     pays: { xp: 90, usd: 100, standing: { commons: 10, continuity: -5 }, deed: "got thirty-one people on the Square their cards" },
   },
   {
-    id: "run_inventory", title: "Inventory", from: "cont_clerk", cargo: "run_envelope", hours: 240,
+    id: "run_inventory", title: "Inventory", from: "cont_clerk", cargo: "run_envelope", hours: 240, road: 36,
     to: "wa_garrison_sergeant", toName: "Sergeant First Class Lindqvist", at: "wa_jblm_garrison", where: "in the garrison at Lewis-McChord", label: "Take the envelope to Sergeant Lindqvist at Lewis-McChord",
     ask: "You look as if you've something you don't want to send.",
     offer: "\"Of course not. It's only an inventory.\" The registrar squares the envelope to the edge of the table, and then does it again. \"It has to be at the garrison at Lewis-McChord by the end of next week, and the truck's gone in for its brakes, and one doesn't like to use the radio for, for inventories.\" They take one of the pairs of glasses off. \"You won't need to open it. Of course you won't. I only mention it.\"",
@@ -155,7 +155,7 @@ export const CONTRABAND_RUNS = runs(
       warned: {
         who: "commons_printer", hand: "It's a list. They're coming for these people. Some of them are yours.", opened: true,
         complete: "The printer reads it through the loupe, for the type, because that's easier. Then they read it again without. \"That's Dee,\" they say. \"That's Dee and the girls.\" You've never seen them run before. By midnight there are fourteen empty beds in Portland, and on the press there's an envelope, a very good one, with fourteen quite different things in it. \"Tents,\" says the printer. \"Cots. Kettles. Let them collect a kettle.\"",
-        pays: { xp: 130, usd: 60, standing: { commons: 16, continuity: -12, council: 5 }, deed: "warned fourteen people that the Continuity was coming" },
+        pays: { xp: 130, usd: 110, standing: { commons: 16, continuity: -12, council: 5 }, deed: "warned fourteen people that the Continuity was coming" },
       },
     },
     after: {
@@ -163,10 +163,10 @@ export const CONTRABAND_RUNS = runs(
       warned: { hours: 96, from: "the registrar", text: "\"I'm to be asked some questions about an envelope. Of course I'll say it was sealed. I did want to tell you that somebody has left a jar of jam on my table, in the yard, in broad daylight, with no card. It's plum.\"" },
     },
 
-    pays: { xp: 80, usd: 140, items: ["ration_pack"], standing: { continuity: 16, commons: -8 }, deed: "", misdeed: { text: "carried the Continuity's list of people to collect", delta: -12 } },
+    pays: { xp: 80, usd: 175, items: ["ration_pack"], standing: { continuity: 16, commons: -8 }, deed: "", misdeed: { text: "carried the Continuity's list of people to collect", delta: -12 } },
   },
   {
-    id: "run_vaccine", title: "A Lunchbox", from: "cont_quartermaster", cargo: "run_vaccine", hours: 48, proven: 1,
+    id: "run_vaccine", title: "A Lunchbox", from: "cont_quartermaster", cargo: "run_vaccine", hours: 48, road: 3, proven: 1,
     to: "who_noemi_castellano", toName: "Noemi Castellano", at: "pdx_crystal_springs", where: "by the water at Crystal Springs", label: "Get the lunchbox to Noemi Castellano at Crystal Springs, while it's cold",
     ask: "How many are you short today?",
     offer: "\"I'm not short. I'm twelve over.\" The quartermaster looks at the figure as if it had been rude. \"Twelve doses, measles. They came up when I counted, and they came up again. If I write them down, they go in the reserve, and the reserve's for the reserve. There's a midwife down at Crystal Springs. She has eleven under one, and I expect she'd have a use for the other.\" They push a lunchbox across with a knuckle. \"I've subtracted it. It's a relief, honestly. I've been doing nothing but.\"",
@@ -186,10 +186,10 @@ export const CONTRABAND_RUNS = runs(
       returned: { hours: 96, from: "Noemi Castellano", text: "\"There's measles on Bybee. Four of mine. I'm not asking you anything, love. I was told somebody had set off with something, and I've been stood at the gate a good bit, that's all.\"" },
       kept: { hours: 96, from: "Noemi Castellano", text: "\"There's measles on Bybee. Four of mine. I was told somebody had set off with something. If you've still got it, bring it, and I won't say a word about when.\"" },
     },
-    pays: { xp: 130, usd: 20, standing: { continuity: -2 }, deed: "got a dozen babies their jabs" },
+    pays: { xp: 130, usd: 45, standing: { continuity: -2 }, deed: "got a dozen babies their jabs" },
   },
   {
-    id: "run_whisky", title: "Grade A Amber", from: "bc_gastown_trader", cargo: "run_whisky", every: 192, hours: 192,
+    id: "run_whisky", title: "Grade A Amber", from: "bc_gastown_trader", cargo: "run_whisky", every: 192, hours: 192, road: 60,
     to: "wa_innkeeper", toName: "the innkeeper", at: "wa_leavenworth", where: "at the inn in Leavenworth", label: "Take the maple syrup over the Line to the innkeeper at Leavenworth",
     ask: "What sells best over the Line?",
     offer: "\"Funny you should ask. Syrup!\" The trader pats a crate. \"Very big, syrup, down in the mountains. There's an inn there can't get enough. Now, the lads on the Line, lovely lads, they've got a rule about drink going south, since the thing at Sumas, with the ambulance. Not a problem for you. You've got syrup. If one of them wants to put it on a pancake, though, I'd discourage that.\"",
@@ -197,11 +197,11 @@ export const CONTRABAND_RUNS = runs(
     complete: "\"Ach! Ze zyrup!\" roars the innkeeper, and pulls a cork with their teeth, and then goes a bit quiet, and for a moment hasn't any accent at all. \"My dad drank this,\" they say. \"Spokane. Friday nights.\" Then there's a fist on a table and half the town comes in. They dance till the lamps go out. You do too. It's the rule.",
     inside: { text: "Rye whisky. It isn't even trying to be syrup, once you've got the lid off.", items: { rye_whiskey: 5 } },
     wanted: ["canada", "rust_gang"],
-    pays: { xp: 90, usd: 210, items: ["camp_ale"], standing: { canada: -2 }, deed: "" },
+    pays: { xp: 90, usd: 370, items: ["camp_ale"], standing: { canada: -2 }, deed: "" },
   },
   // ---------- The heartland ----------
   {
-    id: "run_blankets", title: "Shrinkage", from: "cont_warrant", cargo: "run_blankets", hours: 96,
+    id: "run_blankets", title: "Shrinkage", from: "cont_warrant", cargo: "run_blankets", hours: 96, road: 0,
     to: "who_agnes_merrow", toName: "Agnes Merrow", at: "church", where: "at St. Brigid's, in Echo", label: "Take the lost bale to Agnes Merrow at St. Brigid's",
     ask: "Do you ever lose anything out of here?",
     offer: "\"Lose.\" The warrant officer moves a pawn, and looks at it. \"No. It's two years, and I've never lost a teaspoon. I'm told that in a depot this size you'd expect a bale a year, though. Shrinkage. There's a column for it. It's been empty, and it looks odd.\" They get up, in their slippers, and stand next to a bale of blankets with their back to it. \"There's a lady keeps a church, I believe, and it's got a cold floor. I'm going to look at this wall for a bit.\"",
@@ -210,10 +210,10 @@ export const CONTRABAND_RUNS = runs(
     wanted: ["continuity", "rust_gang"],
     complete: "Agnes Merrow runs her finger round the edge of the hole in the plastic. \"An eagle,\" she observes. \"How careless of somebody.\" She has them out along the pews by dark, with a corner turned down on each, like a hotel. The slip of paper she keeps. She frowns at it all through the evening, and you hear her say, \"Oh, you old devil. The bishop.\"",
     after: { "": { hours: 72, from: "the warrant officer at Depot Nine", text: "\"A card came. No name on it. It said, 'Bishop takes, check. King moves. Knight, and good night. Is that really the best you can do?' I've put twenty-four down under shrinkage. I've been thinking that for two years I'd expect it to be forty-eight.\"" } },
-    pays: { xp: 65, usd: 35, standing: { continuity: -3 }, deed: "brought blankets to St. Brigid's" },
+    pays: { xp: 65, usd: 45, standing: { continuity: -3 }, deed: "brought blankets to St. Brigid's" },
   },
   {
-    id: "run_fish", title: "Fish Don't Clink", from: "who_solomon_reed", cargo: "run_fish_box", hours: 96,
+    id: "run_fish", title: "Fish Don't Clink", from: "who_solomon_reed", cargo: "run_fish_box", hours: 96, road: 5,
     to: "hl_pilar", toName: "Pilar the dispatcher", at: "i_rest_stop", where: "at the rest stop on the interstate", label: "Take the box of fish to Pilar at the rest stop",
     ask: "What are you wrapping so carefully?",
     offer: "\"A recipe,\" says Solomon, laying a trout over something wrapped in oilcloth. \"You take a road with bad men on it. You take a woman who means to put trucks down that road, with folk in them, and she's got a list of every one. You add this. You cover it over with fish, and you let it sit.\" He looks at you through the smoke. \"I was a deacon. I've thought about it a good deal. I'd be obliged if you'd carry it before I think any more.\"",

@@ -163,7 +163,7 @@ export const PLATEAU_PEOPLE: Soul[] = [
       pitch: '"Whetstones. Two. We\'re down to one and nine blades. You spend more time waiting to sharpen than cutting."',
       status: '"Two whetstones."', ready: '"Those the stones? Those\'ll do."', handIn: "I've got your whetstones.",
       offer: '"Obliged."', complete: "Russ spits on a stone, tries it on the nearest blade, and nods at the sound. He fills a sack for you without being asked, then puts one more scoop in.",
-      objectives: [{ type: "collect", template: "whetstone", count: 2, label: "Bring Russ two whetstones" }], rewards: { xp: 80, scrap: 10, items: ["grain", "grain", "grain"] } },
+      objectives: [{ type: "collect", template: "whetstone", count: 2, label: "Bring Russ two whetstones" }], rewards: { xp: 80, scrap: 15, items: ["grain", "grain", "grain"] } },
   },
   {
     id: "who_dominic_ayala", at: "wa_ww_penitentiary", where: "in the garden at the penitentiary", name: "Dominic Ayala", words: ["gardener", "farmer"],
@@ -289,7 +289,7 @@ export const PLATEAU_PEOPLE: Soul[] = [
       pitch: '"Lamp oil, dear. Two bottles would see me past the bad weather. I\'ve been cutting it with something the winemaker gave me, and it spits."',
       status: '"Two of lamp oil. And eat something, you\'re swaying."', ready: '"Is that oil? Oh, you good thing. Put it down before you drop it."', handIn: "I've brought your lamp oil.",
       offer: '"Bless you. Wear a hat."', complete: "Winnie fills the lamp until it trembles at the brim. She makes you stand outside in the road to tell her how far you can see it, and waves until you wave back.",
-      objectives: [{ type: "collect", template: "lamp_oil", count: 2, label: "Bring Winnie two bottles of lamp oil" }], rewards: { xp: 90, scrap: 5, items: ["wool_gloves", "baked_potato"] } },
+      objectives: [{ type: "collect", template: "lamp_oil", count: 2, label: "Bring Winnie two bottles of lamp oil" }], rewards: { xp: 90, scrap: 7, items: ["wool_gloves", "baked_potato"] } },
   },
   {
     id: "who_rogelio_mendez", at: "wa_pasco", where: "at the packing tables in Pasco", name: "Rogelio Méndez", words: ["mendez", "crew boss", "organizer"],

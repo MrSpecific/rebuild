@@ -1,8 +1,8 @@
 # Missions
 
 Jobs in steps, with more than one way to end them. The engine half is in `src/engine/quests.ts` and
-`src/engine/escorts.ts`. The missions are in `src/world/missions/`: `plateau.ts`, `rivers.ts` and `errands.ts`
-(the short ones), all written with the small kit in `kit.ts`. `test/missions.test.ts` plays every ending of every
+`src/engine/escorts.ts`. The missions are in `src/world/missions/`: `plateau.ts`, `rivers.ts`, `east.ts`,
+`shores.ts` and `errands.ts` (the short ones), all written with the small kit in `kit.ts`. `test/missions.test.ts` plays every ending of every
 mission the way a player would, so a new one is tested as soon as it's in the list.
 
 ## What a mission can do
@@ -33,7 +33,18 @@ mission the way a player would, so a new one is tested as soon as it's in the li
    be commands that already mean something else (`look`, `write`, `ask`, `help`, `wake`, `read`).
 5. New people are written as in `src/world/people/soul.ts` and go in `people`. Anybody or anything that only
    exists to be walked somewhere goes in `walkers`.
-6. An ending that betrays somebody carries a `misdeed`; one done quietly has `deed: ""`, so nobody hears of it.
+6. `before` on a word hides it once the player has learned the clue it names, for when asking again makes no sense.
+7. Pay it by its size. See "What a job should pay".
+8. An ending that betrays somebody carries a `misdeed`; one done quietly has `deed: ""`, so nobody hears of it.
+
+## What a job should pay
+
+`src/engine/pay.ts` has one rule for every paid job: missions, side quests, faction work, deliveries and smuggling.
+`fairPay` adds up the hours on the road there and on between its steps, the stops, the fights, the weight carried
+and what it costs the player in goods, and then puts 30% on top if somebody would try to stop them. In short: $30 for
+taking it on, $12 a stop, $4 for each hour of road, more for a heavy load over a long way, and $12 a fight.
+`test/pay.test.ts` measures every job against the real routes and fails if one pays well under that. An ending where
+somebody is being kind, or keeps something, may pay half. Jobs that are poor on purpose are listed in the test with why.
 
 ## The missions
 
@@ -55,3 +66,11 @@ mission the way a player would, so a new one is tested as soon as it's in the li
 | Five Toes | Duncan Abernathy, Laurelhurst | the tracks by the duck pond |
 | The Spring Slipped | Rogelio Méndez, Pasco | a scale that reads short |
 | A Lamp for the Road | Ephraim Stone, Vista House | who else is using the light |
+| A Relief | the dam watcher, Hells Canyon | why nobody will come and help at the gates |
+| Rubbed Out | Corinne Bexley, Moscow | who wipes lines off the market board |
+| The Last Pour | Floyd Trask, Joseph | which statue to melt for the town pumps |
+| Somebody's Father | Verna Whitacre, Flora | walking Ned home to a blue door (escort) |
+| What the Ledger Says | Roscoe Dill, Richland | a miller's book that nobody can read |
+| One in Three | the boatwright, Port Townsend | who's taking the eggs on Protection Island |
+| Niche Fourteen | Milo Aronson, Seaside | his wife's ashes, out on Tillamook Rock |
+| Light on the Butte | the organizer, Eugene | who is flashing a light from Spencer Butte |

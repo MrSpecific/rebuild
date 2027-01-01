@@ -735,7 +735,7 @@ export const GORGE_QUESTS: Record<string, QuestDef> = {
     reminder: "\"Two coils of rope, for the ladders.\"",
     complete: "The orchard keeper lashes a rung while you watch, quick and neat. \"There. Take some cider, and come back at harvest. We feed the pickers.\"",
     objectives: [{ type: "collect", template: "rope", count: 2, label: "Bring the orchard keeper two coils of rope" }],
-    rewards: { xp: 50, items: ["pdx_hard_cider", "apple", "apple"] },
+    rewards: { xp: 50, scrap: 12, items: ["pdx_hard_cider", "apple", "apple"] },
   },
 };
 

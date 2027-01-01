@@ -4,12 +4,9 @@
  * To put work somewhere, add the room's id to `areas`. To add a kind, add an entry: it needs at least
  * as many tasks that can come up at any hour and in any weather as there are in a shift.
  */
-import type { ShiftKind, ShiftTask, Way } from "./shifts";
-import type { Skill } from "./types";
-
-const way = (label: string, skill: Skill, fit: Way["fit"], good: string, bad: string, tool?: string): Way =>
-  ({ id: label.toLowerCase().replace(/[^a-z]+/g, "_"), label, skill, fit, good, bad, ...(tool ? { tool } : {}) });
-const task = (id: string, say: string, ways: Way[], when?: string): ShiftTask => ({ id, say, ways, ...(when ? { when } : {}) });
+import { task, way } from "./shift-kit";
+import type { ShiftKind } from "./shifts";
+import { MARKET, SCHOOL, STABLE, TIMBER, WATCH } from "./shift-trades";
 
 const BAR: ShiftKind = {
   id: "bar", name: "tend bar", words: ["bar", "bartending", "bartender", "drinks", "pub"],
@@ -56,7 +53,8 @@ const BAR: ShiftKind = {
 const FARM: ShiftKind = {
   id: "farm", name: "work on the farm", words: ["farm", "farming", "field", "fields", "farmhand", "harvest", "garden"],
   areas: ["pdx_sauvie_farms", "pdx_sauvie_stables", "school_courtyard", "cv_gardens", "bh_market", "gorge_corbett", "gorge_fruit_loop", "wa_woodland", "wa_vashon", "wa_puget_island",
-    "wa_skagit_flats", "or_clatskanie", "or_banks", "or_tillamook", "or_independence", "or_parkdale", "or_mosier", "or_canby", "wa_sequim", "wa_monroe", "wa_wenatchee", "bc_abbotsford"],
+    "wa_skagit_flats", "or_clatskanie", "or_banks", "or_tillamook", "or_independence", "or_parkdale", "or_mosier", "or_canby", "wa_sequim", "wa_monroe", "wa_wenatchee", "bc_abbotsford",
+    "or_halfway", "wa_dayton", "wa_pullman", "wa_pasco"],
   bosses: ["pdx_farmer", "orchard_keeper", "gorge_orchardist", "wa_orchardist", "herbalist"], boss: "the grower",
   notice: "There's a stack of empty crates and a row of borrowed gloves: anybody who'll do some ⟦cmd|farm work⟧ is welcome to a pair.",
   start: "{boss} hands you a pair of gloves, both left, and points you at the rows.", room: "pulls on a pair of gloves and goes to work in the rows",
@@ -124,7 +122,7 @@ const FARM: ShiftKind = {
 
 const KITCHEN: ShiftKind = {
   id: "kitchen", name: "work in the kitchen", words: ["kitchen", "cooking", "cook", "dishes", "canteen", "mess"],
-  areas: ["pdx_commons_kitchen", "pdx_shipyard_mess", "i_column_kitchen", "gorge_cascade_cafe", "bh_kitchen", "pdx_roller_rink", "i_rest_stop", "or_creamery", "bc_surrey_camp"],
+  areas: ["pdx_commons_kitchen", "pdx_shipyard_mess", "i_column_kitchen", "gorge_cascade_cafe", "bh_kitchen", "pdx_roller_rink", "i_rest_stop", "or_creamery", "bc_surrey_camp", "or_richland"],
   bosses: ["commons_cook", "council_storekeeper", "mex_cook", "preserves_cook", "or_cheesemaker"], boss: "the cook",
   notice: "They could always use another pair of hands for the ⟦cmd|kitchen work⟧.",
   start: "{boss} looks at your hands, sends you to wash them, and looks at them again.", room: "washes up to the elbows and gets to work in the kitchen",
@@ -173,7 +171,7 @@ const KITCHEN: ShiftKind = {
 const DOCKS: ShiftKind = {
   id: "docks", name: "work on the docks", words: ["dock", "docks", "boats", "fishing", "nets", "fish", "deckhand"],
   areas: ["river_landing", "fish_market", "pdx_houseboats", "rb_quay", "or_astoria_waterfront", "or_astoria_cannery", "or_newport_bayfront", "or_garibaldi", "wa_ilwaco", "wa_westport_harbor",
-    "wa_port_angeles", "wa_pike_place", "bc_steveston", "bc_inner_harbour"],
+    "wa_port_angeles", "wa_pike_place", "bc_steveston", "bc_inner_harbour", "wa_clarkston", "id_lewiston"],
   bosses: ["pdx_skipper", "reedbank_chandler", "or_cannery_steward", "or_harbourmaster", "wa_market_master", "bc_harbour_master"], boss: "the dock boss",
   notice: "There's more to shift than there are people shifting it, and always ⟦cmd|dock work⟧ for anyone who asks.",
   start: "{boss} gives you an apron that can stand up by itself, and a hook.", room: "ties on a stiff apron and joins the hands on the dock",
@@ -221,7 +219,7 @@ const DOCKS: ShiftKind = {
 
 const WORKSHOP: ShiftKind = {
   id: "workshop", name: "help in the workshop", words: ["workshop", "forge", "smithy", "shop", "mill", "repairs", "bench"],
-  areas: ["pdx_kenton_forge", "cv_workshop", "cv_mill_yard", "bh_cooperage", "pdx_shipyard_hall", "pdx_omsi", "or_wheeler", "rb_netshop", "or_hangar_b"],
+  areas: ["pdx_kenton_forge", "cv_workshop", "cv_mill_yard", "bh_cooperage", "pdx_shipyard_hall", "pdx_omsi", "or_wheeler", "rb_netshop", "or_hangar_b", "or_joseph", "wa_waitsburg"],
   bosses: ["pdx_smith", "salvage_mechanic", "toolsmith", "orchard_cooper", "net_mender", "pdx_curator"], boss: "the foreman",
   notice: "There's a rack of jobs waiting, each with a paper tag, and a place at the bench for anyone who'll do ⟦cmd|workshop work⟧.",
   start: "{boss} hands you goggles with one lens and says which eye to use.", room: "pulls down a pair of goggles and takes a place at the bench",
@@ -352,4 +350,4 @@ const CAMP: ShiftKind = {
   ],
 };
 
-export const SHIFT_KINDS: ShiftKind[] = [BAR, FARM, KITCHEN, DOCKS, WORKSHOP, CLINIC, CAMP];
+export const SHIFT_KINDS: ShiftKind[] = [BAR, FARM, KITCHEN, DOCKS, WORKSHOP, CLINIC, MARKET, STABLE, TIMBER, SCHOOL, WATCH, CAMP];

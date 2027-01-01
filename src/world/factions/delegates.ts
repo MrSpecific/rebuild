@@ -159,7 +159,7 @@ export const DELEGATE_QUESTS: Record<string, QuestDef> = {
     complete: "Pelletier uses the first one before you've put the others down. It's for a boy who fell on the stairs, on his way up to be seen about something else. \"That's rather typical,\" she tells him. He asks if he can stay until his mother comes. She's in the next bed, asleep. Pelletier pulls the two beds together, and goes to find out who's next.",
     objectives: [{ type: "collect", template: "bandage", count: 4, label: "Bring four bandages" }],
     during: until("ct_hospital", "canada", "continuity", "The hospital has its own laundry now, and a cupboard full of clean dressings that Pelletier shows to visitors."),
-    rewards: { xp: 85, items: ["medical_roll"], standing: { canada: 9, continuity: -2 }, aid: { track: "hill_ward", points: POINTS }, deed: "kept the ward on Marquam Hill in bandages" },
+    rewards: { xp: 85, usd: 100, items: ["medical_roll"], standing: { canada: 9, continuity: -2 }, aid: { track: "hill_ward", points: POINTS }, deed: "kept the ward on Marquam Hill in bandages" },
     endings: { filters: {
       complete: "\"Gauze,\" says Roark. \"I've been straining cultures through a sock.\" They fold each one into eight and fit it over the neck of a flask. \"She asked you for these, I expect.\" It isn't quite a question. \"There's a boy down there with a cut head, and she'll be tearing up a sheet. I can hear it.\" They go on folding. \"If this batch takes, it's two hundred children. I say that to myself quite a lot.\"",
       rewards: { xp: 85, items: ["first_aid_kit"], standing: { continuity: 10, canada: -8 }, aid: { track: "hill_lab", points: POINTS }, deed: "" },
@@ -186,7 +186,7 @@ export const DELEGATE_QUESTS: Record<string, QuestDef> = {
     complete: "Amsel writes the date in her book, and nothing next to it. \"In March there were four crosses to put up,\" she says. \"One of them was a girl I'd given a B-minus. I've been meaning to change it.\" That night the bell rings twice, for a family with a handcart. Nobody has to get down.",
     objectives: [{ type: "kill", template: "raider", count: 2, label: "Deal with two raiders" }],
     during: until("ct_bridge", "redoubt", "commons", "The Redoubt has riflemen at both ends of the Bridge of the Gods now, and the road's quiet. Amsel doesn't need you for this."),
-    rewards: { xp: 100, items: ["ammo_308", "jerky"], standing: { redoubt: 9, rust_gang: -5 }, aid: { track: "span_guard", points: POINTS }, deed: "cleared raiders off the road to the Bridge of the Gods" },
+    rewards: { xp: 100, scrap: 5, items: ["ammo_308", "jerky"], standing: { redoubt: 9, rust_gang: -5 }, aid: { track: "span_guard", points: POINTS }, deed: "cleared raiders off the road to the Bridge of the Gods" },
     endings: { open: {
       complete: "\"So it's safe to cross?\" says Castillo. \"Without the sandbags?\" She goes out to the middle of the span and shouts it down to the people camped at the end, and they start to pack up. \"Leah asked you to do that so that she could stay,\" she says when she gets back. \"And I'm using it to say she can go home. I know. I'll save her some soup.\"",
       rewards: { xp: 100, items: ["canned_soup", "wool_blanket"], standing: { commons: 9, redoubt: -5, rust_gang: -5 }, aid: { track: "span_open", points: POINTS }, deed: "made the Bridge of the Gods safe to cross" },
@@ -213,7 +213,7 @@ export const DELEGATE_QUESTS: Record<string, QuestDef> = {
     complete: "The old man comes up the walkway in a tie. Cruz hands him the key, and asks him to sign, and wishes him a pleasant stay. She keeps her face perfectly straight. He looks round the door at the bed and asks what time breakfast is. When he's gone in she stays where she is, with her forehead against the ice machine. \"Seven,\" she says. \"I said seven. I have to find some eggs.\"",
     objectives: [{ type: "collect", template: "wool_blanket", count: 2, label: "Bring two wool blankets" }],
     during: until("ct_motel", "mexico", "continuity", "Every bed at the Starlite is made, and there's a shelf of spare blankets. Room nine has a brass plate on it."),
-    rewards: { xp: 85, items: ["bean_stew", "canteen"], standing: { mexico: 9, continuity: -2 }, aid: { track: "motel_beds", points: POINTS }, deed: "made up a bed for an old man at the Starlite" },
+    rewards: { xp: 85, usd: 65, items: ["bean_stew", "canteen"], standing: { mexico: 9, continuity: -2 }, aid: { track: "motel_beds", points: POINTS }, deed: "made up a bed for an old man at the Starlite" },
     endings: { desk: {
       complete: "\"People do stay longer if it's warm,\" says Hatch. He puts the blankets on the bench by the desk, where people wait to sign in. An old man in a tie sits down there, that evening, and won't give his name. He's told he can stay on the bench as long as he likes. \"I thought he'd be pleased,\" says Hatch. \"He asked me if this was room nine.\"",
       rewards: { xp: 85, items: ["ration_pack", "led_flashlight"], standing: { continuity: 9, mexico: -6 }, aid: { track: "motel_register", points: POINTS }, deed: "" },
@@ -253,7 +253,7 @@ export const DELEGATE_QUESTS: Record<string, QuestDef> = {
     complete: "Joss gets the fridge going at ten at night. It shudders, and it hums, and everyone in the kitchen stops talking to listen to it. Mrs. Oyelaran sits down in front of it on a chair, to keep an eye on it. She's asleep in about a minute. It's the first whole night she's had since June. Nobody wants to be the one to move her, so they put a coat over her and turn down the lamp.",
     objectives: [{ type: "collect", template: "copper_coil", count: 1, label: "Bring a copper coil" }],
     during: until("ct_turbine", "commons", "council", "There's a cold room on every other street now. Mrs. Oyelaran uses the fridge for food, and says it's quite handy."),
-    rewards: { xp: 80, items: ["canned_soup", "medicinal_herbs"], standing: { commons: 8, council: -1 }, aid: { track: "turbine_lights", points: POINTS }, deed: "got Mrs. Oyelaran's fridge working" },
+    rewards: { xp: 80, scrap: 3, items: ["canned_soup", "medicinal_herbs"], standing: { commons: 8, council: -1 }, aid: { track: "turbine_lights", points: POINTS }, deed: "got Mrs. Oyelaran's fridge working" },
     endings: { motor: {
       complete: "\"That'll drive the second lathe,\" says Krol. She weighs the coil in her hand, and then she asks you who wanted it. You tell her. She goes on standing there. \"With two lathes I can wind my own coils,\" she says. \"By spring. A hundred of them.\" She fits it, and it runs. Afterwards she walks over to Mrs. Oyelaran's with a stack of towels, and she does the two o'clock and the four o'clock.",
       rewards: { xp: 80, scrap: 15, items: ["socket_set"], standing: { council: 9, commons: -5 }, aid: { track: "turbine_tools", points: POINTS }, deed: "" },
