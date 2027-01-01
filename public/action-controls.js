@@ -203,7 +203,8 @@ export class ActionControls {
     if (!this.holdingOn) return undefined;
     const target = this.targets.find((t) => t.id === this.holdingOn);
     if (!target || this.selected !== this.holdingOn || this.strike?.weapon !== this.holdingWith || this.mustReload() || this.recovery !== undefined) { this.holdingOn = undefined; return undefined; }
-    return target.hostile && !this.lined && this.remaining(now) <= 0 ? this.attack(now) : undefined;
+    // Not until the last one has been answered: on a slow connection they'd pile up, and land all at once.
+    return target.hostile && !this.lined && !this.guesses.size && this.remaining(now) <= 0 ? this.attack(now) : undefined;
   }
   /** A change of weapon takes as long as the menu said. */
   switchTo(weapon, now = Date.now()) { this.guess(weapon.ms, "switching", now); }

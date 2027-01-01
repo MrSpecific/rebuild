@@ -99,6 +99,25 @@ connected elsewhere, 4002 not in this area.
 
 **Dropped connections.** The page sends `ping` when it has heard nothing for 25 s (the runtime answers `pong` without waking the object), so an idle connection isn't closed on it, and one that has silently died is replaced within seconds. It also checks on coming back to the tab or onto a network. A player who is cut off stays in the world for 30 s (`attrs.droppedAt`), so nobody is told of a short drop; one who logs out (code 1000) goes at once. Every line carries a rising number `n`. The page reconnects with `?back=<last n>` and gets the lines it missed instead of the room again. It says nothing for the first 5 s, holding commands meanwhile, then shows the banner. Every deploy still cuts everyone off once.
 
+**Every command happens once.** The page keeps each command in an outbox until a status says it's been done (`did`), and
+sends whatever is left there again on each new connection. The server keeps the page's id and the number of its last command on
+the player (`attrs.lastCommand`), saved in the same write as what the command did, so a second copy is only answered, never
+done, even after a move or a restart. Commands older than 10 s aren't sent again; the page names them instead. A direction
+pressed in the last place isn't carried into the next. New messages that change something must be numbered commands.
+A command with no word back for 2.5 s makes the page check the connection, so a dead one is replaced in about 6 s. One
+player's messages are taken in order (`inbox`), and wait while the player is being handed to another area (`departing`).
+A page's own newer connection closes the older with 4006; 4001 means another tab.
+
+**Waiting moves.** A blow lined up during recovery stays lined up through a drink or a word. Another blow, going somewhere,
+or the words in `CALLS_OFF` replace it.
+
+**Writes are rationed.** The Free plan allows 100,000 rows a day, and past that no object starts. `save` writes what matters
+at once and lets small changes (`whatMatters`: clocks, moods, who saw what) wait up to 30 s. Put a new field there only if
+losing half a minute of it does no harm.
+
+**One failure stays one failure.** Host requests are caught one by one, the alarm always sets the next, and questions to other
+objects go through `steady` (`src/worker/steady.ts`), which asks again after a passing fault.
+
 **Keeping it quick.** Nothing a player is waiting for should wait on another object. Commands run on a sign-in and name list a few seconds old, checked again behind them; the status goes out before other areas are told of a shot or an NPC walks off (`process`); a trip loads the next area before it's over (`warm`). Commands carry a number `n`, and a status gives back the last one done as `did`, so the page can tell its own answer from something else happening. The page puts lines in the order they happened: an answer that comes after other things goes below them.
 
 **Showing a press at once** (`public/instant.js`). An activity made of quick presses shouldn't wait for each answer.

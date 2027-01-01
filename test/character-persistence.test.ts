@@ -218,7 +218,8 @@ describe("character persistence across login and travel", () => {
   it("retains a durable forwarding record when World fails after destination commit, and repairs login after restart", async () => {
     const h = await setup(), before = veteran(h), to = "pump_yard";
     const setLocation = vi.spyOn(h.world, "setLocation").mockImplementationOnce(() => { throw new Error("world unavailable"); });
-    await expect(inside(h.server).process({ messages: [], events: [], host: [], transfers: [{ entity: h.p.id, to }] })).rejects.toThrow("world unavailable");
+    // They've gone, so the move goes through; the record here sends them on when they connect.
+    await inside(h.server).process({ messages: [], events: [], host: [], transfers: [{ entity: h.p.id, to }] });
     setLocation.mockRestore();
     expect(h.s.get(h.p.id)).toBeUndefined();
     expect(h.stores.get(h.origin)!.db.prepare("SELECT id FROM entities WHERE id = ?").get(h.p.id)).toBeUndefined();

@@ -29,7 +29,7 @@ function setup() {
   const env = { WebSocket: Socket, Date, Math, setTimeout, clearTimeout, setInterval, clearInterval,
     ws: undefined, retry: 0, closing: false, moving: false, blip: false, held: [], sentAt: 100000, HOLD_MS: 8000,
     waitingFor: 0, pending: null, coolWhy: "", coolUntil: 0,
-    input: {}, $: node, window: { addEventListener: (k, f) => windowEvents[k] = f },
+    input: {}, adminReady: false, lastEcho: "", $: node, window: { addEventListener: (k, f) => windowEvents[k] = f },
     document: { hidden: false, addEventListener: (k, f) => documentEvents[k] = f },
     location: { protocol: "https:", host: "game.test", reload: vi.fn() }, sessionStorage: { setItem: vi.fn() },
     fetch: vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) })),
@@ -38,7 +38,7 @@ function setup() {
     radioControls: undefined, fishingControls: undefined, actionControls: undefined, friendsPanel: undefined,
   };
   env.online = () => env.ws?.readyState === 1;
-  const api = runInNewContext(`${controller}\n({ connect, wake, ping, scheduleReconnect });`, env);
+  const api = runInNewContext(`${controller}\n({ connect, wake, ping, scheduleReconnect, tell });`, env);
   api.connect(); sockets[0].open();
   return { ...api, env, sockets, node, first: sockets[0], focus: () => documentEvents.visibilitychange() };
 }
@@ -125,10 +125,51 @@ describe("browser connection recovery", () => {
 
   it("retries a stalled handshake and ignores its late close after recovery", () => {
     const h = setup(); h.first.drop(); h.wake();
-    const stalled = h.sockets[1]; vi.advanceTimersByTime(13000);
+    const stalled = h.sockets[1]; vi.advanceTimersByTime(7000);
     expect(stalled.close).toHaveBeenCalled(); expect(h.sockets).toHaveLength(3);
     h.sockets[2].open(); stalled.drop(); vi.advanceTimersByTime(1000);
     expect(h.sockets).toHaveLength(3);
     expect(h.node("conn").lastElementChild.textContent).toBe("Online");
+  });
+
+  const lines = (sock) => sock.sent.filter((x) => x !== "ping").map((x) => JSON.parse(x).line);
+  const cmd = (h, line, n) => h.tell({ type: "cmd", line, n });
+
+  it("sends again only what has had no answer", () => {
+    const h = setup(); cmd(h, "attack #a", 1); cmd(h, "drink water", 2);
+    h.first.message({ type: "status", did: 1 });
+    h.first.drop(); cmd(h, "say hi", 3); vi.advanceTimersByTime(1000);
+    h.sockets[1].open();
+    expect(lines(h.sockets[1])).toEqual(["drink water", "say hi"]);
+    h.sockets[1].message({ type: "status", did: 3 });
+    h.sockets[1].drop(); vi.advanceTimersByTime(1000); h.sockets[2].open();
+    expect(lines(h.sockets[2])).toEqual([]);
+  });
+
+  it("carries a command on to the next place, but not a way out of the last one", () => {
+    const h = setup(); cmd(h, "north", 1); cmd(h, "north", 2); cmd(h, "drink water", 3);
+    h.first.message({ type: "room", lines: [], status: { type: "status", did: 1 } });
+    cmd(h, "north", 4); // pressed on seeing the new place
+    h.first.message({ type: "moved" }); vi.advanceTimersByTime(1);
+    h.sockets[1].open();
+    expect(lines(h.sockets[1])).toEqual(["drink water", "north"]);
+  });
+
+  it("says so when it's too late to send something again, unless it had been done", () => {
+    const h = setup(); cmd(h, "attack #a", 1); cmd(h, "attack #b", 2);
+    h.first.drop(); vi.advanceTimersByTime(20000);
+    while (h.sockets.at(-1).readyState !== 0) vi.advanceTimersByTime(200);
+    h.sockets.at(-1).open();
+    expect(lines(h.sockets.at(-1))).toEqual([]);
+    h.sockets.at(-1).message({ type: "status", did: 1 });
+    const told = h.env.print.mock.calls.map((c) => c[0]).filter((t) => /go through/.test(t));
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain("attack #b"); expect(told[0]).not.toContain("attack #a");
+  });
+
+  it("finds a dead connection within seconds of a command, however fast they go on pressing", () => {
+    const h = setup();
+    for (let n = 1; n < 24; n++) { cmd(h, `say ${n}`, n); vi.advanceTimersByTime(300); }
+    expect(h.sockets.length).toBe(2);
   });
 });

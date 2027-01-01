@@ -2,7 +2,8 @@
 // WebSocket endpoint that routes each player to the Durable Object of the area
 // they're standing in. Static files (the web terminal) come from /public.
 
-import { areaStub, setup, worldStub, type Env } from "./shared";
+import { areaStub, worldStub, type Env } from "./shared";
+import { steady } from "./steady";
 import { SESSION_DAYS } from "./world-do";
 import { emailReady } from "./email";
 
@@ -35,9 +36,9 @@ async function body(req: Request): Promise<Record<string, string>> {
   }
 }
 
+// This only passes things on. The world is built in the Durable Objects, not here: the Free plan allows 10 ms of work a request.
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    setup(env);
     const url = new URL(req.url);
     const world = worldStub(env);
 
@@ -110,7 +111,7 @@ export default {
       const origin = req.headers.get("Origin");
       if (origin && new URL(origin).host !== url.host) return new Response("Wrong origin", { status: 403 });
       const token = url.searchParams.get("token") || cookieToken(req);
-      const session = await world.session(token);
+      const session = await steady(() => worldStub(env).session(token));
       if (!session) return new Response("Not logged in, or no region chosen", { status: 401 });
       const headers = new Headers(req.headers);
       headers.set("X-Area", session.area);
