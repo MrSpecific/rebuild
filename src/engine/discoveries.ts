@@ -3,6 +3,7 @@
  * what's at the bottom of the shaft, and what the pigeons think of you. Like affordances.ts
  * (which calls this first), nothing here is listed anywhere for players.
  */
+import { tackleKind } from "./tackle";
 import { affordanceTools, type Hooks } from "./affordances";
 import { bikeOf, BIKES, isFlat, setFlat } from "./bikes";
 import { HOUR } from "./config";
@@ -479,7 +480,7 @@ function fishOut(t: Try): Out | undefined {
   const no = busy(t);
   if (no) return no;
   const { s, me, now } = t;
-  const line = toolsFor(s, me, "fishing")[0] ?? held(t).find((e) => e.template === "wire");
+  const line = toolsFor(s, me, "fishing").find((e) => tackleKind(e) !== "spear") ?? held(t).find((e) => e.template === "wire");
   if (!line) return say(t, "You get your arm in to the shoulder. Something glints, just past your fingertips.");
   const tired = tire(t, 2);
   if (tired) return tired;

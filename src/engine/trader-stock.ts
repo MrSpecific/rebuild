@@ -45,7 +45,7 @@ const BASICS = new Set(["water_bottle", "canned_food", "bandage"]);
 
 /** What the country round about turns out more of than it can use. */
 const LOCAL: [zones: RegExp, wares: RegExp][] = [
-  [/coast|astoria|lower_columbia|grays_harbor|olympic|kitsap|north_sound|victoria|vancouver$|riverside|marsh|reedbank|pdx_columbia|pdx_linnton/, /fish|sardine|tuna|mackerel|chowder|net_mending|^cork_|handline|oilskin|preserving_salt/],
+  [/coast|astoria|lower_columbia|grays_harbor|olympic|kitsap|north_sound|victoria|vancouver$|riverside|marsh|reedbank|pdx_columbia|pdx_linnton/, /fish|sardine|tuna|mackerel|chowder|net_mending|^cork_|handline|cane_pole|^worms$|cut_bait|cured_roe|spinner_lure|oilskin|preserving_salt/],
   [/plateau|pendleton|walla|grande_ronde|powder_river|mid_columbia|kittitas|oldtown|interstate/, /^grain$|buckwheat|millet|lentil|chickpea|barley|split_peas|onion|wool_|crackers/],
   [/bramble|cedar|yamhill|mid_valley|south_valley|sauvie|hood|gorge/, /apple|pear|plum|berr|cider|wine|perry|honey|carrot|kale|leek|cabbage|squash|turnip|radish|beet|_seeds$/],
   [/seattle|tacoma|eastside|clark|pdx_(?:north|southeast|northwest)|lower_willamette|tri_cities/, /_set$|wrench|pliers|hammer|metal_plate|fasteners|copper_coil|led_module|battery|rivets|padlock|steel_/],

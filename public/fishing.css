@@ -10,7 +10,7 @@
 .fishing-shell button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: .45rem; cursor: pointer; touch-action: manipulation; }
 .fishing-shell .fishing-close { flex: none; margin-left: auto; padding: .2rem .6rem; font-size: .78rem; color: var(--dim); min-height: 30px; }
 
-.fishing-frame { position: relative; overflow: hidden; border-radius: .5rem; border: 1px solid var(--line); }
+.fishing-frame { position: relative; overflow: hidden; border-radius: .25rem; border: 1px solid var(--line); background: #141812; }
 .fishing-scene { display: block; width: 100%; height: clamp(76px, 17vh, 140px); }
 .fishing-shell[data-stage="bite"] .fishing-frame { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .fishing-danger .fishing-frame { border-color: var(--c-bad); }
@@ -28,15 +28,17 @@
 .fishing-note { margin: .15rem 0 0; line-height: 1.35; font-size: .82rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .fishing-gauges { display: grid; gap: .4rem; margin-top: .4rem; }
 .fishing-gauge { display: grid; grid-template-columns: 4.6rem 1fr; gap: .5rem; align-items: center; font-size: .72rem; line-height: 1; color: var(--dim); }
-.fishing-bar { position: relative; height: 10px; border-radius: 5px; background: var(--line); }
+.fishing-bar { position: relative; height: 10px; border-radius: 1px; background: var(--line); }
+/* Cut into small bars, like the meter on a radio. */
+.fishing-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(2.5% - 2px), var(--panel) calc(2.5% - 2px) 2.5%); }
 .fishing-bar i { position: absolute; }
 /* Red at both ends: slack on the left, breaking on the right. */
-.fishing-bar.tension { background: linear-gradient(90deg, var(--c-bad) 0 6%, color-mix(in srgb, var(--c-good) 55%, var(--line)) 22% 66%, var(--accent) 80%, var(--c-bad) 94%); }
-.fishing-bar.tension i { inset: -3px 7px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .32s cubic-bezier(.3, .9, .4, 1.15); }
-.fishing-bar.tension i::before { content: ""; position: absolute; left: -4px; width: 8px; height: 100%; border-radius: 4px; background: var(--fg); box-shadow: 0 0 0 2px var(--panel); }
+.fishing-bar.tension { --ok: color-mix(in srgb, var(--c-good) 55%, var(--line)); background: linear-gradient(90deg, var(--c-bad) 15%, var(--accent) 15% 25%, var(--ok) 25% 65%, var(--accent) 65% 80%, var(--c-bad) 80%); }
+.fishing-bar.tension i { z-index: 1; inset: -4px 4px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .32s cubic-bezier(.3, .9, .4, 1.15); }
+.fishing-bar.tension i::before { content: ""; position: absolute; left: -3px; width: 6px; height: 100%; border-radius: 1px; background: var(--fg); box-shadow: 0 0 0 2px var(--panel); }
 .fishing-danger .fishing-bar.tension i::before { animation: fishing-warn .5s ease-in-out infinite alternate; }
 .fishing-bar.progress { overflow: hidden; }
-.fishing-bar.progress i { inset: 0; border-radius: 5px; background: var(--c-exits); transform: translateX(calc((var(--at, 0) - 1) * 100%)); transition: transform .4s cubic-bezier(.3, .8, .4, 1); }
+.fishing-bar.progress i { inset: 0; background: var(--c-exits); transform: translateX(calc((var(--at, 0) - 1) * 100%)); transition: transform .4s cubic-bezier(.3, .8, .4, 1); }
 @keyframes fishing-warn { to { background: var(--c-bad); } }
 
 .fishing-actions { display: flex; gap: .45rem; min-height: 44px; }
@@ -59,5 +61,28 @@
   .fishing-shell .fishing-close { min-height: 36px; }
   .fishing-scene { height: clamp(60px, 12vh, 104px); }
 }
-@media (max-height: 620px) { .fishing-scene { height: 60px; } .fishing-footer { display: none; } }
+
 @media (prefers-reduced-motion: reduce) { .fishing-shell *, .fishing-bar i::before { transition: none !important; animation: none !important; } }
+
+/* What they fish with, and what's on the hook. Always there, so nothing under the picture moves; only open between casts. */
+.fishing-kit { position: relative; display: flex; gap: .4rem; min-width: 0; }
+.fishing-shell .fishing-kit > button { flex: 1 1 0; min-width: 0; min-height: 36px; display: flex; align-items: center; gap: .45rem; padding: .2rem .55rem; text-align: left; font-size: .8rem; }
+.fishing-kit > button .i, .fishing-menu .i { flex: none; }
+.fishing-kit > button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fishing-kit > button > span::first-letter, .fishing-menu .wname::first-letter { text-transform: uppercase; }
+.fishing-kit > button small { flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+.fishing-kit > button .i:last-child { width: .85rem; height: .85rem; transform: rotate(-90deg); color: var(--dim); }
+.fishing-kit > button[aria-expanded="true"] { border-color: var(--accent); }
+.fishing-kit > button:disabled { opacity: 1; background: none; border-color: transparent; color: var(--dim); cursor: default; }
+.fishing-kit > button:disabled .i:last-child { visibility: hidden; }
+.fishing-menu.popmenu { left: 0; right: 0; width: auto; max-width: 26rem; }
+.fishing-menu.bait { left: auto; }
+.fishing-shell .fishing-menu button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .3rem .7rem; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+.fishing-shell .fishing-menu button:last-child { border-bottom: 0; }
+.fishing-shell .fishing-menu button:hover, .fishing-shell .fishing-menu button[aria-checked="true"] { background: var(--bg); }
+.fishing-menu .qty { color: var(--dim); font-variant-numeric: tabular-nums; }
+@media (max-width: 550px) { .fishing-kit > button:first-child { flex-grow: 1.35 !important; } }
+@media (max-height: 620px) {
+  .fishing-shell { gap: .25rem; padding-block: .3rem; } .fishing-scene { height: 48px; } .fishing-footer { display: none; }
+  .fishing-shell .fishing-close { min-height: 30px; } .fishing-actions, .fishing-actions button { min-height: 40px; } .fishing-shell .fishing-kit > button { min-height: 32px; }
+}

@@ -2,6 +2,7 @@
 // the bite, and go to the server behind the scenes; whatever it says happened replaces what was drawn.
 import { mountFishingScene } from "./fishing-scene.js";
 import { holdable, Rhythm, Unanswered } from "./instant.js";
+import { popMenu } from "./pop-menu.js";
 
 /** The fight buttons run the way the tension gauge does: slack on the left, strain on the right. */
 const ORDER = ["ease", "steady", "reel"];
@@ -43,6 +44,7 @@ export class FishingControls {
       // The water settles by itself: nothing is sent when it has.
       if (v.cooling && now >= v.coolAt + 300) v = { ...v, cooling: false, blocked: undefined, note: "", actions: v.actions.map(a => ({ ...a, enabled: true })) };
       for (const m of this.moves.list) v = play(v, m);
+      for (const d of this.doing.list) if (d.pick) v = { ...v, kit: chosen(v.kit, d) };
     }
     this.shown = v;
     if (v?.stage !== this.stage) {
@@ -79,6 +81,16 @@ export class FishingControls {
     const doing = this.doing.add({ id, what: WHAT[id], session: v.session, revision: v.session ? v.revision : undefined }, now);
     return { line: action.command, label: action.label, sent: (n) => { doing.n = n; } };
   }
+  /** Gear and bait are changed between casts. */
+  canPick() { return !this.waiting() && ["ready", "done"].includes(this.view?.stage); }
+  /** `what` is "gear" or "bait"; no id is no bait. */
+  pick(what, id, now = Date.now()) {
+    const row = this.view?.kit?.[what].find(x => x.id === id);
+    if (!this.canPick() || id && !row || (this.view.kit[what].find(x => x.on)?.id ?? "") === id) return;
+    const doing = this.doing.add({ id: "kit", pick: what, to: id }, now);
+    this.refold(now);
+    return { line: what === "gear" ? `fish @kit with #${id}` : `fish @kit bait ${id || "none"}`, label: row?.name ?? "No bait", quiet: true, sent: (n) => { doing.n = n; } };
+  }
   hold(id) { this.rhythm.hold(this.view?.stage === "hooked" ? id : undefined); }
   /** The move that was lined up or is still held down, once its turn has come. */
   due(now = Date.now()) {
@@ -96,18 +108,21 @@ export class FishingControls {
   failed() { this.fresh = false; this.forget(); this.refold(); }
 }
 
+/** The kit with something else picked. What a new rod can be baited with is for the server to say. */
+const chosen = (kit, { pick, to }) => kit && { ...kit, [pick]: kit[pick].map(({ on, ...x }) => x.id === to ? { ...x, on: true } : x) };
+
 /** One move played on a view, by the table the server sent. Mirrors fishingCommand() in src/engine/fishing.ts. */
 export function play(v, m) {
   const f = v.fight;
   if (!f) return v;
   if (m.id === "hook") {
     if (v.stage !== "bite") return v;
-    return { ...v, stage: "hooked", revision: v.revision + 1, cue: f.cues[f.pull], note: "", deadlineAt: m.at + f.limitMs, actions: f.actions.map(a => ({ ...a, enabled: true })) };
+    return { ...v, ...f.struck, stage: "hooked", revision: v.revision + 1, cue: f.cues[f.pull], note: "", deadlineAt: m.at + f.limitMs, actions: f.actions.map(a => ({ ...a, enabled: true })) };
   }
   if (v.stage !== "hooked" || !f.moves[m.id]) return v;
   const move = f.moves[m.id], tension = v.tension + move.tension[f.pull], progress = Math.max(0, v.progress + move.progress);
   const next = { ...v, tension, progress: Math.min(100, progress), revision: v.revision + 1 };
-  if (tension >= 100 || tension <= 0) return { ...next, stage: "done", lost: true, note: "", cue: tension >= 100 ? "The line snaps back, empty" : "Too much slack. It's gone", actions: [] };
+  if (tension >= 100 || tension <= 0) return { ...next, stage: "done", lost: true, note: "", cue: tension >= 100 ? f.lost?.strain ?? "The line snaps back, empty" : f.lost?.slack ?? "Too much slack. It's gone", actions: [] };
   if (progress >= 100) return { ...next, stage: "landed", deadlineAt: Infinity, note: "", cue: "Landed!", actions: [] };
   const [pull, ...ahead] = f.ahead;
   // Out of what we know: the buttons wait for the server.
@@ -138,21 +153,49 @@ export function mountFishingControls(root, send, { icon } = {}) {
     const row = el("div", "fishing-gauge"), label = el("span", "", name), bar = el("div", `fishing-bar ${cls}`), mark = el("i");
     bar.setAttribute("role", "meter"); bar.setAttribute("aria-label", name); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
     bar.append(mark); row.append(label, bar); gauges.append(row);
-    return (value, text) => { const n = Math.round(Math.min(100, Math.max(0, value))); mark.style?.setProperty("--at", n / 100); bar.setAttribute("aria-valuenow", String(n)); bar.setAttribute("aria-valuetext", text(n)); };
+    return (value, text, called = name) => { if (label.textContent !== called) { label.textContent = called; bar.setAttribute("aria-label", called); } const n = Math.round(Math.min(100, Math.max(0, value))); mark.style?.setProperty("--at", n / 100); bar.setAttribute("aria-valuenow", String(n)); bar.setAttribute("aria-valuetext", text(n)); };
   };
   const tension = gauge("Tension", "tension"), progress = gauge("Line in", "progress");
   read.append(top, note, gauges);
 
   const actions = el("div", "fishing-actions"), footer = el("div", "fishing-footer"), conditions = el("small"), record = el("small");
   actions.setAttribute("role", "group"); actions.setAttribute("aria-label", "Fishing actions"); footer.append(conditions, record);
-  shell.append(head, frame, read, actions, footer); root.replaceChildren(shell);
+  const kit = el("div", "fishing-kit"), pickers = { gear: picker("gear", "Fishing gear"), bait: picker("bait", "Bait") };
+  shell.append(head, frame, read, actions, kit, footer); root.replaceChildren(shell);
 
+  function picker(what, name) {
+    const b = button("", ""), menu = el("div", `popmenu fishing-menu ${what}`); menu.hidden = true;
+    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", name);
+    kit.append(b, menu);
+    const { close, fill } = popMenu(b, menu, { canOpen: () => state.canPick() });
+    let key;
+    const label = (row) => row ? row.name : what === "gear" ? "No fishing gear" : "No bait";
+    const put = (into, ...more) => into.append(...more.filter(Boolean));
+    return (rows) => {
+      const open = state.canPick(), on = rows.find(r => r.on), next = JSON.stringify(rows);
+      // With one thing to fish with and nothing to bait it with, there's nothing to choose.
+      b.disabled = !open && state.acting?.id !== "kit" || rows.length < (what === "gear" ? 2 : 1);
+      if (!open && !menu.hidden) close(false);
+      if (next === key) return;
+      key = next;
+      b.replaceChildren(); put(b, icon?.(on?.icon ?? (what === "gear" ? "rod" : "hook")), el("span", "", label(on)), on?.qty && el("small", "", `×${on.qty}`), icon?.("chev"));
+      b.setAttribute("aria-label", `${name}: ${label(on)}`);
+      fill([...(what === "bait" ? [{ id: "", name: "No bait", icon: "hook", on: !on }] : []), ...rows].map(r => {
+        const row = button("", ""), text = el("span", "wname", r.name); row.dataset.id = r.id;
+        row.setAttribute("role", "menuitemradio"); row.setAttribute("aria-checked", String(!!r.on));
+        if (r.suits) text.append(el("small", "", r.suits > 0 ? "Good here" : "Poor here"));
+        put(row, icon?.(r.icon), text, r.qty && el("span", "qty", `×${r.qty}`), r.on && icon?.("check"));
+        row.addEventListener("click", () => { close(true); dispatch(state.pick(what, r.id)); });
+        return row;
+      }));
+    };
+  }
   const buttons = new Map();
   const dispatch = (command) => {
     if (command) {
       const n = send(command.line, command.label, !!command.quiet);
       if (n === false) state.failed(); else command.sent(n);
-      if (command.quiet) pulse(command.line.split(" ").at(-1));
+      if (command.quiet && state.view?.fight) pulse(command.line.split(" ").at(-1));
     }
     render();
   };
@@ -179,20 +222,21 @@ export function mountFishingControls(root, send, { icon } = {}) {
     shell.dataset.stage = stage;
     shell.classList.toggle("fishing-danger", fighting && (v.tension <= 15 || v.tension >= 80));
     put(title, v.place); put(water, v.water);
-    const doingCue = { casting: "Casting…", reeling: "Reeling in…", keeping: "Into the pack…", releasing: "Letting it go…" }[doing?.what];
+    const spear = v.kind === "spear";
+    const doingCue = { casting: spear ? "Wading in…" : "Casting…", reeling: spear ? "Wading out…" : "Reeling in…", keeping: "Into the pack…", releasing: "Letting it go…" }[doing?.what];
     // Only touched when it changes, so it's read out once.
     put(cue, doingCue ?? (v.catch ? `${v.catch.name.replace(/^a /, "")} · ${v.catch.lengthCm} cm` : v.cue));
     put(note, v.blocked && !v.lost ? v.blocked : v.note ?? "");
     gauges.hidden = !fighting; note.hidden = fighting;
     if (fighting) {
-      tension(v.tension, n => `${n} out of 100; keep between slack and breaking point`);
-      progress(v.progress, n => `${n} percent reeled in`);
+      tension(v.tension, n => `${n} out of 100; keep between slack and breaking point`, spear ? "Strain" : "Tension");
+      progress(v.progress, n => `${n} percent ${spear ? "lifted" : "reeled in"}`, spear ? "Lifted" : "Line in");
     }
     const timed = ["bite", "hooked", "landed"].includes(v.stage) && Number.isFinite(v.deadlineAt) && !doing;
     const secs = Math.ceil(state.left("deadlineAt", now) / 1000), cool = Math.ceil(state.left("coolAt", now) / 1000);
     put(timing, !state.connected ? "Disconnected" : !state.fresh ? "Checking the line…" : timed ? `${secs}s`
       : v.cooldownMs > 0 && ["done", "ready"].includes(v.stage) && cool ? `Water settles in ${Math.floor(cool / 60)}:${String(cool % 60).padStart(2, "0")}` : "");
-    const whole = v.stage === "bite" ? 25_000 : v.stage === "hooked" ? v.fight?.limitMs ?? 90_000 : 120_000;
+    const whole = v.stage === "bite" ? v.strikeMs ?? 25_000 : v.stage === "hooked" ? v.fight?.limitMs ?? 90_000 : 120_000;
     clock.hidden = !timed;
     if (timed) clock.style?.setProperty("--left", Math.min(1, state.left("deadlineAt", now) / whole).toFixed(3));
     stop.disabled = !state.connected || !state.fresh;
@@ -213,9 +257,10 @@ export function mountFishingControls(root, send, { icon } = {}) {
       b.className = ["near", "hook", "reel", "keep"].includes(a.id) && !(a.id === "reel" && !fighting) ? "fishing-primary" : "";
     }
     if (lostFocus && list.length) (list.map(a => buttons.get(a.id)).find(b => !b.disabled) ?? stop).focus();
-    put(conditions, [v.gear ?? "No fishing gear at hand", v.conditions].join(" · "));
+    put(conditions, v.conditions);
     put(record, v.record ? `Best ${v.record.bestCm} cm · ${v.record.kept} kept · ${v.record.released} released` : "");
-    scene.show({ stage, lost: !!v.lost, cast: doing?.id === "deep" || doing?.id === "near" ? doing.id : v.cast, tension: v.tension, progress: v.progress, pull: v.fight?.pull, caught: v.catch, habitat: v.habitat, conditions: v.conditions, session: v.session });
+    pickers.gear(v.kit?.gear ?? []); pickers.bait(v.kit?.bait ?? []);
+    scene.show({ stage, kind: v.kind, lost: !!v.lost, cast: doing?.id === "deep" || doing?.id === "near" ? doing.id : v.cast, tension: v.tension, progress: v.progress, pull: v.fight?.pull, caught: v.catch, habitat: v.habitat, place: v.place });
   };
   /** Runs what's lined up or held, and the clocks. Called every few frames while the panel is open. */
   const refresh = () => {

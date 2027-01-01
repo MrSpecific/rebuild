@@ -116,7 +116,7 @@ function discover(s: AreaState, me: Entity, site: Entity, now: number, out: Out)
   const salvage = baseSurface(s.area) === "pavement" || (s.area.environment?.buildingDensity ?? 0) >= 0.4
     || s.area.tags?.some(tag => ["loot:scrap", "ruins", "industrial"].includes(tag));
   const templates = roll < DIGGING.cacheChance ? ["canned_food", "bandage", "dollars"]
-    : [s.rng.pick(ground.name === "sand" ? coast ? ["razor_clams", "razor_clams", "fish_hook"] : ["flint", "scrap"] : salvage ? ["pipe", "scrap", "nails"] : ["flint", "bone", "scrap"])!];
+    : [s.rng.pick(ground.name === "sand" ? coast ? ["razor_clams", "razor_clams", "fish_hook"] : ["flint", "scrap"] : salvage ? ["pipe", "scrap", "nails"] : ["flint", "bone", "scrap", "worms", "worms"])!];
   const finds = templates.map(id => s.spawn(id, { area: s.area.id }, now));
   out.to(me.id, roll < DIGGING.cacheChance ? "Your tool catches a buried, rusted tin. Inside, someone wrapped a few supplies against the damp." : `As you clear the hole, you uncover ${finds[0]!.name}.`);
   offerLoot(s, me, finds, out, roll < DIGGING.cacheChance ? "Buried cache" : "Digging finds");

@@ -646,14 +646,16 @@ persist across visits, and expose their current shared state through description
   items and accessible, visible loose wood are used. Neither action uses equipment, arrows, fixed scenery,
   another person's inventory or contents of ground containers. Both require being clear of combat and stopped;
   autocomplete and `help fire` show the available actions. Bundling is one-way preparation, with no crafting XP.
-- `fish` remains a quick attempt at suitable natural water; a crafted fishing line adds +5. Water barrels,
+- `fish` remains a quick attempt at suitable natural water; a crafted fishing line adds +5, and better or
+  better suited gear and bait add more (docs/fishing.md). Water barrels,
   wash tubs and fountains aren't fishing spots. Frozen edges, travel and combat prevent casting.
 - **Interactive fishing:** the waterside **Fish** button or `fish spot` opens a compact panel with an
-  animated float, bite cue, line-tension meter and landing progress. Keyboard commands work too:
+  drawn scene, bite cue, line-tension meter and landing progress. Two buttons under it pick the gear
+  (handline, pole, rod, fly rod, spear) and bait between casts, and the choice is remembered. Keyboard commands work too:
   `fish cast near|deep`, `fish hook`, `fish reel|steady|ease`, `fish keep|release`, `fish stop`.
   Fishing gear must remain at hand. Near casts are gentler; deep casts have harder bites, higher strain
   and larger possible catches. Reel gains line but adds tension, steady gains less, and easing off
-  lowers both tension and progress. Slack or excessive strain loses the fish, without destroying gear.
+  lowers both tension and progress. Slack or excessive strain loses the fish, and any lure on the line, but not the gear.
 - Casts cost 2 energy and share a 4-game-minute, per-player/per-area cooldown with quick fishing.
   A float waits 9–13 real seconds, then gives 25 seconds to hook; fights allow 90 seconds, with a
   1-second delay between moves. Landed fish have a 2-minute keep/release window. Timers survive idle

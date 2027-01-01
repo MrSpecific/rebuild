@@ -6,6 +6,7 @@ import { MINUTE } from "./config";
 import { COOKS, TEMPLATES } from "./content";
 import { createCampfire, wetHere } from "./fire";
 import { catchFor, fishingBlocked, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
+import { tackleKind } from "./tackle";
 import { fishOrigins, nameFishMeal } from "./fish-cooking";
 import { cookingFireHere, lightHere, wear } from "./interact";
 import { protectedPickup } from "./loot";
@@ -114,7 +115,7 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
     attrs.npcFoodWork = { ...plan, area: s.area.id, readyAt: now + (plan.kind === "cook" ? 5 : 10) * MINUTE };
     s.touch(n);
     say(plan.kind === "cook" ? [`sets ${ingredient!.name} over the heat and watches it cook`]
-      : plan.kind === "fish" ? ["casts a line and settles down to watch the water"]
+      : plan.kind === "fish" ? [tackleKind(ingredient!) === "spear" ? "wades into the shallows with a spear and stands still" : "casts a line and settles down to watch the water"]
       : plan.resource === "wood" ? ["looks for dry fallen wood for a cooking fire"]
       : s.area.outdoor && !s.area.tags?.includes("loot:food") ? ["checks the nearby plants for something edible"] : ["searches the shelves and storage corners for food"]);
     return out;
@@ -135,7 +136,7 @@ export function provisionNpc(s: AreaState, n: Entity, plan: Plan, now: number, r
   } else if (plan.kind === "fish") {
     const roll = s.rng.die(20) + mod(n.stats?.wits ?? 10) + skillBonus(s, n, "survival")
       + (qualityOf(ingredient!, "fishing") >= 3 ? 8 : 5) + conditions(s, now).fish - Math.floor(fishingPressure(s, now));
-    if (roll < s.config.fishing.dc) { say(["draws in the line without a fish and packs the tackle away"]); return out; }
+    if (roll < s.config.fishing.dc) { say([tackleKind(ingredient!) === "spear" ? "wades out again without a fish" : "draws in the line without a fish and packs the tackle away"]); return out; }
     const caught = catchFor(s, "near"), fish = giveCaughtFish(s, n, caught, now);
     noteFishTaken(s, now); wear(s, n, ingredient!, out);
     practice(s, n, "survival", now, out);

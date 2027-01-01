@@ -35,6 +35,7 @@ import { APOTHECARY_SPECIALIST_STOCK, APOTHECARY_STOCK } from "./apothecary-cata
 import { HOMESTEAD_SPECIALIST_STOCK, HOMESTEAD_STOCK } from "./homestead-catalog";
 import { FIELD_STOCK, HYGIENE_STOCK } from "./field-gear";
 import { QUIET_STOCK, USEFUL_STOCK } from "./useful-gear";
+import { TACKLE_SPECIALIST_STOCK, TACKLE_STARTER_STOCK, TACKLE_STOCK } from "./tackle-catalog";
 import { TIMEPIECE_STARTER_STOCK, TIMEPIECE_STOCK } from "./timepieces";
 import { INSTRUMENT_STOCK } from "./instruments";
 import { FIREARM_STOCK, FIREARM_STARTER_STOCK, FIREARM_SPECIALIST_STOCK } from "./firearms";
@@ -74,6 +75,7 @@ export const STARTER_STOCK = [
   ...FIREARM_STARTER_STOCK.filter(id => id !== "ammo_9mm"),
   ...PACK_STARTER_STOCK,
   ...TIMEPIECE_STARTER_STOCK,
+  ...TACKLE_STARTER_STOCK,
   ...HYGIENE_STOCK,
   "radio_headset",
 ];
@@ -229,6 +231,12 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.timepieceStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...(s.area.starter ? TIMEPIECE_STARTER_STOCK : TIMEPIECE_STOCK)])];
     attrs.timepieceStockV1 = true;
+    s.touch(trader);
+  }
+  const tackle = trader.template === "scavenger" ? (s.area.starter ? TACKLE_STARTER_STOCK : TACKLE_STOCK) : TACKLE_SPECIALIST_STOCK[trader.template ?? ""];
+  if (tackle && !attrs.tackleStockV1) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...tackle])];
+    attrs.tackleStockV1 = true;
     s.touch(trader);
   }
   const firearms = trader.template === "scavenger" ? (s.area.starter ? FIREARM_STARTER_STOCK : FIREARM_STOCK)

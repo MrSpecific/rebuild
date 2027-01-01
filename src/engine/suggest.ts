@@ -362,6 +362,8 @@ const KINDS = {
     const view = fishingView(v.s, v.me, v.now, 0);
     if (!view) return [];
     return [...words("spot"), ...view.actions.filter(a => a.enabled).map(a => ({ label: a.label, fill: ["near", "deep"].includes(a.id) ? `cast ${a.id}` : a.id })),
+      ...(view.session && view.stage !== "done" ? [] : [...view.kit.gear.filter(g => !g.on).map(g => ({ label: `Fish with the ${g.name}`, fill: `with #${g.id}` })),
+        ...view.kit.bait.filter(b => !b.on).map(b => ({ label: `Bait: ${b.name}`, fill: `bait ${b.name}` })), ...(view.kit.bait.some(b => b.on) ? [{ label: "No bait", fill: "bait none" }] : [])]),
       ...(view.open ? words("stop") : [])];
   },
   pronouns: () => Object.entries(PRONOUNS).map(([fill, p]) => ({ label: p.label, fill })),

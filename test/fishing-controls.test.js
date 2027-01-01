@@ -17,6 +17,10 @@ class Node {
   addEventListener(k, fn) { this.events[k] = fn; }
   fire(k, e) { if (!this.disabled && !this.hidden) this.events[k]?.(e); }
   focus() { document.activeElement = this; }
+  scrollIntoView() {}
+  contains(n) { return n === this || this.children.some(c => c.contains?.(n)); }
+  querySelectorAll(tag) { return this.all(tag); }
+  getAttribute(k) { return this.attributes[k] ?? null; }
   all(tag) { return this.children.flatMap(c => [...(c.tag === tag ? [c] : []), ...c.all(tag)]); }
 }
 const action = (id, revision = 2) => ({ id, label: id, hint: `${id} hint`, enabled: true, command: `fish @cast-1:${revision} ${id}` });
@@ -30,7 +34,7 @@ const view = (extra = {}) => ({ area: "river", place: "Riverbank", open: true, s
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 function setup(first = view()) {
   vi.useFakeTimers(); vi.setSystemTime(100_000);
-  vi.stubGlobal("document", { createElement: tag => new Node(tag), activeElement: null });
+  vi.stubGlobal("document", { createElement: tag => new Node(tag), activeElement: null, addEventListener() {} });
   let n = 0;
   const root = new Node(), send = vi.fn(() => ++n), panel = mountFishingControls(root, send);
   panel.connection(true); panel.update(first, 0);
@@ -125,6 +129,23 @@ describe("fishing controls", () => {
     const x = setup(); x.root.all("button").find(b => b.textContent === "Put away").fire("click");
     expect(x.root.hidden).toBe(true); expect(x.send).toHaveBeenCalledTimes(1);
   });
+  const kit = () => ({ gear: [{ id: "g1", name: "a fishing rod", icon: "rod", suits: 1, on: true }, { id: "g2", name: "a fish spear", icon: "spear", suits: 0 }], bait: [{ id: "worms", name: "earthworms", icon: "worm", qty: 6, suits: 1 }] });
+  const ready = (extra = {}) => view({ stage: "ready", session: undefined, revision: 0, fight: undefined, actions: [], kit: kit(), ...extra });
+
+  it("shows another choice of gear or bait at once, and quietly tells the server", () => {
+    const c = new FishingControls(); c.connection(true); c.update(ready(), 0, 1000);
+    const bait = c.pick("bait", "worms", 1100); expect(bait).toMatchObject({ line: "fish @kit bait worms", quiet: true }); bait.sent(5);
+    expect(c.view.kit.bait[0].on).toBe(true); expect(c.canPick()).toBe(false);
+    c.update(ready({ serverNow: 100_500, kit: { ...kit(), bait: [{ ...kit().bait[0], on: true }] } }), 5, 1300); expect(c.canPick()).toBe(true);
+    expect(c.pick("gear", "g2", 1400).line).toBe("fish @kit with #g2"); expect(c.view.kit.gear.map(x => !!x.on)).toEqual([false, true]);
+  });
+
+  it("only changes them between casts, and not for something that isn't there or is already picked", () => {
+    const c = new FishingControls(); c.connection(true); c.update(view({ kit: kit() }), 0, 1000); expect(c.pick("gear", "g2", 1100)).toBeUndefined();
+    const d = new FishingControls(); d.connection(true); d.update(ready(), 0, 1000);
+    for (const [what, id] of [["gear", "g1"], ["gear", "gone"], ["bait", ""]]) expect(d.pick(what, id, 1100)).toBeUndefined();
+  });
+
   it("never sets the hook by itself, and won't after the time is up", () => {
     const x = setup(view({ stage: "bite", actions: [action("hook")], deadlineMs: 25_000 }));
     expect(x.root.textContent).toContain("25s"); x.wait(26_000);

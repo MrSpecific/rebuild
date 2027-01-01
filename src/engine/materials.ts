@@ -32,7 +32,7 @@ type Piece = keyof typeof PIECES;
 /** What's left when just one handle, haft or stave is cut from it. */
 const OFFCUTS: Record<string, number> = { plank: 8, firewood: 5, willow_rods: 5, pdx_log_slab: 16 };
 /** Recipes where one lot of materials makes several, by recipe id. */
-export const YIELDS: Record<string, number> = { fish_hook: 4, leather_strip: 4, lamp_wick: 2 };
+export const YIELDS: Record<string, number> = { fish_hook: 4, leather_strip: 4, lamp_wick: 2, cut_bait: 4, dry_fly: 2 };
 /** Things used a bit at a time: how many bits. */
 const BITS: Record<string, number> = { duct_tape: 6, wire: 4 };
 

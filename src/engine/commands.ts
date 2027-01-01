@@ -14,7 +14,8 @@ import { needMoveMultiplier, strenuousNeedProblem } from "./need-pressure";
 import { preserve, preservationNote } from "./preservation";
 import { PRESERVATION_RECIPES } from "./preservation-catalog";
 import { cookingFireHere } from "./interact";
-import { activeFishing, catchFor, fishingBlocked, fishingCommand, fishingPressure, giveCaughtFish, noteFishTaken } from "./fishing";
+import { asBaiting, baitInfo, baitOf, tackleBonus, tackleKind, tackleOf } from "./tackle";
+import { activeFishing, catchFor, fishingBlocked, fishingCommand, fishingPressure, giveCaughtFish, noteFishTaken, spendBait } from "./fishing";
 import { cookingFish, fishCookingQuery, fishOrigins, nameFishMeal } from "./fish-cooking";
 import { timberLeft } from "./woodcutting";
 import { weaponDamage } from "./ballistics";
@@ -2470,17 +2471,24 @@ const fish: Handler = (s, me, args, ctx) => {
   const seated = me.conditions?.resting === "rest";
   spendEnergy(s, me, cfg.energyCost, out);
   if (seated) (me.conditions ??= {}).resting = "rest";
-  const line = findWith(carriedBy(s, me), "fishing");
-  out.room(`${me.name} casts a line into the water.`, me.id);
-  if (s.rng.die(20) + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + (line ? (qualityOf(line, "fishing") >= 3 ? 8 : 5) : 0) + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) < cfg.dc) {
+  // A spear's no use to somebody who can't see the fish: bare hands, then, for what that's worth.
+  const chosen = tackleOf(s, me), line = chosen && tackleKind(chosen) === "spear" && !lightHere(s, now) ? undefined : chosen;
+  const kind = line && tackleKind(line), bait = baitOf(s, me, kind);
+  out.room(kind === "spear" ? `${me.name} wades in with a spear.` : `${me.name} casts a line into the water.`, me.id);
+  const die = s.rng.die(20), caught = die + mod(me.stats?.wits ?? 10) + skillBonus(s, me, "survival") + tackleBonus(s, line, bait, "near", now) + conditions(s, now).fish - Math.floor(fishingPressure(s, now)) - ((s.ground?.stream ?? 0) >= 1 ? 4 : 0) >= cfg.dc;
+  if (!caught) {
     practice(s, me, "survival", now, out, false);
-    return out.to(me.id, `You fish for a while, but nothing bites.${line ? "" : ` (A fishing line would help: '${mk("cmd", "craft line")}'.)`}`);
+    out.to(me.id, `You fish for a while, but nothing ${kind === "spear" ? "comes in reach" : "bites"}.${line ? "" : ` (A fishing line would help: '${mk("cmd", "craft line")}'.)`}`);
+    if (kind && die === 1) spendBait(s, me, kind, out, true, `Your ${kind === "fly" ? "fly" : "lure"} catches on the bottom and stays there.`);
+    return out;
   }
   const f = giveCaughtFish(s, me, catchFor(s, "near"), now);
   noteFishTaken(s, now);
   practice(s, me, "survival", now, out);
   out.event({ type: "take", at: now, actor: me.id, target: f.id, text: `${me.name} caught a fish` });
-  return out.to(me.id, `Something tugs! You haul in ${f.name}.`);
+  out.to(me.id, kind === "spear" ? `One strike, and you lift out ${f.name}.` : `Something tugs! You haul in ${f.name}.`);
+  if (kind) spendBait(s, me, kind, out);
+  return out;
 };
 
 const loot: Handler = (s, me, args, ctx) => {
@@ -2511,6 +2519,7 @@ const use: Handler = (s, me, args, ctx) => {
   if (i.food) return eat(s, me, args, ctx, i.food.drink || !i.food.nutrition ? "drink" : "eat");
   if (i.weapon) return wield(s, me, args, ctx, "wield");
   if (i.armor) return wield(s, me, args, ctx, "wear");
+  if (baitInfo(i)) return fish(s, me, `bait #${i.id}`, ctx, "fish");
   if (can(i, "fishing")) return fish(s, me, "", ctx, "fish");
   if (i.template === "firewood") return craft(s, me, "fire", ctx, "craft");
   return say(`You're not sure how to use ${i.name}. Try '${commandLink(`look #${i.id}`, `look ${i.keywords[0] ?? i.name}`)}' or '${mk("cmd", "recipes")}'.`, me);
@@ -5455,6 +5464,7 @@ export function repeatApplicable(s: AreaState, me: Entity, action: RememberedAct
     if (item.wearable) return !isWorn(me, item);
     if (item.trap || item.template === "snare_kit") return repeatApplicable(s, me, { ...action, line: `set ${q}` }, now);
     if (item.weapon || item.armor) return !Object.values(me.equipment ?? {}).includes(item.id);
+    if (baitInfo(item)) return false;
     if (can(item, "fishing")) return !!s.area.tags?.includes("water");
     if (item.template !== "firewood") return false;
     return repeatApplicable(s, me, { ...action, line: "craft fire" }, now);
@@ -5577,7 +5587,7 @@ export function runCommand(s: AreaState, me: Entity, line: string, ctx: Ctx): Ou
     if (fresh && (!isCommand || SELF.has(lower))) input = `${pending.verb} ${input}`;
   }
   input = joinNames(input, s.here().filter((e) => e.kind === "player").map((e) => e.name));
-  input = asExercise(input) ?? input;
+  input = asExercise(input) ?? asBaiting(s, me, input) ?? input;
   // Plain questions and answers go to whoever you're talking to.
   const heard = canAct(s, me, ctx.now) ? undefined : hear(s, me, input, ctx.now);
   if (heard && !("run" in heard)) { recordActivity(s, me, ctx.now, true); reveal(s, me); return heard; }

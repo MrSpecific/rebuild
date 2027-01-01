@@ -156,7 +156,8 @@ function actionsFor(i: Entity, key: string, wielded: boolean, worn: boolean, can
   const recipe = BREWS.find((r) => r.ingredient === i.template);
   if (recipe && portionCount(i)) out.unshift({ label: "Brew", cmd: `brew ${recipe.id}` });
   if (caps.has("medical")) out.unshift({ label: "Bandage", cmd: `use ${key}` });
-  if (caps.has("fishing")) out.unshift({ label: "Go fishing", cmd: "fish spot" });
+  if (caps.has("fishing")) out.unshift({ label: "Fish with this", cmd: `fish with ${key}` });
+  if (caps.has("bait")) out.unshift({ label: "Use as bait", cmd: `fish bait ${key}` });
   const care = careKind(i);
   if (care && conditionWord(i) && !/sharp|fresh/.test(conditionWord(i))) out.push(care === "blade" ? { label: "Sharpen", cmd: `sharpen ${key}` } : care === "gun" ? { label: "Clean", cmd: `clean ${key}` } : { label: "Wax", cmd: `wax ${key}` });
   if (reload) out.unshift({ label: "Reload", cmd: `reload ${key}` });

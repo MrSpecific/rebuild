@@ -303,6 +303,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "skin / butcher <carcass>", does: "get meat and hide" },
       { usage: "fish", does: "fish where there's water" },
       { usage: "fish spot | cast near | cast deep", does: "open the fishing panel or cast a line; nearby casts are gentler, farther casts can bring larger fish" },
+      { usage: "fish with <gear> | bait <bait> | bait none", does: "choose what to fish with and what goes on the hook; both are remembered. Bait is optional, and brings more bites" },
       { usage: "fish wait | reel | recast [near|deep]", does: "a quiet cast stays in the water for later strikes. Wait, reel in the empty hook, or recast at the same or a different distance. You can sit or rest while fishing; sleeping puts an end to the cast. Fish species depend on the local water and region" },
       { usage: "fish hook | reel | steady | ease", does: "set the hook on a bite, then keep line tension between slack and breaking point" },
       { usage: "fish keep | release | stop", does: "keep or release a landed fish, or put the line away" },

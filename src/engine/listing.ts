@@ -82,7 +82,7 @@ function sortOut(id: string | undefined, thing: Thing): WareKind {
   if (thing.armor) return "armor";
   if (thing.wearable) return "clothing";
   if (thing.attrs?.torch || caps.has("light")) return "lights";
-  if (any("trap", "bedding", "shelter", "cookware", "seed", "fishing", "lure", "signal", "deterrent", "purify", "climb")) return "outdoors";
+  if (any("trap", "bedding", "shelter", "cookware", "seed", "fishing", "bait", "lure", "signal", "deterrent", "purify", "climb")) return "outdoors";
   if (any("repair", "sharpen", "gun_care", "bow_care", "unlock", "dig", "hammer", "pry", "blade", "ignite", "scope", "sight", "charger", "quiet", "lubricant", "power")) return "tools";
   if (thing.attrs?.text !== undefined || /\b(book|note|letter|map|paper|magazine|journal|postcard)\b/.test(thing.name)) return "reading";
   if (any("material", "binding", "hide")) return "materials";
@@ -137,7 +137,7 @@ const ICON_WORDS: Partial<Record<WareKind, [icon: string, words: RegExp][]>> = {
   ],
   lights: [["flashlight", /flashlight|headlamp/], ["lantern", /lantern|\blamp$|jar lamp/], ["oil", /\boil\b/], ["torch", /torch/]],
   outdoors: [
-    ["hook", /fish(?:ing)? hook/], ["rod", /\brod\b|handline|fishing line/], ["trap", /trap|snare|caltrop/], ["bedroll", /sleep|blanket|coverlet|bedroll/],
+    ["worm", /worm|grub/], ["fly", /(?:dry|streamer) fly/], ["lure", /spinner/], ["spear", /fish spear/], ["egg", /salmon eggs/], ["fish", /cut bait/], ["hook", /fish(?:ing)? hook/], ["rod", /\brod\b|\bpole\b|handline|fishing line/], ["trap", /trap|snare|caltrop/], ["bedroll", /sleep|blanket|coverlet|bedroll/],
     ["cloth", /tarp/], ["pan", /skillet|\bpan\b/], ["pot", /\bpot\b|kettle|mess tin/], ["log", /firewood|\blogs?\b/], ["fuel", /fuel|jerry can|diesel|gasoline|lighter fluid/],
     ["flare", /flare/], ["bomb", /firecracker|smoke|grenade/], ["spray", /spray/], ["whistle", /\bcall\b|whistle/], ["grapple", /grappl/], ["pills", /tablets?/],
   ],

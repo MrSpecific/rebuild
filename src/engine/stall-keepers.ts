@@ -24,7 +24,7 @@ const STALLS: Record<string, Stall> = {
   mk_fishmonger: {
     name: "a fishmonger", keywords: ["fishmonger", "fish seller"], stall: "Fish",
     desc: "Rubber apron, red hands, and a knife worn thin with sharpening. {Subject} {verb:keeps|keep} the day's catch under wet sacking and the smoked fish on a rack above it.",
-    ids: /^fish$|^smoked_fish|^canned_(?:sardines|tuna|mackerel)$|reed_smoked|chowder|smoked_fish_pot|barley_fish|fish_barley|tuna_cakes|preserving_salt|fishing_|fish_hook|fish_trap|cork_float|bank_handline|net_mending|oilskin/,
+    ids: /^fish$|^smoked_fish|^canned_(?:sardines|tuna|mackerel)$|reed_smoked|chowder|smoked_fish_pot|barley_fish|fish_barley|tuna_cakes|preserving_salt|fishing_|fish_hook|fish_trap|^fish_spear$|^fly_rod$|^cane_pole$|^worms$|^cut_bait$|^cured_roe$|^spinner_lure$|^(?:dry|streamer)_fly$|cork_float|bank_handline|net_mending|oilskin/,
     skill: ["survival", 5], bravery: 0.6, sociability: 0.8, greed: 0.5,
     talk: ["\"If it's under the sacking it came in this morning. If it's on the rack it'll keep a month.\"", "\"Smell it first. I'd think less of you if you didn't.\"", "\"No boats yesterday, so that's all there is. Ask me again tomorrow.\"", "\"I sell hooks as well. Doesn't do me any good if you catch your own, but there it is.\""],
     idle: ["wets down a piece of sacking", "guts a fish without looking at it", "shoos a gull off the rack"], carries: ["knife", "oilskin_smock"], basics: ["fish", "reed_smoked_fish"],
