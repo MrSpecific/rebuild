@@ -70,7 +70,9 @@ describe("armor and clothing upgrades", () => {
     g.parts("helmetliner"); g.run(`modify #${helmet.id} for helmet liner`);
     g.parts("padding");
     const before = JSON.stringify(g.s.contents(g.me.id));
-    expect(g.run(`modify #${helmet.id} for padding`)).toContain("in the way");
+    const blocked = g.run(`modify #${helmet.id} for padding`);
+    expect(blocked).toContain("inner lining");
+    expect(blocked).toContain("Remove it first");
     expect(g.run(`modify #${helmet.id} for shield rim`)).toContain("doesn't fit");
     expect(JSON.stringify(g.s.contents(g.me.id))).toBe(before);
   });
@@ -157,6 +159,23 @@ describe("painting and dyeing", () => {
     underMods(rifle, () => raiseQuality(rifle, 2, 0));
     expect(modsOf(rifle).some(m => m.id === "paint_red")).toBe(true);
     expect(rifle.name).toContain("red-painted");
+  });
+  it("distinguishes recoloring from removal and keeps color choices attached to the selected item", () => {
+    const g = setup(), rifle = g.give("winchester_94"), other = g.give("winchester_94");
+    g.give("blue_paint"); g.run(`paint #${rifle.id} blue`);
+    g.give("red_paint");
+    const modify = g.run(`modify #${rifle.id}`);
+    expect(modify).toContain("recolor only; cannot remove");
+    expect(modify).toContain("Replace existing color");
+    expect((g.me.attrs!.menu as { options: string[] }).options.some(cmd => cmd.startsWith("strip paint_"))).toBe(false);
+    const colors = g.run(`paint #${rifle.id}`);
+    expect(colors).toContain("Replacing: a blue painted finish");
+    expect(colors).toContain("Replace with red (ready)");
+    expect(colors).toContain("Cannot be removed or recovered");
+    const options = (g.me.attrs!.menu as { options: string[] }).options;
+    g.run(String(options.indexOf(`paint #${rifle.id} red`) + 1));
+    expect(modsOf(rifle).map(m => m.id)).toEqual(["paint_red"]);
+    expect(modsOf(other)).toEqual([]);
   });
   it("upgrades an already migrated trader without refilling sold-out paint", () => {
     const g = setup(), trader = g.s.spawn("itinerant_tailor", { area: g.s.area.id }, NOW);

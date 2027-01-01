@@ -611,7 +611,7 @@ const room = (s: AreaState, me: Entity, item: Entity) =>
 /** Why this can't go on, before any question of parts. */
 function problem(s: AreaState, me: Entity, item: Entity, mod: Mod): string | undefined {
   const there = modsOf(item).find((m) => m.slot === mod.slot);
-  if (there && (mod.slot !== "color" || there.id === mod.id)) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `There's something in the way: ${there.look}. ${permanent(there) ? "That change is permanent." : "It would have to come off first."}`;
+  if (there && (mod.slot !== "color" || there.id === mod.id)) return there.id === mod.id ? `${capitalize(the(item))} already has that: ${there.look}.` : `The ${modPlace(item, mod)} of ${the(item)} already has ${there.look}. ${permanent(there) ? "That change is permanent." : "Remove it first to fit this upgrade."}`;
   if (!cosmetic(mod) && !room(s, me, item)) return `There's hardly any of ${the(item)} left under all that. ${modsOf(item).some(m => !cosmetic(m) && !permanent(m)) ? "Something would have to come off first." : "The existing changes are permanent."}`;
   if ((mod.power ?? 0) > skillPower(s, me, mod.skill ?? "crafting")) return `You can picture it, but that's finer work than you've learned to do yet.`;
   return undefined;
@@ -781,13 +781,31 @@ function improve(s: AreaState, me: Entity, item: Entity, wanted: Entity | undefi
 
 // ---------- What could be done with it ----------
 
+/** These are parts of the selected item, not the player's equipment slots. */
+const MOD_PLACES: Record<Slot, string> = {
+  head: "striking end", grip: "grip", edge: "blade edge", coating: "weapon surface", haft: "shaft",
+  guard: "handguard", brace: "structure", sight: "sight mount", rail: "accessory mount", muzzle: "front end",
+  barrel: "barrel", stock: "stock", string: "bowstring", strap: "straps", magazine: "magazine", limbs: "bow limbs",
+  lining: "inner lining", shell: "outer protection", finish: "outer finish", sole: "soles", pocket: "pockets",
+  frame: "frame", seams: "seams", closure: "fastenings", color: "color", trim: "decoration", odd: "item body",
+};
+function modPlace(item: Entity, m: { slot: Slot }): string {
+  return m.slot === "head" && kind(item) === "sling" ? "shot pouch" : MOD_PLACES[m.slot];
+}
+
+function removalReturns(m: Fitted): string {
+  const names = (m.parts ?? []).map(p => p.name);
+  if (m.from && TEMPLATES[m.from]) names.push(TEMPLATES[m.from]!.name);
+  return names.length ? `returns ${names.join(" and ")}` : "no materials recovered";
+}
+
 function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
   const lines = MODS.filter(m => m.fits(item)).map(m => {
     const needs = m.needs.map(n => `${n.n ?? 1} × ${Array.isArray(n.of) ? n.of.filter(id => TEMPLATES[id]).map(id => shortName(TEMPLATES[id]! as Entity)).join(" / ") || n.say : n.say}`);
     const plan = planFor(s, me, item, m);
     const why = problem(s, me, item, m);
     const example = plan.part ?? (m.needs[0] ? Object.entries(TEMPLATES).map(([id, t]) => ({ ...t, template: id } as Entity)).find(e => e.kind === "item" && meets(m.needs[0]!, e)) : undefined);
-    return `${capitalize(m.words[0]!)} [${m.slot}]: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")} 'modify #${item.id} for ${m.words[0]}'${m.forGood ? " — permanent" : ""}`;
+    return `${capitalize(m.words[0]!)} — ${modPlace(item, m)}: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")}${m.forGood ? " Permanent; cannot be removed." : ""} ${commandLink(`modify #${item.id} for =${m.id}`, `${m.slot === "color" ? "Apply color" : "Apply upgrade"} to ${shortName(item)}`)}`;
   });
   return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice. Color and decoration don't use that limit. Fresh paint or dye replaces the previous color.\n${lines.join("\n\n")}`);
 }
@@ -795,26 +813,31 @@ function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
 function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
   const options: MenuOption[] = [], later: string[] = [];
   const f = finer(s, me, item);
-  if (!("why" in f) && choose(f.need, freeParts(s, me, item))) options.push({ label: "Better workmanship", cmd: `improve #${item.id}` });
+  if (!("why" in f) && choose(f.need, freeParts(s, me, item))) options.push({ group: "Workmanship", label: "Improve the item's quality", cmd: `improve #${item.id}` });
   for (const m of MODS) {
-    if (!m.fits(item) || problem(s, me, item, m)) continue;
+    if (m.slot === "color" || !m.fits(item) || problem(s, me, item, m)) continue;
     const p = planFor(s, me, item, m);
     if (p.missing.length) { if (m.id !== "trim") later.push(m.words[0]!); continue; }
-    options.push({ label: `${capitalize(m.words[0]!)}${p.part ? ` (${shortName(p.part)})` : ""}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent" : ""}`, cmd: `modify #${item.id} for =${m.id}` });
+    options.push({ group: "Add or alter", label: `${m.forGood ? "Alter" : "Add"} ${m.words[0]}${p.part ? ` (${shortName(p.part)})` : ""} — ${modPlace(item, m)}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent; cannot remove" : ""}`, cmd: `modify #${item.id} for =${m.id}` });
   }
-  if (paintable(item)) options.push({ label: "Paint a new color (cosmetic)", cmd: `paint #${item.id}` });
-  if (fabric(item)) options.push({ label: "Dye the fabric (cosmetic)", cmd: `dye #${item.id}` });
-  const on = modsOf(item).filter((m) => !permanent(m)).map((m) => ({ label: `Take off ${m.look}`, cmd: `strip ${m.id} from #${item.id}` }));
-  const lines = modLines(item);
+  const fitted = modsOf(item), colored = fitted.some(m => m.slot === "color");
+  if (paintable(item)) options.push({ group: "Appearance", label: `${colored ? "Replace existing color" : "Paint the surface"} — choose paint…`, cmd: `paint #${item.id}` });
+  if (fabric(item)) options.push({ group: "Appearance", label: `${colored ? "Replace existing color" : "Dye the fabric"} — choose dye…`, cmd: `dye #${item.id}` });
+  const on: MenuOption[] = fitted.filter((m) => !permanent(m)).map((m) => ({ group: "Remove installed mods", label: `Remove ${MODS.find(row => row.id === m.id)?.words[0] ?? m.look} — ${modPlace(item, m)}; ${removalReturns(m)}`, cmd: `strip ${m.id} from #${item.id}` }));
+  const lines = fitted.length ? ["Currently installed:", ...fitted.map(m => {
+    const effects = effectWords(m.add, m.parts?.some(p => p.lamp));
+    const status = permanent(m) ? m.slot === "color" ? "recolor only; cannot remove" : "permanent; cannot remove" : "removable";
+    return `  ${capitalize(modPlace(item, m))}: ${m.look}${effects ? ` (${effects})` : ""} — ${status}${m.left !== undefined ? `; ${m.left} uses left` : ""}.`;
+  })] : ["No modifications installed."];
   const more = later.length ? `With other parts: ${later.slice(0, 6).join(", ")}.` : "";
-  const all = [...options, ...on, { label: "All compatible upgrades and requirements", cmd: `modify #${item.id} catalog` }];
+  const all: MenuOption[] = [...options, ...on, { group: "Browse", label: "All compatible upgrades and requirements", cmd: `modify #${item.id} catalog` }];
   const pages = Math.max(1, Math.ceil(all.length / 7));
   page = Math.max(0, Math.min(pages - 1, page));
   const shown = all.slice(page * 7, (page + 1) * 7);
-  if (page > 0) shown.push({ label: "Previous upgrades", cmd: `modify #${item.id} page ${page}` });
-  if (page + 1 < pages) shown.push({ label: "More upgrades", cmd: `modify #${item.id} page ${page + 2}` });
+  if (page > 0) shown.push({ group: "Pages", label: "Previous options", cmd: `modify #${item.id} page ${page}` });
+  if (page + 1 < pages) shown.push({ group: "Pages", label: "More options", cmd: `modify #${item.id} page ${page + 2}` });
   s.touch(me);
-  return new Out().to(me.id, showMenu(me, { title: [`${capitalize(shortName(item))}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}:`, ...lines].join("\n"), options: shown, hint: `${more}${more ? " " : ""}For parts and tradeoffs, choose 'All compatible upgrades and requirements'.` }));
+  return new Out().to(me.id, showMenu(me, { title: [`Modifying ${the(item)}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}`, ...lines].join("\n"), options: shown, hint: `All choices affect this item. Remove an installed mod before fitting another in the same place; recoloring replaces color directly. ${more}${more ? " " : ""}For materials and tools, choose 'All compatible upgrades and requirements'.` }));
 }
 
 // ---------- In their own words ----------
@@ -907,12 +930,13 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
         if (!changeable(target) || !(dye ? fabric(target) : paintable(target))) return new Out().to(me.id, dye ? "Fabric dye works on cloth clothing and fabric bags. That item isn't suitable." : "That item isn't suitable for an equipment paint finish.");
         if (!requested) {
           s.touch(me);
-          return new Out().to(me.id, showMenu(me, { title: `${dye ? "Dye" : "Paint"} ${the(target)}:`, options: palette.map(color => {
+          const existing = modsOf(target).find(m => m.slot === "color");
+          return new Out().to(me.id, showMenu(me, { title: `${dye ? "Dye the fabric of" : "Paint the surface of"} ${the(target)}${existing ? `\nReplacing: ${existing.look}.` : ":"}`, options: palette.map(color => {
             const mod = MODS.find(m => m.id === `${verb}_${color}`)!;
             const missing = planFor(s, me, target, mod).missing.length > 0;
             const current = modsOf(target).some(m => m.id === mod.id);
-            return { label: `${capitalize(color)}${current ? " (current)" : missing ? " (needs matching " + (dye ? "fabric dye" : "paint") + ")" : " (ready)"}`, cmd: `${verb} #${target.id} ${color}` };
-          }), hint: "Cosmetic only. Uses one can or bottle; the color stays until recolored. No functional upgrade slot needed." }));
+            return { label: `${current ? "Keep" : existing ? "Replace with" : "Apply"} ${color}${current ? " (current color)" : missing ? " (needs matching " + (dye ? "fabric dye" : "paint") + ")" : " (ready)"}`, cmd: `${verb} #${target.id} ${color}` };
+          }), hint: "Cosmetic only. Applying a color uses one can or bottle and covers any previous color. Cannot be removed or recovered; you can recolor it later. No functional upgrade slot needed." }));
         }
         const material = thing(s, me, requested, e => e.id !== target.id);
         const color = palette.find(c => requested === c || requested === `${c} ${verb}` || requested === `${c} fabric dye` || requested === `${c} spray paint`

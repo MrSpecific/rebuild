@@ -90,7 +90,7 @@ describe("material-based weapon upgrades", () => {
       expect(modsOf(item)[0]?.id).toBe(first);
       g.parts(second!);
       const parts = g.s.contents(g.me.id).map(e => e.id);
-      expect(g.run(`modify #${item.id} for =${second}`)).toContain("in the way");
+      expect(g.run(`modify #${item.id} for =${second}`)).toContain("Remove it first to fit this upgrade");
       expect(g.s.contents(g.me.id).map(e => e.id)).toEqual(parts);
     }
   });
@@ -151,7 +151,7 @@ describe("browsing expanded weapon upgrades", () => {
     const g = setup(false), rifle = g.give("winchester_94");
     const before = JSON.stringify([...g.s.entities.values()]);
     const text = g.run(`modify #${rifle.id} catalog`);
-    expect(text).toContain("Recoil pad [stock]");
+    expect(text).toContain("Recoil pad — stock");
     expect(text).toContain("rubber");
     expect(text).toContain("slower to ready");
     expect(text).toContain("Cheek rest");

@@ -11,6 +11,8 @@ import type { Entity } from "./types";
 
 export interface MenuOption {
   label: string;
+  /** Optional visual heading; headings never consume a choice number. */
+  group?: string;
   /** The command it runs, exactly as if typed. */
   cmd: string;
 }
@@ -28,7 +30,10 @@ export function showMenu(me: Entity, menu: Menu): string {
   (me.attrs ??= {}).menu = { options: options.map((o) => o.cmd) };
   // A menu replaces any conversation in progress (numbers now pick from the menu).
   delete me.attrs.dialog;
-  const lines = options.map((o, i) => `  ${mk("opt", `${i + 1}) ${o.label}`)}`);
+  const lines = options.flatMap((o, i) => [
+    ...(o.group && o.group !== options[i - 1]?.group ? [mk("sys", `${o.group}:`)] : []),
+    `  ${mk("opt", `${i + 1}) ${o.label}`)}`,
+  ]);
   return [menu.title, ...lines, ...(menu.hint ? [mk("note", menu.hint)] : [])].join("\n");
 }
 

@@ -151,6 +151,27 @@ describe("changing gear in your own words", () => {
     expect(modsOf(bat).length + Number(!!bat.quality)).toBe(1);
   });
 
+  it("separates fitting and removal, and removes from the selected item by number", () => {
+    const bat = give("baseball_bat"), other = give("baseball_bat");
+    give("nails", 2);
+    run(`modify #${bat.id} for =spikes`);
+    run(`modify #${other.id} for =spikes`);
+    give("leather_strip");
+    const text = run(`modify #${bat.id}`).text;
+    expect(text).toContain("Modifying the nail-studded baseball bat");
+    expect(text).toContain("Striking end: nails standing out of the business end");
+    expect(text).toContain("Add or alter:");
+    expect(text).toContain("Remove installed mods:");
+    expect(text).toMatch(/Remove spikes — striking end; returns .*nails/);
+    const options = (ana.attrs!.menu as { options: string[] }).options;
+    const choice = options.indexOf(`strip spikes from #${bat.id}`) + 1;
+    expect(choice).toBeGreaterThan(0);
+    run(String(choice));
+    expect(modsOf(bat)).toEqual([]);
+    expect(modsOf(other).map(m => m.id)).toEqual(["spikes"]);
+    expect(count("nails")).toBe(1);
+  });
+
   it("goes to the game master with whatever else they think of", () => {
     give("baseball_bat"); give("glass_jar");
     const r = run("tape the glass jar to the bat");
