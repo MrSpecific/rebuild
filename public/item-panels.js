@@ -1,6 +1,7 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
 import { actionIcon } from "./action-icons.js";
+import { itemTags } from "./item-card.js";
 import { cartTotals, reducedPayout, tradeBalance } from "./trade-balance.js";
 import { betweenPresses } from "./instant.js";
 import { PackGuesses } from "./pack-guess.js";
@@ -189,6 +190,7 @@ export function mountInventory(root, send) {
   tools.append(query, order, bulk); head.append(summary, shop, select, finder);
   const inBag = el("div");
   root.replaceChildren(head, tools, places, kinds.root, inBag, notice, list, bar);
+  const info = mountTradeInfo(root, (cmd, label) => execute(cmd, label));
   /** What scrolls: the panel itself in the phone's sheet, what holds it beside the text. */
   const scroller = () => { let n = root; while (n.parentElement && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement; return n; };
   bulk.dataset.on = "stow"; shop.dataset.on = "shop";
@@ -349,6 +351,7 @@ export function mountInventory(root, send) {
     if (item.count > 1) name.append(" ", el("b", `×${item.count}`));
     // One quiet line under the name: where it's worn, what's in it, what's left of it, which bag.
     const under = el("small", null, "invunder");
+    under.append(...itemTags(item));
     if (item.handling) under.append(handlingBadge(item.handling));
     if (item.damage) {
       const damage = el("span", `${item.damage.average} avg/${item.damage.per}`, "invtag");
@@ -387,7 +390,7 @@ export function mountInventory(root, send) {
     const primary = el("div", null, "invacts quick-acts");
     const act = (from, a, id) => {
       const drops = a.cmd === `drop #${from.id}`, looks = a.label === "Inspect";
-      const b = button(a.label, () => { pressed = `${id}:${a.label}`; execute(a.cmd, `${a.label} ${from.name}`, looks ? undefined : drops ? { drop: from.id } : { busy: from.id }); });
+      const b = button(a.label, () => { if (looks) { info.open(from, a.cmd, b); return; } pressed = `${id}:${a.label}`; execute(a.cmd, `${a.label} ${from.name}`, drops ? { drop: from.id } : { busy: from.id }); });
       b.dataset.focus = `${id}:${a.label}`; b.dataset.pressed = b.dataset.focus; if (!looks) b.dataset.on = from.id;
       buttons.push(b); return b;
     };
@@ -411,7 +414,7 @@ export function mountInventory(root, send) {
     for (const part of parts) {
       const about = parts.length > 1
         ? [`${part.count} ${isLoose(part) ? "loose" : `in ${part.location.name}`}`, part.stack.note]
-        : rowFacts(item, note);
+        : rowFacts(item, `${note} ${item.grade?.label ?? ""}`);
       const more = el("div", null, "invacts"), own = mainActions(part.actions);
       const pictured = (b, name) => { if (b && name) b.prepend(icon(name)); return b; };
       const moves = mover(part, part.id, part.count > 1);
@@ -450,7 +453,9 @@ export function mountInventory(root, send) {
   return {
     /** `did` is the number of the last command of ours the server had dealt with. */
     update(p, did) { gate.update(); guesses.update(p, did); refresh(redraw); },
-    connection(v) { gate.connection(v); if (!v) { guesses.clear(); if (view) refresh(render); } controls(); },
+    /** The answer to a closer look goes in its window. */
+    reply(text, card) { return info.reply(text, card); },
+    connection(v) { info.connection(v); gate.connection(v); if (!v) { guesses.clear(); if (view) refresh(render); } controls(); },
   };
 }
 
@@ -625,6 +630,7 @@ export function mountShop(root, send) {
       const name = el("span", listName(item.name)), under = el("small");
       under.append(el("span", item.buying ? item.price : item.offer, "shop-price"), el("span", item.buying ? `${item.left} ${view.personal ? "to spare" : "left"}`
         : [item.equipped ? "equipped" : "", dear ? "more than they can spend" : view.personal ? `could use up to ${item.count}` : `you have ${item.count}`].filter(Boolean).join(" · ")));
+      under.append(...itemTags(item));
       if (item.handling) under.append(handlingBadge(item.handling));
       if (item.vs) under.append(mark(item.vs));
       name.append(under); about.append(icon(item.icon), name);
@@ -682,7 +688,7 @@ export function mountShop(root, send) {
       afterwards();
     },
     /** Item details stay in their modal; checkout feedback stays with the cart. */
-    reply(text) { if (next || info.reply(text)) return; if (telling) { telling = false; tell(text); } }, // with something lined up, this answers a quantity
+    reply(text, card) { if (next || info.reply(text, card)) return; if (telling) { telling = false; tell(text); } }, // with something lined up, this answers a quantity
     /** Something was sent from elsewhere. Only another trade command makes these choices out of date. */
     pending(line) { if (quantities.sending || !/^(?:trade|buy|sell|shop)\b/i.test(line ?? "")) return; if (!gate.busy && !closing) quantities.cancel(); gate.pending(); controls(); },
     connection(v) { info.connection(v); if (!v) { quantities.cancel(); next = undefined; } gate.connection(v); if (closing && !v) { closing = false; root.hidden = !view; } controls(); },
@@ -811,7 +817,7 @@ export function mountTrade(root, send) {
       const about = button("", () => info.open(item, `inspect #${item.id}`, about), "shop-item");
       about.setAttribute("aria-label", `Inspect ${item.name}${item.handling ? `. ${item.handling.description}` : ""}${item.vs ? `. ${item.vs.line}` : ""}`); about.dataset.focus = `${id}:Inspect`; buttons.push(about);
       const name = el("span", listName(item.stack.name)); if (n > 1) name.append(" ", el("b", `×${n}`));
-      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs || item.handling) { const small = el("small", note); if (item.handling) small.append(handlingBadge(item.handling)); if (item.vs) small.append(mark(item.vs)); name.append(small); }
+      const note = [item.equipped ? "equipped" : "", sparing(item.stack.note)].filter(Boolean).join(" · "); if (note || item.vs || item.handling || item.type || item.grade || item.mods) { const small = el("small"); small.append(...itemTags(item)); if (note) small.append(el("span", note)); if (item.handling) small.append(handlingBadge(item.handling)); if (item.vs) small.append(mark(item.vs)); name.append(small); }
       about.append(icon(item.icon), name);
       const actions = el("div", null, "shop-actions"), b = button("Offer", () => execute(`trade offer #${item.id}`, `Offer ${item.name}`, { offer: item.id }));
       b.setAttribute("aria-label", `Offer ${item.name}`); b.dataset.focus = `${id}:Offer`; buttons.push(b); actions.append(b);
@@ -849,8 +855,8 @@ export function mountTrade(root, send) {
       if (next) { const { cmd, label } = next; next = undefined; send(cmd, label); }
     },
     /** Item details stay in their modal. At the table, only what didn't go as drawn needs saying. */
-    reply(text) {
-      if (!next && info.reply(text)) return;
+    reply(text, card) {
+      if (!next && info.reply(text, card)) return;
       if (telling && !/^You (?:accept|offer|put|take back|take your|call off)\b|^Equipped items\b/.test(text)) tell(text);
     },
     pending() {}, // nothing sent from elsewhere holds the table up

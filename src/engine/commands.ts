@@ -1,4 +1,6 @@
 import { tideLine, tideReport, tideShut } from "./tides";
+import { itemCard, itemTags, type ItemTags } from "./item-card";
+import { described, yourOwn, introduce, inFull } from "./item-names";
 import { plainly } from "./naming";
 import { freshCorpse } from "./corpse-weather";
 import { dig, bury, fillHole, diggingProblem, earthSites } from "./earthworks";
@@ -24,7 +26,7 @@ import { cancelCompression, compressWound } from "./bleeding";
 import { needsUrination, recordExtraDrink, urinate, URINATION_REMINDER } from "./urination";
 import { recordActivity } from "./idle";
 import { YIELDS, batchMissing, isBatch, makeBatch } from "./materials";
-import { modLines, modifyGear } from "./gear-mods";
+import { modLines, modifyGear, modsOf } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
 import { isShopkeeper, canTrade, willTrade } from "./trade-access";
 import { personalTradeCommand, personalTradeView } from "./personal-trade";
@@ -117,7 +119,7 @@ import { environmentText } from "./environment";
 import { DISTILLATIONS, FERMENTATIONS } from "./apothecary-catalog";
 import { distill, ferment, fermentationDetails, productionRecipes } from "./brewing";
 import { BREWS } from "./refreshments";
-import { consumeIngredients, consumePortions, displayItem, ingredientCount, portionCount, portionText } from "./portions";
+import { consumeIngredients, consumePortions, displayItem, rowName, ingredientCount, portionCount, portionText } from "./portions";
 import { runAdmin } from "./admin";
 import { CHARACTERS } from "./characters";
 import { characterFor, discuss, handIn, hasFlag, showNode, topicIsBusiness, type CharacterDef, type DialogState } from "./dialog";
@@ -448,7 +450,8 @@ function disposition(n: Entity, me: Entity): Tag {
 
 export function itemLabel(i: Entity): string {
   const q = i.item?.qty;
-  return q !== undefined && q !== 1 ? `${q} ${displayItem(i)}` : displayItem(i);
+  const mods = modsOf(i).filter((m) => m.slot !== "color").length;
+  return `${q !== undefined && q !== 1 ? `${q} ` : ""}${displayItem(i)}${mods ? ` (${mods} ${mods === 1 ? "mod" : "mods"})` : ""}`;
 }
 
 export function weatherLine(s: AreaState): string {
@@ -1378,7 +1381,7 @@ const look: Handler = (s, me, args, ctx) => {
     if (told) return say(told, me);
     return say(`You don't see "${bare}" here.\n${lookables(s, me)}`, me);
   }
-  const lines = [`${capitalize(t.name)}${describeEntityState(s, t, now)}`, personText(t, t.desc), identityAppearance(t),
+  const lines = [`${capitalize(described(t))}${describeEntityState(s, t, now)}`, personText(t, t.desc), identityAppearance(t),
     t.player || t.npc?.identity ? pronounLine(t) : ""];
   const bearing = npcBearing(s, t, me, now);
   if (bearing) lines.push(personText(t, bearing));
@@ -1387,10 +1390,10 @@ const look: Handler = (s, me, args, ctx) => {
   if (t.kind !== "item" && s.contents(t.id).length && t.equipment) {
     const w = s.get(t.equipment.weapon);
     const ar = s.get(t.equipment.armor);
-    if (w) lines.push(`Wielding ${w.name}.`);
+    if (w) lines.push(`Wielding ${introduce(w)}.`);
     const off = s.get(t.equipment.offhand);
-    if (off && off.loc.in === t.id) lines.push(`In the other hand: ${off.name}.`);
-    if (ar) lines.push(`Wearing ${ar.name}.`);
+    if (off && off.loc.in === t.id) lines.push(`In the other hand: ${introduce(off)}.`);
+    if (ar) lines.push(`Wearing ${introduce(ar)}.`);
   }
   if (t.container && stashLine(t, me)) lines.push(stashLine(t, me));
   if (t.weapon) {
@@ -1519,9 +1522,10 @@ const inspect: Handler = (s, me, args, ctx) => {
   if (nearby?.lamp && meant && carriedBy(s, me).includes(nearby) && !lightHere(s, ctx.now)) return say(`${capitalize(nearby.name)}\n${lampDetails(nearby)}`, me);
   if (meant) {
     const out = look(s, me, q, ctx, "look");
-    if (!lightHere(s, ctx.now)) return out;
+    if (!lightHere(s, ctx.now)) return nearby.kind === "item" && carriedBy(s, me).includes(nearby) ? withCard(s, me, nearby, out) : out;
     const more = nearby.kind === "item" ? itemNotes(s, me, nearby, ctx.now) : sizeUp(s, me, nearby, ctx.now);
-    return more.length ? out.to(me.id, more.join(nearby.kind === "item" ? "\n" : " ")) : out;
+    if (more.length) out.to(me.id, more.join(nearby.kind === "item" ? "\n" : " "));
+    return nearby.kind === "item" ? withCard(s, me, nearby, out) : out;
   }
   const scene = findScenery(s, q);
   if (scene && matchTier(scene, q) >= 3) return lookScenery(s, me, scene);
@@ -1541,8 +1545,15 @@ const inspect: Handler = (s, me, args, ctx) => {
   const item = { ...structuredClone(best.item), id: `catalog:${best.id}`, template: best.id, loc: { area: s.area.id }, updatedAt: ctx.now } as Entity;
   const action = item.lamp ? `light ${item.keywords[0]}` : item.trap ? `set ${item.keywords[0]}` : item.radio ? `radio ${item.keywords[0]}` : item.medicine ? `use ${item.keywords[0]}` : BREWS.find((r) => r.ingredient === best.id) ? `brew ${BREWS.find((r) => r.ingredient === best.id)!.id}`
     : item.food ? `${can(item, "drink") ? "drink" : "eat"} ${item.keywords[0]}` : item.weapon ? `wield ${item.keywords[0]}` : item.armor || item.wearable ? `wear ${item.keywords[0]}` : undefined;
-  return say([capitalize(item.name), item.desc, itemHandling(item)?.description, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces cold exposure, fatigue, and extra hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me);
+  return withCard(s, me, item, say([capitalize(item.name), item.desc, itemHandling(item)?.description, ...qualityDetails(item), item.weapon?.ammo ? ammunitionLine(s, me, item.weapon.ammo) : "", item.radio ? radioStatus(item) : "", item.lamp ? lampDetails(item) : "", item.attrs?.insulation ? `Insulation: ${item.attrs.insulation}; reduces cold exposure, fatigue, and extra hunger while worn.` : "", item.portions ? `A full package contains ${item.portions.total} game servings.` : "", action ? `Use: '${action}'.` : "", ...itemNotes(s, me, item, ctx.now), "Catalog description; found items may have different quality or contents."].filter(Boolean).join("\n"), me));
 };
+
+/** The same details laid out, for the page to draw. They go with the first message, which is the one its window waits for. */
+function withCard(s: AreaState, me: Entity, item: Entity, out: Out): Out {
+  const mine = out.messages.filter((m) => Array.isArray(m.to) && m.to.includes(me.id));
+  if (mine[0]) mine[0].card = itemCard(s, me, item, mine.map((m) => m.text), comparer(s, me)(item));
+  return out;
+}
 
 /** 'compare hatchet with knife', or just 'compare hatchet' against what you have. */
 const compare: Handler = (s, me, args) => {
@@ -4203,7 +4214,7 @@ const sell: Handler = (s, me, args, { now }) => {
   // A weak match ("sell fish" finding a fishing line): check before selling.
   if (matchTier(i, rest) < 3 && !/^\d+\./.test(rest) && !rest.startsWith("#")) {
     const offer = priceText(s, priceFor(s, t, i.template ?? "", "sell", i, me), now, t, "get");
-    return new Out().to(me.id, showMenu(me, { title: `Did you mean ${i.name}? ${capitalize(t.name)} would give ${offer}.`, options: [{ label: `Sell ${i.name}`, cmd: `sell #${i.id}${currency ? ` for ${currency}` : ""}` }], hint: "" }));
+    return new Out().to(me.id, showMenu(me, { title: `Did you mean ${inFull(i)}? ${capitalize(t.name)} would give ${offer}.`, options: [{ label: `Sell ${inFull(i)}`, cmd: `sell #${i.id}${currency ? ` for ${currency}` : ""}` }], hint: "" }));
   }
   const want = !many ? 1 : many[1]!.toLowerCase() === "all" ? Infinity : Math.max(1, Number(many[1]));
   const lot = sellable(s, me).filter((x) => x === i || stackKey(x) === stackKey(i)).sort((a, b) => Number(b === i) - Number(a === i))
@@ -4212,7 +4223,7 @@ const sell: Handler = (s, me, args, { now }) => {
   const can = affordable(s, t, salePrices(s, me, t, lot), now), short = can < lot.length;
   if (!can) return say(cantPay(s, me, t, now), me);
   lot.length = can;
-  const what = lot.length > 1 ? stackLabels(lot.map((x) => x.name)).join(", ") : i.name;
+  const what = lot.length > 1 ? stackLabels(lot.map(inFull)).join(", ") : inFull(i);
   if (!currency && accepted(s, t).length > 1) return tradeMoneyMenu(s, me, t, now, `sell ${lot.length > 1 ? `${lot.length} ` : ""}#${i.id}`, `Sell ${what}${short ? ` (as many as ${t.name} can pay for)` : ""}: which payment would you like?`, salePrices(s, me, t, lot), "get");
   if (currency && !accepted(s, t).some(([id]) => id === currency)) return say(`${capitalize(t.name)} doesn't deal in ${CURRENCIES[currency]!.plural}.`, me);
   const cur = payoutCurrency(s, t, currency);
@@ -4244,7 +4255,7 @@ const appraise: Handler = (s, me, args, { now }) => {
   const t = traderHere(s, me);
   if (t) restock(s, t, now);
   const v = priceFor(s, t, i.template ?? "", "sell", i, me);
-  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${i.name}${covers(s, t, v, now) ? "" : `, if ${pronoun(t, "subject")} had it. ${agree(t, "has", "have")} ${purseText(s, t, now)} to spend`}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
+  return say(t ? `${capitalize(t.name)} would give you ${priceText(s, v, now, t, "get")} for ${inFull(i)}${covers(s, t, v, now) ? "" : `, if ${pronoun(t, "subject")} had it. ${agree(t, "has", "have")} ${purseText(s, t, now)} to spend`}.` : `${capitalize(i.name)} is worth about ${priceText(s, v, now, undefined, "get")} to a trader here.`, me);
 };
 
 /** Swap something of yours for something of theirs, settling the difference in money. */
@@ -4812,8 +4823,8 @@ export interface NpcTradeView {
   buyCount: number;
   sellCount: number;
   kinds: { id: string; icon: string }[];
-  stock: { id: string; name: string; kind: string; icon: string; handling?: ItemHandling; price: string; /** What the price is made of (economy.ts). */ worth: Worth; left: number; inCart: number; vs?: Mark }[];
-  yours: { id: string; tpl?: string; worth: Worth; stack: string; name: string; kind: string; icon: string; handling?: ItemHandling; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: number; equipped: boolean; count: number; vs?: Mark }[];
+  stock: (ItemTags & { id: string; name: string; kind: string; icon: string; handling?: ItemHandling; price: string; /** What the price is made of (economy.ts). */ worth: Worth; left: number; inCart: number; vs?: Mark })[];
+  yours: (ItemTags & { id: string; tpl?: string; worth: Worth; stack: string; name: string; kind: string; icon: string; handling?: ItemHandling; offer: string; /** More than the trader could pay, with what's in the cart. */ tooMuch: boolean; inCart: number; equipped: boolean; count: number; vs?: Mark })[];
   total: string;
   wallet: string;
   takes: string;
@@ -4839,7 +4850,7 @@ export function tradeView(s: AreaState, me: Entity, now: number, realNow: number
   const yours = packOrder(carriedBy(s, me).filter((i) => i.item && !currencyOfTemplate(i.template) && !s.contents(i.id).length))
     .map((i) => ({ i, p: pricing(s, t, i.template ?? "", "sell", i, me) }))
     .map(({ i, p }) => ({ i, p, price: priceAt(s, p) }))
-    .map(({ i, p, price }) => ({ id: i.id, tpl: i.template, worth: worthOf(p), stack: stackKey(i), name: itemLabel(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
+    .map(({ i, p, price }) => ({ id: i.id, tpl: i.template, worth: worthOf(p), stack: stackKey(i), name: `${(i.item?.qty ?? 1) !== 1 ? `${i.item!.qty} ` : ""}${rowName(i)}`, ...itemTags(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i), offer: priceText(s, price, now, t, "get"), tooMuch: price > room, inCart: cart.sell.filter(id => id === i.id).length,
       equipped: isWorn(me, i) || [me.equipment?.weapon, me.equipment?.armor, me.equipment?.offhand].includes(i.id), count: i.item?.qty ?? 1, vs: markOf(against(i)) }));
   const money = accepted(s, t).map(([id]) => {
     const buy = Object.entries(cart.buy).reduce((sum, [tpl, qty]) => sum + purchasePrices(s, me, t, tpl, qty).reduce((n, v) => n + amountFor(s, v * (1 - discount), id, now, "pay", t), 0), 0);
@@ -5333,7 +5344,7 @@ function tryScenery(s: AreaState, me: Entity, line: string, ctx: Ctx): Out | und
     const entrance = verb === "search" ? sceneEntrance(s, me, sc) : undefined;
     if (entrance) return exitOpen(s, entrance, me) ? lookScenery(s, me, sc) : closedExit(s, me, entrance);
     const opts = sceneMenuOptions(s, me, sc);
-    const cant = withItem ? `Your ${shortName(withItem)} won't help with ${the}.` : `You can't ${w} ${the}.`;
+    const cant = withItem ? `${capitalize(yourOwn(withItem))} won't help with ${the}.` : `You can't ${w} ${the}.`;
     if (!opts.length) return say(cant, me);
     return new Out().to(me.id, showMenu(me, { title: `${cant} You could:`, options: opts }));
   }

@@ -134,7 +134,7 @@ describe("guns and bows", () => {
     expect(weaponTraits(gun.weapon!, gun).magazine).toBe(8);
     for (let i = 0; i < 8; i++) run("shoot raider");
     expect(s.countOf(ana.id, "ammo_9mm")).toBe(2);
-    expect(run("shoot raider")).toMatch(/Empty\. You reload a battered 9mm pistol \(2\/8\)/);
+    expect(run("shoot raider")).toMatch(/Empty\. You reload your battered 9mm pistol \(2\/8\)/);
     expect(s.countOf(ana.id, "ammo_9mm")).toBe(2);
     expect(run("reload")).toMatch(/already loaded/);
     run("shoot raider");
@@ -202,7 +202,7 @@ describe("switching and two weapons", () => {
     const swapped = handle(s, ana.id, "wield pipe", { now: T0, realNow: 20_000_000 });
     expect(plain(swapped.messages.map((m) => m.text).join(" "))).toMatch(/wield/);
     const tooSoon = handle(s, ana.id, "attack raider", { now: T0, realNow: 20_000_000 + 100 });
-    expect(plain(tooSoon.messages.map((m) => m.text).join(" "))).toMatch(/still getting a length of steel pipe ready/);
+    expect(plain(tooSoon.messages.map((m) => m.text).join(" "))).toMatch(/still getting your steel pipe ready/);
   });
 
   it("dual-wields two light weapons for an extra strike, but not a two-hander", () => {

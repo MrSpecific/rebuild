@@ -83,14 +83,14 @@ describe("painting and dyeing", () => {
     const g = setup(), shield = g.give("riot_shield"), before = stats(shield);
     g.give(paintMaterial(color)); g.run(`paint #${shield.id} ${color}`);
     expect(modsOf(shield).map(m => m.id)).toEqual([`paint_${color}`]);
-    expect(shield.name).toContain(`${color}-painted`);
+    expect(shield.name).toBe(`${color === "orange" ? "an" : "a"} ${color} riot shield`);
     expect(g.s.countOf(g.me.id, paintMaterial(color))).toBe(0);
     expect(stats(shield)).toBe(before);
   });
   it.each(DYE_COLORS)("dyes clothing %s without changing its stats", color => {
     const g = setup(), coat = g.give("field_jacket"), before = stats(coat);
     g.give(dyeMaterial(color)); g.run(`dye #${coat.id} ${color}`);
-    expect(coat.name).toContain(`${color}-dyed field jacket`);
+    expect(coat.name).toBe(`a ${color} field jacket`);
     expect(stats(coat)).toBe(before);
     expect(g.s.countOf(g.me.id, dyeMaterial(color))).toBe(0);
     expect(g.run(`look #${coat.id}`)).toContain(`Fabric dyed ${color}`);
@@ -103,7 +103,7 @@ describe("painting and dyeing", () => {
     const loaded = g.s.get(coat.id)!;
     g.give("red_fabric_dye"); g.run(`redye #${coat.id} with red fabric dye`);
     expect(modsOf(loaded).map(m => m.id)).toEqual(["quiltedliner", "dye_red"]);
-    expect(loaded.name).toContain("red-dyed quilt-lined");
+    expect(loaded.name).toBe("a red canvas work coat");
     expect(loaded.keywords).not.toContain("blue-dyed");
     expect(stats(loaded)).toBe(before);
     expect(g.s.countOf(g.me.id, "blue_fabric_dye")).toBe(0);
@@ -158,7 +158,7 @@ describe("painting and dyeing", () => {
     expect(modsOf(rifle)).toHaveLength(5);
     underMods(rifle, () => raiseQuality(rifle, 2, 0));
     expect(modsOf(rifle).some(m => m.id === "paint_red")).toBe(true);
-    expect(rifle.name).toContain("red-painted");
+    expect(rifle.name).toBe("a red Winchester Model 94 rifle");
   });
   it("distinguishes recoloring from removal and keeps color choices attached to the selected item", () => {
     const g = setup(), rifle = g.give("winchester_94"), other = g.give("winchester_94");

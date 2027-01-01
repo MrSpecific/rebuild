@@ -4,6 +4,7 @@
  * who or from where, or exactly who it is. What gets hit is whatever is about.
  */
 import { MINUTE } from "./config";
+import { plainName } from "./item-names";
 import { varyLine } from "./narration";
 import { rangedKind } from "./tactics";
 import { capitalize, isAwake, type AreaState } from "./state";
@@ -29,7 +30,7 @@ export function unaware(s: AreaState, shooter: Entity, now: number): Entity[] {
 interface Missile { kind: "arrow" | "bolt" | "stone" | "blade" | "thing"; name: string }
 function missile(w: Weapon, item?: Entity): Missile | undefined {
   // Whatever's thrown, a gun included, comes without a gun's workings (combat.ts).
-  if (!w.ranged) return { kind: item?.attrs?.blade ? "blade" : "thing", name: item && /^an? /i.test(item.name) ? item.name : "something" };
+  if (!w.ranged) return { kind: item?.attrs?.blade ? "blade" : "thing", name: item && /^an? /i.test(plainName(item)) ? plainName(item) : "something" };
   const kind = rangedKind(w, item);
   return kind === "sling" ? { kind: "stone", name: "a stone" } : kind !== "bow" ? undefined
     : /bolt/.test(w.ammo ?? "") ? { kind: "bolt", name: "a crossbow bolt" } : { kind: "arrow", name: "an arrow" };

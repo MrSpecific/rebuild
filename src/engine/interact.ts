@@ -1,4 +1,5 @@
 import { tideShut, tideRefusal, tideReport } from "./tides";
+import { yourOwn } from "./item-names";
 /**
  * Doing things to the world: tools by capability (a pipe pries, badly; a crowbar pries well),
  * scenery with stateful, multi-step actions (oil the levers, then pull them), and exits that open
@@ -133,7 +134,7 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
   }
   if (attrs.refillWith) {
     attrs.worn = max;
-    out.to(me.id, mk("warn", `Your ${shortName(item)} is empty. 'refill ${item.keywords[0]}' to use it again.`));
+    out.to(me.id, mk("warn", `${capitalize(yourOwn(item))} is empty. 'refill ${item.keywords[0]}' to use it again.`));
     return true;
   }
   salvageMods(s, me, item, out);
@@ -144,7 +145,7 @@ export function wear(s: AreaState, me: Entity, item: Entity, out: Out, uses = 1)
     attrs.worn = 0;
   } else s.remove(item.id);
   const broke = item.weapon || item.armor ? (/s$/.test(shortName(item)) ? "break" : "breaks") : (/s$/.test(shortName(item)) ? "are used up" : "is used up");
-  out.to(me.id, mk("bad", `Your ${shortName(item)} ${broke}${item.weapon || item.armor ? "!" : "."}`));
+  out.to(me.id, mk("bad", `${capitalize(yourOwn(item))} ${broke}${item.weapon || item.armor ? "!" : "."}`));
   return true;
 }
 
@@ -262,7 +263,7 @@ export function sceneMenuOptions(s: AreaState, me: Entity, sc: Scenery): MenuOpt
   for (const { a } of actionsOf(s, me, sc)) {
     if (!holds(s, me, a.when)) continue;
     const tool = a.needs ? toolsFor(s, me, a.needs.item)[0] : undefined;
-    opts.push({ label: `${sceneActionLabel(a)}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+    opts.push({ label: `${sceneActionLabel(a)}${tool ? ` (with ${yourOwn(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
   }
   return opts;
 }
@@ -328,7 +329,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
     if (withItem) {
       if (!ok.includes(withItem)) {
         const what = isCapability(need) ? CAPABILITIES[need].label : TEMPLATES[need]?.name ?? need;
-        return out.to(me.id, `Your ${shortName(withItem)} won't do for that: you need ${what}.${ok[0] ? ` Your ${shortName(ok[0])} would.` : ""}`);
+        return out.to(me.id, `${capitalize(yourOwn(withItem))} won't do for that: you need ${what}.${ok[0] ? ` ${capitalize(yourOwn(ok[0]))} would.` : ""}`);
       }
       tool = withItem;
     } else tool = ok[0];
@@ -364,7 +365,7 @@ export function doAction(s: AreaState, me: Entity, sc: Scenery, a: SceneryAction
       }
       if (tool && !a.needs?.consume) wear(s, me, tool, out);
       out.room(`${me.name} struggles with ${the}.`, me.id);
-      const better = tool && q < 3 && a.needs && isCapability(a.needs.item) ? ` Try again, get help, or find something better than your ${shortName(tool)}.` : help ? "" : " Another pair of hands would help.";
+      const better = tool && q < 3 && a.needs && isCapability(a.needs.item) ? ` Try again, get help, or find something better than ${yourOwn(tool)}.` : help ? "" : " Another pair of hands would help.";
       return out.to(me.id, `${check.fail}${better}`);
     }
   }
@@ -450,7 +451,7 @@ export function closedExit(s: AreaState, me: Entity, x: Exit): Out {
         hints.push(needText(s, me, a.needs.item, a.label.toLowerCase()));
         continue;
       }
-      openers.push({ label: `${sceneActionLabel(a)}${tool ? ` (with your ${shortName(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
+      openers.push({ label: `${sceneActionLabel(a)}${tool ? ` (with ${yourOwn(tool)})` : ""}`, cmd: `${a.verbs[0]} ${sceneKey(sc)}` });
     }
   }
   const explanation = [msg, ...hints].join("\n");

@@ -24,7 +24,8 @@ import { characterFor, logTalk, type DialogState } from "./dialog";
 import { voiceOf } from "./voices";
 import { dealsForGm, makeDeal } from "./deals";
 import { inventItem, tuneItem } from "./freecraft";
-import { modifyItem } from "./gear-mods";
+import { changeable, modifyItem } from "./gear-mods";
+import { giveName, inFull, introduce } from "./item-names";
 import { HOUR, MINUTE } from "./config";
 import { mod } from "./rng";
 import { practice, skillBonus } from "./progression";
@@ -92,6 +93,8 @@ export type GmSimpleEffect =
   | { type: "tune_item"; item: string; name: string; desc: string; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
   /** Change something the actor has, using up other things (gear-mods.ts). */
   | { type: "modify_item"; item: string; name?: string; desc?: string; uses?: string[]; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
+  /** Give one thing a name of its own, changing nothing else about it (item-names.ts). */
+  | { type: "name_item"; item: string; name: string }
   /** Make something no recipe covers, out of the things named (freecraft.ts). */
   | { type: "invent_item"; name: string; desc: string; uses: string[]; tags?: string[]; steps?: Partial<Record<"damage" | "accuracy" | "soak" | "warmth" | "capacity" | "weight", number>> }
   /** Bring someone in: only allowed templates, a few at a time. Hostile ones go for the actor. */
@@ -285,7 +288,7 @@ function carriedFor(s: AreaState, actor: Entity, text: string): { carried: GmCar
   const rest = new Map<string, number>();
   for (const e of listed.slice(MAX_CARRIED)) rest.set(e.name, (rest.get(e.name) ?? 0) + (e.item?.qty ?? 1));
   return {
-    carried: listed.slice(0, MAX_CARRIED).map((e) => ({ id: e.id, name: e.name, qty: e.item?.qty, in: gearHolding(s, actor, e)?.name, use: use(e), notes: notesOf(e) })),
+    carried: listed.slice(0, MAX_CARRIED).map((e) => ({ id: e.id, name: inFull(e), qty: e.item?.qty, in: gearHolding(s, actor, e)?.name, use: use(e), notes: notesOf(e) })),
     also_carried: rest.size ? [...rest].map(([name, n]) => (n > 1 ? `${name} x${n}` : name)).join(", ") : undefined,
   };
 }
@@ -319,7 +322,7 @@ export function gmContext(state: AreaState, actor: Entity, text: string, recent:
         conversation: (actor.attrs?.dialog as DialogState | undefined)?.log,
       },
       entities: others.map((e) => {
-        const holds = e.kind === "item" ? undefined : state.contents(e.id).slice(0, 8).map((c) => `${c.id}:${c.name}`);
+        const holds = e.kind === "item" ? undefined : state.contents(e.id).slice(0, 8).map((c) => `${c.id}:${introduce(c)}`);
         return {
           id: e.id,
           name: e.name,
@@ -697,6 +700,16 @@ export function applyGmEffects(s: AreaState, actor: Entity | undefined, request:
       case "tune_item":
         if (!actor) return "tuning needs the actor";
         return tuneItem(s, actor, fx);
+      case "name_item": {
+        const item = s.get(fx.item), parent = s.get(item?.loc.in), holder = s.get(parent?.loc.in) ?? parent;
+        if (item?.kind !== "item" || !changeable(item)) return "that can't have a name of its own";
+        if (holder?.player && holder.id !== actor?.id) return "that's another player's to name";
+        const was = item.name, called = giveName(item, cleanText(fx.name, 60));
+        if (!called) return "it needs a name";
+        s.touch(item);
+        if (actor && holder?.id === actor.id && !opts.quiet) out.to(actor.id, t("sys", `(${capitalize(was)} is called ${called} now.)`));
+        return undefined;
+      }
       case "modify_item":
       case "invent_item": {
         if (!actor || opts.quiet) return "only while the actor is acting";

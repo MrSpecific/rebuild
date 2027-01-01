@@ -15,8 +15,9 @@ import { allWith, can, qualityOf, type Capability } from "./capabilities";
 import { atHand } from "./carry";
 import { RECIPES, TEMPLATES } from "./content";
 import { cleanName, type StatKey } from "./freecraft";
+import { cleanGiven, giveName, plainName, setPlain } from "./item-names";
 import { maxDurability, shortName, wear } from "./interact";
-import { wareKind } from "./listing";
+import { wareIcon, wareKind } from "./listing";
 import { commandLink, t as mk } from "./markup";
 import { showMenu, type MenuOption } from "./menus";
 import { practice, skillBonus, skillPower } from "./progression";
@@ -113,7 +114,7 @@ const the = (e: Entity) => (!/^[A-Z]/.test(e.name) ? `the ${shortName(e)}` : sho
 const tpl = (e: Entity) => TEMPLATES[e.template ?? ""];
 const weapon = (e: Entity): Weapon | undefined => (e.weapon ? { ...tpl(e)?.weapon, ...e.weapon } : undefined);
 const kind = (e: Entity) => { const w = weapon(e); return w && rangedKind(w, e); };
-const words = (e: Entity) => `${e.name} ${e.keywords.join(" ")}`.toLowerCase();
+const words = (e: Entity) => `${plainName(e)} ${e.keywords.join(" ")}`.toLowerCase();
 const swung = (e: Entity) => !!weapon(e) && !weapon(e)!.ranged && !e.attrs?.improvised;
 const blunt = (e: Entity) => swung(e) && (weapon(e)!.styles ?? ["bash"]).includes("bash");
 const edged = (e: Entity) => swung(e) && (weapon(e)!.styles ?? []).some((x) => x === "stab" || x === "slash");
@@ -135,11 +136,11 @@ const covers = (e: Entity) => garment(e) && (!e.wearable || ["outer", "torso", "
 const bag = (e: Entity) => !!e.container && !!e.wearable && !e.wearable.holds?.length;
 /** Dye belongs on fabric, not rigid protection, leather, electronics or jewelry. */
 const fabric = (e: Entity) => (garment(e) || !!e.container && !!e.wearable) && e.armor?.kind !== "hard" && !e.radio
-  && !/helmet|shield|goggles|glasses|leather|rubber|poncho|plastic|metal|steel|iron|plate|chainmail|watch|necklace|respirator|canteen|flask|bottle|box/.test(`${e.template ?? ""} ${tpl(e)?.name ?? e.attrs?.plainName ?? e.name}`.toLowerCase());
+  && !/helmet|shield|goggles|glasses|leather|rubber|poncho|plastic|metal|steel|iron|plate|chainmail|watch|necklace|respirator|canteen|flask|bottle|box/.test(`${e.template ?? ""} ${tpl(e)?.name ?? e.attrs?.plainName ?? plainName(e)}`.toLowerCase());
 const paintable = (e: Entity) => !!(e.weapon || e.armor || e.wearable || e.container || can(e, "music") || can(e, "repair") || can(e, "hammer") || can(e, "dig")) && !e.food && !e.medicine && !e.portions;
 const cosmetic = (m: { slot: Slot }) => m.slot === "trim" || m.slot === "color";
 const toxic = (e: Entity) => ((e.attrs?.effects as { status: string }[] | undefined) ?? []).some((x) => x.status === "poisoned");
-const already = (e: Entity, re: RegExp) => re.test((e.attrs?.plainName as string | undefined) ?? e.name) || !!(e.attrs?.crafted as { from?: string[] } | undefined)?.from?.some((x) => re.test(x));
+const already = (e: Entity, re: RegExp) => re.test((e.attrs?.plainName as string | undefined) ?? plainName(e)) || !!(e.attrs?.crafted as { from?: string[] } | undefined)?.from?.some((x) => re.test(x));
 
 /** Something made to go on a weapon (optics.ts), and what it does there. */
 const sightOf = (e: Entity | undefined) => (e?.attrs?.sight ?? TEMPLATES[e?.template ?? ""]?.attrs?.sight) as Sight | undefined;
@@ -484,28 +485,49 @@ export function meleeOf(e: Entity | undefined): string | undefined {
   return modsOf(e).find((m) => m.add.melee)?.add.melee;
 }
 
+/** One thing a change does, and whether you'd want it. */
+export interface Effect { text: string; tone?: "good" | "bad" }
+export interface ModView { icon: string; label: string; effects: Effect[]; note?: string }
+
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 /** "hits harder" in the numbers the rest of the game shows. */
-function effectWords(a: Added, light = false): string {
-  const bits: string[] = [];
-  const num = (n: number | undefined, label: string) => { if (n) bits.push(`${signed(n)} ${label}`); };
+function effectsOf(a: Added, light = false): Effect[] {
+  const bits: Effect[] = [];
+  const say = (text: string, tone?: Effect["tone"]) => { bits.push({ text, tone }); };
+  const num = (n: number | undefined, label: string) => { if (n) say(`${signed(n)} ${label}`, n > 0 ? "good" : "bad"); };
   num(a.damage, "damage"); num(a.accuracy, "to hit"); num(a.soak, "protection"); num(a.bulk && -a.bulk, "dodging");
   for (const [k, v] of Object.entries(a.resist ?? {})) num(v, `against ${{ slash: "cuts", pierce: "stabs", blunt: "blows", ballistic: "bullets" }[k]}`);
   num(a.range?.far, "at long range"); num(a.range?.near, "at middling range"); num(a.range?.close, "up close");
-  if (a.reach) bits.push(`${Math.round(a.reach * 100)}% more range`);
-  if (a.bleed) bits.push("draws blood"); if (a.stun) bits.push("staggers"); if (a.poison) bits.push("poisons");
-  if (a.parry) bits.push("parries better"); if (a.melee) bits.push(`stabs for ${a.melee}`); if (a.quiet) bits.push("quiet");
-  if (a.ready) bits.push(a.ready > 0 ? "quicker to ready" : "slower to ready"); if (a.twoHanded) bits.push("two-handed");
+  if (a.reach) say(`${Math.round(a.reach * 100)}% more range`, "good");
+  if (a.bleed) say("draws blood", "good"); if (a.stun) say("staggers", "good"); if (a.poison) say("poisons", "good");
+  if (a.parry) say("parries better", "good"); if (a.melee) say(`stabs for ${a.melee}`, "good"); if (a.quiet) say("quiet", "good");
+  if (a.ready) say(a.ready > 0 ? "quicker to ready" : "slower to ready", a.ready > 0 ? "good" : "bad"); if (a.twoHanded) say("two-handed");
   num(a.insulation, "insulation"); num(a.warmth, "warmth"); num(a.stealth, "stealth"); num(a.capacity, "space"); num(a.carry, "carry"); num(a.magazine, "rounds");
-  if (light) bits.push("gives light");
-  if (a.uses) bits.push("lasts longer"); if (a.tags?.length) bits.push(...a.tags.map((x) => x.split(":")[0]!));
-  return bits.join(", ");
+  if (light) say("gives light", "good");
+  if (a.uses) say("lasts longer", "good");
+  for (const x of a.tags ?? []) say(x.split(":")[0]!, "good");
+  return bits;
+}
+const effectWords = (a: Added, light = false): string => effectsOf(a, light).map((x) => x.text).join(", ");
+
+/** The picture for a change: whole things show as themselves, the rest by where they go. */
+const SLOT_ICONS: Record<Slot, string> = {
+  head: "nail", grip: "glove", edge: "whetstone", coating: "drop", haft: "log", guard: "shield", brace: "spool", sight: "scope", rail: "sight", muzzle: "silencer", barrel: "cutters",
+  stock: "cloth", string: "bow", strap: "belt", magazine: "ammo", limbs: "bow", lining: "cloth", shell: "plate", finish: "leaf", sole: "boot", pocket: "pouch", frame: "toolbox",
+  seams: "needle", closure: "pin", color: "spray", trim: "star", odd: "gear",
+};
+/** What's been done to a thing, for a list or a row of icons. */
+export function modViews(e: Entity): ModView[] {
+  return modsOf(e).map((m) => ({
+    icon: m.parts?.[0] ? wareIcon(m.parts[0].template, m.parts[0]) : SLOT_ICONS[m.slot] ?? "gear", label: capitalize(m.look),
+    effects: effectsOf(m.add, m.parts?.some((p) => p.lamp)), note: permanent(m) ? "permanent" : m.left !== undefined ? `good for ${m.left} more` : undefined,
+  }));
 }
 
 /** For 'look': what's been done to it. */
 export function modLines(e: Entity): string[] {
-  const given = e.attrs?.givenName as string | undefined;
-  return [...mountingLines(e), ...(given ? [`It started out as ${given}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${permanent(m) ? " — permanent" : m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
+  const was = e.attrs?.was as string | undefined;
+  return [...mountingLines(e), ...(was ? [`It started out as ${was}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${permanent(m) ? " — permanent" : m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
 }
 
 // ---------- Putting on and taking off ----------
@@ -571,20 +593,17 @@ function shift(e: Entity, m: Fitted, by: 1 | -1): void {
   else if (lit) { lit.lamp = e.lamp; delete e.lamp; }
 }
 
-/** "a baseball bat" becomes "a nail-studded baseball bat", for the first change worth naming. Names people gave are left alone. */
-function rename(e: Entity): void {
+/** "a baseball bat" becomes "a green baseball bat". Colour is all that shows in a name; the rest is listed when you look. Proper names are left alone. */
+export function recolor(e: Entity): void {
   const at = (e.attrs ??= {});
-  if (at.givenName) return;
-  const color = modsOf(e).find(m => m.slot === "color");
-  const adj = [color?.adj, modsOf(e).find(m => m.slot !== "color" && m.adj)?.adj].filter(Boolean).join(" ");
-  const plain = (at.plainName as string | undefined) ?? e.name;
+  const color = modsOf(e).find((m) => m.slot === "color")?.adj?.replace(/-(?:painted|dyed)$/, "");
+  const plain = (at.plainName as string | undefined) ?? plainName(e);
   if (!/^(?:a|an|some) /i.test(plain)) return;
-  if (!adj) { if (at.plainName) e.name = plain; delete at.plainName; return; }
+  if (!color) { if (at.plainName) setPlain(e, plain); delete at.plainName; return; }
   at.plainName = plain;
-  const [, , of = "", tier = "", rest = ""] = new RegExp(`^(an?|some) ((?:pair|length|coil) of )?((?:${Object.keys(QUALITY).join("|")}) )?(.*)$`, "i").exec(plain) ?? [];
-  const base = color ? rest.replace(/^(?:(?:black|white|red|blue|green|yellow|orange|brown|purple|olive|tan|gr[ae]y)\s+)+/i, "") : rest;
-  const name = `${of}${tier}${adj} ${base}`;
-  e.name = `${/^some/i.test(plain) ? "some" : /^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+  const [, , of = "", rest = ""] = /^(an?|some) ((?:pair|length|coil) of )?(.*)$/i.exec(plain) ?? [];
+  const name = `${of}${color} ${rest.replace(/^(?:(?:black|white|red|blue|green|yellow|orange|brown|purple|olive|tan|gr[ae]y)\s+)+/i, "")}`;
+  setPlain(e, `${/^some/i.test(plain) ? "some" : /^[aeiou]/i.test(name) ? "an" : "a"} ${name}`);
 }
 
 function put(e: Entity, m: Fitted): void {
@@ -592,7 +611,7 @@ function put(e: Entity, m: Fitted): void {
   at.mods = [...modsOf(e), m];
   shift(e, m, 1);
   if (m.adj && !e.keywords.includes(m.adj)) e.keywords = [...e.keywords, m.adj];
-  rename(e);
+  recolor(e);
 }
 
 function off(e: Entity, m: Fitted): void {
@@ -600,7 +619,7 @@ function off(e: Entity, m: Fitted): void {
   const left = modsOf(e).filter((x) => x !== m);
   if (left.length) e.attrs!.mods = left; else delete e.attrs!.mods;
   if (m.adj) e.keywords = e.keywords.filter((k) => k !== m.adj);
-  rename(e);
+  recolor(e);
 }
 
 /** Work on the thing itself, under whatever's been added to it: its grade, its name, its own numbers. */
@@ -978,6 +997,7 @@ const ASK = /^(?:modify|mod|mods|upgrade|improve|customi[sz]e|tinker with|tinker
 const TOGETHER = /^(?:combine|join|put together|experiment with|fit together|rig up|cobble together)\s+(.+?)\s+(?:and|with|plus|to|&)\s+(.+?)(?:\s+together)?$/;
 const USE = /^use\s+(.+?)\s+on\s+(.+)$/;
 const NAME = /^(?:name|nickname|christen|dub|call|rename)\s+(.+)$/i;
+const UNNAME = /^(?:unname|(?:clear|remove|drop|forget) the name (?:of|from|on|off))\s+(.+)$/i;
 const PLAIN_VERBS = new Set(["put", "tie", "bind", "cover", "fix", "set", "work", "hang", "get", "take", "pull", "cut", "remove", "stick", "try", "line", "back", "wax", "oil", "paint", "mix", "coat", "file", "drive", "tuck", "stuff"]);
 
 const strip = (q: string) => q.trim().replace(/^(?:(?:the|a|an|my|some|more|extra|bits? of|pieces? of|the end of|end of|handle of|the handle of|blade of) )+/, "").replace(/'s (?:handle|grip|blade|barrel|head|edge|soles?)$/, "").replace(/ (?:handle|grip|barrel|edge|end|head|soles?)$/, "").trim();
@@ -993,16 +1013,24 @@ function mine(s: AreaState, me: Entity, q: string, ok: (e: Entity) => boolean = 
 /** The whole phrase, or without the word for the place ("bat handle"). */
 const thing = (s: AreaState, me: Entity, q: string, ok?: (e: Entity) => boolean) => mine(s, me, q.trim().replace(/^(?:the|my|a|an) /, ""), ok) ?? mine(s, me, strip(q), ok);
 
-/** "Name my bat Persuader." */
+/** "Name my bat Persuader." It's that one thing's name, whoever has it. */
 function christen(s: AreaState, me: Entity, item: Entity, name: string): Out {
-  const was = item.name, at = (item.attrs ??= {});
-  at.givenName ??= (at.plainName as string | undefined) ?? was;
-  const title = capitalize(name);
-  item.name = title;
-  item.keywords = [...new Set([...item.keywords, ...title.toLowerCase().split(/[^a-z0-9'-]+/).filter((w) => w.length > 2)])];
+  const was = item.name, before = the(item), called = giveName(item, name);
   s.touch(item);
-  return new Out().to(me.id, `${capitalize(the({ ...item, name: was }))} is ${title} from now on.`)
-    .event({ type: "craft", at: s.now, actor: me.id, target: item.id, text: `${me.name} named ${was} "${title}"` });
+  if (!called) return new Out().to(me.id, was === item.name ? `${capitalize(before)} hasn't got a name of its own.` : `${was} is just ${item.name} again.`);
+  return new Out().to(me.id, `${capitalize(before)} is ${called} from now on.`)
+    .event({ type: "craft", at: s.now, actor: me.id, target: item.id, text: `${me.name} named ${was} "${called}"` });
+}
+
+/** The game master's name for something: "Old Faithful" is its own, "a jar-topped bat" is what it now is. */
+export function describeAs(item: Entity, name: string, fresh = false): void {
+  if (/^[A-Z]/.test(name) && !/^(?:An?|Some)\s/.test(name)) { giveName(item, name); return; }
+  const at = (item.attrs ??= {});
+  if (!fresh) at.was ??= (at.plainName as string | undefined) ?? plainName(item);
+  delete at.plainName;
+  setPlain(item, /^(?:a|an|the|some)\s/i.test(name) ? name.replace(/^[A-Z]/, (c) => c.toLowerCase()) : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`);
+  recolor(item);
+  item.keywords = [...new Set([...item.keywords, ...name.toLowerCase().replace(/^(?:a|an|the|some)\s+/, "").split(/[^a-z0-9'-]+/).filter((w) => w.length > 2)])].slice(0, 12);
 }
 
 /** No built-in change covers it: the game master may see what they have in mind. */
@@ -1090,12 +1118,17 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
     // Painting scenery or writing on walls still belongs to the existing graffiti command.
   }
 
+  const unnamed = UNNAME.exec(raw.trim().replace(/[.!?]+$/, ""));
+  if (unnamed) {
+    const item = thing(s, me, unnamed[1]!.toLowerCase(), changeable);
+    if (item) return unless(() => christen(s, me, item, ""));
+  }
   const named = NAME.exec(raw.trim().replace(/[.!?]+$/, ""));
   if (named) {
     const bits = named[1]!.split(/\s+/);
     for (let n = bits.length - 1; n > 0; n--) {
       const item = thing(s, me, bits.slice(0, n).join(" ").toLowerCase(), changeable);
-      const name = item && cleanName(bits.slice(n).join(" ").replace(/^(?:as|to|=)\s+/i, ""));
+      const name = item && cleanGiven(bits.slice(n).join(" ").replace(/^(?:as|to|=)\s+/i, ""));
       if (item && name) return unless(() => christen(s, me, item, name));
     }
   }
@@ -1202,7 +1235,7 @@ export function modifyItem(s: AreaState, me: Entity, fx: { item: string; name?: 
   if ((add.capacity ?? 0) < 0 && item.container!.capacity + add.capacity! < Math.max(1, s.carried(item.id))) delete add.capacity;
   const changes = Object.keys(add).length > 0;
   const clean = (x: string | undefined, max: number) => String(x ?? "").replace(/[<>⟦⟧"]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-  const name = clean(fx.name, 60), desc = clean(fx.desc, 240);
+  const name = cleanGiven(fx.name ?? ""), desc = clean(fx.desc, 240);
   if (!changes && !name && !desc) return "nothing would change";
   if (modsOf(item).some((m) => m.slot === (changes ? "odd" : "trim"))) return changes ? "it already has one odd modification" : "it has been decorated already";
   if (changes && !room(s, me, item)) return "there's no room for more on it";
@@ -1215,11 +1248,7 @@ export function modifyItem(s: AreaState, me: Entity, fx: { item: string; name?: 
   const was = item.name;
   const look = parts.length ? `${(parts as Entity[]).map(shortName).join(" and ")}, worked in by hand` : "something done to it by hand";
   put(item, { id: "odd", slot: changes ? "odd" : "trim", look, add, forGood: true });
-  if (name) {
-    item.name = /^(?:a|an|the|some)\s/i.test(name) || /^[A-Z]/.test(name) ? name : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
-    item.attrs!.givenName ??= (item.attrs!.plainName as string | undefined) ?? was;
-    item.keywords = [...new Set([...item.keywords, ...name.toLowerCase().replace(/^(?:a|an|the|some)\s+/, "").split(/[^a-z0-9'-]+/).filter((w) => w.length > 2)])].slice(0, 12);
-  }
+  if (name) describeAs(item, name);
   if (desc) item.desc = desc;
   s.touch(item);
   practice(s, me, "crafting", now, out);

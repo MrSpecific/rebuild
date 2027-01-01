@@ -10,6 +10,7 @@
  *   not what to type: players work out the rest.
  */
 import { observes } from "./witnesses";
+import { yourOwn } from "./item-names";
 import { nookIn, shut } from "./shelter";
 import { barrierOn } from "./building";
 import { HOUR, MINUTE } from "./config";
@@ -456,7 +457,7 @@ function smashGlass(a: Act): Out {
   if (!effort(a, AFFORDANCES.workEnergy)) return a.out;
   const tool = a.tool ?? toolsFor(a.s, a.me, "hammer")[0] ?? toolsFor(a.s, a.me, "pry")[0];
   if (tool) {
-    tell(a, `You swing your ${shortName(tool)} and the ${pane} goes in with a crash.`);
+    tell(a, `You swing ${yourOwn(tool)} and the ${pane} goes in with a crash.`);
     wear(a.s, a.me, tool, a.out);
   } else {
     tell(a, `You put your elbow through the ${pane}. It goes, and takes some of you with it.`);

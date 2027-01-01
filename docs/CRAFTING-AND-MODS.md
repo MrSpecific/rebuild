@@ -11,7 +11,8 @@ Players say what they want to do; the engine works out what they mean from the t
 | `take the scope off the rifle` | Whole parts come back whole, with their charge; materials come back where that makes sense |
 | `improve knife` | Up a grade: fine, superior, exceptional. Needs materials, a tool, skill, and a workbench past the first |
 | `combine X and Y` | A recipe for just those two, else one fitted to the other, else the game master |
-| `name my bat Old Persuader` | Its name from now on |
+| `name my bat Old Persuader` | Its name from now on, kept beside what it is. Whoever holds it can change it |
+| `unname persuader` | It goes by what it is again |
 
 Each change is a row in `MODS` in `src/engine/gear-mods.ts`: what it fits, what it takes, what it does. To add one, add a row. `test/gear-mods.test.ts` tries every row on every item it fits, and checks that it comes off without a trace.
 
@@ -84,3 +85,17 @@ Binoculars lashed to a rifle count as a homemade scope. `long range` here is `fa
 `craft arrows` uses one lot of wood and as many points as it takes. `craft 20 arrows from willow rods` does what it says. What's left over stays in the pack as shafts, points or lengths of cord, and gets used first next time. A rope or a coil of paracord is eight lengths, a roll of tape or coil of wire is used a bit at a time, and a plank cut for one handle leaves shafts.
 
 New materials go in `PIECES`, and in `GROUPS` for what they can stand in for. A test checks that no batch can be bought as materials and sold back at a profit.
+
+## What things are called
+
+`src/engine/item-names.ts` has the rules. `item.name` is what every line of text uses, and it's short: the colour and
+what the thing is ("a green .30-06 ridge rifle"). Grade and fitted changes are never in the name of gear. Lists show
+them beside it as a label and icons (`itemTags`), and text with nothing beside it says the grade with `inFull`.
+
+- A given name goes in `attrs.called`, and `name` becomes it. `attrs.plain` keeps what the thing is. Set names with
+  `giveName` (a person's choice) or `describeAs` (the game master's), never by assigning `name`.
+- Anything that decides how a thing works or looks from words must read `plainName(e)`, or a pistol called Shotgun is one.
+- `introduce` says "Sally, the ridge rifle"; `yours` is for fights ("your ridge rifle", or "Sally"); `yourOwn` for elsewhere.
+- Both names, the grade and the changes all find a thing: "sally", "ridge rifle", "fine rifle", "scoped rifle".
+- Things saved with the old long names are put right as they load (`tidySavedName`).
+- The game master's `name_item` names a thing without using up a change, but not another player's.

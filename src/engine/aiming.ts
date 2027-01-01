@@ -10,6 +10,7 @@
  * anything else (`keepsAim`). Nothing needs a timer: how steady it is comes from when it started.
  */
 import { combatTargets } from "./actions";
+import { yours } from "./item-names";
 import { isStunned } from "./combat";
 import { atHand } from "./carry";
 import { unaware } from "./incoming";
@@ -111,7 +112,7 @@ export function aim(s: AreaState, me: Entity, args: string, { now, realNow }: { 
   const had = aimOf(s, me, realNow);
   if (had && had.by === at.by && had.target === at.target && had.dir === at.dir) return say(realNow >= had.from + had.ms ? "You're as steady as you'll get." : "You're already taking aim.");
 
-  const out = new Out(), name = item?.name ?? "your fists";
+  const out = new Out(), name = item ? yours(item) : "your fists";
   // Nothing in it: that comes first.
   const w = item?.weapon;
   if (item && w?.ranged && w.ammo && !thrown) {

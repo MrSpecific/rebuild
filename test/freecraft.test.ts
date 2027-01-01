@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { freeCraft, parseFreeCraft } from "../src/engine/freecraft";
+import { plainName } from "../src/engine/item-names";
 import { applyGmEffects } from "../src/engine/gm";
 import { GM_SCHEMA } from "../src/engine/gm-prompt";
 import { plain } from "../src/engine/markup";
@@ -92,7 +93,8 @@ describe("freeform crafting: the game master's touch", () => {
     expect(item.name).toBe("Grandma's Quilt");
     expect(item.desc).toMatch(/elk hides/);
     expect(item.attrs?.warmth).toBe(3);
-    expect(item.keywords).toContain("quilt");
+    expect(plainName(item)).toMatch(/blanket/);
+    expect(s.find("quilt", s.contents(ana.id))).toBe(item);
     const again = applyGmEffects(s, ana, "x", [{ type: "tune_item", item: item.id, name: "x", desc: "y" }], T0);
     expect(again.refused[0]!.why).toMatch(/just made/);
   });

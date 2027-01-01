@@ -278,7 +278,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "exercise [push-ups / a run / yoga...]", does: "get fitter, so energy and wounds recover faster and food goes further. 'exercise' lists what you can do here; 'skills' shows your fitness" },
       { usage: "recipes [all]", does: "what you can make now, what's one thing short, and the rest; 'recipes all' describes them" },
       { usage: "craft <thing>", does: "make something ('build fire', 'craft sling bag'). Not in the recipes? Describe it: 'craft hide blanket', 'craft nail-studded club', 'craft bone charm called Lucky', 'craft 20 arrows from willow rods'" },
-      { usage: "modify <item>", does: "what you could do to it; or just say it: 'nail spikes to bat', 'line coat with hide', 'take scope off rifle', 'improve knife', 'name bat Persuader'" },
+      { usage: "modify <item>", does: "what you could do to it; or just say it: 'nail spikes to bat', 'line coat with hide', 'take scope off rifle', 'improve knife', 'name bat Persuader', 'unname Persuader'" },
       { usage: "modify <item> catalog", does: "all compatible upgrades, required parts, bonuses and drawbacks. Normal modification menus have more pages when needed" },
       { usage: "modify <armor or clothing> for <upgrade>", does: "add a quilted liner, leather panels, joint padding, reinforced seams, storm flap, utility loops, shield rim or helmet liner. Compatible slots and materials are listed in the catalog" },
       { usage: "paint <item> [color] / dye <clothing> [color]", does: "choose a cosmetic color, or see a color menu. Uses one matching paint can or prepared fabric dye bottle. Paint equipment; dye cloth garments and fabric bags. Colors stay until recolored and don't use functional upgrade slots" },

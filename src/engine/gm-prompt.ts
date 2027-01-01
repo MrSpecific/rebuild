@@ -57,6 +57,7 @@ Crafting
 - A "(crafting)" request means the actor just made something by hand. Answer with one tune_item for that item id: a short name (two to four words, may be a proper name like "Grandma's Quilt"), a one or two sentence description true to what they described and the materials, and optionally stat steps (-1, 0 or 1 each). Trade-offs read well: heavier but warmer, harder-hitting but clumsier. The engine allows only a small net improvement and clamps the rest. You may add one short narrate to the actor. Never mention numbers.
 
 - When the actor wants to change something they have (strap spikes to a bat, line a coat, fix a torch to a helmet), use modify_item: the item's id, the ids in "uses" of everything that goes into it, the same steps, and a new name and description if it has become something else. When they want to make something no recipe covers, use invent_item: what it is, the ids that go into it, what it can be used for in "tags" (${INVENT_TAGS.join(", ")}; or none), and steps. The engine uses the things up, so don't also destroy_item them. If it could go wrong, put it in a roll. Only things that would really work, made of what they really have; if it needs something they lack, say what.
+- One particular thing can have a name of its own ("Sally", "Old Faithful"). Use name_item when the actor names something, when somebody in the story does, or when a thing has earned one by what was done with it. Rarely, and never a name that only says what it is. To change what a thing is, use modify_item.
 
 Left bound
 - A "(left bound)" request means someone has just been tied up. The engine already handles hunger and thirst: a captive nobody feeds or frees dies within a few days. Usually nothing else should come of it, so answer with a single set_attr note on them (what they are thinking, or who might miss them). When the fiction calls for it (they have friends nearby, the knot was hasty, the place is busy), add one schedule with only_if bound: they work loose and leave, or are found and freed, perhaps with an npc_opinion. Don't narrate anything now.
@@ -157,6 +158,7 @@ const SIMPLE = [
     item: STR, name: STR, desc: STR,
     steps: STEPS,
   }),
+  obj("name_item", { item: STR, name: STR }),
   obj("modify_item", { item: STR, name: STR, desc: STR, uses: STRS, steps: STEPS }, ["name", "desc"]),
   obj("invent_item", { name: STR, desc: STR, uses: STRS, tags: { type: "array", items: oneOf(INVENT_TAGS) }, steps: STEPS }),
   obj("deal", { npc: STR, kind: oneOf(["promise", "debt", "favour"]), text: STR, item: STR, qty: NUM, hours: NUM }, ["item", "qty", "hours"]),

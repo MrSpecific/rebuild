@@ -3,6 +3,7 @@
 import { RECIPES, TEMPLATES, type Recipe, type Template } from "./content";
 import { capsOf, type Capability } from "./capabilities";
 import { t as mk } from "./markup";
+import { plainName } from "./item-names";
 import type { Entity } from "./types";
 
 // ---------- Kinds of item ----------
@@ -69,7 +70,7 @@ function sortOut(id: string | undefined, thing: Thing): WareKind {
   const chosen = thing.attrs?.category ?? (id && TEMPLATES[id]?.attrs?.category);
   if (typeof chosen === "string" && KIND_IDS.has(chosen)) return chosen as WareKind;
   if (id && PLACED[id]) return PLACED[id]!;
-  if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "other";
+  if (/\b(corpse|carcass|bones) of\b/.test(plainName(thing))) return "other";
   const caps = capsFor(id, thing);
   const any = (...list: Capability[]) => list.some((c) => caps.has(c));
   if ((id && AMMO.has(id)) || caps.has("ammo")) return "ammo";
@@ -84,7 +85,7 @@ function sortOut(id: string | undefined, thing: Thing): WareKind {
   if (thing.attrs?.torch || caps.has("light")) return "lights";
   if (any("trap", "bedding", "shelter", "cookware", "seed", "fishing", "bait", "lure", "signal", "deterrent", "purify", "climb")) return "outdoors";
   if (any("repair", "sharpen", "gun_care", "bow_care", "unlock", "dig", "hammer", "pry", "blade", "ignite", "scope", "sight", "charger", "quiet", "lubricant", "power")) return "tools";
-  if (thing.attrs?.text !== undefined || /\b(book|note|letter|map|paper|magazine|journal|postcard)\b/.test(thing.name)) return "reading";
+  if (thing.attrs?.text !== undefined || /\b(book|note|letter|map|paper|magazine|journal|postcard)\b/.test(plainName(thing))) return "reading";
   if (any("material", "binding", "hide")) return "materials";
   if (any("fuel")) return "outdoors";
   return "other";
@@ -178,9 +179,9 @@ export function wareIcon(id: string | undefined, thing: Thing | undefined = id ?
   if (thing.attrs?.plasticBottle) return "bottle";
   const caps = capsFor(id, thing);
   const has = (c: Capability) => caps.has(c);
-  if (/\b(corpse|carcass|bones) of\b/.test(thing.name)) return "skull";
+  if (/\b(corpse|carcass|bones) of\b/.test(plainName(thing))) return "skull";
   if (kind !== "ammo" && has("currency")) return "coin";
-  const said = `${id ? `${id.replaceAll("_", " ")} ` : ""}${thing.name.replaceAll("-", " ")}`.toLowerCase();
+  const said = `${id ? `${id.replaceAll("_", " ")} ` : ""}${plainName(thing).replaceAll("-", " ")}`.toLowerCase();
   const close = ICON_WORDS[kind]?.find(([, words]) => words.test(said));
   if (close) return close[0];
   // Nothing in the name to go on, so go by what it does.

@@ -43,6 +43,13 @@ clears its old target association, so dropping or reusing it does not put it bac
 in an earlier corpse's loot list. Ground projectiles from unrelated targets are
 not added, and stale selections are rechecked as usual.
 
+## Item details
+
+Inspect in the pack, and a tap on a name in a shop or trade, opens a window laid out by `public/item-card.js`: what it's
+called and is, the numbers, what's been fitted and does, the rest, then the description. The engine makes it from the lines
+`inspect` says (`src/engine/item-card.ts`) and sends it with them as `card`, so a new line in `inspect` turns up under
+Details by itself. To give it a better place or icon, add it to `FIGHT`, `DETAIL` or `SHOWN` there.
+
 ## Better or worse
 
 Gear in the pack, the shop, a player trade and the pick-up list carries a mark:

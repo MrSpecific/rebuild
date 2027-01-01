@@ -31,7 +31,8 @@ export function mountWeapons(button, menu, { icon, pick }) {
       row.setAttribute("role", "menuitemradio");
       row.setAttribute("aria-checked", String(!!w.held));
       const text = make("span", "wname", w.name);
-      const notes = [w.offhand ? "off hand" : "", w.condition, w.packed ? "in your pack" : "", w.outOfReach ? "too far off" : ""].filter(Boolean);
+      if (w.type) text.append(make("small", "", w.type));
+      const notes = [w.grade?.label, w.offhand ? "off hand" : "", w.condition, w.packed ? "in your pack" : "", w.outOfReach ? "too far off" : ""].filter(Boolean);
       if (notes.length) text.append(make("small", "", notes.join(" · ")));
       row.append(icon(w.icon), text);
       if (w.ammo) row.append(make("span", w.empty ? "rounds low" : "rounds", w.ammo));

@@ -2,6 +2,7 @@
 
 import { weaponDamage } from "./ballistics";
 import { modsOf } from "./gear-mods";
+import { givenName, isGear, inFull } from "./item-names";
 import { itemHandling } from "./item-handling";
 import { TEMPLATES } from "./content";
 import { WARE_KINDS, wareKind } from "./listing";
@@ -13,10 +14,7 @@ import { conditionWord } from "./upkeep";
 const SLOTS: GearSlot[] = ["head", "ears", "neck", "outer", "torso", "chest", "back", "shoulder", "waist", "hip", "hands", "wrist", "shield", "elbows", "legs", "knees", "feet"];
 const bare = (name: string) => name.replace(/^(a|an|the|some) /i, "").toLowerCase();
 
-/** Gear you'd choose between: a fine knife is worth telling from a plain one. A fine can of beans is beans. */
-const isGear = (i: Entity) => !!(i.weapon || i.armor || i.wearable || i.lamp || i.radio);
-
-/** What copies of this are called together: the plain name, unless the grade sets it apart. */
+/** What copies of this are called together. A fine can of beans is beans; gear never has its grade in its name. */
 export function stackName(i: Entity): string {
   if (i.attrs?.plasticBottle || i.attrs?.cookedFish || i.attrs?.catch) return i.name;
   return i.quality && !isGear(i) ? (i.template && TEMPLATES[i.template]?.name) || i.name : i.name;
@@ -26,8 +24,9 @@ export function stackName(i: Entity): string {
 export function stackKey(i: Entity): string {
   if (i.container || i.template === "fermentation_crock") return i.id;
   if (i.attrs?.text !== undefined) return i.id; // two notes that say different things
+  if (givenName(i)) return i.id; // there's only one Sally
   const handling = itemHandling(i);
-  return [i.template ?? "", stackName(i), i.lamp?.on || i.attrs?.lit ? "lit" : "", ...(handling ? [handling.label] : []), ...modsOf(i).map((m) => m.look)].join("|");
+  return [i.template ?? "", stackName(i), isGear(i) && qualityRank(i) ? i.quality!.tier : "", i.lamp?.on || i.attrs?.lit ? "lit" : "", ...(handling ? [handling.label] : []), ...modsOf(i).map((m) => m.look)].join("|");
 }
 
 /** What sets this copy apart from the others in its stack: "Fine", "half full; 2/4 servings", "12/20 uses left". */
@@ -36,7 +35,6 @@ export function copyNote(i: Entity): string {
   return [
     qualityRank(i) && !isGear(i) ? QUALITY[i.quality!.tier].label : "",
     portionText(i),
-    modsOf(i).filter((m) => !m.adj && m.slot !== "trim").map((m) => m.id).join(", "),
     i.lamp ? `${Math.ceil(i.lamp.charge)}% ${i.lamp.flame ? "fuel" : "battery"}` : "",
     conditionWord(i),
     max && worn ? `${max - worn}/${max} uses left` : "",
@@ -86,6 +84,6 @@ export function stackedNames(items: Entity[], single: (i: Entity) => string, suf
     const count = of.reduce((n, i) => n + (i.item?.qty ?? 1), 0);
     const open = of.filter((i) => i.portions && i.portions.remaining < i.portions.total).length;
     if (first.item?.qty !== undefined) return `${count} ${stackName(first)}${suffix(first)}`;
-    return `${stackName(first)} (x${count}${open ? `, ${open} opened` : ""})${suffix(first)}`;
+    return `${isGear(first) ? inFull(first) : stackName(first)} (x${count}${open ? `, ${open} opened` : ""})${suffix(first)}`;
   });
 }

@@ -43,6 +43,7 @@ import { isLongTrip, ownTrip, tripOf, onJourney, type Trip } from "../engine/tri
 import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
 import { AreaState, Out, isAwake, minutesUntilWake } from "../engine/state";
 import type { AreaDef, Direction, Entity, GameEvent, Outcome, RadioTransmission } from "../engine/types";
+import type { ItemCard } from "../engine/item-card";
 import { RADIO_BANDS, radioCommand, radiosHeld, receiveRadio } from "../engine/radio";
 import { npcRadioReceivers, prepareRadioOperators } from "../engine/radio-encounters";
 import type { RadioScan } from "../engine/radio-signals";
@@ -484,15 +485,15 @@ export class AreaDO extends DurableObject<Env> {
    * The last lines each player here was sent, numbered, so a page that lost its connection can be given
    * the ones it missed. In memory: numbers start from the clock, so they still go up after a restart.
    */
-  private kept = new Map<string, { n: number; lines: { n: number; text: string; reply?: boolean }[] }>();
+  private kept = new Map<string, { n: number; lines: { n: number; text: string; reply?: boolean; card?: ItemCard }[] }>();
 
   /** A line of text for a player, wherever they're connected. */
-  private line(id: string, text: string, socks: WebSocket[] = [], reply?: boolean): void {
+  private line(id: string, text: string, socks: WebSocket[] = [], reply?: boolean, card?: ItemCard): void {
     let kept = this.kept.get(id);
     if (!kept && this.state?.get(id)?.player?.online) this.kept.set(id, kept = { n: Date.now(), lines: [] });
     const n = kept && ++kept.n;
-    if (kept && kept.lines.push({ n: kept.n, text, reply }) > KEPT_LINES) kept.lines.shift();
-    for (const ws of socks) this.send(ws, { type: "out", text, reply, n });
+    if (kept && kept.lines.push({ n: kept.n, text, reply, card }) > KEPT_LINES) kept.lines.shift();
+    for (const ws of socks) this.send(ws, { type: "out", text, reply, card, n });
   }
 
   private sendStatus(playerId: string): void {
@@ -598,7 +599,7 @@ export class AreaDO extends DurableObject<Env> {
         : m.to;
       for (const id of ids) {
         const text = personal(s, id, m.text, now);
-        this.line(id, text, socks.get(id), id === actor || undefined);
+        this.line(id, text, socks.get(id), id === actor || undefined, m.card);
         if (!socks.has(id)) this.missed.get(id)?.push(text);
         touched.add(id);
       }
@@ -1113,7 +1114,7 @@ export class AreaDO extends DurableObject<Env> {
     let out: Outcome;
     if (back) {
       const upTo = Number(query.get("back")) || 0;
-      for (const { n, text, reply } of this.kept.get(id)?.lines ?? []) if (n > upTo) this.send(server, { type: "out", text, reply, n });
+      for (const { n, text, reply, card } of this.kept.get(id)?.lines ?? []) if (n > upTo) this.send(server, { type: "out", text, reply, card, n });
       out = new Out();
     } else if (created) {
       out = login(s, id, now, Date.now());

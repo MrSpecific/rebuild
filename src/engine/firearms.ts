@@ -28,6 +28,12 @@ function firearm(name: string, keywords: string[], desc: string, ammo: string, d
     weapon: { damage, accuracy, ranged: true, ammo, styles: ["shoot", "bash"], ...(mounts ? { mounts } : {}) } };
 }
 
+/** What you'd call one in a hurry (item-names.ts). The rest are short enough once the calibre's off. */
+export const FIREARM_SHORT: Record<string, string> = {
+  glock_19: "Glock", beretta_92fs: "Beretta", sig_p226: "SIG Sauer", colt_1911: "1911", sw_686: "Smith & Wesson", ruger_mark_iv: "Ruger pistol", ruger_1022: "Ruger 10/22",
+  mossberg_500: "Mossberg", remington_870: "Remington", winchester_94: "Winchester", ruger_american: "Ruger rifle", ruger_mini14: "Mini-14", compact_380: "compact pistol",
+};
+
 /** Named models and unbranded salvaged weapons; all numbers are fictional game balance. */
 export const FIREARMS: Record<string, Template> = {
   glock_19: firearm("a Glock 19 pistol", ["glock 19", "g19", "glock", "pistol", "handgun"],

@@ -10,12 +10,13 @@
  * Anything that takes a turn asks `recoveryLeft`, so typed commands and buttons wait alike.
  */
 import { atHand, burdenOf, gearHolding, quickToReach } from "./carry";
+import { itemTags, type ItemTags } from "./item-card";
 import { TEMPLATES } from "./content";
 import { modSum } from "./gear-mods";
 import { wareIcon } from "./listing";
 import { skillEdge } from "./progression";
 import { stackKey } from "./stacks";
-import { displayItem } from "./portions";
+import { rowName } from "./portions";
 import type { AreaState } from "./state";
 import { loadedIn, opponents, rangeBetween, engaged, rangedKind, weaponTraits } from "./tactics";
 import type { Entity, Handling, Skill, Weapon } from "./types";
@@ -103,7 +104,7 @@ export function beginSwitch(s: AreaState, me: Entity, ms: number, to: string, re
 }
 
 /** A weapon you could have in your hand, for the client's quick menu. */
-export interface WeaponChoice {
+export interface WeaponChoice extends ItemTags {
   id: string;
   name: string;
   icon: string;
@@ -144,7 +145,7 @@ export function weaponChoices(s: AreaState, me: Entity, now: number): WeaponChoi
     const rounds = w.ammo ? s.countOf(me.id, w.ammo) : undefined;
     const bag = gearHolding(s, me, item);
     return {
-      id: item.id, name: displayItem(item).replace(/^(a|an|the|some) /i, ""), icon: wareIcon(item.template, item), cmd: `wield #${item.id}`, ms,
+      id: item.id, ...itemTags(item), name: rowName(item).replace(/^(a|an|the|some) /i, ""), icon: wareIcon(item.template, item), cmd: `wield #${item.id}`, ms,
       held: item === inHand || undefined,
       offhand: item.id === me.equipment?.offhand || undefined,
       ammo: rounds === undefined ? undefined : mag ? `${loadedIn(s, me, item, w)}/${mag}` : String(rounds),

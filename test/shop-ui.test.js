@@ -247,6 +247,27 @@ describe("trade item details", () => {
     expect(x.send).toHaveBeenCalledTimes(1); // Closing details is not a trade command.
     x.panel.destroy();
   });
+  it("lays out what the server sends: what it's called and is, its numbers, and what's been fitted", () => {
+    const x = setup(); inspect(x).fire("click");
+    x.panel.reply("Needle, a kitchen knife\nSharp.", { name: "Needle", icon: "knife", desc: "Sharp.", type: "kitchen knife", grade: { label: "Fine", rank: 1 },
+      mods: [{ icon: "glove", label: "Leather round the grip", effects: [{ text: "+1 to hit", tone: "good" }, { text: "+0.1 weight", tone: "bad" }] }],
+      tiles: [{ icon: "burst", value: "4.5", label: "damage", tone: "dmg", more: "1d6+1" }],
+      sections: [{ title: "In a fight", lines: [{ icon: "drop", text: "30% chance of <b>bleeding</b>" }] }] });
+    expect(x.root.querySelectorAll(".card-head")[0].textContent).toBe("Needlekitchen knifeFine");
+    expect(details(x).querySelectorAll("h3").map(n => n.textContent)).toEqual(["Modifications", "In a fight"]);
+    expect(details(x).querySelectorAll(".bad")[0].textContent).toBe("+0.1 weight");
+    for (const said of ["4.5 1d6+1", "damage", "<b>bleeding</b>", "Sharp."]) expect(details(x).textContent).toContain(said);
+    x.button("Close").fire("click"); x.panel.update(x.view); inspect(x).fire("click"); x.panel.reply("Only words this time.");
+    expect(details(x).textContent).toBe("Only words this time.");
+    x.panel.destroy();
+  });
+  it("shows a grade, what a named thing is, and a picture for each change on a row", () => {
+    const x = setup(); Object.assign(x.view.stock[0], { type: "kitchen knife", grade: { label: "Fine", rank: 1 }, mods: [{ icon: "glove", label: "Leather grip", effects: [] }] });
+    x.panel.update(x.view);
+    for (const [c, said] of [[".item-type", "kitchen knife"], [".item-grade", "Fine"]]) expect(x.root.querySelectorAll(c)[0].textContent).toBe(said);
+    expect(x.root.querySelectorAll(".item-mods")[0].attributes["aria-label"]).toBe("Modified: Leather grip");
+    x.panel.destroy();
+  });
   it("allows Escape while loading and never reopens for a late reply", () => {
     const x = setup(); inspect(x).fire("click"); dialog(x).fire("cancel");
     x.panel.reply("A late description"); x.panel.update(x.view);

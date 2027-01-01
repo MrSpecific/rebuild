@@ -14,6 +14,7 @@
  * scared off or have reason to stay. Whoever doesn't, looks for something to hide behind.
  */
 import { aimOf, dropAim, useAim } from "./aiming";
+import { yours } from "./item-names";
 import { lookupArea } from "./bookmarks";
 import { attack, isStunned, queueNext, weaponOf } from "./combat";
 import { MINUTE } from "./config";
@@ -145,7 +146,7 @@ export function aimAt(s: AreaState, me: Entity, args: string, ctx: { now: number
   const line = `${verb} ${args}`.trim();
   const busy = queueNext(s, me, ctx.realNow, line, "take the shot");
   if (busy) return busy;
-  if (held.w.ammo && !s.countOf(me.id, held.w.ammo)) return say(`You've nothing left to load ${held.item.name} with.`);
+  if (held.w.ammo && !s.countOf(me.id, held.w.ammo)) return say(`You've nothing left to load ${yours(held.item)} with.`);
   if (weaponTraits(held.w, held.item).magazine && !loadedIn(s, me, held.item, held.w)) return "reload";
   (me.attrs ??= {}).lastAttackAt = ctx.realNow; // Given back if there's nobody there.
   s.touch(me);

@@ -8,6 +8,7 @@ import { STATUSES } from "./statuses";
 import { consumableEnergy } from "./nutrition";
 import { wholesomeNote } from "./diet";
 import type { AreaState } from "./state";
+import { isGear } from "./item-names";
 import type { Entity } from "./types";
 
 export type QualityTier = NonNullable<Entity["quality"]>["tier"];
@@ -66,8 +67,8 @@ export function applyQuality(e: Entity, tier: QualityTier, level: number, source
   const grade = QUALITY[tier];
   if (!grade.rank) return;
   const adjective = tier;
-  const bare = e.name.replace(/^(a|an|the|some) /, "");
-  e.name = `${tier === "exceptional" ? "an" : "a"} ${adjective} ${bare}`;
+  // Gear shows its grade beside its name (item-names.ts).
+  if (!isGear(e)) e.name = `${tier === "exceptional" ? "an" : "a"} ${adjective} ${e.name.replace(/^(a|an|the|some) /, "")}`;
   e.keywords = [...e.keywords, adjective];
   if (e.weapon) e.weapon.damage = addToDice(e.weapon.damage, grade.rank);
   if (e.armor) e.armor.soak += grade.rank;

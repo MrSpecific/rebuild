@@ -15,7 +15,8 @@ import { weaponDamage } from "./ballistics";
 import { atHand } from "./carry";
 import { can, findWith, qualityOf, type Capability } from "./capabilities";
 import { makeBatch, offcuts, takeBit } from "./materials";
-import { fitExtras, freeParts, underMods } from "./gear-mods";
+import { describeAs, fitExtras, freeParts, underMods } from "./gear-mods";
+import { cleanGiven, giveName } from "./item-names";
 import { DURABILITY } from "./interact";
 import { TEMPLATES } from "./content";
 import { t as mk } from "./markup";
@@ -235,11 +236,10 @@ export function freeCraft(s: AreaState, me: Entity, raw: string, now: number, gm
   }
   const main = [...take.keys()][0]!;
   const autoName = `${ADJ[main] ?? tplName(main)} ${noun}`;
-  const display = name ? cleanName(name) : autoName;
-  const article = name ? "" : /^[aeiou]/i.test(display) ? "an " : "a ";
+  const article = /^[aeiou]/i.test(autoName) ? "an " : "a ";
   const made = s.spawn("crafted_thing", { in: me.id }, now, {
-    name: `${article}${display}`,
-    keywords: [...new Set([noun, arch.id, ...display.toLowerCase().split(/\s+/).filter((w) => w.length > 2)])],
+    name: `${article}${autoName}`,
+    keywords: [...new Set([noun, arch.id, ...autoName.toLowerCase().split(/\s+/).filter((w) => w.length > 2)])],
     desc: arch.desc,
   });
   const stats = arch.stats;
@@ -256,6 +256,7 @@ export function freeCraft(s: AreaState, me: Entity, raw: string, now: number, gm
   applyStats(made, arch, tune, Math.max(weight * 0.9, stats.weight?.min ?? 0.1), Math.max(2, Math.round(value * 1.3)));
   made.attrs = { ...(made.attrs ?? {}), crafted: { archetype: arch.id, by: me.name, steps: tune, from: [...take.keys()] } };
   if (life < 1) made.durability = Math.round((made.weapon ? DURABILITY.weapon / DURABILITY.weaponLife : DURABILITY.armor) * life);
+  if (name) giveName(made, name);
   const plainly = made.name;
   const extras = fitExtras(s, me, made, [...withs.flatMap((w) => w.split(/\s+and\s+|,\s*/)), ...inHead.filter((w) => /(?:ed|proof)$/.test(w))], now, out);
   s.touch(made);
@@ -331,10 +332,9 @@ export function tuneItem(s: AreaState, actor: Entity, fx: { item: string; name?:
 }
 
 function tuneBare(s: AreaState, actor: Entity, e: Entity, arch: Archetype, info: { steps: Record<string, number> }, fx: { name?: string; desc?: string; steps?: Partial<Record<StatKey, number>> }): void {
-  const name = cleanName(fx.name ?? "");
+  const name = cleanGiven(fx.name ?? "");
   if (name) {
-    e.name = /^(a|an|the)\s/i.test(name) || /^[A-Z]/.test(name) ? name : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
-    e.keywords = [...new Set([...e.keywords, ...name.toLowerCase().replace(/^(a|an|the)\s+/, "").split(/\s+/).filter((w) => w.length > 2)])].slice(0, 10);
+    describeAs(e, name, true);
   }
   if (fx.desc) e.desc = fx.desc.replace(/[<>⟦⟧]/g, "").replace(/\s+/g, " ").trim().slice(0, 240) || e.desc;
   const allowance = 1 + (skillBonus(s, actor, "crafting") >= 2 ? 1 : 0);
@@ -376,7 +376,7 @@ const WILL_DO: Partial<Record<(typeof INVENT_TAGS)[number], string[]>> = {
  * archetype covers. What's in `uses` is spent. Returns why not, or undefined when done.
  */
 export function inventItem(s: AreaState, me: Entity, fx: { name: string; desc?: string; uses: string[]; tags?: string[]; steps?: Partial<Record<StatKey, number>> }, now: number, out: Out): string | undefined {
-  const name = cleanName(fx.name ?? "");
+  const name = cleanGiven(fx.name ?? "");
   if (!name) return "it needs a name";
   const ids = [...new Set((fx.uses ?? []).filter(Boolean))].slice(0, 8), free = freeParts(s, me);
   if (!ids.length) return "it has to be made from something";
@@ -397,11 +397,13 @@ export function inventItem(s: AreaState, me: Entity, fx: { name: string; desc?: 
 
   const lamp = parts.find((p) => p.lamp)?.lamp;
   for (const p of parts) if ((p.item?.qty ?? 1) > 1) { p.item!.qty!--; s.touch(p); } else s.remove(p.id);
+  const proper = /^[A-Z]/.test(name) && !/^(?:An?|Some)\s/.test(name);
   const made = s.spawn("crafted_thing", { in: me.id }, now, {
-    name: /^[A-Z]/.test(name) || /^(?:a|an|the|some)\s/i.test(name) ? name : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`,
+    name: proper ? "a homemade contraption" : /^(?:a|an|the|some)\s/i.test(name) ? name : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`,
     keywords: [...new Set(name.toLowerCase().replace(/^(?:a|an|the|some)\s+/, "").split(/[^a-z0-9'-]+/).filter((w) => w.length > 2).reverse())],
     desc: String(fx.desc ?? "").replace(/[<>⟦⟧]/g, "").replace(/\s+/g, " ").trim().slice(0, 240) || "Nobody has made one of these before.",
   });
+  if (proper) giveName(made, name);
   if (!made.keywords.length) made.keywords = [name.toLowerCase()];
   made.item = { weight: Math.max(0.1, Math.round(weight * 9) / 10), value: Math.max(1, Math.round(value)), weightVersion: made.item?.weightVersion };
   const at = (made.attrs = { ...(made.attrs ?? {}) });

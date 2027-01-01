@@ -1636,6 +1636,7 @@ schemas with more than 24 optional fields; `test/gm-schema.test.ts` holds the li
 | `vitals` | `target`, `hp`, `energy`, `hunger`, `thirst`: small, and relief only every `gm.easeHours` |
 | `relieve` | `target`, `status` (from `gm.relieves`), for a roll or something used up |
 | `modify_item`, `invent_item` | gear changed or made in ways no recipe covers (`gear-mods.ts`, `freecraft.ts`) |
+| `name_item` | `item`, `name`: a name of its own for the actor's thing or one lying about, changing nothing else (`item-names.ts`) |
 | `noise` | `kind`: heard next door, like any other |
 | `standing` | `faction` (present here), `delta` up to `gm.maxStanding`, every `gm.standingHours` |
 | `journal` | `text`: a line in the actor's journal |

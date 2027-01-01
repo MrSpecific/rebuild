@@ -1,5 +1,6 @@
 /** Contents belong to a physical item, not to a merged stack. */
 import { qualityRank } from "./quality";
+import { inFull } from "./item-names";
 import { emptyPlasticBottle } from "./plastic-bottles";
 import type { AreaState } from "./state";
 import type { Entity } from "./types";
@@ -9,12 +10,14 @@ export function portionCount(item: Entity): number { return item.portions?.remai
 export function portionText(item: Entity): string {
   const p = item.portions;
   if (!p) return "";
-  const fill = p.remaining === 0 ? "empty" : p.remaining === p.total ? "full" : p.remaining * 2 === p.total ? "half full" : "partly full";
-  return `${fill}; ${p.remaining}/${p.total} servings`;
+  const left = p.remaining === 0 ? "empty" : p.remaining === p.total ? "full" : p.remaining * 2 === p.total ? "half full" : "partly full";
+  return `${left}; ${p.remaining}/${p.total} servings`;
 }
-export function displayItem(item: Entity): string {
-  return item.name + (item.portions ? ` (${portionText(item)})` : "");
-}
+const fill = (item: Entity) => (item.portions ? ` (${portionText(item)})` : "");
+/** For a line of text: grade and all, and a thing with a name is introduced. */
+export const displayItem = (item: Entity): string => inFull(item) + fill(item);
+/** For a row that shows its grade, what it is and what's fitted to it in their own places. */
+export const rowName = (item: Entity): string => item.name + fill(item);
 
 /** Consume exactly these contents. Leftover packaging and contents retain their identity. */
 export function consumePortions(s: AreaState, item: Entity, count = 1): boolean {

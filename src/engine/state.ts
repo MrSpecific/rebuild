@@ -26,6 +26,8 @@ import type {
 import type { QuestDef } from "./quests";
 import { QUESTS } from "./quests";
 import { normalizeTarget } from "./synonyms";
+import { recolor } from "./gear-mods";
+import { tidySavedName } from "./item-names";
 import { QUALITY, qualityRank } from "./quality";
 import { rebalanceBeverage, repairWaterName } from "./beverage-balance";
 import { refreshGroundedMaterial } from "./grounded-materials";
@@ -303,6 +305,7 @@ export class AreaState {
     rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale);
     repairWaterName(e);
     refreshGroundedMaterial(e);
+    tidySavedName(e, recolor);
     this.entities.set(e.id, e);
     this.removed.delete(e.id);
     this.dirty.add(e.id);
@@ -598,6 +601,9 @@ function wordHits(e: Entity, name: string, w: string): boolean {
  * name word, 2 every word is a prefix ("fish" of "fishing"), 1 only with a typo, 0 no match.
  */
 export function matchTier(e: { name: string; keywords: string[] }, query: string): number {
+  // Something with a name of its own still answers to what it is.
+  const plain = (e as Entity).attrs?.plain as string | undefined;
+  if (plain) return Math.max(matchTier({ name: e.name, keywords: e.keywords }, query), matchTier({ ...(e as Entity), name: plain, attrs: { ...(e as Entity).attrs, plain: undefined } } as Entity, query));
   const { q, raw, words } = parseQuery(query);
   if (!q) return 0;
   const name = e.name.toLowerCase();
@@ -606,7 +612,7 @@ export function matchTier(e: { name: string; keywords: string[] }, query: string
   if (name === raw || bare === raw || name === q || bare === q || bare.replace(/,/g, "") === raw) return 6;
   if (e.keywords[0] === raw || e.keywords[0] === q) return 5;
   if (e.keywords.includes(raw) || e.keywords.includes(q)) return 4;
-  const nameWords = bare.split(/[^a-z0-9]+/).filter(Boolean);
+  const nameWords = `${bare} ${besideName(e as Entity)}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const whole = (w: string) => {
     const forms = [w, w.replace(/es$/, ""), w.replace(/s$/, "")];
     return forms.some((f) => e.keywords.includes(f) || nameWords.includes(f) || nameWords.includes(`${f}s`) || e.keywords.includes(`${f}s`));
@@ -618,9 +624,17 @@ export function matchTier(e: { name: string; keywords: string[] }, query: string
   return 0;
 }
 
+/** What's shown beside a name and not in it: "the fine knife", "the leather-wrapped one". */
+const besideName = (e: Entity) => `${e.quality && e.quality.tier !== "common" ? e.quality.tier : ""} ${((e.attrs?.mods as { adj?: string }[] | undefined) ?? []).map((m) => m.adj ?? "").join(" ")}`.trim();
+
+/** What it's called and what it is, for matching words against. */
+const bothNames = (e: Entity) => (e.attrs?.plain ? `${e.name} ${e.attrs.plain as string}` : e.name).toLowerCase();
+
 function matches(e: Entity, q: string, words: string[]): boolean {
-  const name = e.name.toLowerCase();
-  return name === q || words.every((w) => wordHits(e, name, w));
+  const name = bothNames(e);
+  if (name === q) return true;
+  const said = `${name} ${besideName(e).toLowerCase()}`;
+  return words.every((w) => wordHits(e, said, w));
 }
 
 /** Edit distance, for typo-tolerant matching. */
@@ -644,8 +658,8 @@ export function fuzzyWord(w: string, vocab: string[]): boolean {
 
 function fuzzyMatches(e: Entity, words: string[]): boolean {
   if (!words.length) return false;
-  const vocab = [...e.keywords, ...e.name.toLowerCase().split(/[^a-z]+/).filter(Boolean)];
-  const name = e.name.toLowerCase();
+  const vocab = [...e.keywords, ...bothNames(e).split(/[^a-z]+/).filter(Boolean)];
+  const name = bothNames(e);
   return words.every((w) => wordHits(e, name, w) || fuzzyWord(w, vocab));
 }
 

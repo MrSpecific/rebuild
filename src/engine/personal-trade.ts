@@ -1,4 +1,5 @@
 import { appreciateConcession, cartKey, cartDiscount, settlement } from "./trade-terms";
+import { itemTags } from "./item-card";
 import { relationship } from "./relationships";
 import { HOUR } from "./config";
 import { showMenu } from "./menus";
@@ -42,12 +43,12 @@ function totals(s: AreaState, me: Entity, cart: NpcCart, now: number) {
 export function personalTradeView(s: AreaState, me: Entity, npc: Entity, cart: NpcCart, now: number): NpcTradeView {
   const against = comparer(s, me), total = totals(s, me, cart, now), ok = accepted(s, npc);
   const funds = ok.reduce((n, [id]) => n + personalFunds(s, npc, me, id, now) * worthHere(s, id, now, npc), 0);
-  const stock = personalStock(s, npc, me, now).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
+  const stock = personalStock(s, npc, me, now).map(({ item: i, quantity }) => ({ id: i.id, name: label(i), ...itemTags(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i),
     handling: itemHandling(i), price: priceText(s, price(s, me, i, "buy"), now, npc), worth: flat(price(s, me, i, "buy")), left: quantity, inCart: cart.buy[i.id] ?? 0, vs: markOf(against(i)) }));
   const yours = packOrder(goods(s, me)).filter(i => needs(s, npc, i).length > 0).map(i => {
     const selected = cart.sell.filter(id => id === i.id).length;
     const room = buyingRoom(s, npc, i, cart), offer = price(s, me, i, "sell");
-    return { id: i.id, stack: stackKey(i), name: label(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i),
+    return { id: i.id, stack: stackKey(i), name: label(i), ...itemTags(i), kind: wareKind(i.template, i), icon: wareIcon(i.template, i), handling: itemHandling(i),
       tpl: i.template, worth: flat(offer), offer: priceText(s, offer, now, npc, "get"), tooMuch: offer > funds + total.buy - total.sell + 0.05 || !room,
       count: Math.min(count(i), room + selected), inCart: selected, equipped: equipped(me, i), vs: markOf(against(i)) };
   }).filter(i => i.count > 0);

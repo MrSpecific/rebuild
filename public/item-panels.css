@@ -154,13 +154,13 @@
 #trade .shop-tools:not(.open) .shop-find { display: none; }
 #trade .shop-said { flex: none; max-height: 30%; overflow-y: auto; border: 0; border-top: 1px solid var(--accent); border-radius: 0; padding: .6rem .9rem; font-size: .85rem; line-height: 1.4; text-align: left; white-space: pre-line; }
 /* Native modal focus containment keeps the cart untouched while reading. */
-#trade .trade-info { width: min(34rem, calc(100vw - 2rem)); max-height: min(80dvh, 42rem); box-sizing: border-box; padding: 0; margin: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); box-shadow: 0 12px 48px #0006; }
-#trade .trade-info[open] { display: flex; flex-direction: column; }
-#trade .trade-info::backdrop { background: #0008; }
-#trade .trade-info header { gap: .75rem; padding: .6rem .8rem; }
-#trade .trade-info header button { flex: none; min-height: 44px; }
-#trade .trade-info-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; padding: .9rem; font-size: .95rem; line-height: 1.55; }
-#trade .trade-info :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(#trade, #inv) .trade-info { width: min(34rem, calc(100vw - 2rem)); max-height: min(80dvh, 42rem); box-sizing: border-box; padding: 0; margin: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); box-shadow: 0 12px 48px #0006; }
+:is(#trade, #inv) .trade-info[open] { display: flex; flex-direction: column; }
+:is(#trade, #inv) .trade-info::backdrop { background: #0008; }
+:is(#trade, #inv) .trade-info header { gap: .75rem; padding: .6rem .8rem; }
+:is(#trade, #inv) .trade-info header button { flex: none; min-height: 44px; }
+:is(#trade, #inv) .trade-info-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; padding: .9rem; font-size: .95rem; line-height: 1.55; }
+:is(#trade, #inv) .trade-info :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #trade footer { flex: none; gap: .6rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
 #trade footer > div { flex: 1 1 100%; }
 #trade .shop-bar, #trade .shop-finish { display: flex; align-items: center; gap: .5rem; }
@@ -284,3 +284,43 @@
 .shop-negotiation[hidden] { display: none; }
 
 #trade .shop-finish { flex-wrap: wrap; }
+
+/* What an item is, beside its name: what kind of thing a named one is, its grade, and a picture for each thing fitted to it. */
+.item-tags { display: flex !important; flex-wrap: wrap; gap: 0 .6rem; }
+.item-grade { color: var(--c-good); }
+.item-grade.g3, .item-grade.g4 { color: var(--c-weather); }
+.item-grade.g5 { color: var(--c-title); }
+.item-mods { display: inline-flex; gap: .3rem; align-items: center; color: var(--c-item); }
+.item-mods .i { width: 1.15em; height: 1.15em; }
+
+/* An item's details: numbers first, then what's fitted, then the rest. */
+:is(#trade, #inv) .trade-info { color: var(--fg); background: var(--panel); }
+:is(#trade, #inv) .trade-info header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.card-head { display: flex; align-items: center; gap: .8rem; min-width: 0; flex: 1; }
+.card-head .card-icon { flex: none; width: 1.9rem; height: 1.9rem; color: var(--c-item); }
+.card-title { min-width: 0; overflow-wrap: anywhere; }
+.card-title b { display: block; font-size: 1.1rem; line-height: 1.3; color: var(--c-title); }
+.card-title small { display: flex; flex-wrap: wrap; gap: 0 .7rem; font-size: .82rem; color: var(--dim); }
+:is(#trade, #inv) .trade-info-body.laid-out { padding: 0; white-space: normal; line-height: 1.45; }
+.laid-out section { padding: .75rem .9rem; border-bottom: 1px solid var(--line); }
+.laid-out section:last-child { border-bottom: 0; }
+:is(#trade, #inv) .laid-out h3 { display: block; margin: 0 0 .45rem; font-size: .75rem; font-weight: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.laid-out p { margin: 0; color: var(--dim); }
+.card-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: .5rem; margin: 0; }
+.card-tiles > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: .45rem .6rem; border-radius: 8px; background: var(--bg); }
+.card-tiles dt { display: flex; align-items: center; gap: .35rem; font-size: .75rem; color: var(--dim); }
+.card-tiles dd { margin: 0; font-size: 1.15rem; font-weight: bold; }
+.card-tiles dd small { font-size: .72rem; font-weight: normal; color: var(--dim); }
+.card-tiles .dmg dd { color: var(--c-dmg); }
+.laid-out .good:not(.card-line), .card-tiles .good dd { color: var(--c-good); }
+.laid-out .bad:not(.card-line), .card-tiles .bad dd { color: var(--c-bad); }
+.card-tiles .warn dd { color: var(--c-warn); }
+.card-tiles > div { color: inherit !important; }
+.card-mod, .card-line { display: flex; gap: .65rem; margin: .4rem 0; }
+.card-mod > .i, .card-line > .i { flex: none; width: 1.15rem; height: 1.15rem; margin-top: .15rem; }
+.card-mod > .i { color: var(--c-item); }
+.card-line > .i { color: var(--dim); }
+.card-mod small { display: flex; flex-wrap: wrap; gap: 0 .8rem; font-size: .82rem; color: var(--dim); }
+.card-line.good > .i, .card-line.good > span { color: var(--c-good); }
+.card-line.bad > .i, .card-line.bad > span { color: var(--c-bad); }
+.card-line.warn > .i, .card-line.warn > span { color: var(--c-warn); }

@@ -4,7 +4,7 @@ import { npcTurn } from "../src/engine/combat";
 import { recoveryLeft } from "../src/engine/switching";
 import { HOUR, MINUTE, withConfig } from "../src/engine/config";
 import { arrive, handle, initArea, login, logout, newPlayer } from "../src/engine/engine";
-import { modsOf, silenced } from "../src/engine/gear-mods";
+import { modViews, modsOf, silenced } from "../src/engine/gear-mods";
 import { plain } from "../src/engine/markup";
 import { powerThreshold } from "../src/engine/progression";
 import { deedsOf } from "../src/engine/reputation";
@@ -223,7 +223,7 @@ describe("silencers", () => {
       const w = g.s.give(g.a, gun, NOW); g.s.give(g.a, part, NOW);
       g.run(`fit ${part === "silencer" ? "silencer" : "string silencers"} to #${w.id}`);
       expect([gun, silenced(w)]).toEqual([gun, true]);
-      expect(w.name).toContain("silenced");
+      expect(modViews(w)).toHaveLength(1);
       expect(g.s.countOf(g.a.id, part)).toBe(0);
       g.run(`take silencer off #${w.id}`);
       expect([gun, modsOf(w).length, g.s.countOf(g.a.id, part)]).toEqual([gun, 0, 1]);

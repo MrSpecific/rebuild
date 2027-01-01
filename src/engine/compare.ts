@@ -8,6 +8,7 @@
  * your own practice with that kind of weapon all count.
  */
 import { weaponDamage } from "./ballistics";
+import { givenName, inFull, isGear } from "./item-names";
 import { qualityOf, type Capability } from "./capabilities";
 import { SLOT_NAMES } from "./carry";
 import { TEMPLATES } from "./content";
@@ -23,6 +24,8 @@ import type { AreaState } from "./state";
 import { weaponTraits } from "./tactics";
 import type { Armor, DamageType, Entity, Weapon } from "./types";
 import { upkeepAccuracy, upkeepDamage } from "./upkeep";
+
+const graded = (i: Entity) => (isGear(i) ? inFull(i) : stackName(i));
 
 export type Verdict = "better" | "worse" | "mixed" | "same";
 export interface Difference { text: string; good: boolean }
@@ -215,7 +218,7 @@ export function comparer(s: AreaState, me: Entity): (item: Entity) => Versus | u
     const using = (x: { item: Entity }) => Number(x.item.id === eq.weapon) * 2 + Number(inUse.has(x.item.id));
     rivals.sort((a, b) => (carried ? using(b) - using(a) : 0) || b.m.score - a.m.score || using(b) - using(a));
     const best = rivals[0];
-    if (best) return weigh(m, best.m, { name: bare(stackName(best.item)), said: `your ${bare(stackName(best.item))}` });
+    if (best) return weigh(m, best.m, { name: givenName(best.item) ?? bare(graded(best.item)), said: givenName(best.item) ?? `your ${bare(graded(best.item))}` });
     if (m.group === "melee") {
       const fists = weaponMeasure(s, me, { ...item, template: undefined, attrs: undefined, durability: undefined, weapon: { damage: s.config.combat.unarmed, styles: ["unarmed"] } });
       fists.traits = fists.traits.filter((t) => !t.minor);
@@ -233,7 +236,7 @@ export function comparer(s: AreaState, me: Entity): (item: Entity) => Versus | u
 export function compareTwo(s: AreaState, me: Entity, a: Entity, b: Entity): Versus | undefined {
   const x = measure(s, me, a), y = measure(s, me, b);
   if (!x || !y || x.group !== y.group) return undefined;
-  return weigh(x, y, { name: bare(stackName(b)), said: stackName(b).replace(/^(a|an|some) /i, "the ") });
+  return weigh(x, y, { name: givenName(b) ?? bare(graded(b)), said: graded(b).replace(/^(a|an|some) /i, "the ") });
 }
 
 /** A trader's ware, which isn't a thing in the world until it's bought. */

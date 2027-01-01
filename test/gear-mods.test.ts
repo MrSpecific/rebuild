@@ -49,7 +49,7 @@ describe("changing gear in your own words", () => {
     const bat = give("baseball_bat"), before = shape(bat);
     give("nails");
     expect(run("hammer the nails into the bat").text).toMatch(/bristles/);
-    expect(bat.name).toBe("a nail-studded baseball bat");
+    expect(bat.name).toBe("a baseball bat");
     expect(count("nails")).toBe(0);
     expect(run("look bat").text).toMatch(/draws blood/);
     expect(run("take the nails off the bat").text).toMatch(/You keep a handful of nails/);
@@ -158,7 +158,7 @@ describe("changing gear in your own words", () => {
     run(`modify #${other.id} for =spikes`);
     give("leather_strip");
     const text = run(`modify #${bat.id}`).text;
-    expect(text).toContain("Modifying the nail-studded baseball bat");
+    expect(text).toContain("Modifying the baseball bat");
     expect(text).toContain("Striking end: nails standing out of the business end");
     expect(text).toContain("Add or alter:");
     expect(text).toContain("Remove installed mods:");
@@ -184,7 +184,7 @@ describe("changing gear in your own words", () => {
     give("nails");
     run("spike persuader with nails");
     expect(bat.name).toBe("Old Persuader");
-    expect(run("look persuader").text).toMatch(/started out as a baseball bat/);
+    expect(run("look persuader").text).toMatch(/baseball bat/);
   });
 });
 
@@ -237,7 +237,8 @@ describe("what changes do", () => {
     give("nails");
     run("spike bat with nails");
     const row = panelView(s, ana, T0).items.find((i) => i.id === bat.id)!;
-    expect(row.name).toMatch(/nail-studded/);
+    expect(row.name).toBe("a baseball bat");
+    expect(row.mods).toMatchObject([{ icon: "nail", effects: expect.arrayContaining([expect.objectContaining({ tone: "good" })]) }]);
     expect(row.actions.some((a) => a.label === "Modify")).toBe(true);
   });
 });
@@ -251,12 +252,12 @@ describe("better workmanship", () => {
     skilled("crafting");
     run("improve knife");
     expect(knife.quality?.tier).toBe("fine");
-    expect(knife.name).toBe("a fine leather-wrapped kitchen knife");
+    expect(knife.name).toBe("a kitchen knife");
     expect(run("improve knife").text).toMatch(/workbench/);
     s.spawn("workbench", { area: s.area.id }, T0);
     run("improve knife"); run("improve knife");
     expect(knife.quality?.tier).toBe("exceptional");
-    expect(knife.name).toBe("an exceptional leather-wrapped kitchen knife");
+    expect(knife.name).toBe("a kitchen knife");
     expect(run("improve knife").text).toMatch(/beyond anything/);
     // Sold back, the work isn't a money machine.
     expect(knife.item!.value).toBeLessThan(value * 1.4 + 20);

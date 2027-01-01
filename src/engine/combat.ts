@@ -1,4 +1,5 @@
 import { witnessesOf } from "./witnesses";
+import { yours } from "./item-names";
 import { BONES_NAME } from "./corpse-weights";
 import { staysPut, tripOf, onJourney } from "./trips";
 import { company, downedChoices } from "./rescue";
@@ -181,7 +182,7 @@ export function queueNext(state: AreaState, me: Entity, realNow: number, line: s
   const wait = recoveryLeft(state, me, realNow);
   if (wait <= 0) return undefined;
   const change = switchingLeft(me, realNow);
-  const readying = change && change.ms >= wait ? state.get(change.to)?.name : undefined;
+  const next = change && change.ms >= wait ? state.get(change.to) : undefined, readying = next && yours(next);
   const out = new Out().to(me.id, `You're still ${readying ? `getting ${readying} ready` : "recovering"} (${(wait / 1000).toFixed(1)}s), then you'll ${doing}.`);
   out.host.push({ type: "next", player: me.id, line, ms: wait, target: target?.id });
   return out;
@@ -239,7 +240,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const r = resolveStyle(w, opts.style);
     style = r.style;
     if (r.fellBack && opts.style && wName) {
-      out.to(attacker.id, `You can't ${opts.style} with ${wName}, so you ${YOU_VERB[style]} instead.`);
+      out.to(attacker.id, `You can't ${opts.style} with ${item ? yours(item) : wName}, so you ${YOU_VERB[style]} instead.`);
     }
   }
   // Striking with a firearm does not deal its ammunition's damage.
@@ -253,7 +254,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
   let shotFired = false;
   if (style === "shoot" && w.ammo && item && state.rng.next() < jamChance(item) && (loadedIn(state, attacker, item, w) > 0 || !traits.magazine)) {
     // A fouled gun jams: clearing it is the turn, and no round is spent.
-    out.to(attacker.id, t("bad", `${capitalize(wName)} jams! You work the action to clear it.`));
+    out.to(attacker.id, t("bad", `${capitalize(yours(item))} jams! You work the action to clear it.`));
     const heard = unaware(state, attacker, now).map((p) => p.id);
     out.room(`${capitalize(attacker.name)}'s gun jams.`, attacker.id, ...heard);
     if (heard.length) out.to(heard, heardLoading(true, w, item));
@@ -266,7 +267,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       if (fireRound(state, attacker, item, w)) shotFired = true;
       else if (reloadGun(state, attacker, item, w) > 0) {
         if (attacker.player) attacker.attrs!.reloadedAt = attacker.attrs!.lastAttackAt;
-        out.to(attacker.id, `*Click.* Empty. You reload ${wName} (${loadedIn(state, attacker, item, w)}/${traits.magazine}).`);
+        out.to(attacker.id, `*Click.* Empty. You reload ${yours(item)} (${loadedIn(state, attacker, item, w)}/${traits.magazine}).`);
         const heard = unaware(state, attacker, now).map((p) => p.id);
         out.room(`${capitalize(attacker.name)} reloads.`, attacker.id, ...heard);
         if (heard.length) out.to(heard, heardLoading(false, w, item));
@@ -274,7 +275,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
       }
     } else if (state.consume(attacker.id, w.ammo, 1)) shotFired = true;
     if (!shotFired) {
-      out.to(attacker.id, `*Click.* ${capitalize(wName)} is empty, so you swing it like a club.`);
+      out.to(attacker.id, `*Click.* ${capitalize(item ? yours(item) : wName)} is empty, so you swing it like a club.`);
       dmgExpr = cc.unarmed;
       ranged = false;
       style = "bash";
@@ -393,7 +394,7 @@ export function attack(state: AreaState, attacker: Entity, target: Entity, now: 
     const parry = cc.parryChance + (guarding(state, target, now) ? 0.25 : 0) + stanceOf(state, target).parry + modSum(tWeapon, "parry") + mod(target.stats?.agi ?? 10) * 0.02;
     if (state.rng.next() < parry) {
       wear(state, target, tWeapon, out);
-      const said = parryLine(state, blow, tWeapon.name);
+      const said = parryLine(state, blow, tWeapon);
       out.to(attacker.id, `${said.attacker}.${beat("miss")}`);
       out.to(target.id, `${said.target}!${beat("dodge")}`);
       out.room(`${said.room}.`, attacker.id, target.id);

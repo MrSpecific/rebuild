@@ -26,13 +26,14 @@ import { isStunned, queueNext } from "./combat";
 import { perchOf } from "./perch";
 import { beginSwitch, drawMs, fighting, stowMs, switchMs } from "./switching";
 import { AreaState, Out, capitalize, isAlive, isAwake } from "./state";
+import { plainName, yours } from "./item-names";
 import type { AttackStyle, Entity, Weapon } from "./types";
 
 export type Band = "close" | "near" | "far";
 export const BANDS: Band[] = ["close", "near", "far"];
 
 type Profile = Partial<Record<Band, number>>;
-type WeaponContext = Pick<Entity, "name" | "keywords" | "template" | "item">;
+type WeaponContext = Pick<Entity, "name" | "keywords" | "template" | "item"> & { attrs?: Entity["attrs"] };
 interface Kind { match: RegExp; named?: RegExp; profile: Profile; magazine?: number; loud?: boolean; recover?: number; draw?: boolean; twoHanded?: boolean; label: string }
 /** Defaults by ammunition, so existing weapon data works without new fields. */
 const KINDS: Kind[] = [
@@ -55,7 +56,7 @@ export function rangedKind(w: Weapon, item?: Entity): string | undefined {
 /** By what the weapon is called first (a .22 rifle and a .22 pistol share ammo), then by its ammo. */
 function kindOf(w: Weapon, item?: WeaponContext): Kind | undefined {
   if (!w.ranged) return undefined;
-  const words = item ? [item.template ?? "", item.name, ...item.keywords].join(" ").toLowerCase() : "";
+  const words = item ? [item.template ?? "", plainName(item), ...item.keywords].join(" ").toLowerCase() : "";
   // Cartridge weapons cannot be bows or slings, even with names such as "bolt action".
   const kinds = firearmBalance(w) ? KINDS.filter(k => k.magazine) : KINDS;
   return (words && (kinds.find(k => k.named?.test(words)) ?? kinds.find(k => k.match.test(words))))
@@ -319,23 +320,23 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
     const gun = args.trim() ? s.find(args, atHand(s, me).filter((e) => e.weapon)) : s.get(me.equipment?.weapon);
     const off = offhandOf(s, me);
     const guns = [gun, off].filter((g): g is Entity => !!g?.weapon && !!weaponTraits(g.weapon, g).magazine && g.loc.in === me.id);
-    if (!guns.length) return say(gun?.weapon?.ranged ? `${capitalize(gun.name)} doesn't take a magazine; it loads as you shoot.` : "You aren't holding a gun to reload.", me);
+    if (!guns.length) return say(gun?.weapon?.ranged ? `${capitalize(yours(gun))} doesn't take a magazine; it loads as you shoot.` : "You aren't holding a gun to reload.", me);
     const results: string[] = [];
     let any = false;
     for (const g of guns) {
       const mag = weaponTraits(g.weapon!, g).magazine!;
       const before = loadedIn(s, me, g, g.weapon!);
       const have = s.countOf(me.id, g.weapon!.ammo!);
-      if (!have) { results.push(`You have nothing to load into ${g.name}.`); continue; }
-      if (before >= Math.min(mag, have)) { results.push(`${capitalize(g.name)} is already loaded (${before}/${mag}).`); continue; }
+      if (!have) { results.push(`You have nothing to load into ${yours(g)}.`); continue; }
+      if (before >= Math.min(mag, have)) { results.push(`${capitalize(yours(g))} is already loaded (${before}/${mag}).`); continue; }
       if (!any) {
-        const busy = spendTurn(s, me, realNow, `reload ${args}`, `reload ${g.name}`);
+        const busy = spendTurn(s, me, realNow, `reload ${args}`, `reload ${yours(g)}`);
         if (busy) return busy;
       }
       const n = reloadGun(s, me, g, g.weapon!);
       me.attrs!.reloadedAt = me.attrs!.lastAttackAt;
       any = true;
-      results.push(`You reload ${g.name} (${n}/${mag}).`);
+      results.push(`You reload ${yours(g)} (${n}/${mag}).`);
     }
     const out = new Out().to(me.id, results.join(" "));
     if (any) out.room(`${me.name} reloads.`, me.id).event({ type: "use", at: now, actor: me.id, text: `${me.name} reloaded` });
@@ -376,7 +377,7 @@ export function tacticsCommands(base: { wield: Handler; unwield: Handler }) {
       if (off && (off.id === after || (main?.weapon && weaponTraits(main.weapon, main).twoHanded))) {
         delete me.equipment!.offhand;
         if (off.id !== after) ms += stowMs(s, me, off);
-        out.to(me.id, `You put away ${off.id === after ? "your off-hand grip" : off.name}: ${main?.name ?? "it"} takes both hands.`);
+        out.to(me.id, `You put away ${off.id === after ? "your off-hand grip" : yours(off)}: ${main ? yours(main) : "it"} takes both hands.`);
       }
       // With empty hands, wait out whatever was being put away first.
       if (fighting(s, me, ctx.now)) beginSwitch(s, me, ms, after, ctx.realNow, !holding);

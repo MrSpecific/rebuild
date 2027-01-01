@@ -1,4 +1,5 @@
 import { betweenPresses, Unanswered } from "./instant.js";
+import { itemTags } from "./item-card.js";
 import { icon, mark, handlingBadge } from "./item-panels.js";
 /**
  * Selection is local; the server owns item identity, location and pickup. What's taken leaves the list on the
@@ -79,7 +80,7 @@ export function mountLootPicker(root, send) {
         const text = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
         name.textContent = item.name.replace(/^(a|an|the|some) /i, "").replace(/^./, c => c.toUpperCase());
         detail.textContent = `${item.source === "On the ground" ? "" : `${item.source} · `}${item.weight} weight · ${item.description}`;
-        text.append(name); if (item.handling) { const hands = document.createElement("small"); hands.append(handlingBadge(item.handling)); text.append(hands); } if (item.vs) { const vs = document.createElement("small"); vs.append(mark(item.vs)); text.append(vs); } text.append(detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
+        text.append(name); const tags = itemTags(item); if (tags.length) { const row = document.createElement("small"); row.className = "item-tags"; row.append(...tags); text.append(row); } if (item.handling) { const hands = document.createElement("small"); hands.append(handlingBadge(item.handling)); text.append(hands); } if (item.vs) { const vs = document.createElement("small"); vs.append(mark(item.vs)); text.append(vs); } text.append(detail); label.append(...(lone ? [] : [check]), icon(item.icon), text); list.append(label);
       }
       root.append(list);
       summary = undefined;

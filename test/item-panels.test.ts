@@ -272,7 +272,7 @@ describe("kinds of item", () => {
     give("knife"); applyQuality(give("knife"), "superb", 1, "search");
     const knives = stackCopies(view().items).filter((r: any) => r.kind === "weapons");
     expect(knives).toHaveLength(2);
-    expect(knives[0].name).toContain("superb"); // the better one first
+    expect(knives.map((k: any) => k.grade?.label)).toEqual(["Superb", undefined]); // the better one first
   });
 
   it("lays the pack out by kind, the most useful first, and not by 'a', 'an' or 'the'", () => {

@@ -11,6 +11,7 @@
  * {ap} and {tp} both in one line read badly between two strangers, so use one or the other.
  */
 import { varyLine } from "./narration";
+import { calledShort, givenName, introduce, shortType } from "./item-names";
 import { pronoun, pronounsOf } from "./pronouns";
 import { rangedKind } from "./tactics";
 import { capitalize, type AreaState } from "./state";
@@ -434,7 +435,8 @@ function fill(line: string, a: Entity, tgt: Entity, view: keyof Told, p: Parts):
     .replaceAll("{to}", youT ? "you" : pronoun(tgt, "object")).replaceAll("{tp}", youT ? "your" : pronoun(tgt, "determiner"))
     .replaceAll("{w}", w).replaceAll("{d}", d)
     .replaceAll("{part}", p.part ?? "side").replaceAll("{cover}", p.cover ?? "cover");
-  return capitalize(text);
+  // "Sally, the ridge rifle," closes with a comma only where the sentence goes on.
+  return capitalize(text.replace(/,(?=[,.;:!?]|$)/g, ""));
 }
 /** "=a thrown thing" is said as it stands; "the crowbar" belongs to somebody. */
 function plainPossessed(w: string | undefined, e: Entity, you: boolean): string {
@@ -442,14 +444,18 @@ function plainPossessed(w: string | undefined, e: Entity, you: boolean): string 
   return w.startsWith("=") ? w.slice(1) : `${you ? "your" : pronoun(e, "determiner")} ${w}`;
 }
 
-/** The weapon in full the first time somebody uses it, and by its plain name after that. */
-function weaponWords(s: AreaState, e: Entity, name: string, thrown = false): string | undefined {
+/**
+ * What it is the first time somebody uses it ("her ridge rifle"), and plainer after that ("her
+ * rifle"). One with a name is introduced ("Sally, the ridge rifle") and then known.
+ */
+function weaponWords(s: AreaState, e: Entity, name: string, item?: Entity, thrown = false): string | undefined {
   if (!name) return undefined;
+  const key = item?.id ?? name, seen = e.narration?.["fight:arm"]?.recent[0] === key;
+  if (!seen && !thrown) varyLine(s, e, "fight:arm", [key], 1);
+  if (item && givenName(item)) return `=${seen ? calledShort(item) : `${introduce(item)},`}`;
   if (thrown) return `=${name}`;
   const { full, short, own } = plainWeapon(name);
-  const seen = e.narration?.["fight:arm"]?.recent[0] === name;
-  if (!seen) varyLine(s, e, "fight:arm", [name], 1);
-  return own ? `=${name}` : seen ? short : full;
+  return own ? `=${name}` : seen ? short : item ? shortType(item) : full;
 }
 /** "secateurs" and "knuckles" would need a verb of their own. */
 const agrees = (pool: Pool, w: string | undefined): Pool => (w && /[^s]s$/.test(w) ? pool.filter((l) => !/(?:^|, |, and ){w}/.test(l)) : pool);
@@ -474,7 +480,7 @@ export function hitLine(s: AreaState, b: Blow, hurt: { dmg: number; crit?: boole
   const { manner, name } = mannerOf(b);
   const share = hurt.dmg / Math.max(1, b.target.stats?.maxHp ?? 1);
   const weight: Weight = hurt.crit || share >= 0.25 ? "heavy" : share >= 0.08 ? "solid" : "light";
-  const w = weaponWords(s, b.attacker, name, manner === "thrown");
+  const w = weaponWords(s, b.attacker, name, b.item, manner === "thrown");
   const pool = (hurt.helpless && HELPLESS[manner]) || HIT[manner][weight];
   const line = varyLine(s, listener(b), "fight:line", named(agrees(pool, w), b, w), KEEP);
   return tell(line, b, { w, part: part(s, b), own: own(b) });
@@ -483,7 +489,7 @@ export function hitLine(s: AreaState, b: Blow, hurt: { dmg: number; crit?: boole
 /** One that didn't. `short`: how far under what they needed. */
 export function missLine(s: AreaState, b: Blow, how: { fumble: boolean; short: number; cover?: string }): Told {
   const { manner, name } = mannerOf(b);
-  const w = weaponWords(s, b.attacker, name, manner === "thrown");
+  const w = weaponWords(s, b.attacker, name, b.item, manner === "thrown");
   const kind: Miss = how.fumble ? "wild" : how.short <= 2 ? "close" : "clean";
   const shot = manner === "gun" || manner === "bow" || manner === "sling";
   let pool: Pool = shot ? (how.cover ? COVER_MISS : SHOT_MISS[kind])
@@ -501,9 +507,9 @@ export function missLine(s: AreaState, b: Blow, how: { fumble: boolean; short: n
   return said;
 }
 
-export function parryLine(s: AreaState, b: Blow, withWhat: string): Told {
+export function parryLine(s: AreaState, b: Blow, withWhat: string | Entity): Told {
   const { manner, name } = mannerOf(b);
-  const w = weaponWords(s, b.attacker, name, manner === "thrown"), d = weaponWords(s, b.target, withWhat);
+  const w = weaponWords(s, b.attacker, name, b.item, manner === "thrown"), d = typeof withWhat === "string" ? weaponWords(s, b.target, withWhat) : weaponWords(s, b.target, withWhat.name, withWhat);
   return tell(varyLine(s, listener(b), "fight:parry", named(agrees(w ? PARRY : PARRY.filter((l) => !l.includes("{w}")), w), b, w)), b, { w, d });
 }
 

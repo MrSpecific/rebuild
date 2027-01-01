@@ -1,4 +1,5 @@
 import { foeSigns, tideView } from "./battle-signs";
+import { itemTags, type ItemTags } from "./item-card";
 import { coldInjury, weatherExposure } from "./weather-exposure";
 import { changeable } from "./gear-mods";
 import { itemHandling, type ItemHandling } from "./item-handling";
@@ -17,7 +18,7 @@ import { canSee, concealed, sneaking } from "./stealth";
 import { CURRENCIES, currencyOfTemplate, fmt } from "./currencies";
 import { wearText } from "./interact";
 import { QUALITY, averageRoll, qualityRank } from "./quality";
-import { displayItem, portionCount, portionText } from "./portions";
+import { rowName, portionCount, portionText } from "./portions";
 import { BREWS } from "./refreshments";
 import { consumableEnergy } from "./nutrition";
 import { AreaState, isAlive, isAwake } from "./state";
@@ -42,7 +43,7 @@ import { TEMPLATES } from "./content";
 import { canTrade } from "./trade-access";
 import { WARE_KINDS, wareIcon, wareKind, type WareKind } from "./listing";
 
-export interface InvItem {
+export interface InvItem extends ItemTags {
   id: string;
   location: { id: string; name: string };
   slot?: string;
@@ -179,7 +180,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
   const carried = [...roots, ...bags.flatMap(b => s.contents(b.id).filter(e => e.kind === "item"))];
   const bagLabel = (bag: Entity) => {
     const copies = bags.filter(b => b.name === bag.name);
-    return displayItem(bag) + (copies.length > 1 ? ` (#${copies.indexOf(bag) + 1})` : "");
+    return rowName(bag) + (copies.length > 1 ? ` (#${copies.indexOf(bag) + 1})` : "");
   };
   const accessible = new Set(s.held(me.id).map(e => e.id));
   const money = Object.values(CURRENCIES)
@@ -201,7 +202,7 @@ export function panelView(s: AreaState, me: Entity, now: number, realNow = now):
     const fits = movable ? bags.filter(b => b.id !== i.id && b.id !== bag?.id && !b.container!.closed
       && !gearRefuses(b, i) && (!b.container!.group || b.container!.group === me.player?.group)).map(b => b.id) : [];
     rows.push({
-      id: i.id, name: (i.container ? bagLabel(i) : displayItem(i)) + (i.attrs?.lit ? " (burning)" : ""), count, key,
+      id: i.id, name: (i.container ? bagLabel(i) : rowName(i)) + (i.attrs?.lit ? " (burning)" : ""), ...itemTags(i), count, key,
       location: { id: bag?.id ?? me.id, name: bag ? bagLabel(bag) : "Loose items" }, slot,
       storage: i.container ? { used: Math.round(s.carried(i.id) * 10) / 10, capacity: i.container.capacity,
         free: Math.max(0, i.container.capacity - s.carried(i.id)), closed: i.container.closed ? true : undefined, takes: i.wearable?.holds?.length ? i.wearable.holdsLabel ?? i.wearable.holds.join(" or ") : undefined } : undefined,

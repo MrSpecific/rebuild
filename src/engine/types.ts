@@ -953,6 +953,8 @@ export interface Message {
   to: EntityId[] | "room";
   except?: EntityId[];
   text: string;
+  /** The same about an item, laid out for the page's own details window (item-card.ts). */
+  card?: import("./item-card").ItemCard;
 }
 
 /** A player that must be moved to another area by the host. */
