@@ -1685,7 +1685,12 @@
   });
   import("/item-panels.js").then((mod) => {
     itemPanelsModule = mod;
-    inventoryPanel = mod.mountInventory($("inv"), numbered);
+    inventoryPanel = mod.mountInventory($("inv"), (line, label) => {
+      const sent = numbered(line, label);
+      // Modification choices appear in the conversation, behind the inventory sheet.
+      if (sent !== false && /^\s*modify\b/i.test(line)) sheet(false);
+      return sent;
+    });
     inventoryPanel.connection(!!online() && $("conn").classList.contains("online"));
     if (latestInventory) inventoryPanel.update(latestInventory, latestActionStatus?.did);
     if (latestTrade) drawTrade(latestTrade, latestActionStatus?.did);
