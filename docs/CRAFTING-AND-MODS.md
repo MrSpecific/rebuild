@@ -20,6 +20,33 @@ Each change is a row in `MODS` in `src/engine/gear-mods.ts`: what it fits, what 
 - What it adds is written to the item's own stats and kept in `attrs.mods`, so it can be taken away again. For things stats have no field for (bleeding, parrying, poison), fights ask `modSum`.
 - Code that rewrites an item's own stats must do it inside `underMods`, or the changes get lost or counted twice.
 
+### Choosing parts and mounting hardware
+
+The modify menu offers a part picker when more than one attachment or material is suitable. Whole attachments remain separate choices, including duplicate flashlights; labels show battery charge, quality, condition, and the resulting mod's effects. Selecting a copy uses its exact entity ID. The picker supports paging and backing out without consuming anything. Equipped parts and full containers are excluded, and availability is checked again when selected. Direct commands can specify a copy: `mount #flashlightId on #weaponId`.
+
+Weapons can declare `weapon.mounts.top` (`picatinny` or `scope`) and `weapon.mounts.underbarrel` (`picatinny`). Template hardware supplies defaults for older saved items; an explicit per-instance `mounts: {}` means no mounts. Do not infer rails from a weapon's name or assume every gun has them. The catalog's utility carbine has a replacement fore-end and both rails; its Mini-14 configuration has an aftermarket top rail only, and its Ruger American has conventional scope mounts. These are the particular salvaged configurations described in the game.
+
+Rail foregrips, folding rail bipods, and clamped lights require an underbarrel rail and compete for its accessory slot. Rail optics require a top rail and compete with other sights. Improvised attachments remain available separately. The weapon's inspection and mod menus show its mounting hardware; unsupported direct requests explain the missing rail. Rail accessories are sold by the toolsmith and non-starter wandering traders, with a one-time update for saved shops that preserves sold-out quantities.
+
+### More field adaptations
+
+| Modification | Fits / place | Game effect |
+| --- | --- | --- |
+| Wrist loop | One-handed melee weapons and handguns / strap | Faster to ready |
+| Bow stabilizer | Hand bows / brace | Better at long range, worse up close and slower to ready |
+| Padded hip belt | Backpacks / straps | +3 carrying support |
+| Shoulder pads | Backpacks and shoulder bags / straps | +2 carrying support; competes with the hip belt |
+| Side pouches | Bags / pockets | +6 storage, +1 carrying support |
+| Compression straps | Backpacks / fastenings | +2 carrying support, −2 storage |
+| Felt collar | Soft coats and tops / lining | +0.75 insulation |
+| Felt insoles | Boots and shoes / lining | +0.5 insulation |
+| Toe caps | Boots / outer protection | +2 blunt resistance, +1 bulk |
+| Reinforced palms | Soft gloves and mittens / outer protection | +1 slash resistance |
+| Quiet fastenings | Bags, coats, tops and trousers / fastenings | +1 stealth |
+| Leather shield facing | Shields / outer protection | +2 slash resistance, +1 bulk |
+
+These use existing salvage and workshop materials; the catalog lists quantities and tools. They retain the normal mod cap and one-change-per-place rule. Added material weight still matters, and removal restores the original effects.
+
 ### Scopes and sights
 
 In `src/engine/optics.ts`. They come off whole.

@@ -31,11 +31,18 @@ export const OPTICS: Record<string, Template> = {
     "As long as your forearm, with turrets that click and a reticle like a page of sums. Through it, a man three blocks off has a face.", 0.8, 120, "scope:3", { close: -3, near: -1, far: 5, reach: 1, adj: "scoped" }),
 };
 
-export const OPTIC_STOCK = ["red_dot_sight", "rifle_scope", "long_range_scope"];
+/** Complete commercial accessories; mounting them does not fabricate weapon parts. */
+export const RAIL_ACCESSORIES: Record<string, Template> = {
+  rail_foregrip: { kind: "item", name: "a rail-mounted foregrip", keywords: ["rail foregrip", "rail-mounted foregrip", "foregrip"], desc: "A compact forward grip with a Picatinny clamp.", item: { weight: 0.15, value: 26 }, attrs: { tags: ["attachment"] } },
+  rail_bipod: { kind: "item", name: "a folding rail bipod", keywords: ["rail bipod", "folding rail bipod", "bipod"], desc: "Folding support legs with a Picatinny clamp. Easier to carry folded than deployed.", item: { weight: 0.45, value: 44 }, attrs: { tags: ["attachment"] } },
+  rail_light_mount: { kind: "item", name: "a rail flashlight mount", keywords: ["rail light mount", "rail flashlight mount", "flashlight clamp"], desc: "A small flashlight clamp for a Picatinny accessory rail.", item: { weight: 0.08, value: 15 }, attrs: { tags: ["attachment"] } },
+};
+
+export const OPTIC_STOCK = ["red_dot_sight", "rifle_scope", "long_range_scope", ...Object.keys(RAIL_ACCESSORIES)];
 
 /** People who deal in this sort of thing, besides the scavengers on the road. */
 export const OPTIC_SPECIALIST_STOCK: Record<string, string[]> = {
-  toolsmith: ["homemade_scope", "red_dot_sight", "rifle_scope"],
+  toolsmith: ["homemade_scope", "red_dot_sight", "rifle_scope", ...Object.keys(RAIL_ACCESSORIES)],
   river_outfitter: ["rifle_scope"],
 };
 

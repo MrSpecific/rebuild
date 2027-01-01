@@ -447,6 +447,8 @@ export type AttackStyle = "stab" | "slash" | "bash" | "shoot" | "throw" | "unarm
 export type Handling = "light" | "onehand" | "heavy" | "sidearm" | "longgun" | "bow";
 
 export interface Weapon {
+  /** Mounting hardware on this particular weapon; an empty object explicitly has none. */
+  mounts?: { top?: "picatinny" | "scope"; underbarrel?: "picatinny" };
   /** Dice expression, e.g. "1d6", "2d4+1". */
   damage: string;
   /** Ways this weapon can be used; the first is the default. */

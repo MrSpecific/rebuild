@@ -1,4 +1,5 @@
 import type { Template } from "./content";
+import type { Weapon } from "./types";
 
 function ammunition(name: string, keywords: string[], weight: number, value: number): Template {
   return { kind: "item", name, keywords: [...new Set([...keywords, name.toLowerCase().replace(/^\./, ""), "ammo"])], desc: `Salvaged ${name}, counted individually.`,
@@ -22,9 +23,9 @@ export const AMMUNITION: Record<string, Template> = {
   ammo_76239: ammunition("7.62×39mm rounds", ["7.62x39 rounds", "7.62x39mm rounds", "7.62x39", "7.62×39", "7.62×39mm", "762x39"], 0.02, 4),
 };
 
-function firearm(name: string, keywords: string[], desc: string, ammo: string, damage: string, accuracy: number, weight: number, value: number): Template {
+function firearm(name: string, keywords: string[], desc: string, ammo: string, damage: string, accuracy: number, weight: number, value: number, mounts?: Weapon["mounts"]): Template {
   return { kind: "item", name, keywords, desc, item: { weight, value },
-    weapon: { damage, accuracy, ranged: true, ammo, styles: ["shoot", "bash"] } };
+    weapon: { damage, accuracy, ranged: true, ammo, styles: ["shoot", "bash"], ...(mounts ? { mounts } : {}) } };
 }
 
 /** Named models and unbranded salvaged weapons; all numbers are fictional game balance. */
@@ -50,9 +51,9 @@ export const FIREARMS: Record<string, Template> = {
   winchester_94: firearm("a Winchester Model 94 rifle", ["winchester 94", "winchester model 94", "model 94", "lever action", "rifle"],
     "A lever-action deer rifle with a dark walnut stock. Its previous owner's initials are carved near the butt.", "ammo_3030", "2d8+1", 2, 3, 140),
   ruger_american: firearm("a Ruger American rifle", ["ruger american", "american rifle", "bolt action", "rifle"],
-    "A bolt-action hunting rifle with a scuffed synthetic stock. A heavier choice for a survivor who can spare the carrying weight.", "ammo_308", "2d8+3", 3, 3.4, 180),
+    "A bolt-action hunting rifle with a scuffed synthetic stock and conventional scope mounts. A heavier choice for a survivor who can spare the carrying weight.", "ammo_308", "2d8+3", 3, 3.4, 180, { top: "scope" }),
   ruger_mini14: firearm("a Ruger Mini-14 Ranch Rifle", ["ruger mini-14", "mini-14", "mini 14", "ruger mini 14", "ranch rifle", "rifle"],
-    "A ranch rifle with a patched sling and dust worked deep into the wood grain.", "ammo_556", "2d8", 2, 3.1, 150),
+    "A ranch rifle with a patched sling and dust worked deep into the wood grain. This one has an aftermarket Picatinny top rail, but no rail beneath the fore-end.", "ammo_556", "2d8", 2, 3.1, 150, { top: "picatinny" }),
   compact_380: firearm("a compact .380 pistol", ["compact 380", "compact .380 pistol", "compact pistol", "380 pistol", "pistol", "handgun"],
     "A small pistol in a cracked leather pouch. The maker's name has worn away; a paper tag on the pouch reads .380 ACP in careful block letters.", "ammo_380", "1d8+2", 0, 0.65, 58),
   service_revolver: firearm("a .38 service revolver", ["service revolver", "38 service revolver", ".38 service revolver", "38 revolver", "revolver"],
@@ -66,7 +67,7 @@ export const FIREARMS: Record<string, Template> = {
   ridge_rifle: firearm("a .30-06 ridge rifle", ["ridge rifle", "30-06 ridge rifle", ".30-06 ridge rifle", "30-06 rifle", "hunting rifle", "rifle"],
     "A long hunting rifle with a faded mountain scene on its sling. A strip of tape over the old owner's name now records the .30-06 chambering.", "ammo_3006", "2d8+2", 2, 3.8, 172),
   utility_carbine: firearm("a 7.62x39 utility carbine", ["utility carbine", "7.62x39 utility carbine", "7.62x39 carbine", "carbine", "rifle"],
-    "A plain carbine with a chipped stock and a loop of blue cord around the sling. Somebody has scratched a count of winter journeys into the wood.", "ammo_76239", "2d8", 1, 3.2, 138),
+    "A salvaged carbine with a chipped stock and a loop of blue cord around the sling. Its replacement fore-end and top mount carry Picatinny rails. Somebody has scratched a count of winter journeys into the wood.", "ammo_76239", "2d8", 1, 3.2, 138, { top: "picatinny", underbarrel: "picatinny" }),
   lever_carbine: firearm("a .357 lever carbine", ["lever carbine", "357 lever carbine", ".357 lever carbine", "357 carbine", "carbine", "rifle"],
     "A short wooden-stocked carbine with a crescent-shaped patch of missing varnish. Its handwritten .357 Magnum tag is tucked under a brass luggage clip.", "ammo_357", "2d6+2", 3, 2.7, 142),
 };

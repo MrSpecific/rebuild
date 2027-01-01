@@ -223,9 +223,10 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
     s.touch(trader);
   }
   const optics = trader.template === "scavenger" ? (s.area.starter ? [] : OPTIC_STOCK) : OPTIC_SPECIALIST_STOCK[trader.template ?? ""];
-  if (optics && !attrs.opticStockV1) {
+  if (optics && (!attrs.opticStockV1 || !attrs.opticStockV2)) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...optics])];
     attrs.opticStockV1 = true;
+    attrs.opticStockV2 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.timepieceStockV1) {

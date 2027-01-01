@@ -24,7 +24,7 @@ import { QUALITY, addToDice, averageRoll, canGrade, playerLevel, qualityRank, ra
 import { mod as statBonus } from "./rng";
 import type { Sight } from "./optics";
 import { batchOf, offcuts, takeBit } from "./materials";
-import { careKind } from "./upkeep";
+import { careKind, conditionWord } from "./upkeep";
 import { AreaState, Out, capitalize, matchTier } from "./state";
 import { rangedKind, weaponTraits, type Band } from "./tactics";
 import type { Armor, AttackStyle, DamageType, Entity, Lamp, Skill, Weapon } from "./types";
@@ -83,6 +83,8 @@ type Pick = string[] | ((e: Entity) => boolean);
 interface Need { of: Pick; n?: number; /** What to call it when you haven't any. */ say: string; whole?: boolean }
 interface Mod {
   id: string; slot: Slot;
+  /** Required Picatinny mounting position, in addition to weapon type. */
+  mount?: "top" | "underbarrel";
   /** Words for the result or the place: "spikes", "grip". */
   words: string[];
   /** Verbs that mean this one in particular: "pad", "serrate". */
@@ -117,6 +119,11 @@ const blunt = (e: Entity) => swung(e) && (weapon(e)!.styles ?? ["bash"]).include
 const edged = (e: Entity) => swung(e) && (weapon(e)!.styles ?? []).some((x) => x === "stab" || x === "slash");
 const isGun = (e: Entity) => ["pistol", "revolver", "rifle", "shotgun"].includes(kind(e) ?? "");
 const longGun = (e: Entity) => ["rifle", "shotgun"].includes(kind(e) ?? "");
+const hasRail = (e: Entity, position: "top" | "underbarrel") => weapon(e)?.mounts?.[position] === "picatinny";
+function mountingLines(e: Entity): string[] {
+  const mounts = weapon(e)?.mounts;
+  return !isGun(e) ? [] : [`Mounts: ${[mounts?.top === "picatinny" ? "Picatinny top rail" : mounts?.top === "scope" ? "conventional scope mounts" : "", mounts?.underbarrel === "picatinny" ? "Picatinny underbarrel rail" : ""].filter(Boolean).join("; ") || "no fitted rails"}.`];
+}
 const isBow = (e: Entity) => kind(e) === "bow";
 const handBow = (e: Entity) => isBow(e) && weaponTraits(weapon(e)!, e).draw;
 const crossbow = (e: Entity) => isBow(e) && !weaponTraits(weapon(e)!, e).draw;
@@ -357,6 +364,80 @@ export const MODS: Mod[] = [
     adj: "cushion-lined", look: () => "a fitted cushion liner inside the helmet", done: i => `You replace the thin liner inside ${i} with a fitted cushion. The hard edges no longer rest against your head.`,
     add: () => ({ resist: { blunt: 1 }, insulation: 0.5 }) },
 
+  // ----- Field adaptations: existing slots keep these choices mutually exclusive. -----
+  { id: "wristloop", slot: "strap", words: ["wrist loop", "wrist strap", "wristloop"],
+    fits: e => (swung(e) && !weaponTraits(weapon(e)!, e).twoHanded) || ["pistol", "revolver"].includes(kind(e) ?? ""),
+    needs: [{ of: ["canvas_webbing", "leather_strip", "cord_length"], say: "a short strap" }, { of: ["heavy_thread", "sewing_thread"], say: "thread" }], dc: 7,
+    adj: "", look: () => "a short wrist loop at the grip", done: i => `You fit a wrist loop to ${i}. It leaves the grip easy to find at your side.`,
+    add: () => ({ ready: 0.2 }) },
+  { id: "bowstabilizer", slot: "brace", words: ["bow stabilizer", "stabilizer", "bowstabilizer"],
+    fits: handBow, needs: [{ of: ["wood_shaft"], say: "a straight wooden shaft" }, { of: ["rubber_sheet", "cork_sheet"], say: "cushioning" }, { of: ["fasteners"], say: "fasteners" }], tool: { cap: "repair" }, power: 1, dc: 11,
+    adj: "", look: () => "a short stabilizer projecting below the grip", done: i => `You fit a stabilizer to ${i}. It settles more steadily on distant targets, but the extra length is awkward up close.`,
+    add: () => ({ range: { far: 2, close: -1 }, ready: -0.1 }) },
+  { id: "packhipbelt", slot: "strap", words: ["padded hip belt", "hip belt", "packhipbelt"],
+    fits: e => bag(e) && slotOf(e) === "back", needs: [{ of: ["canvas_webbing"], n: 2, say: "lengths of webbing" }, { of: ["felt_sheet"], say: "felt padding" }, { of: ["steel_buckle"], say: "a buckle" }, { of: ["heavy_thread"], say: "heavy thread" }], power: 1, dc: 10,
+    adj: "", look: () => "a broad padded hip belt", done: i => `You fit a broader padded hip belt to ${i}. The load rests more comfortably across your hips.`,
+    add: () => ({ carry: 3 }) },
+  { id: "shoulderpads", slot: "strap", words: ["shoulder pads", "padded straps", "shoulderpads"],
+    fits: e => bag(e) && ["back", "shoulder"].includes(slotOf(e) ?? ""), needs: [{ of: ["felt_sheet", "cork_sheet"], say: "padding" }, { of: ["fabric_patch", "canvas_panel"], say: "a cloth cover" }, { of: ["sewing_thread", "heavy_thread"], say: "thread" }], dc: 7,
+    adj: "", look: () => "soft sleeves around the shoulder straps", done: i => `You pad the straps of ${i}. They spread the load instead of digging into your shoulders.`,
+    add: () => ({ carry: 2 }) },
+  { id: "sidepouches", slot: "pocket", words: ["side pouches", "side pockets", "sidepouches"],
+    fits: bag, needs: [{ of: ["canvas_panel"], n: 2, say: "canvas panels" }, { of: ["canvas_webbing"], say: "webbing" }, { of: ["wooden_toggle", "steel_buckle"], n: 2, say: "fastenings" }, { of: ["heavy_thread"], say: "heavy thread" }], power: 1, dc: 11,
+    adj: "", look: () => "a pair of roomy side pouches", done: i => `You add side pouches to ${i}. There is room for more supplies, though the bag takes up more space against your side.`,
+    add: () => ({ capacity: 6, carry: 1 }) },
+  { id: "compressionstraps", slot: "closure", words: ["compression straps", "compressionstraps"],
+    fits: e => bag(e) && slotOf(e) === "back" && e.container!.capacity >= 8,
+    needs: [{ of: ["canvas_webbing"], n: 2, say: "webbing straps" }, { of: ["steel_buckle"], n: 2, say: "buckles" }, { of: ["heavy_thread"], say: "heavy thread" }], dc: 9,
+    adj: "", look: () => "compression straps cinching the load close", done: i => `You add compression straps to ${i}. The tighter load is easier to carry, at the cost of a little packing space.`,
+    add: () => ({ carry: 2, capacity: -2 }) },
+  { id: "feltcollar", slot: "lining", words: ["felt collar", "warm collar", "feltcollar"],
+    fits: e => garment(e) && ["outer", "torso"].includes(slotOf(e) ?? "") && e.armor?.kind !== "hard",
+    needs: [{ of: ["felt_sheet"], say: "felt" }, { of: ["fabric_patch"], say: "a cloth cover" }, { of: ["sewing_thread", "heavy_thread"], say: "thread" }], dc: 6,
+    adj: "", look: () => "a soft felt collar inside the neckline", done: i => `You sew a felt collar into ${i}. It closes the cold gap around your neck without adding a full liner.`,
+    add: () => ({ insulation: 0.75 }) },
+  { id: "bootinsoles", slot: "lining", words: ["felt insoles", "insoles", "bootinsoles"],
+    fits: e => slotOf(e) === "feet" && /boot|shoe/.test(words(e)), needs: [{ of: ["felt_sheet"], say: "felt" }, { of: ["cork_sheet"], say: "cork" }], dc: 6,
+    adj: "", look: () => "felt insoles backed with cork", done: i => `You fit felt insoles inside ${i}. There is another layer between your feet and the cold ground.`,
+    add: () => ({ insulation: 0.5 }) },
+  { id: "toecaps", slot: "shell", words: ["toe caps", "toe guards", "toecaps"],
+    fits: e => slotOf(e) === "feet" && /boot/.test(words(e)), needs: [{ of: ["metal_plate"], say: "a metal plate" }, { of: ["leather_strip"], say: "leather straps" }, { of: ["brass_rivets", "fasteners"], say: "fasteners" }], tool: { cap: "hammer" }, dc: 10,
+    adj: "toe-guarded", look: () => "metal guards over the toes", done: i => `You secure toe guards to ${i}. They offer more protection from knocks, but make the boots clumsier.`,
+    add: () => ({ resist: { blunt: 2 }, bulk: 1 }) },
+  { id: "reinforcedpalms", slot: "shell", words: ["reinforced palms", "palm patches", "reinforcedpalms"],
+    fits: e => slotOf(e) === "hands" && /glove|mitten/.test(words(e)) && e.armor?.kind !== "hard",
+    needs: [{ of: ["leather_strip", "hide"], say: "leather or hide" }, { of: ["heavy_thread"], say: "heavy thread" }], dc: 8,
+    adj: "", look: () => "overlapping leather patches across the palms", done: i => `You reinforce the palms of ${i}. The extra leather offers a little protection from cuts.`,
+    add: () => ({ resist: { slash: 1 } }) },
+  { id: "quietfastenings", slot: "closure", words: ["quiet fastenings", "buckle wraps", "quietfastenings"],
+    fits: e => bag(e) || garment(e) && ["outer", "torso", "legs"].includes(slotOf(e) ?? ""),
+    needs: [{ of: ["felt_sheet", "fabric_patch"], say: "soft cloth" }, { of: ["sewing_thread", "heavy_thread"], say: "thread" }], dc: 7,
+    adj: "", look: () => "cloth sleeves keeping the fastenings from rattling", done: i => `You cover the loose fastenings on ${i}. Their little clicks disappear when you move.`,
+    add: () => ({ stealth: 1 }) },
+  { id: "shieldfacing", slot: "shell", words: ["leather shield facing", "shield facing", "shieldfacing"],
+    fits: e => slotOf(e) === "shield", needs: [{ of: ["hide"], n: 2, say: "pieces of hide" }, { of: ["brass_rivets", "fasteners"], say: "fasteners" }], tool: { cap: "hammer" }, dc: 10,
+    adj: "hide-faced", look: () => "a thick hide facing over the shield", done: i => `You cover ${i} with a thick hide facing. It offers more protection against cuts, with a little extra bulk.`,
+    add: () => ({ resist: { slash: 2 }, bulk: 1 }) },
+
+  // Rail hardware is specific to the actual item, including saved per-instance overrides.
+  { id: "railforegrip", slot: "rail", mount: "underbarrel", words: ["rail foregrip", "rail-mounted foregrip", "railforegrip"],
+    fits: e => longGun(e) && hasRail(e, "underbarrel"), needs: [{ of: ["rail_foregrip"], say: "a rail-mounted foregrip", whole: true }], dc: 5,
+    adj: "", look: () => "a foregrip clamped to the accessory rail", done: i => `You fit a foregrip to the rail on ${i}. Your supporting hand settles naturally behind it.`,
+    add: () => ({ range: { close: 2, near: 1, far: -1 } }) },
+  { id: "railbipod", slot: "rail", mount: "underbarrel", words: ["rail bipod", "folding rail bipod", "railbipod"],
+    fits: e => longGun(e) && hasRail(e, "underbarrel"), needs: [{ of: ["rail_bipod"], say: "a folding rail bipod", whole: true }], dc: 5,
+    adj: "", look: () => "a folding bipod clamped beneath the fore-end", done: i => `You fit a folding bipod to ${i}. It steadies distant shots, though the legs still get in the way up close.`,
+    add: () => ({ range: { far: 3, near: 1, close: -2 }, ready: -0.05 }) },
+  { id: "raillight", slot: "rail", mount: "underbarrel", words: ["rail light", "rail flashlight", "raillight"],
+    fits: e => isGun(e) && hasRail(e, "underbarrel") && !e.lamp && !can(e, "light"),
+    needs: [{ of: e => !e.weapon && !e.armor && (e.lamp ? !e.lamp.flame && (e.item?.weight ?? 9) < 0.5 : e.template === "flashlight"), say: "a small flashlight", whole: true }, { of: ["rail_light_mount"], say: "a rail flashlight mount", whole: true }], dc: 5,
+    adj: "", look: p => `${p} held in a rail clamp`, done: (i, p) => `You secure ${p} in the rail mount on ${i}. The switch remains within reach.`,
+    add: (_i, p) => p?.lamp ? {} : { tags: ["light:3"] } },
+  { id: "railoptic", slot: "sight", mount: "top", words: ["rail optic", "rail sight", "railoptic"],
+    fits: e => longGun(e) && hasRail(e, "top"), needs: [{ of: e => !!sightOf(e), say: "a scope or sight", whole: true }], skill: "mechanics", dc: 5,
+    adj: p => sightOf(p)?.adj ?? "scoped", look: p => `${p} secured to the top rail`, done: (i, p) => `You secure ${p} to the top rail of ${i}. It sits neatly in line with the stock.`,
+    add: (_i, p) => ({ ...sighted(p), ready: 0.1 }) },
+
   // Color is permanent but can be covered with a new finish. It never changes combat stats.
   ...PAINT_COLORS.map((color): Mod => ({ id: `paint_${color}`, slot: "color", words: [`${color} paint`],
     fits: paintable, needs: [{ of: [paintMaterial(color)], say: `${color} paint` }], dc: 1, forGood: true,
@@ -424,7 +505,7 @@ function effectWords(a: Added, light = false): string {
 /** For 'look': what's been done to it. */
 export function modLines(e: Entity): string[] {
   const given = e.attrs?.givenName as string | undefined;
-  return [...(given ? [`It started out as ${given}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${permanent(m) ? " — permanent" : m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
+  return [...mountingLines(e), ...(given ? [`It started out as ${given}.`] : []), ...modsOf(e).map((m) => { const w = effectWords(m.add, m.parts?.some((p) => p.lamp)); return `${capitalize(m.look)}${w ? ` (${w})` : ""}${permanent(m) ? " — permanent" : m.left !== undefined ? `, good for ${m.left} more` : ""}.`; })];
 }
 
 // ---------- Putting on and taking off ----------
@@ -634,10 +715,53 @@ function findMod(s: AreaState, me: Entity, item: Entity, verb: string, said: str
 
 // ---------- Doing it ----------
 
+/** Whole attachments stay distinct; interchangeable supplies are offered once per material. */
+function partChoices(s: AreaState, me: Entity, item: Entity, mod: Mod): Entity[] {
+  const need = mod.needs[0];
+  if (!need) return [];
+  const free = freeParts(s, me, item), seen = new Set<string>();
+  return free.filter(p => {
+    if (!meets(need, p) || !choose(need, free, p) || planFor(s, me, item, mod, p).missing.length) return false;
+    const key = need.whole ? p.id : p.template ?? p.id;
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+}
+
+function partMenu(s: AreaState, me: Entity, item: Entity, mod: Mod, page = 0): Out {
+  const why = problem(s, me, item, mod);
+  if (why) return new Out().to(me.id, why);
+  const parts = partChoices(s, me, item, mod);
+  if (!parts.length) return new Out().to(me.id, `For that you need ${planFor(s, me, item, mod).missing.join(" and ") || mod.needs[0]?.say || "suitable parts"}.`);
+  // Six parts leave room for two page links and a way back.
+  const pages = Math.ceil(parts.length / 6);
+  page = Math.max(0, Math.min(pages - 1, page));
+  const options: MenuOption[] = parts.slice(page * 6, (page + 1) * 6).map(p => {
+    const max = maxDurability(p), worn = Number(p.attrs?.worn ?? 0);
+    const notes = [
+      p.lamp ? `${Math.ceil(p.lamp.charge)}% battery; ${p.lamp.on ? "on" : "off"}` : "",
+      p.quality ? QUALITY[p.quality.tier].label : "",
+      max ? `${Math.max(0, max - worn)}/${max} durability` : "",
+      conditionWord(p),
+      effectWords(mod.add(item, p), !!p.lamp),
+    ].filter(Boolean);
+    return { label: `${capitalize(p.name)}${notes.length ? ` — ${notes.join("; ")}` : ""}`, cmd: `modify #${item.id} for =${mod.id} using #${p.id}` };
+  });
+  if (page > 0) options.push({ group: "Navigation", label: "Previous parts", cmd: `modify #${item.id} for =${mod.id} choose ${page}` });
+  if (page + 1 < pages) options.push({ group: "Navigation", label: "More parts", cmd: `modify #${item.id} for =${mod.id} choose ${page + 2}` });
+  options.push({ group: "Navigation", label: "Back to modifications (use nothing)", cmd: `modify #${item.id}` });
+  s.touch(me);
+  return new Out().to(me.id, showMenu(me, {
+    title: `Choose ${mod.needs[0]!.say} for ${the(item)}\n${capitalize(mod.words[0]!)} — ${modPlace(item, mod)}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}`,
+    options, hint: `Selecting a part attempts the modification.${mod.needs[0]!.whole ? " The selected attachment is fitted whole." : " The selected material is used."} Other required supplies are used too; tools are kept.`,
+  }));
+}
+
 function doMod(s: AreaState, me: Entity, item: Entity, mod: Mod, wanted: Entity | undefined, now: number): Out {
   const out = new Out(), say = (text: string) => out.to(me.id, text);
   const why = problem(s, me, item, mod);
   if (why) return say(why);
+  if (!wanted && mod.needs[0]?.whole && partChoices(s, me, item, mod).length > 1) return partMenu(s, me, item, mod);
   const plan = planFor(s, me, item, mod, wanted);
   if (plan.missing.length) return say(`For that you need ${plan.missing.join(" and ")}.`);
   const skill = mod.skill ?? "crafting";
@@ -789,7 +913,9 @@ const MOD_PLACES: Record<Slot, string> = {
   lining: "inner lining", shell: "outer protection", finish: "outer finish", sole: "soles", pocket: "pockets",
   frame: "frame", seams: "seams", closure: "fastenings", color: "color", trim: "decoration", odd: "item body",
 };
-function modPlace(item: Entity, m: { slot: Slot }): string {
+function modPlace(item: Entity, m: { slot: Slot; id?: string }): string {
+  const mount = MODS.find(row => row.id === m.id)?.mount;
+  if (mount) return `${mount} Picatinny rail`;
   return m.slot === "head" && kind(item) === "sling" ? "shot pouch" : MOD_PLACES[m.slot];
 }
 
@@ -805,9 +931,9 @@ function upgradeCatalog(s: AreaState, me: Entity, item: Entity): Out {
     const plan = planFor(s, me, item, m);
     const why = problem(s, me, item, m);
     const example = plan.part ?? (m.needs[0] ? Object.entries(TEMPLATES).map(([id, t]) => ({ ...t, template: id } as Entity)).find(e => e.kind === "item" && meets(m.needs[0]!, e)) : undefined);
-    return `${capitalize(m.words[0]!)} — ${modPlace(item, m)}: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")}${m.forGood ? " Permanent; cannot be removed." : ""} ${commandLink(`modify #${item.id} for =${m.id}`, `${m.slot === "color" ? "Apply color" : "Apply upgrade"} to ${shortName(item)}`)}`;
+    return `${capitalize(m.words[0]!)} — ${modPlace(item, m)}: ${effectWords(m.add(item, example)) || "decoration"}.\n  Parts: ${needs.join("; ") || "none"}${m.tool ? `; ${m.tool.cap} tool${m.tool.q && m.tool.q > 1 ? " (good quality)" : ""} kept` : ""}.\n  ${why ?? (plan.missing.length ? `Missing: ${plan.missing.join("; ")}.` : "Ready to fit.")}${m.forGood ? " Permanent; cannot be removed." : ""} ${commandLink(`modify #${item.id} for =${m.id}${partChoices(s, me, item, m).length > 1 ? " choose" : ""}`, `Apply ${m.words[0]} to ${shortName(item)}`)}`;
   });
-  return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\nOne upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice. Color and decoration don't use that limit. Fresh paint or dye replaces the previous color.\n${lines.join("\n\n")}`);
+  return new Out().to(me.id, `${capitalize(shortName(item))} — upgrade catalog\n${mountingLines(item).join("\n")}${isGun(item) ? "\nRail attachments require a Picatinny rail in the matching position. Improvised mounts remain separate options.\n" : ""}One upgrade per slot; ${MOD_RULES.most} functional upgrades, or one extra with enough crafting practice. Color and decoration don't use that limit. Fresh paint or dye replaces the previous color.\n${lines.join("\n\n")}`);
 }
 
 function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
@@ -818,7 +944,8 @@ function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
     if (m.slot === "color" || !m.fits(item) || problem(s, me, item, m)) continue;
     const p = planFor(s, me, item, m);
     if (p.missing.length) { if (m.id !== "trim") later.push(m.words[0]!); continue; }
-    options.push({ group: "Add or alter", label: `${m.forGood ? "Alter" : "Add"} ${m.words[0]}${p.part ? ` (${shortName(p.part)})` : ""} — ${modPlace(item, m)}: ${effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent; cannot remove" : ""}`, cmd: `modify #${item.id} for =${m.id}` });
+    const multiple = partChoices(s, me, item, m).length > 1;
+    options.push({ group: "Add or alter", label: `${m.forGood ? "Alter" : "Add"} ${m.words[0]}${multiple ? " (choose a part…)" : p.part ? ` (${shortName(p.part)})` : ""} — ${modPlace(item, m)}: ${multiple ? "compare parts and effects" : effectWords(m.add(item, p.part), !!p.part?.lamp) || "for show"}${m.forGood ? " — permanent; cannot remove" : ""}`, cmd: `modify #${item.id} for =${m.id}${multiple ? " choose" : ""}` });
   }
   const fitted = modsOf(item), colored = fitted.some(m => m.slot === "color");
   if (paintable(item)) options.push({ group: "Appearance", label: `${colored ? "Replace existing color" : "Paint the surface"} — choose paint…`, cmd: `paint #${item.id}` });
@@ -837,7 +964,7 @@ function ideas(s: AreaState, me: Entity, item: Entity, page = 0): Out {
   if (page > 0) shown.push({ group: "Pages", label: "Previous options", cmd: `modify #${item.id} page ${page}` });
   if (page + 1 < pages) shown.push({ group: "Pages", label: "More options", cmd: `modify #${item.id} page ${page + 2}` });
   s.touch(me);
-  return new Out().to(me.id, showMenu(me, { title: [`Modifying ${the(item)}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}`, ...lines].join("\n"), options: shown, hint: `All choices affect this item. Remove an installed mod before fitting another in the same place; recoloring replaces color directly. ${more}${more ? " " : ""}For materials and tools, choose 'All compatible upgrades and requirements'.` }));
+  return new Out().to(me.id, showMenu(me, { title: [`Modifying ${the(item)}${pages > 1 ? ` (page ${page + 1}/${pages})` : ""}`, ...mountingLines(item), ...lines].join("\n"), options: shown, hint: `All choices affect this item. Remove an installed mod before fitting another in the same place; recoloring replaces color directly. ${more}${more ? " " : ""}For materials and tools, choose 'All compatible upgrades and requirements'.` }));
 }
 
 // ---------- In their own words ----------
@@ -894,9 +1021,20 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   const line = raw.trim().toLowerCase().replace(/[.!?]+$/, "");
   const busy = () => hooks.blocked() ?? (hooks.fighting() ? "Not in the middle of this." : undefined);
   const unless = (go: () => Out): Out => { const no = busy(); return no ? new Out().to(me.id, no) : go(); };
+  const incompatible = (item: Entity, mod: Mod) => new Out().to(me.id, `That upgrade doesn't fit ${the(item)}.${mod.mount && !hasRail(item, mod.mount) ? ` It requires a Picatinny ${mod.mount} rail.` : ""} ${commandLink(`modify #${item.id} catalog`, `See compatible upgrades for ${the(item)}`)}.`);
+  const selection = /^modify (#[^\s]+) for =([a-z0-9_]+) (?:choose(?: (\d+))?|using (#[^\s]+))$/.exec(line);
+  if (selection) return unless(() => {
+    const item = thing(s, me, selection[1]!, changeable), mod = MODS.find(m => m.id === selection[2]);
+    if (!item || !mod) return new Out().to(me.id, "That item or modification is no longer available.");
+    if (!mod.fits(item)) return incompatible(item, mod);
+    if (!selection[4]) return partMenu(s, me, item, mod, Number(selection[3] ?? 1) - 1);
+    const part = freeParts(s, me, item).find(p => `#${p.id}` === selection[4]);
+    if (!part) return new Out().to(me.id, "That part is no longer free to use. Choose another part from the modify menu.");
+    return doMod(s, me, item, mod, part, now);
+  });
   const attempt = (item: Entity, verb: string, partWords: string, given?: Entity): Out | undefined => {
     const exact = partWords.startsWith("=") ? MODS.find(m => m.id === partWords.slice(1)) : MODS.find(m => m.words.includes(partWords));
-    if (exact && !exact.fits(item)) return unless(() => new Out().to(me.id, `That upgrade doesn't fit ${the(item)}. ${commandLink(`modify #${item.id} catalog`, `See compatible upgrades for ${the(item)}`)}.`));
+    if (exact && !exact.fits(item)) return unless(() => incompatible(item, exact));
     if (partWords.startsWith("=") && exact) return unless(() => doMod(s, me, item, exact, undefined, now));
     const said = partWords.split(/[^a-z-]+/).filter(Boolean);
     // "nails and tape": the first thing named is the part.
@@ -904,7 +1042,10 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
     let m = findMod(s, me, item, verb, said, part);
     // "a leather grip": the word names the change, whatever the leather is.
     if (!m && !part) m = findMod(s, me, item, "", said);
-    if (m) return unless(() => doMod(s, me, item, m, part && m.needs[0] && meets(m.needs[0], part) ? part : undefined, now));
+    if (m) return unless(() => {
+      if (m.needs[0]?.whole && !partWords.startsWith("#") && partWords && partChoices(s, me, item, m).filter(p => matchTier(p, partWords) >= 3).length > 1) return partMenu(s, me, item, m);
+      return doMod(s, me, item, m, part && m.needs[0] && meets(m.needs[0], part) ? part : undefined, now);
+    });
     // Oil, wax and whetstones have their own commands, and an everyday verb may mean anything.
     if (part ? ["sharpen", "gun_care", "bow_care", "lubricant"].some((c) => can(part, c as Capability)) : PLAIN_VERBS.has(verb)) return undefined;
     if (!part) return partWords ? unless(() => ask(s, me, raw, `You have nothing like that to put on ${the(item)}.`)) : undefined;
@@ -1021,7 +1162,7 @@ export function modifyGear(s: AreaState, me: Entity, raw: string, now: number, h
   const use = USE.exec(line);
   if (use) {
     const item = thing(s, me, use[2]!, changeable), part = item && thing(s, me, use[1]!, (e) => e.id !== item.id);
-    if (item && part && !careKind(part) && findMod(s, me, item, "", [], part)) return attempt(item, "", "", part);
+    if (item && part && !careKind(part) && findMod(s, me, item, "", [], part)) return attempt(item, "", use[1]!, part);
   }
   return undefined;
 }

@@ -14,7 +14,7 @@ export type Capability =
   | "container" | "bottle" | "fishing" | "bait" | "weapon" | "ranged" | "armor" | "ammo" | "hide" | "material" | "power" | "currency"
   | "ignite" | "light" | "dig" | "climb" | "unlock" | "lubricant" | "write" | "hammer" | "masonry" | "flammable" | "wheels" | "repair" | "radio"
   | "sharpen" | "gun_care" | "bow_care" | "clothing" | "trap" | "apothecary" | "fermentation" | "distillation"
-  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "charger" | "lure" | "deterrent" | "signal" | "music" | "keepsake" | "quiet" | "interface" | "data" | "hygiene" | "clock";
+  | "antidote" | "purify" | "cookware" | "seed" | "bedding" | "shelter" | "scope" | "sight" | "attachment" | "charger" | "lure" | "deterrent" | "signal" | "music" | "keepsake" | "quiet" | "interface" | "data" | "hygiene" | "clock";
 
 /** How well an item does something: 1 poor (may fail, may break), 2 decent, 3 the proper tool. */
 export type Quality = 1 | 2 | 3;
@@ -36,6 +36,7 @@ export const CAPABILITIES: Record<Capability, { label: string; doesWhat: string 
   shelter: { label: "a shelter", doesWhat: "keeps the weather off" },
   scope: { label: "something to see far with", doesWhat: "brings the distance closer" },
   sight: { label: "a weapon sight", doesWhat: "goes on a weapon" },
+  attachment: { label: "a weapon attachment", doesWhat: "fits compatible mounting hardware through the modify menu" },
   charger: { label: "a charger", doesWhat: "charges radios and battery lights" },
   lure: { label: "a lure", doesWhat: "brings animals in" },
   deterrent: { label: "a way out of trouble", doesWhat: "gives something that's after you second thoughts" },

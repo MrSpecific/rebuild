@@ -23,7 +23,7 @@ import { FIELD_GEAR, FIELD_STOCK } from "./field-gear";
 import { PLACED_GEAR, USEFUL_GEAR, USEFUL_RECIPES, USEFUL_STOCK } from "./useful-gear";
 import { TACKLE_ITEMS, TACKLE_RECIPES, TACKLE_SPECIALIST_STOCK, TACKLE_STOCK } from "./tackle-catalog";
 import { TIMEPIECES, TIMEPIECE_STOCK } from "./timepieces";
-import { OPTICS, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
+import { OPTICS, RAIL_ACCESSORIES, OPTIC_RECIPES, OPTIC_SPECIALIST_STOCK, OPTIC_STOCK } from "./optics";
 import { AMMUNITION, AMMO_IDS, FIREARMS, FIREARM_IDS, FIREARM_STOCK, registerFirearmShops } from "./firearms";
 import { rebalanceCatalogWeights } from "./item-weights";
 import { EMPTY_PLASTIC_BOTTLE } from "./plastic-bottles";
@@ -802,6 +802,7 @@ export const TEMPLATES: Record<string, Template> = {
   ...FIELD_GEAR,
   ...FIREARMS,
   ...OPTICS,
+  ...RAIL_ACCESSORIES,
   ...AMMUNITION,
   ...EXPEDITION_GEAR,
   ...EVERYDAY_ITEMS,

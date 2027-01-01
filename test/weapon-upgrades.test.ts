@@ -181,8 +181,12 @@ describe("browsing expanded weapon upgrades", () => {
     const options = (g.me.attrs!.menu as { options: string[] }).options;
     const upgrade = options.findIndex(x => x.includes(" for ="));
     expect(upgrade).toBeGreaterThanOrEqual(0);
-    const id = options[upgrade]!.split("=")[1]!;
+    const id = options[upgrade]!.split("=")[1]!.split(" ")[0]!;
     g.run(String(upgrade + 1));
+    if (options[upgrade]!.endsWith(" choose")) {
+      expect(modsOf(rifle)).toEqual([]);
+      g.run("1");
+    }
     expect(modsOf(rifle).map(m => m.id)).toContain(id);
   });
 });
