@@ -69,8 +69,9 @@ export function mountSky(box) {
     + '<g clip-path="url(#skyClip)"><path class="back" d="M0 0h36v24H0z"/><path class="night" d="M7 5h.01M25 4.5h.01M31 10h.01"/>'
     + '<circle class="sunbody" r="4"/><g class="moonbody"><circle r="4.2"/><path/></g>'
     + '<path class="ruins" d="M0 24v-5h3v-3l3 1v4h4v-2h5v-2l2 .8V17h2.5v3H24v-2h4v-1.5l3 1.5v2h5v4z"/></g><rect class="frame" x="1" y="1" width="34" height="22" rx="1.5"/></svg>'
-    + '<span class="skytime"></span><span class="skyclock"></span><span class="wx" aria-hidden="true"></span><span class="skyweather"></span>';
+    + '<span class="skytime"></span><span class="skyclock"></span><span class="wx" aria-hidden="true"></span><span class="skyweather"><span class="skycondition"></span><span class="skytemp"></span></span>';
   const [dial, time, watch, wx, words] = box.children;
+  const [condition, temperature] = words.children;
   const sun = dial.querySelector(".sunbody"), moon = dial.querySelector(".moonbody");
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let sky = null, heardAt = 0, shown, frame = 0, picture = "", lastOutdoors = "", calm = 0;
@@ -125,7 +126,10 @@ export function mountSky(box) {
     if (time.textContent !== clock) time.textContent = clock;
     if (watch.textContent !== exact) watch.textContent = exact;
     const said = sky.text ?? "";
-    if (words.textContent !== said) words.textContent = said;
+    const split = /^(.*?)\s+(-?\d+(?:\.\d+)?°[CF])$/.exec(said);
+    const conditions = split ? split[1] : said, degrees = split ? split[2] : "";
+    if (condition.textContent !== conditions) condition.textContent = conditions;
+    if (temperature.textContent !== degrees) temperature.textContent = degrees;
     const label = `${clock}${exact ? `, ${exact} by ${sky.by}` : ""}. ${sky.text ? `Weather here: ${sky.text}` : "Indoors"}`;
     if (box.title !== label) { box.title = label; box.setAttribute("aria-label", label); }
   }

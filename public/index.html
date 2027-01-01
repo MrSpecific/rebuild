@@ -1079,8 +1079,7 @@
   <button id="sky" type="button" hidden></button>
   <div id="status"></div>
   <div id="rings" role="status" aria-label="Recovering"></div>
-  <button class="toggle" id="toggleTheme" type="button" title="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="lbl">Theme</span></button>
-  <button class="toggle" id="toggleSide" type="button" style="margin-left:0" title="Show or hide your pack, map, journal and friends"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Panels</span></button>
+  <button class="toggle" id="toggleSide" type="button" title="Show or hide your pack, map, journal and friends"><svg class="i"><use href="#i-map"/></svg><span class="lbl">Panels</span></button>
   <div id="userMenu">
     <button class="toggle" id="userToggle" type="button" title="Your menu" aria-label="Your menu" aria-haspopup="true" aria-expanded="false" aria-controls="userPop"><svg class="i"><use href="#i-person"/></svg><span class="lbl">You</span><svg class="i sm down"><use href="#i-chev"/></svg></button>
     <div id="userPop" hidden>
@@ -1088,6 +1087,7 @@
       <div role="menu" aria-label="Your menu">
         <button type="button" role="menuitem" data-id="friends"><svg class="i"><use href="#i-users"/></svg><span>Friends</span><small class="fcount"></small></button>
         <button type="button" role="menuitem" data-id="rename"><svg class="i"><use href="#i-pencil"/></svg><span>Change username</span></button>
+        <button type="button" role="menuitem" data-id="theme" id="toggleTheme"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span class="theme-label">Switch to light mode</span></button>
         <button type="button" role="menuitem" data-id="logout" id="logout"><svg class="i"><use href="#i-logout"/></svg><span>Log out</span></button>
       </div>
       <form hidden>
@@ -2148,7 +2148,9 @@
   function applyTheme(t) {
     document.documentElement.dataset.theme = t;
     $("toggleTheme").querySelector("use").setAttribute("href", t === "light" ? "#i-moon" : "#i-sun");
-    $("toggleTheme").setAttribute("aria-label", t === "light" ? "Switch to dark theme" : "Switch to light theme");
+    const label = t === "light" ? "Switch to dark mode" : "Switch to light mode";
+    $("toggleTheme").querySelector(".theme-label").textContent = label;
+    $("toggleTheme").setAttribute("aria-label", label);
     document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "light" ? "#ebe6d8" : "#141812");
   }
   applyTheme(savedTheme);

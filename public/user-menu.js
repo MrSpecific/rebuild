@@ -1,4 +1,4 @@
-// The menu under your name in the top bar: friends, a new username, logging out.
+// The menu under your name in the top bar: friends, a new username, appearance, logging out.
 import { popMenu } from "./pop-menu.js";
 
 /**
@@ -28,6 +28,7 @@ export function mountUserMenu(button, pop, { friends, rename }) {
 
   pop.querySelector("[data-id=friends]").addEventListener("click", () => { menu.close(false); friends(); });
   pop.querySelector("[data-id=rename]").addEventListener("click", () => { show(true); field.value = mine; field.focus(); field.select(); });
+  pop.querySelector("[data-id=theme]").addEventListener("click", () => menu.close(true));
   form.querySelector("[type=button]").addEventListener("click", () => { show(false); list.querySelector("[data-id=rename]").focus(); });
   // The arrow keys, Home and End belong to the text here, not to the menu.
   // Tab moves between the box and its buttons, where popMenu would close on it.
@@ -49,7 +50,7 @@ export function mountUserMenu(button, pop, { friends, rename }) {
       const changed = mine && mine !== now;
       mine = now;
       name.textContent = now;
-      button.title = `${now}: friends, username, log out`;
+      button.title = `${now}: friends, username, appearance, log out`;
       button.setAttribute("aria-label", `Your menu (${now})`);
       who.textContent = `${now} · level ${level}`;
       if (changed && wanted) { waiting(false); menu.close(true); }

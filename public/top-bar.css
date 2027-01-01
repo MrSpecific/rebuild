@@ -7,6 +7,8 @@
 #sky svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 #sky .skyclock { color: var(--fg); }
 #sky .skyclock:empty { display: none; }
+#sky .skyweather { display: inline-flex; gap: .35rem; min-width: 0; }
+#sky .skyweather > span:empty { display: none; }
 #sky .dial { width: 2.4rem; height: 1.6rem; stroke-width: 1.8; }
 /* The picture keeps its own colours in both themes, so that day is always light and night always dark. */
 #sky .dial * { stroke: none; }
@@ -93,11 +95,17 @@
 #userPop button:disabled { opacity: .6; cursor: default; }
 
 @media (max-width: 800px), (max-width: 950px) and (max-height: 500px) {
-  #sky { min-height: 44px; font-size: .75rem; gap: .35rem; }
+  body > header > :is(h1, .toggle, #userMenu) { flex-shrink: 0; }
+  #sky { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; min-width: 0; max-width: 16rem; flex: 1 1 0; min-height: 44px; font-size: .75rem; column-gap: .35rem; row-gap: 0; text-align: left; }
   #sky .skytime { display: none; }
+  #sky .dial { grid-area: 1 / 1; justify-self: center; align-self: end; width: 1.8rem; height: 1.2rem; }
+  #sky .wx { grid-area: 2 / 1; justify-self: center; align-self: start; width: 1.2rem; height: 1.2rem; }
+  #sky .skyclock { grid-area: 1 / 2 / 3 / 3; }
+  #sky .skyweather { grid-area: 1 / 3 / 3 / 4; flex-direction: column; gap: 0; line-height: 1.2; overflow: hidden; }
+  #sky .skycondition { overflow: hidden; text-overflow: ellipsis; }
+  #sky .skytemp { color: var(--fg); }
   #userPop input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
   #userToggle .down { display: none; }
 }
-@media (max-width: 420px) { #sky .skyweather { display: none; } }
-@media (max-width: 360px) { #sky .skyclock { display: none; } header { column-gap: .35rem; } header h1 { letter-spacing: .08em; } #sky .dial { width: 1.95rem; height: 1.3rem; } #sky .wx { width: 1.35rem; height: 1.35rem; } }
-@media (max-width: 950px) and (max-height: 500px) { #sky { min-height: 36px; } #sky .skyweather { display: none; } }
+@media (max-width: 360px) { #sky .skyclock { display: none; } body > header { column-gap: .35rem; } body > header h1 { letter-spacing: .08em; } }
+@media (max-width: 950px) and (max-height: 500px) { #sky { flex: 0 1 auto; max-width: 12rem; min-height: 36px; } #sky .dial { width: 1.5rem; height: 1rem; } #sky .wx { width: 1rem; height: 1rem; } }
