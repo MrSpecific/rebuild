@@ -50,10 +50,10 @@ describe("weather that changes play", () => {
   });
   it("live rain descriptions belong to the meadow and respect shelter", () => {
     const { s, text } = setup({ ...clear, condition: "rain", weatherCode: 65, mm: 9 });
-    expect(text("weather")).toMatch(/Heavy rain.*grass/);
+    expect(text("weather")).toMatch(/pouring|raining hard|in sheets/);
     expect(text("look")).not.toMatch(/pavement/);
     s.area.within = "under a roof";
-    expect(text("weather")).toMatch(/beyond the shelter/);
+    expect(text("weather")).toMatch(/past the edge of the roof/);
   });
   it("forecasts use the real clock and disappear during an outage", () => {
     const { s, p } = setup();

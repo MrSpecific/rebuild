@@ -98,22 +98,19 @@ export function weatherProse(s: AreaState): string {
   const condition = s.weather?.condition;
   if (!condition) return "";
   const ordinary: Record<string, string> = {
-    clear: "The sky is clear", cloudy: "Grey clouds hang low", fog: "Fog limits the view",
-    drizzle: "A thin drizzle falls", rain: "Rain comes down steadily", storm: "A storm howls overhead",
-    snow: "Snow drifts down", heatwave: "The heat is oppressive",
+    clear: "The sky's clear", cloudy: "It's overcast", fog: "It's foggy",
+    drizzle: "It's drizzling", rain: "It's raining steadily", storm: "There's a storm blowing",
+    snow: "It's snowing", heatwave: "It's too hot to stand about",
   };
-  const texture = s.weather && weatherTexture(s.weather);
+  const texture = s.weather && weatherTexture(s.weather, s.area.id);
   if (texture) {
-    if (coverOf(s.area) === "covered") return `${texture}, beyond the shelter`;
-    if (s.area.outdoor && ["rain", "snow", "drizzle"].includes(condition) && lightNow(s, s.now).level !== "dark") {
-      return `${texture} over ${surfaceScene(s).noun}`;
-    }
+    if (coverOf(s.area) === "covered") return ["rain", "snow", "drizzle", "storm"].includes(condition) ? `${texture}, out past the edge of the roof` : texture;
     return texture;
   }
   if (coverOf(s.area) === "covered") {
     const under: Record<string, string> = {
-      drizzle: "A thin drizzle falls, out past the edge of the roof", rain: "Rain comes down hard, out past the edge of the roof",
-      storm: "A storm howls beyond the shelter", snow: "Snow drifts down, out past the edge of the roof",
+      drizzle: "It's drizzling, out past the edge of the roof", rain: "It's raining, out past the edge of the roof",
+      storm: "There's a storm blowing, and you're just about out of it", snow: "It's snowing, out past the edge of the roof",
     };
     return under[condition] ?? ordinary[condition] ?? "The weather is strange";
   }
@@ -122,29 +119,30 @@ export function weatherProse(s: AreaState): string {
   const trees = HAS.trees.test(words) || !!s.area.tags?.includes("forest");
   const pick = (lines: readonly string[]) => prosePick(`${s.area.id}:${condition}:${surface.noun}`, lines);
   if (lightNow(s, s.now).level === "dark") {
-    if (condition === "rain") return trees ? "Rain rustles through the trees in the dark" : "Rain patters around you in the dark";
-    if (condition === "snow") return "Snow brushes cold against you in the dark";
-    if (condition === "fog") return "The fog feels damp and close in the dark";
+    if (condition === "rain") return trees ? "It's raining. You can hear it in the trees, in the dark" : "It's raining. You can hear it better than see it in the dark";
+    if (condition === "snow") return "It's snowing. You can't see it in the dark, only feel it on your face";
+    if (condition === "fog") return "There's fog, and in the dark you feel it more than see it";
   }
   if (condition === "rain") {
-    if (surface.snow) return pick(["Rain dimples the fallen snow", "Rain patters onto the snow underfoot"]);
+    if (surface.snow) return pick(["It's raining on the snow", "Rain is pitting the snow"]);
     const rain: Record<typeof surface.base, string[]> = {
-      grass: ["Rain swishes through the grass", "Rain beads on the grass and shakes free"],
-      leaves: ["Rain patters through the fallen leaves", "Rain ticks against the leaves underfoot"],
-      dirt: ["Rain stipples the mud", "Rain gathers in the hollows of the muddy ground"],
-      sand: ["Rain darkens the sand", "Rain speckles the sand underfoot"],
-      gravel: ["Rain rattles against the gravel", "Rain patters over the loose stones"],
-      stone: ["Rain splashes against the stone", "Rain runs over the uneven stone"],
-      boards: ["Rain drums on the boards", "Rain taps the boards and runs between them"],
-      pavement: ["Rain hisses against the pavement", "Rain splashes across the pavement"],
-      floor: ["Rain comes down steadily"], ground: ["Rain patters over the ground", "Rain falls in a steady wash"],
+      grass: ["It's raining, and the grass is soaked", "Rain is coming down on the grass"],
+      leaves: ["Rain is pattering on the fallen leaves", "It's raining, and the leaves underfoot are slick"],
+      dirt: ["It's raining, and what was dirt is mud", "Rain is filling the dips in the mud"],
+      sand: ["Rain is pocking the sand", "It's raining, and the sand has gone dark"],
+      gravel: ["Rain is rattling on the gravel", "It's raining on the loose stones"],
+      stone: ["It's raining, and the stone is slippery", "Rain is running off the stone"],
+      boards: ["Rain is drumming on the boards", "It's raining, and running away between the boards"],
+      pavement: ["Rain is bouncing off the pavement", "It's raining, and the pavement shines"],
+      floor: ["It's raining steadily"], ground: ["It's raining, and the ground is wet through", "It's raining steadily"],
     };
     return pick(rain[surface.base]);
   }
-  if (condition === "fog") return trees ? pick(["Fog softens the outlines of the trees", "The farther trunks fade into fog"])
-    : surface.base === "pavement" ? "Fog hides the farther stretch of pavement" : "Fog closes off the distance";
-  if (condition === "snow") return trees ? "Snow drifts between the trees" : surface.snow ? "More snow settles over the white ground" : `Snow drifts down toward ${surface.noun}`;
-  if (condition === "heatwave") return trees ? "The air feels heavy with heat among the trees" : "Heat presses down over the open ground";
+  if (condition === "fog") return trees ? pick(["There's fog in among the trees", "It's foggy, and the farther trunks have gone"])
+    : surface.base === "pavement" ? pick(["It's foggy, and the pavement runs out a few yards off", "You can't see far for the fog"])
+    : pick(["It's foggy", "You can't see far for the fog", "The fog has closed in all round"]);
+  if (condition === "snow") return trees ? "Snow is coming down between the trees" : surface.snow ? pick(["It's still snowing", "More snow is coming down on top of the last lot"]) : `Snow is coming down on ${surface.noun}`;
+  if (condition === "heatwave") return trees ? "It's hot, and not much cooler under the trees" : pick(["It's too hot to stand about", "It's the kind of hot that makes you look for shade"]);
   return ordinary[condition] ?? "The weather is strange";
 }
 
@@ -305,41 +303,41 @@ interface Line { has: keyof typeof HAS; when: string; text: string; own?: true }
 /** Only ever about something the place has, in light and weather that are really there. */
 export const LINES: Line[] = [
   // Out of doors, by the light.
-  { has: "tall", when: "out dawn !fog !hard", text: "The highest windows have caught the sun. Down here it's still blue." },
-  { has: "tall", when: "out dusk clear", text: "One row of windows after another goes orange, and then out." },
+  { has: "tall", when: "out !roof dawn clear", text: "The highest windows have caught the sun. Down here it's still blue." },
+  { has: "tall", when: "out !roof dusk clear", text: "One row of windows after another goes orange, and then out." },
   { has: "glass", when: "out day bright", text: "Sun comes off the glass in hard white squares and lies on the opposite wall." },
   { has: "glass", when: "out night carried", text: "Your light comes back at you from a dozen black windows." },
-  { has: "shopfront", when: "out dusk", text: "The shop windows darken as the light leaves their fronts." },
+  { has: "shopfront", when: "out dusk", text: "You can't see into the shops any more, only yourself going by." },
   { has: "shopfront", when: "out day bright", text: "The sun gets as far as the first shelf in the shop windows, and stops." },
   { has: "awning", when: "out day bright", text: "Strips of shade lie along the sidewalk under the awnings." },
   { has: "cars", when: "out dawn !wet", text: "Dew has beaded on the roofs of the dead cars." },
-  { has: "cars", when: "out heatwave", text: "Heat shimmers above the roofs of the parked cars." },
+  { has: "cars", when: "out heatwave", text: "You could fry an egg on any of these cars." },
   { has: "cars", when: "out night carried", text: "Your light slides along the dead cars, and every windshield looks occupied for a second." },
   { has: "rails", when: "out dusk clear", text: "The rails hold on to the light after the street has lost it." },
   { has: "rails", when: "out dawn clear", text: "The rails are two pink lines going off into the grey." },
   { has: "brick", when: "out dusk clear", text: "The brick has soaked up the day, and gives a little of it back as you pass." },
   { has: "brick", when: "out dawn !wet", text: "It's cold along the brick, where the sun won't reach for hours." },
   { has: "neon", when: "out dusk", text: "It's the hour the neon would have come on." },
-  { has: "lamps", when: "out dusk", text: "The streetlamp posts stand out against the fading sky." },
+  { has: "lamps", when: "out dusk", text: "The streetlamps stand there as if they might still come on." },
   { has: "trees", when: "out dawn !hard", text: "Birds are going off in the trees, all at once and all different." },
   { has: "trees", when: "out dusk !hard", text: "It's already night under the trees." },
   { has: "trees", when: "out day bright !lying", text: "Light comes down through the branches in coins." },
   { has: "trees", when: "out night carried", text: "Your light makes a small room among the trunks, with a great deal of dark outside it." },
-  { has: "grass", when: "out dawn !wet !lying", text: "The low light catches the tips of the grass." },
+  { has: "grass", when: "out dawn !wet !lying", text: "The tops of the grass have caught the light, and nothing under them has." },
   { has: "grass", when: "out dusk mild !wet", text: "Crickets start up in the grass, stop as you pass, and start again behind you." },
-  { has: "garden", when: "out dawn !hard !lying", text: "In the low light, the edges of the garden beds are easier to make out." },
+  { has: "garden", when: "out dawn !hard !lying", text: "The garden beds look newly dug at this hour, even the ones that aren't." },
   { has: "river", when: "out dawn !hard", text: "Mist stands on the river, about as high as a person." },
   { has: "river", when: "out dusk clear", text: "The river has gone copper from one bank to the other." },
   { has: "river", when: "out day bright", text: "The river throws back so much sun it's hard to look at." },
-  { has: "river", when: "out night water", text: "The river is a dark strip beneath the night sky." },
+  { has: "river", when: "out night water", text: "At night the river is only a place where there isn't anything else." },
   { has: "river", when: "out dark water", text: "Off to one side you can hear the river going by." },
   { has: "pond", when: "out dusk !hard mild", text: "Frogs have started, one side answering the other." },
   { has: "pond", when: "out dawn !hard", text: "Steam comes off the water in slow rags." },
-  { has: "chimney", when: "out dawn !hard", text: "The chimney stacks stand above the roofs in the early light." },
-  { has: "chimney", when: "out dusk !fog", text: "The chimney stacks are becoming silhouettes against the evening sky." },
-  { has: "tarps", when: "out night seen", text: "The canvas looks opaque in the dim light; you cannot make out what is behind it." },
-  { has: "porch", when: "out dusk !hard", text: "The porch is in shadow now, its outer edge catching the last light." },
-  { has: "street", when: "out dawn !hard", text: "The early light reaches the street before the recesses between the buildings." },
+  { has: "chimney", when: "out dawn !hard", text: "The chimneys get the morning before anything under them does." },
+  { has: "chimney", when: "out dusk !fog", text: "The chimneys have gone black against the sky." },
+  { has: "tarps", when: "out night seen", text: "You can't see through the canvas, or tell if anyone's seeing out." },
+  { has: "porch", when: "out dusk !hard", text: "The porch has gone dark, all but the top step." },
+  { has: "street", when: "out dawn !hard", text: "There's light in the street, and none yet in the gaps between the buildings." },
   { has: "street", when: "out dawn clear", text: "The light comes in low along the street and gives every pebble a shadow." },
   { has: "street", when: "out day bright !lying", text: "One side of the street is in sun and the other in shade, with a line down the middle you could trip on." },
   { has: "street", when: "out day cloudy", text: "Under this sky everything is the same grey, and looks closer than it is." },
@@ -365,14 +363,14 @@ export const LINES: Line[] = [
   { has: "any", when: "out roof windy", text: "The wind gets under your coat and tries to have a conversation about the edge." },
   { has: "any", when: "out roof lying", text: "The snow up here is clean, all the way to the edge." },
   { has: "glass", when: "out wet !night", text: "Rain runs down the glass and makes the whole street look like it's sliding." },
-  { has: "tall", when: "out fog", text: "Above the third row of windows there's no building, only fog." },
-  { has: "tall", when: "out windy", text: "Something loose is banging, a long way up." },
+  { has: "tall", when: "out !roof fog", text: "Above the third row of windows there's no building, only fog." },
+  { has: "tall", when: "out !roof windy", text: "Something loose is banging, a long way up." },
   { has: "shopfront", when: "out hard", text: "Rain splashes up against the shop doors." },
   { has: "awning", when: "out wet", text: "Under the awnings there's a dry strip exactly one person wide." },
   { has: "awning", when: "out windy", text: "What's left of the awnings cracks and snaps." },
   { has: "shelter", when: "out wet", text: "The bus shelter is the driest place in sight. It's loud in there." },
   { has: "cars", when: "out hard", text: "Rain drums on the dead cars, each one a slightly different note." },
-  { has: "cars", when: "out lying", text: "Snow softens the outlines of the cars." },
+  { has: "cars", when: "out lying", text: "The cars are white humps, and you couldn't say what make." },
   { has: "cars", when: "out fog", text: "The cars come up out of the fog one at a time, as if they were arriving." },
   { has: "rails", when: "out wet", text: "Water runs along the rails and drips off the end of every joint." },
   { has: "rails", when: "out lying", text: "The rails have vanished. There are just two long dents in the snow." },
@@ -398,7 +396,7 @@ export const LINES: Line[] = [
   { has: "gutters", when: "out hard", text: "The gutters are carrying leaves, bottle caps and one small shoe." },
   { has: "gutters", when: "out dry puddles", text: "The rain has gone, and left a clean stripe of grit along the curb." },
   { has: "chimney", when: "out snow|lying", text: "There are black rings in the snow on the roofs, around each chimney that's in use." },
-  { has: "tarps", when: "out hard", text: "Water gathers in the sagging canvas and spills from its lower edges." },
+  { has: "tarps", when: "out hard", text: "The canvas has filled like a bowl, and every so often it tips." },
   { has: "tarps", when: "out windy", text: "The canvas fills and empties like something breathing." },
   { has: "metal", when: "out wet", text: "The rain makes a racket on the sheet metal." },
   { has: "metal", when: "out day heatwave", text: "The metal creaks as it swells." },
@@ -442,88 +440,90 @@ export const LINES: Line[] = [
   { has: "leaks", when: "in puddles dry", text: "The rain has stopped outside. In here it'll be dripping till tomorrow." },
   { has: "metal", when: "in wet", text: "The rain on the roof is loud enough that you'd have to raise your voice." },
   { has: "metal", when: "in heatwave", text: "It's like an oven under this roof." },
-  { has: "hearth", when: "in cold firelight", text: "The firelight shifts across the room in warm patches." },
-  { has: "hearth", when: "in wet firelight", text: "The fire crackles beneath the sound of rain outside." },
+  { has: "hearth", when: "in cold firelight", text: "The fire has one side of the room warm. The other side is waiting its turn." },
+  { has: "hearth", when: "in wet firelight", text: "It's raining out there, and there's a fire in here, and that's about all you could ask." },
   { has: "corridor", when: "in windy", text: "A draft comes along the floor, and a door somewhere taps, and taps." },
   { has: "corridor", when: "in storm", text: "The storm sounds a long way off in here, like an argument in another flat." },
   // Further variations use the same material, weather, and visibility checks.
-  { has: "glass", when: "out day cloudy", text: "The glass reflects a flat grey sky, with little depth behind it." },
-  { has: "glass", when: "out day bright", text: "A bright reflection on the glass shifts as you move past." },
-  { has: "glass", when: "out dusk clear", text: "The glass holds a little color from the sky after the walls have darkened." },
-  { has: "glass", when: "out wet !night", text: "Thin trails of water cross the reflections in the glass." },
-  { has: "glass", when: "out night carried", text: "Your light catches the nearest glass, leaving everything behind it dark." },
-  { has: "glass", when: "out night moon", text: "Moonlight catches on the glass in pale, uneven patches." },
-  { has: "tall", when: "out dawn cloudy", text: "The upper windows are pale rectangles against the morning sky." },
-  { has: "tall", when: "out fog", text: "The building grows less distinct above each row of windows." },
-  { has: "street", when: "out day cloudy !lying", text: "With no strong shadows, the cracks in the pavement are easy to overlook." },
-  { has: "street", when: "out dusk clear", text: "The last light reaches across the pavement in narrow strips." },
-  { has: "street", when: "out drizzle", text: "Fine drops speckle the pavement, slowly joining into darker patches." },
-  { has: "street", when: "out hard", text: "Rain breaks into small splashes all along the street." },
-  { has: "street", when: "out fog", text: "The street is clear nearby, then loses its edges in the fog." },
-  { has: "street", when: "out dry puddles day", text: "Shallow water remains in the low spots, between drying stretches of pavement." },
-  { has: "street", when: "out dark hard", text: "Rain patters on the pavement beyond what you can see." },
-  { has: "street", when: "out dark windy", text: "The gusts rise and fall along the street, making quieter sounds hard to place." },
-  { has: "trees", when: "out dawn cloudy", text: "The trees are coming into view from the branches down, their lower trunks still dim." },
-  { has: "trees", when: "out day bright !lying", text: "Small patches of sunlight break through the branches onto the ground." },
-  { has: "trees", when: "out dusk", text: "The gaps between the trees are darkening faster than the sky above them." },
-  { has: "trees", when: "out fog", text: "Near trunks look dark against the fog; farther ones are only faint outlines." },
-  { has: "trees", when: "out wet", text: "Water gathers at the ends of branches before falling in heavy drops." },
-  { has: "trees", when: "out windy", text: "The branches bend with each gust, then ease back as it passes." },
-  { has: "trees", when: "out dark windy", text: "You can hear the wind moving through the trees before the next gust reaches you." },
-  { has: "trees", when: "out dark wet", text: "Drops from the trees strike the ground at irregular intervals." },
-  { has: "grass", when: "out windy !lying", text: "The tops of the grass lean over in waves as the gusts pass." },
-  { has: "grass", when: "out wet !lying", text: "Water clings to the grass and falls where the stems bend." },
-  { has: "grass", when: "out day bright !lying", text: "Light catches the tips of the grass while the ground beneath stays shaded." },
-  { has: "grass", when: "out dark windy dry !lying", text: "The grass makes a dry brushing sound as the wind moves through it." },
-  { has: "garden", when: "out rain !lying", text: "Raindrops darken the exposed soil between the plants." },
-  { has: "garden", when: "out day cloudy !lying", text: "The garden's greens look subdued under the grey sky." },
-  { has: "garden", when: "out dusk !lying", text: "Individual plants are becoming harder to separate in the fading light." },
-  { has: "garden", when: "out snow", text: "Snow catches on the plants before covering the soil between them." },
-  { has: "river", when: "out day cloudy", text: "The river reflects the grey sky in broken patches." },
-  { has: "river", when: "out dusk clear", text: "A narrow band of evening color lies across the moving water." },
-  { has: "river", when: "out rain", text: "Raindrops stipple the river, breaking up its reflections." },
-  { has: "river", when: "out fog", text: "The river disappears into fog beyond the nearest stretch of water." },
-  { has: "river", when: "out night moon", text: "Moonlight breaks into short silver streaks on the river." },
-  { has: "river", when: "out dark water", text: "Water moves along the riverbank with a low, uneven wash." },
-  { has: "pond", when: "out day cloudy mild", text: "Patches of open water reflect the sky more clearly than the ground around them." },
-  { has: "pond", when: "out drizzle mild", text: "Small rings spread across the open water and overlap." },
-  { has: "pond", when: "out fog mild", text: "The nearest water is visible, but the far edge blends into the fog." },
-  { has: "pond", when: "out dusk clear mild", text: "The water stays pale as the ground around it loses the light." },
-  { has: "awning", when: "out wet", text: "Drops collect along the awning's edge before spilling over." },
-  { has: "awning", when: "out windy", text: "A loose edge of the awning flutters, then pulls tight in the gusts." },
-  { has: "awning", when: "out day bright", text: "The awning's shadow makes a sharp boundary on the ground." },
-  { has: "awning", when: "out dark wet", text: "Rain taps the awning, with a heavier patter where it runs off." },
-  { has: "brick", when: "out wet !lying", text: "Water darkens the brick more than the mortar between it." },
-  { has: "brick", when: "out day bright !lying", text: "The uneven brickwork casts tiny shadows along its edges." },
-  { has: "brick", when: "out dusk cloudy", text: "The brick is losing its color, leaving the joints as faint lines." },
-  { has: "brick", when: "out snow", text: "Snow catches on the projecting edges of the brickwork." },
-  { has: "metal", when: "out rain", text: "Rain rattles against the metal, changing pitch as the wind shifts." },
-  { has: "metal", when: "out day bright", text: "The metal throws back bright glints at its sharper angles." },
-  { has: "metal", when: "in wet", text: "Individual drops merge into a steady patter against the metal outside." },
-  { has: "metal", when: "out dark hard", text: "You can hear the metal surfaces in the dark by the sharp rattle of rain on them." },
-  { has: "window", when: "in glazed dawn", text: "Pale light at the windows is beginning to pick out the nearby walls." },
-  { has: "window", when: "in glazed day cloudy", text: "The windows admit an even grey light, strongest close to the glass." },
-  { has: "window", when: "in glazed dusk", text: "The room is growing dim from the corners toward the windows." },
-  { has: "window", when: "in glazed night made", text: "Reflections of the lit room lie over the dark windowpanes." },
-  { has: "window", when: "in glazed rain !night", text: "Drops gather on the panes, then run together in crooked lines." },
-  { has: "window", when: "in glazed snow !night", text: "Flakes pass close to the glass, briefly sharp against the softer view outside." },
-  { has: "corridor", when: "in seen !windy", text: "The corridor carries the sound of your footsteps farther than you expect." },
-  { has: "corridor", when: "in windy", text: "A draft runs low along the corridor, stronger near the openings." },
-  { has: "corridor", when: "in dark windy", text: "You feel the draft along the corridor without being able to see where it enters." },
-  { has: "corridor", when: "in storm", text: "The storm is muffled here, rising and falling beyond the corridor." },
-  { has: "leaks", when: "in hard", text: "You can hear a steady drip beneath the heavier sound of rain." },
-  { has: "leaks", when: "in dark hard", text: "The same few drops keep sounding from somewhere in the dark room." },
-  { has: "porch", when: "out day bright", text: "The porch's edges stand out sharply in the daylight." },
-  { has: "porch", when: "out dusk", text: "The back of the porch has grown dim while its outer edge still holds some light." },
-  { has: "rails", when: "out day bright !lying", text: "A thin gleam follows the upper edges of the rails." },
-  { has: "rails", when: "out wet !lying", text: "Water beads along the rails and settles into their joints." },
-  { has: "rails", when: "out fog !lying", text: "The rails run straight into the fog until their lines become impossible to follow." },
-  { has: "rails", when: "out night carried !lying", text: "Your light picks out a short length of rail, bright on top and dark along the sides." },
+  { has: "glass", when: "out day cloudy", text: "The windows have nothing in them but cloud." },
+  { has: "glass", when: "out day bright", text: "A bit of sun follows you along the windows as you walk." },
+  { has: "glass", when: "out dusk clear", text: "The windows are still pink after the walls have gone dark." },
+  { has: "glass", when: "out wet !night", text: "Water runs down the windows, and whatever's in them wobbles." },
+  { has: "glass", when: "out night carried", text: "Your light stops at the first window. You can't tell what's behind it." },
+  { has: "glass", when: "out night moon", text: "Here and there a pane has the moon in it." },
+  { has: "tall", when: "out !roof dawn cloudy", text: "The top windows have gone grey. The rest are still black." },
+  { has: "tall", when: "out !roof fog", text: "You can count the floors up to about the fourth, and after that it's guesswork." },
+  { has: "street", when: "out day cloudy !lying", text: "It's a flat sort of light, and you don't see the cracks in the pavement until you trip on one." },
+  { has: "street", when: "out dusk clear", text: "The sun comes through the gaps and lies across the street in strips." },
+  { has: "street", when: "out drizzle", text: "The pavement is coming out in spots." },
+  { has: "street", when: "out hard", text: "The rain is bouncing, all the way down the street." },
+  { has: "street", when: "out fog", text: "You can see this bit of the street, and you'll have to take the rest on trust." },
+  { has: "street", when: "out dry puddles day", text: "The high parts of the pavement have dried. The low parts are still thinking about it." },
+  { has: "street", when: "out hard", text: "The rain's loud enough that you've stopped hearing it." },
+  { has: "street", when: "out hard", text: "There's a river down each side of the street, and bottle caps in it." },
+  { has: "street", when: "out dark hard", text: "You can hear how long the street is by the rain falling on it." },
+  { has: "street", when: "out dark windy", text: "With this wind you couldn't hear somebody coming." },
+  { has: "trees", when: "out dawn cloudy", text: "The tops of the trees have got the day. The trunks haven't." },
+  { has: "trees", when: "out day bright !lying", text: "There's sun under the trees, in bits." },
+  { has: "trees", when: "out dusk", text: "It's getting hard to see in between the trees." },
+  { has: "trees", when: "out fog", text: "The near trees are black, the next ones are grey, and then you're not sure." },
+  { has: "trees", when: "out wet", text: "The drops off the branches are twice the size of the rain, and they find your neck." },
+  { has: "trees", when: "out windy", text: "Every gust goes through the branches with a noise like a train." },
+  { has: "trees", when: "out dark windy", text: "You hear each gust coming through the trees before it gets to you." },
+  { has: "trees", when: "out dark wet", text: "The trees are dripping all round you, never where you're listening." },
+  { has: "grass", when: "out windy !lying", text: "The wind leans on the grass, lets it up, and leans on it again." },
+  { has: "grass", when: "out wet !lying", text: "Two steps in the grass and your legs are soaked." },
+  { has: "grass", when: "out day bright !lying", text: "The sun gets into the top of the grass and no further." },
+  { has: "grass", when: "out dark windy dry !lying", text: "The grass rustles as if somebody were walking through it. It's the wind." },
+  { has: "garden", when: "out rain !lying", text: "The rain has turned the bare soil black." },
+  { has: "garden", when: "out day cloudy !lying", text: "It's a grey day, and the garden has gone a bit grey with it." },
+  { has: "garden", when: "out dusk !lying", text: "You'd have trouble telling the beans from the weeds in this light." },
+  { has: "garden", when: "out snow", text: "The snow is settling on the plants first." },
+  { has: "river", when: "out day cloudy", text: "The river's the color of a tin lid." },
+  { has: "river", when: "out dusk clear", text: "There's one strip of pink left, out in the middle of the river." },
+  { has: "river", when: "out rain", text: "The rain is putting dents in the river." },
+  { has: "river", when: "out fog", text: "The river goes out a few yards and turns into fog." },
+  { has: "river", when: "out night moon", text: "The river keeps breaking the moon up and putting it back together." },
+  { has: "river", when: "out dark water", text: "The river's talking to itself, down along the bank." },
+  { has: "pond", when: "out day cloudy mild", text: "The water has gone the same grey as the sky, and about as lively." },
+  { has: "pond", when: "out drizzle mild", text: "You can see every drop of the drizzle land on the water." },
+  { has: "pond", when: "out fog mild", text: "There's water, and then there's fog, and you can't see where one gives over to the other." },
+  { has: "pond", when: "out dusk clear mild", text: "The water's still light. Everything round it has gone dark." },
+  { has: "awning", when: "out wet", text: "The awnings drip in a row, like a bead curtain." },
+  { has: "awning", when: "out windy", text: "One of the awnings has a loose corner, and the wind won't leave it alone." },
+  { has: "awning", when: "out day bright", text: "The shade under the awnings has an edge you could cut paper on." },
+  { has: "awning", when: "out dark wet", text: "There's an awning close by. You can hear the rain on it." },
+  { has: "brick", when: "out wet !lying", text: "The wet has brought the color up in the brick." },
+  { has: "brick", when: "out day bright !lying", text: "The sun shows up every crooked brick." },
+  { has: "brick", when: "out dusk cloudy", text: "The brick has gone from red to brown to nothing much." },
+  { has: "brick", when: "out snow", text: "The snow is sticking wherever a brick sticks out." },
+  { has: "metal", when: "out rain", text: "Rain on metal. You have to stand close to be heard." },
+  { has: "metal", when: "out day bright", text: "The sun comes off the metal right into your eyes." },
+  { has: "metal", when: "in wet", text: "The rain on the metal never lets up long enough to count the drops." },
+  { has: "metal", when: "out dark hard", text: "You can't see the metal, but you can hear the rain find it." },
+  { has: "window", when: "in glazed dawn", text: "It's getting light at the windows. The back of the room hasn't noticed." },
+  { has: "window", when: "in glazed day cloudy", text: "It's a grey day, and what comes in at the windows doesn't get far." },
+  { has: "window", when: "in glazed dusk", text: "The corners have gone dark. There's still light by the windows." },
+  { has: "window", when: "in glazed night made", text: "You can't see out of the windows for the light in here." },
+  { has: "window", when: "in glazed rain !night", text: "The drops on the window race each other down, and stop, and go again." },
+  { has: "window", when: "in glazed snow !night", text: "It's snowing outside the window, and looks warmer out there than it is." },
+  { has: "corridor", when: "in seen !windy", text: "Your footsteps get to the end of the corridor before you do." },
+  { has: "corridor", when: "in windy", text: "There's a draft in the corridor. It gets you round the ankles." },
+  { has: "corridor", when: "in dark windy", text: "There's cold air coming down the corridor, so something must be open at the other end." },
+  { has: "corridor", when: "in storm", text: "You can hear the storm trying the walls." },
+  { has: "leaks", when: "in hard", text: "Under the noise of the rain there's a drip, and it's in here with you." },
+  { has: "leaks", when: "in dark hard", text: "Something's dripping in the dark. You start counting without meaning to." },
+  { has: "porch", when: "out day bright mild", text: "The porch boards are warm where the sun gets to them." },
+  { has: "porch", when: "out dusk", text: "You can't see to the back of the porch any more." },
+  { has: "rails", when: "out day bright !lying", text: "The sun runs along the rails ahead of you." },
+  { has: "rails", when: "out wet !lying", text: "The rails are wet, and slippery enough to have you over." },
+  { has: "rails", when: "out fog !lying", text: "The rails go into the fog and that's the last you see of them." },
+  { has: "rails", when: "out night carried !lying", text: "Your light finds a yard or two of rail, and the rail goes on without it." },
 
   // Beyond the city.
   { has: "highway", when: "out day cloudy", text: "The road is the same grey as the sky it runs into." },
   { has: "highway", when: "out night bright !moon", text: "There are no headlights in either direction, only stars." },
-  { has: "creek", when: "out day cloudy", text: "The water slides by without a glint on it." },
+  { has: "creek", when: "out day cloudy", text: "The water's dull today, and looks colder than it is." },
   { has: "creek", when: "out night moon", text: "The moon shows where the water runs quick and where it's smooth." },
   { has: "fields", when: "out day cloudy", text: "Under this sky the fields are all one dull color." },
   { has: "fields", when: "out night moon", text: "The fields are grey under the moon, and the fence lines black." },
@@ -533,13 +533,13 @@ export const LINES: Line[] = [
   { has: "conifers", when: "out night moon", text: "Moonlight gets a little way in among the trunks and gives up." },
   { has: "cliffs", when: "out day cloudy", text: "The rock looks flat in this light, with no shadows to show its shape." },
   { has: "cliffs", when: "out night moon", text: "One face of the rock is pale in the moonlight. The rest might not be there." },
-  { has: "sand", when: "out day cloudy !lying", text: "The sand is dull and close-packed, and takes a clean print." },
+  { has: "sand", when: "out day cloudy !lying", text: "The sand is grey and firm, and good to walk on." },
   { has: "sand", when: "out night moon !lying", text: "The sand is pale enough in the moonlight to walk by." },
   { has: "boats", when: "out day cloudy", text: "The water round the hulls is flat and grey." },
   { has: "boats", when: "out night moon", text: "The moon picks out the wet parts of the hulls." },
   { has: "mainstreet", when: "out day cloudy", text: "The main street is all one shade, both sides of it." },
   { has: "mainstreet", when: "out night moon", text: "One side of the main street has the moon, and the other has the shadows." },
-  { has: "lawn", when: "out day cloudy !lying", text: "The green of the grass is stronger under the cloud." },
+  { has: "lawn", when: "out day cloudy !lying", text: "Grey days suit the grass. It's greener for it." },
   { has: "lawn", when: "out night moon !lying", text: "The open ground is grey under the moon, with a black edge." },
   { has: "sage", when: "out day cloudy", text: "The cloud has flattened the hills into a single brown line." },
   { has: "steel", when: "out day cloudy", text: "The steelwork is a darker grey against a lighter one." },
@@ -700,20 +700,32 @@ export const LINES: Line[] = [
   { has: "steel", when: "out dusk clear", text: "The steelwork stands black against the light." },
   { has: "steel", when: "out wet", text: "Rust-colored water drips from the steel." },
   { has: "sky", when: "out open dawn clear", text: "There's a band of light along the east, and the last stars are going out." },
-  { has: "sky", when: "out open dawn cloudy", text: "The day comes up grey, with no one moment when it starts." },
-  { has: "sky", when: "out open day clear mild", text: "There are a few high streaks of cloud, and they aren't going anywhere." },
+  { has: "sky", when: "out open dawn cloudy", text: "You couldn't say when the day started. It's just less dark than it was." },
+  { has: "sky", when: "out open day clear mild", text: "It's a fine day, whatever else it is." },
   { has: "sky", when: "out open day clear cold", text: "The sun is out, with no warmth in it." },
   { has: "sky", when: "out open day cloudy windy", text: "Cloud goes over fast and low." },
   { has: "sky", when: "out open day cloudy still", text: "The cloud hasn't moved in hours." },
-  { has: "sky", when: "out open dusk clear", text: "Your shadow is three times as long as you are." },
-  { has: "sky", when: "out open dusk cloudy", text: "The light goes without any color in it." },
+  { has: "sky", when: "out open dusk clear", text: "Your shadow gets everywhere well ahead of you." },
+  { has: "sky", when: "out open dusk cloudy", text: "No sunset tonight. It just gets darker." },
   { has: "sky", when: "out open night clear !moon", text: "With no moon, the Milky Way is a smear from one side of the sky to the other." },
   { has: "sky", when: "out open night moon", text: "The moon is bright enough to give you a shadow." },
+  { has: "sky", when: "out open dawn clear", text: "The sky's gone yellow low down, and it's still night on the other side." },
+  { has: "sky", when: "out open dawn cold", text: "It's the coldest part of the day." },
+  { has: "sky", when: "out open day clear mild", text: "You could take your coat off for a minute, if you trusted it." },
+  { has: "sky", when: "out open day cloudy", text: "It might rain, or it might go on looking like this all day." },
+  { has: "sky", when: "out open dusk clear", text: "It'll be a clear night. You can feel the warmth going up into it already." },
+  { has: "sky", when: "out open dusk clear", text: "The sunset's making a fuss about nothing, the way it does." },
+  { has: "sky", when: "out open dusk cloudy", text: "The cloud's closing over what was left of the day." },
+  { has: "sky", when: "out open night clear !moon", text: "There isn't a moon. There are so many stars you lose the ones you know." },
+  { has: "sky", when: "out open night clear !moon", text: "Something crosses the stars, small and steady. Nobody's told the satellites." },
+  { has: "sky", when: "out open night moon", text: "By this moon you could nearly read." },
+  { has: "sky", when: "out open night cloudy", text: "There are hardly any stars tonight." },
+  { has: "sky", when: "out open windy cold !roof", text: "The wind goes through your coat as if you'd left it at home." },
   { has: "sky", when: "out open cold still", text: "Your breath hangs in front of you." },
   { has: "sky", when: "out open puddles dry", text: "The rain has gone, and left everything smelling of wet earth." },
   { has: "sky", when: "out open parched windy", text: "Every gust picks up dust." },
   { has: "sky", when: "out open heatwave", text: "Even the shade is hot." },
-  { has: "sky", when: "out open drizzle still", text: "The drizzle hardly falls. It just hangs there and gets into everything." },
+  { has: "sky", when: "out open drizzle still", text: "It's the kind of drizzle you don't notice until you're wet through." },
 ];
 
 const said = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h ^= h >>> 15; return (Math.imul(h, 2246822507) ^ (h >>> 13)) >>> 0; };
@@ -747,6 +759,12 @@ function ownLines(s: AreaState, now: number): Line[] {
 
 const NEXT_DOOR = /\bjust (?:north|south|east|west)|^(?:North|South|East|West)\w*,/;
 
+/** A line that already says what the light's doing, so the daylight needn't be mentioned again under it. */
+export function tellsHour(s: AreaState, texts: readonly string[]): boolean {
+  const hour = /(?:^|[ |])(?:dawn|dusk|night|day|carried)\b/;
+  return LINES.some((l) => hour.test(l.when) && texts.includes(l.text)) || !!SIGHTS[s.area.id]?.some(([when, text]) => hour.test(when) && texts.includes(text));
+}
+
 interface Read { at: number; area: string }
 
 /**
@@ -766,7 +784,10 @@ export function sceneLines(s: AreaState, me: Entity, now: number, arriving: bool
   fresh.sort((x, y) => Number(!!read[id(y)]) - Number(!!read[id(x)]) || rank(x) - rank(y));
   const quiet = arriving && said(`${s.area.id}:${Math.floor(now / (6 * HOUR))}`) % 100 >= cfg.passingChance * 100;
   const out: Line[] = [];
-  for (const l of quiet ? [] : fresh) if (out.length < (arriving ? 1 : 2) && !out.some((x) => x.has === l.has && l.has !== "any")) out.push(l);
+  // One remark about the light is enough, and one about the fog. A place's own are never cut.
+  const light = (l: Line) => !l.own && /(?:^| )(?:dawn|dusk|day|night)(?: |$)/.test(l.when) && !/wet|hard|rain|snow|lying|windy|puddles|heatwave|storm|fog|ice/.test(l.when.replace(/!\S+/g, ""));
+  const foggy = (l: Line) => !l.own && /(?:^| )fog\b/.test(l.when);
+  for (const l of quiet ? [] : fresh) if (!(light(l) && out.some(light)) && !(foggy(l) && out.some(foggy)) && out.length < (arriving ? 1 : 2) && !out.some((x) => x.has === l.has && l.has !== "any")) out.push(l);
   for (const l of out) read[id(l)] = { at: now, area: s.area.id };
   if (Object.keys(read).length) (me.attrs ??= {}).sceneRead = read;
   else if (me.attrs) delete me.attrs.sceneRead;
@@ -842,15 +863,15 @@ function markText(s: AreaState, kind: MarkKind, t: Trace, now: number, m: Set<st
     const seed = `${s.area.id}:${t.at}:${hours < 2 ? "fresh" : hours < 24 ? "dry" : "old"}:${surface.noun}`;
     const washed = (t.weathering?.rainHours ?? 0) + rainHours(s, t.weathering?.at ?? t.at, now);
     if (surface.exposed && washed > 0.5) return washed < 6
-      ? m.has("wet") ? `Rain is thinning the blood ${surface.on}, ${prosePick(seed, ["softening its edges", "breaking the stain into faint streaks", "washing the red away"])}.` : `Rain has washed the blood ${surface.on} into faint streaks.` : undefined;
+      ? m.has("wet") ? `Rain is thinning the blood ${surface.on}${prosePick(seed, ["", ", and it's starting to run", ", and the edges have gone already"])}.` : `Rain has washed most of the blood away ${surface.on}. You can still see where it was.` : undefined;
     if (surface.snow) return prosePick(seed, [
       `Fresh blood stands out against ${ground}${t.blood?.activity === "butcher" ? ", where a carcass was dressed" : ""}.`,
       `The snow is ${t.blood?.activity === "fight" || t.blood?.activity === "butcher" ? "trampled and bloody" : "spotted with blood"}${hours >= 2 ? "; the red has darkened" : ""}.`,
-      `Blood has soaked into ${ground}, ${hours < 2 ? "bright around the disturbed patches" : (s.weather?.tempC ?? 1) <= 0 ? "leaving dark, frozen patches" : "leaving dark patches in the thawing snow"}.`,
+      `Blood has soaked into ${ground}, ${hours < 2 ? "still bright" : (s.weather?.tempC ?? 1) <= 0 ? "and frozen dark" : "and gone dark as the snow thaws"}.`,
     ]).replace(/^Fresh blood/, hours >= 2 ? "Dark blood" : "Fresh blood");
-    if ((t.blood?.people ?? t.n ?? 1) >= s.config.scenes.battleDeaths) return hours < 12 ? `There's blood in several patches ${surface.on}.` : `${capital(ground)} is stained dark in several places. A lot of people have fought here.`;
+    if ((t.blood?.people ?? t.n ?? 1) >= s.config.scenes.battleDeaths) return hours < 12 ? `There's blood in several patches ${surface.on}.` : `${capital(ground)} is stained dark in several places. A lot of people fought here.`;
     const work = t.blood?.activity === "butcher" ? " A carcass was butchered here." : t.blood?.activity === "skin" ? "An animal was skinned here." : "";
-    return (hours < 2 ? prosePick(seed, [`There's fresh blood ${surface.on}.`, `Fresh blood marks ${ground}, still bright at the edges.`, `A fresh bloodstain spreads ${surface.on}.`])
+    return (hours < 2 ? prosePick(seed, [`There's fresh blood ${surface.on}.`, `There's blood ${surface.on}, fresh enough that it's still wet.`, `There's fresh blood ${surface.on}, and a good deal of it.`])
       : hours < 24 ? prosePick(seed, [`Blood has dried brown ${surface.on}.`, `Smears of blood have dried brown ${surface.on}.`])
       : `There's an old dark stain ${surface.on}.`) + (work ? ` ${work.trim()}` : "");
   }

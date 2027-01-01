@@ -26,7 +26,8 @@ The main weather sentence uses `weatherProse` in `scenes.ts`, shared by `look`, 
 the weather command. Rain describes the actual surface (grass, leaves, sand, boards, stone,
 pavement, or a neutral fallback), with lying snow taking precedence. Fog, snowfall and heat
 also distinguish wooded places from open ground. Covered places keep precipitation outside;
-unlit places use sensations instead of visible detail. Wording is stable for the current
+unlit places use sensations instead of visible detail. It's put the way somebody would say it
+("It's raining, and the grass is soaked"), since it comes round more often than anything but the daylight. Wording is stable for the current
 place and conditions and consumes no gameplay randomness. Arrival weather still follows
 the existing suppression of unchanged conditions.
 
@@ -39,13 +40,27 @@ A test fails when a phrase is no longer anywhere in the world.
 
 ## A line for the light and the weather (`LINES`)
 
+### Sounding like a person
+
+Read a new line aloud, after a description and before the weather. It should sound like somebody standing
+there telling you, not like a report on the lighting.
+
+- Say what it does to you or to something you can touch: "Two steps in the grass and your legs are soaked",
+  not "Water clings to the grass and falls where the stems bend".
+- No words nobody says out loud: recesses, subdued, edges remain distinct, individual, a boundary, detail.
+- "It's", "there's" and "you can't" are fine. So is a short sentence.
+- A small joke now and then. Most lines are plain, and the plain ones make the others work.
+- Don't measure or hedge ("slightly", "begins to", "more clearly than"). Say it or leave it out.
+
 Each line is about one thing (`HAS`: glass, awnings, rails, trees, a river, a stove), is used only
 where the description mentions that thing, and only when its `when` holds: words from `moment()`,
 where `a|b` is either and `!a` is not.
 
 - Walking through adds at most one line, at about 6 places in 10, and never one that person read
   somewhere else in the last 8 game hours. So a long walk goes quiet; it doesn't repeat itself.
-- `look` gives up to two, and the same ones again if nothing has changed.
+- `look` gives up to two, and the same ones again if nothing has changed. Only one of them is about the
+  light and only one about the fog, and the daylight sentence is left off when a line has covered it.
+  In the dark it's left off too: "It's dark" has been said.
 - Weather and light come from the room's cover and glass (`shelter.ts`, `light.ts`): no rain under a
   bridge, none of the sky in a cellar, the moon only when it's up and clear.
 - In the dark, only lines that ask for `dark`: things heard, smelled or felt.
@@ -90,7 +105,7 @@ grounds in fog. They're keyed by the room's id, as `[when, text]`, with the same
 
 `src/engine/daylight.ts` has 100 descriptions across dawn, morning, afternoon,
 evening, and night, with separate pools for built-up areas and open country.
-Wording rotates by game day and stays consistent within each period, including
+Wording goes by the game day and the place, and stays consistent within each period, including
 overnight across midnight. It uses no gameplay randomness or extra saved state.
 These lines describe the available daylight; scene details supply weather,
 materials, and surroundings. Keep the daylight wording suitable for cloudy skies

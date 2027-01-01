@@ -40,14 +40,14 @@ describe("a new player's first hour", () => {
 
   it("doesn't repeat the sky on every step, but always tells you when you look", () => {
     const a = setup(), b = setup("next");
-    expect(a.run("look")).toContain("The sky is clear");
+    expect(a.run("look")).toContain("The sky's clear");
     const walk = () => {
       b.s.add(structuredClone({ ...a.me, id: "p:bo", name: "Bo", loc: { area: "next" } }));
       return plain(arrive(b.s, "p:bo", NOW, "south").messages.filter((m) => m.to.includes("p:bo")).map((m) => m.text).join("\n"));
     };
-    expect(walk()).not.toContain("The sky is clear");
+    expect(walk()).not.toContain("The sky's clear");
     b.s.weather = { ...b.s.weather!, condition: "rain" };
-    expect(weatherLine(b.s)).toMatch(/^Rain /);
+    expect(weatherLine(b.s)).toMatch(/^(?:Rain|It's raining)/);
     expect(walk()).toContain(weatherLine(b.s));
   });
 

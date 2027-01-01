@@ -95,9 +95,9 @@ describe("the coast through Brookings", () => {
 
   it("answers tide questions with the actual crossing state, then changes with it", () => {
     const { s, run } = setup("or_seal_shelf");
-    expect(text(run("ask Jo about tides"))).toContain("Water covers the foot crossing");
+    expect(text(run("ask Jo about tides"))).toContain("The foot crossing is under water");
     s.tides!.points.forEach(p => p.metres = 0.1);
-    expect(text(run("ask Jo about tides"))).toContain("crossing is exposed");
+    expect(text(run("ask Jo about tides"))).toContain("You can cross on foot for now");
   });
 
   it("does not refill shared salvage when the tide turns or the area loads again", () => {

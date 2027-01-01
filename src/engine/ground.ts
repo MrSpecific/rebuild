@@ -1,3 +1,4 @@
+import { prosePick } from "./surfaces";
 import { weatherChange } from "./weather-details";
 /**
  * What the weather leaves behind: snow lying, puddles, ice, dry spells, and water in the creeks
@@ -142,15 +143,16 @@ export function groundLine(s: AreaState): string | undefined {
   const under = roofed(s);
   const cfg = s.config.ground;
   const soft = !!a.tags?.includes("wild");
-  const lines: string[] = [];
+  const lines: string[] = [], pick = (what: string, ...xs: string[]) => prosePick(`${a.id}:${what}`, xs);
   const thawing = g.snowChange < -0.5 && (s.weather?.tempC ?? 0) > 0;
   if (under) { if (g.snowCm >= 3) lines.push("Snow has blown in along the edges, and stops where the roof starts."); }
   else if (g.snowCm >= cfg.deepSnowCm * 2.5) lines.push(thawing ? "The drifts are sinking and dripping, still higher than your knees." : soft ? "Snow lies thigh-deep, and nothing has crossed it but birds." : "Snow lies thigh-deep, and the cars are only shapes under it.");
   else if (g.snowCm >= cfg.deepSnowCm) lines.push(thawing ? "Deep snow is going to slush, and everything drips." : "Snow lies deep over everything. Walking is work.");
-  else if (g.snowCm >= 3) lines.push(thawing ? "The snow has gone grey and wet, with the ground coming through." : "Snow covers the ground, squeaking underfoot.");
-  else if (g.snowCm >= 1) lines.push(thawing ? "The last of the snow hangs on in the shade." : "A thin skin of snow lies over everything.");
+  else if (g.snowCm >= 3) lines.push(thawing ? "The snow has gone grey and wet, with the ground coming through." : pick("snow", "Snow covers the ground and squeaks underfoot.", "There's snow on the ground, enough to leave tracks in.", "There's snow down, and it creaks when you walk."));
+  else if (g.snowCm >= 1) lines.push(thawing ? "The last of the snow hangs on in the shade." : pick("dusting", "A thin skin of snow lies over everything.", "There's a dusting of snow."));
   else if (g.ice) lines.push(soft ? "The mud has frozen into ridges." : "The puddles have frozen, and the ground shines.");
-  else if (g.wetMm >= 4) lines.push(soft ? "The ground is sodden, and sucks at your boots." : "Water stands in every low place.");
+  else if (g.wetMm >= 4) lines.push(soft ? pick("mud", "The ground is sodden, and sucks at your boots.", "The ground's gone soft, and your boots come up heavy.")
+    : pick("wet", "There are puddles everywhere.", "Water stands in every low place.", "You have to walk round the puddles."));
   else if (g.dryDays >= 5 && soft && (s.weather?.tempC ?? 0) >= 15) lines.push("It hasn't rained in days. The grass is like paper.");
   const w = waterHere(s), flood = floodLine(s);
   if (flood) lines.push(flood);

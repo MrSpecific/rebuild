@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain browser module
 import { bodyAt, clockText as shownClock, moonPath, partOf, pictureFor } from "../public/sky.js";
 import { DEFAULT_CONFIG, HOUR, withConfig } from "../src/engine/config";
-import { dayCycle } from "../src/engine/daylight";
+import { dayCycle, wildHere } from "../src/engine/daylight";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { moonPhase } from "../src/engine/light";
 import { AreaState } from "../src/engine/state";
 import { roughTime } from "../src/engine/telling-time";
 import { clockText, panelView } from "../src/engine/ui";
-import { getArea } from "../src/world/world";
+import { ZONES, getArea } from "../src/world/world";
 
 const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const T0 = 1_008 * HOUR;
@@ -64,9 +64,10 @@ describe("the report behind the sky", () => {
     return handle(s, p.id, "weather", { now, realNow: now }).messages.filter((m) => m.to !== "room").map((m) => m.text).join("\n");
   };
   it("says what time of day it is, once, and not where the weather comes from", () => {
+    const id = "camp_square";
     for (const hour of [2, 6.5, 9, 14, 18.25]) {
-      const said = report("camp_square", hour), light = dayCycle(T0 + hour * HOUR).text.split(". ").at(-1)!;
-      expect(said.startsWith(`It's ${roughTime(T0 + hour * HOUR)}. `)).toBe(true);
+      const said = report(id, hour), light = dayCycle(T0 + hour * HOUR, wildHere(getArea(id)!, ZONES), id).text.replace(/^It's (?:night|morning|afternoon|past noon)\b[^.]*\.\s*/, "");
+      expect(said.startsWith(`It's ${roughTime(T0 + hour * HOUR)}.`)).toBe(true);
       expect(said).toContain(light);
       expect(said).not.toMatch(/source:|Open-Meteo|checked/i);
     }

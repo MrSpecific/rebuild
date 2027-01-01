@@ -62,7 +62,7 @@ export function kindName(e: Entity): string {
 /** The same for a name written down earlier: "a gaunt, bald raider" is "a raider". */
 export function plainly(text: string): string {
   return text.replace(/\ban? [\w-]+(?:, [\w-]+)*, [\w-]+ (?=[\w-])/gi, (m) => (/^A/.test(m) ? "A " : "a "))
-    .replace(/\ba (?=[aeiou])/gi, (m) => (m[0] === "A" ? "An " : "an "));
+    .replace(/\ba (?!one\b|uni|use|eu)(?=[aeiou])/gi, (m) => (m[0] === "A" ? "An " : "an "));
 }
 
 const article = (x: string) => `${/^[aeiou]/i.test(x) ? "an" : "a"} ${x}`;

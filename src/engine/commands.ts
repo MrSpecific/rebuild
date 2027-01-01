@@ -104,7 +104,8 @@ import { finishTask, pick as pickWay, settle, shiftOf, work as workShift, workAt
 import { staysPut, endTrip, ownTrip, tripOf, isLongTrip, roadMs, startTrip, stepMs, planLongTravel, realTravelTime, returning, travelWork, type Trip, type LongTravel } from "./trips";
 import { BIKES, bikeStep, ridesTo, soundBike } from "./bikes";
 import { forecastLine, windBearing } from "./weather-details";
-import { asItReads, markNotes, sceneLines, weatherProse } from "./scenes";
+import { asItReads, markNotes, sceneLines, tellsHour, weatherProse } from "./scenes";
+import { prosePick } from "./surfaces";
 import { traceNotes } from "./traces";
 import { askFate, feedCaptive, feedingWords, tieUp, tiedTo, untie } from "./captives";
 import { seenNotes } from "./lasting";
@@ -279,9 +280,11 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const a = s.area;
   const sky = skyLines(s, me, now);
   const lit = lightHere(s, now), pitch = !lit && pitchDark(s, now);
-  const look = lit ? asItReads(s, now) : pitch ? "It's dark in here, and you can't see your own hands. You can feel your way to the ways out, and that's all." : "It's dark. You can make out the ways out, and not much else. A light would help.";
-  const lines = [mk("title", a.name), mk("desc", [look, ...sceneLines(s, me, now, false)].join(" "))];
-  if (sky.light) lines.push(sky.light);
+  const look = lit ? asItReads(s, now) : pitch ? "It's dark in here, and you can't see your own hands. You could find your way out by feel, and that's all." : "It's dark. You can see which ways you could go, and not much else. A light would help.";
+  const scene = sceneLines(s, me, now, false);
+  const lines = [mk("title", a.name), mk("desc", [look, ...scene].join(" "))];
+  // The dark has been said already, and so has the evening if it's in the windows.
+  if (sky.light && lit && !tellsHour(s, scene)) lines.push(sky.light);
   if (lit) {
     for (const sc of a.scenery ?? []) {
       const note = sc.states?.find((st) => holds(s, me, st.when))?.note;
@@ -322,9 +325,9 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
   const props = lit ? setOut(s) : [];
   if (props.length) lines.push(`Also here: ${props.map((x) => mk("thing", x)).join(", ")}.`);
   if (lit && !shiftOf(me)) lines.push(...workNotices(a));
-  if (lit && s.timber.cuts) lines.push("A small dead tree has been partly cut through. Someone could finish felling it.");
-  else if (lit && timberLeft(s)) lines.push("A few small dead trees stand among the living ones. With an axe, you could fell one for timber.");
-  else if (lit && s.timber.felled) lines.push("Cut stumps mark where the usable dead timber has already been taken.");
+  if (lit && s.timber.cuts) lines.push("Somebody's cut partway through a small dead tree. It wouldn't take much to finish.");
+  else if (lit && timberLeft(s)) lines.push(prosePick(`${a.id}:timber`, ["A few of the smaller trees are dead. An axe would bring one down.", "There are dead trees in among the live ones, thin enough to take an axe to.", "One or two small trees here are dead, and would do for timber if you had an axe."]));
+  else if (lit && s.timber.felled) lines.push("The dead trees have all been cut. There are only the stumps.");
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
 }
@@ -332,8 +335,9 @@ export function describeRoom(s: AreaState, me: Entity, now: number, arriving = m
 /** The light, the weather and the ground out here, as this player reads them. Walking, only what isn't as they last read it. */
 function skyLines(s: AreaState, me: Entity, now: number, arriving = false): { light?: string; weather?: string; ground?: string } {
   if (!s.area.outdoor) return {};
-  const light = dayCycle(now, wildHere(s.area, s.zones)).text, ground = [groundLine(s), tideLine(s)].filter(Boolean).join(" ") || undefined;
-  const sky: Record<string, string> = { light, ...(s.weather ? { weather: s.weather.condition } : {}), ...(ground ? { ground } : {}) };
+  const cycle = dayCycle(now, wildHere(s.area, s.zones), s.area.id), light = cycle.text, ground = [groundLine(s), tideLine(s)].filter(Boolean).join(" ") || undefined;
+  // How the light is put changes from place to place; only a new part of the day is news.
+  const sky: Record<string, string> = { light: cycle.part, ...(s.weather ? { weather: s.weather.condition } : {}), ...(ground ? { ground } : {}) };
   const read = arriving ? (me.attrs?.skyRead as Record<string, string> | undefined) : undefined;
   const fresh = (what: string) => sky[what] !== undefined && read?.[what] !== sky[what];
   (me.attrs ??= {}).skyRead = sky;
@@ -369,7 +373,7 @@ function describeArrival(s: AreaState, me: Entity, now: number): string {
   if (burning?.startsWith("⟦")) lines.push(burning);
   for (const note of traceNotes(s, now)) if (note.startsWith("Smoke is coming")) lines.push(mk("desc", note));
   const sky = skyLines(s, me, now, true), flood = floodLine(s);
-  if (sky.light) lines.push(sky.light);
+  if (sky.light && lit) lines.push(sky.light);
   if (sky.weather) lines.push(mk("weather", sky.weather));
   if (sky.ground ?? flood) lines.push(mk("weather", (sky.ground ?? flood)!));
   if (!sky.light && !sky.weather && !sky.ground) for (const l of sceneLines(s, me, now, true)) lines.push(mk("desc", l));
@@ -401,9 +405,9 @@ function describeArrival(s: AreaState, me: Entity, now: number): string {
   if (about.length) lines.push(`Also here: ${aFew(about, (x) => x.replace(/^(.+?)( with .+)?$/, (_, what: string, caught = "") => mk("thing", what) + caught))}.`);
   const items = things.filter((e) => e.kind === "item" && !isStructure(e) && !isRide(e));
   if (items.length) lines.push(`On the ground: ${aFew(stackLabels(items.map(itemLabel)), (x) => mk("item", x))}.`);
-  if (lit && s.timber.cuts) lines.push("A small dead tree has been partly cut through. Someone could finish felling it.");
-  else if (lit && timberLeft(s)) lines.push("A few small dead trees stand among the living ones. With an axe, you could fell one for timber.");
-  else if (lit && s.timber.felled) lines.push("Cut stumps mark where the usable dead timber has already been taken.");
+  if (lit && s.timber.cuts) lines.push("Somebody's cut partway through a small dead tree. It wouldn't take much to finish.");
+  else if (lit && timberLeft(s)) lines.push(prosePick(`${a.id}:timber`, ["A few of the smaller trees are dead. An axe would bring one down.", "There are dead trees in among the live ones, thin enough to take an axe to.", "One or two small trees here are dead, and would do for timber if you had an axe."]));
+  else if (lit && s.timber.felled) lines.push("The dead trees have all been cut. There are only the stumps.");
   if (a.safe) lines.push(mk("safe", "(Safe ground.)"));
   return lines.join("\n");
 }
@@ -4546,8 +4550,8 @@ const tides: Handler = (s, me) => say(tideReport(s), me);
 
 /** The time as they can tell it, and outdoors how the light is. Doesn't name the part of the day twice. */
 function hourLine(s: AreaState, me: Entity, now: number, outside: boolean): string {
-  const light = dayCycle(now, wildHere(s.area, s.zones)).text.replace(/^It is (?:night|morning|afternoon)[^.]*\.\s*/, "");
-  return `${sayTime(s, me, now)}${outside ? ` ${light}` : ""}`;
+  const light = dayCycle(now, wildHere(s.area, s.zones), s.area.id).text.replace(/^It's (?:night|morning|afternoon|past noon)\b[^.]*\.\s*/, "");
+  return `${sayTime(s, me, now)}${outside && light ? ` ${light}` : ""}`;
 }
 
 // The weather provider is credited in 'credits'.

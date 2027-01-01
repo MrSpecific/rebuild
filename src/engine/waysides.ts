@@ -7,7 +7,7 @@
  * - up to two things somebody left (LEAVINGS), chosen to suit the place,
  * - whoever is there already, if anyone.
  *
- * Writing a place: `look` finishes "Just off the route you see ...", so it's a noun phrase, and it
+ * Writing a place: `look` finishes "Just off the road you see ..." ("the trail" where it's a footpath; write {way} for either), so it's a noun phrase, and it
  * must be true at night too. `desc` is what it looks like; keep loot, people and weather out of it,
  * because it's still read after they've gone. `where` may only ask for what the road's own country says.
  */
@@ -93,15 +93,15 @@ export const PLACES: Record<string, Place> = {
   // ---------- Anywhere ----------
   verge: {
     kind: "rest", where: ["farm", "dry", "woods", "high", "wet", "coast"], traits: ["wild"],
-    look: ["room to step clear of the route", "a level patch of ground, wide enough to sit down on"], names: ["A pause beside the route", "A level patch beside the route"],
-    desc: [["A narrow patch of level ground lies just clear of the route.", "The ground widens here and flattens out, just off the route."],
-      ["You can put your belongings down without blocking the way.", "Other people have sat here before you. The ground is worn smooth in one place."]],
+    look: ["room to step clear of the {way}", "a level patch of ground, wide enough to sit down on"], names: ["A stop beside the {way}", "A level patch beside the {way}"],
+    desc: [["A narrow patch of level ground lies just clear of the {way}.", "The ground widens here and flattens out, just off the {way}."],
+      ["There's room to put your things down without being in anyone's way.", "Other people have sat here before you. The ground is worn smooth in one place."]],
     scenery: [plain("the verge", ["verge", "level ground", "ground"], "Trodden ground, and room for a few people to sit.")],
   },
   outcrop: {
     kind: "natural", where: ["farm", "dry", "woods", "high", "coast"], traits: ["wild"], surface: "dirt",
     look: ["a low outcrop with a sheltered hollow in it", "a hump of rock with a dip behind it, out of the wind"], names: ["A hollow beside the rocks"],
-    desc: [["Low rocks fold around a shallow hollow just clear of the route.", "A shelf of rock leans out over a hollow big enough for three."],
+    desc: [["Low rocks fold around a shallow hollow just clear of the {way}.", "A shelf of rock leans out over a hollow big enough for three."],
       ["The stone is polished along one edge, at about the height of a shoulder.", "Sheep, or something their size, have slept here and left it flat."]],
     scenery: [plain("the rocky hollow", ["rocky hollow", "hollow", "rocks", "outcrop"], "Stone on three sides. It takes the edge off the wind.")], finds: STONES,
   },
@@ -438,7 +438,7 @@ export const PLACES: Record<string, Place> = {
   },
   scree: {
     kind: "natural", where: ["high"], traits: ["wild"], surface: "stone",
-    look: ["a boulder the size of a house, fallen beside the route", "a slope of broken rock with one great boulder in it"], names: ["In the lee of a boulder"],
+    look: ["a boulder the size of a house, fallen beside the {way}", "a slope of broken rock with one great boulder in it"], names: ["In the lee of a boulder"],
     desc: [["The boulder came down from somewhere above and stopped here, and there's a dry space under its leaning side.", "Broken rock runs down the slope and piles up behind one boulder as big as a house."],
       ["The scar it left is still pale, far up the mountain.", "Somebody has chinked the gaps with smaller stones to make a wall."]],
     scenery: [plain("the boulder", ["boulder", "rock"], "Its shady side is furred with lichen.")], finds: STONES,
@@ -691,13 +691,18 @@ export function planPause(s: AreaState, c: RouteCountry, seed: string, avoid: re
   return plan;
 }
 
-/** How it looks from the route, before anybody decides to stop. */
-export function sightWayside(plan: WaysidePlan, kind: string, seed: string, seeing: "clear" | "dark" | "fog"): string {
-  const first = seeing === "dark" ? `In the dark beside the route you can just make out ${plan.look}.`
-    : seeing === "fog" ? `The fog thins, and beside the route you see ${plan.look}.`
-      : `${prosePick(`${seed}:lead`, ["Just off the route you see", "A little way off the route you see", "Ahead, beside the route, you see", "You come up on"])} ${plan.look}.`;
+/** What they'd call what they're walking along. Nobody says "the route". */
+export const wayWord = (road: boolean) => road ? "road" : "trail";
+export const fillWay = (text: string, road: boolean) => text.replaceAll("{way}", wayWord(road));
+
+/** How it looks from the road, before anybody decides to stop. */
+export function sightWayside(plan: WaysidePlan, kind: string, seed: string, seeing: "clear" | "dark" | "fog", road = true): string {
+  const way = wayWord(road), look = fillWay(plan.look, road);
+  const first = seeing === "dark" ? `It's dark, but beside the ${way} you can just make out ${look}.`
+    : seeing === "fog" ? `The fog thins for a moment, and beside the ${way} there's ${look}.`
+      : `${prosePick(`${seed}:lead`, [`Just off the ${way} you see`, `A little way off the ${way} there's`, `Up ahead, beside the ${way}, there's`, "You come up on"])} ${look}.`;
   const who = plan.company;
-  if (kind === "hostile") return `${first} Someone armed is watching the route from there. You have room to keep your distance.`;
+  if (kind === "hostile") return `${first} Somebody's there with a weapon, watching the ${way}. They're far enough off to leave alone.`;
   if (who.kind === "animal") {
     if (who.template === "rattlesnake") return `${first} Something is rattling there.`;
     const name = TEMPLATES[who.template]!.name;
@@ -734,7 +739,7 @@ export function buildWayside(plan: WaysidePlan, c: RouteCountry, seed: string, o
   // Where something edible has come up, 'forage' ought to find it.
   if (growing) finds.resources!.plants ??= ["wild_greens"];
   return {
-    name: pick("name", place.names), desc: `${open[Math.max(0, place.look.indexOf(plan.look))] ?? open[0]!} ${pick("rest", rest)}`, surface,
+    name: fillWay(pick("name", place.names), c.road), desc: fillWay(`${open[Math.max(0, place.look.indexOf(plan.look))] ?? open[0]!} ${pick("rest", rest)}`, c.road), surface,
     ...(place.within ? { within: place.within } : {}), ...(place.flammable ? { flammable: true } : {}),
     tags: [...new Set(["road", ...(place.traits.includes("wild") || !place.traits.includes("road") && !c.ground.has("town") ? ["wild"] : []), ...(place.tags ?? [])])],
     scenery: own.map(sc => structuredClone(sc)),

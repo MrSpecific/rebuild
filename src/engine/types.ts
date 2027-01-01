@@ -173,6 +173,8 @@ export interface AreaDef {
   journeyStop?: { origin: string; destination: string; fraction?: number; kind: "rest" | "shelter" | "natural" | "friendly" | "hostile" | "ambush"; closed?: boolean;
     /** Which sort of place it is and how it looks from the route (waysides.ts); whether whoever's there is hurt. */
     wayside?: string; look?: string; hurt?: boolean;
+    /** Beside a footpath, not a road. */
+    trail?: boolean;
     /** Who will come along while people are stopped here. */
     visitor?: import("./waysides").WaysideVisitor };
   id: AreaId;

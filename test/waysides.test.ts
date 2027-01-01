@@ -99,8 +99,8 @@ describe("places along the way", () => {
   it("tells them what's there before they stop, and less of it in the dark", () => {
     const plan = { place: "creek", look: "a creek with a gravel bank", company: { kind: "animal", template: "black_bear" } } as const;
     expect(sightWayside(plan, "natural", "s", "clear")).toMatch(/creek.*A black bear got there first/);
-    expect(sightWayside(plan, "natural", "s", "dark")).toMatch(/In the dark.*creek.*Something is moving/);
-    expect(sightWayside({ ...plan, company: { kind: "none" } }, "hostile", "s", "clear")).toContain("Someone armed");
+    expect(sightWayside(plan, "natural", "s", "dark")).toMatch(/It's dark.*creek.*Something is moving/);
+    expect(sightWayside({ ...plan, company: { kind: "none" } }, "hostile", "s", "clear")).toContain("with a weapon");
   });
 });
 
@@ -145,7 +145,7 @@ describe("coming upon them", () => {
       if (!offer?.plan) continue;
       const area = stopJourney(h.s, h.p, NOW + 45_000).transfers[0]?.journey?.area;
       if (!area) { expect(offer.kind).toBe("hostile"); continue; }
-      expect(area.journeyStop).toMatchObject({ wayside: offer.plan.place, look: offer.plan.look, kind: offer.kind });
+      expect(area.journeyStop).toMatchObject({ wayside: offer.plan.place, look: expect.stringMatching(offer.plan.look.replace("{way}", "(road|trail)")), kind: offer.kind });
       const there = state(area, mulberry32(i)); initArea(there, NOW);
       const npcs = there.here().filter(e => e.npc), company = offer.plan.company;
       if (offer.kind === "hostile") { expect(npcs.length).toBeGreaterThan(0); continue; }
@@ -254,10 +254,10 @@ describe("pulling over with nothing in sight", () => {
     const h = camp({ kind: "traveller", templates: ["survivor"], after: 2 });
     expect(wayVisitors(h.s, NOW).messages).toEqual([]);
     expect(wayVisitors(h.s, NOW + MINUTE).messages).toEqual([]);
-    expect(words(wayVisitors(h.s, NOW + 2 * MINUTE))).toMatch(/comes along the route, sees you, and stops/);
+    expect(words(wayVisitors(h.s, NOW + 2 * MINUTE))).toMatch(/comes along the (?:road|trail), sees you, and stops/);
     expect(h.people()).toHaveLength(1);
     expect(words(wayVisitors(h.s, NOW + 5 * MINUTE))).toBe("");
-    expect(words(wayVisitors(h.s, NOW + 30 * MINUTE))).toMatch(/goes on along the route/);
+    expect(words(wayVisitors(h.s, NOW + 30 * MINUTE))).toMatch(/goes on along the (?:road|trail)/);
     expect(h.people()).toHaveLength(0);
     expect(wayVisitors(h.s, NOW + 60 * MINUTE).messages).toEqual([]);
   });

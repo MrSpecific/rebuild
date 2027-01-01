@@ -32,7 +32,7 @@ describe("rewording what isn't so", () => {
   it.each([
     ["grass", /grass/], ["leaves", /leaves/], ["dirt", /mud/], ["sand", /sand/],
     ["gravel", /gravel|stones/], ["stone", /stone/], ["boards", /boards/],
-    ["pavement", /pavement/], ["ground", /ground|steady wash/],
+    ["pavement", /pavement/], ["ground", /ground|raining steadily/],
   ] as const)("grounds rain in the actual %s surface", (surface, expected) => {
     const { s, run } = place(NOON, "rain", { name: "Test place", desc: "An open place.", surface });
     expect(weatherProse(s)).toMatch(expected);
@@ -46,9 +46,9 @@ describe("rewording what isn't so", () => {
     expect(weatherProse(s)).toContain("snow");
     expect(weatherProse(s)).not.toContain("grass");
     s.weather!.condition = "snow";
-    expect(weatherProse(s)).toContain("white ground");
+    expect(weatherProse(s)).toMatch(/still snowing|last lot/);
     s.ground!.snowCm = 0;
-    expect(weatherProse(s)).toBe("Snow drifts down toward the grass");
+    expect(weatherProse(s)).toBe("Snow is coming down on the grass");
   });
 
   it.each(["fog", "snow", "heatwave"])("describes %s in the woods without inventing a street", condition => {

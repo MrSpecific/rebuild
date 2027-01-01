@@ -334,7 +334,7 @@ export function advance(state: AreaState, now: number): Out {
   state.now = now;
   advanceLocalOpportunities(state, now);
   const cycle = dayCycle(now);
-  if (state.dayPhase && state.dayPhase !== cycle.phase && state.area.outdoor && state.onlinePlayers().length) out.room(dayCycle(now, wildHere(state.area, state.zones)).text);
+  if (state.dayPhase && state.dayPhase !== cycle.phase && state.area.outdoor && state.onlinePlayers().length) out.room(dayCycle(now, wildHere(state.area, state.zones), state.area.id).text);
   // Indoors nobody sees the sun go down, only that they can't see.
   else if (state.dayPhase && state.dayPhase !== cycle.phase && cycle.dark && !state.area.outdoor && !state.area.dark && state.onlinePlayers().length && !lightHere(state, now)) out.room("The last of the light goes, and the room goes with it.");
   state.dayPhase = cycle.phase;

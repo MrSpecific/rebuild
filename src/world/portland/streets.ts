@@ -1002,7 +1002,8 @@ function floorsOf(inner: (typeof INTERIORS)[string], c: Corner, inside: AreaDef,
     below = r;
   });
   const roof = room("_roof", { ...t.roof, name: `${label} roof, above the ${ord(storeys)} floor` }, true, at, { tags: ["roof"] });
-  roof.desc = `${told("roof", t.roof.desc, 1)} ${storeys > 10 ? "From up here you can see the whole city." : "From up here you can see over the neighbourhood's roofs."}`;
+  const top = told("roof", t.roof.desc, 1);
+  roof.desc = /whole city|roofs/.test(top) ? top : `${top} ${storeys > 10 ? "From up here you can see the whole city." : "From up here you can see over the neighborhood's roofs."}`;
   below.exits.push({ dir: "up", to: roof.id, desc: "up to the roof" });
   roof.exits.push({ dir: "down", to: below.id, desc: "back inside" });
   out.push(roof);

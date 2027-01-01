@@ -15,7 +15,7 @@ import { rideOf, ridingWork } from "./transport";
 import { staysPut, advanceTrips, endTrip, isLongTrip, ownTrip, realTravelTime, tripOf, returning, routePosition, tripFraction, type Trip } from "./trips";
 import { t as mk } from "./markup";
 import type { AreaDef, Entity, RoadFork } from "./types";
-import { WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
+import { fillWay, wayWord, WAYSIDE_MEMORY, buildWayside, countryAlong, planPause, planWayside, sightWayside, type RouteCountry, type WaysidePlan } from "./waysides";
 
 export type StopKind = NonNullable<AreaDef["journeyStop"]>["kind"];
 export interface JourneyRest { trip: Trip; leader: string; stop: string; remaining: number }
@@ -29,18 +29,18 @@ export function journeyRoute(origin: string, destination: string, fraction: numb
 }
 export const journeyFraction = routePosition;
 const offerWords = (offer: NonNullable<NonNullable<Trip["journey"]>["offer"]>) => offer.area
-  ? offer.description ?? "You notice a stopping place just off the route."
+  ? offer.description ?? "You see somewhere to stop, just off to one side."
   : offer.sight ?? AMBUSH;
-const AMBUSH = "An armed figure steps into your path, blocking the route. You have to stop!";
+const AMBUSH = "Somebody steps out in front of you, armed, and isn't moving. You have to stop!";
 /** What a journey might come upon. Repeats make a thing likelier. */
 export const SIGHTS = ["none", "none", "none", "shelter", "shelter", "natural", "natural", "friendly", "friendly", "hostile", "ambush"] as const;
 /** On a short road, and after the first thing on a long one, nobody is lying in wait. */
 export const QUIET_SIGHTS = ["none", "none", "none", "none", "shelter", "shelter", "natural", "natural", "friendly"] as const;
 /** A glimpse of what is there now, never the NPC/loot fixtures from its original generation. */
 export function journeySceneDescription(s: AreaState): string {
-  if (s.weather?.condition === "fog") return "Through the fog, you make out a stopping place beside the route.";
-  if (!lightHere(s, s.now)) return "You can just make out a stopping place in the darkness beside the route.";
-  const feature = `Just off the route you see ${s.area.journeyStop?.look ?? "room to stop"}.`;
+  if (s.weather?.condition === "fog") return "There's somewhere to stop, just visible through the fog.";
+  if (!lightHere(s, s.now)) return "It's dark, but it looks as if there's somewhere to stop, off to one side.";
+  const feature = `Just off the ${wayHere(s)} you see ${s.area.journeyStop?.look ?? "room to stop"}.`;
   const people = s.here().some(e => (e.npc || e.player?.online) && isAlive(e) && !e.concealment);
   const loose = s.here().some(e => e.kind === "item" && !e.fixed);
   return `${feature} ${people ? "Someone is already there." : "No one is in plain sight."}${loose ? " Something has been left on the ground." : ""}`;
@@ -171,26 +171,32 @@ function memory(s: AreaState, p: Entity, trip: Trip): NonNullable<Trip["journey"
   return trip.journey;
 }
 
+/** What people stopped here would call what they came along. */
+const wayHere = (s: AreaState) => wayWord(!s.area.journeyStop?.trail);
+
 /** Only describe known route context and the actual regional weather/ground state. */
 export function journeyDetail(s: AreaState, p: Entity): string {
   const trip = tripOf(s, p);
   if (!trip) return "";
-  const lines = ["The route bends ahead, then disappears from sight.", "For a while there is only the rhythm of the journey.", "You glance back along the way you came, then turn toward the road ahead."];
-  const env = s.area.environment;
-  if ((env?.treeCover ?? 0) > 0.5 || s.area.tags?.includes("forest")) lines.push("Branches overlap above the edge of the route.", "Gaps between the trees offer brief views of the country beyond.");
-  else if ((env?.buildingDensity ?? 0) > 0.4 || s.area.tags?.includes("urban")) lines.push("The dark shapes of buildings interrupt the view along the route.", "Empty windows slide past at the edge of your vision.");
-  else if (env?.terrain === "mountains" || env?.terrain === "hills") lines.push("The ground rises and falls ahead, hiding the next stretch of the route.");
-  if (s.ground?.snowCm && s.ground.snowCm >= 1) lines.push("Snow softens the edges of the route. Distances are harder to judge.");
-  const sky = s.weather?.condition;
-  if (sky === "rain" || sky === "drizzle") lines.push("Rain beads on your belongings; the view ahead shimmers through it.", "A passing shower blurs the route ahead.");
-  if (sky === "snow") lines.push("Snowflakes drift across your path and cling to your clothes.");
-  if (sky === "fog") lines.push("Fog hides the distance. The next stretch only resolves as you approach.");
-  if (sky === "storm") lines.push("A gust drives the rain sideways across the route.");
-  if (sky === "heatwave") lines.push("The heat hangs over the route, making every exposed stretch feel longer.");
-  if (s.weather && weatherWind(s.weather) > 25) lines.push("The wind tugs at loose straps and clothing.");
-  if (s.weather?.visibilityM !== undefined && s.weather.visibilityM < 500) lines.push("The distance is lost in the murk; you keep your attention on the next stretch.");
-  if (s.weather?.weatherCode === 66 || s.weather?.weatherCode === 67) lines.push("Cold rain needles the exposed parts of your face.");
-  if (s.weather?.weatherCode === 96 || s.weather?.weatherCode === 99) lines.push("Hail ticks against your belongings as you press on.");
+  const env = s.area.environment, sky = s.weather?.condition, way = wayWord(countryOf(s, trip).road), water = waterRoute(s, trip);
+  const lines = water ? ["The bank you left is a good way behind you now.", "Water goes by. It's hard to say how fast.", "There's nothing to do but wait for the other side."]
+    : ["You try to work out how far you've come, and give up.", "You look back, and where you started is already gone.", `The ${way} goes round a bend, and there's more of it.`, "Nothing happens for a while. It makes a change.",
+      ...(p.attrs?.riding ? [] : ["One foot, then the other. You stop noticing after a while.", "You shift the weight on your shoulders and keep going.", "You catch yourself counting steps, and lose count."])];
+  if (!water) {
+    if ((env?.treeCover ?? 0) > 0.5 || s.area.tags?.includes("forest")) lines.push(`The trees meet over the ${way} here.`, "Trees, and then more trees. Now and then there's a gap, and something a long way off in it.");
+    else if ((env?.buildingDensity ?? 0) > 0.4 || s.area.tags?.includes("urban")) lines.push("Empty houses go by, and you look in the windows without meaning to.", "You pass a row of shops, and then another just like it.");
+    else if (env?.terrain === "mountains" || env?.terrain === "hills") lines.push(`The ${way} goes up, and then down, and you can never see more than one hill of it.`);
+    if (s.ground?.snowCm && s.ground.snowCm >= 1) lines.push(`There's snow on the ${way}, and it makes everything look farther off.`);
+  }
+  if (sky === "rain" || sky === "drizzle") lines.push("The rain gets in at your collar.", "You've stopped trying to keep dry.");
+  if (sky === "snow") lines.push("Snow is collecting on your shoulders.");
+  if (sky === "fog") lines.push("Things come up out of the fog one at a time, and turn out to be nothing much.");
+  if (sky === "storm") lines.push("The rain is coming at you sideways.");
+  if (sky === "heatwave") lines.push("It's hot, and there's less shade than you were hoping for.");
+  if (s.weather && weatherWind(s.weather) > 25) lines.push("The wind has hold of every loose strap you've got.");
+  if (s.weather?.visibilityM !== undefined && s.weather.visibilityM < 500) lines.push("You can't see far. You keep your eyes on the next few yards.");
+  if (s.weather?.weatherCode === 66 || s.weather?.weatherCode === 67) lines.push("The rain is half ice, and it stings.");
+  if (s.weather?.weatherCode === 96 || s.weather?.weatherCode === 99) lines.push("Hail bounces off your pack, and off you.");
   return varyLine(s, p, "journey:detail", lines);
 }
 /** "There's a turning ahead for Harrisburg. [turn off]" */
@@ -230,7 +236,7 @@ function comeUpon(s: AreaState, p: Entity, trip: Trip, kind: StopKind, seed: str
 function offerPlace(s: AreaState, p: Entity, trip: Trip, kind: StopKind, realNow: number): void {
   const m = trip.journey!, seed = `${m.seed}:sight:${m.checks ?? 0}`, plan = comeUpon(s, p, trip, kind, seed);
   const seeing = s.weather?.condition === "fog" ? "fog" : lightHere(s, s.now) ? "clear" : "dark";
-  m.offer = { kind, plan, sight: sightWayside(plan, kind, seed, seeing), expires: Math.min(trip.until, realNow + 20_000) };
+  m.offer = { kind, plan, sight: sightWayside(plan, kind, seed, seeing, countryOf(s, trip).road), expires: Math.min(trip.until, realNow + 20_000) };
 }
 
 function canCreateRoadside(s: AreaState, trip: Trip, kind: StopKind | "none"): boolean {
@@ -246,7 +252,7 @@ export function makeJourneyStop(s: AreaState, p: Entity, trip: Trip, kind: StopK
   const originEnvironment = environmentOf(s.area), destinationEnvironment = dest ? environmentOf(dest) : originEnvironment;
   const coords = s.area.coords && dest?.coords ? { lat: s.area.coords.lat + (dest.coords.lat - s.area.coords.lat) * fraction, lon: s.area.coords.lon + (dest.coords.lon - s.area.coords.lon) * fraction } : s.area.coords;
   return { ...room, id, outdoor: true, region: s.area.region, zone: s.area.zone, coords, exits: [],
-    journeyStop: { origin: trip.area, destination, fraction, kind, wayside: settled.place, look: settled.look,
+    journeyStop: { origin: trip.area, destination, fraction, kind, wayside: settled.place, look: fillWay(settled.look, country.road), ...(country.road ? {} : { trail: true }),
       ...(settled.visitor ? { visitor: settled.visitor } : {}),
       ...(settled.company.kind === "people" && settled.company.hurt ? { hurt: true } : {}) },
     environment: { ...room.environment, building: undefined, heightAboveGroundM: 0,
@@ -292,8 +298,8 @@ export function wayVisitors(s: AreaState, now: number): Out {
   if (harm && clock["stop:warned"] === undefined) {
     clock["stop:warned"] = now;
     return out.room(visitor.kind === "animal" ? pick("near", ["Something is circling, just out of sight.", "You hear a growl, not far off."])
-      : dark ? pick("near", ["You hear boots on the route, and a voice telling another to hush.", "A light bobs along the route, then goes out."].slice(visitor.templates.length > 1 ? 0 : 1))
-        : pick("near", ["Someone has left the route and is coming your way, weapon out.", "You catch the glint of a weapon. Someone is working their way toward you."]));
+      : dark ? pick("near", [`You hear boots on the ${wayHere(s)}, and somebody telling somebody else to hush.`, `A light comes bobbing along the ${wayHere(s)}, and goes out.`].slice(visitor.templates.length > 1 ? 0 : 1))
+        : pick("near", [`Someone has left the ${wayHere(s)} and is coming your way, weapon out.`, "Something glints. It's a weapon, and whoever has it is working their way toward you."]));
   }
   if (harm && now < clock["stop:warned"]! + MINUTE) return out;
   clock["stop:came"] = now;
@@ -307,9 +313,9 @@ export function wayVisitors(s: AreaState, now: number): Out {
   }
   const names = came.map(e => e.name), who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!, many = names.length > 1;
   const Who = who[0]!.toUpperCase() + who.slice(1);
-  return out.room(visitor.kind === "traveller" ? `${Who} ${many ? "come" : "comes"} along the route, ${many ? "see" : "sees"} you, and ${many ? "stop" : "stops"}.`
+  return out.room(visitor.kind === "traveller" ? `${Who} ${many ? "come" : "comes"} along the ${wayHere(s)}, ${many ? "see" : "sees"} you, and ${many ? "stop" : "stops"}.`
     : visitor.kind === "animal" ? `${Who} ${harm ? "comes straight at you" : "wanders into view"}.`
-      : `${Who} ${many ? "come" : "comes"} at you from the route.`);
+      : `${Who} ${many ? "come" : "comes"} at you from the ${wayHere(s)}.`);
 }
 
 /** A traveller who stopped by goes on their way, unless somebody here has given them a reason to stay. */
@@ -321,7 +327,7 @@ function passThrough(s: AreaState, now: number): Out {
     if (e.npc!.owner || e.npc!.mind?.deals?.length || e.npc!.mind?.goal?.kind === "follow" || s.get(e.attrs?.target as string)?.loc.area === s.area.id) continue;
     // Not in the middle of a conversation.
     if (Object.values(e.npc!.mind?.relationships ?? {}).some(r => now - (r.talk?.last ?? -Infinity) < 4 * MINUTE)) continue;
-    out.room(`${e.name[0]!.toUpperCase()}${e.name.slice(1)} nods to you and goes on along the route.`);
+    out.room(`${e.name[0]!.toUpperCase()}${e.name.slice(1)} nods to you and goes on along the ${wayHere(s)}.`);
     out.event({ type: "despawn", at: now, target: e.id, text: `${e.name} moved on` });
     s.remove(e.id);
   }
@@ -347,14 +353,14 @@ export function stopJourney(s: AreaState, p: Entity, realNow: number, kind?: Sto
   delete m.discovering;
   if (!shared && !canCreateRoadside(s, trip, chosen)) {
     s.touch(p);
-    return out.to(p.id, "The route is quiet now. You keep travelling.");
+    return out.to(p.id, "There's nothing there now. You keep going.");
   }
   m.stops++;
   const area = shared ?? makeJourneyStop(s, p, trip, chosen, chosen === "rest" ? pauseHere(s, p, trip, people, `${m.seed}:pause:${m.stops}`, realNow) : plan);
   for (const member of people) {
     (member.attrs ??= {}).journeyRest = { trip: structuredClone(trip), leader: p.id, stop: area.id, remaining: Math.max(1, trip.until - realNow) } satisfies JourneyRest;
     endTrip(s, member); pauseAuto(s, member); s.touch(member);
-    out.to(member.id, `${chosen === "ambush" && !shared ? AMBUSH : "You leave the route and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
+    out.to(member.id, `${chosen === "ambush" && !shared ? AMBUSH : "You turn aside and stop."} Your remaining journey is saved. Use 'journey resume' after exploring, or 'flee' if you need to escape.`);
   }
   for (const e of [...rides, ...people]) out.transfers.push({ entity: e.id, to: area.id, journey: { area, existing: !!shared, seed: m.seed, seen: m.seen ?? [] } });
   return out;
@@ -418,7 +424,7 @@ export function resumeJourney(s: AreaState, p: Entity, realNow: number, escaping
     if (e === p && saved.leader !== p.id && e.player) delete e.player.following;
     // Keep journeyRest until the receiving area accepts the transfer, so failures are retryable.
     out.transfers.push({ entity: e.id, to: trip.area, journey: { resume: trip, leader: p.id } });
-    if (e.player) out.to(e.id, `${back ? "You rejoin the route and turn back toward " + (lookupArea(trip.area)?.name ?? "where you set off") + "." : escaping ? "You break away and regain the route." : "You pick up the journey where you left off."} About ${realTravelTime(trip.total)} remain.`);
+    if (e.player) out.to(e.id, `${back ? "You set off again, back toward " + (lookupArea(trip.area)?.name ?? "where you set off") + "." : escaping ? "You get clear, and keep going." : "You pick up the journey where you left off."} About ${realTravelTime(trip.total)} remain.`);
     s.touch(e);
   }
   return out;

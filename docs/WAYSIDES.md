@@ -36,7 +36,7 @@ In between, `stop` finds only somewhere to sit, so it can't be used to farm supp
 
 ## Adding a place
 
-- `look` finishes "Just off the route you see ...". It must be true in the dark, and mustn't mention people.
+- `look` finishes "Just off the road you see ...", or "the trail" on a footpath; write `{way}` where you need the word. It must be true in the dark, and mustn't mention people.
 - Write one opening in `desc` for each `look`, in the same order. The first sentence is all a first visit shows.
 - Leave weather, people and loot out of `desc`. It's still read after the loot has gone.
 - `where` lists the country it suits; `on: "road"` keeps vehicles and signs off footpaths.

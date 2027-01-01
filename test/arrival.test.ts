@@ -47,11 +47,11 @@ describe("the place", () => {
   it("tells the weather when it has changed, and leaves old marks for a look", () => {
     const { s, walkIn, look } = place();
     leaveTrace(s, "birds", "fed", { at: NOON, until: NOON + HOUR, note: "The crows are strutting about." });
-    expect(walkIn()).toContain("The sky is clear");
-    expect(walkIn()).not.toContain("The sky is clear");
+    expect(walkIn()).toContain("The sky's clear");
+    expect(walkIn()).not.toContain("The sky's clear");
     s.weather = { ...s.weather!, condition: "rain" };
     const rain = weatherLine(s);
-    expect(rain).toMatch(/^Rain /);
+    expect(rain).toMatch(/^(?:Rain|It's raining)/);
     expect(walkIn()).toContain(rain);
     const again = walkIn();
     expect(again).not.toContain(rain);

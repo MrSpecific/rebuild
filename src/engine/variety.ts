@@ -56,7 +56,7 @@ function hash(s: string): number {
 }
 
 function article(word: string): string {
-  return /^[aeiou]/i.test(word) ? "an" : "a";
+  return /^(?!one\b|uni|use|eu)[aeiou]/i.test(word) ? "an" : "a";
 }
 
 /** What an NPC would be called with a given seed. Pure, so tests can check it. */

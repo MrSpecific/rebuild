@@ -99,13 +99,13 @@ describe("a shared day and night cycle", () => {
 
   it("announces phase changes once and remembers them across saves", () => {
     const { s, a } = setup(area, 19 * HOUR);
-    const night = dayCycle(20 * HOUR, wildHere(s.area, s.zones)).text;
+    const night = dayCycle(20 * HOUR, wildHere(s.area, s.zones), s.area.id).text;
     expect(text(tick(s, 20 * HOUR))).toContain(night);
     expect(text(tick(s, 20 * HOUR + 1000))).not.toContain(night);
     const saved = new AreaState(s.area, s.config, scripted([10]));
     saved.add(structuredClone(a)); saved.loadMeta(JSON.parse(JSON.stringify(s.meta())));
     expect(text(tick(saved, 21 * HOUR))).not.toContain(night);
-    expect(text(tick(saved, 29 * HOUR))).toContain(dayCycle(29 * HOUR, wildHere(saved.area, saved.zones)).text);
+    expect(text(tick(saved, 29 * HOUR))).toContain(dayCycle(29 * HOUR, wildHere(saved.area, saved.zones), saved.area.id).text);
   });
 });
 
