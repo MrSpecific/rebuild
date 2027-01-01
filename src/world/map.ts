@@ -12,7 +12,7 @@
 import { goWords, withForks } from "../engine/forks";
 import { heardOf } from "../engine/hearsay";
 import { mapIntel, type MapIntel } from "../engine/territory";
-import { bookmarkedAreas, headingOf, passedRooms } from "../engine/bookmarks";
+import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
 import { ownTrip, returning, staysPut, tripOf, tripFraction } from "../engine/trips";
 import { forkAhead, restOf, turnBackProblem } from "../engine/journeys";
@@ -206,6 +206,7 @@ export function travelView(w: World, s: AreaState, p: Entity, realNow: number): 
   const rest = restOf(p), trip = tripOf(s, p) ?? rest?.trip;
   if (!trip?.destination || staysPut(trip) || trip.goal.kind === "flee") return;
   const fork = rest || ownTrip(s, p) !== trip ? undefined : forkAhead(s, trip, realNow);
+  const heading = destinationOf(p)?.heading;
   const endpoint = (id: string): TravelView["origin"] => {
     const a = id === s.area.id ? s.area : w.get(id), place = a && placeFor(a);
     return { id: place?.id ?? id, name: a?.name ?? s.neighbourNames[id] ?? "the destination",
@@ -217,7 +218,7 @@ export function travelView(w: World, s: AreaState, p: Entity, realNow: number): 
     totalMs: trip.total, remainingMs: rest ? rest.remaining : Math.max(0, trip.until - realNow),
     paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow),
     canChangeDestination: !rest && ownTrip(s, p) === trip,
-    ...(headingOf(p) ? { heading: { id: headingOf(p)!.area, name: headingOf(p)!.label } } : {}),
+    ...(heading ? { heading: { id: heading.area, name: heading.label } } : {}),
     ...(fork ? { fork: { name: fork.name, sign: fork.sign, inMs: fork.inMs } } : {}),
     ...(!rest && trip.goal.kind === "way" && trip.goal.fork && ownTrip(s, p) === trip && trip.leg ? { turning: s.neighbourNames[trip.goal.fork] ?? "the fork" } : {}) };
 }

@@ -114,7 +114,7 @@ describe("changing destination during a journey", () => {
     const h = setup(), follower = newPlayer(h.s, "Bo", NOW); login(h.s, follower.id, NOW);
     follower.attrs!.visited = h.areas.map(a => a.id); follower.player!.following = h.me.name;
     const trip = h.start();
-    for (const command of ["navigate Docks", "auto Docks"]) {
+    for (const command of ["navigate Docks", "auto Docks", "auto"]) {
       expect(text(h.run(command, trip.total / 3, follower))).toContain("Ask whoever is leading");
       expect(follower.player!.following).toBe(h.me.name); expect(headingOf(follower)).toBeUndefined(); expect(tripOf(h.s, follower)).toBe(trip);
     }
@@ -126,9 +126,29 @@ describe("changing destination during a journey", () => {
     h.finish(); expect(h.s.area.id).toBe("route-b");
   });
 
+  it("keeps paused auto mode paused when changing its destination between legs", () => {
+    const h = setup(); h.run("auto Crossroads"); h.run("pause"); h.run("navigate Docks");
+    expect(autoOf(h.me)).toMatchObject({ area: "route-d", on: false }); expect(ownTrip(h.s, h.me)).toBeUndefined();
+    h.run("resume"); h.turn(); expect(ownTrip(h.s, h.me)?.destination).toBe("route-d");
+  });
+
+  it("changes a region destination while preserving the current long journey", () => {
+    const h = setup(true), trip = h.start(); h.s.zones = [{ id: "coast", name: "Coast", desc: "The coast.", hub: "route-d" }];
+    h.run("travel coast", trip.total / 2);
+    expect(ownTrip(h.s, h.me)).toBe(trip); expect(headingOf(h.me)?.area).toBe("route-d"); expect(autoOn(h.me)).toBe(false);
+  });
+
+  it("keeps a ferry crossing intact while choosing a route onward from its landing", () => {
+    const h = setup(true); h.s.area.exits[0]!.kind = "boat";
+    const trip = h.start(); const before = structuredClone(trip);
+    h.run("navigate Docks", trip.total / 2);
+    expect(ownTrip(h.s, h.me)).toBe(trip); expect(trip.until).toBe(before.until); expect(trip.destination).toBe("route-b");
+    expect(headingOf(h.me)?.area).toBe("route-d"); expect(text(h.run("turn back"))).toContain("reach its landing");
+  });
+
   it("distinguishes the ultimate destination from the active leg in the map status", () => {
     const h = setup(), trip = h.start(); h.run("navigate Docks", trip.total / 2);
-    const view = travelView({ get: h.lookup, areas: () => h.areas, zones: [] }, h.s, h.me, NOW + trip.total / 2);
+    const view = travelView({ get: h.lookup, all: () => h.areas, zones: [] }, h.s, h.me, NOW + trip.total / 2);
     expect(view).toMatchObject({ destination: { name: "Bridge" }, heading: { id: "route-d", name: "Docks" }, canChangeDestination: true, fraction: 0.5 });
   });
 });

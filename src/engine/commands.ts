@@ -1838,6 +1838,7 @@ const autoTravel: Handler = (s, me, args, ctx) => {
   const { now, realNow } = ctx, to = args.trim().replace(/^(to|towards?)\s+/i, "");
   if (/^(stop|off|cancel|pause)$/i.test(to)) return pause(s, me, "", ctx, "pause");
   if (inFight(s, me, now)) return say("Get clear of the fight first.", me);
+  if (changingCourse(s, me) && ownTrip(s, me) !== tripOf(s, me)) return say("Ask whoever is leading or driving this journey to change destination.", me);
   let out = new Out();
   if (to) {
     if (s.area.journeyStop) return say("This is a temporary stop. Use 'journey resume' to rejoin your saved route first.", me);

@@ -12,12 +12,12 @@ class Node {
 afterEach(() => vi.unstubAllGlobals());
 function setup() {
   vi.stubGlobal("document", { createElement: tag => new Node(tag) });
-  const root = new Node(), run = vi.fn(() => true), changed = vi.fn();
-  const panel = mountMapNavigation(root, run, changed);
+  const root = new Node(), run = vi.fn(() => true), changed = vi.fn(), choose = vi.fn();
+  const panel = mountMapNavigation(root, run, changed, choose);
   const [destination, detail, actions] = root.children, [next, stop] = actions.children;
   const status = { actions: { canAct: true }, exits: [{ dir: "north", to: "The bridge", note: "low-tide crossing", next: { to: "Seal Shelf" } }] };
   panel.connection(true); panel.update(status);
-  return { root, panel, run, changed, status, destination, detail, next, stop };
+  return { root, panel, run, changed, choose, status, destination, detail, next, stop, change: actions.children[3] };
 }
 
 describe("navigation from the map", () => {
@@ -121,5 +121,33 @@ describe("navigation from the map", () => {
     const x = setup();
     x.panel.update({ ...x.status, exits: [{ dir: "north", next: { to: "Seal Shelf", who: "Bo" } }] });
     expect(x.root.children[2].children[2].hidden).toBe(true);
+  });
+
+  it("opens the destination picker without stopping travel or changing auto mode", () => {
+    const x = setup(), travel = { destination: { name: "Bridge" }, heading: { name: "Docks" }, paused: false, canChangeDestination: true };
+    x.panel.update({ ...x.status, travel });
+    expect(x.destination.textContent).toBe("Heading for Docks");
+    expect(x.detail.textContent).toBe("Next stop: Bridge.");
+    expect(x.change.hidden).toBe(false); x.change.click();
+    expect(x.choose).toHaveBeenCalledOnce(); expect(x.run).not.toHaveBeenCalled();
+    x.panel.update({ ...x.status, travel, auto: { to: "Docks", on: true, note: "3 moves to go" } });
+    x.change.click(); expect(x.choose).toHaveBeenCalledTimes(2); expect(x.run).not.toHaveBeenCalled();
+  });
+
+  it("only accepts a replacement destination with a fresh, connected status", () => {
+    const x = setup(); x.panel.connection(false); x.change.click(); expect(x.choose).not.toHaveBeenCalled();
+    x.panel.connection(true); x.change.click(); expect(x.choose).not.toHaveBeenCalled();
+    x.panel.update(x.status); x.change.click(); expect(x.choose).toHaveBeenCalledOnce();
+    x.panel.send("navigate Docks"); x.change.click(); expect(x.choose).toHaveBeenCalledOnce();
+    x.panel.send("navigate Bridge"); expect(x.run).toHaveBeenCalledTimes(1);
+    x.panel.failed(); x.change.click(); expect(x.choose).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not offer to change the driver's route or reroute from a temporary stop", () => {
+    const x = setup(), travel = { destination: { name: "Bridge" }, paused: false, canChangeDestination: false };
+    x.panel.update({ ...x.status, travel }); x.change.click();
+    expect(x.change.hidden).toBe(true); expect(x.choose).not.toHaveBeenCalled();
+    x.panel.update({ ...x.status, travel: { ...travel, paused: true }, journeyStop: true });
+    x.change.click(); expect(x.change.hidden).toBe(true); expect(x.choose).not.toHaveBeenCalled();
   });
 });

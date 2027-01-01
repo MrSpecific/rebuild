@@ -308,10 +308,11 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     if (!args.trim()) return say(list(me), me);
     const b = findPlace(me, args);
     if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
-    if (b.area === s.area.id) return say(`You're at ${b.label} now.`, me);
-    const r = routeNow(s, me, b.area);
+    if (b.area === s.area.id && !changingCourse(s, me)) return say(`You're at ${b.label} now.`, me);
+    const from = navigationFrom(s, me), r = routeNow(s, me, b.area, from);
     if (!r) return say(`You don't know a way from here to ${b.label}.`, me);
-    return say(`To ${mk("item", b.label)}: ${describeRoute(r)}`, me);
+    if (!r.length) return say(`You'll reach ${b.label} at the end of this leg.`, me);
+    return say(`To ${mk("item", b.label)}${changingCourse(s, me) ? ` after ${lookupArea(from)?.name ?? "the next stop"}` : ""}: ${describeRoute(r)}`, me);
   };
 
   const goto: Handler = (s, me, args, ctx) => {

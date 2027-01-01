@@ -8,6 +8,33 @@ Prolonged hunger or thirst slows newly started journeys by 25%, then at most 75%
 
 ## On the route
 
+### Changing destination
+
+`navigate <place>` (also `nav`, `heading`, `goto`, or `go to <place>`) changes the
+destination during either a short step or a long journey. The current leg finishes
+at its existing endpoint, with the same deadline, progress, fare, fuel, and needs
+budget. The replacement route is validated from that endpoint before changing any
+plan. Unknown or unreachable destinations leave the existing trip and route intact.
+While returning, the departure point is the next endpoint instead.
+
+Regular navigation stays manual; active or paused automatic navigation keeps its
+mode. `auto <place>` explicitly enables automatic continuation after the current
+leg. `travel <place>` during a journey updates the destination without restarting
+travel. Route changes and auto state persist with the character and update the map
+and followers' heading information. Only the leader or driver may change a shared
+journey; passengers and followers must ask them. Ferry passengers controlling their
+own crossing may plan onward travel, but still reach the landing first.
+
+The map's **Change destination** button opens the existing place picker without
+stopping travel. Selecting a place updates the route while preserving auto mode;
+the final destination and current leg endpoint are displayed separately. Controls
+wait for a fresh connection and server acknowledgement before accepting more input.
+At a temporary roadside stop, resume the saved journey before changing destination.
+
+`navigate stop` clears onward navigation while finishing the current leg. Use
+`stop` to pause the actual journey, or `turn back` to retrace the ground covered
+immediately where that is allowed.
+
 Departure-area NPC chatter, local broadcasts and automatic replies do not reach travellers. They cannot overhear local rumors or be targeted by NPCs left behind. `look` describes the journey rather than listing the departure room. Companions still share the trip, and direct messages and radio traffic remain available.
 
 Every 28–41 real seconds, an online traveller may receive one short route detail, drawn from the regional weather, ground conditions and known terrain. Prose variation does not use combat or loot randomness. Missed ticks never produce a backlog of narration.
