@@ -95,6 +95,29 @@ function declaredQuality(t: Template | Entity | undefined, cap: Capability): num
   return q ? Number(q) : undefined;
 }
 
+/** Test just the requested component, without allocating the full capability list. */
+function implies(t: Template | Entity, cap: Capability): boolean {
+  switch (cap) {
+    case "blade": return !!t.attrs?.blade;
+    case "binding": return !!t.attrs?.binds;
+    case "fire": return !!t.attrs?.fire;
+    case "medical": return !!t.attrs?.heals;
+    case "weapon": return !!t.weapon;
+    case "ranged": return !!t.weapon?.ranged;
+    case "armor": return !!t.armor;
+    case "container": return !!t.container;
+    case "clothing": return !!t.wearable && !t.container;
+    case "light": return !!t.lamp || !!t.attrs?.lit;
+    case "trap": return !!t.trap;
+    case "pry": return !!t.attrs?.pries;
+    case "drink": return !!t.food && (!!t.food.drink || t.food.water > t.food.nutrition);
+    case "food": return !!t.food && !t.food.drink && !(t.food.water > t.food.nutrition);
+    case "medicine": return !!t.medicine;
+    case "ignite": return !!t.attrs?.lit;
+    default: return false;
+  }
+}
+
 function implied(t: Template | Entity | undefined): Capability[] {
   if (!t) return [];
   const caps: Capability[] = [];
@@ -135,7 +158,8 @@ export function capsOf(e: Entity): Set<Capability> {
 export function can(e: Entity, cap: Capability): boolean {
   if (cap === "light" && e.lamp) return e.lamp.on && e.lamp.charge > 0;
   if (cap === "ignite" && e.attrs?.refillWith && Number(e.attrs.worn ?? 0) >= (e.durability ?? Infinity)) return false;
-  return templateCaps(e.template).includes(cap) || implied(e).includes(cap) || declared(e).includes(cap);
+  return templateCaps(e.template).includes(cap) || implies(e, cap)
+    || ((e.attrs?.tags as string[] | undefined) ?? []).some(tag => tag === cap || tag.startsWith(`${cap}:`));
 }
 
 /** How good an item is at something (0 if it can't): the item's own tag, else its template's, else 2. */

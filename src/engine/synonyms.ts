@@ -230,10 +230,14 @@ export const NOUNS: Record<string, string> = {
 /** Words skipped when matching what a player is pointing at. */
 export const FILLER = new Set(["the", "a", "an", "my", "some", "that", "this", "those", "these", "his", "her", "their", "its", "your", "at", "with"]);
 
+// The authored dictionary is fixed. Build this lazily, rather than sorting it for every
+// action link in an inventory/status update (or adding work to Worker startup).
+let longestPhrases: string[] | undefined;
+
 /** Rewrite the opening of a line using PHRASES and VERBS. Unknown openings are left alone. */
 export function canonicalize(line: string, known: (verb: string) => boolean): string {
   const lower = line.toLowerCase();
-  const phrases = Object.keys(PHRASES).sort((a, b) => b.length - a.length);
+  const phrases = longestPhrases ??= Object.keys(PHRASES).sort((a, b) => b.length - a.length);
   for (const p of phrases) {
     if (lower === p || lower.startsWith(p + " ")) return PHRASES[p] + line.slice(p.length);
   }

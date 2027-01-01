@@ -67,7 +67,7 @@ import { RESOURCES, resourcesOf } from "./scavenge";
 import { shiftOf, workAt } from "./shifts";
 import { NO_TARGET, SOCIALS } from "./socials";
 import { stackKey } from "./stacks";
-import { capitalize, isAlive, isAwake, isBody, type AreaState } from "./state";
+import { capitalize, isAlive, isAwake, isBody, AreaState } from "./state";
 import { blockedBy, curesOf, hasStatus } from "./statuses";
 import { sneaking, stealthReady } from "./stealth";
 import { PHRASES, STYLE_VERBS, VERBS } from "./synonyms";
@@ -136,11 +136,24 @@ function byKeyword(s: AreaState, pool: Entity[], e: Entity): string | undefined 
 /** The same state with its lists worked out once, and nothing marked as changed: for a pass that only looks. */
 function still(s: AreaState): AreaState {
   const out = Object.create(s) as AreaState, here = s.here(), held = new Map<string, Entity[]>(), inside = new Map<string, Entity[]>();
+  const weights = new Map<string, number>(), counts = new Map<string, Map<string, number>>();
   const kept = (map: Map<string, Entity[]>, id: string, make: () => Entity[]) => { let list = map.get(id); if (!list) map.set(id, (list = make())); return [...list]; };
   out.touch = () => {};
   out.here = () => [...here];
   out.contents = (id) => kept(inside, id, () => s.contents(id));
   out.held = (id) => kept(held, id, () => s.held(id));
+  // Hundreds of recipes and tool checks ask the same questions during one render.
+  // These caches live only for this pass: the next status sees all mutations and time changes.
+  out.countOf = (id, template) => {
+    let byKind = counts.get(id);
+    if (!byKind) counts.set(id, byKind = new Map());
+    if (!byKind.has(template)) byKind.set(template, AreaState.prototype.countOf.call(out, id, template));
+    return byKind.get(template)!;
+  };
+  out.carried = (id) => {
+    if (!weights.has(id)) weights.set(id, AreaState.prototype.carried.call(out, id));
+    return weights.get(id)!;
+  };
   return out;
 }
 

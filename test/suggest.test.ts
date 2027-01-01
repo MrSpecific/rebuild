@@ -1,7 +1,7 @@
 // @ts-expect-error plain JS module served to the browser
 import { complete, pickerFor } from "../public/complete.js";
 import { describe, expect, it } from "vitest";
-import { commandWords, pickerTargets, verbTargets, type PickOption } from "../src/engine/commands";
+import { commandWords, findRecipe, pickerTargets, verbTargets, type PickOption } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
 import { TEMPLATES } from "../src/engine/content";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -150,6 +150,29 @@ describe("who and what is offered", () => {
     kinds(y);
     expect(look()).toBe(before);
     expect(y.s.dirty.size).toBe(0);
+  });
+
+  it("refreshes recipe counts and container space after inventory changes", () => {
+    const y = yard(), { s, me } = y;
+    const bag = s.give(me, "backpack", NOW), rag = s.give(me, "rag", NOW, 2);
+    const bandage = () => kinds(y).crafts.some(o => findRecipe(o.fill)?.id === "bandage");
+    bag.container!.capacity = 1;
+    const space = () => {
+      const targets = kinds(y), put = targets.puttable.find(o => o.fill.includes("rag in "));
+      return put?.then ? targets[put.then]?.some(o => o.fill.includes("backpack")) : false;
+    };
+    expect(bandage()).toBe(true);
+    expect(space()).toBe(true);
+    s.spawn("plank", { in: bag.id }, NOW);
+    expect(space()).toBe(false);
+    expect(s.consume(me.id, "rag", 1)).toBe(true);
+    expect(bandage()).toBe(false);
+    // Dropping, collecting, and changing the contents of a bag must invalidate the next pass too.
+    for (const item of s.contents(bag.id)) s.remove(item.id);
+    s.remove(rag.id);
+    s.spawn("rag", { in: bag.id }, NOW);
+    s.spawn("rag", { in: bag.id }, NOW);
+    expect(bandage()).toBe(true);
   });
 
   it("leads from a thing to who or where it goes, for names with spaces too", () => {

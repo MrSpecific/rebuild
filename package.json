@@ -17,6 +17,7 @@
     "deploy": "npm run check && npm run profile:startup && cf deploy --prebuilt",
     "deploy:dry": "npm run check && cf deploy --dry-run",
     "profile:startup": "cf workers check --outfile .wrangler/startup.cpuprofile",
+    "profile:actions": "node --import tsx scripts/profile-actions.ts",
     "logs": "wrangler tail rebuild",
     "whoami": "cf auth whoami"
   },
