@@ -1,5 +1,6 @@
 // The Friends panel: who's online and where, going to them, and asking and answering.
 // Everything is built with textContent, since names come from players.
+import { icon } from "./item-panels.js";
 
 /** "3h ago", from when they were last online. */
 export function ago(since, now = Date.now()) {
@@ -113,8 +114,9 @@ export function mountFriends(box, run, { leaving }) {
     controls();
   }
 
-  const button = (label, act, cls) => {
+  const button = (label, act, cls, picture) => {
     const b = el("button", cls, label);
+    if (picture) b.prepend(icon(picture, "sm"));
     b.type = "button";
     b.disabled = !connected;
     b.addEventListener("click", act);
@@ -141,7 +143,7 @@ export function mountFriends(box, run, { leaving }) {
     top.append(who);
     if (p.online && !p.here) {
       const min = waitMin();
-      const go = button(min > 0 ? `${min} min` : "Travel", () => { leaving(); run(`visit ${p.name}`); }, "frgo");
+      const go = button(min > 0 ? `${min} min` : "Travel", () => { leaving(); run(`visit ${p.name}`); }, "frgo", min > 0 ? "wait" : "walk");
       go.title = min > 0 ? `You can make another long journey in ${min} min` : `Travel to ${p.name}`;
       go.setAttribute("aria-label", go.title);
       go.disabled = !connected || min > 0;
@@ -150,26 +152,26 @@ export function mountFriends(box, run, { leaving }) {
     row.append(top);
     if (open === p.name) {
       const more = el("div", "frmore");
-      more.append(button("Inspect", () => inspect(p)), button(p.online ? "Message" : "Leave message", () => compose(p, "message")));
-      const radio = button("Radio", () => compose(p, "radio"));
+      more.append(button("Inspect", () => inspect(p), "", "search"), button(p.online ? "Message" : "Leave message", () => compose(p, "message"), "", "message"));
+      const radio = button("Radio", () => compose(p, "radio"), "", "radio");
       const contact = profiles.get(p.name)?.view?.radio;
       radio.disabled = !connected || !p.online || !contact?.available;
       radio.title = contact?.reason ?? "Inspect to check radio contact";
       more.append(radio);
       if (!p.party) {
         const pendingInvite = partyInvite(p);
-        const invite = button(pendingInvite ? "Party invite pending" : "Invite to party", () => run(`party invite ${p.name}`));
+        const invite = button(pendingInvite ? "Party invite pending" : "Invite to party", () => run(`party invite ${p.name}`), "", "users");
         invite.disabled = !connected || !!pendingInvite;
         invite.title = pendingInvite ? `${pendingInvite.by} invited ${p.name}. Waiting for their response.` : `Invite ${p.name} to your party`;
         more.append(invite);
       }
-      if (p.partyOnly && view.asked.includes(p.name)) more.append(button("Cancel friend request", () => run(`friend cancel ${p.name}`)));
-      else if (p.partyOnly) more.append(button("Add friend", () => run(`friend add ${p.name}`)));
+      if (p.partyOnly && view.asked.includes(p.name)) more.append(button("Cancel friend request", () => run(`friend cancel ${p.name}`), "", "friend-remove"));
+      else if (p.partyOnly) more.append(button("Add friend", () => run(`friend add ${p.name}`), "", "friend-add"));
       else more.append(button(removing === p.name ? "Really remove?" : "Remove", () => {
         if (removing !== p.name) { removing = p.name; draw(true); return; }
         removing = open = null;
         run(`friend remove ${p.name}`);
-      }));
+      }, "", "friend-remove"));
       row.append(more, detail);
     }
     return row;

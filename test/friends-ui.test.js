@@ -8,6 +8,7 @@ class Node {
   get textContent() { return (this.text ?? "") + this.children.map(c => c.textContent).join(""); }
   get childNodes() { return this.children; }
   append(...nodes) { for (const n of nodes) { if (n.parent) n.parent.children = n.parent.children.filter(c => c !== n); n.parent = this; this.children.push(n); } }
+  prepend(n) { n.parent = this; this.children.unshift(n); }
   setAttribute(k, v) { this.attributes[k] = v; }
   addEventListener(k, fn) { this.events[k] = fn; }
   fire(k) { if (k !== "click" || !this.disabled) this.events[k]?.({ preventDefault() {} }); }
@@ -19,7 +20,7 @@ class Node {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 function setup() {
   vi.useFakeTimers();
-  vi.stubGlobal("document", { createElement: tag => new Node(tag), createTextNode: text => { const n = new Node(); n.textContent = text; return n; }, activeElement: null });
+  vi.stubGlobal("document", { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag), createTextNode: text => { const n = new Node(); n.textContent = text; return n; }, activeElement: null });
   const box = new Node(), run = vi.fn(() => true), panel = mountFriends(box, run, { leaving() {} });
   const update = (online = true) => panel.update({ people: [{ name: "Bo", online, here: online }], asking: [], asked: [] });
   update(); panel.connection(true);

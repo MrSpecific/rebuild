@@ -1,5 +1,6 @@
 /** Buttons send normal commands. Stable server IDs, not display names, identify items. */
 import { ShopQuantities, stackSales } from "./shop-quantities.js";
+import { actionIcon } from "./action-icons.js";
 import { cartTotals, reducedPayout, tradeBalance } from "./trade-balance.js";
 import { betweenPresses } from "./instant.js";
 import { PackGuesses } from "./pack-guess.js";
@@ -412,9 +413,11 @@ export function mountInventory(root, send) {
         ? [`${part.count} ${isLoose(part) ? "loose" : `in ${part.location.name}`}`, part.stack.note]
         : rowFacts(item, note);
       const more = el("div", null, "invacts"), own = mainActions(part.actions);
+      const pictured = (b, name) => { if (b && name) b.prepend(icon(name)); return b; };
       const moves = mover(part, part.id, part.count > 1);
-      for (const a of [...own, ...part.actions.filter(a => !own.includes(a) && !/^(Stow|Retrieve|Look inside)$/.test(a.label))]) more.append(act(part, a, part.id));
-      if (part.storage) { const b = button("Look in", () => show(part.id)); b.dataset.focus = `${part.id}:look`; more.prepend(b); }
+      if (moves) pictured(moves, moves.textContent === "Take out" ? "take-out" : "stow");
+      for (const a of [...own, ...part.actions.filter(a => !own.includes(a) && !/^(Stow|Retrieve|Look inside)$/.test(a.label))]) more.append(pictured(act(part, a, part.id), actionIcon(a.cmd, a.label)));
+      if (part.storage) { const b = button("Look in", () => show(part.id)); b.dataset.focus = `${part.id}:look`; more.prepend(pictured(b, "pack")); }
       if (moves) more.insertBefore(moves, more.children[own.length] ?? null);
       if (part.vs && (part === parts[0] || part.vs.line !== parts[0].vs?.line)) details.append(el("p", part.vs.line, `invinfo vs-line ${part.vs.verdict}`));
       details.append(el("p", about.filter(Boolean).join(" · "), "invinfo"), more);

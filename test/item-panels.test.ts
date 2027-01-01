@@ -14,6 +14,8 @@ import { applyQuality } from "../src/engine/quality";
 import { plain } from "../src/engine/markup";
 import { AreaState } from "../src/engine/state";
 // @ts-expect-error browser module
+import { ACTION_ICONS, actionIcon } from "../public/action-icons.js";
+// @ts-expect-error browser module
 import { PanelGate, inventoryMatches, checkoutCommand, stackCopies, stackParts, stackSales, whereabouts, mainActions, listName, rowFacts, placesFor, moveCommand } from "../public/item-panels.js";
 const NOW = 1020 * HOUR;
 function setup() {
@@ -186,7 +188,7 @@ describe("kinds of item", () => {
     expect(icons("knife", "pdx_fire_axe", "spear", "crowbar", "claw_hammer", "nail_bat")).toEqual(["knife", "axe", "spear", "crowbar", "hammer", "club"]);
     expect(icons("pistol", "sw_686", "ruger_1022", "remington_870", "pdx_compound_bow", "pdx_crossbow")).toEqual(["gun", "revolver", "rifle", "shotgun", "bow", "crossbow"]);
     expect(icons("ammo_9mm", "ammo_12g", "pdx_arrow")).toEqual(["ammo", "shell", "arrow"]);
-    expect(icons("canned_soup", "bean_stew", "carrot", "carrot_seeds", "root_beer", "lager")).toEqual(["can", "bowl", "carrot", "leaf", "soda", "beer"]);
+    expect(icons("canned_soup", "bean_stew", "carrot", "carrot_seeds", "root_beer", "lager")).toEqual(["can", "bowl", "carrot", "seeds", "soda", "beer"]);
     expect(wareIcon(undefined, { name: "a flint-headed hatchet", weapon: { damage: "1d4" } })).toBe("axe");
     expect(wareIcon(undefined, { name: "a sharpened spoon", weapon: { damage: "1d3", styles: ["stab"] } })).toBe("knife");
   });
@@ -200,6 +202,26 @@ describe("kinds of item", () => {
     const named = [...source.slice(source.indexOf("const ICON_WORDS")).matchAll(/\["([\w-]+)", \/|\? "([\w-]+)"/g)].map((m) => (m[1] ?? m[2])!);
     expect(named.length).toBeGreaterThan(100);
     expect(named.filter((n) => !drawn.includes(n))).toEqual([]);
+  });
+
+  it("gives every action on an item, and every way of fighting, its own picture", () => {
+    const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    const { s, view, give, run } = setup(), missing = new Set<string>();
+    give("backpack"); give("canvas_duffel"); // somewhere to stow things
+    for (const [id, t] of Object.entries(TEMPLATES)) {
+      if (t.kind !== "item" || t.attrs?.fixed) continue;
+      const item = give(id); if (!item) continue;
+      for (const on of ["", `wear #${item.id}`, `wield #${item.id}`]) {
+        if (on && !(on.startsWith("wear") ? item.armor || item.wearable : item.weapon)) continue;
+        if (on) run(on);
+        for (const a of view().items.find((r: any) => r.id === item.id)?.actions ?? []) if (!actionIcon(a.cmd, a.label)) missing.add(`${a.label}: ${a.cmd}`);
+      }
+      s.remove(item.id);
+    }
+    expect([...missing]).toEqual([]);
+    for (const cmd of ["wait", "wake", "stand"]) expect(actionIcon(cmd)).toBeTruthy();
+    expect(actionIcon("toString")).toBeUndefined();
+    expect(ACTION_ICONS.filter((n: string) => !page.includes(`<symbol id="i-${n}"`))).toEqual([]);
   });
 
   it("lists one kind, or a word, from the text command, bags included", () => {

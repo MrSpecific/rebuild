@@ -86,7 +86,7 @@ export function mountLootPicker(root, send) {
       if (!lone) { summary = document.createElement("p"); summary.setAttribute("aria-live", "polite"); root.append(summary); }
       const actions = document.createElement("div"); actions.className = "loot-actions";
       for (const [mode, title] of [...(lone ? [["all", "Take"]] : [["selected", "Take selected"], ["all", "Take all"]]), ["none", state.leaveLabel()]]) {
-        const button = document.createElement("button"); button.type = "button"; button.textContent = title;
+        const button = document.createElement("button"); button.type = "button"; button.append(...(mode === "none" ? [] : [icon(mode === "all" ? "stow" : "check", "sm")]), title);
         button.addEventListener("click", () => {
           const action = state.command(mode);
           if (!action) return;

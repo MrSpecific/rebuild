@@ -21,10 +21,10 @@ export interface Way {
 
 const STYLES: Record<Exclude<AttackStyle, "throw">, Omit<Way, "id" | "cmd">> = {
   stab: { label: "Stab", note: "gets through armor", icon: "knife" },
-  slash: { label: "Slash", note: "bleeds, weaker against armor", icon: "sword" },
+  slash: { label: "Slash", note: "bleeds, weaker against armor", icon: "slash" },
   bash: { label: "Club", note: "can daze", icon: "club" },
-  shoot: { label: "Shoot", note: "from a distance", icon: "locate" },
-  unarmed: { label: "Punch", note: "quick and clumsy", icon: "hand-one" },
+  shoot: { label: "Shoot", note: "from a distance", icon: "shoot" },
+  unarmed: { label: "Punch", note: "quick and clumsy", icon: "fist" },
 };
 
 export function waysFor(s: AreaState, me: Entity): Way[] {
@@ -35,7 +35,7 @@ export function waysFor(s: AreaState, me: Entity): Way[] {
     const verb = x === "unarmed" ? "punch" : x;
     return { id: x, ...STYLES[x as keyof typeof STYLES], cmd: i ? `${verb} {t}` : "attack {t}" };
   });
-  if (item && spec && !spec.ranged && (item.item?.weight ?? 0) <= s.config.combat.throwMaxWeight) ways.push({ id: "throw", label: "Throw", note: "leaves your hand", icon: "shot", cmd: `throw #${item.id} at {t}` });
+  if (item && spec && !spec.ranged && (item.item?.weight ?? 0) <= s.config.combat.throwMaxWeight) ways.push({ id: "throw", label: "Throw", note: "leaves your hand", icon: "throw", cmd: `throw #${item.id} at {t}` });
   ways.push({ id: "grapple", label: "Grapple", note: "hold them, then choke them out", icon: "hands-two", cmd: "grapple {t}" });
   ways.push({ id: "subdue", label: "Knock out", note: spec?.ranged ? "with the butt of it" : "to put them down alive", icon: "star", cmd: "subdue {t}" });
   return ways;

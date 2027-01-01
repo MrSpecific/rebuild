@@ -99,7 +99,7 @@ describe("getting one", () => {
       expect(finds, id).toContain(id);
       expect(trader.attrs!.sells, id).toContain(id);
       expect(wareKind(id)).toBe("tools");
-      expect(wareIcon(id)).toMatch(/^(watch|clock)$/);
+      expect(wareIcon(id)).toMatch(/^(watch|clock|alarm|sundial)$/);
       expect(TEMPLATES[id]!.desc).not.toMatch(/'[a-z]+ [a-z]+'/);
     }
   });

@@ -134,3 +134,10 @@ array of item IDs, with one entry per unit, so existing one-unit carts still wor
 Exact `#item-id` lookup is limited to the handler's eligible candidate set. A stale
 ID fails rather than falling back to another similarly named item. The original
 text parsers and command execution still enforce ownership and game rules.
+
+## Icons
+
+Every picture is a `<symbol id="i-…">` in `public/index.html`. An item gets one from the words in its name (`ICON_WORDS`
+in `src/engine/listing.ts`, first match within its kind). An action gets one from the command its button sends
+(`public/action-icons.js`), so it looks the same in the pack, the quick bar and the repeat list. Ways of fighting carry
+theirs in `src/engine/ways.ts`. Anything taken from an open set is named in `public/icon-licenses.txt`.

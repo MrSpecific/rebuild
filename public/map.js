@@ -711,17 +711,17 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     if (n.intel) about.append(line("intel", intelText(n.intel)));
     const here = !travelling && n.id === view.current;
     if (travelling && !travelling.paused) {
-      const change = button("Change destination", () => { closeCard(); listing.hidden = true; navigation.send(`navigate to ${n.room}`); }, "main");
+      const change = button(`${icon("route", "sm")}Change destination`, () => { closeCard(); listing.hidden = true; navigation.send(`navigate to ${n.room}`); }, "main");
       change.disabled = travelling.canChangeDestination === false;
       acts.append(change);
     } else if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
-    if (!travelling && view.current && !here && n.steps !== 1) acts.append(button(`Travel there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`auto ${n.room}`, `travel to ${n.name}`); }, "main"),
-      button("Head there", () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }));
-    acts.append(button(n.bookmark ? "Rename" : "Bookmark", () => {
+    if (!travelling && view.current && !here && n.steps !== 1) acts.append(button(`${icon("walk", "sm")}Travel there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`auto ${n.room}`, `travel to ${n.name}`); }, "main"),
+      button(`${icon("route", "sm")}Head there`, () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }));
+    acts.append(button(n.bookmark ? `${icon("pencil", "sm")}Rename` : `${icon("bookmark", "sm")}Bookmark`, () => {
       const label = prompt("Name this place:", n.bookmark || n.name);
       if (label?.trim()) run(`bookmark ${label.trim().slice(0, 40)} at ${n.room}`);
     }));
-    if (view.current && others().length) acts.append(button("Share", () => run(`share map at ${n.room}`)));
+    if (view.current && others().length) acts.append(button(`${icon("share", "sm")}Share`, () => run(`share map at ${n.room}`)));
     const connections = document.createElement("div");
     connections.className = "map-connections";
     for (const g of view.gateways ?? []) {

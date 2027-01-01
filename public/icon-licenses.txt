@@ -1,6 +1,9 @@
 Some of the icons in index.html come from open icon sets.
 
-Rabbit, squirrel, bird, duck, dog, rat, and the marks on replies (mask, face, swords, hand, eye): Lucide (https://lucide.dev)
+Rabbit, squirrel, bird, duck, dog, rat, and the marks on replies (mask, face, swords, hand, eye), pickaxe, motorbike, car, van,
+headset, beans, padlock, filter, guitar, drum, screwdriver, scissors, drill, alarm clock, multitool, and the action
+pictures pause, play, stop, u-turn, stand, wake, wait, sneak, break free, eat, drop, price, stow, take out, glass,
+sprout, tune, message, friends, share, bookmark, route, fist: Lucide (https://lucide.dev)
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -17,7 +20,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Deer, horse: Tabler Icons (https://tabler.io/icons)
+Deer, horse, razor, salt shaker, running, walking, flame put out: Tabler Icons (https://tabler.io/icons)
 MIT License
 
 Copyright (c) 2020-2026 Paweł Kuna

@@ -137,7 +137,7 @@ export class ActionControls {
   ways() {
     const ways = this.strike?.ways?.length ? this.strike.ways : [{ id: "attack", label: "Attack", cmd: "attack {t}" }];
     // Once you have hold of somebody, it's their neck you go for.
-    return this.holding.has(this.selected) ? ways.map((w) => (w.id === "grapple" ? { ...w, label: "Choke", note: "until they pass out" } : w)) : ways;
+    return this.holding.has(this.selected) ? ways.map((w) => (w.id === "grapple" ? { ...w, label: "Choke", note: "until they pass out", icon: "choke" } : w)) : ways;
   }
   /** The one the button uses: the last picked for this weapon, or the weapon's own. */
   way() {

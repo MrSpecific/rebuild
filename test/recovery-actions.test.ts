@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+// @ts-expect-error browser module
+import { actionIcon } from "../public/action-icons.js";
 import { actionView } from "../src/engine/actions";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, login, newPlayer } from "../src/engine/engine";
@@ -97,7 +99,7 @@ it("redraws quick actions on sleep, knockout and recovery even when the exits an
   const bar = new Element(), commandList = new Element(), repeatToggle = new Element(), send = vi.fn();
   bar.append(commandList, repeatToggle);
   const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() },
-    fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
+    fightMoves: () => [["Reload", "reload"]], SHORT: { north: "n" }, iconEl: () => new Element(), actionIcon, send, showTab: vi.fn(), sheet: vi.fn() };
   const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], fight?: unknown, recovery?: { label: string; cmd: string }[], sneaking?: boolean, longJourney?: boolean, journeyStop?: boolean, fishing?: boolean, travel?: { paused: boolean; canTurnBack: boolean }) => void;
   const exits = [{ dir: "north", to: "Road" }];
   const commands = () => commandList.children.filter((e): e is Element => e instanceof Element).map(e => e.title).filter(Boolean);
@@ -143,7 +145,7 @@ it("offers the turning ahead on the road for as long as it's ahead, and the way 
   const bar = new Element(), commandList = new Element(), send = vi.fn(), setTimeout = vi.fn(() => 1), clearTimeout = vi.fn();
   bar.append(commandList);
   const ctx = { $: (id: string) => id === "quickCommands" ? commandList : bar, document: { createElement: () => new Element() }, setTimeout, clearTimeout,
-    fightMoves: () => [], SHORT: { south: "s" }, iconEl: () => new Element(), send, showTab: vi.fn(), sheet: vi.fn() };
+    fightMoves: () => [], SHORT: { south: "s" }, iconEl: () => new Element(), actionIcon, send, showTab: vi.fn(), sheet: vi.fn() };
   const draw = runInNewContext(`${code}\ndrawQuick`, ctx) as (exits: unknown[], ...rest: unknown[]) => void;
   const press = (label: string) => (commandList.children as Element[]).find((b) => b.children.includes(label))!.click!();
   const road = { dir: "south", to: "Corvallis", forks: [{ name: "Alpine Turning", sign: "Alpine", cmd: "south to Alpine Turning" }] };
